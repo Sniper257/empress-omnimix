@@ -155,9 +155,9 @@ void input_probe_flush(void)
 #ifdef HOLDS
     /* debug logs of hold builds: the holds runtime's counters (holds_dbg[32], 'HDBG') after the header */
     extern volatile unsigned holds_dbg[32];
-    u8 header[INPUT_PROBE_HEADER_BYTES+128];
+    u8 header[INPUT_PROBE_HEADER_BYTES+128+128];
 #else
-    u8 header[INPUT_PROBE_HEADER_BYTES];
+    u8 header[INPUT_PROBE_HEADER_BYTES+128];
 #endif
     for(unsigned i=0;i<sizeof header;i++){header[i]=0;LOOP_PAD();}
     const char *magic="MMIXINP1";for(unsigned i=0;i<8;i++){header[i]=magic[i];LOOP_PAD();}
@@ -173,6 +173,10 @@ void input_probe_flush(void)
 #ifdef HOLDS
     for(unsigned i=0;i<32;i++){ip_write32(header+INPUT_PROBE_HEADER_BYTES+4*i,holds_dbg[i]);LOOP_PAD();}
 #endif
+    /* the last large-bank growth (asset_memory.c asset_grow): 'GRW1', old / new workspace, bytes,
+     * walk status << 16 | free blocks, free bytes, then up to 13 free blocks (base, size) */
+    {extern volatile unsigned asset_grow_diag[32];unsigned at=sizeof header-128;
+     for(unsigned i=0;i<32;i++){ip_write32(header+at+4*i,asset_grow_diag[i]);LOOP_PAD();}}
 #ifdef FILE_IO_LOG
     unsigned io_bytes;const void *io=vd_io_snapshot(&io_bytes);
     header[7]='2';ip_write32(header+8,2);

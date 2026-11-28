@@ -339,6 +339,29 @@ void asset_movie_free(void *base)
     asset_free(base);
 }
 
+/* Large-bank growth, as the native 13a3e0 does it (free the workspace at
+ * gp-0x7b84, then a back allocation of the new size), with the free list seen
+ * between the two kept for the input log: the growth has no null check, so a
+ * bank that finds no single block that large is read to address 0. */
+volatile u32 asset_grow_diag[32];
+#ifndef ASSET_MEMORY_TEST
+#define asset_workspace_ptr (*(volatile u32 *)0x2ad06cu)
+static void asset_grow(u32 bytes)
+{
+    volatile u32 *d=asset_grow_diag;
+    u32 total=0,largest=0,count=0,status;
+    d[0]=0;d[1]=asset_workspace_ptr;d[3]=bytes;
+    asset_frame_back_free((void *)(unsigned long)asset_workspace_ptr);
+    status=asset_heap_walk(&total,&largest,(u32 (*)[2])(unsigned long)(d+6),13,&count);
+    d[4]=status<<16|(count>0xffffu?0xffffu:count);d[5]=total;
+    void *p=asset_frame_back_alloc(bytes);
+    asset_workspace_ptr=(u32)(unsigned long)p;d[2]=(u32)(unsigned long)p;
+    __asm__ volatile("":::"memory");d[0]=0x31575247u; /* GRW1 */
+}
+#else
+#define asset_grow(bytes) asset_native_trim(ASSET_WORKSPACE_FLOOR-(bytes))
+#endif
+
 void asset_workspace(s32 big)
 {
 #ifdef ASSET_FRAME_ORDER
@@ -372,7 +395,7 @@ void asset_workspace(s32 big)
                  * A negative delta grows beyond the ordinary floor. Keep the
                  * entire largest referenced WVB read, not the fixed D08000
                  * maximum. No bank, sample-cache or stream policy changes. */
-                asset_native_trim(ASSET_WORKSPACE_FLOOR-bytes);return;
+                asset_grow(bytes);return;
             }
         } else if(!big && plan && !(plan&ASSET_WORKSPACE_ABSOLUTE)) {
             asset_workspace_trimmed=1;asset_native_trim(plan);return;
