@@ -185,6 +185,20 @@ def style_atlas(out, style, texts, profile):
     return path
 
 
+def over_budget(convert_json, budget):
+    """Does a converted song (its convert.json) have a keysound bank above budget bytes (0 / None: no limit)?"""
+    if not budget:
+        return False
+    try:
+        made = json.loads(Path(convert_json).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    if made.get('bank_budget') == budget:           # already converted with this budget: as small as it gets
+        return False
+    banks = made.get('banks', {})
+    return any(isinstance(b, dict) and b.get('bytes', 0) > budget for b in banks.values())
+
+
 def convert_one(job):
     """Worker: one song, source -> work/<id> -> songs/<style>/<folder>. Returns a report row."""
     import arcade_convert as C
@@ -208,12 +222,15 @@ def convert_one(job):
                 else:                                       # nothing changed for it
                     old['native_revision'] = C.NATIVE_REVISION
                     made.write_text(json.dumps(old, indent=1) + '\n', encoding='utf-8')
+        if made.is_file() and over_budget(made, job.get('bank_budget')):
+            made.unlink()                                   # a bank above the budget: redo with it
         if not made.is_file():
             if work.exists():
                 shutil.rmtree(work)
             C.main([job['source'], str(work), '--split'] +
                    (['--native', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
-                    if job.get('empress_audio') else []))
+                    if job.get('empress_audio') else []) +
+                   (['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []))
         atlas = R.Atlas(Path(job['atlas']).read_bytes()) if job['atlas'] else None
         containers = X.base_containers(Path(job['megamix']))
         text_files = X.render(job['texts'], containers, atlas)
@@ -320,9 +337,15 @@ def main(argv=None):
                         '11.8 MB instead of about 60; plays the same as the CS version)')
     p.add_argument('--legacy-audio', dest='empress_audio', action='store_false',
                    help='the earlier layout: one bank per difficulty, the autoplay mix of the BGM in the stream')
+    p.add_argument('--bank-budget', type=int, default=None,
+                   help='largest keysound bank in bytes (default: arcade_convert.py\'s, %d); songs converted with a '
+                        'larger bank are converted again' % 15500000)
     p.add_argument('--version', type=int, default=17,
                    help='record version byte (default 17, SIRIUS; 16 = EMPRESS slowed arcade songs down in PCSX2)')
     a = p.parse_args(argv)
+    if a.bank_budget is None:
+        import arcade_convert
+        a.bank_budget = arcade_convert.BANK_BUDGET
     megamix, out = a.megamix.resolve(), (a.out or a.megamix / 'arcade-batch').resolve()
     try:
         import numpy  # noqa: F401
@@ -389,12 +412,13 @@ def main(argv=None):
     for s in songs:
         done = (previous.get(s['id'], {}).get('ok') and (out / 'songs' / s['style'] / s['folder'] / 'song.txt').is_file()
                 and previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
-                and (not a.empress_audio or previous[s['id']].get('native_revision', 1) >= C.NATIVE_REVISION))
+                and (not a.empress_audio or previous[s['id']].get('native_revision', 1) >= C.NATIVE_REVISION)
+                and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget))
         if done:
             continue
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
-                     'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']),
+                     'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': a.bank_budget,
                      'source': str(sources[s['id']]), 'work': str(out / 'work' / str(s['id'])),
                      'megamix': str(megamix), 'template': str(template), 'sprites': str(sprites) if sprites else None,
                      'atlas': str(atlases[s['style']]) if atlases[s['style']] else None,

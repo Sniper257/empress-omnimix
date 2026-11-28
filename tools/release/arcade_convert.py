@@ -48,6 +48,12 @@ NATIVE_LEAD = 163   # hundredths of a frame
 native_timing = False
 
 
+# Largest keysound bank, in bytes. The play workspace is one block: freed and taken again at the bank's
+# size when a chart starts (asset_memory.c asset_grow). With 2,407 added songs that block is 15,520 KB
+# (input log 0049, Arcana); 15,500,000 bytes (15,137 KB) leaves ~380 KB of it, and the chart's other
+# assets (~3.3 MB) fit beside it. The earlier 16,000,000 (15,626 KB) did not fit.
+BANK_BUDGET = 15500000
+
 def tick(ms):
     if native_timing and ms:
         t = (ms * 6000 + NATIVE_LEAD * 1001) // 100100
@@ -515,6 +521,7 @@ def native(a, charts, keys, sid):
     # the single-file case keeps the earlier report fields
     if simple:
         report['stream'] = next(iter(report.get('streams', {}).values()), None)
+    report['bank_budget'] = a.bank_budget
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
 
@@ -525,9 +532,9 @@ def main(argv=None):
     p.add_argument('--stream', metavar='CHART', help='render the backing stream from this chart (e.g. SPA), or "common": '
                    'the BGM every chart shares, as EMPRESS\'s own songs do (with --split: one bank of the sounds '
                    'played by notes in any chart plus each chart\'s own extra BGM, which stays bank-triggered)')
-    p.add_argument('--bank-budget', type=int, default=16000000,
-                   help='largest bank in bytes (default 16 MB: Elisha\'s 16 MB bank loads in PCSX2 with All My Turn\'s '
-                        'record); sounds up to 6 s go to 32 or 24 kHz to fit. 0 = no limit')
+    p.add_argument('--bank-budget', type=int, default=BANK_BUDGET,
+                   help='largest bank in bytes (default %d: what the play workspace holds; sounds up to 6 s go to '
+                        '32 or 24 kHz to fit. 0 = no limit' % BANK_BUDGET)
     p.add_argument('--piece-ticks', type=int, default=None,
                    help='length of the BGM pieces in ticks (default 30 = 0.5 s for the premixed BGM, 15 = 0.25 s with '
                         '--one-bank; the game cuts long sounds when it runs short of voices)')
@@ -670,6 +677,7 @@ def main(argv=None):
         (a.output / 'stream.bin').write_bytes(silent_stream(n))
         report['stream'] = {'seconds': round(n / 44100, 2), 'silent': True}
         print('stream: %.1f s of silence' % (n / 44100))
+    report['bank_budget'] = a.bank_budget
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
 

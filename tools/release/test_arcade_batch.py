@@ -74,3 +74,16 @@ class Batch(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_over_budget(tmp_path):
+    import json
+    import arcade_batch as B
+    c = tmp_path / 'convert.json'
+    c.write_text(json.dumps({'banks': {'SP': {'bytes': 15999000}, 'DP': {'bytes': 9000000}}}))
+    assert B.over_budget(c, 15500000)
+    assert not B.over_budget(c, 16000000)
+    assert not B.over_budget(c, 0) and not B.over_budget(c, None)
+    assert not B.over_budget(tmp_path / 'missing.json', 15500000)
+    c.write_text(json.dumps({'bank_budget': 15500000, 'banks': {'SP': {'bytes': 15999000}}}))
+    assert not B.over_budget(c, 15500000)          # converted with this budget already: not again
