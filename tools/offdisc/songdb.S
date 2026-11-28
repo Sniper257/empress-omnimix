@@ -353,6 +353,49 @@ draw_hook:
         j 0x135728
         lui $8, 0x35                    # $8: the game's t0 (n32 names $t0 = $12)
 
+        # FUN_00135670 (draw sprite at a rect: a0 container, a1 sprite, a2 rect, a3 params) = `j rdraw_hook ; nop`:
+        # the third draw entry, which the stage intro uses for the title, genre and artist. As in draw_hook an added
+        # song's title sprite is made resident first; then, as in info_hook, a container that is not loaded draws
+        # nothing (the game read its rect table through a null pointer there, every frame, and drew no title).
+        .globl rdraw_hook
+rdraw_hook:
+        addiu $at, $a0, -0x12a
+        sltiu $at, $at, 4
+        beq $at, $zero, 1f
+        nop
+        SAVE
+        sd $a1, 0xa8($sp)
+        addiu $sp, $sp, -0x10
+        sd $a2, 0($sp)
+        jal spr_draw
+        sd $a3, 8($sp)
+        ld $a2, 0($sp)
+        ld $a3, 8($sp)
+        addiu $sp, $sp, 0x10
+        ld $a0, 0xa0($sp)
+        ld $a1, 0xa8($sp)
+        RESTORE
+1:      lui $10, 0x2b
+        lw $10, -0x2fd0($10)            # loaded containers: lw v1,-0x7bc0(gp) = 0x2ad030
+        lui $9, 0x35
+        addiu $9, $9, -0x5580           # 0x34aa80, 0x228 bytes each, +0x210 data1 index
+        move $8, $zero
+3:      slt $at, $8, $10
+        beq $at, $zero, 4f
+        nop
+        lw $3, 0x210($9)
+        beq $3, $4, 5f
+        nop
+        addiu $8, $8, 1
+        addiu $9, $9, 0x228
+        b 3b
+        nop
+5:      addiu $sp, $sp, -32             # the two displaced instructions, then the game's own search and draw
+        j 0x135678
+        lui $11, 0x35                   # the game's t3
+4:      jr $ra
+        nop
+
         # FUN_00135770 (sprite rect: a0 container, a1 sprite, a2 out x, y, w, h) = `j info_hook ; nop`: an added
         # song's title sprite is made resident first, as before a draw (draw_hook). The stage intro (FUN_00222640)
         # measures the big title, genre and artist once, through FUN_0012fe80, before anything draws them: with
