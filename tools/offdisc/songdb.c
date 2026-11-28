@@ -448,29 +448,16 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
 
 #include "song_window.c"
 
-/* Large-bank growth (asset_memory.c asset_grow): the row table, allocated while the
- * workspace sat at the top of the heap, lands just below it and keeps the freed
- * workspace from joining the free space under it (an 8.3 MB block and the 7.2 MB
- * workspace, split by these 81 KB at 2,407 songs). The growth frees it with the
- * workspace and takes a new one after; the rows are copied from the old place,
- * which nothing writes before the bank is read. */
-void *window_rows_park(u32 *bytes)
+/* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
+ * workspace sits at the top of the heap, lands just below it and keeps the freed workspace from joining
+ * the free space under it (an 8.3 MB block and the 7.2 MB workspace, split by these 81 KB at 2,407
+ * songs). The growth frees it with the workspace. It is not taken again during play (a table taken
+ * there did not survive the play: every folder showed the same rows after it); music select builds
+ * its folders again after a play (fold_build, fold_copy) and window_storage takes a new one then. */
+void window_rows_release(void)
 {
-    void *old=window.rows;
-    *bytes=old?(u32)window.capacity*sizeof(song_row_t):0;
-    if(old)free_(old);
-    return old;
-}
-void window_rows_unpark(void *old,u32 bytes)
-{
-    u32 *to,*from,i,n=bytes/4;
-    if(!old)return;
-    to=(u32 *)malloc_(bytes);
-    if(!to){window.rows=0;window.capacity=0;window_reset();return;}
-    from=(u32 *)old;
-    if(to<from){for(i=0;i<n;i++){to[i]=from[i];LOOP_PAD();}}
-    else if(to>from){for(i=n;i>0;i--){to[i-1]=from[i-1];LOOP_PAD();}}
-    window.rows=(song_row_t *)to;
+    if(window.rows)free_(window.rows);
+    window.rows=0;window.capacity=0;window.n=0;window_reset();
 }
 
 /* one chart into the folder stats, as FUN_00210d80 counts it: DJ level (9 = NO PLAY -> 8), clear lamp (7 -> 6,
