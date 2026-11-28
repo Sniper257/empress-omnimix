@@ -340,9 +340,10 @@ void asset_movie_free(void *base)
 }
 
 /* Large-bank growth, as the native 13a3e0 does it (free the workspace at
- * gp-0x7b84, then a back allocation of the new size), with the free list seen
- * between the two kept for the input log: the growth has no null check, so a
- * bank that finds no single block that large is read to address 0. */
+ * gp-0x7b84, then a back allocation of the new size; it has no null check, so a
+ * bank that finds no single block that large is read to address 0). The music
+ * select row table is moved out of the way (songdb.c window_rows_park), and the
+ * free list seen between the two is kept for the input log. */
 volatile u32 asset_grow_diag[32];
 #ifndef ASSET_MEMORY_TEST
 #define asset_workspace_ptr (*(volatile u32 *)0x2ad06cu)
@@ -350,12 +351,16 @@ static void asset_grow(u32 bytes)
 {
     volatile u32 *d=asset_grow_diag;
     u32 total=0,largest=0,count=0,status;
+    extern void *window_rows_park(u32 *);extern void window_rows_unpark(void *,u32);
+    u32 rows_bytes;void *rows;
     d[0]=0;d[1]=asset_workspace_ptr;d[3]=bytes;
     asset_frame_back_free((void *)(unsigned long)asset_workspace_ptr);
+    rows=window_rows_park(&rows_bytes);
     status=asset_heap_walk(&total,&largest,(u32 (*)[2])(unsigned long)(d+6),13,&count);
     d[4]=status<<16|(count>0xffffu?0xffffu:count);d[5]=total;
     void *p=asset_frame_back_alloc(bytes);
     asset_workspace_ptr=(u32)(unsigned long)p;d[2]=(u32)(unsigned long)p;
+    window_rows_unpark(rows,rows_bytes);
     __asm__ volatile("":::"memory");d[0]=0x31575247u; /* GRW1 */
 }
 #else
