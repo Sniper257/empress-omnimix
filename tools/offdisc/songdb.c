@@ -709,6 +709,21 @@ static int sa_cached(u32 c,u32 k){
 #endif
 
 /* song slot k's sprite of container c resident in the loaded container e */
+/* Title sprite diagnostics for the input log ('SPD1', input_probe.c), reset when a chart starts
+ * (asset_memory.c): [1] title getter calls for added songs (big title, genre, artist), [2] the last such
+ * handle, [3] getter calls that fell back to the record, [4..8] spr_ensure: already resident, overlay
+ * active, no worker source, bad sprite, written; [9] title container not loaded (getter or draw),
+ * [10] [11] the last sprite rect miss (info_miss: container, sprite), [12] loaded containers when one
+ * was missing, [13..31] their data1 ids. */
+volatile u32 spr_diag[32];
+void spr_diag_reset(void){for(u32 i=0;i<32;i++){spr_diag[i]=0;LOOP_PAD();}}
+static void spr_diag_missing(void)
+{
+    u32 i,n=(u32)N_CONTS;
+    spr_diag[9]++;spr_diag[12]=n;
+    for(i=0;i<19;i++){spr_diag[13+i]=i<n?*(u32 *)(CONTS+i*0x228+0x210):0;LOOP_PAD();}
+}
+
 static void spr_ensure(s32 c, u8 *e, s32 k)
 {
 #ifdef SELECT_PROFILE
@@ -723,15 +738,15 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
         if (sc->key[j] == k) break;
         LOOP_PAD();
     }
-    if (j < sc->n && *(u16 *)(rect + 4)) { sc->used[j] = ++sc->tick;
+    if (j < sc->n && *(u16 *)(rect + 4)) { sc->used[j] = ++sc->tick;spr_diag[4]++;
 #ifdef SELECT_PROFILE
         sp_art(2,c,k,profile_start?sp_span()-profile_start:0);
 #endif
         return; }
-    if(ui_active)return; /* A modal overlay owns this scratch until its call returns. */
+    if(ui_active){spr_diag[5]++;return;} /* A modal overlay owns this scratch until its call returns. */
 #ifdef SPR_ASYNC
     /* A pending miss cannot evict an on-screen owner or issue FILEIO. */
-    if(sa.data && (u32)k<sdb.n_new && !retained){source=sa_source(c,k);if(!source)return;}
+    if(sa.data && (u32)k<sdb.n_new && !retained){source=sa_source(c,k);if(!source){spr_diag[6]++;return;}}
     /* Pages make several cold labels available together. Keep metadata
      * getters from spending the upload budget before visible draws arrive. */
     if(sa.wheel_state==1&&!c){
@@ -791,8 +806,10 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
 #ifdef SELECT_PROFILE
     sp_art(4,c,k,profile_start?sp_span()-profile_start:0);
 #endif
+    spr_diag[8]++;
     return;
 bad_sprite:
+    spr_diag[7]++;
     sc->key[j]=NOSLOT;
     *(u16 *)(rect+4)=0;*(u16 *)(rect+6)=0;
 #ifdef SELECT_PROFILE
@@ -824,6 +841,7 @@ static u32 spr_get(s32 c, s32 k)
     spr_cache_t *sc = &sdb.spr[c];
     u8 *e = spr_cont(sc);
     if (e) spr_ensure(c, e, k);
+    else if (c) spr_diag_missing();
 #ifdef SELECT_PROFILE
     if(e)sp_art(8,c,k,0);
 #endif
@@ -842,7 +860,8 @@ void spr_draw(s32 cont, s32 idx)
     sc = &sdb.spr[c];
     k = idx - sc->first - sc->n;
     if (!sc->n || k > sdb.n_new || (k==sdb.n_new && c!=1) ||
-        (k<sdb.n_new && sdb.spr_off[k * NSPR + c] == ~0u) || !(e = spr_cont(sc))) return;
+        (k<sdb.n_new && sdb.spr_off[k * NSPR + c] == ~0u)) return;
+    if (!(e = spr_cont(sc))) { if (c) spr_diag_missing(); return; }
 #ifdef SPR_ASYNC
     sa_publish();sa.drawing=1;
 #endif
@@ -858,8 +877,12 @@ static u32 title_spr(s32 id, s32 c, s32 field)
     s32 row=song_catalog_row(id),k=row-FIRST;
     if(row<0)return 0;
     if (row >= FIRST && sdb.spr_off && sdb.spr_off[k * NSPR + c] != ~0u &&
-        sdb.spr[c].n)
-        return spr_get(c, k);
+        sdb.spr[c].n) {
+        u32 h = spr_get(c, k);
+        if (c) { spr_diag[1]++; spr_diag[2] = h; }
+        return h;
+    }
+    if (c && row >= FIRST) spr_diag[3]++;
     return *(u32 *)(rec_of(song_ctx(), id) + field);
 }
 u32 spr_wheel(s32 id) { return title_spr(id, 0, 0xb8); }

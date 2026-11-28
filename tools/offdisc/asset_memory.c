@@ -388,6 +388,9 @@ void asset_workspace(s32 big)
 #endif
     s32 song=asset_song();
     s32 row=song_catalog_row(song);
+#ifndef ASSET_MEMORY_TEST
+    {extern void spr_diag_reset(void);spr_diag_reset();}
+#endif
     asset_workspace_trimmed=0;
     if (row>=0 && asset_memory.trim && (u32)row<asset_memory.count) {
         u32 plan=asset_memory.trim[row];
