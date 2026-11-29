@@ -281,3 +281,26 @@ class HoldSetTests(unittest.TestCase):
             self.assertEqual(M.unify_holds(root, progress=lambda *_: None), 2)
             for f in ('sirius/b', 'mine/c'):
                 self.assertTrue((root / 'songs' / f / 'holds/bss_start.spr').is_file())
+
+
+def test_share_holds(tmp_path):
+    import megamix
+    root = tmp_path
+    for d in ('a', 'b'):
+        h = root / 'songs' / 'arcade' / d / 'holds'
+        h.mkdir(parents=True)
+        for n in ('cn_white_start.spr', 'bss_white.spr'):
+            (h / n).write_bytes(b'SPR1' + n.encode())
+        (h.parent / 'song.txt').write_text('name %s\nS 6d 38 holds/cn_white_start.spr\nS 92 3c holds/bss_white.spr\n'
+                                           'F c0 4 SPN.bin\n' % d)
+    c = root / 'songs' / 'arcade' / 'c'
+    (c / 'holds').mkdir(parents=True)
+    (c / 'song.txt').write_text('S 6d 38 holds/nowhere.spr\n')
+    assert megamix.share_holds(root, progress=lambda *_: None) == 2
+    assert sorted(f.name for f in (root / 'holds').iterdir()) == ['bss_white.spr', 'cn_white_start.spr']
+    for d in ('a', 'b'):
+        assert not (root / 'songs' / 'arcade' / d / 'holds').exists()
+        t = (root / 'songs' / 'arcade' / d / 'song.txt').read_text()
+        assert 'S 6d 38 /holds/cn_white_start.spr' in t and 'S 92 3c /holds/bss_white.spr' in t and 'F c0 4 SPN.bin' in t
+    assert (c / 'holds').is_dir() and 'holds/nowhere.spr' in (c / 'song.txt').read_text()   # missing file: left alone
+    assert megamix.share_holds(root, progress=lambda *_: None) == 0

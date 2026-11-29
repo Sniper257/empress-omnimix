@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import os
 from pathlib import Path, PurePosixPath
 import shutil
@@ -822,6 +823,38 @@ def unify_holds(root, progress=print):
     return changed
 
 
+SHARED_HOLDS='holds'
+HOLD_LINE=re.compile(r'^S ([0-9a-f]+) ([0-9a-f]+) holds/([A-Za-z0-9_.-]+\.spr)$')
+
+
+def share_holds(root, progress=print):
+    """One hold sprite set for every song: the converter gives each song with holds its own copy (holds/*.spr,
+    S lines in song.txt), the same files every time (unify_holds makes them so). They go to holds/ at the root
+    once, each song's S lines name /holds/<file> (launcher song_path: "/" is the offdisc root) and the song's
+    own copy is removed. A set already at the root is the one kept. Returns the number of songs changed."""
+    root=Path(root).absolute();shared=path_in(root,SHARED_HOLDS);changed=0
+    for holds in sorted(path_in(root,'songs').glob('*/*/holds')):
+        txt=holds.parent/'song.txt'
+        if not txt.is_file():continue
+        lines=txt.read_text(encoding='utf-8').splitlines();out=[];names=set()
+        for line in lines:
+            m=HOLD_LINE.match(line)
+            if m:names.add(m.group(3));line='S %s %s /%s/%s'%(m.group(1),m.group(2),SHARED_HOLDS,m.group(3))
+            out.append(line)
+        shared.mkdir(exist_ok=True)
+        for name in sorted(names|{f.name for f in holds.glob('*.spr')}):
+            if not (shared/name).is_file() and (holds/name).is_file():
+                tmp=shared/(name+'.tmp');shutil.copyfile(holds/name,tmp);os.replace(tmp,shared/name)
+        missing=[n for n in names if not (shared/n).is_file()]
+        if missing:
+            progress('%s: hold sprites %s are missing; left as they are'%(holds.parent,', '.join(sorted(missing))));continue
+        if out!=lines:
+            tmp=txt.with_name('song.txt.tmp');tmp.write_text('\n'.join(out)+'\n',encoding='utf-8');os.replace(tmp,txt)
+        shutil.rmtree(holds);changed+=1
+    if changed:progress('Hold sprites: %d songs now share %s/ (%d files)'%(changed,SHARED_HOLDS,len(list(shared.glob('*.spr')))))
+    return changed
+
+
 def reindex(root, progress=print):
     """Record hand-added song folders (listed in songs/styles.txt and their
     index.txt) in the installed indexes, so verify and cache accept them."""
@@ -835,8 +868,8 @@ def reindex(root, progress=print):
     except FileExistsError:raise ValueError('Another installer is active, or left install.lock after a forced stop. Check it before removing that lock.') from None
     try:
         with os.fdopen(fd,'w') as f:f.write(str(os.getpid())+'\n')
+        unify_holds(root,progress);share_holds(root,progress)
         local=local_songs(root,state);activate_indexes(root,state)
-        unify_holds(root,progress)
         progress('Indexes updated; %d hand-added song folders kept%s' % (sum(map(len,local.values())),(' ('+', '.join(local)+')') if local else ''))
     finally:
         lock.unlink(missing_ok=True)

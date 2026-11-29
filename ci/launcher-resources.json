@@ -2,17 +2,17 @@
   "console": {
     "template": {
       "bytes": 3497744,
-      "sha256": "f0834da6d7cb34832ef64a8390667d7c388626633a21b7f56ddd4ffa8431f7f4"
+      "sha256": "76b8915a62788221d00c54e157e6847b7119cb0eb70e2933dffebc7935fc46a3"
     },
     "output": {
-      "bytes": 355236,
-      "sha256": "6ebd7ccce2a4354dfc64aa2068e4111ca3c38dcfc74c73505567a929255b5e22"
+      "bytes": 354852,
+      "sha256": "1c44bbb3306e9bfc4469afdfcf03e045a90cbd39c13e50af2c1cec412584117f"
     },
     "recipe": {
       "format": "megamix/iso-launcher-template-v1",
       "source": "id",
-      "template_sha256": "f0834da6d7cb34832ef64a8390667d7c388626633a21b7f56ddd4ffa8431f7f4",
-      "unpacked_sha256": "f4fff0ae65e1e3b5b3e8aee7caf83eb574bdb4e305d27cbcae28d702c0d5fdbf",
+      "template_sha256": "76b8915a62788221d00c54e157e6847b7119cb0eb70e2933dffebc7935fc46a3",
+      "unpacked_sha256": "22e107210b82b56fd9b908643978e1963300c3f38bb519db19564b4fbb0883bf",
       "spans": [
         {
           "at": 574592,
@@ -57,23 +57,23 @@
       "base": 10485760,
       "entry": 10492456,
       "bytes": 2151512,
-      "sha256": "6e367ee80dfea5df9e3f5f34ca97750b3de2373bc6ae8353fe7883c7ed6f821f"
+      "sha256": "d4328375e74dfec14288bf2c4dd98cdfcbd9f370ddf4678f691f1411c5ffa123"
     }
   },
   "host": {
     "template": {
       "bytes": 2498968,
-      "sha256": "0a6464d6b17608beb826509500403112885e2d8a9a8db95aff138240badfc028"
+      "sha256": "7dddbc35dd7a1ffe05eb85985de5bee6bca3ad5aa95f7ec04e5ab545f2d8da40"
     },
     "output": {
       "bytes": 2498968,
-      "sha256": "6726e3767feea0cd8a23276fc812c35e963f7bcc652bf9ec29aae2dfdeead071"
+      "sha256": "b63cfa38a6cd609c82e0bbf725ef53c44cc0a2d31e334280580f95abcfd26b00"
     },
     "recipe": {
       "format": "megamix/iso-launcher-template-v1",
       "source": "id",
-      "template_sha256": "0a6464d6b17608beb826509500403112885e2d8a9a8db95aff138240badfc028",
-      "unpacked_sha256": "6726e3767feea0cd8a23276fc812c35e963f7bcc652bf9ec29aae2dfdeead071",
+      "template_sha256": "7dddbc35dd7a1ffe05eb85985de5bee6bca3ad5aa95f7ec04e5ab545f2d8da40",
+      "unpacked_sha256": "b63cfa38a6cd609c82e0bbf725ef53c44cc0a2d31e334280580f95abcfd26b00",
       "spans": [
         {
           "at": 490240,

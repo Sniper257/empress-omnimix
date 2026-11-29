@@ -1626,7 +1626,7 @@ static int add_song(const song_t *sg, int fold)
         } else if (l[0] == 'S' && l[1] == ' ') {
             u32 cont = strtoul(l + 2, &q, 16), field = strtoul(q, &q, 16);
             while (*q == ' ') q++;
-            snprintf(path, sizeof path, "%s%s", base, q);
+            song_path(path, sizeof path, base, q);           /* "/holds/x.spr": one set shared by every song */
             if (cont >= SPR_CONT && cont < SPR_CONT + NSPR) {     /* title sprites: bank, loaded in-game */
                 if (spr_bank_add(cont - SPR_CONT, k, path)) errs++;
                 put(rec, field, 4, 0);
