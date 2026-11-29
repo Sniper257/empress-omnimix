@@ -136,10 +136,13 @@ static s32 slot_saved_n;
 /* Future persistence consumes these bytes, NEVER the table index or alias.
  * dp is an explicit SP/DP flag; native save-mode/assist rules are separate. */
 /* chart identities: in the block (chart_ids), or a file (chart_ids_lba, songdb.h). A save holds them all in the
- * heap (ids_acquire); otherwise each lookup reads its 16 bytes. Callers copy the bytes before the next lookup. */
+ * heap (ids_acquire); otherwise lookups read through a one-sector cache. Callers copy the bytes before the next lookup. */
 s32 vd_pread(u32 lba, u32 off, u32 n, void *buf);
 static u8 *ids_heap;
-static u8 ids_one[16];
+/* without the heap copy, one 2,048-byte sector of identities (128) is kept: a save after a play may find no
+ * room for the whole table, and reading each 16 bytes on its own made results take very long */
+static u8 ids_sector[2048] __attribute__((aligned(16)));
+static u32 ids_sector_at = ~0u;
 s32 ids_available(void) { return sdb.chart_ids || sdb.chart_ids_lba; }
 void ids_acquire(void)
 {
@@ -153,6 +156,15 @@ void ids_release(void)
     if (ids_heap) free_(ids_heap);
     ids_heap = 0;
 }
+static __attribute__((noinline)) const u8 *ids_read(u32 index)
+{
+    u32 at = index*16 & ~2047u, total = sdb.identity_count*16, n = total-at < 2048 ? total-at : 2048;
+    if (ids_sector_at != at) {
+        ids_sector_at = ~0u;
+        if (vd_pread(sdb.chart_ids_lba, at, n, ids_sector) == (s32)n) ids_sector_at = at;
+    }
+    return ids_sector_at == at ? ids_sector + (index*16 - at) : 0;
+}
 const u8 *chart_identity_row(s32 row, s32 dp, s32 diff)
 {
     u32 index = NOSLOT, ok = sdb.identity_version==1 && sdb.chart_index && (sdb.chart_ids || sdb.chart_ids_lba) &&
@@ -162,7 +174,7 @@ const u8 *chart_identity_row(s32 row, s32 dp, s32 diff)
     if (index != NOSLOT && index < sdb.identity_count) {
         if (sdb.chart_ids) id = sdb.chart_ids+index*16;
         else if (ids_heap) id = ids_heap+index*16;
-        else if (vd_pread(sdb.chart_ids_lba, index*16, 16, ids_one) == 16) id = ids_one;
+        else id = ids_read(index);
     }
     return id;
 }

@@ -1600,7 +1600,7 @@
   "tools/offdisc/song_resources.h": "b0ba8c3678912a4997b82ea14f7af69747281ae481c8a68bfc3befca48fb69d8",
   "tools/offdisc/song_window.c": "23d074beae10cd82662f58404c40acda7d3a52252d4cdd3646481e4c7bf6bac9",
   "tools/offdisc/songdb.S": "c8619f65c0b4fe814314abff75aa1e2680c5e8f85b8bb6b986ccbeeac28ab181",
-  "tools/offdisc/songdb.c": "2f17ae30bbcda0814731dfde7e74460bef6037b4899f32c0a5784ee8e76f8e54",
+  "tools/offdisc/songdb.c": "8fef06966baf71e9339bf0b02abae91df0b100144487c6e329582658f0fe1de6",
   "tools/offdisc/songdb.h": "eb6056724bc5f27f0ed8a67a62bce07dae5a8dfaf87456c7420dac4a65d95432",
   "tools/offdisc/ui_overlay.c": "b27c049342df6c9d56befa428590d434549023115c7b4587df128e5e42b5db40",
   "tools/offdisc/usb_enum_diag/ep0_config.c.inc": "3f7da20f45271b26b7ab37f2550af919a4786bd8f18955a3cc7341416a73f8be",
