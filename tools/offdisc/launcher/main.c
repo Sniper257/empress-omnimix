@@ -1603,6 +1603,12 @@ static int add_song(const song_t *sg, int fold)
             u32 idx;
             song_path(path, sizeof path, base, l + 5);
             if (!(idx = d1_add(path, sg->dir))) { logf_("%s: cannot add card %s\n", sg->dir, l + 5); errs++; continue; }
+            /* the template's own card container is named again in its other container slots (every EMPRESS
+             * record has +0x9a == +0x94, the first overlay pair: the stage intro draws the title from it), so
+             * those follow the song's card too; otherwise the intro draws from the template song's container,
+             * which is not loaded (no title, genre or artist at the start) */
+            { u32 was = rec[0x94] | rec[0x95] << 8;
+              if (was && was != 0xfffe && was < DATA1_N) d1_place(rec, was, idx); }
             put(rec, 0x94, 4, idx);
             d1_place(rec, 0xfffe, idx);
         } else if (l[0] == 'D' && l[1] == ' ') {
