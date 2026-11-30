@@ -370,6 +370,52 @@ def backing_track(charts, keys):
     return max(sorted(common), key=lambda v: len(KB.stereo(keys[v - 1]['wav'])[1][0]))
 
 
+def voice_peaks(charts, keys_for, track_for=lambda slot: None):
+    """{slot: the most sounds playing at once in the chart's autoplay}: every note's sound and every BGM sound
+    from its start for its length (silence trimmed, as the bank stores it), the stream's track (track_for)
+    left out. The game has 22 voices and cuts nothing on its own (every slot's exclusive group is 0xff), so
+    a chart above that loses sounds where it is busiest (STARLiGHT, 23082)."""
+    import keysound_bank as KB
+    lengths = {}
+    out = {}
+    for slot, ev in charts.items():
+        keys, track = keys_for(slot), track_for(slot)
+        cur, spans = {}, []
+        for t, k, p, v in sorted(ev):
+            if k in (2, 3):
+                cur[(k - 2, p)] = v
+                continue
+            s = cur.get((k, p), 0) if k in (0, 1) else v if k == 7 else 0
+            if not s or not 0 < s <= len(keys) or (k == 7 and s == track):
+                continue
+            key = (id(keys), s)
+            if key not in lengths:
+                rate, pcm = KB.stereo(keys[s - 1]['wav'])
+                lengths[key] = pcm.shape[1] * 1000 // rate if pcm.shape[1] else 0
+            if lengths[key]:
+                spans += [(t, 1), (t + lengths[key], -1)]
+        n = peak = 0
+        for _, d in sorted(spans):                  # an end before a start at the same time
+            n += d
+            peak = max(peak, n)
+        out[slot] = peak
+    return out
+
+
+def native_voices(source, variants=''):
+    """{chart name: voice_peaks} for the --native layout of a song's source, without converting it."""
+    charts, keys, sid = load_song(source)
+    names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
+    codes = chart_codes(variants, names.values())
+    files = {'0': keys}
+    for c in sorted(set(codes.values()) - {'0'}):
+        files[c] = load_keys(source, c)
+    by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
+    tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
+    peaks = voice_peaks(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    return {names[slot]: v for slot, v in peaks.items()}
+
+
 def stream_start(source):
     """ms at which the --native stream's track (backing_track) starts in the charts; None without one."""
     charts, keys, sid = load_song(source)
@@ -409,6 +455,8 @@ def native(a, charts, keys, sid):
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'layout': 'native', 'native_revision': NATIVE_REVISION,
               'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}}
+    peaks = voice_peaks(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    report['voices'] = {names[slot]: v for slot, v in peaks.items()}
     groups = {}
     for slot, n in names.items():
         groups.setdefault(GROUP_FIELD.get(n[-1], 0xe8), []).append(slot)

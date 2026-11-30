@@ -185,6 +185,23 @@ def style_atlas(out, style, texts, profile):
     return path
 
 
+VOICES = 22          # the game's keysound voices (0x140260); a native chart needing more loses sounds where it is busiest
+
+
+def legacy_for_voices(job, made):
+    """A native conversion (its convert.json) whose busiest chart needs more voices than the game has: the song is
+    converted again with the legacy layout (each chart's BGM premixed into the bank, a voice or two for it).
+    The peaks are counted from the source if the conversion predates them. Returns (redo, peaks)."""
+    import arcade_convert as C
+    old = json.loads(made.read_text(encoding='utf-8'))
+    peaks = old.get('voices')
+    if peaks is None:
+        peaks = C.native_voices(job['source'], job.get('variants', ''))
+        old['voices'] = peaks
+        made.write_text(json.dumps(old, indent=1) + '\n', encoding='utf-8')
+    return max(peaks.values(), default=0) > job.get('voice_limit', VOICES), peaks
+
+
 def over_budget(convert_json, budget):
     """Does a converted song (its convert.json) have a keysound bank above budget bytes (0 / None: no limit)?"""
     if not budget:
@@ -210,9 +227,13 @@ def convert_one(job):
         work = Path(job['work'])
         layout = 'native' if job.get('empress_audio') else 'split'
         made = work / 'convert.json'
+        unchanged = ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
+                     and bool((job.get('previous') or {}).get('ok')))
         if made.is_file():
             old = json.loads(made.read_text(encoding='utf-8'))
-            if old.get('layout', 'split') != layout:
+            if layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
+                layout = 'split'                            # too many voices for the native layout: stays legacy
+            elif old.get('layout', 'split') != layout:
                 made.unlink()                               # converted with the other audio layout: redo
             elif layout == 'native' and old.get('native_revision', 1) < C.NATIVE_REVISION:
                 rev = old.get('native_revision', 1)
@@ -224,13 +245,34 @@ def convert_one(job):
                     made.write_text(json.dumps(old, indent=1) + '\n', encoding='utf-8')
         if made.is_file() and over_budget(made, job.get('bank_budget')):
             made.unlink()                                   # a bank above the budget: redo with it
+        budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
         if not made.is_file():
+            unchanged = False
             if work.exists():
                 shutil.rmtree(work)
             C.main([job['source'], str(work), '--split'] +
                    (['--native', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
-                    if job.get('empress_audio') else []) +
-                   (['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []))
+                    if layout == 'native' else []) + budget)
+        peaks = None
+        if layout == 'native':
+            redo, peaks = legacy_for_voices(job, made)
+            if redo:
+                unchanged = False
+                shutil.rmtree(work)
+                C.main([job['source'], str(work), '--split'] + budget)
+                legacy = json.loads(made.read_text(encoding='utf-8'))
+                legacy.update(legacy_for_voices=True, voices=peaks)
+                made.write_text(json.dumps(legacy, indent=1) + '\n', encoding='utf-8')
+                layout = 'split'
+        else:
+            peaks = json.loads(made.read_text(encoding='utf-8')).get('voices')
+        if unchanged:
+            row.update(ok=True, unchanged=True, layout=layout, voices=peaks,
+                       **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}
+                          if job.get('empress_audio') else {}))
+            prev = job.get('previous') or {}
+            row.update(charts=prev.get('charts', []), bpm=prev.get('bpm'))
+            return row
         atlas = R.Atlas(Path(job['atlas']).read_bytes()) if job['atlas'] else None
         containers = X.base_containers(Path(job['megamix']))
         text_files = X.render(job['texts'], containers, atlas)
@@ -239,8 +281,9 @@ def convert_one(job):
             shutil.rmtree(dest)
         info = F.build(work, Path(job['template']).read_bytes(), dest, job['ascii'], job['levels'], job.get('version', 17),
                        Path(job['sprites']) if job['sprites'] else None, text_files, job['id'])
-        row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout,
-                   **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {}))
+        row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, voices=peaks,
+                   **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else
+                      {'legacy_for_voices': True} if job.get('empress_audio') else {}))
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
         row.update(ok=False, error='%s: %s' % (type(e).__name__, e), trace=traceback.format_exc()[-1500:])
     return row
@@ -337,6 +380,9 @@ def main(argv=None):
                         '11.8 MB instead of about 60; plays the same as the CS version)')
     p.add_argument('--legacy-audio', dest='empress_audio', action='store_false',
                    help='the earlier layout: one bank per difficulty, the autoplay mix of the BGM in the stream')
+    p.add_argument('--voice-limit', type=int, default=VOICES,
+                   help='convert a song with --legacy-audio\'s layout when a native chart needs more keysound voices at '
+                        'once than this (default %d, the game\'s)' % VOICES)
     p.add_argument('--bank-budget', type=int, default=None,
                    help='largest keysound bank in bytes (default: arcade_convert.py\'s, %d); songs converted with a '
                         'larger bank are converted again' % 15500000)
@@ -411,14 +457,18 @@ def main(argv=None):
     jobs = []
     for s in songs:
         done = (previous.get(s['id'], {}).get('ok') and (out / 'songs' / s['style'] / s['folder'] / 'song.txt').is_file()
-                and previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
-                and (not a.empress_audio or previous[s['id']].get('native_revision', 1) >= C.NATIVE_REVISION)
+                and (previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
+                     or (a.empress_audio and previous[s['id']].get('legacy_for_voices')))
+                and (not a.empress_audio or previous[s['id']].get('legacy_for_voices')
+                     or (previous[s['id']].get('native_revision', 1) >= C.NATIVE_REVISION
+                         and previous[s['id']].get('voices') is not None))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget))
         if done:
             continue
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
                      'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': a.bank_budget,
+                     'voice_limit': a.voice_limit, 'previous': previous.get(s['id']),
                      'source': str(sources[s['id']]), 'work': str(out / 'work' / str(s['id'])),
                      'megamix': str(megamix), 'template': str(template), 'sprites': str(sprites) if sprites else None,
                      'atlas': str(atlases[s['style']]) if atlases[s['style']] else None,
@@ -440,12 +490,18 @@ def main(argv=None):
     for r in ok:
         by[r['style']] = by.get(r['style'], 0) + 1
     print('converted %d songs: %s' % (len(ok), ', '.join('%s %d' % kv for kv in sorted(by.items()))))
+    legacy = [r for r in ok if r.get('legacy_for_voices') and a.empress_audio]
+    if legacy:
+        worst = lambda r: max((r.get('voices') or {}).values(), default=0)
+        print('%d songs need more than %d keysound voices in the native layout and use the legacy one: %s'
+              % (len(legacy), a.voice_limit, ', '.join('%s %s (%d)' % (r['id'], r['title'], worst(r))
+                                                       for r in sorted(legacy, key=worst, reverse=True)[:30])))
     if failed:
         print('%d failed (details in %s): %s' % (len(failed), report_path, ', '.join(str(r['id']) for r in failed[:20])))
     if unknown:
         print('%d song sources are not in the music data: %s' % (len(unknown), ', '.join(map(str, unknown[:20]))))
     if a.install:
-        install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs})
+        install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')})
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)
     else:
         print('results in %s; run again with --install to add them to MEGAMIX' % (out / 'songs'))

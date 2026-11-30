@@ -269,3 +269,22 @@ class KeysoundFileTests(unittest.TestCase):
                          {'SPN': '5', 'SPH': '1', 'SPA': '2', 'DPN': '5', 'DPH': '3', 'DPA': '4'})
         self.assertEqual(set(C.chart_codes('', names).values()), {'0'})
         self.assertEqual((C.GROUP_FIELD['H'], C.GROUP_FIELD['X'], C.GROUP_FIELD['A'], C.GROUP_FIELD['N']), (0xe8, 0xe8, 0xf0, 0xf8))
+
+
+def test_voice_peaks():
+    import io
+    import wave
+    import arcade_convert as C
+
+    def wav(ms):
+        b = io.BytesIO()
+        with wave.open(b, 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(b'\x00\x40' * 2 * (44100 * ms // 1000))
+        return b.getvalue()
+    keys = [{'wav': wav(1000)}, {'wav': wav(500)}, {'wav': wav(5000)}]
+    # lane 0 plays sound 1 three times 200 ms apart (3 overlap); BGM sound 2 at 250 ms (+1); sound 3 is the track
+    ev = [(0, 2, 0, 1), (10, 0, 0, 0), (210, 0, 0, 0), (410, 0, 0, 0), (250, 7, 0, 2), (0, 7, 0, 3)]
+    assert C.voice_peaks({0: ev}, lambda s: keys, lambda s: 3) == {0: 4}
+    assert C.voice_peaks({0: ev}, lambda s: keys) == {0: 5}                 # the track counted too
+    assert C.voice_peaks({0: [(0, 0, 0, 0)]}, lambda s: keys) == {0: 0}     # a note with no sound
