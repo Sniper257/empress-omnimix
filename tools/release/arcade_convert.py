@@ -244,7 +244,7 @@ def render(events, keys, rate=44100, bgm_only=False, peak=None, raw=False):
     cache = {}
     length = 0
     for t, s in plays:
-        if s not in cache and 0 < s <= len(keys):
+        if s not in cache and 0 < s <= len(keys) and keys[s - 1].get('wav'):
             r, ch = A.decode_wav(keys[s - 1]['wav'])
             if r != rate:
                 raise ValueError('Keysound %d is %d Hz, expected %d' % (s, r, rate))
@@ -370,40 +370,62 @@ def backing_track(charts, keys):
     return max(sorted(common), key=lambda v: len(KB.stereo(keys[v - 1]['wav'])[1][0]))
 
 
+def _bank_plays(ev, keys, track, lengths):
+    """[(ms, sound, length ms, frames)] the bank plays in a chart's autoplay: note sounds and BGM, the stream's
+    track left out; lengths caches (keys id, sound) -> (ms, frames) of the trimmed sample."""
+    import keysound_bank as KB
+    cur, out = {}, []
+    for t, k, p, v in sorted(ev):
+        if k in (2, 3):
+            cur[(k - 2, p)] = v
+            continue
+        s = cur.get((k, p), 0) if k in (0, 1) else v if k == 7 else 0
+        if not s or not 0 < s <= len(keys) or (k == 7 and s == track) or not keys[s - 1].get('wav'):
+            continue
+        key = (id(keys), s)
+        if key not in lengths:
+            rate, pcm = KB.stereo(keys[s - 1]['wav'])
+            lengths[key] = (pcm.shape[1] * 1000 // rate if pcm.shape[1] else 0, pcm.shape[1])
+        if lengths[key][0]:
+            out.append((t, s, k == 7) + lengths[key])
+    return out
+
+
+def chart_load(charts, keys_for, track_for=lambda slot: None, window=1000):
+    """{slot: {voices, starts, bgm_starts, kbps}}: the most bank sounds at once, and in the busiest `window` ms the
+    sounds started (all, and BGM only) and the KB of sample data they start (stereo SPU-ADPCM, 16 bytes per 28
+    frames per channel). The game has 22 voices; STARLiGHT glitches and ARCANA does not at the same 15, so the
+    voices alone do not say which songs fail."""
+    lengths, out = {}, {}
+    for slot, ev in charts.items():
+        plays = _bank_plays(ev, keys_for(slot), track_for(slot), lengths)
+        spans = sorted([(t, 1) for t, s, b, ms, f in plays] + [(t + ms, -1) for t, s, b, ms, f in plays])
+        n = voices = 0
+        for _, d in spans:                          # an end before a start at the same time
+            n += d
+            voices = max(voices, n)
+        starts = sorted((t, b, f * 2 * 16 / 28 / 1024) for t, s, b, ms, f in plays)
+        best = [0, 0, 0.0]
+        lo, cnt, bgm, kb = 0, 0, 0, 0.0
+        for t, b, size in starts:
+            cnt += 1; bgm += b; kb += size
+            while starts[lo][0] <= t - window:
+                cnt -= 1; bgm -= starts[lo][1]; kb -= starts[lo][2]; lo += 1
+            best = [max(best[0], cnt), max(best[1], bgm), max(best[2], kb)]
+        out[slot] = {'voices': voices, 'starts': best[0], 'bgm_starts': best[1], 'kbps': round(best[2])}
+    return out
+
+
 def voice_peaks(charts, keys_for, track_for=lambda slot: None):
     """{slot: the most sounds playing at once in the chart's autoplay}: every note's sound and every BGM sound
     from its start for its length (silence trimmed, as the bank stores it), the stream's track (track_for)
     left out. The game has 22 voices and cuts nothing on its own (every slot's exclusive group is 0xff), so
     a chart above that loses sounds where it is busiest (STARLiGHT, 23082)."""
-    import keysound_bank as KB
-    lengths = {}
-    out = {}
-    for slot, ev in charts.items():
-        keys, track = keys_for(slot), track_for(slot)
-        cur, spans = {}, []
-        for t, k, p, v in sorted(ev):
-            if k in (2, 3):
-                cur[(k - 2, p)] = v
-                continue
-            s = cur.get((k, p), 0) if k in (0, 1) else v if k == 7 else 0
-            if not s or not 0 < s <= len(keys) or (k == 7 and s == track):
-                continue
-            key = (id(keys), s)
-            if key not in lengths:
-                rate, pcm = KB.stereo(keys[s - 1]['wav'])
-                lengths[key] = pcm.shape[1] * 1000 // rate if pcm.shape[1] else 0
-            if lengths[key]:
-                spans += [(t, 1), (t + lengths[key], -1)]
-        n = peak = 0
-        for _, d in sorted(spans):                  # an end before a start at the same time
-            n += d
-            peak = max(peak, n)
-        out[slot] = peak
-    return out
+    return {slot: v['voices'] for slot, v in chart_load(charts, keys_for, track_for).items()}
 
 
-def native_voices(source, variants=''):
-    """{chart name: voice_peaks} for the --native layout of a song's source, without converting it."""
+def native_load(source, variants=''):
+    """{chart name: chart_load} for the --native layout of a song's source, without converting it."""
     charts, keys, sid = load_song(source)
     names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
     codes = chart_codes(variants, names.values())
@@ -412,8 +434,13 @@ def native_voices(source, variants=''):
         files[c] = load_keys(source, c)
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
-    peaks = voice_peaks(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
-    return {names[slot]: v for slot, v in peaks.items()}
+    load = chart_load(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    return {names[slot]: v for slot, v in load.items()}
+
+
+def native_voices(source, variants=''):
+    """{chart name: voice_peaks} for the --native layout of a song's source, without converting it."""
+    return {n: v['voices'] for n, v in native_load(source, variants).items()}
 
 
 def stream_start(source):

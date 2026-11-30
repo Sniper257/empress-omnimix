@@ -185,7 +185,9 @@ def style_atlas(out, style, texts, profile):
     return path
 
 
-VOICES = 22          # the game's keysound voices (0x140260); a native chart needing more loses sounds where it is busiest
+VOICES = 22          # the game's keysound voices (0x140260)
+# --voice-limit is off by default: the voice count does not tell STARLiGHT (glitches, 15) from ARCANA (plays right,
+# 15). voice_report.py shows the other measures; a song that glitches goes legacy with --legacy-audio --ids <id>.
 
 
 def legacy_for_voices(job, made):
@@ -199,7 +201,8 @@ def legacy_for_voices(job, made):
         peaks = C.native_voices(job['source'], job.get('variants', ''))
         old['voices'] = peaks
         made.write_text(json.dumps(old, indent=1) + '\n', encoding='utf-8')
-    return max(peaks.values(), default=0) > job.get('voice_limit', VOICES), peaks
+    limit = job.get('voice_limit') or 0
+    return bool(limit) and max(peaks.values(), default=0) > limit, peaks
 
 
 def over_budget(convert_json, budget):
@@ -259,17 +262,31 @@ def convert_one(job):
             if redo:
                 unchanged = False
                 shutil.rmtree(work)
-                C.main([job['source'], str(work), '--split'] + budget)
-                legacy = json.loads(made.read_text(encoding='utf-8'))
-                legacy.update(legacy_for_voices=True, voices=peaks)
-                made.write_text(json.dumps(legacy, indent=1) + '\n', encoding='utf-8')
-                layout = 'split'
+                try:
+                    C.main([job['source'], str(work), '--split'] + budget)
+                except Exception as e:  # noqa: BLE001 - the legacy layout cannot take it: native again, as it was
+                    print('%s: legacy layout failed (%s: %s); keeping the native one' % (job['id'], type(e).__name__, e))
+                    shutil.rmtree(work, ignore_errors=True)
+                    C.main([job['source'], str(work), '--split', '--native', '--volume', str(job.get('volume', 127)),
+                            '--variants', job.get('variants', '0' * 10)] + budget)
+                    native = json.loads(made.read_text(encoding='utf-8'))
+                    native['voices'] = peaks
+                    made.write_text(json.dumps(native, indent=1) + '\n', encoding='utf-8')
+                else:
+                    legacy = json.loads(made.read_text(encoding='utf-8'))
+                    legacy.update(legacy_for_voices=True, voices=peaks)
+                    made.write_text(json.dumps(legacy, indent=1) + '\n', encoding='utf-8')
+                    layout = 'split'
         else:
-            peaks = json.loads(made.read_text(encoding='utf-8')).get('voices')
+            # converted with --legacy-audio: kept on it when later runs are native (legacy_for_voices)
+            kept = json.loads(made.read_text(encoding='utf-8'))
+            peaks = kept.get('voices')
+            if not kept.get('legacy_for_voices'):
+                kept['legacy_for_voices'] = True
+                made.write_text(json.dumps(kept, indent=1) + '\n', encoding='utf-8')
         if unchanged:
             row.update(ok=True, unchanged=True, layout=layout, voices=peaks,
-                       **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}
-                          if job.get('empress_audio') else {}))
+                       **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
             prev = job.get('previous') or {}
             row.update(charts=prev.get('charts', []), bpm=prev.get('bpm'))
             return row
@@ -282,8 +299,7 @@ def convert_one(job):
         info = F.build(work, Path(job['template']).read_bytes(), dest, job['ascii'], job['levels'], job.get('version', 17),
                        Path(job['sprites']) if job['sprites'] else None, text_files, job['id'])
         row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, voices=peaks,
-                   **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else
-                      {'legacy_for_voices': True} if job.get('empress_audio') else {}))
+                   **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
         row.update(ok=False, error='%s: %s' % (type(e).__name__, e), trace=traceback.format_exc()[-1500:])
     return row
@@ -380,9 +396,10 @@ def main(argv=None):
                         '11.8 MB instead of about 60; plays the same as the CS version)')
     p.add_argument('--legacy-audio', dest='empress_audio', action='store_false',
                    help='the earlier layout: one bank per difficulty, the autoplay mix of the BGM in the stream')
-    p.add_argument('--voice-limit', type=int, default=VOICES,
+    p.add_argument('--voice-limit', type=int, default=0,
                    help='convert a song with --legacy-audio\'s layout when a native chart needs more keysound voices at '
-                        'once than this (default %d, the game\'s)' % VOICES)
+                        'once than this (the game has %d; default 0: off, the count does not tell the songs that '
+                        'glitch, see voice_report.py)' % VOICES)
     p.add_argument('--bank-budget', type=int, default=None,
                    help='largest keysound bank in bytes (default: arcade_convert.py\'s, %d); songs converted with a '
                         'larger bank are converted again' % 15500000)
@@ -493,8 +510,8 @@ def main(argv=None):
     legacy = [r for r in ok if r.get('legacy_for_voices') and a.empress_audio]
     if legacy:
         worst = lambda r: max((r.get('voices') or {}).values(), default=0)
-        print('%d songs need more than %d keysound voices in the native layout and use the legacy one: %s'
-              % (len(legacy), a.voice_limit, ', '.join('%s %s (%d)' % (r['id'], r['title'], worst(r))
+        print('%d songs use the legacy layout (--legacy-audio, or over --voice-limit): %s'
+              % (len(legacy), ', '.join('%s %s (%d)' % (r['id'], r['title'], worst(r))
                                                        for r in sorted(legacy, key=worst, reverse=True)[:30])))
     if failed:
         print('%d failed (details in %s): %s' % (len(failed), report_path, ', '.join(str(r['id']) for r in failed[:20])))

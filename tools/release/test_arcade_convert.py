@@ -288,3 +288,23 @@ def test_voice_peaks():
     assert C.voice_peaks({0: ev}, lambda s: keys, lambda s: 3) == {0: 4}
     assert C.voice_peaks({0: ev}, lambda s: keys) == {0: 5}                 # the track counted too
     assert C.voice_peaks({0: [(0, 0, 0, 0)]}, lambda s: keys) == {0: 0}     # a note with no sound
+
+
+def test_chart_load_starts():
+    import io
+    import wave
+    import arcade_convert as C
+
+    def wav(ms):
+        b = io.BytesIO()
+        with wave.open(b, 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(b'\x00\x40' * 2 * (44100 * ms // 1000))
+        return b.getvalue()
+    keys = [{'wav': wav(100)}, {'wav': wav(100)}, {}]                        # sound 3 has no sample: skipped
+    ev = [(0, 2, 0, 1)] + [(10 + 100 * i, 0, 0, 0) for i in range(5)] + [(50 + 300 * i, 7, 0, 2) for i in range(5)] \
+        + [(0, 7, 0, 3)]
+    load = C.chart_load({0: ev}, lambda s: keys)[0]
+    assert load['starts'] == 5 + 4 and load['bgm_starts'] == 4                # notes 10..410, BGM 50..950 in 1 s
+    assert load['voices'] == 2
+    assert load['kbps'] == round(9 * 4410 * 2 * 16 / 28 / 1024)
