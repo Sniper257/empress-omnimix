@@ -98,3 +98,13 @@ def test_legacy_for_load(tmp_path):
     assert B.legacy_for_load(job, made) == (True, {'SPA': 30.8, 'SPN': 2.0})
     assert B.legacy_for_load(dict(job, busy_seconds=40), made)[0] is False
     assert B.legacy_for_load(dict(job, busy_seconds=0), made)[0] is False            # 0: never
+
+
+def test_json_survives_a_stop(tmp_path):
+    import arcade_batch as B
+    p = tmp_path / 'convert.json'
+    B.write_json(p, {'a': 1})
+    assert B.read_json(p) == {'a': 1} and not (tmp_path / 'convert.json.tmp').exists()
+    p.write_text('{"a": ')                         # what a stop mid-write used to leave
+    assert B.read_json(p) is None
+    assert B.read_json(tmp_path / 'missing.json') is None

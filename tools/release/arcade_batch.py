@@ -185,6 +185,22 @@ def style_atlas(out, style, texts, profile):
     return path
 
 
+def write_json(path, obj, **kw):
+    """Write JSON so a stopped run leaves the old file or the new one, never a cut-off one."""
+    path = Path(path)
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(json.dumps(obj, indent=1, **kw) + '\n', encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def read_json(path):
+    """A JSON file, or None if it is missing or cut off (a run stopped while writing it, before write_json)."""
+    try:
+        return json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+
+
 def legacy_for_load(job, made):
     """A native conversion (its convert.json) with a chart that keeps more sounds playing at once than the game's
     voices hold for longer than job['busy_seconds'] (arcade_convert.busy_seconds at job['busy_voices']): the song is
@@ -197,7 +213,7 @@ def legacy_for_load(job, made):
     if busy.get('level') != level:
         busy = {'level': level, 'seconds': C.native_busy(job['source'], job.get('variants', ''), level)}
         old['busy'] = busy
-        made.write_text(json.dumps(old, indent=1) + '\n', encoding='utf-8')
+        write_json(made, old)
     limit = job.get('busy_seconds') or 0
     return bool(limit) and max(busy['seconds'].values(), default=0) > limit, busy['seconds']
 
@@ -229,8 +245,10 @@ def convert_one(job):
         made = work / 'convert.json'
         unchanged = ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
                      and bool((job.get('previous') or {}).get('ok')))
+        if made.is_file() and read_json(made) is None:
+            made.unlink()                                   # cut off by a stopped run: convert again
         if made.is_file():
-            old = json.loads(made.read_text(encoding='utf-8'))
+            old = read_json(made)
             if layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
                 layout = 'split'                            # too many voices for the native layout: stays legacy
             elif old.get('layout', 'split') != layout:
@@ -242,7 +260,7 @@ def convert_one(job):
                     made.unlink()
                 else:                                       # nothing changed for it
                     old['native_revision'] = C.NATIVE_REVISION
-                    made.write_text(json.dumps(old, indent=1) + '\n', encoding='utf-8')
+                    write_json(made, old)
         if made.is_file() and over_budget(made, job.get('bank_budget')):
             made.unlink()                                   # a bank above the budget: redo with it
         budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
@@ -268,12 +286,12 @@ def convert_one(job):
                             '--variants', job.get('variants', '0' * 10)] + budget)
                     native = json.loads(made.read_text(encoding='utf-8'))
                     native['busy'] = {'level': job.get('busy_voices', C.BUSY_VOICES), 'seconds': peaks}
-                    made.write_text(json.dumps(native, indent=1) + '\n', encoding='utf-8')
+                    write_json(made, native)
                 else:
                     legacy = json.loads(made.read_text(encoding='utf-8'))
                     legacy.update(legacy_for_voices=True, busy={'level': job.get('busy_voices', C.BUSY_VOICES),
                                                                 'seconds': peaks})
-                    made.write_text(json.dumps(legacy, indent=1) + '\n', encoding='utf-8')
+                    write_json(made, legacy)
                     layout = 'split'
         else:
             # converted with --legacy-audio: kept on it when later runs are native (legacy_for_voices)
@@ -281,7 +299,7 @@ def convert_one(job):
             peaks = (kept.get('busy') or {}).get('seconds')
             if not kept.get('legacy_for_voices'):
                 kept['legacy_for_voices'] = True
-                made.write_text(json.dumps(kept, indent=1) + '\n', encoding='utf-8')
+                write_json(made, kept)
         if unchanged:
             row.update(ok=True, unchanged=True, layout=layout, busy=peaks, busy_level=job.get('busy_voices'),
                        **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
@@ -292,10 +310,17 @@ def convert_one(job):
         containers = X.base_containers(Path(job['megamix']))
         text_files = X.render(job['texts'], containers, atlas)
         dest = Path(job['dest'])
+        # built beside it under the same name (the catalog lines use the folder's name), then moved in: a stopped
+        # run leaves the old folder or the new one, never half of one
+        scratch = dest.parent / ('.building-' + dest.name)
+        if scratch.exists():
+            shutil.rmtree(scratch)
+        info = F.build(work, Path(job['template']).read_bytes(), scratch / dest.name, job['ascii'], job['levels'],
+                       job.get('version', 17), Path(job['sprites']) if job['sprites'] else None, text_files, job['id'])
         if dest.exists():
             shutil.rmtree(dest)
-        info = F.build(work, Path(job['template']).read_bytes(), dest, job['ascii'], job['levels'], job.get('version', 17),
-                       Path(job['sprites']) if job['sprites'] else None, text_files, job['id'])
+        os.replace(scratch / dest.name, dest)
+        shutil.rmtree(scratch, ignore_errors=True)
         row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, busy=peaks,
                    busy_level=job.get('busy_voices'),
                    **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
@@ -451,7 +476,11 @@ def main(argv=None):
         dump_record.main([str(megamix), str(TEMPLATE_SONG), str(template)])
     # folder names: kept from an earlier run so a rerun replaces, not duplicates
     report_path = out / 'batch.json'
-    previous = {r['id']: r for r in json.loads(report_path.read_text())['songs']} if report_path.is_file() else {}
+    earlier = read_json(report_path) if report_path.is_file() else {'songs': []}
+    if earlier is None:
+        raise SystemExit('%s is cut off (a run stopped while writing it); restore it from %s.tmp if that is whole, '
+                         'or delete it to convert every song again' % (report_path, report_path.name))
+    previous = {r['id']: r for r in earlier['songs']}
     used = {}
     for s in songs:
         style = STYLES[s['version']][0]
@@ -498,9 +527,9 @@ def main(argv=None):
             rows[r['id']] = r
             print('[%d/%d] %s %s: %s' % (n, len(jobs), r['id'], r['title'], 'ok' if r.get('ok') else r['error']), flush=True)
             report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown}
-            report_path.write_text(json.dumps(report, ensure_ascii=False, indent=1))
+            write_json(report_path, report, ensure_ascii=False)
     report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown}
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    write_json(report_path, report, ensure_ascii=False)
     this = {s['id'] for s in songs}
     ok = [r for r in rows.values() if r.get('ok') and r['id'] in this]
     failed = [r for r in rows.values() if not r.get('ok') and r['id'] in this]
