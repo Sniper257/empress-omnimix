@@ -523,7 +523,10 @@ def main(argv=None):
     print('%d songs (%d already done), %d jobs in parallel' % (len(songs), len(songs) - len(jobs), a.jobs))
     rows = {i: r for i, r in previous.items() if r.get('ok')}     # earlier runs' songs stay in the report
     with concurrent.futures.ProcessPoolExecutor(max_workers=a.jobs) as pool:
-        for n, r in enumerate(pool.map(convert_one, jobs), 1):
+        # printed as each finishes (map would hold every result behind the slowest song queued before it)
+        futures = [pool.submit(convert_one, j) for j in jobs]
+        for n, f in enumerate(concurrent.futures.as_completed(futures), 1):
+            r = f.result()
             rows[r['id']] = r
             print('[%d/%d] %s %s: %s' % (n, len(jobs), r['id'], r['title'], 'ok' if r.get('ok') else r['error']), flush=True)
             report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown}
