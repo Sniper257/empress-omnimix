@@ -1675,7 +1675,7 @@
   "tools/release/chart_transform.py": "d8939f522d8f9b0f68bc10aa3b848a0d2e198109d1f336e0145880a03ba4bbc7",
   "tools/release/coverage_match.py": "71b69b42a1e1670bb39d6ce7aacd07f8a0649238a35ae366bde0a5d24a49b36f",
   "tools/release/deferred_text.py": "db82c70245f78b28691f6fce7c9f52a59efed6c13fb8a5eca4eabb4c368f484e",
-  "tools/release/dump_native_container.py": "0685b8dd1ec7282e2f63c8976e28fb0234d5e5677a8d22e26985e11a104e7aac",
+  "tools/release/dump_native_container.py": "a83bf95d111cbcc6c18e7d50f4c4a832e1d280109735b19669abfb40e9dd3deb",
   "tools/release/dump_record.py": "6191666fe7033418abffe9dbd83736e22c54036c33bea9b0fff1cae2b6d03a8a",
   "tools/release/fetch_text_fonts.py": "bf13e8219f43ea203e9a771a0be5982e4e34b9a44a7a2504545971bb1bddbe14",
   "tools/release/folder_glyphs.json": "a3dbe079732b748142c77f67d9859ca15f89cfe8ea6faff0f72db1ff82c62948",

@@ -4,7 +4,8 @@
   python3 dump_native_container.py MEGAMIX 183 out       (183 = 0xb7: the judgement text, table 0x281b90)
 
 The container's place comes from the game's data1 table (EMPRESS/SLPM_552.21, 0x239c80: {id, offset, sectors})
-and the file holding that disc sector from EMPRESS/base.txt (E lba sectors size path). Writes NNN_<w>x<h>.png
+and the file holding that disc sector from EMPRESS/base.txt (E lba sectors size path, the path from the
+MEGAMIX root). Writes NNN_<w>x<h>.png
 per sprite and prints the list. Needs Pillow.
 """
 import argparse
@@ -39,7 +40,12 @@ def container(megamix, index):
         parts = line.split(None, 4)
         start, count, path = int(parts[1]), int(parts[2]), parts[4].strip()
         if start <= lba and lba + sectors <= start + count:
-            data = (empress / path).read_bytes()
+            # base.txt paths are relative to the MEGAMIX root (the launcher prefixes its device root)
+            where = next((r / path for r in (Path(megamix), empress) if (r / path).is_file()), None)
+            if where is None:
+                raise ValueError('EMPRESS/base.txt names %s for disc sector %d, but it is not in %s or %s'
+                                 % (path, lba, megamix, empress))
+            data = where.read_bytes()
             at = (lba - start) * 2048
             return ident, path, data[at:at + sectors * 2048]
     raise ValueError('no file in EMPRESS/base.txt holds disc sectors %d..%d' % (lba, lba + sectors - 1))
@@ -63,7 +69,7 @@ def main(argv=None):
     ident, path, data = container(a.megamix, a.index)
     n = count_sprites(data)
     a.out.mkdir(parents=True, exist_ok=True)
-    print('container %d (id 0x%x) in EMPRESS/%s: %d sprites' % (a.index, ident, path, n))
+    print('container %d (id 0x%x) in %s: %d sprites' % (a.index, ident, path, n))
     for i in range(n):
         try:
             w, h, px = N.sprite(data, i)
