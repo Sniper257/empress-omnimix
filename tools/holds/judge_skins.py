@@ -12,9 +12,21 @@ handle table at 0x281b90 (entries 0-9 by judgement code, then 40 digit entries).
    4  5  6   GOOD, POOR, BAD                          62 / 62 / 47 x 35
    7 + 4d + c  combo digit d, colour c: blue, pink, white, yellow   17 x 35   (judge_combo_<d><b r g y>)
 
-Each skin is <dir>/NN.spr for those 47 sprites, at exactly the PS2 sprite's size (the game places the words and
-spaces the digits by them, so nothing moves; the arcade art is narrower-scaled to fit), plus skin.txt (name).
-The launcher (launcher/main.c judge_skin_build) adds them to container 183 and points the table at them.
+Each skin is <dir>/NN.spr for those 47 sprites, drawn as the arcade draws them: the whole texture canvas (the sets
+share canvas sizes, 252/258 x 102/114 for GREAT, 76/86 wide digits, and centre their art in them, so a thin or small
+face stays thin or small), every set scaled by one factor, ARCADE_ROWS -> ROWS: the arcade draws these textures 1:1
+at 1080p on a 432 px playfield (turntable included), EMPRESS's is about 150 px, and 35 / 102 is that same ratio.
+Canvases are trimmed to 35 rows where the rows cut are empty, so the text keeps EMPRESS's centre line.
+
+Layout, from arcade captures (SINOBUZ-era and later, several fonts): the word and the combo are centred together on
+the playfield; digits advance about 56 px at 1080p whatever the font (their canvases overlap); the word's art ends
+about 40 / 35 / 30 / 25 px before the first digit's for 1 / 2 / 3 / 4 digits. EMPRESS places the sprites by left
+edge from three halfword tables indexed by digit count (0x282060 GREAT / P-GREAT word, 0x282068 GOOD word,
+0x282070 first digit; its own: 46 39 32 25 / 53 46 39 34 / 131 122 113 104, a group centred 97 px in) and steps the
+digits 16 px. skin.txt carries `step N` (combo_step_hook replaces the 16) and `place` with the 12 table values
+worked out from each set's own art, the GREAT group centred where EMPRESS centres it; GOOD shares the digit table,
+so it lines up on the same digits, as EMPRESS's does. The launcher (launcher/main.c judge_skin_build) adds the
+sprites to container 183, points the handle table at them and writes the tables.
 Sprites of one colour family share a palette (cont_add takes one call's sprites only with identical palettes):
 blue P-GREAT and digits, pink, white, yellow GREAT and digits, and GOOD / POOR / BAD.
 """
@@ -31,35 +43,82 @@ sys.path.insert(0, str(HERE.parent / 'release'))
 import hold_sprites as H  # noqa: E402
 
 COLOURS = 'brgy'                      # arcade digit suffixes in EMPRESS's order: blue, pink, white, yellow
-WORDS = [('judge_p_great_blue', (77, 35)), ('judge_p_great_pink', (77, 35)), ('judge_p_great_white', (77, 35)),
-         ('judge_great_yellow', (77, 35)), ('judge_good', (62, 35)), ('judge_poor', (62, 35)), ('judge_bad', (47, 35))]
-SPRITES = WORDS + [('judge_combo_%d%s' % (d, c), (17, 35)) for d in range(10) for c in COLOURS]
+ROWS = 35                             # EMPRESS's judgement and digit sprites are 35 rows ...
+ARCADE_ROWS = 102                     # ... for the arcade default set's (judge00) 102-row canvas
+ADVANCE = 56                          # arcade combo digit advance at 1080p
+GAP = {1: 40, 2: 35, 3: 30, 4: 25}    # arcade space between word art and first digit art, by digit count, 1080p
+CENTRE = 97                           # EMPRESS's GREAT + combo group centre, px from the x it is placed from
+ALPHA = 40                            # art = pixels more opaque than this
+WORDS = ['judge_p_great_blue', 'judge_p_great_pink', 'judge_p_great_white', 'judge_great_yellow', 'judge_good',
+         'judge_poor', 'judge_bad']
+SPRITES = WORDS + ['judge_combo_%d%s' % (d, c) for d in range(10) for c in COLOURS]
 FAMILIES = [[0] + [7 + 4 * d + 0 for d in range(10)], [1] + [7 + 4 * d + 1 for d in range(10)],
             [2] + [7 + 4 * d + 2 for d in range(10)], [3] + [7 + 4 * d + 3 for d in range(10)], [4, 5, 6]]
 NAMES = {}
 
 
+def art(img):
+    """Columns / rows of an image's visible art: (left, top, right, bottom), or None."""
+    return img.split()[3].point(lambda v: 255 if v > ALPHA else 0).getbbox()
+
+
+def trim_rows(img):
+    """Cut empty rows evenly from top and bottom down to ROWS (as far as they are empty)."""
+    box = art(img)
+    if img.height <= ROWS or not box:
+        return img
+    cut = img.height - ROWS
+    top = min(cut // 2, box[1])
+    bottom = min(cut - top, img.height - box[3])
+    top = min(cut - bottom, box[1])
+    return img.crop((0, top, img.width, img.height - bottom))
+
+
+def layout(imgs):
+    """(step, 12 table values): GREAT word lefts, GOOD word lefts, first digit lefts, for 1-4 digits."""
+    scale = ROWS / ARCADE_ROWS
+    step = max(1, round(ADVANCE * scale))
+    boxes = [art(imgs[i]) for i in range(4)]
+    boxes = [b for b in boxes if b] or [(0, 0, imgs[3].width, ROWS)]
+    wl, wr = min(b[0] for b in boxes), max(b[2] for b in boxes)
+    good = art(imgs[4]) or (0, 0, imgs[4].width, ROWS)
+    digits = [art(imgs[7 + 4 * d + 3]) for d in range(10)]
+    digits = [b for b in digits if b] or [(0, 0, imgs[7].width, ROWS)]
+    half = sum(b[2] - b[0] for b in digits) / len(digits) / 2
+    centre = sum(b[0] + b[2] for b in digits) / len(digits) / 2
+    word, word2, first = [], [], []
+    for n in range(1, 5):
+        gap = GAP[n] * scale
+        left = CENTRE - ((wr - wl) + gap + 2 * half + (n - 1) * step) / 2
+        digit_art = left + (wr - wl) + gap
+        word.append(round(left - wl))
+        word2.append(round(digit_art - gap - good[2]))
+        first.append(round(digit_art - (centre - half)))
+    return step, word + word2 + first
+
+
 def skin_images(pngs):
-    """The 47 sprites in container order, each cut to its visible part and scaled to the PS2 sprite's size."""
+    """The 47 sprites in container order: each whole canvas scaled by ROWS / ARCADE_ROWS, the same for every
+    set, empty rows trimmed to ROWS. Returns (images, digit step, placement table)."""
     from PIL import Image
+    scale = ROWS / ARCADE_ROWS
     out = []
-    for name, size in SPRITES:
+    for name in SPRITES:
         src = Image.open(pngs / (name + '.png')).convert('RGBA')
-        box = src.getchannel('A').point(lambda a: 255 if a >= 16 else 0).getbbox()   # keep the soft outline
-        if box:
-            src = src.crop(box)
-        out.append(src.resize(size, Image.LANCZOS))
-    return out
+        img = src.resize((max(1, round(src.width * scale)), max(1, round(src.height * scale))), Image.LANCZOS)
+        out.append(trim_rows(img))
+    step, place = layout(out)
+    return out, step, place
 
 
 def write_skin(pngs, dest, name):
-    imgs = skin_images(pngs)
+    imgs, step, place = skin_images(pngs)
     dest.mkdir(parents=True, exist_ok=True)
     for family in FAMILIES:
         pal = H.shared_palette([imgs[i] for i in family])
         for i in family:
             (dest / ('%02d.spr' % i)).write_bytes(H.spr1(imgs[i], pal))
-    (dest / 'skin.txt').write_text('name %s\n' % name)
+    (dest / 'skin.txt').write_text('name %s\nstep %d\nplace %s\n' % (name, step, ' '.join(map(str, place))))
     return imgs
 
 

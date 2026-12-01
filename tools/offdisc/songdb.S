@@ -357,6 +357,23 @@ draw_hook:
         # the third draw entry, which the stage intro uses for the title, genre and artist. As in draw_hook an added
         # song's title sprite is made resident first; then, as in info_hook, a container that is not loaded draws
         # nothing (the game read its rect table through a null pointer there, every frame, and drew no title).
+        # 0x1fe85c / 0x1fea64 (combo number, digits placed at position * 16) = `jal combo_step_hook`:
+        # a judgement skin's digits are as wide as its art (judge_skins.py), so they are spaced by its own step
+        # (skin.combo_step, launcher judge_skin_build); 0 keeps the game's 16. The delay slot's `move a0,s1` runs
+        # first; ra is saved by the native function, which calls again right after.
+        .globl combo_step_hook
+combo_step_hook:
+        lui $1, %hi(skin+96)
+        lw $1, %lo(skin+96)($1)
+        bnez $1, 1f
+        nop
+        jr $ra
+        sll $3, $3, 4
+1:      mult $3, $1
+        mflo $3
+        jr $ra
+        nop
+
         .globl rdraw_hook
 rdraw_hook:
         addiu $at, $a0, -0x12a

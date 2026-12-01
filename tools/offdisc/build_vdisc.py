@@ -161,6 +161,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x1faff0: (JAL(0x1fb650), 'jal', 'eighth_turntable_hook'),
          # sprite draw FUN_00135720 (lw v1,-0x7bc0(gp) ; lui t0,0x35): blank title slots reloaded first
          0x135670: (0x27bdffe0, 'j', 'rdraw_hook'), 0x135674: (0x3c0b0035, None, None),
+         0x1fe85c: (0x00031900, 'jal', 'combo_step_hook'), 0x1fea64: (0x00031900, 'jal', 'combo_step_hook'),
          0x135720: (0x8f838440, 'j', 'draw_hook'), 0x135724: (0x3c080035, None, None),
          0x135770: (0x8f878440, 'j', 'info_hook'), 0x135774: (0x3c090035, None, None),
          # saved folder getter FUN_001d85c0 (jr ra ; lw v0,0x54(a0)): hidden / none -> the first menu folder

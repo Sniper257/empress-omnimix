@@ -130,7 +130,7 @@ static int note_skin, note_h = 10;              /* note skin: 0 = EMPRESS's own,
 typedef struct { char dir[16], name[40]; int rows; } nskin_t;   /* skins/notes/<dir>/ (mk_note_skins.py) */
 static nskin_t nskins[32];
 static int n_nskins;
-typedef struct { char dir[16], name[40]; } jskin_t;               /* skins/judge/<dir>/ (judge_skins.py) */
+typedef struct { char dir[16], name[40]; int step, placed; short place[12]; } jskin_t;     /* skins/judge/<dir>/ (judge_skins.py) */
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs; only P1 wide SP */
@@ -552,6 +552,19 @@ static void read_styles(void)
     if(!sc_load()){read_styles_inner();sc_store();}
 }
 
+/* "place": 12 numbers, the word / GOOD word / first digit x tables for 1-4 digits (judge_skins.py); 1 if all 12 */
+static int read_place(const char *m, short *place)
+{
+    int k;
+    char *e;
+    for (k = 0; k < 12; k++) {
+        long v = strtol(m, &e, 10);
+        if (e == m || v < -64 || v > 256) return 0;
+        place[k] = (short)v; m = e;
+    }
+    return 1;
+}
+
 /* ---- judgement skins: skins/judge/list.txt (dirs in menu order), <dir>/skin.txt ("name ...") ---- */
 static void read_judge_skins(void)
 {
@@ -565,7 +578,12 @@ static void read_judge_skins(void)
         snprintf(path, sizeof path, "skins/judge/%s/skin.txt", k->dir);
         if (!(t = slurp(path, 0))) continue;
         q = t;
-        while ((m = line(&q))) if (!strncmp(m, "name ", 5)) snprintf(k->name, sizeof k->name, "%s", m + 5);
+        k->step = 16;
+        while ((m = line(&q))) {
+            if (!strncmp(m, "name ", 5)) snprintf(k->name, sizeof k->name, "%s", m + 5);
+            if (!strncmp(m, "step ", 5) && atoi(m + 5) > 0 && atoi(m + 5) < 64) k->step = atoi(m + 5);
+            if (!strncmp(m, "place ", 6)) k->placed = read_place(m + 6, k->place);
+        }
         free(t);
         n_jskins++;
     }
@@ -1236,6 +1254,7 @@ static int note_skin_build(void)
 #define JUDGE_TAB 0x281b90u
 #define JUDGE_ENTRIES 50
 #define JUDGE_SPRITES 47
+#define JUDGE_PLACE 0x282060u                       /* s16 x 12: GREAT word, GOOD word, first digit, by digit count */
 static int judge_skin_build(void)
 {
     static spr_t s[JUDGE_SPRITES], group[JUDGE_SPRITES];
@@ -1244,6 +1263,7 @@ static int judge_skin_build(void)
     u32 *ent = (u32 *)(DATA1_TAB + JUDGE_CONT * 16), lba = DATA1_LBA + ent[1], sec, size, at;
     const ext_t *e;
     char path[160], rel[64], err[96];
+    skin->combo_step = 0;                           /* the game's own 16 px digit spacing */
     if (!judge_skin) return 0;
     if (!(e = ext_mod_at(lba))) { logf_("judgement skin: container #%d not found\n", JUDGE_CONT); return -1; }
     for (k = 0; k < JUDGE_SPRITES; k++) {
@@ -1274,8 +1294,11 @@ static int judge_skin_build(void)
                 u32 v = *W(JUDGE_TAB + k * 8);
                 if (v >> 16 == JUDGE_CONT && (v & 0xffff) < JUDGE_SPRITES) *W(JUDGE_TAB + k * 8) = s[v & 0xffff].handle;
             }
-            logf_("judgement skin %s: container #%d +%d sprites from %d, %d KB\n", jskins[judge_skin - 1].name,
-                  JUDGE_CONT, JUDGE_SPRITES, s[0].handle & 0xffff, len >> 10);
+            skin->combo_step = (u32)jskins[judge_skin - 1].step;
+            if (jskins[judge_skin - 1].placed) memcpy((void *)JUDGE_PLACE, jskins[judge_skin - 1].place, sizeof jskins[0].place);
+            logf_("judgement skin %s: container #%d +%d sprites from %d, %d KB, digits %d px apart\n",
+                  jskins[judge_skin - 1].name, JUDGE_CONT, JUDGE_SPRITES, s[0].handle & 0xffff, len >> 10,
+                  jskins[judge_skin - 1].step);
         }
     }
     free(data);
