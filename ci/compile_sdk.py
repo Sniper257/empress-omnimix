@@ -35,7 +35,7 @@ def build(root,out,deps,offline=False):
  for n,src in[('hid_bindings.c','bindings.c'),('hid_report.c','hid_report.c')]:shutil.copy2(root/'tools/offdisc/usb_hid'/src,ee/n)
  sys.path.insert(0,str(root/'tools/release'));from text_launcher import font_header
  font=json.loads((root/'tools/release/text-fonts/open-launcher-font.json').read_text());gfx=font_header(font)+'\n#define LOGO_W 440\n#define LOGO_H 215\nstatic const u32 logo_px[440*215] __attribute__((aligned(128),section(".rodata.iso_logo"),used)) = {0};\n';(ee/'gfx.h').write_text(gfx)
- for name,keys in [('usb_modules',dict(zip(['usb_mod_'+str(i)for i in range(6)],['iomanx','filexio','bdm','fatfs','usbd-mini','usbmass']))),('mmce_modules',dict(zip(['mmce_module_'+str(i)for i in range(4)],['iomanx','sio2man','filexio','mmceman']))),('usb_input_modules',dict(mui_usbd='usbd-full',mui_hid='hid'))]:
+ for name,keys in [('usb_modules',dict(zip(['usb_mod_'+str(i)for i in range(6)],['iomanx','filexio','bdm','fatfs','usbd-mini','usbmass']))),('mmce_modules',dict(zip(['mmce_module_'+str(i)for i in range(4)],['iomanx','sio2man','filexio','mmceman']))),('usb_input_modules',dict(mui_usbd='usbd-full',mui_hid='hid')),('mx4sio_modules',dict(mx4sio_module_0='mx4sio'))]:
   s=(HERE/'module-templates'/(name+'.c.in')).read_text()
   for symbol,key in keys.items():s=s.replace('@ARRAY('+symbol+')@',array(symbol,(out/'out'/(key+'.irx')).read_bytes()))
   if '@ARRAY('in s:raise ValueError('Missing IOP embedding')
