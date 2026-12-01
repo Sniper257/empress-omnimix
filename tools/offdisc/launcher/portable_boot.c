@@ -129,8 +129,9 @@ int portable_boot_prepare(int game){
   }
   dl_usb_active=needusb;
  }
- if(needmx4sio){
-  for(unsigned i=0;i<mx4sio_module_count;i++)if(load(mx4sio_modules+i))return -1;
+ if(needmx4sio&&game){                       /* the game or settings are on the SD card: required */
+  for(unsigned i=0;i<mx4sio_module_count;i++)if(load(mx4sio_modules+i)){
+   snprintf(status+strlen(status),sizeof status-strlen(status),"\nMX4SIO driver did not start; move the game to USB");return -1;}
   mx4sio_active=1;
  }
  if(needmmce){
@@ -138,6 +139,16 @@ int portable_boot_prepare(int game){
   dl_mmce_active=1;
  }
  if(fileXioInit()<0){stage("Could not bind storage client");return -1;}
+ /* Startup: MX4SIO last, after the USB and MMCE services that boot today, and only optional. Not with an MMCE
+  * answering in slot 2 (both hook SIO2MAN on that port; an MMCE there means no MX4SIO). A driver that fails to
+  * start is skipped: the launcher goes on with USB and MMCE as before. */
+ if(!game&&needmx4sio){
+  if(dl_mmce_active&&fileXioDevctl("mmce1:",1,0,0,0,0)>=0)stage("MMCE in slot 2: MX4SIO not loaded");
+  else{
+   unsigned ok=1;for(unsigned i=0;i<mx4sio_module_count;i++)if(load(mx4sio_modules+i)){ok=0;break;}
+   mx4sio_active=ok;if(!ok)stage("MX4SIO driver did not start; continuing without it");
+  }
+ }
  if(game&&fileXioSetRWBufferSize(2048)<0){stage("Could not release launcher staging memory");return -1;}
  if(!game){
   /* Source may be a real memory card. These are launcher-only services and
