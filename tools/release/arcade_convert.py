@@ -391,12 +391,12 @@ def _bank_plays(ev, keys, track, lengths):
     return out
 
 
-def chart_load(charts, keys_for, track_for=lambda slot: None, window=1000):
+def chart_load(charts, keys_for, track_for=lambda slot: None, window=1000, lengths=None):
     """{slot: {voices, starts, bgm_starts, kbps}}: the most bank sounds at once, and in the busiest `window` ms the
     sounds started (all, and BGM only) and the KB of sample data they start (stereo SPU-ADPCM, 16 bytes per 28
     frames per channel). The game has 22 voices; STARLiGHT glitches and ARCANA does not at the same 15, so the
     voices alone do not say which songs fail."""
-    lengths, out = {}, {}
+    lengths, out = {} if lengths is None else lengths, {}
     for slot, ev in charts.items():
         plays = _bank_plays(ev, keys_for(slot), track_for(slot), lengths)
         spans = sorted([(t, 1) for t, s, b, ms, f in plays] + [(t + ms, -1) for t, s, b, ms, f in plays])
@@ -416,10 +416,10 @@ def chart_load(charts, keys_for, track_for=lambda slot: None, window=1000):
     return out
 
 
-def chart_timeline(ev, keys, track=None, step=1000):
+def chart_timeline(ev, keys, track=None, step=1000, lengths=None):
     """[(ms, voices, starts, bgm starts, KB started)] per `step` ms of one chart's autoplay in the native layout:
     the most bank sounds at once in the step, and the sounds and sample data started in it."""
-    plays = _bank_plays(ev, keys, track, {})
+    plays = _bank_plays(ev, keys, track, {} if lengths is None else lengths)  # lengths: shared by a song's charts
     if not plays:
         return []
     end = max(t + ms for t, s, b, ms, f in plays)
@@ -459,13 +459,14 @@ def native_load(source, variants=''):
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
     keys_for, track_for = lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]]
-    load = chart_load(charts, keys_for, track_for)
+    lengths = {}
+    load = chart_load(charts, keys_for, track_for, lengths=lengths)
     for slot, v in load.items():
-        line = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 100)
+        line = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 100, lengths)
         for n in (8, 11, 14):
             v['over%d_s' % n] = round(sum(1 for r in line if r[1] > n) / 10, 1)
         v['starts40_s'] = round(sum(1 for i in range(len(line)) if sum(r[2] for r in line[i:i + 10]) > 40) / 10, 1)
-        v['timeline'] = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 5000)
+        v['timeline'] = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 5000, lengths)
     return {names[slot]: v for slot, v in load.items()}
 
 
@@ -473,11 +474,11 @@ BUSY_VOICES = 11      # 22 voices, two per stereo sound: above this many sounds 
 BUSY_SECONDS = 15     # a chart above BUSY_VOICES this long glitches (STARLiGHT 30.8 s; ARCANA 6.5, O/D 20 2.0: right)
 
 
-def busy_seconds(charts, keys_for, track_for=lambda slot: None, level=BUSY_VOICES):
+def busy_seconds(charts, keys_for, track_for=lambda slot: None, level=BUSY_VOICES, lengths=None):
     """{slot: seconds of the chart's autoplay with more than `level` bank sounds playing at once} (0.1 s steps)."""
-    out = {}
+    out, lengths = {}, {} if lengths is None else lengths
     for slot, ev in charts.items():
-        line = chart_timeline(ev, keys_for(slot), track_for(slot), 100)
+        line = chart_timeline(ev, keys_for(slot), track_for(slot), 100, lengths)
         out[slot] = round(sum(1 for r in line if r[1] > level) / 10, 1)
     return out
 
@@ -492,7 +493,8 @@ def native_busy(source, variants='', level=BUSY_VOICES):
         files[c] = load_keys(source, c)
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
-    busy = busy_seconds(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]], level)
+    busy = busy_seconds(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]], level,
+                        {})
     return {names[slot]: v for slot, v in busy.items()}
 
 
@@ -540,9 +542,11 @@ def native(a, charts, keys, sid):
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'layout': 'native', 'native_revision': NATIVE_REVISION,
               'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}}
-    peaks = voice_peaks(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    lengths = {}                                            # each sound decoded once for every chart's count
+    keys_of, track_of = lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]]
+    peaks = {slot: v['voices'] for slot, v in chart_load(charts, keys_of, track_of, lengths=lengths).items()}
     report['voices'] = {names[slot]: v for slot, v in peaks.items()}
-    busy = busy_seconds(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    busy = busy_seconds(charts, keys_of, track_of, lengths=lengths)
     report['busy'] = {'level': BUSY_VOICES, 'seconds': {names[slot]: v for slot, v in busy.items()}}
     groups = {}
     for slot, n in names.items():
