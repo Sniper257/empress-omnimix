@@ -20,10 +20,14 @@ Canvases are trimmed to 35 rows where the rows cut are empty, so the text keeps 
 
 Layout, from arcade captures (SINOBUZ-era and later, several fonts): the word and the combo are centred together on
 the playfield; digits advance about 56 px at 1080p whatever the font (their canvases overlap); the word's art ends
-about 40 / 35 / 30 / 25 px before the first digit's for 1 / 2 / 3 / 4 digits. EMPRESS places the sprites by left
+about 40 / 35 / 30 / 25 px before the first digit's for 1 / 2 / 3 / 4 digits. The bigger fonts would run off
+EMPRESS's playfield at 3-4 digits, so a group wider than FIT has that gap cut (down to MIN_GAP, as EMPRESS cuts its
+own to 2 px at 4 digits), then its digits are set closer (`step` has one spacing per digit count). Sizes stay the
+arcade's: a big font's 4-digit combo still hangs a few px past the lanes, as it does in the arcade (and as
+EMPRESS-era PS2 fonts do). EMPRESS places the sprites by left
 edge from three halfword tables indexed by digit count (0x282060 GREAT / P-GREAT word, 0x282068 GOOD word,
 0x282070 first digit; its own: 46 39 32 25 / 53 46 39 34 / 131 122 113 104, a group centred 97 px in) and steps the
-digits 16 px. skin.txt carries `step N` (combo_step_hook replaces the 16) and `place` with the 12 table values
+digits 16 px. skin.txt carries `step A B C D`, the spacing for 1-4 digits (combo_step_hook replaces the 16), and `place` with the 12 table values
 worked out from each set's own art, the GREAT group centred where EMPRESS centres it; GOOD shares the digit table,
 so it lines up on the same digits, as EMPRESS's does. The launcher (launcher/main.c judge_skin_build) adds the
 sprites to container 183, points the handle table at them and writes the tables.
@@ -31,6 +35,7 @@ Sprites of one colour family share a palette (cont_add takes one call's sprites 
 blue P-GREAT and digits, pink, white, yellow GREAT and digits, and GOOD / POOR / BAD.
 """
 import argparse
+import math
 import re
 import sys
 import tempfile
@@ -48,6 +53,8 @@ ARCADE_ROWS = 102                     # ... for the arcade default set's (judge0
 ADVANCE = 56                          # arcade combo digit advance at 1080p
 GAP = {1: 40, 2: 35, 3: 30, 4: 25}    # arcade space between word art and first digit art, by digit count, 1080p
 CENTRE = 97                           # EMPRESS's GREAT + combo group centre, px from the x it is placed from
+FIT = 148                             # widest group (art), px: EMPRESS's playfield (about 150) less a pixel a side
+MIN_GAP = 4                           # word-to-digit gap a long combo may be cut to (EMPRESS cuts its own to 2)
 ALPHA = 40                            # art = pixels more opaque than this
 WORDS = ['judge_p_great_blue', 'judge_p_great_pink', 'judge_p_great_white', 'judge_great_yellow', 'judge_good',
          'judge_poor', 'judge_bad']
@@ -74,9 +81,11 @@ def trim_rows(img):
     return img.crop((0, top, img.width, img.height - bottom))
 
 
-def layout(imgs):
-    """(step, 12 table values): GREAT word lefts, GOOD word lefts, first digit lefts, for 1-4 digits."""
-    scale = ROWS / ARCADE_ROWS
+def layout(imgs, scale=ROWS / ARCADE_ROWS):
+    """(digit steps for 1-4 digits, 12 table values, widest group): GREAT word lefts, GOOD word lefts, first digit
+    lefts, for 1-4 digits. A group wider than FIT gets its word-to-digit gap cut, down to MIN_GAP (EMPRESS's own
+    at 4 digits), then its digits closer, down to the average digit's art width and 2 px; also returns the widest
+    group's width."""
     step = max(1, round(ADVANCE * scale))
     boxes = [art(imgs[i]) for i in range(4)]
     boxes = [b for b in boxes if b] or [(0, 0, imgs[3].width, ROWS)]
@@ -86,20 +95,29 @@ def layout(imgs):
     digits = [b for b in digits if b] or [(0, 0, imgs[7].width, ROWS)]
     half = sum(b[2] - b[0] for b in digits) / len(digits) / 2
     centre = sum(b[0] + b[2] for b in digits) / len(digits) / 2
-    word, word2, first = [], [], []
+    reach = max(b[2] for b in digits) - (centre + half)  # the widest digit's art past the average's right edge
+    tight = max(1, math.ceil(2 * half) + 2)          # closest digits go: the average digit's art and 2 px
+    word, word2, first, steps, widest = [], [], [], [], 0
     for n in range(1, 5):
-        gap = GAP[n] * scale
-        left = CENTRE - ((wr - wl) + gap + 2 * half + (n - 1) * step) / 2
+        rest = (wr - wl) + 2 * half + reach
+        gap = max(MIN_GAP, min(GAP[n] * scale, FIT - rest - (n - 1) * step))
+        st = step
+        if n > 1 and rest + gap + (n - 1) * st > FIT:
+            st = max(min(step, tight), math.floor((FIT - rest - gap) / (n - 1)))
+        steps.append(st)
+        width = rest + gap + (n - 1) * st
+        widest = max(widest, width)
+        left = CENTRE - (width - reach) / 2
         digit_art = left + (wr - wl) + gap
         word.append(round(left - wl))
         word2.append(round(digit_art - gap - good[2]))
         first.append(round(digit_art - (centre - half)))
-    return step, word + word2 + first
+    return steps, word + word2 + first, widest
 
 
 def skin_images(pngs):
     """The 47 sprites in container order: each whole canvas scaled by ROWS / ARCADE_ROWS, the same for every
-    set, empty rows trimmed to ROWS. Returns (images, digit step, placement table)."""
+    set, empty rows trimmed to ROWS. Returns (images, digit steps for 1-4 digits, placement table)."""
     from PIL import Image
     scale = ROWS / ARCADE_ROWS
     out = []
@@ -107,18 +125,18 @@ def skin_images(pngs):
         src = Image.open(pngs / (name + '.png')).convert('RGBA')
         img = src.resize((max(1, round(src.width * scale)), max(1, round(src.height * scale))), Image.LANCZOS)
         out.append(trim_rows(img))
-    step, place = layout(out)
-    return out, step, place
+    steps, place, _ = layout(out, scale)
+    return out, steps, place
 
 
 def write_skin(pngs, dest, name):
-    imgs, step, place = skin_images(pngs)
+    imgs, steps, place = skin_images(pngs)
     dest.mkdir(parents=True, exist_ok=True)
     for family in FAMILIES:
         pal = H.shared_palette([imgs[i] for i in family])
         for i in family:
             (dest / ('%02d.spr' % i)).write_bytes(H.spr1(imgs[i], pal))
-    (dest / 'skin.txt').write_text('name %s\nstep %d\nplace %s\n' % (name, step, ' '.join(map(str, place))))
+    (dest / 'skin.txt').write_text('name %s\nstep %s\nplace %s\n' % (name, ' '.join(map(str, steps)), ' '.join(map(str, place))))
     return imgs
 
 

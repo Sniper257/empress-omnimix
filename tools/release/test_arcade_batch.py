@@ -42,6 +42,13 @@ class Batch(unittest.TestCase):
         self.assertEqual([B.slug(t, used) for t in ('Kailua (HCN Ver.)', 'kailua hcn ver', '!!!')],
                          ['kailua_hcn_ver', 'kailua_hcn_ver_2', 'song'])
 
+    def test_newest_first(self):
+        import order_styles as O
+        release = ['empress', 'dj_troopers', '1st_style', 'custom']
+        order = ['sirius', 'mine', 'sparkle_shower', 'empress', '1st_style', 'dj_troopers', 'custom', 'Lincle']
+        self.assertEqual(O.newest_first(order, release),
+                         ['sparkle_shower', 'mine', 'Lincle', 'sirius', 'empress', 'dj_troopers', '1st_style', 'custom'])
+
     def test_install_lists_songs_and_styles(self):
         bundle = self.bundle(('id',)); base = self.root / 'MEGAMIX'
         M.build(self.root / 'id.iso', base, bundle, progress=lambda _: None)
@@ -56,9 +63,15 @@ class Batch(unittest.TestCase):
                 {'id': 3, 'style': 'resort_anthem', 'folder': 'kailua'}]
         B.install(base, out, done)
         styles = (base / 'songs' / 'styles.txt').read_text().split()
-        self.assertEqual(styles[:3], ['sirius', 'resort_anthem', 'pinky_crush'])    # arcade styles in version order
+        self.assertEqual(styles[:3], ['pinky_crush', 'resort_anthem', 'sirius'])    # arcade styles newest first
         self.assertIn('elisha', (base / 'songs' / 'sirius' / 'index.txt').read_text().split())
         self.assertTrue((base / 'songs' / 'pinky_crush' / 'mesmerizer' / 'song.txt').is_file())
+        self.assertEqual(M.verify(base), [])
+        import order_styles as O
+        (base / 'songs' / 'styles.txt').write_text('sirius\nresort_anthem\npinky_crush\n' + ''.join(
+            l + '\n' for l in styles[3:]))
+        O.main([str(base)])
+        self.assertEqual((base / 'songs' / 'styles.txt').read_text().split(), styles)
         self.assertEqual(M.verify(base), [])
         B.install(base, out, done)                                                    # again: nothing doubled
         self.assertEqual((base / 'songs' / 'sirius' / 'index.txt').read_text().split().count('elisha'), 1)

@@ -18,8 +18,8 @@ folder in MEGAMIX gets one (label, caption, style.txt). Work files stay in OUT/w
 same command again skips songs already done and retries the ones that failed; OUT/batch.json lists both.
 
 --install then copies the songs into MEGAMIX/songs, adds them to their styles' index.txt and new styles to
-songs/styles.txt (arcade styles kept in version order, starting where the first one already is, otherwise at
-the top), and runs `megamix.py index`. Existing songs, settings and saves are not touched. Rebuild the launcher
+songs/styles.txt (arcade styles kept newest first, starting where the first one already is, otherwise at
+the top; order_styles.py puts an existing list newest first), and runs `megamix.py index`. Existing songs, settings and saves are not touched. Rebuild the launcher
 cache afterwards if you use one.
 
 Needs numpy, and ffmpeg on the PATH for .s3p (WMA) keysounds. A version whose titles use characters the
@@ -399,9 +399,9 @@ def install(megamix, out, done, fresh=None):
         index = dst / 'index.txt'
         listed = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()] if index.is_file() else []
         index.write_text(''.join(n + '\n' for n in listed + [f for f in folders if f not in listed]), encoding='utf-8')
-        if style_dir not in order:                   # arcade styles in version order, from the first one
-            after = [s for s in order if s in arcade and arcade.index(s) < arcade.index(style)]
-            before = [s for s in order if s in arcade and arcade.index(s) > arcade.index(style)]
+        if style_dir not in order:                   # arcade styles newest first, from the first one
+            after = [s for s in order if s in arcade and arcade.index(s) > arcade.index(style)]
+            before = [s for s in order if s in arcade and arcade.index(s) < arcade.index(style)]
             at = order.index(after[-1]) + 1 if after else order.index(before[0]) if before else 0
             order.insert(at, style_dir)
     M.write_atomic(styles_path, ''.join(s + '\n' for s in order))

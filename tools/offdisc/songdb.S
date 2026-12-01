@@ -358,9 +358,10 @@ draw_hook:
         # song's title sprite is made resident first; then, as in info_hook, a container that is not loaded draws
         # nothing (the game read its rect table through a null pointer there, every frame, and drew no title).
         # 0x1fe85c / 0x1fea64 (combo number, digits placed at position * 16) = `jal combo_step_hook`:
-        # a judgement skin's digits are as wide as its art (judge_skins.py), so they are spaced by its own step
-        # (skin.combo_step, launcher judge_skin_build); 0 keeps the game's 16. The delay slot's `move a0,s1` runs
-        # first; ra is saved by the native function, which calls again right after.
+        # a judgement skin's digits are as wide as its art (judge_skins.py), so they are spaced by its own steps,
+        # one byte per digit count (skin.combo_step byte n-1, s4 = n, 1-4 at both sites; launcher
+        # judge_skin_build); 0 keeps the game's 16. The delay slot's `move a0,s1` runs first; ra is saved by the
+        # native function, which calls again right after. Uses only $1, v1 and HI/LO (rewritten before use).
         .globl combo_step_hook
 combo_step_hook:
         lui $1, %hi(skin+96)
@@ -369,7 +370,10 @@ combo_step_hook:
         nop
         jr $ra
         sll $3, $3, 4
-1:      mult $3, $1
+1:      lui $1, %hi(skin+95)
+        addu $1, $1, $20
+        lbu $1, %lo(skin+95)($1)
+        mult $3, $1
         mflo $3
         jr $ra
         nop

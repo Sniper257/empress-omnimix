@@ -80,7 +80,7 @@ typedef struct {
     struct {u32 tint,zoom,zoom_skin;int beam_dy;u32 beam_zoom,judge,pad[2];} field[2]; /* +24, +56 physical fields */
     u32 note_rows;                     /* selected note-art source height */
     struct custom_art_catalog *custom_art; /* +92 catalog, immutable after launch */
-    u32 combo_step;                    /* +96 combo digit spacing in px for a judgement skin (combo_step_hook); 0 = 16 */
+    u32 combo_step;                    /* +96 judgement skin combo digit spacing, px, byte n-1 for n digits (combo_step_hook); 0 = 16 */
 } skin_t;
 
 typedef struct {
