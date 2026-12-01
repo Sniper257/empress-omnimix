@@ -665,6 +665,11 @@ def native(a, charts, keys, sid):
 
 
 def main(argv=None):
+    # a conversion starts from the module's first state: arcade_batch runs several in one process (native,
+    # then the legacy layout for a busy song), and native timing left on broke premix_bgm's piece ticks
+    global native_timing
+    native_timing = False
+    report_gain.clear()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('song', type=Path, help='<id>.ifs, or a folder holding <id>.1 and <id>.2dx')
     p.add_argument('output', type=Path)

@@ -185,6 +185,11 @@ def style_atlas(out, style, texts, profile):
     return path
 
 
+# a busy song whose legacy conversion failed stays native, marked with this; a song marked lower is tried again
+# (2: the legacy layout failed after a native one in the same process, native timing left on in arcade_convert)
+LEGACY_TRY = 2
+
+
 def write_json(path, obj, **kw):
     """Write JSON so a stopped run leaves the old file or the new one, never a cut-off one."""
     path = Path(path)
@@ -215,7 +220,8 @@ def legacy_for_load(job, made):
         old['busy'] = busy
         write_json(made, old)
     limit = job.get('busy_seconds') or 0
-    return bool(limit) and max(busy['seconds'].values(), default=0) > limit, busy['seconds']
+    over = bool(limit) and max(busy['seconds'].values(), default=0) > limit
+    return over and old.get('legacy_failed', 0) < LEGACY_TRY, busy['seconds']
 
 
 def over_budget(convert_json, budget):
@@ -272,6 +278,7 @@ def convert_one(job):
                    (['--native', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
                     if layout == 'native' else []) + budget)
         peaks = None
+        legacy_failed = False
         if layout == 'native':
             redo, peaks = legacy_for_load(job, made)
             if redo:
@@ -286,6 +293,8 @@ def convert_one(job):
                             '--variants', job.get('variants', '0' * 10)] + budget)
                     native = json.loads(made.read_text(encoding='utf-8'))
                     native['busy'] = {'level': job.get('busy_voices', C.BUSY_VOICES), 'seconds': peaks}
+                    native['legacy_failed'] = LEGACY_TRY
+                    legacy_failed = True
                     write_json(made, native)
                 else:
                     legacy = json.loads(made.read_text(encoding='utf-8'))
@@ -301,7 +310,9 @@ def convert_one(job):
                 kept['legacy_for_voices'] = True
                 write_json(made, kept)
         if unchanged:
+            failed_before = (read_json(made) or {}).get('legacy_failed')
             row.update(ok=True, unchanged=True, layout=layout, busy=peaks, busy_level=job.get('busy_voices'),
+                       **({'legacy_failed': failed_before} if failed_before else {}),
                        **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
             prev = job.get('previous') or {}
             row.update(charts=prev.get('charts', []), bpm=prev.get('bpm'))
@@ -322,7 +333,7 @@ def convert_one(job):
         os.replace(scratch / dest.name, dest)
         shutil.rmtree(scratch, ignore_errors=True)
         row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, busy=peaks,
-                   busy_level=job.get('busy_voices'),
+                   busy_level=job.get('busy_voices'), **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
                    **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
         row.update(ok=False, error='%s: %s' % (type(e).__name__, e), trace=traceback.format_exc()[-1500:])
@@ -508,7 +519,9 @@ def main(argv=None):
                      or (a.empress_audio and previous[s['id']].get('legacy_for_voices')))
                 and (not a.empress_audio or previous[s['id']].get('legacy_for_voices')
                      or (previous[s['id']].get('native_revision', 1) >= C.NATIVE_REVISION
-                         and previous[s['id']].get('busy_level') == a.busy_voices))
+                         and previous[s['id']].get('busy_level') == a.busy_voices
+                         and not (a.busy_seconds and max((previous[s['id']].get('busy') or {}).values(), default=0)
+                                  > a.busy_seconds and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget))
         if done:
             continue

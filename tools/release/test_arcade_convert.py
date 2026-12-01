@@ -344,3 +344,18 @@ def test_busy_seconds():
     busy = C.busy_seconds({0: ev}, lambda s: keys)[0]
     assert 1.8 <= busy <= 2.1
     assert C.busy_seconds({0: ev}, lambda s: keys, level=13)[0] == 0
+
+
+def test_main_resets_native_timing(tmp_path):
+    import arcade_convert as C
+    C.native_timing = True
+    C.report_gain[0] = 0.5
+    try:
+        C.main([str(tmp_path / 'missing'), str(tmp_path / 'out')])
+    except Exception:  # noqa: BLE001 - no song there; only the reset matters
+        pass
+    assert C.native_timing is False and not C.report_gain
+    # the tick each 0.5 s piece of the legacy layout starts on survives the ms rounding with the arcade clock
+    for k in range(0, 600):
+        ms = round(k * C.PIECE_TICKS * C.CLOCK / 1000)
+        assert C.tick(ms) == k * C.PIECE_TICKS
