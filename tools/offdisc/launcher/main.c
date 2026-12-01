@@ -130,6 +130,9 @@ static int note_skin, note_h = 10;              /* note skin: 0 = EMPRESS's own,
 typedef struct { char dir[16], name[40]; int rows; } nskin_t;   /* skins/notes/<dir>/ (mk_note_skins.py) */
 static nskin_t nskins[32];
 static int n_nskins;
+typedef struct { char dir[16], name[40]; } jskin_t;               /* skins/judge/<dir>/ (judge_skins.py) */
+static jskin_t jskins[32];
+static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs; only P1 wide SP */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide" };
 static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP" };
@@ -549,6 +552,26 @@ static void read_styles(void)
     if(!sc_load()){read_styles_inner();sc_store();}
 }
 
+/* ---- judgement skins: skins/judge/list.txt (dirs in menu order), <dir>/skin.txt ("name ...") ---- */
+static void read_judge_skins(void)
+{
+    char *b = slurp("skins/judge/list.txt", 0), *p = b, *l, path[96];
+    while (b && (l = line(&p)) && n_jskins < (int)(sizeof jskins / sizeof jskins[0])) {
+        jskin_t *k = &jskins[n_jskins];
+        char *t, *q, *m;
+        if (!*l) continue;
+        snprintf(k->dir, sizeof k->dir, "%s", l);
+        snprintf(k->name, sizeof k->name, "%s", l);
+        snprintf(path, sizeof path, "skins/judge/%s/skin.txt", k->dir);
+        if (!(t = slurp(path, 0))) continue;
+        q = t;
+        while ((m = line(&q))) if (!strncmp(m, "name ", 5)) snprintf(k->name, sizeof k->name, "%s", m + 5);
+        free(t);
+        n_jskins++;
+    }
+    free(b);
+}
+
 /* ---- note skins: skins/notes/list.txt (dirs in menu order), <dir>/skin.txt ("name ...", "rows N") ---- */
 static void read_note_skins(void)
 {
@@ -730,6 +753,7 @@ static void cfg_load(void)
         for (i = 1; i < FRAME_COUNT; i++)
             if (!strncmp(l, "frame ", 6) && !strcmp(l + 6, FRAME_DIR[i]) && (frame_available & (1 << i))) frame_pack = i;
         for (i = 0; i < n_nskins; i++) if (!strncmp(l, "noteskin ", 9) && !strcmp(l + 9, nskins[i].dir)) note_skin = i + 1;
+        for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
         for (i = 0; i < n_styles; i++)
             if (!strncmp(l, "styleoff ", 9) && !strcmp(l + 9, styles[i].dir)) styles[i].on = 0;
@@ -767,6 +791,7 @@ static int cfg_save(void)
     shared_customize.value[0][0]=lane_b;shared_customize.value[0][1]=beam_len;shared_customize.value[0][2]=note_h;cs_players(&shared_customize);
     {int size=cs_emit(&shared_customize,fields+n,MM_CFG_MAX-n-1);if(size<0)goto done;n+=size;}
     if(note_skin)EMIT("noteskin %s\n",nskins[note_skin-1].dir);
+    if(judge_skin)EMIT("judgeskin %s\n",jskins[judge_skin-1].dir);
     if(frame_pack)EMIT("frame %s\n",FRAME_DIR[frame_pack]);
     for(int i=0;i<n_mods;i++)if(mods[i].on)EMIT("mod %s\n",mods[i].dir);
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
@@ -1200,6 +1225,61 @@ static int note_skin_build(void)
         logf_("note skin %s: container #%d +4 sprites from %d, %d KB\n", nskins[note_skin - 1].name, cont[side],
               s[0].handle & 0xffff, outlen >> 10);
     }
+    return errs ? -1 : 0;
+}
+
+/* Judgement text and combo digits: data1 container 183 (0xb7) sprites 0-46, picked through the handle table at
+ * 0x281b90 (8 bytes an entry: 10 by judgement code, then 4 colours x 10 digits). A skin is skins/judge/<dir>/NN.spr
+ * for those 47 sprites at the same sizes (judge_skins.py); they are added to the container, one call per shared
+ * palette, and every table entry naming sprite i is pointed at the skin's sprite i. The originals stay. */
+#define JUDGE_CONT 183
+#define JUDGE_TAB 0x281b90u
+#define JUDGE_ENTRIES 50
+#define JUDGE_SPRITES 47
+static int judge_skin_build(void)
+{
+    static spr_t s[JUDGE_SPRITES], group[JUDGE_SPRITES];
+    u8 *buf[JUDGE_SPRITES] = { 0 }, used[JUDGE_SPRITES] = { 0 }, *data = 0, *out;
+    int idx[JUDGE_SPRITES], k, j, n, l, len = 0, errs = 0;
+    u32 *ent = (u32 *)(DATA1_TAB + JUDGE_CONT * 16), lba = DATA1_LBA + ent[1], sec, size, at;
+    const ext_t *e;
+    char path[160], rel[64], err[96];
+    if (!judge_skin) return 0;
+    if (!(e = ext_mod_at(lba))) { logf_("judgement skin: container #%d not found\n", JUDGE_CONT); return -1; }
+    for (k = 0; k < JUDGE_SPRITES; k++) {
+        snprintf(path, sizeof path, "skins/judge/%s/%02d.spr", jskins[judge_skin - 1].dir, k);
+        if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("judgement skin: bad %s\n", path); errs++; }
+    }
+    if (!errs && !(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) {
+        logf_("judgement skin: cannot read container #%d\n", JUDGE_CONT); errs++;
+    }
+    for (k = 0; !errs && k < JUDGE_SPRITES; k++) {
+        if (used[k]) continue;
+        for (n = 0, j = k; j < JUDGE_SPRITES; j++) {
+            int same = s[j].pal && s[k].pal ? !memcmp(s[j].pal, s[k].pal, 0x400) : !s[j].pal && !s[k].pal && s[j].sheet == s[k].sheet;
+            if (used[j] || !same) continue;
+            group[n] = s[j]; idx[n++] = j; used[j] = 1;
+        }
+        if (!(out = cont_add(data, len, JUDGE_CONT, group, n, &len, err, sizeof err))) {
+            logf_("judgement skin #%d: %s\n", JUDGE_CONT, err); errs++; break;
+        }
+        for (j = 0; j < n; j++) s[idx[j]].handle = group[j].handle;
+        free(data); data = out;
+    }
+    if (!errs) {
+        if (cache_publish(rel, sizeof rel, "d0183_judge", data, len, 0) || !(at = vfile(rel, &sec, &size, rel))) errs++;
+        else {
+            ent[1] = at - DATA1_LBA; ent[2] = sec;
+            for (k = 0; k < JUDGE_ENTRIES; k++) {
+                u32 v = *W(JUDGE_TAB + k * 8);
+                if (v >> 16 == JUDGE_CONT && (v & 0xffff) < JUDGE_SPRITES) *W(JUDGE_TAB + k * 8) = s[v & 0xffff].handle;
+            }
+            logf_("judgement skin %s: container #%d +%d sprites from %d, %d KB\n", jskins[judge_skin - 1].name,
+                  JUDGE_CONT, JUDGE_SPRITES, s[0].handle & 0xffff, len >> 10);
+        }
+    }
+    free(data);
+    for (k = 0; k < JUDGE_SPRITES; k++) free(buf[k]);
     return errs ? -1 : 0;
 }
 
@@ -2207,7 +2287,8 @@ static int build_inner(u32 *entry)
     if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
     if (frame_build()) { logf_("frame: build failed\n"); errs++; }                     /* optional frame gets its own virtual extent after mods */
     if (native_asset_plans()) { logf_("native asset plans: a record has an invalid file id\n"); errs++; }
-    if (note_skin_build()) { logf_("note skin: build failed\n"); errs++; }                  /* after the mods: grows the note containers they provide */
+    if (note_skin_build()) { logf_("note skin: build failed\n"); errs++; }
+    if (judge_skin_build()) { logf_("judgement skin: build failed\n"); errs++; }                  /* after the mods: grows the note containers they provide */
     /* Append after every existing virtual asset so their extent/FID identity
      * stays unchanged. The eight-byte optional runtime config is prepared-cache
      * content; older runtimes/launchers simply retain the ordinary art path. */
@@ -2814,13 +2895,14 @@ static void preview_draw(int x0, int y0, int t)
 }
 
 /* the settings rows: value, range, SQUARE default */
-#define SKIN_ROWS 5
+#define SKIN_ROWS 6
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
-    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack };
-    static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN, 0 }, d[SKIN_ROWS] = { 10, 10, 0, 10, 0 };
+    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin };
+    static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN, 0, 0 }, d[SKIN_ROWS] = { 10, 10, 0, 10, 0, 0 };
     *v = val[k]; *lo = l[k]; *def = d[k];
-    *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX : FRAME_COUNT - 1;
+    *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX :
+          k == 4 ? FRAME_COUNT - 1 : n_jskins;
 }
 
 static void draw_skin(int cur, int t)
@@ -2836,6 +2918,7 @@ static void draw_skin(int cur, int t)
         if (i == 2) snprintf(b, sizeof b, "Notes   < %s >", note_skin ? nskins[note_skin - 1].name : "EMPRESS");
         if (i == 3) snprintf(b, sizeof b, "Note height          < %d.%d >", note_h / 10, note_h % 10);
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
+        if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
         if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 3, x + w, y + ROW + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
         text(x, y, b, cur == i ? C_SEL : C_TEXT); y += ROW + 8;
     }
@@ -2966,6 +3049,7 @@ int main(int argc,char **argv)
     bench_boot_note("L03 read available note skins");
 #endif
     read_note_skins();
+    read_judge_skins();
 #ifdef HARDWARE_BENCH
     bench_boot_note("L04 read frame packs");
 #endif

@@ -82,7 +82,7 @@ static int bc_key(u32 key[2])
     bc_hash(key, key + 1, token, 64);
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
-    int opts[] = {video, note_skin, frame_pack,
+    int opts[] = {video, note_skin, frame_pack, judge_skin,
                   save_batch, input_mode, n_mods,   n_styles,  n_songs};
     bc_hash(key, key + 1, opts, sizeof opts);
     for (int i = 0; i < n_mods; i++) {
