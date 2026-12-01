@@ -326,3 +326,21 @@ def test_chart_timeline():
     line = C.chart_timeline(ev, keys, None, 1000)
     assert [r[1] for r in line] == [2, 2, 1]        # sound 1 holds through the second and third steps
     assert [r[2] for r in line] == [3, 1, 0] and [r[3] for r in line] == [3, 1, 0]
+
+
+def test_busy_seconds():
+    import io
+    import wave
+    import arcade_convert as C
+
+    def wav(ms):
+        b = io.BytesIO()
+        with wave.open(b, 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(b'\x00\x40' * 2 * (44100 * ms // 1000))
+        return b.getvalue()
+    keys = [{'wav': wav(2000)}]
+    ev = [(i * 10, 7, 0, 1) for i in range(13)]       # 13 copies of a 2 s sound within 0.12 s: above 11 for ~2 s
+    busy = C.busy_seconds({0: ev}, lambda s: keys)[0]
+    assert 1.8 <= busy <= 2.1
+    assert C.busy_seconds({0: ev}, lambda s: keys, level=13)[0] == 0

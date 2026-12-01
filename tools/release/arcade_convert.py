@@ -469,6 +469,33 @@ def native_load(source, variants=''):
     return {names[slot]: v for slot, v in load.items()}
 
 
+BUSY_VOICES = 11      # 22 voices, two per stereo sound: above this many sounds at once the game starts losing them
+BUSY_SECONDS = 15     # a chart above BUSY_VOICES this long glitches (STARLiGHT 30.8 s; ARCANA 6.5, O/D 20 2.0: right)
+
+
+def busy_seconds(charts, keys_for, track_for=lambda slot: None, level=BUSY_VOICES):
+    """{slot: seconds of the chart's autoplay with more than `level` bank sounds playing at once} (0.1 s steps)."""
+    out = {}
+    for slot, ev in charts.items():
+        line = chart_timeline(ev, keys_for(slot), track_for(slot), 100)
+        out[slot] = round(sum(1 for r in line if r[1] > level) / 10, 1)
+    return out
+
+
+def native_busy(source, variants='', level=BUSY_VOICES):
+    """{chart name: busy_seconds} for the --native layout of a song's source, without converting it."""
+    charts, keys, sid = load_song(source)
+    names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
+    codes = chart_codes(variants, names.values())
+    files = {'0': keys}
+    for c in sorted(set(codes.values()) - {'0'}):
+        files[c] = load_keys(source, c)
+    by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
+    tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
+    busy = busy_seconds(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]], level)
+    return {names[slot]: v for slot, v in busy.items()}
+
+
 def native_voices(source, variants=''):
     """{chart name: voice_peaks} for the --native layout of a song's source, without converting it."""
     return {n: v['voices'] for n, v in native_load(source, variants).items()}
@@ -515,6 +542,8 @@ def native(a, charts, keys, sid):
               'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}}
     peaks = voice_peaks(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
     report['voices'] = {names[slot]: v for slot, v in peaks.items()}
+    busy = busy_seconds(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    report['busy'] = {'level': BUSY_VOICES, 'seconds': {names[slot]: v for slot, v in busy.items()}}
     groups = {}
     for slot, n in names.items():
         groups.setdefault(GROUP_FIELD.get(n[-1], 0xe8), []).append(slot)

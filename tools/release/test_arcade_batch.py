@@ -87,3 +87,14 @@ def test_over_budget(tmp_path):
     assert not B.over_budget(tmp_path / 'missing.json', 15500000)
     c.write_text(json.dumps({'bank_budget': 15500000, 'banks': {'SP': {'bytes': 15999000}}}))
     assert not B.over_budget(c, 15500000)          # converted with this budget already: not again
+
+
+def test_legacy_for_load(tmp_path):
+    import json
+    import arcade_batch as B
+    made = tmp_path / 'convert.json'
+    made.write_text(json.dumps({'layout': 'native', 'busy': {'level': 11, 'seconds': {'SPA': 30.8, 'SPN': 2.0}}}))
+    job = {'source': 'unused', 'busy_voices': 11, 'busy_seconds': 15}
+    assert B.legacy_for_load(job, made) == (True, {'SPA': 30.8, 'SPN': 2.0})
+    assert B.legacy_for_load(dict(job, busy_seconds=40), made)[0] is False
+    assert B.legacy_for_load(dict(job, busy_seconds=0), made)[0] is False            # 0: never
