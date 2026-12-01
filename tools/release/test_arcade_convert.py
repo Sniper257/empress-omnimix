@@ -308,3 +308,21 @@ def test_chart_load_starts():
     assert load['starts'] == 5 + 4 and load['bgm_starts'] == 4                # notes 10..410, BGM 50..950 in 1 s
     assert load['voices'] == 2
     assert load['kbps'] == round(9 * 4410 * 2 * 16 / 28 / 1024)
+
+
+def test_chart_timeline():
+    import io
+    import wave
+    import arcade_convert as C
+
+    def wav(ms):
+        b = io.BytesIO()
+        with wave.open(b, 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(b'\x00\x40' * 2 * (44100 * ms // 1000))
+        return b.getvalue()
+    keys = [{'wav': wav(2500)}, {'wav': wav(100)}]
+    ev = [(0, 7, 0, 1), (100, 7, 0, 2), (200, 7, 0, 2), (1500, 7, 0, 2)]
+    line = C.chart_timeline(ev, keys, None, 1000)
+    assert [r[1] for r in line] == [2, 2, 1]        # sound 1 holds through the second and third steps
+    assert [r[2] for r in line] == [3, 1, 0] and [r[3] for r in line] == [3, 1, 0]

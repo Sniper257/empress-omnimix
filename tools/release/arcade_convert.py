@@ -416,6 +416,30 @@ def chart_load(charts, keys_for, track_for=lambda slot: None, window=1000):
     return out
 
 
+def chart_timeline(ev, keys, track=None, step=1000):
+    """[(ms, voices, starts, bgm starts, KB started)] per `step` ms of one chart's autoplay in the native layout:
+    the most bank sounds at once in the step, and the sounds and sample data started in it."""
+    plays = _bank_plays(ev, keys, track, {})
+    if not plays:
+        return []
+    end = max(t + ms for t, s, b, ms, f in plays)
+    rows = [[i * step, 0, 0, 0, 0.0] for i in range(end // step + 1)]
+    for t, s, b, ms, f in plays:
+        r = rows[t // step]
+        r[2] += 1; r[3] += b; r[4] += f * 2 * 16 / 28 / 1024
+    spans = sorted([(t, 1) for t, s, b, ms, f in plays] + [(t + ms, -1) for t, s, b, ms, f in plays])
+    n = 0
+    for t, d in spans:                              # the most at once in each step: the level at every change
+        n += d
+        rows[min(t // step, len(rows) - 1)][1] = max(rows[min(t // step, len(rows) - 1)][1], n)
+    level, j = 0, 0
+    for i, r in enumerate(rows):                    # carry the level into steps where nothing starts or ends
+        while j < len(spans) and spans[j][0] < r[0]:
+            level += spans[j][1]; j += 1
+        r[1] = max(r[1], level)
+    return [(r[0], r[1], r[2], r[3], round(r[4])) for r in rows]
+
+
 def voice_peaks(charts, keys_for, track_for=lambda slot: None):
     """{slot: the most sounds playing at once in the chart's autoplay}: every note's sound and every BGM sound
     from its start for its length (silence trimmed, as the bank stores it), the stream's track (track_for)
@@ -434,7 +458,14 @@ def native_load(source, variants=''):
         files[c] = load_keys(source, c)
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
-    load = chart_load(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]])
+    keys_for, track_for = lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]]
+    load = chart_load(charts, keys_for, track_for)
+    for slot, v in load.items():
+        line = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 100)
+        for n in (8, 11, 14):
+            v['over%d_s' % n] = round(sum(1 for r in line if r[1] > n) / 10, 1)
+        v['starts40_s'] = round(sum(1 for i in range(len(line)) if sum(r[2] for r in line[i:i + 10]) > 40) / 10, 1)
+        v['timeline'] = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 5000)
     return {names[slot]: v for slot, v in load.items()}
 
 
