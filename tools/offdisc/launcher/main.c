@@ -2996,8 +2996,38 @@ static GSTEXTURE t_lane, t_beam[3], t_note[3];   /* notes: turntable / white / b
 static int prev_state;                            /* 0 = not loaded / mods changed, 1 = ok, -1 = failed */
 static int notes_for = -1;                        /* note_skin the note textures show (-1 = reload) */
 
+/* the game's own copy of disc sectors lba.. (n of them): the EMPRESS/base.txt extent holding them (E lba sectors
+ * size path, the path from the MEGAMIX root), as the build reads the disc. The preview looked for EMPRESS/D/<idx>.bin,
+ * which no install has, so it never showed. */
+static u8 *d1_base(u32 lba, u32 n, int *len)
+{
+    char *b = slurp("EMPRESS/base.txt", 0), *p, *l, *q;
+    u8 *out = 0;
+    if (!b || !n || n > 4096) { free(b); return 0; }
+    p = b;
+    while ((l = line(&p))) {
+        u32 start, count;
+        char full[256];
+        FILE *f;
+        if (l[0] != 'E' || l[1] != ' ') continue;
+        start = strtoul(l + 2, &q, 10); count = strtoul(q, &q, 10); strtoul(q, &q, 10);
+        while (*q == ' ') q++;
+        if (lba < start || lba + n > start + count) continue;
+        snprintf(full, sizeof full, "%s%s", DEV, q);
+        if ((f = fopen(full, "rb"))) {
+            if ((out = malloc(n * 2048)) && (fseek(f, (long)(lba - start) * 2048, SEEK_SET) ||
+                fread(out, 1, n * 2048, f) != n * 2048)) { free(out); out = 0; }
+            fclose(f);
+        }
+        break;
+    }
+    free(b);
+    if (out && len) *len = (int)(n * 2048);
+    return out;
+}
+
 /* data1 container idx as the game will load it: a C line (all its mods on) or E line of an enabled mod that covers
- * its first sector, else EMPRESS/D/<idx>.bin */
+ * its first sector, else the game's own (d1_base) */
 static u8 *d1_load(int idx, int *len)
 {
     char path[160], *b, *p, *l;
@@ -3033,8 +3063,7 @@ static u8 *d1_load(int idx, int *len)
             }
             free(b);
         }
-    snprintf(path, sizeof path, "EMPRESS/D/%04d.bin", idx);
-    return (u8 *)slurp(path, len);
+    return lba ? d1_base(lba, e[8] | e[9] << 8 | e[10] << 16 | (u32)e[11] << 24, len) : 0;
 }
 
 static int sprite_tex(GSTEXTURE *t, const u8 *cont, int len, int sprite, int filter)
