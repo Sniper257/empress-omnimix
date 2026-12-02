@@ -242,7 +242,7 @@ static u32 menu_update(u8 *scene)
         lq_restore(&menu_control.options);nm_restore_preferences(&menu_control.options);menu.native_seeded=1;
     }
     #if !defined(MOD_MENU_TEST) || defined(MOD_MENU_FHS_TEST)
-    if(!menu.active && (fhs.dirty||menu.timing_dirty) && !menu.fhs_attempt){
+    if(!menu.active && (fhs.dirty||menu.timing_dirty) && !menu.fhs_attempt && !RM_ACTIVE(RM_ON)){ /* ReMOD: its options are all off here; keep the file */
         menu.fhs_attempt=1;menu.draft=menu_control.options;
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
         /* Automatic preference commits can happen before MOD MENU was ever

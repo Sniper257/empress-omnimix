@@ -57,6 +57,7 @@ static int profile_prompt;
 #include "customize_settings.h"
 static struct cs_preferences shared_customize=CS_INITIALIZER;
 static struct mm_options shared_options=MM_OPTIONS_INITIALIZER;
+static struct mm_control *remod_ctl;                    /* runtime MOD MENU settings (its menu does not open with ReMOD) */
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
 #define RES_HI 0x994700u                          /* 1,856 KB (docs/omnimix-capacity.md) */
@@ -724,7 +725,7 @@ static int shared_settings_bind(void)
     free(meta);
     if(!seen || length<(int)sizeof(struct mm_control) || length>(int)(RES_HI-RES_LO) || save_config_error || bytes!=sizeof(struct mm_control) || (at&3) || at<RES_LO || at>RES_LO+(u32)length-bytes || (gas&3) || gas<RES_LO || gas>RES_LO+(u32)length-4 || (fs&3) || fs<RES_LO || fs>RES_LO+(u32)length-4)return -1;
     struct mm_control *control=(struct mm_control *)(unsigned long)at;
-    if(control->schema!=1)return -1;control->options=shared_options;
+    if(control->schema!=1)return -1;control->options=shared_options;remod_ctl=control;
     snprintf(control->path,sizeof control->path,"%s",dl_settings());
     if(cs_seen!=1||cs_bytes!=sizeof(struct cs_preferences)||(cs_at&3)||cs_at<RES_LO||cs_at>RES_LO+(u32)length-cs_bytes)return -1;
     shared_customize.value[0][0]=lane_b;shared_customize.value[0][1]=beam_len;shared_customize.value[0][2]=note_h;cs_players(&shared_customize);
@@ -1466,8 +1467,23 @@ static int remod_apply(void)
         } else logf_("ReMOD: sprite tint not shared (MEGAMIX lane tint and ReMOD colours may not mix)\n");
     }
     if (skin) skin->remod = RM_ON | flags;
-    if ((flags & RM_DETAIL) && remod_fs_at) *W(remod_fs_at) = 0;   /* ReMOD's FAST/SLOW replaces MEGAMIX's */
-    if ((flags & (RM_ASSIST | RM_EXHARD)) && remod_gsm_at) *W(remod_gsm_at) = 0;   /* new gauge kinds: no auto shift */
+    /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
+     * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
+    if (remod_fs_at) *W(remod_fs_at) = 0;
+    if (remod_gsm_at) *W(remod_gsm_at) = 0;
+    if (remod_ctl) {
+        struct mm_options *o = &remod_ctl->options;
+        o->gas = o->gas2 = 0;
+        o->counters = o->counters2 = 0;
+        o->timing = o->timing2 = MM_TIMING_UNSET;
+        o->nativecmd = MM_NATIVE_UNSET;
+        o->variant[0] = o->variant[1] = MM_VARIANT_UNSET;
+        o->fhs[0] = o->fhs[1] = 0;
+        o->lane[0] = o->lane[1] = MM_LANE_UNSET;
+        o->bpm_notice[0] = o->bpm_notice[1] = 0;
+        o->quick_retry[0] = o->quick_retry[1] = 0;
+        o->lift[0] = o->lift[1] = 0;
+    }
     logf_("ReMOD: %d words; %d MEGAMIX sites chained, %d kept MEGAMIX's; sections %x\n", n, chained, kept, flags);
     return 0;
 }
