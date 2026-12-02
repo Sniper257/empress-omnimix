@@ -1238,7 +1238,6 @@ static int note_skin_build(void)
         u8 *data, *out, *buf[4] = { 0 };
         spr_t s[4];
         char path[160], rel[64], err[96];
-        FILE *f;
         if (!e) { logf_("note skin: container #%d not found\n", cont[side]); errs++; continue; }
         for (k = 0; k < 4; k++) {
             int l;
@@ -1783,7 +1782,6 @@ static int spr_containers(void)
         u8 *data, *out;
         int len, outlen;
         char err[96], rel[64], path[200];
-        FILE *f;
         if (!spr_seen[c] && !c) continue;
         if (!spr_seen[c]) {spr_sheet[c]=c==1?2:0;spr_clear[c]=0;}
         if (!(e = ext_at(lba)) || e->lba != lba) { logf_("container #%d: no file at %d\n", SPR_CONT + c, lba); errs++; continue; }
@@ -3453,7 +3451,7 @@ int main(int argc,char **argv)
         if(sub==4){
             int captured=mui_capture;
             if(!captured&&(nb&PAD_SELECT)){mui_navigation^=1;old=0xffffffffu;}
-            if(mui_ui(nb,pad_physical())){if(launcher_debug)mui_diagnostic_save(SETTINGS_ROOT);sub=0;cur=4;}
+            if(mui_ui(nb,pad_physical())){if(launcher_debug)mui_diagnostic_save(SETTINGS_ROOT);sub=0;cur=USB_ROW;}
             /* The binding press and its release never leak into navigation. */
             if(captured||mui_capture)old=0xffffffffu;
             continue;
