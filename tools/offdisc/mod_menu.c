@@ -98,6 +98,7 @@ static __attribute__((noinline)) u32 menu_shortcut(void){
 static int menu_save(void)
 {
     if(!menu_control.path[0])return -10;
+    if(RM_ACTIVE(RM_ON))return 0; /* ReMOD: the play options are forced off this session; keep the saved ones */
     char *old=malloc_(MM_CFG_MAX+1),*out=malloc_(MM_CFG_MAX+1);
     u8 *scratch=malloc_(MM_CFG_MAX+MM_PENDING_HEADER+1);s32 result=-11;
     if(old && out && scratch){

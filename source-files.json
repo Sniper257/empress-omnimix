@@ -1542,7 +1542,7 @@
   "tools/offdisc/menu_settings.h": "92ded12b2567ae026ab9b1c472f75de87535bbef72c3618cc6b2ad69a72f8cf6",
   "tools/offdisc/mmce_boot_diag_iop.c": "e8365ad9d9321b9f85de1088bc71f437a0fdcdd9c5d9722ba76c573f145d962d",
   "tools/offdisc/mmce_boot_diag_iop.h": "3ff36f1f8201246c9f43afc453c1f05de06e7f053a822d1ed32fc0bb417a3b60",
-  "tools/offdisc/mod_menu.c": "eba0302adeced440ce55707de231c9eacec08fb049ec3ced5a5f33b53a854684",
+  "tools/offdisc/mod_menu.c": "70b63033b8eed0bd6a7ba1679133e27b3a73a03ec31403cbf6d0154be1353c74",
   "tools/offdisc/native_modifiers.c": "0204895d1c4e207bfbc25d3fda068edb65359e7bddb90dbc31f3784c69af07f8",
   "tools/offdisc/optical_ring.py": "9fc8e745a9efe53088208f87b59140eb5a7074848237298a7fd9600ec8727356",
   "tools/offdisc/patch_catalog.py": "e543a94ab9ece72f9e31dcd48fffe9fcfeed46c34d62ef166312834a31f60563",
