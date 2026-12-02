@@ -144,8 +144,17 @@ def main(argv=None):
     import konami_tex
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('out', type=Path, help='folder that becomes MEGAMIX/skins/judge')
-    p.add_argument('ifs', type=Path, nargs='+', help='judgeNN.ifs files')
+    p.add_argument('ifs', type=Path, nargs='+', help='judgeNN.ifs files (judge*.ifs, or the folder holding them)')
     a = p.parse_args(argv)
+    files = []                                      # Windows shells pass judge*.ifs through: expand it here
+    for f in a.ifs:
+        if f.is_dir():
+            files += sorted(f.glob('judge*.ifs'))
+        elif any(c in str(f) for c in '*?['):
+            files += sorted(f.parent.glob(f.name))
+        else:
+            files.append(f)
+    a.ifs = files
     a.out.mkdir(parents=True, exist_ok=True)
     listed = (a.out / 'list.txt').read_text().split() if (a.out / 'list.txt').is_file() else []
     made = []

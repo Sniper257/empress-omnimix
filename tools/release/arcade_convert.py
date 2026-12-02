@@ -212,14 +212,24 @@ def _wma_to_wav(audio):
     return bytes(out)
 
 
+_s3p_decoded = {}                                   # sha1 of the last few .s3p -> their decoded WAVs
+
+
 def s3p_keys(data):
     """Keysounds of an .s3p (newer arcade games: one WMA per sound), decoded with ffmpeg into the
     entry shape read_2dx gives ({'index', 'wav'}). The S3V0 header holds no length or volume, so
     ffmpeg's own WMA trimming decides the length."""
     from concurrent.futures import ThreadPoolExecutor
+    import hashlib
     entries = A.read_s3p(data)
-    with ThreadPoolExecutor(8) as pool:
-        wavs = list(pool.map(lambda e: _wma_to_wav(e['audio']), entries))
+    digest = hashlib.sha1(data).digest()
+    wavs = _s3p_decoded.get(digest)
+    if wavs is None:                                # decoded once per song and process: arcade_batch converts a busy
+        with ThreadPoolExecutor(8) as pool:         # song twice (native, then legacy) and counts its voices too
+            wavs = list(pool.map(lambda e: _wma_to_wav(e['audio']), entries))
+        while len(_s3p_decoded) >= 3:               # a song's keysound files (charts can use another one)
+            del _s3p_decoded[next(iter(_s3p_decoded))]
+        _s3p_decoded[digest] = wavs
     return [{'index': e['index'], 'track': 0, 'attenuation': 0, 'loop': 0, 'unk': (0, 0), 'wav': w}
             for e, w in zip(entries, wavs)]
 
@@ -245,10 +255,9 @@ def render(events, keys, rate=44100, bgm_only=False, peak=None, raw=False):
     length = 0
     for t, s in plays:
         if s not in cache and 0 < s <= len(keys) and keys[s - 1].get('wav'):
-            r, ch = A.decode_wav(keys[s - 1]['wav'])
+            r, a = A.pcm(keys[s - 1]['wav'])
             if r != rate:
                 raise ValueError('Keysound %d is %d Hz, expected %d' % (s, r, rate))
-            a = np.array(ch, dtype=np.int32)
             if a.shape[0] == 1:
                 a = np.vstack([a, a])
             cache[s] = a
@@ -670,6 +679,7 @@ def main(argv=None):
     global native_timing
     native_timing = False
     report_gain.clear()
+    A.pcm_clear()                                       # decoded keysounds of the last song
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('song', type=Path, help='<id>.ifs, or a folder holding <id>.1 and <id>.2dx')
     p.add_argument('output', type=Path)

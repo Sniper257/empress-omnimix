@@ -261,6 +261,35 @@ def decode_wav(wav):
     return info['rate'], [list(flat[k::ch]) for k in range(ch)]
 
 
+_pcm_cache = {}
+
+
+def pcm(wav):
+    """decode_wav as (rate, int32 numpy array [channels, n]), kept for the same wav object until pcm_clear():
+    a conversion mixes and banks the same keysounds over and over. Needs numpy."""
+    import numpy as np
+    hit = _pcm_cache.get(id(wav))
+    if hit is not None and hit[0] is wav:
+        return hit[1], hit[2]
+    info = wav_info(wav)
+    tag, bits, ch, data = info['format'], info['bits'], info['channels'], info['data']
+    if tag == 0xfffe and len(info['extra']) >= 24:
+        tag = struct.unpack_from('<H', info['extra'], 8)[0]
+    if tag == 1 and bits == 16:                         # the common case, as decode_wav reads it
+        n = len(data) // (2 * ch)
+        a = np.frombuffer(bytes(data[:n * ch * 2]), '<i2').reshape(n, ch).T.astype(np.int32)
+        rate = info['rate']
+    else:
+        rate, channels = decode_wav(wav)
+        a = np.array(channels, dtype=np.int32)
+    _pcm_cache[id(wav)] = (wav, rate, a)
+    return rate, a
+
+
+def pcm_clear():
+    _pcm_cache.clear()
+
+
 # -------------------------------------------------------------- music_data.bin
 
 def _text(raw):

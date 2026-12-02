@@ -7,8 +7,17 @@ EMPRESS stores frames with two bytes disguised (see audio_transform.py, which
 converts older discs to this form): byte0 ^ 0xff, and byte2 minus 36 in
 keysound banks ("wp\\x03") or minus 2 in backing streams. `disguise` applies
 that; `plausibility` lets the probe confirm the rule on real EMPRESS files.
+
+`encode` is most of a song conversion's time. With numba installed (pip install numba) it runs compiled, about a
+hundred times faster, and gives the same bytes; without it, the plain Python below.
 """
 import struct
+
+try:
+    import numpy as _np
+    from numba import njit as _njit
+except Exception:                                   # noqa: BLE001 - optional: any import problem means plain Python
+    _njit = None
 
 FILTERS = ((0, 0), (60, 0), (115, -52), (98, -55), (122, -60))
 BANK_DELTA = 36
@@ -60,8 +69,92 @@ def _try(block, f, shift, s1, s2):
     return err, nibs, s1, s2
 
 
+if _njit is not None:
+    @_njit(cache=True, nogil=True)
+    def _encode_compiled(x, end_flags, s1, s2):     # encode() below, step for step
+        f0s = _np.array((0, 60, 115, 98, 122), _np.int64)
+        f1s = _np.array((0, 0, -52, -55, -60), _np.int64)
+        count = x.shape[0]
+        total = (count + 27) // 28
+        out = _np.zeros(total * 16, _np.uint8)
+        block = _np.zeros(28, _np.int64)
+        nibs = _np.zeros(28, _np.int64)
+        best_nibs = _np.zeros(28, _np.int64)
+        for n in range(total):
+            for i in range(28):
+                j = n * 28 + i
+                block[i] = x[j] if j < count else 0
+            best_err = -1
+            best_f = 0
+            best_sh = 0
+            best_s1 = 0
+            best_s2 = 0
+            for f in range(5):
+                f0 = f0s[f]
+                f1 = f1s[f]
+                a, b, peak = s1, s2, 0
+                for i in range(28):
+                    r = block[i] - ((a * f0 + b * f1 + 32) >> 6)
+                    if r < 0:
+                        r = -r
+                    if r > peak:
+                        peak = r
+                    b = a
+                    a = block[i]
+                k = 0
+                while k < 12 and peak > (7 << k):
+                    k += 1
+                shift = 12 - k
+                for c in range(2):
+                    if shift == 0 and c == 1:
+                        break
+                    sh = shift - 1 + c if shift > 0 else 0
+                    scale = 1 << sh
+                    t1, t2, err = s1, s2, 0
+                    for i in range(28):
+                        xv = block[i]
+                        pr = (t1 * f0 + t2 * f1 + 32) >> 6
+                        q = ((xv - pr) * scale + 2048) >> 12
+                        if q < -8:
+                            q = -8
+                        elif q > 7:
+                            q = 7
+                        v = ((q << 12) >> sh) + pr
+                        if v < -32768:
+                            v = -32768
+                        elif v > 32767:
+                            v = 32767
+                        err += (xv - v) * (xv - v)
+                        nibs[i] = q & 15
+                        t2 = t1
+                        t1 = v
+                    if best_err < 0 or err < best_err:
+                        best_err, best_f, best_sh, best_s1, best_s2 = err, f, sh, t1, t2
+                        for i in range(28):
+                            best_nibs[i] = nibs[i]
+                if best_err == 0:
+                    break
+            s1, s2 = best_s1, best_s2
+            o = n * 16
+            out[o] = best_f << 4 | best_sh
+            out[o + 1] = end_flags if n == total - 1 else 0
+            for i in range(14):
+                out[o + 2 + i] = best_nibs[2 * i] | best_nibs[2 * i + 1] << 4
+        return out
+
+
 def encode(samples, end_flags=FLAG_END, state=(0, 0)):
     """Encode int16 samples; the last frame gets `end_flags` (0 for streams)."""
+    if _njit is not None:
+        x = _np.asarray(samples, dtype=_np.int64).reshape(-1)
+        if x.shape[0] == 0:
+            x = _np.zeros(1, _np.int64)
+        return _encode_compiled(x, end_flags, state[0], state[1]).tobytes()
+    return encode_python(samples, end_flags, state)
+
+
+def encode_python(samples, end_flags=FLAG_END, state=(0, 0)):
+    """encode() without numba."""
     s1, s2 = state
     count = len(samples)
     if count == 0:

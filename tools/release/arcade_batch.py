@@ -534,6 +534,10 @@ def main(argv=None):
                      'atlas': str(atlases[s['style']]) if atlases[s['style']] else None,
                      'dest': str(out / 'songs' / s['style'] / s['folder'])})
     print('%d songs (%d already done), %d jobs in parallel' % (len(songs), len(songs) - len(jobs), a.jobs))
+    import spu_adpcm
+    if jobs and spu_adpcm._njit is None:
+        print('numba is not installed: audio encoding runs in plain Python, about ten times slower overall '
+              '(py -m pip install numba)')
     rows = {i: r for i, r in previous.items() if r.get('ok')}     # earlier runs' songs stay in the report
     with concurrent.futures.ProcessPoolExecutor(max_workers=a.jobs) as pool:
         # printed as each finishes (map would hold every result behind the slowest song queued before it)
