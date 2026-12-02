@@ -1641,7 +1641,7 @@
   "tools/release/apply_usb_hotfix.py": "d1287770d705702d9ef98eb5ada6d6cadd8205810cb86a73497d1ae615a80f5f",
   "tools/release/apply_version_hotfix.py": "6f6aeb4f2e88da63467b8bf6b1e1c0a8db3b5817c71817f1a0ad38019563ae17",
   "tools/release/arcade_batch.py": "2d624264c0adeed781c0667e9eef6cd9d9f6a89c446514b390e9597009152d0f",
-  "tools/release/arcade_convert.py": "0f52acf0e0c9a01540b0bfdf721a41bb8f23ba5bf039c3d0b84a376e2b6b6806",
+  "tools/release/arcade_convert.py": "18faeea5e5c98f649aae4c67e2d49510f1b75ce2af70661273f8249b3d4bfee8",
   "tools/release/arcade_data.py": "f990e5a0498f9510bf070de4009293774179d100a3252a5a9819188e60aaea10",
   "tools/release/arcade_songdb.py": "2dfa675d61c55e9502f8ad8ccc042f1b7e1c6b187e123e5a665fa63ffd0efc4f",
   "tools/release/arcade_songfolder.py": "fd18a688a1f0826ca071b8365b3e477ef992ca01dc9f7d39331338daaa4fe747",
