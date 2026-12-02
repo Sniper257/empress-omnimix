@@ -133,8 +133,7 @@ def remap(events, slots, bgm=False):
 def stereo(wav):
     """(rate, int16 array [2, n]) with trailing silence removed; mono is duplicated."""
     import numpy as np
-    rate, channels = A.decode_wav(wav)
-    a = np.array(channels, dtype=np.int32)
+    rate, a = A.pcm(wav)
     if a.shape[0] == 1:
         a = np.vstack([a, a])
     loud = np.nonzero(np.abs(a).max(0) > SILENCE)[0]
@@ -160,6 +159,9 @@ def resample(samples, src, dst):
 
 def channel_frames(samples):
     """Zero frame + ADPCM (flag 1 on the last frame) + end frame; plain, not disguised."""
+    if S._njit is not None:                         # compiled encoder: the array as is (int() truncation)
+        import numpy as np
+        return bytes(16) + S.encode(np.asarray(samples).astype(np.int64), S.FLAG_END) + END_FRAME
     return bytes(16) + bytes(S.encode([int(v) for v in samples], S.FLAG_END)) + END_FRAME
 
 
