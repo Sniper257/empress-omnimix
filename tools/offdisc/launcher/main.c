@@ -3107,6 +3107,51 @@ static void preview_load(void)
     prev_state = bad ? -1 : 1;
 }
 
+/* the judgement text over the preview lanes: EMPRESS's own (#183) or the chosen skin's NN.spr, placed by the same
+ * tables the game uses (EMPRESS's, or the skin's `place` / `step`, judge_skins.py), cycling P-GREAT (flashing) and
+ * GREAT over 1- to 4-digit combos */
+static GSTEXTURE t_judge[JUDGE_SPRITES];
+static int judge_for = -2, judge_ok;
+static void judge_load(void)
+{
+    char path[96];
+    int k, len, bad = 0;
+    if (judge_skin) {
+        for (k = 0; k < JUDGE_SPRITES; k++) {
+            snprintf(path, sizeof path, "skins/judge/%s/%02d.spr", jskins[judge_skin - 1].dir, k);
+            bad |= spr_tex(&t_judge[k], path);
+        }
+    } else {
+        u8 *d = d1_load(183, &len);
+        for (k = 0; k < JUDGE_SPRITES; k++) bad |= sprite_tex(&t_judge[k], d, len, k, GS_FILTER_LINEAR);
+        free(d);
+    }
+    judge_for = judge_skin;
+    judge_ok = !bad;
+}
+static void judge_sprite(GSTEXTURE *tx, int x, int y)
+{
+    gsKit_TexManager_bind(gs, tx);
+    gsKit_prim_sprite_texture(gs, tx, x, y, 0, 0, x + tx->Width, y + tx->Height, tx->Width, tx->Height, 3, WHITE);
+}
+static void judge_preview(int x0, int y0, int t)
+{
+    static const short native[12] = { 46, 39, 32, 25, 53, 46, 39, 34, 131, 122, 113, 104 };
+    static const int combos[4] = { 7, 58, 371, 1234 };
+    const jskin_t *k = judge_skin ? &jskins[judge_skin - 1] : 0;
+    const short *place = k && k->placed ? k->place : native;
+    int phase = (t / 90) % 8, pgreat = phase < 4, colour = pgreat ? (t / 4) % 3 : 3, n, i, step;
+    int base = x0 + 72 - 97, y = y0 + 218;               /* EMPRESS centres word + combo 97 px from its base */
+    char digits[8];
+    if (judge_for != judge_skin) judge_load();
+    if (!judge_ok) return;
+    n = snprintf(digits, sizeof digits, "%d", combos[phase % 4]);
+    step = k ? k->step[n - 1] : 16;
+    judge_sprite(&t_judge[pgreat ? colour : 3], base + place[n - 1], y);     /* P-GREAT blue / pink / white, GREAT */
+    for (i = 0; i < n; i++)
+        judge_sprite(&t_judge[7 + 4 * (digits[i] - '0') + colour], base + place[8 + n - 1] + i * step, y);
+}
+
 /* one keybeam per lane: 0 = turntable, 1..7 keys (odd = white, even = black) */
 static int beam_f[8];
 
@@ -3169,6 +3214,7 @@ static void preview_draw(int x0, int y0, int t)
     }
     held_old = held;
     gsKit_prim_sprite(gs, x0, y0 + 317, x0 + 144, y0 + 321, 3, RGBA(0x80, 0x10, 0x10, 0x80));      /* judge line */
+    judge_preview(x0, y0, t);
 }
 
 /* the settings rows: value, range, SQUARE default */
