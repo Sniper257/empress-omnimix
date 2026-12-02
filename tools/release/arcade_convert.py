@@ -198,11 +198,22 @@ def load_song(path):
 
 
 def _wma_to_wav(audio):
-    import subprocess
-    out = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'asf', '-i', 'pipe:0', '-f', 'wav', '-acodec', 'pcm_s16le', 'pipe:1'],
-                         input=audio, stdout=subprocess.PIPE, check=True).stdout
-    # ffmpeg streams a WAV with unknown sizes (0xffffffff) to a pipe: fix the RIFF / data sizes
+    """One WMA keysound -> WAV bytes via ffmpeg, through temporary files rather than pipes (on Windows, with
+    Python 3.15, ffmpeg fed through stdin/stdout pipes from several threads could hang without using CPU), with
+    a time limit so a stuck decode fails the song instead of stopping the batch."""
+    import os
     import struct
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='s3p') as tmp:
+        src, dst = os.path.join(tmp, 'in.wma'), os.path.join(tmp, 'out.wav')
+        with open(src, 'wb') as f:
+            f.write(audio)
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'asf', '-i', src, '-f', 'wav',
+                        '-acodec', 'pcm_s16le', dst], stdin=subprocess.DEVNULL, check=True, timeout=300)
+        with open(dst, 'rb') as f:
+            out = f.read()
+    # the RIFF / data sizes, as a pipe left them unknown: written here from what is there
     at = out.find(b'data')
     if at < 0:
         raise ValueError('ffmpeg wrote no WAV data')
