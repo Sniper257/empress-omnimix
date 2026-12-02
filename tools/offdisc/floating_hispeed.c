@@ -157,6 +157,9 @@ unsigned long long fhs_restore_call(FS_ARGS)
   else FH_VISIBLE(s)=fh_native_visible(s)!=0;
  }
  if(fhs.dp && fh_links(1) && fh_enabled(0)){FH_COVER(1)=FH_COVER(0);FH_VISIBLE(1)=FH_VISIBLE(0);}
+ if(RM_ACTIVE(RM_DETAIL))for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fhs.mask&(1u<<s)))continue;u32 p=fh_profile(s); /* ReMOD: SUD+ kept between songs, as MEGAMIX's FHS kept it */
+  if(menu_control.options.cover[p]<=320)FH_COVER(s)=menu_control.options.cover[p];
+  if(menu_control.options.visible[p]<=1)FH_VISIBLE(s)=menu_control.options.visible[p];}
  /* Chart data is not ready here. Do not seed/solve using catalog metadata.
   * Both the constructor and retry prime have a verified loaded event stream. */
  return r;
@@ -272,6 +275,8 @@ unsigned long long fhs_cover_call(FS_ARGS)
   changed[s]|=FH_COVER(s)!=before[s]||(!visible[s]&&FH_VISIBLE(s))||(fh_lift(s)&&visible[s]&&!FH_VISIBLE(s));fh_capture(s);
  }
  for(u32 s=0;s<2;s++){LOOP_PAD();if(changed[s]){fh_solve(s);if(fhs.dp&&fh_links(0))break;}}
+ if(RM_ACTIVE(RM_DETAIL)&&fhs.live)for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fhs.mask&(1u<<s)))continue;u32 p=fh_profile(s);
+  if((u32)FH_COVER(s)<=320)fh_store(&menu_control.options.cover[p],(u32)FH_COVER(s));fh_store(&menu_control.options.visible[p],FH_VISIBLE(s)!=0);}
  return r;
 }
 unsigned long long fhs_velocity_call(FS_ARGS){u32 s=(u32)a;fhs.last_side=s;return fh_floating(s)?fh_div(fh_mul((u32)b*1204,fhs.units[s]),400000):fhs_velocity_body(FS_PASS);}

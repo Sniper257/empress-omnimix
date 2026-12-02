@@ -1467,7 +1467,7 @@
   "tools/offdisc/eighth_hud_assets.h": "4b1eee4ae69c2c7fe583ebcb87921ba9d72eb6a751de7dda2b281fcb9bad28ac",
   "tools/offdisc/exit_trace.c": "34266410b83e19e4ea2d67bf354911f3899e25ac9bf3976398f11949b78bea11",
   "tools/offdisc/fast_slow.c": "2725b756477e23d343a68b06f0ca3470e6ccf66e2ad905365d54f398b7412cbf",
-  "tools/offdisc/floating_hispeed.c": "c274af3c0766f8dddbb67a9520e2ba14d0b6b379dc69e0b84caf19630b1731b6",
+  "tools/offdisc/floating_hispeed.c": "f1fea01b7ca9ec8a9d0f4b366576c1adbce8dc28f901a34c36b9c9ab6dae18fc",
   "tools/offdisc/gauge_shift.c": "258f141d553d3103b05bfb2d05ca0307819f30b485a94b0abb91c6fcfc9d0028",
   "tools/offdisc/input_probe.c": "ec10d786e696bc7a36f5c2c2c6bf7589b73df534b9446d9d926b821d3b1cf4f3",
   "tools/offdisc/input_probe.h": "cdfa344a90916153f21e63e8a9a5185dd9f9b705f7a5dfc58bf0c42ccaaf9877",
