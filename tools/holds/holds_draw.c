@@ -149,9 +149,24 @@ static hu32 hd_last(hu32 cont)
     return last >> 16 == cont && (last & 0xffffu) >= HD_SPRITES - 1 ? last : 0;
 }
 
+/* a body tile's rows: the sprite's own height (FUN_00135770, its rect), so a hold set with taller or shorter
+ * tiles is stretched to the right length; black lane tiles of older sets are 10 rows, not 9, and ran 11% past
+ * their start cap */
+static hs32 hd_tile_rows(hu32 handle, hu32 kind)
+{
+#ifdef HOLDS_TEST
+    (void)handle;
+    return hd_body_h[kind];
+#else
+    short r[4] = {0, 0, 0, 0};
+    ((void (*)(hu32, hu32, short *))0x135770)(handle >> 16, handle & 0xffffu, r);
+    return r[3] > 0 && r[3] < 64 ? r[3] : hd_body_h[kind];
+#endif
+}
+
 static void hd_body(hu32 base, hu32 kind, hs32 x, hs32 top, hs32 bottom, hu32 clip)
 {
-    hs32 len, h = hd_body_h[kind];
+    hs32 len, h = hd_tile_rows(base, kind);
     if (top < HD_TOP_Y) { top = HD_TOP_Y; holds_ddbg[8]++; }                 /* never past the screen */
     if (bottom > HD_JUDGE_Y + 16) { bottom = HD_JUDGE_Y + 16; holds_ddbg[8]++; }
     len = bottom - top;
