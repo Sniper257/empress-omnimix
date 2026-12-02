@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Arcade judgement text (data/graphic judgeNN.ifs) -> launcher judgement skins (MEGAMIX/skins/judge/<dir>/).
 
-  python3 tools/holds/judge_skins.py OUT/ judge00.ifs [judge01.ifs ...]
+  python3 tools/holds/judge_skins.py OUT/ judge00.ifs [judge01.ifs ...]   (or the arcade contents folder)
   then copy OUT/* into MEGAMIX/skins/judge/ (list.txt is merged: existing lines are kept)
 
 EMPRESS draws its judgement words and combo digits from data1 container 183 (0xb7), picking sprites through the
@@ -144,17 +144,9 @@ def main(argv=None):
     import konami_tex
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('out', type=Path, help='folder that becomes MEGAMIX/skins/judge')
-    p.add_argument('ifs', type=Path, nargs='+', help='judgeNN.ifs files (judge*.ifs, or the folder holding them)')
+    p.add_argument('ifs', type=Path, nargs='+', help='judgeNN.ifs files, or the arcade contents / data/graphic folder')
     a = p.parse_args(argv)
-    files = []                                      # Windows shells pass judge*.ifs through: expand it here
-    for f in a.ifs:
-        if f.is_dir():
-            files += sorted(f.glob('judge*.ifs'))
-        elif any(c in str(f) for c in '*?['):
-            files += sorted(f.parent.glob(f.name))
-        else:
-            files.append(f)
-    a.ifs = files
+    a.ifs = H.arcade_files(a.ifs, 'judge*.ifs')
     a.out.mkdir(parents=True, exist_ok=True)
     listed = (a.out / 'list.txt').read_text().split() if (a.out / 'list.txt').is_file() else []
     made = []

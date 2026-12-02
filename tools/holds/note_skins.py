@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Arcade note skins (data/graphic notesNN.ifs) -> launcher note skins (MEGAMIX/skins/notes/<dir>/).
 
-  python3 tools/holds/note_skins.py OUT/ notes06.ifs [notes00.ifs ...]
+  python3 tools/holds/note_skins.py OUT/ notes06.ifs [notes00.ifs ...]   (or the arcade contents folder)
   then copy OUT/* into MEGAMIX/skins/notes/ (list.txt is merged: existing lines are kept)
 
 Each skin is the four sprites the arcade draws, notes_white / notes_black / notes_turn / notes_auto_turn, as the
@@ -66,8 +66,10 @@ def main(argv=None):
     import konami_tex
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('out', type=Path, help='folder that becomes MEGAMIX/skins/notes')
-    p.add_argument('ifs', type=Path, nargs='+', help='notesNN.ifs files (length variants such as _short are skipped)')
+    p.add_argument('ifs', type=Path, nargs='+', help='notesNN.ifs files (length variants such as _short are skipped), '
+                   'or the arcade contents / data/graphic folder')
     a = p.parse_args(argv)
+    a.ifs = H.arcade_files(a.ifs, 'notes*.ifs')
     a.out.mkdir(parents=True, exist_ok=True)
     listed = (a.out / 'list.txt').read_text().split() if (a.out / 'list.txt').is_file() else []
     made = []

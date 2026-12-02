@@ -121,6 +121,22 @@ def decode(spr):
     return Image.fromarray(colours[px].astype(np.uint8), 'RGBA')
 
 
+def arcade_files(args, pattern):
+    """The .ifs files named by args: files, wildcards (Windows shells pass them through), or folders: the graphic
+    folder itself, or the arcade's contents (or data) folder holding data/graphic."""
+    out = []
+    for f in args:
+        if f.is_dir():
+            here = next((d for d in (f, f / 'graphic', f / 'data' / 'graphic', f / 'contents' / 'data' / 'graphic')
+                         if any(d.glob(pattern))), f)
+            out += sorted(here.glob(pattern))
+        elif any(c in str(f) for c in '*?['):
+            out += sorted(f.parent.glob(f.name))
+        else:
+            out.append(f)
+    return out
+
+
 def scaled(src, kind, part):
     from PIL import Image
     w = (CAP_WIDTH if part == 'cap' else WIDTH)[kind]
