@@ -1,5 +1,8 @@
 /* Song-select-only modal. No controller polls/history edits or PLAY callbacks.
  * Native select update is held at its action boundary; draw remains native. */
+#ifndef RM_ACTIVE
+#define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
+#endif
 #include "menu_settings.h"
 struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,{0}};
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
@@ -358,9 +361,9 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  const char *types[4]={"TYPE A","TYPE B","TYPE C","OFF"};const char *bpmtypes[5]={"OFF","TYPE A","TYPE B","TYPE C","TYPE D"};
  u32 pink=0,pattern=0;
 
-        if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
+        if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",RM_ACTIVE(RM_DETAIL)?"REMOD":flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_GAME){if(i==0){menu_line(line,"REGUL SPEED: ",menu.native.regul?"ON":"OFF");pink=1;}else if(i==1){const char *v[3]={"OFF","HYPER","ANOTHER"};menu_line(line,"GAMBOL TIMING: ",v[menu.native.gambol]);}else if(i==2)menu_line(line,"HAZARD: ",menu.native.hard[s]==2?"ON":menu.native.hard[s]==1?"OFF":"SELECT HARD FIRST");else if(i==3)menu_line(line,"QUICK RETRY: ",menu.draft.quick_retry[s]?"ON":"OFF");else menu_line(line,"BACK","");}
-        else if(menu.page==MENU_PLAYER){if(i==0)menu_line(line,"GAUGE AUTO SHIFT: ",mm_gas(&menu.draft,s)?"ON":"OFF");else if(i==(MENU_PREVIEW_ROW?2:5))menu_line(line,"LIFT: ",menu.draft.lift[s]?"ON":"OFF");else if(MENU_PREVIEW_ROW)menu_line(line,i==1?"FLOATING HI-SPEED  >":"BACK","");else if(i==1)menu_line(line,"FAST/SLOW: ",types[menu.draft.type[s]]);else if(i==2)menu_line(line,"F/S COUNTERS: ",mm_counters(&menu.draft,s)?"ON":"OFF");else if(i==4)menu_line(line,"BPM CHANGE NOTICE: ",bpmtypes[menu.draft.bpm_notice[s]]);else menu_line(line,i==3?"FLOATING HI-SPEED  >":"BACK","");}
+        else if(menu.page==MENU_PLAYER){if(i==0)menu_line(line,"GAUGE AUTO SHIFT: ",mm_gas(&menu.draft,s)?"ON":"OFF");else if(i==(MENU_PREVIEW_ROW?2:5))menu_line(line,"LIFT: ",RM_ACTIVE(RM_LIFT)?"REMOD":menu.draft.lift[s]?"ON":"OFF");else if(MENU_PREVIEW_ROW)menu_line(line,i==1?"FLOATING HI-SPEED  >":"BACK","");else if(i==1)menu_line(line,"FAST/SLOW: ",RM_ACTIVE(RM_DETAIL)?"REMOD":types[menu.draft.type[s]]);else if(i==2)menu_line(line,"F/S COUNTERS: ",RM_ACTIVE(RM_DETAIL)?"REMOD":mm_counters(&menu.draft,s)?"ON":"OFF");else if(i==4)menu_line(line,"BPM CHANGE NOTICE: ",bpmtypes[menu.draft.bpm_notice[s]]);else menu_line(line,i==3?"FLOATING HI-SPEED  >":"BACK","");}
         else if(menu.page==MENU_LANE){u32 m=menu.draft.lane[s];if(i==0){menu_line(line,"ARRANGEMENT: ",m<9?lq_names[m]:"NATIVE");pink=m==4||m==5;}else if(i==1){u32 r=menu.native.random[s];menu_line(line,r>=3?"S-RAN+: ":"RANDOM+: ",m>=6?"NATIVE ARRANGEMENT ONLY":!nm_plus_allowed(s)?"ASSIST INCOMPATIBLE":!r?"SELECT RANDOM / S-RAN":(r==2||r==4)?"ON":"OFF");pink=1;}else if(i==2){menu_line(line,"MIRROR+: ",!nm_plus_allowed(s)?"ASSIST INCOMPATIBLE":!menu.native.mirror[s]?"SELECT MIRROR FIRST":menu.native.mirror[s]==2?"ON":"OFF");pink=1;}else if(i==3)menu_line(line,"TRAINER PATTERN",m>=7?"  >":"  (SELECT TRAINER)");else if(i==4)menu_line(line,"FIELD: ",fs_dp()?(menu.field?"RIGHT":"LEFT"):s?"PLAYER 2":"PLAYER 1");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_PATTERN){if(i<7){char label[16]="LANE 0: ";label[5]='1'+i;u32 colour=menu.draft.lane[s]==LQ_COLOUR;char glyph[2]={colour?(menu.seq[i]?'B':'W'):'1'+menu.seq[i],0};menu_line(line,label,glyph);pattern=1;}else {const char *v[]={"RECORD KEY SEQUENCE","APPLY PATTERN","RESET PATTERN","BACK"};menu_line(line,v[i-7],"");}}
         else if(i==0)menu_line(line,"LANE OPTIONS",nm_available()?"  >":"  (FREE ONLY)");

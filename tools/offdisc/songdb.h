@@ -81,7 +81,17 @@ typedef struct {
     u32 note_rows;                     /* selected note-art source height */
     struct custom_art_catalog *custom_art; /* +92 catalog, immutable after launch */
     u32 combo_step;                    /* +96 judgement skin combo digit spacing, px, byte n-1 for n digits (combo_step_hook); 0 = 16 */
+    u32 remod;                         /* +100 ReMOD patches applied (launcher remod_apply): RM_* */
 } skin_t;
+/* skin.remod: ReMOD on, its sections that replace MEGAMIX features, and the shared sprite tint word (0xff000) */
+#define RM_ON 1u
+#define RM_LIFT 2u
+#define RM_DETAIL 4u        /* FAST/SLOW, ghost score position, FLOATING hi-speed, display area */
+#define RM_RRAN 8u
+#define RM_EXHARD 16u
+#define RM_ASSIST 32u
+#define RM_DJLEVEL 64u
+#define RM_TINT 128u
 
 typedef struct {
     u32 magic;                         /* 'SNGD' */

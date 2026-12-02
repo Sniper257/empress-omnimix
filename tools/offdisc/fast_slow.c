@@ -2,6 +2,9 @@
  * Read native judgement events, never judge again or change the event ring.
  * Reuse EMPRESS font452: colour1 blue,4 red. No near-top-of-RAM binary blob,
  * new textures, allocations, file reads or additional input polling. */
+#ifndef RM_ACTIVE
+#define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
+#endif
 #define FS_ARGS unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,unsigned long long e,unsigned long long f,unsigned long long g,unsigned long long h
 #ifdef HOLDS
 int holds_on_judgement(unsigned code,unsigned id,int dir); /* holds_empress.c: 1 = drop it */
@@ -57,6 +60,7 @@ static u32 fs_ghost_side=2;
 extern unsigned long long fs_ghost_body(FS_ARGS);
 unsigned long long fs_ghost_call(FS_ARGS){
     if(PLAY_PREVIEW_ACTIVE())return 0; /* editor has isolated visual samples */
+    if(RM_ACTIVE(RM_DETAIL))return fs_ghost_body(FS_PASS); /* ReMOD places the ghost score */
     u8 *p=(u8 *)(unsigned long)fs_settings();u8 kind=p[5],enabled=p[6];
     fs_pair_drawn=0;u32 types[2]={fs_player_ghost(0),fs_player_ghost(1)};unsigned long long result=0;
     /* Retail1FB950 retains all target-score/availability/AUTO/lane-cover gates.

@@ -1,5 +1,8 @@
 /* Per-player arrangements; reuse native note AND keysound source->dest maps.
  * No input/clock/score patches, allocations or PLAY I/O. */
+#ifndef RM_ACTIVE
+#define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
+#endif
 #define LQ_NORMAL 0u
 #define LQ_MIRROR 1u
 #define LQ_RANDOM 2u
@@ -30,7 +33,7 @@ static u32 lq_valid(const u8 a[7],u32 colour){u32 mask=0,blue=0;for(u32 i=0;i<7;
 static u32 lq_profile(u32 owner,u32 field){return fs_dp()?2+field:owner;}
 static u32 lq_derive(const struct nm_state *n,u32 s,u32 special){if(n->random[s]>=3)return special==1?LQ_HRAN:special==2?LQ_ALLSCR:LQ_SRANDOM;return n->random[s]?LQ_RANDOM:n->mirror[s]?LQ_MIRROR:LQ_NORMAL;}
 static u32 lq_compatible(const struct nm_state *n,u32 s,u32 m){return m==LQ_NORMAL?!n->random[s]&&!n->mirror[s]:m==LQ_MIRROR?!n->random[s]&&n->mirror[s]:m==LQ_RANDOM?n->random[s]==1||n->random[s]==2:m>=3&&m<=5?n->random[s]>=3:m>=6&&m<=8?n->random[s]==1&&!n->mirror[s]:0;}
-static u32 lq_selected(const struct mm_options *o,const struct nm_state *n,u32 s){u32 owner=fs_dp()?0:s,m=o->lane[owner];if(m>=9)return lq_derive(n,s,n->special);if(o->nativecmd<32 && n->special!=(o->nativecmd&3))return lq_derive(n,s,n->special);return lq_compatible(n,s,m)?m:lq_derive(n,s,0);}
+static u32 lq_selected(const struct mm_options *o,const struct nm_state *n,u32 s){u32 owner=fs_dp()?0:s,m=o->lane[owner];if(m==LQ_RRAN&&RM_ACTIVE(RM_RRAN))m=LQ_NORMAL; /* ReMOD's R-RANDOM instead */if(m>=9)return lq_derive(n,s,n->special);if(o->nativecmd<32 && n->special!=(o->nativecmd&3))return lq_derive(n,s,n->special);return lq_compatible(n,s,m)?m:lq_derive(n,s,0);}
 static void lq_import(struct mm_options *o,const struct nm_state *n){for(u32 s=0;s<(fs_dp()?1u:2u);s++){LOOP_PAD();o->lane[s]=lq_selected(o,n,s);}}
 static void lq_set_base(struct nm_state *n,u32 side,u32 mode){for(u32 s=0;s<2;s++){LOOP_PAD();if(!fs_dp()&&s!=side)continue;n->random[s]=mode>=6?1:mode>=3?3:mode==2?1:0;n->mirror[s]=mode==1;}}
 static void lq_restore(const struct mm_options *o){struct nm_state n;nm_capture(&n);for(u32 s=0;s<(fs_dp()?1u:2u);s++){LOOP_PAD();if(o->lane[s]<9)lq_set_base(&n,s,o->lane[s]);}nm_store(&n);}

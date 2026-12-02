@@ -1,9 +1,12 @@
 /* LIFT: visual hit-line displacement only. No clocks, hit windows, audio,
  * input sampling or note-event mutation. The original input owner supplies
  * cover motion; LIFT and SUD keep independent lengths and white numbers. */
+#ifndef RM_ACTIVE
+#define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
+#endif
 u32 lift_y[2];
 static u32 lift_route_mask;
-static u32 lift_on(u32 side){return side<2&&fs_word(0x2ad5e8)&&(fh_active_mask()&(1u<<side))&&menu_control.options.lift[fs_dp()?0:side];}
+static u32 lift_on(u32 side){return side<2&&!RM_ACTIVE(RM_LIFT)&&fs_word(0x2ad5e8)&&(fh_active_mask()&(1u<<side))&&menu_control.options.lift[fs_dp()?0:side];}
 static u32 lift_pixels(u32 side){if(!lift_on(side))return 0;u32 n=menu_control.options.lift_height[fs_dp()?0:side];return n>265?265:n;}
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=lift_pixels(s);}}
 static void lift_prepare(void){lift_route_mask=0;lift_sync();}

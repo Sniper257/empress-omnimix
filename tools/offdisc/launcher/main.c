@@ -118,6 +118,7 @@ int msp_stage(msp_config *);
 static u32 save_probe_address;
 static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O only + export"};
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
+static int remod_on;   /* launcher.cfg `remod N`: ReMOD pnach (remod_apply): 0 off, 1 without EX-HARD, 2 all */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
 static int n_mods, n_styles, n_songs, video;  /* video 0 = original 480i, 1 = 480p, 2 = 480p 480 lines */
@@ -757,6 +758,7 @@ static void cfg_load(void)
     int i;
     while ((l = line(&p))) {
         if (!strncmp(l, "savebatch ", 10)) save_batch = atoi(l + 10) == 1;
+        if (!strncmp(l, "remod ", 6)) { remod_on = atoi(l + 6); if (remod_on < 0 || remod_on > 2) remod_on = 0; }
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
         if (!strncmp(l, "saveuuid ", 9) && save_uuid_parse(l+9))save_config_error=1;
         if(!strncmp(l,"profileprompt ",14)){
@@ -813,6 +815,7 @@ static int cfg_save(void)
 #endif
     EMIT("video %d\n",video);
     if(save_batch)EMIT("savebatch 1\n");
+    if(remod_on)EMIT("remod %d\n",remod_on);
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
     if(profile_prompt)EMIT("profileprompt 1\n");
     if(selected_profile.managed)EMIT("profileslot %u\nprofiledir %s\n",selected_profile.port+1,selected_profile.directory);
@@ -1185,6 +1188,7 @@ static int skin_apply(u32 skin_at)
     skin->note_rows=note_skin?nskins[note_skin-1].rows:6;
     skin_scalars_apply(skin);
     skin->frame_pack = 0;                         /* enabled only after the selected pack loads successfully */
+    skin->remod = 0;                              /* remod_apply sets it just before the game starts */
 
     logf_("skin: lane brightness %d.%d, keybeam length %d.%d, notes %s height %d.%d\n", lane_b / 10, lane_b % 10,
           beam_len / 10, beam_len % 10, note_skin ? nskins[note_skin - 1].name : "EMPRESS", note_h / 10, note_h % 10);
@@ -1262,6 +1266,186 @@ static int note_skin_build(void)
  * 0x281b90 (8 bytes an entry: 10 by judgement code, then 4 colours x 10 digits). A skin is skins/judge/<dir>/NN.spr
  * for those 47 sprites at the same sizes (judge_skins.py); they are added to the container, one call per shared
  * palette, and every table entry naming sprite i is pointed at the skin's sprite i. The originals stay. */
+/* ---- ReMOD: RetroGamerMatsu's PS2_IIDX_ReMOD_Patcher (github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher), its
+ * PCSX2 pnach for EMPRESS supplied by the user as MEGAMIX/remod/SLPM-55221_44111A43.pnach (not shipped).
+ * Applied last, after every MEGAMIX patch. Its code goes to 0xd0000-0x100000 (free: the game starts at 0x100000).
+ * A word it changes in the game that MEGAMIX left alone is written as given. Where MEGAMIX already hooked the same
+ * site, both are chained: the site jumps to ReMOD's routine and ReMOD's own jump to the original target is pointed
+ * at MEGAMIX's hook instead (a jump shared by several such sites gets a small dispatcher choosing by return
+ * address). A ReMOD data word on a MEGAMIX-changed word is skipped (MEGAMIX keeps it). The sprite tint word both
+ * use (FUN_00139200's colour loads) becomes ReMOD's 0xff000 for all three blend modes, MEGAMIX's lane tint written
+ * into it around its lane draws. Sections that MEGAMIX also has turn MEGAMIX's off (skin->remod, runtime). */
+#define RM_LO 0xd0000u
+#define RM_HI 0x100000u
+#define RM_TINT_VAR 0xff000u
+static int remod_have = -1;                            /* file present (-1 unknown) */
+static u32 remod_fs_at, remod_gsm_at;                  /* runtime FAST/SLOW and gauge auto shift flag words */
+static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
+static const struct { const char *name; u32 flag; } remod_sections[] = {
+    { "LIFT", RM_LIFT }, { "DETAIL OPTION", RM_DETAIL }, { "R-RANDOM", RM_RRAN },
+    { "EX-HARD gauge", RM_EXHARD }, { "ASSIST EASY", RM_ASSIST }, { "DJ LEVEL VIEW", RM_DJLEVEL },
+};
+typedef struct { u32 at, val, was; } rm_word;
+typedef struct { u32 chain, target, site, jal, delay; } rm_link;
+static int rm_jump(u32 w) { return (w >> 26) == 2 || (w >> 26) == 3; }
+static u32 rm_target(u32 w) { return (w & 0x3ffffff) << 2; }
+static u32 rm_make(u32 op_word, u32 to) { return (op_word & 0xfc000000u) | ((to >> 2) & 0x3ffffff); }
+static u32 rm_hex(const char **q)
+{
+    u32 v = 0; const char *s = *q;
+    for (;; s++) {
+        char c = *s; u32 d;
+        if (c >= '0' && c <= '9') d = c - '0'; else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10; else break;
+        v = v << 4 | d;
+    }
+    *q = s; return v;
+}
+static int rm_find(const rm_word *w, int n, u32 at, u32 *val)
+{
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) { int m = (lo + hi) / 2; if (w[m].at == at) { *val = w[m].val; return 1; } if (w[m].at < at) lo = m + 1; else hi = m - 1; }
+    return 0;
+}
+static void rm_sort(rm_word *w, int n)               /* shell sort by address */
+{
+    int gap, i, j;
+    for (gap = n / 2; gap > 0; gap /= 2)
+        for (i = gap; i < n; i++) { rm_word t = w[i]; for (j = i; j >= gap && w[j - gap].at > t.at; j -= gap) w[j] = w[j - gap]; w[j] = t; }
+}
+/* ReMOD's jump to `a` or `b` nearest after `from` (1 KB on), else just before it (256 bytes back: shared tails) */
+static int rm_to(u32 at, u32 a, u32 b) { u32 w = *W(at); return rm_jump(w) && (rm_target(w) == a || (b && rm_target(w) == b)); }
+static u32 rm_chain(u32 from, u32 a, u32 b)
+{
+    u32 at;
+    for (at = from; at < from + 0x400 && at < RM_HI; at += 4) if (rm_to(at, a, b)) return at;
+    for (at = from - 4; at >= from - 0x100 && at >= RM_LO; at -= 4) if (rm_to(at, a, b)) return at;
+    return 0;
+}
+static u8 rm_used[(RM_HI - RM_LO) / 32];
+static u32 rm_space(int words)                         /* free (unwritten, zero) words in ReMOD's area */
+{
+    u32 at, run = 0;
+    for (at = RM_HI - 4; at >= RM_LO; at -= 4) {
+        u32 i = (at - RM_LO) / 4;
+        if (!(rm_used[i >> 3] & (1 << (i & 7))) && !*W(at)) { if (++run >= (u32)words + 2) return at + 4; }
+        else run = 0;
+    }
+    return 0;
+}
+static int remod_apply(void)
+{
+    int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
+    u32 flags = 0, sec = 0, skip = remod_on < 2 ? RM_EXHARD : 0;
+    char *text = slurp(remod_file, &len);
+    rm_word *pw, *ow;
+    rm_link links[64];
+    const char *q;
+    if (!text) { logf_("ReMOD: %s not found; not applied\n", remod_file); return -1; }
+    if (!strstr(text, "SLPM_552.21")) { logf_("ReMOD: %s is not for EMPRESS (SLPM_552.21); not applied\n", remod_file); free(text); return -1; }
+    cap = 0; for (q = text; (q = strstr(q, "\npatch=")); q++) cap++;
+    pw = malloc((cap + 1) * sizeof *pw); ow = malloc(2048 * sizeof *ow);
+    if (!pw || !ow) { free(text); free(pw); free(ow); logf_("ReMOD: out of memory\n"); return -1; }
+    for (q = text; *q; ) {                              /* [section], patch=1,EE,ADDR,word,VAL, //orig=ADDR,VAL */
+        const char *e = q; while (*e && *e != '\n') e++;
+        if (*q == '[') {
+            sec = 0;
+            for (i = 0; i < (int)(sizeof remod_sections / sizeof remod_sections[0]); i++) {
+                int k = strlen(remod_sections[i].name);
+                if (e - q > k && !strncmp(q + 1, remod_sections[i].name, k) && q[1 + k] == ']') sec = remod_sections[i].flag;
+            }
+        } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
+            const char *r = q + 11; u32 at = rm_hex(&r);
+            if (!strncmp(r, ",word,", 6) && !(sec & skip)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); n++; flags |= sec; }
+        } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
+            const char *r = q + 7; u32 at = rm_hex(&r);
+            if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
+        }
+        q = *e ? e + 1 : e;
+    }
+    free(text);
+    rm_sort(ow, no);
+    for (i = 0; i < n; i++) {                           /* checks first: nothing is written for a wrong file */
+        u32 at = pw[i].at, o;
+        if (at & 3 || at < RM_LO || at >= 0x2000000u) continue;
+        if (at >= RM_HI && rm_find(ow, no, at, &o) && *W(at) != o) conflicts++;
+    }
+    if (conflicts > 40) { logf_("ReMOD: %d words differ from what it expects; another game version? not applied\n", conflicts); free(pw); free(ow); return -1; }
+    for (i = 0; i < n; i++) pw[i].was = pw[i].at >= RM_HI && pw[i].at < 0x2000000u && !(pw[i].at & 3) ? *W(pw[i].at) : 0;
+    memset(rm_used, 0, sizeof rm_used);
+    for (i = 0; i < n; i++) if (pw[i].at >= RM_LO && pw[i].at < RM_HI && !(pw[i].at & 3)) {
+        u32 k = (pw[i].at - RM_LO) / 4;
+        *W(pw[i].at) = pw[i].val; rm_used[k >> 3] |= 1 << (k & 7);
+    }
+    for (i = 0; i < n; i++) {
+        u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
+        if (at < RM_HI || at >= 0x2000000u || (at & 3)) continue;
+        cur = pw[i].was;                                /* MEGAMIX's word: ReMOD sections repeat shared words */
+        if (!rm_find(ow, no, at, &o) || cur == o) { *W(at) = val; continue; }
+        if (!rm_jump(val) || !rm_jump(cur)) { kept++; logf_("ReMOD: %x kept MEGAMIX's %08x (ReMOD %08x)\n", at, cur, val); continue; }
+        if (rm_jump(o)) {
+            u32 t;
+            x = rm_target(o);
+            if (rm_find(ow, no, x, &t) && rm_jump(t)) x2 = rm_target(t);          /* the original is a thunk */
+            else if (rm_jump(*W(x)) && (*W(x) >> 26) == 2) x2 = rm_target(*W(x));
+            c = rm_chain(rm_target(val), x, x2);
+        } else c = rm_chain(rm_target(val), at + 4, 0);                           /* resumes after the site */
+        if (!c || nl >= 64) { kept++; logf_("ReMOD: %x kept MEGAMIX's hook (no chain point)\n", at); continue; }
+        links[nl].chain = c; links[nl].target = rm_target(cur); links[nl].site = at;
+        links[nl].jal = rm_jump(o) && (o >> 26) == 3; links[nl].delay = !rm_jump(o); nl++;
+        *W(at) = val; chained++;
+    }
+    for (i = 0; i < nl; i++) {                          /* one chain point: one target, or a dispatcher */
+        int j, same = 1, users = 0;
+        if (!links[i].chain) continue;
+        for (j = i; j < nl; j++) if (links[j].chain == links[i].chain) { users++; if (links[j].target != links[i].target) same = 0; }
+        u32 c = links[i].chain, w = *W(c);
+        if (same) {
+            *W(c) = rm_make(w, links[i].target);
+            if (links[i].delay) *W(c + 4) = *W(links[i].site + 4);
+        } else if ((w >> 26) != 2) {
+            logf_("ReMOD: chain at %x is a call; first target kept\n", c);
+            *W(c) = rm_make(w, links[i].target);
+        } else {
+            u32 d = rm_space(users * 6 + 2), at, fallback = rm_target(w);
+            if (!d) { logf_("ReMOD: no room for a dispatcher at %x\n", c); *W(c) = rm_make(w, links[i].target); }
+            else {
+                at = d;
+                for (j = i; j < nl; j++) if (links[j].chain == c) {
+                    if (!links[j].jal) { fallback = links[j].target; continue; }
+                    u32 ra = links[j].site + 8;
+                    *W(at) = 0x3c010000u | (ra >> 16); *W(at + 4) = 0x34210000u | (ra & 0xffff);   /* lui at / ori at */
+                    *W(at + 8) = 0x17e10003u; *W(at + 12) = 0;                                 /* bne ra,at,+3 */
+                    *W(at + 16) = rm_make(0x08000000u, links[j].target); *W(at + 20) = 0;      /* j hook */
+                    at += 24;
+                }
+                *W(at) = rm_make(0x08000000u, fallback); *W(at + 4) = 0;
+                *W(c) = rm_make(w, d);
+                logf_("ReMOD: dispatcher for %x at %x (%d sites)\n", c, d, users);
+            }
+        }
+        for (j = i + 1; j < nl; j++) if (links[j].chain == c) links[j].chain = 0;
+    }
+    free(pw); free(ow);
+    {   /* tint: MEGAMIX's three colour loads read ReMOD's word */
+        static const u32 tint[3][2] = { { 0x1393b0, 0x1393b4 }, { 0x139430, 0x13943c }, { 0x139480, 0x13948c } };
+        int ok = *W(RM_TINT_VAR) != 0;
+        for (i = 0; i < 3; i++) ok &= (*W(tint[i][0]) >> 16) == 0x3c0d && (*W(tint[i][1]) >> 16) == 0x8dad;
+        if (ok) {
+            for (i = 0; i < 3; i++) {
+                *W(tint[i][0]) = 0x3c0d0000u | (((RM_TINT_VAR + 0x8000) >> 16) & 0xffff);
+                *W(tint[i][1]) = 0x8dad0000u | (RM_TINT_VAR & 0xffff);
+            }
+            flags |= RM_TINT;
+        } else logf_("ReMOD: sprite tint not shared (MEGAMIX lane tint and ReMOD colours may not mix)\n");
+    }
+    if (skin) skin->remod = RM_ON | flags;
+    if ((flags & RM_DETAIL) && remod_fs_at) *W(remod_fs_at) = 0;   /* ReMOD's FAST/SLOW replaces MEGAMIX's */
+    if ((flags & (RM_ASSIST | RM_EXHARD)) && remod_gsm_at) *W(remod_gsm_at) = 0;   /* new gauge kinds: no auto shift */
+    logf_("ReMOD: %d words; %d MEGAMIX sites chained, %d kept MEGAMIX's; sections %x\n", n, chained, kept, flags);
+    return 0;
+}
+
 #define JUDGE_CONT 183
 #define JUDGE_TAB 0x281b90u
 #define JUDGE_ENTRIES 50
@@ -2151,6 +2335,7 @@ static int build_inner(u32 *entry)
     if (skin_apply(skin_at)) { logf_("skin: settings not applied\n"); errs++; }
     if (gsm_at >= RES_LO && gsm_at + 4 <= RES_LO + (u32)vlen) {
         *W(gsm_at) = mm_any_gas(&shared_options);
+        remod_gsm_at = gsm_at;
         logf_("Gauge auto shift: %s (FREE only)\n", *W(gsm_at) ? "ON" : "off");
     } else if (mods_on("gauge_shift")) {
         logf_("runtime has no gauge auto shift flag\n"); errs++;
@@ -2158,6 +2343,7 @@ static int build_inner(u32 *entry)
 
     if (fs_at >= RES_LO && !(fs_at & 3) && fs_at + 4 <= RES_LO + (u32)vlen) {
         *W(fs_at) = 1;
+        remod_fs_at = fs_at;
         logf_("FAST/SLOW: %s\n", *W(fs_at) ? "ON" : "off");
     } else if (mods_on("fast_slow")) {
         logf_("runtime has no FAST/SLOW flag\n"); errs++;
@@ -2646,10 +2832,12 @@ static int vis_style[MAXSTYLE], n_vis;
 
 /* Profile management is parked. Keep the selected compact profile and its
  * guarded first-start/recovery path; ordinary navigation does not expose it. */
+#define REMOD_ROW 4
+#define USB_ROW 5
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 5
+#define MAIN_BASE_ROWS 6
 #else
-#define MAIN_BASE_ROWS 4
+#define MAIN_BASE_ROWS 5
 #endif
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
@@ -2681,8 +2869,11 @@ static void draw_main(int cur)
     row(y, cur == 2, b, C_TEXT); y += step;
     snprintf(b,sizeof b,"Autosave: < %s >",save_batch?"after play":"native exits");
     row(y,cur==3,b,C_TEXT); y+=step;
+    if(remod_have<0)remod_have=fsize(remod_file)>0;
+    snprintf(b,sizeof b,"ReMOD patches: < %s >",!remod_have?"no file":remod_on==2?"ON + EX-HARD":remod_on?"ON":"OFF");
+    row(y,cur==REMOD_ROW,b,C_TEXT); y+=step;
 #ifdef USB_HID
-    row(y,cur==4,"Bind USB controller  >",C_TEXT);y+=step;
+    row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
 #endif
 #ifdef PORTABLE_LAUNCHER
     row(y,cur==DL_LOCATION_ROW,"Change game file location  >",C_TEXT);y+=step;
@@ -2695,7 +2886,8 @@ static void draw_main(int cur)
     }else{
 #endif
     text_c(y,"UP / DOWN  select     LEFT / RIGHT  change     X  open",C_DIM);
-    text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):"START  build and play",C_DIM);
+    text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
+           cur==REMOD_ROW?(!remod_have?"Put the ReMOD EMPRESS pnach in MEGAMIX/remod/":remod_on==2?"EX-HARD: its CLEAR folder clashes with MEGAMIX folders":"Replaces MEGAMIX LIFT, FAST/SLOW, FHS, R-RAN"):"START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
 #endif
@@ -3143,7 +3335,7 @@ int main(int argc,char **argv)
             continue;
         }
         if(nb&PAD_SELECT){mui_navigation^=1;old=0xffffffffu;}
-        if(!sub && cur==4 && (nb&PAD_CROSS)){message("starting USB controllers...",0);mui_ensure_boot();mui_enter();sub=4;continue;}
+        if(!sub && cur==USB_ROW && (nb&PAD_CROSS)){message("starting USB controllers...",0);mui_ensure_boot();mui_enter();sub=4;continue;}
 #endif
 #ifdef PORTABLE_LAUNCHER
         if(!sub&&cur==DL_LOCATION_ROW&&(nb&PAD_CROSS)){
@@ -3166,6 +3358,7 @@ int main(int argc,char **argv)
                 video=(video+((nb&PAD_LEFT)?2:1))%3;gfx_apply_video();
             }
             if(cur==3 && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))save_batch^=1;
+            if(cur==REMOD_ROW && remod_have && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_on=(remod_on+((nb&PAD_LEFT)?2:1))%3;
             if (cur > 0 && cur<3 && (nb & (PAD_CROSS | PAD_RIGHT))) { sub = cur+1; k = 0; }
             draw_main(cur);                          /* one frame per vsync (sync_flip) */
         } else if (sub == 3) {                       /* Skin settings */
@@ -3222,6 +3415,7 @@ int main(int argc,char **argv)
 #endif
     log_start();
     i = build(&entry);
+    if (!i && remod_on && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
 #ifdef USB_HID
     mui_trace_phase("build: return",i);
 #endif

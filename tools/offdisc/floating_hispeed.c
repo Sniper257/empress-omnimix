@@ -1,6 +1,9 @@
 /* Fractional note-scroll/cover preferences. Never changes chart/audio time,
  * native input sampling/history, judgement windows or the held-exit path. */
 #include "menu_settings.h"
+#ifndef RM_ACTIVE
+#define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
+#endif
 extern struct mm_control menu_control;
 #ifndef FHS_TEST
 #define fh_byte(a) (*(volatile u8 *)(unsigned long)(a))
@@ -53,7 +56,7 @@ static u32 fh_div(unsigned long long n,unsigned long long d)
 }
 static u32 fh_owner(u32 side){return fhs.dp?0:side;}
 static u32 fh_profile(u32 side){return fhs.dp?2+side:side;}
-static u32 fh_enabled(u32 side){return side<2 && fhs.live && (fhs.mask&(1u<<side)) && (menu_control.options.fhs[fh_owner(side)]&FH_MASTER);}
+static u32 fh_enabled(u32 side){return side<2 && !RM_ACTIVE(RM_DETAIL) && fhs.live && (fhs.mask&(1u<<side)) && (menu_control.options.fhs[fh_owner(side)]&FH_MASTER);}
 static u32 fh_floating(u32 side){return fh_enabled(side) && (menu_control.options.fhs[fh_owner(side)]&FH_FLOAT);}
 static void fh_store(u32 *p,u32 v){if(*p!=v){*p=v;fhs.dirty=1;}}
 static u32 fh_step(u32 side){u32 n=fhs_index_body(side,0,0,0,0,0,0,0);static const u32 values[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};return values[n<=10?n:0];}

@@ -34,6 +34,7 @@ u8 unavailable_song_record[0x134];     /* invalid metadata is empty, never song0
 _Static_assert(OFF(rec_version) == OFF(sort_rank) + 4, "records-off-block fields follow sort_rank");
 const u32 chart_identity_layout[] = {OFF(identity_version),OFF(identity_count),OFF(chart_index),OFF(chart_ids),sizeof(sdb_t)};
 skin_t skin = { 0x808080, 100, 100, { 0xffff, 0xffff }, 0, 0 };
+#define RM_ACTIVE(bit) ((skin.remod & (bit)) != 0)   /* ReMOD section applied: its MEGAMIX equivalent is off */
 _Static_assert(__builtin_offsetof(skin_t, note_zoom) == 4 && __builtin_offsetof(skin_t, note_zoom_skin) == 8 &&
                __builtin_offsetof(skin_t, skin_first) == 12 && __builtin_offsetof(skin_t, beam_dy) == 16,
                "songdb.S note_hook / beam_hook offsets");
@@ -588,6 +589,7 @@ void lane_draw(u8 *entry, u16 *rect, u8 *params, s32 k)
     static const u16 eighth_wide_in[4] = { 0, 0, 233, 321 };
     if (!coloured && k == 2 && skin.frame_pack == 1) in = djt_wide_in;
     if (!coloured && k == 2 && skin.frame_pack == 2) in = eighth_wide_in;
+    u32 *tint = RM_ACTIVE(RM_TINT) ? (u32 *)0xff000 : &cur_tint, resting = *tint;   /* ReMOD: its tint word */
     s32 px = I32(params + 8), py = I32(params + 12), i;
     s32 w = rect[2], h = rect[3], x1 = in[0] + in[2], y1 = in[1] + in[3];
     s32 piece[5][5] = { { in[0], in[1], in[2], in[3], 1 },          /* interior */
@@ -600,13 +602,13 @@ void lane_draw(u8 *entry, u16 *rect, u8 *params, s32 k)
         r[0] = rect[0] + p[0]; r[1] = rect[1] + p[1]; r[2] = p[2]; r[3] = p[3];
         I32(params + 8) = px - p[0];
         I32(params + 12) = py - p[1];
-        cur_tint = p[4] ? skin.field[cs_lane_side(params)].tint : 0x808080;
+        *tint = p[4] ? skin.field[cs_lane_side(params)].tint : resting;
         tint_body(entry, r, params);
         LOOP_PAD();
     }
     I32(params + 8) = px;
     I32(params + 12) = py;
-    cur_tint = 0x808080;
+    *tint = resting;
 }
 
 /* bpm_hook, nothing to show (no song selected / a folder row): the panel's BPM label (scene +0xa8) becomes MUSIC
