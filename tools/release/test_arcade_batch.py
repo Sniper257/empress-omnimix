@@ -7,6 +7,20 @@ import test_release as TR
 
 
 class Batch(unittest.TestCase):
+    def test_drop_duplicates(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            songs = Path(t) / 'songs'
+            for folder, ident in (('catch_our_fire', 26033), ('catch_our_fire_2', 26033), ('other', 26034)):
+                (songs / 'rootage' / folder).mkdir(parents=True)
+                (songs / 'rootage' / folder / 'song.txt').write_text('name x\nrecord record.bin\narcade %d\n' % ident)
+            (songs / 'rootage' / 'index.txt').write_text('catch_our_fire\nother\ncatch_our_fire_2\n')
+            B.drop_duplicates(songs, [{'id': 26033, 'style': 'rootage', 'folder': 'catch_our_fire_2'},
+                                      {'id': 26034, 'style': 'rootage', 'folder': 'other'}])
+            self.assertEqual(sorted(d.name for d in (songs / 'rootage').iterdir() if d.is_dir()),
+                             ['catch_our_fire_2', 'other'])
+            self.assertEqual((songs / 'rootage' / 'index.txt').read_text().split(), ['other', 'catch_our_fire_2'])
+
     def test_auto_jobs(self):
         from unittest import mock
         with mock.patch.object(B, 'free_memory', return_value=16.0), mock.patch.object(B.os, 'cpu_count', return_value=24), \

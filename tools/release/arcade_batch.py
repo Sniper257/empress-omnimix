@@ -409,6 +409,32 @@ def hold_sprites(megamix, given, arcade=None, out=None):
     return out / 'hold-sprites' if have(out / 'hold-sprites') else None
 
 
+def drop_duplicates(songs, done):
+    """Delete installed copies of these songs under another folder name (song.txt `arcade <id>`): two folders with
+    one identity stop the launcher's build ("duplicate installed source identity"). Earlier runs that lost a
+    failed song's row named it afresh (<name>_2) beside the old copy."""
+    keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
+    arcade = {s.casefold() for s, _, _ in STYLES.values()}
+    for style_dir in (songs.iterdir() if songs.is_dir() else []):
+        if not style_dir.is_dir() or style_dir.name.casefold() not in arcade:
+            continue
+        gone = []
+        for folder in style_dir.iterdir():
+            text = folder / 'song.txt'
+            if not text.is_file():
+                continue
+            m = re.search(r'^arcade (\d+)\s*$', text.read_text(encoding='utf-8', errors='replace'), re.M)
+            if m and int(m.group(1)) in keep and keep[int(m.group(1))] != (style_dir.name.casefold(), folder.name):
+                shutil.rmtree(folder)
+                gone.append(folder.name)
+                print('removed %s/%s: song %s is installed as %s/%s' % (style_dir.name, folder.name, m.group(1),
+                                                                        *keep[int(m.group(1))]))
+        index = style_dir / 'index.txt'
+        if gone and index.is_file():
+            lines = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()]
+            index.write_text(''.join(l + '\n' for l in lines if l not in gone), encoding='utf-8')
+
+
 def install(megamix, out, done, fresh=None):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
     this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed."""
@@ -422,6 +448,7 @@ def install(megamix, out, done, fresh=None):
         by_style.setdefault(r['style'], []).append(r['folder'])
         if fresh is None or r['id'] in fresh:
             copy.add((r['style'], r['folder']))
+    drop_duplicates(songs, done)
     for style, folders in by_style.items():
         src = out / 'songs' / style
         # Windows folders ignore case: a hand-made "Sirius" line is this style's folder, not a new one
@@ -584,7 +611,9 @@ def main(argv=None):
     if jobs and spu_adpcm._njit is None:
         print('numba is not installed: audio encoding runs in plain Python, about ten times slower overall '
               '(py -m pip install numba)')
-    rows = {i: r for i, r in previous.items() if r.get('ok')}     # earlier runs' songs stay in the report
+    # earlier runs' songs stay in the report, failed ones too: their folder names must survive a stopped run (a
+    # song missing from it got a new name next time, and --install left the old copy beside it)
+    rows = dict(previous)
     with concurrent.futures.ProcessPoolExecutor(max_workers=a.jobs) as pool:
         # printed as each finishes (map would hold every result behind the slowest song queued before it)
         futures = [pool.submit(convert_one, j) for j in jobs]
