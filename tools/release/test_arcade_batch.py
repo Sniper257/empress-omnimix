@@ -7,6 +7,21 @@ import test_release as TR
 
 
 class Batch(unittest.TestCase):
+    def test_auto_jobs(self):
+        from unittest import mock
+        with mock.patch.object(B, 'free_memory', return_value=16.0), mock.patch.object(B.os, 'cpu_count', return_value=24), \
+                mock.patch.object(B.os, 'process_cpu_count', return_value=24, create=True):
+            self.assertEqual(B.auto_jobs()[0], 12)                      # (16 - 1) / 1.25 GB
+        with mock.patch.object(B, 'free_memory', return_value=64.0), \
+                mock.patch.object(B.os, 'process_cpu_count', return_value=8, create=True):
+            self.assertEqual(B.auto_jobs()[0], 8)                       # one per CPU thread
+        with mock.patch.object(B, 'free_memory', return_value=0.5), \
+                mock.patch.object(B.os, 'process_cpu_count', return_value=8, create=True):
+            self.assertEqual(B.auto_jobs()[0], 1)
+        with mock.patch.object(B, 'free_memory', return_value=None), \
+                mock.patch.object(B.os, 'process_cpu_count', return_value=6, create=True):
+            self.assertEqual(B.auto_jobs()[0], 6)
+
     setUp, tearDown, bundle = TR.ReleaseTests.setUp, TR.ReleaseTests.tearDown, TR.ReleaseTests.bundle
 
     def test_find_sources_and_versions(self):
