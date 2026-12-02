@@ -224,6 +224,47 @@ def legacy_for_load(job, made):
     return over and old.get('legacy_failed', 0) < LEGACY_TRY, busy['seconds']
 
 
+JOB_MEMORY = 1.25          # GB a job may take: a 50 MB .s3p song peaked at 1.17 GB (native, voice count, legacy)
+SPARE_MEMORY = 1.0         # GB left to the rest of the PC
+
+
+def free_memory():
+    """Available physical memory in GB, or None when it cannot be read."""
+    try:
+        if sys.platform == 'win32':
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong), ('total', ctypes.c_ulonglong),
+                            ('avail', ctypes.c_ulonglong), ('page_total', ctypes.c_ulonglong),
+                            ('page_avail', ctypes.c_ulonglong), ('virtual_total', ctypes.c_ulonglong),
+                            ('virtual_avail', ctypes.c_ulonglong), ('extended', ctypes.c_ulonglong)]
+            st = Status()
+            st.length = ctypes.sizeof(Status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.avail / 2 ** 30
+            return None
+        if sys.platform == 'darwin':
+            out = subprocess.run(['vm_stat'], capture_output=True, text=True, check=True).stdout
+            page = int(re.search(r'page size of (\d+)', out).group(1))
+            pages = sum(int(re.search(r'%s:\s+(\d+)' % k, out).group(1)) for k in ('Pages free', 'Pages inactive'))
+            return pages * page / 2 ** 30
+        for line in open('/proc/meminfo'):
+            if line.startswith('MemAvailable:'):
+                return int(line.split()[1]) / 2 ** 20
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def auto_jobs():
+    """(jobs, CPU threads, free GB): one job per CPU thread, as many as the free memory holds."""
+    cpus = (os.process_cpu_count() if hasattr(os, 'process_cpu_count') else os.cpu_count()) or 2
+    free = free_memory()
+    jobs = cpus if free is None else min(cpus, int((free - SPARE_MEMORY) / JOB_MEMORY))
+    return max(1, jobs), cpus, free
+
+
 def over_budget(convert_json, budget):
     """Does a converted song (its convert.json) have a keysound bank above budget bytes (0 / None: no limit)?"""
     if not budget:
@@ -419,8 +460,9 @@ def main(argv=None):
     p.add_argument('--out', type=Path, help='output and work folder (default MEGAMIX/arcade-batch)')
     p.add_argument('--ids', help='only these song ids, comma separated')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
-    p.add_argument('--jobs', type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)),
-                   help='songs converted in parallel (each needs about 1 GB of memory; default %(default)s)')
+    p.add_argument('--jobs', type=int, default=0,
+                   help='songs converted in parallel (default: from this PC, one per CPU thread while each has %.2f GB '
+                        'of free memory, the most a big song took)' % JOB_MEMORY)
     p.add_argument('--hold-sprites', type=Path, help='hold sprites folder (default: from a song converted before)')
     p.add_argument('--install', action='store_true', help='copy the results into MEGAMIX and run megamix.py index '
                    '(songs converted in this run, and any MEGAMIX does not have yet)')
@@ -533,7 +575,11 @@ def main(argv=None):
                      'megamix': str(megamix), 'template': str(template), 'sprites': str(sprites) if sprites else None,
                      'atlas': str(atlases[s['style']]) if atlases[s['style']] else None,
                      'dest': str(out / 'songs' / s['style'] / s['folder'])})
-    print('%d songs (%d already done), %d jobs in parallel' % (len(songs), len(songs) - len(jobs), a.jobs))
+    auto = ''
+    if a.jobs <= 0:
+        a.jobs, cpus, free = auto_jobs()
+        auto = ' (from this PC: %d CPU threads, %s free memory)' % (cpus, '%.1f GB' % free if free is not None else 'unknown')
+    print('%d songs (%d already done), %d jobs in parallel%s' % (len(songs), len(songs) - len(jobs), a.jobs, auto))
     import spu_adpcm
     if jobs and spu_adpcm._njit is None:
         print('numba is not installed: audio encoding runs in plain Python, about ten times slower overall '
