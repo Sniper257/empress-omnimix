@@ -120,6 +120,7 @@ static u32 save_probe_address;
 static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O only + export"};
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
 static int remod_on;   /* launcher.cfg `remod N`: ReMOD pnach (remod_apply): 0 off, 1 all, 2 without EX-HARD */
+static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with ReMOD (its MOD MENU does not open) */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
 static int n_mods, n_styles, n_songs, video;  /* video 0 = original 480i, 1 = 480p, 2 = 480p 480 lines */
@@ -760,6 +761,7 @@ static void cfg_load(void)
     while ((l = line(&p))) {
         if (!strncmp(l, "savebatch ", 10)) save_batch = atoi(l + 10) == 1;
         if (!strncmp(l, "remod ", 6)) { remod_on = atoi(l + 6); if (remod_on < 0 || remod_on > 2) remod_on = 0; }
+        if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
         if (!strncmp(l, "saveuuid ", 9) && save_uuid_parse(l+9))save_config_error=1;
         if(!strncmp(l,"profileprompt ",14)){
@@ -817,6 +819,7 @@ static int cfg_save(void)
     EMIT("video %d\n",video);
     if(save_batch)EMIT("savebatch 1\n");
     if(remod_on)EMIT("remod %d\n",remod_on);
+    if(!remod_gas)EMIT("remodgas 0\n");
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
     if(profile_prompt)EMIT("profileprompt 1\n");
     if(selected_profile.managed)EMIT("profileslot %u\nprofiledir %s\n",selected_profile.port+1,selected_profile.directory);
@@ -1470,10 +1473,10 @@ static int remod_apply(void)
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
     if (remod_fs_at) *W(remod_fs_at) = 0;
-    if (remod_gsm_at) *W(remod_gsm_at) = 0;
+    if (remod_gsm_at) *W(remod_gsm_at) = (u32)remod_gas;          /* the launcher's switch: ReMOD-aware (gauge_shift.c) */
     if (remod_ctl) {
         struct mm_options *o = &remod_ctl->options;
-        o->gas = o->gas2 = 0;
+        o->gas = o->gas2 = (unsigned)remod_gas;
         o->counters = o->counters2 = 0;
         o->timing = o->timing2 = MM_TIMING_UNSET;
         o->nativecmd = MM_NATIVE_UNSET;
@@ -2875,11 +2878,12 @@ static int vis_style[MAXSTYLE], n_vis;
 /* Profile management is parked. Keep the selected compact profile and its
  * guarded first-start/recovery path; ordinary navigation does not expose it. */
 #define REMOD_ROW 4
-#define USB_ROW 5
+#define REMOD_GAS_ROW 5
+#define USB_ROW 6
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 6
+#define MAIN_BASE_ROWS 7
 #else
-#define MAIN_BASE_ROWS 5
+#define MAIN_BASE_ROWS 6
 #endif
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
@@ -2914,6 +2918,8 @@ static void draw_main(int cur)
     if(remod_have<0)remod_have=fsize(remod_file)>0;
     snprintf(b,sizeof b,"ReMOD patches: < %s >",!remod_have?"no file":remod_on==2?"ON, no EX-HARD":remod_on?"ON":"OFF");
     row(y,cur==REMOD_ROW,b,C_TEXT); y+=step;
+    snprintf(b,sizeof b,"  Gauge auto shift: < %s >",remod_gas?"ON":"OFF");
+    row(y,cur==REMOD_GAS_ROW,b,remod_on&&remod_have?C_TEXT:C_DIM); y+=step;
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
 #endif
@@ -2929,7 +2935,8 @@ static void draw_main(int cur)
 #endif
     text_c(y,"UP / DOWN  select     LEFT / RIGHT  change     X  open",C_DIM);
     text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
-           cur==REMOD_ROW?(!remod_have?"Put the ReMOD EMPRESS pnach in MEGAMIX/remod/":"Replaces MEGAMIX LIFT, FAST/SLOW, FHS, R-RAN, gauge shift"):"START  build and play",C_DIM);
+           cur==REMOD_ROW?(!remod_have?"Put the ReMOD EMPRESS pnach in MEGAMIX/remod/":"Replaces MEGAMIX LIFT, FAST/SLOW, FHS, R-RAN"):
+           cur==REMOD_GAS_ROW?"With ReMOD: EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":"START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
 #endif
@@ -3401,6 +3408,7 @@ int main(int argc,char **argv)
             }
             if(cur==3 && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))save_batch^=1;
             if(cur==REMOD_ROW && remod_have && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_on=(remod_on+((nb&PAD_LEFT)?2:1))%3;
+            if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
             if (cur > 0 && cur<3 && (nb & (PAD_CROSS | PAD_RIGHT))) { sub = cur+1; k = 0; }
             draw_main(cur);                          /* one frame per vsync (sync_flip) */
         } else if (sub == 3) {                       /* Skin settings */
