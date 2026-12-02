@@ -943,6 +943,7 @@ s32 saved_folder(s32 id)
 {
     if (id == 0x2a) return id;
     if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD) && shown(id)) return id;
+    if (id == RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD)) return id;        /* ReMOD's EX-HARD CLEAR folder */
     return first_folder();
 }
 

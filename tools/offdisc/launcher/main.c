@@ -118,7 +118,7 @@ int msp_stage(msp_config *);
 static u32 save_probe_address;
 static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O only + export"};
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
-static int remod_on;   /* launcher.cfg `remod N`: ReMOD pnach (remod_apply): 0 off, 1 without EX-HARD, 2 all */
+static int remod_on;   /* launcher.cfg `remod N`: ReMOD pnach (remod_apply): 0 off, 1 all, 2 without EX-HARD */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
 static int n_mods, n_styles, n_songs, video;  /* video 0 = original 480i, 1 = 480p, 2 = 480p 480 lines */
@@ -1278,6 +1278,7 @@ static int note_skin_build(void)
 #define RM_LO 0xd0000u
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
+static u32 *fold_tab[4];                               /* folders(): bar, label, caption, voice per folder id */
 static int remod_have = -1;                            /* file present (-1 unknown) */
 static u32 remod_fs_at, remod_gsm_at;                  /* runtime FAST/SLOW and gauge auto shift flag words */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
@@ -1285,7 +1286,7 @@ static const struct { const char *name; u32 flag; } remod_sections[] = {
     { "LIFT", RM_LIFT }, { "DETAIL OPTION", RM_DETAIL }, { "R-RANDOM", RM_RRAN },
     { "EX-HARD gauge", RM_EXHARD }, { "ASSIST EASY", RM_ASSIST }, { "DJ LEVEL VIEW", RM_DJLEVEL },
 };
-typedef struct { u32 at, val, was; } rm_word;
+typedef struct { u32 at, val, was, sec; } rm_word;
 typedef struct { u32 chain, target, site, jal, delay; } rm_link;
 static int rm_jump(u32 w) { return (w >> 26) == 2 || (w >> 26) == 3; }
 static u32 rm_target(u32 w) { return (w & 0x3ffffff) << 2; }
@@ -1333,10 +1334,23 @@ static u32 rm_space(int words)                         /* free (unwritten, zero)
     }
     return 0;
 }
+/* ReMOD's EX-HARD CLEAR folder code, fitted to MEGAMIX's folder menu: folder 59 (MEGAMIX's CUSTOM) -> 58; the
+ * menu's 88 entries with their lamp bytes at +0x7cc (build_vdisc.py, LAMP_RANGE) instead of 44 at +0x6e8; inserted
+ * before HARD CLEAR (32) rather than before the first id >= 32, which in MEGAMIX's order is a style folder */
+static u32 rm_exh_word(u32 w, u32 prev)
+{
+    u32 op = w >> 26, imm = w & 0xffff;
+    if ((w & 0xffe0ffffu) == 0x2400003bu) return (w & 0xffff0000u) | RM_EXH_FOLDER;       /* li r,59 */
+    if (op == 0x0e && imm == 0x3b) return (w & 0xffff0000u) | RM_EXH_FOLDER;              /* xori r,r,59 */
+    if (w == 0x2d8c0020u) return 0x398c0020u;                                             /* sltiu t4,t4,32 -> xori */
+    if (op == 0x0b && imm == 44 && (prev >> 26) == 0x23 && (prev & 0xffff) == 0x6b8) return (w & 0xffff0000u) | 88;
+    if ((op == 0x24 || op == 0x28) && (imm == 0x6e7 || imm == 0x6e8)) return w + (0x7cc - 0x6e8);   /* lbu / sb */
+    return w;
+}
 static int remod_apply(void)
 {
     int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
-    u32 flags = 0, sec = 0, skip = remod_on < 2 ? RM_EXHARD : 0;
+    u32 flags = 0, sec = 0, skip = remod_on == 2 ? RM_EXHARD : 0;
     char *text = slurp(remod_file, &len);
     rm_word *pw, *ow;
     rm_link links[64];
@@ -1356,7 +1370,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6) && !(sec & skip)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); n++; flags |= sec; }
+            if (!strncmp(r, ",word,", 6) && !(sec & skip)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
@@ -1376,6 +1390,18 @@ static int remod_apply(void)
     for (i = 0; i < n; i++) if (pw[i].at >= RM_LO && pw[i].at < RM_HI && !(pw[i].at & 3)) {
         u32 k = (pw[i].at - RM_LO) / 4;
         *W(pw[i].at) = pw[i].val; rm_used[k >> 3] |= 1 << (k & 7);
+    }
+    if (flags & RM_EXHARD) {                            /* the EX-HARD CLEAR folder in MEGAMIX's folder menu */
+        int moved = 0;
+        for (i = 0; i < n; i++) if (pw[i].sec == RM_EXHARD && pw[i].at >= RM_LO && pw[i].at < RM_HI && !(pw[i].at & 3)) {
+            u32 at = pw[i].at, w = *W(at), x = rm_exh_word(w, at > RM_LO ? *W(at - 4) : 0);
+            if (x != w) { *W(at) = x; moved++; }
+        }
+        if (fold_tab[0]) {                              /* its bar, label, caption and voice: HARD CLEAR's (32) */
+            for (i = 1; i < 4; i++) fold_tab[i][RM_EXH_FOLDER] = fold_tab[i][32];
+            fold_tab[0][RM_EXH_FOLDER] = 0x2a;
+        }
+        logf_("ReMOD: EX-HARD CLEAR folder as id %d (%d words changed)\n", RM_EXH_FOLDER, moved);
     }
     for (i = 0; i < n; i++) {
         u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
@@ -2105,7 +2131,7 @@ static int folders(void)
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
     u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0;
     for (k = 0; k < 4; k++) {
-        t[k] = tab_alloc(NFTAB * 4);
+        t[k] = fold_tab[k] = tab_alloc(NFTAB * 4);
         if (!t[k]) { logf_("block full (folder tables)\n"); return -1; }
         memcpy(t[k], (void *)tabs[k], 60 * 4);
         for (i = 60; i < NFTAB; i++) t[k][i] = k == 1 ? 0xffffffffu : 0;
@@ -2870,7 +2896,7 @@ static void draw_main(int cur)
     snprintf(b,sizeof b,"Autosave: < %s >",save_batch?"after play":"native exits");
     row(y,cur==3,b,C_TEXT); y+=step;
     if(remod_have<0)remod_have=fsize(remod_file)>0;
-    snprintf(b,sizeof b,"ReMOD patches: < %s >",!remod_have?"no file":remod_on==2?"ON + EX-HARD":remod_on?"ON":"OFF");
+    snprintf(b,sizeof b,"ReMOD patches: < %s >",!remod_have?"no file":remod_on==2?"ON, no EX-HARD":remod_on?"ON":"OFF");
     row(y,cur==REMOD_ROW,b,C_TEXT); y+=step;
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
@@ -2887,7 +2913,7 @@ static void draw_main(int cur)
 #endif
     text_c(y,"UP / DOWN  select     LEFT / RIGHT  change     X  open",C_DIM);
     text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
-           cur==REMOD_ROW?(!remod_have?"Put the ReMOD EMPRESS pnach in MEGAMIX/remod/":remod_on==2?"EX-HARD: its CLEAR folder clashes with MEGAMIX folders":"Replaces MEGAMIX LIFT, FAST/SLOW, FHS, R-RAN"):"START  build and play",C_DIM);
+           cur==REMOD_ROW?(!remod_have?"Put the ReMOD EMPRESS pnach in MEGAMIX/remod/":"Replaces MEGAMIX LIFT, FAST/SLOW, FHS, R-RAN, gauge shift"):"START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
 #endif
