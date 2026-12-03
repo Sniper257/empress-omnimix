@@ -135,11 +135,14 @@ def test_legacy_for_load(tmp_path):
     import json
     import arcade_batch as B
     made = tmp_path / 'convert.json'
-    made.write_text(json.dumps({'layout': 'native', 'busy': {'level': 11, 'seconds': {'SPA': 30.8, 'SPN': 2.0}}}))
-    job = {'source': 'unused', 'busy_voices': 11, 'busy_seconds': 15}
-    assert B.legacy_for_load(job, made) == (True, {'SPA': 30.8, 'SPN': 2.0})
+    made.write_text(json.dumps({'layout': 'native', 'busy': {'level': 11, 'seconds': {'SPA': 30.8, 'SPN': 2.0},
+                                                             'rush_level': 70, 'rush': {'SPA': 0.0, 'SPN': 4.0}}}))
+    job = {'source': 'unused', 'busy_voices': 11, 'busy_seconds': 15, 'rush_starts': 70, 'rush_seconds': 0}
+    assert B.legacy_for_load(job, made) == (True, {'SPA': 30.8, 'SPN': 2.0}, {'SPA': 0.0, 'SPN': 4.0})
     assert B.legacy_for_load(dict(job, busy_seconds=40), made)[0] is False
     assert B.legacy_for_load(dict(job, busy_seconds=0), made)[0] is False            # 0: never
+    assert B.legacy_for_load(dict(job, busy_seconds=40, rush_seconds=3), made)[0] is True   # starts too fast
+    assert B.legacy_for_load(dict(job, busy_seconds=40, rush_seconds=5), made)[0] is False
 
 
 def test_json_survives_a_stop(tmp_path):

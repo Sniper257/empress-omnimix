@@ -207,21 +207,28 @@ def read_json(path):
 
 
 def legacy_for_load(job, made):
-    """A native conversion (its convert.json) with a chart that keeps more sounds playing at once than the game's
-    voices hold for longer than job['busy_seconds'] (arcade_convert.busy_seconds at job['busy_voices']): the song is
+    """A native conversion (its convert.json) with a chart the game's keysound player cannot keep up with: more sounds
+    playing at once than its voices hold for longer than job['busy_seconds'] (at job['busy_voices']), or more sounds
+    started in 1 s than job['rush_starts'] for longer than job['rush_seconds'] (arcade_convert.busy_load). The song is
     converted again with the legacy layout (each chart's BGM premixed into the bank, a voice or two for it). The
-    seconds are counted from the source if the conversion predates them. Returns (redo, {chart: seconds})."""
+    counts come from the source if the conversion predates them. Returns (redo, {chart: busy s}, {chart: rush s})."""
     import arcade_convert as C
-    level = job.get('busy_voices', C.BUSY_VOICES)
+    level, rush = job.get('busy_voices', C.BUSY_VOICES), job.get('rush_starts', C.RUSH_STARTS)
     old = json.loads(made.read_text(encoding='utf-8'))
     busy = old.get('busy') or {}
-    if busy.get('level') != level:
-        busy = {'level': level, 'seconds': C.native_busy(job['source'], job.get('variants', ''), level)}
-        old['busy'] = busy
+    if busy.get('level') != level or busy.get('rush_level') != rush:
+        seconds, rushed = C.native_busy(job['source'], job.get('variants', ''), level, rush)
+        busy = old['busy'] = {'level': level, 'seconds': seconds, 'rush_level': rush, 'rush': rushed}
         write_json(made, old)
-    limit = job.get('busy_seconds') or 0
-    over = bool(limit) and max(busy['seconds'].values(), default=0) > limit
-    return over and old.get('legacy_failed', 0) < LEGACY_TRY, busy['seconds']
+    return (over_load(busy['seconds'], busy['rush'], job) and old.get('legacy_failed', 0) < LEGACY_TRY,
+            busy['seconds'], busy['rush'])
+
+
+def over_load(busy, rush, job):
+    """busy or rush seconds of some chart past job's limits (a limit of 0: never)"""
+    worst = lambda d: max((d or {}).values(), default=0)
+    return bool((job.get('busy_seconds') and worst(busy) > job['busy_seconds'])
+                or (job.get('rush_seconds') and worst(rush) > job['rush_seconds']))
 
 
 JOB_MEMORY = 1.25          # GB a job may take: a 50 MB .s3p song peaked at 1.17 GB (native, voice count, legacy)
@@ -279,6 +286,17 @@ def over_budget(convert_json, budget):
     return any(isinstance(b, dict) and b.get('bytes', 0) > budget for b in banks.values())
 
 
+def load_record(job, busy, rush):
+    """convert.json's 'busy': the counts and the levels they were made at"""
+    import arcade_convert as C
+    return {'level': job.get('busy_voices', C.BUSY_VOICES), 'seconds': busy,
+            'rush_level': job.get('rush_starts', C.RUSH_STARTS), 'rush': rush}
+
+
+def load_row(job, busy, rush):
+    return {'busy': busy, 'busy_level': job.get('busy_voices'), 'rush': rush, 'rush_level': job.get('rush_starts')}
+
+
 def convert_one(job):
     """Worker: one song, source -> work/<id> -> songs/<style>/<folder>. Returns a report row."""
     import arcade_convert as C
@@ -318,10 +336,10 @@ def convert_one(job):
             C.main([job['source'], str(work), '--split'] +
                    (['--native', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
                     if layout == 'native' else []) + budget)
-        peaks = None
+        peaks = rushed = None
         legacy_failed = False
         if layout == 'native':
-            redo, peaks = legacy_for_load(job, made)
+            redo, peaks, rushed = legacy_for_load(job, made)
             if redo:
                 unchanged = False
                 shutil.rmtree(work)
@@ -333,26 +351,25 @@ def convert_one(job):
                     C.main([job['source'], str(work), '--split', '--native', '--volume', str(job.get('volume', 127)),
                             '--variants', job.get('variants', '0' * 10)] + budget)
                     native = json.loads(made.read_text(encoding='utf-8'))
-                    native['busy'] = {'level': job.get('busy_voices', C.BUSY_VOICES), 'seconds': peaks}
+                    native['busy'] = load_record(job, peaks, rushed)
                     native['legacy_failed'] = LEGACY_TRY
                     legacy_failed = True
                     write_json(made, native)
                 else:
                     legacy = json.loads(made.read_text(encoding='utf-8'))
-                    legacy.update(legacy_for_voices=True, busy={'level': job.get('busy_voices', C.BUSY_VOICES),
-                                                                'seconds': peaks})
+                    legacy.update(legacy_for_voices=True, busy=load_record(job, peaks, rushed))
                     write_json(made, legacy)
                     layout = 'split'
         else:
             # converted with --legacy-audio: kept on it when later runs are native (legacy_for_voices)
             kept = json.loads(made.read_text(encoding='utf-8'))
-            peaks = (kept.get('busy') or {}).get('seconds')
+            peaks, rushed = (kept.get('busy') or {}).get('seconds'), (kept.get('busy') or {}).get('rush')
             if not kept.get('legacy_for_voices'):
                 kept['legacy_for_voices'] = True
                 write_json(made, kept)
         if unchanged:
             failed_before = (read_json(made) or {}).get('legacy_failed')
-            row.update(ok=True, unchanged=True, layout=layout, busy=peaks, busy_level=job.get('busy_voices'),
+            row.update(ok=True, unchanged=True, layout=layout, **load_row(job, peaks, rushed),
                        **({'legacy_failed': failed_before} if failed_before else {}),
                        **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
             prev = job.get('previous') or {}
@@ -373,8 +390,8 @@ def convert_one(job):
             shutil.rmtree(dest)
         os.replace(scratch / dest.name, dest)
         shutil.rmtree(scratch, ignore_errors=True)
-        row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, busy=peaks,
-                   busy_level=job.get('busy_voices'), **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
+        row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, **load_row(job, peaks, rushed),
+                   **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
                    **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
         row.update(ok=False, error='%s: %s' % (type(e).__name__, e), trace=traceback.format_exc()[-1500:])
@@ -506,6 +523,12 @@ def main(argv=None):
     p.add_argument('--busy-seconds', type=float, default=15,
                    help='convert a song with --legacy-audio\'s layout when a native chart stays above --busy-voices '
                         'longer than this (default 15: STARLiGHT 30.8 s glitches, ARCANA 6.5 s does not; 0 = never)')
+    p.add_argument('--rush-starts', type=int, default=70,
+                   help='sounds started in 1 s above which the game drops them (default 70: Dr. Chemical & Killing '
+                        'Machine at 97 broke, ARCANA at 60 did not)')
+    p.add_argument('--rush-seconds', type=float, default=3,
+                   help='convert a song with --legacy-audio\'s layout when a native chart stays above --rush-starts '
+                        'longer than this (default 3; 0 = never)')
     p.add_argument('--bank-budget', type=int, default=None,
                    help='largest keysound bank in bytes (default: arcade_convert.py\'s, %d); songs converted with a '
                         'larger bank are converted again' % 15500000)
@@ -582,6 +605,7 @@ def main(argv=None):
         atlases[style] = style_atlas(out, style, texts, HERE / 'text-fonts' / 'open-fonts.sources.json')
     import arcade_convert as C
     jobs = []
+    limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
         done = (previous.get(s['id'], {}).get('ok') and (out / 'songs' / s['style'] / s['folder'] / 'song.txt').is_file()
                 and (previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
@@ -589,15 +613,17 @@ def main(argv=None):
                 and (not a.empress_audio or previous[s['id']].get('legacy_for_voices')
                      or (previous[s['id']].get('native_revision', 1) >= C.NATIVE_REVISION
                          and previous[s['id']].get('busy_level') == a.busy_voices
-                         and not (a.busy_seconds and max((previous[s['id']].get('busy') or {}).values(), default=0)
-                                  > a.busy_seconds and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
+                         and previous[s['id']].get('rush_level') == a.rush_starts
+                         and not (over_load(previous[s['id']].get('busy'), previous[s['id']].get('rush'), limits)
+                                  and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget))
         if done:
             continue
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
                      'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': a.bank_budget,
-                     'busy_voices': a.busy_voices, 'busy_seconds': a.busy_seconds, 'previous': previous.get(s['id']),
+                     'busy_voices': a.busy_voices, 'busy_seconds': a.busy_seconds, 'rush_starts': a.rush_starts,
+                     'rush_seconds': a.rush_seconds, 'previous': previous.get(s['id']),
                      'source': str(sources[s['id']]), 'work': str(out / 'work' / str(s['id'])),
                      'megamix': str(megamix), 'template': str(template), 'sprites': str(sprites) if sprites else None,
                      'atlas': str(atlases[s['style']]) if atlases[s['style']] else None,
@@ -635,7 +661,7 @@ def main(argv=None):
     legacy = [r for r in ok if r.get('legacy_for_voices') and a.empress_audio]
     if legacy:
         worst = lambda r: max((r.get('busy') or {}).values(), default=0)
-        print('%d songs use the legacy layout (--legacy-audio, or busy over --busy-seconds): %s'
+        print('%d songs use the legacy layout (--legacy-audio, or over --busy-seconds / --rush-seconds): %s'
               % (len(legacy), ', '.join('%s %s (%.1f s)' % (r['id'], r['title'], worst(r))
                                                        for r in sorted(legacy, key=worst, reverse=True)[:30])))
     if failed:
