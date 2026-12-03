@@ -328,7 +328,7 @@ def test_chart_timeline():
     assert [r[2] for r in line] == [3, 1, 0] and [r[3] for r in line] == [3, 1, 0]
 
 
-def test_busy_seconds():
+def test_busy_load():
     import io
     import wave
     import arcade_convert as C
@@ -341,9 +341,14 @@ def test_busy_seconds():
         return b.getvalue()
     keys = [{'wav': wav(2000)}]
     ev = [(i * 10, 7, 0, 1) for i in range(13)]       # 13 copies of a 2 s sound within 0.12 s: above 11 for ~2 s
-    busy = C.busy_seconds({0: ev}, lambda s: keys)[0]
-    assert 1.8 <= busy <= 2.1
-    assert C.busy_seconds({0: ev}, lambda s: keys, level=13)[0] == 0
+    busy, rush = C.busy_load({0: ev}, lambda s: keys)
+    assert 1.8 <= busy[0] <= 2.1 and rush[0] == 0
+    assert C.busy_load({0: ev}, lambda s: keys, level=13)[0][0] == 0
+    short = [{'wav': wav(5)}]
+    ev = [(i * 12, 7, 0, 1) for i in range(250)]      # 83 starts a second for 3 s: above 70 for about 2 s
+    busy, rush = C.busy_load({0: ev}, lambda s: short)
+    assert busy[0] == 0 and 1.5 <= rush[0] <= 2.5
+    assert C.busy_load({0: ev}, lambda s: short, rush=90)[1][0] == 0
 
 
 def test_main_resets_native_timing(tmp_path):
