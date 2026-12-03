@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Everything from an arcade IIDX install into MEGAMIX in one go.
 
-  py arcade_import.py CONTENTS MEGAMIX [--style 17-33] [--jobs N] [--skip-skins] [--skip-songs]
+  py arcade_import.py CONTENTS MEGAMIX [--style 17-33] [--jobs N] [--skip-skins] [--skip-songs] [--skip-movies]
 
 CONTENTS is the game's contents folder (the one holding data/ and data_mods/), MEGAMIX your built MEGAMIX folder.
 In order:
   1. songs: arcade_batch.py with the song lists found under CONTENTS (data_mods' music_omni.bin first, then
      data/info's music_data.bin), installed into MEGAMIX (--install); the work folder lets a stopped run go on
   2. note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge
-  3. style folders newest first (order_styles.py)
+  3. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
+  4. style folders newest first (order_styles.py)
 Then rebuild the launcher cache if you use one. Other options are passed on to arcade_batch.py.
 """
 import argparse
@@ -33,6 +34,7 @@ def main(argv=None):
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
     p.add_argument('--skip-songs', action='store_true', help='only the skins and the style order')
     p.add_argument('--skip-skins', action='store_true', help='no note or judgement skins')
+    p.add_argument('--skip-movies', action='store_true', help='no background movies')
     a, batch_args = p.parse_known_args(argv)
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
     if not (contents / 'data').is_dir():
@@ -56,6 +58,11 @@ def main(argv=None):
         note_skins.main([str(megamix / 'skins' / 'notes'), str(contents)])
         print('== judgement skins')
         judge_skins.main([str(megamix / 'skins' / 'judge'), str(contents)])
+
+    if not a.skip_movies:
+        import arcade_movie
+        print('== movies')
+        arcade_movie.main([str(contents), str(megamix)])
 
     if (megamix / 'songs' / 'styles.txt').is_file() and (megamix / '.megamix' / 'installed.json').is_file():
         import order_styles

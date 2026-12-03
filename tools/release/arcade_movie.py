@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Background movies for installed arcade songs, in the format EMPRESS plays.
+
+  py arcade_movie.py CONTENTS MEGAMIX [--ids 19006,26036] [--jobs N] [--redo]
+
+CONTENTS is the game's contents folder, MEGAMIX your MEGAMIX folder with songs installed by arcade_batch.py.
+Each song's movie is the one its music data names (+0x690): its own (<id>.mp4) or a shared genre movie (19po,
+26rt, ...), found in CONTENTS/data/movie and CONTENTS/data_mods/*/movie. Needs ffmpeg on the PATH.
+
+Output is what EMPRESS's own movies are (a/66/0d, Bad Maniacs): MPEG-2 video only, 240x240, 30 fps, about
+2.3 Mbit/s, in 16 KB program-stream packs. The arcade's 4:3 picture is fitted with black bars above and below.
+A song's own movie goes into its folder; a genre movie is made once, as long as the longest song using it
+(looped), into MEGAMIX/movies/, and shared. song.txt gets `F 58 4 <movie>` (record +0x58, the movie file id;
+before, an added song played its template's, All My Turn's).
+"""
+import argparse
+import os
+import shutil
+import struct
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import arcade_data as A  # noqa: E402
+
+MOVIE_FIELD = 0x58
+NAME_AT, NAME_LEN = 0x690, 0x20
+SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
+ENCODE = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2300k',
+          '-bufsize', '1835k', '-qmin', '1', '-mbd', 'rd', '-trellis', '1', '-g', '18', '-bf', '2',
+          '-f', 'svcd', '-packetsize', '16384']
+FIT = 'scale=%d:-2:flags=lanczos,setsar=1,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black' % (SIZE, SIZE, SIZE)
+
+
+def movie_names(music_files):
+    """{song id: movie name} from music data lists, the first list naming a song winning."""
+    out = {}
+    for f in music_files:
+        m = A.read_music_data(Path(f).read_bytes())
+        for sid, i in enumerate(m['index']):
+            if sid in out or not 0 <= i < len(m['entries']):
+                continue
+            e = m['entries'][i]
+            name = e[NAME_AT:NAME_AT + NAME_LEN].split(b'\0')[0].decode('ascii', 'replace').strip()
+            if name and e[:2].strip(b'\0'):
+                out[sid] = name
+    return out
+
+
+def movie_files(contents):
+    """{name: path} of the arcade's movies, a mod's copy winning over the game's, .mp4 over .wmv."""
+    folders = [contents / 'data' / 'movie'] + sorted(contents.glob('data_mods/*/movie'))
+    out = {}
+    for folder in folders:
+        for ext in ('.wmv', '.mp4'):
+            for p in sorted(folder.glob('*' + ext)) if folder.is_dir() else []:
+                out[p.stem.lower()] = p
+    return out
+
+
+def installed(megamix):
+    """{song id: song folder} of installed arcade songs (song.txt line `arcade <id>`)."""
+    out = {}
+    for txt in (megamix / 'songs').glob('*/*/song.txt'):
+        for line in txt.read_text(encoding='utf-8', errors='replace').splitlines():
+            if line.startswith('arcade ') and line[7:].strip().isdigit():
+                out[int(line[7:])] = txt.parent
+                break
+    return out
+
+
+def song_seconds(source):
+    """Length of a song's longest chart in seconds (its end events), from the arcade .1."""
+    import arcade_convert as C
+    get, _ = C._song_files(source)
+    one = get('.1')
+    end = 0
+    for slot, off, size in A.chart_directory(one):
+        for i in range(off, off + size, 8):
+            t, kind = struct.unpack_from('<iB', one, i)
+            if t == 0x7fffffff:
+                break
+            if kind == 6:
+                end = max(end, t)
+    return end / 1000
+
+
+def encode(src, dst, seconds=None):
+    """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given."""
+    tmp = dst.with_name(dst.name + '.tmp')
+    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y'] + (['-stream_loop', '-1'] if seconds else []) + ['-i', str(src)]
+    cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT] + ENCODE + [str(tmp)]
+    subprocess.run(cmd, check=True, timeout=1800)
+    with open(tmp, 'ab') as f:                  # the program end code after the last pack, as in EMPRESS's movies
+        f.write(b'\x00\x00\x01\xb9')
+    os.replace(tmp, dst)
+
+
+def set_movie(folder, path):
+    """song.txt: the F line for the movie field replaced by one naming path."""
+    txt = folder / 'song.txt'
+    lines = [l for l in txt.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f %x ' % MOVIE_FIELD)]
+    lines.append('F %x 4 %s' % (MOVIE_FIELD, path))
+    tmp = txt.with_name('song.txt.tmp')
+    tmp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    os.replace(tmp, txt)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('contents', type=Path, help="the arcade's contents folder")
+    p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
+    p.add_argument('--ids', help='only these song ids, comma separated')
+    p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: half the CPU threads)')
+    p.add_argument('--redo', action='store_true', help='encode movies that exist already')
+    a = p.parse_args(argv)
+    if not shutil.which('ffmpeg'):
+        sys.exit('ffmpeg is not on the PATH')
+    import arcade_batch as B
+    import arcade_import as I
+    contents, megamix = a.contents.absolute(), a.megamix.absolute()
+    names, files, songs = movie_names(I.music_lists(contents)), movie_files(contents), installed(megamix)
+    if a.ids:
+        want = {int(x) for x in a.ids.split(',') if x.strip()}
+        songs = {k: v for k, v in songs.items() if k in want}
+    sources = B.find_sources(contents)
+    own, shared, missing = {}, {}, []
+    for sid, folder in sorted(songs.items()):
+        name = names.get(sid, '').lower()
+        if name not in files:
+            missing.append(sid)
+        elif name.isdigit():
+            own[sid] = (folder, files[name])
+        else:
+            shared.setdefault(name, []).append((sid, folder))
+    lengths = {}
+    for name, users in shared.items():               # long enough for its longest song
+        lengths[name] = max(song_seconds(sources[sid]) for sid, _ in users if sid in sources) + 2
+    jobs = []
+    for sid, (folder, src) in own.items():
+        dst = folder / 'movie.mpg'
+        jobs.append((src, dst, None, [(folder, 'movie.mpg')]))
+    movies = megamix / 'movies'
+    movies.mkdir(exist_ok=True)
+    for name, users in shared.items():
+        dst = movies / (name + '.mpg')
+        jobs.append((files[name], dst, lengths[name], [(f, '/movies/%s.mpg' % name) for _, f in users]))
+    todo = [j for j in jobs if a.redo or not j[1].is_file()]
+    n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
+    print('%d songs: %d own movies, %d shared movies, %d to encode (%d at once)%s'
+          % (len(songs), len(own), len(shared), len(todo), n, ', %d without a movie' % len(missing) if missing else ''))
+
+    def run(job):
+        src, dst, seconds, users = job
+        try:
+            encode(src, dst, seconds)
+            return dst, None
+        except (subprocess.SubprocessError, OSError) as e:
+            return dst, e
+
+    done = 0
+    with ThreadPoolExecutor(n) as pool:
+        for dst, err in pool.map(run, todo):
+            done += 1
+            print('[%d/%d] %s%s' % (done, len(todo), dst.relative_to(megamix), ': failed (%s)' % err if err else ''))
+    for src, dst, seconds, users in jobs:
+        if dst.is_file():
+            for folder, path in users:
+                set_movie(folder, path)
+    if missing:
+        print('no movie found for: %s' % ', '.join(map(str, missing[:30])))
+    print('rebuild the launcher cache if you use one')
+
+
+if __name__ == '__main__':
+    main()
