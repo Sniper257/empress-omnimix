@@ -1446,7 +1446,7 @@
   "tools/holds/test_judge_skins.py": "62ee212e5a932cb93dfbad08d01362cdd657b5bab12523dafc210f3376c6e501",
   "tools/offdisc/asset_gap_trace.h": "b4b8c853e6774d72943a66d94fafad878e70fcb2999e7d5a018430f07d088035",
   "tools/offdisc/asset_heap.h": "d2ff6a15603331c7dce9b04ceedcafc2ef06507394c4b83713ffbcdad630645a",
-  "tools/offdisc/asset_memory.c": "6e52020b9aeea057ebd2f93b9967de6e2644e8d169a093891247940ae2047d93",
+  "tools/offdisc/asset_memory.c": "e4dc4d72d358c97b6b78940e022c86385e8007f8476eb67a64c30b667daf52e1",
   "tools/offdisc/audio_dispatch.c": "541229776bd1c2056492b2fe946a123ac93d76a174165448301c2ae465a8a309",
   "tools/offdisc/audio_probe.c": "48ae19fe04f16156f1c5598ebb3d91fe91feb12732884ff8459982490872a49f",
   "tools/offdisc/boot_journal.c": "bfe7fde636b8508432764bb8e8517e4d63618239975bdd0eb22aa5665dbc49c7",

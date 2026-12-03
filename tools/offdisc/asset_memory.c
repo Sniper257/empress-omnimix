@@ -481,11 +481,15 @@ void asset_workspace_exit(s32 big)
 void asset_unpack(void *request,u32 *entry)
 {
     const u8 *input=asset_input(request),*packed;
-    const u32 *sizes=(const u32 *)(input+8);
-    u32 n=*(const u16 *)(input+2),total,meta=sizes[0],i,offset;
+    /* The chunk table ends where the data starts (+0): the game's own containers have it at +8, so the native
+     * unpacker read it there; title cards from older converters have it at +4 and came out white. */
+    u32 n=*(const u16 *)(input+2),start=*(const u16 *)input,total,meta=0,i,offset;
+    const u32 *sizes=(const u32 *)(input+start-(n+1)*8);
     u8 *base,*sheet;
     asset_parts_t *parts=0;
-    if(n>32 || !meta || meta>0x2000000u)goto failed;
+    if(n>32 || start<(n+1)*8+4)goto failed;
+    meta=sizes[0];
+    if(!meta || meta>0x2000000u)goto failed;
     total=meta;
     for(i=0;i<n;i++) {
         if(sizes[2+i*2]>0x2000000u-total)goto failed;
@@ -506,7 +510,7 @@ void asset_unpack(void *request,u32 *entry)
         }
         asset_memory.split_loads++;
     }
-    packed=input+16+n*8;
+    packed=input+start;
     asset_decode(base,packed,meta);
     entry[0]=(u32)base;
     asset_register(entry); /* original sprite/animation/track pointer relocation */
