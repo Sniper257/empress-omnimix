@@ -2859,6 +2859,8 @@ static int draw_logo(int y, int w)
 }
 
 #define ROW 26
+#define MENU_SAFE 32
+#define MENU_LOGO_MIN 120
 
 /* a menu row centred on x = xc */
 static void row_at(int xc,int y,int sel,const char *s,u64 col)
@@ -2898,10 +2900,19 @@ static void draw_main(int cur)
 #ifdef USB_HID
     footer_rows=3;
 #endif
-    int total=logo_w*LOGO_H/LOGO_W+12+MAIN_ROWS*step+12+(footer_rows-1)*ROW+FONT_CELL;
+    /* keep the footer inside the TV-safe area: shrink the logo, then the row step */
+    int safe=gs->Height-2*MENU_SAFE,fixed=12+12+(footer_rows-1)*ROW+FONT_CELL;
+    int room=safe-fixed-MAIN_ROWS*step;
+    if(room<logo_w*LOGO_H/LOGO_W)logo_w=room*LOGO_W/LOGO_H;
+    if(logo_w<MENU_LOGO_MIN){
+        logo_w=MENU_LOGO_MIN;
+        step=(safe-fixed-logo_w*LOGO_H/LOGO_W)/MAIN_ROWS;
+        if(step<ROW)step=ROW;
+    }
+    int total=logo_w*LOGO_H/LOGO_W+fixed+MAIN_ROWS*step;
     frame_begin();
-    y = (gs->Height - total) / 2;
-    if (y < 24) y = 24;
+    y=MENU_SAFE+(safe-total)/2;
+    if(y<MENU_SAFE/2)y=MENU_SAFE/2;
     y = draw_logo(y, logo_w) + 12;
     snprintf(b, sizeof b, "Video:  < %s >", VIDEO[video]);
     row(y, cur == 0, b, C_TEXT); y += step;
