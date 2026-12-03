@@ -153,3 +153,18 @@ def test_json_survives_a_stop(tmp_path):
     p.write_text('{"a": ')                         # what a stop mid-write used to leave
     assert B.read_json(p) is None
     assert B.read_json(tmp_path / 'missing.json') is None
+
+
+def test_keep_movie_survives_reinstall(tmp_path):
+    old, new = tmp_path / 'songs' / 'x', tmp_path / 'out' / 'x'
+    old.mkdir(parents=True)
+    new.mkdir(parents=True)
+    (old / 'song.txt').write_text('name x\nF 58 4 movie.mpg\n', encoding='utf-8')
+    (old / 'movie.mpg').write_bytes(b'mpeg')
+    (new / 'song.txt').write_text('name x\nF c8 4 spa.bin\n', encoding='utf-8')
+    restore = B.keep_movie(old)
+    shutil.rmtree(old)
+    shutil.copytree(new, old)
+    restore(old)
+    assert (old / 'song.txt').read_text(encoding='utf-8').splitlines() == ['name x', 'F c8 4 spa.bin', 'F 58 4 movie.mpg']
+    assert (old / 'movie.mpg').read_bytes() == b'mpeg'

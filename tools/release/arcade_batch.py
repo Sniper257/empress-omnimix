@@ -452,6 +452,27 @@ def drop_duplicates(songs, done):
             index.write_text(''.join(l + '\n' for l in lines if l not in gone), encoding='utf-8')
 
 
+def keep_movie(folder):
+    """The movie arcade_movie.py gave an installed song (its song.txt `F 58` line, and movie.mpg when its own), to put
+    back into the song's new copy: returns a function doing that."""
+    txt = folder / 'song.txt'
+    lines = [l for l in txt.read_text(encoding='utf-8').splitlines() if l.lower().startswith('f 58 ')] if txt.is_file() else []
+    own = folder / 'movie.mpg'
+    keep = None
+    if own.is_file():
+        keep = folder.with_name(folder.name + '.movie.tmp')
+        os.replace(own, keep)
+
+    def restore(new):
+        if keep:
+            os.replace(keep, new / 'movie.mpg')
+        if lines:
+            t = new / 'song.txt'
+            body = [l for l in t.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f 58 ')]
+            t.write_text('\n'.join(body + lines) + '\n', encoding='utf-8')
+    return restore
+
+
 def install(megamix, out, done, fresh=None):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
     this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed."""
@@ -478,9 +499,11 @@ def install(megamix, out, done, fresh=None):
         for folder in folders:
             if (style, folder) not in copy and (dst / folder / 'song.txt').is_file():
                 continue                             # installed by an earlier run, unchanged since
+            movie = keep_movie(dst / folder)
             if (dst / folder).exists():
                 shutil.rmtree(dst / folder)
             shutil.copytree(src / folder, dst / folder)
+            movie(dst / folder)
         index = dst / 'index.txt'
         listed = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()] if index.is_file() else []
         index.write_text(''.join(n + '\n' for n in listed + [f for f in folders if f not in listed]), encoding='utf-8')
