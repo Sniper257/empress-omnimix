@@ -92,6 +92,7 @@ typedef struct {
 #define RM_ASSIST 32u
 #define RM_DJLEVEL 64u
 #define RM_TINT 128u
+#define RM_FHSWAP 256u     /* ReMOD v0.5 floating hi-speed layout found: START+SELECT swaps CLASSIC/FLOATING in play */
 #define RM_EXH_FOLDER 58   /* ReMOD's EX-HARD CLEAR folder: its 59 is MEGAMIX's CUSTOM; 58 is the game's last unused id */
 
 typedef struct {

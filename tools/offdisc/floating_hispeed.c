@@ -109,11 +109,43 @@ static void fh_toggle(u32 side)
  }
  fh_store(&menu_control.options.fhs[owner],flags^FH_FLOAT);
 }
+/* ReMOD's FLOATING (DETAIL OPTION) in play: per-side flag, speed (1000 = 1.00x) and last cover key, all read
+ * live by its code; the game's CLASSIC index is the option word the native setter writes */
+#define RM_FLOAT(s) fs_word(0xf7f00+(s)*4)
+#define RM_SPEED(s) fs_word(0xf7f08+(s)*4)
+#define RM_COVER_KEY(s) fs_word(0xf7f18+(s)*4)
+#ifndef FHS_TEST
+#define rm_green_from_speed ((void (*)(u32))0xf4508)
+#define rm_cover_key ((u32 (*)(u32))0xf4198)
+#define rm_profile ((volatile u8 *(*)(u32))0xe05fc)   /* its player data: +55 bit 2 = FLOATING, read at song start */
+#else
+#define rm_green_from_speed(s) ((void)(s))
+#define rm_cover_key(s) 0u
+#define rm_profile(s) ((volatile u8 *)0)
+#endif
+static u32 rm_swap(u32 side){return side<2 && RM_ACTIVE(RM_FHSWAP) && fhs.live && (fhs.mask&(1u<<side)) && !fh_regul(side);}
+/* FLOATING -> CLASSIC: the nearest classic speed; CLASSIC -> FLOATING: from the classic speed, keeping the green
+ * number the cover now gives. The choice is kept for the next song, as the option screen would. */
+static void rm_toggle(u32 side)
+{
+ static const u32 classic[11]={1000,1500,2000,2250,2500,2750,3000,3250,3500,3750,4000};
+ for(u32 s=fhs.dp?0:side;s<(fhs.dp?2u:side+1);s++){LOOP_PAD();
+  if(RM_FLOAT(s)){
+   u32 best=0,diff=~0u;
+   for(u32 i=0;i<11;i++){LOOP_PAD();u32 v=classic[i]>RM_SPEED(s)?classic[i]-RM_SPEED(s):RM_SPEED(s)-classic[i];if(v<diff){diff=v;best=i;}}
+   fhs_index_set_body(s,best,0,0,0,0,0,0);RM_FLOAT(s)=0;
+  }else{
+   u32 i=fhs_index_body(s,0,0,0,0,0,0,0);
+   RM_SPEED(s)=classic[i<=10?i:0];RM_FLOAT(s)=1;rm_green_from_speed(s);RM_COVER_KEY(s)=rm_cover_key(s);
+  }
+  volatile u8 *p=rm_profile(s);if(p)p[55]=(u8)((p[55]&~4u)|(RM_FLOAT(s)?4u:0u));
+ }
+}
 /* Native cached held queries only. A long START+SELECT exit cannot also toggle.
  * SELECT invalidates only our/native cover-UI gesture state, never pad history. */
 static void fh_gestures(void)
 {
- u32 phase=fs_phase();for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s))continue;
+ u32 phase=fs_phase();for(u32 s=0;s<2;s++){LOOP_PAD();u32 remod=!fh_enabled(s);if(remod&&!rm_swap(s))continue;
   u32 held=(fh_start(s)?1u:0u)|(fh_select(s)?2u:0u),prev=fhs.previous[s];
   if(phase>=4 && !fhs.ready[s]){
    /* Restore's caller may still initialize cover visibility after our early
@@ -132,7 +164,7 @@ static void fh_gestures(void)
   if(phase<=5 && (held&2) && !(prev&2) && (held&1) && (prev&1)) {fhs.pending[s]=1;fhs.age[s]=0;}
   if(fhs.pending[s]){
    if(!(held&1)||phase>5||fh_byte(0x2ad544)||fs_word(0x2ad5b0)>=49)fhs.pending[s]=0;
-   else if(!(held&2)) {if(fhs.age[s]<49)fh_toggle(s);fhs.pending[s]=0;}
+   else if(!(held&2)) {if(fhs.age[s]<49){if(remod)rm_toggle(s);else fh_toggle(s);}fhs.pending[s]=0;}
    else if(fhs.age[s]<50)fhs.age[s]++;
   }
   fhs.previous[s]=held;

@@ -1468,6 +1468,14 @@ static int remod_apply(void)
             flags |= RM_TINT;
         } else logf_("ReMOD: sprite tint not shared (MEGAMIX lane tint and ReMOD colours may not mix)\n");
     }
+    if (flags & RM_DETAIL) {                            /* floating_hispeed.c's in-play swap needs v0.5's layout */
+        static const u32 sig[][2] = { { 0xf4570, 0xac837f00 }, { 0xf4608, 0xac827f08 }, { 0xf4508, 0x27bdffe0 },
+                                      { 0xf4514, 0x0c03d02d }, { 0xf4198, 0x27bdffe0 }, { 0xf4a5c, 0x8c647f18 },
+                                      { 0xe05fc, 0x27bdffe0 }, { 0xf4558, 0x90430037 } };
+        int ok = 1;
+        for (i = 0; i < (int)(sizeof sig / sizeof sig[0]); i++) ok &= *W(sig[i][0]) == sig[i][1];
+        if (ok) flags |= RM_FHSWAP; else logf_("ReMOD: floating hi-speed layout not v0.5's; no START+SELECT swap in play\n");
+    }
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
