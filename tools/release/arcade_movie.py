@@ -30,6 +30,7 @@ sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
 
 MOVIE_FIELD = 0x58
+RETRY = 'movie.retry'                 # beside a movie made without its layer clips: tried again next run
 NAME_AT, NAME_LEN = 0x690, 0x20
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
 ENCODE = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2300k',
@@ -119,13 +120,14 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
         encode(src, dst, seconds)
         return None
     tmp = dst.with_name(dst.name + '.tmp')
-    with tempfile.TemporaryDirectory(dir=dst.parent) as work:
+    size4 = w * h * 4
+    with tempfile.TemporaryDirectory(dir=dst.parent, ignore_cleanup_errors=True) as work, contextlib.ExitStack() as files:
         frames, said = {}, io.StringIO()
-        for clip in sorted({c for _, c in plan}):          # each clip drawn once, kept on disk
+        for clip in sorted({c for _, c in plan}):          # each clip drawn once, kept on disk, read back per frame
             path = Path(work) / (clip + '.raw')
             with open(path, 'wb') as f, contextlib.redirect_stdout(said):   # bemaniutils' warnings, counted
                 n = sum(f.write(fr.tobytes()) > 0 for fr in layers.frames(clip))
-            frames[clip] = np.memmap(path, np.uint8, 'r', shape=(n, h, w, 4))
+            frames[clip] = (files.enter_context(open(path, 'rb')), n)
         odd = {l for l in said.getvalue().splitlines() if l.startswith('WARNING')}
         dec = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-stream_loop', '-1', '-i', str(src), '-t', '%.2f' % seconds,
                                 '-vf', 'scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,'
@@ -145,8 +147,10 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
                 for start, clip in reversed(plan):
                     if start <= ms:
                         i = int((ms - start) * L.FPS / 1000)
-                        if i < len(frames[clip]):
-                            top = frames[clip][i]
+                        f, n = frames[clip]
+                        if i < n:
+                            f.seek(i * size4)
+                            top = np.frombuffer(f.read(size4), np.uint8).reshape(h, w, 4)
                             a = top[..., 3:].astype(np.uint16)
                             img = ((top[..., :3] * a + img * (255 - a) + 127) // 255).astype(np.uint8)
                         break
@@ -157,7 +161,6 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
             dec.stdout.close()
             if enc.wait(timeout=600) or dec.wait(timeout=60):
                 raise subprocess.CalledProcessError(enc.returncode or dec.returncode, 'ffmpeg')
-            frames.clear()
     finish(tmp, dst)
     return ('%d placements bemaniutils does not fully read, which may draw slightly off' % len(odd)) if odd else None
 
@@ -166,12 +169,16 @@ def run(job):
     """One job (a process of its own: drawing clips is Python work): (dst, error or None)."""
     try:
         if job['kind'] == 'layered':
+            retry = job['dst'].with_name(RETRY)
             try:
-                return job['dst'], encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'],
-                                                  job['notes'], job['sid'])
-            except Exception as e:  # noqa: BLE001 - the genre movie alone, and why
+                note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'], job['notes'],
+                                      job['sid'])
+                retry.unlink(missing_ok=True)
+                return job['dst'], note
+            except Exception as e:  # noqa: BLE001 - the genre movie alone for now, tried again next run
                 encode(job['src'], job['dst'], job['seconds'])
-                return job['dst'], 'layer clips failed (%s: %s); the movie alone' % (type(e).__name__, e)
+                retry.write_text('%s: %s\n' % (type(e).__name__, e), encoding='utf-8')
+                return job['dst'], 'layer clips failed (%s: %s); the movie alone until the next run' % (type(e).__name__, e)
         else:
             encode(job['src'], job['dst'], job['seconds'])
         return job['dst'], None
@@ -196,6 +203,7 @@ def main(argv=None):
     p.add_argument('--ids', help='only these song ids, comma separated')
     p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: half the CPU threads)')
     p.add_argument('--redo', action='store_true', help='encode movies that exist already')
+    p.add_argument('--redo-layers', action='store_true', help='encode the movies of songs with layer clips again')
     a = p.parse_args(argv)
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is not on the PATH')
@@ -235,7 +243,8 @@ def main(argv=None):
         seconds = max((song_seconds(sources[sid]) for sid, _ in users if sid in sources), default=180) + 2
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
-    todo = [j for j in jobs if a.redo or not j['dst'].is_file()]
+    todo = [j for j in jobs if a.redo or not j['dst'].is_file()
+            or j['kind'] == 'layered' and (a.redo_layers or j['dst'].with_name(RETRY).is_file())]
     n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
     print('%d songs: %d own movies, %d with layer clips, %d shared movies; %d to encode (%d at once)%s'
