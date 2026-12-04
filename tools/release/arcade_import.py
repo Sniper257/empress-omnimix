@@ -22,12 +22,10 @@ sys.path.insert(0, str(HERE.parent / 'holds'))
 
 
 def music_lists(contents):
-    """The arcade's song lists anywhere under its data and data_mods folders, the omnimix ones first (arcade_batch
-    --music: the preferred first). Folder layouts differ between releases, so they are searched for by name."""
-    contents = Path(contents)
-    found = lambda name: sorted(p for top in ('data_mods', 'data') if (contents / top).is_dir()
-                                for p in (contents / top).rglob(name))
-    return found('music_omni*.bin') + found('music_data.bin')
+    """The arcade's song lists, the omnimix ones first (arcade_batch --music: the preferred first)."""
+    omni = sorted(contents.glob('data_mods/*/info/*/music_omni.bin')) + sorted(contents.glob('data_mods/*/info/music_omni.bin'))
+    base = sorted(contents.glob('data/info/*/music_data.bin')) + sorted(contents.glob('data/info/music_data.bin'))
+    return omni + base
 
 
 def main(argv=None):
