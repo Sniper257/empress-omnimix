@@ -1,4 +1,5 @@
 """arcade_batch: song discovery, folder names, versions, and --install into a built base."""
+import struct
 import json, shutil, unittest
 from pathlib import Path
 import arcade_batch as B
@@ -192,3 +193,18 @@ def test_placeholder_folders(tmp_path):
     (song / '33130.1').write_bytes(b'\0' * 96)
     assert not B.placeholder(song)
     assert not B.placeholder(tmp_path / 'missing.ifs')
+
+
+def test_mobile_copies(tmp_path):
+    def song(sid, chart):
+        d = tmp_path / str(sid)
+        d.mkdir()
+        one = bytearray(96) + chart
+        one[0:8] = struct.pack('<II', 96, len(chart))
+        (d / ('%d.1' % sid)).write_bytes(bytes(one))
+        return d
+    sources = {28085: song(28085, b'A' * 16), 28585: song(28585, b'A' * 16), 28600: song(28600, b'B' * 16),
+               28100: song(28100, b'C' * 16)}
+    songs = [{'id': 28085, 'title': 'OTOKOZAKA'}, {'id': 28585, 'title': 'OTOKOZAKA (UM)'},
+             {'id': 28100, 'title': 'Fire Beat'}, {'id': 28600, 'title': 'Fire Beat (UM)'}]
+    assert B.mobile_copies(songs, sources) == {28585: 28085}                         # Fire Beat's charts differ

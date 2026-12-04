@@ -437,7 +437,34 @@ def hold_sprites(megamix, given, arcade=None, out=None):
     return out / 'hold-sprites' if have(out / 'hold-sprites') else None
 
 
-def drop_duplicates(songs, done):
+def charts_of(source):
+    """{slot: md5} of a song source's charts, None if unreadable."""
+    import arcade_convert as C
+    try:
+        one = C._song_files(source)[0]('.1')
+        return {slot: hashlib.md5(one[off:off + size]).hexdigest() for slot, off, size in A.chart_directory(one)}
+    except (A.FormatError, OSError, TypeError, ValueError):
+        return None
+
+
+def mobile_copies(songs, sources):
+    """{id: id of its original} for songs re-added under a ' (UM)' title (omnimix 33: ULTIMATE MOBILE copies,
+    OTOKOZAKA (UM) = OTOKOZAKA) with the same charts. One with charts of its own is kept."""
+    by_title = {s['title'].casefold(): s['id'] for s in songs}
+    out = {}
+    for s in songs:
+        m = re.match(r'(.*?)\s*\(UM\)\s*$', s['title'])
+        base = by_title.get(m.group(1).casefold()) if m else None
+        if base is not None:
+            same = charts_of(sources[s['id']])
+            if same is not None and same == charts_of(sources[base]):
+                out[s['id']] = base
+            else:
+                print('%s %s: charts differ from %s; kept' % (s['id'], s['title'], base))
+    return out
+
+
+def drop_duplicates(songs, done, drop=()):
     """Delete installed copies of these songs under another folder name (song.txt `arcade <id>`): two folders with
     one identity stop the launcher's build ("duplicate installed source identity"). Earlier runs that lost a
     failed song's row named it afresh (<name>_2) beside the old copy."""
@@ -452,7 +479,11 @@ def drop_duplicates(songs, done):
             if not text.is_file():
                 continue
             m = re.search(r'^arcade (\d+)\s*$', text.read_text(encoding='utf-8', errors='replace'), re.M)
-            if m and int(m.group(1)) in keep and keep[int(m.group(1))] != (style_dir.name.casefold(), folder.name):
+            if m and int(m.group(1)) in drop:
+                shutil.rmtree(folder)
+                gone.append(folder.name)
+                print('removed %s/%s: song %s is a copy of another' % (style_dir.name, folder.name, m.group(1)))
+            elif m and int(m.group(1)) in keep and keep[int(m.group(1))] != (style_dir.name.casefold(), folder.name):
                 shutil.rmtree(folder)
                 gone.append(folder.name)
                 print('removed %s/%s: song %s is installed as %s/%s' % (style_dir.name, folder.name, m.group(1),
@@ -497,7 +528,7 @@ def keep_movie(folder):
     return restore
 
 
-def install(megamix, out, done, fresh=None):
+def install(megamix, out, done, fresh=None, drop=()):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
     this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed."""
     import megamix as M
@@ -510,7 +541,7 @@ def install(megamix, out, done, fresh=None):
         by_style.setdefault(r['style'], []).append(r['folder'])
         if fresh is None or r['id'] in fresh:
             copy.add((r['style'], r['folder']))
-    drop_duplicates(songs, done)
+    drop_duplicates(songs, done, drop)
     for style, folders in by_style.items():
         src = out / 'songs' / style
         # Windows folders ignore case: a hand-made "Sirius" line is this style's folder, not a new one
@@ -622,6 +653,11 @@ def main(argv=None):
             continue
         if info['version'] in versions and info['version'] in STYLES:
             songs.append(info)
+    copies = mobile_copies(songs, sources)
+    if copies:
+        songs = [s for s in songs if s['id'] not in copies]
+        print('%d ULTIMATE MOBILE copies left out (same charts as the original): %s'
+              % (len(copies), ', '.join('%s (= %s)' % kv for kv in sorted(copies.items()))))
     if a.limit:
         songs = songs[:a.limit]
     if not songs:
@@ -729,7 +765,8 @@ def main(argv=None):
     if empty:
         print('%d songs have only placeholder files in this data (skipped): %s' % (len(empty), ', '.join(map(str, empty))))
     if a.install:
-        install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')})
+        install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
+                set(copies))
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)
     else:
         print('results in %s; run again with --install to add them to MEGAMIX' % (out / 'songs'))
