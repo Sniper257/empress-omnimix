@@ -183,8 +183,9 @@ def load_keys(path, code='0'):
     s3p = get(tail + '.s3p')
     if s3p:
         return s3p_keys(s3p)
-    if code != '0':
-        raise ValueError('%s: no %s%s.2dx or .s3p for the charts that use keysound file %r' % (path, sid, tail, code))
+    if code != '0':                                 # missing from the data (GOBBLE (CS 4th), 23566a): the song's own
+        print('%s: no %s%s.2dx or .s3p; those charts use %s.2dx' % (path, sid, tail, sid))
+        return load_keys(path)
     return []
 
 
