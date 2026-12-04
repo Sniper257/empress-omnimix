@@ -105,11 +105,12 @@ class Batch(unittest.TestCase):
         B.install(base, out, done)                                                    # again: nothing doubled
         self.assertEqual((base / 'songs' / 'sirius' / 'index.txt').read_text().split().count('elisha'), 1)
         # a later run copies only what it converted (and what MEGAMIX lacks)
-        (base / 'songs/pinky_crush/mesmerizer/song.txt').write_text('installed\n')
+        kept = (out / 'songs/pinky_crush/mesmerizer/song.txt').read_text() + 'F 58 4 /movies/26he.mpg\n'
+        (base / 'songs/pinky_crush/mesmerizer/song.txt').write_text(kept)                 # the same, with a movie
         (base / 'songs/sirius/elisha/song.txt').write_text('installed\n')
         shutil.rmtree(base / 'songs/resort_anthem/kailua')
         B.install(base, out, done, fresh={2})
-        self.assertEqual((base / 'songs/pinky_crush/mesmerizer/song.txt').read_text(), 'installed\n')
+        self.assertEqual((base / 'songs/pinky_crush/mesmerizer/song.txt').read_text(), kept)
         self.assertEqual((base / 'songs/sirius/elisha/song.txt').read_text(), 'name X\n')
         self.assertTrue((base / 'songs/resort_anthem/kailua/song.txt').is_file())
 
@@ -168,3 +169,15 @@ def test_keep_movie_survives_reinstall(tmp_path):
     restore(old)
     assert (old / 'song.txt').read_text(encoding='utf-8').splitlines() == ['name x', 'F c8 4 spa.bin', 'F 58 4 movie.mpg']
     assert (old / 'movie.mpg').read_bytes() == b'mpeg'
+
+
+def test_same_song_ignores_the_movie_line(tmp_path):
+    a, b = tmp_path / 'a', tmp_path / 'b'
+    a.mkdir()
+    b.mkdir()
+    (a / 'song.txt').write_text('name x\nF e8 2 pack.bin#78+100\n', encoding='utf-8')
+    assert not B.same_song(a, b)                                        # not installed
+    (b / 'song.txt').write_text('name x\nF e8 2 pack.bin#78+100\nF 58 4 /movies/26he.mpg\n', encoding='utf-8')
+    assert B.same_song(a, b)
+    (a / 'song.txt').write_text('name x\nF e8 2 pack.bin#78+90\n', encoding='utf-8')   # converted again since
+    assert not B.same_song(a, b)

@@ -452,6 +452,17 @@ def drop_duplicates(songs, done):
             index.write_text(''.join(l + '\n' for l in lines if l not in gone), encoding='utf-8')
 
 
+def same_song(converted, installed):
+    """The installed copy is the converted one (song.txt alike but for the movie line arcade_movie.py adds): a song
+    converted by a run stopped before --install, then left unchanged by the next run, is still copied."""
+    def lines(folder):
+        t = folder / 'song.txt'
+        return [l for l in t.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f 58 ')] \
+            if t.is_file() else None
+    have = lines(installed)
+    return have is not None and have == lines(converted)
+
+
 def keep_movie(folder):
     """The movie arcade_movie.py gave an installed song (its song.txt `F 58` line, and movie.mpg when its own), to put
     back into the song's new copy: returns a function doing that."""
@@ -497,7 +508,7 @@ def install(megamix, out, done, fresh=None):
             if (src / f).is_file() and not (dst / f).is_file():
                 shutil.copyfile(src / f, dst / f)
         for folder in folders:
-            if (style, folder) not in copy and (dst / folder / 'song.txt').is_file():
+            if (style, folder) not in copy and same_song(src / folder, dst / folder):
                 continue                             # installed by an earlier run, unchanged since
             movie = keep_movie(dst / folder)
             if (dst / folder).exists():
