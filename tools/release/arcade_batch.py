@@ -86,6 +86,15 @@ def _scan(root, found):
             found[int(d.name)] = d
 
 
+def placeholder(source):
+    """A song folder whose files are all one and the same small file (33130-33133 in omnimix 33.0: the .1, .s3p
+    and _pre.2dx are the same 442 bytes): the data has no song there."""
+    if not Path(source).is_dir():
+        return False
+    files = [f for f in Path(source).iterdir() if f.is_file()]
+    return len(files) > 1 and all(f.stat().st_size < 4096 for f in files) and len({f.read_bytes() for f in files}) == 1
+
+
 def sound_folders(root):
     """The sound folders of a game's contents folder: data/sound, then every data_mods/*/sound (omnimix_32,
     omnimix_33, ...), so a mod's copy of a song wins over the game's. Any other folder is searched as it is."""
@@ -600,9 +609,12 @@ def main(argv=None):
     versions = parse_styles(','.join(a.style)) if a.style else set(STYLES)
     ids = {int(x) for x in a.ids.split(',')} if a.ids else None
     songs = []
-    unknown = []
+    unknown, empty = [], []
     for sid in sorted(sources):
         if ids is not None and sid not in ids:
+            continue
+        if placeholder(sources[sid]):
+            empty.append(sid)
             continue
         info = song_info(db, sid)
         if info is None:
@@ -714,6 +726,8 @@ def main(argv=None):
         print('%d failed (details in %s): %s' % (len(failed), report_path, ', '.join(str(r['id']) for r in failed[:20])))
     if unknown:
         print('%d song sources are not in the music data: %s' % (len(unknown), ', '.join(map(str, unknown[:20]))))
+    if empty:
+        print('%d songs have only placeholder files in this data (skipped): %s' % (len(empty), ', '.join(map(str, empty))))
     if a.install:
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')})
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)

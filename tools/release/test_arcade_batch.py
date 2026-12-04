@@ -181,3 +181,14 @@ def test_same_song_ignores_the_movie_line(tmp_path):
     assert B.same_song(a, b)
     (a / 'song.txt').write_text('name x\nF e8 2 pack.bin#78+90\n', encoding='utf-8')   # converted again since
     assert not B.same_song(a, b)
+
+
+def test_placeholder_folders(tmp_path):
+    song = tmp_path / '33130'
+    song.mkdir()
+    for name in ('33130.1', '33130.s3p', '33130_pre.2dx'):
+        (song / name).write_bytes(b'\x72\xf1' * 221)
+    assert B.placeholder(song)
+    (song / '33130.1').write_bytes(b'\0' * 96)
+    assert not B.placeholder(song)
+    assert not B.placeholder(tmp_path / 'missing.ifs')
