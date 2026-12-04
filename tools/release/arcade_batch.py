@@ -585,6 +585,7 @@ def main(argv=None):
     if not a.db and not a.music:                    # the arcade's own lists, omnimix first
         import arcade_import
         a.music = arcade_import.music_lists(a.arcade)
+        print('song lists: %s' % ', '.join(str(m.relative_to(a.arcade)) for m in a.music))
     if a.db:
         db = D.load(a.db)
     elif a.music:
