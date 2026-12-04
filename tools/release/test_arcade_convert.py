@@ -364,3 +364,9 @@ def test_main_resets_native_timing(tmp_path):
     for k in range(0, 600):
         ms = round(k * C.PIECE_TICKS * C.CLOCK / 1000)
         assert C.tick(ms) == k * C.PIECE_TICKS
+
+
+def test_identical_sounds_share_a_slot():
+    import keysound_bank as KB
+    keys = [{'wav': b'a'}, {'wav': b'b'}, {'wav': b'a'}, {'pcm': (44100, None)}]
+    assert KB.identical([1, 2, 3, 4], keys) == {1: 1, 2: 2, 3: 1, 4: 4}

@@ -804,7 +804,9 @@ def main(argv=None):
                 g = min(report_gain.pop(m) for m in members)
                 sounds = KB.player_sounds(*(charts[m] for m in members))
                 sounds += [v for v in KB.bgm_sounds(*(charts[m] for m in members)) if v not in set(sounds)]
-                data, slots, info = KB.build('SP', sounds, keys, g, a.bank_budget or None)
+                same = KB.identical(sounds, keys)            # one slot for sounds with the same audio
+                data, slots, info = KB.build('SP', [v for v in sounds if same[v] == v], keys, g, a.bank_budget or None)
+                slots.update({v: slots[same[v]] for v in sounds if same[v] != v})
                 (a.output / ('keys_%s.bank' % group)).write_bytes(data)
                 banks.update({m: slots for m in members})
                 report.setdefault('banks', {})[group] = info

@@ -22,6 +22,7 @@ the play function 0x140260 in SLPM_552.21:
 Rate codes seen (checked against each slot's length in ms): 0x3e44 = 44100, 0x447d = 32000,
 0x4800 = 24000. Other rates are resampled to 44100.
 """
+import hashlib
 import math
 import struct
 import sys
@@ -58,6 +59,16 @@ def player_sounds(*event_lists):
             if kind in (2, 3) and value and value not in seen:
                 seen[value] = len(seen)
     return sorted(seen, key=seen.get)
+
+
+def identical(sounds, keys):
+    """{sound: the first of sounds with byte-identical audio} for sounds with .wav data: a song can repeat audio
+    under other numbers (Lisa-RICCIA: 2,627 sounds in one difficulty group, over a bank's slots)."""
+    first, out = {}, {}
+    for v in sounds:
+        w = keys[v - 1].get('wav') if 0 < v <= len(keys) else None
+        out[v] = first.setdefault(hashlib.sha256(w).digest(), v) if w else v
+    return out
 
 
 def bgm_sounds(*event_lists):
