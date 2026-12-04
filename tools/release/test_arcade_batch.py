@@ -107,7 +107,6 @@ class Batch(unittest.TestCase):
         # a later run copies only what it converted (and what MEGAMIX lacks)
         kept = (out / 'songs/pinky_crush/mesmerizer/song.txt').read_text() + 'F 58 4 /movies/26he.mpg\n'   # with a movie
         for song, text in (('pinky_crush/mesmerizer', kept), ('sirius/elisha', 'installed\n')):
-            (base / 'songs' / song / 'song.txt').unlink()                              # installed files are links
             (base / 'songs' / song / 'song.txt').write_text(text)
         shutil.rmtree(base / 'songs/resort_anthem/kailua')
         B.install(base, out, done, fresh={2})
