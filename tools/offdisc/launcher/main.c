@@ -194,7 +194,7 @@ static void log_start(void)
     log_live = 1;
 }
 
-#define BUILD_LOG "cache/build.log"                 /* the log of the build a prepared-build cache was saved from */
+static char build_log[40];                        /* cache/boot_<key>.log: the log of the build that saved that cache */
 static int log_keep;                              /* 1 = this build saved the cache: keep its log beside it */
 
 static FILE *dev_open(const char *rel, const char *mode)
@@ -218,8 +218,9 @@ static void log_save(int errs)
     fprintf(log_stream, "--- build %s\n", errs ? "FAILED (errors above)" : "ok");
     fclose(log_stream);log_stream=0;
     if(log_keep && !errs){
-        char from[256],to[256];FILE *keep=dev_open(BUILD_LOG ".tmp","wb");
-        snprintf(from,sizeof from,"%s%s",DEV,BUILD_LOG ".tmp");snprintf(to,sizeof to,"%s%s",DEV,BUILD_LOG);
+        char from[256],to[256],part[48];snprintf(part,sizeof part,"%s.tmp",build_log);
+        FILE *keep=dev_open(part,"wb");
+        snprintf(from,sizeof from,"%s%s",DEV,part);snprintf(to,sizeof to,"%s%s",DEV,build_log);
         if(keep){log_copy(keep,"launcher.log");if(!fclose(keep)){remove(to);rename(from,to);}}
     }
 }
@@ -2756,11 +2757,12 @@ static int build(u32 *entry)
     int result;u32 key[2];
     progress(0,"checking prepared build");lpl_stage(3);
     int sealed=bc_key(key);lpl_stage(4);
+    snprintf(build_log,sizeof build_log,"cache/boot_%08x%08x.log",(unsigned)key[0],(unsigned)key[1]);
     module_path_count=module_path_capacity=0;
     nxb=nxm=0;xb=xm=0;
     if(sealed && bc_load(key,entry)){
         result=0;progress(100,"prepared build");lpl_stage(7);
-        if(log_stream){fputs("--- prepared build restored; the build that saved it logged:\n",log_stream);log_copy(log_stream,BUILD_LOG);}
+        if(log_stream){fputs("--- prepared build restored; the build that saved it logged:\n",log_stream);log_copy(log_stream,build_log);}
     }else {
         result=build_inner(entry);
         if(!result && sealed){bc_store(key,*entry);log_keep=bc_saved;}
