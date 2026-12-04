@@ -48,8 +48,6 @@ static int bc_token(char token[65])
 #ifdef MMCE_CONTROL
     return 0; /* Matched five-song control keeps its separate discovery contract. */
 #endif
-    if (launcher_debug)
-        return 0;
     if (!(f = fopen(game_path("launcher/source.id"), "rb")))
         return 0;
     int ok=bc_length(f,64,&n)&&n==64&&bc_read(f,token,64);

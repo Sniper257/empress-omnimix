@@ -102,6 +102,7 @@ static unsigned dl_location_changed;
 static char dl_next_game[DL_ROOT],dl_location_notice[120];
 #endif
 static int debug_enabled,launcher_debug,save_profile_enabled,prep_watch_enabled;
+static int log_on=1;                              /* launcher.log: every build, debug or not (not while watching prep) */
 #include "select_profiler/config.h"
 static int select_profile_mode,select_profile_seconds=20,select_profile_osd;
 static msp_config *select_runtime;
@@ -164,7 +165,7 @@ static char log_disk_buffer[4096];                 /* launcher-only; no allocati
 
 static void logf_(const char *fmt, ...)
 {
-    if(!launcher_debug)return;
+    if(!log_on)return;
     va_list ap;
     char msg[512];
     size_t n = strlen(log_);
@@ -186,11 +187,28 @@ static void logf_(const char *fmt, ...)
  * and close before IOP reset; no descriptor crosses the handoff. */
 static void log_start(void)
 {
-    if(!launcher_debug)return;
+    if(!log_on)return;
     if(log_stream)fclose(log_stream);
     log_stream = fopen(game_path("launcher.log"), "w");
     if(log_stream)setvbuf(log_stream,log_disk_buffer,_IOFBF,sizeof log_disk_buffer);
     log_live = 1;
+}
+
+#define BUILD_LOG "cache/build.log"                 /* the log of the build a prepared-build cache was saved from */
+static int log_keep;                              /* 1 = this build saved the cache: keep its log beside it */
+
+static FILE *dev_open(const char *rel, const char *mode)
+{
+    char path[256];
+    return snprintf(path,sizeof path,"%s%s",DEV,rel)<(int)sizeof path?fopen(path,mode):0;
+}
+
+static void log_copy(FILE *to, const char *rel)
+{
+    char block[2048];size_t n;FILE *from=dev_open(rel,"rb");
+    if(!from)return;
+    while((n=fread(block,1,sizeof block,from))>0&&fwrite(block,1,n,to)==n){}
+    fclose(from);
 }
 
 static void log_save(int errs)
@@ -199,6 +217,11 @@ static void log_save(int errs)
     if (!log_stream) return;
     fprintf(log_stream, "--- build %s\n", errs ? "FAILED (errors above)" : "ok");
     fclose(log_stream);log_stream=0;
+    if(log_keep && !errs){
+        char from[256],to[256];FILE *keep=dev_open(BUILD_LOG ".tmp","wb");
+        snprintf(from,sizeof from,"%s%s",DEV,BUILD_LOG ".tmp");snprintf(to,sizeof to,"%s%s",DEV,BUILD_LOG);
+        if(keep){log_copy(keep,"launcher.log");if(!fclose(keep)){remove(to);rename(from,to);}}
+    }
 }
 
 #include "file_meta.h"
@@ -647,7 +670,7 @@ static void debug_load(void)
     if(select_profile_mode==2)select_profile_mode=1;
 #endif
     if(select_profile_mode){input_mode=0;save_profile_enabled=0;}
-    if(prep_watch_enabled){input_mode=0;save_profile_enabled=0;select_profile_mode=0;launcher_debug=0;}
+    if(prep_watch_enabled){input_mode=0;save_profile_enabled=0;select_profile_mode=0;launcher_debug=0;log_on=0;}
     lpl_cal_enable(save_profile_enabled || select_profile_mode);
     input_available=debug_enabled;
     lpl_enable(launcher_debug);
@@ -2735,10 +2758,12 @@ static int build(u32 *entry)
     int sealed=bc_key(key);lpl_stage(4);
     module_path_count=module_path_capacity=0;
     nxb=nxm=0;xb=xm=0;
-    if(sealed && bc_load(key,entry)){result=0;progress(100,"prepared build");lpl_stage(7);}
-    else {
+    if(sealed && bc_load(key,entry)){
+        result=0;progress(100,"prepared build");lpl_stage(7);
+        if(log_stream){fputs("--- prepared build restored; the build that saved it logged:\n",log_stream);log_copy(log_stream,BUILD_LOG);}
+    }else {
         result=build_inner(entry);
-        if(!result && sealed)bc_store(key,*entry);
+        if(!result && sealed){bc_store(key,*entry);log_keep=bc_saved;}
     }
     if(!result && save_profile_bind()){logf_("runtime: save profile ABI mismatch\n");result=-1;}
     if(!result && select_profile_bind()){logf_("runtime: select profile ABI mismatch\n");result=-1;}
@@ -3568,7 +3593,7 @@ int main(int argc,char **argv)
     if (i) {
 #ifdef HARDWARE_BENCH
         /* Never run a partly built physical bench or an unprepared IOP. */
-        for(;;)message(launcher_debug?log_:"Build failed. Set debug 1 and launcherlog 1 in debug.cfg for details.","Build failed");
+        for(;;)message(log_on?log_:"Build failed (no log while prep watching is on in debug.cfg).","Build failed");
 #else
         old = 0xffff;
         for (;;) {                                   /* wait for a fresh START press */
