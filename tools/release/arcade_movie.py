@@ -15,6 +15,8 @@ its genre movie with the clips drawn over it as the arcade schedules them (arcad
 before, an added song played its template's, All My Turn's).
 """
 import argparse
+import contextlib
+import io
 import os
 import shutil
 import struct
@@ -114,15 +116,17 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
     clips = [c for c in clips if c in layers.names]
     plan = L.schedule({c: layers.length(c) for c in clips}, notes, sid, seconds * 1000)
     if not plan:
-        return encode(src, dst, seconds)
+        encode(src, dst, seconds)
+        return None
     tmp = dst.with_name(dst.name + '.tmp')
     with tempfile.TemporaryDirectory(dir=dst.parent) as work:
-        frames = {}
+        frames, said = {}, io.StringIO()
         for clip in sorted({c for _, c in plan}):          # each clip drawn once, kept on disk
             path = Path(work) / (clip + '.raw')
-            with open(path, 'wb') as f:
+            with open(path, 'wb') as f, contextlib.redirect_stdout(said):   # bemaniutils' warnings, counted
                 n = sum(f.write(fr.tobytes()) > 0 for fr in layers.frames(clip))
             frames[clip] = np.memmap(path, np.uint8, 'r', shape=(n, h, w, 4))
+        odd = {l for l in said.getvalue().splitlines() if l.startswith('WARNING')}
         dec = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-stream_loop', '-1', '-i', str(src), '-t', '%.2f' % seconds,
                                 '-vf', 'scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,'
                                 'pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,setsar=1' % (w, h, w, h),
@@ -155,6 +159,7 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
                 raise subprocess.CalledProcessError(enc.returncode or dec.returncode, 'ffmpeg')
             frames.clear()
     finish(tmp, dst)
+    return ('%d placements bemaniutils does not fully read, which may draw slightly off' % len(odd)) if odd else None
 
 
 def run(job):
@@ -162,7 +167,8 @@ def run(job):
     try:
         if job['kind'] == 'layered':
             try:
-                encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'], job['notes'], job['sid'])
+                return job['dst'], encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'],
+                                                  job['notes'], job['sid'])
             except Exception as e:  # noqa: BLE001 - the genre movie alone, and why
                 encode(job['src'], job['dst'], job['seconds'])
                 return job['dst'], 'layer clips failed (%s: %s); the movie alone' % (type(e).__name__, e)
