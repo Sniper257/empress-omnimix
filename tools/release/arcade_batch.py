@@ -520,7 +520,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('arcade', type=Path, help='folder searched for <id>.ifs files and <id>/ song folders')
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
-    p.add_argument('--db', type=Path, help='song database (arcade_songdb.py)')
+    p.add_argument('--db', type=Path, help='song database (arcade_songdb.py); default: the music data under ARCADE_DATA')
     p.add_argument('--music', type=Path, action='append', help='music_data.bin instead of --db (repeatable, the preferred first)')
     p.add_argument('--style', action='append', help='style folders to convert: names (pinky_crush) or versions (32, 17-20); '
                    'repeatable or comma separated; default every style from sirius on')
@@ -567,12 +567,15 @@ def main(argv=None):
     except ImportError:
         sys.exit('needs numpy: python3 -m pip install numpy')
     import arcade_songdb as D
+    if not a.db and not a.music:                    # the arcade's own lists, omnimix first
+        import arcade_import
+        a.music = arcade_import.music_lists(a.arcade)
     if a.db:
         db = D.load(a.db)
     elif a.music:
         db = D.build(a.music)
     else:
-        p.error('give --db (arcade_songdb.py) or --music')
+        p.error('no music_data.bin under %s: give --music or --db' % a.arcade)
     sources = find_sources(a.arcade)
     versions = parse_styles(','.join(a.style)) if a.style else set(STYLES)
     ids = {int(x) for x in a.ids.split(',')} if a.ids else None
