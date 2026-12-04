@@ -543,6 +543,7 @@ def install(megamix, out, done, fresh=None, drop=()):
         if fresh is None or r['id'] in fresh:
             copy.add((r['style'], r['folder']))
     drop_duplicates(songs, done, drop)
+    copied, total = 0, sum(len(f) for f in by_style.values())
     for style, folders in by_style.items():
         src = out / 'songs' / style
         # Windows folders ignore case: a hand-made "Sirius" line is this style's folder, not a new one
@@ -564,6 +565,9 @@ def install(megamix, out, done, fresh=None, drop=()):
                 shutil.rmtree(dst / folder)
             os.replace(part, dst / folder)
             movie(dst / folder)
+            copied += 1
+            if copied % 50 == 0:
+                print('installing: %d copied (%s/%s)' % (copied, style_dir, folder), flush=True)
         index = dst / 'index.txt'
         listed = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()] if index.is_file() else []
         index.write_text(''.join(n + '\n' for n in listed + [f for f in folders if f not in listed]), encoding='utf-8')
@@ -576,6 +580,7 @@ def install(megamix, out, done, fresh=None, drop=()):
     if state.is_file():                              # the whole list newest first, styles placed before included
         import order_styles
         order = order_styles.newest_first(order, json.loads(state.read_text()).get('style_order', []))
+    print('installing: %d of %d songs copied; updating the index' % (copied, total), flush=True)
     M.write_atomic(styles_path, ''.join(s + '\n' for s in order))
     M.reindex(megamix)
 
