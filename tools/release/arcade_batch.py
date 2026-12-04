@@ -511,10 +511,11 @@ def keep_movie(folder):
     txt = folder / 'song.txt'
     lines = [l for l in txt.read_text(encoding='utf-8').splitlines() if l.lower().startswith('f 58 ')] if txt.is_file() else []
     own = folder / 'movie.mpg'
-    keep = None
+    keep = folder.with_name(folder.name + '.movie.tmp')     # left there by a stopped install: still the song's
     if own.is_file():
-        keep = folder.with_name(folder.name + '.movie.tmp')
         os.replace(own, keep)
+    elif not keep.is_file():
+        keep = None
 
     def restore(new):
         if keep:
@@ -555,9 +556,13 @@ def install(megamix, out, done, fresh=None, drop=()):
             if (style, folder) not in copy and same_song(src / folder, dst / folder):
                 continue                             # installed by an earlier run, unchanged since
             movie = keep_movie(dst / folder)
+            part = dst / ('.installing-' + folder)          # copied whole, then moved in: a cut-off copy never
+            if part.exists():                               # passes for an installed song
+                shutil.rmtree(part)
+            shutil.copytree(src / folder, part)
             if (dst / folder).exists():
                 shutil.rmtree(dst / folder)
-            shutil.copytree(src / folder, dst / folder)
+            os.replace(part, dst / folder)
             movie(dst / folder)
         index = dst / 'index.txt'
         listed = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()] if index.is_file() else []
