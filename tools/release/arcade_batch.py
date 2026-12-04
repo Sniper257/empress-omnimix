@@ -527,6 +527,10 @@ def install(megamix, out, done, fresh=None):
             before = [s for s in order if s in arcade and arcade.index(s) < arcade.index(style)]
             at = order.index(after[-1]) + 1 if after else order.index(before[0]) if before else 0
             order.insert(at, style_dir)
+    state = megamix / '.megamix' / 'installed.json'
+    if state.is_file():                              # the whole list newest first, styles placed before included
+        import order_styles
+        order = order_styles.newest_first(order, json.loads(state.read_text()).get('style_order', []))
     M.write_atomic(styles_path, ''.join(s + '\n' for s in order))
     M.reindex(megamix)
 
