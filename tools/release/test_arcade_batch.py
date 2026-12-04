@@ -105,9 +105,10 @@ class Batch(unittest.TestCase):
         B.install(base, out, done)                                                    # again: nothing doubled
         self.assertEqual((base / 'songs' / 'sirius' / 'index.txt').read_text().split().count('elisha'), 1)
         # a later run copies only what it converted (and what MEGAMIX lacks)
-        kept = (out / 'songs/pinky_crush/mesmerizer/song.txt').read_text() + 'F 58 4 /movies/26he.mpg\n'
-        (base / 'songs/pinky_crush/mesmerizer/song.txt').write_text(kept)                 # the same, with a movie
-        (base / 'songs/sirius/elisha/song.txt').write_text('installed\n')
+        kept = (out / 'songs/pinky_crush/mesmerizer/song.txt').read_text() + 'F 58 4 /movies/26he.mpg\n'   # with a movie
+        for song, text in (('pinky_crush/mesmerizer', kept), ('sirius/elisha', 'installed\n')):
+            (base / 'songs' / song / 'song.txt').unlink()                              # installed files are links
+            (base / 'songs' / song / 'song.txt').write_text(text)
         shutil.rmtree(base / 'songs/resort_anthem/kailua')
         B.install(base, out, done, fresh={2})
         self.assertEqual((base / 'songs/pinky_crush/mesmerizer/song.txt').read_text(), kept)

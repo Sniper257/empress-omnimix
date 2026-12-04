@@ -326,6 +326,8 @@ def convert_one(job):
                 else:                                       # nothing changed for it
                     old['native_revision'] = C.NATIVE_REVISION
                     write_json(made, old)
+        if made.is_file() and not unchanged and not any(f.name != 'convert.json' for f in work.iterdir()):
+            made.unlink()                                   # work files cleared to save space: convert again
         if made.is_file() and over_budget(made, job.get('bank_budget')):
             made.unlink()                                   # a bank above the budget: redo with it
         budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
@@ -452,6 +454,14 @@ def drop_duplicates(songs, done):
             index.write_text(''.join(l + '\n' for l in lines if l not in gone), encoding='utf-8')
 
 
+def link_or_copy(src, dst):
+    """A hard link where the drive allows (the installed song takes no second copy's space), else a copy."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
 def same_song(converted, installed):
     """The installed copy is the converted one (song.txt alike but for the movie line arcade_movie.py adds): a song
     converted by a run stopped before --install, then left unchanged by the next run, is still copied."""
@@ -480,7 +490,9 @@ def keep_movie(folder):
         if lines:
             t = new / 'song.txt'
             body = [l for l in t.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f 58 ')]
-            t.write_text('\n'.join(body + lines) + '\n', encoding='utf-8')
+            tmp = t.with_name('song.txt.tmp')             # replaced, not rewritten: it may be linked to the converted copy
+            tmp.write_text('\n'.join(body + lines) + '\n', encoding='utf-8')
+            os.replace(tmp, t)
     return restore
 
 
@@ -513,7 +525,7 @@ def install(megamix, out, done, fresh=None):
             movie = keep_movie(dst / folder)
             if (dst / folder).exists():
                 shutil.rmtree(dst / folder)
-            shutil.copytree(src / folder, dst / folder)
+            shutil.copytree(src / folder, dst / folder, copy_function=link_or_copy)
             movie(dst / folder)
         index = dst / 'index.txt'
         listed = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()] if index.is_file() else []
