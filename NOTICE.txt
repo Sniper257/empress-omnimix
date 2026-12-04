@@ -12,6 +12,9 @@ relicense GPL-covered components. Preserve upstream headers and notices.
 Included source and asset notices:
 - Blowfish by Jashandeep Sohi: tools/release/vendor/blowfish.py and
   tools/release/licenses/blowfish-GPL-3.0.txt (GPL-3.0-or-later).
+- bemaniutils by DragonMinded (AFP animation and IFS readers, commit 1e66fcd):
+  tools/release/vendor/bemani/ and tools/release/licenses/bemaniutils-Unlicense.txt
+  (public domain, the Unlicense). Its compositing runs through afp_blend.py.
 - Octree quantization derived from Pillow QuantOctree.c:
   tools/release/licenses/QuantOctree.txt.
 - Default text coverage: tools/release/licenses/text-fonts/ contains the
