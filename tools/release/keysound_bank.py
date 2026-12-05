@@ -43,8 +43,6 @@ LARGEST_SEEN = 6121248  # the largest real EMPRESS bank listed so far (All My Tu
 LONG_SAMPLES = 6 * 44100   # sounds longer than this stay at 44.1 kHz: the longest real EMPRESS sample is 6 s
                            # (All My Turn), real 32 / 24 kHz samples are all short, and Elisha's 122 s
                            # backing track at 32 kHz crashed the game in its sound code (__divdi3 by 0)
-LARGEST_LOADED = 11859552  # the largest converted bank seen to load in PCSX2 (Kailua, with the 0xbd flag);
-                           # Elisha's 16 MB banks crashed on load
 
 
 class FormatError(ValueError):

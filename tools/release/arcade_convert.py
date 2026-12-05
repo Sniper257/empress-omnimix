@@ -50,9 +50,10 @@ native_timing = False
 
 # Largest keysound bank, in bytes. The play workspace is one block: freed and taken again at the bank's
 # size when a chart starts (asset_memory.c asset_grow). With 2,407 added songs that block is 15,520 KB
-# (input log 0049, Arcana); 15,500,000 bytes (15,137 KB) leaves ~380 KB of it, and the chart's other
-# assets (~3.3 MB) fit beside it. The earlier 16,000,000 (15,626 KB) did not fit.
-BANK_BUDGET = 15500000
+# (input log 0049); the chart's other assets are taken from what the bank leaves of it. On a PS2,
+# Hakanaki Koi no Hana's 15,293,424-byte bank loads and Digitized Ocean's 15,497,632-byte bank crashed
+# the chart's load; at 15,000,000 it loads.
+BANK_BUDGET = 15000000
 
 def tick(ms):
     if native_timing and ms:

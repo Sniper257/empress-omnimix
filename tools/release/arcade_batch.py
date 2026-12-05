@@ -622,8 +622,8 @@ def main(argv=None):
                    help='convert a song with --legacy-audio\'s layout when a native chart stays above --rush-starts '
                         'longer than this (default 3; 0 = never)')
     p.add_argument('--bank-budget', type=int, default=None,
-                   help='largest keysound bank in bytes (default: arcade_convert.py\'s, %d); songs converted with a '
-                        'larger bank are converted again' % 15500000)
+                   help='largest keysound bank in bytes (default: arcade_convert.py\'s, 15000000); songs converted '
+                        'with a larger bank are converted again')
     p.add_argument('--version', type=int, default=17,
                    help='record version byte (default 17, SIRIUS; 16 = EMPRESS slowed arcade songs down in PCSX2)')
     a = p.parse_args(argv)
