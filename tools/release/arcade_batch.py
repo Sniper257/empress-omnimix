@@ -281,18 +281,21 @@ def auto_jobs():
     return max(1, jobs), cpus, free
 
 
+def largest_bank(convert_json):
+    """The largest keysound bank of a converted song (its convert.json), in bytes (0: none, or no convert.json)"""
+    banks = (read_json(convert_json) or {}).get('banks', {})
+    return max((b.get('bytes', 0) for b in banks.values() if isinstance(b, dict)), default=0)
+
+
 def over_budget(convert_json, budget):
     """Does a converted song (its convert.json) have a keysound bank above budget bytes (0 / None: no limit)?"""
-    if not budget:
-        return False
-    try:
-        made = json.loads(Path(convert_json).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return False
-    if made.get('bank_budget') == budget:           # already converted with this budget: as small as it gets
-        return False
-    banks = made.get('banks', {})
-    return any(isinstance(b, dict) and b.get('bytes', 0) > budget for b in banks.values())
+    if not budget or (read_json(convert_json) or {}).get('bank_budget') == budget:
+        return False                                # converted with this budget already: as small as it gets
+    return largest_bank(convert_json) > budget
+
+
+class TooBig(ValueError):
+    """Every layout leaves a keysound bank above the budget: the game would crash loading the chart."""
 
 
 def load_record(job, busy, rush):
@@ -340,18 +343,19 @@ def convert_one(job):
         if made.is_file() and over_budget(made, job.get('bank_budget')):
             made.unlink()                                   # a bank above the budget: redo with it
         budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
+        native_args = ['--split', '--native', '--volume', str(job.get('volume', 127)),
+                       '--variants', job.get('variants', '0' * 10)]
         if not made.is_file():
             unchanged = False
             if work.exists():
                 shutil.rmtree(work)
-            C.main([job['source'], str(work), '--split'] +
-                   (['--native', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
-                    if layout == 'native' else []) + budget)
+            C.main([job['source'], str(work)] + (native_args if layout == 'native' else ['--split']) + budget)
         peaks = rushed = None
         legacy_failed = False
         if layout == 'native':
             redo, peaks, rushed = legacy_for_load(job, made)
-            if redo:
+            too_big = job.get('bank_budget') and largest_bank(made) > job['bank_budget']
+            if redo or too_big:
                 unchanged = False
                 shutil.rmtree(work)
                 try:
@@ -359,8 +363,7 @@ def convert_one(job):
                 except Exception as e:  # noqa: BLE001 - the legacy layout cannot take it: native again, as it was
                     print('%s: legacy layout failed (%s: %s); keeping the native one' % (job['id'], type(e).__name__, e))
                     shutil.rmtree(work, ignore_errors=True)
-                    C.main([job['source'], str(work), '--split', '--native', '--volume', str(job.get('volume', 127)),
-                            '--variants', job.get('variants', '0' * 10)] + budget)
+                    C.main([job['source'], str(work)] + native_args + budget)
                     native = json.loads(made.read_text(encoding='utf-8'))
                     native['busy'] = load_record(job, peaks, rushed)
                     native['legacy_failed'] = LEGACY_TRY
@@ -378,6 +381,9 @@ def convert_one(job):
             if not kept.get('legacy_for_voices'):
                 kept['legacy_for_voices'] = True
                 write_json(made, kept)
+        if job.get('bank_budget') and largest_bank(made) > job['bank_budget']:
+            raise TooBig('keysound bank of %d bytes even at 24 kHz, over the %d the PS2 loads; not installed'
+                         % (largest_bank(made), job['bank_budget']))
         if unchanged:
             failed_before = (read_json(made) or {}).get('legacy_failed')
             row.update(ok=True, unchanged=True, layout=layout, **load_row(job, peaks, rushed),
@@ -404,6 +410,8 @@ def convert_one(job):
         row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, **load_row(job, peaks, rushed),
                    **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
                    **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
+    except TooBig as e:
+        row.update(ok=False, error=str(e), too_big=job['bank_budget'])
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
         row.update(ok=False, error='%s: %s' % (type(e).__name__, e), trace=traceback.format_exc()[-1500:])
     return row
@@ -464,10 +472,11 @@ def mobile_copies(songs, sources):
     return out
 
 
-def drop_duplicates(songs, done, drop=()):
+def drop_duplicates(songs, done, drop=None):
     """Delete installed copies of these songs under another folder name (song.txt `arcade <id>`): two folders with
     one identity stop the launcher's build ("duplicate installed source identity"). Earlier runs that lost a
-    failed song's row named it afresh (<name>_2) beside the old copy."""
+    failed song's row named it afresh (<name>_2) beside the old copy. Songs of `drop` ({id: why}) go entirely."""
+    drop = drop or {}
     keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
     arcade = {s.casefold() for s, _, _ in STYLES.values()}
     for style_dir in (songs.iterdir() if songs.is_dir() else []):
@@ -482,7 +491,7 @@ def drop_duplicates(songs, done, drop=()):
             if m and int(m.group(1)) in drop:
                 shutil.rmtree(folder)
                 gone.append(folder.name)
-                print('removed %s/%s: song %s is a copy of another' % (style_dir.name, folder.name, m.group(1)))
+                print('removed %s/%s: song %s %s' % (style_dir.name, folder.name, m.group(1), drop[int(m.group(1))]))
             elif m and int(m.group(1)) in keep and keep[int(m.group(1))] != (style_dir.name.casefold(), folder.name):
                 shutil.rmtree(folder)
                 gone.append(folder.name)
@@ -529,9 +538,10 @@ def keep_movie(folder):
     return restore
 
 
-def install(megamix, out, done, fresh=None, drop=()):
+def install(megamix, out, done, fresh=None, drop=None):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
-    this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed."""
+    this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed. Installed
+    songs of `drop` ({id: why}) are taken out."""
     import megamix as M
     songs = megamix / 'songs'
     styles_path = songs / 'styles.txt'
@@ -721,8 +731,8 @@ def main(argv=None):
                          and not (over_load(previous[s['id']].get('busy'), previous[s['id']].get('rush'), limits)
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget))
-        if done:
-            continue
+        if done or previous.get(s['id'], {}).get('too_big') == a.bank_budget:
+            continue                                 # too big at this budget: converting again cannot help
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
                      'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': a.bank_budget,
@@ -768,6 +778,11 @@ def main(argv=None):
         print('%d songs use the legacy layout (--legacy-audio, or over --busy-seconds / --rush-seconds): %s'
               % (len(legacy), ', '.join('%s %s (%.1f s)' % (r['id'], r['title'], worst(r))
                                                        for r in sorted(legacy, key=worst, reverse=True)[:30])))
+    too_big = [r for r in failed if r.get('too_big')]
+    if too_big:
+        print('%d songs are too big for the PS2 even at 24 kHz and are left out (an installed copy is removed): %s'
+              % (len(too_big), ', '.join('%s %s' % (r['id'], r['title']) for r in too_big)))
+    failed = [r for r in failed if not r.get('too_big')]
     if failed:
         print('%d failed (details in %s): %s' % (len(failed), report_path, ', '.join(str(r['id']) for r in failed[:20])))
     if unknown:
@@ -776,7 +791,8 @@ def main(argv=None):
         print('%d songs have only placeholder files in this data (skipped): %s' % (len(empty), ', '.join(map(str, empty))))
     if a.install:
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
-                set(copies))
+                {**{c: 'is a copy of %s' % o for c, o in copies.items()},
+                 **{r['id']: 'is too big for the PS2' for r in too_big}})
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)
     else:
         print('results in %s; run again with --install to add them to MEGAMIX' % (out / 'songs'))

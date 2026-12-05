@@ -208,3 +208,23 @@ def test_mobile_copies(tmp_path):
     songs = [{'id': 28085, 'title': 'OTOKOZAKA'}, {'id': 28585, 'title': 'OTOKOZAKA (UM)'},
              {'id': 28100, 'title': 'Fire Beat'}, {'id': 28600, 'title': 'Fire Beat (UM)'}]
     assert B.mobile_copies(songs, sources) == {28585: 28085}                         # Fire Beat's charts differ
+
+
+def test_largest_bank(tmp_path):
+    import json
+    import arcade_batch as B
+    c = tmp_path / 'convert.json'
+    assert B.largest_bank(c) == 0
+    c.write_text(json.dumps({'banks': {'H': {'bytes': 15400000}, 'A': {'bytes': 9000000}, 'x': 3}}))
+    assert B.largest_bank(c) == 15400000
+
+
+def test_drop_too_big(tmp_path):
+    import arcade_batch as B
+    songs = tmp_path / 'songs'
+    (songs / 'sparkle_shower' / 'shooting_star').mkdir(parents=True)
+    (songs / 'sparkle_shower' / 'shooting_star' / 'song.txt').write_text('name x\narcade 33078\n')
+    (songs / 'sparkle_shower' / 'index.txt').write_text('shooting_star\n')
+    B.drop_duplicates(songs, [], {33078: 'is too big for the PS2'})
+    assert not (songs / 'sparkle_shower' / 'shooting_star').exists()
+    assert (songs / 'sparkle_shower' / 'index.txt').read_text() == ''
