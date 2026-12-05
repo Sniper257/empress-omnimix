@@ -1040,19 +1040,35 @@ static int publish_paths(ext_t *base,u32 base_count,ext_t *mods,u32 mod_count)
  for(i=0;i<module_path_count;i++)if(module_paths[i].path+RES_LO-source>=original)return -1;
  free(path_remap);path_remap=0;
  if(compact_extent_paths){
-  char *packed=malloc(original?original:1);path_remap=calloc(original?original:1,sizeof *path_remap);
-  if(!packed||!path_remap){free(packed);return -1;}
+  /* each path as 1 <path after DEV>, or, after its folder's 1 <folder/> string, as 2 <distance back> <name>
+     (vdisc.c vd_extent_path): a song's files share one spelling of its folder */
+  enum{DIRS=8192};
+  char *packed=malloc(original+16);u32 *dirs=calloc(DIRS,4);path_remap=calloc(original?original:1,sizeof *path_remap);
+  if(!packed||!dirs||!path_remap){free(packed);free(dirs);return -1;}
   unsigned old=0,at=0,prefix=strlen(DEV);
   while(old<original){
    const char *p=str_work+old;unsigned n=strlen(p)+1,keep;
-   if(n>original-old||n<prefix+1||strncmp(p,DEV,prefix)){free(packed);return -1;}
+   if(n>original-old||n<prefix+1||strncmp(p,DEV,prefix)){free(packed);free(dirs);return -1;}
    keep=!strncmp(p+prefix,"logs/",5);
    for(i=0;i<module_path_count;i++)if(module_paths[i].path+RES_LO-source==old)keep=1;
+   const char *rel=p+prefix,*slash=strrchr(rel,'/');unsigned dn=slash?(unsigned)(slash-rel)+1:0,h=5381,d=0,j;
+   if(!keep&&dn>=8){
+    for(j=0;j<dn;j++)h=h*33+(u8)rel[j];
+    for(j=h&(DIRS-1);dirs[j];j=(j+1)&(DIRS-1)){d=dirs[j]-1;if(!memcmp(packed+d+1,rel,dn)&&!packed[d+1+dn])break;d=~0u;}
+    if(!dirs[j]){if(at+dn+2>original){free(packed);free(dirs);return -1;}
+     d=at;dirs[j]=at+1;packed[at++]=1;memcpy(packed+at,rel,dn);at+=dn;packed[at++]=0;}
+    if(at+4+n-prefix-dn>original+16||at-d>=1u<<21){keep=2;}
+    else{u32 back=at-d;path_remap[old]=at+1;packed[at++]=2;
+     packed[at++]=0x80|(back&0x7f);packed[at++]=0x80|(back>>7&0x7f);packed[at++]=0x80|(back>>14&0x7f);
+     memcpy(packed+at,rel+dn,n-prefix-dn);at+=n-prefix-dn;old+=n;continue;}
+   }
    path_remap[old]=at+1;
-   if(keep){memcpy(packed+at,p,n);at+=n;}
-   else {packed[at++]=1;memcpy(packed+at,p+prefix,n-prefix);at+=n-prefix;}
+   if(keep==1){memcpy(packed+at,p,n);at+=n;}
+   else {packed[at++]=1;memcpy(packed+at,rel,n-prefix);at+=n-prefix;}
    old+=n;
   }
+  free(dirs);
+  if(at>original){free(packed);return -1;}
   memcpy(str_work,packed,at);bytes=at;free(packed);
   logf_("extent path prefix: %u -> %u bytes\n",original,bytes);
  }
@@ -2309,7 +2325,7 @@ static int build_inner(u32 *entry)
         else if (!strncmp(l,"prep_watch 1 ",13)) prep_at=strtoul(l+13,0,16);
         else if (!strncmp(l,"boot_journal 4 ",15)) {char *q;boot_journal_at=strtoul(l+15,&q,16);boot_publish_at=strtoul(q,&q,16);boot_diag_at=strtoul(q,0,16);}
         else if (!strncmp(l,"boot_journal ",13)) {logf_("Unsupported startup journal ABI\n");free(vbin);free(vt);return -1;}
-        else if(!strncmp(l,"path_prefix 1 ",14)){char *q;prefix_at=strtoul(l+14,&q,16);prefix_bytes=strtoul(q,0,10);compact_extent_paths=1;}
+        else if(!strncmp(l,"path_prefix 2 ",14)){char *q;prefix_at=strtoul(l+14,&q,16);prefix_bytes=strtoul(q,0,10);compact_extent_paths=1;}
         else if (!strcmp(l, "catalog 4")) catalog_abi |= 1;
         else if (!strcmp(l, "alphabet 1")) catalog_abi |= 16;
         else if (!strcmp(l, "coalesce 1")) catalog_abi |= 32;

@@ -699,7 +699,7 @@ def main():
         words.update(MMCE_WORDS)
         validate_mmce_modules(exe, words)
     lines.append('sprite_async 1')
-    lines.append('path_prefix 1 %x %u' % (syms['vd_path_prefix'],sizes['vd_path_prefix']))
+    lines.append('path_prefix 2 %x %u' % (syms['vd_path_prefix'],sizes['vd_path_prefix']))
     if load_profile:
         lines.append('load_profile 1 %x %u' % (syms['load_profile'],16))
         if select_profile:

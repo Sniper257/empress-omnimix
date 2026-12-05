@@ -74,6 +74,11 @@ So a 20-byte summary per song is enough until a song is bound.
    manager arena (SetupHeap, the arena start and libc sbrk move together). With 6, the arena at ~2,200 added
    songs keeps an estimated ~440 KB free during play of a 16 MB-bank song (input-log header +108 measures it).
 
+8. Folder-shared paths (Dec 2026): a 2,557-label build stopped at "reserved block full: tables 1369264, paths
+   602557". Each song's folder is now spelled once in the path strings: its files are `2 <7-bit x 3 distance back
+   to the folder's string> <name>` (launcher layout, vdisc.c vd_extent_path; runtime `path_prefix 2`), the folder
+   `1 <folder/>` like any other compacted path. About 120 bytes less per song.
+
 Measured on the next build: the launcher logs `records: ... KB in a file, ... KB in the block`.
 
 Estimated per song after 3-5: about 130 bytes of block (2,600 songs: about 340 KB) and about 320 bytes of heap
