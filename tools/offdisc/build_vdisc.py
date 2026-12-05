@@ -318,6 +318,10 @@ for va,w0,w1,sym in ((0x1e65d0,0x27bdff70,0xffbf0070,'fhs_chart_hook'),(0x1e5b80
 
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
+        # Leggendaria (difficulty 4) keysound bank / stream from the record's B group (0x100 / 0x104) instead of H's
+        # (0xe8 / 0xec): FUN_001e4050 / FUN_001e3f30's default case. Unset, it falls back to H as B does
+        # (arcade_convert DIFFICULTY_GROUPS), so H's bank need not hold the Leggendaria charts' sounds too.
+        0x1e40c4: (0x844200e8, 0x84420100), 0x1e3fa4: (0x844200ec, 0x84420104),
         # EMPRESS MEGAMIX song/chart unlocks. FUN_0019cdd0(save record) = "unlocked" bit (byte 3 bit 7), the one
         # test behind song unlocked FUN_001e3920, chart unlocked FUN_001e3b90 and the ANOTHER/BLACK lock layer;
         # -> return 1. Nothing is written to the save.

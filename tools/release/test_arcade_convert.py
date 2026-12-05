@@ -268,7 +268,7 @@ class KeysoundFileTests(unittest.TestCase):
         self.assertEqual(C.chart_codes('0512005340', names),                    # crew: SPH and DPH differ
                          {'SPN': '5', 'SPH': '1', 'SPA': '2', 'DPN': '5', 'DPH': '3', 'DPA': '4'})
         self.assertEqual(set(C.chart_codes('', names).values()), {'0'})
-        self.assertEqual((C.GROUP_FIELD['H'], C.GROUP_FIELD['X'], C.GROUP_FIELD['A'], C.GROUP_FIELD['N']), (0xe8, 0xe8, 0xf0, 0xf8))
+        self.assertEqual((C.GROUP_FIELD['H'], C.GROUP_FIELD['L'], C.GROUP_FIELD['A'], C.GROUP_FIELD['N']), (0xe8, 0x100, 0xf0, 0xf8))
 
 
 def test_voice_peaks():

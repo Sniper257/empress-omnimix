@@ -294,9 +294,10 @@ HCN_FLAG = 13  # .1 event type: this chart's holds are HCN/HBSS
 
 
 # Banks per difficulty, as the record's bank groups are chosen (FUN_001e4050; difficulty = 0x205de0(),
-# 0 N 1 H 2 A 3 B 4 X): 0xe8 H (and X, the fallback), 0xf0 A, 0xf8 N, 0x100 B. SP and DP of one
-# difficulty share a group, so its bank holds both charts' sounds.
-DIFFICULTY_GROUPS = {'H': (0, 6, 4, 10), 'A': (2, 8), 'N': (1, 7), 'B': (3, 9)}
+# 0 N 1 H 2 A 3 B 4 X): 0xe8 H, 0xf0 A, 0xf8 N, 0x100 B and X (the runtime's patch at 0x1e40c4 / 0x1e3fa4; the
+# game's own X read 0xe8), each falling back to 0xe8 when unset. SP and DP of one difficulty share a group, so its
+# bank holds both charts' sounds; Leggendaria (X) charts share B's, which is small or unused, not H's.
+DIFFICULTY_GROUPS = {'H': (0, 6), 'A': (2, 8), 'N': (1, 7), 'B': (3, 9, 4, 10)}
 DIFFICULTY_FIELDS = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'B': 0x100}
 PIECE_TICKS = 30
 report_gain = {}
@@ -577,8 +578,9 @@ def stream_start(source):
 
 # music_data +0x684: one character per chart in this order; '0' = the song's own keysound file
 VARIANT_ORDER = ['SPB', 'SPN', 'SPH', 'SPA', 'SPX', 'DPB', 'DPN', 'DPH', 'DPA', 'DPX']
-# record bank groups (bank +0, stream +4), picked by difficulty; 0xe8 is the fallback (arcade_songfolder)
-GROUP_FIELD = {'H': 0xe8, 'X': 0xe8, 'A': 0xf0, 'N': 0xf8, 'B': 0x100}
+# record bank groups (bank +0, stream +4), picked by difficulty (DIFFICULTY_GROUPS); 0xe8 is the fallback
+GROUP_FIELD = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'B': 0x100, 'X': 0x100, 'L': 0x100}
+L_GROUP = 0x100        # convert.json 'l_group': Leggendaria charts grouped with B (before: with H)
 
 
 def chart_codes(variants, names):
@@ -619,7 +621,7 @@ def native(a, charts, keys, sid):
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'layout': 'native', 'native_revision': NATIVE_REVISION,
-              'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}}
+              'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}, 'l_group': L_GROUP}
     lengths = {}                                            # each sound decoded once for every chart's count
     keys_of, track_of = lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]]
     peaks = {slot: v['voices'] for slot, v in chart_load(charts, keys_of, track_of, lengths=lengths).items()}
@@ -789,7 +791,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     charts, keys, sid = load_song(a.song)
     a.output.mkdir(parents=True, exist_ok=True)
-    report = {'song': sid, 'keysounds': len(keys), 'charts': {}}
+    report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'l_group': L_GROUP}
     banks = {}
     if a.native:
         if not a.split or a.stream:
