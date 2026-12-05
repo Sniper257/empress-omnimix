@@ -134,7 +134,7 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
     # song has one bank for SP and DP and a stream. Earlier conversions wrote DP.bank to 0xec, so the
     # game played the bank as a stream (noise in Kailua, a divide by zero in Elisha).
     # Per-difficulty banks (arcade_convert DIFFICULTY_FIELDS): FUN_001e4050 picks the group by
-    # difficulty (0xe8 H, 0xf0 A, 0xf8 N, 0x100 B and X: runtime patch) and falls back to 0xe8 when a field is 0xffff.
+    # difficulty (0xe8 H, 0xf0 A, 0xf8 N and B, 0x100 X: runtime patch, arcade_convert) and falls back to 0xe8 when a field is 0xffff.
     if report.get('groups') and not (converted / 'keys.bank').is_file():
         # arcade_convert --native with per-chart keysound files, or --group-streams: a bank (+0) and a stream (+4) per
         # group; 0xe8, every group's fallback, never left to the template's
@@ -147,7 +147,7 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
                 files.append((g['stream'], int(field, 16) + 4))
         files = tuple(files)
     elif any(converted.glob('keys_*.bank')):
-        files = [('keys_%s.bank' % g, f) for g, f in (('H', 0xe8), ('A', 0xf0), ('N', 0xf8), ('B', 0x100))]
+        files = [('keys_%s.bank' % g, f) for g, f in (('H', 0xe8), ('A', 0xf0), ('N', 0xf8), ('L', 0x100))]
         if not (converted / 'keys_H.bank').is_file():          # 0xe8 is every group's fallback: never the template's
             files[0] = (next(n for n, f in files if (converted / n).is_file()), 0xe8)
         files = tuple(files) + (('stream.bin', 0xec),)

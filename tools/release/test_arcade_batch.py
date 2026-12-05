@@ -243,13 +243,14 @@ def test_legacy_without_variants(tmp_path):
     assert not B.legacy_without_variants(c, '0512005340')
 
 
-def test_old_l_group(tmp_path):
+def test_old_groups(tmp_path):
     import json
     import arcade_batch as B
     c = tmp_path / 'convert.json'
-    c.write_text(json.dumps({'charts': {'SPH': {}, 'SPL': {}}}))
-    assert B.old_l_group(c)
-    c.write_text(json.dumps({'charts': {'SPH': {}, 'SPL': {}}, 'l_group': 0x100}))
-    assert not B.old_l_group(c)
+    for charts in ({'SPH': {}, 'SPL': {}}, {'SPN': {}, 'SPB': {}}):
+        c.write_text(json.dumps({'charts': charts}))
+        assert B.old_groups(c)
+        c.write_text(json.dumps({'charts': charts, 'groups_rev': 2}))
+        assert not B.old_groups(c)
     c.write_text(json.dumps({'charts': {'SPH': {}, 'DPA': {}}}))
-    assert not B.old_l_group(c)
+    assert not B.old_groups(c)

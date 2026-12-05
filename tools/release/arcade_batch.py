@@ -305,12 +305,12 @@ def legacy_without_variants(convert_json, variants):
                 and set(variants or '0') - {'0'})
 
 
-def old_l_group(convert_json):
-    """A conversion with Leggendaria charts from before they were grouped with B (arcade_convert L_GROUP): the
-    runtime now plays them from the B group, which held only B's sounds."""
+def old_groups(convert_json):
+    """A conversion with BEGINNER or Leggendaria charts from before the runtime moved their banks (arcade_convert
+    GROUPS_REV): those charts would play from a group without their sounds."""
     import arcade_convert as C
     made = read_json(convert_json)
-    return bool(made and made.get('l_group') != C.L_GROUP and any(n[-1] in 'LX' for n in made.get('charts', {})))
+    return bool(made and made.get('groups_rev') != C.GROUPS_REV and any(n[-1] in 'BLX' for n in made.get('charts', {})))
 
 
 class TooBig(ValueError):
@@ -345,7 +345,7 @@ def convert_one(job):
             made.unlink()                                   # cut off by a stopped run: convert again
         if made.is_file():
             old = read_json(made)
-            if legacy_without_variants(made, job.get('variants')) or old_l_group(made):
+            if legacy_without_variants(made, job.get('variants')) or old_groups(made):
                 made.unlink()
             elif layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
                 layout = 'split'                            # too many voices for the native layout: stays legacy
@@ -765,7 +765,7 @@ def main(argv=None):
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget)
                 and not legacy_without_variants(out / 'work' / str(s['id']) / 'convert.json', song_variants(s['entry']))
-                and not old_l_group(out / 'work' / str(s['id']) / 'convert.json'))
+                and not old_groups(out / 'work' / str(s['id']) / 'convert.json'))
         prev = previous.get(s['id'], {})
         if done or (prev.get('too_big') == a.bank_budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
