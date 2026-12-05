@@ -170,6 +170,17 @@ Result for 16017: 5.70 MB bank against the CS 5.32 MB (the difference is the res
 byte-identical palettes, so all installed songs must carry the same set ("sprites use different palettes").
 `megamix.py index` (which `--install` runs) copies one set over the others: the 17 px one, the most used if several.
 
+### `--split --group-streams`: legacy layout for songs too big for the bank budget
+
+The legacy (premixed) layout keeps each chart's BGM in its difficulty's bank; for long songs SP and DP together
+pass the 15,000,000-byte budget even at 24 kHz. With `--group-streams` the BGM every chart of a difficulty plays
+alike (same sound, same time) goes to that difficulty's own stream (`stream_<group>.bin` at bank field + 4,
+identical streams shared) and only the rest is premixed. The game starts a stream at the chart's first BGM event
+with value 1 (chart setup at 0x13ca28: type 7, value 1, its tick kept at gp-0x7b00), so slot 1 of each bank is a
+silent 28-sample sound and every chart starts with (0, 0x87, 0, 1). The stream is scaled as in the native layout
+(group gain x 0.965, header volume = arcade volume x 100 / 127). Shooting Star (33078): H bank 15.5 MB to 8.0 MB
+and A 15.5 MB to 12.6 MB, all at 44.1 kHz. `arcade_batch.py` uses it for a legacy song still over the budget.
+
 `arcade_batch.py` uses this mode by default, with each song's volume (`--legacy-audio` for the earlier layout).
 In PCSX2 the converted All My Turn plays as a near-perfect match for the CS one.
 

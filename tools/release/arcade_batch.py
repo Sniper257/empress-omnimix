@@ -197,6 +197,9 @@ def style_atlas(out, style, texts, profile):
 # a busy song whose legacy conversion failed stays native, marked with this; a song marked lower is tried again
 # (2: the legacy layout failed after a native one in the same process, native timing left on in arcade_convert)
 LEGACY_TRY = 2
+# ways of fitting a song in the bank budget tried; a song too big for all of them is tried again when this grows
+# (2: each difficulty's shared BGM in its own stream)
+FIT_REVISION = 2
 
 
 def write_json(path, obj, **kw):
@@ -355,12 +358,12 @@ def convert_one(job):
         budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
         native_args = ['--split', '--native', '--volume', str(job.get('volume', 127)),
                        '--variants', job.get('variants', '0' * 10)]
+        legacy_args = ['--split', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
         if not made.is_file():
             unchanged = False
             if work.exists():
                 shutil.rmtree(work)
-            C.main([job['source'], str(work)] + (native_args if layout == 'native' else
-                                                 ['--split', '--variants', job.get('variants', '0' * 10)]) + budget)
+            C.main([job['source'], str(work)] + (native_args if layout == 'native' else legacy_args) + budget)
         peaks = rushed = None
         legacy_failed = False
         if layout == 'native':
@@ -370,7 +373,7 @@ def convert_one(job):
                 unchanged = False
                 shutil.rmtree(work)
                 try:
-                    C.main([job['source'], str(work), '--split', '--variants', job.get('variants', '0' * 10)] + budget)
+                    C.main([job['source'], str(work)] + legacy_args + budget)
                 except Exception as e:  # noqa: BLE001 - the legacy layout cannot take it: native again, as it was
                     print('%s: legacy layout failed (%s: %s); keeping the native one' % (job['id'], type(e).__name__, e))
                     shutil.rmtree(work, ignore_errors=True)
@@ -392,8 +395,16 @@ def convert_one(job):
             if not kept.get('legacy_for_voices'):
                 kept['legacy_for_voices'] = True
                 write_json(made, kept)
+        if layout == 'split' and job.get('bank_budget') and largest_bank(made) > job['bank_budget'] \
+                and not (read_json(made) or {}).get('groups'):
+            # still too big: each difficulty's shared BGM to its own stream (arcade_convert --group-streams)
+            kept = {k: v for k, v in read_json(made).items() if k in ('legacy_for_voices', 'busy', 'legacy_failed')}
+            unchanged = False
+            shutil.rmtree(work)
+            C.main([job['source'], str(work)] + legacy_args + ['--group-streams'] + budget)
+            write_json(made, {**read_json(made), **kept})
         if job.get('bank_budget') and largest_bank(made) > job['bank_budget']:
-            raise TooBig('keysound bank of %d bytes even at 24 kHz, over the %d the PS2 loads; not installed'
+            raise TooBig('keysound bank of %d bytes in every layout, over the %d the PS2 loads; not installed'
                          % (largest_bank(made), job['bank_budget']))
         if unchanged:
             failed_before = (read_json(made) or {}).get('legacy_failed')
@@ -422,7 +433,7 @@ def convert_one(job):
                    **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
                    **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
     except TooBig as e:
-        row.update(ok=False, error=str(e), too_big=job['bank_budget'])
+        row.update(ok=False, error=str(e), too_big=job['bank_budget'], fit=FIT_REVISION)
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
         row.update(ok=False, error='%s: %s' % (type(e).__name__, e), trace=traceback.format_exc()[-1500:])
     return row
@@ -743,7 +754,8 @@ def main(argv=None):
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget)
                 and not legacy_without_variants(out / 'work' / str(s['id']) / 'convert.json', song_variants(s['entry'])))
-        if done or previous.get(s['id'], {}).get('too_big') == a.bank_budget:
+        prev = previous.get(s['id'], {})
+        if done or (prev.get('too_big') == a.bank_budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
@@ -792,7 +804,7 @@ def main(argv=None):
                                                        for r in sorted(legacy, key=worst, reverse=True)[:30])))
     too_big = [r for r in failed if r.get('too_big')]
     if too_big:
-        print('%d songs are too big for the PS2 even at 24 kHz and are left out (an installed copy is removed): %s'
+        print('%d songs are too big for the PS2 in every layout and are left out (an installed copy is removed): %s'
               % (len(too_big), ', '.join('%s %s' % (r['id'], r['title']) for r in too_big)))
     failed = [r for r in failed if not r.get('too_big')]
     if failed:

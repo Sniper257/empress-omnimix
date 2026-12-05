@@ -383,3 +383,19 @@ def test_one_numbering(monkeypatch):
     assert out[0] == [(0, 2, 0, 3), (5, 7, 0, 2), (9, 4, 1, 150)]            # SPH: file 1 after it, BPM untouched
     assert out[6] == [(0, 3, 0, 4), (1, 2, 0, 0)]                            # DPH: file 3 last; no-sound kept 0
     assert C.one_numbering('song', charts, keys, '') == (charts, keys)
+
+
+def test_shared_bgm_and_group_stream():
+    import struct
+    import numpy as np
+    charts = {0: [(0, 7, 0, 1), (500, 7, 0, 2), (500, 2, 0, 3)], 6: [(0, 7, 0, 1), (500, 7, 0, 3)]}
+    assert C.shared_bgm(charts, [0, 6]) == {(0, 1)}                  # same sound at the same time only
+    assert C.shared_bgm(charts, [0]) == {(0, 1), (500, 2)}
+    tone = (np.sin(np.arange(4410) / 10) * 10000).astype(np.int16)
+    keys = [{'pcm': (44100, np.vstack([tone, tone]))}]
+    data, seconds = C.group_stream({(0, 1)}, keys, 0.5, 100, 1.0)
+    head = struct.unpack_from('<12I', data, 0)
+    assert head[6] == 44100 and head[7] == 2 and head[10] == 100       # rate, channels, header volume
+    assert seconds == round((C.NATIVE_STREAM_LEAD + 44100) / 44100, 2)  # padded to the song's length
+    silent, _ = C.group_stream(set(), keys, 1.0, 100, 0.5)            # no shared BGM: silence, still a stream
+    assert struct.unpack_from('<12I', silent, 0)[3] > 0
