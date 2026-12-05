@@ -198,8 +198,8 @@ def style_atlas(out, style, texts, profile):
 # (2: the legacy layout failed after a native one in the same process, native timing left on in arcade_convert)
 LEGACY_TRY = 2
 # ways of fitting a song in the bank budget tried; a song too big for all of them is tried again when this grows
-# (2: each difficulty's shared BGM in its own stream)
-FIT_REVISION = 2
+# (2: each difficulty's shared BGM in its own stream; 3: identical premixed pieces share a slot)
+FIT_REVISION = 3
 
 
 def write_json(path, obj, **kw):

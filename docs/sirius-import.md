@@ -179,7 +179,11 @@ identical streams shared) and only the rest is premixed. The game starts a strea
 with value 1 (chart setup at 0x13ca28: type 7, value 1, its tick kept at gp-0x7b00), so slot 1 of each bank is a
 silent 28-sample sound and every chart starts with (0, 0x87, 0, 1). The stream is scaled as in the native layout
 (group gain x 0.965, header volume = arcade volume x 100 / 127). Shooting Star (33078): H bank 15.5 MB to 8.0 MB
-and A 15.5 MB to 12.6 MB, all at 44.1 kHz. `arcade_batch.py` uses it for a legacy song still over the budget.
+and A 15.5 MB to 12.6 MB, all at 44.1 kHz. A chart without the slot-1 event never starts the stream, so only some
+charts of a group may play it: the set that leaves the fewest BGM events to premix is chosen (Leggendaria charts
+share little with H; SP and DP of a piano song, every note its own sound, share nothing, so one of them streams its
+whole BGM). Premixed pieces that come out byte-identical share a slot. `arcade_batch.py` uses it for a legacy song
+still over the budget.
 
 `arcade_batch.py` uses this mode by default, with each song's volume (`--legacy-audio` for the earlier layout).
 In PCSX2 the converted All My Turn plays as a near-perfect match for the CS one.

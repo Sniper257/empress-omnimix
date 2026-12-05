@@ -60,12 +60,21 @@ def player_sounds(*event_lists):
 
 
 def identical(sounds, keys):
-    """{sound: the first of sounds with byte-identical audio} for sounds with .wav data: a song can repeat audio
-    under other numbers (Lisa-RICCIA: 2,627 sounds in one difficulty group, over a bank's slots)."""
+    """{sound: the first of sounds with byte-identical audio}: a song can repeat audio under other numbers
+    (Lisa-RICCIA: 2,627 sounds in one difficulty group, over a bank's slots), and charts of one group whose
+    premixed BGM is alike over a piece get identical pieces."""
     first, out = {}, {}
     for v in sounds:
-        w = keys[v - 1].get('wav') if 0 < v <= len(keys) else None
-        out[v] = first.setdefault(hashlib.sha256(w).digest(), v) if w else v
+        k = keys[v - 1] if 0 < v <= len(keys) else {}
+        if k.get('wav'):
+            h = hashlib.sha256(k['wav']).digest()
+        elif hasattr(k.get('pcm', (0, None))[1], 'tobytes'):
+            rate, pcm = k['pcm']
+            h = hashlib.sha256(b'%d:%r:' % (rate, pcm.shape) + pcm.tobytes()).digest()
+        else:
+            out[v] = v
+            continue
+        out[v] = first.setdefault(h, v)
     return out
 
 

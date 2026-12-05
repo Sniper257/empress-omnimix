@@ -388,9 +388,11 @@ def test_one_numbering(monkeypatch):
 def test_shared_bgm_and_group_stream():
     import struct
     import numpy as np
-    charts = {0: [(0, 7, 0, 1), (500, 7, 0, 2), (500, 2, 0, 3)], 6: [(0, 7, 0, 1), (500, 7, 0, 3)]}
-    assert C.shared_bgm(charts, [0, 6]) == {(0, 1)}                  # same sound at the same time only
-    assert C.shared_bgm(charts, [0]) == {(0, 1), (500, 2)}
+    charts = {0: [(0, 7, 0, 1), (500, 7, 0, 2), (500, 2, 0, 3)], 6: [(0, 7, 0, 1), (500, 7, 0, 2), (900, 7, 0, 3)],
+              4: [(10, 7, 0, 5), (20, 7, 0, 6), (30, 7, 0, 7), (40, 7, 0, 8), (50, 7, 0, 9)]}
+    assert C.stream_charts(charts, [0, 6]) == ([0, 6], {(0, 1), (500, 2)})     # same sound at the same time
+    chosen, shared = C.stream_charts(charts, [0, 6, 4])           # sharing nothing with them, 4 streams alone
+    assert chosen == [4] and len(shared) == 5
     tone = (np.sin(np.arange(4410) / 10) * 10000).astype(np.int16)
     keys = [{'pcm': (44100, np.vstack([tone, tone]))}]
     data, seconds = C.group_stream({(0, 1)}, keys, 0.5, 100, 1.0)
@@ -399,3 +401,11 @@ def test_shared_bgm_and_group_stream():
     assert seconds == round((C.NATIVE_STREAM_LEAD + 44100) / 44100, 2)  # padded to the song's length
     silent, _ = C.group_stream(set(), keys, 1.0, 100, 0.5)            # no shared BGM: silence, still a stream
     assert struct.unpack_from('<12I', silent, 0)[3] > 0
+
+
+def test_identical_premixed_pieces():
+    import numpy as np
+    import keysound_bank as KB
+    a = np.ones((2, 100), np.int16)
+    keys = [{'pcm': (44100, a)}, {'pcm': (44100, a.copy())}, {'pcm': (24000, a)}, {'wav': b'x'}, {'pcm': (44100, a * 2)}]
+    assert KB.identical([1, 2, 3, 4, 5], keys) == {1: 1, 2: 1, 3: 3, 4: 4, 5: 5}

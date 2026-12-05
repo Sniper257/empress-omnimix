@@ -348,10 +348,21 @@ def premix_bgm(charts, keys, piece_ticks=PIECE_TICKS, full=None):
     return out, keys
 
 
-def shared_bgm(charts, members):
-    """The BGM events (ms, sound) every chart of members plays at the same time"""
-    sets = [{(t, v) for t, k, p, v in charts[m] if k == 7 and v} for m in members]
-    return set.intersection(*sets) if sets else set()
+def stream_charts(charts, members):
+    """The charts of a difficulty group that play its stream: the stream holds the BGM they all play alike and a chart
+    starts it with its slot-1 event, so a chart left out keeps its whole BGM premixed. Chosen to leave the fewest BGM
+    events to premix (the most charts on a tie): Leggendaria charts often share little with the others, and SP and
+    DP of a piano song, each note its own sound, share nothing at all."""
+    import itertools
+    bgm = {m: {(t, v) for t, k, p, v in charts[m] if k == 7 and v} for m in members}
+    best = None
+    for n in range(len(members), 0, -1):
+        for chosen in itertools.combinations(members, n):
+            shared = set.intersection(*(bgm[m] for m in chosen))
+            left = sum(len(bgm[m]) - (len(shared) if m in chosen else 0) for m in members)
+            if best is None or left < best[0]:
+                best = (left, chosen, shared)
+    return list(best[1]), best[2]
 
 
 def group_stream(events, keys, gain, volume, seconds):
@@ -841,19 +852,20 @@ def main(argv=None):
             print('keys.bank: %d sounds, %d bytes, rates %s%s' % (info['sounds'], info['bytes'], info['rates'],
                                                             ' (' + info['warning'] + ')' if 'warning' in info else ''))
         else:
-            whole, shared = charts, {}
+            whole, shared, streamed = charts, {}, {}
             if a.group_streams:                       # each group's shared BGM to its own stream, the rest premixed
                 for group, members in DIFFICULTY_GROUPS.items():
                     members = [m for m in members if m in charts]
-                    shared[group] = shared_bgm(whole, members) if members else set()
+                    streamed[group], shared[group] = stream_charts(whole, members) if members else ([], set())
                 group_of = {m: g for g, ms in DIFFICULTY_GROUPS.items() for m in ms}
-                charts = {m: [e for e in ev if not (e[1] == 7 and e[3] and (e[0], e[3]) in shared[group_of[m]])]
+                charts = {m: [e for e in ev if not (m in streamed[group_of[m]] and e[1] == 7 and e[3]
+                                                    and (e[0], e[3]) in shared[group_of[m]])]
                           for m, ev in charts.items()}
             charts, keys = premix_bgm(charts, keys, a.piece_ticks or PIECE_TICKS, full=whole)
             if a.group_streams:
                 keys = keys + [{'pcm': (44100, __import__('numpy').zeros((2, 28), 'int16'))}]   # slot 1: stream start
                 start = len(keys)
-                charts = {m: [(0, 7, 0, start)] + ev for m, ev in charts.items()}
+                charts = {m: [(0, 7, 0, start)] * (m in streamed[group_of[m]]) + ev for m, ev in charts.items()}
                 volume = max(0, min(127, round(a.volume * 100 / 127)))
                 seconds = max(max(e[0] for e in ev) for ev in whole.values()) / 1000 + 2
                 report['groups'], written = {}, {}
@@ -878,7 +890,8 @@ def main(argv=None):
                         (a.output / name).write_bytes(stream)
                     report['groups']['%#x' % DIFFICULTY_FIELDS[group]] = {
                         'bank': 'keys_%s.bank' % group, 'stream': name,
-                        'charts': [SLOTS[m] for m in members], 'shared_bgm_events': len(shared[group]), 'seconds': length}
+                        'charts': [SLOTS[m] for m in members], 'stream_charts': [SLOTS[m] for m in streamed[group]],
+                        'shared_bgm_events': len(shared[group]), 'seconds': length}
                 print('keys_%s.bank (%s): %d sounds, %d bytes, rates %s%s' % (
                     group, ' '.join(SLOTS[m] for m in members), info['sounds'], info['bytes'], info['rates'],
                     ' (' + info['warning'] + ')' if 'warning' in info else ''))
