@@ -294,6 +294,14 @@ def over_budget(convert_json, budget):
     return largest_bank(convert_json) > budget
 
 
+def legacy_without_variants(convert_json, variants):
+    """A legacy-layout conversion from before that layout took per-chart keysound files: its charts that use
+    another file (crew's SPH and DPH are different songs) played the song's own sounds."""
+    made = read_json(convert_json)
+    return bool(made and made.get('layout', 'split') == 'split' and 'variants' not in made
+                and set(variants or '0') - {'0'})
+
+
 class TooBig(ValueError):
     """Every layout leaves a keysound bank above the budget: the game would crash loading the chart."""
 
@@ -326,7 +334,9 @@ def convert_one(job):
             made.unlink()                                   # cut off by a stopped run: convert again
         if made.is_file():
             old = read_json(made)
-            if layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
+            if legacy_without_variants(made, job.get('variants')):
+                made.unlink()
+            elif layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
                 layout = 'split'                            # too many voices for the native layout: stays legacy
             elif old.get('layout', 'split') != layout:
                 made.unlink()                               # converted with the other audio layout: redo
@@ -349,7 +359,8 @@ def convert_one(job):
             unchanged = False
             if work.exists():
                 shutil.rmtree(work)
-            C.main([job['source'], str(work)] + (native_args if layout == 'native' else ['--split']) + budget)
+            C.main([job['source'], str(work)] + (native_args if layout == 'native' else
+                                                 ['--split', '--variants', job.get('variants', '0' * 10)]) + budget)
         peaks = rushed = None
         legacy_failed = False
         if layout == 'native':
@@ -359,7 +370,7 @@ def convert_one(job):
                 unchanged = False
                 shutil.rmtree(work)
                 try:
-                    C.main([job['source'], str(work), '--split'] + budget)
+                    C.main([job['source'], str(work), '--split', '--variants', job.get('variants', '0' * 10)] + budget)
                 except Exception as e:  # noqa: BLE001 - the legacy layout cannot take it: native again, as it was
                     print('%s: legacy layout failed (%s: %s); keeping the native one' % (job['id'], type(e).__name__, e))
                     shutil.rmtree(work, ignore_errors=True)
@@ -730,7 +741,8 @@ def main(argv=None):
                          and previous[s['id']].get('rush_level') == a.rush_starts
                          and not (over_load(previous[s['id']].get('busy'), previous[s['id']].get('rush'), limits)
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
-                and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget))
+                and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget)
+                and not legacy_without_variants(out / 'work' / str(s['id']) / 'convert.json', song_variants(s['entry'])))
         if done or previous.get(s['id'], {}).get('too_big') == a.bank_budget:
             continue                                 # too big at this budget: converting again cannot help
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],

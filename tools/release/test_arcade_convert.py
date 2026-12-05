@@ -370,3 +370,16 @@ def test_identical_sounds_share_a_slot():
     import keysound_bank as KB
     keys = [{'wav': b'a'}, {'wav': b'b'}, {'wav': b'a'}, {'pcm': (44100, None)}]
     assert KB.identical([1, 2, 3, 4], keys) == {1: 1, 2: 2, 3: 1, 4: 4}
+
+
+def test_one_numbering(monkeypatch):
+    files = {'1': [{'wav': b'h1'}, {'wav': b'h2'}], '3': [{'wav': b'd1'}]}
+    monkeypatch.setattr(C, 'load_keys', lambda song, c: files[c])
+    keys = [{'wav': b'own'}]
+    charts = {1: [(0, 2, 0, 1)], 0: [(0, 2, 0, 2), (5, 7, 0, 1), (9, 4, 1, 150)], 6: [(0, 3, 0, 1), (1, 2, 0, 0)]}
+    out, combined = C.one_numbering('song', charts, keys, '0010000300')      # crew-like: SPH file 1, DPH file 3
+    assert [k['wav'] for k in combined] == [b'own', b'h1', b'h2', b'd1']
+    assert out[1] == [(0, 2, 0, 1)]                                          # SPN: the song's own file
+    assert out[0] == [(0, 2, 0, 3), (5, 7, 0, 2), (9, 4, 1, 150)]            # SPH: file 1 after it, BPM untouched
+    assert out[6] == [(0, 3, 0, 4), (1, 2, 0, 0)]                            # DPH: file 3 last; no-sound kept 0
+    assert C.one_numbering('song', charts, keys, '') == (charts, keys)

@@ -553,6 +553,21 @@ def chart_codes(variants, names):
     return {n: (v[VARIANT_ORDER.index(n)] if n in VARIANT_ORDER else '0').replace('\0', '0') or '0' for n in names}
 
 
+def one_numbering(song, charts, keys, variants):
+    """(charts, keys) with every keysound file the charts use (--variants) in one list, the files one after another
+    and each chart's sounds renumbered into it: the legacy layout then builds its banks as for one file."""
+    names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
+    codes = chart_codes(variants, names.values())
+    if set(codes.values()) <= {'0'}:
+        return charts, keys
+    offset, combined = {'0': 0}, list(keys)
+    for c in sorted(set(codes.values()) - {'0'}):
+        offset[c] = len(combined)
+        combined += load_keys(song, c)
+    return ({slot: [(t, k, p, v + offset[codes[names[slot]]] if v and k in (2, 3, 7) else v) for t, k, p, v in ev]
+             for slot, ev in charts.items()}, combined)
+
+
 def native(a, charts, keys, sid):
     """--split --native: the CS disc's layout (see the --native help). With per-chart keysound files
     (--variants), each difficulty group (GROUP_FIELD) gets a bank of the files its charts use, one after
@@ -724,7 +739,7 @@ def main(argv=None):
                         'events kept (BGM bank-triggered), and a stream of the backing track (the BGM sound every chart '
                         'starts, no note plays) at 0.965, its own slot pointed at the next sound\'s sample, the arcade volume '
                         'in the stream header (--volume)')
-    p.add_argument('--variants', default='', help='with --native: music_data +0x684, the keysound file per chart '
+    p.add_argument('--variants', default='', help='music_data +0x684, the keysound file per chart '
                    '(10 characters, %s; 0 = <id>.2dx, c = <id>c.2dx)' % ' '.join(VARIANT_ORDER))
     p.add_argument('--volume', type=int, default=127, help='the song\'s arcade volume (music_data +0x680, 0..127); '
                    'with --native it goes to the stream header as volume * 100 / 127 (All My Turn: 65 -> 0x33)')
@@ -743,6 +758,9 @@ def main(argv=None):
         if not a.split or a.stream:
             raise SystemExit('--native needs --split and no --stream')
         return native(a, charts, keys, sid)
+    charts, keys = one_numbering(a.song, charts, keys, a.variants)
+    report.update(keysounds=len(keys), variants={n: c for n, c in chart_codes(
+        a.variants, [SLOTS.get(s_, 'slot%d' % s_) for s_ in charts]).items() if c != '0'})
     common_mode = bool(a.stream) and a.stream.lower() == 'common'
     if common_mode and not a.split:
         raise SystemExit('--stream common needs --split')

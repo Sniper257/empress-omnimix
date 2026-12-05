@@ -228,3 +228,16 @@ def test_drop_too_big(tmp_path):
     B.drop_duplicates(songs, [], {33078: 'is too big for the PS2'})
     assert not (songs / 'sparkle_shower' / 'shooting_star').exists()
     assert (songs / 'sparkle_shower' / 'index.txt').read_text() == ''
+
+
+def test_legacy_without_variants(tmp_path):
+    import json
+    import arcade_batch as B
+    c = tmp_path / 'convert.json'
+    c.write_text(json.dumps({'layout': 'split', 'banks': {}}))
+    assert B.legacy_without_variants(c, '0512005340')
+    assert not B.legacy_without_variants(c, '0000000000') and not B.legacy_without_variants(c, '')
+    c.write_text(json.dumps({'layout': 'split', 'variants': {'SPH': '1'}}))
+    assert not B.legacy_without_variants(c, '0512005340')
+    c.write_text(json.dumps({'layout': 'native'}))
+    assert not B.legacy_without_variants(c, '0512005340')
