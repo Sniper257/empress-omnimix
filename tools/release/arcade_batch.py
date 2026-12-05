@@ -355,6 +355,9 @@ def convert_one(job):
             made.unlink()                                   # work files cleared to save space: convert again
         if made.is_file() and over_budget(made, job.get('bank_budget')):
             made.unlink()                                   # a bank above the budget: redo with it
+        prev = job.get('previous') or {}
+        if made.is_file() and prev.get('too_big') and prev.get('fit') != FIT_REVISION:
+            made.unlink()                                   # too big before: try the ways of fitting added since
         budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
         native_args = ['--split', '--native', '--volume', str(job.get('volume', 127)),
                        '--variants', job.get('variants', '0' * 10)]
