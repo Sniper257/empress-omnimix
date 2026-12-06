@@ -39,6 +39,11 @@ ORDER = ['SPN', 'SPH', 'SPA', 'SPB', 'SPX', 'DPN', 'DPH', 'DPA', 'DPB', 'DPX']  
 # chart file id per difficulty: launcher/coalesce_catalog.h `fields` (level index ch -> field)
 CHART_FIELD = {'SPN': 0xd0, 'SPH': 0xc0, 'SPA': 0xc8, 'SPB': 0xd8, 'SPX': 0xe0,
                'DPN': 0xd4, 'DPH': 0xc4, 'DPA': 0xcc, 'DPB': 0xdc, 'DPX': 0xe4}
+def chart_file(converted, name):
+    """A chart's file from arcade_convert, which names Leggendaria charts SPL / DPL (their X fields here)"""
+    return converted / ((name[:2] + 'L' if name.endswith('X') else name) + '.bin')
+
+
 ARCADE = {'SPB': 3, 'SPN': 1, 'SPH': 0, 'SPA': 2, 'SPX': 4, 'DPB': 9, 'DPN': 7, 'DPH': 6, 'DPA': 8, 'DPX': 10}
 LEVELS = 0x3ec           # music_data v32 entry: SP B,N,H,A,L then DP B,N,H,A,L (u8)
 GRAPH = 1.4
@@ -112,7 +117,7 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
     charts = []
     out.mkdir(parents=True, exist_ok=True)
     for i, name in enumerate(ORDER):
-        path = converted / (name + '.bin')
+        path = chart_file(converted, name)
         present = path.is_file()
         rec[0x4a + i] = lv.get(name, 0) if present else 0
         if not present:
@@ -162,7 +167,7 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
             lines.append('F %x 2 %s' % (field, name))
     if not any(n.startswith('stream') for n, f in files if (converted / n).is_file()):
         print('%s: warning: no stream.bin; the record keeps the template\'s stream at 0xec' % out, file=sys.stderr)
-    if sprites and any(has_holds(converted / (n + '.bin')) for n in charts):
+    if sprites and any(has_holds(chart_file(converted, n)) for n in charts):
         names = hold_sprite_names()
         (out / 'holds').mkdir(exist_ok=True)
         for n in names:

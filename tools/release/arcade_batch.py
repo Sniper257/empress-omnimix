@@ -313,6 +313,16 @@ def old_groups(convert_json):
     return bool(made and made.get('groups_rev') != C.GROUPS_REV and any(n[-1] in 'BLX' for n in made.get('charts', {})))
 
 
+def legendaria_missing(convert_json, song_txt):
+    """A song folder built before arcade_songfolder took the converter's SPL / DPL charts as SPX / DPX: its
+    Leggendaria (BLACK ANOTHER) charts were converted but never listed."""
+    made = read_json(convert_json)
+    if not made or not song_txt.is_file():
+        return False
+    fields = {l.split()[1].lower() for l in song_txt.read_text(encoding='utf-8').splitlines() if l.startswith('F ')}
+    return any(name in made.get('charts', {}) and field not in fields for name, field in (('SPL', 'e0'), ('DPL', 'e4')))
+
+
 class TooBig(ValueError):
     """Every layout leaves a keysound bank above the budget: the game would crash loading the chart."""
 
@@ -340,7 +350,8 @@ def convert_one(job):
         layout = 'native' if job.get('empress_audio') else 'split'
         made = work / 'convert.json'
         unchanged = ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
-                     and bool((job.get('previous') or {}).get('ok')))
+                     and bool((job.get('previous') or {}).get('ok'))
+                     and not legendaria_missing(made, Path(job['dest']) / 'song.txt'))
         if made.is_file() and read_json(made) is None:
             made.unlink()                                   # cut off by a stopped run: convert again
         if made.is_file():
@@ -754,7 +765,9 @@ def main(argv=None):
     jobs = []
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
-        done = (previous.get(s['id'], {}).get('ok') and (out / 'songs' / s['style'] / s['folder'] / 'song.txt').is_file()
+        built = out / 'songs' / s['style'] / s['folder'] / 'song.txt'
+        done = (previous.get(s['id'], {}).get('ok') and built.is_file()
+                and not legendaria_missing(out / 'work' / str(s['id']) / 'convert.json', built)
                 and (previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
                      or (a.empress_audio and previous[s['id']].get('legacy_for_voices')))
                 and (not a.empress_audio or previous[s['id']].get('legacy_for_voices')

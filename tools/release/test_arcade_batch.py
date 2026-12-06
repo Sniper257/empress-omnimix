@@ -254,3 +254,17 @@ def test_old_groups(tmp_path):
         assert not B.old_groups(c)
     c.write_text(json.dumps({'charts': {'SPH': {}, 'DPA': {}}}))
     assert not B.old_groups(c)
+
+
+def test_legendaria_missing(tmp_path):
+    import json
+    import arcade_batch as B
+    c, t = tmp_path / 'convert.json', tmp_path / 'song.txt'
+    c.write_text(json.dumps({'charts': {'SPH': {}, 'SPL': {}}}))
+    t.write_text('F c0 4 pack.bin#0+10\n')
+    assert B.legendaria_missing(c, t)
+    t.write_text('F c0 4 pack.bin#0+10\nF e0 4 pack.bin#1+10\n')
+    assert not B.legendaria_missing(c, t)
+    c.write_text(json.dumps({'charts': {'SPH': {}}}))
+    t.write_text('F c0 4 pack.bin#0+10\n')
+    assert not B.legendaria_missing(c, t)
