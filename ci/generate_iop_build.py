@@ -9,7 +9,8 @@ configs=[
  ('bdm','iop/fs/bdm',['exports','main','bdm','part_driver','part_driver_mbr','part_driver_gpt','imports'],[]),
  ('fatfs','iop/fs/bdmfs_fatfs',['main','imports','fs_driver','diskio','ff','ffsystem','ffunicode'],[]),
  ('usbmass','iop/usb/usbmass_bd',['main','usb_mass','scsi','imports'],['-DMINI_DRIVER']),
- ('sio2man','iop/sio/sio2man',['exports','sio2man','log','imports'],[])]
+ ('sio2man','iop/sio/sio2man',['exports','sio2man','log','imports'],[]),
+ ('mx4sio','iop/sio/mx4sio_bd',['spi_sdcard_crc7','spi_sdcard_driver','crc16','ioplib','sio2man_hook','mx4sio','imports'],[])]
 for name,folder,objects,defs in configs:
  src=O/'ps2sdk'/folder/'src';base='/src/ps2sdk/'+folder;cwd='/src/build-'+name;lines+=['mkdir -p '+cwd,'cd '+cwd]
  make=(src.parent/'Makefile').read_text();match=re.search(r'IOP_IMPORT_INCS \+=\s*\\\n((?:[^\n]*\\?\n)+?)\n',make)

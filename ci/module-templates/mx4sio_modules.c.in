@@ -1,0 +1,7 @@
+/* MX4SIO (SD card on memory card slot 2): the SDK block driver over SDK SIO2MAN, mounted as mass<n>: by BDM. */
+typedef struct {const char *name;void *data;unsigned bytes;} mx4sio_module;
+@ARRAY(mx4sio_module_0)@
+
+mx4sio_module mx4sio_modules[]={
+{"mx4sio_bd",mx4sio_module_0,sizeof(mx4sio_module_0)},
+};unsigned mx4sio_module_count=sizeof mx4sio_modules/sizeof mx4sio_modules[0];
