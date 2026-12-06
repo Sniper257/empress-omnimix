@@ -98,22 +98,16 @@ def finish(tmp, dst):
     os.replace(tmp, dst)
 
 
-def video_filter(lead):
-    """FIT, then `lead` seconds of black first: the game starts a movie when it has buffered it, before the chart's
-    time zero, and plays one frame every other game frame from there"""
-    return FIT + (',tpad=start_duration=%.3f:color=black' % lead if lead else '')
-
-
-def encode(src, dst, seconds=None, lead=0.0):
+def encode(src, dst, seconds=None):
     """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given."""
     tmp = dst.with_name(dst.name + '.tmp')
     cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y'] + (['-stream_loop', '-1'] if seconds else []) + ['-i', str(src)]
-    cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', video_filter(lead)] + ENCODE + [str(tmp)]
+    cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT] + ENCODE + [str(tmp)]
     subprocess.run(cmd, check=True, timeout=1800)
     finish(tmp, dst)
 
 
-def encode_layered(src, dst, seconds, ifs, clips, notes, sid, lead=0.0):
+def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
     """The genre movie with the song's layer clips over it (arcade_layers), looped up to `seconds`."""
     import tempfile
     import numpy as np
@@ -123,7 +117,7 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid, lead=0.0):
     clips = [c for c in clips if c in layers.names]
     plan = L.schedule({c: layers.length(c) for c in clips}, notes, sid, seconds * 1000)
     if not plan:
-        encode(src, dst, seconds, lead)
+        encode(src, dst, seconds)
         return None
     tmp = dst.with_name(dst.name + '.tmp')
     size4 = w * h * 4
@@ -140,8 +134,7 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid, lead=0.0):
                                 'pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,setsar=1' % (w, h, w, h),
                                 '-r', str(L.FPS), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
         enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', video_filter(lead)] + ENCODE
-                               + [str(tmp)],
+                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', FIT] + ENCODE + [str(tmp)],
                                stdin=subprocess.PIPE)
         k, size = 0, w * h * 3
         try:
@@ -179,15 +172,15 @@ def run(job):
             retry = job['dst'].with_name(RETRY)
             try:
                 note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'], job['notes'],
-                                      job['sid'], job['lead'])
+                                      job['sid'])
                 retry.unlink(missing_ok=True)
                 return job['dst'], note
             except Exception as e:  # noqa: BLE001 - the genre movie alone for now, tried again next run
-                encode(job['src'], job['dst'], job['seconds'], job['lead'])
+                encode(job['src'], job['dst'], job['seconds'])
                 retry.write_text('%s: %s\n' % (type(e).__name__, e), encoding='utf-8')
                 return job['dst'], 'layer clips failed (%s: %s); the movie alone until the next run' % (type(e).__name__, e)
         else:
-            encode(job['src'], job['dst'], job['seconds'], job['lead'])
+            encode(job['src'], job['dst'], job['seconds'])
         return job['dst'], None
     except Exception as e:  # noqa: BLE001 - reported, the song keeps the movie it had
         return job['dst'], 'failed (%s: %s)' % (type(e).__name__, e)
@@ -211,8 +204,6 @@ def main(argv=None):
     p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: half the CPU threads)')
     p.add_argument('--redo', action='store_true', help='encode movies that exist already')
     p.add_argument('--redo-layers', action='store_true', help='encode the movies of songs with layer clips again')
-    p.add_argument('--lead-in', type=float, default=0.0,
-                   help='seconds of black before a song\'s own movie (with --redo to change encoded ones)')
     a = p.parse_args(argv)
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is not on the PATH')
@@ -235,7 +226,6 @@ def main(argv=None):
             continue
         if name.isdigit():                              # its own movie, which plays alone
             jobs.append({'kind': 'own', 'src': files[name], 'dst': folder / 'movie.mpg', 'seconds': None,
-                         'lead': a.lead_in,
                          'users': [(folder, 'movie.mpg')]})
             continue
         clips = L.clips_of(entry)
@@ -243,7 +233,6 @@ def main(argv=None):
         if ifs:                                         # the genre movie with its clips: a movie of its own
             one = C._song_files(sources[sid])[0]('.1')
             jobs.append({'kind': 'layered', 'src': files[name], 'dst': folder / 'movie.mpg', 'sid': sid, 'ifs': ifs,
-                         'lead': a.lead_in,
                          'clips': clips, 'notes': L.note_times(one), 'seconds': song_seconds(sources[sid]) + 2,
                          'users': [(folder, 'movie.mpg')]})
         else:
@@ -253,7 +242,6 @@ def main(argv=None):
     for name, users in shared.items():                  # once, long enough for its longest song
         seconds = max((song_seconds(sources[sid]) for sid, _ in users if sid in sources), default=180) + 2
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
-                     'lead': 0.0,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
     todo = [j for j in jobs if a.redo or not j['dst'].is_file()
             or j['kind'] == 'layered' and (a.redo_layers or j['dst'].with_name(RETRY).is_file())]
@@ -262,9 +250,6 @@ def main(argv=None):
     print('%d songs: %d own movies, %d with layer clips, %d shared movies; %d to encode (%d at once)%s'
           % (len(songs), count('own'), count('layered'), count('shared'), len(todo), n,
              ', %d without a movie' % len(missing) if missing else ''))
-    if missing:
-        print('without a movie (no file named in their music data entry): %s%s'
-              % (', '.join(map(str, missing[:40])), ' ...' if len(missing) > 40 else ''))
     done = 0
     with ProcessPoolExecutor(n) as pool:
         for dst, err in pool.map(run, [{k: v for k, v in j.items() if k != 'users'} for j in todo]):
