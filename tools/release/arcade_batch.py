@@ -202,6 +202,22 @@ LEGACY_TRY = 2
 FIT_REVISION = 3
 
 
+def move_in(src, dst):
+    """Folder src replaces folder dst. Windows refuses a move or delete while something (an antivirus or indexer
+    scan of the files just written, Explorer showing the folder) has a file open: tried again for half a minute."""
+    import time
+    for wait in (0.2, 0.5, 1, 2, 3, 5, 8, 10, 0):
+        try:
+            if dst.exists():
+                shutil.rmtree(dst)
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if not wait:
+                raise
+            time.sleep(wait)
+
+
 def write_json(path, obj, **kw):
     """Write JSON so a stopped run leaves the old file or the new one, never a cut-off one."""
     path = Path(path)
@@ -447,9 +463,7 @@ def convert_one(job):
             shutil.rmtree(scratch)
         info = F.build(work, Path(job['template']).read_bytes(), scratch / dest.name, job['ascii'], job['levels'],
                        job.get('version', 17), Path(job['sprites']) if job['sprites'] else None, text_files, job['id'])
-        if dest.exists():
-            shutil.rmtree(dest)
-        os.replace(scratch / dest.name, dest)
+        move_in(scratch / dest.name, dest)
         shutil.rmtree(scratch, ignore_errors=True)
         row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, **load_row(job, peaks, rushed),
                    **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
@@ -615,9 +629,7 @@ def install(megamix, out, done, fresh=None, drop=None):
             if part.exists():                               # passes for an installed song
                 shutil.rmtree(part)
             shutil.copytree(src / folder, part)
-            if (dst / folder).exists():
-                shutil.rmtree(dst / folder)
-            os.replace(part, dst / folder)
+            move_in(part, dst / folder)
             movie(dst / folder)
             copied += 1
             if copied % 50 == 0:

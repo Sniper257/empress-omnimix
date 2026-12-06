@@ -268,3 +268,23 @@ def test_legendaria_missing(tmp_path):
     c.write_text(json.dumps({'charts': {'SPH': {}}}))
     t.write_text('F c0 4 pack.bin#0+10\n')
     assert not B.legendaria_missing(c, t)
+
+
+def test_move_in_retries(tmp_path, monkeypatch):
+    import os
+    import time
+    import arcade_batch as B
+    src, dst = tmp_path / 'new', tmp_path / 'song'
+    src.mkdir(); (src / 'a').write_text('new')
+    dst.mkdir(); (dst / 'a').write_text('old')
+    real, calls = os.replace, []
+
+    def flaky(a, b):
+        calls.append(1)
+        if len(calls) < 3:
+            raise PermissionError(5, 'Access is denied')
+        real(a, b)
+    monkeypatch.setattr(B.os, 'replace', flaky)
+    monkeypatch.setattr(time, 'sleep', lambda s: None)
+    B.move_in(src, dst)
+    assert (dst / 'a').read_text() == 'new' and not src.exists() and len(calls) == 3
