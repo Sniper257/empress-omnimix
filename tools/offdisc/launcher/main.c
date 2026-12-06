@@ -46,6 +46,7 @@
 #include "save_probe.h"
 #include "song_resources.h"
 #include "songdb.h"                               /* copy of tools/offdisc/songdb.h (build_launcher.sh) */
+#include "path_names.h"                           /* copy of tools/offdisc/path_names.h */
 
 #include "hardware_boot.h"
 #include "debug_config.h"
@@ -1040,10 +1041,11 @@ static int publish_paths(ext_t *base,u32 base_count,ext_t *mods,u32 mod_count)
  for(i=0;i<module_path_count;i++)if(module_paths[i].path+RES_LO-source>=original)return -1;
  free(path_remap);path_remap=0;
  if(compact_extent_paths){
-  /* each path as 1 <path after DEV>, or, after its folder's 1 <folder/> string, as 2 <distance back> <name>
-     (vdisc.c vd_extent_path): a song's files share one spelling of its folder */
-  enum{DIRS=8192};
-  char *packed=malloc(original+16);u32 *dirs=calloc(DIRS,4);path_remap=calloc(original?original:1,sizeof *path_remap);
+  /* each path as 1 <path after DEV>, or as 2 <distance back to its folder's string> <name> (3 <distance>
+     <0x80 + path_names index> for a song's usual files); folder strings are made the same way from their parent
+     (vdisc.c vd_extent_path): each folder is spelled once */
+  enum{DIRS=16384};
+  char *packed=malloc(original+16);u32 *dirs=calloc(DIRS,12);path_remap=calloc(original?original:1,sizeof *path_remap);
   if(!packed||!dirs||!path_remap){free(packed);free(dirs);return -1;}
   unsigned old=0,at=0,prefix=strlen(DEV);
   while(old<original){
@@ -1051,19 +1053,36 @@ static int publish_paths(ext_t *base,u32 base_count,ext_t *mods,u32 mod_count)
    if(n>original-old||n<prefix+1||strncmp(p,DEV,prefix)){free(packed);free(dirs);return -1;}
    keep=!strncmp(p+prefix,"logs/",5);
    for(i=0;i<module_path_count;i++)if(module_paths[i].path+RES_LO-source==old)keep=1;
-   const char *rel=p+prefix,*slash=strrchr(rel,'/');unsigned dn=slash?(unsigned)(slash-rel)+1:0,h=5381,d=0,j;
-   if(!keep&&dn>=8){
-    for(j=0;j<dn;j++)h=h*33+(u8)rel[j];
-    for(j=h&(DIRS-1);dirs[j];j=(j+1)&(DIRS-1)){d=dirs[j]-1;if(!memcmp(packed+d+1,rel,dn)&&!packed[d+1+dn])break;d=~0u;}
-    if(!dirs[j]){if(at+dn+2>original){free(packed);free(dirs);return -1;}
-     d=at;dirs[j]=at+1;packed[at++]=1;memcpy(packed+at,rel,dn);at+=dn;packed[at++]=0;}
-    if(at+4+n-prefix-dn>original+16||at-d>=1u<<21){keep=2;}
-    else{u32 back=at-d;path_remap[old]=at+1;packed[at++]=2;
+   const char *rel=p+prefix,*slash=strrchr(rel,'/');
+   unsigned dn=slash?(unsigned)(slash-rel)+1:0,d=~0u,dh=0,depth;
+   /* the folder's string, and its parents' first: rel[0..cut) for each '/' from the top */
+   for(depth=0;!keep&&depth<dn;){
+    unsigned cut=depth,h=5381,j;
+    while(cut<dn&&rel[cut]!='/')cut++;
+    cut++;
+    for(j=0;j<cut;j++)h=h*33+(u8)rel[j];
+    for(j=h&(DIRS-1);dirs[j*3];j=(j+1)&(DIRS-1))
+     if(dirs[j*3+1]>>21==cut&&!memcmp(str_work+(dirs[j*3+1]&0x1fffffu),rel,cut))break;
+    if(dirs[j*3]){d=dirs[j*3]-1;dh=dirs[j*3+2];depth=cut;continue;}
+    if(old>0x1fffffu||cut>=1u<<11||at+cut+5>original){d=~0u;break;}
+    unsigned here=at;
+    if(d!=~0u&&depth>3&&dh<VD_PATH_HOPS-1&&at-d<1u<<21){u32 back=at-d;packed[at++]=2;dh++;
      packed[at++]=0x80|(back&0x7f);packed[at++]=0x80|(back>>7&0x7f);packed[at++]=0x80|(back>>14&0x7f);
-     memcpy(packed+at,rel+dn,n-prefix-dn);at+=n-prefix-dn;old+=n;continue;}
+     memcpy(packed+at,rel+depth,cut-depth);at+=cut-depth;}
+    else{packed[at++]=1;memcpy(packed+at,rel,cut);at+=cut;dh=0;}
+    packed[at++]=0;dirs[j*3]=here+1;dirs[j*3+1]=cut<<21|(old+prefix);dirs[j*3+2]=dh;d=here;depth=cut;
+   }
+   if(!keep&&d!=~0u&&dh<VD_PATH_HOPS&&at-d<1u<<21&&at+4+n-prefix-dn<=original+16){
+    u32 back=at-d,tok=~0u;
+    for(i=0;i<PATH_NAMES;i++)if(!strcmp(rel+dn,path_names[i]))tok=i;
+    path_remap[old]=at+1;packed[at++]=tok!=~0u?3:2;
+    packed[at++]=0x80|(back&0x7f);packed[at++]=0x80|(back>>7&0x7f);packed[at++]=0x80|(back>>14&0x7f);
+    if(tok!=~0u){packed[at++]=0x80|tok;packed[at++]=0;}
+    else{memcpy(packed+at,rel+dn,n-prefix-dn);at+=n-prefix-dn;}
+    old+=n;continue;
    }
    path_remap[old]=at+1;
-   if(keep==1){memcpy(packed+at,p,n);at+=n;}
+   if(keep){memcpy(packed+at,p,n);at+=n;}
    else {packed[at++]=1;memcpy(packed+at,rel,n-prefix);at+=n-prefix;}
    old+=n;
   }

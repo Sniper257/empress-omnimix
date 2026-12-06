@@ -28,7 +28,7 @@ def build(root,out,deps,offline=False):
  for p in(root/'tools/offdisc/launcher').iterdir():
   if p.suffix in('.c','.h')or p.name=='linkfile':shutil.copy2(p,ee/p.name)
  for p in(root/'tools/offdisc').glob('*.h'):shutil.copy2(p,out/p.name)
- for n in('songdb.h','input_probe.h','save_probe.h','menu_settings.h','customize_settings.h','profile_location.h','profile_format.h','profile_schema.h','profile_wire.h','profile_format.c','profile_schema.c'):shutil.copy2(root/'tools/offdisc'/n,ee/n)
+ for n in('songdb.h','path_names.h','input_probe.h','save_probe.h','menu_settings.h','customize_settings.h','profile_location.h','profile_format.h','profile_schema.h','profile_wire.h','profile_format.c','profile_schema.c'):shutil.copy2(root/'tools/offdisc'/n,ee/n)
  for n in('bindings.h','hid_report.h'):shutil.copy2(root/'tools/offdisc/usb_hid'/n,ee/n)
  shutil.copytree(root/'tools/offdisc/usb_hid',ee/'usb_hid',ignore=shutil.ignore_patterns('__pycache__'))
  shutil.copytree(root/'tools/offdisc/select_profiler',ee/'select_profiler',ignore=shutil.ignore_patterns('__pycache__'))

@@ -75,9 +75,12 @@ So a 20-byte summary per song is enough until a song is bound.
    songs keeps an estimated ~440 KB free during play of a 16 MB-bank song (input-log header +108 measures it).
 
 8. Folder-shared paths (Dec 2026): a 2,557-label build stopped at "reserved block full: tables 1369264, paths
-   602557". Each song's folder is now spelled once in the path strings: its files are `2 <7-bit x 3 distance back
-   to the folder's string> <name>` (launcher layout, vdisc.c vd_extent_path; runtime `path_prefix 2`), the folder
-   `1 <folder/>` like any other compacted path. About 120 bytes less per song.
+   602557"; spelling each song folder once (2 <distance> <name>) brought the paths to 309,158 bytes, still too
+   many for the 263 KB movie work area ("native MPEG work: reserved tail too small", so most movies fell back to
+   the generic one). Now every folder is a string made from its parent's (2 <7-bit x 3 distance back> <last part/>),
+   so each style is spelled once too, and a song's usual files (tools/offdisc/path_names.h: pack.bin, movie.mpg,
+   card.if, streams) are one byte: 3 <distance> <0x80 + index>. vdisc.c vd_extent_path follows at most
+   VD_PATH_HOPS strings. A synthetic 2,400-song set: 604 KB of paths to 132 KB.
 
 Measured on the next build: the launcher logs `records: ... KB in a file, ... KB in the block`.
 

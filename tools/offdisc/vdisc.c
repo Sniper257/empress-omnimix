@@ -68,20 +68,29 @@ void vd_boot_snapshot(u32 out[12]){
 #define LOOP_PAD() __asm__ volatile("nop\n\tnop\n\tnop")
 #if defined(SELECT_PROFILE) || defined(SPR_ASYNC)
 char vd_path_prefix[64]; /* Paired launcher publishes the common device/root. */
-/* Launcher-compacted paths: 1 <path> = prefix + path; 2 <3 x 7-bit distance back to a 1 <folder/> string>
- * <name> = that folder + name (each song folder spelled once). */
+#include "path_names.h"
+/* Launcher-compacted paths: 1 <path> = prefix + path; 2 <3 x 7-bit distance back to another> <text> = that one +
+ * text; 3 <distance> <0x80 + i> = that one + path_names[i]. Folders are spelled once (a song's in its style's). */
 static const char *vd_extent_path(const ext_t *e,char out[256])
 {
- const char *p=vd.strings+e->path,*name=0;
- if((u8)*p==2){name=p+4;p-=(u32)(p[1]&0x7f)|(u32)(p[2]&0x7f)<<7|(u32)(p[3]&0x7f)<<14;}
- if((u8)*p!=1)return name?0:p;
- unsigned n=0,i=1;
+ const char *p=vd.strings+e->path,*chain[VD_PATH_HOPS];
+ unsigned k=0,n=0,i;
+ while((u8)*p==2||(u8)*p==3){
+  if(k==VD_PATH_HOPS)return 0;
+  chain[k++]=p;p-=(u32)(p[1]&0x7f)|(u32)(p[2]&0x7f)<<7|(u32)(p[3]&0x7f)<<14;
+ }
+ if((u8)*p!=1)return k?0:p;
  while(n<64&&vd_path_prefix[n]){out[n]=vd_path_prefix[n];n++;LOOP_PAD();}
  if(n==64)return 0;
- while(p[i]&&n<255){out[n++]=p[i++];LOOP_PAD();}
+ for(i=1;p[i]&&n<255;){out[n++]=p[i++];LOOP_PAD();}
  if(p[i])return 0;
- for(i=0;name&&name[i]&&n<255;){out[n++]=name[i++];LOOP_PAD();}
- if(name&&name[i])return 0;out[n]=0;return out;
+ while(k--){
+  const char *t=chain[k]+4;
+  if((u8)chain[k][0]==3){i=(u8)*t&0x7f;if(i>=PATH_NAMES)return 0;t=path_names[i];}
+  for(i=0;t[i]&&n<255;){out[n++]=t[i++];LOOP_PAD();}
+  if(t[i])return 0;
+ }
+ out[n]=0;return out;
 }
 #endif
 #ifdef USB_BOOT_JOURNAL
