@@ -5,7 +5,7 @@ Files the installer tracks are checked against their recorded size and SHA-256. 
 does not track, are compared with the converted copies arcade_batch.py installs from. Read-only: nothing is changed. The full list goes to scan-report.txt beside this script.
 """
 from pathlib import Path
-import argparse,filecmp,hashlib,json
+import argparse,filecmp,hashlib,json,shutil,sys
 
 
 def sha256(path):
@@ -53,10 +53,30 @@ def scan(root,converted,state):
           'Full list: %s'%(len(files)-unchecked,unchecked,len(bad),len(unstable),len(songs),report))
 
 
+def forget(out):
+    """Remove the songs scan-report.txt lists from an arcade_batch.py output folder, with their work folders, so the
+    next run converts them again from the arcade sources"""
+    out=Path(out).absolute();report=Path(__file__).with_name('scan-report.txt').read_text(encoding='utf-8')
+    affected=set(report.split('Song folders affected:',1)[1].split('\n')[1:])
+    try:ids={(r['style'],r['folder']):r['id'] for r in json.loads((out/'batch.json').read_text(encoding='utf-8'))['songs']}
+    except (OSError,ValueError,KeyError):sys.exit('%s is unreadable: convert every song again (delete the folder)'%(out/'batch.json'))
+    gone=0
+    for (style,folder),sid in ids.items():
+        if 'songs/%s/%s'%(style,folder) in affected:
+            for d in (out/'songs'/style/folder,out/'work'/str(sid)):
+                if d.is_dir():shutil.rmtree(d)
+            gone+=1
+    print('%d arcade songs will be converted again by the next arcade_batch.py run with --out "%s"'%(gone,out))
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('megamix',type=Path,help='your MEGAMIX folder')
+    p.add_argument('megamix',type=Path,nargs='?',help='your MEGAMIX folder')
+    p.add_argument('--forget',type=Path,metavar='ARCADE_OUT',help='instead of scanning: remove the songs the last scan '
+                   'found damaged from this arcade_batch.py output folder (your PC copy), so they are converted again')
     p.add_argument('--arcade-out',type=Path,help='the folder arcade_batch.py converted into (default MEGAMIX/arcade-batch)')
     p.add_argument('--state',type=Path,help='installed.json to check against (default MEGAMIX/.megamix/installed.json)')
     a=p.parse_args()
-    scan(a.megamix,a.arcade_out or a.megamix/'arcade-batch',a.state or a.megamix/'.megamix'/'installed.json')
+    if a.forget:forget(a.forget)
+    elif not a.megamix:p.error('give your MEGAMIX folder')
+    else:scan(a.megamix,a.arcade_out or a.megamix/'arcade-batch',a.state or a.megamix/'.megamix'/'installed.json')
