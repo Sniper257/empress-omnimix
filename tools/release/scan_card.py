@@ -27,24 +27,30 @@ def scan(root,converted,state):
     root=Path(root).absolute();converted=Path(converted).absolute()/'songs'
     rows=tracked_files(state)
     files=sorted(p for p in root.rglob('*') if p.is_file() and not {'.megamix','arcade-batch'}&set(p.relative_to(root).parts))
-    bad,unchecked=[],0
+    bad,unstable,unchecked=[],[],0
     for n,path in enumerate(files,1):
-        name=path.relative_to(root).as_posix()
+        name=path.relative_to(root).as_posix();found=None
         try:
-            row=rows.get(name)
+            row=rows.get(name);copy=converted/name[6:] if name.startswith('songs/') else None
             if row:
-                if path.stat().st_size!=row['bytes'] or sha256(path)!=row['sha256']:bad.append(name)
-            elif name.startswith('songs/') and (converted/name[6:]).is_file():
-                if not filecmp.cmp(path,converted/name[6:],shallow=False):bad.append(name)
+                first=sha256(path) if path.stat().st_size==row['bytes'] else None
+                if first!=row['sha256']:found=unstable if first and sha256(path)!=first else bad
+            elif copy and copy.is_file():
+                if not filecmp.cmp(path,copy,shallow=False):found=unstable if filecmp.cmp(path,copy,shallow=False) else bad
             else:unchecked+=1
         except OSError as e:
-            bad.append('%s (%s)'%(name,e))
-        if n%500==0:print('checked %d of %d files: %d damaged'%(n,len(files),len(bad)),flush=True)
-    songs=sorted({'/'.join(n.split('/')[:3]) for n in bad if n.startswith('songs/') and n.count('/')>=3})
-    lines=['Damaged: %d files'%len(bad)]+bad+['','Song folders affected: %d'%len(songs)]+songs
+            name='%s (%s)'%(name,e);found=bad
+        if found is not None:
+            found.append(name)
+            if len(bad)+len(unstable)<=10:print('  %s: %s'%('read differently twice' if found is unstable else 'damaged',name),flush=True)
+        if n%500==0:print('checked %d of %d files: %d damaged, %d read differently twice'%(n,len(files),len(bad),len(unstable)),flush=True)
+    songs=sorted({'/'.join(n.split('/')[:3]) for n in bad+unstable if n.startswith('songs/') and n.count('/')>=3})
+    lines=['Damaged (the same wrong data on every read): %d files'%len(bad)]+bad
+    lines+=['','Read differently on a second try (the reader, not the card): %d files'%len(unstable)]+unstable
+    lines+=['','Song folders affected: %d'%len(songs)]+songs
     report=Path(__file__).with_name('scan-report.txt');report.write_text('\n'.join(lines)+'\n',encoding='utf-8')
-    print('%d files checked, %d with nothing to compare against: %d damaged in %d song folders. Full list: %s'
-          %(len(files)-unchecked,unchecked,len(bad),len(songs),report))
+    print('%d files checked, %d with nothing to compare against: %d damaged, %d read differently twice, %d song folders. '
+          'Full list: %s'%(len(files)-unchecked,unchecked,len(bad),len(unstable),len(songs),report))
 
 
 if __name__=='__main__':

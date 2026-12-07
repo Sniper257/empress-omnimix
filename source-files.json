@@ -1726,7 +1726,7 @@
   "tools/release/resume_freeze.py": "4c00034fd429efa87a3d5aaf1d2fd65a4f5b5438b64e0f27147db98064905f59",
   "tools/release/retail_discs.json": "284a134922cc429eb2d359bfa2557373f84455c963ebbc04ceb19d7d8f3000e0",
   "tools/release/reviewed_source_tags.json": "c8e7d57fdd3c128fddc85398d6d358ccd937e123b3d40dc0e3afbad08b4d42a2",
-  "tools/release/scan_card.py": "7a210b1074ad3a2ef962526e56b9e7ace7f0511176db9b3f7b118fe2c5a9ae8e",
+  "tools/release/scan_card.py": "2fec982b6948d342e58ff45549381e474751f0c61f1f7fcd772f6931cd2299e8",
   "tools/release/share_holds.py": "40ee9cc73dd95bad95e90fa0e20790cce5a6d367a33befd4c9c822215a99df5b",
   "tools/release/sirius_probe.py": "e62ed065fa836548470aa63772a0ec5d88bf8fcd3f54d1b57c4f39554d330237",
   "tools/release/song_pack.py": "4eab1ad2f575949a576b559b89ed48f73997aa92909c497649bab44c04b409c2",
