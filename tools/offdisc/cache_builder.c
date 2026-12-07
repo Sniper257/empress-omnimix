@@ -25,10 +25,12 @@ static const char *map_path(const char *p,char out[600]){
 static FILE *cache_open(const char *p,const char *mode){char b[600];const char *q=map_path(p,b);if(!q)return 0;if(strpbrk(mode,"wa+")&&strncmp(q,"/output/cache/",14)){errno=EACCES;return 0;}return fopen(q,mode);}
 static DIR *cache_opendir(const char *p){char b[600];const char *q=map_path(p,b);return q?opendir(q):0;}
 static int cache_rename(const char *a,const char *b){char x[600],y[600];if(!map_path(a,x)||!map_path(b,y)||strncmp(x,"/output/cache/",14)||strncmp(y,"/output/cache/",14)){errno=EACCES;return -1;}return rename(x,y);}
+static int cache_remove(const char *a){char x[600];if(!map_path(a,x)||strncmp(x,"/output/cache/",14)){errno=EACCES;return -1;}return remove(x);}
 static long cache_size(const char *p){char b[600];struct stat st;const char *q=map_path(p,b);return !q||stat(q,&st)||!S_ISREG(st.st_mode)?-1:st.st_size;}
 #define fopen cache_open
 #define opendir cache_opendir
 #define rename cache_rename
+#define remove cache_remove
 #define LAUNCHER_FILE_SIZE cache_size
 #include "launcher/main.c"
 #undef fopen

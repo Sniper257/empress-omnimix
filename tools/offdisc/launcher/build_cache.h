@@ -197,7 +197,7 @@ static void bc_store(const u32 key[2], u32 entry)
                  0,           BC_BYTES, 0,      0,      0,     0};
     u8 *blob = malloc(BC_MAX), *p = blob, *end;
     u32 *vd = (u32 *)RES_LO;
-    char rel[96], path[256], temp[260];
+    char rel[96], path[256], temp[260], spelled[256];
     FILE *f = 0;
     int ok = 0;
     if (!blob)
@@ -215,7 +215,9 @@ static void bc_store(const u32 key[2], u32 entry)
         for (unsigned i = 0; i < vd[1 + side]; i++) {
             if (e[i].path > RES_HI - RES_LO)
                 goto done;
-            const char *src = (const char *)(RES_LO + e[i].path);
+            const char *src = path_expand((const char *)(RES_LO + e[i].path), str_start, spelled);
+            if (!src)
+                goto done;
             if (strncmp(src,game_path("cache/"),strlen(DEV)+6))
                 continue;
             const char *name = src + strlen(DEV);

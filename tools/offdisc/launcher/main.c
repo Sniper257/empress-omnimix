@@ -317,43 +317,52 @@ static void cache_hash(u32 *a,u32 *b,const u8 *p,int n){if(!lpl_enabled){cache_h
 #ifdef LOAD_PROFILE
 #define cache_publish cache_publish_profile_body
 #endif
+/* One cache file written whole: from src (rewound here) or from data; 0 when every byte landed. */
+static int cache_write(const char *path, FILE *src, const u8 *data, int len, u8 *buf, int cap)
+{
+    FILE *f=fopen(path,"wb");int n,total=0,good;
+    if (!f) return -1;
+    if (src) {
+        rewind(src);
+        while ((n=fread(buf,1,cap,src))>0 && fwrite(buf,1,n,f)==(size_t)n) total+=n;
+        good=total==len && !ferror(src);
+    } else good=fwrite(data,1,len,f)==(size_t)len;
+    if (fclose(f)) good=0;
+    return good?0:-1;
+}
+
 static int cache_publish(char *rel, int cap, const char *tag, const u8 *data, int len, const char *input)
 {
     u8 buf[32768];
     u32 a=2166136261u, b=5381u, ca=2166136261u, cb=5381u;
     int n, total=0, good=0;
-    char path[256];
+    char path[256], temp[264];
     FILE *src=0, *f;
     if (input) {
         snprintf(path,sizeof path,"%s%s",DEV,input);
         if (!(src=fopen(path,"rb"))) return -1;
         while ((n=fread(buf,1,sizeof buf,src))>0) { cache_hash(&a,&b,buf,n);total+=n; }
         if (ferror(src) || total!=len) { fclose(src);return -1; }
-        rewind(src);
     } else cache_hash(&a,&b,data,len);
     snprintf(rel,cap,"cache/%s_%08x%08x_%x.bin",tag,(unsigned)a,(unsigned)b,len);
     snprintf(path,sizeof path,"%s%s",DEV,rel);
-    /* Verify existing contents too; do not truncate a file another game uses. */
+    /* The name is the content's hash: a file there with other bytes is a copy cut off by a power loss or damaged
+     * on the card, written again. New bytes go to a .tmp swapped in whole, so a cut leaves no half file under the
+     * name; a device without rename gets them written in place. */
     if ((f=fopen(path,"rb"))) {
         total=0;
         while ((n=fread(buf,1,sizeof buf,f))>0) { cache_hash(&ca,&cb,buf,n);total+=n; }
         good=!ferror(f) && total==len && ca==a && cb==b;
         fclose(f);
-        if (src) fclose(src);
-        if (!good) logf_("cache identity conflict: %s\n",rel);
-        return good?0:-1;
+        if (good) { if (src) fclose(src);return 0; }
+        logf_("cache file damaged, writing it again: %s\n",rel);
     }
-    if (!(f=fopen(path,"wb"))) { if(src)fclose(src);return -1; }
-    if (src) {
-        total=0;
-        while ((n=fread(buf,1,sizeof buf,src))>0) {
-            if (fwrite(buf,1,n,f)!=(size_t)n) break;
-            total+=n;
-        }
-        good=total==len && !ferror(src);fclose(src);
-    } else good=fwrite(data,1,len,f)==(size_t)len;
-    if (fclose(f))good=0;
-    if (!good)logf_("cannot write %s\n",rel);
+    snprintf(temp,sizeof temp,"%s.tmp",path);
+    good=!cache_write(temp,src,data,len,buf,sizeof buf);
+    if (good) { remove(path);if (rename(temp,path)) { remove(temp);good=!cache_write(path,src,data,len,buf,sizeof buf); } }
+    else remove(temp);
+    if (src) fclose(src);
+    if (!good) logf_("cannot write %s\n",rel);
     return good?0:-1;
 }
 #ifdef LOAD_PROFILE
@@ -1031,6 +1040,26 @@ static u32 new_str(const char *rel)
  * keep their exact old strings. All shortening happens AFTER builder consumers
  * finish, with an explicit map for extents, native module paths and log prefix.
  * Module/log paths remain absolute. No game catalog IDs or file extents change. */
+/* A compacted extent path spelled out exactly as the runtime does (vdisc.c vd_extent_path); 0 when it would not open */
+static const char *path_expand(const char *p,const char *lo,char out[256])
+{
+ const char *chain[VD_PATH_HOPS];unsigned k=0,n,i;
+ while((u8)*p==2||(u8)*p==3){
+  u32 back=(u32)(p[1]&0x7f)|(u32)(p[2]&0x7f)<<7|(u32)(p[3]&0x7f)<<14;
+  if(k==VD_PATH_HOPS||back>(u32)(p-lo))return 0;
+  chain[k++]=p;p-=back;
+ }
+ if((u8)*p!=1)return k?0:p;
+ n=snprintf(out,256,"%s%s",DEV,p+1);if(n>255)return 0;
+ while(k--){
+  const char *t=chain[k]+4;
+  if((u8)chain[k][0]==3){i=(u8)*t&0x7f;if(i>=PATH_NAMES)return 0;t=path_names[i];}
+  i=strlen(t);if(n+i>255)return 0;
+  memcpy(out+n,t,i+1);n+=i;
+ }
+ return out;
+}
+
 static int publish_paths(ext_t *base,u32 base_count,ext_t *mods,u32 mod_count)
 {
  u32 original=str_cur-str_work,source=(u32)str_work,bytes=original,i,k;
@@ -1088,6 +1117,14 @@ static int publish_paths(ext_t *base,u32 base_count,ext_t *mods,u32 mod_count)
   }
   free(dirs);
   if(at>original){free(packed);return -1;}
+  {unsigned bad=0,count=0;char out[256];
+   for(old=0;old<original;old+=strlen(str_work+old)+1){
+    if(!path_remap[old])continue;count++;
+    const char *got=path_expand(packed+path_remap[old]-1,packed,out);
+    if(!got||strcmp(got,str_work+old)){if(bad++<8)logf_("extent path %s read back as %s\n",str_work+old,got?got:"(nothing)");}
+   }
+   if(bad){logf_("extent paths: %u of %u would not open\n",bad,count);free(packed);return -1;}
+   logf_("extent paths: all %u read back\n",count);}
   memcpy(str_work,packed,at);bytes=at;free(packed);
   logf_("extent path prefix: %u -> %u bytes\n",original,bytes);
  }
