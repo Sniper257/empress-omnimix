@@ -43,6 +43,13 @@ def build(paths):
     songs, sources = {}, []
     for path in paths:
         m = A.read_music_data(Path(path).read_bytes())
+        # fields are read at format 32's places; ids carry their version (17xxx = 17), which a moved layout breaks
+        first = {at: sid for sid, at in reversed(list(enumerate(m['index']))) if at >= 0}
+        agree = sum(struct.unpack_from('<H', m['entries'][at], GAME_VERSION)[0] == sid // 1000 for at, sid in first.items())
+        if agree * 2 < len(first):
+            raise A.FormatError('%s: format %d with %d-byte entries is laid out differently (only %d of %d songs read '
+                                'with the version their id gives); this release cannot read it yet'
+                                % (Path(path).name, m['version'], m['entry_size'], agree, len(first)))
         n, taken = 0, set()
         for sid, at in enumerate(m['index']):
             # unused ids of a version's range point at entry 0 (5.1.1.): an entry belongs to its lowest id

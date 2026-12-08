@@ -12,6 +12,9 @@ song converted before, else made from the arcade's own notes_cn00.ifs (found und
 each song's title, artist, genre, levels and version. --style picks the style folders to convert (repeatable or
 comma separated: names as below, or version numbers); without it every style from SIRIUS on. Earlier styles come
 from the MEGAMIX build's own discs: their arcade songs are not converted or merged into those folders.
+Versions after the built-in names are converted too: the music data holds version numbers only, so name a new style
+with --style-name VERSION=NAME (remembered in OUT/batch.json); unnamed ones get the folder IIDX <n>. The launcher
+shows 44 style folders besides CUSTOM; the run warns when your styles pass that.
 
 Each song goes to OUT/songs/<style>/<folder>/ (OUT defaults to MEGAMIX/arcade-batch), where <style> is its
 version's folder: sirius, resort_anthem, lincle, ... pinky_crush, sparkle_shower. A version without a style
@@ -46,7 +49,7 @@ import arcade_data as A  # noqa: E402
 
 GAME_VERSION = 988          # music_data v32 entry: u16 game version (0 1st style, 1 substream, 2 2nd style, ...)
 # version -> (style folder, folder label (native label glyphs: upper case), caption, style name)
-STYLES = {
+BUILT_IN_STYLES = {
     17: ('sirius', 'SIRIUS', 'SIRIUS'),
     18: ('resort_anthem', 'RESORT ANTHEM', 'Resort Anthem'),
     19: ('lincle', 'LINCLE', 'Lincle'),
@@ -65,6 +68,9 @@ STYLES = {
     32: ('pinky_crush', 'PINKY CRUSH', 'Pinky Crush'),
     33: ('sparkle_shower', 'SPARKLE SHOWER', 'Sparkle Shower'),
 }
+STYLES = dict(BUILT_IN_STYLES)  # this run's: the built-in ones plus name_styles()
+FIRST_STYLE = min(BUILT_IN_STYLES)   # earlier styles come with the MEGAMIX build's own discs
+STYLE_SLOTS = 44            # launcher songdb.h NFOLD - 1: style folders besides CUSTOM
 TEMPLATE_SONG = 2           # All My Turn: the record template (dump_record.py)
 
 
@@ -150,6 +156,33 @@ def song_info(db, sid):
             'levels': r['levels'], 'title': r['title'] or r['ascii_title'], 'ascii': r['ascii_title'] or r['title']}
 
 
+def name_styles(given, earlier=None):
+    """Extend STYLES for versions after the built-in list: names kept from an earlier run (batch.json style_names),
+    then --style-name VERSION=NAME (folder, label and caption from NAME). Returns the names not built in."""
+    named = {int(v): tuple(n) for v, n in (earlier or {}).items()}
+    for item in given:
+        v, _, name = item.partition('=')
+        name = name.strip().strip('"')
+        if not (v.strip().isdigit() and name):
+            raise SystemExit('--style-name %r: give VERSION=NAME, for example 34=NAME' % item)
+        if int(v) < FIRST_STYLE:
+            raise SystemExit('--style-name %s: styles before %d come from your MEGAMIX build' % (v, FIRST_STYLE))
+        named[int(v)] = (re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or 'iidx_%s' % v, name.upper(), name)
+    STYLES.clear()
+    STYLES.update(BUILT_IN_STYLES)
+    STYLES.update(sorted(named.items()))
+    folders = [s[0] for s in STYLES.values()]
+    twice = sorted({f for f in folders if folders.count(f) > 1})
+    if twice:
+        raise SystemExit('style folder name used twice: %s (give another --style-name)' % ', '.join(twice))
+    return named
+
+
+def style_of(version):
+    """(folder, label, caption) of a version; one after the built-in list without a name is IIDX <n>"""
+    return STYLES.setdefault(version, ('iidx_%d' % version, 'IIDX %d' % version, 'IIDX %d' % version))
+
+
 def parse_styles(text):
     """versions named by --style: style folder names (pinky_crush), or version numbers / ranges (32, 17-20)"""
     names = {s[0]: v for v, s in STYLES.items()}
@@ -163,14 +196,10 @@ def parse_styles(text):
             out |= parse_versions(part)
         else:
             raise SystemExit('unknown style %r: one of %s, or a version number' % (part, ', '.join(names)))
-    older = sorted(v for v in out if v < min(STYLES))
+    older = sorted(v for v in out if v < FIRST_STYLE)
     if older:   # their songs come with the MEGAMIX build's own discs; arcade songs are not merged into those folders
         raise SystemExit('version %s: styles before %d come from your MEGAMIX build, the arcade import starts at %d'
-                         % (', '.join(map(str, older)), min(STYLES), min(STYLES)))
-    unknown = sorted(out - set(STYLES))
-    if unknown:
-        raise SystemExit('version %s: not an arcade style this release knows (%d-%d)'
-                         % (', '.join(map(str, unknown)), min(STYLES), max(STYLES)))
+                         % (', '.join(map(str, older)), FIRST_STYLE, FIRST_STYLE))
     return out
 
 
@@ -705,6 +734,9 @@ def main(argv=None):
     p.add_argument('--bank-budget', type=int, default=None,
                    help='largest keysound bank in bytes (default: arcade_convert.py\'s, 15000000); songs converted '
                         'with a larger bank are converted again')
+    p.add_argument('--style-name', action='append', default=[], metavar='VERSION=NAME',
+                   help='name a style after the built-in list (the music data has numbers, not names), e.g. 34=NAME; '
+                        'repeatable, remembered in batch.json. Unnamed ones become IIDX <n>')
     p.add_argument('--version', type=int, default=17,
                    help='record version byte (default 17, SIRIUS; 16 = EMPRESS slowed arcade songs down in PCSX2)')
     a = p.parse_args(argv)
@@ -728,7 +760,9 @@ def main(argv=None):
     else:
         p.error('no music_data.bin under %s: give --music or --db' % a.arcade)
     sources = find_sources(a.arcade)
-    versions = parse_styles(','.join(a.style)) if a.style else set(STYLES)
+    report_path = out / 'batch.json'
+    named = name_styles(a.style_name, (read_json(report_path) or {}).get('style_names') if report_path.is_file() else None)
+    versions = parse_styles(','.join(a.style)) if a.style else None
     ids = {int(x) for x in a.ids.split(',')} if a.ids else None
     songs = []
     unknown, empty = [], []
@@ -742,7 +776,7 @@ def main(argv=None):
         if info is None:
             unknown.append(sid)
             continue
-        if info['version'] in versions and info['version'] in STYLES:
+        if info['version'] >= FIRST_STYLE and (versions is None or info['version'] in versions):
             songs.append(info)
     copies = mobile_copies(songs, sources)
     if copies:
@@ -752,7 +786,21 @@ def main(argv=None):
     if a.limit:
         songs = songs[:a.limit]
     if not songs:
-        sys.exit('no songs of %s found in %s (%d song sources seen)' % (', '.join(STYLES[v][0] for v in sorted(versions) if v in STYLES), a.arcade, len(sources)))
+        sys.exit('no songs of %s found in %s (%d song sources seen)'
+                 % (', '.join(style_of(v)[0] for v in sorted(versions)) if versions else 'version %d or later' % FIRST_STYLE,
+                    a.arcade, len(sources)))
+    for v in sorted({s['version'] for s in songs} - set(STYLES)):
+        print('version %d has no style name yet: its folder is %s (give --style-name %d=NAME to name it)'
+              % (v, style_of(v)[2], v))
+    release_styles = [x for x in (read_json(megamix / '.megamix' / 'installed.json') or {}).get('style_order', []) if x != 'custom']
+    taken = sorted({f for f, _, _ in named.values()} & set(release_styles))
+    if taken:
+        raise SystemExit('--style-name: %s is one of your MEGAMIX build\'s own style folders; give another name' % ', '.join(taken))
+    arcade_styles = {style_of(s['version'])[0] for s in songs} | {x.name for x in (megamix / 'songs').glob('*')
+                                                                if x.is_dir() and x.name in {f for f, _, _ in STYLES.values()}}
+    if len(release_styles) + len(arcade_styles) > STYLE_SLOTS:
+        print('warning: %d style folders, the launcher shows %d: the last ones in songs/styles.txt get no folder'
+              % (len(release_styles) + len(arcade_styles), STYLE_SLOTS), file=sys.stderr)
     out.mkdir(parents=True, exist_ok=True)
     sprites = hold_sprites(megamix, a.hold_sprites, a.arcade, out)
     if not sprites:
@@ -763,7 +811,6 @@ def main(argv=None):
         import dump_record
         dump_record.main([str(megamix), str(TEMPLATE_SONG), str(template)])
     # folder names: kept from an earlier run so a rerun replaces, not duplicates
-    report_path = out / 'batch.json'
     earlier = read_json(report_path) if report_path.is_file() else {'songs': []}
     if earlier is None:
         raise SystemExit('%s is cut off (a run stopped while writing it); restore it from %s.tmp if that is whole, '
@@ -771,7 +818,7 @@ def main(argv=None):
     previous = {r['id']: r for r in earlier['songs']}
     used = {}
     for s in songs:
-        style = STYLES[s['version']][0]
+        style = style_of(s['version'])[0]
         taken = used.setdefault(style, {d.name for d in (megamix / 'songs' / style).glob('*') if d.is_dir()} - {r['folder'] for r in previous.values()})
         s['style'] = style
         s['folder'] = previous[s['id']]['folder'] if s['id'] in previous and previous[s['id']]['style'] == style else slug(s['ascii'], taken)
@@ -782,7 +829,7 @@ def main(argv=None):
     containers = S.base_containers(megamix)
     atlases = {}
     for v in sorted({s['version'] for s in songs}):
-        style, label, caption = STYLES[v]
+        style, label, caption = style_of(v)
         members = [s for s in songs if s['style'] == style]
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
             S.write_style(out, style, caption, label, caption, [], containers)
@@ -837,9 +884,11 @@ def main(argv=None):
             r = f.result()
             rows[r['id']] = r
             print('[%d/%d] %s %s: %s' % (n, len(jobs), r['id'], r['title'], 'ok' if r.get('ok') else r['error']), flush=True)
-            report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown}
+            report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown,
+                      'style_names': {str(v): list(n) for v, n in named.items()}}
             write_json(report_path, report, ensure_ascii=False)
-    report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown}
+    report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown,
+              'style_names': {str(v): list(n) for v, n in named.items()}}
     write_json(report_path, report, ensure_ascii=False)
     this = {s['id'] for s in songs}
     ok = [r for r in rows.values() if r.get('ok') and r['id'] in this]
