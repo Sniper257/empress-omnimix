@@ -181,11 +181,16 @@ def style_atlas(out, style, texts, profile):
                 seen.add(t[k]); corpus.append(t[k])
     blob = json.dumps(corpus, ensure_ascii=False).encode()
     path = out / 'fonts' / ('%s-%s.mga' % (style, hashlib.sha256(blob).hexdigest()[:12]))
+    if path.is_file():
+        try:
+            R.Atlas.load(path)
+        except ValueError:
+            print('%s: its cached font atlas is damaged, building it again' % style)
+            path.unlink()
     if not path.is_file():
         fonts = out / 'fonts' / 'src'
-        if not (fonts / 'open-fonts.json').is_file():
-            print('fetching the pinned open fonts into', fonts)
-            subprocess.run([sys.executable, str(HERE / 'fetch_text_fonts.py'), str(profile), str(fonts)], check=True)
+        print('checking the pinned open fonts in', fonts)   # fetches missing ones, replaces damaged ones
+        subprocess.run([sys.executable, str(HERE / 'fetch_text_fonts.py'), str(profile), str(fonts)], check=True)
         corpus_path = out / 'fonts' / (style + '-corpus.json')
         corpus_path.write_bytes(blob)
         print('%s: building a font atlas for its titles' % style)

@@ -36,10 +36,20 @@ def tracked_files(state):
     return rows
 
 
-def scan(root,converted,state):
+REPORT=Path(__file__).with_name('scan-report.txt')
+
+
+def reported():
+    """the files the last scan listed as damaged or read differently twice"""
+    sections=REPORT.read_text(encoding='utf-8').split('\n\n')
+    return [l.split(' (')[0] for sec in sections[:2] for l in sec.splitlines()[1:]]
+
+
+def scan(root,converted,state,only=None):
     root=Path(root).absolute();converted=Path(converted).absolute()/'songs'
     rows=tracked_files(state)
-    files=sorted(p for p in root.rglob('*') if p.is_file() and not {'.megamix','arcade-batch'}&set(p.relative_to(root).parts))
+    if only is not None:files=[root/n for n in only if (root/n).is_file()]
+    else:files=sorted(p for p in root.rglob('*') if p.is_file() and not {'.megamix','arcade-batch'}&set(p.relative_to(root).parts))
     bad,unstable,unchecked=[],[],0
     for n,path in enumerate(files,1):
         name=path.relative_to(root).as_posix();found=None
@@ -61,7 +71,7 @@ def scan(root,converted,state):
     lines=['Damaged (the same wrong data on every read): %d files'%len(bad)]+bad
     lines+=['','Read differently on a second try (the reader, not the card): %d files'%len(unstable)]+unstable
     lines+=['','Song folders affected: %d'%len(songs)]+songs
-    report=Path(__file__).with_name('scan-report.txt');report.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    report=REPORT;report.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print('%d files checked, %d with nothing to compare against: %d damaged, %d read differently twice, %d song folders. '
           'Full list: %s'%(len(files)-unchecked,unchecked,len(bad),len(unstable),len(songs),report))
 
@@ -69,7 +79,7 @@ def scan(root,converted,state):
 def forget(out):
     """Remove the songs scan-report.txt lists from an arcade_batch.py output folder, with their work folders, so the
     next run converts them again from the arcade sources"""
-    out=Path(out).absolute();report=Path(__file__).with_name('scan-report.txt').read_text(encoding='utf-8')
+    out=Path(out).absolute();report=REPORT.read_text(encoding='utf-8')
     affected=set(report.split('Song folders affected:',1)[1].split('\n')[1:])
     try:ids={(r['style'],r['folder']):r['id'] for r in json.loads((out/'batch.json').read_text(encoding='utf-8'))['songs']}
     except (OSError,ValueError,KeyError):sys.exit('%s is unreadable: convert every song again (delete the folder)'%(out/'batch.json'))
@@ -95,8 +105,10 @@ if __name__=='__main__':
     p.add_argument('--forget',type=Path,metavar='ARCADE_OUT',help='instead of scanning: remove the songs the last scan '
                    'found damaged from this arcade_batch.py output folder (your PC copy), so they are converted again')
     p.add_argument('--arcade-out',type=Path,help='the folder arcade_batch.py converted into (default MEGAMIX/arcade-batch)')
+    p.add_argument('--recheck',action='store_true',help='check again only the files the last scan-report.txt lists')
     p.add_argument('--state',type=Path,help='installed.json to check against (default MEGAMIX/.megamix/installed.json)')
     a=p.parse_args()
     if a.forget:forget(a.forget)
     elif not a.megamix:p.error('give your MEGAMIX folder')
-    else:scan(a.megamix,a.arcade_out or a.megamix/'arcade-batch',a.state or a.megamix/'.megamix'/'installed.json')
+    else:scan(a.megamix,a.arcade_out or a.megamix/'arcade-batch',a.state or a.megamix/'.megamix'/'installed.json',
+              reported() if a.recheck else None)

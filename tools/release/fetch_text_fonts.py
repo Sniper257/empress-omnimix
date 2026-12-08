@@ -21,8 +21,8 @@ def fetch(profile,output):
         expected=row['sha256'];url=row['source']
         if not url.startswith('https://raw.githubusercontent.com/'):raise ValueError('Only pinned upstream font sources are accepted')
         if target.exists():
-            if hashlib.sha256(target.read_bytes()).hexdigest()!=expected:raise ValueError('Existing font differs: '+name)
-            continue
+            if hashlib.sha256(target.read_bytes()).hexdigest()==expected:continue
+            print('Replacing damaged font',name,flush=True)     # the download below must match the pin to replace it
         fd,temporary=tempfile.mkstemp(prefix=target.name+'.',dir=target.parent)
         try:
             h=hashlib.sha256();size=0
