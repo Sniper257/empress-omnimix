@@ -10,7 +10,8 @@ ARCADE_DATA is the game's contents folder: songs are taken from data/sound and e
 (EMPRESS/SLPM_552.21) and the native text and folder containers. Hold sprites: --hold-sprites, else those of a
 song converted before, else made from the arcade's own notes_cn00.ifs (found under ARCADE_DATA; needs Pillow). The song database (arcade_songdb.py; or --music music_data.bin, repeatable) gives
 each song's title, artist, genre, levels and version. --style picks the style folders to convert (repeatable or
-comma separated: names as below, or version numbers); without it every style from SIRIUS on.
+comma separated: names as below, or version numbers); without it every style from SIRIUS on. Earlier styles come
+from the MEGAMIX build's own discs: their arcade songs are not converted or merged into those folders.
 
 Each song goes to OUT/songs/<style>/<folder>/ (OUT defaults to MEGAMIX/arcade-batch), where <style> is its
 version's folder: sirius, resort_anthem, lincle, ... pinky_crush, sparkle_shower. A version without a style
@@ -162,6 +163,14 @@ def parse_styles(text):
             out |= parse_versions(part)
         else:
             raise SystemExit('unknown style %r: one of %s, or a version number' % (part, ', '.join(names)))
+    older = sorted(v for v in out if v < min(STYLES))
+    if older:   # their songs come with the MEGAMIX build's own discs; arcade songs are not merged into those folders
+        raise SystemExit('version %s: styles before %d come from your MEGAMIX build, the arcade import starts at %d'
+                         % (', '.join(map(str, older)), min(STYLES), min(STYLES)))
+    unknown = sorted(out - set(STYLES))
+    if unknown:
+        raise SystemExit('version %s: not an arcade style this release knows (%d-%d)'
+                         % (', '.join(map(str, unknown)), min(STYLES), max(STYLES)))
     return out
 
 
@@ -663,7 +672,8 @@ def main(argv=None):
     p.add_argument('--db', type=Path, help='song database (arcade_songdb.py); default: the music data under ARCADE_DATA')
     p.add_argument('--music', type=Path, action='append', help='music_data.bin instead of --db (repeatable, the preferred first)')
     p.add_argument('--style', action='append', help='style folders to convert: names (pinky_crush) or versions (32, 17-20); '
-                   'repeatable or comma separated; default every style from sirius on')
+                   'repeatable or comma separated; default every style from sirius on (17; earlier ones come with the '
+                   'MEGAMIX build)')
     p.add_argument('--out', type=Path, help='output and work folder (default MEGAMIX/arcade-batch)')
     p.add_argument('--ids', help='only these song ids, comma separated')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
