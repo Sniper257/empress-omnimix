@@ -6,10 +6,10 @@
 CONTENTS is the game's contents folder (the one holding data/ and data_mods/), MEGAMIX your built MEGAMIX folder.
 In order:
   1. songs: arcade_batch.py with the song lists found under CONTENTS (data_mods' music_omni.bin first, then
-     data/info's music_data.bin), installed into MEGAMIX (--install); the work folder lets a stopped run go on
+     data/info's music_data.bin), installed into MEGAMIX (--install, which also puts the style folders newest
+     first); the work folder lets a stopped run go on
   2. note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge
   3. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
-  4. style folders newest first (order_styles.py)
 Then rebuild the launcher cache if you use one. Other options are passed on to arcade_batch.py.
 """
 import argparse
@@ -32,7 +32,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
-    p.add_argument('--skip-songs', action='store_true', help='only the skins and the style order')
+    p.add_argument('--skip-songs', action='store_true', help='only the skins and movies')
     p.add_argument('--skip-skins', action='store_true', help='no note or judgement skins')
     p.add_argument('--skip-movies', action='store_true', help='no background movies')
     a, batch_args = p.parse_known_args(argv)
@@ -64,10 +64,6 @@ def main(argv=None):
         print('== movies')
         arcade_movie.main([str(contents), str(megamix)])
 
-    if (megamix / 'songs' / 'styles.txt').is_file() and (megamix / '.megamix' / 'installed.json').is_file():
-        import order_styles
-        print('== style order')
-        order_styles.main([str(megamix)])
     print('done: rebuild the launcher cache before playing if you use one')
 
 

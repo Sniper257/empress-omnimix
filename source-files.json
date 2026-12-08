@@ -1647,7 +1647,7 @@
   "tools/release/arcade_batch.py": "1f6f36a65dacc6f563da6094625903370e3eb4e5b073452c718e0f030eeca7ba",
   "tools/release/arcade_convert.py": "75d6bca504d227263257512a9af7d1878abfb2f23389b93af75879774b04ccd2",
   "tools/release/arcade_data.py": "f990e5a0498f9510bf070de4009293774179d100a3252a5a9819188e60aaea10",
-  "tools/release/arcade_import.py": "7135a0141de8394eb262c36920f244359d24b21b58adf529bbc375e28435ac26",
+  "tools/release/arcade_import.py": "893d40d4f7e4e2100704895f8301dc8f4f04570e577c9130e124abd6b3e75e86",
   "tools/release/arcade_layers.py": "17c5f72ace65ccc5471dc804a70ebef9970a12f6d934ae839e73f5eed91d9739",
   "tools/release/arcade_movie.py": "8c8d90362ac13b8ad044da7de36655861bef57e45f9e8299a754cde6fb168654",
   "tools/release/arcade_songdb.py": "2dfa675d61c55e9502f8ad8ccc042f1b7e1c6b187e123e5a665fa63ffd0efc4f",
