@@ -4,7 +4,7 @@
   py order_styles.py MEGAMIX [--dry-run]
 
 The menu shows the styles' folders in songs/styles.txt order. Known styles are sorted newest to oldest: the arcade
-ones (SPARKLE SHOWER down to SIRIUS, arcade_batch.STYLES), then the release's own (EMPRESS, DJ TROOPERS, ... 1st
+ones (newest down to SIRIUS, arcade_batch.STYLES), then the release's own (EMPRESS, DJ TROOPERS, ... 1st
 style, as the release lists them, CUSTOM last). A style it does not know (one you made) keeps its place. Scores
 are kept by chart, not by menu position, so nothing else changes; the launcher's menu cache sees the new order.
 """

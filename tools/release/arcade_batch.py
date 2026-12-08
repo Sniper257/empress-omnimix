@@ -67,6 +67,7 @@ BUILT_IN_STYLES = {
     31: ('epolis', 'EPOLIS', 'EPOLIS'),
     32: ('pinky_crush', 'PINKY CRUSH', 'Pinky Crush'),
     33: ('sparkle_shower', 'SPARKLE SHOWER', 'Sparkle Shower'),
+    34: ('zinrai', 'ZINRAI', 'ZINRAI'),
 }
 STYLES = dict(BUILT_IN_STYLES)  # this run's: the built-in ones plus name_styles()
 FIRST_STYLE = min(BUILT_IN_STYLES)   # earlier styles come with the MEGAMIX build's own discs
