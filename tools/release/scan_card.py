@@ -7,12 +7,25 @@ does not track, are compared with the converted copies arcade_batch.py installs 
 from pathlib import Path
 import argparse,filecmp,hashlib,json,shutil,sys
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from megamix import HOLD_LINE,SHARED_HOLDS  # noqa: E402
+
 
 def sha256(path):
     h=hashlib.sha256()
     with path.open('rb') as f:
         for chunk in iter(lambda:f.read(1<<20),b''):h.update(chunk)
     return h.hexdigest()
+
+
+def same_as_converted(path,copy):
+    """an installed arcade song file against its converted copy; song.txt as the index step rewrites it (S lines
+    naming the shared /holds/ set, megamix.share_holds)"""
+    if path.name!='song.txt':return filecmp.cmp(path,copy,shallow=False)
+    lines=copy.read_text(encoding='utf-8').splitlines()
+    shared=['S %s %s /%s/%s'%(m.group(1),m.group(2),SHARED_HOLDS,m.group(3)) if (m:=HOLD_LINE.match(l)) else l for l in lines]
+    want=copy.read_bytes() if shared==lines else ('\n'.join(shared)+'\n').encode('utf-8')
+    return path.read_bytes()==want
 
 
 def tracked_files(state):
@@ -36,7 +49,7 @@ def scan(root,converted,state):
                 first=sha256(path) if path.stat().st_size==row['bytes'] else None
                 if first!=row['sha256']:found=unstable if first and sha256(path)!=first else bad
             elif copy and copy.is_file():
-                if not filecmp.cmp(path,copy,shallow=False):found=unstable if filecmp.cmp(path,copy,shallow=False) else bad
+                if not same_as_converted(path,copy):found=unstable if same_as_converted(path,copy) else bad
             else:unchecked+=1
         except OSError as e:
             name='%s (%s)'%(name,e);found=bad
@@ -60,9 +73,16 @@ def forget(out):
     affected=set(report.split('Song folders affected:',1)[1].split('\n')[1:])
     try:ids={(r['style'],r['folder']):r['id'] for r in json.loads((out/'batch.json').read_text(encoding='utf-8'))['songs']}
     except (OSError,ValueError,KeyError):sys.exit('%s is unreadable: convert every song again (delete the folder)'%(out/'batch.json'))
+    # the scan cannot check the hold sprites kept here (the installed copies moved to the shared set): a damaged one
+    # makes its song's set unlike every other song's
+    sets={}
+    for holds in (out/'songs').glob('*/*/holds'):
+        files=sorted(holds.glob('*.spr'))
+        if files:sets.setdefault(hashlib.sha256(b''.join(f.name.encode()+b'\0'+f.read_bytes() for f in files)).hexdigest(),[]).append(holds)
+    odd={'songs/%s/%s'%(h.parent.parent.name,h.parent.name) for v in sets.values() if len(v)==1 for h in v}
     gone=0
     for (style,folder),sid in ids.items():
-        if 'songs/%s/%s'%(style,folder) in affected:
+        if 'songs/%s/%s'%(style,folder) in affected|odd:
             for d in (out/'songs'/style/folder,out/'work'/str(sid)):
                 if d.is_dir():shutil.rmtree(d)
             gone+=1
