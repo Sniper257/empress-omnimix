@@ -40,7 +40,7 @@ static int menu_eligible(u8 *scene)
 }
 static void menu_apply(void)
 {
-    gauge_shift_enabled=mm_any_gas(&menu_control.options);fast_slow_enabled=1;
+    gauge_shift_enabled=mm_any_gas(&menu_control.options);fast_slow_enabled=!RM_ACTIVE(RM_ON); /* ReMOD draws its own */
     fs_type[0]=menu_control.options.type[0];fs_type[1]=menu_control.options.type[1];
     fs_counters_enabled=mm_any_counters(&menu_control.options);
 }
