@@ -59,12 +59,13 @@ def caption(containers, text, atlas=None):
     return FT.generate(atlas, {'layout': 'pb_caption', 'text': text, 'size': [width, CAPTION_H]}, containers[CAPTION_BYTES])
 
 
-def write_style(out, style, name, label_text, caption_text, songs, containers, custom=False):
+def write_style(out, style, name, label_text, caption_text, songs, containers, custom=False, version=None):
     d = Path(out) / 'songs' / style
     d.mkdir(parents=True, exist_ok=True)
     (d / 'label.spr').write_bytes(label(containers, label_text))
     (d / 'caption.spr').write_bytes(caption(containers, caption_text))
-    (d / 'style.txt').write_text('name %s\nfolder label.spr\ncaption caption.spr\n%s' % (name, 'custom\n' if custom else ''))
+    (d / 'style.txt').write_text('name %s\nfolder label.spr\ncaption caption.spr\n%s%s' % (
+        name, 'custom\n' if custom else '', 'version %d\n' % version if version else ''))   # version: order_styles
     (d / 'index.txt').write_text(''.join(s + '\n' for s in songs))
     return d
 

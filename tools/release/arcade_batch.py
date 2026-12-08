@@ -686,10 +686,17 @@ def install(megamix, out, done, fresh=None, drop=None):
             before = [s for s in order if s in arcade and arcade.index(s) < arcade.index(style)]
             at = order.index(after[-1]) + 1 if after else order.index(before[0]) if before else 0
             order.insert(at, style_dir)
+    for v, (style_dir, _, _) in STYLES.items():       # each arcade style says its version (order_styles reads it)
+        text = songs / style_dir / 'style.txt'
+        if style_dir in by_style and text.is_file():
+            lines = text.read_text(encoding='utf-8').splitlines()
+            if 'version %d' % v not in lines:
+                M.write_atomic(text, ''.join(l + '\n' for l in lines if not l.startswith('version ')) + 'version %d\n' % v)
     state = megamix / '.megamix' / 'installed.json'
     if state.is_file():                              # the whole list newest first, styles placed before included
         import order_styles
-        order = order_styles.newest_first(order, json.loads(state.read_text()).get('style_order', []))
+        order = order_styles.newest_first(order, json.loads(state.read_text()).get('style_order', []),
+                                          order_styles.style_versions(songs, order))
     print('installing: %d of %d songs copied; updating the index' % (copied, total), flush=True)
     M.write_atomic(styles_path, ''.join(s + '\n' for s in order))
     M.reindex(megamix)
@@ -833,7 +840,7 @@ def main(argv=None):
         style, label, caption = style_of(v)
         members = [s for s in songs if s['style'] == style]
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
-            S.write_style(out, style, caption, label, caption, [], containers)
+            S.write_style(out, style, caption, label, caption, [], containers, version=v)
         texts = [s['texts'] for s in members]
         atlases[style] = style_atlas(out, style, texts, HERE / 'text-fonts' / 'open-fonts.sources.json')
     import arcade_convert as C
