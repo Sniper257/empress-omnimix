@@ -76,8 +76,14 @@ class Batch(unittest.TestCase):
         import order_styles as O
         release = ['empress', 'dj_troopers', '1st_style', 'custom']
         order = ['sirius', 'mine', 'sparkle_shower', 'empress', '1st_style', 'dj_troopers', 'custom', 'Lincle']
-        self.assertEqual(O.newest_first(order, release),
+        self.assertEqual(O.newest_first(order, release, O.style_versions(self.root, order)),
                          ['sparkle_shower', 'mine', 'Lincle', 'sirius', 'empress', 'dj_troopers', '1st_style', 'custom'])
+        # styles after the built-in names: a folder's own version line, or an iidx_<n> folder
+        (self.root / 'next_one').mkdir()
+        (self.root / 'next_one' / 'style.txt').write_text('name Next\nversion 35\n')
+        order = ['zinrai', 'mine', 'iidx_36', 'sirius', 'next_one', 'empress', 'custom']
+        self.assertEqual(O.newest_first(order, release, O.style_versions(self.root, order)),
+                         ['iidx_36', 'mine', 'next_one', 'zinrai', 'sirius', 'empress', 'custom'])
 
     def test_install_lists_songs_and_styles(self):
         bundle = self.bundle(('id',)); base = self.root / 'MEGAMIX'

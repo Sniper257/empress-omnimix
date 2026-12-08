@@ -31,8 +31,8 @@ def style_versions(songs, order):
         except OSError:
             lines = []
         own = [int(l[8:]) for l in lines if l.startswith('version ') and l[8:].strip().isdigit()]
-        m = re.fullmatch(r'iidx_(\d+)', style)
-        v = own[-1] if own else named.get(style) or (int(m.group(1)) if m else None)
+        m = re.fullmatch(r'iidx_(\d+)', style.casefold())
+        v = own[-1] if own else named.get(style.casefold()) or (int(m.group(1)) if m else None)
         if v:
             out[style.casefold()] = v
     return out
