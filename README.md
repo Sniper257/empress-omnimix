@@ -58,13 +58,13 @@ Python package.
 
 ```sh
 docker pull ps2dev/ps2dev@sha256:5476fdfbf34d35eb644fde0a6f6533fb554a4a8171ce53dad7cd1df6077dfb05
-python ci/build_builder.py --work-dir /tmp/megamix-build --output dist/megamix.zip
+python ci/build_builder.py --work-dir /tmp/megamix-build --output dist/omnimix.zip
 ```
 
 The GitHub Actions workflow runs the tests on Linux, Windows and macOS before
 building the download on Linux. A successful manual run or `v*` tag build
 publishes a GitHub Release named with its compile date (`DD-MM-YYYY`, Warsaw
-time), containing `megamix.zip`. Each run has a unique release tag, including
+time), containing `omnimix.zip`. Each run has a unique release tag, including
 reruns, so multiple builds on the same day can coexist. The ZIP and build
 receipt are also retained as Actions artifacts.
 

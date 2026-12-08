@@ -24,7 +24,7 @@ same command again skips songs already done and retries the ones that failed; OU
 
 --install then copies the songs into MEGAMIX/songs, adds them to their styles' index.txt and new styles to
 songs/styles.txt (arcade styles kept newest first, starting where the first one already is, otherwise at
-the top; order_styles.py puts an existing list newest first), and runs `megamix.py index`. Existing songs, settings and saves are not touched. Rebuild the launcher
+the top; the whole list is then put newest first), and runs `megamix.py index`. Existing songs, settings and saves are not touched. Rebuild the launcher
 cache afterwards if you use one.
 
 Needs numpy, and ffmpeg on the PATH for .s3p (WMA) keysounds. A version whose titles use characters the
@@ -327,7 +327,7 @@ def over_load(busy, rush, job):
                 or (job.get('rush_seconds') and worst(rush) > job['rush_seconds']))
 
 
-JOB_MEMORY = 1.25          # GB a job may take: a 50 MB .s3p song peaked at 1.17 GB (native, voice count, legacy)
+JOB_MEMORY = 1.25          # GB a job may take (the largest songs' peak, with room to spare)
 SPARE_MEMORY = 1.0         # GB left to the rest of the PC
 
 
@@ -674,6 +674,35 @@ def keep_movie(folder):
     return restore
 
 
+def style_versions(songs, order):
+    """{style (casefolded): arcade version} of the listed styles: the folder's own `version N` line, else a
+    built-in arcade name, else an iidx_<n> folder. Styles of the release have none."""
+    named = {s[0]: v for v, s in BUILT_IN_STYLES.items()}
+    out = {}
+    for style in order:
+        try:
+            lines = (Path(songs) / style / 'style.txt').read_text(encoding='utf-8').splitlines()
+        except OSError:
+            lines = []
+        own = [int(l[8:]) for l in lines if l.startswith('version ') and l[8:].strip().isdigit()]
+        m = re.fullmatch(r'iidx_(\d+)', style.casefold())
+        v = own[-1] if own else named.get(style.casefold()) or (int(m.group(1)) if m else None)
+        if v:
+            out[style.casefold()] = v
+    return out
+
+
+def newest_first(order, release_order, versions):
+    """The styles reordered: known ones newest first (arcade styles by version, then the release's own in its
+    order) in the places known ones held; the rest (styles you made) stay where they were."""
+    rank = {}
+    for s in sorted(versions, key=lambda s: -versions[s]) + list(release_order):
+        rank.setdefault(s.casefold(), len(rank))
+    known = sorted((s for s in order if s.casefold() in rank), key=lambda s: rank[s.casefold()])
+    it = iter(known)
+    return [next(it) if s.casefold() in rank else s for s in order]
+
+
 def install(megamix, out, done, fresh=None, drop=None):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
     this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed. Installed
@@ -720,7 +749,7 @@ def install(megamix, out, done, fresh=None, drop=None):
             before = [s for s in order if s in arcade and arcade.index(s) < arcade.index(style)]
             at = order.index(after[-1]) + 1 if after else order.index(before[0]) if before else 0
             order.insert(at, style_dir)
-    for v, (style_dir, _, _) in STYLES.items():       # each arcade style says its version (order_styles reads it)
+    for v, (style_dir, _, _) in STYLES.items():       # each arcade style says its version (style_versions)
         text = songs / style_dir / 'style.txt'
         if style_dir in by_style and text.is_file():
             lines = text.read_text(encoding='utf-8').splitlines()
@@ -728,9 +757,7 @@ def install(megamix, out, done, fresh=None, drop=None):
                 M.write_atomic(text, ''.join(l + '\n' for l in lines if not l.startswith('version ')) + 'version %d\n' % v)
     state = megamix / '.megamix' / 'installed.json'
     if state.is_file():                              # the whole list newest first, styles placed before included
-        import order_styles
-        order = order_styles.newest_first(order, json.loads(state.read_text()).get('style_order', []),
-                                          order_styles.style_versions(songs, order))
+        order = newest_first(order, json.loads(state.read_text()).get('style_order', []), style_versions(songs, order))
     print('installing: %d of %d songs copied; updating the index' % (copied, total), flush=True)
     M.write_atomic(styles_path, ''.join(s + '\n' for s in order))
     M.reindex(megamix)
@@ -750,15 +777,14 @@ def main(argv=None):
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
     p.add_argument('--jobs', type=int, default=0,
                    help='songs converted in parallel (default: from this PC, one per CPU thread while each has %.2f GB '
-                        'of free memory, the most a big song took)' % JOB_MEMORY)
+                        'of free memory)' % JOB_MEMORY)
     p.add_argument('--hold-sprites', type=Path, help='hold sprites folder (default: from a song converted before)')
     p.add_argument('--install', action='store_true', help='copy the results into MEGAMIX and run megamix.py index '
                    '(songs converted in this run, and any MEGAMIX does not have yet)')
     p.add_argument('--reinstall', action='store_true', help='with --install: copy every converted song again')
     p.add_argument('--empress-audio', dest='empress_audio', action='store_true', default=True,
                    help='EMPRESS\'s own layout, as on the CS disc (arcade_convert.py --native; the default): every arcade '
-                        'sound in one bank, the backing track in the stream at the song\'s arcade volume (ALL MY TURN: '
-                        '11.8 MB instead of about 60; plays the same as the CS version)')
+                        'sound in one bank, the backing track in the stream at the song\'s arcade volume')
     p.add_argument('--legacy-audio', dest='empress_audio', action='store_false',
                    help='the earlier layout: one bank per difficulty, the autoplay mix of the BGM in the stream')
     p.add_argument('--busy-voices', type=int, default=11,
@@ -766,10 +792,9 @@ def main(argv=None):
                         'stereo sound)')
     p.add_argument('--busy-seconds', type=float, default=15,
                    help='convert a song with --legacy-audio\'s layout when a native chart stays above --busy-voices '
-                        'longer than this (default 15: STARLiGHT 30.8 s glitches, ARCANA 6.5 s does not; 0 = never)')
+                        'longer than this (default 15; 0 = never)')
     p.add_argument('--rush-starts', type=int, default=70,
-                   help='sounds started in 1 s above which the game drops them (default 70: Dr. Chemical & Killing '
-                        'Machine at 97 broke, ARCANA at 60 did not)')
+                   help='sounds started in 1 s above which the game drops them (default 70)')
     p.add_argument('--rush-seconds', type=float, default=3,
                    help='convert a song with --legacy-audio\'s layout when a native chart stays above --rush-starts '
                         'longer than this (default 3; 0 = never)')
@@ -780,7 +805,7 @@ def main(argv=None):
                    help='name a style after the built-in list (the music data has numbers, not names), e.g. 34=NAME; '
                         'repeatable, remembered in batch.json. Unnamed ones become IIDX <n>')
     p.add_argument('--version', type=int, default=17,
-                   help='record version byte (default 17, SIRIUS; 16 = EMPRESS slowed arcade songs down in PCSX2)')
+                   help='record version byte (default 17)')
     a = p.parse_args(argv)
     if a.bank_budget is None:
         import arcade_convert

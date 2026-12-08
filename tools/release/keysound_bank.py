@@ -1,11 +1,9 @@
 """Keysounds -> EMPRESS keysound bank ("wp\\x03\\x00"), one bank per play side (SP, DP).
 
-Layout, read from a real EMPRESS bank (All My Turn, "SP": 497 slots, 495 samples, 5.3 MB) and from
-the play function 0x140260 in SLPM_552.21:
+Layout, as EMPRESS's own banks and its play function 0x140260 in SLPM_552.21 use it:
 
   0x0000  header (where slot 0 would be): "wp\\x03\\x00", u32 0x10, name (8 bytes, "SP" / "DP")
-  EMPRESS's own songs keysound the BGM from the bank too (All My Turn SPN: 286 BGM sounds,
-  2498 events (tick, 0x87, 0, slot); slot 1 is the 3.4 s intro at tick 0). Banks above ~7 MB need
+  EMPRESS's own songs keysound the BGM from the bank too (events (tick, 0x87, 0, slot)). Banks above ~7 MB need
   the launcher's large-bank workspace (record byte 0xbd, launcher/main.c add_song).
   0x0010  slot entries 1..2047, 16 bytes each (play(slot | bank << 16) reads bank + slot * 16)
             +0 u8 priority (0)        +1 u8 exclusive group (0xff = none)   +2 u8 0
@@ -19,7 +17,7 @@ the play function 0x140260 in SLPM_552.21:
           the SPU ADPCM frames (the last one has flag 1), then 00 07 77 x14. Every frame is stored
           disguised: byte0 XOR 0xff, byte2 - 36 (spu_adpcm.BANK_DELTA).
 
-Rate codes seen (checked against each slot's length in ms): 0x3e44 = 44100, 0x447d = 32000,
+Rate codes: 0x3e44 = 44100, 0x447d = 32000,
 0x4800 = 24000. Other rates are resampled to 44100.
 """
 import hashlib
@@ -39,10 +37,8 @@ RATE_CODES = {44100: 0x3e44, 32000: 0x447d, 24000: 0x4800}
 END_FRAME = bytes([0, 7]) + b'\x77' * 14
 SLOT_TAIL = 76
 SILENCE = 64            # |sample| at or below this after the last loud sample is trimmed
-LARGEST_SEEN = 6121248  # the largest real EMPRESS bank listed so far (All My Turn, DP)
-LONG_SAMPLES = 6 * 44100   # sounds longer than this stay at 44.1 kHz: the longest real EMPRESS sample is 6 s
-                           # (All My Turn), real 32 / 24 kHz samples are all short, and Elisha's 122 s
-                           # backing track at 32 kHz crashed the game in its sound code (__divdi3 by 0)
+LONG_SAMPLES = 6 * 44100   # sounds longer than this stay at 44.1 kHz: EMPRESS's own lower-rate samples are all
+                           # short, and a long sound at a lower rate crashes the game's sound code (__divdi3 by 0)
 
 
 class FormatError(ValueError):
@@ -91,11 +87,10 @@ def bgm_sounds(*event_lists):
 def split_long_bgm(charts, keys, tick, clock, chunk_ticks=60, longest=None):
     """(charts, keys) with every BGM-only sound longer than `longest` samples at 44.1 kHz (default
     LONG_SAMPLES) cut into chunk_ticks pieces
-    (60 ticks = 1.0 s; 5 s pieces left the BGM silent now and then in PCSX2, and native BGM sounds are
-    mostly 89-266 ms), each a new keysound started by its own type-7 event on the tick the previous
-    piece ends. The PS2 sound chip has 2 MB: a 122 s backing track (Elisha, 3.1 MB a channel) played
-    from the wrong place, and native EMPRESS songs cut their BGM into short sounds (All My Turn: 2,498
-    BGM events, longest sound 6 s). tick(ms) is the chart's ms -> tick rounding, clock its us per tick."""
+    (60 ticks = 1.0 s; longer pieces leave the BGM silent now and then, and native BGM sounds are short),
+    each a new keysound started by its own type-7 event on the tick the previous piece ends. The PS2 sound
+    chip has 2 MB, so a long sound plays from the wrong place; native EMPRESS songs cut their BGM into short
+    sounds too. tick(ms) is the chart's ms -> tick rounding, clock its us per tick."""
     lists = list(charts.values())
     player = set(player_sounds(*lists))
     keys = list(keys)
@@ -227,7 +222,7 @@ def build(name, sounds, keys, gain=1.0, budget=None, aliases=None):
     budget: largest bank size in bytes; the longest sounds up to LONG_SAMPLES are stored at 32 or
     24 kHz to fit (longer ones always stay at 44.1 kHz).
     aliases: {sound: other sound}: the sound keeps its slot but stores no sample of its own; its row points
-    at the other's sample with tail 0, as All My Turn's CS bank does for sound 1, the backing track the
+    at the other's sample with tail 0, as the CS disc's banks do for sound 1, the backing track the
     stream plays (its chart events stay, and land on that row)."""
     import numpy as np
     sounds = [s for s in sounds if 0 < s <= len(keys)]
@@ -275,8 +270,6 @@ def build(name, sounds, keys, gain=1.0, budget=None, aliases=None):
     info = {'name': name, 'sounds': len(sounds), 'bytes': len(bank), 'rates': rates, 'gain': gain}
     if budget and len(bank) > budget:
         info['warning'] = 'over the %d-byte budget even with every sound at 24 kHz' % budget
-    elif len(bank) > LARGEST_SEEN:
-        info['warning'] = 'larger than any real EMPRESS bank seen so far (%d bytes)' % LARGEST_SEEN
     return bank, slots, info
 
 

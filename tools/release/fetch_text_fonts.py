@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Maintainer: fetch explicitly pinned OFL font sources for atlas regeneration.
-
-Normal users render with the bundled coverage atlas and do not run this script.
+"""Fetch the pinned OFL font sources for building a text atlas (arcade_batch.py runs it when a style's titles
+need characters the bundled atlas lacks).
 """
 import argparse,hashlib,json,os,tempfile,urllib.request
 from pathlib import Path,PurePosixPath

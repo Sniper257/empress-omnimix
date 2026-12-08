@@ -55,8 +55,8 @@ def chart_directory(data):
     return out
 
 
-# event types whose value is unsigned: note length (ms), keysound number, BPM x divisor. MAX 360 (30107) starts at
-# 360.00 BPM, stored as 36000 / 100; read signed it came out as -295.36.
+# event types whose value is unsigned: note length (ms), keysound number, BPM x divisor (360.00 BPM is stored as
+# 36000 / 100, which reads as negative signed).
 UNSIGNED_VALUE = (0, 1, 2, 3, 4, 7)
 
 

@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """Background movies for installed arcade songs, in the format EMPRESS plays.
 
-  py arcade_movie.py CONTENTS MEGAMIX [--ids 19006,26036] [--jobs N] [--redo]
+  py arcade_movie.py CONTENTS MEGAMIX [--ids ID,ID] [--jobs N] [--redo]
 
 CONTENTS is the game's contents folder, MEGAMIX your MEGAMIX folder with songs installed by arcade_batch.py.
 Each song's movie is the one its music data names (+0x690): its own (<id>.mp4) or a shared genre movie (19po,
 26rt, ...), found in CONTENTS/data/movie and CONTENTS/data_mods/*/movie. Needs ffmpeg on the PATH.
 
-Output is what EMPRESS's own movies are (a/66/0d, Bad Maniacs): MPEG-2 video only, 240x240, 30 fps, about
+Output is what EMPRESS's own movies are: MPEG-2 video only, 240x240, 30 fps, about
 2.3 Mbit/s, in 16 KB program-stream packs. The arcade's 4:3 picture is fitted with black bars above and below.
 A song's own movie goes into its folder; a genre movie is made once, as long as the longest song using it
 (looped), into MEGAMIX/movies/, and shared; a song with layer clips (graphic/<id>.ifs, music_data +0x6b4) gets
-its genre movie with the clips drawn over it as the arcade schedules them (arcade_layers.py), in its own folder. song.txt gets `F 58 4 <movie>` (record +0x58, the movie file id;
-before, an added song played its template's, All My Turn's).
+its genre movie with the clips drawn over it as the arcade schedules them (arcade_layers.py), in its own folder. song.txt gets `F 58 4 <movie>` (record +0x58, the movie file id).
 """
 import argparse
 import contextlib

@@ -73,7 +73,7 @@ class Batch(unittest.TestCase):
                          ['kailua_hcn_ver', 'kailua_hcn_ver_2', 'song'])
 
     def test_newest_first(self):
-        import order_styles as O
+        O = B
         release = ['empress', 'dj_troopers', '1st_style', 'custom']
         order = ['sirius', 'mine', 'sparkle_shower', 'empress', '1st_style', 'dj_troopers', 'custom', 'Lincle']
         self.assertEqual(O.newest_first(order, release, O.style_versions(self.root, order)),
@@ -103,10 +103,9 @@ class Batch(unittest.TestCase):
         self.assertIn('elisha', (base / 'songs' / 'sirius' / 'index.txt').read_text().split())
         self.assertTrue((base / 'songs' / 'pinky_crush' / 'mesmerizer' / 'song.txt').is_file())
         self.assertEqual(M.verify(base), [])
-        import order_styles as O
         (base / 'songs' / 'styles.txt').write_text('sirius\nresort_anthem\npinky_crush\n' + ''.join(
             l + '\n' for l in styles[3:]))
-        O.main([str(base)])
+        B.install(base, out, done)                                                    # puts them back in order
         self.assertEqual((base / 'songs' / 'styles.txt').read_text().split(), styles)
         self.assertEqual(M.verify(base), [])
         B.install(base, out, done)                                                    # again: nothing doubled

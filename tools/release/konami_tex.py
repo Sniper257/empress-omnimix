@@ -2,7 +2,7 @@
 
   python3 konami_tex.py notes_cn00.ifs OUT/      writes OUT/<image name>.png and OUT/images.json
 
-Layout (Sparkle Shower notes_cn00.ifs / lnote00.ifs):
+Layout (notes_cn00.ifs / lnote00.ifs):
   tex/texturelist.xml   kbinxml: texture(format, size) > image(name) > uvrect, imgrect
   tex/<md5(image name)> u32 BE uncompressed size, u32 BE compressed size, avslz (LZ77) data
 Rects are in half pixels: [x0, x1, y0, y1] / 2. imgrect is the stored image including its padding;

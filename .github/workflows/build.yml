@@ -36,7 +36,7 @@ jobs:
           python-version: '3.13'
       - run: sudo apt-get update && sudo apt-get install -y zstd
       - run: docker pull ps2dev/ps2dev@sha256:5476fdfbf34d35eb644fde0a6f6533fb554a4a8171ce53dad7cd1df6077dfb05
-      - run: python ci/build_builder.py --work-dir "$RUNNER_TEMP/megamix-build" --output dist/megamix.zip
+      - run: python ci/build_builder.py --work-dir "$RUNNER_TEMP/megamix-build" --output dist/omnimix.zip
       - name: Record compile date
         id: compile_date
         run: echo "date=$(TZ=Europe/Warsaw date +'%d-%m-%Y')" >> "$GITHUB_OUTPUT"
@@ -44,9 +44,9 @@ jobs:
         run: cp "$RUNNER_TEMP/megamix-build/build-receipt.json" dist/build-receipt.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: megamix
+          name: omnimix
           path: |
-            dist/megamix.zip
+            dist/omnimix.zip
             dist/build-receipt.json
           if-no-files-found: error
   release:
@@ -63,19 +63,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name megamix --dir dist
-          test -s dist/megamix.zip
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name omnimix --dir dist
+          test -s dist/omnimix.zip
           release_tag="build-${RELEASE_DATE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           notes_file="$RUNNER_TEMP/release-notes.md"
           cat > "$notes_file" <<EOF
-          Download and extract **megamix.zip** to use the Python ISO builder.
+          Download and extract **omnimix.zip**, then follow the README.
           Back up your original saves before testing.
 
           Compiled on ${RELEASE_DATE} (Europe/Warsaw).
           Source commit: ${GITHUB_SHA}
           Build: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           EOF
-          gh release create "$release_tag" dist/megamix.zip \
+          gh release create "$release_tag" dist/omnimix.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$RELEASE_DATE" --notes-file "$notes_file" --draft
           gh release edit "$release_tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest

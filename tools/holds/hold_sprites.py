@@ -6,11 +6,10 @@
 
 Writes OUT/<name>.spr (SPR1, 8-bit, own palette), OUT/sprites.json (sizes, pivots) and OUT/preview.png.
 
-Sizes, measured on an EMPRESS capture (PCSX2, 640x360 of the 640x448 frame): white-key lanes
-18 px, blue-key lanes 14 px, turntable 30 px; notes 16 px wide, 6 frame rows tall (the game's note
+Sizes, in EMPRESS's frame: white-key lanes 18 px, blue-key lanes 14 px, turntable 30 px; notes 16 px wide, 6 rows tall (the game's note
 sprites are 6 rows: launcher/main.c note_hook). Caps keep the arcade texture's aspect (a 54 x 26
-cap is about 2x a normal note's height in the arcade, as on an arcade capture of a held HCN), so they
-are 16 x 12, 12 x 12 and 28 x 12 frame px (widths: see WIDTH; heights: CAP_ROWS); frame rows = capture px * 448 / 360. Bodies are one tile
+cap is about 2x a normal note's height in the arcade), so they
+are 16 x 12, 12 x 12 and 28 x 12 frame px (widths: see WIDTH; heights: CAP_ROWS). Bodies are one tile
 of the arcade beam scaled the same way, drawn stretched (zoomY) between the caps.
 
 All 36 sprites share one palette: cont_add (launcher/cont.c) rejects sprites added to a container
@@ -25,16 +24,12 @@ import struct
 import sys
 from pathlib import Path
 
-# Sizes in frame pixels. The game's frame is narrower than a PCSX2 capture: about 1.11 capture px per
-# frame px (a 15 px sprite showed 17 px wide). Lane insides on a 640x480 capture: white 17, blue 13,
-# turntable 30 px = 15 / 11 / 27 frame px. Caps and bodies are one frame px wider (16 / 12 / 28), so they
-# reach the lane lines as on an arcade capture (at the inside width a capture showed a pixel or two of
-# lane beside them); the beam art's dark edge columns make the body read slimmer than the cap.
+# Sizes in frame pixels. Lane insides: white 15, blue 11, turntable 27. Caps and bodies are one px wider (16 / 12 / 28)
+# so they reach the lane lines, as in the arcade; the beam art's dark edge columns make the body read slimmer.
 WIDTH = {'white': 17, 'black': 13, 'scr': 29}   # one more than the lane-line fit, the extra column on the right
 # x pivots: the note x the game hands over is right of the lane's centre (its own notes sit half a pixel
 # right too): half a pixel left of the sprite's middle
-PIVOT_X = {'white': 8, 'black': 6, 'scr': 14}   # keys: 7 / 5 sat a pixel right of the lanes; kept when the
-                                                  # sprites grew a column (17 / 13 / 29): anchored on the left
+PIVOT_X = {'white': 8, 'black': 6, 'scr': 14}   # anchored on the left: the extra column is on the right
 CAP_WIDTH = WIDTH
 CAP_PIVOT_X = PIVOT_X
 # cap heights: the coloured band of every cap texture is about half of its 26 rows (12-13) and that of
@@ -42,7 +37,7 @@ CAP_PIVOT_X = PIVOT_X
 # as in the arcade (the rest of the cap, silver ring and dark middle, scales with it)
 NOTE_ROWS = 6
 CAP_ROWS = {'cap': 12, 'middle': 19}
-ROWS_PER_PX = 448 / 360            # EMPRESS frame rows per capture pixel (640 x 448 shown at 640 x 360)
+ROWS_PER_PX = 448 / 360            # EMPRESS frame rows per screen pixel (640 x 448 shown at 640 x 360)
 
 # (output name, arcade name, lane kind, part)
 def catalogue():

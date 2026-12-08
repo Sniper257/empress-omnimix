@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Convert an arcade IIDX song (.1 chart + .2dx keysounds, loose or in an .ifs) to
-EMPRESS files. Work in progress: charts and the backing stream; song folder next.
+EMPRESS files.
 
-  python3 arcade_convert.py 23069.ifs OUT [--stream SPA] [--hell] [--split]
+  python3 arcade_convert.py <id>.ifs OUT [--stream SPA] [--hell] [--split]
 
-HCN charts are found by themselves: the HCN Ver. song (e.g. 18102 Kailua (HCN Ver.)) has the
+HCN charts are found by themselves: an HCN Ver. song has the
 same notes as the normal song plus one type-13 event at time 0 in every chart.
 
 Writes, per chart present (SPN/SPH/SPA/SPB/SPL, DPN/DPH/DPA/DPB/DPL):
@@ -41,18 +41,15 @@ SLOTS = {0: 'SPH', 1: 'SPN', 2: 'SPA', 3: 'SPB', 4: 'SPL', 6: 'DPH', 7: 'DPN', 8
 END = 0x7fff
 
 
-# --native: the CS disc's own timing. All My Turn's CS charts put each event at floor(ms * 60/1001 + 1.63)
-# frames (0 stays 0), against round(ms / 16.683) here: about one frame later. That matches 98.3% of
-# 15,216 event times across six charts exactly, the rest by one frame (the arcade's ms are rounded).
+# --native: the CS disc's own timing. The CS charts put each event at floor(ms * 60/1001 + 1.63) frames (0 stays 0),
+# about one frame later than round(ms / 16.683).
 NATIVE_LEAD = 163   # hundredths of a frame
 native_timing = False
 
 
 # Largest keysound bank, in bytes. The play workspace is one block: freed and taken again at the bank's
-# size when a chart starts (asset_memory.c asset_grow). With 2,407 added songs that block is 15,520 KB
-# (input log 0049); the chart's other assets are taken from what the bank leaves of it. On a PS2,
-# Hakanaki Koi no Hana's 15,293,424-byte bank loads and Digitized Ocean's 15,497,632-byte bank crashed
-# the chart's load; at 15,000,000 it loads.
+# size when a chart starts (asset_memory.c asset_grow); the chart's other assets are taken from what the bank
+# leaves of it, so a bank much past this fails the chart's load.
 BANK_BUDGET = 15000000
 
 def tick(ms):
@@ -303,10 +300,8 @@ DIFFICULTY_GROUPS = {'H': (0, 6), 'A': (2, 8), 'N': (1, 7, 3, 9), 'L': (4, 10)}
 DIFFICULTY_FIELDS = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'L': 0x100}
 PIECE_TICKS = 30
 report_gain = {}
-# Loudness each chart's autoplay mix is brought to (RMS over both channels, int16 scale): the level
-# Kailua (HCN Ver.) came out at with peak scaling, which plays level with the game's own songs. Peak
-# scaling alone left hot masters quiet: Purple Perplex's raw mix peaks at 89,616 (about 1% of its samples
-# over full scale), so scaled to its peak it came out at RMS 3,600 against 4,700-4,950 for the others.
+# Loudness each chart's autoplay mix is brought to (RMS over both channels, int16 scale), which plays level with
+# the game's own songs. Scaling to the peak alone would leave hot masters quiet.
 # The premixed BGM goes through keysound_bank.soft_limit for what still goes over full scale.
 TARGET_RMS = 4950
 
@@ -401,7 +396,7 @@ def is_hell(events):
 NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
 NATIVE_REVISION = 3          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
-NATIVE_STREAM_GAIN = 0.965    # All My Turn's CS stream against arcade sound 1: 0.9647-0.9652 in every 10 s window, 25 dB SNR (ADPCM noise)
+NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
 
 
 def keyed_sounds(charts):
@@ -419,7 +414,7 @@ def keyed_sounds(charts):
 
 def backing_track(charts, keys):
     """The arcade sound the stream carries: the BGM sound every chart starts at the same time, that no note
-    plays, the longest such (All My Turn: sound 1 at 0 ms, the whole 121 s backing track). None if none."""
+    plays, the longest such. None if none."""
     keyed = keyed_sounds(charts)
     sets = [set((e[0], e[3]) for e in ev if e[1] == 7 and e[3]) for ev in charts.values()]
     common = {v for t, v in set.intersection(*sets)} - keyed if sets else set()
@@ -453,8 +448,7 @@ def _bank_plays(ev, keys, track, lengths):
 def chart_load(charts, keys_for, track_for=lambda slot: None, window=1000, lengths=None):
     """{slot: {voices, starts, bgm_starts, kbps}}: the most bank sounds at once, and in the busiest `window` ms the
     sounds started (all, and BGM only) and the KB of sample data they start (stereo SPU-ADPCM, 16 bytes per 28
-    frames per channel). The game has 22 voices; STARLiGHT glitches and ARCANA does not at the same 15, so the
-    voices alone do not say which songs fail."""
+    frames per channel). The game has 22 voices, but the voice count alone does not say which songs fail."""
     lengths, out = {} if lengths is None else lengths, {}
     for slot, ev in charts.items():
         plays = _bank_plays(ev, keys_for(slot), track_for(slot), lengths)
@@ -503,7 +497,7 @@ def voice_peaks(charts, keys_for, track_for=lambda slot: None):
     """{slot: the most sounds playing at once in the chart's autoplay}: every note's sound and every BGM sound
     from its start for its length (silence trimmed, as the bank stores it), the stream's track (track_for)
     left out. The game has 22 voices and cuts nothing on its own (every slot's exclusive group is 0xff), so
-    a chart above that loses sounds where it is busiest (STARLiGHT, 23082)."""
+    a chart above that loses sounds where it is busiest."""
     return {slot: v['voices'] for slot, v in chart_load(charts, keys_for, track_for).items()}
 
 
@@ -530,9 +524,9 @@ def native_load(source, variants=''):
 
 
 BUSY_VOICES = 11      # 22 voices, two per stereo sound: above this many sounds at once the game starts losing them
-BUSY_SECONDS = 15     # a chart above BUSY_VOICES this long glitches (STARLiGHT 30.8 s; ARCANA 6.5, O/D 20 2.0: right)
-RUSH_STARTS = 70      # sounds started in 1 s above which the game drops them (Dr. Chemical & Killing Machine 97: broke
-RUSH_SECONDS = 3      # for its last 25 s at 8.7 busy seconds; ARCANA 60 and STARLiGHT 62 do not) for this long
+BUSY_SECONDS = 15     # a chart above BUSY_VOICES this long glitches
+RUSH_STARTS = 70      # sounds started in 1 s above which the game drops them
+RUSH_SECONDS = 3      # ... for this long
 
 
 def busy_load(charts, keys_for, track_for=lambda slot: None, level=BUSY_VOICES, rush=RUSH_STARTS, lengths=None):
@@ -667,7 +661,7 @@ def native(a, charts, keys, sid):
             sounds = list(range(1, len(combined) + 1))
             mixed = set()                                   # (ms, sound) BGM events this group's stream carries
             if len(sounds) > NATIVE_MAX_SLOTS:
-                # More sounds than a bank has slots (VØID: 2,496). The BGM every chart of the group plays at the same
+                # More sounds than a bank has slots. The BGM every chart of the group plays at the same
                 # time, from sounds no note of them plays, goes into the group's stream with the backing track (the
                 # layout of --stream common); the bank keeps what the charts still play.
                 if not track:
@@ -703,8 +697,8 @@ def native(a, charts, keys, sid):
             stream = None
             if track:
                 # The game starts the stream at the chart's event for the track's slot (the stream replaces that slot),
-                # not at the chart's start: so the stream begins with the track itself. Light Shine (17026) starts its
-                # track at 875 ms; with that much silence in front, a PCSX2 capture had the backing track 0.9 s late.
+                # not at the chart's start: so the stream begins with the track itself (silence in front would make
+                # the backing track late).
                 start = min(t for ev in gev.values() for t, k, p, v in ev if k == 7 and v == track)
                 rate, mix, rinfo = render([(0, 7, 0, track)] + [(t - start, 7, 0, v) for t, v in sorted(mixed)],
                                           combined, bgm_only=True, raw=True)
@@ -768,22 +762,21 @@ def main(argv=None):
                         '--one-bank; the game cuts long sounds when it runs short of voices)')
     p.add_argument('--one-bank', dest='premix', action='store_false',
                    help='with --split: one bank for every chart, the arcade BGM events kept and only BGM over 1 s cut '
-                        'into pieces (about a third of the space; long sounds still drop in PCSX2). Default: each '
+                        'into pieces (about a third of the space; long sounds can drop). Default: each '
                         'chart\'s whole BGM mixed and cut into pieces, one bank per difficulty (0xe8 H, 0xf0 A, '
                         '0xf8 N, 0x100 B), which plays best')
     p.add_argument('--group-streams', action='store_true',
                    help='with --split (premixed): the BGM all charts of a difficulty play alike goes to that difficulty\'s '
                         'own stream instead of its bank; for songs whose banks are too big otherwise')
     p.add_argument('--native', action='store_true',
-                   help='with --split: EMPRESS\'s own layout, as on the CS disc (All My Turn, 16017, checked sound by '
-                        'sound): every arcade sound in one bank at full level, slot n = arcade sound n, every chart\'s '
+                   help='with --split: EMPRESS\'s own layout, as on the CS disc: every arcade sound in one bank at full level, slot n = arcade sound n, every chart\'s '
                         'events kept (BGM bank-triggered), and a stream of the backing track (the BGM sound every chart '
                         'starts, no note plays) at 0.965, its own slot pointed at the next sound\'s sample, the arcade volume '
                         'in the stream header (--volume)')
     p.add_argument('--variants', default='', help='music_data +0x684, the keysound file per chart '
                    '(10 characters, %s; 0 = <id>.2dx, c = <id>c.2dx)' % ' '.join(VARIANT_ORDER))
     p.add_argument('--volume', type=int, default=127, help='the song\'s arcade volume (music_data +0x680, 0..127); '
-                   'with --native it goes to the stream header as volume * 100 / 127 (All My Turn: 65 -> 0x33)')
+                   'with --native it goes to the stream header as volume * 100 / 127')
     p.add_argument('--hell', action='store_true', help='treat holds as HCN/HBSS even without the type-13 HCN event')
     p.add_argument('--split', action='store_true',
                    help='keysounds to one keys.bank for every chart (an EMPRESS "wp" bank; native songs have one '
@@ -807,7 +800,7 @@ def main(argv=None):
         raise SystemExit('--stream common needs --split')
     common_events = []
     if common_mode:
-        # EMPRESS layout (All My Turn: one 5.3 MB bank at 0xe8 for every chart, a 6.1 MB stream at 0xec): the
+        # EMPRESS layout (one bank at 0xe8 for every chart, a stream at 0xec): the
         # BGM events every chart has alike go to the stream; what a chart has beyond them (sounds another chart
         # plays with notes) stays a bank-triggered BGM event of that chart.
         full_charts = charts

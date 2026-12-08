@@ -65,7 +65,7 @@ def write_style(out, style, name, label_text, caption_text, songs, containers, c
     (d / 'label.spr').write_bytes(label(containers, label_text))
     (d / 'caption.spr').write_bytes(caption(containers, caption_text))
     (d / 'style.txt').write_text('name %s\nfolder label.spr\ncaption caption.spr\n%s%s' % (
-        name, 'custom\n' if custom else '', 'version %d\n' % version if version else ''))   # version: order_styles
+        name, 'custom\n' if custom else '', 'version %d\n' % version if version else ''))   # version: style order
     (d / 'index.txt').write_text(''.join(s + '\n' for s in songs))
     return d
 

@@ -18,7 +18,7 @@ face stays thin or small), every set scaled by one factor, ARCADE_ROWS -> ROWS: 
 at 1080p on a 432 px playfield (turntable included), EMPRESS's is about 150 px, and 35 / 102 is that same ratio.
 Canvases are trimmed to 35 rows where the rows cut are empty, so the text keeps EMPRESS's centre line.
 
-Layout, from arcade captures (SINOBUZ-era and later, several fonts): the word and the combo are centred together on
+Layout, as the arcade draws it: the word and the combo are centred together on
 the playfield; digits advance about 56 px at 1080p whatever the font (their canvases overlap); the word's art ends
 about 40 / 35 / 30 / 25 px before the first digit's for 1 / 2 / 3 / 4 digits. The bigger fonts would run off
 EMPRESS's playfield at 3-4 digits, so a group wider than FIT has that gap cut (down to MIN_GAP, as EMPRESS cuts its
