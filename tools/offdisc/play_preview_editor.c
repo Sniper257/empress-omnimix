@@ -7,10 +7,14 @@ static void pv_editor_adopt(void){}
 static void pv_editor_update(void){u32 held=menu_navigation(menu.owner),press=held&~pv->held;pv->held=held;if(!held)pv->armed=1;if(pv->armed&&(press&(MENU_OK|MENU_BACK)))pv->exit=1;}
 #else
 static void pv_editor_display(void);
+#ifndef RM_ACTIVE
+#define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
+#endif
 static u32 pv_editor_properties(void){return pv->style>=4?14:pv->style>=2?16:15;}
 static void pv_editor_move(u32 down){
  u32 count=pv_editor_properties(),i=pv->row<16?pv->row:count+pv->row-16;
- i=(i+(down?1:count+1))%(count+2);pv->row=i<count?i:16+i-count;
+ do{LOOP_PAD();i=(i+(down?1:count+1))%(count+2);}while(pv->hide>>i&1);
+ pv->row=i<count?i:16+i-count;
 }
 
 static void pv_editor_begin(void){
@@ -22,7 +26,7 @@ static void pv_editor_begin(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();if(pv->cs_draft.value[s][3]<0)pv->cs_draft.value[s][3]=cs_native_judge();if(pv->cs_draft.ghost[s]<0)pv->cs_draft.ghost[s]=cs_native_ghost();pv->nav_held[s]=pv->nav_repeat[s]=0;}
  for(u32 s=0;s<2;s++){LOOP_PAD();pv->art.applied[s]=pv->cs_draft.art[s][2];}
  pv->art.applied[2]=pv->cs_draft.frame;
- pv->row=pv->edit_mask=pv->accept=0;cs_live=&pv->cs_draft;cs_apply();pv_editor_display();
+ pv->row=pv->edit_mask=pv->accept=0;pv->hide=RM_ACTIVE(RM_DETAIL)?0xb0u:0; /* FAST/SLOW, F/S COUNTERS, GHOST: ReMOD's DETAIL OPTION */cs_live=&pv->cs_draft;cs_apply();pv_editor_display();
 }
 static void pv_editor_display(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();fs_type[s]=pv->display_draft.type[s];menu_control.options.type[s]=fs_type[s];menu_control.options.bpm_notice[s]=pv->display_draft.bpm_notice[s];}
@@ -138,7 +142,8 @@ static void pv_editor_draw(void){
  fs_text("CUSTOMIZE",3,x+8,y+8,100);
  if(pv->style>=4){fs_text_sized("P1",4,x+8,y+23,100,8,0,2,0,0);fs_text_sized("P2",1,x+w-24,y+23,100,8,0,2,0,0);}
  u32 props=pv_editor_properties(),pages=(props+2)/3+1,start=pv->row>=16?16:pv->row/3*3,count=start==16?2:props-start;if(count>3)count=3;
- for(u32 i=0;i<count;i++){LOOP_PAD();u32 row=start+i;s32 yy=y+38+i*55;u32 hover=row==pv->row;char value[32];
+ s32 yy=y-17;
+ for(u32 i=0;i<count;i++){LOOP_PAD();u32 row=start+i;if(pv->hide>>row&1)continue;yy+=55;u32 hover=row==pv->row;char value[32];
   s32 labelstep=(w-16)/(s32)mm_length(labels[row]);if(labelstep>9)labelstep=9;
   fs_text_sized(labels[row],0,x+(w-(s32)mm_length(labels[row])*labelstep)/2,yy,100,labelstep,0,2,0,0);
   if(row<16){

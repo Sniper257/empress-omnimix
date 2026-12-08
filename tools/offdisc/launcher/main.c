@@ -121,7 +121,6 @@ int msp_stage(msp_config *);
 static u32 save_probe_address;
 static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O only + export"};
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
-static int remod_on;   /* launcher.cfg `remod N`: ReMOD pnach (remod_apply): 0 off, 1 all, 2 without EX-HARD */
 static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with ReMOD (its MOD MENU does not open) */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
@@ -794,7 +793,6 @@ static void cfg_load(void)
     int i;
     while ((l = line(&p))) {
         if (!strncmp(l, "savebatch ", 10)) save_batch = atoi(l + 10) == 1;
-        if (!strncmp(l, "remod ", 6)) { remod_on = atoi(l + 6); if (remod_on < 0 || remod_on > 2) remod_on = 0; }
         if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
         if (!strncmp(l, "saveuuid ", 9) && save_uuid_parse(l+9))save_config_error=1;
@@ -852,7 +850,6 @@ static int cfg_save(void)
 #endif
     EMIT("video %d\n",video);
     if(save_batch)EMIT("savebatch 1\n");
-    if(remod_on)EMIT("remod %d\n",remod_on);
     if(!remod_gas)EMIT("remodgas 0\n");
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
     if(profile_prompt)EMIT("profileprompt 1\n");
@@ -1378,7 +1375,7 @@ static int note_skin_build(void)
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
 static u32 *fold_tab[4];                               /* folders(): bar, label, caption, voice per folder id */
-static int remod_have = -1;                            /* file present (-1 unknown) */
+static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
 static u32 remod_fs_at, remod_gsm_at;                  /* runtime FAST/SLOW and gauge auto shift flag words */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
@@ -1446,10 +1443,16 @@ static u32 rm_exh_word(u32 w, u32 prev)
     if ((op == 0x24 || op == 0x28) && (imm == 0x6e7 || imm == 0x6e8)) return w + (0x7cc - 0x6e8);   /* lbu / sb */
     return w;
 }
+static int remod_present(void)
+{
+    if (remod_have < 0) remod_have = fsize(remod_file) > 0;
+    return remod_have;
+}
+
 static int remod_apply(void)
 {
     int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
-    u32 flags = 0, sec = 0, skip = remod_on == 2 ? RM_EXHARD : 0;
+    u32 flags = 0, sec = 0;
     char *text = slurp(remod_file, &len);
     rm_word *pw, *ow;
     rm_link links[64];
@@ -1469,7 +1472,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6) && !(sec & skip)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec; }
+            if (!strncmp(r, ",word,", 6)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
@@ -2984,13 +2987,12 @@ static int vis_style[MAXSTYLE], n_vis;
 
 /* Profile management is parked. Keep the selected compact profile and its
  * guarded first-start/recovery path; ordinary navigation does not expose it. */
-#define REMOD_ROW 4
-#define REMOD_GAS_ROW 5
-#define USB_ROW 6
+#define REMOD_GAS_ROW 4         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
+#define USB_ROW 5
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 7
-#else
 #define MAIN_BASE_ROWS 6
+#else
+#define MAIN_BASE_ROWS 5
 #endif
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
@@ -3031,11 +3033,10 @@ static void draw_main(int cur)
     row(y, cur == 2, b, C_TEXT); y += step;
     snprintf(b,sizeof b,"Autosave: < %s >",save_batch?"after play":"native exits");
     row(y,cur==3,b,C_TEXT); y+=step;
-    if(remod_have<0)remod_have=fsize(remod_file)>0;
-    snprintf(b,sizeof b,"ReMOD patches: < %s >",!remod_have?"no file":remod_on==2?"ON, no EX-HARD":remod_on?"ON":"OFF");
-    row(y,cur==REMOD_ROW,b,C_TEXT); y+=step;
-    snprintf(b,sizeof b,"  Gauge auto shift: < %s >",remod_gas?"ON":"OFF");
-    row(y,cur==REMOD_GAS_ROW,b,remod_on&&remod_have?C_TEXT:C_DIM); y+=step;
+    if(remod_present()){
+        snprintf(b,sizeof b,"Gauge auto shift: < %s >",remod_gas?"ON":"OFF");
+        row(y,cur==REMOD_GAS_ROW,b,C_TEXT); y+=step;
+    }
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
 #endif
@@ -3051,8 +3052,7 @@ static void draw_main(int cur)
 #endif
     text_c(y,"UP / DOWN  select     LEFT / RIGHT  change     X  open",C_DIM);
     text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
-           cur==REMOD_ROW?(!remod_have?"Put the ReMOD EMPRESS pnach in MEGAMIX/remod/":"Replaces MEGAMIX LIFT, FAST/SLOW, FHS, R-RAN"):
-           cur==REMOD_GAS_ROW?"With ReMOD: EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":"START  build and play",C_DIM);
+           cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":"START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
 #endif
@@ -3592,13 +3592,12 @@ int main(int argc,char **argv)
             break;
         }
         if (!sub) {
-            if (nb & PAD_UP) cur = (cur + MAIN_ROWS - 1) % MAIN_ROWS;
-            if (nb & PAD_DOWN) cur = (cur + 1) % MAIN_ROWS;
+            if (nb & PAD_UP) { cur = (cur + MAIN_ROWS - 1) % MAIN_ROWS; if (cur == REMOD_GAS_ROW && !remod_present()) cur--; }
+            if (nb & PAD_DOWN) { cur = (cur + 1) % MAIN_ROWS; if (cur == REMOD_GAS_ROW && !remod_present()) cur = (cur + 1) % MAIN_ROWS; }
             if(cur==0 && (nb&(PAD_LEFT|PAD_RIGHT|PAD_CROSS))){
                 video=(video+((nb&PAD_LEFT)?2:1))%3;gfx_apply_video();
             }
             if(cur==3 && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))save_batch^=1;
-            if(cur==REMOD_ROW && remod_have && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_on=(remod_on+((nb&PAD_LEFT)?2:1))%3;
             if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
             if (cur > 0 && cur<3 && (nb & (PAD_CROSS | PAD_RIGHT))) { sub = cur+1; k = 0; }
             draw_main(cur);                          /* one frame per vsync (sync_flip) */
@@ -3656,7 +3655,7 @@ int main(int argc,char **argv)
 #endif
     log_start();
     i = build(&entry);
-    if (!i && remod_on && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
+    if (!i && remod_present() && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
 #ifdef USB_HID
     mui_trace_phase("build: return",i);
 #endif

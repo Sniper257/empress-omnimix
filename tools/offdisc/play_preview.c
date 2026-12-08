@@ -28,7 +28,7 @@ static struct pv_state {
  __typeof__(fs_side) counts;struct mm_options options;
  u32 stopping,style,reload;
  struct cs_preferences cs_draft;struct mm_options display_draft;
- u32 edit_mask,row,nav_held[2],nav_repeat[2],accept;
+ u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide; /* hide: rows ReMOD replaces (editor) */
  struct pv_art_state art;
  u32 native_layout[2];
  u32 quit_menu;
