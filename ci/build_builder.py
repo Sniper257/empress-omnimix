@@ -25,8 +25,10 @@ def build(work,output,deps,offline=False):
  # Package the exact consumer sources, not the build scripts or maintainer tools.
  import shutil
  for p in(ROOT/'tools/release').glob('*.py'):shutil.copy2(p,engine.parent/p.name)
- for n in('CACHE.txt','CACHE-ja.txt','CACHE-ko.txt','source_versions.json','requirements-fonts.txt'):shutil.copy2(ROOT/'tools/release'/n,engine.parent/n)
- for directory in('licenses','vendor','fonts'):shutil.copytree(ROOT/'tools/release'/directory,engine.parent/directory,ignore=shutil.ignore_patterns('__pycache__'))
+ for n in('CACHE.txt','CACHE-ja.txt','CACHE-ko.txt','source_versions.json','requirements-fonts.txt','requirements-arcade.txt','folder_recipes.json','text_sprites.json'):shutil.copy2(ROOT/'tools/release'/n,engine.parent/n)
+ for directory in('licenses','vendor','fonts','text-fonts'):shutil.copytree(ROOT/'tools/release'/directory,engine.parent/directory,ignore=shutil.ignore_patterns('__pycache__'))
+ (work/'holds').mkdir()      # arcade_import's hold, note and judgement skin scripts (pack_release puts them beside it)
+ for n in('hold_sprites.py','note_skins.py','judge_skins.py'):shutil.copy2(ROOT/'tools/holds'/n,work/'holds'/n)
  subprocess.run([sys.executable,str(ROOT/'tools/release/build_cache_engine.py'),str(capsule),str(engine)],env=env,check=True,stdout=(work/'cache-engine.log').open('w'),stderr=subprocess.STDOUT)
  shutil.copy2(ROOT/'tools/release/folder_glyphs.json',engine.parent/'folder_glyphs.json')
  output.parent.mkdir(parents=True,exist_ok=True)

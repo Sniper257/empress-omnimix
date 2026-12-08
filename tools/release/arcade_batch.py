@@ -566,7 +566,8 @@ def hold_sprites(megamix, given, arcade=None, out=None):
     print('making the hold sprites from', tex)
     png = out / 'hold-sprites-png'
     subprocess.run([sys.executable, str(HERE / 'konami_tex.py'), str(tex), str(png)], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run([sys.executable, str(HERE.parent / 'holds' / 'hold_sprites.py'), str(png), str(png), str(out / 'hold-sprites')],
+    holds = HERE.parent / 'holds' if (HERE.parent / 'holds').is_dir() else HERE   # the repo, or the release's flat folder
+    subprocess.run([sys.executable, str(holds / 'hold_sprites.py'), str(png), str(png), str(out / 'hold-sprites')],
                    check=True, stdout=subprocess.DEVNULL)
     return out / 'hold-sprites' if have(out / 'hold-sprites') else None
 

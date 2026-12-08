@@ -1,0 +1,5 @@
+# arcade_import.py: py -m pip install -r requirements-arcade.txt (ffmpeg must be on the PATH too)
+numpy
+pillow
+fonttools
+numba
