@@ -12,8 +12,9 @@ song converted before, else made from the arcade's own notes_cn00.ifs (found und
 each song's title, artist, genre, levels and version. --style picks the style folders to convert (repeatable or
 comma separated: names as below, or version numbers); without it every style from SIRIUS on. Earlier styles come
 from the MEGAMIX build's own discs: their arcade songs are not converted or merged into those folders.
-Versions after the built-in names are converted too: the music data holds version numbers only, so name a new style
-with --style-name VERSION=NAME (remembered in OUT/batch.json); unnamed ones get the folder IIDX <n>. The launcher
+Versions after the built-in names are converted too: the music data holds version numbers only, so the run asks for
+each new style's name (or give --style-name VERSION=NAME; remembered in OUT/batch.json; without a terminal to ask in,
+IIDX <n>). Arcade styles are ordered newest first by version. The launcher
 shows 44 style folders besides CUSTOM; the run warns when your styles pass that.
 
 Each song goes to OUT/songs/<style>/<folder>/ (OUT defaults to MEGAMIX/arcade-batch), where <style> is its
@@ -157,18 +158,23 @@ def song_info(db, sid):
             'levels': r['levels'], 'title': r['title'] or r['ascii_title'], 'ascii': r['ascii_title'] or r['title']}
 
 
+def style_named(version, name):
+    """(folder, label, caption) of a style given its name"""
+    return re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or 'iidx_%d' % version, name.upper(), name
+
+
 def name_styles(given, earlier=None):
     """Extend STYLES for versions after the built-in list: names kept from an earlier run (batch.json style_names),
-    then --style-name VERSION=NAME (folder, label and caption from NAME). Returns the names not built in."""
+    then --style-name VERSION=NAME. Returns the names not built in."""
     named = {int(v): tuple(n) for v, n in (earlier or {}).items()}
     for item in given:
         v, _, name = item.partition('=')
         name = name.strip().strip('"')
         if not (v.strip().isdigit() and name):
-            raise SystemExit('--style-name %r: give VERSION=NAME, for example 34=NAME' % item)
+            raise SystemExit('--style-name %r: give VERSION=NAME, for example 35=NAME' % item)
         if int(v) < FIRST_STYLE:
             raise SystemExit('--style-name %s: styles before %d come from your MEGAMIX build' % (v, FIRST_STYLE))
-        named[int(v)] = (re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or 'iidx_%s' % v, name.upper(), name)
+        named[int(v)] = style_named(int(v), name)
     STYLES.clear()
     STYLES.update(BUILT_IN_STYLES)
     STYLES.update(sorted(named.items()))
@@ -177,6 +183,24 @@ def name_styles(given, earlier=None):
     if twice:
         raise SystemExit('style folder name used twice: %s (give another --style-name)' % ', '.join(twice))
     return named
+
+
+def ask_style_names(versions, named, taken, ask=input):
+    """Name each version the release does not know (the music data has numbers only): asked in a terminal, else
+    IIDX <n>. Answers join `named`, so batch.json remembers them; `taken`: folder names already in use."""
+    used = {s[0] for s in STYLES.values()} | set(taken)
+    for v in versions:
+        while sys.stdin.isatty():
+            name = ask('Version %d is newer than this release knows. Style name (Enter for IIDX %d): ' % (v, v)).strip()
+            style = style_named(v, name) if name else style_of(v)
+            if style[0] not in used or not name:
+                break
+            print('%s is already a style folder; give another name' % style[0])
+        else:
+            style = style_of(v)
+            print('version %d has no style name: its folder is %s (give --style-name %d=NAME to name it)' % (v, style[2], v))
+        named[v] = STYLES[v] = style
+        used.add(style[0])
 
 
 def style_of(version):
@@ -574,6 +598,15 @@ def mobile_copies(songs, sources):
     return out
 
 
+def arcade_style(style_dir):
+    """an arcade style folder by its own mark (a version line, written since styles after the built-in list), so a
+    style renamed since an earlier run is still cleaned"""
+    try:
+        return any(l.startswith('version ') for l in (style_dir / 'style.txt').read_text(encoding='utf-8').splitlines())
+    except OSError:
+        return False
+
+
 def drop_duplicates(songs, done, drop=None):
     """Delete installed copies of these songs under another folder name (song.txt `arcade <id>`): two folders with
     one identity stop the launcher's build ("duplicate installed source identity"). Earlier runs that lost a
@@ -582,7 +615,7 @@ def drop_duplicates(songs, done, drop=None):
     keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
     arcade = {s.casefold() for s, _, _ in STYLES.values()}
     for style_dir in (songs.iterdir() if songs.is_dir() else []):
-        if not style_dir.is_dir() or style_dir.name.casefold() not in arcade:
+        if not style_dir.is_dir() or not (style_dir.name.casefold() in arcade or arcade_style(style_dir)):
             continue
         gone = []
         for folder in style_dir.iterdir():
@@ -797,10 +830,8 @@ def main(argv=None):
         sys.exit('no songs of %s found in %s (%d song sources seen)'
                  % (', '.join(style_of(v)[0] for v in sorted(versions)) if versions else 'version %d or later' % FIRST_STYLE,
                     a.arcade, len(sources)))
-    for v in sorted({s['version'] for s in songs} - set(STYLES)):
-        print('version %d has no style name yet: its folder is %s (give --style-name %d=NAME to name it)'
-              % (v, style_of(v)[2], v))
     release_styles = [x for x in (read_json(megamix / '.megamix' / 'installed.json') or {}).get('style_order', []) if x != 'custom']
+    ask_style_names(sorted({s['version'] for s in songs} - set(STYLES)), named, release_styles)
     taken = sorted({f for f, _, _ in named.values()} & set(release_styles))
     if taken:
         raise SystemExit('--style-name: %s is one of your MEGAMIX build\'s own style folders; give another name' % ', '.join(taken))
