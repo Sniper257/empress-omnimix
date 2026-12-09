@@ -182,6 +182,7 @@ def test_keep_movie_survives_reinstall(tmp_path):
     new.mkdir(parents=True)
     (old / 'song.txt').write_text('name x\nF 58 4 movie.mpg\n', encoding='utf-8')
     (old / 'movie.mpg').write_bytes(b'mpeg')
+    (old / 'movie.retry').write_text('revision 2\nValueError: x\n')
     (new / 'song.txt').write_text('name x\nF c8 4 spa.bin\n', encoding='utf-8')
     restore = B.keep_movie(old)
     shutil.rmtree(old)
@@ -189,6 +190,7 @@ def test_keep_movie_survives_reinstall(tmp_path):
     restore(old)
     assert (old / 'song.txt').read_text(encoding='utf-8').splitlines() == ['name x', 'F c8 4 spa.bin', 'F 58 4 movie.mpg']
     assert (old / 'movie.mpg').read_bytes() == b'mpeg'
+    assert (old / 'movie.retry').read_text() == 'revision 2\nValueError: x\n'
 
 
 def test_same_song_ignores_the_movie_line(tmp_path):

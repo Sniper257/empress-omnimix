@@ -695,8 +695,9 @@ def same_song(converted, installed):
 
 
 def keep_movie(folder):
-    """The movie arcade_movie.py gave an installed song (its song.txt `F 58` line, and movie.mpg when its own), to put
-    back into the song's new copy: returns a function doing that."""
+    """The movie arcade_movie.py gave an installed song (its song.txt `F 58` line, movie.mpg when its own, and the
+    note that its layer clips are to be tried again), to put back into the song's new copy: returns a function doing
+    that."""
     txt = folder / 'song.txt'
     lines = [l for l in txt.read_text(encoding='utf-8').splitlines() if l.lower().startswith('f 58 ')] if txt.is_file() else []
     own = folder / 'movie.mpg'
@@ -705,10 +706,14 @@ def keep_movie(folder):
         os.replace(own, keep)
     elif not keep.is_file():
         keep = None
+    retry = folder / 'movie.retry'
+    retry = retry.read_bytes() if retry.is_file() else None
 
     def restore(new):
         if keep:
             os.replace(keep, new / 'movie.mpg')
+        if retry is not None:
+            (new / 'movie.retry').write_bytes(retry)
         if lines:
             t = new / 'song.txt'
             body = [l for l in t.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f 58 ')]
