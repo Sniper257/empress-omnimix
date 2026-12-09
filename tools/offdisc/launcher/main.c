@@ -1314,6 +1314,16 @@ static u8 *spr_file(const char *path, spr_t *s, int *len)
     return b;
 }
 
+/* EMPRESS draws two lane widths (narrow 16:9 lanes, wide 4:3 ones), each from its own note container: a note
+ * skin has a set for each (note_skins.py), chosen by the width of the game's own white note there */
+static const char *note_lanes(const u8 *data, int len, int sprite)
+{
+    int w = 0, h = 0;
+    u32 *px = data ? cont_sprite_rgba(data, len, sprite, &w, &h) : 0;
+    free(px);
+    return w >= 22 ? "wide" : "narrow";
+}
+
 static int note_skin_build(void)
 {
     static const char *kind[4] = { "white", "black", "turn", "auto" };
@@ -1329,16 +1339,18 @@ static int note_skin_build(void)
         u32 *ent = (u32 *)(DATA1_TAB + cont[side] * 16), lba = DATA1_LBA + ent[1], sec, size, at;
         const ext_t *e = ext_mod_at(lba);
         u8 *data, *out, *buf[4] = { 0 };
+        const char *lanes;
         spr_t s[4];
         char path[160], rel[64], err[96];
         if (!e) { logf_("note skin: container #%d not found\n", cont[side]); errs++; continue; }
-        for (k = 0; k < 4; k++) {
-            int l;
-            snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[note_skin - 1].dir, side ? "wd" : "sp", kind[k]);
-            if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("note skin: bad %s\n", path); errs++; }
-        }
         if (!(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) {
             logf_("note skin: cannot read container #%d\n", cont[side]); errs++;
+        }
+        lanes = note_lanes(data, len, *W(tab[side]) & 0xffff);
+        for (k = 0; k < 4; k++) {
+            int l;
+            snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[note_skin - 1].dir, lanes, kind[k]);
+            if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("note skin: bad %s\n", path); errs++; }
         }
         out = data && buf[0] && buf[1] && buf[2] && buf[3] ? cont_add(data, len, cont[side], s, 4, &outlen, err, sizeof err) : 0;
         if (data && !out && buf[3]) { logf_("note skin #%d: %s\n", cont[side], err); errs++; }
@@ -1352,8 +1364,8 @@ static int note_skin_build(void)
         ent[1] = at - DATA1_LBA; ent[2] = sec;
         for (k = 0; k < 4; k++) *W(tab[side] + k * 4) = s[k].handle;
         skin->skin_first[side] = s[0].handle & 0xffff;
-        logf_("note skin %s: container #%d +4 sprites from %d, %d KB\n", nskins[note_skin - 1].name, cont[side],
-              s[0].handle & 0xffff, outlen >> 10);
+        logf_("note skin %s: container #%d +4 %s sprites from %d, %d KB\n", nskins[note_skin - 1].name, cont[side],
+              lanes, s[0].handle & 0xffff, outlen >> 10);
     }
     return errs ? -1 : 0;
 }
@@ -3224,16 +3236,15 @@ static int notes_load(void)
     static const int spr[3] = { 601, 606, 610 };
     char path[96];
     int k, len, bad = 0;
+    u8 *d = d1_load(109, &len);
     if (note_skin) {
+        const char *lanes = note_lanes(d, len, spr[1]);
         for (k = 0; k < 3; k++) {
-            snprintf(path, sizeof path, "skins/notes/%s/sp_%s.spr", nskins[note_skin - 1].dir, kind[k]);
+            snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[note_skin - 1].dir, lanes, kind[k]);
             bad |= spr_tex(&t_note[k], path);
         }
-    } else {
-        u8 *d = d1_load(109, &len);
-        for (k = 0; k < 3; k++) bad |= sprite_tex(&t_note[k], d, len, spr[k], GS_FILTER_LINEAR);
-        free(d);
-    }
+    } else for (k = 0; k < 3; k++) bad |= sprite_tex(&t_note[k], d, len, spr[k], GS_FILTER_LINEAR);
+    free(d);
     notes_for = note_skin;
     return bad;
 }

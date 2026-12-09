@@ -5,14 +5,14 @@
   then copy OUT/* into MEGAMIX/skins/notes/ (list.txt is merged: existing lines are kept)
 
 Each skin is the four sprites the arcade draws, notes_white / notes_black / notes_turn / notes_auto_turn, as the
-launcher's note skin takes them (launcher/main.c note_skin_build): <dir>/sp_<kind>.spr and wd_<kind>.spr for the
-SP and wide note containers (#109 / #146), kinds white, black, turn, auto, plus skin.txt (name, rows). The
-launcher adds them to the containers and points the game's note tables at them; the runtime draws them at the
-Skin page's note height (note_zoom_skin = height * 60 / rows), so rows only sets the detail kept.
+launcher's note skin takes them (launcher/main.c note_skin_build): <dir>/<lanes>_<kind>.spr, kinds white, black,
+turn, auto, plus skin.txt (name, rows). EMPRESS has two lane widths: narrow (16:9; hold_sprites.WIDTH, 17 / 13 /
+29 frame px) and wide (4:3; WIDE, 27 / 23 / 50, one less than the lane lines' spacing as for narrow). The launcher
+gives each note container (#109 / #146) the set matching the width of the game's own notes in it, and the runtime
+draws them at the Skin page's note height (note_zoom_skin = height * 60 / rows), so rows only sets the detail kept.
 
-Widths are the charge-note sprites' (hold_sprites.WIDTH: 17 / 13 / 29 frame px, which fill EMPRESS's lanes);
-height ROWS (12, twice the game's 6-row notes, so the arcade's edge highlight survives). The four sprites share
-one palette: cont_add takes a call's sprites only with byte-identical palettes.
+Height ROWS (12, twice the game's 6-row notes, so the arcade's edge highlight survives). All sprites share one
+palette: cont_add takes a call's sprites only with byte-identical palettes.
 
 Skin names: the arcade's customize list order is not in the DLL; NAMES has the ones known by their look.
 """
@@ -31,10 +31,12 @@ import hold_sprites as H  # noqa: E402
 KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
          ('turn', 'notes_turn', 'scr'), ('auto', 'notes_auto_turn', 'scr'))
 ROWS = 12
+WIDE = {'white': 27, 'black': 23, 'scr': 50}
+LANES = (('narrow', H.WIDTH), ('wide', WIDE))
 NAMES = {6: 'Simple Color'}
 
 
-def skin_images(pngs):
+def skin_images(pngs, widths):
     from PIL import Image
     out = {}
     for kind, arcade, lane in KINDS:
@@ -44,22 +46,23 @@ def skin_images(pngs):
         box = src.getchannel('A').point(lambda a: 255 if a >= 128 else 0).getbbox()
         if box:
             src = src.crop(box)
-        img = src.resize((H.WIDTH[lane], ROWS), Image.LANCZOS)
+        img = src.resize((widths[lane], ROWS), Image.LANCZOS)
         img.putalpha(img.getchannel('A').point(lambda a: 255 if a >= 128 else 0))
         out[kind] = img
     return out
 
 
 def write_skin(pngs, dest, name):
-    imgs = skin_images(pngs)
-    pal = H.shared_palette(list(imgs.values()))
+    sets = {lanes: skin_images(pngs, widths) for lanes, widths in LANES}
+    pal = H.shared_palette([img for imgs in sets.values() for img in imgs.values()])
     dest.mkdir(parents=True, exist_ok=True)
-    for kind, img in imgs.items():
-        data = H.spr1(img, pal)
-        for side in ('sp', 'wd'):
-            (dest / ('%s_%s.spr' % (side, kind))).write_bytes(data)
+    for old in list(dest.glob('sp_*.spr')) + list(dest.glob('wd_*.spr')):   # one set for both containers, before
+        old.unlink()
+    for lanes, imgs in sets.items():
+        for kind, img in imgs.items():
+            (dest / ('%s_%s.spr' % (lanes, kind))).write_bytes(H.spr1(img, pal))
     (dest / 'skin.txt').write_text('name %s\nrows %d\n' % (name, ROWS))
-    return imgs
+    return sets
 
 
 def main(argv=None):
