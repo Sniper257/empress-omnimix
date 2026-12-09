@@ -831,9 +831,17 @@ def share_holds(root, progress=print):
     """One hold sprite set for every song: the converter gives each song with holds its own copy (holds/*.spr,
     S lines in song.txt), the same files every time (unify_holds makes them so). They go to holds/ at the root
     once, each song's S lines name /holds/<file> (launcher song_path: "/" is the offdisc root) and the song's
-    own copy is removed. A set already at the root is the one kept. Returns the number of songs changed."""
+    own copy is removed. A root set that differs from the songs' (an earlier converter's) is replaced whole: kept,
+    with the new files added beside it, its palettes would not match theirs. Returns the number of songs changed."""
     root=Path(root).absolute();shared=path_in(root,SHARED_HOLDS);changed=0
-    for holds in sorted(path_in(root,'songs').glob('*/*/holds')):
+    own=sorted(path_in(root,'songs').glob('*/*/holds'))
+    new=next((h for h in own if any(h.glob('*.spr'))),None)
+    if new and shared.is_dir() and any((shared/f.name).is_file() and (shared/f.name).read_bytes()!=f.read_bytes()
+                                       for f in new.glob('*.spr')):
+        for f in new.glob('*.spr'):
+            tmp=shared/(f.name+'.tmp');shutil.copyfile(f,tmp);os.replace(tmp,shared/f.name)
+        progress('Hold sprites: %s/ replaced by the set of %s (it differed)'%(SHARED_HOLDS,new.parent.name))
+    for holds in own:
         txt=holds.parent/'song.txt'
         if not txt.is_file():continue
         lines=txt.read_text(encoding='utf-8').splitlines();out=[];names=set()

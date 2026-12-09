@@ -304,3 +304,18 @@ def test_share_holds(tmp_path):
         assert 'S 6d 38 /holds/cn_white_start.spr' in t and 'S 92 3c /holds/bss_white.spr' in t and 'F c0 4 SPN.bin' in t
     assert (c / 'holds').is_dir() and 'holds/nowhere.spr' in (c / 'song.txt').read_text()   # missing file: left alone
     assert megamix.share_holds(root, progress=lambda *_: None) == 0
+
+
+def test_share_holds_replaces_an_older_shared_set(tmp_path):
+    import megamix
+    root = tmp_path
+    (root / 'holds').mkdir()
+    (root / 'holds' / 'cn_white_start.spr').write_bytes(b'old palette')            # an earlier build's set, no bss
+    h = root / 'songs' / 'arcade' / 'a' / 'holds'
+    h.mkdir(parents=True)
+    for n in ('cn_white_start.spr', 'bss_white.spr'):
+        (h / n).write_bytes(b'new ' + n.encode())
+    (h.parent / 'song.txt').write_text('S 6d 38 holds/cn_white_start.spr\nS 92 3c holds/bss_white.spr\n')
+    assert megamix.share_holds(root, progress=lambda *_: None) == 1
+    assert (root / 'holds' / 'cn_white_start.spr').read_bytes() == b'new cn_white_start.spr'
+    assert (root / 'holds' / 'bss_white.spr').read_bytes() == b'new bss_white.spr'
