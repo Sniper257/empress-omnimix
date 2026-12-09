@@ -357,3 +357,13 @@ def test_layer_retry_waits_for_a_better_revision(tmp_path):
     assert not V.retry_due(f)
     f.write_text('revision %d\nException: x\n' % (V.LAYER_REVISION - 1))
     assert V.retry_due(f)
+
+
+def test_same_song_ignores_shared_holds(tmp_path):
+    a, b = tmp_path / 'a', tmp_path / 'b'
+    a.mkdir(), b.mkdir()
+    (a / 'song.txt').write_text('name x\nS 6d 0 holds/cn_white_start.spr\n')
+    (b / 'song.txt').write_text('name x\nS 6d 0 /holds/cn_white_start.spr\nF 58 4 movie.mpg\n')   # after megamix.py
+    assert B.same_song(a, b)
+    (b / 'song.txt').write_text('name y\nS 6d 0 /holds/cn_white_start.spr\n')
+    assert not B.same_song(a, b)
