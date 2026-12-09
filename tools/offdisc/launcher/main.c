@@ -1125,9 +1125,9 @@ static int publish_paths(ext_t *base,u32 base_count,ext_t *mods,u32 mod_count)
   memcpy(str_work,packed,at);bytes=at;free(packed);
   logf_("extent path prefix: %u -> %u bytes\n",original,bytes);
  }
+ /* right above the tables, which stay as they are: the BGA texture reserve and the movie work area take the free
+    space above the paths (the movie decoder's work used to start 319 bytes past the last path) */
  u32 start=((u32)tab_cur+127u)&~127u;if(start<TAB_HI)start=TAB_HI;
- if(!input_mode||input_mode==3){u32 limit=(RES_HI-0x41c80u)&~127u;
-  if(bytes+256u<limit){u32 high=(limit-bytes-256u)&~127u;if(high>=(((u32)tab_cur+127u)&~127u))start=high;}}
  if(start>RES_HI||bytes>RES_HI-start){logf_("reserved block full: tables %u, paths %u\n",(u32)tab_cur-RES_LO,bytes);return -1;}
  memcpy((void *)start,str_work,bytes);
  for(k=0;k<2;k++){
@@ -2787,15 +2787,19 @@ static int build_inner(u32 *entry)
     if(publish_paths(bx,nxb,mx,nxm))return -1;
     if(load_at)((u32*)load_at)[3]=(u32)str_start+(path_remap?path_remap[load_path]-1:load_path);
     vd[1] = nxb; vd[2] = nxm; vd[3] = (u32)bx; vd[4] = (u32)mx; vd[5] = RES_LO;
-    /* Publish only the unused TABLE tail, after the final table allocation.
-     * Strings/log/MPEG use a separate range at/above TAB_HI. Do not move the
-     * game heap or sacrifice the logger's capacity to fit an animation. */
+    /* The BGA texture reserve: the larger unused gap, below the paths (table tail) or between the paths and the movie
+     * work area (path tail; the logger of diagnostic runs keeps that). Never the game heap. */
     {
-        u32 at=((u32)tab_cur+127u)&~127u;
+        u32 at=((u32)tab_cur+127u)&~127u,end=(u32)str_start;
+        const char *from="table";
         asset_mem[10]=asset_mem[11]=asset_mem[12]=0;
-        if(at<(u32)str_start) {
-            asset_mem[10]=at;asset_mem[11]=((u32)str_start-at)&~127u;
-            logf_("BGA texture reserve: %u KB at %x from unused table tail\n",asset_mem[11]>>10,at);
+        if(!input_mode||input_mode==3){
+            u32 lo=((u32)str_cur+127u)&~127u,hi=(RES_HI-0x41c80u)&~127u;
+            if(hi>lo && hi-lo>(end>at?end-at:0)){at=lo;end=hi;from="path";}
+        }
+        if(at<end) {
+            asset_mem[10]=at;asset_mem[11]=(end-at)&~127u;
+            logf_("BGA texture reserve: %u KB at %x from unused %s tail\n",asset_mem[11]>>10,at,from);
         }
     }
     /* No more table/string allocations after this point. Native240x240 MPEG
