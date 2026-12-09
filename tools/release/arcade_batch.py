@@ -608,10 +608,51 @@ def arcade_style(style_dir):
         return False
 
 
+def arcade_id(folder):
+    """The arcade song id an installed folder holds (its song.txt `arcade <id>` line), else None."""
+    try:
+        m = re.search(r'^arcade (\d+)\s*$', (folder / 'song.txt').read_text(encoding='utf-8', errors='replace'), re.M)
+    except OSError:
+        return None
+    return int(m.group(1)) if m else None
+
+
+def name_folders(songs, previous, megamix, out):
+    """Give each song its folder name: its title, made unique in its style beside folders of other songs. A folder
+    holding one of these songs never blocks a name, so every run names alike. A converted copy under an earlier
+    name is renamed, not converted again; --install then replaces the installed copy under the old name."""
+    this = {s['id'] for s in songs}
+    used, moves = {}, []
+    for s in songs:
+        s['style'] = style = style_of(s['version'])[0]
+        if style not in used:
+            d = megamix / 'songs' / style
+            used[style] = {f.name for f in (d.iterdir() if d.is_dir() else []) if f.is_dir() and arcade_id(f) not in this}
+        s['folder'] = slug(s['ascii'], used[style])
+        old = previous.get(s['id'])
+        if old and old['style'] == style and old['folder'] != s['folder']:
+            if (out / 'songs' / style / old['folder']).is_dir():
+                moves.append((out / 'songs' / style / old['folder'], out / 'songs' / style / s['folder']))
+            old['folder'] = s['folder']
+    parked = []
+    for src, dst in moves:                           # in two steps: two songs may swap names
+        park = src.with_name('.renaming-' + dst.name)
+        if park.exists():
+            shutil.rmtree(park)
+        src.rename(park)
+        parked.append((park, dst))
+    for park, dst in parked:
+        if dst.exists():
+            shutil.rmtree(dst)                       # left by no song of this run
+        park.rename(dst)
+    if moves:
+        print('renamed %d converted song folders' % len(moves))
+
+
 def drop_duplicates(songs, done, drop=None):
     """Delete installed copies of these songs under another folder name (song.txt `arcade <id>`): two folders with
-    one identity stop the launcher's build ("duplicate installed source identity"). Earlier runs that lost a
-    failed song's row named it afresh (<name>_2) beside the old copy. Songs of `drop` ({id: why}) go entirely."""
+    one identity stop the launcher's build ("duplicate installed source identity"), and a renamed song leaves its old
+    copy. Songs of `drop` ({id: why}) go entirely."""
     drop = drop or {}
     keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
     arcade = {s.casefold() for s, _, _ in STYLES.values()}
@@ -620,19 +661,15 @@ def drop_duplicates(songs, done, drop=None):
             continue
         gone = []
         for folder in style_dir.iterdir():
-            text = folder / 'song.txt'
-            if not text.is_file():
-                continue
-            m = re.search(r'^arcade (\d+)\s*$', text.read_text(encoding='utf-8', errors='replace'), re.M)
-            if m and int(m.group(1)) in drop:
+            sid = arcade_id(folder) if folder.is_dir() else None
+            if sid in drop:
                 shutil.rmtree(folder)
                 gone.append(folder.name)
-                print('removed %s/%s: song %s %s' % (style_dir.name, folder.name, m.group(1), drop[int(m.group(1))]))
-            elif m and int(m.group(1)) in keep and keep[int(m.group(1))] != (style_dir.name.casefold(), folder.name):
+                print('removed %s/%s: song %s %s' % (style_dir.name, folder.name, sid, drop[sid]))
+            elif sid in keep and keep[sid] != (style_dir.name.casefold(), folder.name):
                 shutil.rmtree(folder)
                 gone.append(folder.name)
-                print('removed %s/%s: song %s is installed as %s/%s' % (style_dir.name, folder.name, m.group(1),
-                                                                        *keep[int(m.group(1))]))
+                print('removed %s/%s: song %s is installed as %s/%s' % (style_dir.name, folder.name, sid, *keep[sid]))
         index = style_dir / 'index.txt'
         if gone and index.is_file():
             lines = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()]
@@ -875,19 +912,12 @@ def main(argv=None):
     if not template.is_file():
         import dump_record
         dump_record.main([str(megamix), str(TEMPLATE_SONG), str(template)])
-    # folder names: kept from an earlier run so a rerun replaces, not duplicates
     earlier = read_json(report_path) if report_path.is_file() else {'songs': []}
     if earlier is None:
         raise SystemExit('%s is cut off (a run stopped while writing it); restore it from %s.tmp if that is whole, '
                          'or delete it to convert every song again' % (report_path, report_path.name))
     previous = {r['id']: r for r in earlier['songs']}
-    used = {}
-    for s in songs:
-        style = style_of(s['version'])[0]
-        taken = used.setdefault(style, {d.name for d in (megamix / 'songs' / style).glob('*') if d.is_dir()} - {r['folder'] for r in previous.values()})
-        s['style'] = style
-        s['folder'] = previous[s['id']]['folder'] if s['id'] in previous and previous[s['id']]['style'] == style else slug(s['ascii'], taken)
-        taken.add(s['folder'])
+    name_folders(songs, previous, megamix, out)
     # styles: folder art for versions MEGAMIX has no folder for; one font atlas per style if needed
     import arcade_style as S
     import arcade_text as X
@@ -939,8 +969,7 @@ def main(argv=None):
     if jobs and spu_adpcm._njit is None:
         print('numba is not installed: audio encoding runs in plain Python, about ten times slower overall '
               '(py -m pip install numba)')
-    # earlier runs' songs stay in the report, failed ones too: their folder names must survive a stopped run (a
-    # song missing from it got a new name next time, and --install left the old copy beside it)
+    # earlier runs' songs stay in the report, failed ones too
     rows = dict(previous)
     with concurrent.futures.ProcessPoolExecutor(max_workers=a.jobs) as pool:
         # printed as each finishes (map would hold every result behind the slowest song queued before it)

@@ -293,3 +293,41 @@ def test_move_in_retries(tmp_path, monkeypatch):
     monkeypatch.setattr(time, 'sleep', lambda s: None)
     B.move_in(src, dst)
     assert (dst / 'a').read_text() == 'new' and not src.exists() and len(calls) == 3
+
+
+def test_folder_names_ignore_this_runs_own_installed_copies(tmp_path):
+    megamix, out = tmp_path / 'm', tmp_path / 'o'
+    style = B.style_of(33)[0]
+    def song(sid, title):
+        return {'id': sid, 'version': 33, 'ascii': title}
+    def installed(folder, sid):
+        d = megamix / 'songs' / style / folder
+        d.mkdir(parents=True)
+        (d / 'song.txt').write_text('arcade %d\n' % sid if sid else 'title other\n')
+    installed('song_a', 33001)                       # installed by a run whose report is gone
+    installed('song_b_2', 33002)                     # an earlier run's needless suffix
+    installed('song_c', 0)                           # someone else's folder: still taken
+    conv = out / 'songs' / style / 'song_b_2'
+    conv.mkdir(parents=True)
+    (conv / 'song.txt').write_text('x')
+    songs = [song(33001, 'Song A'), song(33002, 'Song B'), song(33003, 'Song C')]
+    previous = {33002: {'id': 33002, 'style': style, 'folder': 'song_b_2'}}
+    B.name_folders(songs, previous, megamix, out)
+    assert [s['folder'] for s in songs] == ['song_a', 'song_b', 'song_c_2']
+    assert previous[33002]['folder'] == 'song_b'
+    assert (out / 'songs' / style / 'song_b' / 'song.txt').read_text() == 'x' and not conv.exists()
+    B.name_folders(songs, previous, megamix, out)    # a rerun names alike
+    assert [s['folder'] for s in songs] == ['song_a', 'song_b', 'song_c_2']
+
+
+def test_folder_renames_survive_a_swap(tmp_path):
+    megamix, out = tmp_path / 'm', tmp_path / 'o'
+    style = B.style_of(33)[0]
+    for folder, text in (('same', 'first'), ('same_2', 'second')):
+        (out / 'songs' / style / folder).mkdir(parents=True)
+        (out / 'songs' / style / folder / 'song.txt').write_text(text)
+    songs = [{'id': 1, 'version': 33, 'ascii': 'Same'}, {'id': 2, 'version': 33, 'ascii': 'Same'}]
+    previous = {1: {'id': 1, 'style': style, 'folder': 'same_2'}, 2: {'id': 2, 'style': style, 'folder': 'same'}}
+    B.name_folders(songs, previous, megamix, out)
+    assert (out / 'songs' / style / 'same' / 'song.txt').read_text() == 'second'
+    assert (out / 'songs' / style / 'same_2' / 'song.txt').read_text() == 'first'
