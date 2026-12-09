@@ -652,27 +652,32 @@ def name_folders(songs, previous, megamix, out):
 def drop_duplicates(songs, done, drop=None):
     """Delete installed copies of these songs under another folder name (song.txt `arcade <id>`): two folders with
     one identity stop the launcher's build ("duplicate installed source identity"), and a renamed song leaves its old
-    copy. Songs of `drop` ({id: why}) go entirely."""
+    copy (moved to the new name when free). Songs of `drop` ({id: why}) go entirely."""
     drop = drop or {}
     keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
     arcade = {s.casefold() for s, _, _ in STYLES.values()}
     for style_dir in (songs.iterdir() if songs.is_dir() else []):
         if not style_dir.is_dir() or not (style_dir.name.casefold() in arcade or arcade_style(style_dir)):
             continue
-        gone = []
-        for folder in style_dir.iterdir():
+        gone, renamed = [], {}
+        for folder in list(style_dir.iterdir()):
             sid = arcade_id(folder) if folder.is_dir() else None
             if sid in drop:
                 shutil.rmtree(folder)
                 gone.append(folder.name)
                 print('removed %s/%s: song %s %s' % (style_dir.name, folder.name, sid, drop[sid]))
             elif sid in keep and keep[sid] != (style_dir.name.casefold(), folder.name):
-                shutil.rmtree(folder)
+                to = style_dir / keep[sid][1]
+                if keep[sid][0] == style_dir.name.casefold() and not to.exists():
+                    folder.rename(to)                # renamed: the copy and its movie stay, nothing to copy again
+                    renamed[folder.name] = to.name
+                    continue
                 gone.append(folder.name)
+                shutil.rmtree(folder)
                 print('removed %s/%s: song %s is installed as %s/%s' % (style_dir.name, folder.name, sid, *keep[sid]))
         index = style_dir / 'index.txt'
-        if gone and index.is_file():
-            lines = [l.strip() for l in index.read_text(encoding='utf-8').splitlines() if l.strip()]
+        if (gone or renamed) and index.is_file():
+            lines = [renamed.get(l.strip(), l.strip()) for l in index.read_text(encoding='utf-8').splitlines() if l.strip()]
             index.write_text(''.join(l + '\n' for l in lines if l not in gone), encoding='utf-8')
 
 

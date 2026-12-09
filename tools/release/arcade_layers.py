@@ -134,7 +134,8 @@ class Layers:
         for img in self.r.render_path(clip, background_color=Color(0.0, 0.0, 0.0, 0.0), only_frames=wanted,
                                       movie_transform=Matrix.affine(a=scale, b=0.0, c=0.0, d=scale, tx=0.0, ty=0.0)):
             canvas = np.zeros((SIZE[1], SIZE[0], 4), np.uint8)
-            canvas[y:y + h, x:x + w] = np.asarray(img.convert('RGBA'))[:h, :w]
+            pic = np.asarray(img.convert('RGBA'))[:h, :w]   # the renderer may round a pixel short
+            canvas[y:y + pic.shape[0], x:x + pic.shape[1]] = pic
             yield canvas
 
 

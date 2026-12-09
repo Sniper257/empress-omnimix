@@ -17,6 +17,7 @@ import argparse
 import contextlib
 import io
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -29,7 +30,8 @@ sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
 
 MOVIE_FIELD = 0x58
-RETRY = 'movie.retry'                 # beside a movie made without its layer clips: tried again next run
+RETRY = 'movie.retry'                 # beside a movie made without its layer clips
+LAYER_REVISION = 2                    # raised when drawing layers improves: movies without them are tried again
 NAME_AT, NAME_LEN = 0x690, 0x20
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
 ENCODE = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2300k',
@@ -164,6 +166,15 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
     return ('%d placements bemaniutils does not fully read, which may draw slightly off' % len(odd)) if odd else None
 
 
+def retry_due(path):
+    """A movie made without its layer clips is tried again once drawing layers has improved since."""
+    try:
+        first = path.read_text(encoding='utf-8').split('\n', 1)[0]
+    except OSError:
+        return False
+    return int(first[9:]) < LAYER_REVISION if re.fullmatch(r'revision \d+', first) else True
+
+
 def run(job):
     """One job (a process of its own: drawing clips is Python work): (dst, error or None)."""
     try:
@@ -176,8 +187,8 @@ def run(job):
                 return job['dst'], note
             except Exception as e:  # noqa: BLE001 - the genre movie alone for now, tried again next run
                 encode(job['src'], job['dst'], job['seconds'])
-                retry.write_text('%s: %s\n' % (type(e).__name__, e), encoding='utf-8')
-                return job['dst'], 'layer clips failed (%s: %s); the movie alone until the next run' % (type(e).__name__, e)
+                retry.write_text('revision %d\n%s: %s\n' % (LAYER_REVISION, type(e).__name__, e), encoding='utf-8')
+                return job['dst'], 'layer clips failed (%s: %s); the movie plays without them' % (type(e).__name__, e)
         else:
             encode(job['src'], job['dst'], job['seconds'])
         return job['dst'], None
@@ -243,7 +254,7 @@ def main(argv=None):
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
     todo = [j for j in jobs if a.redo or not j['dst'].is_file()
-            or j['kind'] == 'layered' and (a.redo_layers or j['dst'].with_name(RETRY).is_file())]
+            or j['kind'] == 'layered' and (a.redo_layers or retry_due(j['dst'].with_name(RETRY)))]
     n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
     print('%d songs: %d own movies, %d with layer clips, %d shared movies; %d to encode (%d at once)%s'

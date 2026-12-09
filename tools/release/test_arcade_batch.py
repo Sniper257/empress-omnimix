@@ -22,6 +22,20 @@ class Batch(unittest.TestCase):
                              ['catch_our_fire_2', 'other'])
             self.assertEqual((songs / 'rootage' / 'index.txt').read_text().split(), ['other', 'catch_our_fire_2'])
 
+    def test_drop_duplicates_renames_a_copy_whose_new_name_is_free(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            songs = Path(t) / 'songs'
+            for folder, ident in (('first', 1), ('heroes_2', 33003), ('last', 2)):
+                (songs / 'sparkle_shower' / folder).mkdir(parents=True)
+                (songs / 'sparkle_shower' / folder / 'song.txt').write_text('arcade %d\n' % ident)
+            (songs / 'sparkle_shower' / 'heroes_2' / 'movie.mpg').write_bytes(b'm')
+            (songs / 'sparkle_shower' / 'index.txt').write_text('first\nheroes_2\nlast\n')
+            B.drop_duplicates(songs, [{'id': 33003, 'style': 'sparkle_shower', 'folder': 'heroes'}])
+            self.assertEqual((songs / 'sparkle_shower' / 'heroes' / 'movie.mpg').read_bytes(), b'm')
+            self.assertFalse((songs / 'sparkle_shower' / 'heroes_2').exists())
+            self.assertEqual((songs / 'sparkle_shower' / 'index.txt').read_text().split(), ['first', 'heroes', 'last'])
+
     def test_auto_jobs(self):
         from unittest import mock
         with mock.patch.object(B, 'free_memory', return_value=16.0), mock.patch.object(B.os, 'cpu_count', return_value=24), \
@@ -331,3 +345,15 @@ def test_folder_renames_survive_a_swap(tmp_path):
     B.name_folders(songs, previous, megamix, out)
     assert (out / 'songs' / style / 'same' / 'song.txt').read_text() == 'second'
     assert (out / 'songs' / style / 'same_2' / 'song.txt').read_text() == 'first'
+
+
+def test_layer_retry_waits_for_a_better_revision(tmp_path):
+    import arcade_movie as V
+    f = tmp_path / V.RETRY
+    assert not V.retry_due(f)
+    f.write_text('Exception: Did not handle 0x100000000 flag bits!\n')       # written before revisions: once more
+    assert V.retry_due(f)
+    f.write_text('revision %d\nException: x\n' % V.LAYER_REVISION)
+    assert not V.retry_due(f)
+    f.write_text('revision %d\nException: x\n' % (V.LAYER_REVISION - 1))
+    assert V.retry_due(f)
