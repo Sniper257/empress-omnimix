@@ -7,7 +7,7 @@
 Each skin is the four sprites the arcade draws, notes_white / notes_black / notes_turn / notes_auto_turn, as the
 launcher's note skin takes them (launcher/main.c note_skin_build): <dir>/<lanes>_<kind>.spr, kinds white, black,
 turn, auto, plus skin.txt (name, rows). EMPRESS has two lane widths: narrow (16:9; hold_sprites.WIDTH, 17 / 13 /
-29 frame px) and wide (4:3; WIDE, 27 / 23 / 50, one less than the lane lines' spacing as for narrow). The launcher
+29 frame px) and wide (4:3; hold_sprites.WIDE, 27 / 23 / 50, one less than the lane lines' spacing as for narrow). The launcher
 gives each note container (#109 / #146) the set matching the width of the game's own notes in it, and the runtime
 draws them at the Skin page's note height (note_zoom_skin = height * 60 / rows), so rows only sets the detail kept.
 
@@ -31,8 +31,7 @@ import hold_sprites as H  # noqa: E402
 KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
          ('turn', 'notes_turn', 'scr'), ('auto', 'notes_auto_turn', 'scr'))
 ROWS = 12
-WIDE = {'white': 27, 'black': 23, 'scr': 50}
-LANES = (('narrow', H.WIDTH), ('wide', WIDE))
+LANES = (('narrow', H.WIDTH), ('wide', H.WIDE))
 NAMES = {6: 'Simple Color'}
 
 

@@ -35,20 +35,18 @@
 /* catalogue order (hold_sprites.catalogue): first sprite of each group, states per body */
 enum { HD_CN_WHITE = 0, HD_CN_BLACK = 5, HD_HCN_WHITE = 10, HD_HCN_BLACK = 17, HD_BSS = 24, HD_HBSS = 29, HD_MSS_MIDDLE = 36 };
 #define HD_MID_H 19           /* mss_middle rows (sprites.json) */
-/* sprite sizes in frame rows (hold_sprites.py): white, black, turntable; caps and body tiles */
-/* x pivots (hold_sprites.py PIVOT_X: widths 13 / 10 / 25, drawn about 1 px left of the note's x, which
- * sits right of the lane's centre) */
-/* caps and bodies reach the lane lines (hold_sprites WIDTH 16 / 12 / 28, as in the arcade); x pivots half
- * a pixel left of the note's x */
+/* sprite sizes in frame rows (hold_sprites.py): white, black, turntable; caps and body tiles. Caps and bodies reach
+ * the lane lines; the x pivot is half the sprite's width (half a pixel left of the note's x), so the narrow (16:9)
+ * and wide (4:3) lane sets both centre: hd_px is the narrow set's, for a sprite whose rect cannot be read */
 static const hs8 hd_px[3] = {8, 6, 14}, hd_body_h[3] = {10, 9, 10};   /* bodies (sprites.json) */
-static const hs8 hd_cpx[3] = {8, 6, 14}, hd_cap_h[3] = {12, 12, 12};   /* caps: the coloured band 6 rows, a note's height */
+static const hs8 hd_cap_h[3] = {12, 12, 12};                         /* caps: the coloured band 6 rows, a note's height */
 /* the beam meets each cap with a row of overlap, so no lane shows between them. It used to run half a cap
  * into each, drawn under the cap; in PCSX2 it covered the cap's inner half instead (the silver ring and
  * the dark middle), whatever the layers: so the caps no longer rely on draw order. */
 #define HD_INTO(kind) ((void)(kind), 1)
 /* a start cap with its bottom edge at `bottom`, placed from its top like the end cap (pivot 0): the
  * turntable's start cap drawn with its pivot at its own bottom never showed in PCSX2 */
-#define HD_CAP(h, kind, x, bottom, clip) HD_DRAW((h), (x), (bottom) - hd_cap_h[kind], 100, hd_cpx[kind], 0, (clip))
+#define HD_CAP(h, kind, x, bottom, clip) HD_DRAW((h), (x), (bottom) - hd_cap_h[kind], 100, hd_pivot((h), (kind)), 0, (clip))
 
 #ifdef HOLDS_TEST
 extern void test_draw(hu32 handle, hs32 x, hs32 y, hs32 zy, hs32 px, hs32 py);
@@ -149,19 +147,31 @@ static hu32 hd_last(hu32 cont)
     return last >> 16 == cont && (last & 0xffffu) >= HD_SPRITES - 1 ? last : 0;
 }
 
-/* a body tile's rows: the sprite's own height (FUN_00135770, its rect), so a hold set with taller or shorter
- * tiles is stretched to the right length; black lane tiles of older sets are 10 rows, not 9, and ran 11% past
- * their start cap */
-static hs32 hd_tile_rows(hu32 handle, hu32 kind)
+/* a sprite's rect (FUN_00135770): width r[2], height r[3] */
+static void hd_rect(hu32 handle, short r[4])
 {
 #ifdef HOLDS_TEST
     (void)handle;
-    return hd_body_h[kind];
+    r[0] = r[1] = r[2] = r[3] = 0;
 #else
-    short r[4] = {0, 0, 0, 0};
     ((void (*)(hu32, hu32, short *))0x135770)(handle >> 16, handle & 0xffffu, r);
-    return r[3] > 0 && r[3] < 64 ? r[3] : hd_body_h[kind];
 #endif
+}
+
+/* a body tile's rows: the sprite's own height, so a hold set with taller or shorter tiles is stretched to the right
+ * length; black lane tiles of older sets are 10 rows, not 9, and ran 11% past their start cap */
+static hs32 hd_tile_rows(hu32 handle, hu32 kind)
+{
+    short r[4] = {0, 0, 0, 0};
+    hd_rect(handle, r);
+    return r[3] > 0 && r[3] < 64 ? r[3] : hd_body_h[kind];
+}
+
+static hs32 hd_pivot(hu32 handle, hu32 kind)
+{
+    short r[4] = {0, 0, 0, 0};
+    hd_rect(handle, r);
+    return r[2] > 0 && r[2] < 64 ? r[2] / 2 : hd_px[kind];
 }
 
 static void hd_body(hu32 base, hu32 kind, hs32 x, hs32 top, hs32 bottom, hu32 clip)
@@ -172,7 +182,7 @@ static void hd_body(hu32 base, hu32 kind, hs32 x, hs32 top, hs32 bottom, hu32 cl
     len = bottom - top;
     if (len <= 0) return;
     holds_dbg[10]++;
-    HD_DRAW_BODY(base, x, top, len * 100 / h, hd_px[kind], 0, clip);
+    HD_DRAW_BODY(base, x, top, len * 100 / h, hd_pivot(base, kind), 0, clip);
 }
 
 /* rows from a hold's head line up to where its body starts (the start cap, or an MSS middle note centred
@@ -214,7 +224,8 @@ int holds_note_hook(hu8 *note, hu32 handle, hs32 x, hs32 y, hu32 side, hu32 clip
         if (hd_tail_at[i] < hd_now - 1)                        /* tail still above the screen */
             hd_body(body, kind, x, HD_TOP_Y, HD_BASE(y) - hd_head_edge(i, kind), clip);
         if (i < HOLDS_MAX && (mss_chain[i] & MSS_PREV))        /* MSS middle note: centred on the joint */
-            HD_DRAW(last - (HD_SPRITES - 1) + HD_MSS_MIDDLE, x, HD_BASE(y) - HD_MID_H / 2, 100, hd_cpx[kind], 0, clip);
+            HD_DRAW(last - (HD_SPRITES - 1) + HD_MSS_MIDDLE, x, HD_BASE(y) - HD_MID_H / 2, 100,
+                    hd_pivot(last - (HD_SPRITES - 1) + HD_MSS_MIDDLE, kind), 0, clip);
         else
             HD_CAP(base, kind, x, HD_BASE(y), clip);            /* start cap */
     } else {
@@ -241,9 +252,10 @@ int holds_note_hook(hu8 *note, hu32 handle, hs32 x, hs32 y, hu32 side, hu32 clip
                                                                   from the next section's head, so that it is
                                                                   drawn over both bodies whichever note the game
                                                                   draws last (the tail comes after that head) */
-            HD_DRAW(last - (HD_SPRITES - 1) + HD_MSS_MIDDLE, x, HD_BASE(y) - HD_MID_H / 2, 100, hd_cpx[kind], 0, clip);
+            HD_DRAW(last - (HD_SPRITES - 1) + HD_MSS_MIDDLE, x, HD_BASE(y) - HD_MID_H / 2, 100,
+                    hd_pivot(last - (HD_SPRITES - 1) + HD_MSS_MIDDLE, kind), 0, clip);
         else
-        HD_DRAW(base + 1, x, HD_BASE(y), 100, hd_cpx[kind], 0, clip);   /* end cap: hangs below the tail's line (arcade:
+        HD_DRAW(base + 1, x, HD_BASE(y), 100, hd_pivot(base + 1, kind), 0, clip);   /* end cap: hangs below the tail's line (arcade:
                                                                              a head on the same tick sits on that line) */
     }
     return 1;

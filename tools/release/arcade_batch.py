@@ -544,8 +544,9 @@ def convert_one(job):
 
 
 def hold_sprites(megamix, given, arcade=None, out=None):
-    """The hold sprites folder: --hold-sprites, a song converted before, or made from the arcade's own
-    notes_cn00.ifs (data/graphic) with konami_tex.py and tools/holds/hold_sprites.py (needs Pillow)."""
+    """The hold sprites folder: --hold-sprites, else OUT/hold-sprites made from the arcade's own notes_cn00.ifs
+    (data/graphic) with konami_tex.py and tools/holds/hold_sprites.py (needs Pillow), with its wide/ set for 4:3
+    lanes, else a song converted before."""
     import arcade_songfolder as F
     names = F.hold_sprite_names()
     have = lambda d: d.is_dir() and all((d / (n + '.spr')).is_file() for n in names)
@@ -553,23 +554,38 @@ def hold_sprites(megamix, given, arcade=None, out=None):
         if not have(Path(given)):
             raise SystemExit('%s does not hold the %d hold sprites' % (given, len(names)))
         return Path(given)
-    if out is not None and have(out / 'hold-sprites'):
-        return out / 'hold-sprites'
-    for d in sorted((megamix / 'songs').glob('*/*/holds')):
-        if have(d):
-            return d
-    if arcade is None or out is None:
-        return None
-    tex = next((p for folder in [Path(arcade)] for p in sorted(folder.rglob('notes_cn00.ifs'))), None)
-    if tex is None:
-        return None
-    print('making the hold sprites from', tex)
-    png = out / 'hold-sprites-png'
-    subprocess.run([sys.executable, str(HERE / 'konami_tex.py'), str(tex), str(png)], check=True, stdout=subprocess.DEVNULL)
-    holds = HERE.parent / 'holds' if (HERE.parent / 'holds').is_dir() else HERE   # the repo, or the release's flat folder
-    subprocess.run([sys.executable, str(holds / 'hold_sprites.py'), str(png), str(png), str(out / 'hold-sprites')],
-                   check=True, stdout=subprocess.DEVNULL)
-    return out / 'hold-sprites' if have(out / 'hold-sprites') else None
+    made = out / 'hold-sprites' if out is not None else None
+    if made and have(made) and have(made / 'wide'):
+        return made
+    tex = next(iter(sorted(Path(arcade).rglob('notes_cn00.ifs'))), None) if arcade is not None and made else None
+    if tex is not None:
+        print('making the hold sprites from', tex)
+        png = out / 'hold-sprites-png'
+        subprocess.run([sys.executable, str(HERE / 'konami_tex.py'), str(tex), str(png)], check=True, stdout=subprocess.DEVNULL)
+        holds = HERE.parent / 'holds' if (HERE.parent / 'holds').is_dir() else HERE   # the repo, or the release's flat folder
+        subprocess.run([sys.executable, str(holds / 'hold_sprites.py'), str(png), str(png), str(made)],
+                       check=True, stdout=subprocess.DEVNULL)
+    if made and have(made):
+        return made
+    return next((d for d in sorted((megamix / 'songs').glob('*/*/holds')) if have(d)), None)
+
+
+def install_wide_holds(megamix, sprites):
+    """The wide-lane (4:3) charge-note set into MEGAMIX/holds/wide, beside the shared set songs name (megamix.py
+    share_holds): the launcher gives it to the note container whose lanes are wide. Songs stay as they are."""
+    if sprites is None or not (sprites / 'wide').is_dir():
+        return
+    dest = megamix / 'holds' / 'wide'
+    dest.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for f in sorted((sprites / 'wide').glob('*.spr')):
+        if not (dest / f.name).is_file() or (dest / f.name).read_bytes() != f.read_bytes():
+            tmp = dest / (f.name + '.tmp')
+            shutil.copyfile(f, tmp)
+            os.replace(tmp, dest / f.name)
+            n += 1
+    if n:
+        print('hold sprites: %d wide-lane sprites into %s' % (n, dest))
 
 
 def charts_of(source):
@@ -1021,6 +1037,7 @@ def main(argv=None):
     if empty:
         print('%d songs have only placeholder files in this data (skipped): %s' % (len(empty), ', '.join(map(str, empty))))
     if a.install:
+        install_wide_holds(megamix, sprites)
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
                  **{r['id']: 'is too big for the PS2' for r in too_big}})

@@ -4,7 +4,8 @@
   python3 tools/holds/hold_sprites.py GFX/full GFX/full OUT/
   (the first folder may be a note-height variant, e.g. notes_cn00_short.ifs; missing names come from the second)
 
-Writes OUT/<name>.spr (SPR1, 8-bit, own palette), OUT/sprites.json (sizes, pivots) and OUT/preview.png.
+Writes OUT/<name>.spr (SPR1, 8-bit, own palette), OUT/sprites.json (sizes, pivots) and OUT/preview.png for the
+narrow (16:9) lanes, and the same in OUT/wide for the wide (4:3) lanes.
 
 Sizes, in EMPRESS's frame: white-key lanes 18 px, blue-key lanes 14 px, turntable 30 px; notes 16 px wide, 6 rows tall (the game's note
 sprites are 6 rows: launcher/main.c note_hook). Caps keep the arcade texture's aspect (a 54 x 26
@@ -32,12 +33,16 @@ WIDTH = {'white': 17, 'black': 13, 'scr': 29}   # one more than the lane-line fi
 PIVOT_X = {'white': 8, 'black': 6, 'scr': 14}   # anchored on the left: the extra column is on the right
 CAP_WIDTH = WIDTH
 CAP_PIVOT_X = PIVOT_X
+# the wide (4:3) lanes, measured on a capture: line spacing 28 / 24 / 51, one less as above; drawn into OUT/wide with
+# their own palette (the launcher gives them to the container whose notes are wide), the pivot half the width
+WIDE = {'white': 27, 'black': 23, 'scr': 50}
 # cap heights: the coloured band of every cap texture is about half of its 26 rows (12-13) and that of
 # the MSS middle note 12 of its 38: scaled to 12 / 19 rows, the band is 6 rows, a normal note's height,
 # as in the arcade (the rest of the cap, silver ring and dark middle, scales with it)
 NOTE_ROWS = 6
 CAP_ROWS = {'cap': 12, 'middle': 19}
 ROWS_PER_PX = 448 / 360            # EMPRESS frame rows per screen pixel (640 x 448 shown at 640 x 360)
+WIDE_ROWS_PER_PX = 448 / 480       # 4:3: shown at 640 x 480
 
 # (output name, arcade name, lane kind, part)
 def catalogue():
@@ -132,14 +137,41 @@ def arcade_files(args, pattern):
     return out
 
 
-def scaled(src, kind, part):
+def scaled(src, kind, part, wide=False):
     from PIL import Image
-    w = (CAP_WIDTH if part == 'cap' else WIDTH)[kind]
+    w = WIDE[kind] if wide else (CAP_WIDTH if part == 'cap' else WIDTH)[kind]
     if part == 'cap':
         h = CAP_ROWS['middle' if src.height > 30 else 'cap']
     else:
-        h = max(2, round(src.height * w / src.width * ROWS_PER_PX))
+        h = max(2, round(src.height * w / src.width * (WIDE_ROWS_PER_PX if wide else ROWS_PER_PX)))
     return src.resize((w, h), Image.LANCZOS)
+
+
+def pivot_x(kind, part, wide):
+    return WIDE[kind] // 2 if wide else (CAP_PIVOT_X if part == 'cap' else PIVOT_X)[kind]
+
+
+def write_set(sources, out, wide):
+    """One sprite set (catalogue order, one palette) into OUT: the .spr files, sprites.json and preview.png."""
+    from PIL import Image
+    out.mkdir(parents=True, exist_ok=True)
+    rows = [(name, arcade, kind, part, scaled(sources[arcade], kind, part, wide)) for name, arcade, kind, part in catalogue()]
+    colours = shared_palette([r[4] for r in rows])
+    manifest, previews = {}, []
+    for name, arcade, kind, part, img in rows:
+        data = spr1(img, colours)
+        (out / (name + '.spr')).write_bytes(data)
+        manifest[name] = {'from': arcade, 'lane': kind, 'part': part, 'w': img.width, 'h': img.height,
+                          'pivot': [pivot_x(kind, part, wide), img.height if part == 'cap' else 0]}
+        previews.append((name, decode(data)))
+    (out / 'sprites.json').write_text(json.dumps(manifest, indent=1) + '\n')
+    cell = 64 if wide else 40
+    sheet = Image.new('RGBA', (cell * 8, cell * ((len(previews) + 7) // 8)), (24, 24, 28, 255))
+    for i, (name, img) in enumerate(previews):
+        big = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+        sheet.alpha_composite(big, ((i % 8) * cell + (cell - big.width) // 2, (i // 8) * cell + 4))
+    sheet.save(out / 'preview.png')
+    return len(previews)
 
 
 def main(argv=None):
@@ -148,30 +180,13 @@ def main(argv=None):
     if len(argv) != 3:
         sys.exit(__doc__)
     short, full, out = (Path(p) for p in argv)
-    out.mkdir(parents=True, exist_ok=True)
-    manifest = {}
-    previews = []
-    rows = []
+    sources = {}
     for name, arcade, kind, part in catalogue():
         src = short / (arcade + '.png')
-        if not src.is_file():
-            src = full / (arcade + '.png')
-        rows.append((name, arcade, kind, part, scaled(Image.open(src).convert('RGBA'), kind, part)))
-    colours = shared_palette([r[4] for r in rows])
-    for name, arcade, kind, part, img in rows:
-        data = spr1(img, colours)
-        (out / (name + '.spr')).write_bytes(data)
-        manifest[name] = {'from': arcade, 'lane': kind, 'part': part, 'w': img.width, 'h': img.height,
-                          'pivot': [(CAP_PIVOT_X if part == 'cap' else PIVOT_X)[kind], img.height if part == 'cap' else 0]}
-        previews.append((name, decode(data)))
-    (out / 'sprites.json').write_text(json.dumps(manifest, indent=1) + '\n')
-    cell = 40
-    sheet = Image.new('RGBA', (cell * 8, cell * ((len(previews) + 7) // 8)), (24, 24, 28, 255))
-    for i, (name, img) in enumerate(previews):
-        big = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
-        sheet.alpha_composite(big, ((i % 8) * cell + (cell - big.width) // 2, (i // 8) * cell + 4))
-    sheet.save(out / 'preview.png')
-    print('%d sprites -> %s' % (len(previews), out))
+        sources[arcade] = Image.open(src if src.is_file() else full / (arcade + '.png')).convert('RGBA')
+    n = write_set(sources, out, False)
+    write_set(sources, out / 'wide', True)
+    print('%d sprites -> %s (and %s)' % (n, out, out / 'wide'))
 
 
 if __name__ == '__main__':

@@ -1314,21 +1314,63 @@ static u8 *spr_file(const char *path, spr_t *s, int *len)
     return b;
 }
 
-/* EMPRESS draws two lane widths (narrow 16:9 lanes, wide 4:3 ones), each from its own note container: a note
- * skin has a set for each (note_skins.py), chosen by the width of the game's own white note there */
-static const char *note_lanes(const u8 *data, int len, int sprite)
+/* EMPRESS draws two lane widths (narrow 16:9 lanes, wide 4:3 ones), each from its own note container (#109 / #146):
+ * note skins and charge notes have a set for each (note_skins.py, hold_sprites.py), chosen by the width of the
+ * game's own white note there, measured once before any skin replaces it */
+static const int note_cont[2] = { 109, 146 };
+static const u32 note_tab[2] = { NOTE_TAB_SP, NOTE_TAB_WD };
+
+static u8 *note_cont_read(int side, const ext_t **e, int *len)
+{
+    u32 *ent = (u32 *)(DATA1_TAB + note_cont[side] * 16);
+    *e = ext_mod_at(DATA1_LBA + ent[1]);
+    return *e ? (u8 *)slurp((char *)(RES_LO + (*e)->path) + strlen(DEV), len) : 0;
+}
+
+static int notes_wide(const u8 *data, int len, int sprite)
 {
     int w = 0, h = 0;
     u32 *px = data ? cont_sprite_rgba(data, len, sprite, &w, &h) : 0;
     free(px);
-    return w >= 22 ? "wide" : "narrow";
+    return w >= 22;
+}
+
+static int note_wide(int side)
+{
+    static int known[2] = { -1, -1 };
+    if (known[side] < 0) {
+        const ext_t *e;
+        int len = 0;
+        u8 *d = note_cont_read(side, &e, &len);
+        known[side] = notes_wide(d, len, *W(note_tab[side]) & 0xffff);
+        free(d);
+    }
+    return known[side];
+}
+
+/* a charge-note sprite for a wide-lane container: holds/wide/<name> beside holds/<name>, when the set has it (asked
+ * once a file: every song names the same shared set) */
+static void hold_lanes(char *path, int size, u32 cont)
+{
+    static char seen[64][96];
+    static signed char has[64];
+    static int n_seen;
+    char wide[160], *name = strrchr(path, '/');
+    int i;
+    if ((cont != 109 && cont != 146) || !note_wide(cont == 146) || !name) return;
+    snprintf(wide, sizeof wide, "%.*s/wide%s", (int)(name - path), path, name);
+    for (i = 0; i < n_seen && strcmp(seen[i], wide); i++) {}
+    if (i == n_seen) {
+        if (n_seen == 64 || strlen(wide) >= sizeof seen[0]) { if (fsize(wide) > 0) snprintf(path, size, "%s", wide); return; }
+        snprintf(seen[n_seen], sizeof seen[0], "%s", wide);
+        has[n_seen++] = fsize(wide) > 0;
+    }
+    if (has[i]) snprintf(path, size, "%s", wide);
 }
 
 static int note_skin_build(void)
 {
     static const char *kind[4] = { "white", "black", "turn", "auto" };
-    static const int cont[2] = { 109, 146 };
-    static const u32 tab[2] = { NOTE_TAB_SP, NOTE_TAB_WD };
     int side, k, len, outlen, errs = 0;
     /* The new per-owner catalog supersedes the old global note-table patch.
      * Its zero selection must mean native artwork, including on old configs. */
@@ -1336,35 +1378,32 @@ static int note_skin_build(void)
     if (skin->custom_art && skin->custom_art->count[0]) { skin->note_rows=6;skin->skin_first[0]=skin->skin_first[1]=0xffff;return 0; }
     if (!note_skin) return 0;
     for (side = 0; side < 2; side++) {
-        u32 *ent = (u32 *)(DATA1_TAB + cont[side] * 16), lba = DATA1_LBA + ent[1], sec, size, at;
-        const ext_t *e = ext_mod_at(lba);
-        u8 *data, *out, *buf[4] = { 0 };
-        const char *lanes;
+        u32 *ent = (u32 *)(DATA1_TAB + note_cont[side] * 16), sec, size, at;
+        const ext_t *e;
+        const char *lanes = note_wide(side) ? "wide" : "narrow";
+        u8 *data = note_cont_read(side, &e, &len), *out, *buf[4] = { 0 };
         spr_t s[4];
         char path[160], rel[64], err[96];
-        if (!e) { logf_("note skin: container #%d not found\n", cont[side]); errs++; continue; }
-        if (!(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) {
-            logf_("note skin: cannot read container #%d\n", cont[side]); errs++;
-        }
-        lanes = note_lanes(data, len, *W(tab[side]) & 0xffff);
+        if (!e) { logf_("note skin: container #%d not found\n", note_cont[side]); errs++; continue; }
+        if (!data) { logf_("note skin: cannot read container #%d\n", note_cont[side]); errs++; }
         for (k = 0; k < 4; k++) {
             int l;
             snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[note_skin - 1].dir, lanes, kind[k]);
             if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("note skin: bad %s\n", path); errs++; }
         }
-        out = data && buf[0] && buf[1] && buf[2] && buf[3] ? cont_add(data, len, cont[side], s, 4, &outlen, err, sizeof err) : 0;
-        if (data && !out && buf[3]) { logf_("note skin #%d: %s\n", cont[side], err); errs++; }
+        out = data && buf[0] && buf[1] && buf[2] && buf[3] ? cont_add(data, len, note_cont[side], s, 4, &outlen, err, sizeof err) : 0;
+        if (data && !out && buf[3]) { logf_("note skin #%d: %s\n", note_cont[side], err); errs++; }
         free(data);
         for (k = 0; k < 4; k++) free(buf[k]);
         if (!out) continue;
-        snprintf(path, sizeof path, "d%04d_notes", cont[side]);
+        snprintf(path, sizeof path, "d%04d_notes", note_cont[side]);
         if (cache_publish(rel, sizeof rel, path, out, outlen, 0)) { free(out); errs++; continue; }
         free(out);
         if (!(at = vfile(rel, &sec, &size, rel))) { errs++; continue; }
         ent[1] = at - DATA1_LBA; ent[2] = sec;
-        for (k = 0; k < 4; k++) *W(tab[side] + k * 4) = s[k].handle;
+        for (k = 0; k < 4; k++) *W(note_tab[side] + k * 4) = s[k].handle;
         skin->skin_first[side] = s[0].handle & 0xffff;
-        logf_("note skin %s: container #%d +4 %s sprites from %d, %d KB\n", nskins[note_skin - 1].name, cont[side],
+        logf_("note skin %s: container #%d +4 %s sprites from %d, %d KB\n", nskins[note_skin - 1].name, note_cont[side],
               lanes, s[0].handle & 0xffff, outlen >> 10);
     }
     return errs ? -1 : 0;
@@ -2095,6 +2134,7 @@ static int add_song(const song_t *sg, int fold)
             u32 cont = strtoul(l + 2, &q, 16), field = strtoul(q, &q, 16);
             while (*q == ' ') q++;
             song_path(path, sizeof path, base, q);           /* "/holds/x.spr": one set shared by every song */
+            hold_lanes(path, sizeof path, cont);
             if (cont >= SPR_CONT && cont < SPR_CONT + NSPR) {     /* title sprites: bank, loaded in-game */
                 if (spr_bank_add(cont - SPR_CONT, k, path)) errs++;
                 put(rec, field, 4, 0);
@@ -3238,7 +3278,7 @@ static int notes_load(void)
     int k, len, bad = 0;
     u8 *d = d1_load(109, &len);
     if (note_skin) {
-        const char *lanes = note_lanes(d, len, spr[1]);
+        const char *lanes = notes_wide(d, len, spr[1]) ? "wide" : "narrow";
         for (k = 0; k < 3; k++) {
             snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[note_skin - 1].dir, lanes, kind[k]);
             bad |= spr_tex(&t_note[k], path);
