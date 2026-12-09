@@ -24,16 +24,8 @@
 char dl_game[DL_ROOT],dl_config[DL_ROOT],dl_boot[DL_ROOT],dl_cfg[80];
 unsigned dl_persistent,dl_usb_active,dl_mmce_active;
 typedef struct{const char *name;void *data;unsigned bytes;} module;
-extern module usb_modules[],mmce_modules[],mx4sio_modules[];
-extern unsigned usb_module_count,mmce_module_count,mx4sio_module_count,usb_ioprp_bytes;
-static unsigned mx4sio_active;
-/* MX4SIO (SD card in memory card slot 2) mounts as mass<n>: like USB; BDM names its block device "sdc".
- * Asked while the startup services still run (both drivers loaded), before the handoff's reset. */
-static int on_mx4sio(const char *path){
- char name[16]={0};int fd=fileXioOpen(path,1,0);if(fd<0)return 0;
- int r=fileXioIoctl2(fd,3,0,0,name,sizeof name-1);fileXioClose(fd); /* USBMASS_IOCTL_GET_DRIVERNAME */
- return r>=0&&!strncmp(name,"sdc",3);
-}
+extern module usb_modules[],mmce_modules[];
+extern unsigned usb_module_count,mmce_module_count,usb_ioprp_bytes;
 extern unsigned char usb_ioprp[];
 static char status[256];static void (*reporter)(const char *);
 static char gameid[11]="PIZD-00000";
@@ -101,12 +93,9 @@ static int wait_game_storage(void){
  snprintf(status,sizeof status,"Game storage unavailable after IOP restore\n%s\nNo native modules were started",dl_game);return -1;
 }
 int portable_boot_prepare(int game){
- unsigned gamemx=game&&dl_device(dl_game)==1&&on_mx4sio(game_path("EMPRESS/base.txt"));
- unsigned cfgmx=game&&dl_device(dl_config)==1&&on_mx4sio(dl_cfg);
- unsigned needusb=!game||(dl_device(dl_game)==1&&!gamemx)||(dl_device(dl_config)==1&&!cfgmx);
- unsigned needmx4sio=!game||gamemx||cfgmx;
+ unsigned needusb=!game||dl_device(dl_game)==1||dl_device(dl_config)==1;
  unsigned needmmce=!game||dl_device(dl_game)==2||dl_device(dl_config)==2;
- fileXioExit();fioExit();SifLoadFileExit();SifExitIopHeap();dl_usb_active=dl_mmce_active=mx4sio_active=0;
+ fileXioExit();fioExit();SifLoadFileExit();SifExitIopHeap();dl_usb_active=dl_mmce_active=0;
  stage("restoring storage services...");
  if(SifIopRebootBuffer(usb_ioprp,usb_ioprp_bytes)!=1){stage("Could not reset IOP");return -1;}
  while(!SifIopSync()){}SifInitRpc(0);
@@ -118,20 +107,10 @@ int portable_boot_prepare(int game){
   module *m=usb_modules+i;if(strcmp(m->name,"iomanX")&&strcmp(m->name,"fileXio"))continue;
   if(load(m))return -1;
  }
- if(needmmce||needmx4sio)for(unsigned i=0;i<mmce_module_count;i++)if(!strcmp(mmce_modules[i].name,"sio2man"))if(load(mmce_modules+i))return -1;
- if(needusb||needmx4sio){
-  /* BDM and FAT serve both; the USB host and its mass driver only when a USB device is used */
-  for(unsigned i=0;i<usb_module_count;i++){
-   const char *n=usb_modules[i].name;
-   if(!strcmp(n,"iomanX")||!strcmp(n,"fileXio"))continue;
-   if(!needusb&&strcmp(n,"bdm")&&strcmp(n,"bdmfs_fatfs"))continue;
-   if(load(usb_modules+i))return -1;
-  }
-  dl_usb_active=needusb;
- }
- if(needmx4sio){
-  for(unsigned i=0;i<mx4sio_module_count;i++)if(load(mx4sio_modules+i))return -1;
-  mx4sio_active=1;
+ if(needmmce)for(unsigned i=0;i<mmce_module_count;i++)if(!strcmp(mmce_modules[i].name,"sio2man"))if(load(mmce_modules+i))return -1;
+ if(needusb){
+  for(unsigned i=0;i<usb_module_count;i++)if(strcmp(usb_modules[i].name,"iomanX")&&strcmp(usb_modules[i].name,"fileXio"))if(load(usb_modules+i))return -1;
+  dl_usb_active=1;
  }
  if(needmmce){
   for(unsigned i=0;i<mmce_module_count;i++)if(!strcmp(mmce_modules[i].name,"mmceman"))if(load(mmce_modules+i))return -1;
@@ -158,7 +137,7 @@ int portable_boot_prepare(int game){
  if(*(volatile unsigned*)0x14d300!=0x102d){stage("Portable streaming patch mismatch");return -1;}
  int ready=wait_game_storage();if(ready<0)return -1;
  for(unsigned i=0;i<7;i++){
-  if(i==2&&(dl_mmce_active||mx4sio_active))continue;   /* SDK SIO2MAN stays for MMCE / MX4SIO */
+  if(i==2&&dl_mmce_active)continue;
   char path[256];snprintf(path,sizeof path,"%sEMPRESS/MODULES/%s",dl_game,native[i].name);
   int result=-1,id=SifLoadStartModule(path,0,0,&result);
   if(id<0||(result!=0&&result!=2)){snprintf(status,sizeof status,"%s failed: %d / %d\n%.112s\nStorage verified after %d attempts",native[i].name,id,result,path,ready);return -1;}
