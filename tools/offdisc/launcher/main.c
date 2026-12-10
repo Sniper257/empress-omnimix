@@ -1386,10 +1386,23 @@ static int note_skin_build(void)
         char path[160], rel[64], err[96];
         if (!e) { logf_("note skin: container #%d not found\n", note_cont[side]); errs++; continue; }
         if (!data) { logf_("note skin: cannot read container #%d\n", note_cont[side]); errs++; }
+        int game[4] = { 0 }, wider = 0;
         for (k = 0; k < 4; k++) {
-            int l;
+            int l, gh = 0;
+            u32 *px = data ? cont_sprite_rgba(data, len, *W(note_tab[side] + k * 4) & 0xffff, &game[k], &gh) : 0;
+            free(px);
             snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[note_skin - 1].dir, lanes, kind[k]);
             if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("note skin: bad %s\n", path); errs++; }
+            else if (game[k] && s[k].w > game[k] + 1) wider = 1;
+        }
+        logf_("note skin: container #%d game notes %d/%d/%d/%d px, skin %d/%d/%d/%d\n", note_cont[side],
+              game[0], game[1], game[2], game[3], s[0].w, s[1].w, s[2].w, s[3].w);
+        if (wider) {    /* a note wider than the game's (one more column, as the narrow set) crashed a song */
+            logf_("note skin %s: wider than the game's notes in #%d; the game's kept there\n", nskins[note_skin - 1].name,
+                  note_cont[side]);
+            free(data);
+            for (k = 0; k < 4; k++) free(buf[k]);
+            continue;
         }
         out = data && buf[0] && buf[1] && buf[2] && buf[3] ? cont_add(data, len, note_cont[side], s, 4, &outlen, err, sizeof err) : 0;
         if (data && !out && buf[3]) { logf_("note skin #%d: %s\n", note_cont[side], err); errs++; }
