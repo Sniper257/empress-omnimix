@@ -525,9 +525,9 @@ def main():
         h.update(b'EMPRESS original EXE SHA256\0'+reference.digest)
         probe_id=h.digest()[:16]
         defs.append('-DINPUT_LOG_ID={'+','.join('0x%02x'%b for b in probe_id)+'}')
-    run(['clang'] + CFLAGS + defs + ['-fno-stack-protector', '-c', os.path.join(HERE, 'vdisc.c'), '-o', o])
+    run(['clang'] + CFLAGS + defs + ['-fno-stack-protector', '-Werror=infinite-recursion', '-c', os.path.join(HERE, 'vdisc.c'), '-o', o])
     # Keep the full-library MPEG tail inside the existing reserve as menus grow.
-    run(['clang'] + [('-Oz' if f=='-Os' else f) for f in CFLAGS] + defs + ['-fno-stack-protector', '-c', os.path.join(HERE, 'songdb.c'), '-o', o2])
+    run(['clang'] + [('-Oz' if f=='-Os' else f) for f in CFLAGS] + defs + ['-fno-stack-protector', '-Werror=infinite-recursion', '-c', os.path.join(HERE, 'songdb.c'), '-o', o2])
     run(['clang'] + CFLAGS[:5] + defs + ['-c', os.path.join(HERE, 'songdb.S'), '-o', o3])
     run(['clang'] + CFLAGS + ['-fno-stack-protector', '-c', os.path.join(HERE, 'save_checkpoint.c'), '-o', o4])
     profile_objects=[]

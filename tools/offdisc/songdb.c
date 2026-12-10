@@ -101,8 +101,8 @@ static u8 pools_stale;
 void fold_build(u8 *ctx);
 static pool_t *pool_live(u8 *ctx)
 {
-    pool_t *p = pool_live(ctx);
-    if (p && pools_stale >> (p - sdb.pools) & 1) fold_build(ctx);
+    pool_t *p = pool_of(ctx, 0);
+    if (p && I32(ctx + 0x2072c) && pools_stale >> (p - sdb.pools) & 1) fold_build(ctx);
     return p;
 }
 
