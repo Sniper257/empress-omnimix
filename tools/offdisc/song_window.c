@@ -12,11 +12,11 @@ static void window_reset(void) { window.active=0;window.wheel=0; }
 /* Reserve storage before reporting rows to a native caller. An allocation
  * failure yields an empty folder, never an advertised but unwritten tail.
  * Session saves are reserved here too, so alias eviction cannot fail mid-scroll. */
-static s32 window_storage(void)
+static s32 window_storage(s32 added)
 {
-    s32 capacity=sdb.n_new*4+LIST_MAX;song_row_t *rows;
+    s32 capacity=((added+LIST_MAX+511)&~511);song_row_t *rows;
     if (!ensure_saves())return 0;
-    if (window.capacity>=capacity)return 1;
+    if (window.capacity>=added+LIST_MAX)return 1;
     rows=malloc_(capacity*sizeof(song_row_t));
     if (!rows)return 0;
     if (window.rows)free_(window.rows);
@@ -204,19 +204,19 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #endif
         return;
     }
-    if (!window_storage()) {I32(ctx+0x1fb84)=0;return;}
+    if (!window_storage(p->cnt[vf][one_list(vf)?0:d])) {I32(ctx+0x1fb84)=0;return;}
     l=game_list(ctx,vf,d);
     if (!l)l=ctx;
     for (i=0;i<I32(l+4);i++) {
         s32 s=l[0x1f8+i],ed=l[9+i];
-        if (s<FIRST && (vf>=VF_LEVEL || (sdb.emp_fold[s]==vf && ed==d))) {
+        if (s<FIRST && (vf>=VF_LEVEL || (sdb.emp_fold[s]==vf && ed==d)) && n<window.capacity) {
             window.rows[n].key=s;window.rows[n].diff=ed;n++;
         }
         LOOP_PAD();
     }
     for (k=0;k<(s32)sdb.n_new;k++) {
         for (e=one_list(vf)?0:d;e<(one_list(vf)?5:d+1);e++) {
-            if (in_vf(p,k,e,vf,d,dp,smode)) {
+            if (n<window.capacity && in_vf(p,k,e,vf,d,dp,smode)) {
                 window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;
             }
             LOOP_PAD();

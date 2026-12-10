@@ -280,7 +280,7 @@ static s32 stash_alias(s32 a)
 }
 
 static void window_reset(void);
-static s32 window_storage(void);
+static s32 window_storage(s32 added);
 
 /* ---- records off the block (songdb.h; docs/omnimix-capacity.md step 3) ---- */
 s32 vd_pread(u32 lba, u32 off, u32 n, void *buf);             /* vdisc.c */
@@ -449,7 +449,7 @@ s32 fold_count(u8 *ctx, s32 id, s32 diff)
     if (vf < 0 || !p || !I32(ctx + 0x2072c)) return g_count(ctx, id, diff);
     n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
     if (vf >= VF_LEVEL) n += g_count(ctx, id, diff);
-    if (!window_storage())return 0;
+    if (!window_storage(p->cnt[vf][one_list(vf) ? 0 : dix(diff)]))return 0;
     return n > SONG_VIEW ? SONG_VIEW : n;
 }
 
