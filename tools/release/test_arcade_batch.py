@@ -182,7 +182,7 @@ def test_keep_movie_survives_reinstall(tmp_path):
     new.mkdir(parents=True)
     (old / 'song.txt').write_text('name x\nF 58 4 movie.mpg\n', encoding='utf-8')
     (old / 'movie.mpg').write_bytes(b'mpeg')
-    (old / 'movie.retry').write_text('revision 2\nValueError: x\n')
+    (old / 'movie.layers').write_text('revision 2\nValueError: x\n')
     (new / 'song.txt').write_text('name x\nF c8 4 spa.bin\n', encoding='utf-8')
     restore = B.keep_movie(old)
     shutil.rmtree(old)
@@ -190,7 +190,7 @@ def test_keep_movie_survives_reinstall(tmp_path):
     restore(old)
     assert (old / 'song.txt').read_text(encoding='utf-8').splitlines() == ['name x', 'F c8 4 spa.bin', 'F 58 4 movie.mpg']
     assert (old / 'movie.mpg').read_bytes() == b'mpeg'
-    assert (old / 'movie.retry').read_text() == 'revision 2\nValueError: x\n'
+    assert (old / 'movie.layers').read_text() == 'revision 2\nValueError: x\n'
 
 
 def test_same_song_ignores_the_movie_line(tmp_path):
@@ -359,16 +359,16 @@ def test_folder_renames_survive_a_swap(tmp_path):
     assert (out / 'songs' / style / 'same_2' / 'song.txt').read_text() == 'first'
 
 
-def test_layer_retry_waits_for_a_better_revision(tmp_path):
+def test_layered_movies_drawn_again_after_a_better_revision(tmp_path):
     import arcade_movie as V
-    f = tmp_path / V.RETRY
-    assert not V.retry_due(f)
-    f.write_text('Exception: Did not handle 0x100000000 flag bits!\n')       # written before revisions: once more
-    assert V.retry_due(f)
+    f = tmp_path / V.LAYERS
+    assert V.layers_due(f)                                                     # drawn before movies recorded it
+    f.write_text('revision %d\n' % V.LAYER_REVISION)
+    assert not V.layers_due(f)
     f.write_text('revision %d\nException: x\n' % V.LAYER_REVISION)
-    assert not V.retry_due(f)
-    f.write_text('revision %d\nException: x\n' % (V.LAYER_REVISION - 1))
-    assert V.retry_due(f)
+    assert not V.layers_due(f)
+    f.write_text('revision %d\n' % (V.LAYER_REVISION - 1))
+    assert V.layers_due(f)
 
 
 def test_same_song_ignores_shared_holds(tmp_path):

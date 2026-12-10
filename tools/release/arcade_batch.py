@@ -724,14 +724,14 @@ def keep_movie(folder):
         os.replace(own, keep)
     elif not keep.is_file():
         keep = None
-    retry = folder / 'movie.retry'
-    retry = retry.read_bytes() if retry.is_file() else None
+    stamp = folder / 'movie.layers'
+    stamp = stamp.read_bytes() if stamp.is_file() else None
 
     def restore(new):
         if keep:
             os.replace(keep, new / 'movie.mpg')
-        if retry is not None:
-            (new / 'movie.retry').write_bytes(retry)
+        if stamp is not None:
+            (new / 'movie.layers').write_bytes(stamp)
         if lines:
             t = new / 'song.txt'
             body = [l for l in t.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f 58 ')]
