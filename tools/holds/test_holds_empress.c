@@ -392,6 +392,26 @@ int main(void)
         CHECK(bad == 0);
         CHECK(logged(0xa, 2) == 1 && logged(0xa, 7) == 1);                   /* both ends PGREAT */
     }
+    /* AUTO PLAY: CNs back to back on one key, the next head two ticks after the end */
+    {
+        static const hold_def back[2] = {{300, 400, 2, HOLD_CN, 0}, {402, 450, 2, HOLD_CN, 0}};
+        long long tt;
+        hu32 i, bad = 0;
+        holds_set_chart(back, 2);
+        keys[0] = pressed[0] = 0; tt_in[0] = 0;
+        holds_frame_hook(0);
+        for (tt = 1; tt < 299; tt++) holds_frame_hook(tt);
+        autoplay = 1;
+        nring = 0;
+        holds_on_judgement(0xa, 2, 0);
+        for (tt = 299; tt < 402; tt++) holds_frame_hook(tt);
+        holds_on_judgement(0xa, 2, 0);
+        for (tt = 402; tt < 480; tt++) holds_frame_hook(tt);
+        autoplay = 0;
+        for (i = 0; i < nring; i++) if (ring_code[i] == 0xf || ring_code[i] == 0xb || ring_code[i] == 0xe || ring_code[i] == 9 || ring_code[i] == 4 || ring_code[i] == 8) bad++;
+        CHECK(bad == 0);
+        CHECK(logged(0xa, 2) == 2);                                           /* both ends PGREAT */
+    }
     if (failures) { printf("%d failures\n", failures); return 1; }
     printf("holds_empress: all tests passed\n");
     return 0;

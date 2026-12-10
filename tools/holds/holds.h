@@ -98,6 +98,7 @@ typedef struct {
     hu8 rel_seen[HOLDS_LANES];  /* seen_down when the current up spell began: a real release, not mask lag */
     hs32 rel_at[HOLDS_LANES];   /* key holds: start of the latest up spell while holding (kept through a
                                    re-press), or -1: the release time when the next head on the lane comes */
+    hu32 auto_lanes;            /* lanes AUTO PLAY holds: held to the end, which is a PGREAT (as OVERHOLD_AUTO) */
     holds_cfg cfg;
     hold_event ev[HOLDS_EVENTS];
     hu32 nev, dropped;

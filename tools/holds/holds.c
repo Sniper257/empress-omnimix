@@ -90,6 +90,11 @@ static hs32 end_ref(const holds_t *h, hu32 i)
     return h->hit_at[d->lane] > d->end ? h->hit_at[d->lane] : d->end;
 }
 
+static int overhold_auto(const holds_t *h, hu32 lane)
+{
+    return h->cfg.overhold == OVERHOLD_AUTO || (h->auto_lanes >> lane & 1u);
+}
+
 static void close_for_next(holds_t *h, hu32 old, hs32 now)
 {
     const hold_def *o = &h->defs[old];
@@ -100,7 +105,7 @@ static void close_for_next(holds_t *h, hu32 old, hs32 now)
     if (offset < -win) { finish(h, old, J_POOR, offset); return; }
     end_gain(h, old, offset);
     if (h->broken[old]) finish(h, old, J_NONE, offset);
-    else if (h->cfg.overhold == OVERHOLD_AUTO && offset >= 0) finish(h, old, J_PGREAT, offset);
+    else if (overhold_auto(h, o->lane) && offset >= 0) finish(h, old, J_PGREAT, offset);
     else finish(h, old, offset > win ? h->cfg.overhold_judge : tail_judge(h, offset), offset);
 }
 
@@ -240,7 +245,7 @@ static void step(holds_t *h, hu32 lane, hs32 now, hu32 keys, const hs8 tt[2])
         if (offset >= -win) { end_gain(h, (hu32)i, offset); finish(h, (hu32)i, h->broken[i] ? J_NONE : tail_judge(h, offset), offset); return; }
         if (!hell) { finish(h, (hu32)i, J_POOR, offset); return; }
         let_go(h, (hu32)i, now, 1);
-    } else if (h->cfg.overhold == OVERHOLD_AUTO) {  /* HS_HOLDING, still held */
+    } else if (overhold_auto(h, lane)) {            /* HS_HOLDING, still held */
         if (!pending && offset >= 0) { end_gain(h, (hu32)i, 0); finish(h, (hu32)i, h->broken[i] ? J_NONE : J_PGREAT, 0); return; }
     } else if (!pending && offset > win) {
         end_gain(h, (hu32)i, offset);
