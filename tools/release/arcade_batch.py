@@ -397,14 +397,16 @@ def old_groups(convert_json):
     return bool(made and made.get('groups_rev') != C.GROUPS_REV and any(n[-1] in 'BLX' for n in made.get('charts', {})))
 
 
-def legendaria_missing(convert_json, song_txt):
+def legendaria_missing(convert_json, song_txt, previous=None):
     """A song folder built before arcade_songfolder took the converter's SPL / DPL charts as SPX / DPX: its
-    Leggendaria (BLACK ANOTHER) charts were converted but never listed."""
+    Leggendaria (BLACK ANOTHER) charts were converted but never listed. Without the conversion's convert.json, the
+    charts the last run measured (its report row's busy counts) say what was converted."""
     made = read_json(convert_json)
-    if not made or not song_txt.is_file():
+    converted = made.get('charts', {}) if made else (previous or {}).get('busy', {})
+    if not converted or not song_txt.is_file():
         return False
     fields = {l.split()[1].lower() for l in song_txt.read_text(encoding='utf-8').splitlines() if l.startswith('F ')}
-    return any(name in made.get('charts', {}) and field not in fields for name, field in (('SPL', 'e0'), ('DPL', 'e4')))
+    return any(name in converted and field not in fields for name, field in (('SPL', 'e0'), ('DPL', 'e4')))
 
 
 class TooBig(ValueError):
@@ -435,7 +437,7 @@ def convert_one(job):
         made = work / 'convert.json'
         unchanged = ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
                      and bool((job.get('previous') or {}).get('ok'))
-                     and not legendaria_missing(made, Path(job['dest']) / 'song.txt'))
+                     and not legendaria_missing(made, Path(job['dest']) / 'song.txt', job.get('previous')))
         if made.is_file() and read_json(made) is None:
             made.unlink()                                   # cut off by a stopped run: convert again
         if made.is_file():
@@ -964,7 +966,7 @@ def main(argv=None):
     for s in songs:
         built = out / 'songs' / s['style'] / s['folder'] / 'song.txt'
         done = (previous.get(s['id'], {}).get('ok') and built.is_file()
-                and not legendaria_missing(out / 'work' / str(s['id']) / 'convert.json', built)
+                and not legendaria_missing(out / 'work' / str(s['id']) / 'convert.json', built, previous[s['id']])
                 and (previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
                      or (a.empress_audio and previous[s['id']].get('legacy_for_voices')))
                 and (not a.empress_audio or previous[s['id']].get('legacy_for_voices')

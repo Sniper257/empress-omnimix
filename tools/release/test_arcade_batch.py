@@ -291,6 +291,16 @@ def test_legendaria_missing(tmp_path):
     assert not B.legendaria_missing(c, t)
 
 
+
+def test_legendaria_missing_from_the_report_row(tmp_path):
+    import arcade_batch as B
+    t = tmp_path / 'song.txt'
+    t.write_text('F c8 4 pack.bin#8+10\n')
+    row = {'charts': ['SPA'], 'busy': {'SPA': 1.0, 'SPL': 1.0}}
+    assert B.legendaria_missing(tmp_path / 'convert.json', t, row)
+    assert not B.legendaria_missing(tmp_path / 'convert.json', t, {'busy': {'SPA': 1.0}})
+    assert not B.legendaria_missing(tmp_path / 'convert.json', t)
+
 def test_move_in_retries(tmp_path, monkeypatch):
     import os
     import time
