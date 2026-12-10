@@ -865,8 +865,8 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[14+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
-        char dynamic[MAXI+MAXSTYLE][80];unsigned keys=13+MM_KEY_COUNT,d=0;
+        const char *owned[15+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
+        char dynamic[MAXI+MAXSTYLE][80];unsigned keys=14+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif

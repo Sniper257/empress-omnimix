@@ -95,6 +95,17 @@ static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
     return &sdb.pools[i];
 }
 
+/* pools whose added-song lists predate a profile LOAD (save_runtime.c ps_apply_imports): the game keeps its music
+ * select contexts across a load, so each is rebuilt the next time it is asked about */
+static u8 pools_stale;
+void fold_build(u8 *ctx);
+static pool_t *pool_live(u8 *ctx)
+{
+    pool_t *p = pool_live(ctx);
+    if (p && pools_stale >> (p - sdb.pools) & 1) fold_build(ctx);
+    return p;
+}
+
 /* virtual folder of a music-select folder id, -1 = the game's alone */
 static s32 vf_of(s32 id)
 {
@@ -377,6 +388,7 @@ void fold_build(u8 *ctx)
 #endif
     s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, vf;
     pool_t *p = pool_of(ctx, 1);
+    pools_stale &= ~(1u << (p - sdb.pools));
     window_reset();
     for (vf = 0; vf < NVF; vf++)
         for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
@@ -432,7 +444,7 @@ static s32 dix(s32 diff) { return (u32)diff < 5 ? diff : 0; }
 /* thunk 0x2113b0: songs in the folder */
 s32 fold_count(u8 *ctx, s32 id, s32 diff)
 {
-    pool_t *p = pool_of(ctx, 0);
+    pool_t *p = pool_live(ctx);
     s32 vf = vf_of(id), n;
     if (vf < 0 || !p || !I32(ctx + 0x2072c)) return g_count(ctx, id, diff);
     n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
@@ -444,7 +456,7 @@ s32 fold_count(u8 *ctx, s32 id, s32 diff)
 /* thunk 0x210d70: folder lamp */
 s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
 {
-    pool_t *p = pool_of(ctx, 0);
+    pool_t *p = pool_live(ctx);
     s32 vf = vf_of(id), d, n;
     u8 mask, *l;
     if (vf < 0 || !p) return g_lamp(ctx, id, diff);
@@ -506,7 +518,7 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span();
 #endif
-    pool_t *p = pool_of(ctx, 0);
+    pool_t *p = pool_live(ctx);
     s32 vf = vf_of(id), d = dix(diff), smode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), riv, i, k, e;
     g_stats(ctx, id, diff, grade, lamp, rv);
     if (vf < 0 || !p || !I32(ctx + 0x2072c)) return;

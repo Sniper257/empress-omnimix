@@ -221,8 +221,7 @@ static void ps_apply_imports(const cp_record *records,u32 n)
     for(k=0;k<sdb.n_new;k++)for(mode=0;mode<4;mode++)for(d=0;d<5;d++){u8 *dest;
         if(mode!=1 && (dest=slot_rec(k,mode,d)) && ps_key(&key,FIRST+k,mode,d) && (r=ps_find(records,n,&key)))cp_record_restore(dest,r->data);LOOP_PAD();}
     for(k=FIRST;k<255;k++){u16 slot=sdb.slot_of[k];if(slot!=NOSLOT && slot<sdb.n_new)slot_expand(slot,save_of(k,0,0));LOOP_PAD();}
-    /* Existing native contexts are rebuilt on re-entry after SAVE/LOAD. */
-    window_reset();for(k=0;k<NPOOL;k++){sdb.pools[k].ctx=0;LOOP_PAD();}
+    window_reset();pools_stale=(1u<<NPOOL)-1;
 }
 #ifdef SAVE_PROFILE
 #undef ps_apply_imports
