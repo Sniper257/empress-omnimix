@@ -59,6 +59,7 @@ def pack(capsule,output,readme):
     # arcade_import.py and its tools, run from the same folder (tools/holds' three scripts sit beside them)
     for name in ARCADE:paths[name]=HERE/name
     for name in ('hold_sprites.py','note_skins.py','judge_skins.py'):paths[name]=HERE.parent/'holds'/name
+    paths['chart_catalog.py']=HERE.parent/'offdisc'/'chart_catalog.py'
     for folder in ('text-fonts','vendor/bemani','licenses/text-fonts'):
         for p in sorted((HERE/folder).rglob('*')):
             if p.is_file() and '__pycache__' not in p.parts:paths[p.relative_to(HERE).as_posix()]=p

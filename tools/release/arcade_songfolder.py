@@ -195,7 +195,9 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
 
 def catalog_lines(folder, charts, song_id=None):
     from importlib import util
-    spec = util.spec_from_file_location('chart_catalog', Path(__file__).resolve().parents[1] / 'offdisc' / 'chart_catalog.py')
+    here = Path(__file__).resolve().parent                                 # release download: beside this file
+    path = here / 'chart_catalog.py'
+    spec = util.spec_from_file_location('chart_catalog', path if path.is_file() else here.parent / 'offdisc' / path.name)
     cc = util.module_from_spec(spec)
     spec.loader.exec_module(cc)
     # identity "arcade <id>" (song.txt names it in a "<source> <sid>" line, catalog.h catalog_from_line), so the
