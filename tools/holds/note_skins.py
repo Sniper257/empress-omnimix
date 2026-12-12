@@ -14,7 +14,8 @@ draws them at the Skin page's note height (note_zoom_skin = height * 60 / rows),
 Height ROWS (12, twice the game's 6-row notes, so the arcade's edge highlight survives). All sprites share one
 palette: cont_add takes a call's sprites only with byte-identical palettes.
 
-Skin names: the arcade's customize list, in file order (notes00 is the arcade's default); the launcher's font is ASCII.
+Skin names: the arcade's customize list, in file order; the launcher's font is ASCII. notes00, the arcade's default,
+is EMPRESS's own default look, so it is not made (and is dropped from an earlier run's list).
 """
 import argparse
 import re
@@ -32,7 +33,8 @@ KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
          ('turn', 'notes_turn', 'scr'), ('auto', 'notes_auto_turn', 'scr'))
 ROWS = 12
 LANES = (('narrow', H.WIDTH), ('wide', H.WIDE))
-NAMES = {0: 'Arcade Default', 1: 'Gorgeous (Yellow/Pink)', 2: 'Aqua (Blue/Emerald)', 3: 'Gal (Pink/Purple)',
+SKIP = {0}
+NAMES = {1: 'Gorgeous (Yellow/Pink)', 2: 'Aqua (Blue/Emerald)', 3: 'Gal (Pink/Purple)',
          4: 'Photon (Default colour)', 5: 'Pastel (Default colour)', 6: 'Simple Color (Default colour)',
          7: 'Light (Default thinner)', 8: 'tricoro (Yellow/Blue)', 9: 'Bubble (Default/transparent)', 10: 'Fruity'}
 
@@ -76,6 +78,7 @@ def main(argv=None):
     a.ifs = H.arcade_files(a.ifs, 'notes*.ifs')
     a.out.mkdir(parents=True, exist_ok=True)
     listed = (a.out / 'list.txt').read_text().split() if (a.out / 'list.txt').is_file() else []
+    listed = [d for d in listed if d not in {'arcade%02d' % n for n in SKIP}]
     made = []
     for f in sorted(a.ifs, key=lambda f: f.name[-12:]):
         m = re.search(r'notes(\d\d)\.ifs$', f.name)
@@ -83,6 +86,8 @@ def main(argv=None):
             print('%s: skipped (not notesNN.ifs)' % f.name, file=sys.stderr)
             continue
         n = int(m.group(1))
+        if n in SKIP:
+            continue
         with tempfile.TemporaryDirectory() as tmp:
             konami_tex.main([str(f), tmp])
             d = 'arcade%02d' % n
