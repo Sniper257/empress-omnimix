@@ -196,30 +196,41 @@ def load_song(path):
     return A.read_charts(one), load_keys(path), sid
 
 
-def _wma_to_wav(audio):
-    """One WMA keysound -> WAV bytes via ffmpeg, through temporary files rather than pipes (on Windows, with
-    Python 3.15, ffmpeg fed through stdin/stdout pipes from several threads could hang without using CPU), with
-    a time limit so a stuck decode fails the song instead of stopping the batch."""
+WMA_BATCH = 32                                      # keysounds per ffmpeg run: starting ffmpeg costs more than a decode
+
+
+def _wma_to_wav(audios):
+    """WMA keysounds -> WAV bytes, one ffmpeg run for the lot (an input and an output each), through temporary
+    files rather than pipes (on Windows, with Python 3.15, ffmpeg fed through stdin/stdout pipes from several
+    threads could hang without using CPU), with a time limit so a stuck decode fails the song instead of stopping
+    the batch."""
     import os
     import struct
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory(prefix='s3p') as tmp:
-        src, dst = os.path.join(tmp, 'in.wma'), os.path.join(tmp, 'out.wav')
-        with open(src, 'wb') as f:
-            f.write(audio)
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'asf', '-i', src, '-f', 'wav',
-                        '-acodec', 'pcm_s16le', dst], stdin=subprocess.DEVNULL, check=True, timeout=300)
-        with open(dst, 'rb') as f:
-            out = f.read()
-    # the RIFF / data sizes, as a pipe left them unknown: written here from what is there
-    at = out.find(b'data')
-    if at < 0:
-        raise ValueError('ffmpeg wrote no WAV data')
-    out = bytearray(out)
-    struct.pack_into('<I', out, 4, len(out) - 8)
-    struct.pack_into('<I', out, at + 4, len(out) - at - 8)
-    return bytes(out)
+        args = ['ffmpeg', '-nostdin', '-v', 'error', '-y']
+        for i, audio in enumerate(audios):
+            src = os.path.join(tmp, '%d.wma' % i)
+            with open(src, 'wb') as f:
+                f.write(audio)
+            args += ['-f', 'asf', '-i', src]
+        for i in range(len(audios)):
+            args += ['-map', '%d:a' % i, '-f', 'wav', '-acodec', 'pcm_s16le', os.path.join(tmp, '%d.wav' % i)]
+        subprocess.run(args, stdin=subprocess.DEVNULL, check=True, timeout=300)
+        outs = []
+        for i in range(len(audios)):
+            with open(os.path.join(tmp, '%d.wav' % i), 'rb') as f:
+                out = f.read()
+            # the RIFF / data sizes, as a pipe left them unknown: written here from what is there
+            at = out.find(b'data')
+            if at < 0:
+                raise ValueError('ffmpeg wrote no WAV data')
+            out = bytearray(out)
+            struct.pack_into('<I', out, 4, len(out) - 8)
+            struct.pack_into('<I', out, at + 4, len(out) - at - 8)
+            outs.append(bytes(out))
+    return outs
 
 
 _s3p_decoded = {}                                   # sha1 of the last few .s3p -> their decoded WAVs
@@ -235,8 +246,9 @@ def s3p_keys(data):
     digest = hashlib.sha1(data).digest()
     wavs = _s3p_decoded.get(digest)
     if wavs is None:                                # decoded once per song and process: arcade_batch converts a busy
+        groups = [entries[i:i + WMA_BATCH] for i in range(0, len(entries), WMA_BATCH)]
         with ThreadPoolExecutor(8) as pool:         # song twice (native, then legacy) and counts its voices too
-            wavs = list(pool.map(lambda e: _wma_to_wav(e['audio']), entries))
+            wavs = [w for ws in pool.map(lambda g: _wma_to_wav([e['audio'] for e in g]), groups) for w in ws]
         while len(_s3p_decoded) >= 3:               # a song's keysound files (charts can use another one)
             del _s3p_decoded[next(iter(_s3p_decoded))]
         _s3p_decoded[digest] = wavs
