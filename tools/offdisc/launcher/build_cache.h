@@ -10,6 +10,7 @@
 #define BC_PAGES ((BC_BYTES + BC_PAGE - 1) / BC_PAGE)
 #define BC_MAX (BC_BYTES + BC_PAGES * 4 + 65536u)
 static unsigned bc_hit, bc_saved;
+#define SC_LIMIT (LM_TEXT_LIMIT + MAXSTYLE * sizeof(style_t) + MAXSONG * sizeof(song_t))   /* menu image: lists + every song.txt */
 static unsigned sc_hit, sc_saved;
 static void bc_hash(u32 *a, u32 *b, const void *p, unsigned n)
 {
@@ -325,8 +326,8 @@ static int sc_load(void)
     snprintf(rel, sizeof rel, "%scache/menu_%08x%08x.bin",DEV, (unsigned)key[0], (unsigned)key[1]);
     if (!(f = fopen(rel, "rb")))
         return 0;
-    if(!bc_length(f,LM_LIMIT+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x374d434du || h[1] != 1 ||
-        h[2] != key[0] || h[3] != key[1] || h[4] > MAXSTYLE || h[5] > MAXSONG || h[6] > LM_LIMIT ||
+    if(!bc_length(f,SC_LIMIT+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x374d434du || h[1] != 1 ||
+        h[2] != key[0] || h[3] != key[1] || h[4] > MAXSTYLE || h[5] > MAXSONG || h[6] > SC_LIMIT ||
         h[7] || h[6] < h[4] * sizeof(style_t) + h[5] * sizeof(song_t))
         goto done;
     if (!(blob = malloc(h[6] ? h[6] : 1)))
@@ -398,7 +399,7 @@ static void sc_store(void)
         snprintf(path, sizeof path, "songs/%.47s/%.63s/song.txt", styles[songs[i].style].dir,
                  songs[i].dir);
         lm_entry *e = lm_find(path, 0);
-        if (!e || !e->text || e->size < 0 || e->size > 16384 || bytes > LM_LIMIT - e->size - 5)
+        if (!e || !e->text || e->size < 0 || e->size > 16384 || bytes > SC_LIMIT - e->size - 5)
             return;
         bytes += e->size + 5;
     }
