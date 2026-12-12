@@ -1434,7 +1434,7 @@
   "tools/e16/ceiling.py": "f6150680f037d2b373deecd16d35b60051e6c978c4ebc81944873ab17e286908",
   "tools/holds/arcade_scan.py": "1d627a0b052d958f53c2e72f222e2afd215bdc8098ddbd30e40ef00c0a486bae",
   "tools/holds/disasm_sites.py": "e6c6c3751e82aaa4834fef15d67f91b662d6458ebf5b71d340b8d2ca23615400",
-  "tools/holds/hold_sprites.py": "1b7511d8d726e27ed3f3ff7791b9c6dd4405a042fbf0537702cc4b35a24786ec",
+  "tools/holds/hold_sprites.py": "3091f1f3c7535f7984616b736b2f3fba018923fcc4518d13be564ec6c41008f6",
   "tools/holds/holds.c": "8f1d9786b7fa852b9237966fca70c80854e8d75cce7424a4e5512cc45886d7e4",
   "tools/holds/holds.h": "3c5740a9c8f725db0b08d5abe8a1ca55ae83d130de0002be0d6971f9356a0143",
   "tools/holds/holds_draw.c": "12cd3548ca25f0da4141bf7694d5ea049a846f21f25e344308eab1f07bb7d7b4",

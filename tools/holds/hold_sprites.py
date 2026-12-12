@@ -60,8 +60,11 @@ def catalogue():
             rows.append(('%s_beam%d' % (kind, b), '%s_beam%d' % (pre, b), 'scr', 'body'))
     # multi-spin scratch middle note (the BSS bar with the light-blue turn mark), last so the others keep
     # their places: drawn centred on a joint, where one section ends and the next starts
-    rows.append(('mss_middle', 'notes_bss_middle_2', 'scr', 'cap'))
+    rows.append(('mss_middle', 'notes_mss_middle', 'scr', 'cap'))
     return rows
+
+
+OLD_NAMES = {'notes_mss_middle': 'notes_bss_middle_2'}     # the same texture in older notes_cn00.ifs files
 
 
 def swizzle(i):
@@ -182,8 +185,9 @@ def main(argv=None):
     short, full, out = (Path(p) for p in argv)
     sources = {}
     for name, arcade, kind, part in catalogue():
-        src = short / (arcade + '.png')
-        sources[arcade] = Image.open(src if src.is_file() else full / (arcade + '.png')).convert('RGBA')
+        src = next((d / (n + '.png') for d in (short, full) for n in (arcade, OLD_NAMES.get(arcade))
+                    if n and (d / (n + '.png')).is_file()), full / (arcade + '.png'))
+        sources[arcade] = Image.open(src).convert('RGBA')
     n = write_set(sources, out, False)
     write_set(sources, out / 'wide', True)
     print('%d sprites -> %s (and %s)' % (n, out, out / 'wide'))
