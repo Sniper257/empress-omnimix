@@ -816,15 +816,20 @@ def install(megamix, out, done, fresh=None, drop=None):
             before = [s for s in order if s in arcade and arcade.index(s) < arcade.index(style)]
             at = order.index(after[-1]) + 1 if after else order.index(before[0]) if before else 0
             order.insert(at, style_dir)
+    state = megamix / '.megamix' / 'installed.json'
+    installed = json.loads(state.read_text()) if state.is_file() else {}
+    owned = {n for p in installed.get('packages', {}).values() for n in p['files']}
     for v, (style_dir, _, _) in STYLES.items():       # each arcade style says its version (style_versions)
         text = songs / style_dir / 'style.txt'
         if style_dir in by_style and text.is_file():
             lines = text.read_text(encoding='utf-8').splitlines()
-            if 'version %d' % v not in lines:
-                M.write_atomic(text, ''.join(l + '\n' for l in lines if not l.startswith('version ')) + 'version %d\n' % v)
-    state = megamix / '.megamix' / 'installed.json'
-    if state.is_file():                              # the whole list newest first, styles placed before included
-        order = newest_first(order, json.loads(state.read_text()).get('style_order', []), style_versions(songs, order))
+            kept = [l for l in lines if not l.startswith('version ')]
+            if 'songs/%s/style.txt' % style_dir not in owned:   # the release's own stay as installed
+                kept.append('version %d' % v)
+            if kept != lines:
+                M.write_atomic(text, ''.join(l + '\n' for l in kept))
+    if installed:                                    # the whole list newest first, styles placed before included
+        order = newest_first(order, installed.get('style_order', []), style_versions(songs, order))
     print('installing: %d of %d songs copied; updating the index' % (copied, total), flush=True)
     M.write_atomic(styles_path, ''.join(s + '\n' for s in order))
     M.reindex(megamix)

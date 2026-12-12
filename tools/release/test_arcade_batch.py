@@ -124,6 +124,13 @@ class Batch(unittest.TestCase):
         self.assertEqual(M.verify(base), [])
         B.install(base, out, done)                                                    # again: nothing doubled
         self.assertEqual((base / 'songs' / 'sirius' / 'index.txt').read_text().split().count('elisha'), 1)
+        anthem = base / 'songs/resort_anthem/style.txt'
+        self.assertIn('version 18', anthem.read_text().splitlines())
+        state = base / '.megamix/installed.json'; installed = json.loads(state.read_text())   # a style the release owns
+        installed['packages']['id']['files']['songs/resort_anthem/style.txt'] = {}
+        state.write_text(json.dumps(installed))
+        B.install(base, out, done)                                                    # stays as the release made it
+        self.assertEqual(anthem.read_text(), 'name resort_anthem\n')
         # a later run copies only what it converted (and what MEGAMIX lacks)
         kept = (out / 'songs/pinky_crush/mesmerizer/song.txt').read_text() + 'F 58 4 /movies/26he.mpg\n'   # with a movie
         for song, text in (('pinky_crush/mesmerizer', kept), ('sirius/elisha', 'installed\n')):
