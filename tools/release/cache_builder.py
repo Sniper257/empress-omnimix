@@ -5,7 +5,7 @@ input mounts are read-only and only a temporary output directory is writable.
 Wasmtime is imported only by this optional command, not ISO generation/install.
 """
 from pathlib import Path
-import hashlib,json,os,re,stat,tempfile
+import gc,hashlib,json,os,re,stat,tempfile
 
 HERE=Path(__file__).resolve().parent
 
@@ -96,6 +96,7 @@ def _execute(wasm,root,config,out,game_path,settings_path):
         installed=tuple(int(v)for v in version('wasmtime').split('.')[:3])
         if not((50,0,1)<=installed<(51,0,0)):raise ValueError('Cache generation needs wasmtime50.0.1: python -m pip install "wasmtime>=50.0.1,<51"')
     except ImportError as e:raise ValueError('Optional cache runtime missing. Run: python -m pip install "wasmtime>=50.0.1,<51"')from e
+    failure=None
     try:
         engine=W.Engine();module=W.Module.from_file(engine,str(wasm));store=W.Store(engine)
         store.set_limits(memory_size=268435456,instances=1,memories=1,tables=1,table_elements=65536)
@@ -103,9 +104,13 @@ def _execute(wasm,root,config,out,game_path,settings_path):
         wasi.preopen_dir(str(root),'/game',False);wasi.preopen_dir(str(config),'/config',False);wasi.preopen_dir(str(out),'/output',True)
         wasi.stdout_file=str(out/'engine.stdout');wasi.stderr_file=str(out/'engine.stderr');store.set_wasi(wasi)
         linker=W.Linker(engine);linker.define_wasi();linker.instantiate(store,module).exports(store)['_start'](store)
-    except (W.WasmtimeError,W.Trap)as e:
-        log=out/'engine.stderr';text=log.read_text(errors='replace')[-4096:]if log.exists()else''
-        raise ValueError('Offline cache build failed; existing files preserved. '+(text.strip()or str(e)))from e
+    except (W.WasmtimeError,W.Trap)as e:failure=str(e)
+    finally:
+        # Windows keeps the preopened folders and log files locked while the store lives
+        engine=module=store=wasi=linker=None;gc.collect()
+    log=out/'engine.stderr';text=log.read_text(errors='replace')[-4096:].strip()if log.exists()else''
+    if failure is not None or not (out/'receipt.txt').is_file():
+        raise ValueError('Offline cache build failed; existing files preserved. '+(text or failure or 'no receipt'))
     receipt={}
     for line in (out/'receipt.txt').read_text().splitlines():
         k,v=line.split();receipt[k]=int(v,16 if k=='entry'else 10)
@@ -130,7 +135,7 @@ def generate(root,game_path,config_dir=None,settings_path=None,temp_dir=None,pro
         settings_path=logical_path(settings_path or game_path,False,target)
         progress('Using settings: '+str(config/'launcher.cfg'))
         progress('Building '+target+' cache for '+game_path+' using the selected launcher.cfg...')
-        with tempfile.TemporaryDirectory(prefix='megamix-cache-',dir=temp_dir)as tmp:
+        with tempfile.TemporaryDirectory(prefix='megamix-cache-',dir=temp_dir,ignore_cleanup_errors=True)as tmp:
             stage=Path(tmp);settings=stage/'settings';settings.mkdir();out=stage/'output';(out/'cache').mkdir(parents=True)
             for n,b in config_bytes.items():
                 if b is not None:(settings/n).write_bytes(b)
