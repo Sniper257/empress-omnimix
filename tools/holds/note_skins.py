@@ -15,7 +15,7 @@ Height ROWS (12, twice the game's 6-row notes, so the arcade's edge highlight su
 palette: cont_add takes a call's sprites only with byte-identical palettes.
 
 Skin names: the arcade's customize list, in file order; the launcher's font is ASCII. notes00, the arcade's default,
-is EMPRESS's own default look and notes11 repeats Bubble, so neither is made (and both leave an earlier run's list).
+is EMPRESS's own default look, so it is not made (and is dropped from an earlier run's list).
 """
 import argparse
 import re
@@ -33,7 +33,7 @@ KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
          ('turn', 'notes_turn', 'scr'), ('auto', 'notes_auto_turn', 'scr'))
 ROWS = 12
 LANES = (('narrow', H.WIDTH), ('wide', H.WIDE))
-SKIP = {0, 11}
+SKIP = {0}
 NAMES = {1: 'Gorgeous (Yellow/Pink)', 2: 'Aqua (Blue/Emerald)', 3: 'Gal (Pink/Purple)',
          4: 'Photon (Default colour)', 5: 'Pastel (Default colour)', 6: 'Simple Color (Default colour)',
          7: 'Light (Default thinner)', 8: 'tricoro (Yellow/Blue)', 9: 'Bubble (Default/transparent)', 10: 'Fruity'}
