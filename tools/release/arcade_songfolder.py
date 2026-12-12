@@ -94,7 +94,9 @@ HOLD_FIELDS = ((0x6d, 0x38), (0x92, 0x3c))        # (note container #109 / #146,
 
 
 def hold_sprite_names():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'holds'))
+    here = Path(__file__).resolve().parent
+    if not (here / 'hold_sprites.py').is_file():      # the repo: tools/holds beside tools/release
+        sys.path.append(str(here.parent / 'holds'))
     import hold_sprites
     return [row[0] for row in hold_sprites.catalogue()]
 

@@ -29,6 +29,8 @@ def build(work,output,deps,offline=False):
  for directory in('licenses','vendor','fonts','text-fonts'):shutil.copytree(ROOT/'tools/release'/directory,engine.parent/directory,ignore=shutil.ignore_patterns('__pycache__'))
  (work/'holds').mkdir()      # arcade_import's hold, note and judgement skin scripts (pack_release puts them beside it)
  for n in('hold_sprites.py','note_skins.py','judge_skins.py'):shutil.copy2(ROOT/'tools/holds'/n,work/'holds'/n)
+ (work/'offdisc').mkdir()    # arcade_songfolder's chart catalog, beside it too
+ shutil.copy2(ROOT/'tools/offdisc/chart_catalog.py',work/'offdisc'/'chart_catalog.py')
  subprocess.run([sys.executable,str(ROOT/'tools/release/build_cache_engine.py'),str(capsule),str(engine)],env=env,check=True,stdout=(work/'cache-engine.log').open('w'),stderr=subprocess.STDOUT)
  shutil.copy2(ROOT/'tools/release/folder_glyphs.json',engine.parent/'folder_glyphs.json')
  output.parent.mkdir(parents=True,exist_ok=True)

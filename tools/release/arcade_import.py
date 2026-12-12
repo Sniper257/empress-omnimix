@@ -18,7 +18,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / 'holds'))
+if not (HERE / 'hold_sprites.py').is_file():          # the repo: tools/holds beside tools/release
+    sys.path.append(str(HERE.parent / 'holds'))
 
 
 def music_lists(contents):
