@@ -1,0 +1,216 @@
+# EMPRESS OMNIMIX
+
+[English](README.md) | [日本語](README.ja.md) | **한국어**
+
+OMNIMIX는 아케이드 IIDX 곡을 실제 PS2에서 플레이할 수 있게 해 주는 프로젝트입니다. PS2판이 나오지 않은 아케이드 버전들의
+곡을 [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) 빌드에 추가합니다. 키음, 채보, 곡 제목 이미지,
+배경 영상도 함께 추가됩니다. LEGGENDARIA 채보는 BLACK ANOTHER로 플레이할 수 있습니다. 아케이드의 노트 스킨과 판정 스킨도
+추가됩니다.
+
+## 시작하기
+
+**먼저 정상적으로 작동하는 EMPRESS MEGAMIX가 필요합니다.** OMNIMIX는 게임을 처음부터 만들지 않습니다. 원래 프로젝트로 이미
+만든 MEGAMIX 폴더에 아케이드 곡을 추가합니다. 아직 없다면:
+
+1. [MEGAMIX 가이드](https://github.com/marysiamzawka/empress-megamix/blob/main/docs/guide-ko.md)와
+   [최신 MEGAMIX 릴리스](https://github.com/marysiamzawka/empress-megamix/releases/latest)로 만듭니다.
+2. PS2에서 부팅되는지 확인합니다.
+3. 이 페이지로 돌아옵니다.
+
+직접 소유한 EMPRESS 디스크와 직접 소유한 아케이드 데이터도 필요합니다. 둘 다 여기에는 포함되어 있지 않습니다.
+
+> [!NOTE]
+> OMNIMIX는 비공식 팬 프로젝트입니다. KONAMI, BEMANI, EMPRESS MEGAMIX나 ReMOD의 제작자와 관련이 없으며 승인을 받지도
+> 않았습니다. OMNIMIX 버그를 그쪽에 보고하지 말아 주세요.
+
+> [!WARNING]
+> **이 프로젝트는 전부 "바이브 코딩"으로 만들어졌습니다.** 코드는 AI(Claude)가 작성했고, 사람이 방향을 잡고 실제 PS2에서
+> 직접 테스트했습니다. 다듬어지지 않은 부분이 있을 수 있으니, 가져오기 전에 MEGAMIX 폴더를 백업해 주세요. 사용에 따른
+> 책임은 본인에게 있습니다.
+
+## 기능
+
+- PS2판 이후 모든 아케이드 버전의 곡(키음과 배경음 포함)
+- BEGINNER 채보와 LEGGENDARIA 채보(LEGGENDARIA는 BLACK ANOTHER로 플레이)
+- 곡 제목, 아티스트, 장르 이미지
+- 배경 영상(아케이드에서 영상 위에 겹쳐 그리는 애니메이션 레이어 포함)
+- 아케이드 노트 스킨과 판정 스킨(MEGAMIX의 스킨 옵션에서 선택)
+- 난이도마다 키음이 다른 곡도 각 채보에서 올바른 소리가 납니다
+- [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) 지원(선택)
+
+## 준비물
+
+- PC에 있는 **만들어 둔 EMPRESS MEGAMIX 폴더**(위 참조). 넣고 싶은 CS판 디스크는 미리 추가해 두세요.
+- **EMPRESS ISO**(MEGAMIX를 만들 때 사용한 것과 같은 것).
+- **아케이드 IIDX 데이터**: 게임의 `contents` 폴더. `data`가 들어 있고, omnimix라면 `data_mods`도 들어 있습니다.
+- **[Python](https://www.python.org/downloads/) 3.10 이상.** Linux나 macOS에서는 이 가이드의 `py`를 모두 `python3`으로
+  바꿔서 입력하세요.
+- **[ffmpeg](https://ffmpeg.org/download.html)**. 터미널에서 `ffmpeg`를 입력했을 때 실행되도록 설치해 두세요.
+- **디스크 여유 공간**: 변환된 곡은 PC와 PS2용 저장 장치 모두에서 많은 공간을 차지합니다. 시작하기 전에 여유 공간을
+  확인하세요.
+- **PS2용 저장 장치**: **exFAT**으로 포맷한 USB 드라이브 또는 MMCE 장치(SD2PSX 등).
+
+곡 변환은 PC에 따라 오래 걸릴 수 있습니다. Ctrl+C로 언제든지 멈출 수 있습니다. 같은 명령을 다시 실행하면 멈춘 곳부터
+이어서 진행합니다.
+
+## 1. OMNIMIX 다운로드
+
+[최신 OMNIMIX 릴리스](https://github.com/sniper257/empress-omnimix/releases/latest)에서 `omnimix.zip`을 다운로드합니다.
+<!-- TODO: publish omnimix.zip as a GitHub release so this link works -->
+새로 만든 전용 폴더(예: `D:\omnimix`)에 압축을 풉니다. 파일은 한곳에 모아 두세요. 이 가이드의 모든 명령은 그 폴더에서
+실행합니다.
+
+그 폴더에서 터미널을 엽니다(파일 탐색기 주소 표시줄에 `cmd`를 입력하고 Enter). 그런 다음 가져오기에 필요한 Python
+패키지를 설치합니다:
+
+```
+py -m pip install -r requirements-arcade.txt
+```
+
+나중에 OMNIMIX를 업데이트할 때는 새 릴리스를 새 폴더에 압축 해제하고 그 폴더를 사용하세요.
+
+## 2. MEGAMIX를 OMNIMIX로 업데이트
+
+아케이드 곡에는 OMNIMIX 런처가 필요합니다. 같은 터미널에서 다음을 실행합니다:
+
+```
+py megamix.py update "D:\ISOs\EMPRESS DVD1.iso" "D:\MEGAMIX"
+```
+
+경로는 자신의 환경에 맞게 바꾸세요(먼저 EMPRESS ISO, 다음에 MEGAMIX 폴더). 곡, 설정, 세이브 데이터는 그대로 유지됩니다.
+
+## 3. 아케이드 곡 가져오기
+
+같은 터미널에서 다음을 실행합니다:
+
+```
+py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
+```
+
+- 첫 번째 경로는 아케이드 `contents` 폴더, 두 번째는 MEGAMIX 폴더입니다.
+- `--out`은 변환된 곡과 작업 파일을 보관하는 곳입니다. **항상 지정하고, MEGAMIX 폴더 밖의 PC 경로로 하세요.** 멈춘
+  작업을 이어서 할 수 있고, 나중에 다시 설치할 때 곡을 다시 변환하지 않고 복사만 하면 됩니다.
+- 일부 버전만 가져오려면 `--style`에 버전 번호를 붙입니다(예: `--style 20-25`). 가져오기는 버전 17부터 시작합니다.
+- 아케이드 데이터에 도구가 모르는 새 버전이 있으면, 변환하기 전에 각 버전의 이름을 물어봅니다.
+- 그 이전 버전은 MEGAMIX 자체에서 다룹니다. 그 곡들을 추가하려면 해당 PS2판 디스크로 MEGAMIX를 만드세요. 아케이드 곡이
+  그 버전들의 폴더에 섞이지는 않습니다.
+
+명령 하나로 다음 순서대로 모두 처리합니다:
+
+1. 곡을 변환하고 MEGAMIX 폴더에 설치
+2. 아케이드 노트 스킨과 판정 스킨 추가
+3. 배경 영상 만들기
+
+애니메이션 레이어가 있는 영상은 만드는 데 가장 오래 걸립니다. 빨리 플레이하고 싶다면 처음에는 `--skip-movies`를 붙여서
+실행하세요. 나중에 같은 명령을 `--skip-movies` 없이 실행하면 영상이 만들어집니다. 이미 만든 영상은 그대로 유지됩니다.
+
+일부 곡은 메시지와 함께 건너뜁니다. 예를 들어 소리 데이터가 PS2의 사운드 메모리에 들어가지 않는 곡입니다. 나머지 작업은
+계속 진행됩니다. `--out` 폴더의 `batch.json`에 모든 곡과 그 결과가 기록됩니다.
+
+새 버전 등 나중에 곡을 추가할 때는 같은 명령을 다시 실행하세요. 이미 처리된 곡은 건너뜁니다.
+
+## ReMOD(선택)
+
+RetroGamerMatsu의 [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)는 이후 아케이드 버전의 옵션을
+추가합니다(LIFT, R-RANDOM, EX-HARD, ASSIST EASY와 FAST/SLOW, 플로팅 하이스피드 등의 세부 옵션). OMNIMIX가 부팅할 때
+ReMOD의 EMPRESS용 PCSX2 패치를 직접 적용하므로, 실제 PS2에서도 ReMOD를 사용할 수 있습니다.
+
+1. [ReMOD v0.5(patches.zip)](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/download/v0.5/patches.zip)를
+   다운로드합니다. OMNIMIX는 **v0.5에서만** 테스트되었습니다.
+2. MEGAMIX 폴더 안에 `remod`라는 이름의 폴더를 만듭니다.
+3. zip의 `PS2 IIDX ReMOD pnach (PCSX2)` 폴더를 열고, **`SLPM-55221_44111A43.pnach`**(EMPRESS용 패치)를 이름을 바꾸지 않고
+   `remod` 폴더에 복사합니다. 전체 경로는 `MEGAMIX\remod\SLPM-55221_44111A43.pnach`입니다.
+
+**EMPRESS ISO에 ReMOD 패치를 적용하지 마세요.** OMNIMIX에는 수정하지 않은 ISO가 필요합니다. 패치는 OMNIMIX가 직접
+적용합니다.
+
+켜야 할 설정은 없습니다. 패치가 있으면 런처는 부팅할 때마다 다음 세 가지를 합니다:
+
+- 패치 적용
+- 메인 메뉴에 **Gauge auto shift** 옵션 표시
+- ReMOD가 대체하는 기능에 대해 MEGAMIX 자체 기능 숨기기
+
+ReMOD 사용을 그만두려면 `remod` 폴더를 삭제하세요.
+
+ReMOD가 로드되지 않는 것 같으면 `launcher.log`를 확인하세요([로그 남기기](#로그-남기기) 참조). `ReMOD:`로 시작하는 줄에
+패치를 찾아서 적용했는지가 적혀 있습니다.
+
+## 4. PS2용 저장 장치에 복사
+
+작업은 PC에 있는 사본으로 합니다. 그런 다음 MEGAMIX 폴더 전체를 USB 드라이브나 MMCE 장치에 복사하세요. 드라이브를
+뽑기 전에 Windows에서 **꺼내기**를 하세요.
+
+PC의 MEGAMIX 폴더는 원본으로 보관해 두세요. PS2용 저장 장치에 문제가 생기면 다시 복사하기만 하면 됩니다. `--out` 없이
+가져오기를 실행했다면 MEGAMIX 안에 `arcade-batch` 폴더가 생깁니다. 이 폴더는 게임에서 사용하지 않고 용량이 매우 크므로
+PS2용 저장 장치에는 복사하지 마세요.
+
+## 5. 플레이
+
+MEGAMIX와 마찬가지로 홈브류 런처에서 `MEGAMIX.ELF`를 실행합니다. 곡을 추가한 뒤 첫 부팅에서는 곡 목록을 만들기 때문에
+시간이 걸릴 수 있습니다. 그 이후 부팅은 빠릅니다. 이 캐시를 PC에서 미리 만들 수도 있습니다. MEGAMIX 가이드의 PC에서
+런처 캐시를 만드는 항목을 참조하세요.
+
+**곡 목록을 만드는 동안 PS2 전원을 끄지 마세요.** 이 단계에서 런처가 저장 장치에 쓰기를 합니다. 전원을 끊으면 드라이브의
+파일 시스템이 손상될 수 있습니다.
+
+## 알려진 문제
+
+- PS2 메모리 제한 때문에 로딩 중에 멈추는 곡이 있을 수 있습니다.
+- 일부 배경 영상이 음악과 약간 어긋나서 재생될 수 있습니다.
+- 전체 곡을 넣으면 곡 목록 스크롤이 느려질 수 있습니다.
+- 몇몇 곡은 PS2의 사운드 메모리에 들어가지 않아 가져오기 중에 건너뜁니다.
+
+## 문제 해결
+
+- **폴더가 없거나 잘못되었다고 나올 때:** `arcade_import.py`에 지정한 두 경로를 확인하세요. 첫 번째는 `data`가 들어 있는
+  폴더, 두 번째는 MEGAMIX 폴더(`EMPRESS` 폴더가 들어 있음)여야 합니다.
+- **`ffmpeg`를 찾을 수 없을 때:** 설치한 다음, PATH가 반영되도록 새 터미널을 여세요.
+- **가져오기가 멈췄거나 PC가 다시 시작되었을 때:** 같은 명령을 다시 실행하세요.
+- **PS2에서 "Build failed"가 나올 때:** 로그를 켜고([로그 남기기](#로그-남기기) 참조) 다시 부팅하세요. `launcher.log`의
+  마지막 몇 줄에 원인이 적혀 있습니다.
+- **"Memory-card Game ID switch did not complete"가 나올 때(SD2PSX 등 MMCE 장치):** 처음에는 장치가 메모리 카드를 만드는
+  데 런처가 기다리는 시간보다 오래 걸릴 수 있습니다. 완료될 때까지 기다린 뒤 PS2를 다시 시작하세요.
+- **"cannot write" 오류가 나거나, 파일이 읽기 전용에서 풀리지 않을 때:** 드라이브의 파일 시스템이 손상되었을 수 있습니다.
+  Windows에서 드라이브를 마우스 오른쪽 버튼으로 클릭하고 [속성] > [도구] > [검사]로 드라이브를 검사하세요. 그런 다음 PC에서
+  MEGAMIX 폴더를 다시 복사하세요.
+- **전에는 괜찮던 곡에서 삑 소리, 길게 이어지는 높은 음, 지직거리는 잡음이 날 때:** PS2용 저장 장치의 파일이 손상되었을
+  가능성이 높습니다. PC에서 MEGAMIX 폴더를 다시 복사하세요. `--out` 폴더나 MEGAMIX 폴더를 그 드라이브에서 복사해 와서
+  쓰고 있었다면, `--out` 폴더를 삭제하고 다시 가져오세요.
+
+OMNIMIX 버그는 [이 프로젝트의 Issues 페이지](https://github.com/sniper257/empress-omnimix/issues)에 보고해 주세요.
+MEGAMIX 폴더의 `launcher.log`와 곡 이름을 함께 첨부해 주세요.
+
+### 로그 남기기
+
+MEGAMIX와 마찬가지로 런처는 로그가 켜져 있을 때만 `launcher.log`를 기록합니다. 로그를 켜려면 MEGAMIX 폴더에 `debug.cfg`라는
+텍스트 파일을 만들어 다음 내용을 넣고 한 번 부팅하세요:
+
+```
+debug 1
+launcherlog 1
+inputlog 0
+```
+
+끝나면 `debug 1`을 `debug 0`으로 바꾸거나 파일을 삭제하세요. 로그가 켜져 있는 동안에는 런처가 미리 준비된 빌드를 사용하지
+않으므로 부팅이 더 오래 걸립니다.
+
+## 소스에서 빌드하기
+
+릴리스는 Linux x86-64에서 Python 3.13 이상, Docker, zstd로 빌드합니다:
+
+```sh
+docker pull ps2dev/ps2dev@sha256:5476fdfbf34d35eb644fde0a6f6533fb554a4a8171ce53dad7cd1df6077dfb05
+python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.zip
+```
+
+빌드할 때마다 새 `--work-dir`을 지정하세요. 네트워크 없이 빌드하려면 `--offline --dependencies /path/to/dependencies`를
+붙이세요.
+
+## 크레딧
+
+- [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) — 이 프로젝트의 기반
+- DragonMinded의 [bemaniutils](https://github.com/DragonMinded/bemaniutils) — 아케이드 아카이브 읽기와 애니메이션 레이어
+  그리기에 사용(퍼블릭 도메인)
+- RetroGamerMatsu의 [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
+
+라이선스는 [NOTICE.txt](NOTICE.txt)와 [LICENSE](LICENSE)를 참조하세요.

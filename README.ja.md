@@ -1,0 +1,175 @@
+# EMPRESS OMNIMIX
+
+[English](README.md) | **日本語** | [한국어](README.ko.md)
+
+OMNIMIX は、アーケード版 IIDX の楽曲を実機の PS2 で遊べるようにするプロジェクトです。PS2 版が発売されなかったアーケードの各バージョンの楽曲を、[EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) のビルドに追加します。キー音、譜面、曲名画像、背景ムービーも一緒に追加されます。LEGGENDARIA 譜面は BLACK ANOTHER として遊べます。アーケードのノーツスキンと判定スキンも追加されます。
+
+## はじめに
+
+**まず、動作する EMPRESS MEGAMIX が必要です。** OMNIMIX はゲームを一から作るものではありません。元のプロジェクトで作成済みの MEGAMIX フォルダーに、アーケードの楽曲を追加します。まだ持っていない場合は:
+
+1. [MEGAMIX のガイド](https://github.com/marysiamzawka/empress-megamix/blob/main/docs/guide-ja.md)と[最新の MEGAMIX リリース](https://github.com/marysiamzawka/empress-megamix/releases/latest)を使って作成します。
+2. PS2 で起動することを確認します。
+3. このページに戻ってきてください。
+
+自分で所有する EMPRESS のディスクと、自分で所有するアーケードのデータも必要です。どちらもここには含まれていません。
+
+> [!NOTE]
+> OMNIMIX は非公式のファンプロジェクトです。KONAMI、BEMANI、EMPRESS MEGAMIX や ReMOD の作者とは関係がなく、承認も受けていません。OMNIMIX の不具合をそちらに報告しないでください。
+
+> [!WARNING]
+> **このプロジェクトは完全に「バイブコーディング」で作られています。** コードは AI(Claude)が書き、人の指示のもと実機の PS2 で手作業でテストしました。不完全な部分があることを前提に、インポートの前に MEGAMIX フォルダーをバックアップしてください。自己責任でお使いください。
+
+## 機能
+
+- PS2 版以降のすべてのアーケードバージョンの楽曲(キー音と BGM 付き)
+- BEGINNER 譜面と LEGGENDARIA 譜面(LEGGENDARIA は BLACK ANOTHER として遊べます)
+- 曲名・アーティスト名・ジャンル名の画像
+- 背景ムービー(アーケードでムービーの上に重ねて描かれるアニメーションレイヤーも含む)
+- アーケードのノーツスキンと判定スキン(MEGAMIX のスキン設定で選べます)
+- 難易度ごとにキー音が違う曲も、それぞれの譜面で正しい音が鳴ります
+- [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) に対応(任意)
+
+## 必要なもの
+
+- **作成済みの EMPRESS MEGAMIX フォルダー**(上記参照)を PC 上に。追加したい CS 版のディスクはあらかじめ追加しておいて  ください。
+- **EMPRESS の ISO**(MEGAMIX の作成に使ったものと同じもの)。
+- **アーケード版 IIDX のデータ**: ゲームの `contents` フォルダー。`data` と、omnimix の場合は `data_mods` が入っています。
+- **[Python](https://www.python.org/downloads/) 3.10 以降。** Linux や macOS では、このガイドの `py` をすべて `python3` に  読み替えてください。
+- **[ffmpeg](https://ffmpeg.org/download.html)**。ターミナルで `ffmpeg` と入力して動く状態にしておいてください。
+- **ディスクの空き容量**: 変換した楽曲は PC 上でも PS2 用ストレージ上でも多くの容量を使います。始める前に空き容量を確認して  ください。
+- **PS2 用ストレージ**: **exFAT** でフォーマットした USB ドライブ、または MMCE デバイス(SD2PSX など)。
+
+楽曲の変換には、PC によっては長い時間がかかります。Ctrl+C でいつでも止められます。同じコマンドをもう一度実行すると、止まったところから続きを行います。
+
+## 1. OMNIMIX をダウンロードする
+
+[最新の OMNIMIX リリース](https://github.com/sniper257/empress-omnimix/releases/latest)から `omnimix.zip` をダウンロードします。
+<!-- TODO: publish omnimix.zip as a GitHub release so this link works -->
+新しい専用のフォルダー(例: `D:\omnimix`)に展開してください。ファイルは同じ場所にまとめておいてください。このガイドのコマンドはすべてそのフォルダーで実行します。
+
+そのフォルダーでターミナルを開きます(エクスプローラーのアドレスバーに `cmd` と入力して Enter)。次に、インポートに必要な Python パッケージをインストールします:
+
+```
+py -m pip install -r requirements-arcade.txt
+```
+
+あとで OMNIMIX を更新するときは、新しいリリースを新しいフォルダーに展開し、そちらを使ってください。
+
+## 2. MEGAMIX を OMNIMIX に更新する
+
+アーケードの楽曲には OMNIMIX のランチャーが必要です。同じターミナルで次を実行します:
+
+```
+py megamix.py update "D:\ISOs\EMPRESS DVD1.iso" "D:\MEGAMIX"
+```
+
+パスは自分の環境に合わせてください(先に EMPRESS の ISO、次に MEGAMIX フォルダー)。楽曲、設定、セーブデータはそのまま残ります。
+
+## 3. アーケードの楽曲をインポートする
+
+同じターミナルで次を実行します:
+
+```
+py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
+```
+
+- 1 つ目のパスはアーケードの `contents` フォルダー、2 つ目は MEGAMIX フォルダーです。
+- `--out` は、変換した楽曲と作業ファイルを置く場所です。**必ず指定し、MEGAMIX フォルダーの外、PC 上の場所にしてください。**   途中で止まった処理の続きができ、あとで再インストールするときも変換し直さずにコピーだけで済みます。
+- 一部のバージョンだけをインポートするには、`--style` にバージョン番号を付けます(例: `--style 20-25`)。インポートは  バージョン 17 から始まります。
+- ツールが知らない新しいバージョンがアーケードのデータにある場合は、変換の前にそれぞれの名前を尋ねられます。
+- それより前のバージョンは MEGAMIX 自体が扱います。その楽曲を追加するには、対応する PS2 版のディスクで MEGAMIX を作成して  ください。アーケードの楽曲がそれらのバージョンのフォルダーに混ざることはありません。
+
+1 つのコマンドで、次の順にすべて行います:
+
+1. 楽曲を変換し、MEGAMIX フォルダーにインストールする
+2. アーケードのノーツスキンと判定スキンを追加する
+3. 背景ムービーを作成する
+
+アニメーションレイヤー付きのムービーは作成に最も時間がかかります。早く遊びたい場合は、最初は `--skip-movies` を付けて実行してください。あとで同じコマンドを `--skip-movies` なしで実行すると、ムービーが作成されます。作成済みのムービーはそのまま残ります。
+
+一部の楽曲はメッセージを表示してスキップされます。たとえば、音声が PS2 のサウンドメモリーに収まらない楽曲です。それ以外の処理はそのまま続きます。`--out` フォルダーの `batch.json` に、すべての楽曲とその結果が記録されます。
+
+新しいバージョンなど、あとから楽曲を追加するときは、同じコマンドをもう一度実行してください。処理済みの楽曲はスキップされます。
+
+## ReMOD(任意)
+
+RetroGamerMatsu による [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) は、後のアーケードバージョンのオプションを追加します(LIFT、R-RANDOM、EX-HARD、ASSIST EASY や、FAST/SLOW・フローティングハイスピードなどの詳細オプション)。OMNIMIX は起動時に ReMOD の EMPRESS 用 PCSX2 パッチを自分で適用するため、実機の PS2 でも ReMOD が使えます。
+
+1. [ReMOD v0.5(patches.zip)](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/download/v0.5/patches.zip)をダウンロードします。OMNIMIX は **v0.5 でのみ**テストしています。
+2. MEGAMIX フォルダーの中に `remod` という名前のフォルダーを作ります。
+3. zip の `PS2 IIDX ReMOD pnach (PCSX2)` フォルダーを開き、**`SLPM-55221_44111A43.pnach`**(EMPRESS 用のパッチ)を名前を変えずに `remod` フォルダーへコピーします。フルパスは `MEGAMIX\remod\SLPM-55221_44111A43.pnach` になります。
+
+**EMPRESS の ISO に ReMOD のパッチを当てないでください。** OMNIMIX には改変していない ISO が必要です。パッチは OMNIMIX が自分で適用します。
+
+オンにする設定はありません。パッチがあれば、ランチャーは毎回の起動時に次の 3 つを行います:
+
+- パッチを適用する
+- メインメニューに **Gauge auto shift** オプションを表示する
+- ReMOD が置き換える機能について、MEGAMIX 独自の同等機能を非表示にする
+
+ReMOD を使うのをやめるには、`remod` フォルダーを削除してください。
+
+ReMOD が読み込まれていないようなら、`launcher.log` を確認してください([ログの取り方](#ログの取り方)を参照)。`ReMOD:` で始まる行に、パッチが見つかって適用されたかどうかが書かれています。
+
+## 4. PS2 用ストレージにコピーする
+
+作業は PC 上のコピーで行います。そのあと MEGAMIX フォルダー全体を USB ドライブまたは MMCE デバイスにコピーしてください。ドライブを抜く前に、Windows で **取り出し** を行ってください。
+
+PC 上の MEGAMIX フォルダーはマスターコピーとして残しておいてください。PS2 用ストレージに問題が起きても、もう一度コピーするだけで済みます。`--out` を付けずにインポートした場合は、MEGAMIX の中に `arcade-batch` フォルダーができています。このフォルダーはゲームでは使わず、とても大きいので、PS2 用ストレージにはコピーしないでください。
+
+## 5. 遊ぶ
+
+MEGAMIX と同じように、homebrew ランチャーから `MEGAMIX.ELF` を起動します。楽曲を追加したあとの最初の起動では楽曲リストを作成するため、時間がかかることがあります。2 回目以降の起動は速くなります。このキャッシュを先に PC 上で作ることもできます。MEGAMIX のガイドの PC でのランチャーキャッシュ作成の項目を参照してください。
+
+**楽曲リストの作成中は PS2 の電源を切らないでください。** この処理の間、ランチャーはストレージに書き込みを行っています。電源を切ると、ドライブのファイルシステムが壊れることがあります。
+
+## 既知の問題
+
+- PS2 のメモリーの制限により、読み込み中にフリーズする楽曲があるかもしれません。
+- 一部の背景ムービーが、音楽とわずかにずれて再生されることがあります。
+- 全楽曲を入れると、楽曲リストのスクロールが遅くなることがあります。
+- いくつかの楽曲は PS2 のサウンドメモリーに収まらないため、インポート時にスキップされます。
+
+## トラブルシューティング
+
+- **フォルダーが見つからない・無効だと表示される:** `arcade_import.py` に指定した 2 つのパスを確認してください。1 つ目は  `data` が入っているフォルダー、2 つ目は MEGAMIX フォルダー(`EMPRESS` フォルダーが入っています)です。
+- **`ffmpeg` が見つからない:** インストールしてから、PATH が反映されるように新しいターミナルを開いてください。
+- **インポートが止まった、または PC が再起動した:** 同じコマンドをもう一度実行してください。
+- **PS2 で「Build failed」と表示される:** ログを有効にして([ログの取り方](#ログの取り方)を参照)もう一度起動して  ください。`launcher.log` の最後の数行に原因が書かれています。
+- **「Memory-card Game ID switch did not complete」と表示される(SD2PSX などの MMCE デバイス):** 初回は、デバイスが  メモリーカードを作成するのに、ランチャーの待ち時間より長くかかることがあります。作成が終わるのを待ってから、PS2 を  再起動してください。
+- **「cannot write」エラーが出る、またはファイルが読み取り専用のまま戻らない:** ドライブのファイルシステムが壊れている  可能性があります。Windows でドライブを右クリックし、[プロパティ] > [ツール] > [チェック] でドライブを検査してください。  そのあと PC から MEGAMIX フォルダーをもう一度コピーしてください。
+- **以前は問題なかった楽曲で、ピー音・長く続く高い音・プチプチという雑音が出る:** PS2 用ストレージ上のファイルが壊れて  いる可能性が高いです。PC から MEGAMIX フォルダーをもう一度コピーしてください。`--out` フォルダーや MEGAMIX フォルダーを  そのドライブからコピーして使っていた場合は、`--out` フォルダーを削除してインポートし直してください。
+
+OMNIMIX の不具合は[このプロジェクトの Issues ページ](https://github.com/sniper257/empress-omnimix/issues)に報告してください。MEGAMIX フォルダーの `launcher.log` と曲名を添えてください。
+
+### ログの取り方
+
+MEGAMIX と同じく、ランチャーはログが有効なときだけ `launcher.log` を書き出します。有効にするには、MEGAMIX フォルダーに `debug.cfg` という名前のテキストファイルを作り、次の内容を書いてから一度起動してください:
+
+```
+debug 1
+launcherlog 1
+inputlog 0
+```
+
+終わったら `debug 1` を `debug 0` に変えるか、ファイルを削除してください。ログが有効な間はランチャーが準備済みのビルドを使わないため、起動に時間がかかります。
+
+## ソースからのビルド
+
+リリースは Linux x86-64 上で、Python 3.13 以降、Docker、zstd を使ってビルドします:
+
+```sh
+docker pull ps2dev/ps2dev@sha256:5476fdfbf34d35eb644fde0a6f6533fb554a4a8171ce53dad7cd1df6077dfb05
+python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.zip
+```
+
+ビルドのたびに新しい `--work-dir` を指定してください。ネットワークなしでビルドするには `--offline --dependencies /path/to/dependencies` を付けます。
+
+## クレジット
+
+- [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) — このプロジェクトの土台
+- DragonMinded による [bemaniutils](https://github.com/DragonMinded/bemaniutils) — アーケードのアーカイブの読み込みと  アニメーションレイヤーの描画に使用(パブリックドメイン)
+- RetroGamerMatsu による [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
+
+ライセンスについては [NOTICE.txt](NOTICE.txt) と [LICENSE](LICENSE) を参照してください。

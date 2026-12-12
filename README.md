@@ -1,88 +1,218 @@
-# EMPRESS MEGAMIX
+# EMPRESS OMNIMIX
 
-An unofficial PS2 IIDX fan project based on EMPRESS, with a multi-disc song
-library, USB controller support and additional play/customization options.
+**English** | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-## This software is entirely vibe-coded.
+OMNIMIX puts arcade IIDX songs on a real PS2. It adds the songs from the arcade styles that never had a PS2 release
+to an [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) build. The songs come with their
+keysounds, charts, title art and background movies. Leggendaria charts play as BLACK ANOTHER. OMNIMIX also adds
+the arcade note skins and judgement skins.
 
-I built this by exclusively iterating with ChatGPT and Claude. I didn't write
-any of the code myself. I did, however, do extensive hardware testing and
-hand-pick the libraries and tools used for the workflow. I wrote and edited
-the English user guide.
+## Start here
 
-## Download
+**You need a working EMPRESS MEGAMIX first.** OMNIMIX doesn't build a game from scratch. It adds arcade songs to a
+MEGAMIX folder you've already made with the original project. If you don't have one yet:
 
-Get the [latest release](https://github.com/marysiamzawka/empress-megamix/releases/latest).
+1. Build it with [the MEGAMIX guide](https://github.com/marysiamzawka/empress-megamix/blob/main/docs/guide.md) and
+   [the latest MEGAMIX release](https://github.com/marysiamzawka/empress-megamix/releases/latest).
+2. Make sure it boots on your PS2.
+3. Come back here.
 
-## How to use
+You also need your own original EMPRESS disc and your own arcade data. Neither is included here.
 
-[English](docs/guide.md) | [日本語](docs/guide-ja.md) | [한국어](docs/guide-ko.md)
+> [!NOTE]
+> OMNIMIX is an unofficial fan project. It is not affiliated with or endorsed by KONAMI, BEMANI, or the
+> authors of EMPRESS MEGAMIX or ReMOD, so please don't send them OMNIMIX bug reports.
 
-Back up your original saves before using MEGAMIX. The download includes TXT
-versions of these guides.
-
-Known bugs are listed in the guide files.
-
-Report bugs through [GitHub Issues](https://github.com/marysiamzawka/empress-megamix/issues). Include the information
-listed under Reporting bugs in the user guide.
+> [!WARNING]
+> **This project is entirely vibe coded.** Its code was written by an AI (Claude). It was directed and tested by
+> hand on a real PS2. Expect rough edges, and back up your MEGAMIX folder before importing. Use it at your
+> own risk.
 
 ## Features
 
-- **Works on a real PS2!**
-- Play IIDX EMPRESS straight from a storage device (USB or MMCE) - no audio drifting
-- Import and play every song from every IIDX PS2 game
-- Support for USB controllers
-- Native 480p
-- Reduced audio delay (by 13ms)
-- Expanded customizability
-    - Lane darkness, keybeam length, explosion size and note thickness
-    - FAST/SLOW and BPM notice
-    - Lift
-    - Live Playfield customization
-    - Per-player customization in BATTLE
-- QoL features
-    - Quick Retry and retaining RANDOM ("Chart Retry")
-    - R-RANDOM and RANDOM trainer
-    - Gauge Auto Shift
-    - Floating HI-SPEED and Lane Cover Lock
-    - Per-player offset adjustment from the Music Select menu
-    - Special lane modifiers (H-RAN, ALL-SCR and GAMBOL timings) available through a quick menu
-- New savefile format to accomodate for expanded library (your original EMPRESS save is untouched)
+- Songs from every arcade style after the PS2 releases, with their keysounds and backing tracks
+- BEGINNER and Leggendaria charts (Leggendaria plays as BLACK ANOTHER)
+- Title, artist and genre art
+- Background movies, including the animated layers that the arcade draws over them
+- Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
+- Songs with different keysounds per difficulty play the right sounds on each chart
+- Optional [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) support
 
-## Build the download
+## What you need
 
-The maintainer/CI build requires Linux x86-64, Python 3.13 or later, Docker and
-zstd. End users need only Python 3.10 or later for ISO generation and installation.
-Cache generation is optional and additionally needs the documented Wasmtime
-Python package.
+- **A built EMPRESS MEGAMIX folder** on your PC (see above), with any CS discs you want already added.
+- **Your EMPRESS ISO**, the same one you built MEGAMIX from.
+- **Your arcade IIDX data**: the game's `contents` folder. It holds `data` and, for an omnimix, `data_mods`.
+- **[Python](https://www.python.org/downloads/) 3.10 or newer.** On Linux or macOS, use `python3` instead of `py`
+  throughout this guide.
+- **[ffmpeg](https://ffmpeg.org/download.html)**, installed so that typing `ffmpeg` in a terminal works.
+- **Disk space**: the converted songs need a lot of room on your PC and on the PS2 storage. Check your free space
+  before you start.
+- **Storage for the PS2**: a USB drive or an MMCE device (such as SD2PSX) formatted as **exFAT**.
+
+Converting the songs may take a long time, depending on your PC. You can stop at any time with Ctrl+C. Running
+the same command again carries on where it stopped.
+
+## 1. Download OMNIMIX
+
+Download `omnimix.zip` from
+[the latest OMNIMIX release](https://github.com/sniper257/empress-omnimix/releases/latest).
+<!-- TODO: publish omnimix.zip as a GitHub release so this link works -->
+Extract it into a new folder of its own, for example `D:\omnimix`. Keep its files together: every command in this
+guide runs in that folder.
+
+Open a terminal in that folder: in File Explorer, type `cmd` in the address bar and press Enter. Then install the
+Python packages that the import needs:
+
+```
+py -m pip install -r requirements-arcade.txt
+```
+
+To update OMNIMIX later, extract the new release into a new folder and use that one instead.
+
+## 2. Update your MEGAMIX to OMNIMIX
+
+Arcade songs need the OMNIMIX launcher. In the same terminal, run:
+
+```
+py megamix.py update "D:\ISOs\EMPRESS DVD1.iso" "D:\MEGAMIX"
+```
+
+Use your own paths: your EMPRESS ISO first, then your MEGAMIX folder. Your songs, settings and saves are kept.
+
+## 3. Import the arcade songs
+
+In the same terminal, run:
+
+```
+py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
+```
+
+- The first path is your arcade `contents` folder. The second is your MEGAMIX folder.
+- `--out` is where the converted songs and their work files are kept. **Always give it, and put it on your PC,
+  outside the MEGAMIX folder.** It lets a stopped run carry on, and a later re-install only copies songs instead
+  of converting them again.
+- To import only some styles, add `--style` with their version numbers, for example `--style 20-25`. The import
+  starts at version 17.
+- If your arcade data has styles that are newer than the tools know, the import asks for each one's name before
+  converting.
+- Earlier styles come from MEGAMIX itself: to add their songs, build MEGAMIX with the matching PS2 discs. Arcade
+  songs are not merged into those styles' folders.
+
+One command does everything, in this order:
+
+1. converts the songs and installs them into your MEGAMIX folder
+2. adds the arcade note skins and judgement skins
+3. makes the background movies
+
+Movies with animated layers take the longest to make. To play sooner, add `--skip-movies` the first time.
+Later, run the same command without it to make the movies. Movies you already have are kept.
+
+Some songs are skipped with a message. For example, a song is skipped if its sounds are too big for the PS2's
+sound memory. Everything else carries on. `batch.json` in your `--out` folder lists every song and its result.
+
+To add songs later, such as a new style, run the same command again. Songs that are already done are skipped.
+
+## ReMOD (optional)
+
+[ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu adds options from the later
+arcade styles, such as LIFT, R-RANDOM, EX-HARD, ASSIST EASY and its detail options (FAST/SLOW, floating hi-speed and
+more). OMNIMIX applies ReMOD's PCSX2 patch for EMPRESS itself at boot, so ReMOD works on a real PS2 too.
+
+1. Download [ReMOD v0.5 (patches.zip)](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/download/v0.5/patches.zip).
+   OMNIMIX has been tested with **v0.5 only**.
+2. In your MEGAMIX folder, create a folder named `remod`.
+3. Open the zip's `PS2 IIDX ReMOD pnach (PCSX2)` folder. Copy **`SLPM-55221_44111A43.pnach`** (the EMPRESS patch)
+   into the `remod` folder, keeping that name. The full path is `MEGAMIX\remod\SLPM-55221_44111A43.pnach`.
+
+**Don't patch your EMPRESS ISO with ReMOD.** OMNIMIX needs the unmodified ISO; it applies the patch itself.
+
+There's no setting to turn on. When the patch is there, the launcher does three things at every boot:
+
+- applies the patch
+- shows a **Gauge auto shift** option on its main menu
+- hides MEGAMIX's own versions of the features that ReMOD replaces
+
+To stop using ReMOD, delete the `remod` folder.
+
+If ReMOD doesn't seem to load, check `launcher.log` (see [Getting a log](#getting-a-log)). Its lines that start
+with `ReMOD:` say whether the patch was found and applied.
+
+## 4. Copy to your PS2 storage
+
+Work on the copy on your PC. Then copy the whole MEGAMIX folder to your USB drive or MMCE device. Use **Eject** in
+Windows before you unplug the drive.
+
+Keep the MEGAMIX folder on your PC as your master copy. If the PS2 storage ever has a problem, you can simply copy
+it over again. If you ran the import without `--out`, MEGAMIX has an `arcade-batch` folder inside it. Don't copy
+that folder to the PS2 storage: the game doesn't use it, and it's very large.
+
+## 5. Play
+
+Launch `MEGAMIX.ELF` from your homebrew launcher, as with MEGAMIX. The first boot after adding songs builds the
+song list and can take a while; later boots are fast. You can also build this cache on your PC first: see "Build
+the launcher cache on PC" in the MEGAMIX guide.
+
+**Don't switch the PS2 off while the song list is building.** The launcher writes to the storage during this step.
+Cutting the power can damage the drive's filesystem.
+
+## Known issues
+
+- Some songs may freeze while loading because of the PS2's memory limits.
+- Some background movies can play slightly out of sync with the music.
+- Scrolling the song list can be slow with the full library.
+- A few songs are too large for the PS2's sound memory and are skipped during the import.
+
+## Troubleshooting
+
+- **A command says a folder is missing or invalid:** check the two paths you gave `arcade_import.py`. The first must
+  be the folder that holds `data`. The second must be your MEGAMIX folder, which holds an `EMPRESS` folder.
+- **`ffmpeg` not found:** install it, then open a new terminal so that it's on the PATH.
+- **The import stopped or the PC restarted:** run the same command again.
+- **"Build failed" on the PS2:** turn logging on (see [Getting a log](#getting-a-log)) and boot again. The last lines
+  of `launcher.log` say what went wrong.
+- **"Memory-card Game ID switch did not complete" (SD2PSX and other MMCE devices):** the first time, the device can
+  take longer than the launcher waits while it creates the memory card. Let it finish, then reboot the PS2.
+- **"cannot write" errors, or files that stay read-only:** the drive's filesystem may be damaged. Check the drive
+  in Windows: right-click it, then Properties > Tools > Check. Then copy the MEGAMIX folder over again from your PC.
+- **Beeps, long high tones or crackles in songs that played fine before:** the files on the PS2 storage are likely
+  damaged. Copy the MEGAMIX folder over again from your PC. If you copied your `--out` folder or your MEGAMIX folder
+  off that drive, delete the `--out` folder and import again.
+
+Report OMNIMIX bugs on [this project's issues page](https://github.com/sniper257/empress-omnimix/issues). Include
+`launcher.log` from your MEGAMIX folder and the song's name.
+
+### Getting a log
+
+The launcher writes `launcher.log` only when logging is turned on, as in MEGAMIX. To turn it on, make a text file
+named `debug.cfg` in your MEGAMIX folder containing these lines, then boot once:
+
+```
+debug 1
+launcherlog 1
+inputlog 0
+```
+
+When you're done, change `debug 1` to `debug 0`, or delete the file. With logging on, the launcher doesn't use its
+prepared build, so boots take longer.
+
+## Building from source
+
+The release is built on Linux x86-64 with Python 3.13 or later, Docker and zstd:
 
 ```sh
 docker pull ps2dev/ps2dev@sha256:5476fdfbf34d35eb644fde0a6f6533fb554a4a8171ce53dad7cd1df6077dfb05
-python ci/build_builder.py --work-dir /tmp/megamix-build --output dist/omnimix.zip
+python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.zip
 ```
 
-The GitHub Actions workflow runs the tests on Linux, Windows and macOS before
-building the download on Linux. A successful manual run or `v*` tag build
-publishes a GitHub Release named with its compile date (`DD-MM-YYYY`, Warsaw
-time), containing `omnimix.zip`. Each run has a unique release tag, including
-reruns, so multiple builds on the same day can coexist. The ZIP and build
-receipt are also retained as Actions artifacts.
+Use a new `--work-dir` for each build. For a build without network access, add
+`--offline --dependencies /path/to/dependencies`.
 
-The script downloads only the pinned open-source compiler/driver archives in
-`ci/dependencies.json`. SHA256 and sizes are checked before use. Compilation runs
-with networking disabled and only a new private source/build folder mounted in
-the SDK container. Old object files, SDK installation paths, game ISOs, private
-fonts and a previous release capsule are not build inputs.
+## Credits
 
-For a fully cached build, add `--offline --dependencies /path/to/dependencies`.
-Choose a new `--work-dir` for each build. The same entry point runs in Actions.
-Generated ZIPs use fixed member order, timestamps and permissions.
+- [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix), which this project builds on
+- [bemaniutils](https://github.com/DragonMinded/bemaniutils) by DragonMinded, for reading arcade archives and
+  drawing the animated layers (public domain)
+- [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu
 
-## Notices
-
-Third-party licenses are retained under `tools/release/licenses`,
-`tools/release/cache-engine/licenses` and `tools/offdisc/licenses`; driver sources
-come from pinned upstream archives. The unpacking stub's corresponding GPL
-source is included in the generated install. Original MEGAMIX code is under the [MIT licence](LICENSE),
-Copyright (c) 2026 MEGAMIX contributors. Third-party components retain their own
-licences; see [NOTICE.txt](NOTICE.txt).
+See [NOTICE.txt](NOTICE.txt) and [LICENSE](LICENSE) for licences.
