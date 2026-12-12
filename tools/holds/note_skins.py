@@ -14,7 +14,7 @@ draws them at the Skin page's note height (note_zoom_skin = height * 60 / rows),
 Height ROWS (12, twice the game's 6-row notes, so the arcade's edge highlight survives). All sprites share one
 palette: cont_add takes a call's sprites only with byte-identical palettes.
 
-Skin names: the arcade's customize list order is not in the DLL; NAMES has the ones known by their look.
+Skin names: the arcade's customize list, in file order (notes00 is the arcade's default); the launcher's font is ASCII.
 """
 import argparse
 import re
@@ -32,7 +32,9 @@ KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
          ('turn', 'notes_turn', 'scr'), ('auto', 'notes_auto_turn', 'scr'))
 ROWS = 12
 LANES = (('narrow', H.WIDTH), ('wide', H.WIDE))
-NAMES = {6: 'Simple Color'}
+NAMES = {0: 'Arcade Default', 1: 'Gorgeous (Yellow/Pink)', 2: 'Aqua (Blue/Emerald)', 3: 'Gal (Pink/Purple)',
+         4: 'Photon (Default colour)', 5: 'Pastel (Default colour)', 6: 'Simple Color (Default colour)',
+         7: 'Light (Default thinner)', 8: 'tricoro (Yellow/Blue)', 9: 'Bubble (Default/transparent)', 10: 'Fruity'}
 
 
 def skin_images(pngs, widths):

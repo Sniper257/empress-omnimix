@@ -61,7 +61,10 @@ WORDS = ['judge_p_great_blue', 'judge_p_great_pink', 'judge_p_great_white', 'jud
 SPRITES = WORDS + ['judge_combo_%d%s' % (d, c) for d in range(10) for c in COLOURS]
 FAMILIES = [[0] + [7 + 4 * d + 0 for d in range(10)], [1] + [7 + 4 * d + 1 for d in range(10)],
             [2] + [7 + 4 * d + 2 for d in range(10)], [3] + [7 + 4 * d + 3 for d in range(10)], [4, 5, 6]]
-NAMES = {}
+NAMES = {0: 'Arcade Default', 1: 'Digital', 2: 'smart', 3: 'Metallic Blue', 4: 'techno', 5: 'wire', 6: 'ABYSS',
+         7: 'SPADA', 8: 'ANCIENT', 9: 'Only One Judge', 10: 'Electric bulletin board style', 11: 'SINOBUZ',
+         12: 'Segment', 13: 'Rootage', 14: 'HEROIC VERSE', 15: 'BISTROVER JUDGE', 16: 'CastHour', 17: 'RESIDENT',
+         18: 'EPOLIS', 19: 'Pinky Crush', 20: 'Sparkle Shower'}   # the arcade's customize list, in file order
 
 
 def art(img):
