@@ -164,6 +164,8 @@ def generate(root,game_path,config_dir=None,settings_path=None,temp_dir=None,pro
                 if _record(destinations[n])!=rows[n]:M.write_atomic(destinations[n],products[n].read_bytes())
                 if _record(destinations[n])!=rows[n]:raise OSError('Cache readback mismatch: '+n)
             result=dict(schema=1,engine=spec['wasm']['sha256'],game_path=game_path,settings_path=settings_path,source_seal=token,files=rows,boot=boots[0],menu=menus[0],bytes=sum(r['bytes']for r in rows.values()),launcher_restore_verified=True)
+            if (out/'cache'/'last_boot.txt').is_file():   # the key's inputs as the PC saw them, beside the console's last_boot.txt
+                M.write_atomic(M.path_in(root,'cache/pc_boot.txt'),(out/'cache'/'last_boot.txt').read_bytes())
             M.save_json(receipt,result);M.sync_directory(root/'cache');progress('Cache ready: '+str(len(rows))+' files, '+str(result['bytes'])+' bytes. Settings and saves unchanged.')
             return result
     finally:lock.unlink(missing_ok=True);M.sync_directory(admin)

@@ -12,7 +12,7 @@
 static unsigned bc_hit, bc_saved;
 #define SC_LIMIT (MAXSTYLE * sizeof(style_t) + MAXSONG * sizeof(song_t))   /* menu image: the style and song lists */
 static unsigned sc_hit, sc_saved;
-static char bc_why[96], sc_why[96];   /* cache/last_boot.txt: why a prepared cache was not used or saved */
+static char bc_why[96], sc_why[96], bc_steps[200];   /* cache/last_boot.txt: why a prepared cache was not used or saved */
 #define WHY(buf, ...) snprintf(buf, sizeof buf, __VA_ARGS__)
 static void bc_hash(u32 *a, u32 *b, const void *p, unsigned n)
 {
@@ -83,18 +83,23 @@ static int bc_key(u32 key[2])
     bc_hash(key,key+1,"USB-NATIVE-PRELOAD/1",sizeof("USB-NATIVE-PRELOAD/1"));
 #endif
     bc_hash(key, key + 1, token, 64);
+    u32 at_id = key[0];
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
     int opts[] = {video, note_skin, frame_pack, judge_skin,
                   save_batch, input_mode, n_mods,   n_styles,  n_songs};
     bc_hash(key, key + 1, opts, sizeof opts);
+    u32 at_opts = key[0];
     for (int i = 0; i < n_mods; i++) {
         bc_hash(key, key + 1, mods[i].dir, strlen(mods[i].dir) + 1);
         bc_hash(key, key + 1, &mods[i].on, sizeof mods[i].on);
     }
+    u32 at_mods = key[0];
     for (int i = 0; i < n_styles; i++)
         bc_hash(key, key + 1, styles + i, sizeof styles[i]);
+    u32 at_styles = key[0];
     bc_hash(key, key + 1, songs, n_songs * sizeof *songs);   /* each with its song.txt's sum */
+    u32 at_songs = key[0];
     /* Check executable/runtime/catalog bytes even if a manual update omitted the
      * source seal. Other source edits must revoke/reseal like an import. */
     const char *files[] = {"EMPRESS/SLPM_552.21", runtime_bin(),
@@ -103,6 +108,11 @@ static int bc_key(u32 key[2])
     for (unsigned i = 0; i < sizeof files / sizeof *files; i++)
         if (!bc_file(files[i], key, key + 1, 0))
             return WHY(bc_why, "cannot read %s", files[i]), 0;
+    /* what the key was made from: a PC cache the console passes over differs at the first step that differs */
+    WHY(bc_steps, "key %08x%08x: id %08x opts %08x mods %08x styles %08x songs %08x | video %d notes %d frame %d judge %d "
+        "batch %d input %d mods %d styles %d songs %d", (unsigned)key[0], (unsigned)key[1], (unsigned)at_id,
+        (unsigned)at_opts, (unsigned)at_mods, (unsigned)at_styles, (unsigned)at_songs, video, note_skin, frame_pack,
+        judge_skin, save_batch, input_mode, n_mods, n_styles, n_songs);
     return 1;
 }
 static int bc_span(u32 p, unsigned n) { return p >= RES_LO && p <= RES_HI && n <= RES_HI - p; }
@@ -420,8 +430,8 @@ static void bc_report(void)   /* cache/last_boot.txt, every boot: which prepared
     FILE *f = fopen(game_path("cache/last_boot.txt"), "w");
     if (!f)
         return;
-    fprintf(f, "menu %s %s\nboot %s %s\n", sc_hit ? "used" : sc_saved ? "saved" : "-", sc_why,
-            bc_hit ? "used" : bc_saved ? "saved" : "-", bc_why);
+    fprintf(f, "menu %s %s\nboot %s %s\n%s\n", sc_hit ? "used" : sc_saved ? "saved" : "-", sc_why,
+            bc_hit ? "used" : bc_saved ? "saved" : "-", bc_why, bc_steps);
     fclose(f);
 }
 #endif

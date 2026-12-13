@@ -2,7 +2,7 @@
 #define MEGAMIX_DEBUG_CONFIG_H
 /* External-only settings. Never rewritten by the launcher or exposed in UI.
  * A missing file, malformed switch or any value other than 1 keeps debug off. */
-typedef struct { int enabled, input_mode, launcher_log,save_profile,select_profile,select_seconds,select_osd,prep_watch; } debug_options;
+typedef struct { int enabled, input_mode, launcher_log,save_profile,select_profile,select_seconds,select_osd,prep_watch,usb_trace; } debug_options;
 static int debug_range(const char *line,const char *key,int *value,int low,int high)
 {
     size_t n=strlen(key);char *end;long v;
@@ -19,7 +19,7 @@ static int debug_range(const char *line,const char *key,int *value,int low,int h
 static int debug_value(const char *line,const char *key,int *value){return debug_range(line,key,value,0,3);}
 static debug_options debug_read(const char *path)
 {
-    debug_options opt={0,3,0,0,0,20,0,0};int select_error=0;char line[128];FILE *f=fopen(path,"rb");
+    debug_options opt={0,3,0,0,0,20,0,0,0};int select_error=0;char line[128];FILE *f=fopen(path,"rb");
     if(!f)return opt;
     while(fgets(line,sizeof line,f)) {
         int v=0,r;
@@ -42,6 +42,8 @@ static debug_options debug_read(const char *path)
         if(r){if(r<0)select_error=1;else opt.select_seconds=v;}
         r=debug_range(line,"selectosd",&v,0,1);
         if(r){if(r<0)select_error=1;else opt.select_osd=v;}
+        r=debug_range(line,"usbtrace",&v,0,1);   /* usb-launch.txt without debug: prepared caches stay in use */
+        if(r)opt.usb_trace=r==1 && v==1;
         r=debug_range(line,"prepprobe",&v,0,1);
         if(r)opt.prep_watch=r==1 && v==1;
     }

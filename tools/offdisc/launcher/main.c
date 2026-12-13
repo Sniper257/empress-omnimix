@@ -109,7 +109,7 @@ static int input_mode,input_available;
 static unsigned dl_location_changed;
 static char dl_next_game[DL_ROOT],dl_location_notice[120];
 #endif
-static int debug_enabled,launcher_debug,save_profile_enabled,prep_watch_enabled;
+static int debug_enabled,launcher_debug,usb_trace,save_profile_enabled,prep_watch_enabled;
 #include "select_profiler/config.h"
 static int select_profile_mode,select_profile_seconds=20,select_profile_osd;
 static msp_config *select_runtime;
@@ -659,6 +659,7 @@ static void debug_load(void)
 #endif
     debug_enabled=opt.enabled;input_mode=debug_enabled?opt.input_mode:0;
     launcher_debug=debug_enabled && opt.launcher_log;
+    usb_trace=opt.usb_trace;
     save_profile_enabled=debug_enabled && opt.save_profile;
     prep_watch_enabled=opt.prep_watch;
     select_profile_mode=opt.select_profile;select_profile_seconds=opt.select_seconds;select_profile_osd=opt.select_osd;
@@ -3709,14 +3710,14 @@ int main(int argc,char **argv)
     bench_boot_note("L09 START: configuration written; build begins");bench_boot_flush_log();
 #endif
 #ifdef USB_HID
-    mui_trace_enable(launcher_debug && (mui_players[0].enabled||mui_players[1].enabled),DEV);
+    mui_trace_enable((launcher_debug || usb_trace) && (mui_players[0].enabled||mui_players[1].enabled),DEV);
     mui_trace_phase("build: enter",0);
 #endif
     log_start();
     i = build(&entry);
     if (!i && remod_present() && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
 #ifdef USB_HID
-    mui_trace_phase("build: return",i);
+    mui_trace_phase(bc_hit?"build: return (prepared cache)":"build: return (full build)",i);
 #endif
     log_save(i);
 #ifdef HARDWARE_BENCH
