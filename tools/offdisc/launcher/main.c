@@ -567,6 +567,9 @@ static void read_styles_inner(void)
     free(b);
 }
 
+/* EMPRESS's own songs hold the game's native folders and defaults: switched off, the game breaks */
+static int style_locked(int i) { return !strcmp(styles[i].dir, "empress"); }
+
 static void read_styles(void)
 {
     clock_t t=clock();int hit=sc_load();
@@ -810,7 +813,7 @@ static void cfg_load(void)
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
         for (i = 0; i < n_styles; i++)
-            if (!strncmp(l, "styleoff ", 9) && !strcmp(l + 9, styles[i].dir)) styles[i].on = 0;
+            if (!strncmp(l, "styleoff ", 9) && !strcmp(l + 9, styles[i].dir) && !style_locked(i)) styles[i].on = 0;
     }
     free(b);
     if(selected_profile.managed){memcpy(selected_profile.uuid,save_create_uuid,16);if(!ml_valid(&selected_profile))save_config_error=1;}
@@ -3692,7 +3695,7 @@ int main(int argc,char **argv)
                 if (nb & PAD_CROSS) {
                     if(k==rows-1){sub=0;draw_main(cur);continue;}
                     if (sub == 1) { mods[k].on ^= 1; prev_state = 0; notes_for = -1; }   /* preview art may change */
-                    else styles[vis_style[k]].on ^= 1;
+                    else if (!style_locked(vis_style[k])) styles[vis_style[k]].on ^= 1;
                 }
             }
             draw_sub(sub, k);

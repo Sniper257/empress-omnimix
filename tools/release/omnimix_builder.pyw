@@ -1,0 +1,1111 @@
+"""OMNIMIX Builder: the README's steps in one window.
+
+Double-click to run (Windows: pythonw). Each step runs the release's own command line tools beside this file:
+  1. megamix.py update        EMPRESS ISO -> the OMNIMIX launcher in your MEGAMIX folder
+  2. ReMOD                    the EMPRESS .pnach from ReMOD's patches.zip into MEGAMIX/remod
+  3. arcade_import.py         arcade songs, skins and movies
+  4. megamix.py cache         the launcher cache, for the PS2 path the folder is played from
+  5. copy                     new and changed files to the PS2 storage; its own settings are never overwritten
+"""
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import zipfile
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+HERE = Path(__file__).resolve().parent
+REMOD_NAME = 'SLPM-55221_44111A43.pnach'
+DEVICES = (('mmce0', 'mmce0:'), ('mmce1', 'mmce1:'), ('usb', 'mass:'))
+# Written by the PS2: a copy never replaces them on the storage
+PS2_OWNED = {'launcher.cfg', 'launcher.cfg.pending', 'debug.cfg'}
+PS2_OWNED_PREFIX = ('controllers.',)
+PS2_OWNED_SUFFIX = ('.log',)
+PACKAGES = {'import': ('numpy', 'PIL', 'fontTools', 'numba'), 'cache': ('wasmtime',)}
+WINDOWS = os.name == 'nt'
+NO_WINDOW = 0x08000000 if WINDOWS else 0
+
+TEXT = {
+    'en': dict(
+        title='OMNIMIX Builder', language='Language', files='Folders and files', megamix='MEGAMIX folder',
+        iso='EMPRESS ISO', contents='Arcade contents folder', work='Work folder', remod='ReMOD patches.zip',
+        optional='optional', ps2='PS2', device='Played from', mmce0='MMCE slot 1', mmce1='MMCE slot 2',
+        usb='USB drive', copy_to='Copy to PS2 storage', game_path='PS2 path', steps='Steps',
+        s_update='Update MEGAMIX to OMNIMIX', s_remod='Install ReMOD', s_import='Import arcade songs',
+        movies='make background movies', skins='note and judgement skins', s_cache='Build the song list cache',
+        s_copy='Copy to PS2 storage', start='Start', stop='Stop', open_log='Open log', browse='Browse...',
+        ready='Ready.', done='Done. Everything finished.', failed='Stopped: {step} failed. See the log.',
+        stopped='Stopped.', running='Step {n} of {total}: {step}', confirm_stop='Stop the running step?',
+        confirm_quit='A step is still running. Stop it and quit?', nothing='Tick at least one step.',
+        need='{what} is needed for "{step}".', no_empress='{path} is not a built MEGAMIX folder.',
+        no_data='{path} has no data folder: choose the arcade "contents" folder.',
+        work_inside='The work folder must be outside the MEGAMIX folder.',
+        same_copy='"Copy to PS2 storage" is the MEGAMIX folder itself: leave it empty.',
+        bad_path='The PS2 path must look like mmce0:/MEGAMIX/ or mass:/MEGAMIX/.',
+        missing_pkgs='These Python packages are missing: {names}\n\nInstall them now?',
+        no_ffmpeg='ffmpeg was not found. It is needed for keysounds and movies.\n\nInstall it now with winget?',
+        no_ffmpeg_manual='ffmpeg was not found. Install it so that typing ffmpeg in a terminal works, '
+                         'or put ffmpeg.exe in this OMNIMIX folder, then press Start again.',
+        low_space='Only {free} GB is free on {drive}. Importing every song needs much more room. Carry on?',
+        not_exfat='{path} is on a {fs} drive. The PS2 needs exFAT. Carry on anyway?',
+        no_room='{need} GB more is needed on {path}, but only {free} GB is free.',
+        remod_missing='{name} is not in {path}. Give ReMOD v0.5 patches.zip or that .pnach file.',
+        s_pip='Install Python packages', s_ffmpeg='Install ffmpeg', copying='{done} of {total} files copied',
+        copy_plan='Copying {n} new or changed files ({gb} GB); {skip} kept as they are',
+        copy_kept='Kept the PS2 storage\'s own {names}',
+        settings_from='Using the settings from {path}',
+        options='Launcher options...',
+        o_title='Launcher options',
+        o_note='These settings are built into the song list cache. Set them here before building, and the PS2 starts straight away. Changing them later on the PS2 makes it build again.',
+        video='Video',
+        notes='Notes',
+        judge='Judgement',
+        frame='Frame',
+        autosave='Autosave',
+        autosave_native='native exits',
+        autosave_batch='after play',
+        mods='Mods',
+        folders='Song folders',
+        empress='EMPRESS',
+        save='Save',
+        cancel='Cancel',
+        all_on='All on',
+        all_off='All off',
+        o_saved='Saved to {paths}',
+        o_later='The PS2 storage is not connected: these settings go onto it at the next Start.',
+        o_busy='The PS2 did not finish saving its settings ({path}). Boot it once, then try again.',
+        o_need='Choose your MEGAMIX folder first.',
+        scanning='Reading the arcade data...',
+        no_preview='EMPRESS (built in)',
+        locked='always on'),
+    'ja': dict(
+        title='OMNIMIX ビルダー', language='言語', files='フォルダーとファイル', megamix='MEGAMIX フォルダー',
+        iso='EMPRESS の ISO', contents='アーケードの contents フォルダー', work='作業フォルダー',
+        remod='ReMOD の patches.zip', optional='任意', ps2='PS2', device='起動元', mmce0='MMCE スロット 1',
+        mmce1='MMCE スロット 2', usb='USB ドライブ', copy_to='PS2 用ストレージへのコピー先', game_path='PS2 上のパス',
+        steps='手順', s_update='MEGAMIX を OMNIMIX に更新', s_remod='ReMOD を導入', s_import='アーケードの楽曲をインポート',
+        movies='背景ムービーを作る', skins='ノーツスキンと判定スキン', s_cache='楽曲リストのキャッシュを作る',
+        s_copy='PS2 用ストレージにコピー', start='開始', stop='中止', open_log='ログを開く', browse='参照...',
+        ready='準備完了。', done='完了しました。', failed='「{step}」で失敗しました。ログを確認してください。',
+        stopped='中止しました。', running='手順 {n}/{total}: {step}', confirm_stop='実行中の手順を中止しますか?',
+        confirm_quit='手順を実行中です。中止して終了しますか?', nothing='手順を 1 つ以上選んでください。',
+        need='「{step}」には{what}が必要です。', no_empress='{path} は作成済みの MEGAMIX フォルダーではありません。',
+        no_data='{path} に data フォルダーがありません。アーケードの「contents」フォルダーを選んでください。',
+        work_inside='作業フォルダーは MEGAMIX フォルダーの外にしてください。',
+        same_copy='「PS2 用ストレージへのコピー先」が MEGAMIX フォルダーそのものです。空欄にしてください。',
+        bad_path='PS2 上のパスは mmce0:/MEGAMIX/ や mass:/MEGAMIX/ の形にしてください。',
+        missing_pkgs='次の Python パッケージがありません: {names}\n\n今すぐインストールしますか?',
+        no_ffmpeg='ffmpeg が見つかりません。キー音とムービーに必要です。\n\nwinget で今すぐインストールしますか?',
+        no_ffmpeg_manual='ffmpeg が見つかりません。ターミナルで ffmpeg と入力して動くようにインストールするか、'
+                         'ffmpeg.exe をこの OMNIMIX フォルダーに置いてから、もう一度「開始」を押してください。',
+        low_space='{drive} の空き容量が {free} GB しかありません。全曲のインポートにはもっと多くの容量が必要です。続けますか?',
+        not_exfat='{path} は {fs} のドライブです。PS2 には exFAT が必要です。このまま続けますか?',
+        no_room='{path} にはあと {need} GB 必要ですが、空きは {free} GB しかありません。',
+        remod_missing='{path} に {name} がありません。ReMOD v0.5 の patches.zip か、その .pnach ファイルを指定してください。',
+        s_pip='Python パッケージをインストール', s_ffmpeg='ffmpeg をインストール', copying='{total} 個中 {done} 個のファイルをコピーしました',
+        copy_plan='新規・変更された {n} 個のファイル ({gb} GB) をコピーします。{skip} 個はそのままです',
+        copy_kept='PS2 用ストレージ側の {names} はそのままにしました',
+        settings_from='{path} の設定を使います',
+        options='ランチャーの設定...',
+        o_title='ランチャーの設定',
+        o_note='これらの設定は楽曲リストのキャッシュに組み込まれます。ビルド前にここで設定しておけば、PS2 はすぐに起動します。あとで PS2 上で変えると、もう一度ビルドが始まります。',
+        video='映像',
+        notes='ノーツ',
+        judge='判定',
+        frame='フレーム',
+        autosave='オートセーブ',
+        autosave_native='通常の終了時',
+        autosave_batch='プレー後',
+        mods='MOD',
+        folders='楽曲フォルダー',
+        empress='EMPRESS',
+        save='保存',
+        cancel='キャンセル',
+        all_on='すべてオン',
+        all_off='すべてオフ',
+        o_saved='{paths} に保存しました',
+        o_later='PS2 用ストレージが接続されていません。次に「開始」したときに書き込みます。',
+        o_busy='PS2 が設定の保存を終えていません({path})。一度 PS2 を起動してから、もう一度お試しください。',
+        o_need='先に MEGAMIX フォルダーを選んでください。',
+        scanning='アーケードのデータを読み込んでいます...',
+        no_preview='EMPRESS(内蔵)',
+        locked='常にオン'),
+    'ko': dict(
+        title='OMNIMIX 빌더', language='언어', files='폴더와 파일', megamix='MEGAMIX 폴더', iso='EMPRESS ISO',
+        contents='아케이드 contents 폴더', work='작업 폴더', remod='ReMOD patches.zip', optional='선택', ps2='PS2',
+        device='실행 위치', mmce0='MMCE 슬롯 1', mmce1='MMCE 슬롯 2', usb='USB 드라이브', copy_to='PS2용 저장 장치에 복사',
+        game_path='PS2 경로', steps='단계', s_update='MEGAMIX를 OMNIMIX로 업데이트', s_remod='ReMOD 설치',
+        s_import='아케이드 곡 가져오기', movies='배경 무비 만들기', skins='노트 스킨과 판정 스킨', s_cache='곡 목록 캐시 만들기',
+        s_copy='PS2용 저장 장치에 복사', start='시작', stop='중지', open_log='로그 열기', browse='찾아보기...',
+        ready='준비되었습니다.', done='모두 완료되었습니다.', failed='"{step}" 단계에서 실패했습니다. 로그를 확인하세요.',
+        stopped='중지했습니다.', running='{total}단계 중 {n}단계: {step}', confirm_stop='실행 중인 단계를 중지할까요?',
+        confirm_quit='단계가 아직 실행 중입니다. 중지하고 종료할까요?', nothing='단계를 하나 이상 선택하세요.',
+        need='"{step}" 단계에는 {what}이(가) 필요합니다.', no_empress='{path}은(는) 만들어 둔 MEGAMIX 폴더가 아닙니다.',
+        no_data='{path}에 data 폴더가 없습니다. 아케이드 "contents" 폴더를 선택하세요.',
+        work_inside='작업 폴더는 MEGAMIX 폴더 밖에 두어야 합니다.',
+        same_copy='"PS2용 저장 장치에 복사" 위치가 MEGAMIX 폴더 자체입니다. 비워 두세요.',
+        bad_path='PS2 경로는 mmce0:/MEGAMIX/ 또는 mass:/MEGAMIX/ 형식이어야 합니다.',
+        missing_pkgs='다음 Python 패키지가 없습니다: {names}\n\n지금 설치할까요?',
+        no_ffmpeg='ffmpeg를 찾을 수 없습니다. 키음과 무비에 필요합니다.\n\nwinget으로 지금 설치할까요?',
+        no_ffmpeg_manual='ffmpeg를 찾을 수 없습니다. 터미널에서 ffmpeg를 입력하면 실행되도록 설치하거나, '
+                         'ffmpeg.exe를 이 OMNIMIX 폴더에 넣은 뒤 다시 "시작"을 누르세요.',
+        low_space='{drive}의 여유 공간이 {free}GB뿐입니다. 모든 곡을 가져오려면 훨씬 더 많은 공간이 필요합니다. 계속할까요?',
+        not_exfat='{path}은(는) {fs} 드라이브입니다. PS2에는 exFAT이 필요합니다. 그래도 계속할까요?',
+        no_room='{path}에 {need}GB가 더 필요하지만 여유 공간은 {free}GB뿐입니다.',
+        remod_missing='{path}에 {name}이(가) 없습니다. ReMOD v0.5 patches.zip이나 그 .pnach 파일을 지정하세요.',
+        s_pip='Python 패키지 설치', s_ffmpeg='ffmpeg 설치', copying='{total}개 중 {done}개 파일 복사함',
+        copy_plan='새로 생기거나 바뀐 파일 {n}개({gb}GB)를 복사합니다. {skip}개는 그대로 둡니다',
+        copy_kept='PS2용 저장 장치의 {names}은(는) 그대로 두었습니다',
+        settings_from='{path}의 설정을 사용합니다',
+        options='런처 설정...',
+        o_title='런처 설정',
+        o_note='이 설정들은 곡 목록 캐시에 포함됩니다. 빌드 전에 여기서 정해 두면 PS2가 바로 시작됩니다. 나중에 PS2에서 바꾸면 다시 빌드합니다.',
+        video='영상',
+        notes='노트',
+        judge='판정',
+        frame='프레임',
+        autosave='자동 저장',
+        autosave_native='기본 종료 시',
+        autosave_batch='플레이 후',
+        mods='MOD',
+        folders='곡 폴더',
+        empress='EMPRESS',
+        save='저장',
+        cancel='취소',
+        all_on='모두 켜기',
+        all_off='모두 끄기',
+        o_saved='{paths}에 저장했습니다',
+        o_later='PS2용 저장 장치가 연결되어 있지 않습니다. 다음에 "시작"할 때 기록합니다.',
+        o_busy='PS2가 설정 저장을 끝내지 못했습니다({path}). PS2를 한 번 부팅한 뒤 다시 시도하세요.',
+        o_need='먼저 MEGAMIX 폴더를 선택하세요.',
+        scanning='아케이드 데이터를 읽는 중...',
+        no_preview='EMPRESS(기본)',
+        locked='항상 켜짐'),
+}
+LANGUAGES = (('en', 'English'), ('ja', '日本語'), ('ko', '한국어'))
+FONTS = {'en': 'Segoe UI', 'ja': 'Yu Gothic UI', 'ko': 'Malgun Gothic'}
+
+
+def config_file():
+    base = os.environ.get('APPDATA') if WINDOWS else os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')
+    return Path(base or Path.home()) / 'OMNIMIX' / 'builder.json'
+
+
+def system_language():
+    try:
+        if WINDOWS:
+            import ctypes
+            primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff
+            return {0x11: 'ja', 0x12: 'ko'}.get(primary, 'en')
+        name = os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or ''
+        return name[:2] if name[:2] in TEXT else 'en'
+    except Exception:
+        return 'en'
+
+
+def game_path(device, folder):
+    """The PS2 path of a folder on the PS2 storage: device prefix, then its path from the drive root, ending in /."""
+    prefix = dict(DEVICES).get(device, 'mmce0:')
+    p = PureWindowsPath(folder) if WINDOWS or re.match(r'^[A-Za-z]:[\\/]', str(folder)) else PurePosixPath(folder)
+    parts = [x for x in p.parts[1:] if x not in ('/', '\\')] if p.anchor else list(p.parts)
+    return prefix + '/' + ''.join(x + '/' for x in parts)
+
+
+def valid_game_path(text):
+    return bool(re.fullmatch(r'(mmce[01]|mass[0-9]?):/([^/\\:*?"<>|]+/)*', text))
+
+
+def inside(child, parent):
+    try:
+        Path(child).resolve().relative_to(Path(parent).resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def ps2_owned(rel):
+    name = rel.name.lower()
+    return name in PS2_OWNED or name.startswith(PS2_OWNED_PREFIX) or name.endswith(PS2_OWNED_SUFFIX)
+
+
+def copy_plan(src, dst):
+    """(files to copy, bytes, files kept as they are, PS2 settings left alone) from src to dst. A file is copied
+    when it is missing or differs in size or is newer (2 s for FAT time stamps); nothing is ever deleted."""
+    todo, size, same, kept = [], 0, 0, []
+    for root, dirs, files in os.walk(src):
+        dirs.sort()
+        here = Path(root)
+        for name in sorted(files):
+            s = here / name
+            rel = s.relative_to(src)
+            d = Path(dst) / rel
+            try:
+                st = s.stat()
+                dt = d.stat() if d.exists() else None
+            except OSError:
+                continue
+            if dt and ps2_owned(rel):
+                kept.append(rel.as_posix())
+            elif dt and dt.st_size == st.st_size and st.st_mtime - dt.st_mtime < 2:
+                same += 1
+            else:
+                todo.append((rel, st.st_size))
+                size += st.st_size
+    return todo, size, same, kept
+
+
+def copy_target(copy_to, megamix):
+    """The game folder on the PS2 storage: a whole drive gets a folder named like the MEGAMIX one."""
+    p = Path(copy_to)
+    return p / Path(megamix).name if p.parent == p else p
+
+
+def default_work(megamix):
+    """Beside the MEGAMIX folder, unless that is on the PS2 storage: then in the user's documents."""
+    if drive_info(megamix)[1]:
+        return Path.home() / 'Documents' / 'OMNIMIX' / 'arcade-batch'
+    return Path(megamix).parent / 'arcade-batch'
+
+
+VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
+FRAMES = (('djt_p1wide', 'DJT P1 wide SP'), ('eighth_p1wide', '8th P1 wide SP'))
+OPTION_KEYS = ('video ', 'savebatch ', 'noteskin ', 'judgeskin ', 'frame ', 'mod ', 'styleoff ')
+CFG_MAX = 8192
+
+
+def named(folder, listing, info):
+    """(dir, name) for each line of a launcher list file; the name from the entry's own 'name ...' line."""
+    out = []
+    try:
+        lines = (Path(folder) / listing).read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        d = line.strip()
+        if not d or d.startswith('#'):
+            continue
+        name = d
+        try:
+            for x in (Path(folder) / info.format(d)).read_text(encoding='utf-8', errors='replace').splitlines():
+                if x.startswith('name '):
+                    name = x[5:].strip()
+                    break
+        except OSError:
+            if info.startswith('skins/'):
+                continue
+        out.append((d, name))
+    return out
+
+
+LOCKED_STYLE = 'empress'      # EMPRESS's own songs: the launcher keeps them on, the game breaks without them
+
+
+def preview_folder(contents):
+    import hashlib
+    key = hashlib.sha1(str(Path(contents).resolve()).lower().encode('utf-8')).hexdigest()[:12]
+    return config_file().parent / 'previews' / key
+
+
+def merged(first, then):
+    """(dir, name, ...) rows of first, then those of then whose dir is not there yet."""
+    seen = {x[0] for x in first}
+    return list(first) + [x for x in then if x[0] not in seen]
+
+
+def launcher_choices(megamix, scan=None):
+    """What the launcher's menus will offer for the settings the cache is built for: this MEGAMIX folder's, plus
+    the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files)."""
+    m = Path(megamix)
+    frames = [f for f in FRAMES if (m / 'skins/frames' / f[0] / 'frame.if').is_file()
+              and (m / 'skins/frames' / f[0] / 'frame_black.if').is_file()]
+    c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
+             judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'), frames=frames,
+             mods=named(m, 'mods.txt', 'mods/{}/mod.txt'), styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'))
+    if scan:
+        folder, index = scan
+        for key in ('notes', 'judge'):
+            c[key] = merged([(x['dir'], x['name'], folder / x['png']) for x in index[key]], c[key])
+        c['styles'] = merged([(x['dir'], x['name']) for x in index['styles']
+                              if x['dir'] not in {d for d, _ in c['styles']}], c['styles'])
+    return c
+
+
+def read_options(text):
+    o = dict(video=0, savebatch=0, noteskin='', judgeskin='', frame='', mods=[], styleoff=[])
+    for line in text.splitlines():
+        key, _, value = line.strip().partition(' ')
+        if key in ('video', 'savebatch'):
+            o[key] = int(value) if value.isdigit() else 0
+        elif key in ('noteskin', 'judgeskin', 'frame'):
+            o[key] = value
+        elif key == 'mod':
+            o['mods'].append(value)
+        elif key == 'styleoff':
+            o['styleoff'].append(value)
+    return o
+
+
+def apply_options(text, o):
+    """launcher.cfg with the cache settings replaced, written in the launcher's own order and form."""
+    keep = [x for x in text.splitlines() if x.strip() and not x.startswith(OPTION_KEYS)]
+    new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
+    new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin', 'frame') if o[k]]
+    new += ['mod ' + d for d in o['mods']] + ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
+    out = '\n'.join(keep[:1] + new + keep[1:] if keep and keep[0].startswith('gamepath ') else new + keep) + '\n'
+    if len(out.encode('utf-8')) >= CFG_MAX:
+        raise ValueError('launcher.cfg would be too long')
+    return out
+
+
+def write_options(folder, o):
+    """Into folder/launcher.cfg; refused while the PS2's settings journal holds an unfinished save."""
+    cfg, pending = Path(folder) / 'launcher.cfg', Path(folder) / 'launcher.cfg.pending'
+    if pending.is_file() and pending.stat().st_size:
+        raise RuntimeError(str(pending))
+    text = cfg.read_text(encoding='utf-8', errors='replace') if cfg.is_file() else ''
+    tmp = cfg.with_name('launcher.cfg.builder')
+    tmp.write_bytes(apply_options(text, o).encode('utf-8'))
+    os.replace(tmp, cfg)
+
+
+def remod_install(source, megamix):
+    """ReMOD's EMPRESS patch into MEGAMIX/remod, from patches.zip or the .pnach itself."""
+    source, target = Path(source), Path(megamix) / 'remod' / REMOD_NAME
+    target.parent.mkdir(exist_ok=True)
+    if zipfile.is_zipfile(source):
+        with zipfile.ZipFile(source) as z:
+            names = [n for n in z.namelist() if PurePosixPath(n).name.lower() == REMOD_NAME.lower()]
+            if not names:
+                raise FileNotFoundError(REMOD_NAME)
+            data = z.read(names[0])
+    else:
+        data = source.read_bytes()
+    tmp = target.with_suffix('.tmp')
+    tmp.write_bytes(data)
+    os.replace(tmp, target)
+    return target
+
+
+def find_ffmpeg(path_env):
+    found = shutil.which('ffmpeg', path=path_env)
+    if found:
+        return Path(found).parent
+    candidates = [HERE / 'ffmpeg.exe', HERE / 'ffmpeg' / 'bin' / 'ffmpeg.exe']
+    local = os.environ.get('LOCALAPPDATA')
+    if local:
+        candidates.append(Path(local) / 'Microsoft' / 'WinGet' / 'Links' / 'ffmpeg.exe')
+        candidates += sorted((Path(local) / 'Microsoft' / 'WinGet' / 'Packages').glob('Gyan.FFmpeg*/*/bin/ffmpeg.exe'))
+    return next((c.parent for c in candidates if c.is_file()), None)
+
+
+def python_exe():
+    """The console interpreter: its hidden console is shared by ffmpeg and the worker processes it starts."""
+    exe = Path(sys.executable)
+    console = exe.with_name('python.exe')
+    return str(console if exe.name.lower() == 'pythonw.exe' and console.is_file() else exe)
+
+
+def missing_packages(names, env):
+    code = 'import importlib.util,sys;print(" ".join(n for n in sys.argv[1:] if importlib.util.find_spec(n) is None))'
+    r = subprocess.run([python_exe(), '-c', code, *names], capture_output=True, text=True, env=env,
+                       creationflags=NO_WINDOW)
+    return r.stdout.split()
+
+
+def drive_info(path):
+    """(file system, removable) of the drive holding path; (None, False) where unknown."""
+    if not WINDOWS:
+        return None, False
+    import ctypes
+    root = Path(path).resolve().anchor
+    fs = ctypes.create_unicode_buffer(32)
+    ok = ctypes.windll.kernel32.GetVolumeInformationW(root, None, 0, None, None, None, fs, 32)
+    return (fs.value if ok else None), ctypes.windll.kernel32.GetDriveTypeW(root) == 2
+
+
+def free_gb(path):
+    p = Path(path)
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return shutil.disk_usage(p).free / 1e9
+
+
+class Builder:
+    def __init__(self, root):
+        import tkinter as tk
+        from tkinter import ttk
+        self.tk, self.ttk, self.root = tk, ttk, root
+        self.settings = self.load()
+        self.lang = self.settings.get('language') or system_language()
+        self.events = queue.Queue()
+        self.proc = None
+        self.worker = None
+        self.logfile = None
+        self.scan = None
+        self.n = self.total = 1
+        self.cancel = threading.Event()
+        self.log_path = config_file().with_name('builder.log')
+        names = ('megamix', 'iso', 'contents', 'work', 'remod', 'copy_to', 'game_path')
+        self.vars = {n: tk.StringVar(value=self.settings.get(n, '')) for n in names}
+        self.device = tk.StringVar(value=self.settings.get('device', 'mmce0'))
+        self.steps = {n: tk.BooleanVar(value=self.settings.get('step_' + n, n != 'remod' or bool(self.vars['remod'].get())))
+                      for n in ('update', 'remod', 'import', 'cache', 'copy')}
+        self.movies = tk.BooleanVar(value=self.settings.get('movies', True))
+        self.skins = tk.BooleanVar(value=self.settings.get('skins', True))
+        self.auto_path = self.settings.get('auto_path', True)
+        self.pending_options = self.settings.get('pending_options')
+        self.status = tk.StringVar()
+        self.build()
+        for n in ('megamix', 'copy_to'):
+            self.vars[n].trace_add('write', lambda *_: self.refresh_path())
+        self.device.trace_add('write', lambda *_: self.refresh_path())
+        self.vars['remod'].trace_add('write', lambda *_: self.steps['remod'].set(bool(self.vars['remod'].get())))
+        self.refresh_path()
+        self.root.protocol('WM_DELETE_WINDOW', self.quit)
+        self.root.after(100, self.pump)
+
+    def t(self, key, **kw):
+        return TEXT[self.lang].get(key, TEXT['en'][key]).format(**kw)
+
+    def load(self):
+        try:
+            return json.loads(config_file().read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
+
+    def save(self):
+        data = {n: v.get() for n, v in self.vars.items()}
+        data.update({'step_' + n: v.get() for n, v in self.steps.items()}, device=self.device.get(),
+                    movies=self.movies.get(), skins=self.skins.get(), language=self.lang, auto_path=self.auto_path,
+                    pending_options=self.pending_options)
+        try:
+            config_file().parent.mkdir(parents=True, exist_ok=True)
+            config_file().write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding='utf-8')
+        except OSError:
+            pass
+
+    # -- window
+    def build(self):
+        tk, ttk, root = self.tk, self.ttk, self.root
+        for w in root.winfo_children():
+            w.destroy()
+        root.title(self.t('title'))
+        style = ttk.Style(root)
+        if not WINDOWS and 'clam' in style.theme_names():
+            style.theme_use('clam')
+        family = FONTS[self.lang] if WINDOWS else 'TkDefaultFont'
+        for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
+            try:
+                tk.font.nametofont(name).configure(family=family, size=10)
+            except Exception:
+                pass
+        frame = ttk.Frame(root, padding=12)
+        frame.pack(fill='both', expand=True)
+        frame.columnconfigure(0, weight=1)
+
+        top = ttk.Frame(frame)
+        top.grid(row=0, column=0, sticky='ew')
+        ttk.Label(top, text=self.t('title'), font=(family, 15, 'bold')).pack(side='left')
+        lang = self.lang_box = ttk.Combobox(top, values=[n for _, n in LANGUAGES], state='readonly', width=9)
+        lang.set(dict(LANGUAGES)[self.lang])
+        lang.bind('<<ComboboxSelected>>', lambda e: self.switch([c for c, n in LANGUAGES if n == lang.get()][0]))
+        lang.pack(side='right')
+        ttk.Label(top, text=self.t('language')).pack(side='right', padx=6)
+
+        files = ttk.LabelFrame(frame, text=self.t('files'), padding=8)
+        files.grid(row=1, column=0, sticky='ew', pady=(10, 0))
+        files.columnconfigure(1, weight=1)
+        rows = (('megamix', 'dir', False), ('iso', ('ISO', '*.iso'), False), ('contents', 'dir', False),
+                ('work', 'dir', False), ('remod', ('ReMOD', '*.zip *.pnach'), True))
+        for r, (name, kind, optional) in enumerate(rows):
+            self.path_row(files, r, name, kind, optional)
+
+        ps2 = ttk.LabelFrame(frame, text=self.t('ps2'), padding=8)
+        ps2.grid(row=2, column=0, sticky='ew', pady=(10, 0))
+        ps2.columnconfigure(1, weight=1)
+        ttk.Label(ps2, text=self.t('device')).grid(row=0, column=0, sticky='w')
+        devices = ttk.Frame(ps2)
+        devices.grid(row=0, column=1, columnspan=2, sticky='w')
+        for code, _ in DEVICES:
+            ttk.Radiobutton(devices, text=self.t(code), value=code, variable=self.device).pack(side='left', padx=(0, 12))
+        self.path_row(ps2, 1, 'copy_to', 'dir', True)
+        ttk.Label(ps2, text=self.t('game_path')).grid(row=2, column=0, sticky='w')
+        entry = ttk.Entry(ps2, textvariable=self.vars['game_path'])
+        entry.grid(row=2, column=1, sticky='ew', padx=6, pady=2)
+        entry.bind('<KeyRelease>', lambda e: self.edited_path())
+
+        steps = ttk.LabelFrame(frame, text=self.t('steps'), padding=8)
+        steps.grid(row=3, column=0, sticky='ew', pady=(10, 0))
+        steps.columnconfigure(1, weight=1)
+        for n, name in enumerate(('update', 'remod', 'import', 'cache', 'copy')):
+            ttk.Checkbutton(steps, text='%d. %s' % (n + 1, self.t('s_' + name)), variable=self.steps[name]).grid(
+                row=n % 3, column=n // 3, sticky='w', padx=(0, 24), pady=1)
+        extras = ttk.Frame(steps)
+        extras.grid(row=3, column=0, columnspan=2, sticky='w', padx=(22, 0))
+        for key, var in (('movies', self.movies), ('skins', self.skins)):
+            ttk.Checkbutton(extras, text=self.t(key), variable=var).pack(side='left', padx=(0, 12))
+
+        bar = ttk.Frame(frame)
+        bar.grid(row=4, column=0, sticky='ew', pady=(10, 0))
+        self.start_button = ttk.Button(bar, text=self.t('start'), command=self.start)
+        self.start_button.pack(side='left')
+        self.stop_button = ttk.Button(bar, text=self.t('stop'), command=self.stop, state='disabled')
+        self.stop_button.pack(side='left', padx=6)
+        ttk.Button(bar, text=self.t('open_log'), command=self.open_log).pack(side='right')
+        ttk.Button(bar, text=self.t('options'), command=self.options).pack(side='right', padx=6)
+        ttk.Label(frame, textvariable=self.status).grid(row=5, column=0, sticky='w', pady=(8, 2))
+        self.progress = ttk.Progressbar(frame, mode='determinate', maximum=1000)
+        self.progress.grid(row=6, column=0, sticky='ew')
+        log = ttk.Frame(frame)
+        log.grid(row=7, column=0, sticky='nsew', pady=(8, 0))
+        frame.rowconfigure(7, weight=1)
+        self.log = tk.Text(log, height=10, wrap='none', font=('Consolas' if WINDOWS else 'TkFixedFont', 9),
+                           state='disabled')
+        scroll = ttk.Scrollbar(log, command=self.log.yview)
+        self.log.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right', fill='y')
+        self.log.pack(side='left', fill='both', expand=True)
+        self.status.set(self.t('ready'))
+        root.minsize(700, 560)
+
+    def path_row(self, parent, row, name, kind, optional):
+        ttk = self.ttk
+        label = self.t(name) + (' (%s)' % self.t('optional') if optional else '')
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky='w')
+        ttk.Entry(parent, textvariable=self.vars[name]).grid(row=row, column=1, sticky='ew', padx=6, pady=2)
+        ttk.Button(parent, text=self.t('browse'), command=lambda: self.browse(name, kind)).grid(row=row, column=2)
+
+    def edited_path(self):
+        self.auto_path = not self.vars['game_path'].get().strip()
+        self.refresh_path()
+
+    def browse(self, name, kind):
+        from tkinter import filedialog
+        start = self.vars[name].get() or self.vars['megamix'].get() or str(Path.home())
+        start = start if Path(start).is_dir() else str(Path(start).parent)
+        if kind == 'dir':
+            picked = filedialog.askdirectory(initialdir=start, title=self.t(name))
+        else:
+            picked = filedialog.askopenfilename(initialdir=start, title=self.t(name),
+                                                filetypes=[kind, (self.t('optional'), '*.*')])
+        if picked:
+            self.vars[name].set(str(Path(picked)))
+            if name == 'megamix' and not self.vars['work'].get():
+                self.vars['work'].set(str(default_work(picked)))
+
+    def switch(self, lang):
+        if self.worker:
+            self.lang_box.set(dict(LANGUAGES)[self.lang])
+            return
+        self.lang = lang
+        text = self.log.get('1.0', 'end-1c')
+        self.build()
+        self.write(text, end='')
+        self.save()
+
+    def refresh_path(self):
+        if self.auto_path:
+            copy_to, megamix = self.vars['copy_to'].get().strip(), self.vars['megamix'].get().strip()
+            folder = copy_target(copy_to, megamix or 'MEGAMIX') if copy_to else megamix
+            self.vars['game_path'].set(game_path(self.device.get(), folder) if folder else '')
+
+    def write(self, text, end='\n'):
+        self.log.configure(state='normal')
+        self.log.insert('end', text + end)
+        self.log.see('end')
+        self.log.configure(state='disabled')
+
+    def open_log(self):
+        if self.log_path.is_file():
+            if WINDOWS:
+                os.startfile(self.log_path)
+            else:
+                subprocess.Popen(['xdg-open', str(self.log_path)])
+
+    # -- launcher options
+    def option_folders(self):
+        """(PC MEGAMIX folder, the PS2 storage's game folder when it is connected and set up)."""
+        megamix = self.vars['megamix'].get().strip()
+        copy_to = self.vars['copy_to'].get().strip()
+        card = copy_target(copy_to, megamix) if copy_to and megamix else None
+        return Path(megamix), card if card and (card / 'launcher.cfg').is_file() else None
+
+    def options(self):
+        """Reads the arcade data first (skins and style folders it will add, with previews), then the window."""
+        megamix, _ = self.option_folders()
+        if self.worker:
+            return
+        if not self.vars['megamix'].get().strip() or not (megamix / 'EMPRESS').is_dir():
+            return self.tell(self.t('o_need'))
+        contents = self.vars['contents'].get().strip().strip('"')
+        if not contents or not (Path(contents) / 'data').is_dir():
+            return self.options_window(None)
+        cmds = []
+        missing = missing_packages(('numpy', 'PIL'), self.env())
+        if missing:
+            if not self.ask(self.t('missing_pkgs', names=', '.join(missing))):
+                return
+            cmds.append([python_exe(), '-m', 'pip', 'install', '--disable-pip-version-check', '-r',
+                         str(HERE / 'requirements-arcade.txt')])
+        folder = preview_folder(contents)
+        cmds.append([python_exe(), str(HERE / 'omnimix_preview.py'), contents, str(folder)])
+        tk, ttk = self.tk, self.ttk
+        self.scan = win = tk.Toplevel(self.root)
+        win.title(self.t('o_title'))
+        win.transient(self.root)
+        win.resizable(False, False)
+        win.protocol('WM_DELETE_WINDOW', lambda: None)
+        ttk.Label(win, text=self.t('scanning'), padding=(16, 14, 16, 6)).pack(anchor='w')
+        self.scan_bar = ttk.Progressbar(win, mode='determinate', maximum=1000, length=360)
+        self.scan_bar.pack(padx=16, pady=(0, 16))
+        self.place(win)
+        win.grab_set()
+
+        def run():
+            code = 0
+            for cmd in cmds:
+                code = self.execute(cmd, self.env())
+                if code:
+                    break
+            self.events.put(('scanned', folder if not code else None))
+        self.worker = threading.Thread(target=run, daemon=True)
+        self.worker.start()
+
+    def place(self, win):
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_width()) // 2
+        win.geometry('+%d+%d' % (max(x, 0), max(self.root.winfo_rooty() + 40, 0)))
+
+    def scanned(self, folder):
+        self.worker = None
+        self.scan.grab_release()
+        self.scan.destroy()
+        self.scan = None
+        index = None
+        if folder:
+            try:
+                index = (folder, json.loads((folder / 'index.json').read_text(encoding='utf-8')))
+            except (OSError, ValueError):
+                pass
+        if not index:
+            self.write(self.t('failed', step=self.t('scanning')))
+        self.options_window(index)
+
+    def options_window(self, scan):
+        tk, ttk = self.tk, self.ttk
+        megamix, card = self.option_folders()
+        choices = launcher_choices(megamix, scan)
+        source = (card or megamix) / 'launcher.cfg'
+        current = read_options(source.read_text(encoding='utf-8', errors='replace') if source.is_file() else '')
+        win = tk.Toplevel(self.root)
+        win.title(self.t('o_title'))
+        win.transient(self.root)
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill='both', expand=True)
+        body.columnconfigure(1, weight=1)
+        ttk.Label(body, text=self.t('o_note'), wraplength=520, justify='left').grid(row=0, column=0, columnspan=2,
+                                                                                  sticky='w', pady=(0, 10))
+        boxes = {}
+        form = ttk.Frame(body)
+        form.grid(row=1, column=0, columnspan=2, sticky='w')
+        shown = ttk.Frame(body)
+        shown.grid(row=2, column=0, columnspan=2, sticky='w', pady=(8, 0))
+        self.previews = {}
+
+        def pick(row, key, label, items, value):
+            ttk.Label(form, text=self.t(label)).grid(row=row, column=0, sticky='w', pady=2)
+            box = ttk.Combobox(form, values=[x[1] for x in items], state='readonly', width=36)
+            box.set(next((x[1] for x in items if x[0] == value), items[0][1]))
+            box.grid(row=row, column=1, sticky='w', padx=8, pady=2)
+            boxes[key] = (box, items)
+            if any(len(x) > 2 for x in items):
+                column = ttk.Frame(shown)
+                column.pack(side='left', anchor='n', padx=(0, 12))
+                ttk.Label(column, text=self.t(label)).pack(anchor='w')
+                holder = tk.Frame(column, background='#101218', width=310, height=156)
+                holder.pack_propagate(False)
+                holder.pack(anchor='w')
+                view = tk.Label(holder, background='#101218', foreground='#9aa0ab')
+                view.pack(fill='both', expand=True)
+
+                def show(*_):
+                    item = next(x for x in items if x[1] == box.get())
+                    if len(item) > 2 and Path(item[2]).is_file():
+                        if item[2] not in self.previews:
+                            self.previews[item[2]] = tk.PhotoImage(file=str(item[2]))
+                        view.configure(image=self.previews[item[2]], text='')
+                    else:
+                        view.configure(image='', text=self.t('no_preview') if not item[0] else item[1])
+                box.bind('<<ComboboxSelected>>', show)
+                show()
+
+        pick(1, 'video', 'video', list(enumerate(VIDEO)), current['video'])
+        pick(2, 'noteskin', 'notes', [('', self.t('empress'))] + choices['notes'], current['noteskin'])
+        pick(3, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
+        pick(4, 'frame', 'frame', [('', self.t('empress'))] + choices['frames'], current['frame'])
+        pick(5, 'savebatch', 'autosave', [(0, self.t('autosave_native')), (1, self.t('autosave_batch'))],
+             current['savebatch'])
+        mods = {d: tk.BooleanVar(value=d in current['mods']) for d, _ in choices['mods']}
+        row = 3
+        if mods:
+            ttk.Label(body, text=self.t('mods')).grid(row=row, column=0, sticky='nw', pady=(8, 2))
+            frame = ttk.Frame(body)
+            frame.grid(row=row, column=1, sticky='w', padx=8, pady=(8, 2))
+            for d, name in choices['mods']:
+                ttk.Checkbutton(frame, text=name, variable=mods[d]).pack(anchor='w')
+            row += 1
+        styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
+        if styles:
+            ttk.Label(body, text=self.t('folders')).grid(row=row, column=0, sticky='nw', pady=(8, 2))
+            area = ttk.Frame(body)
+            area.grid(row=row, column=1, sticky='nsew', padx=8, pady=(8, 2))
+            body.rowconfigure(row, weight=1)
+            canvas = tk.Canvas(area, height=180, highlightthickness=0, width=540,
+                               background=ttk.Style(win).lookup('TFrame', 'background'))
+            scroll = ttk.Scrollbar(area, command=canvas.yview)
+            inner = ttk.Frame(canvas)
+            inner.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
+            canvas.create_window((0, 0), window=inner, anchor='nw')
+            canvas.configure(yscrollcommand=scroll.set)
+            canvas.bind_all('<MouseWheel>', lambda e: canvas.yview_scroll(-e.delta // 120, 'units'))
+            win.bind('<Destroy>', lambda e: e.widget is win and canvas.unbind_all('<MouseWheel>'))
+            canvas.pack(side='left', fill='both', expand=True)
+            scroll.pack(side='right', fill='y')
+            for i, (d, name) in enumerate(choices['styles']):
+                locked = d == LOCKED_STYLE
+                ttk.Checkbutton(inner, text=name + (' (%s)' % self.t('locked') if locked else ''), variable=styles[d],
+                                state='disabled' if locked else 'normal').grid(row=i // 3, column=i % 3, sticky='w',
+                                                                               padx=(0, 16))
+            toggles = ttk.Frame(body)
+            toggles.grid(row=row + 1, column=1, sticky='w', padx=8)
+            for key, value in (('all_on', True), ('all_off', False)):
+                ttk.Button(toggles, text=self.t(key), command=lambda v=value: [x.set(v or d == LOCKED_STYLE)
+                                                                              for d, x in styles.items()]).pack(
+                    side='left', padx=(0, 6))
+            row += 2
+        buttons = ttk.Frame(body)
+        buttons.grid(row=row, column=0, columnspan=2, sticky='e', pady=(12, 0))
+
+        def save():
+            o = {k: next(x[0] for x in items if x[1] == box.get()) for k, (box, items) in boxes.items()}
+            o['mods'] = [d for d, v in mods.items() if v.get()]
+            o['styleoff'] = [d for d, v in styles.items() if not v.get()]
+            if self.store_options(o):
+                win.destroy()
+        ttk.Button(buttons, text=self.t('save'), command=save).pack(side='left', padx=6)
+        ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')
+        self.place(win)
+        win.grab_set()
+
+    def store_options(self, o):
+        """Into the PC folder's launcher.cfg and the PS2 storage's; onto the storage at the next Start if it is away."""
+        megamix, card = self.option_folders()
+        written = []
+        try:
+            for folder in filter(None, (megamix, card)):
+                write_options(folder, o)
+                written.append(str(folder / 'launcher.cfg'))
+        except RuntimeError as e:
+            self.tell(self.t('o_busy', path=e))
+            return False
+        except (OSError, ValueError) as e:
+            self.tell(str(e))
+            return False
+        self.pending_options = None if card or not self.vars['copy_to'].get().strip() else o
+        self.write(self.t('o_saved', paths=', '.join(written)))
+        if self.pending_options:
+            self.write(self.t('o_later'))
+        self.save()
+        return True
+
+    # -- checks
+    def ask(self, text):
+        from tkinter import messagebox
+        return messagebox.askyesno(self.t('title'), text, parent=self.root)
+
+    def tell(self, text):
+        from tkinter import messagebox
+        messagebox.showwarning(self.t('title'), text, parent=self.root)
+
+    def env(self, ffmpeg=None):
+        env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
+        if ffmpeg:
+            env['PATH'] = str(ffmpeg) + os.pathsep + env.get('PATH', '')
+        return env
+
+    def plan(self):
+        """The list of (title, action) to run, or None after telling the user what is missing."""
+        v = {n: x.get().strip().strip('"') for n, x in self.vars.items()}
+        chosen = [n for n, x in self.steps.items() if x.get()]
+        if not chosen:
+            return self.tell(self.t('nothing'))
+        megamix = Path(v['megamix']) if v['megamix'] else None
+        if not megamix or not (megamix / 'EMPRESS').is_dir() or not (megamix / '.megamix' / 'installed.json').is_file():
+            return self.tell(self.t('no_empress', path=v['megamix'] or '-') if megamix else
+                             self.t('need', what=self.t('megamix'), step=self.t('s_' + chosen[0])))
+        needs = {'update': ('iso', lambda p: Path(p).is_file()), 'remod': ('remod', lambda p: Path(p).is_file()),
+                 'import': ('contents', lambda p: Path(p).is_dir()), 'copy': ('copy_to', lambda p: Path(p).is_dir())}
+        for step in chosen:
+            if step in needs:
+                field, ok = needs[step]
+                if not v[field] or not ok(v[field]):
+                    return self.tell(self.t('need', what=self.t(field), step=self.t('s_' + step)))
+        if 'import' in chosen:
+            if not (Path(v['contents']) / 'data').is_dir():
+                return self.tell(self.t('no_data', path=v['contents']))
+            if not v['work'] or inside(v['work'], megamix):
+                return self.tell(self.t('work_inside'))
+        target = copy_target(v['copy_to'], megamix) if v['copy_to'] else None
+        if 'copy' in chosen and target.resolve() == megamix.resolve():
+            return self.tell(self.t('same_copy'))
+        if ('cache' in chosen or 'copy' in chosen) and not valid_game_path(v['game_path']):
+            return self.tell(self.t('bad_path'))
+        if 'remod' in chosen and not zipfile.is_zipfile(v['remod']) and Path(v['remod']).name.lower() != REMOD_NAME.lower():
+            return self.tell(self.t('remod_missing', name=REMOD_NAME, path=v['remod']))
+
+        storage = target if 'copy' in chosen else megamix
+        fs, removable = drive_info(storage)
+        if fs and fs.lower() != 'exfat' and ('copy' in chosen or removable):
+            if not self.ask(self.t('not_exfat', path=storage, fs=fs)):
+                return None
+        if 'import' in chosen:
+            for p in (megamix, Path(v['work'])):
+                free = free_gb(p)
+                if free < 40 and not self.ask(self.t('low_space', free='%.0f' % free, drive=Path(p).resolve().anchor or p)):
+                    return None
+
+        actions = []
+        if self.pending_options and 'copy' in chosen:
+            try:
+                if (target / 'launcher.cfg').is_file():
+                    write_options(target, self.pending_options)
+                self.pending_options = None    # else the copy takes the PC folder's launcher.cfg there
+                self.save()
+            except (RuntimeError, OSError, ValueError) as e:
+                return self.tell(self.t('o_busy', path=e))
+        ffmpeg = find_ffmpeg(os.environ.get('PATH', ''))
+        needed = [p for s in chosen for p in PACKAGES.get(s, ())]
+        missing = missing_packages(needed, self.env()) if needed else []
+        if missing:
+            if not self.ask(self.t('missing_pkgs', names=', '.join(missing))):
+                return None
+            actions.append(('s_pip', [python_exe(), '-m', 'pip', 'install', '--disable-pip-version-check', '-r',
+                                      str(HERE / 'requirements-arcade.txt')]))
+        if 'import' in chosen and not ffmpeg:
+            if WINDOWS and shutil.which('winget') and self.ask(self.t('no_ffmpeg')):
+                actions.append(('s_ffmpeg', ['winget', 'install', '-e', '--id', 'Gyan.FFmpeg', '--silent',
+                                             '--accept-source-agreements', '--accept-package-agreements']))
+            else:
+                return self.tell(self.t('no_ffmpeg_manual'))
+        py = python_exe()
+        if 'update' in chosen:
+            actions.append(('s_update', [py, str(HERE / 'megamix.py'), 'update', v['iso'], str(megamix)]))
+        if 'remod' in chosen:
+            actions.append(('s_remod', lambda: self.emit('ReMOD: %s' % remod_install(v['remod'], megamix))))
+        if 'import' in chosen:
+            cmd = [py, str(HERE / 'arcade_import.py'), v['contents'], str(megamix), '--out', v['work']]
+            cmd += [] if self.movies.get() else ['--skip-movies']
+            cmd += [] if self.skins.get() else ['--skip-skins']
+            actions.append(('s_import', cmd))
+        if 'cache' in chosen:
+            cmd = [py, str(HERE / 'megamix.py'), 'cache', str(megamix), '--game-path', v['game_path']]
+            if 'copy' in chosen and (target / 'launcher.cfg').is_file():
+                cmd += ['--config-dir', str(target), '--settings-path', v['game_path']]
+                actions.append(('s_cache', lambda: self.emit(self.t('settings_from', path=target))))
+            actions.append(('s_cache', cmd))
+        if 'copy' in chosen:
+            actions.append(('s_copy', lambda: self.copy(megamix, target)))
+        return actions
+
+    # -- running
+    def start(self):
+        if self.worker:
+            return
+        self.save()
+        actions = self.plan()
+        if not actions:
+            return
+        self.cancel.clear()
+        self.start_button.configure(state='disabled')
+        self.stop_button.configure(state='normal')
+        self.log.configure(state='normal')
+        self.log.delete('1.0', 'end')
+        self.log.configure(state='disabled')
+        try:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            if self.log_path.exists():
+                os.replace(self.log_path, self.log_path.with_name('builder.old.log'))
+        except OSError:
+            pass
+        ffmpeg = find_ffmpeg(os.environ.get('PATH', ''))
+        self.worker = threading.Thread(target=self.run, args=(actions, ffmpeg), daemon=True)
+        self.worker.start()
+
+    def run(self, actions, ffmpeg):
+        titles = []
+        for key, _ in actions:
+            if key not in titles:
+                titles.append(key)
+        result = 'done'
+        with open(self.log_path, 'a', encoding='utf-8', errors='replace') as log:
+            self.logfile = log
+            for key, action in actions:
+                if self.cancel.is_set():
+                    result = 'stopped'
+                    break
+                self.events.put(('step', titles.index(key) + 1, len(titles), key))
+                self.emit('== %s' % self.t(key))
+                try:
+                    if callable(action):
+                        action()
+                        code = 0
+                    else:
+                        if key == 's_import' and not ffmpeg:
+                            ffmpeg = find_ffmpeg(os.environ.get('PATH', ''))
+                        code = self.execute(action, self.env(ffmpeg))
+                        if key == 's_ffmpeg':
+                            ffmpeg = find_ffmpeg(os.environ.get('PATH', ''))
+                except Exception as e:
+                    self.emit('%s: %s' % (type(e).__name__, e))
+                    code = 1
+                if self.cancel.is_set():
+                    result = 'stopped'
+                    break
+                if code:
+                    result = ('failed', key)
+                    break
+            self.logfile = None
+        self.events.put(('end', result))
+
+    def emit(self, line):
+        self.events.put(('line', line))
+        if self.logfile:
+            self.logfile.write(line + '\n')
+            self.logfile.flush()
+
+    def execute(self, cmd, env):
+        self.emit('> ' + subprocess.list2cmdline(cmd))
+        self.proc = subprocess.Popen(cmd, cwd=HERE, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace',
+                                     bufsize=1, creationflags=NO_WINDOW, start_new_session=not WINDOWS)
+        for line in self.proc.stdout:
+            self.emit(line.rstrip('\n'))
+        code = self.proc.wait()
+        self.proc = None
+        return code
+
+    def copy(self, src, dst):
+        todo, size, same, kept = copy_plan(src, dst)
+        self.emit(self.t('copy_plan', n=len(todo), gb='%.1f' % (size / 1e9), skip=same))
+        if kept:
+            self.emit(self.t('copy_kept', names=', '.join(kept)))
+        free = free_gb(dst)
+        if size / 1e9 > free:
+            raise OSError(self.t('no_room', need='%.1f' % (size / 1e9), path=dst, free='%.1f' % free))
+        for n, (rel, _) in enumerate(todo, 1):
+            if self.cancel.is_set():
+                return
+            target = dst / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(target.name + '.copying')
+            shutil.copy2(src / rel, tmp)
+            os.replace(tmp, target)
+            if n % 20 == 0 or n == len(todo):
+                self.events.put(('count', n, len(todo)))
+                self.emit(self.t('copying', done=n, total=len(todo)))
+
+    def stop(self):
+        if self.worker and self.ask(self.t('confirm_stop')):
+            self.kill()
+
+    def kill(self):
+        self.cancel.set()
+        proc = self.proc
+        if proc and proc.poll() is None:
+            if WINDOWS:
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(proc.pid)], capture_output=True,
+                               creationflags=NO_WINDOW)
+            else:
+                import signal
+                os.killpg(proc.pid, signal.SIGTERM)
+
+    def quit(self):
+        if self.worker and not self.ask(self.t('confirm_quit')):
+            return
+        self.kill()
+        self.save()
+        self.root.destroy()
+
+    def pump(self):
+        count = re.compile(r'\[(\d+)/(\d+)\]')
+        try:
+            while True:
+                event = self.events.get_nowait()
+                kind = event[0]
+                if kind == 'line':
+                    m = count.search(event[1])
+                    if not m or m.end() - m.start() != len(event[1].strip()):
+                        self.write(event[1])
+                    if m and int(m.group(2)) and self.scan:
+                        self.scan_bar['value'] = 1000 * int(m.group(1)) / int(m.group(2))
+                    elif m and int(m.group(2)):
+                        self.part(int(m.group(1)) / int(m.group(2)))
+                    elif event[1].startswith('== '):
+                        self.part(0)
+                elif kind == 'scanned':
+                    self.scanned(event[1])
+                elif kind == 'count':
+                    self.part(event[1] / event[2])
+                elif kind == 'step':
+                    _, self.n, self.total, key = event
+                    self.status.set(self.t('running', n=self.n, total=self.total, step=self.t(key)))
+                    self.part(0)
+                elif kind == 'end':
+                    result = event[1]
+                    self.worker = None
+                    self.start_button.configure(state='normal')
+                    self.stop_button.configure(state='disabled')
+                    if result == 'done':
+                        self.progress['value'] = 1000
+                        self.status.set(self.t('done'))
+                    elif result == 'stopped':
+                        self.status.set(self.t('stopped'))
+                    else:
+                        self.status.set(self.t('failed', step=self.t(result[1])))
+                    self.root.bell()
+        except queue.Empty:
+            pass
+        self.root.after(100, self.pump)
+
+    def part(self, fraction):
+        """Overall progress: finished steps plus the share of the running one."""
+        self.progress['value'] = 1000 * ((self.n - 1) + min(max(fraction, 0), 1)) / self.total
+
+
+def main():
+    if WINDOWS:
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
+    try:
+        import tkinter as tk
+        import tkinter.font  # noqa: F401
+    except ImportError:
+        message = 'OMNIMIX Builder needs Tk: run the Python installer again, choose Modify and tick "tcl/tk and IDLE".'
+        if WINDOWS:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, message, 'OMNIMIX Builder', 0x10)
+        sys.exit(message)
+    root = tk.Tk()
+    Builder(root)
+    root.mainloop()
+
+
+if __name__ == '__main__':
+    main()

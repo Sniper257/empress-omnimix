@@ -24,7 +24,7 @@ def build(work,output,deps,offline=False):
  engine=work/'package-tools/cache-engine';engine.parent.mkdir()
  # Package the exact consumer sources, not the build scripts or maintainer tools.
  import shutil
- for p in(ROOT/'tools/release').glob('*.py'):shutil.copy2(p,engine.parent/p.name)
+ for p in[*(ROOT/'tools/release').glob('*.py'),ROOT/'tools/release/omnimix_builder.pyw']:shutil.copy2(p,engine.parent/p.name)
  for n in('CACHE.txt','CACHE-ja.txt','CACHE-ko.txt','source_versions.json','requirements-fonts.txt','requirements-arcade.txt','folder_recipes.json','text_sprites.json'):shutil.copy2(ROOT/'tools/release'/n,engine.parent/n)
  for directory in('licenses','vendor','fonts','text-fonts'):shutil.copytree(ROOT/'tools/release'/directory,engine.parent/directory,ignore=shutil.ignore_patterns('__pycache__'))
  (work/'holds').mkdir()      # arcade_import's hold, note and judgement skin scripts (pack_release puts them beside it)

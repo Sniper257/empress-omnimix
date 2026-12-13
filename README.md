@@ -37,6 +37,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
+- OMNIMIX Builder: every step in one window, in English, Japanese or Korean
 - [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) support (highly recommended)
 
 ## What you need
@@ -70,6 +71,22 @@ py -m pip install -r requirements-arcade.txt
 ```
 
 To update OMNIMIX later, extract the new release into a new folder and use that one instead.
+
+## The easy way: OMNIMIX Builder
+
+`OMNIMIX Builder.pyw` in that folder does steps 2 to 5 below in one window. Double-click it. It needs Python and
+ffmpeg like the steps below. It installs the Python packages itself and, on Windows, offers to install ffmpeg.
+
+1. Choose your MEGAMIX folder, your EMPRESS ISO and your arcade `contents` folder. The work folder is filled in
+   for you.
+2. If you use them, choose your ReMOD `patches.zip`, and the folder on your SD card or USB drive to copy to.
+3. Choose where the PS2 plays it from: MMCE slot 1, MMCE slot 2 or USB drive. The PS2 path is filled in for you.
+4. Press **Launcher options...** and pick the video mode, skins, frame and song folders. They are part of the
+   cache, so set them before building and the PS2 starts straight away.
+5. Press **Start**. You can stop at any time, and the next Start carries on.
+
+The copy only adds new and changed files. It never deletes anything, and it never replaces the settings that the
+PS2 saved on the storage.
 
 ## 2. Update your MEGAMIX to OMNIMIX
 
