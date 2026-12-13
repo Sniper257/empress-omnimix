@@ -47,6 +47,130 @@ static asset_parts_t *asset_parts;
 static asset_parts_t *asset_texture_owner;
 static u32 asset_workspace_trimmed;
 
+/* Imported layered BGA clips. The native renderer scales a layer quad around
+ * its first texel edge, so a scaled 128-cell sprite samples its neighbour and
+ * drifts from the layer below. Only a fully validated imported clip is
+ * redrawn: exact 640x512 sheets, 130-pixel cells, one fixed keyframe layout
+ * and at least one stacked layer. All other clips keep the native draw. */
+static u32 asset_bga_owner[32];
+static s32 asset_entry_index(const u8 *entry)
+{
+    u32 off=(u32)entry-(u32)ASSET_ENTRIES;
+    return off%0x228 || off>=32*0x228?-1:(s32)(off/0x228);
+}
+static u32 asset_read16(const u8 *p){return p[0]|p[1]<<8;}
+static u32 asset_read32(const u8 *p){return p[0]|p[1]<<8|p[2]<<16|(u32)p[3]<<24;}
+/* Inverse of the native integer layer mapping; -1 unless it round-trips. */
+static s32 asset_bga_unscale(s32 x,s32 n,u32 d)
+{
+    s32 v=(s32)(n*x+(d>>1))/(s32)d;
+    if(x<0 || v>=n || (u32)(v*d+((u32)n>>1))/(u32)n!=(u32)x)return -1;
+    return v;
+}
+static s32 asset_bga_layers(const u8 *m,u32 len,u32 n)
+{
+    u32 clips,rects,table,keys,pos,first,i,start,end,at,a,b,prev_a,prev_b,left,stacked=0;
+    if(len<208 || !n || n>32 || asset_read16(m) || asset_read16(m+2)!=n || asset_read32(m+8)!=208)return 0;
+    clips=asset_read16(m+4);rects=asset_read16(m+6);table=asset_read32(m+12);
+    if(clips-1>=8 || !rects || (table&3) || len<table)return 0;
+    keys=(208+rects*8+15)&~15u;
+    if(table<keys || len-table<clips*4 || len-table-clips*4>=16)return 0;
+    for(i=0;i<n;i++){if(asset_read32(m+16+i*4)!=0x02000280)return 0;LOOP_PAD();}
+    for(i=0;i<rects;i++){
+        const u8 *r=m+208+i*8;
+        u32 x=asset_read16(r),y=asset_read16(r+2)&1023,w=asset_read16(r+4),h=asset_read16(r+6);
+        if(!w || !h || x>=640 || (u32)(r[3]>>2)>=n || x%130+w>128 || y%130+h>128 || x+w>640 || y+h>512)return 0;
+        LOOP_PAD();
+    }
+    first=asset_read32(m+table);
+    if(first<keys || table<first)return 0;
+    pos=keys;end=first;
+    for(i=0;i<clips;i++){
+        start=asset_read32(m+table+i*4);
+        if(start!=end)return 0;
+        end=i+1<clips?asset_read32(m+table+(i+1)*4):table;
+        if(start>=end || table<end || (end-start)%36)return 0;
+        prev_a=prev_b=0;left=first-pos;
+        for(at=start;end-at>36;at+=36){
+            const u8 *t=m+at,*k=m+pos,*r=m+208+asset_read16(t+2)*8;
+            s32 x,y;
+            if(asset_read16(t) || asset_read16(t+2)>=rects)return 0;
+            a=asset_read16(t+8);b=asset_read16(t+10);
+            if(asset_read32(t+4)!=0x00640000 || asset_read32(t+12) || asset_read32(t+16) || asset_read32(t+20)!=pos ||
+               asset_read32(t+24)!=pos+16 || asset_read32(t+28) || asset_read32(t+32) || a>=b)return 0;
+            if(a<prev_b ? a!=prev_a || b!=prev_b || left<32 : left<32)return 0;
+            x=asset_bga_unscale((s32)asset_read16(k+2)-168,298,304);y=asset_bga_unscale(asset_read16(k+4),219,416);
+            if(x<0 || y<0 || asset_read16(r+4)+x>298 || asset_read16(r+6)+y>219 || asset_read16(k)!=a || asset_read16(k+6) ||
+               asset_read32(k+8)!=0xffff || asset_read32(k+12) || asset_read16(k+16)!=a || asset_read16(k+18)!=102 ||
+               asset_read32(k+20)!=190 || asset_read32(k+24)!=0xffff || asset_read32(k+28))return 0;
+            if(a==prev_a && b==prev_b)stacked=1;
+            prev_a=a;prev_b=b;pos+=32;left-=32;LOOP_PAD();
+        }
+        {
+            const u8 *t=m+at;
+            if(asset_read32(t)!=0xffffffffu || asset_read32(t+4)!=0xffff0000u || asset_read16(t+8) || asset_read16(t+10)<prev_b ||
+               asset_read32(t+12) || asset_read32(t+16)!=0x00f00140 || asset_read32(t+20) || asset_read32(t+24) ||
+               asset_read32(t+28) || asset_read32(t+32))return 0;
+        }
+        LOOP_PAD();
+    }
+    return stacked && pos==first;
+}
+static void asset_bga_mark(const u8 *entry,s32 layers)
+{
+    s32 i=asset_entry_index(entry);
+    if(i>=0)asset_bga_owner[i]=layers?(u32)I32(entry):0;
+}
+/* Align one axis of a scaled layer to whole native pixels around its centre. */
+static void asset_bga_axis(u32 src,u32 size,s32 lo,s32 hi,u32 range,u32 unit,s32 *pos,s32 *skip,s32 *scale)
+{
+    s32 s=*scale,v,shift,want,step;
+    u32 percent;
+    if(*skip || s<=0 || !size || s>32767 || size>128)return;
+    v=asset_bga_unscale((s32)src-lo,hi,range);
+    if(v<0 || (u32)hi<v+size)return;
+    percent=((u32)s*100+unit-1)/unit;
+    if(percent*unit/100!=(u32)s)return;
+    shift=(s32)((((v+size)*range+((u32)hi>>1))/(u32)hi+lo)*percent/100-percent*src/100);
+    want=(s32)((u32)s*size/100);
+    if(shift==want)return;
+    step=(shift*100+(s32)size-1)/(s32)size;
+    if(step*(s32)size/100!=shift){
+        step--;*pos+=step*(200-(s32)size)/-100;*skip=(s32)size-200;
+    }
+    *scale=step;
+}
+#define asset_sprite_draw ((void (*)(u8 *,const u16 *,u8 *))0x135540)
+#define asset_gs_cursor (*(u32 **)0x2ad040)
+void asset_bga_draw(u8 *entry,const u16 *rect,u8 *p,u8 *node)
+{
+    u32 *packet=0,*q,extra,x,y,w,h,uv0,uv1,du,dv,cw,ch,inset;
+    s32 i=asset_entry_index(entry);
+    if(i>=0 && I32(entry) && asset_bga_owner[i]==(u32)I32(entry) && !*(u16 *)(p+56)){
+        const u16 *key=*(const u16 **)(node+20);
+        if(I32(p+36)==1 && !I32(p+8) && !I32(p+12) && I32(p+16)>0 && I32(p+20)>0)packet=asset_gs_cursor;
+        asset_bga_axis(key[1],rect[2],168,298,304,102,(s32 *)p,(s32 *)(p+8),(s32 *)(p+16));
+        asset_bga_axis(key[2],rect[3],0,219,416,190,(s32 *)(p+4),(s32 *)(p+12),(s32 *)(p+20));
+    }
+    asset_sprite_draw(entry,rect,p);
+    if(!packet)return;
+    /* Exactly one native textured sprite: GIF tag, optional alpha/clamp, UV/XY pairs. */
+    extra=(I32(p+40)!=0)+!(I32(p+32)&0xfffe);
+    if((u32)((u8 *)asset_gs_cursor-(u8 *)packet)!=160+extra*32 || packet[0]!=(0x20000009|extra<<1))return;
+    q=packet+extra*4;
+    if(q[16]!=96 || q[18]!=20 || q[22]!=3 || q[26]!=5 || q[30]!=3 || q[34]!=5)return;
+    x=rect[0];y=rect[1]&1023;w=rect[2];h=rect[3];
+    uv0=y<<20|x<<4;uv1=(y+h)<<20|(x+w)<<4;
+    if(q[20]!=uv0+0x100010 || q[28]!=uv1-0x100010)return;
+    du=(q[32]&0xffff)-(q[24]&0xffff);dv=(q[32]>>16)-(q[24]>>16);
+    cw=du>>4;ch=dv>>4;
+    if(!cw || !ch || du>>16 || dv>>16)return;
+    inset=0;
+    if(w<cw)inset=((cw-w)*8+cw-2)/(cw-1);
+    if(h<ch)inset|=((ch-h)*8+ch-2)/(ch-1)<<16;
+    q[20]=uv0+inset;q[28]=uv1-inset;
+}
+
 #ifdef ASSET_SPLIT_TEXTURE
 /* Only one original sheet borrows the otherwise unusable reserved tail.
  * Its palette and first pixels stay together; the remaining original bytes
@@ -133,8 +257,28 @@ static void asset_frame_sample(u32 at)
 #define asset_frame_back_alloc ((void *(*)(u32))0x100320)
 #define asset_frame_back_free ((void (*)(void *))0x1002f0)
 #endif
+/* Frames carved from the idle half of the native MPEG stream ring. That ring
+ * is resized before the decoder starts; a 480 movie moves the ring itself to
+ * the launcher's borrowed work tail. Native ring/frame addresses are fixed. */
+static void *asset_movie_carved[2],*asset_movie_ring_base;
+static void *asset_movie_ready[2],*asset_movie_ready_work;
+#define ASSET_MOVIE_RING ((u8 *)0x624b80)
+void asset_movie_ring(u8 *ring,u8 *base,u32 bytes)
+{
+    if(asset_movie_carved[0] || asset_movie_carved[1]){
+        u8 *moved=asset_movie_ring_base;
+        ((void (*)(u32))0x10eee0)(0);
+        if(moved){base=moved;bytes=0x40000;}else bytes=0x80000;
+    }
+    ((void (*)(u8 *,u8 *,u32))0x132760)(ring,base,bytes);
+}
 void asset_movie_frame_free(void *p)
 {
+    if(p)for(u32 i=0;i<2;i++)if(p==asset_movie_carved[i]){
+        asset_movie_carved[i]=0;
+        if(asset_movie_ring_base){asset_movie_ring_base=0;asset_memory.movie_busy=0;}
+        return;
+    }
     /* Native BACK nodes are kind4. The ordinary FRONT free searches kind3;
      * pair the original typed APIs, including pointers already handed out. */
     for(u32 i=0;i<2;i++)if(p && p==asset_back_frames[i]){
@@ -167,7 +311,7 @@ static void asset_frames_prepare(void)
     asset_frames_reserve(0);
     if(!asset_frames[0])asset_frames_reserve(1);
 }
-void *asset_movie_frame_alloc(u32 bytes)
+static void *asset_movie_frame_take(u32 bytes)
 {
     if(bytes==asset_frame_bytes && asset_frames[0]){
         void *p=asset_frames[0];asset_frames[0]=asset_frames[1];asset_frames[1]=0;asset_frame_trace[2]++;return p;
@@ -175,6 +319,12 @@ void *asset_movie_frame_alloc(u32 bytes)
     /* A different decoder geometry cannot consume an old reservation. */
     if(asset_frames[0])asset_frame_trace[1]|=256;
     asset_frames_cancel();return asset_alloc(bytes);
+}
+void *asset_movie_frame_alloc(u32 bytes)
+{
+    void *p=asset_movie_ready[0];
+    if(p){asset_movie_ready[0]=asset_movie_ready[1];asset_movie_ready[1]=0;return p;}
+    return asset_movie_frame_take(bytes);
 }
 #endif
 
@@ -325,6 +475,10 @@ static void asset_failed_entry(u32 *entry)
  * publishes this tail only after all tables and strings are final. */
 void *asset_movie_alloc(u32 bytes)
 {
+#ifdef ASSET_FRAME_ORDER
+    void *p=asset_movie_ready_work;
+    if(p){asset_movie_ready_work=0;return p;}
+#endif
     if(bytes && asset_memory.movie_work && bytes<=asset_memory.movie_capacity && !asset_memory.movie_busy) {
         asset_memory.movie_busy=1;return asset_memory.movie_work;
     }
@@ -363,6 +517,40 @@ static void asset_grow(u32 bytes)
 }
 #else
 #define asset_grow(bytes) asset_native_trim(ASSET_WORKSPACE_FLOOR-(bytes))
+#endif
+#ifdef ASSET_FRAME_ORDER
+/* Before PLAY starts the movie, hold its whole work/frame set. Large BGA
+ * sheets can fragment the heap so the native constructor would wait forever;
+ * a frame that cannot be allocated is carved from the stream ring instead.
+ * Zero means no complete set: the caller leaves PLAY rather than freezing. */
+s32 asset_movie_prepare(void)
+{
+    u32 w=0,h=0,bytes,i;
+    void *work,*frame[2]={0,0};
+    if(asset_movie_ready_work || asset_movie_ready[0] || asset_movie_carved[0] || asset_movie_carved[1])return 0;
+    asset_dimensions(&w,&h);
+    if(w!=h || (w!=480 && w!=240))return 0;
+    bytes=w*w;
+    work=asset_movie_alloc(bytes*9/2+10240);
+    if(work)for(i=0;i<2;i++){
+        void **slot,*carve;
+        frame[i]=asset_movie_frame_take(bytes*4);
+        if(frame[i])continue;
+        slot=&asset_movie_carved[asset_movie_carved[0]!=0];
+        if(*slot)break;
+        if(w==240 && !asset_movie_ring_base)carve=ASSET_MOVIE_RING+(slot==asset_movie_carved?0x80000:0xb8400);
+        else if(w==480 && !asset_movie_carved[0] && asset_memory.movie_work && !asset_memory.movie_busy && asset_memory.movie_capacity>=0x40000){
+            asset_movie_ring_base=asset_memory.movie_work;asset_memory.movie_busy=1;carve=ASSET_MOVIE_RING;
+        }else break;
+        *slot=frame[i]=carve;
+    }
+    if(frame[1]){
+        asset_movie_ready_work=work;asset_movie_ready[0]=frame[0];asset_movie_ready[1]=frame[1];return 1;
+    }
+    if(frame[0])asset_movie_frame_free(frame[0]);
+    if(work)asset_movie_free(work);
+    asset_frames_cancel();return 0;
+}
 #endif
 
 void asset_workspace(s32 big)
@@ -414,6 +602,7 @@ void asset_release(void *base)
 {
     asset_parts_t **link=&asset_parts,*parts;
     u32 i;
+    if(base)for(i=0;i<32;i++)if(asset_bga_owner[i]==(u32)base){asset_bga_owner[i]=0;break;}
     while ((parts=*link)) {
         if (parts->base==base) {
             *link=parts->next;
@@ -485,6 +674,7 @@ void asset_unpack(void *request,u32 *entry)
      * unpacker read it there; title cards from older converters have it at +4 and came out white. */
     u32 n=*(const u16 *)(input+2),start=*(const u16 *)input,total,meta=0,i,offset;
     const u32 *sizes=(const u32 *)(input+start-(n+1)*8);
+    s32 layers=0;
     u8 *base,*sheet;
     asset_parts_t *parts=0;
     if(n>32 || start<(n+1)*8+4)goto failed;
@@ -512,6 +702,7 @@ void asset_unpack(void *request,u32 *entry)
     }
     packed=input+start;
     asset_decode(base,packed,meta);
+    if(entry[0x84]>=463)layers=asset_bga_layers(base,meta,n);
     entry[0]=(u32)base;
     asset_register(entry); /* original sprite/animation/track pointer relocation */
     packed+=sizes[1];offset=meta;
@@ -522,6 +713,7 @@ void asset_unpack(void *request,u32 *entry)
         entry[6+i*4]=entry[7+i*4]=(u32)sheet;
         packed+=sizes[3+i*2];offset+=sizes[2+i*2];LOOP_PAD();
     }
+    asset_bga_mark((u8 *)entry,layers);
     return;
 failed:
     /* Never let the native LZ writer scribble over address zero on exhaustion.
@@ -670,6 +862,7 @@ int asset_queue(u32 *q)
     u32 head[68],*sizes=head+2,n,i,j,total,meta,offset,keep[32],order[32],alias[32],chunk[32],saved=0;
     u32 *entry=(u32 *)q[1];u8 *base;
     asset_parts_t *parts;
+    s32 layers;
     if(q[0]!=0x1359d0 || q[2] || !entry || entry[0x84]<463)return 0;
     if(vd_pread(q[4],0,8,head)!=8)return 0;
     n=((u16 *)head)[1];
@@ -690,6 +883,7 @@ int asset_queue(u32 *q)
     for(i=0;i<n;i++){parts->sheet[i]=0;LOOP_PAD();}
     offset=16+n*8;
     if(!asset_stream_chunk(q[4],offset,sizes[1],base,meta,meta))goto failed_parts;
+    layers=asset_bga_layers(base,meta,n);
     for(i=0;i<n;i++) {
         keep[i]=asset_sheet_keep(base,meta,i,sizes[2+i*2]);
         saved+=sizes[2+i*2]-keep[i];order[i]=i;LOOP_PAD();
@@ -738,6 +932,7 @@ int asset_queue(u32 *q)
         entry[5+i*4]=(u32)parts->sheet[i]+1024;
         entry[6+i*4]=entry[7+i*4]=(u32)parts->sheet[i];LOOP_PAD();
     }
+    asset_bga_mark((u8 *)entry,layers);
     asset_memory.stream_loads++;asset_memory.trimmed_bytes+=saved;
     return 1;
 failed_parts:asset_release(base);

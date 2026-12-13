@@ -28,6 +28,7 @@ OMNIMIX は、アーケード版 IIDX の楽曲を実機の PS2 で遊べるよ�
 - 背景ムービー(アーケードでムービーの上に重ねて描かれるアニメーションレイヤーも含む)
 - アーケードのノーツスキンと判定スキン(MEGAMIX のスキン設定で選べます)
 - 難易度ごとにキー音が違う曲も、それぞれの譜面で正しい音が鳴ります
+- インポートした曲でも自己ベストグラフと得点率が表示されます
 - [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) に対応(任意)
 
 ## 必要なもの
@@ -171,5 +172,6 @@ python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.z
 - [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) — このプロジェクトの土台
 - DragonMinded による [bemaniutils](https://github.com/DragonMinded/bemaniutils) — アーケードのアーカイブの読み込みとアニメーションレイヤーの描画に使用(パブリックドメイン)
 - RetroGamerMatsu による [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
+- saboten731 による [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) — 4 つの修正を組み込んでいます
 
 ライセンスについては [NOTICE.txt](NOTICE.txt) と [LICENSE](LICENSE) を参照してください。

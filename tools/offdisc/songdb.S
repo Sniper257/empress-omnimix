@@ -1349,11 +1349,67 @@ vd_fio_reject_hook:
 
         ASSET_HOOK resource_graph_target_hook, resource_graph_target
         ASSET_HOOK resource_note_count_hook, resource_note_count
+        # RESULT rate: imported charts with exact metadata use the native
+        # percentage path; the call returns the native "unavailable" flag.
+        .globl resource_rate_hook
+resource_rate_hook:
+        SAVE
+        lw $a0, 0($s5)
+        lw $a1, 4($s5)
+        lw $a2, 8($s5)
+        jal resource_rate_available
+        lw $a3, 12($s5)
+        RESTORE
+        j 0x21d2d4
+        nop
         ASSET_HOOK resource_derived_save_hook, resource_derived_save
         GSM_BODY resource_profile_rebuild_body, 0x27bdff90, 0x0000282d, 0x1e1a68
         GSM_BODY resource_profile_baseline_body, 0x27bdffb0, 0xffbf0040, 0x1e1d98
         ASSET_HOOK resource_profile_rebuild_hook, resource_profile_rebuild
         ASSET_HOOK resource_profile_baseline_hook, resource_profile_baseline
+
+        # Personal-best graph calls: native songs keep the rival-format
+        # resource; imported charts use the profile graph domain.
+        .macro PERSONAL_HOOK name, native, body
+        .globl \name
+\name:
+        sltiu $at, $a1, E16_RESOURCE_SONGS
+        beq $at, $zero, 1f
+        nop
+        j \native
+        nop
+1:      SAVE
+        jal \body
+        nop
+        RESTORE
+        jr $31
+        nop
+        .endm
+        PERSONAL_HOOK personal_best_hook, 0x177ad0, personal_best
+        PERSONAL_HOOK personal_read_hook, 0x177750, personal_read
+        PERSONAL_HOOK personal_write_hook, 0x1778c0, personal_write
+        PERSONAL_HOOK personal_reset_hook, 0x177970, personal_reset
+
+        # MYBEST difference: an imported chart without a graph shows only its
+        # final total, never a partial difference from a missing curve.
+        .globl personal_delta_hook
+personal_delta_hook:
+        bgez $s5, 1f
+        nop
+        lw $v0, -30180($gp)
+        sltiu $at, $v0, FIRST
+        bnez $at, 1f
+        nop
+        beqz $s7, 2f
+        lw $v0, 16($s4)
+        blez $v0, 2f
+        nop
+        move $s5, $v0
+1:      lw $v0, 12($s4)
+        j 0x1ed9cc
+        slt $at, $v0, $s5
+2:      j 0x1edb74
+        nop
 
         # The two rival formats own exactly99 songs x2styles x4stored charts.
         # Every reader/writer enters here, including graph, result and reset.
@@ -1464,6 +1520,15 @@ resource_cached_grade_delta:
 #else
         ASSET_HOOK asset_unpack_hook, asset_unpack
 #endif
+        ASSET_HOOK asset_bga_bind_hook, asset_bga_bind
+        .globl asset_bga_draw_hook
+asset_bga_draw_hook:
+        SAVE
+        jal asset_bga_draw
+        move $a3, $s0
+        RESTORE
+        jr $31
+        nop
         ASSET_HOOK asset_release_hook, asset_release
         ASSET_HOOK asset_workspace_exit_hook, asset_workspace_exit
 #ifdef ASSET_SPLIT_TEXTURE
@@ -1581,6 +1646,26 @@ asset_length_guard:
         ASSET_HOOK asset_movie_alloc_hook, asset_movie_alloc
         ASSET_HOOK asset_movie_free_hook, asset_movie_free
 #ifdef ASSET_FRAME_ORDER
+        # Reserve the complete MPEG work/frame set before the native movie
+        # starts. If it cannot be reserved, leave PLAY instead of freezing.
+        .macro MOVIE_PREPARE name, native
+        .globl \name
+\name:
+        SAVE
+        jal asset_movie_prepare
+        nop
+        RESTORE
+        beqz $v0, 1f
+        nop
+        j \native
+        nop
+1:      li $v0, 3
+        j 0x1f30ac
+        sw $v0, -30392($gp)
+        .endm
+        MOVIE_PREPARE asset_movie_prepare_hook, 0x13a520
+        MOVIE_PREPARE asset_movie_prepare_song_hook, 0x1e3100
+        ASSET_HOOK asset_movie_ring_hook, asset_movie_ring
         ASSET_HOOK asset_movie_frame_alloc_hook, asset_movie_frame_alloc
         ASSET_HOOK asset_movie_frame_free_hook, asset_movie_frame_free
 #endif

@@ -36,6 +36,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
 - Songs with different keysounds per difficulty play the right sounds on each chart
+- Personal-best graphs and the score percentage for imported songs
 - Optional [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) support
 
 ## What you need
@@ -215,5 +216,7 @@ Use a new `--work-dir` for each build. For a build without network access, add
 - [bemaniutils](https://github.com/DragonMinded/bemaniutils) by DragonMinded, for reading arcade archives and
   drawing the animated layers (public domain)
 - [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu
+- [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) by saboten731, whose four
+  fixes are built in
 
 See [NOTICE.txt](NOTICE.txt) and [LICENSE](LICENSE) for licences.

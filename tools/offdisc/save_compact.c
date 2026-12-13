@@ -50,6 +50,35 @@ static s32 pc_error(s32 r)
 }
 static s32 pc_empty(const u8 *p,u32 n){while(n--){if(*p++)return 0;LOOP_PAD();}return 1;}
 static void pc_zero(void *p,u32 n){u8 *q=p;while(n--){*q++=0;LOOP_PAD();}}
+static s32 pc_graph_section(const mp_section *s)
+{
+    return s->type==MP_GRAPHS && s->version==MP_GRAPH_VERSION && !s->flags && s->stride==MP_GRAPH_STRIDE;
+}
+static s32 pc_graph_compare(const u8 *r,const u8 *id,u32 dp)
+{
+    for(u32 i=0;i<16;i++){if(r[i]!=id[i])return r[i]-id[i];LOOP_PAD();}
+    return r[16]-(s32)dp;
+}
+/* Sixty per-segment increments; optionally the native cumulative curve. */
+static u32 pc_graph_sum(const u8 *g,u16 *curve)
+{
+    u32 total=0;
+    for(u32 i=0;i<60;i++){total+=g[i];if(curve)curve[i]=(u16)total;LOOP_PAD();}
+    return total;
+}
+static s32 pc_graphs_valid(const pc_domain *d)
+{
+    for(;d;d=d->next){
+        const u8 *r=d->data;
+        if(!pc_graph_section(&d->section))continue;
+        for(u32 i=0;i<(u32)d->section.count;i++,r+=MP_GRAPH_STRIDE){
+            if(r[16]>1 || r[17] || pc_empty(r,16) || pc_graph_sum(r+20,0)!=(u32)(r[18]|r[19]<<8) ||
+               (i && pc_graph_compare(r-MP_GRAPH_STRIDE,r,r[16])>=0))return 0;
+            LOOP_PAD();
+        }
+    }
+    return 1;
+}
 static int pc_load_section(void *context,mp_u64 index,const mp_section *s)
 {
     pc_job_t *j=context;(void)index;
@@ -168,6 +197,7 @@ static s32 pc_finish(s32 error)
 {
     pc_job_t *j=pc_job;cp_record *records=j->records;u32 count=j->count;
     if(!error && j->loading && (!j->native_seen || !j->charts_seen))error=MP_UNSUPPORTED;
+    if(!error && j->loading && !pc_graphs_valid(j->domains))error=MP_CORRUPT;
     if(!error && j->loading && !ps_prepare_retained(records,count,&ps_pending_base,&ps_pending_base_n,ps_pending_tracked))error=MP_CALLBACK;
     if(!error){
         const mp_info *info=mp_tx_info(j->transaction);
@@ -261,4 +291,107 @@ static s32 pc_probe_step(void)
     if(!mp_tx_step(pc_job->transaction))return 0;
     s32 same=!mp_tx_error(pc_job->transaction) && mp_tx_skipped(pc_job->transaction);
     pc_job_free();return same?1:2;
+}
+
+/* Imported charts have no native rival/graph resource. Their personal-best
+ * graph lives in the compact profile's graph domain, keyed by the persistent
+ * chart identity, never by alias or slot. Format1 keeps it for the session. */
+static const u8 *personal_identity(s32 song,u32 dp,u32 diff)
+{
+    if(diff==3 || diff>=5 || dp>=2 || play_preview_record || !sdb.saves)return 0;
+    s32 row=song_catalog_row(song);
+    if((song&0xff)==PROBE || row<FIRST)return 0;
+    return chart_identity(song,dp,diff);
+}
+static u32 personal_score(s32 song,u32 dp,u32 diff)
+{
+    return cp_read32(save_of(song,dp?2:0,diff)+8)&0x3fff;
+}
+static pc_domain **personal_link(void)
+{
+    pc_domain **link=&pc_domains;
+    while(*link && (*link)->section.type<MP_GRAPHS){link=&(*link)->next;LOOP_PAD();}
+    return link;
+}
+static u8 *personal_find(const u8 *id,u32 dp,u32 *at)
+{
+    pc_domain *d=*personal_link();u32 lo=0,hi;
+    *at=0;
+    if(!d || !pc_graph_section(&d->section))return 0;
+    hi=(u32)d->section.count;
+    while(lo<hi){
+        u32 mid=(lo+hi)>>1;s32 c=pc_graph_compare(d->data+mid*MP_GRAPH_STRIDE,id,dp);
+        if(c>=0)hi=mid;
+        if(c<0)lo=mid+1;
+        LOOP_PAD();
+    }
+    *at=lo;
+    if(lo>=d->section.count || pc_graph_compare(d->data+lo*MP_GRAPH_STRIDE,id,dp))return 0;
+    return d->data+lo*MP_GRAPH_STRIDE;
+}
+static u32 personal_stored(const u8 *r){return r[18]|r[19]<<8;}
+/* Original177ad0: MYBEST score; the graph's own total once it is current. */
+s32 personal_best(void *owner,s32 song,u32 dp,u32 diff)
+{
+    const u8 *id=personal_identity(song,dp,diff),*r;u32 score,at;
+    if(!owner || !id)return -1;
+    score=personal_score(song,dp,diff);
+    r=personal_find(id,dp,&at);
+    if(r && personal_stored(r)>=score)return personal_stored(r);
+    return score?(s32)score:-1;
+}
+/* Original177750: cumulative curve and total, or the native absent values. */
+s32 personal_read(void *owner,s32 song,u32 dp,u32 diff,u16 *curve,u16 *total)
+{
+    const u8 *id=personal_identity(song,dp,diff),*r=0;u32 at;
+    if(owner && id)r=personal_find(id,dp,&at);
+    if(total && curve && r && personal_stored(r)>=personal_score(song,dp,diff)){
+        *total=(u16)pc_graph_sum(r+20,curve);return 1;
+    }
+    if(curve)curve[0]=0;
+    if(total)*total=0xffff;
+    return 0;
+}
+/* Original1778c0: keep a graph only for a new personal best or a tie. */
+void personal_write(void *owner,s32 song,u32 dp,u32 diff,const u8 *steps,u32 total)
+{
+    const u8 *id=personal_identity(song,dp,diff);
+    pc_domain **link,*d;u8 *r,*data;u32 at,count,used=87,fresh=0;
+    if(!steps || !owner || !id || pc_graph_sum(steps,0)!=total || total<personal_score(song,dp,diff))return;
+    if((r=personal_find(id,dp,&at))){if(total<personal_stored(r))return;goto store;}
+    link=personal_link();d=*link;
+    for(pc_domain *o=pc_domains;o;o=o->next){
+        used+=o->section.type==MP_METADATA?(u32)o->section.bytes-7:(u32)o->section.bytes+sizeof(pc_domain);LOOP_PAD();
+    }
+    if(d && d->section.type==MP_GRAPHS){
+        if(!pc_graph_section(&d->section) || used>PC_OPAQUE_BUDGET-MP_GRAPH_STRIDE)return;
+        count=(u32)d->section.count;
+    }else {
+        if(used>PC_OPAQUE_BUDGET-MP_GRAPH_STRIDE-sizeof(pc_domain))return;
+        d=0;fresh=1;count=0;
+    }
+    data=malloc_((count+1)*MP_GRAPH_STRIDE);if(!data)return;
+    if(fresh){
+        d=malloc_(sizeof *d);if(!d){free_(data);return;}
+        pc_zero(d,sizeof *d);d->section.type=MP_GRAPHS;d->section.version=MP_GRAPH_VERSION;d->section.stride=MP_GRAPH_STRIDE;
+        d->next=*link;*link=d;
+    }
+    if(at)ps_copy(data,d->data,at*MP_GRAPH_STRIDE);
+    if(at<count)ps_copy(data+(at+1)*MP_GRAPH_STRIDE,d->data+at*MP_GRAPH_STRIDE,(count-at)*MP_GRAPH_STRIDE);
+    if(d->data)free_(d->data);
+    d->data=data;d->section.bytes=(count+1)*MP_GRAPH_STRIDE;d->section.count=count+1;
+    r=data+at*MP_GRAPH_STRIDE;
+    ps_copy(r,id,16);r[17]=0;r[16]=(u8)dp;
+store:
+    r[18]=(u8)total;r[19]=(u8)(total>>8);ps_copy(r+20,steps,60);
+}
+/* Original177970: forget one chart's graph. */
+void personal_reset(void *owner,s32 song,u32 dp,u32 diff)
+{
+    const u8 *id=personal_identity(song,dp,diff);pc_domain *d;u32 at,count,move;u8 *r;
+    if(!owner || !id || !personal_find(id,dp,&at))return;
+    d=*personal_link();count=(u32)d->section.count-1;
+    move=count-at>count?0:count-at;
+    for(r=d->data+at*MP_GRAPH_STRIDE;move;move--,r+=MP_GRAPH_STRIDE){ps_copy(r,r+MP_GRAPH_STRIDE,MP_GRAPH_STRIDE);LOOP_PAD();}
+    d->section.count=count;d->section.bytes=count*MP_GRAPH_STRIDE;
 }

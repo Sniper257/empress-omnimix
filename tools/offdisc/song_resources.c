@@ -40,6 +40,18 @@ u32 resource_note_count(s32 song,s32 dp,s32 diff,s32 side)
     return 0;
 }
 
+/* Original21d2b8 RESULT percentage. Imported charts qualify only for their
+ * own catalog save record and note count; probes and course views do not. */
+s32 resource_rate_available(s32 song,u32 diff,u32 mode,const u8 *record)
+{
+    s32 dp;
+    if((u32)song<E16_RESOURCE_SONGS)return 1;
+    if(song_catalog_row(song)<FIRST || !sdb.saves || mode==4 || (song&0xff)==PROBE || diff>=5 || mode>=6)return 0;
+    dp=mode==2;
+    if(!chart_identity(song,dp,diff) || record!=save_of(song,mode==5?0:mode,diff))return 0;
+    return resource_note_count(song,dp,diff,3)!=0;
+}
+
 #ifndef SONG_RESOURCE_TEST
 extern void resource_profile_rebuild_body(u8 *);
 extern void resource_profile_baseline_body(u8 *);

@@ -95,6 +95,15 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x14cb78: (JAL(0x13bed0), 'jal', 'asset_queue_hook'),
          0x1322e4: (JAL(0x13a4c0), 'jal', 'asset_movie_alloc_hook'),
          0x131bd8: (JAL(0x13a4b0), 'jal', 'asset_movie_free_hook'),
+         # BGA layer sprites: imported aliases bind their own layer clips, and
+         # scaled layer quads keep their native texel centres.
+         0x1ec690: (JAL(0x22c870), 'jal', 'asset_bga_bind_hook'),
+         0x134d2c: (JAL(0x135540), 'jal', 'asset_bga_draw_hook'),
+         # Imported personal-best graph and MYBEST difference.
+         0x1f017c: (JAL(0x177ad0), 'jal', 'personal_best_hook'), 0x20f608: (JAL(0x177ad0), 'jal', 'personal_best_hook'),
+         0x1e4e70: (JAL(0x177750), 'jal', 'personal_read_hook'), 0x1e500c: (JAL(0x1778c0), 'jal', 'personal_write_hook'),
+         0x18e0a4: (JAL(0x177970), 'jal', 'personal_reset_hook'),
+         0x1ed9c4: (0x8e82000c, 'j', 'personal_delta_hook'), 0x1ed9c8: (0x0055082a, None, None),
          0x1e19a0: (0x24020134, 'j', 'rec_hook'), 0x1e19a4: (0x00a21818, None, None),
          0x1e1970: (0x03e00008, 'j', 'gate_hook'), 0x1e1974: (0x28820063, None, None),
          0x19bca0: (0x27bdffb0, 'j', 'sv_bca0'), 0x19bca4: (0xffbf0040, None, None),
@@ -202,7 +211,8 @@ RESOURCE_HOOKS = (
     (0x1e3650,0x27bdffc0,0xffbf0030,'resource_graph_target_hook'),
     (0x1e3700,0x27bdffb0,0xffbf0040,'resource_note_count_hook'),
     (0x1e1a60,0x27bdff90,0x0000282d,'resource_profile_rebuild_hook'),
-    (0x1e1d90,0x27bdffb0,0xffbf0040,'resource_profile_baseline_hook'))
+    (0x1e1d90,0x27bdffb0,0xffbf0040,'resource_profile_baseline_hook'),
+    (0x21d2b8,0x8ea20000,0x04420005,'resource_rate_hook'))
 for _site,_word0,_word1,_symbol in RESOURCE_HOOKS:
     assert _site not in HOOKS and _site+4 not in HOOKS
     HOOKS[_site]=(_word0,'j',_symbol)
@@ -684,6 +694,10 @@ def main():
         if not prep_watch:
             assert word(0x132304)==JAL(0x13a4c0)
             words[0x132304]=(JAL(0x13a4c0),JAL(syms['asset_movie_frame_alloc_hook']))
+        for va,target,sym in ((0x13235c,0x132760,'asset_movie_ring_hook'),(0x1f24f8,0x13a520,'asset_movie_prepare_hook'),
+                              (0x1f2d14,0x1e3100,'asset_movie_prepare_song_hook')):
+            assert word(va)==JAL(target)
+            words[va]=(JAL(target),JAL(syms[sym]))
     assert not (os.environ.get('USB_BENCH')=='1' and os.environ.get('MMCE_BENCH')=='1'), 'Choose one hardware backend'
     if portable:
         lines.append('portable 1')

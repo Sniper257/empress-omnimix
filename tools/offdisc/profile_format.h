@@ -17,6 +17,10 @@ _Static_assert(sizeof(mp_u32)==4 && sizeof(mp_u64)==8,"profile integer widths");
 enum {MP_OK=0,MP_IO=-1,MP_CORRUPT=-2,MP_UNSUPPORTED=-3,MP_LIMIT=-4,MP_CALLBACK=-5};
 enum {MP_METADATA=1,MP_CHARTS=2,MP_SONGS=3,MP_GRAPHS=4,MP_COURSES=5,
       MP_PROVENANCE=6,MP_NATIVE=0x10000,MP_V1_ENVELOPE=0x10001};
+/* Imported personal-best graphs: chart identity[16], dp, 0, score u16,
+ * sixty per-segment score increments; sorted by identity then dp. */
+#define MP_GRAPH_VERSION 0x3147424du
+#define MP_GRAPH_STRIDE 80u
 typedef struct {
     mp_u32 type,version,flags,stride;
     mp_u64 count,bytes,offset,stored;

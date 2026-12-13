@@ -36,6 +36,7 @@ OMNIMIX는 아케이드 IIDX 곡을 실제 PS2에서 플레이할 수 있게 해
 - 배경 영상(아케이드에서 영상 위에 겹쳐 그리는 애니메이션 레이어 포함)
 - 아케이드 노트 스킨과 판정 스킨(MEGAMIX의 스킨 옵션에서 선택)
 - 난이도마다 키음이 다른 곡도 각 채보에서 올바른 소리가 납니다
+- 가져온 곡에서도 자기 최고 기록 그래프와 득점률이 표시됩니다
 - [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) 지원(선택)
 
 ## 준비물
@@ -212,5 +213,7 @@ python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.z
 - DragonMinded의 [bemaniutils](https://github.com/DragonMinded/bemaniutils) — 아케이드 아카이브 읽기와 애니메이션 레이어
   그리기에 사용(퍼블릭 도메인)
 - RetroGamerMatsu의 [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
+- saboten731의 [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) — 4가지 수정이
+  포함되어 있습니다
 
 라이선스는 [NOTICE.txt](NOTICE.txt)와 [LICENSE](LICENSE)를 참조하세요.
