@@ -35,6 +35,11 @@ BUDGET = 160 * 1024             # sheet bytes (palette + pixels) of one pack
 MAX_SHEETS = 47
 LIT = 8                         # a pixel brighter than this in any channel is part of the explosion
 COMPILED = 'custom/compiled/'
+# the arcade's own names (its customize list, by expNN); EMPRESS has 0-8 under the same names, so those say (AC)
+NAMES = ('Default (AC)', 'First generation (AC)', '9th style (AC)', 'IIDX RED (AC)', 'HAPPY SKY (AC)', 'DistorteD (AC)',
+         'GOLD (AC)', 'DJ TROOPERS (AC)', 'EMPRESS (AC)', 'SIRIUS', 'Resort Anthem', 'Lincle', 'tricoro', 'SPADA',
+         'Only One Bomb', 'PENDUAL', 'copula', 'SINOBUZ', 'CANNON SPARK', 'Rootage', 'HEROIC VERSE', 'BISTROVER',
+         'Nice Flash', 'RESIDENT', 'EPOLIS', 'Pinky Crush', 'Sparkle Shower', 'ZINRAI')
 CATALOG = 'custom/catalog.txt'
 
 
@@ -215,7 +220,7 @@ def build(contents, megamix, progress=print):
             tmp.write_bytes(data)
             tmp.replace(dest)
         lines.append('1 %d %d %d %d %s%s %s' % (pack, ticks, x, y, COMPILED, name,
-                                                 'ARCADE %02d' % number))
+                                                 NAMES[number] if number < len(NAMES) else 'ARCADE %02d' % number))
         made.append(name)
     for old in out.glob('arcade_exp*.bin'):
         if old.name not in made:

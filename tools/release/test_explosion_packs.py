@@ -98,8 +98,8 @@ class Catalog(unittest.TestCase):
             self.assertEqual(lines[1:3], ['0 3 1 0 0 custom/compiled/mine.bin MY NOTES',
                                           '1 6 9 20 20 custom/compiled/mine2.bin MINE'])
             ours = [l.split() for l in lines[3:]]
-            self.assertEqual([(l[1], l[2], l[3], l[4], l[-1]) for l in ours],
-                             [('1', '12', '30', '31', '00'), ('14', '12', '30', '31', '13')])    # 05 is taken
+            self.assertEqual([(l[1], l[2], l[3], l[4], ' '.join(l[6:])) for l in ours],
+                             [('1', '12', '30', '31', 'Default (AC)'), ('14', '12', '30', '31', 'SPADA')])   # 05 is taken
             names = sorted(p.name for p in (megamix / 'custom' / 'compiled').glob('arcade_exp*'))
             self.assertEqual([n.split('-')[0] for n in names], ['arcade_exp00', 'arcade_exp13'])
 
