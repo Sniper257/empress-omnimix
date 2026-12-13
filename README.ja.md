@@ -46,7 +46,6 @@ OMNIMIX は、アーケード版 IIDX の楽曲を実機の PS2 で遊べるよ�
 ## 1. OMNIMIX をダウンロードする
 
 [最新の OMNIMIX リリース](https://github.com/sniper257/empress-omnimix/releases/latest)から `omnimix.zip` をダウンロードします。
-<!-- TODO: publish omnimix.zip as a GitHub release so this link works -->
 新しい専用のフォルダー(例: `D:\omnimix`)に展開してください。ファイルは同じ場所にまとめておいてください。このガイドのコマンドはすべてそのフォルダーで実行します。
 
 そのフォルダーでターミナルを開きます(エクスプローラーのアドレスバーに `cmd` と入力して Enter)。次に、インポートに必要な Python パッケージをインストールします:

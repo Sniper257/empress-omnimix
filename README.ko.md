@@ -57,7 +57,6 @@ OMNIMIX는 아케이드 IIDX 곡을 실제 PS2에서 플레이할 수 있게 해
 ## 1. OMNIMIX 다운로드
 
 [최신 OMNIMIX 릴리스](https://github.com/sniper257/empress-omnimix/releases/latest)에서 `omnimix.zip`을 다운로드합니다.
-<!-- TODO: publish omnimix.zip as a GitHub release so this link works -->
 새로 만든 전용 폴더(예: `D:\omnimix`)에 압축을 풉니다. 파일은 한곳에 모아 두세요. 이 가이드의 모든 명령은 그 폴더에서
 실행합니다.
 

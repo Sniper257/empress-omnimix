@@ -58,7 +58,6 @@ the same command again carries on where it stopped.
 
 Download `omnimix.zip` from
 [the latest OMNIMIX release](https://github.com/sniper257/empress-omnimix/releases/latest).
-<!-- TODO: publish omnimix.zip as a GitHub release so this link works -->
 Extract it into a new folder of its own, for example `D:\omnimix`. Keep its files together: every command in this
 guide runs in that folder.
 
