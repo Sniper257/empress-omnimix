@@ -92,6 +92,7 @@ typedef struct {                                  /* songs/<dir>/style.txt */
     int custom, voice, bar, game;                 /* `custom` = the CUSTOM folder, folder voice / bar sprite,
                                                      `gamefolder N` = songs shown by the game's folder N */
     int fold;                                     /* our folder index (id FOLD0 + fold), NOFOLD = none */
+    int avoice;                                   /* voices/voices.txt: its arcade folder voice */
 } style_t;
 typedef struct { char dir[64]; short style, id; u32 sum[2]; } song_t;   /* id -1 = added song; sum: its song.txt */
 static void text_sum(u32 sum[2], const char *t)   /* the prepared caches' identity of a song.txt */
@@ -128,6 +129,7 @@ static u32 save_probe_address;
 static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O only + export"};
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
 static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with ReMOD (its MOD MENU does not open) */
+static int folder_voice; /* launcher.cfg `foldervoice 1`: EMPRESS-era folders say their arcade voice too */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
 static int n_mods, n_styles, n_songs, video;  /* video 0 = original 480i, 1 = 480p, 2 = 480p 480 lines */
@@ -570,6 +572,60 @@ static void read_styles_inner(void)
 /* EMPRESS's own songs hold the game's native folders and defaults: switched off, the game breaks */
 static int style_locked(int i) { return !strcmp(styles[i].dir, "empress"); }
 
+/* voices/voices.txt (arcade_voices.py): the navigators' voice banks (files 39..42) with the arcade folder voices
+ * added, and each style's voice in them. The banks take fresh sectors and the game's file table points there. */
+#define VOICE_FILE0 39
+#define VOICE_FILES 4
+#define FILE_TABLE 0x23c2f0u
+#define FILE_LBA0 0x1c7b1u                        /* files 0..0x37 count their sectors from here */
+static const u32 VOICE_NATIVE[VOICE_FILES][3] = {  /* sectors from FILE_LBA0, sectors, bytes */
+    { 0x2441, 0x3ad, 0x1d6060 }, { 0x27ee, 0x3bb, 0x1dd4d0 }, { 0x2ba9, 0x371, 0x1b8520 }, { 0x2f1a, 0x3c2, 0x1e0ad0 } };
+static char voice_bank[VOICE_FILES][64];
+static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
+static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
+static int voices_present;
+
+static void read_voices(void)
+{
+    char *b = slurp("voices/voices.txt", 0), *p = b, *l, dir[48];
+    int i, id, v, banks = 0;
+    voices_present = 0;
+    for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
+    memset(voice_bank, 0, sizeof voice_bank);
+    if (!b) return;
+    while ((l = line(&p))) {
+        char rel[64];
+        if (sscanf(l, "bank %d %63s", &id, rel) == 2 && id >= VOICE_FILE0 && id < VOICE_FILE0 + VOICE_FILES &&
+            !voice_bank[id - VOICE_FILE0][0] && !strncmp(rel, "voices/", 7) && !strstr(rel, "..")) {
+            strcpy(voice_bank[id - VOICE_FILE0], rel);
+            banks++;
+        } else if (sscanf(l, "style %47s %d", dir, &v) == 2 && v > 0 && v < 0x800) {
+            for (i = 0; i < n_styles; i++) if (!strcmp(styles[i].dir, dir)) styles[i].avoice = v;
+        }
+    }
+    free(b);
+    if (banks != VOICE_FILES) {
+        logf_("voices: %d of %d banks listed, arcade folder voices off\n", banks, VOICE_FILES);
+        for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
+        return;
+    }
+    voices_present = 1;
+}
+
+static int voice_banks(void)
+{
+    int i, errs = 0;
+    if (!voices_present) return 0;
+    for (i = 0; i < VOICE_FILES; i++) {
+        u32 sec, size, at = vfile(voice_bank[i], &sec, &size, "voices"), va = FILE_TABLE + (VOICE_FILE0 + i) * 12;
+        if (!at) return -1;
+        errs += apply_word(va, VOICE_NATIVE[i][0], at - FILE_LBA0, "voices") +
+                apply_word(va + 4, VOICE_NATIVE[i][1], sec, "voices") + apply_word(va + 8, VOICE_NATIVE[i][2], size, "voices");
+    }
+    if (!errs) logf_("voices: %s and 3 more banks\n", voice_bank[0]);
+    return errs ? -1 : 0;
+}
+
 static void read_styles(void)
 {
     clock_t t=clock();int hit=sc_load();
@@ -784,6 +840,7 @@ static void cfg_load(void)
     while ((l = line(&p))) {
         if (!strncmp(l, "savebatch ", 10)) save_batch = atoi(l + 10) == 1;
         if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
+        if (!strncmp(l, "foldervoice ", 12)) folder_voice = atoi(l + 12) == 1;
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
         if (!strncmp(l, "saveuuid ", 9) && save_uuid_parse(l+9))save_config_error=1;
         if(!strncmp(l,"profileprompt ",14)){
@@ -841,6 +898,7 @@ static int cfg_save(void)
     EMIT("video %d\n",video);
     if(save_batch)EMIT("savebatch 1\n");
     if(!remod_gas)EMIT("remodgas 0\n");
+    if(folder_voice)EMIT("foldervoice 1\n");
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
     if(profile_prompt)EMIT("profileprompt 1\n");
     if(selected_profile.managed)EMIT("profileslot %u\nprofiledir %s\n",selected_profile.port+1,selected_profile.directory);
@@ -855,11 +913,12 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[15+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
+        const char *owned[16+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=14+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
+        owned[keys++]="foldervoice";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -2318,6 +2377,8 @@ static int folders(void)
     /* menu order: ALL, then the styles' folders in styles.txt order, then the game's LEVEL.. folders;
        OLD VERSION (2) is left out (the runtime also hides it) */
     seq[n++] = 0;
+    for (i = 0; i < (u32)n_styles; i++)
+        if (styles[i].game == 1 && styles[i].avoice && folder_voice) t[3][1] = styles[i].avoice;
     for (i = 0; i < (u32)n_styles; i++) {
         style_t *s = &styles[i];
         if (s->game == 1 && !have1) { seq[n++] = 1; have1 = 1; }
@@ -2325,7 +2386,8 @@ static int folders(void)
         seq[n++] = FOLD0 + s->fold;
         k = FOLD0 + s->fold;
         t[0][k] = s->bar ? (u32)s->bar : 0x1c;               /* VERSION bar */
-        t[3][k] = s->voice ? (u32)s->voice : t[3][1];         /* else the EMPRESS folder's voice */
+        t[3][k] = s->avoice && (folder_voice || !s->voice) ? (u32)s->avoice
+                : s->voice ? (u32)s->voice : t[3][1];         /* else the EMPRESS folder's voice */
         t[2][k] = t[2][1];                                    /* caption: EMPRESS's until replaced */
         if (s->label[0]) {
             sq_t *q = sq_new();
@@ -2656,6 +2718,7 @@ static int build_inner(u32 *entry)
         sdb->custom_n = sdb->fold_n[0];
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
+    if (voice_banks()) { logf_("voices: banks not added\n"); errs++; }
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {
@@ -3046,12 +3109,14 @@ static int vis_style[MAXSTYLE], n_vis;
 /* Profile management is parked. Keep the selected compact profile and its
  * guarded first-start/recovery path; ordinary navigation does not expose it. */
 #define REMOD_GAS_ROW 4         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
-#define USB_ROW 5
+#define VOICE_ROW 5             /* only with arcade folder voices imported */
+#define USB_ROW 6
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 6
+#define MAIN_BASE_ROWS 7
 #else
-#define MAIN_BASE_ROWS 5
+#define MAIN_BASE_ROWS 6
 #endif
+static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present); }
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
 #define DL_LOCATION_ROW MAIN_BASE_ROWS
@@ -3095,6 +3160,10 @@ static void draw_main(int cur)
         snprintf(b,sizeof b,"Gauge auto shift: < %s >",remod_gas?"ON":"OFF");
         row(y,cur==REMOD_GAS_ROW,b,C_TEXT); y+=step;
     }
+    if(voices_present){
+        snprintf(b,sizeof b,"Folder voices: < %s >",folder_voice?"Arcade":"EMPRESS");
+        row(y,cur==VOICE_ROW,b,C_TEXT); y+=step;
+    }
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
 #endif
@@ -3110,7 +3179,8 @@ static void draw_main(int cur)
 #endif
     text_c(y,"UP / DOWN  select     LEFT / RIGHT  change     X  open",C_DIM);
     text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
-           cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":"START  build and play",C_DIM);
+           cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
+           cur==VOICE_ROW?(folder_voice?"Arcade voices for every style folder":"EMPRESS's own voices up to DJ TROOPERS"):"START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
 #endif
@@ -3576,6 +3646,7 @@ int main(int argc,char **argv)
     bench_boot_note("L02 read songs/styles.txt and song indexes");
 #endif
     read_styles();
+    read_voices();
 #ifdef HARDWARE_BENCH
     bench_boot_note("L03 read available note skins");
 #endif
@@ -3655,13 +3726,14 @@ int main(int argc,char **argv)
             break;
         }
         if (!sub) {
-            if (nb & PAD_UP) { cur = (cur + MAIN_ROWS - 1) % MAIN_ROWS; if (cur == REMOD_GAS_ROW && !remod_present()) cur--; }
-            if (nb & PAD_DOWN) { cur = (cur + 1) % MAIN_ROWS; if (cur == REMOD_GAS_ROW && !remod_present()) cur = (cur + 1) % MAIN_ROWS; }
+            if (nb & PAD_UP) do cur = (cur + MAIN_ROWS - 1) % MAIN_ROWS; while (row_hidden(cur));
+            if (nb & PAD_DOWN) do cur = (cur + 1) % MAIN_ROWS; while (row_hidden(cur));
             if(cur==0 && (nb&(PAD_LEFT|PAD_RIGHT|PAD_CROSS))){
                 video=(video+((nb&PAD_LEFT)?2:1))%3;gfx_apply_video();
             }
             if(cur==3 && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))save_batch^=1;
             if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
+            if(cur==VOICE_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))folder_voice^=1;
             if (cur > 0 && cur<3 && (nb & (PAD_CROSS | PAD_RIGHT))) { sub = cur+1; k = 0; }
             draw_main(cur);                          /* one frame per vsync (sync_flip) */
         } else if (sub == 3) {                       /* Skin settings */

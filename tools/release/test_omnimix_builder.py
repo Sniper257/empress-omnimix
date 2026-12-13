@@ -87,6 +87,12 @@ class LauncherOptions(unittest.TestCase):
                               'styleoff iidx_34\nstyleoff custom\nlanebright 12\nsaveformat 2\n')
         self.assertEqual(builder.read_options(out)['styleoff'], ['iidx_34', 'custom'])
 
+    def test_folder_voices_setting(self):
+        o = dict(builder.read_options(self.CFG + 'foldervoice 1\n'))
+        self.assertEqual(o['foldervoice'], 1)
+        self.assertIn('\nfoldervoice 1\n', builder.apply_options(self.CFG, o))
+        self.assertNotIn('foldervoice', builder.apply_options(self.CFG + 'foldervoice 1\n', dict(o, foldervoice=0)))
+
     def test_an_unfinished_ps2_save_is_left_alone(self):
         with tempfile.TemporaryDirectory() as d:
             Path(d, 'launcher.cfg').write_text(self.CFG)
@@ -124,6 +130,8 @@ class ArcadeScan(unittest.TestCase):
             c = builder.launcher_choices(m, (Path(d, 'p'), index))
             self.assertEqual(c['notes'], [('arcade01', 'Gorgeous', Path(d, 'p', 'notes01.png')), ('mine', 'Mine')])
             self.assertEqual([x[0] for x in c['styles']], ['epolis', 'empress', 'sirius'])
+            self.assertFalse(builder.launcher_choices(m)['voices'])
+            self.assertTrue(builder.launcher_choices(m, (Path(d, 'p'), dict(index, voices=True)))['voices'])
 
     def test_empress_can_not_be_switched_off(self):
         o = dict(builder.read_options(''), styleoff=['empress', 'gold'])

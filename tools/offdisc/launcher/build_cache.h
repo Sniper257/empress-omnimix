@@ -87,7 +87,7 @@ static int bc_key(u32 key[2])
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
     int opts[] = {video, note_skin, frame_pack, judge_skin,
-                  save_batch, input_mode, n_mods,   n_styles,  n_songs};
+                  save_batch, input_mode, n_mods,   n_styles,  n_songs, folder_voice};
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];
     for (int i = 0; i < n_mods; i++) {
@@ -99,6 +99,8 @@ static int bc_key(u32 key[2])
         bc_hash(key, key + 1, styles + i, sizeof styles[i]);
     u32 at_styles = key[0];
     bc_hash(key, key + 1, songs, n_songs * sizeof *songs);   /* each with its song.txt's sum */
+    if (voices_present && !bc_file("voices/voices.txt", key, key + 1, 0))   /* bank names carry their content hash */
+        return WHY(bc_why, "cannot read voices/voices.txt"), 0;
     u32 at_songs = key[0];
     /* Check executable/runtime/catalog bytes even if a manual update omitted the
      * source seal. Other source edits must revoke/reseal like an import. */

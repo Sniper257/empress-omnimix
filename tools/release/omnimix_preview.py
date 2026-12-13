@@ -133,6 +133,7 @@ def main(argv=None):
              'judge': skins(a.contents, a.out, 'judge*.ifs', r'^judge(\d\d)\.ifs$', judge_skins.NAMES,
                             set(), judge_preview, step)}
     index['styles'] = styles(a.contents)
+    index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
     print('[%d/%d]' % (total, total), flush=True)
     (a.out / 'index.json').write_text(json.dumps(index, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print('%d note skins, %d judgement skins, %d styles' % (len(index['notes']), len(index['judge']),

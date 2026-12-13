@@ -68,6 +68,9 @@ TEXT = {
         autosave='Autosave',
         autosave_native='native exits',
         autosave_batch='after play',
+        voices='Folder voices',
+        voices_empress="EMPRESS's own up to DJ TROOPERS",
+        voices_arcade='arcade, every style',
         mods='Mods',
         folders='Song folders',
         empress='EMPRESS',
@@ -120,6 +123,9 @@ TEXT = {
         autosave='オートセーブ',
         autosave_native='通常の終了時',
         autosave_batch='プレー後',
+        voices='フォルダーボイス',
+        voices_empress='DJ TROOPERS までは EMPRESS のもの',
+        voices_arcade='すべてアーケードのもの',
         mods='MOD',
         folders='楽曲フォルダー',
         empress='EMPRESS',
@@ -171,6 +177,9 @@ TEXT = {
         autosave='자동 저장',
         autosave_native='기본 종료 시',
         autosave_batch='플레이 후',
+        voices='폴더 보이스',
+        voices_empress='DJ TROOPERS까지는 EMPRESS 것',
+        voices_arcade='모두 아케이드 것',
         mods='MOD',
         folders='곡 폴더',
         empress='EMPRESS',
@@ -273,7 +282,7 @@ def default_work(megamix):
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
 FRAMES = (('djt_p1wide', 'DJT P1 wide SP'), ('eighth_p1wide', '8th P1 wide SP'))
-OPTION_KEYS = ('video ', 'savebatch ', 'noteskin ', 'judgeskin ', 'frame ', 'mod ', 'styleoff ')
+OPTION_KEYS = ('video ', 'savebatch ', 'foldervoice ', 'noteskin ', 'judgeskin ', 'frame ', 'mod ', 'styleoff ')
 CFG_MAX = 8192
 
 
@@ -324,9 +333,11 @@ def launcher_choices(megamix, scan=None):
               and (m / 'skins/frames' / f[0] / 'frame_black.if').is_file()]
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'), frames=frames,
-             mods=named(m, 'mods.txt', 'mods/{}/mod.txt'), styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'))
+             mods=named(m, 'mods.txt', 'mods/{}/mod.txt'), styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
+             voices=(m / 'voices/voices.txt').is_file())
     if scan:
         folder, index = scan
+        c['voices'] = c['voices'] or bool(index.get('voices'))
         for key in ('notes', 'judge'):
             c[key] = merged([(x['dir'], x['name'], folder / x['png']) for x in index[key]], c[key])
         c['styles'] = merged([(x['dir'], x['name']) for x in index['styles']
@@ -335,10 +346,10 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, noteskin='', judgeskin='', frame='', mods=[], styleoff=[])
+    o = dict(video=0, savebatch=0, foldervoice=0, noteskin='', judgeskin='', frame='', mods=[], styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
-        if key in ('video', 'savebatch'):
+        if key in ('video', 'savebatch', 'foldervoice'):
             o[key] = int(value) if value.isdigit() else 0
         elif key in ('noteskin', 'judgeskin', 'frame'):
             o[key] = value
@@ -353,6 +364,7 @@ def apply_options(text, o):
     """launcher.cfg with the cache settings replaced, written in the launcher's own order and form."""
     keep = [x for x in text.splitlines() if x.strip() and not x.startswith(OPTION_KEYS)]
     new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
+    new += ['foldervoice 1'] if o.get('foldervoice') else []
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin', 'frame') if o[k]]
     new += ['mod ' + d for d in o['mods']] + ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
     out = '\n'.join(keep[:1] + new + keep[1:] if keep and keep[0].startswith('gamepath ') else new + keep) + '\n'
@@ -749,6 +761,9 @@ class Builder:
         pick(4, 'frame', 'frame', [('', self.t('empress'))] + choices['frames'], current['frame'])
         pick(5, 'savebatch', 'autosave', [(0, self.t('autosave_native')), (1, self.t('autosave_batch'))],
              current['savebatch'])
+        if choices['voices']:
+            pick(6, 'foldervoice', 'voices', [(0, self.t('voices_empress')), (1, self.t('voices_arcade'))],
+                 current['foldervoice'])
         mods = {d: tk.BooleanVar(value=d in current['mods']) for d, _ in choices['mods']}
         row = 3
         if mods:
