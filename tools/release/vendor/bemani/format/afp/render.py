@@ -1814,6 +1814,9 @@ class AFPRenderer(VerboseOutput):
             child_clips = [c for c in clip.placed_objects if isinstance(c, PlacedClip)]
 
             # Execute each tag in the frame if we need to move forward to a new frame.
+            if clip.frame != clip.requested_frame and clip.frame >= len(clip.source.frames):
+                # Asked past its last frame (or it has none): it holds where it is, as the arcade does.
+                clip.requested_frame = clip.frame
             if clip.frame != clip.requested_frame:
                 frame = clip.source.frames[clip.frame]
                 orphans: List[Tag] = []

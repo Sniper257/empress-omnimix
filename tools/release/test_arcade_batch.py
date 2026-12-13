@@ -374,8 +374,12 @@ def test_layered_movies_drawn_again_after_a_better_revision(tmp_path):
     assert not V.layers_due(f)
     f.write_text('revision %d\nException: x\n' % V.LAYER_REVISION)
     assert not V.layers_due(f)
-    f.write_text('revision %d\n' % (V.LAYER_REVISION - 1))
+    f.write_text('revision %d\n' % (V.DRAWN_REVISION - 1))
     assert V.layers_due(f)
+    f.write_text('revision %d\n' % V.DRAWN_REVISION)                         # drew: kept when only failures were fixed
+    assert not V.layers_due(f)
+    f.write_text('revision %d\nIndexError: list index out of range\n' % (V.LAYER_REVISION - 1))
+    assert V.layers_due(f)                                                     # failed with an older renderer
 
 
 def test_same_song_ignores_shared_holds(tmp_path):

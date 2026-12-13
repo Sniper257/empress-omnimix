@@ -31,7 +31,8 @@ import arcade_data as A  # noqa: E402
 
 MOVIE_FIELD = 0x58
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
-LAYER_REVISION = 2                    # raised when drawing layers improves: older layered movies are drawn again
+LAYER_REVISION = 3                    # raised when drawing layers improves: older layered movies are drawn again
+DRAWN_REVISION = 2                    # ... unless they drew and the change since only fixes clips that failed (3)
 NAME_AT, NAME_LEN = 0x690, 0x20
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
 ENCODE = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2300k',
@@ -167,12 +168,16 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
 
 
 def layers_due(path):
-    """A layered movie drawn with an older layer revision, or before movies recorded theirs, is drawn again."""
+    """A layered movie is drawn again when it was made before movies recorded their revision, or with an older one:
+    one whose clips drew, older than DRAWN_REVISION; one whose clips failed (an error under the line), any older."""
     try:
-        first = path.read_text(encoding='utf-8').split('\n', 1)[0]
+        lines = path.read_text(encoding='utf-8').splitlines()
     except OSError:
         return True
-    return not re.fullmatch(r'revision \d+', first) or int(first[9:]) < LAYER_REVISION
+    if not lines or not re.fullmatch(r'revision \d+', lines[0]):
+        return True
+    failed = any(l.strip() for l in lines[1:])
+    return int(lines[0][9:]) < (LAYER_REVISION if failed else DRAWN_REVISION)
 
 
 def run(job):
