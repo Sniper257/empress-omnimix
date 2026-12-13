@@ -10,7 +10,7 @@
 #define BC_PAGES ((BC_BYTES + BC_PAGE - 1) / BC_PAGE)
 #define BC_MAX (BC_BYTES + BC_PAGES * 4 + 65536u)
 static unsigned bc_hit, bc_saved;
-#define SC_LIMIT (LM_TEXT_LIMIT + MAXSTYLE * sizeof(style_t) + MAXSONG * sizeof(song_t))   /* menu image: lists + every song.txt */
+#define SC_LIMIT (MAXSTYLE * sizeof(style_t) + MAXSONG * sizeof(song_t))   /* menu image: the style and song lists */
 static unsigned sc_hit, sc_saved;
 static void bc_hash(u32 *a, u32 *b, const void *p, unsigned n)
 {
@@ -64,12 +64,12 @@ static int bc_token(char token[65])
 }
 static int bc_key(u32 key[2])
 {
-    char path[200], token[65];
+    char token[65];
     key[0] = 2166136261u;
     key[1] = 5381u;
     if (!bc_token(token))
         return 0;
-    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R167/wheel1/scalars1/alphabet1/coalesce1/listingfamily1 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
+    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R168/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
     if(debug_enabled)bc_hash(key,key+1,"diagnostic/1",sizeof("diagnostic/1"));
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));
@@ -92,15 +92,7 @@ static int bc_key(u32 key[2])
     }
     for (int i = 0; i < n_styles; i++)
         bc_hash(key, key + 1, styles + i, sizeof styles[i]);
-    for (int i = 0; i < n_songs; i++) {
-        song_t *s = songs + i;
-        bc_hash(key, key + 1, s, sizeof *s);
-        snprintf(path, sizeof path, "songs/%.47s/%.63s/song.txt", styles[s->style].dir, s->dir);
-        lm_entry *e = lm_find(path, 0);
-        if (!e || !e->text)
-            return 0;
-        bc_hash(key, key + 1, e->text, e->size);
-    }
+    bc_hash(key, key + 1, songs, n_songs * sizeof *songs);   /* each with its song.txt's sum */
     /* Check executable/runtime/catalog bytes even if a manual update omitted the
      * source seal. Other source edits must revoke/reseal like an import. */
     const char *files[] = {"EMPRESS/SLPM_552.21", runtime_bin(),
@@ -289,7 +281,7 @@ static int sc_key(u32 key[2])
     key[1] = 5381u;
     if (!bc_token(token))
         return 0;
-    {char identity[160];snprintf(identity,sizeof identity,"R27 menu/1 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
+    {char identity[160];snprintf(identity,sizeof identity,"R28 menu/2 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));
 #endif
@@ -317,7 +309,7 @@ static int sc_key(u32 key[2])
 static int sc_load(void)
 {
     u32 key[2], h[10], a = 2166136261u, b = 5381u;
-    u8 *blob = 0, *p, *end;
+    u8 *blob = 0;
     char rel[128];
     FILE *f = 0;
     int hit = 0;unsigned file_bytes;
@@ -326,9 +318,9 @@ static int sc_load(void)
     snprintf(rel, sizeof rel, "%scache/menu_%08x%08x.bin",DEV, (unsigned)key[0], (unsigned)key[1]);
     if (!(f = fopen(rel, "rb")))
         return 0;
-    if(!bc_length(f,SC_LIMIT+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x374d434du || h[1] != 1 ||
-        h[2] != key[0] || h[3] != key[1] || h[4] > MAXSTYLE || h[5] > MAXSONG || h[6] > SC_LIMIT ||
-        h[7] || h[6] < h[4] * sizeof(style_t) + h[5] * sizeof(song_t))
+    if(!bc_length(f,SC_LIMIT+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x374d434du || h[1] != 2 ||
+        h[2] != key[0] || h[3] != key[1] || h[4] > MAXSTYLE || h[5] > MAXSONG ||
+        h[6] != h[4] * sizeof(style_t) + h[5] * sizeof(song_t) || h[7])
         goto done;
     if (!(blob = malloc(h[6] ? h[6] : 1)))
         goto done;
@@ -345,33 +337,9 @@ static int sc_load(void)
             !memchr(st[i].label, 0, sizeof st[i].label) ||
             !memchr(st[i].caption, 0, sizeof st[i].caption))
             goto done;
-    p = (u8 *)(sg + h[5]);
-    end = blob + h[6];
-    for (unsigned i = 0; i < h[5]; i++) {
-        u32 n;
-        if (!memchr(sg[i].dir, 0, sizeof sg[i].dir) || sg[i].style < 0 ||
-            sg[i].style >= (int)h[4] || end - p < 4)
+    for (unsigned i = 0; i < h[5]; i++)
+        if (!memchr(sg[i].dir, 0, sizeof sg[i].dir) || sg[i].style < 0 || sg[i].style >= (int)h[4])
             goto done;
-        memcpy(&n, p, 4);
-        p += 4;
-        if (n > 16384 || (unsigned)(end - p) < n + 1 || p[n] || memchr(p, 0, n))
-            goto done;
-        p += n + 1;
-    }
-    if (p != end)
-        goto done;
-    p = (u8 *)(sg + h[5]);
-    for (unsigned i = 0; i < h[5]; i++) {
-        u32 n;
-        memcpy(&n, p, 4);
-        p += 4;
-        snprintf(rel, sizeof rel, "songs/%.47s/%.63s/song.txt", st[sg[i].style].dir, sg[i].dir);
-        lm_text_keep(rel, (char *)p, n);
-        p += n + 1;
-        lm_entry *e = lm_find(rel, 0);
-        if (!e || !e->text)
-            goto done; /* Cache budget exhaustion uses live discovery. */
-    }
     memcpy(styles, st, h[4] * sizeof *styles);
     memcpy(songs, sg, h[5] * sizeof *songs);
     n_styles = h[4];
@@ -385,55 +353,30 @@ done:
 }
 static void sc_store(void)
 {
-    u32 key[2], h[10] = {0x374d434du, 1, 0, 0, n_styles, n_songs, 0, 0, 0, 0};
-    u8 *blob = 0, *p;
-    unsigned bytes = n_styles * sizeof(style_t) + n_songs * sizeof(song_t);
+    u32 key[2], h[10] = {0x374d434du, 2, 0, 0, n_styles, n_songs, 0, 0, 0, 0};
+    unsigned lists = n_styles * sizeof(style_t), bytes = lists + n_songs * sizeof(song_t);
     char path[256], tmp[260];
-    FILE *f = 0;
+    FILE *f;
     int ok;
     if (!sc_key(key))
         return;
     h[2] = key[0];
     h[3] = key[1];
-    for (int i = 0; i < n_songs; i++) {
-        snprintf(path, sizeof path, "songs/%.47s/%.63s/song.txt", styles[songs[i].style].dir,
-                 songs[i].dir);
-        lm_entry *e = lm_find(path, 0);
-        if (!e || !e->text || e->size < 0 || e->size > 16384 || bytes > SC_LIMIT - e->size - 5)
-            return;
-        bytes += e->size + 5;
-    }
-    if (!(blob = malloc(bytes ? bytes : 1)))
-        return;
-    p = blob;
-    memcpy(p, styles, n_styles * sizeof *styles);
-    p += n_styles * sizeof *styles;
-    memcpy(p, songs, n_songs * sizeof *songs);
-    p += n_songs * sizeof *songs;
-    for (int i = 0; i < n_songs; i++) {
-        snprintf(path, sizeof path, "songs/%.47s/%.63s/song.txt", styles[songs[i].style].dir,
-                 songs[i].dir);
-        lm_entry *e = lm_find(path, 0);
-        u32 n = e->size;
-        memcpy(p, &n, 4);
-        p += 4;
-        memcpy(p, e->text, n + 1);
-        p += n + 1;
-    }
     h[6] = bytes;
     h[8] = 2166136261u;
     h[9] = 5381u;
     bc_hash(h + 8, h + 9, h, 8 * 4);
-    bc_hash(h + 8, h + 9, blob, bytes);
+    bc_hash(h + 8, h + 9, styles, lists);
+    bc_hash(h + 8, h + 9, songs, bytes - lists);
     snprintf(path, sizeof path, "%scache/menu_%08x%08x.bin",DEV, (unsigned)key[0], (unsigned)key[1]);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     if ((f = fopen(tmp, "wb"))) {
-        ok = fwrite(h, 1, sizeof h, f) == sizeof h && fwrite(blob, 1, bytes, f) == bytes;
+        ok = fwrite(h, 1, sizeof h, f) == sizeof h && fwrite(styles, 1, lists, f) == lists &&
+             fwrite(songs, 1, bytes - lists, f) == bytes - lists;
         if (fclose(f))
             ok = 0;
         if (ok && !rename(tmp, path))
             sc_saved = 1;
     }
-    free(blob);
 }
 #endif

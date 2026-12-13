@@ -39,6 +39,7 @@
 #include <stdarg.h>
 #include <errno.h>
 #include <stdio.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include "cont.h"
@@ -92,7 +93,13 @@ typedef struct {                                  /* songs/<dir>/style.txt */
                                                      `gamefolder N` = songs shown by the game's folder N */
     int fold;                                     /* our folder index (id FOLD0 + fold), NOFOLD = none */
 } style_t;
-typedef struct { char dir[64]; short style, id; } song_t;     /* id -1 = added song */
+typedef struct { char dir[64]; short style, id; u32 sum[2]; } song_t;   /* id -1 = added song; sum: its song.txt */
+static void text_sum(u32 sum[2], const char *t)   /* the prepared caches' identity of a song.txt */
+{
+    u32 a = 2166136261u, b = 5381u;
+    for (; *t; t++) { a = (a ^ (u8)*t) * 16777619u; b = (b * 33u) ^ (u8)*t; }
+    sum[0] = a; sum[1] = b;
+}
 
 static item_t mods[MAXI];
 static style_t styles[MAXSTYLE];
@@ -514,6 +521,7 @@ static int list_style(int st)
             snprintf(path, sizeof path, "songs/%s/%s/song.txt", styles[st].dir, songs[i].dir);
             if (!(t = slurp(path, 0))) continue;
             songs[i].id = -1;
+            text_sum(songs[i].sum, t);
             q = t;
             while ((l = line(&q))) if (!strncmp(l, "id ", 3)) { songs[i].id = atoi(l + 3); break; }
             free(t);
@@ -561,7 +569,9 @@ static void read_styles_inner(void)
 
 static void read_styles(void)
 {
-    if(!sc_load()){read_styles_inner();sc_store();}
+    clock_t t=clock();int hit=sc_load();
+    if(!hit){read_styles_inner();sc_store();}
+    logf_("stage song folders: %lu ms (%s)\n",(unsigned long)((clock()-t)*1000.0/CLOCKS_PER_SEC),hit?"prepared":"read");
 }
 
 /* "place": 12 numbers, the word / GOOD word / first digit x tables for 1-4 digits (judge_skins.py); 1 if all 12 */
@@ -2896,7 +2906,7 @@ static int build(u32 *entry)
     free(module_paths);module_paths=0;
     free(xb);free(xm);xb=xm=0;
     free(vfile_index);vfile_index=0;
-    logf_("Metadata: %u queries, %u size/%u manifest/%u header hits, %u bytes peak\n",lm_queries,lm_size_hits,lm_text_hits,lm_measure_hits,lm_peak);
+    logf_("Metadata: %u queries, %u size/%u manifest/%u header hits, %u bytes peak, %u entries refused\n",lm_queries,lm_size_hits,lm_text_hits,lm_measure_hits,lm_peak,lm_refused);
     lm_clear();
     return result;
 }
@@ -3451,6 +3461,12 @@ static void progress(int pct, const char *what)
     static const char *last_what;
     char b[96];
     int logo = gs->Height >= 480 ? 360 : 320, bw = 420, bh = 18, x, y, fw;
+    static clock_t phase_at;
+    if (what != last_what || pct >= 100) {        /* debug log: how long each build stage took */
+        clock_t now = clock();
+        if (last_what) logf_("stage %s: %lu ms\n", last_what, (unsigned long)((now - phase_at) * 1000.0 / CLOCKS_PER_SEC));
+        phase_at = now;
+    }
     if (pct < last + 2 && what == last_what && pct < 100) return;
     if(log_stream && (what!=last_what || pct==100))fflush(log_stream);
     last = pct; last_what = what;
