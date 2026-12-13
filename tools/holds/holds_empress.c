@@ -46,6 +46,8 @@ extern void test_play(hu32 index, hu32 side);
 #define H_PLAY_NOTE(note, side) test_play((note)[8], (side))
 extern void test_judge_keep(hu32 side);
 #define H_JUDGE_KEEP(side) test_judge_keep(side)
+extern volatile hu32 test_auto_press;
+#define H_AUTO_PRESS test_auto_press
 #else
 static hu32 h_gp(void) { hu32 g; __asm__ volatile("move %0, $28" : "=r"(g)); return g; }
 /* chart event cursor of the spawner (0x1e9790 reads gp-0x77dc): an address inside the decoded chart */
@@ -67,6 +69,9 @@ extern unsigned long long fs_ring_body(FS_ARGS);
 #define H_KEYS(side) ((H_HELD_MASK() >> ((side) * 7u)) & 0x7fu)
 #define H_TT(side) (((hu32 (*)(hu32))0x13acd0)(side) & 0xffu)
 #define H_NATIVE_TICK(tick) (((void (*)(long long))0x1e6bb0)(tick))
+/* AUTO PLAY's presses for this tick (0x1e6bb0 sets one per chart note at the tick, bits from 0x280dd0:
+ * keys 1 << lane / 0x80 << lane, turntables 0x300000 / 0xc00000), read by the key and turntable handlers */
+#define H_AUTO_PRESS (*(volatile hu32 *)(unsigned long)(h_gp() - 0x7770))
 #define H_NATIVE_SPAWN(note) (((void (*)(hu8 *))0x1ebf90)(note))
 /* the key handler's keysound request (0x1e8834..0x1e8948): the word at 0x79da50 + note[8] * 4, with
  * the side flag when 0x1ebdc0() == 2 and not 0x205e20(), 0x20000000 when 0x205d40(), skipped while
@@ -434,6 +439,10 @@ static void autoplay_holds(hu32 *keys, hs8 tt[2])
         LOOP_PAD();
         if (!(sides >> side & 1u) || i < 0) continue;
         if (holds.state[i] != HS_HOLDING && holds.state[i] != HS_LOOSE) continue;
+        /* The game's AUTO PLAY presses at every chart note, the tail too: a press of the held lane would
+         * play the lane's keysound again. Not at an MSS middle note, which is the next section's head. */
+        if (!(i < HOLDS_MAX && (mss_chain[i] & MSS_NEXT)))
+            H_AUTO_PRESS &= ~((lane & 7u) == 7u ? 0x300000u << side * 2u : (1u << (lane & 7u)) << side * 7u);
         if ((lane & 7u) == 7u) {
             if (auto_hold[side] != i) {                     /* a new BSS / MSS section */
                 auto_spin[side] = (mss_chain[i] & MSS_PREV) ? (hs8)-auto_spin[side] : 1;

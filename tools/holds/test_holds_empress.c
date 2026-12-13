@@ -32,6 +32,7 @@ static int gains;
 void test_gain(hu32 side) { (void)side; gains++; }
 static int spawned;
 static hu32 autoplay;
+volatile hu32 test_auto_press;
 hu32 test_autoplay(void) { return autoplay; }
 void test_native_spawn(hu8 *note) { (void)note; spawned++; }
 static void make_note(hu8 *n, hu32 side, hu32 lane, short t) { hu32 i; for (i = 0; i < 0x20; i++) n[i] = 0; n[9] = (hu8)lane; n[0xa] = (hu8)side; n[0xb] = 1; *(short *)(n + 0x18) = t; }
@@ -411,6 +412,31 @@ int main(void)
         for (i = 0; i < nring; i++) if (ring_code[i] == 0xf || ring_code[i] == 0xb || ring_code[i] == 0xe || ring_code[i] == 9 || ring_code[i] == 4 || ring_code[i] == 8) bad++;
         CHECK(bad == 0);
         CHECK(logged(0xa, 2) == 2);                                           /* both ends PGREAT */
+    }
+    /* AUTO PLAY presses at every chart note, the tails too: a held lane's press is taken back, so its
+     * keysound does not play again at the end; a head's press is left alone */
+    {
+        static const hold_def two[2] = {{300, 400, 2, HOLD_CN, 0}, {300, 380, 8 + 7, HOLD_BSS, 0}};
+        long long tt;
+        hu32 head, tails = 0;
+        holds_set_chart(two, 2);
+        keys[0] = keys[1] = pressed[0] = 0; tt_in[0] = tt_in[1] = 0;
+        holds_frame_hook(0);
+        for (tt = 1; tt < 300; tt++) holds_frame_hook(tt);
+        autoplay = 3;
+        test_auto_press = 1u << 2 | 0xc00000u;
+        holds_frame_hook(300);
+        head = test_auto_press;
+        holds_on_judgement(0xa, 2, 0);
+        holds_on_judgement(0xa, 1u << 15 | 7, 0);
+        for (tt = 301; tt < 430; tt++) {
+            test_auto_press = tt == 380 ? 0xc00000u : tt == 400 ? 1u << 2 : 0;
+            holds_frame_hook(tt);
+            tails |= test_auto_press;
+        }
+        autoplay = 0;
+        CHECK(head == (1u << 2 | 0xc00000u));
+        CHECK(tails == 0);
     }
     if (failures) { printf("%d failures\n", failures); return 1; }
     printf("holds_empress: all tests passed\n");

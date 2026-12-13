@@ -37,7 +37,7 @@ OMNIMIX는 아케이드 IIDX 곡을 실제 PS2에서 플레이할 수 있게 해
 - 아케이드 노트 스킨과 판정 스킨(MEGAMIX의 스킨 옵션에서 선택)
 - 난이도마다 키음이 다른 곡도 각 채보에서 올바른 소리가 납니다
 - 가져온 곡에서도 자기 최고 기록 그래프와 득점률이 표시됩니다
-- [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) 지원(선택)
+- [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) 지원(강력 추천)
 
 ## 준비물
 
@@ -110,7 +110,7 @@ py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
 
 새 버전 등 나중에 곡을 추가할 때는 같은 명령을 다시 실행하세요. 이미 처리된 곡은 건너뜁니다.
 
-## ReMOD(선택)
+## ReMOD(강력 추천)
 
 RetroGamerMatsu의 [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)는 이후 아케이드 버전의 옵션을
 추가합니다(LIFT, R-RANDOM, EX-HARD, ASSIST EASY와 FAST/SLOW, 플로팅 하이스피드 등의 세부 옵션). OMNIMIX가 부팅할 때
@@ -136,7 +136,26 @@ ReMOD 사용을 그만두려면 `remod` 폴더를 삭제하세요.
 ReMOD가 로드되지 않는 것 같으면 `launcher.log`를 확인하세요([로그 남기기](#로그-남기기) 참조). `ReMOD:`로 시작하는 줄에
 패치를 찾아서 적용했는지가 적혀 있습니다.
 
-## 4. PS2용 저장 장치에 복사
+## 4. PC에서 곡 목록 캐시 만들기(강력 추천)
+
+캐시가 없으면 PS2가 첫 부팅 때 곡 목록을 직접 만듭니다. 전체 곡을 넣었다면 1시간 이상 걸릴 수 있습니다. PC에서는 같은
+작업이 몇 분이면 끝나고, PS2는 바로 시작됩니다.
+
+같은 터미널에서 MEGAMIX 폴더와, PS2가 그 폴더에 접근할 때 쓰는 경로를 지정합니다.
+
+```
+py megamix.py cache "D:\MEGAMIX" --game-path mmce1:/MEGAMIX/
+```
+
+`--game-path`는 장치로 시작합니다. MMCE 슬롯 1은 `mmce0:`, 슬롯 2는 `mmce1:`, USB 드라이브는 `mass:`입니다. 그 뒤에
+장치 안의 폴더 경로를 붙이고 `/`로 끝냅니다. 런처가 쓰는 경로와 정확히 같지 않으면 PS2는 이 캐시를 쓰지 않고 직접 다시
+만듭니다.
+
+곡을 가져왔을 때, OMNIMIX를 업데이트했을 때, ReMOD를 추가하거나 지웠을 때, 노트 스킨·판정 스킨·프레임·영상 모드를
+바꿨을 때는 캐시를 다시 만드세요. 레인 밝기 같은 숫자 설정은 캐시를 다시 만들 필요가 없습니다. PS2에서 설정을 바꿨다면
+먼저 그 `launcher.cfg`를 PC 폴더로 복사하세요. 캐시를 쓸 PS2에서는 로그를 꺼 두세요(`debug.cfg`의 `debug 0`).
+
+## 5. PS2용 저장 장치에 복사
 
 작업은 PC에 있는 사본으로 합니다. 그런 다음 MEGAMIX 폴더 전체를 USB 드라이브나 MMCE 장치에 복사하세요. 드라이브를
 뽑기 전에 Windows에서 **꺼내기**를 하세요.
@@ -145,11 +164,10 @@ PC의 MEGAMIX 폴더는 원본으로 보관해 두세요. PS2용 저장 장치�
 가져오기를 실행했다면 MEGAMIX 안에 `arcade-batch` 폴더가 생깁니다. 이 폴더는 게임에서 사용하지 않고 용량이 매우 크므로
 PS2용 저장 장치에는 복사하지 마세요.
 
-## 5. 플레이
+## 6. 플레이
 
-MEGAMIX와 마찬가지로 홈브류 런처에서 `MEGAMIX.ELF`를 실행합니다. 곡을 추가한 뒤 첫 부팅에서는 곡 목록을 만들기 때문에
-시간이 걸릴 수 있습니다. 그 이후 부팅은 빠릅니다. 이 캐시를 PC에서 미리 만들 수도 있습니다. MEGAMIX 가이드의 PC에서
-런처 캐시를 만드는 항목을 참조하세요.
+MEGAMIX와 마찬가지로 홈브류 런처에서 `MEGAMIX.ELF`를 실행합니다. 4단계의 캐시가 있으면 바로 시작됩니다. 캐시가
+없으면 곡을 추가한 뒤 첫 부팅에서 곡 목록을 만들기 때문에 오래 걸릴 수 있습니다. 그 이후 부팅은 빠릅니다.
 
 **곡 목록을 만드는 동안 PS2 전원을 끄지 마세요.** 이 단계에서 런처가 저장 장치에 쓰기를 합니다. 전원을 끊으면 드라이브의
 파일 시스템이 손상될 수 있습니다.

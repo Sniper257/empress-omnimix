@@ -37,7 +37,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
-- Optional [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) support
+- [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) support (highly recommended)
 
 ## What you need
 
@@ -114,7 +114,7 @@ sound memory. Everything else carries on. `batch.json` in your `--out` folder li
 
 To add songs later, such as a new style, run the same command again. Songs that are already done are skipped.
 
-## ReMOD (optional)
+## ReMOD (highly recommended)
 
 [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu adds options from the later
 arcade styles, such as LIFT, R-RANDOM, EX-HARD, ASSIST EASY and its detail options (FAST/SLOW, floating hi-speed and
@@ -139,7 +139,27 @@ To stop using ReMOD, delete the `remod` folder.
 If ReMOD doesn't seem to load, check `launcher.log` (see [Getting a log](#getting-a-log)). Its lines that start
 with `ReMOD:` say whether the patch was found and applied.
 
-## 4. Copy to your PS2 storage
+## 4. Build the song list cache on your PC (highly recommended)
+
+Without a cache, the PS2 builds the song list itself on its first boot. With the full library that can take an
+hour or more. Your PC does the same work in a few minutes, and the PS2 then boots straight in.
+
+In the same terminal, give your MEGAMIX folder and the path the PS2 will use to reach it:
+
+```
+py megamix.py cache "D:\MEGAMIX" --game-path mmce1:/MEGAMIX/
+```
+
+For `--game-path`, start with the device: `mmce0:` for MMCE slot 1, `mmce1:` for slot 2, `mass:` for a USB drive.
+Then add the folder's path on that device, ending with `/`. It must match the path the launcher uses exactly, or the
+PS2 ignores this cache and builds its own.
+
+Build the cache again after you import songs, update OMNIMIX, add or remove ReMOD, or change the note skin,
+judgement skin, frame or video mode. Number settings, such as lane brightness, don't need a new cache. If you changed
+settings on the PS2, copy its `launcher.cfg` back to your PC folder first. Keep logging off (`debug 0` in
+`debug.cfg`) on a PS2 that should use the cache.
+
+## 5. Copy to your PS2 storage
 
 Work on the copy on your PC. Then copy the whole MEGAMIX folder to your USB drive or MMCE device. Use **Eject** in
 Windows before you unplug the drive.
@@ -148,11 +168,11 @@ Keep the MEGAMIX folder on your PC as your master copy. If the PS2 storage ever 
 it over again. If you ran the import without `--out`, MEGAMIX has an `arcade-batch` folder inside it. Don't copy
 that folder to the PS2 storage: the game doesn't use it, and it's very large.
 
-## 5. Play
+## 6. Play
 
-Launch `MEGAMIX.ELF` from your homebrew launcher, as with MEGAMIX. The first boot after adding songs builds the
-song list and can take a while; later boots are fast. You can also build this cache on your PC first: see "Build
-the launcher cache on PC" in the MEGAMIX guide.
+Launch `MEGAMIX.ELF` from your homebrew launcher, as with MEGAMIX. With the cache from step 4 it starts straight
+away. Without it, the first boot after adding songs builds the song list and can take a long time; later boots
+are fast.
 
 **Don't switch the PS2 off while the song list is building.** The launcher writes to the storage during this step.
 Cutting the power can damage the drive's filesystem.
