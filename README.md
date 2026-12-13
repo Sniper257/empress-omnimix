@@ -171,8 +171,9 @@ Cutting the power can damage the drive's filesystem.
 - **The import stopped or the PC restarted:** run the same command again.
 - **"Build failed" on the PS2:** turn logging on (see [Getting a log](#getting-a-log)) and boot again. The last lines
   of `launcher.log` say what went wrong.
-- **"Memory-card Game ID switch did not complete" (SD2PSX and other MMCE devices):** the first time, the device can
-  take longer than the launcher waits while it creates the memory card. Let it finish, then reboot the PS2.
+- **"Memory-card Game ID switch did not complete" (SD2PSX and other MMCE devices):** the first time, the device creates
+  the memory card, and the launcher waits up to a minute for it. If it still shows this, let the device finish, then
+  reboot the PS2.
 - **"cannot write" errors, or files that stay read-only:** the drive's filesystem may be damaged. Check the drive
   in Windows: right-click it, then Properties > Tools > Check. Then copy the MEGAMIX folder over again from your PC.
 - **Beeps, long high tones or crackles in songs that played fine before:** the files on the PS2 storage are likely

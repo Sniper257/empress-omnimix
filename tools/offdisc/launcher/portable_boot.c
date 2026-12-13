@@ -50,7 +50,8 @@ static int gamecard(void){
  int ping=fileXioDevctl(dev,1,0,0,0,0);if(ping<0){stage("MMCE adapter is not responding");return -1;}
  if(fileXioDevctl(dev,8,gameid,11,0,0)<0){stage("Could not select MEGAMIX memory card");return -1;}
  unsigned stable=0;char seen[256];
- for(unsigned i=0;i<150;i++){
+ for(unsigned i=0;i<600;i++){                   /* up to a minute: the device creates the card on first use */
+  if(i==30)stage("Waiting for the MEGAMIX memory card (creating it the first time can take a minute)...");
   DelayThread(100000);int s=fileXioDevctl(dev,2,0,0,0,0);memset(seen,0,sizeof seen);
   int r=s>=0&&!(s&0xff01)?fileXioDevctl(dev,7,0,0,seen,sizeof seen):-1;seen[255]=0;
   if(r>=0&&!strcmp(seen,gameid)){if(++stable==2)return 0;}else stable=0;
