@@ -133,6 +133,7 @@ static void hd_heads_gone(hu32 keys, const hs8 tt[2]);
 static void hd_frame(void);
 static const hold_def *chart_defs;
 static hu32 chart_n, armed;
+static hu32 armed_cursor, armed_end;   /* the chart cursor's range in the armed play: a new play starts outside it */
 static hs32 last_tick = -1;
 
 /* Settings until arcade values are measured: CN/BSS release PGREAT inside the
@@ -196,7 +197,8 @@ static hu8 judge_owned[2];
 static void arm(void)
 {
     hu32 n = 0, i;
-    const hold_def *found = holds_in_chart(H_CHART_CURSOR(), &n);
+    const hold_def *found = holds_in_chart(armed_cursor = H_CHART_CURSOR(), &n);
+    armed_end = (hu32)(unsigned long)found;
     /* a chart without holds.bin has no holds: never keep the previous play's list */
 #ifdef HOLDS_TEST
     if (!found && chart_defs != play_defs) { found = chart_defs; n = chart_n; }   /* holds_set_chart */
@@ -245,7 +247,15 @@ void holds_spawn_hook(hu8 *note)
 {
     hu32 i, lane, clane;
     hs32 t;
-    if (!armed) arm();
+    hu32 cursor = H_CHART_CURSOR();
+    /* A play spawns its first notes before its first tick: when the cursor is back at (or past) the start of
+     * the chart it is a new play, armed now. Left to the tick's restart check, the re-arm came after these
+     * spawns and lost their tails, so a play's first holds drew as plain notes (Particle Arts SP ANOTHER). */
+    if (!armed || cursor < armed_cursor || (armed_end && cursor > armed_end)) {
+        arm();
+        last_tick = -1;                    /* this play is armed: the tick restart check has nothing to do */
+    }
+    armed_cursor = cursor;
     if (armed && note[9] < 8 && note[0xa] < 2) {
         t = *(const short *)(note + 0x18);
         lane = note[0xa] * 8u + note[9];

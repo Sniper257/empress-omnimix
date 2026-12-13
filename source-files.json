@@ -1440,7 +1440,7 @@
   "tools/holds/holds.c": "8f1d9786b7fa852b9237966fca70c80854e8d75cce7424a4e5512cc45886d7e4",
   "tools/holds/holds.h": "3c5740a9c8f725db0b08d5abe8a1ca55ae83d130de0002be0d6971f9356a0143",
   "tools/holds/holds_draw.c": "12cd3548ca25f0da4141bf7694d5ea049a846f21f25e344308eab1f07bb7d7b4",
-  "tools/holds/holds_empress.c": "1c5a43bf64302213c3c8a714ccfd7e311ec1dbb8c0a12986c3b1833f74c0c945",
+  "tools/holds/holds_empress.c": "943e783902da1de42c13494741f12d9977d96b444f2340d2cda19c0cef0fa3ce",
   "tools/holds/judge_skins.py": "4397e60d41676fcb0386bf46163582222233d2093aaede64901bcfc13a33d3ba",
   "tools/holds/note_skins.py": "49bc75a4e9e7bbfcdde3b8776f736e61cf55760b23a36111b00e4dc6869cd2c8",
   "tools/holds/test_hold_sprites.py": "535615e883480df78050569bb388a97086063906475eeccfe6806f3bddda5da1",
