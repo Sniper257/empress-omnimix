@@ -170,12 +170,12 @@ def resample(samples, src, dst):
     return np.vstack([np.interp(x, idx, c.astype(np.float64)) for c in samples])
 
 
-def channel_frames(samples):
+def channel_frames(samples, thorough=False):
     """Zero frame + ADPCM (flag 1 on the last frame) + end frame; plain, not disguised."""
     if S._njit is not None:                         # compiled encoder: the array as is (int() truncation)
         import numpy as np
-        return bytes(16) + S.encode(np.asarray(samples).astype(np.int64), S.FLAG_END) + END_FRAME
-    return bytes(16) + bytes(S.encode([int(v) for v in samples], S.FLAG_END)) + END_FRAME
+        return bytes(16) + S.encode(np.asarray(samples).astype(np.int64), S.FLAG_END, thorough=thorough) + END_FRAME
+    return bytes(16) + bytes(S.encode([int(v) for v in samples], S.FLAG_END, thorough=thorough)) + END_FRAME
 
 
 def adpcm_bytes(n):

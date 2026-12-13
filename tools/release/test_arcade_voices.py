@@ -32,6 +32,15 @@ def native_bank(sounds):
     return K.build('', list(range(1, sounds + 1)), keys)[0]
 
 
+class Encoder(unittest.TestCase):
+    def test_thorough_encoding_is_cleaner_and_plays_the_same_way(self):
+        t = np.arange(4000)
+        x = (12000 * np.sin(t / 3.1) + 6000 * np.sin(t / 1.3)).astype(np.int16)
+        noise = lambda data: float(((x - np.array(S.decode(data)[:len(x)])) ** 2).mean())
+        self.assertLess(noise(S.encode(x, thorough=True)), noise(S.encode(x)))
+        self.assertEqual(S.encode_python([int(v) for v in x[:600]], thorough=True), S.encode(x[:600], thorough=True))
+
+
 class Voices(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -75,7 +84,7 @@ class Voices(unittest.TestCase):
             for style, voice in got.items():
                 slot = new['slots'][voice - V.FIRST_SOUND]
                 sample = new['samples'][slot['sample']]
-                self.assertEqual((sample['channels'], sample['rate']), (1, 24000))
+                self.assertEqual((sample['channels'], sample['rate']), (1, 32000))
                 x = np.array(S.decode(sample['frames'][0][16:]), float)
                 self.assertAlmostEqual(20 * np.log10(np.sqrt((x ** 2).mean())), V.TARGET_DB, delta=0.5)
                 self.assertAlmostEqual(slot['ms'], 1000, delta=15)                   # silence trimmed
@@ -91,7 +100,12 @@ class Voices(unittest.TestCase):
         old = V.SELECT_ROOM
         try:
             size = max(len((self.megamix / ('a/%02x/00' % k)).read_bytes()) for k in range(4))
-            V.SELECT_ROOM = size + 2 * (K.adpcm_bytes(24000) // 2 + 16)
+            one = {r: K.adpcm_bytes(r) // 2 + 16 for r in V.RATES}          # a 1 s voice at each rate
+            V.SELECT_ROOM = size + 2 * one[32000] + one[24000]
+            got = V.build(self.contents, self.megamix, progress=lambda *_: None)
+            rates = [K.read(f.read_bytes())['samples'][-2:] for f in (self.megamix / 'voices').glob('39-*.bin')][0]
+            self.assertEqual([x['rate'] for x in rates], [32000, 24000])   # the oldest one kept steps down
+            V.SELECT_ROOM = size + 2 * one[24000]
             got = V.build(self.contents, self.megamix, progress=lambda *_: None)
         finally:
             V.SELECT_ROOM = old

@@ -71,7 +71,7 @@ def _try(block, f, shift, s1, s2):
 
 if _njit is not None:
     @_njit(cache=True, nogil=True)
-    def _encode_compiled(x, end_flags, s1, s2):     # encode() below, step for step
+    def _encode_compiled(x, end_flags, s1, s2, thorough):     # encode() below, step for step
         f0s = _np.array((0, 60, 115, 98, 122), _np.int64)
         f1s = _np.array((0, 0, -52, -55, -60), _np.int64)
         count = x.shape[0]
@@ -105,10 +105,9 @@ if _njit is not None:
                 while k < 12 and peak > (7 << k):
                     k += 1
                 shift = 12 - k
-                for c in range(2):
-                    if shift == 0 and c == 1:
-                        break
-                    sh = shift - 1 + c if shift > 0 else 0
+                lo = 0 if thorough else max(shift - 1, 0)
+                hi = 12 if thorough else shift
+                for sh in range(lo, hi + 1):
                     scale = 1 << sh
                     t1, t2, err = s1, s2, 0
                     for i in range(28):
@@ -143,17 +142,18 @@ if _njit is not None:
         return out
 
 
-def encode(samples, end_flags=FLAG_END, state=(0, 0)):
-    """Encode int16 samples; the last frame gets `end_flags` (0 for streams)."""
+def encode(samples, end_flags=FLAG_END, state=(0, 0), thorough=False):
+    """Encode int16 samples; the last frame gets `end_flags` (0 for streams). thorough tries every shift of every
+    filter (about 2 dB less noise, several times slower) instead of the two next to the residual's peak."""
     if _njit is not None:
         x = _np.asarray(samples, dtype=_np.int64).reshape(-1)
         if x.shape[0] == 0:
             x = _np.zeros(1, _np.int64)
-        return _encode_compiled(x, end_flags, state[0], state[1]).tobytes()
-    return encode_python(samples, end_flags, state)
+        return _encode_compiled(x, end_flags, state[0], state[1], thorough).tobytes()
+    return encode_python(samples, end_flags, state, thorough)
 
 
-def encode_python(samples, end_flags=FLAG_END, state=(0, 0)):
+def encode_python(samples, end_flags=FLAG_END, state=(0, 0), thorough=False):
     """encode() without numba."""
     s1, s2 = state
     count = len(samples)
@@ -178,7 +178,7 @@ def encode_python(samples, end_flags=FLAG_END, state=(0, 0)):
             while k < 12 and peak > 7 << k:
                 k += 1
             shift = 12 - k
-            for sh in sorted({shift, max(0, shift - 1)}):
+            for sh in range(13) if thorough else sorted({shift, max(0, shift - 1)}):
                 got = _try(block, f, sh, s1, s2)
                 if best is None or got[0] < best[0]:
                     best = (got[0], f, sh, got[1], got[2], got[3])
