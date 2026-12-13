@@ -195,21 +195,35 @@ done:
     if(f)fclose(f);
     return hit;
 }
+static int bc_page_used(u32 k, unsigned *n)   /* the reserved image page k has a nonzero byte; its length */
+{
+    const u8 *src = (const u8 *)(BC_LO + k * BC_PAGE);
+    unsigned i;
+    *n = BC_BYTES - k * BC_PAGE;
+    if (*n > BC_PAGE)
+        *n = BC_PAGE;
+    for (i = 0; i < *n && !src[i]; i++)
+        ;
+    return i < *n;
+}
+/* Written in place: the product list goes through a small buffer and the image pages straight from memory, so
+ * saving needs no copy of the image (a full library leaves no room for one at the end of the build). */
 static void bc_store(const u32 key[2], u32 entry)
 {
+    enum { LIST_MAX = 256 * (16 + 200) };
     u32 h[16] = {0x3743424du, 1,        key[0], key[1], entry, (u32)sdb, (u32)asset_mem, 0, 0, 0,
                  0,           BC_BYTES, 0,      0,      0,     0};
-    u8 *blob = malloc(BC_MAX), *p = blob, *end;
+    u8 *list = malloc(LIST_MAX), *p = list;
     u32 *vd = (u32 *)RES_LO;
     char rel[96], path[256], temp[260], spelled[256];
     FILE *f = 0;
     int ok = 0;
-    if (!blob) {
-        WHY(bc_why, "not saved: out of memory for %u bytes", (unsigned)BC_MAX);
+    unsigned n;
+    if (!list) {
+        WHY(bc_why, "not saved: out of memory for %u bytes", (unsigned)LIST_MAX);
         return;
     }
     WHY(bc_why, "not saved: could not list its products");
-    end = blob + BC_MAX;
     while ((u32)vd + 24 <= RES_HI && *vd != 0x4b534456u)
         vd++;
     if ((u32)vd + 24 > RES_HI)
@@ -228,53 +242,52 @@ static void bc_store(const u32 key[2], u32 entry)
             if (strncmp(src,game_path("cache/"),strlen(DEV)+6))
                 continue;
             const char *name = src + strlen(DEV);
-            unsigned n = strlen(name) + 1;
+            unsigned len = strlen(name) + 1;
             u32 a = 2166136261u, b = 5381u, bytes;
-            if (n > 200 || end - p < 16 + n || h[9] >= 256 || !bc_file(name, &a, &b, &bytes) ||
-                bytes != e[i].size)
+            if (len > 200 || h[9] >= 256 || !bc_file(name, &a, &b, &bytes) || bytes != e[i].size)
                 goto done;
-            u32 d[] = {bytes, a, b, n};
+            u32 d[] = {bytes, a, b, len};
             memcpy(p, d, 16);
             p += 16;
-            memcpy(p, name, n);
-            p += n;
+            memcpy(p, name, len);
+            p += len;
             h[9]++;
         }
     }
-    for (u32 k = 0; k < BC_PAGES; k++) {
-        unsigned n = BC_BYTES - k * BC_PAGE;
-        if (n > BC_PAGE)
-            n = BC_PAGE;
-        const u8 *src = (const u8 *)(BC_LO + k * BC_PAGE);
-        unsigned i;
-        for (i = 0; i < n && !src[i]; i++)
-            ;
-        if (i == n)
-            continue;
-        if ((unsigned)(end - p) < n + 4)
-            goto done;
-        memcpy(p, &k, 4);
-        p += 4;
-        memcpy(p, src, n);
-        p += n;
-        h[8]++;
-    }
-    h[10] = p - blob;
+    h[10] = p - list;
+    for (u32 k = 0; k < BC_PAGES; k++)
+        if (bc_page_used(k, &n)) {
+            h[8]++;
+            h[10] += 4 + n;
+        }
     h[14] = 2166136261u;
     h[15] = 5381u;
     bc_hash(h + 14, h + 15, h, 14 * 4);
-    bc_hash(h + 14, h + 15, blob, h[10]);
+    bc_hash(h + 14, h + 15, list, p - list);
+    for (u32 k = 0; k < BC_PAGES; k++)
+        if (bc_page_used(k, &n)) {
+            bc_hash(h + 14, h + 15, &k, 4);
+            bc_hash(h + 14, h + 15, (const u8 *)(BC_LO + k * BC_PAGE), n);
+        }
     snprintf(rel, sizeof rel, "cache/boot_%08x%08x.bin", (unsigned)key[0], (unsigned)key[1]);
     snprintf(path, sizeof path, "%s%s",DEV, rel);
     snprintf(temp, sizeof temp, "%s.tmp", path);
     WHY(bc_why, "not saved: cannot write %s.tmp", rel);
     if (!(f = fopen(temp, "wb")))
         goto done;
-    ok = fwrite(h, 1, sizeof h, f) == sizeof h && fwrite(blob, 1, h[10], f) == h[10];
+    ok = fwrite(h, 1, sizeof h, f) == sizeof h && fwrite(list, 1, p - list, f) == (size_t)(p - list);
+    for (u32 k = 0; ok && k < BC_PAGES; k++)
+        if (bc_page_used(k, &n))
+            ok = fwrite(&k, 1, 4, f) == 4 && fwrite((const u8 *)(BC_LO + k * BC_PAGE), 1, n, f) == n;
     if (fclose(f))
         ok = 0;
     f = 0;
-    if (ok && !rename(temp, path)) {
+    if (ok && rename(temp, path)) {   /* a cache of the same name, from the PC or a cut-short boot */
+        remove(path);
+        ok = !rename(temp, path);
+    }
+    WHY(bc_why, "not saved: cannot write or rename %s", rel);
+    if (ok) {
         bc_saved = 1;
         bc_why[0] = 0;
         logf_("Prepared build cache saved: %u bytes\n", h[10] + (unsigned)sizeof h);
@@ -282,7 +295,7 @@ static void bc_store(const u32 key[2], u32 entry)
 done:
     if (f)
         fclose(f);
-    free(blob);
+    free(list);
 }
 
 /* The menu cache contains only launcher structs and manifest text. A source
@@ -391,8 +404,11 @@ static void sc_store(void)
              fwrite(songs, 1, bytes - lists, f) == bytes - lists;
         if (fclose(f))
             ok = 0;
-        if (ok && !rename(tmp, path))
-            sc_saved = 1;
+        if (ok && rename(tmp, path)) {
+            remove(path);
+            ok = !rename(tmp, path);
+        }
+        sc_saved = ok;
     }
     if (!sc_saved)
         WHY(sc_why, "not saved: cannot write %s", tmp);

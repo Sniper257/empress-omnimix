@@ -2891,6 +2891,7 @@ static int build(u32 *entry)
     nxb=nxm=0;xb=xm=0;
     if(sealed && bc_load(key,entry)){result=0;progress(100,"prepared build");lpl_stage(7);}
     else {
+        bc_report();                  /* why it builds, before the build: written again when it ends */
         result=build_inner(entry);
         if(!result && sealed)bc_store(key,*entry);
     }
