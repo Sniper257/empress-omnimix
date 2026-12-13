@@ -1,0 +1,108 @@
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import explosion_packs as X  # noqa: E402
+import text_native as T  # noqa: E402
+
+
+def frames(n=6, size=40):
+    out = []
+    for k in range(n):
+        f = np.zeros((size, size, 3), np.uint8)
+        r = 3 + 2 * k
+        f[size // 2 - r:size // 2 + r, size // 2 - r + 4:size // 2 + r + 4] = (40 * k, 200, 255 - 30 * k)
+        out.append(f)
+    out.append(np.zeros((size, size, 3), np.uint8))
+    return out
+
+
+def records(meta):
+    at = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0]
+    out = []
+    while True:
+        r = struct.unpack_from('<6HI2H4I', meta, at)
+        out.append(r)
+        at += 36
+        if r[1] == 0xffff:
+            return out
+
+
+class Container(unittest.TestCase):
+    def test_round_trip_through_the_native_reader(self):
+        fs = frames()
+        crops = X.trimmed(fs, (20, 20))
+        data, ticks, anchor = X.container(crops, (20, 20), 1)
+        c = T.Container(data)
+        recs = records(c.meta)
+        self.assertEqual((ticks, anchor, len(recs)), (6, (20, 20), 7))              # the blank tail is dropped
+        self.assertEqual([(r[4], r[5]) for r in recs[:-1]], [(k, k + 1) for k in range(6)])
+        self.assertEqual(recs[-1][1:], (0xffff, 0, 0xffff, 0, 6, 0, 20, 20, 0, 0, 0, 0))
+        for k, r in enumerate(recs[:-1]):
+            x0, y0, crop = crops[k]
+            self.assertEqual((r[2], r[7] + x0, r[8] + y0), (2, 20, 20))            # additive, anchored on the hit
+            w, h, px = c.sprite(r[1])
+            got = np.array(px, np.uint8).reshape(h, w, 4)
+            self.assertEqual((h, w), crop.shape[:2])
+            self.assertTrue((got[:, :, 3] == 0x80).all())
+            self.assertLessEqual(int(np.abs(got[:, :, :3].astype(int) - crop.astype(int)).max()), 8)
+            keys = struct.unpack_from('<H6xH6xH6x', c.meta, r[9])
+            self.assertEqual(keys, (r[4], r[5], 0xffff))
+
+    def test_anchor_stays_inside_off_centre_art(self):
+        f = np.zeros((40, 40, 3), np.uint8)
+        f[30:36, 30:38] = 255
+        (x0, y0, crop), = X.trimmed([f], (10, 10))
+        self.assertEqual((x0, y0, crop.shape[:2]), (10, 10, (26, 28)))
+
+    def test_big_packs_halve_their_frames_then_shrink(self):
+        old = X.BUDGET
+        try:
+            X.BUDGET = 4000
+            crops, step, shrink = X.fit(frames(size=80), (40, 40))
+            self.assertEqual(step, 2)
+            self.assertLess(shrink, 1)
+            self.assertLessEqual(X.cost(crops), X.BUDGET)
+            X.BUDGET = 1024
+            with self.assertRaises(ValueError):
+                X.fit(frames(size=80), (40, 40))
+        finally:
+            X.BUDGET = old
+
+
+class Catalog(unittest.TestCase):
+    def test_ids_follow_the_arcade_number_and_other_packs_stay(self):
+        with tempfile.TemporaryDirectory() as d:
+            contents, megamix = Path(d, 'contents'), Path(d, 'MEGAMIX')
+            (contents / 'data' / 'graphic').mkdir(parents=True)
+            for n in ('00', '05', '13'):
+                (contents / 'data' / 'graphic' / ('exp%s.ifs' % n)).write_bytes(n.encode())
+            (megamix / 'custom' / 'compiled').mkdir(parents=True)
+            (megamix / 'custom' / 'catalog.txt').write_text(
+                'MMCA1\n0 3 1 0 0 custom/compiled/mine.bin MY NOTES\n1 6 9 20 20 custom/compiled/mine2.bin MINE\n'
+                '1 2 9 20 20 custom/compiled/arcade_exp01-old.bin ARCADE 01\n')
+            (megamix / 'custom' / 'compiled' / 'arcade_exp01-old.bin').write_bytes(b'x')
+            old = X.build_pack
+            X.build_pack = lambda p: (Path(p).read_bytes() * 10, 12, (30, 31))
+            try:
+                X.build(contents, megamix, progress=lambda *_: None)
+            finally:
+                X.build_pack = old
+            lines = (megamix / 'custom' / 'catalog.txt').read_text().splitlines()
+            self.assertEqual(lines[0], 'MMCA1')
+            self.assertEqual(lines[1:3], ['0 3 1 0 0 custom/compiled/mine.bin MY NOTES',
+                                          '1 6 9 20 20 custom/compiled/mine2.bin MINE'])
+            ours = [l.split() for l in lines[3:]]
+            self.assertEqual([(l[1], l[2], l[3], l[4], l[-1]) for l in ours],
+                             [('1', '12', '30', '31', '00'), ('14', '12', '30', '31', '13')])    # 05 is taken
+            names = sorted(p.name for p in (megamix / 'custom' / 'compiled').glob('arcade_exp*'))
+            self.assertEqual([n.split('-')[0] for n in names], ['arcade_exp00', 'arcade_exp13'])
+
+
+if __name__ == '__main__':
+    unittest.main()

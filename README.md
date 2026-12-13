@@ -35,6 +35,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Title, artist and genre art
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
+- Arcade note explosions, listed as ARCADE 00, ARCADE 01... with EMPRESS's own in the customize menu
 - Arcade folder voices: every style folder says its name when you open it. The launcher's **Folder voices**
   setting also uses the arcade voices for EMPRESS's own styles if you like.
 - Songs with different keysounds per difficulty play the right sounds on each chart
@@ -122,7 +123,7 @@ py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
 One command does everything, in this order:
 
 1. converts the songs and installs them into your MEGAMIX folder
-2. adds the arcade note skins and judgement skins
+2. adds the arcade note skins, judgement skins and note explosions
 3. adds the arcade folder voices
 4. makes the background movies
 

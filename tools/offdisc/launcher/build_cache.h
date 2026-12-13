@@ -101,6 +101,7 @@ static int bc_key(u32 key[2])
     bc_hash(key, key + 1, songs, n_songs * sizeof *songs);   /* each with its song.txt's sum */
     if (voices_present && !bc_file("voices/voices.txt", key, key + 1, 0))   /* bank names carry their content hash */
         return WHY(bc_why, "cannot read voices/voices.txt"), 0;
+    bc_file("custom/catalog.txt", key, key + 1, 0);     /* optional; explosion_packs.py names packs by content */
     u32 at_songs = key[0];
     /* Check executable/runtime/catalog bytes even if a manual update omitted the
      * source seal. Other source edits must revoke/reseal like an import. */
