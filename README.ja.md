@@ -71,7 +71,7 @@ py megamix.py update "D:\ISOs\EMPRESS DVD1.iso" "D:\MEGAMIX"
 同じターミナルで次を実行します:
 
 ```
-py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
+py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch" --install
 ```
 
 - 1 つ目のパスはアーケードの `contents` フォルダー、2 つ目は MEGAMIX フォルダーです。
