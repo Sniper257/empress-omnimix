@@ -12,6 +12,8 @@
 static unsigned bc_hit, bc_saved;
 #define SC_LIMIT (MAXSTYLE * sizeof(style_t) + MAXSONG * sizeof(song_t))   /* menu image: the style and song lists */
 static unsigned sc_hit, sc_saved;
+static char bc_why[96], sc_why[96];   /* cache/last_boot.txt: why a prepared cache was not used or saved */
+#define WHY(buf, ...) snprintf(buf, sizeof buf, __VA_ARGS__)
 static void bc_hash(u32 *a, u32 *b, const void *p, unsigned n)
 {
     const u8 *s = p;
@@ -68,7 +70,7 @@ static int bc_key(u32 key[2])
     key[0] = 2166136261u;
     key[1] = 5381u;
     if (!bc_token(token))
-        return 0;
+        return WHY(bc_why, "no source seal (launcher/source.id) or logging is on"), 0;
     {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R168/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
     if(debug_enabled)bc_hash(key,key+1,"diagnostic/1",sizeof("diagnostic/1"));
 #ifdef USB_HID
@@ -100,7 +102,7 @@ static int bc_key(u32 key[2])
                            "catalog/charts.txt", "catalog/sort.txt"};
     for (unsigned i = 0; i < sizeof files / sizeof *files; i++)
         if (!bc_file(files[i], key, key + 1, 0))
-            return 0;
+            return WHY(bc_why, "cannot read %s", files[i]), 0;
     return 1;
 }
 static int bc_span(u32 p, unsigned n) { return p >= RES_LO && p <= RES_HI && n <= RES_HI - p; }
@@ -114,18 +116,22 @@ static int bc_load(const u32 key[2], u32 *entry)
     snprintf(rel, sizeof rel, "cache/boot_%08x%08x.bin", (unsigned)key[0], (unsigned)key[1]);
     snprintf(path, sizeof path, "%s%s",DEV, rel);
     if (!(f = fopen(path, "rb")))
-        return 0;
+        return WHY(bc_why, "no %s", rel), 0;
+    WHY(bc_why, "%s: bad header", rel);
     if (!bc_length(f,BC_MAX+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x3743424du || h[1] != 1 ||
         h[2] != key[0] || h[3] != key[1] || h[4] < BC_LO || h[4] >= RES_LO || (h[4] & 3) ||
         !bc_span(h[5], sizeof(sdb_t)) || !bc_span(h[6], 52) || !bc_span(h[7], 24) ||
         h[8] > BC_PAGES || h[9] > 256 || h[10] > BC_MAX || h[11] != BC_BYTES || h[12] || h[13])
         goto done;
+    WHY(bc_why, "out of memory for %u bytes", h[10]);
     if (!(blob = malloc(h[10] ? h[10] : 1)))
         goto done;
+    WHY(bc_why, "%s: short read", rel);
     if(file_bytes!=sizeof h+h[10]||!bc_read(f,blob,h[10]))goto done;
     {int closed=fclose(f);f=0;if(closed)goto done;}
     bc_hash(&a, &b, h, 14 * 4);
     bc_hash(&a, &b, blob, h[10]);
+    WHY(bc_why, "%s: damaged", rel);
     if (a != h[14] || b != h[15])
         goto done;
     p = blob;
@@ -139,8 +145,10 @@ static int bc_load(const u32 key[2], u32 *entry)
         if (!d[3] || d[3] > 199 || (unsigned)(end - p) < d[3] || p[d[3] - 1] ||
             memchr(p, 0, d[3] - 1) || d[3] < 7 || memcmp(p, "cache/", 6) || strstr((char *)p, ".."))
             goto done;
-        if (!bc_file((char *)p, &da, &db, &bytes) || bytes != d[0] || da != d[1] || db != d[2])
+        if (!bc_file((char *)p, &da, &db, &bytes) || bytes != d[0] || da != d[1] || db != d[2]) {
+            WHY(bc_why, "%.60s missing or changed", (char *)p);
             goto done;
+        }
         p += d[3];
     }
     u8 *pages = p;
@@ -180,6 +188,7 @@ static int bc_load(const u32 key[2], u32 *entry)
     sdb = (sdb_t *)h[5];
     asset_mem = (u32 *)h[6];
     bc_hit = hit = 1;
+    bc_why[0] = 0;
     logf_("Prepared build cache hit: %u pages, %u checked products\n", h[8], h[9]);
 done:
     free(blob);
@@ -195,8 +204,11 @@ static void bc_store(const u32 key[2], u32 entry)
     char rel[96], path[256], temp[260], spelled[256];
     FILE *f = 0;
     int ok = 0;
-    if (!blob)
+    if (!blob) {
+        WHY(bc_why, "not saved: out of memory for %u bytes", (unsigned)BC_MAX);
         return;
+    }
+    WHY(bc_why, "not saved: could not list its products");
     end = blob + BC_MAX;
     while ((u32)vd + 24 <= RES_HI && *vd != 0x4b534456u)
         vd++;
@@ -255,6 +267,7 @@ static void bc_store(const u32 key[2], u32 entry)
     snprintf(rel, sizeof rel, "cache/boot_%08x%08x.bin", (unsigned)key[0], (unsigned)key[1]);
     snprintf(path, sizeof path, "%s%s",DEV, rel);
     snprintf(temp, sizeof temp, "%s.tmp", path);
+    WHY(bc_why, "not saved: cannot write %s.tmp", rel);
     if (!(f = fopen(temp, "wb")))
         goto done;
     ok = fwrite(h, 1, sizeof h, f) == sizeof h && fwrite(blob, 1, h[10], f) == h[10];
@@ -263,6 +276,7 @@ static void bc_store(const u32 key[2], u32 entry)
     f = 0;
     if (ok && !rename(temp, path)) {
         bc_saved = 1;
+        bc_why[0] = 0;
         logf_("Prepared build cache saved: %u bytes\n", h[10] + (unsigned)sizeof h);
     }
 done:
@@ -280,7 +294,7 @@ static int sc_key(u32 key[2])
     key[0] = 2166136261u;
     key[1] = 5381u;
     if (!bc_token(token))
-        return 0;
+        return WHY(sc_why, "no source seal (launcher/source.id) or logging is on"), 0;
     {char identity[160];snprintf(identity,sizeof identity,"R28 menu/2 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));
@@ -289,7 +303,7 @@ static int sc_key(u32 key[2])
     unsigned layout[] = {sizeof(style_t), sizeof(song_t), MAXSTYLE, MAXSONG};
     bc_hash(key, key + 1, layout, sizeof layout);
     if (!(text = slurp("songs/styles.txt", 0)))
-        return 0;
+        return WHY(sc_why, "cannot read songs/styles.txt"), 0;
     bc_hash(key, key + 1, text, strlen(text));
     p = text;
     while ((l = line(&p))) {
@@ -317,7 +331,8 @@ static int sc_load(void)
         return 0;
     snprintf(rel, sizeof rel, "%scache/menu_%08x%08x.bin",DEV, (unsigned)key[0], (unsigned)key[1]);
     if (!(f = fopen(rel, "rb")))
-        return 0;
+        return WHY(sc_why, "no cache/menu_%08x%08x.bin", (unsigned)key[0], (unsigned)key[1]), 0;
+    WHY(sc_why, "menu cache unreadable or damaged");
     if(!bc_length(f,SC_LIMIT+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x374d434du || h[1] != 2 ||
         h[2] != key[0] || h[3] != key[1] || h[4] > MAXSTYLE || h[5] > MAXSONG ||
         h[6] != h[4] * sizeof(style_t) + h[5] * sizeof(song_t) || h[7])
@@ -345,6 +360,7 @@ static int sc_load(void)
     n_styles = h[4];
     n_songs = h[5];
     sc_hit = hit = 1;
+    sc_why[0] = 0;
 done:
     free(blob);
     if (f)
@@ -378,5 +394,18 @@ static void sc_store(void)
         if (ok && !rename(tmp, path))
             sc_saved = 1;
     }
+    if (!sc_saved)
+        WHY(sc_why, "not saved: cannot write %s", tmp);
+    else
+        sc_why[0] = 0;
+}
+static void bc_report(void)   /* cache/last_boot.txt, every boot: which prepared caches were used or saved */
+{
+    FILE *f = fopen(game_path("cache/last_boot.txt"), "w");
+    if (!f)
+        return;
+    fprintf(f, "menu %s %s\nboot %s %s\n", sc_hit ? "used" : sc_saved ? "saved" : "-", sc_why,
+            bc_hit ? "used" : bc_saved ? "saved" : "-", bc_why);
+    fclose(f);
 }
 #endif

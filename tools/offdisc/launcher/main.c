@@ -2894,6 +2894,7 @@ static int build(u32 *entry)
         result=build_inner(entry);
         if(!result && sealed)bc_store(key,*entry);
     }
+    bc_report();
     if(!result && save_profile_bind()){logf_("runtime: save profile ABI mismatch\n");result=-1;}
     if(!result && select_profile_bind()){logf_("runtime: select profile ABI mismatch\n");result=-1;}
     if(!result && shared_settings_bind()){logf_("runtime: shared settings ABI mismatch\n");result=-1;}

@@ -109,6 +109,8 @@ def _execute(wasm,root,config,out,game_path,settings_path):
         # Windows keeps the preopened folders and log files locked while the store lives
         engine=module=store=wasi=linker=None;gc.collect()
     log=out/'engine.stderr';text=log.read_text(errors='replace')[-4096:].strip()if log.exists()else''
+    why=out/'cache'/'last_boot.txt'
+    if why.exists():text=(text+'\n'+why.read_text(errors='replace').strip()).strip()
     if failure is not None or not (out/'receipt.txt').is_file():
         raise ValueError('Offline cache build failed; existing files preserved. '+(text or failure or 'no receipt'))
     receipt={}
