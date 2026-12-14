@@ -60,7 +60,7 @@ TEXT = {
         settings_from='Using the settings from {path}',
         options='Launcher options...',
         o_title='Launcher options',
-        o_note='The launcher settings, written to launcher.cfg before the cache is built. Notes, judgement, frame, mods with their own files and song folders are built into the cache: changing those later on the PS2 makes it build again. Everything else can be changed on the PS2 any time.',
+        o_note='The launcher settings, written to launcher.cfg before the cache is built. Notes, judgement, frame, and song folders are built into the cache: changing those later on the PS2 makes it build again. Everything else can be changed on the PS2 any time.',
         video='Video',
         notes='Notes',
         judge='Judgement',
@@ -82,7 +82,6 @@ TEXT = {
         bomb_ingame='in-game setting',
         voices_empress="EMPRESS's own (arcade for newer styles)",
         voices_arcade='arcade narrator {n}, every folder',
-        mods='Mods',
         folders='Song folders',
         empress='EMPRESS',
         save='Save',
@@ -126,7 +125,7 @@ TEXT = {
         settings_from='{path} の設定を使います',
         options='ランチャーの設定...',
         o_title='ランチャーの設定',
-        o_note='ランチャーの設定です。キャッシュを作る前に launcher.cfg に書き込みます。ノーツ・判定・フレーム・ファイルを持つ MOD・楽曲フォルダーはキャッシュに組み込まれるため、あとで PS2 上で変えるともう一度ビルドが始まります。それ以外はいつでも PS2 上で変えられます。',
+        o_note='ランチャーの設定です。キャッシュを作る前に launcher.cfg に書き込みます。ノーツ・判定・フレーム・楽曲フォルダーはキャッシュに組み込まれるため、あとで PS2 上で変えるともう一度ビルドが始まります。それ以外はいつでも PS2 上で変えられます。',
         video='映像',
         notes='ノーツ',
         judge='判定',
@@ -148,7 +147,6 @@ TEXT = {
         bomb_ingame='ゲーム内の設定',
         voices_empress='EMPRESS のもの(新しいスタイルはアーケード)',
         voices_arcade='アーケードのナレーター {n}(全フォルダー)',
-        mods='MOD',
         folders='楽曲フォルダー',
         empress='EMPRESS',
         save='保存',
@@ -191,7 +189,7 @@ TEXT = {
         settings_from='{path}의 설정을 사용합니다',
         options='런처 설정...',
         o_title='런처 설정',
-        o_note='런처 설정입니다. 캐시를 만들기 전에 launcher.cfg에 기록합니다. 노트·판정·프레임·자체 파일이 있는 모드·곡 폴더는 캐시에 포함되므로 나중에 PS2에서 바꾸면 다시 빌드합니다. 그 밖의 설정은 언제든 PS2에서 바꿀 수 있습니다.',
+        o_note='런처 설정입니다. 캐시를 만들기 전에 launcher.cfg에 기록합니다. 노트·판정·프레임·곡 폴더는 캐시에 포함되므로 나중에 PS2에서 바꾸면 다시 빌드합니다. 그 밖의 설정은 언제든 PS2에서 바꿀 수 있습니다.',
         video='영상',
         notes='노트',
         judge='판정',
@@ -213,7 +211,6 @@ TEXT = {
         bomb_ingame='게임 내 설정',
         voices_empress='EMPRESS 것(새 스타일은 아케이드)',
         voices_arcade='아케이드 내레이터 {n}(모든 폴더)',
-        mods='MOD',
         folders='곡 폴더',
         empress='EMPRESS',
         save='저장',
@@ -316,7 +313,7 @@ def default_work(megamix):
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
 FRAMES = (('djt_p1wide', 'DJT P1 wide SP'), ('eighth_p1wide', '8th P1 wide SP'))
 OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'bombpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
-               'judgeskin ', 'frame ', 'mod ', 'styleoff ')
+               'judgeskin ', 'frame ', 'styleoff ')
 CFG_MAX = 8192
 TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
 SHOWN_ONLY = ('remodgas',) + tuple(TENTHS)      # written only when the window had them: else their lines stay
@@ -381,12 +378,13 @@ def launcher_choices(megamix, scan=None):
               and (m / 'skins/frames' / f[0] / 'frame_black.if').is_file()]
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'), frames=frames,
-             mods=named(m, 'mods.txt', 'mods/{}/mod.txt'), styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
+             styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
              voices=(m / 'voices/voices.txt').is_file(), bombs=bomb_packs(m))
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
-        c['bombs'] = merged([tuple(x) for x in index.get('bombs', [])], c['bombs'])
+        c['bombs'] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get('bombs', [])],
+                            c['bombs'])
         for key in ('notes', 'judge'):
             c[key] = merged([(x['dir'], x['name'], folder / x['png']) for x in index[key]], c[key])
         c['styles'] = merged([(x['dir'], x['name']) for x in index['styles']
@@ -396,7 +394,7 @@ def launcher_choices(megamix, scan=None):
 
 def read_options(text):
     o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, bombpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
-             judgeskin='', frame='', mods=[], styleoff=[])
+             judgeskin='', frame='', styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
         if key in ('video', 'savebatch', 'foldervoice', 'bombpack'):
@@ -407,8 +405,6 @@ def read_options(text):
             o[key] = min(max(int(value), TENTHS[key][0]), TENTHS[key][1])
         elif key in ('noteskin', 'judgeskin', 'frame'):
             o[key] = value
-        elif key == 'mod':
-            o['mods'].append(value)
         elif key == 'styleoff':
             o['styleoff'].append(value)
     return o
@@ -424,7 +420,7 @@ def apply_options(text, o):
     new += ['bombpack %d' % o['bombpack']] if o.get('bombpack') else []
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin', 'frame') if o[k]]
-    new += ['mod ' + d for d in o['mods']] + ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
+    new += ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
     out = '\n'.join(keep[:1] + new + keep[1:] if keep and keep[0].startswith('gamepath ') else new + keep) + '\n'
     if len(out.encode('utf-8')) >= CFG_MAX:
         raise ValueError('launcher.cfg would be too long')
@@ -818,7 +814,7 @@ class Builder:
                             self.previews[item[2]] = tk.PhotoImage(file=str(item[2]))
                         view.configure(image=self.previews[item[2]], text='')
                     else:
-                        view.configure(image='', text=self.t('no_preview') if not item[0] else item[1])
+                        view.configure(image='', text=self.t('no_preview') if not item[0] and key != 'bombpack' else item[1])
                 box.bind('<<ComboboxSelected>>', show)
                 show()
 
@@ -847,15 +843,7 @@ class Builder:
         pick(skin, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
         if choices['bombs']:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
-        mods = {d: tk.BooleanVar(value=d in current['mods']) for d, _ in choices['mods']}
         row = 3
-        if mods:
-            ttk.Label(body, text=self.t('mods')).grid(row=row, column=0, sticky='nw', pady=(8, 2))
-            frame = ttk.Frame(body)
-            frame.grid(row=row, column=1, sticky='w', padx=8, pady=(8, 2))
-            for d, name in choices['mods']:
-                ttk.Checkbutton(frame, text=name, variable=mods[d]).pack(anchor='w')
-            row += 1
         styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
         if styles:
             ttk.Label(body, text=self.t('folders')).grid(row=row, column=0, sticky='nw', pady=(8, 2))
@@ -880,7 +868,6 @@ class Builder:
         def save():
             o = {k: next(x[0] for x in items if x[1] == box.get()) for k, (box, items) in boxes.items()}
             o.update({k: round(float(v.get()) * 10) for k, v in tenths.items()})
-            o['mods'] = [d for d, v in mods.items() if v.get()]
             o['styleoff'] = [d for d, v in styles.items() if not v.get()]
             if self.store_options(o):
                 win.destroy()

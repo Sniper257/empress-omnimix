@@ -3,10 +3,11 @@
 
   py omnimix_preview.py CONTENTS OUT
 
-Writes OUT/index.json: {"notes": [{"dir", "name", "png"}], "judge": [...], "styles": [{"dir", "name"}]}, the
-note and judgement skins arcade_import.py makes (same folder names and skin names) and the style folders its
-songs go into. Each skin gets a preview: notes on a lane strip, or a P-GREAT and combo. A skin whose .ifs file
-has not changed keeps its preview, so later runs only read the song lists.
+Writes OUT/index.json: {"notes": [{"dir", "name", "png"}], "judge": [...], "styles": [{"dir", "name"}],
+"voices": bool, "bombs": [[customize id, name, png]]}, the note and judgement skins and note explosions
+arcade_import.py makes (same folder names and names) and the style folders its songs go into. Each skin gets a
+preview: notes on a lane strip, a P-GREAT and combo, or three moments of the explosion on the judgement line. One
+whose .ifs file has not changed keeps its preview, so later runs only read the song lists.
 """
 import argparse
 import json
@@ -96,6 +97,55 @@ def skins(contents, out, pattern, number, names, skip, preview, progress):
     return rows
 
 
+BOMB_CELL = (102, 154)                # three side by side in the builder's 310 x 156 preview
+BOMB_LINE = 70                        # the judgement line in a cell: room below for what falls
+
+
+def bomb_preview(path):
+    """Early, middle and late frames of expNN.ifs, each on a lane with the judgement line, centred on the hit."""
+    from PIL import Image, ImageChops, ImageDraw
+    import arcade_layers as L
+    from bemani.format.afp.types import Color, Matrix
+    layers = L.Layers(path)
+    clip = Path(path).stem
+    n = layers.length(clip)
+    box = layers.r.compute_path_location(clip)
+    scale = BOMB_CELL[0] * 1.6 / box.width          # the stage's middle 5/8 across a cell, as in the lane
+    frames = [img.convert('RGB') for img in layers.r.render_path(
+        clip, background_color=Color(0.0, 0.0, 0.0, 1.0), only_frames=[max(1, round(n * f)) for f in (0.15, 0.35, 0.65)],
+        movie_transform=Matrix.affine(a=scale, b=0.0, c=0.0, d=scale, tx=0.0, ty=0.0))]
+    cx, cy = box.width * scale / 2, box.height * scale / 2
+    w, h = BOMB_CELL
+    out = Image.new('RGB', (3 * w + 2, h), BACK[:3])
+    for k, f in enumerate(frames):
+        cell = Image.new('RGB', (w, h), LANE[:3])
+        ImageDraw.Draw(cell).rectangle((0, BOMB_LINE - 1, w, BOMB_LINE + 1), fill=(200, 30, 30))
+        art = f.crop((round(cx - w / 2), round(cy - BOMB_LINE), round(cx + w / 2), round(cy - BOMB_LINE + h)))
+        out.paste(ImageChops.add(cell, art), (k * (w + 1), 0))           # additive, as the game blends it
+    return out
+
+
+def explosions(contents, out, progress):
+    """[[customize id, name, png]] of the explosion packs explosion_packs.py makes."""
+    import explosion_packs
+    rows = []
+    for f in sorted((Path(contents) / 'data' / 'graphic').glob('exp[0-9][0-9].ifs')):
+        n = int(f.stem[3:])
+        png = out / ('bomb%02d.png' % n)
+        stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
+        stamp_file = png.with_suffix('.stamp')
+        if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text() != stamp:
+            try:
+                bomb_preview(f).save(png)
+                stamp_file.write_text(stamp)
+            except Exception:  # noqa: BLE001 - a picture the renderer cannot draw just goes without a preview
+                png.unlink(missing_ok=True)
+        rows.append([n + 1, explosion_packs.NAMES[n] if n < len(explosion_packs.NAMES) else 'ARCADE %02d' % n]
+                    + ([png.name] if png.is_file() else []))
+        progress()
+    return rows
+
+
 def styles(contents):
     """The style folders the import puts songs into, newest first as it lists them."""
     import arcade_batch as B
@@ -122,7 +172,8 @@ def main(argv=None):
     import judge_skins
     import note_skins
     a.out.mkdir(parents=True, exist_ok=True)
-    total = len(H.arcade_files([a.contents], 'notes*.ifs')) + len(H.arcade_files([a.contents], 'judge*.ifs')) + 1
+    bombs = len(list((a.contents / 'data' / 'graphic').glob('exp[0-9][0-9].ifs')))
+    total = len(H.arcade_files([a.contents], 'notes*.ifs')) + len(H.arcade_files([a.contents], 'judge*.ifs')) + bombs + 1
     done = [0]
 
     def step():
@@ -134,9 +185,7 @@ def main(argv=None):
                             set(), judge_preview, step)}
     index['styles'] = styles(a.contents)
     index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
-    import explosion_packs
-    index['bombs'] = [[n + 1, explosion_packs.NAMES[n] if n < len(explosion_packs.NAMES) else 'ARCADE %02d' % n]
-                      for n in sorted(int(f.stem[3:]) for f in (a.contents / 'data' / 'graphic').glob('exp[0-9][0-9].ifs'))]
+    index['bombs'] = explosions(a.contents, a.out, step)
     print('[%d/%d]' % (total, total), flush=True)
     (a.out / 'index.json').write_text(json.dumps(index, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print('%d note skins, %d judgement skins, %d styles' % (len(index['notes']), len(index['judge']),
