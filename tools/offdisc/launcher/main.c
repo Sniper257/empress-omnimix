@@ -103,6 +103,8 @@ static void text_sum(u32 sum[2], const char *t)   /* the prepared caches' identi
 }
 
 static item_t mods[MAXI];
+static u8 mod_assets[MAXI];   /* its mod.txt has E lines: files in the prepared build; word-only mods patch at boot */
+static int mod_combos;        /* some mod.txt has C lines, which may name any mod: then every mod is in the build */
 static style_t styles[MAXSTYLE];
 static song_t songs[MAXSONG];
 static int input_mode,input_available;
@@ -456,23 +458,28 @@ static int usb_runtime_bind(unsigned player0,unsigned player1,unsigned *config,u
 static void read_mods(void)
 {
     char *b = slurp("mods.txt", 0), *p = b, *l;
-    n_mods = 0;
+    n_mods = mod_combos = 0;
     while ((l = line(&p)) && n_mods < MAXI) {
         char path[160], *m, *q, *ml;
         if (!*l || *l == '#') continue;
         strncpy(mods[n_mods].dir, l, 63);
         strncpy(mods[n_mods].name, l, 63);
         snprintf(path, sizeof path, "mods/%s/mod.txt", l);
+        mod_assets[n_mods] = 0;
         if ((m = slurp(path, 0))) {
             q = m;
-            while ((ml = line(&q)))
-                if (!strncmp(ml, "name ", 5)) { strncpy(mods[n_mods].name, ml + 5, 63); break; }
+            while ((ml = line(&q))) {
+                if (!strncmp(ml, "name ", 5)) strncpy(mods[n_mods].name, ml + 5, 63);
+                if (ml[0] == 'E' && ml[1] == ' ') mod_assets[n_mods] = 1;
+                if (ml[0] == 'C' && ml[1] == ' ') mod_combos = 1;
+            }
             free(m);
         }
         mods[n_mods].on = 0;
         n_mods++;
     }
     free(b);
+    if (mod_combos) memset(mod_assets, 1, sizeof mod_assets);
 }
 
 /* ---- song folders ---- */
@@ -620,17 +627,35 @@ static void read_voices(void)
     }
 }
 
+/* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each variant's banks, 0 = none; in the
+ * reserved block, so the prepared build keeps it (its header points here) */
+static u32 (*voice_ext)[VOICE_FILES][3];
+static void *tab_alloc(u32 n);
+
+/* prepared build: every variant's banks get sectors */
 static int voice_banks(void)
 {
-    int i, errs = 0, set = voice_set();
+    voice_ext = 0;
     if (!voices_present) return 0;
-    for (i = 0; i < VOICE_FILES; i++) {
-        u32 sec, size, at = vfile(voice_bank[set][i], &sec, &size, "voices"), va = FILE_TABLE + (VOICE_FILE0 + i) * 12;
-        if (!at) return -1;
-        errs += apply_word(va, VOICE_NATIVE[i][0], at - FILE_LBA0, "voices") +
-                apply_word(va + 4, VOICE_NATIVE[i][1], sec, "voices") + apply_word(va + 8, VOICE_NATIVE[i][2], size, "voices");
-    }
-    if (!errs) logf_("voices: %s, %s and 3 more banks\n", VOICE_NAMES[set], voice_bank[set][0]);
+    if (!(voice_ext = tab_alloc(VOICE_SETS * sizeof *voice_ext))) return -1;
+    for (int set = 0; set < VOICE_SETS; set++)
+        for (int i = 0; voice_sets >> set & 1 && i < VOICE_FILES; i++) {
+            u32 sec, size, at = vfile(voice_bank[set][i], &sec, &size, "voices");
+            if (!at) return -1;
+            voice_ext[set][i][0] = at - FILE_LBA0; voice_ext[set][i][1] = sec; voice_ext[set][i][2] = size;
+        }
+    return 0;
+}
+
+/* every boot, built or restored: the game's file table to the chosen variant (the image keeps the game's own) */
+static int voice_choose(void)
+{
+    int i, errs = 0, set = voice_set();
+    if (!voice_ext || !voice_ext[set][0][1]) return 0;
+    for (i = 0; i < VOICE_FILES; i++)
+        for (int w = 0; w < 3; w++)
+            errs += apply_word(FILE_TABLE + (VOICE_FILE0 + i) * 12 + w * 4, VOICE_NATIVE[i][w], voice_ext[set][i][w], "voices");
+    if (!errs) logf_("voices: %s\n", VOICE_NAMES[set]);
     return errs ? -1 : 0;
 }
 
@@ -2630,7 +2655,7 @@ static int build_inner(u32 *entry)
     }
     free(vt);
     if (save_at<RES_LO || save_at+4>RES_LO+(u32)vlen || save_diag_at<RES_LO || save_diag_at+48>RES_LO+(u32)vlen) {logf_("runtime save ABI invalid\n");errs++;}
-    else {*W(save_at)=save_batch;logf_("Memory-card checkpoints: ON; autosave %s\n",save_batch?"after play at native menu exits":"native exits, unchanged requests skipped");}
+    else logf_("Memory-card checkpoints: ON\n");
     if (skin_apply(skin_at)) { logf_("skin: settings not applied\n"); errs++; }
     if (gsm_at >= RES_LO && gsm_at + 4 <= RES_LO + (u32)vlen) {
         *W(gsm_at) = mm_any_gas(&shared_options);
@@ -2801,12 +2826,11 @@ static int build_inner(u32 *entry)
         if (apply_word(0x14d214, 0x2463b970, 0x24630000 | (a & 0xffff), "data1")) errs++;
     }
 
-    /* mods: graphics/gameplay mods, then video */
+    /* mods with files (word-only mods and the video mode patch at boot) */
     lpl_stage(6);
     progress(96, "mods");
-    for (i = 0; i < n_mods; i++) if (mods[i].on && load_combos(mods[i].dir)) { logf_("%s: bad combination\n", mods[i].dir); errs++; }
-    for (i = 0; i < n_mods; i++) if (mods[i].on && load_mod(mods[i].dir)) { logf_("%s: mod failed\n", mods[i].dir); errs++; }
-    if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
+    for (i = 0; i < n_mods; i++) if (mods[i].on && mod_assets[i] && load_combos(mods[i].dir)) { logf_("%s: bad combination\n", mods[i].dir); errs++; }
+    for (i = 0; i < n_mods; i++) if (mods[i].on && mod_assets[i] && load_mod(mods[i].dir)) { logf_("%s: mod failed\n", mods[i].dir); errs++; }
     if (frame_build()) { logf_("frame: build failed\n"); errs++; }                     /* optional frame gets its own virtual extent after mods */
     if (native_asset_plans()) { logf_("native asset plans: a record has an invalid file id\n"); errs++; }
     if (note_skin_build()) { logf_("note skin: build failed\n"); errs++; }
@@ -2981,6 +3005,29 @@ static int select_profile_bind(void)
  return 0;
 }
 
+/* Settings outside the prepared build, applied to the built or restored image at every boot: word-only mods, the
+ * video mode (a word-only mod), the folder voice variant and the autosave word. The image holds the game's own words,
+ * so changing them never rebuilds. */
+static int boot_patches(void)
+{
+    int errs = 0, i;
+    for (i = 0; i < n_mods; i++) if (mods[i].on && !mod_assets[i] && load_mod(mods[i].dir)) { logf_("%s: mod failed\n", mods[i].dir); errs++; }
+    if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
+    if (voice_choose()) { logf_("voices: not chosen\n"); errs++; }
+    {
+        char *meta = slurp(runtime_txt(), 0), *p = meta, *l;
+        u32 save_at = 0;
+        while (meta && (l = line(&p))) if (!strncmp(l, "save 1 ", 7)) save_at = strtoul(l + 7, 0, 16);
+        free(meta);
+        if (save_at < RES_LO || (save_at & 3)) { logf_("runtime save ABI invalid\n"); errs++; }
+        else {
+            *W(save_at) = save_batch;
+            logf_("Autosave: %s\n", save_batch ? "after play at native menu exits" : "native exits, unchanged requests skipped");
+        }
+    }
+    return errs ? -1 : 0;
+}
+
 static int build(u32 *entry)
 {
     int result;u32 key[2];
@@ -2998,6 +3045,7 @@ static int build(u32 *entry)
     if(!result && save_profile_bind()){logf_("runtime: save profile ABI mismatch\n");result=-1;}
     if(!result && select_profile_bind()){logf_("runtime: select profile ABI mismatch\n");result=-1;}
     if(!result && shared_settings_bind()){logf_("runtime: shared settings ABI mismatch\n");result=-1;}
+    if(!result && boot_patches())result=-1;
 #ifdef USB_HID
     if(!result && usb_runtime_resolve()){logf_("runtime: USB input ABI mismatch\n");result=-1;}
 #endif

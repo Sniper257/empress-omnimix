@@ -78,7 +78,9 @@ def trimmed(frames, centre):
 
 
 def sheet_size(w, h):
-    return (-(-w // 16) * 16, -(-h // 4) * 4)
+    """The GS samples a texture as 2^n by 2^n (wider or taller art wraps to the opposite edge), with a blank pixel
+    after the art so filtering at its edge reads black, not the far side."""
+    return max(16, 1 << w.bit_length()), max(4, 1 << h.bit_length())
 
 
 def cost(crops):

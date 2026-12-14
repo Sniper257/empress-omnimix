@@ -179,7 +179,8 @@ Then add the folder's path on that device, ending with `/`. It must match the pa
 PS2 ignores this cache and builds its own.
 
 Build the cache again after you import songs, update OMNIMIX, add or remove ReMOD, or change the note skin,
-judgement skin, frame, video mode or folder voices. Number settings, such as lane brightness, don't need a new cache. If you changed
+judgement skin or frame. Other settings, such as video mode, autosave, mods, folder voices and lane brightness, don't
+need a new cache. If you changed
 settings on the PS2, copy its `launcher.cfg` back to your PC folder first. Keep logging off (`debug 0` in
 `debug.cfg`) on a PS2 that should use the cache.
 

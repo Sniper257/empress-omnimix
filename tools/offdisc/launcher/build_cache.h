@@ -86,13 +86,14 @@ static int bc_key(u32 key[2])
     u32 at_id = key[0];
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
-    int opts[] = {video, note_skin, frame_pack, judge_skin,
-                  save_batch, input_mode, n_mods,   n_styles,  n_songs, voice_set()};
+    int opts[] = {note_skin, frame_pack, judge_skin, input_mode, n_mods, n_styles, n_songs};   /* video, autosave,
+                                     word-only mods and the folder voice variant patch at every boot (boot_patches) */
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];
     for (int i = 0; i < n_mods; i++) {
         bc_hash(key, key + 1, mods[i].dir, strlen(mods[i].dir) + 1);
-        bc_hash(key, key + 1, &mods[i].on, sizeof mods[i].on);
+        int on = mods[i].on && mod_assets[i];
+        bc_hash(key, key + 1, &on, sizeof on);
     }
     u32 at_mods = key[0];
     for (int i = 0; i < n_styles; i++)
@@ -112,10 +113,10 @@ static int bc_key(u32 key[2])
         if (!bc_file(files[i], key, key + 1, 0))
             return WHY(bc_why, "cannot read %s", files[i]), 0;
     /* what the key was made from: a PC cache the console passes over differs at the first step that differs */
-    WHY(bc_steps, "key %08x%08x: id %08x opts %08x mods %08x styles %08x songs %08x | video %d notes %d frame %d judge %d "
-        "batch %d input %d mods %d styles %d songs %d", (unsigned)key[0], (unsigned)key[1], (unsigned)at_id,
-        (unsigned)at_opts, (unsigned)at_mods, (unsigned)at_styles, (unsigned)at_songs, video, note_skin, frame_pack,
-        judge_skin, save_batch, input_mode, n_mods, n_styles, n_songs);
+    WHY(bc_steps, "key %08x%08x: id %08x opts %08x mods %08x styles %08x songs %08x | notes %d frame %d judge %d "
+        "input %d mods %d styles %d songs %d", (unsigned)key[0], (unsigned)key[1], (unsigned)at_id,
+        (unsigned)at_opts, (unsigned)at_mods, (unsigned)at_styles, (unsigned)at_songs, note_skin, frame_pack,
+        judge_skin, input_mode, n_mods, n_styles, n_songs);
     return 1;
 }
 static int bc_span(u32 p, unsigned n) { return p >= RES_LO && p <= RES_HI && n <= RES_HI - p; }
@@ -134,7 +135,8 @@ static int bc_load(const u32 key[2], u32 *entry)
     if (!bc_length(f,BC_MAX+sizeof h,&file_bytes)||file_bytes<sizeof h||!bc_read(f,h,sizeof h)||h[0] != 0x3743424du || h[1] != 1 ||
         h[2] != key[0] || h[3] != key[1] || h[4] < BC_LO || h[4] >= RES_LO || (h[4] & 3) ||
         !bc_span(h[5], sizeof(sdb_t)) || !bc_span(h[6], 52) || !bc_span(h[7], 24) ||
-        h[8] > BC_PAGES || h[9] > 256 || h[10] > BC_MAX || h[11] != BC_BYTES || h[12] || h[13])
+        h[8] > BC_PAGES || h[9] > 256 || h[10] > BC_MAX || h[11] != BC_BYTES ||
+        (h[12] && !bc_span(h[12], VOICE_SETS * sizeof *voice_ext)) || h[13])
         goto done;
     WHY(bc_why, "out of memory for %u bytes", h[10]);
     if (!(blob = malloc(h[10] ? h[10] : 1)))
@@ -200,6 +202,7 @@ static int bc_load(const u32 key[2], u32 *entry)
     *entry = h[4];
     sdb = (sdb_t *)h[5];
     asset_mem = (u32 *)h[6];
+    voice_ext = (void *)h[12];
     bc_hit = hit = 1;
     bc_why[0] = 0;
     logf_("Prepared build cache hit: %u pages, %u checked products\n", h[8], h[9]);
@@ -225,7 +228,7 @@ static void bc_store(const u32 key[2], u32 entry)
 {
     enum { LIST_MAX = 256 * (16 + 200) };
     u32 h[16] = {0x3743424du, 1,        key[0], key[1], entry, (u32)sdb, (u32)asset_mem, 0, 0, 0,
-                 0,           BC_BYTES, 0,      0,      0,     0};
+                 0,           BC_BYTES, (u32)voice_ext, 0, 0, 0};
     u8 *list = malloc(LIST_MAX), *p = list;
     u32 *vd = (u32 *)RES_LO;
     char rel[96], path[256], temp[260], spelled[256];

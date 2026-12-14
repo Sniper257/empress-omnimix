@@ -15,7 +15,7 @@ three variants of each navigator's bank to MEGAMIX/voices, which the launcher's 
   0 EMPRESS   the game's own voices, and arcade narrator 1's for styles newer than EMPRESS
   1, 2        arcade narrator 1 or 2 for every folder it has a voice for: styles, levels, alphabet, DJ levels,
               clear lamps, favourites, rival, no score (the game's own stay for the rest)
-Newer styles take the same added slots in every variant. Voices are mono, silence and echo tails trimmed, at the
+Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
 loudness of EMPRESS's own, at 32 kHz (24 kHz for the last ones when room runs short), every ADPCM shift tried.
 voices.txt, which the launcher reads:
   bank <variant> <file id> voices/<file>  the launcher puts the file at fresh sectors and points the file table there
@@ -43,7 +43,8 @@ SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the w
 RATES = (32000, 24000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
-TAIL_DB = 36                                   # an echo tail is cut this far below the voice's peak...
+TAIL_DB = {'0': 36, '1': 27}                   # an echo tail is cut this far below the voice's peak (narrator 1's
+                                               # long echoes shorter, so all its voices fit in stereo)...
 FADE = 0.03                                    # ...and faded out over this many seconds
 NARRATORS = ('0', '1')
 OLD = {'2dx1': '1st_style', '2dxss': 'substream', '2dx2': '2nd_style', '2dx3': '3rd_style', '2dx4': '4th_style',
@@ -73,7 +74,7 @@ def sources(contents):
     return out
 
 
-def voice_pcm(sd9):
+def voice_pcm(sd9, tail_db):
     """(rate, mono float samples): silence and echo tail trimmed, at EMPRESS's loudness."""
     import numpy as np
     data = Path(sd9).read_bytes()
@@ -89,7 +90,7 @@ def voice_pcm(sd9):
     win = max(1, rate // 100)
     env = np.sqrt(np.add.reduceat(mono ** 2, np.arange(0, len(mono), win)) / win)
     peak = env.max()
-    end = min(len(mono), (int(np.nonzero(env > peak * 10 ** (-TAIL_DB / 20))[0][-1]) + 1) * win)
+    end = min(len(mono), (int(np.nonzero(env > peak * 10 ** (-tail_db / 20))[0][-1]) + 1) * win)
     if end < len(mono):
         fade = min(int(rate * FADE), end)
         mono = mono[:end]
@@ -102,8 +103,8 @@ def voice_pcm(sd9):
 class Narrator:
     """One narrator's voices, each read once and encoded once per rate."""
 
-    def __init__(self, paths):
-        self.paths, self.pcm, self.encoded = paths, {}, {}
+    def __init__(self, paths, tail_db):
+        self.paths, self.tail_db, self.pcm, self.encoded = paths, tail_db, {}, {}
 
     def __contains__(self, name):
         return name in self.paths
@@ -113,7 +114,7 @@ class Narrator:
         import numpy as np
         if (name, rate) not in self.encoded:
             if name not in self.pcm:
-                self.pcm[name] = voice_pcm(self.paths[name])
+                self.pcm[name] = voice_pcm(self.paths[name], self.tail_db)
             src, mono = self.pcm[name]
             pcm = np.clip(np.round(K.resample(mono[None], src, rate)[0]), -32768, 32767).astype(np.int16)
             self.encoded[name, rate] = (K.channel_frames(pcm, thorough=True), math.ceil(len(pcm) * 1000 / rate))
@@ -169,13 +170,13 @@ def layout(bank, replace, append):
     used = {s['sample'] for n, s in parsed['slots'].items() if n not in replace}
     kept = [i for i in range(len(parsed['samples'])) if i in used]
     data = sum(parsed['samples'][i]['bytes'] * parsed['samples'][i]['channels'] for i in kept)
-    data += sum(len(f) for f in list(replace.values()) + list(append))
+    data += sum(2 * len(f) for f in list(replace.values()) + list(append))   # stereo: the game plays both
     return parsed, kept, K.TABLE + 16 + 16 * (len(kept) + len(replace) + len(append)) + data
 
 
 def assemble(bank, replace, append, first):
     """The bank with each slot in replace, and slots first, first + 1, ... from append, playing the given
-    ((frames, ms), rate) mono voices; native samples nothing plays any more are dropped."""
+    ((frames, ms), rate) voices, stored in both channels as the game always plays two; native samples nothing plays any more are dropped."""
     if first <= last_slot(bank) or first + len(append) - 1 > K.MAX_SLOT:
         raise ValueError('no room in the voice bank')
     parsed, kept, _ = layout(bank, {n: v[0][0] for n, v in replace.items()}, [v[0][0] for v in append])
@@ -192,8 +193,8 @@ def assemble(bank, replace, append, first):
         row = bytearray(template)
         struct.pack_into('<iBBH', row, 4, ms, row[8], row[9], len(entries) // 16)
         table[slot * 16:slot * 16 + 16] = row
-        entries.extend(struct.pack('<IIBBHI', len(data), len(frames), 1, 0, K.RATE_CODES[rate], 0))
-        data.extend(frames)
+        entries.extend(struct.pack('<IIBBHI', len(data), len(frames), 2, 0, K.RATE_CODES[rate], 0))
+        data.extend(frames + frames)
 
     for n, s in parsed['slots'].items():
         if n in replace:
@@ -236,7 +237,7 @@ def build(contents, megamix, progress=print):
     if not any(found.values()):
         progress('no folder voices under %s/data/sound/system' % contents)
         return {}
-    narrators = {n: Narrator(found[n]) for n in NARRATORS}
+    narrators = {n: Narrator(found[n], TAIL_DB[n]) for n in NARRATORS}
     exe, banks = native_banks(megamix)
     own = native_slots(exe)
     newer = [s for s in installed_styles(megamix)

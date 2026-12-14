@@ -89,7 +89,9 @@ class Voices(unittest.TestCase):
         for (variant, i), bank in banks.items():
             native = K.read((self.megamix / ('a/%02x/00' % V.BANK_IDS.index(i))).read_bytes())
             self.assertEqual(sorted(bank['slots']), list(range(1, 64)))                  # contiguous, same slots
-            self.assertEqual([decoded(bank, s)[0]['channels'] for s in (62, 63)], [1, 1])
+            for s in (62, 63):                                     # the game plays both channels of every sample
+                sample = decoded(bank, s)[0]
+                self.assertEqual((sample['channels'], sample['frames'][0]), (2, sample['frames'][1]))
             for slot, row in native['slots'].items():
                 same = bank['samples'][bank['slots'][slot]['sample']]['frames'] == native['samples'][row['sample']]['frames']
                 self.assertEqual(same, not (variant and slot in replaced), (variant, i, slot))
@@ -98,8 +100,8 @@ class Voices(unittest.TestCase):
         self.assertTrue(np.array_equal(*resort))                    # narrator 2 has none: narrator 1's keeps the slot
 
     def test_echo_tail_and_loudness(self):
-        rate, clean = V.voice_pcm(self.contents / 'data/sound/system/0/syssd_category_voice_lv12.sd9')
-        _, echo = V.voice_pcm(self.contents / 'data/sound/system/1/syssd_category_voice_lv12.sd9')
+        rate, clean = V.voice_pcm(self.contents / 'data/sound/system/0/syssd_category_voice_lv12.sd9', V.TAIL_DB['0'])
+        _, echo = V.voice_pcm(self.contents / 'data/sound/system/1/syssd_category_voice_lv12.sd9', V.TAIL_DB['1'])
         self.assertAlmostEqual(len(clean) / rate, 0.8, delta=0.02)
         self.assertLess(len(echo) / rate, 0.8 + 0.6)
         self.assertEqual(echo[-1], 0)                                                      # faded out
@@ -110,7 +112,7 @@ class Voices(unittest.TestCase):
     def test_room_keeps_added_voices_first(self):
         old = V.SELECT_ROOM
         try:
-            V.SELECT_ROOM = max(len(p.read_bytes()) for p in self.megamix.glob('a/*/00')) + 3 * (K.adpcm_bytes(24000) // 2 + 16)
+            V.SELECT_ROOM = max(len(p.read_bytes()) for p in self.megamix.glob('a/*/00')) + 3 * (K.adpcm_bytes(24000) + 16)
             done = V.build(self.contents, self.megamix, progress=lambda *_: None)
         finally:
             V.SELECT_ROOM = old
