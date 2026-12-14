@@ -261,7 +261,7 @@ Use a new `--work-dir` for each build. For a build without network access, add
 - [bemaniutils](https://github.com/DragonMinded/bemaniutils) by DragonMinded, for reading arcade archives and
   drawing the animated layers (public domain)
 - [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu
-- [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) by saboten731, whose four
-  fixes are built in
+- [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) by saboten731 (v1.1-rc),
+  whose five fixes are built in
 
 See [NOTICE.txt](NOTICE.txt) and [LICENSE](LICENSE) for licences.

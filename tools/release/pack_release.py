@@ -33,7 +33,7 @@ def pack(capsule,output,readme):
                     raise ValueError('Base must contain only MEGAMIX.ELF as its boot executable')
                 if any(n.startswith('custom/') for n in r['package']['files']):
                     raise ValueError('Release payload must not bundle optional artwork')
-    paths={'source_versions.py':HERE/'source_versions.py','source_versions.json':HERE/'source_versions.json','folder_presentation.py':HERE/'folder_presentation.py','megamix.py':HERE/'megamix.py','vcdiff.py':HERE/'vcdiff.py','xor_delta.py':HERE/'xor_delta.py','audio_transform.py':HERE/'audio_transform.py','font_folder.py':HERE/'font_folder.py','prepare_text_fonts.py':HERE/'prepare_text_fonts.py','source_edit.py':HERE/'source_edit.py','release.mmr':capsule}
+    paths={'source_versions.py':HERE/'source_versions.py','source_versions.json':HERE/'source_versions.json','folder_presentation.py':HERE/'folder_presentation.py','megamix.py':HERE/'megamix.py','vcdiff.py':HERE/'vcdiff.py','xor_delta.py':HERE/'xor_delta.py','audio_transform.py':HERE/'audio_transform.py','bank_fix.py':HERE/'bank_fix.py','font_folder.py':HERE/'font_folder.py','prepare_text_fonts.py':HERE/'prepare_text_fonts.py','source_edit.py':HERE/'source_edit.py','release.mmr':capsule}
     if needs_startup:
         for name in ('startup_art.py','native_sprite.py','text_native.py','text_raster.py','bga_codec.py','bga_quantize.py','licenses/QuantOctree.txt'):paths[name]=HERE/name
     if needs_launcher:

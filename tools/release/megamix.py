@@ -29,6 +29,7 @@ import source_versions
 import folder_presentation
 
 from audio_transform import convert as convert_audio,assemble_bank
+from bank_fix import accepted,fixed as fixed_bank,FIXED as FIXED_BANKS
 from vcdiff import decode
 from xor_delta import decode as decode_xor
 
@@ -137,7 +138,7 @@ def check_files(root, files, resolve=None):
     for name, row in sorted(files.items()):
         try:
             path = resolve(name) if resolve is not None else path_in(root, name)
-            if path.stat().st_size != row['bytes'] or hash_file(path) != row['sha256']:
+            if path.stat().st_size != row['bytes'] or hash_file(path) not in accepted(name, row):
                 failures.append(name+': size/SHA256 mismatch')
         except OSError as e:
             failures.append(name+': '+str(e))
@@ -464,7 +465,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
                 if name in deferred_jobs:continue
                 expected = manifest['files'][name]
                 path = path_in(stage, name)
-                if name not in font_outputs and row['op']!='launcher' and path.is_file() and path.stat().st_size == expected['bytes'] and hash_file(path) == expected['sha256']:
+                if name not in font_outputs and row['op']!='launcher' and path.is_file() and path.stat().st_size == expected['bytes'] and hash_file(path) in accepted(name, expected):
                     continue
                 path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = path.with_name(path.name+'.building')
@@ -544,7 +545,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
                     elif row['op']=='audio':
                         if not 0<=row['source_bytes']<=64*1024*1024:raise ValueError('Audio source exceeds bounds')
                         view=Extent(src,row['offset'],row['source_bytes'],iso.stat().st_size)
-                        dst.write(convert_audio(row['transform'],view.read(row['source_bytes']),expected['bytes']))
+                        dst.write(fixed_bank(name,convert_audio(row['transform'],view.read(row['source_bytes']),expected['bytes'])))
                     elif row['op'] in ('blob','patch','xor'):
                         blob = archive.read('blobs/'+row['blob'])
                         if row['blob'] not in blobs_checked:
@@ -563,7 +564,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
                     expected=dict(bytes=tmp.stat().st_size,sha256=hash_file(tmp));manifest['files'][name]=expected
                 if row['op']=='launcher'and row.get('packing'):
                     expected=dict(bytes=tmp.stat().st_size,sha256=hash_file(tmp));manifest['files'][name]=expected
-                if tmp.stat().st_size != expected['bytes'] or hash_file(tmp) != expected['sha256']:
+                if tmp.stat().st_size != expected['bytes'] or hash_file(tmp) not in accepted(name, expected):
                     raise ValueError('Generated file failed SHA256: '+name)
                 os.replace(tmp,path)
                 if i==1 or i%100==0:progress(f'Built {i}/{len(recipe["files"])} files')
@@ -656,7 +657,7 @@ def _install(pack, root, progress, manifest, resolve):
     for n,row in manifest['files'].items():
         dst=path_in(root,n)
         if not dst.exists():missing+=1
-        if dst.exists() and (dst.stat().st_size!=row['bytes'] or hash_file(dst)!=row['sha256']):
+        if dst.exists() and (dst.stat().st_size!=row['bytes'] or hash_file(dst) not in accepted(n,row)):
             raise ValueError('Existing payload differs; preserved without replacement: '+n)
     if previous and previous['content_id']==manifest['content_id'] and not journal.exists()and not missing:
         progress('Source already installed; payload verified, nothing changed')
@@ -686,7 +687,7 @@ def _install(pack, root, progress, manifest, resolve):
                         source=path_in(materialized,routes[n])if materialized is not None and routes[n] in manifest['deferred_text']['jobs']else resolve(routes[n])
                         with source.open('rb') as src:shutil.copyfileobj(src,out,CHUNK)
                     out.flush();os.fsync(out.fileno())
-                if hash_file(tmp)!=row['sha256']:raise ValueError('Copied pack hash mismatch: '+n)
+                if hash_file(tmp) not in accepted(n,row):raise ValueError('Copied pack hash mismatch: '+n)
                 os.replace(tmp,dst)
             if i==1 or i%200==0:progress(f'Installed {i}/{len(manifest["files"])} files')
         failures=check_files(root,manifest['files'])
@@ -785,6 +786,21 @@ def update(iso, root, bundle, progress=print):
         progress(f'Updated {len(new_files)} launcher/runtime files to {manifest.get("runtime_revision")}; packs, settings and saves preserved. Rebuild the launcher cache if you use one.')
     finally:
         lock.unlink(missing_ok=True)
+
+
+def fix_banks(root, progress=print):
+    """Fix Patcher v1.1 fix 05 on an existing installation: the keysound banks still in their original form."""
+    done = 0
+    for name, (size, before, _) in FIXED_BANKS.items():
+        path = path_in(root, name)
+        if not path.is_file() or path.stat().st_size != size or hash_file(path) != before:
+            continue
+        tmp = path.with_name(path.name + '.fixing')
+        tmp.write_bytes(fixed_bank(name, path.read_bytes()))
+        os.replace(tmp, path)
+        done += 1
+    if done:
+        progress(f'Keysound fix: {done} 9th/10th style banks reordered (freeze during gameplay)')
 
 
 def hold_sets(root):
@@ -899,7 +915,7 @@ def main(argv=None):
         p.add_argument('--config-dir',type=Path,help='PC directory containing the launcher.cfg actually used')
         p.add_argument('--settings-path',help='console path to that separate configuration directory')
         p.add_argument('--temp-dir',type=Path,help='PC directory for temporary build files')
-        a=p.parse_args(argv[1:]);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
+        a=p.parse_args(argv[1:]);fix_banks(a.root);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
     elif argv and argv[0]=='index':
         p=argparse.ArgumentParser(description='Refresh song indexes, keeping hand-added song folders')
         p.add_argument('root',type=Path);a=p.parse_args(argv[1:]);reindex(a.root)
