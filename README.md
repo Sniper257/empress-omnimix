@@ -35,8 +35,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Title, artist and genre art
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
-- Arcade note explosions under their arcade names (the ones EMPRESS also has are marked (AC)): pick one in the
-  launcher's **Note explosion** setting, which overrides the in-game choice for both players until set back to
+- Arcade note explosions under their arcade names (the ones EMPRESS also has are marked (AC)): pick one under
+  **Explosion** in the launcher's Skin settings, which overrides the in-game choice for both players until set back to
   "in-game setting"
 - Arcade folder voices: every style folder says its name when you open it. The launcher's **Folder voices**
   setting can also switch every folder (styles, levels, alphabet, DJ levels, clear lamps...) to either of the

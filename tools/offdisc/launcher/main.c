@@ -3190,14 +3190,13 @@ static int vis_style[MAXSTYLE], n_vis;
  * guarded first-start/recovery path; ordinary navigation does not expose it. */
 #define REMOD_GAS_ROW 4         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
 #define VOICE_ROW 5             /* only with arcade folder voices imported */
-#define BOMB_ROW 6              /* only with custom explosion packs */
-#define USB_ROW 7
+#define USB_ROW 6
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 8
-#else
 #define MAIN_BASE_ROWS 7
+#else
+#define MAIN_BASE_ROWS 6
 #endif
-static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present) || (r == BOMB_ROW && !n_bombs); }
+static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present); }
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
 #define DL_LOCATION_ROW MAIN_BASE_ROWS
@@ -3245,11 +3244,6 @@ static void draw_main(int cur)
         snprintf(b,sizeof b,"Folder voices: < %s >",VOICE_NAMES[voice_set()]);
         row(y,cur==VOICE_ROW,b,C_TEXT); y+=step;
     }
-    if(n_bombs){
-        int k=bomb_index();
-        snprintf(b,sizeof b,"Note explosion: < %s >",k<0?"in-game setting":bombs[k].name);
-        row(y,cur==BOMB_ROW,b,C_TEXT); y+=step;
-    }
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
 #endif
@@ -3267,7 +3261,7 @@ static void draw_main(int cur)
     text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
-           cur==BOMB_ROW?(bomb_index()<0?"As chosen in the game's customize":"Both players, over the game's customize"):"START  build and play",C_DIM);
+           "START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
 #endif
@@ -3576,8 +3570,9 @@ static void preview_draw(int x0, int y0, int t)
     judge_preview(x0, y0, t);
 }
 
-/* the settings rows: value, range, SQUARE default */
-#define SKIN_ROWS 6
+/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW (only with explosion packs) cycles bomb_pack */
+#define SKIN_ROWS 7
+#define BOMB_SKIN_ROW 6
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
     static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin };
@@ -3601,6 +3596,11 @@ static void draw_skin(int cur, int t)
         if (i == 3) snprintf(b, sizeof b, "Note height          < %d.%d >", note_h / 10, note_h % 10);
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
+        if (i == BOMB_SKIN_ROW) {
+            if (!n_bombs) continue;
+            int n = bomb_index();
+            snprintf(b, sizeof b, "Explosion  < %s >", n < 0 ? "in-game setting" : bombs[n].name);
+        }
         if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 3, x + w, y + ROW + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
         text(x, y, b, cur == i ? C_SEL : C_TEXT); y += ROW + 8;
     }
@@ -3608,7 +3608,7 @@ static void draw_skin(int cur, int t)
     text(x,y,"Exit",cur==SKIN_ROWS?C_SEL:C_TEXT);y+=ROW;
     y += 8;
     text(x, y, "LEFT / RIGHT  change", C_DIM); y += ROW;
-    text(x, y, "SQUARE  back to default", C_DIM); y += ROW;
+    text(x, y, cur == BOMB_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" : "SQUARE  back to default", C_DIM); y += ROW;
     text(x, y, "O  back     START  play", C_DIM);
     if (frame_pack) text(px - 15, py - ROW, "P1 WIDE SP IN GAME", C_DIM);
     if (prev_state > 0) preview_draw(px, py, t);
@@ -3821,10 +3821,6 @@ int main(int argc,char **argv)
             }
             if(cur==3 && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))save_batch^=1;
             if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
-            if(cur==BOMB_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS))){
-                int k=bomb_index()+1,d=(nb & PAD_LEFT)?n_bombs:1;   /* 0 = in-game, k = bombs[k-1] */
-                k=(k+d)%(n_bombs+1);bomb_pack=k?bombs[k-1].id:0;
-            }
             if(cur==VOICE_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS))){
                 int d=(nb & PAD_LEFT)?VOICE_SETS-1:1;
                 folder_voice=voice_set();
@@ -3836,9 +3832,17 @@ int main(int argc,char **argv)
             int *v, lo, hi, def;
             if (!prev_state) { draw_skin(k, tick); preview_load(); }
             if (nb & (PAD_CIRCLE | PAD_TRIANGLE)) { sub = 0; draw_main(cur); continue; }
-            if (nb & PAD_UP) k = (k + SKIN_ROWS) % (SKIN_ROWS+1);
-            if (nb & PAD_DOWN) k = (k + 1) % (SKIN_ROWS+1);
+            if (nb & PAD_UP) do k = (k + SKIN_ROWS) % (SKIN_ROWS+1); while (k == BOMB_SKIN_ROW && !n_bombs);
+            if (nb & PAD_DOWN) do k = (k + 1) % (SKIN_ROWS+1); while (k == BOMB_SKIN_ROW && !n_bombs);
             if(k==SKIN_ROWS){if(nb&PAD_CROSS){sub=0;continue;}draw_skin(k,tick++);continue;}
+            if (k == BOMB_SKIN_ROW) {                /* 0 = in-game, n = bombs[n-1] */
+                int n = bomb_index() + 1;
+                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_bombs : 1)) % (n_bombs + 1);
+                if (nb & PAD_SQUARE) n = 0;
+                bomb_pack = n ? bombs[n - 1].id : 0;
+                draw_skin(k, tick++);
+                continue;
+            }
             skin_row(k, &v, &lo, &hi, &def);
             if ((nb & PAD_LEFT) && *v > lo) {
                 (*v)--;
