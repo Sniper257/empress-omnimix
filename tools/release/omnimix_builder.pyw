@@ -89,7 +89,7 @@ TEXT = {
         o_need='Choose your MEGAMIX folder first.',
         scanning='Reading the arcade data...',
         no_preview='EMPRESS (built in)',
-        locked='always on'),
+        locked='required'),
     'ja': dict(
         title='OMNIMIX ビルダー', language='言語', files='フォルダーとファイル', megamix='MEGAMIX フォルダー',
         iso='EMPRESS の ISO', contents='アーケードの contents フォルダー', work='作業フォルダー',
@@ -149,7 +149,7 @@ TEXT = {
         o_need='先に MEGAMIX フォルダーを選んでください。',
         scanning='アーケードのデータを読み込んでいます...',
         no_preview='EMPRESS(内蔵)',
-        locked='常にオン'),
+        locked='必須'),
     'ko': dict(
         title='OMNIMIX 빌더', language='언어', files='폴더와 파일', megamix='MEGAMIX 폴더', iso='EMPRESS ISO',
         contents='아케이드 contents 폴더', work='작업 폴더', remod='ReMOD patches.zip', optional='선택', ps2='PS2',
@@ -208,7 +208,7 @@ TEXT = {
         o_need='먼저 MEGAMIX 폴더를 선택하세요.',
         scanning='아케이드 데이터를 읽는 중...',
         no_preview='EMPRESS(기본)',
-        locked='항상 켜짐'),
+        locked='필수'),
 }
 LANGUAGES = (('en', 'English'), ('ja', '日本語'), ('ko', '한국어'))
 FONTS = {'en': 'Segoe UI', 'ja': 'Yu Gothic UI', 'ko': 'Malgun Gothic'}
@@ -823,25 +823,14 @@ class Builder:
         styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
         if styles:
             ttk.Label(body, text=self.t('folders')).grid(row=row, column=0, sticky='nw', pady=(8, 2))
-            area = ttk.Frame(body)
-            area.grid(row=row, column=1, sticky='nsew', padx=8, pady=(8, 2))
-            body.rowconfigure(row, weight=1)
-            canvas = tk.Canvas(area, height=180, highlightthickness=0, width=540,
-                               background=ttk.Style(win).lookup('TFrame', 'background'))
-            scroll = ttk.Scrollbar(area, command=canvas.yview)
-            inner = ttk.Frame(canvas)
-            inner.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
-            canvas.create_window((0, 0), window=inner, anchor='nw')
-            canvas.configure(yscrollcommand=scroll.set)
-            canvas.bind_all('<MouseWheel>', lambda e: canvas.yview_scroll(-e.delta // 120, 'units'))
-            win.bind('<Destroy>', lambda e: e.widget is win and canvas.unbind_all('<MouseWheel>'))
-            canvas.pack(side='left', fill='both', expand=True)
-            scroll.pack(side='right', fill='y')
+            inner = ttk.Frame(body)
+            inner.grid(row=row, column=1, sticky='w', padx=8, pady=(8, 2))
+            per = -(-len(choices['styles']) // 4)         # four columns, filled top to bottom, all in view
             for i, (d, name) in enumerate(choices['styles']):
                 locked = d == LOCKED_STYLE
                 ttk.Checkbutton(inner, text=name + (' (%s)' % self.t('locked') if locked else ''), variable=styles[d],
-                                state='disabled' if locked else 'normal').grid(row=i // 3, column=i % 3, sticky='w',
-                                                                               padx=(0, 16))
+                                state='disabled' if locked else 'normal').grid(row=i % per, column=i // per,
+                                                                               sticky='w', padx=(0, 16))
             toggles = ttk.Frame(body)
             toggles.grid(row=row + 1, column=1, sticky='w', padx=8)
             for key, value in (('all_on', True), ('all_off', False)):
