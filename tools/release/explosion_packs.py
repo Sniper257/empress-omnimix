@@ -60,18 +60,19 @@ def render(path, scale):
 
 
 def trimmed(frames, centre):
-    """[(x0, y0, RGB crop)] of each lit frame (unlit ones dropped from the end, kept blank inside); every crop holds
-    the centre, so the anchor stays inside its sprite."""
-    out = []
+    """[(x0, y0, RGB crop)] of each lit frame (unlit ones dropped from the end, kept blank inside). Every crop holds
+    the centre and starts at the same corner, so all frames share one anchor: the game need not take each frame's
+    (a stale one drew art that hangs below the hit up to 40 px too high)."""
     cx, cy = round(centre[0]), round(centre[1])
+    boxes = []
     for f in frames:
         lit = (f.max(2) > LIT).nonzero()
-        if not len(lit[0]):
-            out.append(None)
-            continue
-        y0, y1 = min(lit[0].min(), cy), min(max(lit[0].max() + 1, cy + 1), f.shape[0])
-        x0, x1 = min(lit[1].min(), cx), min(max(lit[1].max() + 1, cx + 1), f.shape[1])
-        out.append((int(x0), int(y0), f[y0:y1, x0:x1]))
+        boxes.append(None if not len(lit[0]) else
+                     (min(lit[1].min(), cx), min(lit[0].min(), cy), min(max(lit[1].max() + 1, cx + 1), f.shape[1]),
+                      min(max(lit[0].max() + 1, cy + 1), f.shape[0])))
+    lit = [b for b in boxes if b]
+    x0, y0 = (int(min(b[0] for b in lit)), int(min(b[1] for b in lit))) if lit else (0, 0)
+    out = [None if b is None else (x0, y0, f[y0:b[3], x0:b[2]]) for f, b in zip(frames, boxes)]
     while out and out[-1] is None:
         out.pop()
     return out

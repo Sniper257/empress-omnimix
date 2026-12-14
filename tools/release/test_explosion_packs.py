@@ -54,6 +54,15 @@ class Container(unittest.TestCase):
             keys = struct.unpack_from('<H6xH6xH6x', c.meta, r[9])
             self.assertEqual(keys, (r[4], r[5], 0xffff))
 
+    def test_every_frame_shares_one_anchor(self):
+        burst, fall = np.zeros((80, 80, 3), np.uint8), np.zeros((80, 80, 3), np.uint8)
+        burst[25:55, 25:55] = 255                       # around the hit
+        fall[50:70, 30:60] = 255                        # below it, like CANNON SPARK's sparks
+        crops = X.trimmed([burst, fall], (40, 40))
+        data, _, _ = X.container(crops, (40, 40), 1)
+        self.assertEqual({(r[7], r[8]) for r in records(T.Container(data).meta)[:-1]}, {(15, 15)})
+        self.assertEqual(crops[1][2].shape[:2], (45, 35))       # from the shared corner to its own art
+
     def test_anchor_stays_inside_off_centre_art(self):
         f = np.zeros((40, 40, 3), np.uint8)
         f[30:36, 30:38] = 255
