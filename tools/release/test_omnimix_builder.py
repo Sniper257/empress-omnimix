@@ -102,6 +102,15 @@ class LauncherOptions(unittest.TestCase):
         self.assertEqual(out.count('lanebright'), 1)
         self.assertEqual(builder.read_options('')['beamlen'], 10)
 
+    def test_note_height_and_gauge_auto_shift(self):
+        o = dict(builder.read_options(self.CFG + 'noteh 40\nremodgas 0\n'))
+        self.assertEqual((o['noteh'], o['remodgas']), (30, 0))
+        self.assertIn('\nremodgas 0\n', builder.apply_options(self.CFG, o))
+        self.assertNotIn('remodgas', builder.apply_options(self.CFG + 'remodgas 0\n', dict(o, remodgas=1)))   # ON: default
+        shown = {k: v for k, v in o.items() if k not in builder.SHOWN_ONLY}           # window without ReMOD
+        self.assertIn('\nremodgas 0\n', builder.apply_options(self.CFG + 'remodgas 0\n', shown))
+        self.assertIn('\nnoteh 15\n', builder.apply_options(self.CFG, dict(o, noteh=15)))
+
     def test_explosion_override(self):
         o = dict(builder.read_options(self.CFG + 'bombpack 14\n'))
         self.assertEqual(o['bombpack'], 14)

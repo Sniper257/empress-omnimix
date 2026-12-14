@@ -60,7 +60,7 @@ TEXT = {
         settings_from='Using the settings from {path}',
         options='Launcher options...',
         o_title='Launcher options',
-        o_note='These settings are built into the song list cache. Set them here before building, and the PS2 starts straight away. Changing them later on the PS2 makes it build again.',
+        o_note='The launcher settings, written to launcher.cfg before the cache is built. Notes, judgement, frame, mods with their own files and song folders are built into the cache: changing those later on the PS2 makes it build again. Everything else can be changed on the PS2 any time.',
         video='Video',
         notes='Notes',
         judge='Judgement',
@@ -69,9 +69,15 @@ TEXT = {
         autosave_native='native exits',
         autosave_batch='after play',
         voices='Folder voices',
-        bomb='Note explosion',
+        bomb='Explosion',
         lanebright='Lane brightness',
         beamlen='Keybeam length',
+        noteh='Note height',
+        gas='Gauge auto shift (ReMOD)',
+        on='ON',
+        off='OFF',
+        o_main='Launcher',
+        o_skin='Skin settings',
         o_build='Build with these settings',
         bomb_ingame='in-game setting',
         voices_empress="EMPRESS's own (arcade for newer styles)",
@@ -120,7 +126,7 @@ TEXT = {
         settings_from='{path} の設定を使います',
         options='ランチャーの設定...',
         o_title='ランチャーの設定',
-        o_note='これらの設定は楽曲リストのキャッシュに組み込まれます。ビルド前にここで設定しておけば、PS2 はすぐに起動します。あとで PS2 上で変えると、もう一度ビルドが始まります。',
+        o_note='ランチャーの設定です。キャッシュを作る前に launcher.cfg に書き込みます。ノーツ・判定・フレーム・ファイルを持つ MOD・楽曲フォルダーはキャッシュに組み込まれるため、あとで PS2 上で変えるともう一度ビルドが始まります。それ以外はいつでも PS2 上で変えられます。',
         video='映像',
         notes='ノーツ',
         judge='判定',
@@ -132,6 +138,12 @@ TEXT = {
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
         beamlen='キービームの長さ',
+        noteh='ノーツの高さ',
+        gas='ゲージオートシフト (ReMOD)',
+        on='ON',
+        off='OFF',
+        o_main='ランチャー',
+        o_skin='スキン設定',
         o_build='この設定でビルド',
         bomb_ingame='ゲーム内の設定',
         voices_empress='EMPRESS のもの(新しいスタイルはアーケード)',
@@ -179,7 +191,7 @@ TEXT = {
         settings_from='{path}의 설정을 사용합니다',
         options='런처 설정...',
         o_title='런처 설정',
-        o_note='이 설정들은 곡 목록 캐시에 포함됩니다. 빌드 전에 여기서 정해 두면 PS2가 바로 시작됩니다. 나중에 PS2에서 바꾸면 다시 빌드합니다.',
+        o_note='런처 설정입니다. 캐시를 만들기 전에 launcher.cfg에 기록합니다. 노트·판정·프레임·자체 파일이 있는 모드·곡 폴더는 캐시에 포함되므로 나중에 PS2에서 바꾸면 다시 빌드합니다. 그 밖의 설정은 언제든 PS2에서 바꿀 수 있습니다.',
         video='영상',
         notes='노트',
         judge='판정',
@@ -191,6 +203,12 @@ TEXT = {
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
         beamlen='키빔 길이',
+        noteh='노트 높이',
+        gas='게이지 오토 시프트 (ReMOD)',
+        on='ON',
+        off='OFF',
+        o_main='런처',
+        o_skin='스킨 설정',
         o_build='이 설정으로 빌드',
         bomb_ingame='게임 내 설정',
         voices_empress='EMPRESS 것(새 스타일은 아케이드)',
@@ -297,9 +315,11 @@ def default_work(megamix):
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
 FRAMES = (('djt_p1wide', 'DJT P1 wide SP'), ('eighth_p1wide', '8th P1 wide SP'))
-OPTION_KEYS = ('video ', 'savebatch ', 'foldervoice ', 'bombpack ', 'lanebright ', 'beamlen ', 'noteskin ', 'judgeskin ', 'frame ', 'mod ', 'styleoff ')
+OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'bombpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
+               'judgeskin ', 'frame ', 'mod ', 'styleoff ')
 CFG_MAX = 8192
-TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20)}     # tenths, as the launcher keeps them
+TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
+SHOWN_ONLY = ('remodgas',) + tuple(TENTHS)      # written only when the window had them: else their lines stay
 
 
 def named(folder, listing, info):
@@ -375,11 +395,14 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, foldervoice=0, bombpack=0, lanebright=10, beamlen=10, noteskin='', judgeskin='', frame='', mods=[], styleoff=[])
+    o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, bombpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
+             judgeskin='', frame='', mods=[], styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
         if key in ('video', 'savebatch', 'foldervoice', 'bombpack'):
             o[key] = int(value) if value.isdigit() else 0
+        elif key == 'remodgas':
+            o[key] = int(value == '1')
         elif key in TENTHS and value.isdigit():
             o[key] = min(max(int(value), TENTHS[key][0]), TENTHS[key][1])
         elif key in ('noteskin', 'judgeskin', 'frame'):
@@ -393,9 +416,10 @@ def read_options(text):
 
 def apply_options(text, o):
     """launcher.cfg with the cache settings replaced, written in the launcher's own order and form."""
-    owned = tuple(k for k in OPTION_KEYS if k.strip() not in TENTHS or k.strip() in o)
+    owned = tuple(k for k in OPTION_KEYS if k.strip() not in SHOWN_ONLY or k.strip() in o)
     keep = [x for x in text.splitlines() if x.strip() and not x.startswith(owned)]
     new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
+    new += ['remodgas 0'] if o.get('remodgas', 1) == 0 else []
     new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
     new += ['bombpack %d' % o['bombpack']] if o.get('bombpack') else []
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
@@ -757,18 +781,23 @@ class Builder:
         body = ttk.Frame(win, padding=12)
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
-        ttk.Label(body, text=self.t('o_note'), wraplength=520, justify='left').grid(row=0, column=0, columnspan=2,
+        ttk.Label(body, text=self.t('o_note'), wraplength=900, justify='left').grid(row=0, column=0, columnspan=2,
                                                                                   sticky='w', pady=(0, 10))
-        boxes = {}
-        form = ttk.Frame(body)
-        form.grid(row=1, column=0, columnspan=2, sticky='w')
+        boxes, tenths = {}, {}
+        forms = ttk.Frame(body)
+        forms.grid(row=1, column=0, columnspan=2, sticky='w')
+        main = ttk.LabelFrame(forms, text=self.t('o_main'), padding=8)
+        main.pack(side='left', anchor='n', fill='y')
+        skin = ttk.LabelFrame(forms, text=self.t('o_skin'), padding=8)
+        skin.pack(side='left', anchor='n', fill='y', padx=(10, 0))
         shown = ttk.Frame(body)
         shown.grid(row=2, column=0, columnspan=2, sticky='w', pady=(8, 0))
         self.previews = {}
 
-        def pick(row, key, label, items, value):
+        def pick(form, key, label, items, value):
+            row = form.grid_size()[1]
             ttk.Label(form, text=self.t(label)).grid(row=row, column=0, sticky='w', pady=2)
-            box = ttk.Combobox(form, values=[x[1] for x in items], state='readonly', width=36)
+            box = ttk.Combobox(form, values=[x[1] for x in items], state='readonly', width=38 if form is main else 30)
             box.set(next((x[1] for x in items if x[0] == value), items[0][1]))
             box.grid(row=row, column=1, sticky='w', padx=8, pady=2)
             boxes[key] = (box, items)
@@ -793,24 +822,31 @@ class Builder:
                 box.bind('<<ComboboxSelected>>', show)
                 show()
 
-        pick(1, 'video', 'video', list(enumerate(VIDEO)), current['video'])
-        pick(2, 'noteskin', 'notes', [('', self.t('empress'))] + choices['notes'], current['noteskin'])
-        pick(3, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
-        pick(4, 'frame', 'frame', [('', self.t('empress'))] + choices['frames'], current['frame'])
-        pick(5, 'savebatch', 'autosave', [(0, self.t('autosave_native')), (1, self.t('autosave_batch'))],
-             current['savebatch'])
-        if choices['voices']:
-            pick(6, 'foldervoice', 'voices', [(0, self.t('voices_empress'))] +
-                 [(n, self.t('voices_arcade', n=n)) for n in (1, 2)], current['foldervoice'])
-        if choices['bombs']:
-            pick(7, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
-        tenths = {}
-        for row, key in enumerate(TENTHS, 8):
+        def number(form, key):
+            row = form.grid_size()[1]
             ttk.Label(form, text=self.t(key)).grid(row=row, column=0, sticky='w', pady=2)
             tenths[key] = tk.StringVar(value='%.1f' % (current[key] / 10))
             ttk.Spinbox(form, textvariable=tenths[key], from_=TENTHS[key][0] / 10, to=TENTHS[key][1] / 10,
                         increment=0.1, format='%.1f', state='readonly', width=6).grid(row=row, column=1, sticky='w',
                                                                                      padx=8, pady=2)
+
+        # in the launcher's own order: its main menu, then its Skin settings
+        pick(main, 'video', 'video', list(enumerate(VIDEO)), current['video'])
+        pick(main, 'savebatch', 'autosave', [(0, self.t('autosave_native')), (1, self.t('autosave_batch'))],
+             current['savebatch'])
+        if self.remod_coming(megamix):
+            pick(main, 'remodgas', 'gas', [(1, self.t('on')), (0, self.t('off'))], current['remodgas'])
+        if choices['voices']:
+            pick(main, 'foldervoice', 'voices', [(0, self.t('voices_empress'))] +
+                 [(n, self.t('voices_arcade', n=n)) for n in (1, 2)], current['foldervoice'])
+        number(skin, 'lanebright')
+        number(skin, 'beamlen')
+        pick(skin, 'noteskin', 'notes', [('', self.t('empress'))] + choices['notes'], current['noteskin'])
+        number(skin, 'noteh')
+        pick(skin, 'frame', 'frame', [('', self.t('empress'))] + choices['frames'], current['frame'])
+        pick(skin, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
+        if choices['bombs']:
+            pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
         mods = {d: tk.BooleanVar(value=d in current['mods']) for d, _ in choices['mods']}
         row = 3
         if mods:
@@ -854,6 +890,10 @@ class Builder:
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')
         self.place(win)
         win.grab_set()
+
+    def remod_coming(self, megamix):
+        """ReMOD's patch is in MEGAMIX already, or this run installs it: the launcher then shows gauge auto shift."""
+        return (Path(megamix) / 'remod' / REMOD_NAME).is_file() or (self.steps['remod'].get() and bool(self.vars['remod'].get()))
 
     def store_options(self, o):
         """Into the PC folder's launcher.cfg and the PS2 storage's; onto the storage at the next Start if it is away."""
