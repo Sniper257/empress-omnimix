@@ -32,6 +32,14 @@ def music_lists(contents):
     return omni + base
 
 
+def need_packages(*modules):
+    import importlib.util
+    missing = [m for m in modules if importlib.util.find_spec(m) is None]
+    if missing:
+        sys.exit('Python packages missing (%s). In the OMNIMIX folder, run once:\n'
+                 '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
@@ -46,6 +54,7 @@ def main(argv=None):
         sys.exit('%s has no data folder: give the contents folder' % contents)
     if not (megamix / 'EMPRESS').is_dir():
         sys.exit('%s is not a MEGAMIX folder (no EMPRESS folder)' % megamix)
+    need_packages('numpy', 'PIL', 'fontTools', 'numba')
 
     if not a.skip_songs:
         import arcade_batch
