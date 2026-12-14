@@ -87,7 +87,7 @@ static int bc_key(u32 key[2])
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
     int opts[] = {video, note_skin, frame_pack, judge_skin,
-                  save_batch, input_mode, n_mods,   n_styles,  n_songs, folder_voice};
+                  save_batch, input_mode, n_mods,   n_styles,  n_songs, voice_set()};
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];
     for (int i = 0; i < n_mods; i++) {

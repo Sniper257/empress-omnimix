@@ -13,11 +13,15 @@ import arcade_voices as V  # noqa: E402
 import keysound_bank as K  # noqa: E402
 import spu_adpcm as S  # noqa: E402
 
+LEVEL_12, FULL_COMBO, RIVALS, EMPRESS, FIRST_STYLE = 46 - 15, 63 - 15, (71 - 15, 72 - 15), 2, 4
 
-def sd9(seconds, amplitude=20000):
+
+def sd9(seconds, freq=440, echo=0.0):
     t = np.arange(int(44100 * seconds)) / 44100
-    tone = (amplitude * np.sin(2 * np.pi * 440 * t)).astype('<i2')
-    pcm = np.concatenate([np.zeros(2000, '<i2'), tone, np.zeros(4000, '<i2')])
+    tone = 20000 * np.sin(2 * np.pi * freq * t)
+    n = int(44100 * echo)
+    tail = 600 * np.sin(2 * np.pi * freq * np.arange(n) / 44100) * np.linspace(1, 0.05, n)
+    pcm = np.concatenate([np.zeros(2000), tone, tail, np.zeros(4000)]).astype('<i2')
     buf = io.BytesIO()
     with wave.open(buf, 'wb') as w:
         w.setnchannels(2)
@@ -27,18 +31,14 @@ def sd9(seconds, amplitude=20000):
     return b'SD9\0' + bytes(28) + buf.getvalue()
 
 
-def native_bank(sounds):
-    keys = [{'pcm': (24000, np.full((2, 2400), 1000 * (k + 1), np.int16))} for k in range(sounds)]
-    return K.build('', list(range(1, sounds + 1)), keys)[0]
+def native_bank(extra):
+    keys = [{'pcm': (24000, np.full((2, 600), 100 * (k + 1), np.int16))} for k in range(60 + extra)]
+    return K.build('', list(range(1, 61 + extra)), keys)[0]
 
 
-class Encoder(unittest.TestCase):
-    def test_thorough_encoding_is_cleaner_and_plays_the_same_way(self):
-        t = np.arange(4000)
-        x = (12000 * np.sin(t / 3.1) + 6000 * np.sin(t / 1.3)).astype(np.int16)
-        noise = lambda data: float(((x - np.array(S.decode(data)[:len(x)])) ** 2).mean())
-        self.assertLess(noise(S.encode(x, thorough=True)), noise(S.encode(x)))
-        self.assertEqual(S.encode_python([int(v) for v in x[:600]], thorough=True), S.encode(x[:600], thorough=True))
+def decoded(bank, slot):
+    sample = bank['samples'][bank['slots'][slot]['sample']]
+    return sample, np.array(S.decode(sample['frames'][0][16:]), float)
 
 
 class Voices(unittest.TestCase):
@@ -47,9 +47,11 @@ class Voices(unittest.TestCase):
         root = Path(self.tmp.name)
         self.megamix, self.contents = root / 'MEGAMIX', root / 'contents'
         exe = bytearray(0x200000)
+        struct.pack_into('<60I', exe, V.FOLDER_VOICES_VA - 0x100000 + 0x80, 16, 17, 18, *range(35, 75), 74,
+                         *range(13, 29))
         base = []
         for k, i in enumerate(V.BANK_IDS):
-            data = native_bank(3 + k)
+            data = native_bank(k % 2)
             rel = 'a/%02x/00' % k
             (self.megamix / rel).parent.mkdir(parents=True)
             (self.megamix / rel).write_bytes(data)
@@ -61,61 +63,81 @@ class Voices(unittest.TestCase):
         (self.megamix / 'EMPRESS' / 'base.txt').write_text('\n'.join(base) + '\n')
         (self.megamix / 'songs').mkdir()
         (self.megamix / 'songs' / 'styles.txt').write_text('sirius\nresort_anthem\nempress\n1st_style\n')
-        voices = self.contents / 'data' / 'sound' / 'system' / '0'
-        voices.mkdir(parents=True)
-        for name in ('2dx1', 'empress', 'resort', 'sirius', 'spada'):
-            (voices / ('syssd_category_voice_%s.sd9' % name)).write_bytes(sd9(1.0))
+        for narrator, freq in (('0', 440), ('1', 300)):
+            folder = self.contents / 'data' / 'sound' / 'system' / narrator
+            folder.mkdir(parents=True)
+            for name in ('2dx1', 'empress', 'resort', 'sirius', 'lv12', 'full', 'rival'):
+                (folder / ('syssd_category_voice_%s.sd9' % name)).write_bytes(sd9(0.8, freq, echo=0.6 * int(narrator)))
+        (self.contents / 'data' / 'sound' / 'system' / '1' / 'syssd_category_voice_resort.sd9').unlink()
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_banks_keep_their_sounds_and_share_the_new_slots(self):
-        got = V.build(self.contents, self.megamix, progress=lambda *_: None)
-        self.assertEqual(list(got), ['sirius', 'resort_anthem', 'empress', '1st_style'])   # newer styles first
-        self.assertEqual(sorted(got.values()), list(range(V.FIRST_SOUND + 7, V.FIRST_SOUND + 11)))
+    def banks(self):
         lines = (self.megamix / 'voices' / 'voices.txt').read_text().splitlines()
-        banks = [l.split() for l in lines if l.startswith('bank ')]
-        self.assertEqual([int(b[1]) for b in banks], list(V.BANK_IDS))
-        for k, (_, i, rel) in enumerate(banks):
-            new = K.read((self.megamix / rel).read_bytes())
-            old = K.read((self.megamix / ('a/%02x/00' % k)).read_bytes())
-            self.assertEqual({n: old['slots'][n] for n in old['slots']}, {n: new['slots'][n] for n in old['slots']})
-            self.assertEqual([s['frames'] for s in old['samples']], [s['frames'] for s in new['samples'][:len(old['samples'])]])
-            for style, voice in got.items():
-                slot = new['slots'][voice - V.FIRST_SOUND]
-                sample = new['samples'][slot['sample']]
-                self.assertEqual((sample['channels'], sample['rate']), (1, 32000))
-                x = np.array(S.decode(sample['frames'][0][16:]), float)
-                self.assertAlmostEqual(20 * np.log10(np.sqrt((x ** 2).mean())), V.TARGET_DB, delta=0.5)
-                self.assertAlmostEqual(slot['ms'], 1000, delta=15)                   # silence trimmed
-        self.assertIn('style sirius %d' % got['sirius'], lines)
+        out = {}
+        for p in (l.split() for l in lines if l.startswith('bank ')):
+            out[int(p[1]), int(p[2])] = K.read((self.megamix / p[3]).read_bytes())
+        return out, [l for l in lines if l.startswith('style ')]
+
+    def test_three_variants_share_the_added_slots(self):
+        done = V.build(self.contents, self.megamix, progress=lambda *_: None)
+        banks, styles = self.banks()
+        self.assertEqual(styles, ['style sirius 77', 'style resort_anthem 78'])
+        self.assertEqual(done, {0: 2, 1: 8, 2: 8})
+        replaced = {LEVEL_12, FULL_COMBO, *RIVALS, EMPRESS, FIRST_STYLE}
+        for (variant, i), bank in banks.items():
+            native = K.read((self.megamix / ('a/%02x/00' % V.BANK_IDS.index(i))).read_bytes())
+            self.assertEqual(sorted(bank['slots']), list(range(1, 64)))                  # contiguous, same slots
+            self.assertEqual([decoded(bank, s)[0]['channels'] for s in (62, 63)], [1, 1])
+            for slot, row in native['slots'].items():
+                same = bank['samples'][bank['slots'][slot]['sample']]['frames'] == native['samples'][row['sample']]['frames']
+                self.assertEqual(same, not (variant and slot in replaced), (variant, i, slot))
+        sirius, resort = ([decoded(banks[v, 39], s)[1] for v in (1, 2)] for s in (62, 63))
+        self.assertFalse(np.array_equal(sirius[0][:2000], sirius[1][:2000]))
+        self.assertTrue(np.array_equal(*resort))                    # narrator 2 has none: narrator 1's keeps the slot
+
+    def test_echo_tail_and_loudness(self):
+        rate, clean = V.voice_pcm(self.contents / 'data/sound/system/0/syssd_category_voice_lv12.sd9')
+        _, echo = V.voice_pcm(self.contents / 'data/sound/system/1/syssd_category_voice_lv12.sd9')
+        self.assertAlmostEqual(len(clean) / rate, 0.8, delta=0.02)
+        self.assertLess(len(echo) / rate, 0.8 + 0.6)
+        self.assertEqual(echo[-1], 0)                                                      # faded out
+        for x in (clean, echo):
+            loud = x[np.abs(x) > np.abs(x).max() / 10]
+            self.assertAlmostEqual(20 * np.log10(np.sqrt((loud ** 2).mean())), V.TARGET_DB, delta=1.5)
+
+    def test_room_keeps_added_voices_first(self):
+        old = V.SELECT_ROOM
+        try:
+            V.SELECT_ROOM = max(len(p.read_bytes()) for p in self.megamix.glob('a/*/00')) + 3 * (K.adpcm_bytes(24000) // 2 + 16)
+            done = V.build(self.contents, self.megamix, progress=lambda *_: None)
+        finally:
+            V.SELECT_ROOM = old
+        self.assertEqual(done[0], 2)
+        self.assertTrue(all(2 <= n < 8 for n in done.values()))
+        self.assertEqual(len(self.banks()[1]), 2)
 
     def test_rerun_replaces_old_banks(self):
         V.build(self.contents, self.megamix, progress=lambda *_: None)
         (self.megamix / 'songs' / 'styles.txt').write_text('sirius\nempress\n')
         V.build(self.contents, self.megamix, progress=lambda *_: None)
-        self.assertEqual(len(list((self.megamix / 'voices').glob('*.bin'))), len(V.BANK_IDS))
-
-    def test_stops_at_the_select_screen_room(self):
-        old = V.SELECT_ROOM
-        try:
-            size = max(len((self.megamix / ('a/%02x/00' % k)).read_bytes()) for k in range(4))
-            one = {r: K.adpcm_bytes(r) // 2 + 16 for r in V.RATES}          # a 1 s voice at each rate
-            V.SELECT_ROOM = size + 2 * one[32000] + one[24000]
-            got = V.build(self.contents, self.megamix, progress=lambda *_: None)
-            rates = [K.read(f.read_bytes())['samples'][-2:] for f in (self.megamix / 'voices').glob('39-*.bin')][0]
-            self.assertEqual([x['rate'] for x in rates], [32000, 24000])   # the oldest one kept steps down
-            V.SELECT_ROOM = size + 2 * one[24000]
-            got = V.build(self.contents, self.megamix, progress=lambda *_: None)
-        finally:
-            V.SELECT_ROOM = old
-        self.assertEqual(list(got), ['sirius', 'resort_anthem'])
+        self.assertEqual(len(list((self.megamix / 'voices').glob('*.bin'))), 3 * len(V.BANK_IDS))
 
     def test_no_voices_writes_nothing(self):
-        for f in (self.contents / 'data' / 'sound' / 'system' / '0').iterdir():
+        for f in (self.contents / 'data' / 'sound' / 'system').rglob('*.sd9'):
             f.unlink()
         self.assertEqual(V.build(self.contents, self.megamix, progress=lambda *_: None), {})
         self.assertFalse((self.megamix / 'voices').exists())
+
+
+class Encoder(unittest.TestCase):
+    def test_thorough_encoding_is_cleaner_and_plays_the_same_way(self):
+        t = np.arange(4000)
+        x = (12000 * np.sin(t / 3.1) + 6000 * np.sin(t / 1.3)).astype(np.int16)
+        noise = lambda data: float(((x - np.array(S.decode(data)[:len(x)])) ** 2).mean())
+        self.assertLess(noise(S.encode(x, thorough=True)), noise(S.encode(x)))
+        self.assertEqual(S.encode_python([int(v) for v in x[:600]], thorough=True), S.encode(x[:600], thorough=True))
 
 
 if __name__ == '__main__':

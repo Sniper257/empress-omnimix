@@ -134,6 +134,9 @@ def main(argv=None):
                             set(), judge_preview, step)}
     index['styles'] = styles(a.contents)
     index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
+    import explosion_packs
+    index['bombs'] = [[n + 1, explosion_packs.NAMES[n] if n < len(explosion_packs.NAMES) else 'ARCADE %02d' % n]
+                      for n in sorted(int(f.stem[3:]) for f in (a.contents / 'data' / 'graphic').glob('exp[0-9][0-9].ifs'))]
     print('[%d/%d]' % (total, total), flush=True)
     (a.out / 'index.json').write_text(json.dumps(index, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print('%d note skins, %d judgement skins, %d styles' % (len(index['notes']), len(index['judge']),

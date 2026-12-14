@@ -92,6 +92,29 @@ class LauncherOptions(unittest.TestCase):
         self.assertEqual(o['foldervoice'], 1)
         self.assertIn('\nfoldervoice 1\n', builder.apply_options(self.CFG, o))
         self.assertNotIn('foldervoice', builder.apply_options(self.CFG + 'foldervoice 1\n', dict(o, foldervoice=0)))
+        self.assertIn('\nfoldervoice 2\n', builder.apply_options(self.CFG, dict(o, foldervoice=2)))
+
+    def test_lane_brightness_and_beam_length(self):
+        o = dict(builder.read_options(self.CFG + 'lanebright 15\nbeamlen 0\n'))
+        self.assertEqual((o['lanebright'], o['beamlen']), (15, 1))                   # kept in the launcher's range
+        out = builder.apply_options(self.CFG + 'lanebright 3\n', dict(o, lanebright=12))
+        self.assertIn('\nlanebright 12\n', out)
+        self.assertEqual(out.count('lanebright'), 1)
+        self.assertEqual(builder.read_options('')['beamlen'], 10)
+
+    def test_explosion_override(self):
+        o = dict(builder.read_options(self.CFG + 'bombpack 14\n'))
+        self.assertEqual(o['bombpack'], 14)
+        self.assertIn('\nbombpack 14\n', builder.apply_options(self.CFG, o))
+        self.assertNotIn('bombpack', builder.apply_options(self.CFG, dict(o, bombpack=0)))
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'custom').mkdir()
+            (Path(d) / 'custom' / 'catalog.txt').write_text(
+                'MMCA1\n0 3 1 0 0 custom/compiled/n.bin NOTES\n1 14 12 30 31 custom/compiled/a.bin SPADA\n'
+                '1 1 9 56 51 custom/compiled/b.bin Default (AC)\n')
+            self.assertEqual(builder.bomb_packs(d), [(14, 'SPADA'), (1, 'Default (AC)')])
+            c = builder.launcher_choices(d, (Path(d), dict(notes=[], judge=[], styles=[], bombs=[[2, 'First generation (AC)']])))
+            self.assertEqual(sorted(c['bombs']), [(1, 'Default (AC)'), (2, 'First generation (AC)'), (14, 'SPADA')])
 
     def test_an_unfinished_ps2_save_is_left_alone(self):
         with tempfile.TemporaryDirectory() as d:

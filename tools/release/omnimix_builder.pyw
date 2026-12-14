@@ -69,8 +69,13 @@ TEXT = {
         autosave_native='native exits',
         autosave_batch='after play',
         voices='Folder voices',
-        voices_empress="EMPRESS's own up to DJ TROOPERS",
-        voices_arcade='arcade, every style',
+        bomb='Note explosion',
+        lanebright='Lane brightness',
+        beamlen='Keybeam length',
+        o_build='Build with these settings',
+        bomb_ingame='in-game setting',
+        voices_empress="EMPRESS's own (arcade for newer styles)",
+        voices_arcade='arcade narrator {n}, every folder',
         mods='Mods',
         folders='Song folders',
         empress='EMPRESS',
@@ -124,8 +129,13 @@ TEXT = {
         autosave_native='通常の終了時',
         autosave_batch='プレー後',
         voices='フォルダーボイス',
-        voices_empress='DJ TROOPERS までは EMPRESS のもの',
-        voices_arcade='すべてアーケードのもの',
+        bomb='爆発エフェクト',
+        lanebright='レーンの明るさ',
+        beamlen='キービームの長さ',
+        o_build='この設定でビルド',
+        bomb_ingame='ゲーム内の設定',
+        voices_empress='EMPRESS のもの(新しいスタイルはアーケード)',
+        voices_arcade='アーケードのナレーター {n}(全フォルダー)',
         mods='MOD',
         folders='楽曲フォルダー',
         empress='EMPRESS',
@@ -178,8 +188,13 @@ TEXT = {
         autosave_native='기본 종료 시',
         autosave_batch='플레이 후',
         voices='폴더 보이스',
-        voices_empress='DJ TROOPERS까지는 EMPRESS 것',
-        voices_arcade='모두 아케이드 것',
+        bomb='폭발 이펙트',
+        lanebright='레인 밝기',
+        beamlen='키빔 길이',
+        o_build='이 설정으로 빌드',
+        bomb_ingame='게임 내 설정',
+        voices_empress='EMPRESS 것(새 스타일은 아케이드)',
+        voices_arcade='아케이드 내레이터 {n}(모든 폴더)',
         mods='MOD',
         folders='곡 폴더',
         empress='EMPRESS',
@@ -282,8 +297,9 @@ def default_work(megamix):
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
 FRAMES = (('djt_p1wide', 'DJT P1 wide SP'), ('eighth_p1wide', '8th P1 wide SP'))
-OPTION_KEYS = ('video ', 'savebatch ', 'foldervoice ', 'noteskin ', 'judgeskin ', 'frame ', 'mod ', 'styleoff ')
+OPTION_KEYS = ('video ', 'savebatch ', 'foldervoice ', 'bombpack ', 'lanebright ', 'beamlen ', 'noteskin ', 'judgeskin ', 'frame ', 'mod ', 'styleoff ')
 CFG_MAX = 8192
+TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20)}     # tenths, as the launcher keeps them
 
 
 def named(folder, listing, info):
@@ -325,6 +341,18 @@ def merged(first, then):
     return list(first) + [x for x in then if x[0] not in seen]
 
 
+def bomb_packs(megamix):
+    """[(id, name)] of the explosion packs in MEGAMIX/custom/catalog.txt."""
+    path = Path(megamix) / 'custom' / 'catalog.txt'
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
+    out = []
+    for line in lines[1:] if lines[:1] == ['MMCA1'] else []:
+        p = line.split(None, 6)
+        if len(p) == 7 and p[0] == '1' and p[1].isdigit():
+            out.append((int(p[1]), p[6]))
+    return out
+
+
 def launcher_choices(megamix, scan=None):
     """What the launcher's menus will offer for the settings the cache is built for: this MEGAMIX folder's, plus
     the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files)."""
@@ -334,10 +362,11 @@ def launcher_choices(megamix, scan=None):
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'), frames=frames,
              mods=named(m, 'mods.txt', 'mods/{}/mod.txt'), styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
-             voices=(m / 'voices/voices.txt').is_file())
+             voices=(m / 'voices/voices.txt').is_file(), bombs=bomb_packs(m))
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
+        c['bombs'] = merged([tuple(x) for x in index.get('bombs', [])], c['bombs'])
         for key in ('notes', 'judge'):
             c[key] = merged([(x['dir'], x['name'], folder / x['png']) for x in index[key]], c[key])
         c['styles'] = merged([(x['dir'], x['name']) for x in index['styles']
@@ -346,11 +375,13 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, foldervoice=0, noteskin='', judgeskin='', frame='', mods=[], styleoff=[])
+    o = dict(video=0, savebatch=0, foldervoice=0, bombpack=0, lanebright=10, beamlen=10, noteskin='', judgeskin='', frame='', mods=[], styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
-        if key in ('video', 'savebatch', 'foldervoice'):
+        if key in ('video', 'savebatch', 'foldervoice', 'bombpack'):
             o[key] = int(value) if value.isdigit() else 0
+        elif key in TENTHS and value.isdigit():
+            o[key] = min(max(int(value), TENTHS[key][0]), TENTHS[key][1])
         elif key in ('noteskin', 'judgeskin', 'frame'):
             o[key] = value
         elif key == 'mod':
@@ -362,9 +393,12 @@ def read_options(text):
 
 def apply_options(text, o):
     """launcher.cfg with the cache settings replaced, written in the launcher's own order and form."""
-    keep = [x for x in text.splitlines() if x.strip() and not x.startswith(OPTION_KEYS)]
+    owned = tuple(k for k in OPTION_KEYS if k.strip() not in TENTHS or k.strip() in o)
+    keep = [x for x in text.splitlines() if x.strip() and not x.startswith(owned)]
     new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
-    new += ['foldervoice 1'] if o.get('foldervoice') else []
+    new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
+    new += ['bombpack %d' % o['bombpack']] if o.get('bombpack') else []
+    new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin', 'frame') if o[k]]
     new += ['mod ' + d for d in o['mods']] + ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
     out = '\n'.join(keep[:1] + new + keep[1:] if keep and keep[0].startswith('gamepath ') else new + keep) + '\n'
@@ -470,6 +504,7 @@ class Builder:
         self.skins = tk.BooleanVar(value=self.settings.get('skins', True))
         self.auto_path = self.settings.get('auto_path', True)
         self.pending_options = self.settings.get('pending_options')
+        self.then = None
         self.status = tk.StringVar()
         self.build()
         for n in ('megamix', 'copy_to'):
@@ -646,13 +681,15 @@ class Builder:
         card = copy_target(copy_to, megamix) if copy_to and megamix else None
         return Path(megamix), card if card and (card / 'launcher.cfg').is_file() else None
 
-    def options(self):
-        """Reads the arcade data first (skins and style folders it will add, with previews), then the window."""
+    def options(self, then=None):
+        """Reads the arcade data first (skins and style folders it will add, with previews), then the window; then()
+        once its settings are saved (Start's build)."""
         megamix, _ = self.option_folders()
         if self.worker:
             return
         if not self.vars['megamix'].get().strip() or not (megamix / 'EMPRESS').is_dir():
-            return self.tell(self.t('o_need'))
+            return then() if then else self.tell(self.t('o_need'))     # not a MEGAMIX yet: its update comes first
+        self.then = then
         contents = self.vars['contents'].get().strip().strip('"')
         if not contents or not (Path(contents) / 'data').is_dir():
             return self.options_window(None)
@@ -709,6 +746,7 @@ class Builder:
 
     def options_window(self, scan):
         tk, ttk = self.tk, self.ttk
+        then, self.then = self.then, None
         megamix, card = self.option_folders()
         choices = launcher_choices(megamix, scan)
         source = (card or megamix) / 'launcher.cfg'
@@ -762,8 +800,17 @@ class Builder:
         pick(5, 'savebatch', 'autosave', [(0, self.t('autosave_native')), (1, self.t('autosave_batch'))],
              current['savebatch'])
         if choices['voices']:
-            pick(6, 'foldervoice', 'voices', [(0, self.t('voices_empress')), (1, self.t('voices_arcade'))],
-                 current['foldervoice'])
+            pick(6, 'foldervoice', 'voices', [(0, self.t('voices_empress'))] +
+                 [(n, self.t('voices_arcade', n=n)) for n in (1, 2)], current['foldervoice'])
+        if choices['bombs']:
+            pick(7, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
+        tenths = {}
+        for row, key in enumerate(TENTHS, 8):
+            ttk.Label(form, text=self.t(key)).grid(row=row, column=0, sticky='w', pady=2)
+            tenths[key] = tk.StringVar(value='%.1f' % (current[key] / 10))
+            ttk.Spinbox(form, textvariable=tenths[key], from_=TENTHS[key][0] / 10, to=TENTHS[key][1] / 10,
+                        increment=0.1, format='%.1f', state='readonly', width=6).grid(row=row, column=1, sticky='w',
+                                                                                     padx=8, pady=2)
         mods = {d: tk.BooleanVar(value=d in current['mods']) for d, _ in choices['mods']}
         row = 3
         if mods:
@@ -807,11 +854,14 @@ class Builder:
 
         def save():
             o = {k: next(x[0] for x in items if x[1] == box.get()) for k, (box, items) in boxes.items()}
+            o.update({k: round(float(v.get()) * 10) for k, v in tenths.items()})
             o['mods'] = [d for d, v in mods.items() if v.get()]
             o['styleoff'] = [d for d, v in styles.items() if not v.get()]
             if self.store_options(o):
                 win.destroy()
-        ttk.Button(buttons, text=self.t('save'), command=save).pack(side='left', padx=6)
+                if then:
+                    then()
+        ttk.Button(buttons, text=self.t('o_build' if then else 'save'), command=save).pack(side='left', padx=6)
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')
         self.place(win)
         win.grab_set()
@@ -938,9 +988,13 @@ class Builder:
 
     # -- running
     def start(self):
+        """The launcher options first, then the build with them."""
         if self.worker:
             return
         self.save()
+        self.options(then=self.begin)
+
+    def begin(self):
         actions = self.plan()
         if not actions:
             return
