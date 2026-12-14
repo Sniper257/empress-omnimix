@@ -3572,7 +3572,10 @@ static void preview_draw(int x0, int y0, int t)
 
 /* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW (only with explosion packs) cycles bomb_pack */
 #define SKIN_ROWS 7
+#define FRAME_SKIN_ROW 4
 #define BOMB_SKIN_ROW 6
+/* rows with nothing to choose: Frame without an installed frame pack, Explosion without packs */
+static int skin_hidden(int k) { return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs); }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
     static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin };
@@ -3596,8 +3599,8 @@ static void draw_skin(int cur, int t)
         if (i == 3) snprintf(b, sizeof b, "Note height          < %d.%d >", note_h / 10, note_h % 10);
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
+        if (skin_hidden(i)) continue;
         if (i == BOMB_SKIN_ROW) {
-            if (!n_bombs) continue;
             int n = bomb_index();
             snprintf(b, sizeof b, "Explosion  < %s >", n < 0 ? "in-game setting" : bombs[n].name);
         }
@@ -3832,8 +3835,8 @@ int main(int argc,char **argv)
             int *v, lo, hi, def;
             if (!prev_state) { draw_skin(k, tick); preview_load(); }
             if (nb & (PAD_CIRCLE | PAD_TRIANGLE)) { sub = 0; draw_main(cur); continue; }
-            if (nb & PAD_UP) do k = (k + SKIN_ROWS) % (SKIN_ROWS+1); while (k == BOMB_SKIN_ROW && !n_bombs);
-            if (nb & PAD_DOWN) do k = (k + 1) % (SKIN_ROWS+1); while (k == BOMB_SKIN_ROW && !n_bombs);
+            if (nb & PAD_UP) do k = (k + SKIN_ROWS) % (SKIN_ROWS+1); while (skin_hidden(k));
+            if (nb & PAD_DOWN) do k = (k + 1) % (SKIN_ROWS+1); while (skin_hidden(k));
             if(k==SKIN_ROWS){if(nb&PAD_CROSS){sub=0;continue;}draw_skin(k,tick++);continue;}
             if (k == BOMB_SKIN_ROW) {                /* 0 = in-game, n = bombs[n-1] */
                 int n = bomb_index() + 1;
