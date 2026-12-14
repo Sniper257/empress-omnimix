@@ -37,7 +37,7 @@ TEXT = {
         usb='USB drive', copy_to='Copy to PS2 storage', game_path='PS2 path', steps='Steps',
         s_update='Update MEGAMIX to OMNIMIX', s_remod='Install ReMOD', s_import='Import arcade songs',
         movies='make background movies', skins='note skins, judgement skins, explosions', s_cache='Build the song list cache',
-        s_copy='Copy to PS2 storage', start='Start', stop='Stop', open_log='Open log', browse='Browse...',
+        s_copy='Copy to PS2 storage', start='Start', stop='Stop', open_log='Open log', log_failed='Cannot open {path}: {error}', browse='Browse...',
         ready='Ready.', done='Done. Everything finished.', failed='Stopped: {step} failed. See the log.',
         stopped='Stopped.', running='Step {n} of {total}: {step}', confirm_stop='Stop the running step?',
         confirm_quit='A step is still running. Stop it and quit?', nothing='Tick at least one step.',
@@ -101,7 +101,7 @@ TEXT = {
         mmce1='MMCE スロット 2', usb='USB ドライブ', copy_to='PS2 用ストレージへのコピー先', game_path='PS2 上のパス',
         steps='手順', s_update='MEGAMIX を OMNIMIX に更新', s_remod='ReMOD を導入', s_import='アーケードの楽曲をインポート',
         movies='背景ムービーを作る', skins='ノーツスキン・判定スキン・爆発', s_cache='楽曲リストのキャッシュを作る',
-        s_copy='PS2 用ストレージにコピー', start='開始', stop='中止', open_log='ログを開く', browse='参照...',
+        s_copy='PS2 用ストレージにコピー', start='開始', stop='中止', open_log='ログを開く', log_failed='{path} を開けません: {error}', browse='参照...',
         ready='準備完了。', done='完了しました。', failed='「{step}」で失敗しました。ログを確認してください。',
         stopped='中止しました。', running='手順 {n}/{total}: {step}', confirm_stop='実行中の手順を中止しますか?',
         confirm_quit='手順を実行中です。中止して終了しますか?', nothing='手順を 1 つ以上選んでください。',
@@ -164,7 +164,7 @@ TEXT = {
         device='실행 위치', mmce0='MMCE 슬롯 1', mmce1='MMCE 슬롯 2', usb='USB 드라이브', copy_to='PS2용 저장 장치에 복사',
         game_path='PS2 경로', steps='단계', s_update='MEGAMIX를 OMNIMIX로 업데이트', s_remod='ReMOD 설치',
         s_import='아케이드 곡 가져오기', movies='배경 무비 만들기', skins='노트 스킨·판정 스킨·폭발', s_cache='곡 목록 캐시 만들기',
-        s_copy='PS2용 저장 장치에 복사', start='시작', stop='중지', open_log='로그 열기', browse='찾아보기...',
+        s_copy='PS2용 저장 장치에 복사', start='시작', stop='중지', open_log='로그 열기', log_failed='{path}을(를) 열 수 없습니다: {error}', browse='찾아보기...',
         ready='준비되었습니다.', done='모두 완료되었습니다.', failed='"{step}" 단계에서 실패했습니다. 로그를 확인하세요.',
         stopped='중지했습니다.', running='{total}단계 중 {n}단계: {step}', confirm_stop='실행 중인 단계를 중지할까요?',
         confirm_quit='단계가 아직 실행 중입니다. 중지하고 종료할까요?', nothing='단계를 하나 이상 선택하세요.',
@@ -681,11 +681,17 @@ class Builder:
         self.log.configure(state='disabled')
 
     def open_log(self):
-        if self.log_path.is_file():
+        """The last build's log; before any build, what the window shows (the options scan's output)."""
+        try:
+            if not self.log_path.is_file():
+                self.log_path.parent.mkdir(parents=True, exist_ok=True)
+                self.log_path.write_text(self.log.get('1.0', 'end'), encoding='utf-8')
             if WINDOWS:
                 os.startfile(self.log_path)
             else:
                 subprocess.Popen(['xdg-open', str(self.log_path)])
+        except OSError as e:
+            self.tell(self.t('log_failed', path=self.log_path, error=e))
 
     # -- launcher options
     def option_folders(self):
