@@ -35,6 +35,7 @@ Sprites of one colour family share a palette (cont_add takes one call's sprites 
 blue P-GREAT and digits, pink, white, yellow GREAT and digits, and GOOD / POOR / BAD.
 """
 import argparse
+import hashlib
 import math
 import re
 import sys
@@ -135,11 +136,15 @@ def skin_images(pngs):
 def write_skin(pngs, dest, name):
     imgs, steps, place = skin_images(pngs)
     dest.mkdir(parents=True, exist_ok=True)
+    sprites = {}
     for family in FAMILIES:
         pal = H.shared_palette([imgs[i] for i in family])
         for i in family:
-            (dest / ('%02d.spr' % i)).write_bytes(H.spr1(imgs[i], pal))
-    (dest / 'skin.txt').write_text('name %s\nstep %s\nplace %s\n' % (name, ' '.join(map(str, steps)), ' '.join(map(str, place))))
+            sprites[i] = H.spr1(imgs[i], pal)
+            (dest / ('%02d.spr' % i)).write_bytes(sprites[i])
+    digest = hashlib.sha256(b''.join(sprites[i] for i in sorted(sprites))).hexdigest()[:16]   # see note_skins.write_skin
+    (dest / 'skin.txt').write_text('name %s\nstep %s\nplace %s\nsprites %s\n' % (name, ' '.join(map(str, steps)),
+                                                                              ' '.join(map(str, place)), digest))
     return imgs
 
 

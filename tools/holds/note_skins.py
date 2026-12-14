@@ -18,6 +18,7 @@ Skin names: the arcade's customize list, in file order; the launcher's font is A
 is EMPRESS's own default look, so it is not made (and is dropped from an earlier run's list).
 """
 import argparse
+import hashlib
 import re
 import sys
 import tempfile
@@ -61,10 +62,14 @@ def write_skin(pngs, dest, name):
     dest.mkdir(parents=True, exist_ok=True)
     for old in list(dest.glob('sp_*.spr')) + list(dest.glob('wd_*.spr')):   # one set for both containers, before
         old.unlink()
+    sprites = hashlib.sha256()
     for lanes, imgs in sets.items():
         for kind, img in imgs.items():
-            (dest / ('%s_%s.spr' % (lanes, kind))).write_bytes(H.spr1(img, pal))
-    (dest / 'skin.txt').write_text('name %s\nrows %d\n' % (name, ROWS))
+            data = H.spr1(img, pal)
+            (dest / ('%s_%s.spr' % (lanes, kind))).write_bytes(data)
+            sprites.update(data)
+    # sprites: their hash, so the launcher's prepared build sees new art without reading every sprite at boot
+    (dest / 'skin.txt').write_text('name %s\nrows %d\nsprites %s\n' % (name, ROWS, sprites.hexdigest()[:16]))
     return sets
 
 

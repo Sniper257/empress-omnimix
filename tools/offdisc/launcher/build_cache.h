@@ -86,8 +86,8 @@ static int bc_key(u32 key[2])
     u32 at_id = key[0];
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
-    int opts[] = {note_skin, frame_pack, judge_skin, input_mode, n_mods, n_styles, n_songs};   /* video, autosave,
-                                     word-only mods and the folder voice variant patch at every boot (boot_patches) */
+    int opts[] = {frame_pack, input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins};   /* video, autosave,
+       word-only mods, the folder voice variant and the note / judgement skin patch at every boot (boot_patches) */
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];
     for (int i = 0; i < n_mods; i++) {
@@ -103,6 +103,17 @@ static int bc_key(u32 key[2])
     if (voices_present && !bc_file("voices/voices.txt", key, key + 1, 0))   /* bank names carry their content hash */
         return WHY(bc_why, "cannot read voices/voices.txt"), 0;
     bc_file("custom/catalog.txt", key, key + 1, 0);     /* optional; explosion_packs.py names packs by content */
+    char path[96];                                      /* every skin is prepared: its skin.txt carries its sprites' hash */
+    for (int i = 0; i < n_nskins; i++) {
+        bc_hash(key, key + 1, nskins + i, sizeof nskins[i]);
+        snprintf(path, sizeof path, "skins/notes/%s/skin.txt", nskins[i].dir);
+        bc_file(path, key, key + 1, 0);
+    }
+    for (int i = 0; i < n_jskins; i++) {
+        bc_hash(key, key + 1, jskins + i, sizeof jskins[i]);
+        snprintf(path, sizeof path, "skins/judge/%s/skin.txt", jskins[i].dir);
+        bc_file(path, key, key + 1, 0);
+    }
     u32 at_songs = key[0];
     /* Check executable/runtime/catalog bytes even if a manual update omitted the
      * source seal. Other source edits must revoke/reseal like an import. */
@@ -113,10 +124,10 @@ static int bc_key(u32 key[2])
         if (!bc_file(files[i], key, key + 1, 0))
             return WHY(bc_why, "cannot read %s", files[i]), 0;
     /* what the key was made from: a PC cache the console passes over differs at the first step that differs */
-    WHY(bc_steps, "key %08x%08x: id %08x opts %08x mods %08x styles %08x songs %08x | notes %d frame %d judge %d "
-        "input %d mods %d styles %d songs %d", (unsigned)key[0], (unsigned)key[1], (unsigned)at_id,
-        (unsigned)at_opts, (unsigned)at_mods, (unsigned)at_styles, (unsigned)at_songs, note_skin, frame_pack,
-        judge_skin, input_mode, n_mods, n_styles, n_songs);
+    WHY(bc_steps, "key %08x%08x: id %08x opts %08x mods %08x styles %08x songs %08x | frame %d input %d "
+        "mods %d styles %d songs %d note skins %d judgement skins %d", (unsigned)key[0], (unsigned)key[1],
+        (unsigned)at_id, (unsigned)at_opts, (unsigned)at_mods, (unsigned)at_styles, (unsigned)at_songs, frame_pack,
+        input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins);
     return 1;
 }
 static int bc_span(u32 p, unsigned n) { return p >= RES_LO && p <= RES_HI && n <= RES_HI - p; }
@@ -136,7 +147,7 @@ static int bc_load(const u32 key[2], u32 *entry)
         h[2] != key[0] || h[3] != key[1] || h[4] < BC_LO || h[4] >= RES_LO || (h[4] & 3) ||
         !bc_span(h[5], sizeof(sdb_t)) || !bc_span(h[6], 52) || !bc_span(h[7], 24) ||
         h[8] > BC_PAGES || h[9] > 256 || h[10] > BC_MAX || h[11] != BC_BYTES ||
-        (h[12] && !bc_span(h[12], VOICE_SETS * sizeof *voice_ext)) || h[13])
+        (h[12] && !bc_span(h[12], VOICE_SETS * sizeof *voice_ext)) || (h[13] && !bc_span(h[13], sizeof *skin_prep)))
         goto done;
     WHY(bc_why, "out of memory for %u bytes", h[10]);
     if (!(blob = malloc(h[10] ? h[10] : 1)))
@@ -203,6 +214,7 @@ static int bc_load(const u32 key[2], u32 *entry)
     sdb = (sdb_t *)h[5];
     asset_mem = (u32 *)h[6];
     voice_ext = (void *)h[12];
+    skin_prep = (void *)h[13];
     bc_hit = hit = 1;
     bc_why[0] = 0;
     logf_("Prepared build cache hit: %u pages, %u checked products\n", h[8], h[9]);
@@ -228,7 +240,7 @@ static void bc_store(const u32 key[2], u32 entry)
 {
     enum { LIST_MAX = 256 * (16 + 200) };
     u32 h[16] = {0x3743424du, 1,        key[0], key[1], entry, (u32)sdb, (u32)asset_mem, 0, 0, 0,
-                 0,           BC_BYTES, (u32)voice_ext, 0, 0, 0};
+                 0,           BC_BYTES, (u32)voice_ext, (u32)skin_prep, 0, 0};
     u8 *list = malloc(LIST_MAX), *p = list;
     u32 *vd = (u32 *)RES_LO;
     char rel[96], path[256], temp[260], spelled[256];
