@@ -86,7 +86,7 @@ Use your own paths: your EMPRESS ISO first, then your MEGAMIX folder. Your songs
 In the same terminal, run:
 
 ```
-py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch" --install
+py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
 ```
 
 - The first path is your arcade `contents` folder. The second is your MEGAMIX folder.
