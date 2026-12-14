@@ -138,8 +138,9 @@ def explosions(contents, out, progress):
             try:
                 bomb_preview(f).save(png)
                 stamp_file.write_text(stamp)
-            except Exception:  # noqa: BLE001 - a picture the renderer cannot draw just goes without a preview
+            except Exception as e:  # noqa: BLE001 - a picture the renderer cannot draw just goes without a preview
                 png.unlink(missing_ok=True)
+                print('%s: no preview (%s)' % (f.name, e), flush=True)
         rows.append([n + 1, explosion_packs.NAMES[n] if n < len(explosion_packs.NAMES) else 'ARCADE %02d' % n]
                     + ([png.name] if png.is_file() else []))
         progress()
