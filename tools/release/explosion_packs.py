@@ -79,8 +79,9 @@ def trimmed(frames, centre):
 
 def sheet_size(w, h):
     """The GS samples a texture as 2^n by 2^n (wider or taller art wraps to the opposite edge), with a blank pixel
-    after the art so filtering at its edge reads black, not the far side."""
-    return max(16, 1 << w.bit_length()), max(4, 1 << h.bit_length())
+    after the art so filtering at its edge reads black, not the far side. At least one 8-bit page (128 x 64), like
+    every sheet of the game's own: a narrower one is addressed wrongly and its rows land elsewhere."""
+    return max(128, 1 << w.bit_length()), max(64, 1 << h.bit_length())
 
 
 def cost(crops):

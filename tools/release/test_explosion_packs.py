@@ -63,14 +63,15 @@ class Container(unittest.TestCase):
     def test_big_packs_halve_their_frames_then_shrink(self):
         old = X.BUDGET
         try:
-            X.BUDGET = 4000
-            crops, step, shrink = X.fit(frames(size=80), (40, 40))
+            big = [np.kron(f, np.ones((8, 8, 1), np.uint8)) for f in frames(size=80)]   # art past one page
+            X.BUDGET = 60000
+            crops, step, shrink = X.fit(big, (320, 320))
             self.assertEqual(step, 2)
             self.assertLess(shrink, 1)
             self.assertLessEqual(X.cost(crops), X.BUDGET)
-            X.BUDGET = 1024
+            X.BUDGET = 20000                                    # under 3 one-page sheets: cannot fit
             with self.assertRaises(ValueError):
-                X.fit(frames(size=80), (40, 40))
+                X.fit(big, (320, 320))
         finally:
             X.BUDGET = old
 
