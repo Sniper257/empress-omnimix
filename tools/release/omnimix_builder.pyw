@@ -60,11 +60,10 @@ TEXT = {
         settings_from='Using the settings from {path}',
         options='Launcher options...',
         o_title='Launcher options',
-        o_note='The launcher settings, written to launcher.cfg before the cache is built. Notes, judgement, frame, and song folders are built into the cache: changing those later on the PS2 makes it build again. Everything else can be changed on the PS2 any time.',
+        o_note='The launcher settings, written to launcher.cfg before the cache is built. Notes, judgement and song folders are built into the cache: changing those later on the PS2 makes it build again. Everything else can be changed on the PS2 any time.',
         video='Video',
         notes='Notes',
         judge='Judgement',
-        frame='Frame',
         autosave='Autosave',
         autosave_native='native exits',
         autosave_batch='after play',
@@ -125,11 +124,10 @@ TEXT = {
         settings_from='{path} の設定を使います',
         options='ランチャーの設定...',
         o_title='ランチャーの設定',
-        o_note='ランチャーの設定です。キャッシュを作る前に launcher.cfg に書き込みます。ノーツ・判定・フレーム・楽曲フォルダーはキャッシュに組み込まれるため、あとで PS2 上で変えるともう一度ビルドが始まります。それ以外はいつでも PS2 上で変えられます。',
+        o_note='ランチャーの設定です。キャッシュを作る前に launcher.cfg に書き込みます。ノーツ・判定・楽曲フォルダーはキャッシュに組み込まれるため、あとで PS2 上で変えるともう一度ビルドが始まります。それ以外はいつでも PS2 上で変えられます。',
         video='映像',
         notes='ノーツ',
         judge='判定',
-        frame='フレーム',
         autosave='オートセーブ',
         autosave_native='通常の終了時',
         autosave_batch='プレー後',
@@ -189,11 +187,10 @@ TEXT = {
         settings_from='{path}의 설정을 사용합니다',
         options='런처 설정...',
         o_title='런처 설정',
-        o_note='런처 설정입니다. 캐시를 만들기 전에 launcher.cfg에 기록합니다. 노트·판정·프레임·곡 폴더는 캐시에 포함되므로 나중에 PS2에서 바꾸면 다시 빌드합니다. 그 밖의 설정은 언제든 PS2에서 바꿀 수 있습니다.',
+        o_note='런처 설정입니다. 캐시를 만들기 전에 launcher.cfg에 기록합니다. 노트·판정·곡 폴더는 캐시에 포함되므로 나중에 PS2에서 바꾸면 다시 빌드합니다. 그 밖의 설정은 언제든 PS2에서 바꿀 수 있습니다.',
         video='영상',
         notes='노트',
         judge='판정',
-        frame='프레임',
         autosave='자동 저장',
         autosave_native='기본 종료 시',
         autosave_batch='플레이 후',
@@ -311,9 +308,8 @@ def default_work(megamix):
 
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
-FRAMES = (('djt_p1wide', 'DJT P1 wide SP'), ('eighth_p1wide', '8th P1 wide SP'))
 OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'bombpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
-               'judgeskin ', 'frame ', 'styleoff ')
+               'judgeskin ', 'styleoff ')     # frame: no alternative frames yet, left to the launcher
 CFG_MAX = 8192
 TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
 SHOWN_ONLY = ('remodgas',) + tuple(TENTHS)      # written only when the window had them: else their lines stay
@@ -374,10 +370,8 @@ def launcher_choices(megamix, scan=None):
     """What the launcher's menus will offer for the settings the cache is built for: this MEGAMIX folder's, plus
     the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files)."""
     m = Path(megamix)
-    frames = [f for f in FRAMES if (m / 'skins/frames' / f[0] / 'frame.if').is_file()
-              and (m / 'skins/frames' / f[0] / 'frame_black.if').is_file()]
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
-             judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'), frames=frames,
+             judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'),
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
              voices=(m / 'voices/voices.txt').is_file(), bombs=bomb_packs(m))
     if scan:
@@ -394,7 +388,7 @@ def launcher_choices(megamix, scan=None):
 
 def read_options(text):
     o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, bombpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
-             judgeskin='', frame='', styleoff=[])
+             judgeskin='', styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
         if key in ('video', 'savebatch', 'foldervoice', 'bombpack'):
@@ -403,7 +397,7 @@ def read_options(text):
             o[key] = int(value == '1')
         elif key in TENTHS and value.isdigit():
             o[key] = min(max(int(value), TENTHS[key][0]), TENTHS[key][1])
-        elif key in ('noteskin', 'judgeskin', 'frame'):
+        elif key in ('noteskin', 'judgeskin'):
             o[key] = value
         elif key == 'styleoff':
             o['styleoff'].append(value)
@@ -419,7 +413,7 @@ def apply_options(text, o):
     new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
     new += ['bombpack %d' % o['bombpack']] if o.get('bombpack') else []
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
-    new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin', 'frame') if o[k]]
+    new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin') if o[k]]
     new += ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
     out = '\n'.join(keep[:1] + new + keep[1:] if keep and keep[0].startswith('gamepath ') else new + keep) + '\n'
     if len(out.encode('utf-8')) >= CFG_MAX:
@@ -839,7 +833,6 @@ class Builder:
         number(skin, 'beamlen')
         pick(skin, 'noteskin', 'notes', [('', self.t('empress'))] + choices['notes'], current['noteskin'])
         number(skin, 'noteh')
-        pick(skin, 'frame', 'frame', [('', self.t('empress'))] + choices['frames'], current['frame'])
         pick(skin, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
         if choices['bombs']:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])

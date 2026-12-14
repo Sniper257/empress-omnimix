@@ -79,10 +79,10 @@ class LauncherOptions(unittest.TestCase):
         self.assertEqual((o['video'], o['noteskin'], o['judgeskin'], o['styleoff']), (1, 'arcade06', '', ['sirius']))
 
     def test_replaces_only_the_cache_settings(self):
-        o = dict(video=2, savebatch=1, noteskin='', judgeskin='arcade13', frame='djt_p1wide',
+        o = dict(video=2, savebatch=1, noteskin='', judgeskin='arcade13',
                  styleoff=['iidx_34', 'custom'])
         out = builder.apply_options(self.CFG, o)
-        self.assertEqual(out, 'gamepath mmce1:/omnimix/\nvideo 2\nsavebatch 1\njudgeskin arcade13\nframe djt_p1wide\n'
+        self.assertEqual(out, 'gamepath mmce1:/omnimix/\nvideo 2\nsavebatch 1\njudgeskin arcade13\n'
                               'styleoff iidx_34\nstyleoff custom\nlanebright 12\nmod cn\nsaveformat 2\n')     # mod lines: the launcher's
         self.assertEqual(builder.read_options(out)['styleoff'], ['iidx_34', 'custom'])
 
@@ -136,15 +136,12 @@ class LauncherOptions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             m = Path(d)
             for path, text in (('skins/notes/list.txt', 'arcade01\nbroken\n'), ('skins/notes/arcade01/skin.txt', 'name Gorgeous\n'),
-                               ('songs/styles.txt', 'sirius\ncustom\n'), ('songs/sirius/style.txt', 'name IIDX 17 SIRIUS\n'),
-                               ('skins/frames/djt_p1wide/frame.if', 'x'), ('skins/frames/djt_p1wide/frame_black.if', 'x'),
-                               ('skins/frames/eighth_p1wide/frame.if', 'x')):
+                               ('songs/styles.txt', 'sirius\ncustom\n'), ('songs/sirius/style.txt', 'name IIDX 17 SIRIUS\n')):
                 (m / path).parent.mkdir(parents=True, exist_ok=True)
                 (m / path).write_text(text)
             c = builder.launcher_choices(m)
             self.assertEqual(c['notes'], [('arcade01', 'Gorgeous')])
             self.assertEqual(c['styles'], [('sirius', 'IIDX 17 SIRIUS'), ('custom', 'custom')])
-            self.assertEqual(c['frames'], [('djt_p1wide', 'DJT P1 wide SP')])
             self.assertEqual(c['judge'], [])
 
 
