@@ -53,6 +53,7 @@ class Container(unittest.TestCase):
             self.assertLessEqual(int(np.abs(got[:, :, :3].astype(int) - crop.astype(int)).max()), 8)
             keys = struct.unpack_from('<H6xH6xH6x', c.meta, r[9])
             self.assertEqual(keys, (r[4], r[5], 0xffff))
+            self.assertEqual(struct.unpack_from('<H2BH', c.meta, r[11]), (r[4], 100, 100, 0xffff))   # level keys, as EMPRESS's
 
     def test_every_frame_shares_one_anchor(self):
         burst, fall = np.zeros((80, 80, 3), np.uint8), np.zeros((80, 80, 3), np.uint8)

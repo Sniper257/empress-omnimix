@@ -8,9 +8,10 @@ adds each path as a data1 container; the runtime draws animation 0 of it in plac
 frame by frame (customize_assets.c ca_bomb_map: tick = frames - the lane's countdown). Its layout is EMPRESS's own
 explosion container's (data1 0x92, animations 10..18), every frame one 36-byte record:
   u16 0, u16 sprite, u16 blend (2 = additive, as EMPRESS's DEFAULT), u16 100, u16 first tick, u16 end tick, u32 0,
-  u16 anchor x, u16 anchor y (the hit point in the sprite), u32 position keys, u32 0, u32 0, u32 0
+  u16 anchor x, u16 anchor y (the hit point in the sprite), u32 position keys, u32 0, u32 level keys, u32 0
 then an end record (sprite 0xffff) spanning the whole animation. Position keys are (u16 tick, 6 zero bytes) at the
-record's first and end tick, then 0xffff.
+record's first and end tick, then 0xffff; level keys (u16 tick, u8 100, u8 100) at its first tick, then 0xffff
+(EMPRESS's own read 91 or 100, then 100). Without them the game read the header as keys and drew frames askew.
 
 The arcade draws the explosions with additive layers, so each frame is rendered on black at 60 fps and drawn
 additively: black adds nothing. Sizes follow EMPRESS's DEFAULT explosion against the arcade's classic one (exp00):
@@ -153,7 +154,7 @@ def container(crops, centre, ticks):
     rects_at = 208
     records_at = rects_at + 8 * n
     keys_at = records_at + 36 * (n + 1)
-    table_at = keys_at + 24 * n
+    table_at = keys_at + 32 * n
     meta = bytearray(table_at + 4)
     total = len(crops) * ticks
     struct.pack_into('<4H2I', meta, 0, 0, n, 1, n, rects_at, table_at)
@@ -161,10 +162,10 @@ def container(crops, centre, ticks):
     for s, ((k, (x0, y0, _)), (w, h, sw, sh, _)) in enumerate(zip(shown, sheets)):
         struct.pack_into('<2H', meta, 16 + 4 * s, sw, sh)
         struct.pack_into('<4H', meta, rects_at + 8 * s, 0, s * 1024, w, h)
-        keys = keys_at + 24 * s
+        keys = keys_at + 32 * s
         struct.pack_into('<6HI2H4I', meta, records_at + 36 * s, 0, s, 2, 100, k * ticks, (k + 1) * ticks, 0,
-                         cx - x0, cy - y0, keys, 0, 0, 0)
-        struct.pack_into('<H6xH6xH6x', meta, keys, k * ticks, (k + 1) * ticks, 0xffff)
+                         cx - x0, cy - y0, keys, 0, keys + 24, 0)
+        struct.pack_into('<H6xH6xH6xH2BH2x', meta, keys, k * ticks, (k + 1) * ticks, 0xffff, k * ticks, 100, 100, 0xffff)
     struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, 0xffff, 0xffff, 0, 0xffff, 0, total, 0, cx, cy, 0, 0, 0, 0)
     struct.pack_into('<I', meta, table_at, records_at)
     chunks = [bytes(meta)] + [s[4] for s in sheets]
