@@ -68,7 +68,7 @@ def decode_entities(texts):
 def base_containers(base):
     """{size: bytes} of the four native text containers found under a MEGAMIX base folder."""
     refs = {b['ref']['bytes']: (b['path'], b['ref']['sha256'])
-            for b in json.loads((HERE / 'text_sprites.json').read_text())['bases']}
+            for b in json.loads((HERE / 'text_sprites.json').read_text(encoding='utf-8'))['bases']}
     out = {}
     for size, (rel, sha) in refs.items():
         for root in (Path(base), Path(base) / 'EMPRESS'):

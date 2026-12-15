@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,copy
 
 def attach(plan,catalog=None):
-    raw=json.loads(Path(catalog or Path(__file__).with_suffix('.json')).read_text())
+    raw=json.loads(Path(catalog or Path(__file__).with_suffix('.json')).read_text(encoding='utf-8'))
     if raw.get('format')!=1:raise ValueError('Unsupported BGA catalog')
     changed=0
     for disc in plan['discs']:

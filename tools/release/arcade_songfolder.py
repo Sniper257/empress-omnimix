@@ -102,7 +102,7 @@ def hold_sprite_names():
 
 
 def build(converted, template, out, title, lv, version=17, sprites=None, text_files=None, song_id=None, pack=True):
-    report = json.loads((converted / 'convert.json').read_text())
+    report = json.loads((converted / 'convert.json').read_text(encoding='utf-8'))
     rec = bytearray(template)
     if len(rec) != 0x134:
         raise ValueError('template record is %d bytes, not 0x134' % len(rec))
@@ -187,8 +187,8 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
     ident = catalog_lines(out.name, charts, song_id)
     at = 2 if song_id is not None else len(lines)
     lines[at:at] = ['catalog ' + l for l in ident.splitlines() if l]
-    (out / 'song.txt').write_text('\n'.join(lines) + '\n')
-    (out / 'catalog-lines.txt').write_text(ident)
+    (out / 'song.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    (out / 'catalog-lines.txt').write_text(ident, encoding='utf-8')
     if pack:                                         # one disc extent for the charts and banks (song_pack.py)
         import song_pack
         song_pack.pack_folder(out)

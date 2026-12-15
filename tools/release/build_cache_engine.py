@@ -23,6 +23,6 @@ def build(capsule,output):
     notices=Path(__file__).with_name('cache-engine')/'licenses'
     if notices.is_dir()and notices.resolve()!=(output/'licenses').resolve():shutil.copytree(notices,output/'licenses',dirs_exist_ok=True)
     info=dict(schema=1,producer=json.loads(z_release)['version'],cache_abi='R171/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/audit1',targets=targets)
-    (output/'engine.json').write_text(json.dumps(info,indent=2)+'\n');return info
+    (output/'engine.json').write_text(json.dumps(info,indent=2)+'\n', encoding='utf-8');return info
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('capsule',type=Path);p.add_argument('output',type=Path);a=p.parse_args();build(a.capsule,a.output)

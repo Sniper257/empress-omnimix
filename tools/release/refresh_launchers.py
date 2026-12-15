@@ -4,7 +4,7 @@ import argparse,hashlib,json,os,zipfile
 from megamix import canonical,content_id,hash_file
 
 def refresh(stage):
-    stage=Path(stage);capsule=stage/'release.mmr';plan=json.loads((stage/'release-plan.json').read_text());new=capsule.with_suffix('.launcher-refresh.incomplete');added={};recipes={};used=set();updates=[]
+    stage=Path(stage);capsule=stage/'release.mmr';plan=json.loads((stage/'release-plan.json').read_text(encoding='utf-8'));new=capsule.with_suffix('.launcher-refresh.incomplete');added={};recipes={};used=set();updates=[]
     with zipfile.ZipFile(capsule)as src:
         release=json.loads(src.read('release.json'));stats=json.loads(src.read('freeze-stats.json'))
         for disc in release['discs']:
@@ -27,7 +27,7 @@ def refresh(stage):
             out.writestr('release.json',canonical(release));out.writestr('freeze-stats.json',canonical(stats))
     with new.open('rb')as f:os.fsync(f.fileno())
     capsule.rename(stage/'release-before-folder-policy.mmr');new.rename(capsule)
-    (stage/'launcher-refresh.json').write_text(json.dumps(dict(updates=updates,capsule_bytes=capsule.stat().st_size,sha256=hash_file(capsule)),indent=2)+'\n');print('Paired launcher refresh complete',updates,flush=True)
+    (stage/'launcher-refresh.json').write_text(json.dumps(dict(updates=updates,capsule_bytes=capsule.stat().st_size,sha256=hash_file(capsule)),indent=2)+'\n', encoding='utf-8');print('Paired launcher refresh complete',updates,flush=True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('stage',type=Path);a=p.parse_args();refresh(a.stage)

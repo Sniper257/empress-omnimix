@@ -8,7 +8,7 @@ from megamix import canonical,hash_bytes,hash_file,Extent
 import io
 
 def optimize(stage):
-    stage=Path(stage);capsule=stage/'release.mmr';plan=json.loads((stage/'release-plan.json').read_text());inputs={d['source']:d['image']for d in plan['discs']};new=capsule.with_suffix('.optimized.incomplete');reports=[]
+    stage=Path(stage);capsule=stage/'release.mmr';plan=json.loads((stage/'release-plan.json').read_text(encoding='utf-8'));inputs={d['source']:d['image']for d in plan['discs']};new=capsule.with_suffix('.optimized.incomplete');reports=[]
     with zipfile.ZipFile(capsule)as src:
         release=json.loads(src.read('release.json'));stats=json.loads(src.read('freeze-stats.json'));recipes={};used=set();added={}
         for disc in release['discs']:
@@ -49,7 +49,7 @@ def optimize(stage):
     with new.open('rb')as f:os.fsync(f.fileno())
     backup=stage/'release-before-audio-optimization.mmr';capsule.rename(backup);new.rename(capsule)
     receipt=dict(before_bytes=before,after_bytes=capsule.stat().st_size,sha256=hash_file(capsule),converted_files=sum(r['conversions']for r in reports),sources=reports)
-    (stage/'capsule-optimized.json').write_text(json.dumps(receipt,indent=2)+'\n');print('Audio optimized capsule',before,'->',receipt['after_bytes'],flush=True);return receipt
+    (stage/'capsule-optimized.json').write_text(json.dumps(receipt,indent=2)+'\n', encoding='utf-8');print('Audio optimized capsule',before,'->',receipt['after_bytes'],flush=True);return receipt
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('stage',type=Path);a=p.parse_args();optimize(a.stage)

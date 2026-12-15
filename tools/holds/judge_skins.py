@@ -139,7 +139,7 @@ def write_skin(pngs, dest, name):
         pal = H.shared_palette([imgs[i] for i in family])
         for i in family:
             (dest / ('%02d.spr' % i)).write_bytes(H.spr1(imgs[i], pal))
-    (dest / 'skin.txt').write_text('name %s\nstep %s\nplace %s\n' % (name, ' '.join(map(str, steps)), ' '.join(map(str, place))))
+    (dest / 'skin.txt').write_text('name %s\nstep %s\nplace %s\n' % (name, ' '.join(map(str, steps)), ' '.join(map(str, place))), encoding='utf-8')
     return imgs
 
 
@@ -151,7 +151,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     a.ifs = H.arcade_files(a.ifs, 'judge*.ifs')
     a.out.mkdir(parents=True, exist_ok=True)
-    listed = (a.out / 'list.txt').read_text().split() if (a.out / 'list.txt').is_file() else []
+    listed = (a.out / 'list.txt').read_text(encoding='utf-8').split() if (a.out / 'list.txt').is_file() else []
     made = []
     for f in sorted(a.ifs, key=lambda f: f.name[-11:]):
         m = re.search(r'judge(\d\d)\.ifs$', f.name)
@@ -166,7 +166,7 @@ def main(argv=None):
         made.append(d)
         if d not in listed:
             listed.append(d)
-    (a.out / 'list.txt').write_text(''.join(l + '\n' for l in listed))
+    (a.out / 'list.txt').write_text(''.join(l + '\n' for l in listed), encoding='utf-8')
     print('%d judgement skins: %s' % (len(made), ', '.join(made)))
 
 

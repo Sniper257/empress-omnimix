@@ -32,7 +32,7 @@ CAPTION_H = 38
 
 def base_containers(base):
     refs = {b['ref']['bytes']: (b['path'], b['ref']['sha256'])
-            for b in json.loads((HERE / 'folder_recipes.json').read_text())['bases']}
+            for b in json.loads((HERE / 'folder_recipes.json').read_text(encoding='utf-8'))['bases']}
     out = {}
     for size, (rel, sha) in refs.items():
         for root in (Path(base), Path(base) / 'EMPRESS'):
@@ -65,8 +65,8 @@ def write_style(out, style, name, label_text, caption_text, songs, containers, c
     (d / 'label.spr').write_bytes(label(containers, label_text))
     (d / 'caption.spr').write_bytes(caption(containers, caption_text))
     (d / 'style.txt').write_text('name %s\nfolder label.spr\ncaption caption.spr\n%s%s' % (
-        name, 'custom\n' if custom else '', 'version %d\n' % version if version else ''))   # version: style order
-    (d / 'index.txt').write_text(''.join(s + '\n' for s in songs))
+        name, 'custom\n' if custom else '', 'version %d\n' % version if version else ''), encoding='utf-8')   # version: style order
+    (d / 'index.txt').write_text(''.join(s + '\n' for s in songs), encoding='utf-8')
     return d
 
 

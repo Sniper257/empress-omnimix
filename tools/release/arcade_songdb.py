@@ -98,7 +98,7 @@ def main(argv=None):
     if not a.music or not a.output:
         p.error('give the music data files and -o DB (or --list DB)')
     db = build(a.music)
-    a.output.write_text(json.dumps(db, ensure_ascii=False))
+    a.output.write_text(json.dumps(db, ensure_ascii=False), encoding='utf-8')
     for s in db['sources']:
         print('%s (format %d): %d songs' % (s['file'], s['format'], s['songs']))
     print('%s: %d songs' % (a.output, len(db['songs'])))
