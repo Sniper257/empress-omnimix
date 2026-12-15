@@ -627,7 +627,18 @@ class Builder:
         self.log = tk.Text(log, height=10, wrap='word', font=('Consolas' if WINDOWS else 'TkFixedFont', 9),
                            state='disabled')
         scroll = ttk.Scrollbar(log, command=self.log.yview)
-        self.log.configure(yscrollcommand=scroll.set)
+        # a grey arrow on the log's own background (Tk has no see-through buttons), shown while scrolled up
+        self.to_end = tk.Label(self.log, text='\u25bc', fg='#9a9a9a', bg=self.log.cget('background'), cursor='hand2',
+                               font=('Segoe UI' if WINDOWS else 'TkDefaultFont', 14))
+        self.to_end.bind('<Button-1>', lambda e: self.log.see('end'))
+
+        def scrolled(first, last):
+            scroll.set(first, last)
+            if float(last) >= 0.999:
+                self.to_end.place_forget()
+            else:
+                self.to_end.place(relx=1, rely=1, x=-6, y=-4, anchor='se')
+        self.log.configure(yscrollcommand=scrolled)
         scroll.pack(side='right', fill='y')
         self.log.pack(side='left', fill='both', expand=True)
         self.status.set(self.t('ready'))

@@ -1721,7 +1721,7 @@
   "tools/release/licenses/text-fonts/play-OFL.txt": "6d216cec166b6e139adaa599053dd49720c053e1f2adb4845de3cc9c3704344d",
   "tools/release/megamix.py": "f1b3c79febbfda257b8f3749aac0c96fd4499a5f13d98bac9b8683fa89995d82",
   "tools/release/native_sprite.py": "1dfbda2d0b3abbf929a532c0300bf17ed9aeb32ca19f74b87e91de05acbf2e48",
-  "tools/release/omnimix_builder.pyw": "bf45703ea9afb7d5c1bc93d85c8eb09f7edde2cea202e46350942e552c7e45a1",
+  "tools/release/omnimix_builder.pyw": "697dfa678ed7082eab959d74adafd177c661e85e40a6a3b050446b7395aa99fe",
   "tools/release/omnimix_preview.py": "d7d71b3d0c7bf068a1b56a0be95b5cacb98d54851c5f103ee5d9d6685f721928",
   "tools/release/optimize_audio.py": "2c861b0e9eb8e9084c4590cb6339de044422a3271d7ad90a39245eecb0668b34",
   "tools/release/pack_release.py": "c85540b86155ffe6771163ac61c06dabf023c098f09c1f043e1579b6be986a8b",
