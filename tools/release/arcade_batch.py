@@ -40,7 +40,6 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import traceback
@@ -627,8 +626,6 @@ def mobile_copies(songs, sources):
             same = charts_of(sources[s['id']])
             if same is not None and same == charts_of(sources[base]):
                 out[s['id']] = base
-            else:
-                print('%s %s: charts differ from %s; kept' % (s['id'], s['title'], base))
     return out
 
 
@@ -933,10 +930,7 @@ def main(argv=None):
         if info['version'] >= FIRST_STYLE and (versions is None or info['version'] in versions):
             songs.append(info)
     copies = mobile_copies(songs, sources)
-    if copies:
-        songs = [s for s in songs if s['id'] not in copies]
-        print('%d ULTIMATE MOBILE copies left out (same charts as the original): %s'
-              % (len(copies), ', '.join('%s (= %s)' % kv for kv in sorted(copies.items()))))
+    songs = [s for s in songs if s['id'] not in copies]
     if a.limit:
         songs = songs[:a.limit]
     if not songs:
@@ -970,7 +964,6 @@ def main(argv=None):
     name_folders(songs, previous, megamix, out)
     # styles: folder art for versions MEGAMIX has no folder for; one font atlas per style if needed
     import arcade_style as S
-    import arcade_text as X
     containers = S.base_containers(megamix)
     atlases = {}
     for v in sorted({s['version'] for s in songs}):
