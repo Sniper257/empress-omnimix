@@ -719,9 +719,6 @@ def native(a, charts, keys, sid):
                 stream = 'stream%s.bin' % (('_%x' % field) if mixed else '' if simple else '_' + lead)
                 if not (a.output / stream).is_file():
                     (a.output / stream).write_bytes(S.stream([mix[0].tolist(), mix[1].tolist()], rate, volume=volume))
-                    print('%s: sound %d of keysound file %s, %.1f s, header volume %#x%s'
-                          % (stream, tracks[lead], lead, mix.shape[1] / rate, volume,
-                             '; its slot points at another sound\'s sample' if alias else ''))
                 report.setdefault('streams', {})[stream] = dict(rinfo, file=lead, sound=tracks[lead], start_ms=start,
                                                                 seconds=round(mix.shape[1] / rate, 2), volume=volume)
             elif not simple or field == 0xe8:
