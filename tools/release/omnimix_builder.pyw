@@ -624,7 +624,7 @@ class Builder:
         log = ttk.Frame(frame)
         log.grid(row=7, column=0, sticky='nsew', pady=(8, 0))
         frame.rowconfigure(7, weight=1)
-        self.log = tk.Text(log, height=10, wrap='none', font=('Consolas' if WINDOWS else 'TkFixedFont', 9),
+        self.log = tk.Text(log, height=10, wrap='word', font=('Consolas' if WINDOWS else 'TkFixedFont', 9),
                            state='disabled')
         scroll = ttk.Scrollbar(log, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
@@ -675,9 +675,11 @@ class Builder:
             self.vars['game_path'].set(game_path(self.device.get(), folder) if folder else '')
 
     def write(self, text, end='\n'):
+        following = self.log.yview()[1] >= 0.999       # scrolled up: stay put until scrolled back to the bottom
         self.log.configure(state='normal')
         self.log.insert('end', text + end)
-        self.log.see('end')
+        if following:
+            self.log.see('end')
         self.log.configure(state='disabled')
 
     def open_log(self):
