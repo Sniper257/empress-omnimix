@@ -39,7 +39,7 @@ extern unsigned long long fhs_chart_body(FS_ARGS),fhs_prime_body(FS_ARGS);
 #else
 #define fh_lift(s) 0u
 #endif
-static struct {u32 live,mask,dp,scope,dirty,last_side,paired,paired_value,phase,start_bpm,need_start,loading_wait;u32 units[2],previous[2],pending[2],ready[2],initvis[2],adjusted[2],quit_seen[2];} fhs;
+static struct {u32 live,mask,dp,scope,dirty,last_side,paired,paired_value,phase,start_bpm,need_start,loading_wait;u32 units[2],previous[2],pending[2],ready[2],initvis[2],adjusted[2],tap[2];} fhs;
 /* R5900 has 32-bit MULTU and 64-bit shifts, but no DMULT/DDIV. */
 static unsigned long long fh_mul(u32 a,u32 b)
 {
@@ -141,13 +141,11 @@ static void rm_toggle(u32 side)
   volatile u8 *p=rm_profile(s);if(p)p[55]=(u8)((p[55]&~4u)|(RM_FLOAT(s)?4u:0u));
  }
 }
-/* Native cached held queries only. A SELECT tap under START toggles at its release. The game's own START+SELECT quit
- * (0x1f5280) counts held frames in QUIT_HELD and quits past 48, or at once when QUIT_AT_ONCE is set; it zeroes the
- * count as it quits, so the highest count seen while SELECT was down tells a quit from a tap. SELECT invalidates only
- * our/native cover-UI gesture state, never pad history. */
-#define QUIT_HELD fs_word(0x2ad5b0)
+/* Native cached held queries only. A SELECT tap under START (released within FH_TAP_FRAMES) toggles at its release;
+ * held longer it is the game's own START+SELECT quit (0x1f5280: past 48 frames, or at once when QUIT_AT_ONCE is
+ * set) and never toggles. SELECT invalidates only our/native cover-UI gesture state, never pad history. */
 #define QUIT_AT_ONCE fs_word(0x2ad624)
-#define QUIT_NEAR 44                  /* a few frames under the game's 48, as its check may run before or after ours */
+#define FH_TAP_FRAMES 12              /* 0.2 s */
 static void fh_gestures(void)
 {
  u32 phase=fs_phase();for(u32 s=0;s<2;s++){LOOP_PAD();u32 remod=!fh_enabled(s);if(remod&&!rm_swap(s))continue;
@@ -166,11 +164,11 @@ static void fh_gestures(void)
    fhs.ready[s]=1;fhs.pending[s]=0;}
   if(phase>5 || phase<fhs.phase){fhs.pending[s]=0;FH_TAP(s)=0;FH_PULSE(s)=0;}
   if(held&2){FH_TAP(s)=0;FH_PULSE(s)=0;}
-  if(phase<=5 && (held&2) && !(prev&2) && (held&1) && (prev&1)) {fhs.pending[s]=1;fhs.quit_seen[s]=0;}
+  if(phase<=5 && (held&2) && !(prev&2) && (held&1) && (prev&1)) {fhs.pending[s]=1;fhs.tap[s]=0;}
   if(fhs.pending[s]){
-   if(QUIT_HELD>fhs.quit_seen[s])fhs.quit_seen[s]=QUIT_HELD;
-   if(!(held&1)||phase>5||fh_byte(0x2ad544)||QUIT_AT_ONCE||fhs.quit_seen[s]>=QUIT_NEAR)fhs.pending[s]=0;
+   if(!(held&1)||phase>5||fh_byte(0x2ad544)||QUIT_AT_ONCE||fhs.tap[s]>FH_TAP_FRAMES)fhs.pending[s]=0;
    else if(!(held&2)) {if(remod)rm_toggle(s);else fh_toggle(s);fhs.pending[s]=0;}
+   else fhs.tap[s]++;
   }
   fhs.previous[s]=held;
  }fhs.phase=phase;
