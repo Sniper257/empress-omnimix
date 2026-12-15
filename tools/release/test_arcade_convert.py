@@ -236,9 +236,10 @@ class Chart(unittest.TestCase):
         _, warnings = C.empress_events([(0, 13, 0, 0)] + plain, [])
         self.assertEqual(warnings, [])
 
-    def test_fractional_bpm_warns_and_long_chart_fails(self):
-        _, warnings = C.empress_events([(0, 4, 100, 15050)])
-        self.assertTrue(warnings)
+    def test_fractional_bpm_rounds_quietly_and_long_chart_fails(self):
+        out, warnings = C.empress_events([(0, 4, 100, 15050)])
+        self.assertEqual(warnings, [])                  # 150.5 BPM: scroll speed only, note times stay exact
+        self.assertIn(b'\x04\x96', out)                 # tempo event, 150
         with self.assertRaisesRegex(ValueError, 'longer'):
             C.empress_events([(10 * 60 * 1000, 0, 0, 0)])
 

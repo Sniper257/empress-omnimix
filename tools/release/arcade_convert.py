@@ -104,11 +104,9 @@ def empress_events(events, holds=(), keysounds=False, bgm_slots=False, tail_note
                 raise ValueError('keysound slot %d outside the bank' % value)
             out.append((k, kind | (param & 15) << 4, 0, value if keysounds else 0))
         elif kind == 4:
-            bpm = round(value / param) if param else value
+            bpm = round(value / param) if param else value     # a fractional BPM: scroll speed only, note times stay exact
             if not 1 <= bpm <= 4095:
                 raise ValueError('BPM %r outside EMPRESS range' % bpm)
-            if param and value % param:
-                warnings.add('non-integer BPM rounded (scroll speed only; note times are exact)')
             out.append((k, 4 | (bpm >> 8) << 4, bpm & 0xff, 0))
         elif kind == 5:
             out.append((k, 5 | (param & 15) << 4, value & 0xff, value & 0xffff))
