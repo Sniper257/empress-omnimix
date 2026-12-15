@@ -33,7 +33,9 @@ Pillow and fonttools).
 """
 import argparse
 import concurrent.futures
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -430,7 +432,15 @@ def load_row(job, busy, rush):
 
 
 def convert_one(job):
-    """Worker: one song, source -> work/<id> -> songs/<style>/<folder>. Returns a report row."""
+    """Worker: one song, source -> work/<id> -> songs/<style>/<folder>. Returns a report row, with what the converter
+    printed under 'log' (shown with the song's result line, not mixed with the other workers' songs)."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        row = convert_song(job)
+    return {**row, 'log': out.getvalue()}
+
+
+def convert_song(job):
     import arcade_convert as C
     import arcade_songfolder as F
     import arcade_text as X
@@ -1016,8 +1026,10 @@ def main(argv=None):
         futures = [pool.submit(convert_one, j) for j in jobs]
         for n, f in enumerate(concurrent.futures.as_completed(futures), 1):
             r = f.result()
+            log = r.pop('log', '')
             rows[r['id']] = r
-            print('[%d/%d] %s %s: %s' % (n, len(jobs), r['id'], r['title'], 'ok' if r.get('ok') else r['error']), flush=True)
+            print('[%d/%d] %s %s: %s' % (n, len(jobs), r['id'], r['title'], 'ok' if r.get('ok') else r['error']))
+            print(''.join('    ' + line + '\n' for line in log.splitlines()), end='', flush=True)
             report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown,
                       'style_names': {str(v): list(n) for v, n in named.items()}}
             write_json(report_path, report, ensure_ascii=False)
