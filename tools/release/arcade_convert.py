@@ -693,9 +693,6 @@ def native(a, charts, keys, sid):
                 if len(sounds) > NATIVE_MAX_SLOTS:
                     raise ValueError('%d sounds still played by the %s charts; an EMPRESS bank has %d slots'
                                      % (len(sounds), '/'.join(names[s_] for s_ in slots_here), NATIVE_MAX_SLOTS))
-            elif len(order) > 1 and len(combined) < sum(len(files[c]) for c in order):
-                print('keysound files %s: %d sounds, %d of them shared' % (', '.join(order), len(combined),
-                      sum(len(files[c]) for c in order) - len(combined)))
             alias = None
             if track:
                 alias = next((x for x in sounds[sounds.index(track) + 1:] + sounds[:sounds.index(track)][::-1]), None)
@@ -704,8 +701,7 @@ def native(a, charts, keys, sid):
             bank = 'keys_%x.bank' % field if mixed else 'keys%s.bank' % tag
             (a.output / bank).write_bytes(data)
             report['banks'][bank] = dict(info, files=order)
-            print('%s: %d slots, %d bytes, rates %s%s' % (bank, info['sounds'], info['bytes'], info['rates'],
-                  '' if simple else ' (keysound files %s)' % ', '.join(order)))
+            bank_warning(bank, info)
             stream = None
             if track:
                 # The game starts the stream at the chart's event for the track's slot (the stream replaces that slot),
@@ -721,8 +717,6 @@ def native(a, charts, keys, sid):
                     (a.output / stream).write_bytes(S.stream([mix[0].tolist(), mix[1].tolist()], rate, volume=volume))
                 report.setdefault('streams', {})[stream] = dict(rinfo, file=lead, sound=tracks[lead], start_ms=start,
                                                                 seconds=round(mix.shape[1] / rate, 2), volume=volume)
-            elif not simple or field == 0xe8:
-                print('%s: no stream (no backing track every chart shares); all BGM plays from the bank' % bank)
             built[key] = (bank, stream, slots, index, mixed)
         bank, stream, slots, index, mixed = built[key]
         report['groups']['%#x' % field] = {'bank': bank, 'stream': stream, 'charts': [names[s] for s in slots_here]}
@@ -748,6 +742,12 @@ def native(a, charts, keys, sid):
         report['stream'] = next(iter(report.get('streams', {}).values()), None)
     report['bank_budget'] = a.bank_budget
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
+
+
+def bank_warning(bank, info):
+    """A bank's statistics stay in convert.json; only a warning from building it is shown."""
+    if 'warning' in info:
+        print('%s: %s' % (bank, info['warning']))
 
 
 def main(argv=None):
@@ -835,8 +835,7 @@ def main(argv=None):
             (a.output / 'keys.bank').write_bytes(data)
             banks.update({s: slots for s in members})
             report.setdefault('banks', {})['keys'] = info
-            print('keys.bank: %d sounds, %d bytes, rates %s%s' % (info['sounds'], info['bytes'], info['rates'],
-                                                            ' (' + info['warning'] + ')' if 'warning' in info else ''))
+            bank_warning('keys.bank', info)
         elif a.stream:
             members = sorted(charts)
             sounds = KB.player_sounds(*(charts[s] for s in members))
@@ -844,8 +843,7 @@ def main(argv=None):
             (a.output / 'keys.bank').write_bytes(data)
             banks.update({s: slots for s in members})
             report.setdefault('banks', {})['keys'] = info
-            print('keys.bank: %d sounds, %d bytes, rates %s%s' % (info['sounds'], info['bytes'], info['rates'],
-                                                            ' (' + info['warning'] + ')' if 'warning' in info else ''))
+            bank_warning('keys.bank', info)
         elif not a.premix:
             charts, keys = KB.split_long_bgm(charts, keys, tick, CLOCK, chunk_ticks=a.piece_ticks or 15, longest=44100)   # over 1 s
             members = sorted(charts)
@@ -855,8 +853,7 @@ def main(argv=None):
             (a.output / 'keys.bank').write_bytes(data)
             banks.update({s: slots for s in members})
             report.setdefault('banks', {})['keys'] = info
-            print('keys.bank: %d sounds, %d bytes, rates %s%s' % (info['sounds'], info['bytes'], info['rates'],
-                                                            ' (' + info['warning'] + ')' if 'warning' in info else ''))
+            bank_warning('keys.bank', info)
         else:
             whole, shared, streamed = charts, {}, {}
             if a.group_streams:                       # each group's shared BGM to its own stream, the rest premixed
@@ -898,9 +895,7 @@ def main(argv=None):
                         'bank': 'keys_%s.bank' % group, 'stream': name,
                         'charts': [SLOTS[m] for m in members], 'stream_charts': [SLOTS[m] for m in streamed[group]],
                         'shared_bgm_events': len(shared[group]), 'seconds': length}
-                print('keys_%s.bank (%s): %d sounds, %d bytes, rates %s%s' % (
-                    group, ' '.join(SLOTS[m] for m in members), info['sounds'], info['bytes'], info['rates'],
-                    ' (' + info['warning'] + ')' if 'warning' in info else ''))
+                bank_warning('keys_%s.bank' % group, info)
     for slot, events in sorted(charts.items()):
         name = SLOTS.get(slot, 'slot%d' % slot)
         hell = a.hell or is_hell(events)
@@ -921,7 +916,6 @@ def main(argv=None):
         rate, channels, info = render(common_events, keys, bgm_only=True, peak=peak if a.split else None)
         (a.output / 'stream.bin').write_bytes(S.stream(channels, rate))
         report['stream'] = dict(info, chart='common', seconds=round(len(channels[0]) / rate, 2), bgm_only=True)
-        print('stream: %.1f s of the BGM all charts share (%d events)' % (len(channels[0]) / rate, len(common_events)))
     elif a.stream:
         slot = next((s for s, n in SLOTS.items() if n == a.stream.upper()), None)
         if slot not in charts:
@@ -931,7 +925,6 @@ def main(argv=None):
         rate, channels, info = render(charts[slot], keys, bgm_only=a.split, peak=full)
         (a.output / 'stream.bin').write_bytes(S.stream(channels, rate))
         report['stream'] = dict(info, chart=a.stream.upper(), seconds=round(len(channels[0]) / rate, 2), bgm_only=a.split)
-        print('stream: %.1f s from %s, %d keysounds' % (len(channels[0]) / rate, a.stream.upper(), info['keysounds_played']))
     elif a.split and not report.get('groups'):
         # The record's stream field (0xec) always names a stream: the game reads its header (rate at
         # 0x18, channels at 0x1c) and divides by the channel count on the first refill. With the BGM in
@@ -941,7 +934,6 @@ def main(argv=None):
         n = (end * CLOCK // 1000000 + 1) * 44100
         (a.output / 'stream.bin').write_bytes(silent_stream(n))
         report['stream'] = {'seconds': round(n / 44100, 2), 'silent': True}
-        print('stream: %.1f s of silence' % (n / 44100))
     report['bank_budget'] = a.bank_budget
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
