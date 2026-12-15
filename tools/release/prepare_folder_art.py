@@ -102,5 +102,5 @@ for fid,st in enumerate(V.PB_STYLE,1):
   rows.append(cell);facts.append(dict(style=st,kind=kind,text=names[st][k],font=font,iou=score,width=w,height=h,pb_palette_error=int(err),voice=voices[fid]))
 im=Image.new('RGBA',(1200,len(rows)*110),(30,32,45,255))
 for i,row in enumerate(rows):im.alpha_composite(row,(0,i*110))
-im.convert('RGB').save(OUT/'fallback-comparison.png');(OUT/'art-facts.json').write_text(json.dumps(facts,indent=2)+'\n')
+im.convert('RGB').save(OUT/'fallback-comparison.png');(OUT/'art-facts.json').write_text(json.dumps(facts,indent=2)+'\n', encoding='utf-8')
 print([(f['style'],f['kind'],Path(f['font']).name,round(f['iou'],3)) for f in facts])

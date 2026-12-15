@@ -6,7 +6,7 @@ import collections,json,sys,time
 import megamix as M
 
 def audit(stage):
-    stage=Path(stage);plan=json.loads((stage/'release-plan.json').read_text());sel=plan['selection'];discs={d['source']:d for d in plan['discs']};sources=['id']+sorted(set(discs)-{'id'});sourcebit={s:1<<i for i,s in enumerate(sources)}
+    stage=Path(stage);plan=json.loads((stage/'release-plan.json').read_text(encoding='utf-8'));sel=plan['selection'];discs={d['source']:d for d in plan['discs']};sources=['id']+sorted(set(discs)-{'id'});sourcebit={s:1<<i for i,s in enumerate(sources)}
     rows=[r for d in discs.values()for r in d['targets']['console'if d['source']=='id'else'append']['songs']];keys=[r['source']+':'+str(r['sid'])for r in rows];index={k:i for i,k in enumerate(keys)};groups=collections.defaultdict(dict);peers=[];native=0
     for key,i in index.items():
         r=sel[key];src=rows[i]['source'];bit=sourcebit[src]
@@ -52,6 +52,6 @@ def audit(stage):
         actual=M.active_songs(state);assert len(actual)==count
         reports.append(dict(active_rows=count,sources=selected))
     out=dict(installed_sets=1<<(len(sources)-1),elapsed_seconds=time.monotonic()-start,max_active_rows=top[0][0],worst=reports,histogram=dict(sorted(hist.items())))
-    (stage/'selection-capacity.json').write_text(json.dumps(out,indent=2)+'\n');print('Finite capacity audit PASS',out['installed_sets'],'sets; maximum',out['max_active_rows'],'rows',flush=True);return out
+    (stage/'selection-capacity.json').write_text(json.dumps(out,indent=2)+'\n', encoding='utf-8');print('Finite capacity audit PASS',out['installed_sets'],'sets; maximum',out['max_active_rows'],'rows',flush=True);return out
 
 if __name__=='__main__':audit(sys.argv[1])

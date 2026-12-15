@@ -209,7 +209,7 @@ def verify(root):
             from deferred_text import pack_files
             return check_files(root,pack_files(info))
         return check_files(root, info['files'])
-    state = json.loads(path_in(root, '.megamix/installed.json').read_text())
+    state = json.loads(path_in(root, '.megamix/installed.json').read_text(encoding='utf-8'))
     if state.get('schema') != SCHEMA:
         raise ValueError('Unsupported installed manifest')
     if (root/'.megamix/install-journal.json').exists():
@@ -440,7 +440,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
             raise ValueError('Staging directory is a symlink')
         job = {'schema':SCHEMA, 'iso':fingerprint, 'recipe':hash_bytes(canonical(recipe)), 'output':str(output)}
         if stage.exists():
-            if json.loads((stage/'build-journal.json').read_text()) != job:
+            if json.loads((stage/'build-journal.json').read_text(encoding='utf-8')) != job:
                 raise ValueError('Staging directory belongs to a different build')
             progress('Resuming verified staged files…')
         else:
@@ -592,7 +592,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
 def install(pack, root, progress=print):
     pack,root=Path(pack).absolute(),Path(root).absolute()
     manifest=read_manifest(pack)
-    state=json.loads(path_in(root,'.megamix/installed.json').read_text())
+    state=json.loads(path_in(root,'.megamix/installed.json').read_text(encoding='utf-8'))
     base=state['packages']['id']
     if base.get('font_profile') or manifest.get('font_request') or manifest.get('font_rendered'):
         from font_folder import normalized_pack
@@ -609,7 +609,7 @@ def _install(pack, root, progress, manifest, resolve):
         failures=check_files(pack,pack_files(manifest),resolve)
     else:failures=check_files(pack,manifest['files'],resolve)
     if failures:raise ValueError('Damaged append pack: '+'; '.join(failures[:10]))
-    state=json.loads(path_in(root,'.megamix/installed.json').read_text())
+    state=json.loads(path_in(root,'.megamix/installed.json').read_text(encoding='utf-8'))
     for installed in state['packages'].values():validate_manifest(installed)
     if state['contract']!=manifest['contract']:raise ValueError('Pack/base release contracts differ; use a matching release')
     base=state['packages']['id']
@@ -650,7 +650,7 @@ def _install(pack, root, progress, manifest, resolve):
             raise ValueError('Append payload conflicts with another source: '+name)
     journal=path_in(root,'.megamix/install-journal.json')
     transaction={'source':key,'content_id':manifest['content_id']}
-    if journal.exists() and json.loads(journal.read_text())!=transaction:
+    if journal.exists() and json.loads(journal.read_text(encoding='utf-8'))!=transaction:
         raise ValueError('Finish the previous interrupted pack install first')
     # Refuse existing unrelated payloads before writing anything.
     missing=0
@@ -717,7 +717,7 @@ def update(iso, root, bundle, progress=print):
     release with the same contract. Packs, settings, saves and caches' inputs stay."""
     iso,root=Path(iso).absolute(),Path(root).absolute()
     state_path=path_in(root,'.megamix/installed.json')
-    state=json.loads(state_path.read_text())
+    state=json.loads(state_path.read_text(encoding='utf-8'))
     if state.get('schema')!=SCHEMA:raise ValueError('Unsupported installed manifest')
     if path_in(root,'.megamix/install-journal.json').exists():raise ValueError('Finish the interrupted pack installation first')
     for installed in state['packages'].values():validate_manifest(installed)
@@ -733,7 +733,7 @@ def update(iso, root, bundle, progress=print):
         manifest=recipe['package']
         steps={n:r for n,r in recipe['files'].items() if updatable(n) and r['op'] in ('blob','launcher')}
         journal_path=path_in(root,'.megamix/update-journal.json')
-        journal=json.loads(journal_path.read_text()) if journal_path.exists() else None
+        journal=json.loads(journal_path.read_text(encoding='utf-8')) if journal_path.exists() else None
         if journal and journal.get('runtime_revision')!=manifest.get('runtime_revision'):
             raise ValueError('Finish the interrupted update with the release that started it')
         changed={n for n,r in steps.items() if base['files'].get(n)!=manifest['files'].get(n) or r['op']=='launcher'}
@@ -883,7 +883,7 @@ def reindex(root, progress=print):
     """Record hand-added song folders (listed in songs/styles.txt and their
     index.txt) in the installed indexes, so verify and cache accept them."""
     root=Path(root).absolute()
-    state=json.loads(path_in(root,'.megamix/installed.json').read_text())
+    state=json.loads(path_in(root,'.megamix/installed.json').read_text(encoding='utf-8'))
     if state.get('schema')!=SCHEMA:raise ValueError('Unsupported installed manifest')
     for name in ('install-journal.json','update-journal.json'):
         if path_in(root,'.megamix/'+name).exists():raise ValueError('Finish the interrupted install or update first')

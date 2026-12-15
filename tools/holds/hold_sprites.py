@@ -167,7 +167,7 @@ def write_set(sources, out, wide):
         manifest[name] = {'from': arcade, 'lane': kind, 'part': part, 'w': img.width, 'h': img.height,
                           'pivot': [pivot_x(kind, part, wide), img.height if part == 'cap' else 0]}
         previews.append((name, decode(data)))
-    (out / 'sprites.json').write_text(json.dumps(manifest, indent=1) + '\n')
+    (out / 'sprites.json').write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
     cell = 64 if wide else 40
     sheet = Image.new('RGBA', (cell * 8, cell * ((len(previews) + 7) // 8)), (24, 24, 28, 255))
     for i, (name, img) in enumerate(previews):

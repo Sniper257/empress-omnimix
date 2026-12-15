@@ -119,7 +119,7 @@ def main(argv=None):
             row['error'] = str(e)
             print(e, file=sys.stderr)
         report.append(row)
-    (a.output / 'images.json').write_text(json.dumps(report, indent=1) + '\n')
+    (a.output / 'images.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
     print('%s: %d images, %d written' % (a.archive.name, len(report), sum('png' in r for r in report)))
 
 

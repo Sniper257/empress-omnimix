@@ -87,11 +87,11 @@ def skins(contents, out, pattern, number, names, skip, preview, progress):
         png = out / (pattern.split('*')[0] + d[6:] + '.png')
         stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
         stamp_file = png.with_suffix('.stamp')
-        if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text() != stamp:
+        if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
             with tempfile.TemporaryDirectory() as tmp:
                 konami_tex.main([str(f), tmp])
                 preview(Path(tmp)).save(png)
-            stamp_file.write_text(stamp)
+            stamp_file.write_text(stamp, encoding='utf-8')
         rows.append({'dir': d, 'name': names.get(n, 'Arcade %02d' % n), 'png': png.name})
         progress()
     return rows
@@ -134,10 +134,10 @@ def explosions(contents, out, progress):
         png = out / ('bomb%02d.png' % n)
         stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
         stamp_file = png.with_suffix('.stamp')
-        if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text() != stamp:
+        if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
             try:
                 bomb_preview(f).save(png)
-                stamp_file.write_text(stamp)
+                stamp_file.write_text(stamp, encoding='utf-8')
             except Exception as e:  # noqa: BLE001 - a picture the renderer cannot draw just goes without a preview
                 png.unlink(missing_ok=True)
                 print('%s: no preview (%s)' % (f.name, e), flush=True)

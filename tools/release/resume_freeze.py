@@ -56,7 +56,7 @@ def resume(plan_path,checkpoint,output,registry=None):
                     if matches(plan,disc,target,tree,recipe):reused[name]=recipe;print('Reusing verified target',disc['source'],target,flush=True);continue
                 todo[target]=tree
             if todo:remaining['discs'].append(dict(disc,targets=todo))
-    tail=stage/'release-remaining.mmr';tailplan=stage/'release-remaining-plan.json';tailplan.write_text(json.dumps(remaining,indent=2)+'\n')
+    tail=stage/'release-remaining.mmr';tailplan=stage/'release-remaining-plan.json';tailplan.write_text(json.dumps(remaining,indent=2)+'\n', encoding='utf-8')
     if remaining['discs']:
         if not tail.exists():freeze(tailplan,tail,registry)
     recipes=dict(reused);release={'schema':1,'version':plan['version'],'contract':plan['contract'],'discs':[]};stats=[];needed=set()
@@ -95,7 +95,7 @@ def resume(plan_path,checkpoint,output,registry=None):
             temporary.rename(output)
         finally:
             if new:new.close()
-    (stage/'freeze-resume.json').write_text(json.dumps(dict(reused_targets=list(reused),remaining_sources=[d['source']for d in remaining['discs']],final_discs=len(plan['discs'])),indent=2)+'\n');print('Complete resumed capsule',output,flush=True)
+    (stage/'freeze-resume.json').write_text(json.dumps(dict(reused_targets=list(reused),remaining_sources=[d['source']for d in remaining['discs']],final_discs=len(plan['discs'])),indent=2)+'\n', encoding='utf-8');print('Complete resumed capsule',output,flush=True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('plan',type=Path);p.add_argument('checkpoint',type=Path);p.add_argument('output',type=Path);p.add_argument('--registry',type=Path,default=Path(__file__).with_name('retail_discs.json'));a=p.parse_args();resume(a.plan,a.checkpoint,a.output,a.registry)

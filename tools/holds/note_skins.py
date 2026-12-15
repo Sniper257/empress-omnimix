@@ -69,7 +69,7 @@ def write_skin(pngs, dest, name):
             (dest / ('%s_%s.spr' % (lanes, kind))).write_bytes(data)
             sprites.update(data)
     # sprites: their hash, so the launcher's prepared build sees new art without reading every sprite at boot
-    (dest / 'skin.txt').write_text('name %s\nrows %d\nsprites %s\n' % (name, ROWS, sprites.hexdigest()[:16]))
+    (dest / 'skin.txt').write_text('name %s\nrows %d\nsprites %s\n' % (name, ROWS, sprites.hexdigest()[:16]), encoding='utf-8')
     return sets
 
 
@@ -82,7 +82,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     a.ifs = H.arcade_files(a.ifs, 'notes*.ifs')
     a.out.mkdir(parents=True, exist_ok=True)
-    listed = (a.out / 'list.txt').read_text().split() if (a.out / 'list.txt').is_file() else []
+    listed = (a.out / 'list.txt').read_text(encoding='utf-8').split() if (a.out / 'list.txt').is_file() else []
     listed = [d for d in listed if d not in {'arcade%02d' % n for n in SKIP}]
     made = []
     for f in sorted(a.ifs, key=lambda f: f.name[-12:]):
@@ -100,7 +100,7 @@ def main(argv=None):
         made.append(d)
         if d not in listed:
             listed.append(d)
-    (a.out / 'list.txt').write_text(''.join(l + '\n' for l in listed))
+    (a.out / 'list.txt').write_text(''.join(l + '\n' for l in listed), encoding='utf-8')
     print('%d skins: %s' % (len(made), ', '.join(made)))
 
 

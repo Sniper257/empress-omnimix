@@ -358,7 +358,7 @@ def free_memory():
             page = int(re.search(r'page size of (\d+)', out).group(1))
             pages = sum(int(re.search(r'%s:\s+(\d+)' % k, out).group(1)) for k in ('Pages free', 'Pages inactive'))
             return pages * page / 2 ** 30
-        for line in open('/proc/meminfo'):
+        for line in open('/proc/meminfo', encoding='utf-8'):
             if line.startswith('MemAvailable:'):
                 return int(line.split()[1]) / 2 ** 20
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
@@ -829,7 +829,7 @@ def install(megamix, out, done, fresh=None, drop=None):
             at = order.index(after[-1]) + 1 if after else order.index(before[0]) if before else 0
             order.insert(at, style_dir)
     state = megamix / '.megamix' / 'installed.json'
-    installed = json.loads(state.read_text()) if state.is_file() else {}
+    installed = json.loads(state.read_text(encoding='utf-8')) if state.is_file() else {}
     owned = {n for p in installed.get('packages', {}).values() for n in p['files']}
     for v, (style_dir, _, _) in STYLES.items():       # each arcade style says its version (style_versions)
         text = songs / style_dir / 'style.txt'

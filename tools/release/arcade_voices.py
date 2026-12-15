@@ -126,7 +126,7 @@ def native_banks(megamix):
     megamix = Path(megamix)
     exe = (megamix / 'EMPRESS' / 'SLPM_552.21').read_bytes()
     extents = {}
-    for line in (megamix / 'EMPRESS' / 'base.txt').read_text().splitlines():
+    for line in (megamix / 'EMPRESS' / 'base.txt').read_text(encoding='utf-8').splitlines():
         p = line.split(None, 4)
         if len(p) == 5 and p[0] == 'E':
             extents[int(p[1])] = (int(p[3]), p[4])

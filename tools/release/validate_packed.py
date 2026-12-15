@@ -23,4 +23,4 @@ def validate(original,packed):
     return dict(raw_sha256=hashlib.sha256(raw).hexdigest(),packed_sha256=hashlib.sha256(p).hexdigest(),raw_bytes=len(raw),packed_bytes=len(p),entry=hex(entry),exact_loaded_memory_and_zero_fill=True,packed_region_disjoint=True)
 
 if __name__=='__main__':
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('original');a.add_argument('packed');a.add_argument('receipt');v=a.parse_args();r=validate(v.original,v.packed);Path(v.receipt).write_text(json.dumps(r,indent=2)+'\n');print('Packed ELF load image PASS',r['packed_bytes'])
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('original');a.add_argument('packed');a.add_argument('receipt');v=a.parse_args();r=validate(v.original,v.packed);Path(v.receipt).write_text(json.dumps(r,indent=2)+'\n', encoding='utf-8');print('Packed ELF load image PASS',r['packed_bytes'])
