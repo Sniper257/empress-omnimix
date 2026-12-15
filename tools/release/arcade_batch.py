@@ -228,6 +228,9 @@ def parse_styles(text):
     return out
 
 
+FONTS_CHECKED = set()     # font folders already checked this run
+
+
 def style_atlas(out, style, texts, profile):
     """The bundled arcade atlas when it draws every text of the style, else one built for them (cached)."""
     import arcade_text as X
@@ -252,8 +255,10 @@ def style_atlas(out, style, texts, profile):
             path.unlink()
     if not path.is_file():
         fonts = out / 'fonts' / 'src'
-        print('checking the pinned open fonts in', fonts)   # fetches missing ones, replaces damaged ones
-        subprocess.run([sys.executable, str(HERE / 'fetch_text_fonts.py'), str(profile), str(fonts)], check=True)
+        if fonts not in FONTS_CHECKED:                      # once a run: fetches missing ones, replaces damaged ones
+            print('checking the pinned open fonts in', fonts)
+            subprocess.run([sys.executable, str(HERE / 'fetch_text_fonts.py'), str(profile), str(fonts)], check=True)
+            FONTS_CHECKED.add(fonts)
         corpus_path = out / 'fonts' / (style + '-corpus.json')
         corpus_path.write_bytes(blob)
         print('%s: building a font atlas for its titles' % style)

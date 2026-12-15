@@ -1650,7 +1650,7 @@
   "tools/release/apply_sort_hotfix.py": "4fffce940a5b750d304dfde7d426618bc47b5a0adfdbb17182a0be964d354257",
   "tools/release/apply_usb_hotfix.py": "d1287770d705702d9ef98eb5ada6d6cadd8205810cb86a73497d1ae615a80f5f",
   "tools/release/apply_version_hotfix.py": "6f6aeb4f2e88da63467b8bf6b1e1c0a8db3b5817c71817f1a0ad38019563ae17",
-  "tools/release/arcade_batch.py": "96427553d829d25f009ee5e687599da0b5467d45fad513b0fa124cac042b34e3",
+  "tools/release/arcade_batch.py": "f4a03ba596eafb2232d36421b001dc8c02fa0d0b60c41eeb2aa72c93a93317d3",
   "tools/release/arcade_convert.py": "c4c45ddfb4e25712fc277bcbbf469568a6faca2e5563bdd59e2fc0cbfa172a96",
   "tools/release/arcade_data.py": "8efc7ff94634f29d48ba40bf032bbbf5bd27dc272d1bab2f7a2290664722e74d",
   "tools/release/arcade_import.py": "0d309a1b29b66d35a19959b0031ee812d509037250d476ec98daa1c3c17abdf3",
