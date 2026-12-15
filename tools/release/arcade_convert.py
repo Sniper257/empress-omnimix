@@ -744,8 +744,8 @@ def native(a, charts, keys, sid):
             report['charts'][name] = {'notes': notes, 'holds': len(holds), 'mss_joints': len(A.mss_joints(events)), 'hcn': hell,
                                       'total': notes + len(holds), 'bpm': [bpms[0], bpms[-1]] if bpms else None,
                                       'warnings': warnings, 'keysound_file': c}
-            print('%s: %d notes, %d %s%s%s' % (name, notes, len(holds), 'HCN' if hell else 'holds',
-                  '' if c == '0' else ', keysound file ' + c, (' (' + '; '.join(warnings) + ')') if warnings else ''))
+            if warnings:                                    # counts: in convert.json
+                print('%s: %s' % (name, '; '.join(warnings)))
     # the single-file case keeps the earlier report fields
     if simple:
         report['stream'] = next(iter(report.get('streams', {}).values()), None)
@@ -917,7 +917,8 @@ def main(argv=None):
         bpms = sorted({round(e[3] / e[2], 2) if e[2] else e[3] for e in events if e[1] == 4})
         report['charts'][name] = {'notes': notes, 'holds': len(holds), 'mss_joints': len(A.mss_joints(events)), 'hcn': hell, 'total': notes + len(holds),
                                   'bpm': [bpms[0], bpms[-1]] if bpms else None, 'warnings': warnings}
-        print('%s: %d notes, %d %s%s' % (name, notes, len(holds), 'HCN' if hell else 'holds', (' (' + '; '.join(warnings) + ')') if warnings else ''))
+        if warnings:
+            print('%s: %s' % (name, '; '.join(warnings)))
     if common_mode:
         import spu_adpcm as S
         rate, channels, info = render(common_events, keys, bgm_only=True, peak=peak if a.split else None)
