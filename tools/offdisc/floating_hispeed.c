@@ -39,7 +39,7 @@ extern unsigned long long fhs_chart_body(FS_ARGS),fhs_prime_body(FS_ARGS);
 #else
 #define fh_lift(s) 0u
 #endif
-static struct {u32 live,mask,dp,scope,dirty,last_side,paired,paired_value,phase,start_bpm,need_start,loading_wait;u32 units[2],previous[2],pending[2],age[2],ready[2],initvis[2],adjusted[2],queued[2];} fhs;
+static struct {u32 live,mask,dp,scope,dirty,last_side,paired,paired_value,phase,start_bpm,need_start,loading_wait;u32 units[2],previous[2],pending[2],ready[2],initvis[2],adjusted[2],quit_seen[2];} fhs;
 /* R5900 has 32-bit MULTU and 64-bit shifts, but no DMULT/DDIV. */
 static unsigned long long fh_mul(u32 a,u32 b)
 {
@@ -141,11 +141,13 @@ static void rm_toggle(u32 side)
   volatile u8 *p=rm_profile(s);if(p)p[55]=(u8)((p[55]&~4u)|(RM_FLOAT(s)?4u:0u));
  }
 }
-/* Native cached held queries only. A long START+SELECT exit cannot also toggle; a SELECT tap under START queues the
- * toggle at its release, applied FH_QUEUE frames later only if the song is still in play (a quick START+SELECT quit
- * starts the same way and must leave the setting alone). SELECT invalidates only our/native cover-UI gesture state,
- * never pad history. */
-#define FH_QUEUE 30
+/* Native cached held queries only. A SELECT tap under START toggles at its release. The game's own START+SELECT quit
+ * (0x1f5280) counts held frames in QUIT_HELD and quits past 48, or at once when QUIT_AT_ONCE is set; it zeroes the
+ * count as it quits, so the highest count seen while SELECT was down tells a quit from a tap. SELECT invalidates only
+ * our/native cover-UI gesture state, never pad history. */
+#define QUIT_HELD fs_word(0x2ad5b0)
+#define QUIT_AT_ONCE fs_word(0x2ad624)
+#define QUIT_NEAR 44                  /* a few frames under the game's 48, as its check may run before or after ours */
 static void fh_gestures(void)
 {
  u32 phase=fs_phase();for(u32 s=0;s<2;s++){LOOP_PAD();u32 remod=!fh_enabled(s);if(remod&&!rm_swap(s))continue;
@@ -162,17 +164,13 @@ static void fh_gestures(void)
     * erase its countdown. A gesture crossing READY becomes reset if locked,
     * or an ordinary cover toggle otherwise. No shorter native tap window. */
    fhs.ready[s]=1;fhs.pending[s]=0;}
-  if(phase>5 || phase<fhs.phase){fhs.pending[s]=0;fhs.queued[s]=0;FH_TAP(s)=0;FH_PULSE(s)=0;}
-  if(fhs.queued[s]){
-   if(fh_byte(0x2ad544))fhs.queued[s]=0;
-   else if(!--fhs.queued[s]){if(remod)rm_toggle(s);else fh_toggle(s);}
-  }
+  if(phase>5 || phase<fhs.phase){fhs.pending[s]=0;FH_TAP(s)=0;FH_PULSE(s)=0;}
   if(held&2){FH_TAP(s)=0;FH_PULSE(s)=0;}
-  if(phase<=5 && (held&2) && !(prev&2) && (held&1) && (prev&1)) {fhs.pending[s]=1;fhs.age[s]=0;}
+  if(phase<=5 && (held&2) && !(prev&2) && (held&1) && (prev&1)) {fhs.pending[s]=1;fhs.quit_seen[s]=0;}
   if(fhs.pending[s]){
-   if(!(held&1)||phase>5||fh_byte(0x2ad544)||fs_word(0x2ad5b0)>=49)fhs.pending[s]=0;
-   else if(!(held&2)) {if(fhs.age[s]<49)fhs.queued[s]=FH_QUEUE;fhs.pending[s]=0;}
-   else if(fhs.age[s]<50)fhs.age[s]++;
+   if(QUIT_HELD>fhs.quit_seen[s])fhs.quit_seen[s]=QUIT_HELD;
+   if(!(held&1)||phase>5||fh_byte(0x2ad544)||QUIT_AT_ONCE||fhs.quit_seen[s]>=QUIT_NEAR)fhs.pending[s]=0;
+   else if(!(held&2)) {if(remod)rm_toggle(s);else fh_toggle(s);fhs.pending[s]=0;}
   }
   fhs.previous[s]=held;
  }fhs.phase=phase;
@@ -187,7 +185,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
 #endif
  fhs.live=1;fhs.dp=fs_dp()!=0;fhs.mask=fh_active_mask()&3;u32 kind=fh_kind();if(kind==5||kind==8)fhs.mask=0;
  fhs.scope=fhs.paired=0;fhs.phase=0;fhs.start_bpm=0;fhs.need_start=1;fhs.loading_wait=0;
- for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.age[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
+ for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
  unsigned long long r=fhs_restore_body(FS_PASS);
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s))continue;u32 p=fh_profile(s);if(menu_control.options.cover[p]<=320)FH_COVER(s)=menu_control.options.cover[p];else fh_store(&menu_control.options.cover[p],FH_COVER(s));
   /* Visibility is initialized by the native caller AFTER restore. The cover
