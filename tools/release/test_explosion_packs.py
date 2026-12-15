@@ -55,14 +55,17 @@ class Container(unittest.TestCase):
             self.assertEqual(keys, (r[4], r[5], 0xffff))
             self.assertEqual(struct.unpack_from('<H2BH', c.meta, r[11]), (r[4], 100, 100, 0xffff))   # level keys, as EMPRESS's
 
-    def test_every_frame_shares_one_anchor(self):
-        burst, fall = np.zeros((80, 80, 3), np.uint8), np.zeros((80, 80, 3), np.uint8)
-        burst[25:55, 25:55] = 255                       # around the hit
-        fall[50:70, 30:60] = 255                        # below it, like CANNON SPARK's sparks
-        crops = X.trimmed([burst, fall], (40, 40))
-        data, _, _ = X.container(crops, (40, 40), 1)
-        self.assertEqual({(r[7], r[8]) for r in records(T.Container(data).meta)[:-1]}, {(15, 15)})
-        self.assertEqual(crops[1][2].shape[:2], (45, 35))       # from the shared corner to its own art
+    def test_every_frame_on_one_sheet_without_overlap(self):
+        data, _, _ = X.container(X.trimmed(frames(size=120), (60, 60)), (60, 60), 1)
+        c = T.Container(data)
+        self.assertEqual(len(c.sizes), 1)                       # one texture, as EMPRESS's explosions
+        (sw, sh), = c.sizes
+        self.assertTrue(sw % 128 == 0 and sh % 64 == 0)
+        boxes = [(x, y, x + w, y + h) for x, y, w, h in c.rects]
+        self.assertTrue(all(x1 <= sw and y1 <= sh for _, _, x1, y1 in boxes))
+        for k, a in enumerate(boxes):                           # a pixel apart: filtering reads black between frames
+            for b in boxes[k + 1:]:
+                self.assertTrue(a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1])
 
     def test_anchor_stays_inside_off_centre_art(self):
         f = np.zeros((40, 40, 3), np.uint8)
@@ -79,7 +82,7 @@ class Container(unittest.TestCase):
             self.assertEqual(step, 2)
             self.assertLess(shrink, 1)
             self.assertLessEqual(X.cost(crops), X.BUDGET)
-            X.BUDGET = 20000                                    # under 3 one-page sheets: cannot fit
+            X.BUDGET = 9000                                     # under one page: cannot fit
             with self.assertRaises(ValueError):
                 X.fit(big, (320, 320))
         finally:

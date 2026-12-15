@@ -11,12 +11,13 @@ explosion container's (data1 0x92, animations 10..18), every frame one 36-byte r
   u16 anchor x, u16 anchor y (the hit point in the sprite), u32 position keys, u32 0, u32 level keys, u32 0
 then an end record (sprite 0xffff) spanning the whole animation. Position keys are (u16 tick, 6 zero bytes) at the
 record's first and end tick, then 0xffff; level keys (u16 tick, u8 100, u8 100) at its first tick, then 0xffff
-(EMPRESS's own read 91 or 100, then 100). Without them the game read the header as keys and drew frames askew.
+(EMPRESS's own read 91 or 100, then 100). All frames share one sheet and palette, as each of EMPRESS's explosions
+does: the game holds one texture per explosion, and frames on separate sheets overwrote one another while drawn.
 
 The arcade draws the explosions with additive layers, so each frame is rendered on black at 60 fps and drawn
 additively: black adds nothing. Sizes follow EMPRESS's DEFAULT explosion against the arcade's classic one (exp00):
-113 px for its 256 px stage. Frames are trimmed to their lit part, one 256-colour sheet each; a pack over BUDGET
-bytes of sheets shows every frame twice as long and keeps half of them (EMPRESS's own hold each 2 ticks), then
+113 px for its 256 px stage. Frames are trimmed to their lit part and packed on one 256-colour sheet; a pack over BUDGET
+bytes of sheet shows every frame twice as long and keeps half of them (EMPRESS's own hold each 2 ticks), then
 shrinks. A pack's file name carries its content hash: the launcher's prepared build is keyed by catalog.txt.
 """
 import argparse
@@ -33,7 +34,6 @@ import text_native as T  # noqa: E402
 
 SCALE = 113 / 256
 BUDGET = 160 * 1024             # sheet bytes (palette + pixels) of one pack
-MAX_SHEETS = 47
 LIT = 8                         # a pixel brighter than this in any channel is part of the explosion
 COMPILED = 'custom/compiled/'
 # the arcade's own names (its customize list, by expNN); EMPRESS has 0-8 under the same names, so those say (AC)
@@ -61,46 +61,67 @@ def render(path, scale):
 
 
 def trimmed(frames, centre):
-    """[(x0, y0, RGB crop)] of each lit frame (unlit ones dropped from the end, kept blank inside). Every crop holds
-    the centre and starts at the same corner, so all frames share one anchor: the game need not take each frame's
-    (a stale one drew art that hangs below the hit up to 40 px too high)."""
+    """[(x0, y0, RGB crop)] of each lit frame (unlit ones dropped from the end, kept blank inside); every crop holds
+    the centre, so its anchor (the hit point) stays inside it, as in EMPRESS's own frames."""
+    out = []
     cx, cy = round(centre[0]), round(centre[1])
-    boxes = []
     for f in frames:
         lit = (f.max(2) > LIT).nonzero()
-        boxes.append(None if not len(lit[0]) else
-                     (min(lit[1].min(), cx), min(lit[0].min(), cy), min(max(lit[1].max() + 1, cx + 1), f.shape[1]),
-                      min(max(lit[0].max() + 1, cy + 1), f.shape[0])))
-    lit = [b for b in boxes if b]
-    x0, y0 = (int(min(b[0] for b in lit)), int(min(b[1] for b in lit))) if lit else (0, 0)
-    out = [None if b is None else (x0, y0, f[y0:b[3], x0:b[2]]) for f, b in zip(frames, boxes)]
+        if not len(lit[0]):
+            out.append(None)
+            continue
+        y0, y1 = min(lit[0].min(), cy), min(max(lit[0].max() + 1, cy + 1), f.shape[0])
+        x0, x1 = min(lit[1].min(), cx), min(max(lit[1].max() + 1, cx + 1), f.shape[1])
+        out.append((int(x0), int(y0), f[y0:y1, x0:x1]))
     while out and out[-1] is None:
         out.pop()
     return out
 
 
-def sheet_size(w, h):
-    """The GS samples a texture as 2^n by 2^n (wider or taller art wraps to the opposite edge), with a blank pixel
-    after the art so filtering at its edge reads black, not the far side. At least one 8-bit page (128 x 64), like
-    every sheet of the game's own: a narrower one is addressed wrongly and its rows land elsewhere."""
-    return max(128, 1 << w.bit_length()), max(64, 1 << h.bit_length())
+def packed(crops):
+    """(sheet w, sheet h, [(x, y) of each lit crop]): all frames on one sheet, as EMPRESS keeps each explosion (the
+    game holds one texture per explosion: frames on several sheets overwrote one another while drawn). Rows of
+    crops a pixel apart, so filtering at an edge reads black; the width (128-640, whole 8-bit pages) that wastes
+    least, the height in whole pages (64) and at most 704, the bounds of EMPRESS's own sheets."""
+    sizes = [(c[2].shape[1], c[2].shape[0]) for c in crops if c]
+    order = sorted(range(len(sizes)), key=lambda k: -sizes[k][1])
+    best = None
+    for width in range(128, 641, 128):
+        if any(w + 1 > width for w, _ in sizes):
+            continue
+        at, x, y, row = [None] * len(sizes), 0, 0, 0
+        for k in order:
+            w, h = sizes[k]
+            if x + w + 1 > width:
+                x, y, row = 0, y + row + 1, 0
+            at[k] = (x, y)
+            x, row = x + w + 1, max(row, h)
+        height = -(-(y + row + 1) // 64) * 64
+        if height <= 704 and (best is None or width * height < best[0] * best[1]):
+            best = (width, height, at)
+    if best is None:
+        raise ValueError('explosion frames do not fit one sheet')
+    return best
 
 
 def cost(crops):
-    return sum(1024 + sheet_size(c[2].shape[1], c[2].shape[0])[0] * sheet_size(c[2].shape[1], c[2].shape[0])[1]
-               for c in crops if c)
+    width, height, _ = packed(crops)
+    return 1024 + width * height
 
 
 def fit(frames, centre):
-    """(crops, ticks per frame, scale factor applied after SCALE) within BUDGET and MAX_SHEETS: every frame shown
-    for 2 ticks first (half of them kept), then the art shrunk; ValueError if it still does not fit at a third."""
+    """(crops, ticks per frame, scale factor applied after SCALE) within BUDGET: every frame shown for 2 ticks
+    first (half of them kept), then the art shrunk; ValueError if it still does not fit at a third."""
     import numpy as np
     from PIL import Image
     step, shrink = 1, 1.0
     while shrink > 0.33:
         crops = trimmed(frames[::step], (centre[0] * shrink, centre[1] * shrink))
-        if cost(crops) <= BUDGET and len(crops) <= MAX_SHEETS:
-            return crops, step, shrink
+        try:
+            if cost(crops) <= BUDGET:
+                return crops, step, shrink
+        except ValueError:                                  # a frame wider than any sheet: shrink
+            pass
         if step == 1 and len(frames) > 2:
             step = 2
             continue
@@ -110,25 +131,25 @@ def fit(frames, centre):
     raise ValueError('too big for an explosion')
 
 
-def sheet(rgb):
-    """(w, h, raw chunk: swizzled RGBA palette, alpha 0x80, then PSMT8 pixels) of one frame."""
+def sheet(crops):
+    """(w, h, [(x, y) of each lit crop], raw chunk: swizzled RGBA palette, alpha 0x80, then PSMT8 pixels): every
+    frame on one sheet with one 256-colour palette."""
     import numpy as np
     from PIL import Image
-    h, w = rgb.shape[:2]
-    sw, sh = sheet_size(w, h)
+    sw, sh, at = packed(crops)
+    rgb = np.zeros((sh, sw, 3), np.uint8)
+    for (x, y), c in zip(at, [c for c in crops if c]):
+        rgb[y:y + c[2].shape[0], x:x + c[2].shape[1]] = c[2]
     img = Image.fromarray(rgb).quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     pal = (img.getpalette() or [])[:768]
     pal += [0] * (768 - len(pal))
     raw = bytearray(1024 + sw * sh)
     for i in range(256):
         raw[T.swizzle(i) * 4:T.swizzle(i) * 4 + 4] = bytes((pal[3 * i], pal[3 * i + 1], pal[3 * i + 2], 0x80))
-    black = min(range(256), key=lambda i: sum(pal[3 * i:3 * i + 3]))
-    px = np.full((sh, sw), black, np.uint8)
-    px[:h, :w] = np.asarray(img, np.uint8)
     pixels = np.empty(sw * sh, np.uint8)
-    pixels[layout(sw, sh)] = px.reshape(-1)
+    pixels[layout(sw, sh)] = np.asarray(img, np.uint8).reshape(-1)
     raw[1024:] = pixels.tobytes()
-    return w, h, sw, sh, bytes(raw)
+    return sw, sh, at, bytes(raw)
 
 
 _layouts = {}
@@ -146,31 +167,31 @@ def layout(w, h):
 
 
 def container(crops, centre, ticks):
-    """A data1 container with animation 0 playing the crops, ticks each; (bytes, total ticks, anchor)."""
+    """A data1 container with animation 0 playing the crops, ticks each, from one sheet; (bytes, total ticks, anchor)."""
     from bga_codec import lzss_encode
     shown = [(k, c) for k, c in enumerate(crops) if c]
-    sheets = [sheet(c[2]) for _, c in shown]
-    n = len(sheets)
+    sw, sh, at, raw = sheet(crops)
+    n = len(shown)
     rects_at = 208
     records_at = rects_at + 8 * n
     keys_at = records_at + 36 * (n + 1)
     table_at = keys_at + 32 * n
     meta = bytearray(table_at + 4)
     total = len(crops) * ticks
-    struct.pack_into('<4H2I', meta, 0, 0, n, 1, n, rects_at, table_at)
+    struct.pack_into('<4H2I', meta, 0, 0, 1, 1, n, rects_at, table_at)
+    struct.pack_into('<2H', meta, 16, sw, sh)
     cx, cy = round(centre[0]), round(centre[1])
-    for s, ((k, (x0, y0, _)), (w, h, sw, sh, _)) in enumerate(zip(shown, sheets)):
-        struct.pack_into('<2H', meta, 16 + 4 * s, sw, sh)
-        struct.pack_into('<4H', meta, rects_at + 8 * s, 0, s * 1024, w, h)
+    for s, ((k, (x0, y0, img)), (x, y)) in enumerate(zip(shown, at)):
+        struct.pack_into('<4H', meta, rects_at + 8 * s, x, y, img.shape[1], img.shape[0])
         keys = keys_at + 32 * s
         struct.pack_into('<6HI2H4I', meta, records_at + 36 * s, 0, s, 2, 100, k * ticks, (k + 1) * ticks, 0,
                          cx - x0, cy - y0, keys, 0, keys + 24, 0)
         struct.pack_into('<H6xH6xH6xH2BH2x', meta, keys, k * ticks, (k + 1) * ticks, 0xffff, k * ticks, 100, 100, 0xffff)
     struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, 0xffff, 0xffff, 0, 0xffff, 0, total, 0, cx, cy, 0, 0, 0, 0)
     struct.pack_into('<I', meta, table_at, records_at)
-    chunks = [bytes(meta)] + [s[4] for s in sheets]
+    chunks = [bytes(meta), raw]
     packed = [lzss_encode(c, 48) for c in chunks]
-    head = struct.pack('<HH', 4 + 8 * (n + 1), n) + b''.join(struct.pack('<II', len(r), len(p)) for r, p in zip(chunks, packed))
+    head = struct.pack('<HH', 4 + 8 * 2, 1) + b''.join(struct.pack('<II', len(r), len(p)) for r, p in zip(chunks, packed))
     return head + b''.join(packed), total, (cx, cy)
 
 
