@@ -87,7 +87,9 @@ unsigned long long ca_bomb_hit_call(FS_ARGS){
    * Native PER HIT chooses its own new type inside the original producer. */
   if(v!=10&&b<8)*(u16 *)(*(u8 **)0x2ad5e8+0x50+(u32)a*16+(u32)b*2)=v>10?0:v;
  }
- u32 scale=ca_particle_scale;ca_particle_scale=skin.field[(u32)a].pad[1];
+ /* A custom pack's sheet has no particle art where the native particles read theirs (they stamped pieces of it
+  * around the hit): scale 0 spawns them with no size and no travel. */
+ u32 scale=ca_particle_scale;ca_particle_scale=ca.custom_bomb[(u32)a]?0:skin.field[(u32)a].pad[1];
 #ifdef PLAY_LIFT
  u32 old_lift=lift_particle_y;lift_particle_y=lift_pixels((u32)a);
 #endif
