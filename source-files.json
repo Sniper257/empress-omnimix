@@ -1688,7 +1688,7 @@
   "tools/release/coverage_match.py": "71b69b42a1e1670bb39d6ce7aacd07f8a0649238a35ae366bde0a5d24a49b36f",
   "tools/release/deferred_text.py": "db82c70245f78b28691f6fce7c9f52a59efed6c13fb8a5eca4eabb4c368f484e",
   "tools/release/dump_record.py": "6191666fe7033418abffe9dbd83736e22c54036c33bea9b0fff1cae2b6d03a8a",
-  "tools/release/explosion_packs.py": "b6db847cc408b8c6821f1345b3edcb8d61f3b6f28a1972bb5016613b9c914563",
+  "tools/release/explosion_packs.py": "4034769ebb056ca43d9b32df8d2ab140c9911a3cd2e3767a152e24dae168a8d0",
   "tools/release/fetch_text_fonts.py": "5d845c483338a1131bf0192705d4392dba4ae0360f66f1dfa882cb066f87dcbd",
   "tools/release/folder_glyphs.json": "a3dbe079732b748142c77f67d9859ca15f89cfe8ea6faff0f72db1ff82c62948",
   "tools/release/folder_presentation.py": "7e74a8f59ad808dd03e5d25fbf4f386a0f7c59379309624f101c7192121148c4",

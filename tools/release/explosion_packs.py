@@ -34,6 +34,7 @@ import text_native as T  # noqa: E402
 
 SCALE = 113 / 256
 BUDGET = 160 * 1024             # sheet bytes (palette + pixels) of one pack
+LEVEL = (100, 100)              # each frame's level key (EMPRESS's own: 91 or 100, then 100); None: an empty list
 LIT = 8                         # a pixel brighter than this in any channel is part of the explosion
 COMPILED = 'custom/compiled/'
 # the arcade's own names (its customize list, by expNN); EMPRESS has 0-8 under the same names, so those say (AC)
@@ -186,7 +187,8 @@ def container(crops, centre, ticks):
         keys = keys_at + 32 * s
         struct.pack_into('<6HI2H4I', meta, records_at + 36 * s, 0, s, 2, 100, k * ticks, (k + 1) * ticks, 0,
                          cx - x0, cy - y0, keys, 0, keys + 24, 0)
-        struct.pack_into('<H6xH6xH6xH2BH2x', meta, keys, k * ticks, (k + 1) * ticks, 0xffff, k * ticks, 100, 100, 0xffff)
+        struct.pack_into('<H6xH6xH6x', meta, keys, k * ticks, (k + 1) * ticks, 0xffff)
+        struct.pack_into('<H2BH2x', meta, keys + 24, k * ticks, *LEVEL, 0xffff) if LEVEL else struct.pack_into('<H', meta, keys + 24, 0xffff)
     struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, 0xffff, 0xffff, 0, 0xffff, 0, total, 0, cx, cy, 0, 0, 0, 0)
     struct.pack_into('<I', meta, table_at, records_at)
     chunks = [bytes(meta), raw]
