@@ -36,8 +36,6 @@ SCALE = 113 / 256
 BUDGET = 160 * 1024             # sheet bytes (palette + pixels) of one pack
 LEVEL = (100, 100)              # each frame's level key (EMPRESS's own: 91 or 100, then 100); None: an empty list
 LIT = 8                         # a pixel brighter than this in any channel is part of the explosion
-FADE = (16, 40)                 # glow fainter than 16 goes black, ramping back to full at 40: the PS2's 16-bit screen
-                                # dithers faint colour into a dot grid, and most of an arcade explosion is faint glow
 COMPILED = 'custom/compiled/'
 # the arcade's own names (its customize list, by expNN); EMPRESS has 0-8 under the same names, so those say (AC)
 NAMES = ('Default (AC)', 'First generation (AC)', '9th style (AC)', 'IIDX RED (AC)', 'HAPPY SKY (AC)', 'DistorteD (AC)',
@@ -60,16 +58,7 @@ def render(path, scale):
     frames = [np.asarray(img.convert('RGB')) for img in layers.r.render_path(
         clip, background_color=Color(0.0, 0.0, 0.0, 1.0), only_frames=list(range(1, layers.length(clip) + 1)),
         movie_transform=Matrix.affine(a=scale, b=0.0, c=0.0, d=scale, tx=0.0, ty=0.0))]
-    return [faded(f) for f in frames], (box.width * scale / 2, box.height * scale / 2)
-
-
-def faded(frame):
-    """The frame with its faint glow taken out (FADE), its colours kept."""
-    import numpy as np
-    low, full = FADE
-    m = frame.max(2).astype(np.float32)
-    level = np.where(m >= full, m, np.clip((m - low) * full / (full - low), 0, None))
-    return (frame * (level / np.maximum(m, 1))[..., None]).round().astype(np.uint8)
+    return frames, (box.width * scale / 2, box.height * scale / 2)
 
 
 def trimmed(frames, centre):
