@@ -442,7 +442,7 @@ def compare(emp_charts, arc_charts):
 def music_summary(path, ids):
     if path is None:
         raise ValueError('music_data.bin not found under the data folder')
-    md = A.read_music_data(path.read_bytes())
+    md = A.read_music_data(path.read_bytes(), raw=True)
     index = md['index']
     pairs = [(sid, index[sid]) for sid in ids if sid < len(index) and 0 <= index[sid] < md['count']]
     out = {k: md[k] for k in ('version', 'count', 'index_count', 'reserved', 'entry_size')}

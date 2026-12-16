@@ -108,6 +108,23 @@ class ArcadeReaders(unittest.TestCase):
         self.assertEqual(A.find_id_fields(md['entries'], [17000, 17002])[0], ((128, 4), 2))
 
 
+    def test_music_data_v28_entries_move_to_the_current_layout(self):
+        e = bytearray(0x52c)
+        for at, t in ((0x00, 'ソリッド'), (0x40, 'SOLID'), (0x80, 'HARDSTYLE'), (0xc0, 'kors k')):
+            e[at:at + len(t.encode('cp932'))] = t.encode('cp932')
+        e[0x118:0x11a], e[0x120:0x12a] = struct.pack('<H', 17), bytes(range(1, 11))
+        e[0x3b4], e[0x3c4:0x3c8] = 90, b'17bk'
+        index = [-1] * 17061
+        index[17060] = 0
+        raw = b'IIDX' + struct.pack('<IHHI', 28, 1, len(index), 0) + struct.pack('<%dh' % len(index), *index) + bytes(e)
+        cur = A.read_music_data(raw)['entries'][0]
+        self.assertEqual((len(cur), A.entry_title(cur)), (0x7f8, ('ソリッド', 'SOLID')))
+        self.assertEqual(cur[0x140:0x152].decode('utf-16-le'), 'HARDSTYLE')
+        self.assertEqual(cur[0x1c0:0x1cc].decode('utf-16-le'), 'kors k')
+        self.assertEqual((struct.unpack_from('<H', cur, 0x3dc)[0], cur[0x3ec:0x3f6], cur[0x680], cur[0x690:0x694]),
+                         (17, bytes(range(1, 11)), 90, b'17bk'))
+        self.assertEqual(len(A.read_music_data(raw, raw=True)['entries'][0]), 0x52c)
+
     def test_music_data_v32_layout(self):
         # 32: u32 count, u32 index count, s32 index table, UTF-16 title then ASCII title at 0x100
         entry = lambda t: t.encode('utf-16-le').ljust(0x100, b'\0') + t.encode('ascii').ljust(0x40, b'\0') + bytes(0x7d8 - 0x140)

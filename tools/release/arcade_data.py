@@ -302,8 +302,8 @@ def _text(raw):
     return raw.decode('latin-1')
 
 
-def read_music_data(data):
-    """Header, id index and raw fixed-size entries. Field layout is left to the probe."""
+def read_music_data(data, raw=False):
+    """Header, id index and fixed-size entries: in the current layout (current_entry), or as stored with raw."""
     if len(data) < 16 or data[:4] != b'IIDX':
         raise FormatError('Not an IIDX music_data.bin')
     version = struct.unpack_from('<I', data, 4)[0]
@@ -321,8 +321,34 @@ def read_music_data(data):
     size = (len(data) - table) // count
     index = struct.unpack_from('<%d%s' % (index_count, code), data, 16)
     entries = [data[table + i * size:table + (i + 1) * size] for i in range(count)]
+    if not raw:
+        entries = [current_entry(e) for e in entries]
     return {'version': version, 'count': count, 'index_count': index_count, 'index_width': width,
             'reserved': reserved, 'index': index, 'entry_size': size, 'entries': entries}
+
+
+# older entry sizes, as the current layout's fields: Shift-JIS texts (title, ASCII title, genre, artist, 64 bytes
+# each), the u16 style, the 10 chart levels, then the block from volume to the movie layers' .ifs name, which the
+# current layout (format 32 on: UTF-16 texts) keeps unchanged at 0x680 (found by the songs both lists hold)
+OLDER = {0x52c: {'texts': (0x00, 0x40, 0x80, 0xc0), 'version': 0x118, 'levels': 0x120, 'tail': 0x3b4}}
+CURRENT_SIZE = 0x7f8
+
+
+def current_entry(entry):
+    """A music_data entry in the current layout: older formats' entries (OLDER) are moved into it."""
+    old = OLDER.get(len(entry))
+    if old is None:
+        return entry
+    out = bytearray(CURRENT_SIZE)
+    for (at, n), text in zip(((0x000, 0x100), (0x100, 0x40), (0x140, 0x80), (0x1c0, 0x80)),
+                             (_text(entry[t:t + 64]) for t in old['texts'])):
+        raw = text.encode('latin-1', 'replace') if at == 0x100 else text.encode('utf-16-le')
+        out[at:at + min(len(raw), n - 2)] = raw[:n - 2]
+    out[0x3dc:0x3de] = entry[old['version']:old['version'] + 2]
+    out[0x3ec:0x3f6] = entry[old['levels']:old['levels'] + 10]
+    tail = entry[old['tail']:]
+    out[0x680:0x680 + len(tail)] = tail
+    return bytes(out)
 
 
 def entry_strings(entry, width=64, limit=8):

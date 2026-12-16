@@ -48,7 +48,7 @@ def build(paths):
         agree = sum(struct.unpack_from('<H', m['entries'][at], GAME_VERSION)[0] == sid // 1000 for at, sid in first.items())
         if agree * 2 < len(first):
             raise A.FormatError('%s: format %d with %d-byte entries is laid out differently (only %d of %d songs read '
-                                'with the version their id gives); this release cannot read it yet'
+                                'with the version their id gives); this release reads IIDX 28 BISTROVER and later'
                                 % (Path(path).name, m['version'], m['entry_size'], agree, len(first)))
         n, taken = 0, set()
         for sid, at in enumerate(m['index']):
