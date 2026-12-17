@@ -177,7 +177,7 @@ def container(crops, centre, ticks):
     records_at = rects_at + 8 * n
     keys_at = records_at + 36 * (n + 1)
     table_at = keys_at + 32 * n
-    meta = bytearray(table_at + 4)
+    meta = bytearray(-(table_at + 4) // 16 * -16)     # the sheet after it must start on a quadword: the game DMAs it
     total = len(crops) * ticks
     struct.pack_into('<4H2I', meta, 0, 0, 1, 1, n, rects_at, table_at)
     struct.pack_into('<2H', meta, 16, sw, sh)

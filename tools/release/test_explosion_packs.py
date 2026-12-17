@@ -67,6 +67,12 @@ class Container(unittest.TestCase):
             for b in boxes[k + 1:]:
                 self.assertTrue(a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1])
 
+    def test_the_sheet_starts_on_a_quadword_for_any_frame_count(self):
+        for n in range(1, 18):                                  # the game DMAs it from the metadata's end, rounded down
+            fs = frames()
+            data, _, _ = X.container(X.trimmed((fs * 4)[:n], (20, 20)), (20, 20), 1)
+            self.assertEqual(len(T.Container(data).meta) % 16, 0, n)
+
     def test_anchor_stays_inside_off_centre_art(self):
         f = np.zeros((40, 40, 3), np.uint8)
         f[30:36, 30:38] = 255
