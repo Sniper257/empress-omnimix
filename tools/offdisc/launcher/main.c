@@ -3605,18 +3605,22 @@ static int beam_f[8];
 
 /* Clip destination and UVs together: tall beams and incoming notes must stay
  * inside the preview without stretching their visible portion. */
-static void preview_sprite(GSTEXTURE *tx, float x, float y, float w, float h, int x0, int y0)
+static void preview_sprite_to(GSTEXTURE *tx, float x, float y, float w, float h, int x0, int y0, int bottom)
 {
     float l = x, r = x + w, top = y, b = y + h;
     if (w <= 0.0f || h <= 0.0f) return;
     if (l < x0) l = x0;
     if (r > x0 + 144) r = x0 + 144;
     if (top < y0) top = y0;
-    if (b > y0 + 321) b = y0 + 321;
+    if (b > y0 + bottom) b = y0 + bottom;
     if (l >= r || top >= b) return;
     gsKit_TexManager_bind(gs, tx);
     gsKit_prim_sprite_texture(gs, tx, l, top, (l - x) * tx->Width / w, (top - y) * tx->Height / h,
                               r, b, (r - x) * tx->Width / w, (b - y) * tx->Height / h, 2, WHITE);
+}
+static void preview_sprite(GSTEXTURE *tx, float x, float y, float w, float h, int x0, int y0)
+{
+    preview_sprite_to(tx, x, y, w, h, x0, y0, 321);
 }
 
 /* the chosen explosion pack (explosion_packs.py): its frames, each record's sprite, ticks and hit point; it plays on
@@ -3656,7 +3660,9 @@ static void bomb_draw(int i, float cx, int x0, int y0)
     for (f = 0; f < bomb_n; f++)
         if (bt >= bomb_rec[f].first && bt < bomb_rec[f].end) {
             GSTEXTURE *tx = &t_bomb[f];
-            preview_sprite(tx, cx - bomb_rec[f].ax * 0.75f, y0 + 319 - bomb_rec[f].ay, tx->Width * 0.75f, tx->Height, x0, y0);
+            /* down to the frame's edge: some explode into the keys below the judge line */
+            preview_sprite_to(tx, cx - bomb_rec[f].ax * 0.75f, y0 + 319 - bomb_rec[f].ay, tx->Width * 0.75f, tx->Height,
+                              x0, y0, 331);
             return;
         }
 }
