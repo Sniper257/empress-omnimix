@@ -661,7 +661,7 @@ static int voice_choose(void)
 }
 
 /* custom/catalog.txt explosion packs (kind 1), for the settings page; custom_art_build checks the catalog itself */
-static struct { int id; char name[28]; } bombs[CUSTOM_ART_MAX];
+static struct { int id, ticks; char name[28], path[96]; } bombs[CUSTOM_ART_MAX];
 static int n_bombs;
 
 static void read_bomb_packs(void)
@@ -675,7 +675,9 @@ static void read_bomb_packs(void)
             if (sscanf(l, "%u %u %u %d %d %95s %n", &kind, &id, &frames, &x, &y, path, &at) == 6 && kind == 1 && at &&
                 id && id <= CUSTOM_ART_MAX && strlen(l + at) <= 27) {
                 bombs[n_bombs].id = id;
+                bombs[n_bombs].ticks = frames;
                 snprintf(bombs[n_bombs].name, sizeof bombs[0].name, "%s", l + at);
+                snprintf(bombs[n_bombs].path, sizeof bombs[0].path, "%s", path);
                 n_bombs++;
             }
         }
@@ -685,7 +687,7 @@ static void read_bomb_packs(void)
 static int bomb_index(void) { for (int i = 0; i < n_bombs; i++) if (bombs[i].id == bomb_pack) return i; return -1; }
 
 /* custom/catalog.txt lane covers (kind 2, the wide one; its narrow one is kind 3 under the same id) */
-static struct { int id; char name[28]; } covers[CUSTOM_COVER_MAX];
+static struct { int id; char name[28], narrow[96]; } covers[CUSTOM_COVER_MAX];
 static int n_covers;
 
 static void read_cover_packs(void)
@@ -696,12 +698,15 @@ static void read_cover_packs(void)
     if ((l = line(&p)) && !strcmp(l, "MMCA1"))
         while ((l = line(&p)) && n_covers < (int)CUSTOM_COVER_MAX) {
             unsigned kind, id, frames; int x, y, at = 0; char path[96];
-            if (sscanf(l, "%u %u %u %d %d %95s %n", &kind, &id, &frames, &x, &y, path, &at) == 6 && kind == 2 && at &&
-                id && id <= CUSTOM_COVER_MAX && strlen(l + at) <= 27) {
+            int ok = sscanf(l, "%u %u %u %d %d %95s %n", &kind, &id, &frames, &x, &y, path, &at) == 6 && at;
+            if (ok && kind == 2 && id && id <= CUSTOM_COVER_MAX && strlen(l + at) <= 27) {
                 covers[n_covers].id = id;
+                covers[n_covers].narrow[0] = 0;
                 snprintf(covers[n_covers].name, sizeof covers[0].name, "%s", l + at);
                 n_covers++;
-            }
+            } else if (ok && kind == 3)                 /* its narrow one (after every kind 2 line), for the preview */
+                for (int i = 0; i < n_covers; i++)
+                    if (covers[i].id == (int)id) snprintf(covers[i].narrow, sizeof covers[0].narrow, "%s", path);
         }
     free(b);
 }
@@ -3614,6 +3619,67 @@ static void preview_sprite(GSTEXTURE *tx, float x, float y, float w, float h, in
                               r, b, (r - x) * tx->Width / w, (b - y) * tx->Height / h, 2, WHITE);
 }
 
+/* the chosen explosion pack (explosion_packs.py): its frames, each record's sprite, ticks and hit point; it plays on
+ * every press at the judge line, 3/4 wide as the game draws custom explosions on narrow lanes, added to the lanes */
+#define BOMB_FRAMES 64
+#define RD32L(p) ((u32)(p)[0] | (u32)(p)[1] << 8 | (u32)(p)[2] << 16 | (u32)(p)[3] << 24)
+static GSTEXTURE t_bomb[BOMB_FRAMES];
+static struct { u16 sprite, first, end, ax, ay; } bomb_rec[BOMB_FRAMES];
+static int bomb_n, bomb_ticks, bomb_for = -1, bomb_t[8];
+static void bomb_load(void)
+{
+    int k = bomb_index(), len, mlen, i;
+    u8 *d, *meta;
+    bomb_for = bomb_pack;
+    bomb_n = 0;
+    for (i = 0; i < 8; i++) bomb_t[i] = 0x7fffff;      /* none playing until the next press */
+    if (k < 0 || !(d = (u8 *)slurp(bombs[k].path, &len))) return;
+    if ((meta = cont_meta(d, len, &mlen)) && mlen >= 16) {
+        u32 table = RD32L(meta + 12), recs = table + 4 <= (u32)mlen ? RD32L(meta + table) : 0;
+        for (i = 0; i < BOMB_FRAMES && recs + 36 * (i + 1) <= (u32)mlen; i++) {
+            const u8 *r = meta + recs + 36 * i;
+            u16 sprite = r[2] | r[3] << 8;
+            if (sprite == 0xffff || sprite_tex(&t_bomb[i], d, len, sprite, GS_FILTER_NEAREST)) break;
+            bomb_rec[i].sprite = sprite; bomb_rec[i].first = r[8] | r[9] << 8; bomb_rec[i].end = r[10] | r[11] << 8;
+            bomb_rec[i].ax = r[16] | r[17] << 8; bomb_rec[i].ay = r[18] | r[19] << 8;
+        }
+        bomb_n = i;
+        bomb_ticks = bombs[k].ticks;
+    }
+    free(meta);
+    free(d);
+}
+static void bomb_draw(int i, float cx, int x0, int y0)
+{
+    int f, bt = bomb_t[i]++;
+    if (bt >= bomb_ticks) return;
+    for (f = 0; f < bomb_n; f++)
+        if (bt >= bomb_rec[f].first && bt < bomb_rec[f].end) {
+            GSTEXTURE *tx = &t_bomb[f];
+            preview_sprite(tx, cx - bomb_rec[f].ax * 0.75f, y0 + 319 - bomb_rec[f].ay, tx->Width * 0.75f, tx->Height, x0, y0);
+            return;
+        }
+}
+
+/* the chosen lane cover's narrow art (lane_covers.py), shown at half size beside the preview */
+static GSTEXTURE t_cover;
+static int cover_for = -1, cover_ok;
+static void cover_preview(int x, int y)
+{
+    int k = cover_index(), len;
+    if (cover_for != cover_pack) {
+        u8 *d = k >= 0 && covers[k].narrow[0] ? (u8 *)slurp(covers[k].narrow, &len) : 0;
+        cover_ok = d && !sprite_tex(&t_cover, d, len, 0, GS_FILTER_LINEAR);
+        free(d);
+        cover_for = cover_pack;
+    }
+    text(x - 4, y - ROW - 2, "COVER", C_DIM);
+    gsKit_prim_sprite(gs, x - 2, y - 2, x + 74, y + 163, 1, RGBA(0x30, 0x10, 0x28, 0x80));
+    if (!cover_ok) { text(x + 2, y + 70, k < 0 ? "in-game" : "missing", C_DIM); return; }
+    gsKit_TexManager_bind(gs, &t_cover);
+    gsKit_prim_sprite_texture(gs, &t_cover, x, y, 0, 0, x + 72, y + 160.5f, t_cover.Width, t_cover.Height, 2, WHITE);
+}
+
 static void preview_draw(int x0, int y0, int t)
 {
     static const int lane_x[8] = { 0, 31, 49, 63, 81, 95, 113, 127 };
@@ -3655,6 +3721,15 @@ static void preview_draw(int x0, int y0, int t)
             preview_sprite(tx, x, y0 + 321 - h, w, h, x0, y0);
         }
     }
+    if (bomb_for != bomb_pack) bomb_load();
+    if (bomb_n) {
+        gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);    /* additive, as the game draws them */
+        for (i = 0; i < 8; i++) {
+            if ((held & ~held_old) >> i & 1) bomb_t[i] = 0;
+            bomb_draw(i, x0 + lane_x[i] + lane_w[i] / 2.0f, x0, y0);
+        }
+        gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
+    }
     held_old = held;
     gsKit_prim_sprite(gs, x0, y0 + 317, x0 + 144, y0 + 321, 3, RGBA(0x80, 0x10, 0x10, 0x80));      /* judge line */
     judge_preview(x0, y0, t);
@@ -3684,7 +3759,7 @@ static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 static void draw_skin(int cur, int t)
 {
     char b[96];
-    int y, x = 40, w = 330, i, px = gs->Width - 200, py = (gs->Height - 321) / 2;
+    int y, x = 40, w = 310, i, px = gs->Width - 200, py = (gs->Height - 321) / 2;
     frame_begin();
     y = py;
     text(x, y, "SKIN SETTINGS", C_HEAD); y += ROW + 16;
@@ -3715,6 +3790,7 @@ static void draw_skin(int cur, int t)
          "SQUARE  back to default", C_DIM); y += ROW;
     text(x, y, "O  back     START  play", C_DIM);
     if (frame_pack) text(px - 15, py - ROW, "P1 WIDE SP IN GAME", C_DIM);
+    if (n_covers) cover_preview(px - 84, py + 80);
     if (prev_state > 0) preview_draw(px, py, t);
     else text(px - 40, py + 140, prev_state < 0 ? "(no preview: art not found)" : "loading...", C_DIM);
     frame_end();

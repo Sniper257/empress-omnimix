@@ -27,4 +27,6 @@ u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, i
                 u32 *first, int *outlen, char *err, int errlen);
 /* one sprite as RGBA (PS2 alpha 0..0x80), malloc'd, w x h; 0 on failure */
 u32 *cont_sprite_rgba(const u8 *data, int len, int sprite, int *w, int *h);
+/* the container's metadata chunk, decompressed (malloc'd, *mlen bytes); 0 on failure */
+u8 *cont_meta(const u8 *data, int len, int *mlen);
 #endif

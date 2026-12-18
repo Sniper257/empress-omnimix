@@ -273,3 +273,16 @@ done:
     free(meta);
     return out;
 }
+
+u8 *cont_meta(const u8 *data, int len, int *mlen)
+{
+    int off, n, start;
+    const u8 *tab;
+    u8 *meta;
+    if (len < 12) return 0;
+    off = RD16(data); n = RD16(data + 2); start = off - (n + 1) * 8; tab = data + start;
+    if (start < 4 || off > len || (int)RD32(tab) <= 0 || off + (int)RD32(tab + 4) > len || !(meta = malloc(RD32(tab)))) return 0;
+    if (lzss_dec(data + off, RD32(tab + 4), meta, RD32(tab)) != (int)RD32(tab)) { free(meta); return 0; }
+    *mlen = RD32(tab);
+    return meta;
+}
