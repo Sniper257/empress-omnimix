@@ -521,6 +521,19 @@ def free_gb(path):
     return shutil.disk_usage(p).free / 1e9
 
 
+def arrow_keys(box):
+    """UP / DOWN step a read-only drop-down through its choices in place (no list to open), as a change by hand."""
+    def step(delta):
+        values = list(box['values'])
+        if values:
+            at = values.index(box.get()) if box.get() in values else 0
+            box.set(values[min(max(at + delta, 0), len(values) - 1)])
+            box.event_generate('<<ComboboxSelected>>')
+        return 'break'
+    box.bind('<Up>', lambda e: step(-1))
+    box.bind('<Down>', lambda e: step(1))
+
+
 class Builder:
     def __init__(self, root):
         import tkinter as tk
@@ -601,6 +614,7 @@ class Builder:
         lang = self.lang_box = ttk.Combobox(top, values=[n for _, n in LANGUAGES], state='readonly', width=9)
         lang.set(dict(LANGUAGES)[self.lang])
         lang.bind('<<ComboboxSelected>>', lambda e: self.switch([c for c, n in LANGUAGES if n == lang.get()][0]))
+        arrow_keys(lang)
         lang.pack(side='right')
         ttk.Label(top, text=self.t('language')).pack(side='right', padx=6)
 
@@ -834,6 +848,7 @@ class Builder:
             row = form.grid_size()[1]
             ttk.Label(form, text=self.t(label)).grid(row=row, column=0, sticky='w', pady=2)
             box = ttk.Combobox(form, values=[x[1] for x in items], state='readonly', width=38 if form is main else 30)
+            arrow_keys(box)
             box.set(next((x[1] for x in items if x[0] == value), items[0][1]))
             box.grid(row=row, column=1, sticky='w', padx=8, pady=2)
             boxes[key] = (box, items)
