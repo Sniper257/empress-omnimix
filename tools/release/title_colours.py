@@ -25,8 +25,9 @@ OFF = '.megamix/title-colours.off'
 CHOSEN = '.megamix/title-colours-styles.json'
 APPLIED = '.megamix/title-colours-applied.json'
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
+NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
-COLOURS = {   # style folder: default colour
+COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
     '1st_style': 0x2f9bff, 'substream': 0xc4c4e0, '2nd_style': 0x2ee6ff, '3rd_style': 0xe8476e,
     '4th_style': 0xff3a2e, '5th_style': 0x9cc4e8, '6th_style': 0xb896ff, '7th_style': 0xc8d4f0,
     '8th_style': 0xff8a1f, '9th_style': 0x3fd0e0, '10th_style': 0x3d66ff, 'red': 0xd81e3a, 'happy_sky': 0x8fd8ff,
@@ -51,15 +52,43 @@ NAMES = {   # style folder: name, in the editor's order
 }
 
 
-def colours(root):
-    """{style folder: colour} for root: the defaults, with the editor's choices over them."""
-    out = dict(COLOURS)
+def order(style):
+    """Sort key: the styles named here in their order, then the others by their number (iidx_35) or name."""
+    if style in NAMES:
+        return (0, list(NAMES).index(style), '')
+    digits = ''.join(c for c in style if c.isdigit())
+    return (1, int(digits) if digits else 9999, style)
+
+
+def detected(root):
+    """The style folders of root whose songs have wheel titles (not custom), in order()."""
+    return sorted({style for _, style in wheel_sprites(root) if style != 'custom'}, key=order)
+
+
+def auto(taken):
+    """A colour as far as possible from taken (deterministic): for a style this table does not know yet."""
+    import colorsys
+    pool = [int(''.join('%02x' % round(v * 255) for v in colorsys.hls_to_rgb(h / 360, .62, .85)), 16) for h in range(0, 360, 5)]
+    far = lambda c: min((sum((a - b) ** 2 for a, b in zip(rgb(c), rgb(t))) for t in taken), default=0)
+    return max(pool, key=lambda c: (far(c), -c))
+
+
+def defaults(styles):
+    """{style: default colour} for styles, in order(): the table's, then auto() ones for the others."""
+    out = {}
+    for style in sorted(styles, key=order):
+        out[style] = COLOURS.get(style) or auto(list(COLOURS.values()) + list(out.values()))
+    return out
+
+
+def read_chosen(root):
     try:
         chosen = json.loads((Path(root) / CHOSEN).read_text(encoding='utf-8'))
     except (OSError, ValueError):
-        chosen = {}
+        return {}
+    out = {}
     for style, value in chosen.items() if isinstance(chosen, dict) else ():
-        if style in out and isinstance(value, str) and len(value) == 7 and value[0] == '#':
+        if isinstance(value, str) and len(value) == 7 and value[0] == '#':
             try:
                 out[style] = int(value[1:], 16)
             except ValueError:
@@ -67,13 +96,23 @@ def colours(root):
     return out
 
 
+def colours(root, styles=None):
+    """{style folder: colour} for styles (root's detected() ones by default): defaults() with the editor's choices."""
+    out = defaults(detected(root) if styles is None else styles)
+    out.update({k: v for k, v in read_chosen(root).items() if k in out})
+    return out
+
+
 def choose(root, chosen):
-    """The editor's {style folder: colour}: only those that differ from the defaults are kept."""
-    diff = {k: '#%06x' % v for k, v in sorted(chosen.items()) if k in COLOURS and v != COLOURS[k]}
+    """The editor's {style folder: colour}; only those that differ from defaults() are kept (with those of styles not
+    shown now, for when they come back)."""
+    base = defaults(chosen)
+    keep = {k: v for k, v in read_chosen(root).items() if k not in chosen}
+    keep.update({k: v for k, v in chosen.items() if v != base[k]})
     path = Path(root) / CHOSEN
-    if diff:
+    if keep:
         path.parent.mkdir(parents=True, exist_ok=True)
-        write(path, (json.dumps(diff, indent=1) + '\n').encode('utf-8'))
+        write(path, (json.dumps({k: '#%06x' % v for k, v in sorted(keep.items())}, indent=1) + '\n').encode('utf-8'))
     else:
         path.unlink(missing_ok=True)
 
@@ -86,11 +125,17 @@ def rgb(colour):
     return colour >> 16, colour >> 8 & 255, colour & 255
 
 
-def shades(colour):
-    """Top (lighter) and bottom of the gradient, then the bottom at 55% and 25% for antialiased edges."""
+def shades(colour, n=SHADES):
+    """Top (lighter) and bottom of the gradient, then the bottom dimmed for antialiased edges (n entries, 3 or 4)."""
     c = rgb(colour)
     top = tuple(round(v + (255 - v) * .45) for v in c)
-    return [top, c, tuple(round(v * .55) for v in c), tuple(round(v * .25) for v in c)]
+    dim = (.55, .25) if n == 4 else (.4,)
+    return [top, c] + [tuple(round(v * d) for v in c) for d in dim]
+
+
+def shades_per(styles):
+    """Entries per style: SHADES while EMPRESS keeps NATIVE_MIN, else 3."""
+    return SHADES if 255 - SHADES * styles >= NATIVE_MIN else 3
 
 
 def median_cut(colours, n):
@@ -116,6 +161,9 @@ def median_cut(colours, n):
 class Plan:
     """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
     def __init__(self, original, colours=COLOURS):
+        if 255 - 3 * len(colours) < NATIVE_MIN:
+            raise ValueError('Too many styles for one wheel palette')
+        self.n = shades_per(len(colours))
         from text_native import Container
         self.container = Container(original)
         old = self.container.palette(0)
@@ -129,7 +177,7 @@ class Plan:
         for i, p in enumerate(old):
             if i != self.clear:
                 weights[p[:3]] = weights.get(p[:3], 0) + used.get(i, 0) + 1
-        keep = 255 - SHADES * len(COLOURS)
+        keep = 255 - self.n * len(colours)
         native = median_cut(weights, keep - 1)
         native = [(0, 0, 0)] + [c for c in native if c != (0, 0, 0)][:keep - 1]
         self.palette = [None] * 256
@@ -139,11 +187,11 @@ class Plan:
         self.style = {}
         rest = free[len(native):]
         self.colours = colours
-        for k, name in enumerate(COLOURS):
-            self.style[name] = rest[k * SHADES:(k + 1) * SHADES]
-            for i, c in zip(self.style[name], shades(colours[name])):
+        for k, name in enumerate(sorted(colours, key=order)):
+            self.style[name] = rest[k * self.n:(k + 1) * self.n]
+            for i, c in zip(self.style[name], shades(colours[name], self.n)):
                 self.palette[i] = c
-        for i in rest[len(COLOURS) * SHADES:]:
+        for i in rest[len(colours) * self.n:]:
             self.palette[i] = (0, 0, 0)
         self.palette[self.clear] = (0, 0, 0)
         self.old = old
@@ -185,7 +233,7 @@ class Plan:
         lit = sorted(v for v in lum if v > 96)
         peak = lit[len(lit) * 9 // 10] if lit else 255
         rows = [y for y in range(h) if any(lum[y * w + x] > peak * .6 for x in range(w))] or [0]
-        top, bottom, *_ = shades(self.colours[style])
+        top, bottom, *_ = shades(self.colours[style], self.n)
         pool = entries + [self.black]
         cache, out = {}, bytearray()
         for y in range(h):

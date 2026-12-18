@@ -900,8 +900,10 @@ class Builder:
         if choices['covers']:
             pick(skin, 'coverpack', 'cover', [(0, self.t('bomb_ingame'))] + sorted(choices['covers']), current['coverpack'])
         pick(skin, 'titles', 'titles', [(1, self.t('on')), (0, self.t('off'))], int(TC.enabled(megamix)))
-        ttk.Button(skin, text=self.t('colours'), command=lambda: self.colours_window(megamix, win)).grid(
-            row=skin.grid_size()[1], column=1, sticky='w', padx=8, pady=2)
+        found = [(d, n) for d, n in choices['styles'] if d != 'custom']      # installed, and those the import adds
+        if found:
+            ttk.Button(skin, text=self.t('colours'), command=lambda: self.colours_window(megamix, win, found)).grid(
+                row=skin.grid_size()[1], column=1, sticky='w', padx=8, pady=2)
         row = 3
         styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
         if styles:
@@ -938,11 +940,13 @@ class Builder:
         self.place(win)
         win.grab_set()
 
-    def colours_window(self, megamix, parent):
-        """Song title colours per style: a sample title in each, a picker, and the defaults back."""
+    def colours_window(self, megamix, parent, found):
+        """Song title colours of the styles found (dir, name): a sample title in each, a picker, the defaults back."""
         tk, ttk = self.tk, self.ttk
         from tkinter import colorchooser
-        chosen = TC.colours(megamix)
+        names = {d: TC.NAMES.get(d, n) for d, n in found}
+        chosen = TC.colours(megamix, names)
+        base = TC.defaults(names)
         win = tk.Toplevel(parent)
         win.title(self.t('colours_title'))
         win.transient(parent)
@@ -956,19 +960,19 @@ class Builder:
             samples[style].configure(foreground='#%06x' % chosen[style])
 
         def change(style):
-            rgb, _ = colorchooser.askcolor('#%06x' % chosen[style], parent=win, title=TC.NAMES[style])
+            rgb, _ = colorchooser.askcolor('#%06x' % chosen[style], parent=win, title=names[style])
             if rgb:
                 chosen[style] = int(rgb[0]) << 16 | int(rgb[1]) << 8 | int(rgb[2])
                 paint(style)
 
         def reset(style):
-            chosen[style] = TC.COLOURS[style]
+            chosen[style] = base[style]
             paint(style)
-        styles = list(TC.NAMES)
+        styles = sorted(names, key=TC.order)
         per = -(-len(styles) // 2)                      # two columns, all in view
         for i, style in enumerate(styles):
             r, c = 1 + i % per, (i // per) * 4
-            ttk.Label(body, text=TC.NAMES[style]).grid(row=r, column=c, sticky='w', padx=(0 if c == 0 else 24, 8))
+            ttk.Label(body, text=names[style]).grid(row=r, column=c, sticky='w', padx=(0 if c == 0 else 24, 8))
             samples[style] = tk.Label(body, text='Programmed Sun', background='#202228', font=('Segoe UI', 10, 'bold'),
                                       width=16, anchor='w', padx=6)
             samples[style].grid(row=r, column=c + 1, sticky='w', pady=1)

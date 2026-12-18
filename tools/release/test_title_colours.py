@@ -184,6 +184,38 @@ class TitleColours(unittest.TestCase):
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
         self.assertEqual((self.root / self.sprites['distorted']).read_bytes(), title())
 
+    def test_only_detected_styles_get_colours_and_custom_is_no_style(self):
+        self.assertEqual(C.detected(self.root), ['distorted', 'sirius'])
+        self.assertEqual(sorted(C.colours(self.root)), ['distorted', 'sirius'])
+        self.assertNotIn('zinrai', C.colours(self.root))
+
+    def test_a_new_style_gets_a_colour_of_its_own_and_a_line(self):
+        song = self.root / 'songs' / 'iidx_35' / 'song_1'
+        song.mkdir(parents=True)
+        (song / 'song.txt').write_text('S 12a b8 t12a_b8.spr\n', encoding='utf-8')
+        (song / 't12a_b8.spr').write_bytes(title())
+        self.assertEqual(C.detected(self.root), ['distorted', 'sirius', 'iidx_35'])
+        new = C.colours(self.root)['iidx_35']
+        self.assertNotIn(new, C.COLOURS.values())
+        self.assertEqual(C.colours(self.root)['iidx_35'], new)                         # the same every time
+        C.recolour(self.root, progress=lambda *a: None)
+        self.assertIn(C.shades(new)[0], self.colours('songs/iidx_35/song_1/t12a_b8.spr')[4])
+        C.choose(self.root, dict(C.colours(self.root), iidx_35=0x00ff00))
+        self.assertEqual(C.colours(self.root)['iidx_35'], 0x00ff00)
+
+    def test_choices_for_styles_not_shown_are_kept(self):
+        C.choose(self.root, {'zinrai': 0x111111})
+        C.choose(self.root, dict(C.colours(self.root), distorted=0x222222))
+        self.assertEqual(C.read_chosen(self.root), {'zinrai': 0x111111, 'distorted': 0x222222})
+
+    def test_many_styles_still_fit_with_three_shades(self):
+        many = {'iidx_%d' % n: 0x101010 * (n % 15 + 1) for n in range(60)}
+        plan = C.Plan(self.original, many)
+        self.assertEqual(plan.n, 3)
+        self.assertEqual(len(set(i for e in plan.style.values() for i in e)), 180)
+        with self.assertRaises(ValueError):
+            C.Plan(self.original, {'iidx_%d' % n: 1 for n in range(70)})
+
     def test_every_arcade_and_disc_style_has_a_colour(self):
         import arcade_batch
         styles = {s for s, _, _ in arcade_batch.BUILT_IN_STYLES.values()}
