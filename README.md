@@ -89,7 +89,7 @@ ffmpeg like the steps below. It installs the Python packages itself and, on Wind
 
 1. Choose your MEGAMIX folder, your EMPRESS ISO and your arcade `contents` folder. The work folder is filled in
    for you.
-2. If you use them, choose your ReMOD `patches.zip`, and the folder on your SD card or USB drive to copy to.
+2. If you use them, choose ReMOD's `PS2_IIDX_ReMOD_pnach_PCSX2.zip`, and the folder on your SD card or USB drive to copy to.
 3. Choose where the PS2 plays it from: MMCE slot 1, MMCE slot 2 or USB drive. The PS2 path is filled in for you.
 4. Press **Launcher options...** and pick the video mode, skins, frame and song folders. They are part of the
    cache, so set them before building and the PS2 starts straight away.
@@ -148,8 +148,9 @@ To add songs later, such as a new style, run the same command again. Songs that 
 arcade styles, such as LIFT, R-RANDOM, EX-HARD, ASSIST EASY and its detail options (FAST/SLOW, floating hi-speed and
 more). OMNIMIX applies ReMOD's PCSX2 patch for EMPRESS itself at boot, so ReMOD works on a real PS2 too.
 
-1. Download [ReMOD v0.5 (patches.zip)](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/download/v0.5/patches.zip).
-   OMNIMIX has been tested with **v0.5 only**.
+1. From [ReMOD v0.5.2](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/tag/v0.5.2), download **`PS2_IIDX_ReMOD_pnach_PCSX2.zip`**. OMNIMIX is made for v0.5.2.
+   ReMOD's EMPRESS MEGAMIX download (the `remod` folder for `MEGAMIX/mods`) is for the original MEGAMIX and doesn't
+   work with OMNIMIX: the launcher skips it and says so. Use the PCSX2 pnach even on a real PS2.
 2. In your MEGAMIX folder, create a folder named `remod`.
 3. Open the zip's `PS2 IIDX ReMOD pnach (PCSX2)` folder. Copy **`SLPM-55221_44111A43.pnach`** (the EMPRESS patch)
    into the `remod` folder, keeping that name. The full path is `MEGAMIX\remod\SLPM-55221_44111A43.pnach`.
@@ -161,6 +162,8 @@ There's no setting to turn on. When the patch is there, the launcher does three 
 - applies the patch
 - shows a **Gauge auto shift** option on its main menu
 - hides MEGAMIX's own versions of the features that ReMOD replaces
+
+In play, SELECT switches between FLOATING and CLASSIC hi-speed (ReMOD's own toggle).
 
 To stop using ReMOD, delete the `remod` folder.
 
@@ -265,7 +268,7 @@ Use a new `--work-dir` for each build. For a build without network access, add
 - [bemaniutils](https://github.com/DragonMinded/bemaniutils) by DragonMinded, for reading arcade archives and
   drawing the animated layers (public domain)
 - [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu
-- [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) by saboten731 (v1.1-rc),
-  whose five fixes are built in
+- [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) by saboten731 (v1.2-rc),
+  whose six fixes are built in
 
 See [NOTICE.txt](NOTICE.txt) and [LICENSE](LICENSE) for licences.

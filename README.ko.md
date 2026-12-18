@@ -83,7 +83,7 @@ py -m pip install -r requirements-arcade.txt
 Python과 ffmpeg가 필요합니다. Python 패키지는 직접 설치하며, Windows에서는 ffmpeg 설치도 제안합니다.
 
 1. MEGAMIX 폴더, EMPRESS ISO, 아케이드 `contents` 폴더를 고릅니다. 작업 폴더는 자동으로 채워집니다.
-2. 사용한다면 ReMOD `patches.zip`과, 복사할 SD 카드나 USB 드라이브의 폴더를 고릅니다.
+2. 사용한다면 ReMOD의 `PS2_IIDX_ReMOD_pnach_PCSX2.zip`과, 복사할 SD 카드나 USB 드라이브의 폴더를 고릅니다.
 3. PS2에서 실행할 위치(MMCE 슬롯 1, MMCE 슬롯 2, USB 드라이브)를 고릅니다. PS2 경로는 자동으로 채워집니다.
 4. **런처 설정...**을 눌러 영상 모드, 스킨, 프레임, 곡 폴더를 고릅니다. 이 설정들은 캐시의 일부이므로 빌드 전에 정해
    두면 PS2가 바로 시작됩니다.
@@ -138,8 +138,9 @@ RetroGamerMatsu의 [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Pat
 추가합니다(LIFT, R-RANDOM, EX-HARD, ASSIST EASY와 FAST/SLOW, 플로팅 하이스피드 등의 세부 옵션). OMNIMIX가 부팅할 때
 ReMOD의 EMPRESS용 PCSX2 패치를 직접 적용하므로, 실제 PS2에서도 ReMOD를 사용할 수 있습니다.
 
-1. [ReMOD v0.5(patches.zip)](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/download/v0.5/patches.zip)를
-   다운로드합니다. OMNIMIX는 **v0.5에서만** 테스트되었습니다.
+1. [ReMOD v0.5.2](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/tag/v0.5.2)에서 **`PS2_IIDX_ReMOD_pnach_PCSX2.zip`**을 다운로드합니다. OMNIMIX는 v0.5.2용입니다.
+   ReMOD의 EMPRESS MEGAMIX용 다운로드(`MEGAMIX/mods`에 넣는 `remod` 폴더)는 원래 MEGAMIX용이라 OMNIMIX에서는
+   작동하지 않습니다. 런처는 그것을 로드하지 않고 그렇다고 알려 줍니다. 실제 PS2에서도 PCSX2용 pnach를 사용하세요.
 2. MEGAMIX 폴더 안에 `remod`라는 이름의 폴더를 만듭니다.
 3. zip의 `PS2 IIDX ReMOD pnach (PCSX2)` 폴더를 열고, **`SLPM-55221_44111A43.pnach`**(EMPRESS용 패치)를 이름을 바꾸지 않고
    `remod` 폴더에 복사합니다. 전체 경로는 `MEGAMIX\remod\SLPM-55221_44111A43.pnach`입니다.
@@ -152,6 +153,8 @@ ReMOD의 EMPRESS용 PCSX2 패치를 직접 적용하므로, 실제 PS2에서도 
 - 패치 적용
 - 메인 메뉴에 **Gauge auto shift** 옵션 표시
 - ReMOD가 대체하는 기능에 대해 MEGAMIX 자체 기능 숨기기
+
+플레이 중에는 SELECT로 플로팅 하이스피드와 클래식 하이스피드를 전환할 수 있습니다(ReMOD 자체 기능).
 
 ReMOD 사용을 그만두려면 `remod` 폴더를 삭제하세요.
 
@@ -253,7 +256,7 @@ python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.z
 - DragonMinded의 [bemaniutils](https://github.com/DragonMinded/bemaniutils) — 아케이드 아카이브 읽기와 애니메이션 레이어
   그리기에 사용(퍼블릭 도메인)
 - RetroGamerMatsu의 [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
-- saboten731의 [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.1-rc) — 5가지 수정이
+- saboten731의 [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.2-rc) — 6가지 수정이
   포함되어 있습니다
 
 라이선스는 [NOTICE.txt](NOTICE.txt)와 [LICENSE](LICENSE)를 참조하세요.

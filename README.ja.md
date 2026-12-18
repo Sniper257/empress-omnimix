@@ -69,7 +69,7 @@ py -m pip install -r requirements-arcade.txt
 そのフォルダーにある `OMNIMIX Builder.pyw` は、下の手順 2〜5 を 1 つのウィンドウで行います。ダブルクリックして起動してください。下の手順と同じく Python と ffmpeg が必要です。Python パッケージは自動でインストールし、Windows では ffmpeg のインストールも提案します。
 
 1. MEGAMIX フォルダー、EMPRESS の ISO、アーケードの `contents` フォルダーを選びます。作業フォルダーは自動で入力されます。
-2. 使う場合は、ReMOD の `patches.zip` と、コピー先の SD カードまたは USB ドライブ上のフォルダーを選びます。
+2. 使う場合は、ReMOD の `PS2_IIDX_ReMOD_pnach_PCSX2.zip` と、コピー先の SD カードまたは USB ドライブ上のフォルダーを選びます。
 3. PS2 での起動元(MMCE スロット 1、MMCE スロット 2、USB ドライブ)を選びます。PS2 上のパスは自動で入力されます。
 4. 「ランチャーの設定...」を押して、映像モード、スキン、フレーム、楽曲フォルダーを選びます。これらはキャッシュの一部なので、ビルド前に設定しておけば PS2 はすぐに起動します。
 5. 「開始」を押します。いつでも中止でき、次に「開始」すると続きから進みます。
@@ -117,7 +117,7 @@ py arcade_import.py "E:\arcade\contents" "D:\MEGAMIX" --out "D:\arcade-batch"
 
 RetroGamerMatsu による [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) は、後のアーケードバージョンのオプションを追加します(LIFT、R-RANDOM、EX-HARD、ASSIST EASY や、FAST/SLOW・フローティングハイスピードなどの詳細オプション)。OMNIMIX は起動時に ReMOD の EMPRESS 用 PCSX2 パッチを自分で適用するため、実機の PS2 でも ReMOD が使えます。
 
-1. [ReMOD v0.5(patches.zip)](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/download/v0.5/patches.zip)をダウンロードします。OMNIMIX は **v0.5 でのみ**テストしています。
+1. [ReMOD v0.5.2](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher/releases/tag/v0.5.2) から **`PS2_IIDX_ReMOD_pnach_PCSX2.zip`** をダウンロードします。OMNIMIX は v0.5.2 向けです。ReMOD の EMPRESS MEGAMIX 用ダウンロード(`MEGAMIX/mods` に入れる `remod` フォルダー)は元の MEGAMIX 用で、OMNIMIX では動きません。ランチャーはそれを読み込まず、その旨を表示します。実機の PS2 でも PCSX2 用 pnach を使ってください。
 2. MEGAMIX フォルダーの中に `remod` という名前のフォルダーを作ります。
 3. zip の `PS2 IIDX ReMOD pnach (PCSX2)` フォルダーを開き、**`SLPM-55221_44111A43.pnach`**(EMPRESS 用のパッチ)を名前を変えずに `remod` フォルダーへコピーします。フルパスは `MEGAMIX\remod\SLPM-55221_44111A43.pnach` になります。
 
@@ -128,6 +128,8 @@ RetroGamerMatsu による [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_Re
 - パッチを適用する
 - メインメニューに **Gauge auto shift** オプションを表示する
 - ReMOD が置き換える機能について、MEGAMIX 独自の同等機能を非表示にする
+
+プレー中は SELECT でフローティングハイスピードとクラシックハイスピードを切り替えられます(ReMOD 自身の機能)。
 
 ReMOD を使うのをやめるには、`remod` フォルダーを削除してください。
 
@@ -206,6 +208,6 @@ python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.z
 - [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) — このプロジェクトの土台
 - DragonMinded による [bemaniutils](https://github.com/DragonMinded/bemaniutils) — アーケードのアーカイブの読み込みとアニメーションレイヤーの描画に使用(パブリックドメイン)
 - RetroGamerMatsu による [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
-- saboten731 による [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.1-rc) — 5 つの修正を組み込んでいます
+- saboten731 による [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.2-rc) — 6 つの修正を組み込んでいます
 
 ライセンスについては [NOTICE.txt](NOTICE.txt) と [LICENSE](LICENSE) を参照してください。

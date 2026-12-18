@@ -2,7 +2,7 @@
 
 Double-click to run (Windows: pythonw). Each step runs the release's own command line tools beside this file:
   1. megamix.py update        EMPRESS ISO -> the OMNIMIX launcher in your MEGAMIX folder
-  2. ReMOD                    the EMPRESS .pnach from ReMOD's patches.zip into MEGAMIX/remod
+  2. ReMOD                    the EMPRESS .pnach from ReMOD's pnach zip into MEGAMIX/remod
   3. arcade_import.py         arcade songs, skins and movies
   4. megamix.py cache         the launcher cache, for the PS2 path the folder is played from
   5. copy                     new and changed files to the PS2 storage; its own settings are never overwritten
@@ -22,6 +22,8 @@ import title_colours as TC
 
 HERE = Path(__file__).resolve().parent
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
+REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
+MEGAMIX_REMOD = 'name PS2 IIDX ReMOD'          # mods/<dir>/mod.txt of ReMOD's build for the original MEGAMIX
 DEVICES = (('mmce0', 'mmce0:'), ('mmce1', 'mmce1:'), ('usb', 'mass:'))
 # Written by the PS2: a copy never replaces them on the storage
 PS2_OWNED = {'launcher.cfg', 'launcher.cfg.pending', 'debug.cfg'}
@@ -34,7 +36,7 @@ NO_WINDOW = 0x08000000 if WINDOWS else 0
 TEXT = {
     'en': dict(
         title='OMNIMIX Builder', language='Language', files='Folders and files', megamix='MEGAMIX folder',
-        iso='EMPRESS ISO', contents='Arcade contents folder', work='Work folder', remod='ReMOD patches.zip',
+        iso='EMPRESS ISO', contents='Arcade contents folder', work='Work folder', remod='ReMOD pnach zip',
         optional='optional', ps2='PS2', device='Played from', mmce0='MMCE slot 1', mmce1='MMCE slot 2',
         usb='USB drive', copy_to='Copy to PS2 storage', game_path='PS2 path', steps='Steps',
         s_update='Update MEGAMIX to OMNIMIX', s_remod='Install ReMOD', s_import='Import arcade songs',
@@ -55,7 +57,10 @@ TEXT = {
         low_space='Only {free} GB is free on {drive}. Importing every song needs much more room. Carry on?',
         not_exfat='{path} is on a {fs} drive. The PS2 needs exFAT. Carry on anyway?',
         no_room='{need} GB more is needed on {path}, but only {free} GB is free.',
-        remod_missing='{name} is not in {path}. Give ReMOD v0.5 patches.zip or that .pnach file.',
+        remod_missing='{name} is not in {path}. Give ReMOD\'s {zip} or that .pnach file.',
+        remod_megamix='{path} is ReMOD for the original MEGAMIX, which does not work with OMNIMIX. '
+                      'Give ReMOD\'s {zip} (the PCSX2 pnach) instead: OMNIMIX applies it on a PS2 too.',
+        remod_off='MEGAMIX/mods/{dir} is ReMOD for the original MEGAMIX: turned off (OMNIMIX uses MEGAMIX/remod/{name})',
         s_pip='Install Python packages', s_ffmpeg='Install ffmpeg', copying='{done} of {total} files copied',
         copy_plan='Copying {n} new or changed files ({gb} GB); {skip} kept as they are',
         copy_kept='Kept the PS2 storage\'s own {names}',
@@ -107,7 +112,7 @@ TEXT = {
     'ja': dict(
         title='OMNIMIX ビルダー', language='言語', files='フォルダーとファイル', megamix='MEGAMIX フォルダー',
         iso='EMPRESS の ISO', contents='アーケードの contents フォルダー', work='作業フォルダー',
-        remod='ReMOD の patches.zip', optional='任意', ps2='PS2', device='起動元', mmce0='MMCE スロット 1',
+        remod='ReMOD の pnach zip', optional='任意', ps2='PS2', device='起動元', mmce0='MMCE スロット 1',
         mmce1='MMCE スロット 2', usb='USB ドライブ', copy_to='PS2 用ストレージへのコピー先', game_path='PS2 上のパス',
         steps='手順', s_update='MEGAMIX を OMNIMIX に更新', s_remod='ReMOD を導入', s_import='アーケードの楽曲をインポート',
         movies='背景ムービーを作る', skins='ノーツスキン・判定スキン・爆発', s_cache='楽曲リストのキャッシュを作る',
@@ -127,7 +132,10 @@ TEXT = {
         low_space='{drive} の空き容量が {free} GB しかありません。全曲のインポートにはもっと多くの容量が必要です。続けますか?',
         not_exfat='{path} は {fs} のドライブです。PS2 には exFAT が必要です。このまま続けますか?',
         no_room='{path} にはあと {need} GB 必要ですが、空きは {free} GB しかありません。',
-        remod_missing='{path} に {name} がありません。ReMOD v0.5 の patches.zip か、その .pnach ファイルを指定してください。',
+        remod_missing='{path} に {name} がありません。ReMOD の {zip} か、その .pnach ファイルを指定してください。',
+        remod_megamix='{path} は元の MEGAMIX 用の ReMOD で、OMNIMIX では動きません。'
+                      '代わりに ReMOD の {zip} (PCSX2 用 pnach) を指定してください。OMNIMIX は PS2 実機でも適用します。',
+        remod_off='MEGAMIX/mods/{dir} は元の MEGAMIX 用の ReMOD なので無効にしました (OMNIMIX は MEGAMIX/remod/{name} を使います)',
         s_pip='Python パッケージをインストール', s_ffmpeg='ffmpeg をインストール', copying='{total} 個中 {done} 個のファイルをコピーしました',
         copy_plan='新規・変更された {n} 個のファイル ({gb} GB) をコピーします。{skip} 個はそのままです',
         copy_kept='PS2 用ストレージ側の {names} はそのままにしました',
@@ -178,7 +186,7 @@ TEXT = {
         locked='必須'),
     'ko': dict(
         title='OMNIMIX 빌더', language='언어', files='폴더와 파일', megamix='MEGAMIX 폴더', iso='EMPRESS ISO',
-        contents='아케이드 contents 폴더', work='작업 폴더', remod='ReMOD patches.zip', optional='선택', ps2='PS2',
+        contents='아케이드 contents 폴더', work='작업 폴더', remod='ReMOD pnach zip', optional='선택', ps2='PS2',
         device='실행 위치', mmce0='MMCE 슬롯 1', mmce1='MMCE 슬롯 2', usb='USB 드라이브', copy_to='PS2용 저장 장치에 복사',
         game_path='PS2 경로', steps='단계', s_update='MEGAMIX를 OMNIMIX로 업데이트', s_remod='ReMOD 설치',
         s_import='아케이드 곡 가져오기', movies='배경 무비 만들기', skins='노트 스킨·판정 스킨·폭발', s_cache='곡 목록 캐시 만들기',
@@ -198,7 +206,10 @@ TEXT = {
         low_space='{drive}의 여유 공간이 {free}GB뿐입니다. 모든 곡을 가져오려면 훨씬 더 많은 공간이 필요합니다. 계속할까요?',
         not_exfat='{path}은(는) {fs} 드라이브입니다. PS2에는 exFAT이 필요합니다. 그래도 계속할까요?',
         no_room='{path}에 {need}GB가 더 필요하지만 여유 공간은 {free}GB뿐입니다.',
-        remod_missing='{path}에 {name}이(가) 없습니다. ReMOD v0.5 patches.zip이나 그 .pnach 파일을 지정하세요.',
+        remod_missing='{path}에 {name}이(가) 없습니다. ReMOD의 {zip}이나 그 .pnach 파일을 지정하세요.',
+        remod_megamix='{path}은(는) 원래 MEGAMIX용 ReMOD이며 OMNIMIX에서는 작동하지 않습니다. '
+                      '대신 ReMOD의 {zip}(PCSX2용 pnach)을 지정하세요. OMNIMIX는 PS2 실기에서도 적용합니다.',
+        remod_off='MEGAMIX/mods/{dir}은(는) 원래 MEGAMIX용 ReMOD라서 껐습니다 (OMNIMIX는 MEGAMIX/remod/{name}을 사용합니다)',
         s_pip='Python 패키지 설치', s_ffmpeg='ffmpeg 설치', copying='{total}개 중 {done}개 파일 복사함',
         copy_plan='새로 생기거나 바뀐 파일 {n}개({gb}GB)를 복사합니다. {skip}개는 그대로 둡니다',
         copy_kept='PS2용 저장 장치의 {names}은(는) 그대로 두었습니다',
@@ -459,8 +470,43 @@ def write_options(folder, o):
     os.replace(tmp, cfg)
 
 
+def remod_source(source):
+    """None when source holds ReMOD's EMPRESS .pnach, else what it is: 'remod_megamix' or 'remod_missing'."""
+    source = Path(source)
+    if not zipfile.is_zipfile(source):
+        return None if source.name.lower() == REMOD_NAME.lower() else 'remod_missing'
+    with zipfile.ZipFile(source) as z:
+        names = z.namelist()
+        if any(PurePosixPath(n).name.lower() == REMOD_NAME.lower() for n in names):
+            return None
+        mods = [n for n in names if PurePosixPath(n).name == 'mod.txt']
+        return 'remod_megamix' if any(z.read(n)[:len(MEGAMIX_REMOD)] == MEGAMIX_REMOD.encode() for n in mods) else 'remod_missing'
+
+
+def megamix_remod_off(megamix):
+    """ReMOD's build for the original MEGAMIX in mods.txt: out of mods.txt and launcher.cfg (it would patch a
+    runtime OMNIMIX does not have). The folder stays. Returns the mod folders turned off."""
+    listed = Path(megamix) / 'mods.txt'
+    if not listed.is_file():
+        return []
+    lines = listed.read_text(encoding='utf-8', errors='replace').splitlines()
+    found = []
+    for line in lines:
+        mod = Path(megamix) / 'mods' / line.strip() / 'mod.txt'
+        if line.strip() and mod.is_file() and mod.read_bytes()[:len(MEGAMIX_REMOD)] == MEGAMIX_REMOD.encode():
+            found.append(line.strip())
+    if not found:
+        return []
+    listed.write_text('\n'.join(l for l in lines if l.strip() not in found) + '\n', encoding='utf-8')
+    cfg = Path(megamix) / 'launcher.cfg'
+    if cfg.is_file():
+        text = cfg.read_text(encoding='utf-8', errors='replace').splitlines()
+        cfg.write_text('\n'.join(l for l in text if l.strip() not in ('mod ' + d for d in found)) + '\n', encoding='utf-8')
+    return found
+
+
 def remod_install(source, megamix):
-    """ReMOD's EMPRESS patch into MEGAMIX/remod, from patches.zip or the .pnach itself."""
+    """ReMOD's EMPRESS patch into MEGAMIX/remod, from ReMOD's pnach zip or the .pnach itself."""
     source, target = Path(source), Path(megamix) / 'remod' / REMOD_NAME
     target.parent.mkdir(exist_ok=True)
     if zipfile.is_zipfile(source):
@@ -1059,8 +1105,9 @@ class Builder:
             return self.tell(self.t('same_copy'))
         if ('cache' in chosen or 'copy' in chosen) and not valid_game_path(v['game_path']):
             return self.tell(self.t('bad_path'))
-        if 'remod' in chosen and not zipfile.is_zipfile(v['remod']) and Path(v['remod']).name.lower() != REMOD_NAME.lower():
-            return self.tell(self.t('remod_missing', name=REMOD_NAME, path=v['remod']))
+        wrong = 'remod' in chosen and remod_source(v['remod'])
+        if wrong:
+            return self.tell(self.t(wrong, name=REMOD_NAME, path=v['remod'], zip=REMOD_ZIP))
 
         storage = target if 'copy' in chosen else megamix
         fs, removable = drive_info(storage)
@@ -1114,6 +1161,9 @@ class Builder:
             actions.append(('s_cache', cmd))
         if 'copy' in chosen:
             actions.append(('s_copy', lambda: self.copy(megamix, target)))
+        off = megamix_remod_off(megamix)
+        if off and actions:                 # logged with the first step
+            actions.insert(0, (actions[0][0], lambda: [self.emit(self.t('remod_off', dir=d, name=REMOD_NAME)) for d in off]))
         return actions
 
     # -- running

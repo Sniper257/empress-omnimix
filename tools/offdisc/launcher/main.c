@@ -456,10 +456,14 @@ static int usb_runtime_bind(unsigned player0,unsigned player1,unsigned *config,u
 }
 #endif
 
+static char megamix_remod[64];                  /* mods/<dir> with ReMOD's build for the original MEGAMIX: never loaded */
+#define MEGAMIX_REMOD_NAME "PS2 IIDX ReMOD"
+
 static void read_mods(void)
 {
     char *b = slurp("mods.txt", 0), *p = b, *l;
     n_mods = mod_combos = 0;
+    megamix_remod[0] = 0;
     while ((l = line(&p)) && n_mods < MAXI) {
         char path[160], *m, *q, *ml;
         if (!*l || *l == '#') continue;
@@ -475,6 +479,10 @@ static void read_mods(void)
                 if (ml[0] == 'C' && ml[1] == ' ') mod_combos = 1;
             }
             free(m);
+        }
+        if (!strncmp(mods[n_mods].name, MEGAMIX_REMOD_NAME, sizeof MEGAMIX_REMOD_NAME - 1)) {
+            snprintf(megamix_remod, sizeof megamix_remod, "%s", l);       /* it patches MEGAMIX's runtime, not ours */
+            continue;
         }
         mods[n_mods].on = 0;
         n_mods++;
@@ -1783,14 +1791,6 @@ static int remod_apply(void)
             }
             flags |= RM_TINT;
         } else logf_("ReMOD: sprite tint not shared (MEGAMIX lane tint and ReMOD colours may not mix)\n");
-    }
-    if (flags & RM_DETAIL) {                            /* floating_hispeed.c's in-play swap needs v0.5's layout */
-        static const u32 sig[][2] = { { 0xf4570, 0xac837f00 }, { 0xf4608, 0xac827f08 }, { 0xf4508, 0x27bdffe0 },
-                                      { 0xf4514, 0x0c03d02d }, { 0xf4198, 0x27bdffe0 }, { 0xf4a5c, 0x8c647f18 },
-                                      { 0xe05fc, 0x27bdffe0 }, { 0xf4558, 0x90430037 } };
-        int ok = 1;
-        for (i = 0; i < (int)(sizeof sig / sizeof sig[0]); i++) ok &= *W(sig[i][0]) == sig[i][1];
-        if (ok) flags |= RM_FHSWAP; else logf_("ReMOD: floating hi-speed layout not v0.5's; no START+SELECT swap in play\n");
     }
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
@@ -4086,6 +4086,10 @@ int main(int argc,char **argv)
     log_start();
     i = build(&entry);
     if (!i && remod_present() && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
+    if (!i && megamix_remod[0]) {
+        logf_("mods/%s is ReMOD for the original MEGAMIX and is not loaded.\n", megamix_remod);
+        if (!remod_present()) { logf_("For OMNIMIX, put %s in MEGAMIX/remod (see the README).\n", remod_file + 6); i = 1; }
+    }
 #ifdef USB_HID
     mui_trace_phase(bc_hit?"build: return (prepared cache)":"build: return (full build)",i);
 #endif

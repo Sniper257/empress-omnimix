@@ -632,6 +632,21 @@ void asset_release(void *base)
  * free them twice. Ordinary/native containers retain their original lifetime.
  * The original restore then runs, and its caller publishes the new audio base.
  * No gameplay, result writer, audio reader or input path is changed. */
+#define ATTACK_NO3 44                       /* アタックNO.3 */
+/* Fix Patcher v1.2-rc fix 06 (saboten731): アタックNO.3's containers 0x1ad and 0x1ae stay loaded past RESULT
+ * and the next scene froze. Retire them at play exit like our own, once per shared allocation. */
+static void asset_retire_attack_no3(void)
+{
+    u32 i,j,n=ASSET_ENTRY_COUNT;
+    for(i=0;i<n;i++) {
+        u32 *entry=(u32 *)(ASSET_ENTRIES+i*0x228);
+        if(!entry[0] || entry[0x84]-0x1adu>=2)continue;
+        for(j=0;j<i && *(u32 *)(ASSET_ENTRIES+j*0x228)!=entry[0];j++){LOOP_PAD();}
+        if(j==i){asset_release((void *)entry[0]);asset_failed_entry(entry);}
+        LOOP_PAD();
+    }
+}
+
 void asset_workspace_exit(s32 big)
 {
 #ifdef ASSET_FRAME_ORDER
@@ -641,6 +656,7 @@ void asset_workspace_exit(s32 big)
     extern void exit_trace_mark(u32);exit_trace_mark(0x14);
 #endif
     u32 i;asset_parts_t *parts;
+    if(!big && song_catalog_row(asset_song())==ATTACK_NO3)asset_retire_attack_no3();
     if(!big && asset_workspace_trimmed) {
         for(i=0;i<ASSET_ENTRY_COUNT;i++) {
             u32 *entry=(u32 *)(ASSET_ENTRIES+i*0x228);

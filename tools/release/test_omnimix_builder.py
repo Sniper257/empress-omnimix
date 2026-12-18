@@ -51,9 +51,9 @@ class Copy(unittest.TestCase):
 
 
 class Remod(unittest.TestCase):
-    def test_takes_the_empress_patch_from_patches_zip(self):
+    def test_takes_the_empress_patch_from_the_pnach_zip(self):
         with tempfile.TemporaryDirectory() as d:
-            z = Path(d, 'patches.zip')
+            z = Path(d, builder.REMOD_ZIP)
             with zipfile.ZipFile(z, 'w') as f:
                 f.writestr('PS2 IIDX ReMOD pnach (PCSX2)/SLPM-55221_44111A43.pnach', 'empress')
                 f.writestr('PS2 IIDX ReMOD pnach (PCSX2)/SLPM-66621_X.pnach', 'other')
@@ -69,6 +69,33 @@ class Remod(unittest.TestCase):
                 f.writestr('x.pnach', 'x')
             with self.assertRaises(FileNotFoundError):
                 builder.remod_install(z, Path(d, 'MEGAMIX'))
+
+    def test_the_build_for_the_original_megamix_is_named(self):
+        with tempfile.TemporaryDirectory() as d:
+            pnach, mods, other = Path(d, builder.REMOD_ZIP), Path(d, 'mods.zip'), Path(d, 'other.zip')
+            with zipfile.ZipFile(pnach, 'w') as f:
+                f.writestr('PS2 IIDX ReMOD pnach (PCSX2)/SLPM-55221_44111A43.pnach', 'empress')
+            with zipfile.ZipFile(mods, 'w') as f:
+                f.writestr('PS2_IIDX_ReMOD_Patcher(EMPRESSMEGAMIX)/PS2/remod/mod.txt', 'name PS2 IIDX ReMOD\nW 1 2 3\n')
+            with zipfile.ZipFile(other, 'w') as f:
+                f.writestr('mod.txt', 'name something else\n')
+            self.assertEqual([builder.remod_source(p) for p in (pnach, mods, other, Path(d, builder.REMOD_NAME))],
+                             [None, 'remod_megamix', 'remod_missing', None])
+
+    def test_the_build_for_the_original_megamix_is_turned_off(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d)
+            (m / 'mods' / 'remod').mkdir(parents=True)
+            (m / 'mods' / 'remod' / 'mod.txt').write_text('name PS2 IIDX ReMOD\nW 1 2 3\n')
+            (m / 'mods' / 'cn').mkdir()
+            (m / 'mods' / 'cn' / 'mod.txt').write_text('name Chinese\n')
+            (m / 'mods.txt').write_text('cn\nremod\n')
+            (m / 'launcher.cfg').write_text('video 1\nmod cn\nmod remod\n')
+            self.assertEqual(builder.megamix_remod_off(m), ['remod'])
+            self.assertEqual((m / 'mods.txt').read_text(), 'cn\n')
+            self.assertEqual((m / 'launcher.cfg').read_text(), 'video 1\nmod cn\n')
+            self.assertTrue((m / 'mods' / 'remod' / 'mod.txt').is_file())
+            self.assertEqual(builder.megamix_remod_off(m), [])
 
 
 class LauncherOptions(unittest.TestCase):
