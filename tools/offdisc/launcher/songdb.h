@@ -82,6 +82,7 @@ typedef struct {
     struct custom_art_catalog *custom_art; /* +92 catalog, immutable after launch */
     u32 combo_step;                    /* +96 judgement skin combo digit spacing, px, byte n-1 for n digits (combo_step_hook); 0 = 16 */
     u32 remod;                         /* +100 ReMOD patches applied (launcher remod_apply): RM_* */
+    u16 cover_fid[2];                  /* +104 launcher Lane cover: its narrow and wide data1 containers, 0 = in-game */
 } skin_t;
 /* skin.remod: ReMOD on, its sections that replace MEGAMIX features, and the shared sprite tint word (0xff000) */
 #define RM_ON 1u

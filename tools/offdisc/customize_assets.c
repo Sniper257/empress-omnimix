@@ -1,6 +1,6 @@
 /* Native artwork only. Ordinary PLAY resolves choices during construction;
  * the preview may explicitly change resident effect families without I/O. */
-static struct {s32 turn[2],bomb[2];u32 cover[2],filter;const struct custom_art_pack *custom_bomb[2];} ca;
+static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2];} ca;
 u32 ca_particle_scale=100;
 #ifdef PLAY_LIFT
 u32 lift_particle_y;
@@ -54,6 +54,8 @@ static int ca_custom_queue(u32 id){
 }
 static void ca_custom_load(u8 *hud){
  const struct cs_preferences *p=ca_prefs();u32 style=cs_style(),dp=cs_dp();
+ /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
+ u32 cover=skin.cover_fid[hud[5]?0:1];ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
  for(u32 s=0;s<2;s++){LOOP_PAD();skin.field[s].pad[0]=0;ca.custom_bomb[s]=0;
   if(style<2&&s!=style)continue;u32 owner=dp?0:s;
   const struct custom_art_pack *note=cs_pack(0,p->notes[owner]),*bomb=cs_pack(1,p->art[owner][1]-CUSTOM_BOMB_BASE);
@@ -61,16 +63,16 @@ static void ca_custom_load(u8 *hud){
   if(bomb&&ca_custom_queue(bomb->fid))ca.custom_bomb[s]=bomb;
  }
 }
-static u32 ca_cover_id(u8 *hud,u32 side){return *(u32 *)(unsigned long)(0x281e00+ca.cover[side]*8+(hud[5]?0:4));}
+static u32 ca_cover_id(u8 *hud,u32 side){return ca.custom_cover?ca.custom_cover:*(u32 *)(unsigned long)(0x281e00+ca.cover[side]*8+(hud[5]?0:4));}
 unsigned long long ca_load_call(FS_ARGS){
  u8 *hud=*(u8 **)0x2ad5e8;
  /*1FA680 writes its native cover AFTER1FA3E0. Resolve owner overrides at
   * this loader boundary, never from the earlier geometry callback. */
  ca_prepare(hud);unsigned long long r=ca_load_body(FS_PASS);
+ ca_custom_load(hud);
  /* One extra cover at most. Native retirement frees the complete resource
   * batch. Never append models or queue duplicates during a draw callback. */
- if(!cs_dp()&&cs_style()>=4&&ca.cover[0]!=ca.cover[1])CS_NATIVE(0x136190,void (*)(u32))(ca_cover_id(hud,1));
- ca_custom_load(hud);
+ if(!ca.custom_cover&&!cs_dp()&&cs_style()>=4&&ca.cover[0]!=ca.cover[1])CS_NATIVE(0x136190,void (*)(u32))(ca_cover_id(hud,1));
  return r;
 }
 unsigned long long ca_bomb_init_call(FS_ARGS){
@@ -125,6 +127,12 @@ unsigned long long ca_turn_call(FS_ARGS){
 unsigned long long ca_cover_gate(FS_ARGS){if(ca.filter<2&&a!=ca.filter)return 0;return CS_NATIVE(0x1f6430,unsigned long long (*)(FS_ARGS))(FS_PASS);}
 static unsigned long long ca_cover_draw(u32 top,FS_ARGS){
  u8 *hud=*(u8 **)0x2ad5e8;
+ /* A custom cover: one native pass with its handle, unmirrored, for both sides. */
+ if(ca.custom_cover){
+  u32 saved=*(u32 *)(hud+0x228);u8 flag=hud[13];*(u32 *)(hud+0x228)=ca.custom_cover<<16;hud[13]=0;
+  unsigned long long r=top?ca_cover_top_body(FS_PASS):ca_cover_bottom_body(FS_PASS);
+  *(u32 *)(hud+0x228)=saved;hud[13]=flag;return r;
+ }
  /* Common/single-player case remains one original native draw pass. */
  if(cs_style()<2||ca.cover[0]==ca.cover[1])return top?ca_cover_top_body(FS_PASS):ca_cover_bottom_body(FS_PASS);
  u32 saved=*(u32 *)(hud+0x228);u8 flag=hud[13];unsigned long long r=0;

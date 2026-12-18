@@ -163,6 +163,22 @@ class TitleColours(unittest.TestCase):
         self.assertNotEqual(C.original(self.root), (self.root / C.CONTAINER).read_bytes())   # it still needs the colours
         self.assertEqual((self.root / self.sprites['distorted']).read_bytes(), title())
 
+    def test_chosen_colours_redraw_the_titles_from_their_originals(self):
+        C.recolour(self.root, progress=lambda *a: None)
+        self.assertEqual(C.colours(self.root)['distorted'], C.COLOURS['distorted'])
+        C.choose(self.root, dict(C.colours(self.root), distorted=0x123456))
+        self.assertEqual(json.loads((self.root / C.CHOSEN).read_text(encoding='utf-8')), {'distorted': '#123456'})
+        C.recolour(self.root, progress=lambda *a: None)
+        top, bottom, *_ = C.shades(0x123456)
+        rows = self.colours(self.sprites['distorted'])
+        self.assertIn(top, rows[4])
+        self.assertIn(bottom, rows[14])
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
+        C.choose(self.root, dict(C.COLOURS))
+        self.assertFalse((self.root / C.CHOSEN).exists())
+        C.recolour(self.root, progress=lambda *a: None)
+        self.assertIn(C.shades(C.COLOURS['distorted'])[0], self.colours(self.sprites['distorted'])[4])
+
     def test_an_unknown_container_is_left_alone(self):
         (self.root / C.CONTAINER).write_bytes(bytes(len(self.original)))
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)

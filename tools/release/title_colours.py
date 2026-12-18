@@ -7,7 +7,8 @@ every style a short gradient of its colour in the freed ones, and redraws each s
 gradient. Installed files keep their pinned identity: a file is changed only while it is the original, and
 .megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
 under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
-so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles."""
+so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
+.megamix/title-colours-styles.json holds the colours chosen in its editor (redrawn from the originals on a change)."""
 import hashlib
 import json
 import os
@@ -21,9 +22,11 @@ RECORD = '.megamix/title-colours.json'
 KEPT = '.megamix/title-colours'
 ORIGINAL = KEPT + '/' + CONTAINER
 OFF = '.megamix/title-colours.off'
+CHOSEN = '.megamix/title-colours-styles.json'
+APPLIED = '.megamix/title-colours-applied.json'
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 
-COLOURS = {   # style folder: colour
+COLOURS = {   # style folder: default colour
     '1st_style': 0x2f9bff, 'substream': 0xc4c4e0, '2nd_style': 0x2ee6ff, '3rd_style': 0xe8476e,
     '4th_style': 0xff3a2e, '5th_style': 0x9cc4e8, '6th_style': 0xb896ff, '7th_style': 0xc8d4f0,
     '8th_style': 0xff8a1f, '9th_style': 0x3fd0e0, '10th_style': 0x3d66ff, 'red': 0xd81e3a, 'happy_sky': 0x8fd8ff,
@@ -33,6 +36,46 @@ COLOURS = {   # style folder: colour
     'heroic_verse': 0xa970ff, 'bistrover': 0xff9500, 'casthour': 0x1fb5c9, 'resident': 0x5ce1e6, 'epolis': 0xf2ff3d,
     'pinky_crush': 0xff4fb0, 'sparkle_shower': 0x9be15d, 'zinrai': 0xc060ff,
 }
+
+
+NAMES = {   # style folder: name, in the editor's order
+    '1st_style': '1st style', 'substream': 'substream', '2nd_style': '2nd style', '3rd_style': '3rd style',
+    '4th_style': '4th style', '5th_style': '5th style', '6th_style': '6th style', '7th_style': '7th style',
+    '8th_style': '8th style', '9th_style': '9th style', '10th_style': '10th style', 'red': 'IIDX RED',
+    'happy_sky': 'HAPPY SKY', 'distorted': 'DistorteD', 'gold': 'GOLD', 'dj_troopers': 'DJ TROOPERS',
+    'empress': 'EMPRESS', 'beatmania_usa': 'beatmania (US)', 'sirius': 'SIRIUS', 'resort_anthem': 'Resort Anthem',
+    'lincle': 'Lincle', 'tricoro': 'tricoro', 'spada': 'SPADA', 'pendual': 'PENDUAL', 'copula': 'copula',
+    'sinobuz': 'SINOBUZ', 'cannon_ballers': 'CANNON BALLERS', 'rootage': 'Rootage', 'heroic_verse': 'HEROIC VERSE',
+    'bistrover': 'BISTROVER', 'casthour': 'CastHour', 'resident': 'RESIDENT', 'epolis': 'EPOLIS',
+    'pinky_crush': 'Pinky Crush', 'sparkle_shower': 'Sparkle Shower', 'zinrai': 'ZINRAI',
+}
+
+
+def colours(root):
+    """{style folder: colour} for root: the defaults, with the editor's choices over them."""
+    out = dict(COLOURS)
+    try:
+        chosen = json.loads((Path(root) / CHOSEN).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        chosen = {}
+    for style, value in chosen.items() if isinstance(chosen, dict) else ():
+        if style in out and isinstance(value, str) and len(value) == 7 and value[0] == '#':
+            try:
+                out[style] = int(value[1:], 16)
+            except ValueError:
+                pass
+    return out
+
+
+def choose(root, chosen):
+    """The editor's {style folder: colour}: only those that differ from the defaults are kept."""
+    diff = {k: '#%06x' % v for k, v in sorted(chosen.items()) if k in COLOURS and v != COLOURS[k]}
+    path = Path(root) / CHOSEN
+    if diff:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write(path, (json.dumps(diff, indent=1) + '\n').encode('utf-8'))
+    else:
+        path.unlink(missing_ok=True)
 
 
 def sha(data):
@@ -72,7 +115,7 @@ def median_cut(colours, n):
 
 class Plan:
     """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
-    def __init__(self, original):
+    def __init__(self, original, colours=COLOURS):
         from text_native import Container
         self.container = Container(original)
         old = self.container.palette(0)
@@ -95,9 +138,10 @@ class Plan:
             self.palette[i] = c
         self.style = {}
         rest = free[len(native):]
+        self.colours = colours
         for k, name in enumerate(COLOURS):
             self.style[name] = rest[k * SHADES:(k + 1) * SHADES]
-            for i, c in zip(self.style[name], shades(COLOURS[name])):
+            for i, c in zip(self.style[name], shades(colours[name])):
                 self.palette[i] = c
         for i in rest[len(COLOURS) * SHADES:]:
             self.palette[i] = (0, 0, 0)
@@ -141,7 +185,7 @@ class Plan:
         lit = sorted(v for v in lum if v > 96)
         peak = lit[len(lit) * 9 // 10] if lit else 255
         rows = [y for y in range(h) if any(lum[y * w + x] > peak * .6 for x in range(w))] or [0]
-        top, bottom, *_ = shades(COLOURS[style])
+        top, bottom, *_ = shades(self.colours[style])
         pool = entries + [self.black]
         cache, out = {}, bytearray()
         for y in range(h):
@@ -262,14 +306,22 @@ def recolour(root, progress=print, batch=64):
     root = Path(root)
     if not enabled(root):
         return restore(root, progress)
+    wanted = {k: '#%06x' % v for k, v in colours(root).items()}
+    try:
+        applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        applied = None
     load(root)
+    if _record and applied != wanted:            # other colours chosen: from the originals again
+        restore(root, progress)
+        load(root)
     record = dict(_record)
     data = original(root)
     if data is None:
         progress('Title colours: the original wheel container is missing; titles left as they are')
         return 0
     try:
-        plan = Plan(data)
+        plan = Plan(data, colours(root))
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
@@ -283,6 +335,8 @@ def recolour(root, progress=print, batch=64):
     elif record.get(CONTAINER, [None, None])[1] != now:
         progress('Title colours: %s is neither the original nor its coloured form; titles left as they are' % CONTAINER)
         return 0
+    elif applied != wanted:                       # titles kept coloured (no originals): the palette takes the new colours
+        jobs.append((CONTAINER, CONTAINER_SHA, plan.container_bytes(data)))
     sprites = wheel_sprites(root)
     done = 0
     for at in range(0, len(sprites) or 1, batch):
@@ -309,6 +363,8 @@ def recolour(root, progress=print, batch=64):
                 write(root / name, after)
             done += sum(name != CONTAINER for name, _, _ in jobs)
             jobs = []
+    (root / APPLIED).parent.mkdir(parents=True, exist_ok=True)
+    write(root / APPLIED, (json.dumps(wanted, indent=1, sort_keys=True) + '\n').encode('utf-8'))
     load(root)
     if done:
         progress('Title colours: %d wheel titles coloured by style' % done)

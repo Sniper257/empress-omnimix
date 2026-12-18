@@ -2,10 +2,12 @@
 #define MM_CUSTOM_ART_H
 /* Launcher-owned immutable catalog. IDs are pack identities, never row numbers.
  * One selected pack per owner/type is loaded by the ordinary PLAY worker. */
-#define CUSTOM_ART_VERSION 1u
-#define CUSTOM_ART_MAX 63u
+#define CUSTOM_ART_VERSION 2u
+#define CUSTOM_ART_MAX 63u      /* note (kind 0) and explosion (1) ids: the customize menu stores them */
+#define CUSTOM_COVER_MAX 511u   /* lane cover ids, wide (kind 2) and narrow (3): the launcher's Lane cover setting */
+#define CUSTOM_ART_KINDS 4u
 #define CUSTOM_BOMB_BASE 32u
 struct custom_art_pack {unsigned id,fid,frames;short x,y;char name[28];};
-struct custom_art_catalog {unsigned version,count[2];struct custom_art_pack packs[];};
-_Static_assert(sizeof(struct custom_art_pack)==44 && __builtin_offsetof(struct custom_art_catalog,packs)==12,"custom artwork catalog1 layout");
+struct custom_art_catalog {unsigned version,count[CUSTOM_ART_KINDS];struct custom_art_pack packs[];};
+_Static_assert(sizeof(struct custom_art_pack)==44 && __builtin_offsetof(struct custom_art_catalog,packs)==20,"custom artwork catalog2 layout");
 #endif

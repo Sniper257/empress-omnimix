@@ -147,6 +147,40 @@ def explosions(contents, out, progress):
     return rows
 
 
+def cover_preview(path):
+    """The cover as the game shows it fully lowered: wide and narrow side by side, at the preview's height."""
+    import lane_covers as C
+    from PIL import Image
+    img = C.picture(path)
+    wide, narrow = (C.fitted(img, C.TEMPLATES[w][1]) for w in ('wide', 'narrow'))
+    h = 154
+    wide, narrow = (x.resize((round(x.width * h / x.height), h), Image.LANCZOS) for x in (wide, narrow))
+    out = Image.new('RGB', (wide.width + narrow.width + 8, h), (16, 18, 24))
+    out.paste(wide, (0, 0))
+    out.paste(narrow, (wide.width + 8, 0))
+    return out
+
+
+def covers(contents, out, progress):
+    """[[cover id, name, png]] of the lane covers lane_covers.py makes."""
+    import lane_covers as C
+    rows = []
+    for n, f in C.covers(contents):
+        png = out / ('cover%03d.png' % n)
+        stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
+        stamp_file = png.with_suffix('.stamp')
+        if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
+            try:
+                cover_preview(f).save(png)
+                stamp_file.write_text(stamp, encoding='utf-8')
+            except Exception as e:  # noqa: BLE001 - a picture that cannot be read just goes without a preview
+                png.unlink(missing_ok=True)
+                print('%s: no preview (%s)' % (f.name, e), flush=True)
+        rows.append([n + 1, C.name(n)] + ([png.name] if png.is_file() else []))
+        progress()
+    return rows
+
+
 def styles(contents):
     """The style folders the import puts songs into, newest first as it lists them."""
     import arcade_batch as B
@@ -173,8 +207,10 @@ def main(argv=None):
     import judge_skins
     import note_skins
     a.out.mkdir(parents=True, exist_ok=True)
+    import lane_covers
     bombs = len(list((a.contents / 'data' / 'graphic').glob('exp[0-9][0-9].ifs')))
-    total = len(H.arcade_files([a.contents], 'notes*.ifs')) + len(H.arcade_files([a.contents], 'judge*.ifs')) + bombs + 1
+    total = (len(H.arcade_files([a.contents], 'notes*.ifs')) + len(H.arcade_files([a.contents], 'judge*.ifs')) + bombs
+             + len(lane_covers.covers(a.contents)) + 1)
     done = [0]
 
     def step():
@@ -187,6 +223,7 @@ def main(argv=None):
     index['styles'] = styles(a.contents)
     index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
     index['bombs'] = explosions(a.contents, a.out, step)
+    index['covers'] = covers(a.contents, a.out, step)
     print('[%d/%d]' % (total, total), flush=True)
     (a.out / 'index.json').write_text(json.dumps(index, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print('%d note skins, %d judgement skins, %d styles' % (len(index['notes']), len(index['judge']),

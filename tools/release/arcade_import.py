@@ -10,7 +10,7 @@ In order:
      data/info's music_data.bin), installed into MEGAMIX (--install, which also puts the style folders newest
      first); the work folder lets a stopped run go on
   2. note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
-     note explosions (expNN.ifs) into MEGAMIX/custom (explosion_packs.py)
+     note explosions (expNN.ifs) and lane covers (laneNNN.ifs) into MEGAMIX/custom (explosion_packs.py, lane_covers.py)
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
   4. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
 Then rebuild the launcher cache if you use one. Other options are passed on to arcade_batch.py.
@@ -45,7 +45,7 @@ def main(argv=None):
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
     p.add_argument('--skip-songs', action='store_true', help='only the skins and movies')
-    p.add_argument('--skip-skins', action='store_true', help='no note skins, judgement skins or explosions')
+    p.add_argument('--skip-skins', action='store_true', help='no note skins, judgement skins, explosions or lane covers')
     p.add_argument('--skip-movies', action='store_true', help='no background movies')
     p.add_argument('--skip-voices', action='store_true', help='no arcade folder voices')
     a, batch_args = p.parse_known_args(argv)
@@ -75,6 +75,9 @@ def main(argv=None):
         import explosion_packs
         print('== note explosions')
         explosion_packs.build(contents, megamix)
+        import lane_covers
+        print('== lane covers')
+        lane_covers.build(contents, megamix)
 
     if not a.skip_voices:
         import arcade_voices

@@ -132,6 +132,7 @@ static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O onl
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
 static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with ReMOD (its MOD MENU does not open) */
 static int bomb_pack;    /* launcher.cfg `bombpack N`: custom explosion pack N for both players, 0 = the in-game setting */
+static int cover_pack;   /* launcher.cfg `coverpack N`: custom lane cover N for both players, 0 = the in-game setting */
 static int folder_voice; /* launcher.cfg `foldervoice N`: the voices/ variant (0 EMPRESS, 1 and 2 arcade narrators) */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
@@ -683,6 +684,30 @@ static void read_bomb_packs(void)
 
 static int bomb_index(void) { for (int i = 0; i < n_bombs; i++) if (bombs[i].id == bomb_pack) return i; return -1; }
 
+/* custom/catalog.txt lane covers (kind 2, the wide one; its narrow one is kind 3 under the same id) */
+static struct { int id; char name[28]; } covers[CUSTOM_COVER_MAX];
+static int n_covers;
+
+static void read_cover_packs(void)
+{
+    char *b = slurp("custom/catalog.txt", 0), *p = b, *l;
+    n_covers = 0;
+    if (!b) return;
+    if ((l = line(&p)) && !strcmp(l, "MMCA1"))
+        while ((l = line(&p)) && n_covers < (int)CUSTOM_COVER_MAX) {
+            unsigned kind, id, frames; int x, y, at = 0; char path[96];
+            if (sscanf(l, "%u %u %u %d %d %95s %n", &kind, &id, &frames, &x, &y, path, &at) == 6 && kind == 2 && at &&
+                id && id <= CUSTOM_COVER_MAX && strlen(l + at) <= 27) {
+                covers[n_covers].id = id;
+                snprintf(covers[n_covers].name, sizeof covers[0].name, "%s", l + at);
+                n_covers++;
+            }
+        }
+    free(b);
+}
+
+static int cover_index(void) { for (int i = 0; i < n_covers; i++) if (covers[i].id == cover_pack) return i; return -1; }
+
 static void read_styles(void)
 {
     clock_t t=clock();int hit=sc_load();
@@ -901,6 +926,7 @@ static void cfg_load(void)
         if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
         if (!strncmp(l, "foldervoice ", 12)) folder_voice = atoi(l + 12);
         if (!strncmp(l, "bombpack ", 9)) bomb_pack = atoi(l + 9);
+        if (!strncmp(l, "coverpack ", 10)) cover_pack = atoi(l + 10);
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
         if (!strncmp(l, "saveuuid ", 9) && save_uuid_parse(l+9))save_config_error=1;
         if(!strncmp(l,"profileprompt ",14)){
@@ -960,6 +986,7 @@ static int cfg_save(void)
     if(!remod_gas)EMIT("remodgas 0\n");
     if(folder_voice)EMIT("foldervoice %d\n",folder_voice);
     if(bomb_pack)EMIT("bombpack %d\n",bomb_pack);
+    if(cover_pack)EMIT("coverpack %d\n",cover_pack);
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
     if(profile_prompt)EMIT("profileprompt 1\n");
     if(selected_profile.managed)EMIT("profileslot %u\nprofiledir %s\n",selected_profile.port+1,selected_profile.directory);
@@ -974,12 +1001,12 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[17+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
+        const char *owned[18+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=14+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
-        owned[keys++]="foldervoice";owned[keys++]="bombpack";
+        owned[keys++]="foldervoice";owned[keys++]="bombpack";owned[keys++]="coverpack";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -2043,27 +2070,28 @@ static u32 d1_add(const char *path, const char *who)
  * heap and the game never decodes PNGs or reads images on a hit. */
 static int custom_art_build(void)
 {
-    char *b=slurp("custom/catalog.txt",0),*p=b,*l;unsigned n=0,count[2]={0,0};
+    char *b=slurp("custom/catalog.txt",0),*p=b,*l;unsigned n=0,count[CUSTOM_ART_KINDS]={0},first=0;
     if(!b){skin->custom_art=0;return 0;}
     if(!(l=line(&p))||strcmp(l,"MMCA1")){free(b);return -1;}
     
     while((l=line(&p)))if(*l)n++;
     free(b);b=slurp("custom/catalog.txt",0);if(!b)return -1;
-    if(n>126){free(b);return -1;}
+    if(n>126+2*CUSTOM_COVER_MAX){free(b);return -1;}
     struct custom_art_catalog *cat=tab_alloc(sizeof *cat+n*sizeof cat->packs[0]);
     if(!cat){free(b);return -1;}cat->version=CUSTOM_ART_VERSION;
     p=b;line(&p);n=0;unsigned last=0;
     while((l=line(&p))){
         unsigned kind,id,frames;int x,y,at=0;char path[96];
         if(!*l)continue;
-        if(sscanf(l,"%u %u %u %d %d %95s %n",&kind,&id,&frames,&x,&y,path,&at)!=6||kind>1||kind<last||!id||id>CUSTOM_ART_MAX||!frames||frames>120||x<0||y<0||x>256||y>256||!at||strlen(l+at)>27||!* (l+at)||strncmp(path,"custom/compiled/",16)||strstr(path,"..")||strchr(path,':')){free(b);return -1;}
-        for(unsigned j=0;j<n;j++)if(cat->packs[j].id==id&&((j>=count[0])==kind)){free(b);return -1;}
+        if(sscanf(l,"%u %u %u %d %d %95s %n",&kind,&id,&frames,&x,&y,path,&at)!=6||kind>=CUSTOM_ART_KINDS||kind<last||!id||id>(kind>1?CUSTOM_COVER_MAX:CUSTOM_ART_MAX)||!frames||frames>120||x<0||y<0||x>256||y>256||!at||strlen(l+at)>27||!* (l+at)||strncmp(path,"custom/compiled/",16)||strstr(path,"..")||strchr(path,':')){free(b);return -1;}
+        if(kind!=last)first=n;
+        for(unsigned j=first;j<n;j++)if(cat->packs[j].id==id){free(b);return -1;}
         struct custom_art_pack *q=cat->packs+n++;memset(q,0,sizeof *q);
         q->id=id;q->frames=frames;q->x=x;q->y=y;strcpy(q->name,l+at);
         if(!(q->fid=d1_add(path,"custom artwork"))){free(b);return -1;}
         count[kind]++;last=kind;
     }
-    cat->count[0]=count[0];cat->count[1]=count[1];skin->custom_art=cat;free(b);return 0;
+    memcpy(cat->count,count,sizeof count);skin->custom_art=cat;free(b);return 0;
 }
 
 /* title sprites (wheel, big title, genre, artist containers 0x12a..): .spr files back to back in cache/sprites.bin,
@@ -3053,13 +3081,29 @@ static int select_profile_bind(void)
 /* Settings outside the prepared build, applied to the built or restored image at every boot: word-only mods, the
  * video mode (a word-only mod), the folder voice variant and the autosave word. The image holds the game's own words,
  * so changing them never rebuilds. */
+/* the chosen cover's registered containers (narrow, wide) for the runtime; none when either width is missing */
+static void cover_choose(void)
+{
+    const struct custom_art_catalog *c = skin->custom_art;
+    unsigned at = 0, fid[2] = { 0, 0 };
+    skin->cover_fid[0] = skin->cover_fid[1] = 0;
+    if (!cover_pack || !c || c->version != CUSTOM_ART_VERSION) return;
+    for (unsigned k = 0; k < CUSTOM_ART_KINDS; k++) {
+        for (unsigned i = 0; i < c->count[k]; i++)
+            if (k > 1 && c->packs[at + i].id == (unsigned)cover_pack) fid[k == 2] = c->packs[at + i].fid;
+        at += c->count[k];
+    }
+    if (fid[0] && fid[1]) { skin->cover_fid[0] = fid[0]; skin->cover_fid[1] = fid[1]; }
+    else logf_("lane cover %d: not in the prepared build\n", cover_pack);
+}
+
 static int boot_patches(void)
 {
     int errs = 0, i;
     for (i = 0; i < n_mods; i++) if (mods[i].on && !mod_assets[i] && load_mod(mods[i].dir)) { logf_("%s: mod failed\n", mods[i].dir); errs++; }
     if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
     if (voice_choose()) { logf_("voices: not chosen\n"); errs++; }
-    if (skin) skin_choose();
+    if (skin) { skin_choose(); cover_choose(); }
     {
         char *meta = slurp(runtime_txt(), 0), *p = meta, *l;
         u32 save_at = 0;
@@ -3616,12 +3660,18 @@ static void preview_draw(int x0, int y0, int t)
     judge_preview(x0, y0, t);
 }
 
-/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW (only with explosion packs) cycles bomb_pack */
-#define SKIN_ROWS 7
+/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW (only with packs) cycle bomb_pack /
+ * cover_pack */
+#define SKIN_ROWS 8
 #define FRAME_SKIN_ROW 4
 #define BOMB_SKIN_ROW 6
-/* rows with nothing to choose: Frame without an installed frame pack, Explosion without packs */
-static int skin_hidden(int k) { return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs); }
+#define COVER_SKIN_ROW 7
+/* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover without packs */
+static int skin_hidden(int k)
+{
+    return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs) ||
+           (k == COVER_SKIN_ROW && !n_covers);
+}
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
     static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin };
@@ -3650,6 +3700,10 @@ static void draw_skin(int cur, int t)
             int n = bomb_index();
             snprintf(b, sizeof b, "Explosion  < %s >", n < 0 ? "in-game setting" : bombs[n].name);
         }
+        if (i == COVER_SKIN_ROW) {
+            int n = cover_index();
+            snprintf(b, sizeof b, "Lane cover  < %s >", n < 0 ? "in-game setting" : covers[n].name);
+        }
         if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 3, x + w, y + ROW + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
         text(x, y, b, cur == i ? C_SEL : C_TEXT); y += ROW + 8;
     }
@@ -3657,7 +3711,8 @@ static void draw_skin(int cur, int t)
     text(x,y,"Exit",cur==SKIN_ROWS?C_SEL:C_TEXT);y+=ROW;
     y += 8;
     text(x, y, "LEFT / RIGHT  change", C_DIM); y += ROW;
-    text(x, y, cur == BOMB_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" : "SQUARE  back to default", C_DIM); y += ROW;
+    text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
+         "SQUARE  back to default", C_DIM); y += ROW;
     text(x, y, "O  back     START  play", C_DIM);
     if (frame_pack) text(px - 15, py - ROW, "P1 WIDE SP IN GAME", C_DIM);
     if (prev_state > 0) preview_draw(px, py, t);
@@ -3784,6 +3839,7 @@ int main(int argc,char **argv)
     read_styles();
     read_voices();
     read_bomb_packs();
+    read_cover_packs();
 #ifdef HARDWARE_BENCH
     bench_boot_note("L03 read available note skins");
 #endif
@@ -3889,6 +3945,14 @@ int main(int argc,char **argv)
                 if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_bombs : 1)) % (n_bombs + 1);
                 if (nb & PAD_SQUARE) n = 0;
                 bomb_pack = n ? bombs[n - 1].id : 0;
+                draw_skin(k, tick++);
+                continue;
+            }
+            if (k == COVER_SKIN_ROW) {               /* 0 = in-game, n = covers[n-1] */
+                int n = cover_index() + 1;
+                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_covers : 1)) % (n_covers + 1);
+                if (nb & PAD_SQUARE) n = 0;
+                cover_pack = n ? covers[n - 1].id : 0;
                 draw_skin(k, tick++);
                 continue;
             }

@@ -72,6 +72,13 @@ TEXT = {
         voices='Folder voices',
         bomb='Explosion',
         titles='Coloured song titles',
+        cover='Lane cover',
+        colours='Title colours...',
+        colours_title='Song title colours',
+        colours_note='Each style\'s songs show their titles in its colour in the song wheel. Changes apply at the next update, import or cache build.',
+        change='Change...',
+        reset='Reset',
+        reset_all='Reset all',
         lanebright='Lane brightness',
         beamlen='Keybeam length',
         noteh='Note height',
@@ -138,6 +145,13 @@ TEXT = {
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
         titles='曲名をスタイルの色で表示',
+        cover='レーンカバー',
+        colours='曲名の色...',
+        colours_title='曲名の色',
+        colours_note='選曲ホイールの曲名を、スタイルごとの色で表示します。変更は次の更新・インポート・キャッシュ作成で反映されます。',
+        change='変更...',
+        reset='元に戻す',
+        reset_all='すべて元に戻す',
         beamlen='キービームの長さ',
         noteh='ノーツの高さ',
         gas='ゲージオートシフト (ReMOD)',
@@ -202,6 +216,13 @@ TEXT = {
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
         titles='곡 제목을 스타일 색으로 표시',
+        cover='레인 커버',
+        colours='곡 제목 색...',
+        colours_title='곡 제목 색',
+        colours_note='곡 선택 휠의 곡 제목을 스타일별 색으로 표시합니다. 변경 사항은 다음 업데이트, 가져오기, 캐시 생성 때 적용됩니다.',
+        change='변경...',
+        reset='되돌리기',
+        reset_all='모두 되돌리기',
         beamlen='키빔 길이',
         noteh='노트 높이',
         gas='게이지 오토 시프트 (ReMOD)',
@@ -313,7 +334,7 @@ def default_work(megamix):
 
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
-OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'bombpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
+OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'bombpack ', 'coverpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
                'judgeskin ', 'styleoff ')     # frame: no alternative frames yet, left to the launcher
 CFG_MAX = 8192
 TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
@@ -359,14 +380,14 @@ def merged(first, then):
     return list(first) + [x for x in then if x[0] not in seen]
 
 
-def bomb_packs(megamix):
-    """[(id, name)] of the explosion packs in MEGAMIX/custom/catalog.txt."""
+def bomb_packs(megamix, kind='1'):
+    """[(id, name)] of the explosion packs (kind 1) or lane covers (kind 2) in MEGAMIX/custom/catalog.txt."""
     path = Path(megamix) / 'custom' / 'catalog.txt'
     lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
     out = []
     for line in lines[1:] if lines[:1] == ['MMCA1'] else []:
         p = line.split(None, 6)
-        if len(p) == 7 and p[0] == '1' and p[1].isdigit():
+        if len(p) == 7 and p[0] == kind and p[1].isdigit():
             out.append((int(p[1]), p[6]))
     return out
 
@@ -378,12 +399,13 @@ def launcher_choices(megamix, scan=None):
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'),
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
-             voices=(m / 'voices/voices.txt').is_file(), bombs=bomb_packs(m))
+             voices=(m / 'voices/voices.txt').is_file(), bombs=bomb_packs(m), covers=bomb_packs(m, '2'))
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
-        c['bombs'] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get('bombs', [])],
-                            c['bombs'])
+        for key in ('bombs', 'covers'):
+            c[key] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get(key, [])],
+                            c[key])
         for key in ('notes', 'judge'):
             c[key] = merged([(x['dir'], x['name'], folder / x['png']) for x in index[key]], c[key])
         c['styles'] = merged([(x['dir'], x['name']) for x in index['styles']
@@ -392,11 +414,11 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, bombpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
+    o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, bombpack=0, coverpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
              judgeskin='', styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
-        if key in ('video', 'savebatch', 'foldervoice', 'bombpack'):
+        if key in ('video', 'savebatch', 'foldervoice', 'bombpack', 'coverpack'):
             o[key] = int(value) if value.isdigit() else 0
         elif key == 'remodgas':
             o[key] = int(value == '1')
@@ -416,7 +438,7 @@ def apply_options(text, o):
     new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
     new += ['remodgas 0'] if o.get('remodgas', 1) == 0 else []
     new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
-    new += ['bombpack %d' % o['bombpack']] if o.get('bombpack') else []
+    new += ['%s %d' % (k, o[k]) for k in ('bombpack', 'coverpack') if o.get(k)]
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin') if o[k]]
     new += ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
@@ -832,7 +854,7 @@ class Builder:
                             self.previews[item[2]] = tk.PhotoImage(file=str(item[2]))
                         view.configure(image=self.previews[item[2]], text='')
                     else:
-                        view.configure(image='', text=self.t('no_preview') if not item[0] and key != 'bombpack' else item[1])
+                        view.configure(image='', text=self.t('no_preview') if not item[0] and key not in ('bombpack', 'coverpack') else item[1])
                 box.bind('<<ComboboxSelected>>', show)
                 show()
 
@@ -860,7 +882,11 @@ class Builder:
         pick(skin, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
         if choices['bombs']:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
+        if choices['covers']:
+            pick(skin, 'coverpack', 'cover', [(0, self.t('bomb_ingame'))] + sorted(choices['covers']), current['coverpack'])
         pick(skin, 'titles', 'titles', [(1, self.t('on')), (0, self.t('off'))], int(TC.enabled(megamix)))
+        ttk.Button(skin, text=self.t('colours'), command=lambda: self.colours_window(megamix, win)).grid(
+            row=skin.grid_size()[1], column=1, sticky='w', padx=8, pady=2)
         row = 3
         styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
         if styles:
@@ -896,6 +922,56 @@ class Builder:
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')
         self.place(win)
         win.grab_set()
+
+    def colours_window(self, megamix, parent):
+        """Song title colours per style: a sample title in each, a picker, and the defaults back."""
+        tk, ttk = self.tk, self.ttk
+        from tkinter import colorchooser
+        chosen = TC.colours(megamix)
+        win = tk.Toplevel(parent)
+        win.title(self.t('colours_title'))
+        win.transient(parent)
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill='both', expand=True)
+        ttk.Label(body, text=self.t('colours_note'), wraplength=760, justify='left').grid(row=0, column=0, columnspan=8,
+                                                                                         sticky='w', pady=(0, 10))
+        samples = {}
+
+        def paint(style):
+            samples[style].configure(foreground='#%06x' % chosen[style])
+
+        def change(style):
+            rgb, _ = colorchooser.askcolor('#%06x' % chosen[style], parent=win, title=TC.NAMES[style])
+            if rgb:
+                chosen[style] = int(rgb[0]) << 16 | int(rgb[1]) << 8 | int(rgb[2])
+                paint(style)
+
+        def reset(style):
+            chosen[style] = TC.COLOURS[style]
+            paint(style)
+        styles = list(TC.NAMES)
+        per = -(-len(styles) // 2)                      # two columns, all in view
+        for i, style in enumerate(styles):
+            r, c = 1 + i % per, (i // per) * 4
+            ttk.Label(body, text=TC.NAMES[style]).grid(row=r, column=c, sticky='w', padx=(0 if c == 0 else 24, 8))
+            samples[style] = tk.Label(body, text='Programmed Sun', background='#202228', font=('Segoe UI', 10, 'bold'),
+                                      width=16, anchor='w', padx=6)
+            samples[style].grid(row=r, column=c + 1, sticky='w', pady=1)
+            paint(style)
+            ttk.Button(body, text=self.t('change'), command=lambda s=style: change(s)).grid(row=r, column=c + 2, padx=4)
+            ttk.Button(body, text=self.t('reset'), command=lambda s=style: reset(s)).grid(row=r, column=c + 3)
+        buttons = ttk.Frame(body)
+        buttons.grid(row=per + 1, column=0, columnspan=8, sticky='e', pady=(12, 0))
+
+        def save():
+            TC.choose(megamix, chosen)
+            win.destroy()
+        ttk.Button(buttons, text=self.t('reset_all'), command=lambda: [reset(s) for s in styles]).pack(side='left', padx=6)
+        ttk.Button(buttons, text=self.t('save'), command=save).pack(side='left', padx=6)
+        ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')
+        self.place(win)
+        win.grab_set()
+        win.bind('<Destroy>', lambda e: e.widget is win and parent.winfo_exists() and parent.grab_set())
 
     def remod_coming(self, megamix):
         """ReMOD's patch is in MEGAMIX already, or this run installs it: the launcher then shows gauge auto shift."""
