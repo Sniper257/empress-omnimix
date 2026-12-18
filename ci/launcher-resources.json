@@ -1,18 +1,18 @@
 {
   "console": {
     "template": {
-      "bytes": 3552628,
-      "sha256": "00b684e56b84923215f9b68acc3b9f47848e4583b1716ede4bbf28c5e2b29ee8"
+      "bytes": 3552696,
+      "sha256": "af68a9f027a857c1e86d7060d6900ef3e2268c76d17528fa892c5d832a7f5914"
     },
     "output": {
-      "bytes": 367300,
-      "sha256": "d172e96304abd0bf718c0602fb6e92489eeb3b694b85fb8849a0b83629bc3781"
+      "bytes": 367508,
+      "sha256": "b3a3b29636cbc366c2288f994f6ce0460b8053d8d25c5c3932c74b5e4df2acbb"
     },
     "recipe": {
       "format": "megamix/iso-launcher-template-v1",
       "source": "id",
-      "template_sha256": "00b684e56b84923215f9b68acc3b9f47848e4583b1716ede4bbf28c5e2b29ee8",
-      "unpacked_sha256": "34f4f4f8f18eb06169acf1ff76cad74f4ad514d9561d25cf2aa9091d9f4ae426",
+      "template_sha256": "af68a9f027a857c1e86d7060d6900ef3e2268c76d17528fa892c5d832a7f5914",
+      "unpacked_sha256": "49a4547fbf4f56131e1864c303de3d9e17f9eaea7a6bae1e354f0e4795b9d98c",
       "spans": [
         {
           "at": 600704,
@@ -57,26 +57,26 @@
       "base": 10485760,
       "entry": 10492456,
       "bytes": 2313432,
-      "sha256": "8d6e7cf6f6c31d84c2066df5a5d05ec7cc61acb02564ace638aa6f4bf446c42d"
+      "sha256": "b5cd9c05969a5aa4ea87461300a5996b7c2358d76ac11fcd4b137a94417f699d"
     }
   },
   "host": {
     "template": {
-      "bytes": 2553428,
-      "sha256": "c163bed7a62122cdf78f8b913da91b75ad6c3f1c131b5048a7832f0ab5cb6eeb"
+      "bytes": 2553684,
+      "sha256": "30fdb24d77a133676d1f59f50b686ad074ad3c6de8883e74a88fc4057fc61621"
     },
     "output": {
-      "bytes": 2553428,
-      "sha256": "ddf4a544be029099693a87b2e242e1c975be0588efe5da62cc4bc23bc932e8bd"
+      "bytes": 2553684,
+      "sha256": "7d2f04881b88c7767c40fd48b3ff0da6e959665d17da76de7bc65d50f5562efa"
     },
     "recipe": {
       "format": "megamix/iso-launcher-template-v1",
       "source": "id",
-      "template_sha256": "c163bed7a62122cdf78f8b913da91b75ad6c3f1c131b5048a7832f0ab5cb6eeb",
-      "unpacked_sha256": "ddf4a544be029099693a87b2e242e1c975be0588efe5da62cc4bc23bc932e8bd",
+      "template_sha256": "30fdb24d77a133676d1f59f50b686ad074ad3c6de8883e74a88fc4057fc61621",
+      "unpacked_sha256": "7d2f04881b88c7767c40fd48b3ff0da6e959665d17da76de7bc65d50f5562efa",
       "spans": [
         {
-          "at": 519808,
+          "at": 519936,
           "bytes": 378400,
           "iso_offset": 277774336,
           "source_bytes": 1026048,
