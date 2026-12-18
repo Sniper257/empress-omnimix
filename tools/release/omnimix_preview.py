@@ -4,7 +4,7 @@
   py omnimix_preview.py CONTENTS OUT
 
 Writes OUT/index.json: {"notes": [{"dir", "name", "png"}], "judge": [...], "styles": [{"dir", "name"}],
-"voices": bool, "bombs": [[customize id, name, png]]}, the note and judgement skins and note explosions
+"voices": bool, "music": [[select music name, its .sd9]], "bombs": [[customize id, name, png]]}, the note and judgement skins and note explosions
 arcade_import.py makes (same folder names and names) and the style folders its songs go into. Each skin gets a
 preview: notes on a lane strip, a P-GREAT and combo, or three moments of the explosion on the judgement line. One
 whose .ifs file has not changed keeps its preview, so later runs only read the song lists.
@@ -222,6 +222,9 @@ def main(argv=None):
                             set(), judge_preview, step)}
     index['styles'] = styles(a.contents)
     index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
+    import select_music
+    found = select_music.source(a.contents) and select_music.style(a.contents)
+    index['music'] = [[found[1], str(select_music.source(a.contents))]] if found else []
     index['bombs'] = explosions(a.contents, a.out, step)
     index['covers'] = covers(a.contents, a.out, step)
     print('[%d/%d]' % (total, total), flush=True)

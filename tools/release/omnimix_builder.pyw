@@ -20,6 +20,11 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import title_colours as TC
 
+try:
+    import winsound                    # the select music's play button: Windows only
+except ImportError:
+    winsound = None
+
 HERE = Path(__file__).resolve().parent
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
@@ -74,7 +79,7 @@ TEXT = {
         autosave='Autosave',
         autosave_native='native exits',
         autosave_batch='after play',
-        voices='Folder voices',
+        voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
         bomb='Explosion',
         titles='Coloured song titles',
         cover='Lane cover',
@@ -149,7 +154,7 @@ TEXT = {
         autosave='オートセーブ',
         autosave_native='通常の終了時',
         autosave_batch='プレー後',
-        voices='フォルダーボイス',
+        voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
         titles='曲名をスタイルの色で表示',
@@ -223,7 +228,7 @@ TEXT = {
         autosave='자동 저장',
         autosave_native='기본 종료 시',
         autosave_batch='플레이 후',
-        voices='폴더 보이스',
+        voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
         titles='곡 제목을 스타일 색으로 표시',
@@ -345,7 +350,7 @@ def default_work(megamix):
 
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
-OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'bombpack ', 'coverpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
+OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'selectmusic ', 'bombpack ', 'coverpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
                'judgeskin ', 'styleoff ')     # frame: no alternative frames yet, left to the launcher
 CFG_MAX = 8192
 TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
@@ -403,6 +408,13 @@ def bomb_packs(megamix, kind='1'):
     return out
 
 
+def select_musics(megamix):
+    """[(name, file)] of the arcade select music in MEGAMIX/music/music.txt (select_music.py)."""
+    path = Path(megamix) / 'music' / 'music.txt'
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
+    return [(p[2], Path(megamix) / p[1]) for p in (l.split(' ', 2) for l in lines) if len(p) == 3 and p[0] == 'select']
+
+
 def launcher_choices(megamix, scan=None):
     """What the launcher's menus will offer for the settings the cache is built for: this MEGAMIX folder's, plus
     the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files)."""
@@ -410,10 +422,12 @@ def launcher_choices(megamix, scan=None):
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'),
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
-             voices=(m / 'voices/voices.txt').is_file(), bombs=bomb_packs(m), covers=bomb_packs(m, '2'))
+             voices=(m / 'voices/voices.txt').is_file(), music=select_musics(m), bombs=bomb_packs(m),
+             covers=bomb_packs(m, '2'))
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
+        c['music'] = merged(c['music'], [tuple(x) for x in index.get('music', [])])
         for key in ('bombs', 'covers'):
             c[key] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get(key, [])],
                             c[key])
@@ -425,7 +439,7 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, bombpack=0, coverpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
+    o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, selectmusic='', bombpack=0, coverpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
              judgeskin='', styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
@@ -435,7 +449,7 @@ def read_options(text):
             o[key] = int(value == '1')
         elif key in TENTHS and value.isdigit():
             o[key] = min(max(int(value), TENTHS[key][0]), TENTHS[key][1])
-        elif key in ('noteskin', 'judgeskin'):
+        elif key in ('noteskin', 'judgeskin', 'selectmusic'):
             o[key] = value
         elif key == 'styleoff':
             o['styleoff'].append(value)
@@ -449,6 +463,7 @@ def apply_options(text, o):
     new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
     new += ['remodgas 0'] if o.get('remodgas', 1) == 0 else []
     new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
+    new += ['selectmusic ' + o['selectmusic']] if o.get('selectmusic') else []
     new += ['%s %d' % (k, o[k]) for k in ('bombpack', 'coverpack') if o.get(k)]
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin') if o[k]]
@@ -919,6 +934,40 @@ class Builder:
                 box.bind('<<ComboboxSelected>>', show)
                 show()
 
+        def listen_button(form, box, megamix, sources):
+            """A play button beside the select music choice: plays the chosen one; pressed again, stops."""
+            button = ttk.Button(form, text='\u25b6', width=3)
+            button.grid(row=int(box.grid_info()['row']), column=2, sticky='w')
+
+            def stop(*_):
+                winsound.PlaySound(None, winsound.SND_PURGE)
+                button.configure(text='\u25b6')
+                button.playing = False
+
+            def toggle():
+                if button.playing:
+                    return stop()
+                import hashlib
+                import select_music
+                try:
+                    source = Path(sources.get(box.get()) or select_music.empress(megamix))
+                    key = hashlib.sha1(('%s %d' % (source.resolve(), source.stat().st_mtime_ns)).encode()).hexdigest()[:16]
+                    wav = config_file().parent / 'previews' / 'music' / (key + '.wav')
+                    if not wav.is_file():
+                        wav.parent.mkdir(parents=True, exist_ok=True)
+                        select_music.preview(source, wav.with_suffix('.tmp'))
+                        wav.with_suffix('.tmp').replace(wav)
+                    winsound.PlaySound(str(wav), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+                except (OSError, ValueError, RuntimeError) as e:
+                    return self.tell(self.t('no_listen', error=e))
+                button.configure(text='\u25a0')
+                button.playing = True
+
+            button.playing = False
+            button.configure(command=toggle)
+            box.bind('<<ComboboxSelected>>', lambda *_: button.playing and stop(), add='+')
+            button.bind('<Destroy>', lambda *_: button.playing and stop())
+
         def number(form, key):
             row = form.grid_size()[1]
             ttk.Label(form, text=self.t(key)).grid(row=row, column=0, sticky='w', pady=2)
@@ -945,6 +994,11 @@ class Builder:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
         if choices['covers']:
             pick(skin, 'coverpack', 'cover', [(0, self.t('bomb_ingame'))] + sorted(choices['covers']), current['coverpack'])
+        if choices['music']:
+            pick(skin, 'selectmusic', 'music', [('', self.t('empress'))] + [(n, n) for n, _ in choices['music']],
+                 current['selectmusic'])
+            if winsound:
+                listen_button(skin, boxes['selectmusic'][0], megamix, dict(choices['music']))
         pick(skin, 'titles', 'titles', [(1, self.t('on')), (0, self.t('off'))], int(TC.enabled(megamix)))
         found = [(d, n) for d, n in choices['styles'] if d != 'custom']      # installed, and those the import adds
         if found:

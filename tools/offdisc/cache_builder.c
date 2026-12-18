@@ -48,7 +48,7 @@ int main(int argc,char **argv){
  game_mount=argv[3];config_mount=argv[4];
  debug_load();
  if(debug_enabled||prep_watch_enabled){fputs("Set debug0 and prepprobe0 before building an offline cache\n",stderr);return 2;}
- read_mods();read_styles();read_voices();read_note_skins();read_judge_skins();read_frames();cfg_load();
+ read_mods();read_styles();read_voices();read_musics();read_note_skins();read_judge_skins();read_frames();cfg_load();
  if(save_config_error){fprintf(stderr,"Cannot read settings: %s\n",cfg_error_status);return 2;}
  u32 entry=0;int r=build(&entry);
  if(r||!bc_saved&&!bc_hit||!sc_saved&&!sc_hit){fprintf(stderr,"CACHE BUILD FAILED: r=%d boot=%u/%u menu=%u/%u\n%s",r,bc_saved,bc_hit,sc_saved,sc_hit,log_);return 1;}

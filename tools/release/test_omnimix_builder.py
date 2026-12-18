@@ -101,6 +101,12 @@ class Remod(unittest.TestCase):
 class LauncherOptions(unittest.TestCase):
     CFG = 'gamepath mmce1:/omnimix/\nvideo 1\nlanebright 12\nnoteskin arcade06\nmod cn\nstyleoff sirius\nsaveformat 2\n'
 
+    def test_select_music_is_kept_by_name(self):
+        o = builder.read_options(self.CFG + 'selectmusic ZINRAI (AC)\n')
+        self.assertEqual(o['selectmusic'], 'ZINRAI (AC)')
+        self.assertIn('\nselectmusic ZINRAI (AC)\n', builder.apply_options(self.CFG, o))
+        self.assertNotIn('selectmusic', builder.apply_options(self.CFG + 'selectmusic ZINRAI (AC)\n', dict(o, selectmusic='')))
+
     def test_reads_the_cache_settings(self):
         o = builder.read_options(self.CFG)
         self.assertEqual((o['video'], o['noteskin'], o['judgeskin'], o['styleoff']), (1, 'arcade06', '', ['sirius']))

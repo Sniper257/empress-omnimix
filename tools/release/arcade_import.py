@@ -2,7 +2,7 @@
 """Everything from an arcade IIDX install into MEGAMIX in one go.
 
   py arcade_import.py CONTENTS MEGAMIX [--style 17-33] [--jobs N] [--skip-skins] [--skip-songs] [--skip-movies]
-                     [--skip-voices]
+                     [--skip-voices] [--skip-music]
 
 CONTENTS is the game's contents folder (the one holding data/ and data_mods/), MEGAMIX your built MEGAMIX folder.
 In order:
@@ -12,6 +12,7 @@ In order:
   2. note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
      note explosions (expNN.ifs) and lane covers (laneNNN.ifs) into MEGAMIX/custom (explosion_packs.py, lane_covers.py)
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
+     and the arcade's song select music (select_music.py) into MEGAMIX/music
   4. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
 Then rebuild the launcher cache if you use one. Other options are passed on to arcade_batch.py.
 """
@@ -48,6 +49,7 @@ def main(argv=None):
     p.add_argument('--skip-skins', action='store_true', help='no note skins, judgement skins, explosions or lane covers')
     p.add_argument('--skip-movies', action='store_true', help='no background movies')
     p.add_argument('--skip-voices', action='store_true', help='no arcade folder voices')
+    p.add_argument('--skip-music', action='store_true', help='no arcade song select music')
     a, batch_args = p.parse_known_args(argv)
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
     if not (contents / 'data').is_dir():
@@ -83,6 +85,11 @@ def main(argv=None):
         import arcade_voices
         print('== folder voices')
         arcade_voices.build(contents, megamix)
+
+    if not a.skip_music:
+        import select_music
+        print('== song select music')
+        select_music.build(contents, megamix)
 
     if not a.skip_movies:
         import arcade_movie

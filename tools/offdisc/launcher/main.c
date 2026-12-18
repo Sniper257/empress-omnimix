@@ -134,6 +134,7 @@ static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with Re
 static int bomb_pack;    /* launcher.cfg `bombpack N`: custom explosion pack N for both players, 0 = the in-game setting */
 static int cover_pack;   /* launcher.cfg `coverpack N`: custom lane cover N for both players, 0 = the in-game setting */
 static int folder_voice; /* launcher.cfg `foldervoice N`: the voices/ variant (0 EMPRESS, 1 and 2 arcade narrators) */
+static char select_music[28]; /* launcher.cfg `selectmusic <name>`: song select music from music/music.txt, "" = EMPRESS's */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
 static int n_mods, n_styles, n_songs, video;  /* video 0 = original 480i, 1 = 480p, 2 = 480p 480 lines */
@@ -601,6 +602,14 @@ static const u32 VOICE_NATIVE[VOICE_FILES][3] = {  /* sectors from FILE_LBA0, se
     { 0x2441, 0x3ad, 0x1d6060 }, { 0x27ee, 0x3bb, 0x1dd4d0 }, { 0x2ba9, 0x371, 0x1b8520 }, { 0x2f1a, 0x3c2, 0x1e0ad0 } };
 static const char *const VOICE_NAMES[VOICE_SETS] = { "EMPRESS", "ARCADE 1", "ARCADE 2" };
 static char voice_bank[VOICE_SETS][VOICE_FILES][64];
+
+/* music/music.txt (select_music.py): `select <file> <name>`, the arcades' song select loops. The chosen one takes
+ * the place of file 44, EMPRESS's own select music, in the game's file table, as a folder voice variant does. */
+#define MUSIC_FILE 44
+#define MUSIC_MAX 8
+static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 };
+static struct { char rel[64], name[28]; } musics[MUSIC_MAX];
+static int n_musics;
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
 static int voice_sets;                            /* bit n: variant n has all its banks */
@@ -636,23 +645,31 @@ static void read_voices(void)
     }
 }
 
-/* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each variant's banks, 0 = none; in the
- * reserved block, so the prepared build keeps it (its header points here) */
-static u32 (*voice_ext)[VOICE_FILES][3];
+/* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each voice variant's banks and each
+ * select music, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
+typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3]; } sound_ext_t;
+static sound_ext_t *sound_ext;
 static void *tab_alloc(u32 n);
 
-/* prepared build: every variant's banks get sectors */
-static int voice_banks(void)
+static int sound_file(u32 ext[3], const char *rel, const char *who)
 {
-    voice_ext = 0;
-    if (!voices_present) return 0;
-    if (!(voice_ext = tab_alloc(VOICE_SETS * sizeof *voice_ext))) return -1;
+    u32 sec, size, at = vfile(rel, &sec, &size, who);
+    if (!at) return -1;
+    ext[0] = at - FILE_LBA0; ext[1] = sec; ext[2] = size;
+    return 0;
+}
+
+/* prepared build: every voice variant's banks and every select music get sectors */
+static int sound_files(void)
+{
+    sound_ext = 0;
+    if (!voices_present && !n_musics) return 0;
+    if (!(sound_ext = tab_alloc(sizeof *sound_ext))) return -1;
     for (int set = 0; set < VOICE_SETS; set++)
-        for (int i = 0; voice_sets >> set & 1 && i < VOICE_FILES; i++) {
-            u32 sec, size, at = vfile(voice_bank[set][i], &sec, &size, "voices");
-            if (!at) return -1;
-            voice_ext[set][i][0] = at - FILE_LBA0; voice_ext[set][i][1] = sec; voice_ext[set][i][2] = size;
-        }
+        for (int i = 0; voice_sets >> set & 1 && i < VOICE_FILES; i++)
+            if (sound_file(sound_ext->voice[set][i], voice_bank[set][i], "voices")) return -1;
+    for (int i = 0; i < n_musics; i++)
+        if (sound_file(sound_ext->music[i], musics[i].rel, "select music")) return -1;
     return 0;
 }
 
@@ -660,11 +677,40 @@ static int voice_banks(void)
 static int voice_choose(void)
 {
     int i, errs = 0, set = voice_set();
-    if (!voice_ext || !voice_ext[set][0][1]) return 0;
+    if (!sound_ext || !sound_ext->voice[set][0][1]) return 0;
     for (i = 0; i < VOICE_FILES; i++)
         for (int w = 0; w < 3; w++)
-            errs += apply_word(FILE_TABLE + (VOICE_FILE0 + i) * 12 + w * 4, VOICE_NATIVE[i][w], voice_ext[set][i][w], "voices");
+            errs += apply_word(FILE_TABLE + (VOICE_FILE0 + i) * 12 + w * 4, VOICE_NATIVE[i][w], sound_ext->voice[set][i][w], "voices");
     if (!errs) logf_("voices: %s\n", VOICE_NAMES[set]);
+    return errs ? -1 : 0;
+}
+
+static void read_musics(void)
+{
+    char *b = slurp("music/music.txt", 0), *p = b, *l;
+    n_musics = 0;
+    while (b && (l = line(&p)) && n_musics < MUSIC_MAX) {
+        char rel[64]; int at = 0;
+        if (sscanf(l, "select %63s %n", rel, &at) == 1 && at && l[at] && strlen(l + at) < sizeof musics[0].name &&
+            !strncmp(rel, "music/", 6) && !strstr(rel, "..")) {
+            strcpy(musics[n_musics].rel, rel);
+            strcpy(musics[n_musics].name, l + at);
+            n_musics++;
+        }
+    }
+    free(b);
+}
+
+static int music_index(void) { for (int i = 0; i < n_musics; i++) if (!strcmp(musics[i].name, select_music)) return i; return -1; }
+
+/* every boot, built or restored: file 44 to the chosen select music (the image keeps the game's own) */
+static int music_choose(void)
+{
+    int errs = 0, i = music_index();
+    if (i < 0 || !sound_ext || !sound_ext->music[i][1]) return 0;
+    for (int w = 0; w < 3; w++)
+        errs += apply_word(FILE_TABLE + MUSIC_FILE * 12 + w * 4, MUSIC_NATIVE[w], sound_ext->music[i][w], "select music");
+    if (!errs) logf_("select music: %s\n", musics[i].name);
     return errs ? -1 : 0;
 }
 
@@ -938,6 +984,7 @@ static void cfg_load(void)
         if (!strncmp(l, "savebatch ", 10)) save_batch = atoi(l + 10) == 1;
         if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
         if (!strncmp(l, "foldervoice ", 12)) folder_voice = atoi(l + 12);
+        if (!strncmp(l, "selectmusic ", 12)) snprintf(select_music, sizeof select_music, "%s", l + 12);
         if (!strncmp(l, "bombpack ", 9)) bomb_pack = atoi(l + 9);
         if (!strncmp(l, "coverpack ", 10)) cover_pack = atoi(l + 10);
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
@@ -998,6 +1045,7 @@ static int cfg_save(void)
     if(save_batch)EMIT("savebatch 1\n");
     if(!remod_gas)EMIT("remodgas 0\n");
     if(folder_voice)EMIT("foldervoice %d\n",folder_voice);
+    if(music_index()>=0)EMIT("selectmusic %s\n",select_music);
     if(bomb_pack)EMIT("bombpack %d\n",bomb_pack);
     if(cover_pack)EMIT("coverpack %d\n",cover_pack);
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
@@ -1014,12 +1062,12 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[18+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
+        const char *owned[19+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=14+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
-        owned[keys++]="foldervoice";owned[keys++]="bombpack";owned[keys++]="coverpack";
+        owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -2853,7 +2901,7 @@ static int build_inner(u32 *entry)
         sdb->custom_n = sdb->fold_n[0];
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
-    if (voice_banks()) { logf_("voices: banks not added\n"); errs++; }
+    if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {
@@ -3108,6 +3156,7 @@ static int boot_patches(void)
     for (i = 0; i < n_mods; i++) if (mods[i].on && !mod_assets[i] && load_mod(mods[i].dir)) { logf_("%s: mod failed\n", mods[i].dir); errs++; }
     if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
     if (voice_choose()) { logf_("voices: not chosen\n"); errs++; }
+    if (music_choose()) { logf_("select music: not chosen\n"); errs++; }
     if (skin) { skin_choose(); cover_choose(); }
     {
         char *meta = slurp(runtime_txt(), 0), *p = meta, *l;
@@ -3741,17 +3790,18 @@ static void preview_draw(int x0, int y0, int t)
     judge_preview(x0, y0, t);
 }
 
-/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW (only with packs) cycle bomb_pack /
- * cover_pack */
-#define SKIN_ROWS 8
+/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / MUSIC_SKIN_ROW (only with packs or
+ * music) cycle bomb_pack / cover_pack / select_music */
+#define SKIN_ROWS 9
 #define FRAME_SKIN_ROW 4
 #define BOMB_SKIN_ROW 6
 #define COVER_SKIN_ROW 7
+#define MUSIC_SKIN_ROW 8
 /* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover without packs */
 static int skin_hidden(int k)
 {
     return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs) ||
-           (k == COVER_SKIN_ROW && !n_covers);
+           (k == COVER_SKIN_ROW && !n_covers) || (k == MUSIC_SKIN_ROW && !n_musics);
 }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
@@ -3784,6 +3834,10 @@ static void draw_skin(int cur, int t)
         if (i == COVER_SKIN_ROW) {
             int n = cover_index();
             snprintf(b, sizeof b, "Lane cover  < %s >", n < 0 ? "in-game setting" : covers[n].name);
+        }
+        if (i == MUSIC_SKIN_ROW) {
+            int n = music_index();
+            snprintf(b, sizeof b, "Select music  < %s >", n < 0 ? "EMPRESS" : musics[n].name);
         }
         if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 3, x + w, y + ROW + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
         text(x, y, b, cur == i ? C_SEL : C_TEXT); y += ROW + 8;
@@ -3920,6 +3974,7 @@ int main(int argc,char **argv)
 #endif
     read_styles();
     read_voices();
+    read_musics();
     read_bomb_packs();
     read_cover_packs();
 #ifdef HARDWARE_BENCH
@@ -4027,6 +4082,14 @@ int main(int argc,char **argv)
                 if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_bombs : 1)) % (n_bombs + 1);
                 if (nb & PAD_SQUARE) n = 0;
                 bomb_pack = n ? bombs[n - 1].id : 0;
+                draw_skin(k, tick++);
+                continue;
+            }
+            if (k == MUSIC_SKIN_ROW) {               /* 0 = EMPRESS's own, n = musics[n-1] */
+                int n = music_index() + 1;
+                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_musics : 1)) % (n_musics + 1);
+                if (nb & PAD_SQUARE) n = 0;
+                snprintf(select_music, sizeof select_music, "%s", n ? musics[n - 1].name : "");
                 draw_skin(k, tick++);
                 continue;
             }

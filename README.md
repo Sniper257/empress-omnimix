@@ -44,6 +44,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Arcade folder voices: every style folder says its name when you open it. The launcher's **Folder voices**
   setting can also switch every folder (styles, levels, alphabet, DJ levels, clear lamps...) to either of the
   arcade's two narrators: ARCADE 1 or ARCADE 2.
+- The arcade's song select music: pick it under **Select music** in the launcher's Skin settings (for example
+  ZINRAI (AC)); each arcade version you import adds its own
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
 - OMNIMIX Builder: every step in one window, in English, Japanese or Korean
@@ -131,7 +133,7 @@ One command does everything, in this order:
 
 1. converts the songs and installs them into your MEGAMIX folder
 2. adds the arcade note skins, judgement skins and note explosions
-3. adds the arcade folder voices
+3. adds the arcade folder voices and song select music
 4. makes the background movies
 
 Movies with animated layers take the longest to make. To play sooner, add `--skip-movies` the first time.
@@ -186,7 +188,7 @@ Then add the folder's path on that device, ending with `/`. It must match the pa
 PS2 ignores this cache and builds its own.
 
 Build the cache again after you import songs or skins, update OMNIMIX, add or remove ReMOD, or change the frame.
-Other settings, such as note and judgement skins, video mode, autosave, folder voices and lane brightness, don't need
+Other settings, such as note and judgement skins, video mode, autosave, folder voices, select music and lane brightness, don't need
 a new cache. If you changed
 settings on the PS2, copy its `launcher.cfg` back to your PC folder first. Keep logging off (`debug 0` in
 `debug.cfg`) on a PS2 that should use the cache.
