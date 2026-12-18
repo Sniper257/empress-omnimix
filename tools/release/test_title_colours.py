@@ -140,6 +140,29 @@ class TitleColours(unittest.TestCase):
         (self.root / self.sprites['distorted']).write_bytes(b'SPR1' + bytes(8))
         self.assertEqual(len(megamix.check_files(self.root, files)), 1)
 
+    def test_the_option_puts_the_grey_titles_back_and_brings_the_colours_again(self):
+        start = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        C.recolour(self.root, progress=lambda *a: None)
+        coloured = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts}
+        C.enable(self.root, False)
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 3)
+        self.assertEqual(start, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts})
+        self.assertEqual(json.loads((self.root / C.RECORD).read_text(encoding='utf-8')), {})
+        C.enable(self.root, True)
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 3)
+        self.assertEqual(coloured, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts})
+
+    def test_titles_coloured_without_kept_originals_are_reported_not_guessed(self):
+        C.recolour(self.root, progress=lambda *a: None)
+        (self.root / C.KEPT / self.sprites['sirius']).unlink()
+        C.enable(self.root, False)
+        said = []
+        C.recolour(self.root, progress=said.append)
+        self.assertNotEqual((self.root / self.sprites['sirius']).read_bytes(), title())
+        self.assertTrue(any('stay coloured' in line for line in said), said)
+        self.assertNotEqual(C.original(self.root), (self.root / C.CONTAINER).read_bytes())   # it still needs the colours
+        self.assertEqual((self.root / self.sprites['distorted']).read_bytes(), title())
+
     def test_an_unknown_container_is_left_alone(self):
         (self.root / C.CONTAINER).write_bytes(bytes(len(self.original)))
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)

@@ -5,8 +5,9 @@ shared with EMPRESS's own titles. MEGAMIX renders the other styles' titles grey,
 grey, pink and cyan. recolour() packs EMPRESS's colours into fewer entries (its texture is remapped to them), gives
 every style a short gradient of its colour in the freed ones, and redraws each song's wheel title in its style's
 gradient. Installed files keep their pinned identity: a file is changed only while it is the original, and
-.megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. The original
-container is kept beside it for the tools that need its palette (arcade_text)."""
+.megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
+under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
+so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles."""
 import hashlib
 import json
 import os
@@ -17,7 +18,9 @@ CONTAINER = 'a/40/29'
 CONTAINER_BYTES = 139264
 CONTAINER_SHA = '7976575759d4fd1f4666899066a06c7145450cf1d13c97034d8c12fdfde15a18'
 RECORD = '.megamix/title-colours.json'
-ORIGINAL = '.megamix/title-colours-a-40-29'
+KEPT = '.megamix/title-colours'
+ORIGINAL = KEPT + '/' + CONTAINER
+OFF = '.megamix/title-colours.off'
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 
 COLOURS = {   # style folder: colour
@@ -177,7 +180,7 @@ def accepted(name, row):
 
 def original(root):
     """The original wheel container's bytes, wherever this installation keeps them, or None."""
-    for p in (Path(root) / ORIGINAL, Path(root) / CONTAINER):
+    for p in (Path(root) / ORIGINAL, Path(root) / '.megamix/title-colours-a-40-29', Path(root) / CONTAINER):
         if p.is_file() and p.stat().st_size == CONTAINER_BYTES:
             data = p.read_bytes()
             if sha(data) == CONTAINER_SHA:
@@ -202,10 +205,63 @@ def write(path, data):
     os.replace(tmp, path)
 
 
-def recolour(root, progress=print, batch=64):
-    """Colour the wheel titles of the installation at root (again after anything restored originals). Each batch's
-    pairs are recorded before its files change, so a stopped run never leaves a coloured file unrecorded."""
+def enabled(root):
+    return not (Path(root) / OFF).exists()
+
+
+def enable(root, on):
+    """The Builder's option: coloured titles (the default) or MEGAMIX's grey ones from the next recolour()."""
+    off = Path(root) / OFF
+    if on:
+        off.unlink(missing_ok=True)
+    else:
+        off.parent.mkdir(parents=True, exist_ok=True)
+        off.write_bytes(b'')
+
+
+def save_record(root, record):
+    write(Path(root) / RECORD, (json.dumps(record, indent=1, sort_keys=True) + '\n').encode('utf-8'))
+
+
+def restore(root, progress=print):
+    """Put every coloured file back to its kept original (the option was switched off)."""
     root = Path(root)
+    load(root)
+    record, done, lost = dict(_record), 0, 0
+    for name in sorted(record, key=lambda n: n == CONTAINER):     # the container last: sprites may read its palette
+        before, after = record[name]
+        if name == CONTAINER and lost:          # titles still coloured need the coloured palette
+            continue
+        path, kept = root / name, root / KEPT / name
+        try:
+            now = sha(path.read_bytes())
+        except OSError:
+            now = None
+        if now == after:
+            data = (original(root) or b'') if name == CONTAINER else kept.read_bytes() if kept.is_file() else b''
+            if sha(data) != before:
+                lost += 1
+                continue
+            write(path, data)
+            done += name != CONTAINER
+        del record[name]
+    save_record(root, record)
+    load(root)
+    if done:
+        progress('Title colours: %d wheel titles back to grey' % done)
+    if lost:
+        progress('Title colours: %d titles were coloured by a test build that kept no originals; they stay coloured'
+                 % lost)
+    return done
+
+
+def recolour(root, progress=print, batch=64):
+    """Colour the wheel titles of the installation at root (again after anything restored originals), or put them
+    back while the option is off. Each batch's pairs are recorded and its originals kept before its files change, so a
+    stopped run never leaves a coloured file unrecorded."""
+    root = Path(root)
+    if not enabled(root):
+        return restore(root, progress)
     load(root)
     record = dict(_record)
     data = original(root)
@@ -244,7 +300,11 @@ def recolour(root, progress=print, batch=64):
         if jobs:
             for name, before, after in jobs:
                 record[name] = [before, sha(after)]
-            write(root / RECORD, (json.dumps(record, indent=1, sort_keys=True) + '\n').encode('utf-8'))
+                if name != CONTAINER:
+                    kept = root / KEPT / name
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    write(kept, (root / name).read_bytes())
+            save_record(root, record)
             for name, _, after in jobs:
                 write(root / name, after)
             done += sum(name != CONTAINER for name, _, _ in jobs)

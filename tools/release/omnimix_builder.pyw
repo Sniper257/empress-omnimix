@@ -18,6 +18,8 @@ import threading
 import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+import title_colours as TC
+
 HERE = Path(__file__).resolve().parent
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 DEVICES = (('mmce0', 'mmce0:'), ('mmce1', 'mmce1:'), ('usb', 'mass:'))
@@ -69,6 +71,7 @@ TEXT = {
         autosave_batch='after play',
         voices='Folder voices',
         bomb='Explosion',
+        titles='Coloured song titles',
         lanebright='Lane brightness',
         beamlen='Keybeam length',
         noteh='Note height',
@@ -134,6 +137,7 @@ TEXT = {
         voices='フォルダーボイス',
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
+        titles='曲名をスタイルの色で表示',
         beamlen='キービームの長さ',
         noteh='ノーツの高さ',
         gas='ゲージオートシフト (ReMOD)',
@@ -197,6 +201,7 @@ TEXT = {
         voices='폴더 보이스',
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
+        titles='곡 제목을 스타일 색으로 표시',
         beamlen='키빔 길이',
         noteh='노트 높이',
         gas='게이지 오토 시프트 (ReMOD)',
@@ -855,6 +860,7 @@ class Builder:
         pick(skin, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
         if choices['bombs']:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
+        pick(skin, 'titles', 'titles', [(1, self.t('on')), (0, self.t('off'))], int(TC.enabled(megamix)))
         row = 3
         styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
         if styles:
@@ -881,6 +887,7 @@ class Builder:
             o = {k: next(x[0] for x in items if x[1] == box.get()) for k, (box, items) in boxes.items()}
             o.update({k: round(float(v.get()) * 10) for k, v in tenths.items()})
             o['styleoff'] = [d for d, v in styles.items() if not v.get()]
+            TC.enable(megamix, o.pop('titles'))      # a PC-side choice: applied by the next update, import or cache
             if self.store_options(o):
                 win.destroy()
                 if then:
