@@ -83,6 +83,7 @@ def capture(stage,manifest,recipe,archive,read):
 def materialize(pack,root,manifest,base,progress=print,resolve=None):
     from megamix import path_in,write_atomic,hash_file,check_files
     from text_assets import Generator
+    import title_colours
     from text_raster import Atlas
     if resolve is None:resolve=lambda n:path_in(pack,n)
     jobs,inputs=transport(manifest)
@@ -96,6 +97,7 @@ def materialize(pack,root,manifest,base,progress=print,resolve=None):
         entry=base.get('text_bases',{}).get(key)
         if not entry or entry['ref']!=r:raise ValueError('Matching installed base palette is missing')
         data=path_in(root,entry['path']).read_bytes()
+        if digest(data)!=r['sha256']and entry['path']==title_colours.CONTAINER:data=title_colours.original(root)or data
         if len(data)!=r['bytes']or digest(data)!=r['sha256']:raise ValueError('Installed base palette hash mismatch: '+entry['path'])
         bases[key]=data
     def read(which,at,size):

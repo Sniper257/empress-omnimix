@@ -93,7 +93,7 @@ class ReleaseTests(unittest.TestCase):
     def test_standalone_cli_without_site_packages_or_external_tools(self):
         bundle=self.bundle(('id','red'))
         clean=self.root/'clean-release';clean.mkdir()
-        for name in ['megamix.py','vcdiff.py','xor_delta.py','audio_transform.py','bank_fix.py','folder_presentation.py','source_versions.py','source_versions.json']:
+        for name in ['megamix.py','vcdiff.py','xor_delta.py','audio_transform.py','bank_fix.py','title_colours.py','folder_presentation.py','source_versions.py','source_versions.json']:
             shutil.copy2(Path(__file__).parent/name,clean/name)
         shutil.copy2(bundle,clean/'release.mmr')
         for encoding in ('utf-8','cp1252','ascii'):

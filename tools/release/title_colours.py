@@ -1,0 +1,255 @@
+"""Song wheel titles coloured by their style.
+
+Every wheel title (container 0x12a, record b8) is drawn from one 256-colour palette, the sheet palette of a/40/29,
+shared with EMPRESS's own titles. MEGAMIX renders the other styles' titles grey, as that palette holds only EMPRESS's
+grey, pink and cyan. recolour() packs EMPRESS's colours into fewer entries (its texture is remapped to them), gives
+every style a short gradient of its colour in the freed ones, and redraws each song's wheel title in its style's
+gradient. Installed files keep their pinned identity: a file is changed only while it is the original, and
+.megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. The original
+container is kept beside it for the tools that need its palette (arcade_text)."""
+import hashlib
+import json
+import os
+import struct
+from pathlib import Path
+
+CONTAINER = 'a/40/29'
+CONTAINER_BYTES = 139264
+CONTAINER_SHA = '7976575759d4fd1f4666899066a06c7145450cf1d13c97034d8c12fdfde15a18'
+RECORD = '.megamix/title-colours.json'
+ORIGINAL = '.megamix/title-colours-a-40-29'
+SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
+
+COLOURS = {   # style folder: colour
+    '1st_style': 0x2f9bff, 'substream': 0xc4c4e0, '2nd_style': 0x2ee6ff, '3rd_style': 0xe8476e,
+    '4th_style': 0xff3a2e, '5th_style': 0x9cc4e8, '6th_style': 0xb896ff, '7th_style': 0xc8d4f0,
+    '8th_style': 0xff8a1f, '9th_style': 0x3fd0e0, '10th_style': 0x3d66ff, 'red': 0xd81e3a, 'happy_sky': 0x8fd8ff,
+    'distorted': 0xe3dc28, 'gold': 0xffd700, 'dj_troopers': 0xb0b84a, 'empress': 0xf58ad6, 'beatmania_usa': 0x5577ff,
+    'sirius': 0x5cd2ff, 'resort_anthem': 0x2fe0c0, 'lincle': 0xffd43b, 'tricoro': 0xff5a4a, 'spada': 0xe0284a,
+    'pendual': 0xf07aa8, 'copula': 0xd8f03c, 'sinobuz': 0xd4af37, 'cannon_ballers': 0x34c759, 'rootage': 0xe07b39,
+    'heroic_verse': 0xa970ff, 'bistrover': 0xff9500, 'casthour': 0x1fb5c9, 'resident': 0x5ce1e6, 'epolis': 0xf2ff3d,
+    'pinky_crush': 0xff4fb0, 'sparkle_shower': 0x9be15d, 'zinrai': 0xc060ff,
+}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def rgb(colour):
+    return colour >> 16, colour >> 8 & 255, colour & 255
+
+
+def shades(colour):
+    """Top (lighter) and bottom of the gradient, then the bottom at 55% and 25% for antialiased edges."""
+    c = rgb(colour)
+    top = tuple(round(v + (255 - v) * .45) for v in c)
+    return [top, c, tuple(round(v * .55) for v in c), tuple(round(v * .25) for v in c)]
+
+
+def median_cut(colours, n):
+    """n weighted means of {rgb: count}, splitting the box with the widest channel spread first (deterministic)."""
+    boxes = [sorted(colours.items())]
+    while len(boxes) < n:
+        spread = lambda b: max(max(c[k] for c, _ in b) - min(c[k] for c, _ in b) for k in range(3))
+        b = max((b for b in boxes if len(b) > 1), key=spread, default=None)
+        if b is None:
+            break
+        k = max(range(3), key=lambda k: max(c[k] for c, _ in b) - min(c[k] for c, _ in b))
+        b.sort(key=lambda e: (e[0][k], e[0]))
+        total, run = sum(w for _, w in b), 0
+        for cut, (_, w) in enumerate(b[:-1], 1):
+            run += w
+            if run * 2 >= total:
+                break
+        boxes.remove(b)
+        boxes += [b[:cut], b[cut:]]
+    return [tuple(round(sum(c[k] * w for c, w in b) / sum(w for _, w in b)) for k in range(3)) for b in boxes]
+
+
+class Plan:
+    """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
+    def __init__(self, original):
+        from text_native import Container
+        self.container = Container(original)
+        old = self.container.palette(0)
+        w, h = self.container.sizes[0]
+        texture = self.container.chunk(1)[1024:1024 + w * h]
+        self.clear = next(i for i, p in enumerate(old) if p[3] == 0)
+        used = {}
+        for i in texture:
+            used[i] = used.get(i, 0) + 1
+        weights = {}
+        for i, p in enumerate(old):
+            if i != self.clear:
+                weights[p[:3]] = weights.get(p[:3], 0) + used.get(i, 0) + 1
+        keep = 255 - SHADES * len(COLOURS)
+        native = median_cut(weights, keep - 1)
+        native = [(0, 0, 0)] + [c for c in native if c != (0, 0, 0)][:keep - 1]
+        self.palette = [None] * 256
+        free = [i for i in range(256) if i != self.clear]
+        for i, c in zip(free, native):
+            self.palette[i] = c
+        self.style = {}
+        rest = free[len(native):]
+        for k, name in enumerate(COLOURS):
+            self.style[name] = rest[k * SHADES:(k + 1) * SHADES]
+            for i, c in zip(self.style[name], shades(COLOURS[name])):
+                self.palette[i] = c
+        for i in rest[len(COLOURS) * SHADES:]:
+            self.palette[i] = (0, 0, 0)
+        self.palette[self.clear] = (0, 0, 0)
+        self.old = old
+        self.lut = [self.clear if i == self.clear else self.near(p[:3], free[:len(native)]) for i, p in enumerate(old)]
+        self.black = free[0]
+
+    def near(self, c, pool):
+        return min(pool, key=lambda i: (sum((self.palette[i][k] - c[k]) ** 2 for k in range(3)), i))
+
+    def container_bytes(self, original):
+        from bga_codec import lzss_encode
+        from text_native import swizzle
+        c = self.container
+        raw = bytearray(c.chunk(1))
+        for i, p in enumerate(self.palette):
+            raw[swizzle(i) * 4:swizzle(i) * 4 + 4] = bytes((*p, 0 if i == self.clear else 128))
+        for at in range(1024, len(raw)):
+            raw[at] = self.lut[raw[at]]
+        off, n = struct.unpack_from('<HH', original)
+        _, meta_at, meta_packed = c.chunks[0]
+        packed = lzss_encode(bytes(raw), 48)
+        out = original[:off - 8] + struct.pack('<II', len(raw), len(packed)) + original[meta_at:meta_at + meta_packed] + packed
+        if n != 1 or len(out) > len(original):
+            raise ValueError('Recoloured wheel container does not fit its slot')
+        return out + bytes(len(original) - len(out))
+
+    def sprite(self, data, style):
+        """A wheel title drawn in the original palette, redrawn in style's gradient (or only remapped)."""
+        if data[:4] != b'SPR1':
+            raise ValueError('Not a wheel sprite')
+        w, h, sheet, clear, _ = struct.unpack_from('<HHHBB', data, 4)
+        px = data[12:]
+        if sheet != 0 or clear != self.clear or len(px) != w * h:
+            raise ValueError('Wheel sprite of another palette')
+        entries = self.style.get(style)
+        if entries is None:
+            return data[:12] + bytes(self.lut[i] for i in px)
+        lum = [0 if i == clear else max(self.old[i][:3]) for i in px]
+        lit = sorted(v for v in lum if v > 96)
+        peak = lit[len(lit) * 9 // 10] if lit else 255
+        rows = [y for y in range(h) if any(lum[y * w + x] > peak * .6 for x in range(w))] or [0]
+        top, bottom, *_ = shades(COLOURS[style])
+        pool = entries + [self.black]
+        cache, out = {}, bytearray()
+        for y in range(h):
+            f = min(max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0), 1)
+            grad = [top[k] + (bottom[k] - top[k]) * f for k in range(3)]
+            for x in range(w):
+                i = px[y * w + x]
+                if i == clear:
+                    out.append(clear)
+                    continue
+                t = min(lum[y * w + x] / peak, 1)
+                key = (y, i)
+                if key not in cache:
+                    cache[key] = self.near([v * t for v in grad], pool)
+                out.append(cache[key])
+        return data[:12] + bytes(out)
+
+
+_record = {}
+
+
+def load(root):
+    """Read root's record of coloured files (for accepted)."""
+    global _record
+    try:
+        _record = json.loads((Path(root) / RECORD).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        _record = {}
+
+
+def accepted(name, row):
+    """The coloured SHA256 of a file recorded as row, if this installation coloured it."""
+    pair = _record.get(name)
+    return (pair[1],) if pair and pair[0] == row['sha256'] else ()
+
+
+def original(root):
+    """The original wheel container's bytes, wherever this installation keeps them, or None."""
+    for p in (Path(root) / ORIGINAL, Path(root) / CONTAINER):
+        if p.is_file() and p.stat().st_size == CONTAINER_BYTES:
+            data = p.read_bytes()
+            if sha(data) == CONTAINER_SHA:
+                return data
+    return None
+
+
+def wheel_sprites(root):
+    """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line)."""
+    out = []
+    for song in sorted(Path(root).glob('songs/*/*/song.txt')):
+        for line in song.read_text(encoding='utf-8', errors='replace').splitlines():
+            f = line.split()
+            if len(f) == 4 and f[:3] == ['S', '12a', 'b8'] and '/' not in f[3] and '\\' not in f[3]:
+                out.append(((song.parent / f[3]).relative_to(root).as_posix(), song.parent.parent.name))
+    return out
+
+
+def write(path, data):
+    tmp = path.with_name(path.name + '.colouring')
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def recolour(root, progress=print, batch=64):
+    """Colour the wheel titles of the installation at root (again after anything restored originals). Each batch's
+    pairs are recorded before its files change, so a stopped run never leaves a coloured file unrecorded."""
+    root = Path(root)
+    load(root)
+    record = dict(_record)
+    data = original(root)
+    if data is None:
+        progress('Title colours: the original wheel container is missing; titles left as they are')
+        return 0
+    try:
+        plan = Plan(data)
+    except ImportError:
+        progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
+        return 0
+    jobs = []
+    container = root / CONTAINER
+    now = sha(container.read_bytes()) if container.is_file() else None
+    if now == CONTAINER_SHA:
+        (root / ORIGINAL).parent.mkdir(parents=True, exist_ok=True)
+        write(root / ORIGINAL, data)
+        jobs.append((CONTAINER, now, plan.container_bytes(data)))
+    elif record.get(CONTAINER, [None, None])[1] != now:
+        progress('Title colours: %s is neither the original nor its coloured form; titles left as they are' % CONTAINER)
+        return 0
+    sprites = wheel_sprites(root)
+    done = 0
+    for at in range(0, len(sprites) or 1, batch):
+        for name, style in sprites[at:at + batch]:
+            try:
+                before = (root / name).read_bytes()
+            except OSError:
+                continue
+            digest = sha(before)
+            if record.get(name, [None, None])[1] != digest:
+                try:
+                    jobs.append((name, digest, plan.sprite(before, style)))
+                except ValueError:
+                    pass
+        if jobs:
+            for name, before, after in jobs:
+                record[name] = [before, sha(after)]
+            write(root / RECORD, (json.dumps(record, indent=1, sort_keys=True) + '\n').encode('utf-8'))
+            for name, _, after in jobs:
+                write(root / name, after)
+            done += sum(name != CONTAINER for name, _, _ in jobs)
+            jobs = []
+    load(root)
+    if done:
+        progress('Title colours: %d wheel titles coloured by style' % done)
+    return done

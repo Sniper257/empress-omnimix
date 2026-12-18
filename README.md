@@ -33,6 +33,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Songs from every arcade style after the PS2 releases, with their keysounds and backing tracks
 - BEGINNER and Leggendaria charts (Leggendaria plays as BLACK ANOTHER)
 - Title, artist and genre art
+- Song wheel titles coloured by the style each song comes from, for every PS2 and arcade style (EMPRESS's own
+  titles keep their colours)
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
 - Arcade note explosions under their arcade names (the ones EMPRESS also has are marked (AC)): pick one under

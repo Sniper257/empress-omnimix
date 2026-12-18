@@ -29,7 +29,9 @@ import source_versions
 import folder_presentation
 
 from audio_transform import convert as convert_audio,assemble_bank
-from bank_fix import accepted,fixed as fixed_bank,FIXED as FIXED_BANKS
+import bank_fix
+from bank_fix import fixed as fixed_bank,FIXED as FIXED_BANKS
+import title_colours
 from vcdiff import decode
 from xor_delta import decode as decode_xor
 
@@ -133,7 +135,13 @@ class Extent:
         return out
 
 
+def accepted(name, row):
+    """The SHA256s a file recorded as row may have: its own, the Fix Patcher's fixed bank, its title-coloured form."""
+    return bank_fix.accepted(name, row) + title_colours.accepted(name, row)
+
+
 def check_files(root, files, resolve=None):
+    title_colours.load(root)
     failures = []
     for name, row in sorted(files.items()):
         try:
@@ -653,6 +661,7 @@ def _install(pack, root, progress, manifest, resolve):
     if journal.exists() and json.loads(journal.read_text(encoding='utf-8'))!=transaction:
         raise ValueError('Finish the previous interrupted pack install first')
     # Refuse existing unrelated payloads before writing anything.
+    title_colours.load(root)
     missing=0
     for n,row in manifest['files'].items():
         dst=path_in(root,n)
@@ -915,7 +924,7 @@ def main(argv=None):
         p.add_argument('--config-dir',type=Path,help='PC directory containing the launcher.cfg actually used')
         p.add_argument('--settings-path',help='console path to that separate configuration directory')
         p.add_argument('--temp-dir',type=Path,help='PC directory for temporary build files')
-        a=p.parse_args(argv[1:]);fix_banks(a.root);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
+        a=p.parse_args(argv[1:]);fix_banks(a.root);title_colours.recolour(a.root);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
     elif argv and argv[0]=='index':
         p=argparse.ArgumentParser(description='Refresh song indexes, keeping hand-added song folders')
         p.add_argument('root',type=Path);a=p.parse_args(argv[1:]);reindex(a.root)
@@ -923,11 +932,11 @@ def main(argv=None):
         p=argparse.ArgumentParser(description='Update the launcher and runtimes of an installed base from this release')
         p.add_argument('iso',type=Path,help='the EMPRESS Disc1 ISO the base was built from');p.add_argument('root',type=Path)
         p.add_argument('--bundle',type=Path,default=Path(__file__).with_name('release.mmr'))
-        a=p.parse_args(argv[1:]);update(a.iso,a.root,a.bundle)
+        a=p.parse_args(argv[1:]);update(a.iso,a.root,a.bundle);title_colours.recolour(a.root)
     elif argv and argv[0] in ('install','verify'):
         command=argv.pop(0);p=argparse.ArgumentParser(description=__doc__)
         if command=='install':
-            p.add_argument('pack',type=Path);p.add_argument('root',type=Path);a=p.parse_args(argv);install(a.pack,a.root)
+            p.add_argument('pack',type=Path);p.add_argument('root',type=Path);a=p.parse_args(argv);install(a.pack,a.root);title_colours.recolour(a.root)
         else:
             p.add_argument('root',type=Path);a=p.parse_args(argv);failures=verify(a.root)
             if failures:raise ValueError('\n'.join(failures[:20]))
@@ -946,7 +955,7 @@ def main(argv=None):
             if folder.is_dir():
                 from font_folder import scan
                 if scan(folder,explicit=False):fonts=folder
-        build(a.iso,a.output,a.bundle,a.target,fonts=fonts)
+        build(a.iso,a.output,a.bundle,a.target,fonts=fonts);title_colours.recolour(a.output)
 
 
 if __name__=='__main__':

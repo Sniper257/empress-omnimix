@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
 import text_native as T  # noqa: E402
 import text_raster as R  # noqa: E402
+import title_colours as TC  # noqa: E402
 
 # the release's open atlas plus the characters of converted arcade songs (text-fonts/arcade-corpus.json:
 # corpus.json + their titles, genres and artists), built the same way from the same pinned fonts:
@@ -75,6 +76,9 @@ def base_containers(base):
             p = root / rel
             if p.is_file() and p.stat().st_size == size and hashlib.sha256(p.read_bytes()).hexdigest() == sha:
                 out[size] = p.read_bytes()
+                break
+            if rel == TC.CONTAINER and TC.original(root):      # its titles are coloured: sprites start from the original
+                out[size] = TC.original(root)
                 break
     return out
 

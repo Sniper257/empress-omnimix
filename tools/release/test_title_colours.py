@@ -1,0 +1,160 @@
+import hashlib
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import megamix
+import title_colours as C
+from bga_codec import lzss_encode
+from text_native import Container, offset, swizzle
+
+W, H, CLEAR = 128, 64, 154
+
+
+def palette():
+    """EMPRESS-like: greys, a pink ramp, a few cyans; entry 154 clear."""
+    pal = []
+    for i in range(256):
+        if i < 110:
+            v = i * 255 // 109
+            pal.append((v, v, v, 128))
+        elif i < 220:
+            t = (i - 110) / 109
+            pal.append((round(255 * t), round(120 * t), round(200 * t), 128))
+        else:
+            t = (i - 219) / 36
+            pal.append((round(100 * t), round(230 * t), round(230 * t), 128))
+    pal[CLEAR] = (0, 0, 0, 0)
+    return pal
+
+
+def container():
+    pal = palette()
+    raw = bytearray(1024 + W * H)
+    for i, p in enumerate(pal):
+        raw[swizzle(i) * 4:swizzle(i) * 4 + 4] = bytes(p)
+    for y in range(H):
+        for x in range(W):
+            raw[1024 + offset(x, y, W)] = CLEAR if y < 8 else (x * 2 + y) % 256 if (x * 2 + y) % 256 != CLEAR else 0
+    meta = bytearray(40)
+    struct.pack_into('<4H2I', meta, 0, 0, 1, 0, 1, 24, 0)
+    struct.pack_into('<2H', meta, 16, W, H)
+    struct.pack_into('<4H', meta, 24, 0, 8, 64, 16)
+    chunks = [bytes(meta), bytes(raw)]
+    packed = [lzss_encode(c, 48) for c in chunks]
+    head = struct.pack('<HH', 4 + 8 * 2, 1) + b''.join(struct.pack('<II', len(r), len(p)) for r, p in zip(chunks, packed))
+    data = head + b''.join(packed)
+    return data + bytes(-len(data) % 2048 + 2048)
+
+
+def title(w=40, h=19):
+    """A greyed wheel title: grey text rows 4..14 with a black outline, clear around."""
+    px = []
+    for y in range(h):
+        for x in range(w):
+            if 4 <= y <= 14 and 2 <= x < w - 2:
+                px.append(109 if x % 3 else 60)
+            elif 3 <= y <= 15 and 1 <= x < w - 1:
+                px.append(0)
+            else:
+                px.append(CLEAR)
+    return b'SPR1' + struct.pack('<HHHBB', w, h, 0, CLEAR, 0) + bytes(px)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class TitleColours(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.original = container()
+        for name, value in (('CONTAINER_SHA', sha(self.original)), ('CONTAINER_BYTES', len(self.original))):
+            p = mock.patch.object(C, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        (self.root / 'a/40').mkdir(parents=True)
+        (self.root / C.CONTAINER).write_bytes(self.original)
+        self.sprites = {}
+        for style in ('distorted', 'sirius', 'custom'):
+            song = self.root / 'songs' / style / 'song_1'
+            song.mkdir(parents=True)
+            (song / 'song.txt').write_text('name X\nS 12a b8 t12a_b8.spr\nS 12b b0 t12b_b0.spr\n', encoding='utf-8')
+            (song / 't12a_b8.spr').write_bytes(title())
+            self.sprites[style] = 'songs/%s/song_1/t12a_b8.spr' % style
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(C.load, self.root / 'none')
+
+    def colours(self, name):
+        pal = Container((self.root / C.CONTAINER).read_bytes()).palette(0)
+        data = (self.root / name).read_bytes()
+        w, h, _, clear, _ = struct.unpack_from('<HHHBB', data, 4)
+        return [[pal[i][:3] for i in data[12 + y * w:12 + (y + 1) * w] if i != clear] for y in range(h)]
+
+    def test_styles_take_their_gradient_and_others_keep_their_greys(self):
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 3)
+        top, bottom, *_ = C.shades(C.COLOURS['distorted'])
+        rows = self.colours(self.sprites['distorted'])
+        self.assertIn(top, rows[4])
+        self.assertIn(bottom, rows[14])
+        self.assertIn((0, 0, 0), rows[3])                                    # the outline stays black
+        self.assertNotEqual(self.colours(self.sprites['sirius'])[9], rows[9])
+        for row in self.colours(self.sprites['custom'])[4:15]:              # no colour of its own: grey stays grey
+            self.assertTrue(all(max(c) - min(c) <= 12 for c in row), row)
+
+    def test_native_titles_stay_close_and_the_slot_keeps_its_size(self):
+        C.recolour(self.root, progress=lambda *a: None)
+        after = (self.root / C.CONTAINER).read_bytes()
+        self.assertEqual(len(after), len(self.original))
+        old, new = Container(self.original), Container(after)
+        po, pn = old.palette(0), new.palette(0)
+        err = [max(abs(po[a][k] - pn[b][k]) for k in range(3))
+               for a, b in zip(old.chunk(1)[1024:], new.chunk(1)[1024:]) if po[a][3]]
+        self.assertLessEqual(sorted(err)[len(err) * 99 // 100], 16)
+        self.assertEqual([p[3] for p in pn].count(0), 1)
+        self.assertEqual(new.meta, old.meta)
+
+    def test_a_second_run_changes_nothing_and_restored_originals_are_coloured_again(self):
+        C.recolour(self.root, progress=lambda *a: None)
+        before = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+        (self.root / C.CONTAINER).write_bytes(self.original)                # an update restores the originals
+        (self.root / self.sprites['sirius']).write_bytes(title())
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 1)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+
+    def test_pinned_checks_accept_the_coloured_files(self):
+        files = {C.CONTAINER: {'bytes': len(self.original), 'sha256': sha(self.original)}}
+        files.update({n: {'bytes': len(title()), 'sha256': sha(title())} for n in self.sprites.values()})
+        C.recolour(self.root, progress=lambda *a: None)
+        C.load(self.root / 'none')
+        self.assertEqual(megamix.check_files(self.root, files), [])          # loads the record itself
+        record = json.loads((self.root / C.RECORD).read_text(encoding='utf-8'))
+        self.assertEqual(record[C.CONTAINER][0], sha(self.original))
+        self.assertEqual(C.original(self.root), self.original)              # kept for arcade_text / deferred text
+        (self.root / self.sprites['distorted']).write_bytes(b'SPR1' + bytes(8))
+        self.assertEqual(len(megamix.check_files(self.root, files)), 1)
+
+    def test_an_unknown_container_is_left_alone(self):
+        (self.root / C.CONTAINER).write_bytes(bytes(len(self.original)))
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
+        self.assertEqual((self.root / self.sprites['distorted']).read_bytes(), title())
+
+    def test_every_arcade_and_disc_style_has_a_colour(self):
+        import arcade_batch
+        styles = {s for s, _, _ in arcade_batch.BUILT_IN_STYLES.values()}
+        discs = {'1st_style', 'substream', '2nd_style', '3rd_style', '4th_style', '5th_style', '6th_style', '7th_style',
+                 '8th_style', '9th_style', '10th_style', 'red', 'happy_sky', 'distorted', 'gold', 'dj_troopers', 'empress',
+                 'beatmania_usa'}
+        self.assertEqual(set(C.COLOURS), styles | discs)
+        self.assertEqual(len(set(C.COLOURS.values())), len(C.COLOURS))
+        self.assertLessEqual(len(C.COLOURS) * C.SHADES, 160)
+
+
+if __name__ == '__main__':
+    unittest.main()
