@@ -6,22 +6,33 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import previews as P  # noqa: E402
 import revivals as R  # noqa: E402
+import spu_adpcm as S  # noqa: E402
+
+
+def stream(seconds):
+    silence = [0] * int(P.RATE * seconds) + [0] * P.TAIL
+    return S.stream([silence, silence], P.RATE)
 
 
 class Banks(unittest.TestCase):
+    def test_a_clip_lasts_until_its_sound_ends(self):
+        self.assertEqual(P.frames(stream(2)), 2 * P.FPS)
+
     def test_clips_start_on_sectors_and_unchanged_banks_stay(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             clips = {}
-            for name, size in (('gold/a', 3000), ('gold/b', 2048), ('red/c', 10)):
+            for name, seconds in (('gold/a', 1), ('gold/b', 0.25), ('red/c', 0.5)):
                 clips[name] = d / name.replace('/', '_')
-                clips[name].write_bytes(bytes([len(clips)]) * size)
+                clips[name].write_bytes(stream(seconds))
+            sizes = {n: -(-c.stat().st_size // 2048) for n, c in clips.items()}
             P.write_banks(d / 'mm', clips)
             lines = (d / 'mm' / P.INDEX).read_text(encoding='utf-8').split('\n')
-            self.assertEqual(lines[:3], ['gold/a previews/gold.bin 0 2', 'gold/b previews/gold.bin 2 1',
-                                         'red/c previews/red.bin 0 1'])
+            a, b, c = sizes['gold/a'], sizes['gold/b'], sizes['red/c']
+            self.assertEqual(lines[:3], ['gold/a previews/gold.bin 0 %d 60' % a, 'gold/b previews/gold.bin %d %d 15' % (a, b),
+                                         'red/c previews/red.bin 0 %d 30' % c])
             gold = (d / 'mm' / 'previews' / 'gold.bin').read_bytes()
-            self.assertEqual((len(gold), gold[2 * 2048:2 * 2048 + 4]), (3 * 2048, b'\x02' * 4))
+            self.assertEqual((len(gold), gold[a * 2048:a * 2048 + 4]), ((a + b) * 2048, clips['gold/b'].read_bytes()[:4]))
             before = (d / 'mm' / 'previews' / 'gold.bin').stat().st_mtime_ns
             del clips['red/c']
             P.write_banks(d / 'mm', clips)

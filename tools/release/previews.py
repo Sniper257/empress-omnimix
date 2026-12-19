@@ -13,6 +13,7 @@ points a spare file of the game's table at it when the row has been highlighted 
 Clips and note counts are cached in the work folder (stamps.py), banks rewritten only when their clips change."""
 import hashlib
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -26,11 +27,13 @@ from stamps import Stamps  # noqa: E402
 RATE = 22050
 FOLDER, INDEX = 'previews', 'previews/previews.txt'
 SECTOR = 2048
+FADE, TAIL, FPS = RATE * 3 // 2, RATE // 2, 60          # fade-out, silence after it, game frames per second
 CODE = [Path(__file__), HERE / 'spu_adpcm.py', HERE / 'keysound_bank.py', HERE / 'select_music.py']
 
 
 def clip(source):
-    """The source's preview clip as an EMPRESS stream, or None when it has none."""
+    """The source's preview clip as an EMPRESS stream played once: faded out, then TAIL of silence that covers the
+    moment the select music takes over. None when it has none."""
     import numpy as np
     import arcade_convert as C
     import keysound_bank as K
@@ -42,8 +45,17 @@ def clip(source):
     if not entries:
         return None
     rate, pcm = A.pcm(entries[0]['wav'])
-    pcm = K.resample(pcm[[0, -1]].astype(np.float64), rate, RATE).round().clip(-32768, 32767).astype(np.int16)
-    return S.stream([pcm[0], pcm[1]], RATE, volume=M.volume(pcm), loop=0)
+    pcm = K.resample(pcm[[0, -1]].astype(np.float64), rate, RATE)
+    fade = min(FADE, pcm.shape[1])
+    pcm[:, -fade:] *= np.linspace(1, 0, fade)
+    pcm = np.pad(pcm, ((0, 0), (0, TAIL))).round().clip(-32768, 32767).astype(np.int16)
+    return S.stream([pcm[0], pcm[1]], RATE, volume=M.volume(pcm))
+
+
+def frames(data):
+    """Game frames until the clip's sound has ended (its stream header: body bytes, rate, channels)."""
+    body, rate, channels = struct.unpack_from('<I8xII', data, 0x0c)
+    return max(1, (body // (16 * channels) * 28 - TAIL) * FPS // rate)
 
 
 def note_counts(source):
@@ -165,14 +177,14 @@ def write_banks(megamix, clips):
         bank, at = bytearray(), {}
         for folder in folders:
             data = clips[folder].read_bytes()
-            at[folder] = (len(bank) // SECTOR, -(-len(data) // SECTOR))
+            at[folder] = (len(bank) // SECTOR, -(-len(data) // SECTOR), frames(data))
             bank += data + bytes(-len(data) % SECTOR)
         path = out / ('%s.bin' % style)
         if not path.is_file() or path.stat().st_size != len(bank) or path.read_bytes() != bank:
             tmp = path.with_suffix('.tmp')
             tmp.write_bytes(bank)
             tmp.replace(path)
-        lines += ['%s %s/%s.bin %d %d' % (f, FOLDER, style, *at[f]) for f in folders]
+        lines += ['%s %s/%s.bin %d %d %d' % (f, FOLDER, style, *at[f]) for f in folders]
     for old in out.glob('*.bin'):
         if old.stem not in styles:
             old.unlink()

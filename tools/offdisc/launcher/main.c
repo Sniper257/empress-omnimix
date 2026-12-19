@@ -2247,7 +2247,7 @@ static const char *pv_key(u32 row) { return row < FIRST ? emp_dir[row] : slot_di
 static int read_previews(void)
 {
     char *b = slurp("previews/previews.txt", 0), *p = b, *l, key[112], rel[80];
-    u32 rows = FIRST + sdb->n_new, first, n, sec, size, at, found = 0;
+    u32 rows = FIRST + sdb->n_new, first, n, len, sec, size, at, found = 0;
     u16 *hash;
     sdb->preview_version = 0; sdb->preview = 0;
     if (!b) return 0;
@@ -2263,11 +2263,11 @@ static int read_previews(void)
         hash[h & (PV_HASH - 1)] = row + 1;
     }
     while ((l = line(&p))) {
-        if (sscanf(l, "%111s %79s %u %u", key, rel, &first, &n) != 4 || strncmp(rel, "previews/", 9) || strstr(rel, "..")) continue;
+        if (sscanf(l, "%111s %79s %u %u %u", key, rel, &first, &n, &len) != 5 || strncmp(rel, "previews/", 9) || strstr(rel, "..")) continue;
         u32 h = pv_hash(key), row = ~0u;
         for (u32 r; (r = hash[h & (PV_HASH - 1)]); h++) if (!strcmp(pv_key(r - 1), key)) { row = r - 1; break; }
-        if (row == ~0u || !(at = vfile(rel, &sec, &size, "previews")) || !n || first + n > sec) continue;
-        sdb->preview[row * 2] = at - FILE_LBA0 + first; sdb->preview[row * 2 + 1] = n;
+        if (row == ~0u || !(at = vfile(rel, &sec, &size, "previews")) || !n || n > 0xffff || !len || len > 0xffff || first + n > sec) continue;
+        sdb->preview[row * 2] = at - FILE_LBA0 + first; sdb->preview[row * 2 + 1] = n | len << 16;
         found++;
     }
     free(b); free(hash);

@@ -142,10 +142,10 @@ typedef struct {
     /* song wheel previews (tools/release/previews.py, song_preview.c): per row (native id, or FIRST + added slot)
      * the clip's sector in the game's file table numbering (0 = none) and its sectors */
     u32 preview_version;                /* PREVIEW_VERSION */
-    u32 *preview;                       /* (FIRST + n_new) * 2 */
+    u32 *preview;                       /* (FIRST + n_new) * 2: start sector, sectors | play frames << 16 */
 } sdb_t;
 
-#define PREVIEW_VERSION 1
+#define PREVIEW_VERSION 2
 
 #define REC_VERSION 1
 #define REC_BUF (53 * 0x134)            /* 16,324 bytes: 53 records per read */
