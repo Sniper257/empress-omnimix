@@ -848,6 +848,29 @@ def install(megamix, out, done, fresh=None, drop=None):
     M.reindex(megamix)
 
 
+def revivals(megamix, out, ok, songs, keep):
+    """Pair the converted songs with the console songs they revive (revivals.py) and record the choice; returns
+    {id: why} of the arcade songs to leave out (keep console)."""
+    import revivals as R
+    info = {s['id']: s for s in songs}
+    arcade = [(r['style'], r['folder'], (info[r['id']]['title'], info[r['id']]['ascii']), record.read_bytes())
+              for r in ok for record in [out / 'songs' / r['style'] / r['folder'] / 'record.bin'] if record.is_file()]
+    try:
+        pairs = R.find(megamix, arcade)
+    except (OSError, ValueError, KeyError) as e:
+        print('revived console songs not checked: %s' % e)
+        return {}
+    R.write(megamix, pairs, keep)
+    if pairs:
+        print('%d console songs revived in arcade versions: the %s versions are kept (%s)'
+              % (len({c for _, c in pairs}), keep, ', '.join('%s = %s' % p for p in pairs[:10])
+                 + (' ...' if len(pairs) > 10 else '')))
+    if keep != 'console':
+        return {}
+    ids = {'%s/%s' % (r['style'], r['folder']): r['id'] for r in ok}
+    return {ids[a]: 'revives console song %s (kept instead)' % c for a, c in pairs}
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('arcade', type=Path, help='folder searched for <id>.ifs files and <id>/ song folders')
@@ -867,6 +890,9 @@ def main(argv=None):
     p.add_argument('--install', action='store_true', help='copy the results into MEGAMIX and run megamix.py index '
                    '(songs converted in this run, and any MEGAMIX does not have yet)')
     p.add_argument('--reinstall', action='store_true', help='with --install: copy every converted song again')
+    p.add_argument('--revived', choices=('console', 'arcade'), default='console',
+                   help='console songs a later arcade version revived (revivals.py): keep the console versions (the '
+                        'default; the arcade ones are left out) or the arcade ones (the console ones leave the lists)')
     p.add_argument('--empress-audio', dest='empress_audio', action='store_true', default=True,
                    help='EMPRESS\'s own layout, as on the CS disc (arcade_convert.py --native; the default): every arcade '
                         'sound in one bank, the backing track in the stream at the song\'s arcade volume')
@@ -1055,10 +1081,12 @@ def main(argv=None):
     if empty:
         print('%d songs have only placeholder files in this data (skipped): %s' % (len(empty), ', '.join(map(str, empty))))
     if a.install:
+        revived = revivals(megamix, out, ok, songs, a.revived)
+        ok = [r for r in ok if r['id'] not in revived]
         install_wide_holds(megamix, sprites)
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
-                 **{r['id']: 'is too big for the PS2' for r in too_big}})
+                 **{r['id']: 'is too big for the PS2' for r in too_big}, **revived})
         TC.recolour(megamix)
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)
     else:

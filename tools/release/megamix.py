@@ -261,9 +261,17 @@ def active_songs(state, enabled_styles=None):
     return [r for key,r in available.items()if key in keep]
 
 
-def indexed_songs(state):
+def revived_hidden(root):
+    """Console songs an arcade revival replaces (songs/revived.txt, revivals.py: `keep arcade`): left out of the lists."""
+    p=path_in(root,'songs/revived.txt')
+    lines=[l.split() for l in p.read_text(encoding='utf-8',errors='replace').splitlines()] if p.is_file() else []
+    if ['keep','arcade'] not in lines:return frozenset()
+    return frozenset(tuple(l[1].split('/',1)) for l in lines if len(l)==2 and l[0]!='keep' and l[1].count('/')==1)
+
+
+def indexed_songs(state,hidden=frozenset()):
     """Keep every row that can be needed by a launcher folder selection."""
-    rows=[r for p in state['packages'].values()for r in p['songs']]
+    rows=[r for p in state['packages'].values()for r in p['songs']if(r['style'],r['dir'])not in hidden]
     selection=state['packages']['id'].get('selection')
     if selection is None:return rows
     key=lambda r:r['source']+':'+str(r['sid'])
@@ -308,9 +316,9 @@ def coverage_text(state,indexed,styles):
     return '\n'.join(lines)+'\n'
 
 
-def indexes(state):
+def indexes(state,hidden=frozenset()):
     by_style = {}
-    indexed=indexed_songs(state)
+    indexed=indexed_songs(state,hidden)
     for song in indexed:
         style, folder = song['style'], song['dir']
         relative(style);relative(folder)
@@ -361,8 +369,8 @@ def local_songs(root, state):
 
 
 def activate_indexes(root, state):
-    local=local_songs(root,state)
-    generated = indexes(state)
+    local=local_songs(root,state);hidden=revived_hidden(root)
+    generated = indexes(state,hidden)
     if local:
         styles=generated['songs/styles.txt'].splitlines()
         for style,rows in local.items():
@@ -380,7 +388,7 @@ def activate_indexes(root, state):
         styles=current
         generated['songs/styles.txt']=''.join(st+'\n' for st in styles)
         # The launcher requires coverage S lines to match songs/styles.txt exactly.
-        generated['catalog/coverage.txt']=coverage_text(state,indexed_songs(state),styles)
+        generated['catalog/coverage.txt']=coverage_text(state,indexed_songs(state,hidden),styles)
     generated.update(folder_presentation.generated(state,lambda name:path_in(root,name).read_bytes()))
     state['generated'] = {}
     for name, text in generated.items():
