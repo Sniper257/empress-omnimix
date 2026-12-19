@@ -662,6 +662,7 @@ class Builder:
         self.events = queue.Queue()
         self.proc = None
         self.worker = None
+        self.copy_trace = None
         self.logfile = None
         self.scan = None
         self.n = self.total = 1
@@ -752,7 +753,15 @@ class Builder:
         devices.grid(row=0, column=1, columnspan=2, sticky='w')
         for code, _ in DEVICES:
             ttk.Radiobutton(devices, text=self.t(code), value=code, variable=self.device).pack(side='left', padx=(0, 12))
-        self.path_row(ps2, 1, 'copy_to', 'dir', True)
+        copy_row = self.path_row(ps2, 1, 'copy_to', 'dir', True)
+
+        def copying(*_):
+            for w in copy_row:
+                w.state(['!disabled'] if self.steps['copy'].get() else ['disabled'])
+        copying()
+        if self.copy_trace:                    # a language switch rebuilds the window: the old row is gone
+            self.steps['copy'].trace_remove('write', self.copy_trace)
+        self.copy_trace = self.steps['copy'].trace_add('write', copying)
         ttk.Label(ps2, text=self.t('game_path')).grid(row=2, column=0, sticky='w')
         entry = ttk.Entry(ps2, textvariable=self.vars['game_path'])
         entry.grid(row=2, column=1, sticky='ew', padx=6, pady=2)
@@ -806,9 +815,11 @@ class Builder:
     def path_row(self, parent, row, name, kind, optional):
         ttk = self.ttk
         label = self.t(name) + (' (%s)' % self.t('optional') if optional else '')
-        ttk.Label(parent, text=label).grid(row=row, column=0, sticky='w')
-        ttk.Entry(parent, textvariable=self.vars[name]).grid(row=row, column=1, sticky='ew', padx=6, pady=2)
-        ttk.Button(parent, text=self.t('browse'), command=lambda: self.browse(name, kind)).grid(row=row, column=2)
+        widgets = (ttk.Label(parent, text=label), ttk.Entry(parent, textvariable=self.vars[name]),
+                   ttk.Button(parent, text=self.t('browse'), command=lambda: self.browse(name, kind)))
+        for column, w in enumerate(widgets):
+            w.grid(row=row, column=column, sticky=('w', 'ew', '')[column], padx=6 if column == 1 else 0, pady=2)
+        return widgets
 
     def edited_path(self):
         self.auto_path = not self.vars['game_path'].get().strip()
