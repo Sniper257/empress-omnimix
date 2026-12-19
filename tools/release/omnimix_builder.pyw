@@ -84,7 +84,8 @@ TEXT = {
         voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
         loops='Select music loops...', loops_title='Select music loops',
         loops_note='The arcade menu loops the next import converts for the launcher\'s Select music (song select, '
-                   'season, events, BPL, STEP UP ...). Click to tick or untick one.',
+                   'season, events, BPL, STEP UP ...). Click to tick or untick one. [*] has a decide jingle, played '
+                   'when you pick a song; the others fade to silence.',
         loops_play='plays the highlighted loop',
         bomb='Explosion',
         titles='Coloured song titles',
@@ -163,7 +164,8 @@ TEXT = {
         voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
         loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
         loops_note='次のインポートでランチャーの選曲 BGM 用に変換するアーケードのメニュー BGM です(選曲・シーズン・'
-                   'イベント・BPL・STEP UP など)。クリックで選択/解除します。',
+                   'イベント・BPL・STEP UP など)。クリックで選択/解除します。[*] は曲決定時に鳴る決定ジングル付き、'
+                   'ほかは無音にフェードアウトします。',
         loops_play='ハイライト中のループを再生',
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
@@ -241,7 +243,8 @@ TEXT = {
         voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
         loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
         loops_note='다음 가져오기에서 런처의 선곡 BGM용으로 변환할 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·'
-                   'STEP UP 등). 클릭해서 선택/해제합니다.',
+                   'STEP UP 등). 클릭해서 선택/해제합니다. [*]는 곡을 고를 때 울리는 결정 징글이 있고, 나머지는 '
+                   '무음으로 페이드아웃됩니다.',
         loops_play='강조된 루프 재생',
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
@@ -1135,8 +1138,8 @@ class Builder:
         box.configure(yscrollcommand=bar.set)
         box.pack(side='left', fill='both', expand=True)
         bar.pack(side='left', fill='y')
-        for i, (folder, track, name, _) in enumerate(loops):
-            box.insert('end', name)
+        for i, (folder, track, name, _, *jingle) in enumerate(loops):
+            box.insert('end', name + (' [*]' if jingle and jingle[0] else ''))
             if track in wanted.get(folder, {first[folder]}):
                 box.selection_set(i)
         buttons = ttk.Frame(body)
