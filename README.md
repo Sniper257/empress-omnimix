@@ -47,8 +47,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Arcade menu music on the song select screen: tick loops under **Select music loops...** in the Builder (song
   select, season, events, BPL, STEP UP ...; listen with ▶), then pick one under **Select music** in the launcher's
   Skin settings. **Add arcade folder...** there takes another version's loops (its songs are not imported); Save
-  converts them. A loop's decide jingle replaces EMPRESS's decide sound when you pick a mode or song; with a loop that
-  has none, picks are silent
+  converts them. A loop's decide jingle replaces EMPRESS's decide sound when you pick a mode or song; a loop that has
+  none keeps EMPRESS's
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
 - OMNIMIX Builder: every step in one window, in English, Japanese or Korean

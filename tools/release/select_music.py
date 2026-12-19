@@ -14,7 +14,7 @@ loop, TRACKS). Each becomes an EMPRESS menu stream that loops as the game's own 
 music/music.txt lists them as `select <file> <name>`, and a loop's decide jingle (decide_of) as `decide <loop file>
 <bank file>`: EMPRESS's system bank (file 2, always loaded) with the jingle as its sound 3, the decide sound the game
 plays when a mode or song is picked (jingle_bank). The launcher puts the chosen loop in the place of file 44, EMPRESS's
-own select music, and that bank in the place of file 2; for a loop without a jingle, the picks play nothing.
+own select music, and that bank in the place of file 2; a loop without a jingle keeps EMPRESS's.
 """
 import argparse
 import hashlib

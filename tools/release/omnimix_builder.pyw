@@ -87,7 +87,7 @@ TEXT = {
         loops_note='Arcade menu music (song select, season, events, BPL, STEP UP ...) for the launcher\'s Select '
                    'music.\n\u2022 Tick a loop to make it a Select music choice; untick it to remove it.\n'
                    '\u2022 \u25b6 plays that loop here; press it again to stop.\n'
-                   '\u2022 [*] has a decide jingle: it replaces EMPRESS\'s decide sound when you pick a mode or song; the others pick in silence.\n'
+                   '\u2022 [*] has a decide jingle: it replaces EMPRESS\'s decide sound when you pick a mode or song; the others keep EMPRESS\'s.\n'
                    '\u2022 Add arcade folder lists another version\'s loops (its songs are not imported).\n'
                    '\u2022 Save converts the ticked loops into the MEGAMIX folder and adds them to the Select music list.',
         loops_add='Add arcade folder...', loops_none='{path} holds no arcade menu music (data/sound/system).',
@@ -173,7 +173,7 @@ TEXT = {
         loops_note='ランチャーの選曲 BGM に使うアーケードのメニュー BGM です(選曲・シーズン・イベント・BPL・STEP UP など)。\n'
                    '\u2022 チェックしたループが選曲 BGM の選択肢になります。外すと選択肢から消えます。\n'
                    '\u2022 \u25b6 でそのループを再生、もう一度押すと止まります。\n'
-                   '\u2022 [*] は決定ジングル付き: モードや曲を決定したときに EMPRESS の決定音の代わりに鳴ります。ほかは無音で決定します。\n'
+                   '\u2022 [*] は決定ジングル付き: モードや曲を決定したときに EMPRESS の決定音の代わりに鳴ります。ほかは EMPRESS のものが鳴ります。\n'
                    '\u2022 「アーケードフォルダーを追加」で別バージョンのループも一覧に加えます(曲はインポートしません)。\n'
                    '\u2022 保存すると、チェックしたループを MEGAMIX フォルダーに変換し、選曲 BGM の一覧に加えます。',
         loops_add='アーケードフォルダーを追加...', loops_none='{path} にアーケードのメニュー BGM(data/sound/system)がありません。',
@@ -258,7 +258,7 @@ TEXT = {
         loops_note='런처의 선곡 BGM에 쓸 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·STEP UP 등).\n'
                    '\u2022 체크한 루프가 선곡 BGM의 선택지가 됩니다. 체크를 해제하면 선택지에서 빠집니다.\n'
                    '\u2022 \u25b6로 그 루프를 재생하고, 다시 누르면 멈춥니다.\n'
-                   '\u2022 [*]는 결정 징글이 있어, 모드나 곡을 고를 때 EMPRESS의 결정음 대신 울립니다. 나머지는 소리 없이 결정합니다.\n'
+                   '\u2022 [*]는 결정 징글이 있어, 모드나 곡을 고를 때 EMPRESS의 결정음 대신 울립니다. 나머지는 EMPRESS의 결정음이 울립니다.\n'
                    '\u2022 「아케이드 폴더 추가」로 다른 버전의 루프도 목록에 넣습니다(곡은 가져오지 않습니다).\n'
                    '\u2022 저장하면 체크한 루프를 MEGAMIX 폴더에 변환하고 선곡 BGM 목록에 넣습니다.',
         loops_add='아케이드 폴더 추가...', loops_none='{path}에 아케이드 메뉴 BGM(data/sound/system)이 없습니다.',
