@@ -607,11 +607,14 @@ static char voice_bank[VOICE_SETS][VOICE_FILES][64];
  * <jingle>`, a loop's decide jingle. The chosen loop takes the place of file 44, EMPRESS's own select music, in the
  * game's file table, as a folder voice variant does. A pick then plays none of EMPRESS's decide jingle (the menu bank's
  * sound 0x1000f at DECIDE_SE); with the loop's own jingle, it takes file 55 (a silent stream nothing plays) and the
- * pick starts it where EMPRESS fades the music out (DECIDE_AT: fade 15 frames -> stream 55), else the music fades. */
+ * pick starts it where EMPRESS fades the music out (DECIDE_AT: fade 15 frames -> stream 55), else the music fades.
+ * The next frame EMPRESS stops the stream outright (DECIDE_STOP), its own jingle being a sound: with one, it plays on. */
 #define MUSIC_FILE 44
 #define MUSIC_MAX 32
 #define JINGLE_FILE 55
 #define DECIDE_AT 0x15d418
+#define DECIDE_STOP 0x15d5c0                /* jal 0x13dcf0 (stop the music), on the frame after the pick */
+#define JAL_STOP 0x0c04f73c
 #define DECIDE_SE 0x15d410                  /* jal 0x140260 (play sound a0), a0 = 0x1000f in its delay slot */
 #define JAL_SOUND 0x0c050098
 static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 }, JINGLE_NATIVE[3] = { 0x45f7, 0x14, 0x9fa0 };
@@ -729,6 +732,7 @@ static int music_choose(void)
             errs += apply_word(FILE_TABLE + JINGLE_FILE * 12 + w * 4, JINGLE_NATIVE[w], sound_ext->jingle[i][w], "select music");
         for (int w = 0; w < 2; w++)
             errs += apply_word(DECIDE_AT + w * 4, DECIDE_FADE[w], DECIDE_JINGLE[w], "select music");
+        errs += apply_word(DECIDE_STOP, JAL_STOP, 0, "select music");
     }
     if (!errs) logf_("select music: %s%s\n", musics[i].name, sound_ext->jingle[i][1] ? " (decide jingle)" : "");
     return errs ? -1 : 0;

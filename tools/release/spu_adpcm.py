@@ -240,6 +240,9 @@ def stream(channels, rate, volume=0x7f, interleave=16, loop=None):
         for c in coded:
             c[16 * first + 17::16] = bytes([FLAG_REPEAT]) * (len(c) // 16 - first - 1)
             c[16 * first + 1], c[-15] = FLAG_REPEAT | FLAG_START, FLAG_REPEAT | FLAG_END
+    else:                                   # played once, as EMPRESS's own: its last frame ends the voice
+        for c in coded:
+            c[-15] = FLAG_END
     body = b''.join(b''.join(c[i:i + 16] for c in coded) for i in range(0, len(coded[0]), 16))
     start = 16 * len(coded) * first if loop is not None else 0
     head = bytearray(0x800)

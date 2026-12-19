@@ -53,9 +53,13 @@ class Stream(unittest.TestCase):
         self.assertEqual(set(flags[:2 * first]), {0})
         self.assertEqual(flags[2 * first:2 * first + 2] + flags[-2:], [6, 6, 3, 3])
 
-    def test_a_song_stream_does_not_loop(self):
-        h = struct.unpack_from('<12I', S.stream([[1000] * 280], 44100), 0)
+    def test_a_once_stream_ends_like_the_game_own(self):
+        data = S.stream([[1000] * 280, [-1000] * 280], 44100)
+        h = struct.unpack_from('<12I', data, 0)
         self.assertEqual((h[4], h[5]), (0, 0))
+        body = S.disguise(data[0x800:0x800 + h[3]], S.STREAM_DELTA, reverse=True)
+        flags = body[1::16]
+        self.assertEqual((set(flags[:-2]), flags[-2:]), ({0}, bytes([1, 1])))      # EMPRESS's files 52, 53: 0 ... 1
 
 
 class Build(unittest.TestCase):
