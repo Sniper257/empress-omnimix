@@ -110,7 +110,6 @@ def loop_points(sd9):
 def stream(sd9):
     """The .sd9's sound as an EMPRESS stream: looping, its intro (before the loop point) played once, as loud as
     EMPRESS's select music."""
-    import numpy as np
     data = Path(sd9).read_bytes()
     at = data.find(b'RIFF')
     if at < 0:
@@ -120,10 +119,14 @@ def stream(sd9):
     pcm = pcm[:, :end]
     if first >= pcm.shape[1]:
         first = 0
-    mono = pcm.astype(np.float64).mean(0)
-    rms = math.sqrt(float((mono ** 2).mean())) or 1.0
-    volume = max(1, min(0x7f, round(LOUDNESS * 0x7f / rms)))
-    return S.stream([pcm[0], pcm[-1]], rate, volume=volume, loop=first)
+    return S.stream([pcm[0], pcm[-1]], rate, volume=volume(pcm), loop=first)
+
+
+def volume(pcm):
+    """The stream volume that makes the sound as loud as EMPRESS's select music."""
+    import numpy as np
+    rms = math.sqrt(float((pcm.astype(np.float64).mean(0) ** 2).mean())) or 1.0
+    return max(1, min(0x7f, round(LOUDNESS * 0x7f / rms)))
 
 
 def empress(megamix, file=EMPRESS_FILE):

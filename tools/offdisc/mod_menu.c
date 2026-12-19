@@ -328,6 +328,7 @@ unsigned long long menu_update_call(FS_ARGS)
 #ifdef SPR_ASYNC
     sa_select((u8 *)(unsigned long)a,menu.active);
 #endif
+    song_preview_update((u8 *)(unsigned long)a,menu.active);
 #ifdef SELECT_PROFILE
     sp_tick();
 #endif

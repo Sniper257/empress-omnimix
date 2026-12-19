@@ -51,6 +51,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
   none keeps EMPRESS's
 - Console-only songs that a later arcade version brought back (DOMINION, quell, GOLDEN CROSS ...) are listed once:
   the Builder's **Revived console songs** picks the console or the arcade version (found from your own files: same title and matching charts)
+- Song previews on the song wheel: rest on a song for half a second to hear its arcade preview, for imported songs and
+  for the disc songs that are also in your arcade data (Builder: **song previews**, about 750 MB; untick to save space)
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
 - OMNIMIX Builder: every step in one window, in English, Japanese or Korean

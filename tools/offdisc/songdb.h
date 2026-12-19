@@ -139,7 +139,13 @@ typedef struct {
      * bytes are a file at virtual LBA chart_ids_lba; chart_identity_row reads one 16-byte id per lookup, a save
      * (ps_collect) reads them all into the heap for its duration (ids_acquire / ids_release) */
     u32 chart_ids_lba;
+    /* song wheel previews (tools/release/previews.py, song_preview.c): per row (native id, or FIRST + added slot)
+     * the clip's sector in the game's file table numbering (0 = none) and its sectors */
+    u32 preview_version;                /* PREVIEW_VERSION */
+    u32 *preview;                       /* (FIRST + n_new) * 2 */
 } sdb_t;
+
+#define PREVIEW_VERSION 1
 
 #define REC_VERSION 1
 #define REC_BUF (53 * 0x134)            /* 16,324 bytes: 53 records per read */

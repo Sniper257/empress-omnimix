@@ -1,0 +1,57 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import previews as P  # noqa: E402
+import revivals as R  # noqa: E402
+
+
+class Banks(unittest.TestCase):
+    def test_clips_start_on_sectors_and_unchanged_banks_stay(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            clips = {}
+            for name, size in (('gold/a', 3000), ('gold/b', 2048), ('red/c', 10)):
+                clips[name] = d / name.replace('/', '_')
+                clips[name].write_bytes(bytes([len(clips)]) * size)
+            P.write_banks(d / 'mm', clips)
+            lines = (d / 'mm' / P.INDEX).read_text(encoding='utf-8').split('\n')
+            self.assertEqual(lines[:3], ['gold/a previews/gold.bin 0 2', 'gold/b previews/gold.bin 2 1',
+                                         'red/c previews/red.bin 0 1'])
+            gold = (d / 'mm' / 'previews' / 'gold.bin').read_bytes()
+            self.assertEqual((len(gold), gold[2 * 2048:2 * 2048 + 4]), (3 * 2048, b'\x02' * 4))
+            before = (d / 'mm' / 'previews' / 'gold.bin').stat().st_mtime_ns
+            del clips['red/c']
+            P.write_banks(d / 'mm', clips)
+            self.assertEqual((d / 'mm' / 'previews' / 'gold.bin').stat().st_mtime_ns, before)
+            self.assertFalse((d / 'mm' / 'previews' / 'red.bin').exists())
+
+
+class ConsoleSources(unittest.TestCase):
+    def test_a_console_song_takes_the_arcade_song_its_name_and_charts_match(self):
+        console = [('1st_style/first_0', '511', (83, 99, 511, 786)),           # names as R.norm leaves them
+                   ('gold/gold_1', '511', (1, 2, 3)),
+                   ('9th_style/ninth_5', 'thel', (559, 1072, 1765)),
+                   ('red/red_1', 'x', (1, 2, 3))]
+        counts = {'a': [83, 99, 511, 786], 'b': [559, 1072, 1765], 'c': [559, 9]}
+        db = {'songs': {'1000': {'title': '5.1.1.', 'ascii_title': '511'},
+                        '9000': {'title': 'THE LAST STRIKER', 'ascii_title': 'THE LAST STRIKER'},
+                        '9001': {'title': 'THE LEGEND', 'ascii_title': 'THE LEGEND'}}}
+        index, note_counts = R.index, P.note_counts
+        R.index = lambda m, w: console
+        P.note_counts = lambda source: counts[Path(source).name]
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                sources = {sid: Path(d, n) for sid, n in ((1000, 'a'), (9000, 'b'), (9001, 'c'))}
+                for f in sources.values():
+                    f.write_bytes(b'x')
+                found = P.console_sources(d, d, db, sources, lambda *a: None)
+        finally:
+            R.index, P.note_counts = index, note_counts
+        self.assertEqual(found, {'1st_style/first_0': 1000, '9th_style/ninth_5': 9000})
+
+
+if __name__ == '__main__':
+    unittest.main()

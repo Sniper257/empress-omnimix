@@ -2236,6 +2236,45 @@ typedef struct { int k, how, pct; char main[112]; } varq_t;
 static varq_t varq[MAXVAR];
 static int n_varq;
 static char (*slot_dir)[112];                     /* slot -> "<style>/<song>" */
+static char emp_dir[FIRST][112];                  /* EMPRESS id -> "<style>/<song>" */
+
+/* previews/previews.txt (tools/release/previews.py): `<style>/<song> <bank> <first sector> <sectors>`, the song's
+ * wheel preview in a bank of clips; each bank gets sectors once, each row its clip (sdb->preview) */
+#define PV_HASH 8192
+static u32 pv_hash(const char *s) { u32 h = 2166136261u; while (*s) h = (h ^ (u8)*s++) * 16777619u; return h; }
+static const char *pv_key(u32 row) { return row < FIRST ? emp_dir[row] : slot_dir[row - FIRST]; }
+
+static int read_previews(void)
+{
+    char *b = slurp("previews/previews.txt", 0), *p = b, *l, key[112], rel[80];
+    u32 rows = FIRST + sdb->n_new, first, n, sec, size, at, found = 0;
+    u16 *hash;
+    sdb->preview_version = 0; sdb->preview = 0;
+    if (!b) return 0;
+    if (rows > PV_HASH / 2) { free(b); logf_("previews: off, more than %d songs\n", PV_HASH / 2); return 0; }
+    if (!(hash = calloc(PV_HASH, 2)) || !(sdb->preview = tab_alloc(rows * 8))) {
+        free(b); free(hash); logf_("previews: block full\n"); return -1;
+    }
+    memset(sdb->preview, 0, rows * 8);
+    for (u32 row = 0; row < rows; row++) {
+        if (row < FIRST && !sdb->present[row]) continue;
+        u32 h = pv_hash(pv_key(row));
+        while (hash[h & (PV_HASH - 1)]) h++;
+        hash[h & (PV_HASH - 1)] = row + 1;
+    }
+    while ((l = line(&p))) {
+        if (sscanf(l, "%111s %79s %u %u", key, rel, &first, &n) != 4 || strncmp(rel, "previews/", 9) || strstr(rel, "..")) continue;
+        u32 h = pv_hash(key), row = ~0u;
+        for (u32 r; (r = hash[h & (PV_HASH - 1)]); h++) if (!strcmp(pv_key(r - 1), key)) { row = r - 1; break; }
+        if (row == ~0u || !(at = vfile(rel, &sec, &size, "previews")) || !n || first + n > sec) continue;
+        sdb->preview[row * 2] = at - FILE_LBA0 + first; sdb->preview[row * 2 + 1] = n;
+        found++;
+    }
+    free(b); free(hash);
+    sdb->preview_version = PREVIEW_VERSION;
+    logf_("previews: %u songs\n", found);
+    return 0;
+}
 
 static void resolve_variants(void)
 {
@@ -2896,6 +2935,7 @@ static int build_inner(u32 *entry)
                 while ((l = line(&q))) if (l[0] == 'E' && ext_line(l, xb, &nxb, MAXEXT, sg->dir)) { errs++; break; }
                 free(b);
                 sdb->present[sg->id] = 1;
+                snprintf(emp_dir[sg->id], sizeof emp_dir[0], "%s/%s", styles[sg->style].dir, sg->dir);
                 catalog_rows[sg->id]=catalog_find("id",sg->id);
                 if (catalog_rows[sg->id]<0) {logf_("EMPRESS%d: missing identity\n",sg->id);errs++;}
                 sdb->emp_fold[sg->id] = styles[sg->style].fold;
@@ -2914,6 +2954,7 @@ static int build_inner(u32 *entry)
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
+    if (read_previews()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

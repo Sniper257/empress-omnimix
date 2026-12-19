@@ -8,7 +8,7 @@ HERE=Path(__file__).resolve().parent
 
 ARCADE=('arcade_import.py','arcade_batch.py','arcade_convert.py','arcade_data.py','arcade_layers.py','arcade_movie.py',
         'arcade_songdb.py','arcade_songfolder.py','arcade_style.py','arcade_text.py','afp_blend.py','bms.py','dump_record.py',
-        'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','song_pack.py','spu_adpcm.py','stamps.py','revivals.py',
+        'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','song_pack.py','spu_adpcm.py','stamps.py','revivals.py','previews.py',
         'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','select_music.py',
         'folder_recipes.json','text_sprites.json','vendor/__init__.py','licenses/bemaniutils-Unlicense.txt',
         'chart_transform.py','chart_lz.py','vendor/blowfish.py','licenses/blowfish-GPL-3.0.txt','text_raster.py',

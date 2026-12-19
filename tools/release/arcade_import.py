@@ -50,8 +50,12 @@ def main(argv=None):
     p.add_argument('--skip-movies', action='store_true', help='no background movies')
     p.add_argument('--skip-voices', action='store_true', help='no arcade folder voices')
     p.add_argument('--skip-music', action='store_true', help='no arcade song select music')
+    p.add_argument('--skip-previews', action='store_true', help='no song wheel previews')
+    p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
+    work = (a.out or megamix / 'arcade-batch').absolute()
+    batch_args += ['--out', str(work)]
     if not (contents / 'data').is_dir():
         sys.exit('%s has no data folder: give the contents folder' % contents)
     if not (megamix / 'EMPRESS').is_dir():
@@ -90,6 +94,13 @@ def main(argv=None):
         import select_music
         print('== song select music')
         select_music.build_all(megamix, [contents])
+
+    import previews
+    if a.skip_previews:
+        previews.remove(megamix)
+    else:
+        print('== song previews')
+        previews.build(contents, megamix, work)
 
     if not a.skip_movies:
         import arcade_movie

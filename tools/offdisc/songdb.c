@@ -697,6 +697,7 @@ static void random_title_unpack(void)
 #include "result_title.c"
 #ifdef SPR_ASYNC
 #include "select_artwork.c"
+#include "song_preview.c"
 #endif
 
 /* PSMT8 sheet byte of pixel (x, y), sheet width w (GS swizzle as the game uploads it) */
