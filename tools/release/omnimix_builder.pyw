@@ -84,10 +84,12 @@ TEXT = {
         autosave_batch='after play',
         voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
         loops='Select music loops...', loops_title='Select music loops',
-        loops_note='Arcade menu loops for the launcher\'s Select music (song select, '
-                   'season, events, BPL, STEP UP ...). Click to tick or untick one. [*] has a decide jingle, played '
-                   'when you pick a song; the others fade to silence. Add arcade folder takes another version\'s '
-                   'loops (its songs are not imported). Save converts them.',
+        loops_note='Arcade menu music (song select, season, events, BPL, STEP UP ...) for the launcher\'s Select '
+                   'music.\n\u2022 Tick a loop to make it a Select music choice; untick it to remove it.\n'
+                   '\u2022 \u25b6 plays that loop here; press it again to stop.\n'
+                   '\u2022 [*] has a decide jingle, played when you pick a song; the others fade to silence.\n'
+                   '\u2022 Add arcade folder lists another version\'s loops (its songs are not imported).\n'
+                   '\u2022 Save converts the ticked loops into the MEGAMIX folder and adds them to the Select music list.',
         loops_add='Add arcade folder...', loops_none='{path} holds no arcade menu music (data/sound/system).',
         loops_have='{name} is listed already.', loops_later='Something is running: the loops convert at the next import.',
         loops_done='Select music loops converted: rebuild the cache to use them.',
@@ -168,10 +170,12 @@ TEXT = {
         autosave_batch='プレー後',
         voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
         loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
-        loops_note='ランチャーの選曲 BGM に使うアーケードのメニュー BGM です(選曲・シーズン・'
-                   'イベント・BPL・STEP UP など)。クリックで選択/解除します。[*] は曲決定時に鳴る決定ジングル付き、'
-                   'ほかは無音にフェードアウトします。「アーケードフォルダーを追加」で別バージョンのループも使えます'
-                   '(曲はインポートしません)。保存すると変換します。',
+        loops_note='ランチャーの選曲 BGM に使うアーケードのメニュー BGM です(選曲・シーズン・イベント・BPL・STEP UP など)。\n'
+                   '\u2022 チェックしたループが選曲 BGM の選択肢になります。外すと選択肢から消えます。\n'
+                   '\u2022 \u25b6 でそのループを再生、もう一度押すと止まります。\n'
+                   '\u2022 [*] は曲決定時に鳴る決定ジングル付き、ほかは無音にフェードアウトします。\n'
+                   '\u2022 「アーケードフォルダーを追加」で別バージョンのループも一覧に加えます(曲はインポートしません)。\n'
+                   '\u2022 保存すると、チェックしたループを MEGAMIX フォルダーに変換し、選曲 BGM の一覧に加えます。',
         loops_add='アーケードフォルダーを追加...', loops_none='{path} にアーケードのメニュー BGM(data/sound/system)がありません。',
         loops_have='{name} はすでに一覧にあります。', loops_later='実行中の処理があります: ループは次のインポートで変換されます。',
         loops_done='選曲 BGM のループを変換しました: キャッシュを作り直すと使えます。',
@@ -251,10 +255,12 @@ TEXT = {
         autosave_batch='플레이 후',
         voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
         loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
-        loops_note='런처의 선곡 BGM에 쓸 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·'
-                   'STEP UP 등). 클릭해서 선택/해제합니다. [*]는 곡을 고를 때 울리는 결정 징글이 있고, 나머지는 '
-                   '무음으로 페이드아웃됩니다. 「아케이드 폴더 추가」로 다른 버전의 루프도 쓸 수 있습니다(곡은 '
-                   '가져오지 않습니다). 저장하면 변환합니다.',
+        loops_note='런처의 선곡 BGM에 쓸 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·STEP UP 등).\n'
+                   '\u2022 체크한 루프가 선곡 BGM의 선택지가 됩니다. 체크를 해제하면 선택지에서 빠집니다.\n'
+                   '\u2022 \u25b6로 그 루프를 재생하고, 다시 누르면 멈춥니다.\n'
+                   '\u2022 [*]는 곡을 고를 때 울리는 결정 징글이 있고, 나머지는 무음으로 페이드아웃됩니다.\n'
+                   '\u2022 「아케이드 폴더 추가」로 다른 버전의 루프도 목록에 넣습니다(곡은 가져오지 않습니다).\n'
+                   '\u2022 저장하면 체크한 루프를 MEGAMIX 폴더에 변환하고 선곡 BGM 목록에 넣습니다.',
         loops_add='아케이드 폴더 추가...', loops_none='{path}에 아케이드 메뉴 BGM(data/sound/system)이 없습니다.',
         loops_have='{name}은(는) 이미 목록에 있습니다.', loops_later='실행 중인 작업이 있습니다: 루프는 다음 가져오기에서 변환됩니다.',
         loops_done='선곡 BGM 루프를 변환했습니다: 캐시를 다시 만들면 사용할 수 있습니다.',
@@ -445,6 +451,25 @@ def select_musics(megamix):
     return [(p[2], Path(megamix) / p[1]) for p in (l.split(' ', 2) for l in lines) if len(p) == 3 and p[0] == 'select']
 
 
+def menu_loops(megamix, scanned):
+    """scanned (omnimix_preview's music) and the loops of the other arcade folders added for their music, a version once."""
+    loops, versions = list(scanned), {x[0] for x in scanned}
+    for source in select_music.read_sources(megamix):
+        more = select_music.offered(source)
+        if more and more[0][0] not in versions:
+            versions.add(more[0][0])
+            loops += more
+    return loops
+
+
+def select_choices(megamix, loops):
+    """[(name, file)] for the Select music choice: the converted loops, then those ticked but not converted yet (each
+    version's first loop until one is ticked)."""
+    wanted = select_music.read_wanted(megamix)
+    default = {x[0]: x[1] for x in reversed(loops)}
+    return merged(select_musics(megamix), [(x[2], x[3]) for x in loops if x[1] in wanted.get(x[0], {default[x[0]]})])
+
+
 def launcher_choices(megamix, scan=None):
     """What the launcher's menus will offer for the settings the cache is built for: this MEGAMIX folder's, plus
     the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files)."""
@@ -452,16 +477,13 @@ def launcher_choices(megamix, scan=None):
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'),
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
-             voices=(m / 'voices/voices.txt').is_file(), music=select_musics(m), loops=[], bombs=bomb_packs(m),
+             voices=(m / 'voices/voices.txt').is_file(), loops=menu_loops(m, scan[1].get('music', []) if scan else []),
+             bombs=bomb_packs(m),
              covers=bomb_packs(m, '2'))
+    c['music'] = select_choices(m, c['loops'])
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
-        c['loops'] = index.get('music', [])
-        wanted = select_music.read_wanted(m)
-        default = {x[0]: x[1] for x in reversed(c['loops'])}               # a version not picked yet: its first loop
-        c['music'] = merged(c['music'], [(x[2], x[3]) for x in c['loops']
-                                         if x[1] in wanted.get(x[0], {default[x[0]]})])
         for key in ('bombs', 'covers'):
             c[key] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get(key, [])],
                             c[key])
@@ -1018,10 +1040,23 @@ class Builder:
         if choices['music'] or choices['loops']:
             pick(skin, 'selectmusic', 'music', [('', self.t('empress'))] + [(n, n) for n, _ in choices['music']],
                  current['selectmusic'])
+            sources = dict(choices['music'])
             if winsound:
-                listen_button(skin, boxes['selectmusic'][0], megamix, dict(choices['music']))
+                listen_button(skin, boxes['selectmusic'][0], megamix, sources)
+
+            def saved(loops):
+                """The loops window kept a new choice: the Select music list offers it at once."""
+                box = boxes['selectmusic'][0]
+                music = select_choices(megamix, loops)
+                items = [('', self.t('empress'))] + [(n, n) for n, _ in music]
+                boxes['selectmusic'] = (box, items)
+                sources.clear()
+                sources.update(music)
+                box.configure(values=[x[1] for x in items])
+                if box.get() not in box.cget('values'):
+                    box.set(items[0][1])
         if choices['loops']:
-            ttk.Button(skin, text=self.t('loops'), command=lambda: self.loops_window(megamix, win, choices['loops'])).grid(
+            ttk.Button(skin, text=self.t('loops'), command=lambda: self.loops_window(megamix, win, choices['loops'], saved)).grid(
                 row=skin.grid_size()[1], column=1, sticky='w', padx=8, pady=(2, 0))
         pick(skin, 'titles', 'titles', [(1, self.t('on')), (0, self.t('off'))], int(TC.enabled(megamix)))
         found = [(d, n) for d, n in choices['styles'] if d != 'custom']      # installed, and those the import adds
@@ -1143,42 +1178,51 @@ class Builder:
         self.playing = button
         button.bind('<Destroy>', lambda *_: self.playing is button and self.listen(None, None), add='+')
 
-    def loops_window(self, megamix, parent, loops):
-        """Menu loops to tick for the launcher's Select music: the scanned arcade data's (omnimix_preview's music), and
-        those of other arcade folders added here for their music alone (music/sources.txt). Each can be listened to.
-        Save keeps the choice (music/wanted.txt) and converts it now; the arcade import refreshes it too."""
+    def loops_window(self, megamix, parent, loops, saved):
+        """Menu loops to tick for the launcher's Select music (menu_loops), each with its own play button; other arcade
+        folders can be added for their music alone (music/sources.txt). Save keeps the choice (music/wanted.txt), hands
+        the loops to saved() and converts them now; the arcade import refreshes them too."""
         tk, ttk = self.tk, self.ttk
         from tkinter import filedialog
         loops = list(loops)
         versions = {x[0] for x in loops}
-        for source in select_music.read_sources(megamix):
-            more = select_music.offered(source)
-            if more and more[0][0] not in versions:
-                versions.add(more[0][0])
-                loops += more
         wanted = select_music.read_wanted(megamix)
-        added = []
+        added, ticks = [], []
+        ttk.Style().configure('Row.TButton', padding=0)
         win = tk.Toplevel(parent)
         win.title(self.t('loops_title'))
         win.transient(parent)
         body = ttk.Frame(win, padding=12)
         body.pack(fill='both', expand=True)
-        ttk.Label(body, text=self.t('loops_note'), wraplength=560, justify='left').pack(anchor='w', pady=(0, 8))
-        frame = ttk.Frame(body)
+        ttk.Label(body, text=self.t('loops_note'), wraplength=520, justify='left').pack(anchor='w', pady=(0, 8))
+        frame = ttk.Frame(body, relief='sunken', borderwidth=1)
         frame.pack(fill='both', expand=True)
-        box = tk.Listbox(frame, selectmode='multiple', height=18, width=44, exportselection=False, activestyle='dotbox')
-        bar = ttk.Scrollbar(frame, orient='vertical', command=box.yview)
-        box.configure(yscrollcommand=bar.set)
-        box.pack(side='left', fill='both', expand=True)
+        canvas = tk.Canvas(frame, width=500, height=420, highlightthickness=0,
+                           background=ttk.Style().lookup('TFrame', 'background'))
+        bar = ttk.Scrollbar(frame, orient='vertical', command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        canvas.pack(side='left', fill='both', expand=True)
         bar.pack(side='left', fill='y')
+        rows = ttk.Frame(canvas, padding=(6, 4))
+        inside = canvas.create_window(0, 0, window=rows, anchor='nw')
+        canvas.bind('<Configure>', lambda e: canvas.itemconfigure(inside, width=e.width))
+        rows.bind('<Configure>', lambda *_: canvas.configure(scrollregion=canvas.bbox('all')))
+        win.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-e.delta // 120, 'units'))
+        win.bind('<Button-4>', lambda *_: canvas.yview_scroll(-1, 'units'))
+        win.bind('<Button-5>', lambda *_: canvas.yview_scroll(1, 'units'))
 
         def show(entries):
             first = {}
-            for folder, track, name, _, jingle in entries:
+            for folder, track, name, sd9, jingle in entries:
                 first.setdefault(folder, track)
-                box.insert('end', name + (' [*]' if jingle else ''))
-                if track in wanted.get(folder, {first[folder]}):
-                    box.selection_set('end')
+                ticks.append(tk.BooleanVar(value=track in wanted.get(folder, {first[folder]})))
+                row = rows.grid_size()[1]
+                if winsound:
+                    play = ttk.Button(rows, text=PLAY, width=3, style='Row.TButton')
+                    play.configure(command=lambda b=play, f=sd9: self.listen(b, lambda: f))
+                    play.grid(row=row, column=0, padx=(0, 6), pady=1)
+                ttk.Checkbutton(rows, text=name + (' [*]' if jingle else ''), variable=ticks[-1]).grid(
+                    row=row, column=1, sticky='w')
         show(loops)
 
         def add():
@@ -1193,25 +1237,22 @@ class Builder:
             added.append(contents)
             loops.extend(more)
             show(more)
-            box.see('end')
+            win.update_idletasks()
+            canvas.yview_moveto(1)
         buttons = ttk.Frame(body)
         buttons.pack(fill='x', pady=(10, 0))
-        if winsound:
-            play = ttk.Button(buttons, text=PLAY, width=3)
-            play.configure(command=lambda: self.listen(play, lambda: loops[box.index('active')][3]))
-            play.pack(side='left')
-        ttk.Button(buttons, text=self.t('loops_add'), command=add).pack(side='left', padx=6)
+        ttk.Button(buttons, text=self.t('loops_add'), command=add).pack(side='left')
 
         def save():
-            ticked = set(box.curselection())
             chosen = {k: set(v) for k, v in wanted.items()}
             for folder in versions:
-                chosen[folder] = {x[1] for i, x in enumerate(loops) if x[0] == folder and i in ticked}
+                chosen[folder] = {x[1] for x, v in zip(loops, ticks) if x[0] == folder and v.get()}
             select_music.write_wanted(megamix, chosen)
             for contents in added:
                 select_music.add_source(megamix, contents)
             scanned = self.vars['contents'].get().strip().strip('"')
             win.destroy()
+            saved(loops)
             self.convert_music(megamix, [scanned] if scanned and Path(scanned).is_dir() else [])
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='right')
         ttk.Button(buttons, text=self.t('save'), command=save).pack(side='right', padx=6)

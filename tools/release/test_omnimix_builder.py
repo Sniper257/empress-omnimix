@@ -194,6 +194,18 @@ class ArcadeScan(unittest.TestCase):
             self.assertFalse(builder.launcher_choices(m)['voices'])
             self.assertTrue(builder.launcher_choices(m, (Path(d, 'p'), dict(index, voices=True)))['voices'])
 
+    def test_ticked_loops_are_select_music_choices_before_they_are_converted(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d)
+            loops = [['zinrai', 'syssd_bgm_default_l3', 'ZINRAI (AC)', 'a.sd9', False],
+                     ['zinrai', 'syssd_bgm_arena', 'ZINRAI arena', 'b.sd9', True],
+                     ['bistrover', 'syssd_bgm_default_l3', 'BISTROVER (AC)', 'c.sd9', False]]
+            self.assertEqual([n for n, _ in builder.select_choices(m, loops)], ['ZINRAI (AC)', 'BISTROVER (AC)'])
+            builder.select_music.write_wanted(m, {'zinrai': {'syssd_bgm_arena'}, 'bistrover': set()})
+            self.assertEqual(builder.select_choices(m, loops), [('ZINRAI arena', 'b.sd9')])
+            self.assertEqual(builder.launcher_choices(m, (m, dict(notes=[], judge=[], styles=[], music=loops)))['music'],
+                             [('ZINRAI arena', 'b.sd9')])
+
     def test_empress_can_not_be_switched_off(self):
         o = dict(builder.read_options(''), styleoff=['empress', 'gold'])
         self.assertEqual(builder.read_options(builder.apply_options('', o))['styleoff'], ['gold'])
