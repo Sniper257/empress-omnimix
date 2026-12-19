@@ -97,6 +97,7 @@ def skins(contents, out, pattern, number, names, skip, preview, progress):
     return rows
 
 
+COVER_HEIGHT = 540                      # the builder's lane cover view, down its whole right side
 BOMB_CELL = (102, 154)                # three side by side in the builder's 310 x 156 preview
 BOMB_LINE = 70                        # the judgement line in a cell: room below for what falls
 
@@ -148,17 +149,13 @@ def explosions(contents, out, progress):
 
 
 def cover_preview(path):
-    """The cover as the game shows it fully lowered: wide and narrow side by side, at the preview's height."""
+    """The whole cover as the narrow lane shows it, at the builder's tall preview size."""
     import lane_covers as C
     from PIL import Image
-    img = C.picture(path)
-    wide, narrow = (C.fitted(img, C.TEMPLATES[w][1]) for w in ('wide', 'narrow'))
-    h = 154
-    wide, narrow = (x.resize((round(x.width * h / x.height), h), Image.LANCZOS) for x in (wide, narrow))
-    out = Image.new('RGB', (wide.width + narrow.width + 8, h), (16, 18, 24))
-    out.paste(wide, (0, 0))
-    out.paste(narrow, (wide.width + 8, 0))
-    return out
+    w = round(COVER_HEIGHT * C.TEMPLATES['narrow'][1] / C.HEIGHT)
+    out = Image.new('RGBA', (w, COVER_HEIGHT), (0, 0, 0, 255))
+    out.alpha_composite(C.picture(path).resize((w, COVER_HEIGHT), Image.LANCZOS))
+    return out.convert('RGB')
 
 
 def covers(contents, out, progress):
@@ -167,7 +164,7 @@ def covers(contents, out, progress):
     rows = []
     for n, f in C.covers(contents):
         png = out / ('cover%03d.png' % n)
-        stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
+        stamp = '%d %d %d' % (f.stat().st_size, f.stat().st_mtime_ns, COVER_HEIGHT)
         stamp_file = png.with_suffix('.stamp')
         if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
             try:
