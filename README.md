@@ -50,7 +50,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
   converts them. A loop's decide jingle replaces EMPRESS's decide sound when you pick a mode or song; a loop that has
   none keeps EMPRESS's
 - Console-only songs that a later arcade version brought back (DOMINION, quell, GOLDEN CROSS ...) are listed once:
-  the Builder's **Revived console songs** picks the console or the arcade version (same title and a matching chart)
+  the Builder's **Revived console songs** picks the console or the arcade version (found from your own files: same title and matching charts)
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
 - OMNIMIX Builder: every step in one window, in English, Japanese or Korean

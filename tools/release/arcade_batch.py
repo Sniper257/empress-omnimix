@@ -856,7 +856,7 @@ def revivals(megamix, out, ok, songs, keep):
     arcade = [(r['style'], r['folder'], (info[r['id']]['title'], info[r['id']]['ascii']), record.read_bytes())
               for r in ok for record in [out / 'songs' / r['style'] / r['folder'] / 'record.bin'] if record.is_file()]
     try:
-        pairs = R.find(megamix, arcade)
+        pairs = R.find(megamix, arcade, out)
     except (OSError, ValueError, KeyError) as e:
         print('revived console songs not checked: %s' % e)
         return {}
