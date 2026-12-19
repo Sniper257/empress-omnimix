@@ -941,14 +941,8 @@ class Builder:
         self.previews = {}
 
         def pick(form, key, label, items, value):
-            row = form.grid_size()[1]
-            ttk.Label(form, text=self.t(label)).grid(row=row, column=0, sticky='w', pady=2)
-            box = ttk.Combobox(form, values=[x[1] for x in items], state='readonly', width=38 if form is main else 30)
-            arrow_keys(box)
-            box.set(next((x[1] for x in items if x[0] == value), items[0][1]))
-            box.grid(row=row, column=1, sticky='w', padx=8, pady=2)
-            boxes[key] = (box, items)
-            if any(len(x) > 2 for x in items):
+            values, pictured = [x[1] for x in items], any(len(x) > 2 for x in items)
+            if pictured:                                # a picture to show: the choice goes under its preview
                 if key == 'coverpack':
                     column = ttk.Frame(body)
                     column.grid(row=1, column=2, rowspan=2, sticky='ns', padx=(10, 0))
@@ -962,6 +956,17 @@ class Builder:
                 ttk.Label(column, text=self.t(label)).pack(anchor='w')
                 holder.pack_propagate(False)
                 holder.pack(fill='both', expand=True)
+                box = ttk.Combobox(column, values=values, state='readonly', width=1)
+                box.pack(fill='x', pady=(4, 0))
+            else:
+                row = form.grid_size()[1]
+                ttk.Label(form, text=self.t(label)).grid(row=row, column=0, sticky='w', pady=2)
+                box = ttk.Combobox(form, values=values, state='readonly', width=38 if form is main else 30)
+                box.grid(row=row, column=1, sticky='w', padx=8, pady=2)
+            arrow_keys(box)
+            box.set(next((x[1] for x in items if x[0] == value), items[0][1]))
+            boxes[key] = (box, items)
+            if pictured:
                 view = tk.Label(holder, background='#101218', foreground='#9aa0ab')
                 view.pack(fill='both', expand=True)
 
