@@ -1,0 +1,47 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from stamps import Stamps
+
+
+class StampsTest(unittest.TestCase):
+    def test_a_result_is_kept_until_its_source_or_converter_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src, tool = d / 'exp01.ifs', d / 'tool.py'
+            src.write_bytes(b'art')
+            tool.write_text('v1')
+            s = Stamps(d / 'out', 'x', [tool])
+            self.assertIsNone(s.get(src))
+            s.put(src, ['a.bin', 3])
+            s.save()
+            self.assertEqual(Stamps(d / 'out', 'x', [tool]).get(src), ['a.bin', 3])
+            self.assertIsNone(Stamps(d / 'out', 'x', [tool], b'other cover').get(src))
+            os.utime(src, ns=(1, 1))
+            self.assertIsNone(Stamps(d / 'out', 'x', [tool]).get(src))
+            s = Stamps(d / 'out', 'x', [tool])
+            s.put(src, ['b.bin', 3])
+            s.save()
+            tool.write_text('v2')
+            self.assertIsNone(Stamps(d / 'out', 'x', [tool]).get(src))
+
+    def test_sources_not_seen_this_run_drop_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            a, b, tool = d / 'a.ifs', d / 'b.ifs', d / 'tool.py'
+            for f in (a, b, tool):
+                f.write_bytes(b'x')
+            s = Stamps(d, 'x', [tool])
+            s.put(a, 1)
+            s.put(b, 2)
+            s.save()
+            s = Stamps(d, 'x', [tool])
+            self.assertEqual(s.get(a), 1)
+            s.save()
+            self.assertIsNone(Stamps(d, 'x', [tool]).get(b))
+
+
+if __name__ == '__main__':
+    unittest.main()

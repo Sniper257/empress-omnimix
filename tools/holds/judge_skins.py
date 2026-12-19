@@ -157,6 +157,8 @@ def main(argv=None):
     a.ifs = H.arcade_files(a.ifs, 'judge*.ifs')
     a.out.mkdir(parents=True, exist_ok=True)
     listed = (a.out / 'list.txt').read_text(encoding='utf-8').split() if (a.out / 'list.txt').is_file() else []
+    from stamps import Stamps
+    stamps = Stamps(a.out, 'sources', (__file__, konami_tex.__file__, H.__file__))
     made = []
     for f in sorted(a.ifs, key=lambda f: f.name[-11:]):
         m = re.search(r'judge(\d\d)\.ifs$', f.name)
@@ -164,13 +166,18 @@ def main(argv=None):
             print('%s: skipped (not judgeNN.ifs)' % f.name, file=sys.stderr)
             continue
         n = int(m.group(1))
-        with tempfile.TemporaryDirectory() as tmp:
-            konami_tex.main([str(f), tmp])
-            d = 'arcade%02d' % n
-            write_skin(Path(tmp), a.out / d, NAMES.get(n, 'Arcade %02d' % n))
+        d = 'arcade%02d' % n
+        if stamps.get(f) == d and any((a.out / d).iterdir() if (a.out / d).is_dir() else ()):
+            print('%s: unchanged' % f.name)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                konami_tex.main([str(f), tmp])
+                write_skin(Path(tmp), a.out / d, NAMES.get(n, 'Arcade %02d' % n))
+            stamps.put(f, d)
         made.append(d)
         if d not in listed:
             listed.append(d)
+    stamps.save()
     (a.out / 'list.txt').write_text(''.join(l + '\n' for l in listed), encoding='utf-8')
     print('%d judgement skins: %s' % (len(made), ', '.join(made)))
 

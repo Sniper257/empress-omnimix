@@ -225,6 +225,9 @@ def build(contents, megamix, progress=print):
     taken = {int(l.split()[1]) for l in keep if l.split()[0] == '1'}
     out = megamix / COMPILED
     out.mkdir(parents=True, exist_ok=True)
+    import arcade_layers
+    from stamps import Stamps
+    stamps = Stamps(out, 'explosions', (__file__, arcade_layers.__file__, T.__file__))
     made, lines = [], []
     for i, src in enumerate(sources):
         number = int(src.stem[3:])
@@ -232,27 +235,34 @@ def build(contents, megamix, progress=print):
         if pack > 63 or pack in taken:
             progress('%s: skipped (customize id %d is in use)' % (src.name, pack))
             continue
-        progress('[%d/%d] %s' % (i + 1, len(sources), src.name))
-        try:
-            data, ticks, (x, y) = build_pack(src)
-        except Exception as e:  # noqa: BLE001 - one broken animation must not stop the rest
-            progress('%s: skipped (%s)' % (src.name, e))
-            continue
-        if not (0 <= x <= 256 and 0 <= y <= 256 and ticks <= 120):
-            progress('%s: skipped (too big for an explosion)' % src.name)
-            continue
-        name = 'arcade_%s-%s.bin' % (src.stem, hashlib.sha256(data).hexdigest()[:12])   # new art, new cache key
-        dest = out / name
-        if not dest.is_file() or dest.read_bytes() != data:
-            tmp = dest.with_suffix('.tmp')
-            tmp.write_bytes(data)
-            tmp.replace(dest)
+        kept = stamps.get(src)
+        if kept and (out / kept[0]).is_file():
+            progress('[%d/%d] %s: unchanged' % (i + 1, len(sources), src.name))
+            name, ticks, x, y = kept
+        else:
+            progress('[%d/%d] %s' % (i + 1, len(sources), src.name))
+            try:
+                data, ticks, (x, y) = build_pack(src)
+            except Exception as e:  # noqa: BLE001 - one broken animation must not stop the rest
+                progress('%s: skipped (%s)' % (src.name, e))
+                continue
+            if not (0 <= x <= 256 and 0 <= y <= 256 and ticks <= 120):
+                progress('%s: skipped (too big for an explosion)' % src.name)
+                continue
+            name = 'arcade_%s-%s.bin' % (src.stem, hashlib.sha256(data).hexdigest()[:12])   # new art, new cache key
+            dest = out / name
+            if not dest.is_file() or dest.read_bytes() != data:
+                tmp = dest.with_suffix('.tmp')
+                tmp.write_bytes(data)
+                tmp.replace(dest)
+            stamps.put(src, [name, ticks, x, y])
         lines.append('1 %d %d %d %d %s%s %s' % (pack, ticks, x, y, COMPILED, name,
                                                  NAMES[number] if number < len(NAMES) else 'ARCADE %02d' % number))
         made.append(name)
     for old in out.glob('arcade_exp*.bin'):
         if old.name not in made:
             old.unlink()
+    stamps.save()
     kinds = sorted(keep + lines, key=lambda l: int(l.split()[0]))
     tmp = megamix / (CATALOG + '.tmp')
     tmp.write_text('MMCA1\n' + ''.join(l + '\n' for l in kinds), encoding='utf-8', newline='\n')

@@ -130,32 +130,41 @@ def build(contents, megamix, progress=print):
     taken = {int(l.split()[1]) for l in keep if l.split()[0] in ('2', '3')}
     out = megamix / COMPILED
     out.mkdir(parents=True, exist_ok=True)
+    import konami_tex
+    from stamps import Stamps
+    stamps = Stamps(out, 'covers', (__file__, konami_tex.__file__, T.__file__), b''.join(b[0] for b in bases.values()))
     made, lines = [], []
     for i, (number, src) in enumerate(sources):
         cover = number + 1                       # the launcher setting stores it: the same art keeps the same id
         if cover > MAX_ID or cover in taken:
             progress('%s: skipped (cover id %d is in use)' % (src.name, cover))
             continue
-        try:
-            img = picture(src)
-            packs = {w: container(*bases[w], fitted(img, TEMPLATES[w][1])) for w in TEMPLATES}
-        except Exception as e:  # noqa: BLE001 - one broken cover must not stop the rest
-            progress('%s: skipped (%s)' % (src.name, e))
-            continue
         if (i + 1) % 25 == 0 or i + 1 == len(sources):
             progress('lane covers: %d/%d' % (i + 1, len(sources)))
-        for w, data in packs.items():
-            file = 'arcade_%s_%s-%s.bin' % (src.stem, w, sha(data)[:12])     # new art, new cache key
-            dest = out / file
-            if not dest.is_file() or dest.read_bytes() != data:
-                tmp = dest.with_suffix('.tmp')
-                tmp.write_bytes(data)
-                tmp.replace(dest)
-            lines.append('%d %d 1 0 0 %s%s %s' % (KIND[w], cover, COMPILED, file, name(number)))
-            made.append(file)
+        files = stamps.get(src)
+        if not (files and all((out / f).is_file() for f in files.values())):
+            try:
+                img = picture(src)
+                packs = {w: container(*bases[w], fitted(img, TEMPLATES[w][1])) for w in TEMPLATES}
+            except Exception as e:  # noqa: BLE001 - one broken cover must not stop the rest
+                progress('%s: skipped (%s)' % (src.name, e))
+                continue
+            files = {}
+            for w, data in packs.items():
+                files[w] = 'arcade_%s_%s-%s.bin' % (src.stem, w, sha(data)[:12])     # new art, new cache key
+                dest = out / files[w]
+                if not dest.is_file() or dest.read_bytes() != data:
+                    tmp = dest.with_suffix('.tmp')
+                    tmp.write_bytes(data)
+                    tmp.replace(dest)
+            stamps.put(src, files)
+        for w in TEMPLATES:
+            lines.append('%d %d 1 0 0 %s%s %s' % (KIND[w], cover, COMPILED, files[w], name(number)))
+            made.append(files[w])
     for old in out.glob('arcade_lane*.bin'):
         if old.name not in made:
             old.unlink()
+    stamps.save()
     kinds = sorted(keep + lines, key=lambda l: int(l.split()[0]))
     tmp = megamix / (CATALOG + '.tmp')
     tmp.write_text('MMCA1\n' + ''.join(l + '\n' for l in kinds), encoding='utf-8', newline='\n')
