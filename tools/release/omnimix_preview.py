@@ -97,7 +97,6 @@ def skins(contents, out, pattern, number, names, skip, preview, progress):
     return rows
 
 
-COVER_HEIGHT = 300                      # fills the builder's lane cover view (COVER_VIEW)
 BOMB_CELL = (102, 154)                # three side by side in the builder's 310 x 156 preview
 BOMB_LINE = 70                        # the judgement line in a cell: room below for what falls
 
@@ -154,7 +153,7 @@ def cover_preview(path):
     from PIL import Image
     img = C.picture(path)
     wide, narrow = (C.fitted(img, C.TEMPLATES[w][1]) for w in ('wide', 'narrow'))
-    h = COVER_HEIGHT
+    h = 154
     wide, narrow = (x.resize((round(x.width * h / x.height), h), Image.LANCZOS) for x in (wide, narrow))
     out = Image.new('RGB', (wide.width + narrow.width + 8, h), (16, 18, 24))
     out.paste(wide, (0, 0))
@@ -168,7 +167,7 @@ def covers(contents, out, progress):
     rows = []
     for n, f in C.covers(contents):
         png = out / ('cover%03d.png' % n)
-        stamp = '%d %d %d' % (f.stat().st_size, f.stat().st_mtime_ns, COVER_HEIGHT)
+        stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
         stamp_file = png.with_suffix('.stamp')
         if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
             try:
