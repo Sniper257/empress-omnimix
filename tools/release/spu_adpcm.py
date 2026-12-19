@@ -220,27 +220,30 @@ def plausibility(data, delta=None):
     return good / frames, flags
 
 
-def stream(channels, rate, volume=0x7f, interleave=16, loop=False):
+def stream(channels, rate, volume=0x7f, interleave=16, loop=None):
     """EMPRESS backing stream: 0x800 header + disguised frames, stereo interleaved per frame.
 
     Header fields follow audio_transform.eighth-stream-v3 (the only native layout
-    known from this repository); `volume` is the value stored at +0x28. With loop, as the game's menu music:
-    a silent lead-in frame, then the whole sound repeating (flags 6 first, 2, 3 last; header +0x10 loop start,
-    +0x14 loop length, in bytes).
+    known from this repository); `volume` is the value stored at +0x28. With loop (the sample it repeats from), as
+    the game's menu music: silence up to a frame edge, the intro once (flags 0), then the rest repeating (flags 6
+    first, 2, 3 last; header +0x10 loop start, +0x14 loop length, in bytes).
     """
     if len(channels) not in (1, 2) or interleave != 16:
         raise ValueError('Unsupported stream layout')
     length = max(len(c) for c in channels)
-    lead = [0] * 28 if loop else []
+    lead = [0] * (28 + -loop % 28) if loop is not None else []
     coded = [bytearray(encode(lead + list(c) + [0] * (length - len(c)), end_flags=0)) for c in channels]
-    if loop:
+    first = (len(lead) + loop) // 28 if loop is not None else 0
+    if loop is not None:
+        if first * 16 >= len(coded[0]):
+            raise ValueError('Loop starts past the end')
         for c in coded:
-            c[17::16] = bytes([FLAG_REPEAT]) * (len(c) // 16 - 1)
-            c[17], c[-15] = FLAG_REPEAT | FLAG_START, FLAG_REPEAT | FLAG_END
+            c[16 * first + 17::16] = bytes([FLAG_REPEAT]) * (len(c) // 16 - first - 1)
+            c[16 * first + 1], c[-15] = FLAG_REPEAT | FLAG_START, FLAG_REPEAT | FLAG_END
     body = b''.join(b''.join(c[i:i + 16] for c in coded) for i in range(0, len(coded[0]), 16))
-    start = 16 * len(coded) if loop else 0
+    start = 16 * len(coded) * first if loop is not None else 0
     head = bytearray(0x800)
-    struct.pack_into('<12I', head, 0, STREAM_MAGIC, 0, 0x800, len(body), start, len(body) - start if loop else 0,
+    struct.pack_into('<12I', head, 0, STREAM_MAGIC, 0, 0x800, len(body), start, len(body) - start if loop is not None else 0,
                      rate, len(channels), 1, 16, volume, 1)
     return bytes(head) + disguise(body, STREAM_DELTA)
 

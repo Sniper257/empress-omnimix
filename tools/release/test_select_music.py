@@ -34,7 +34,7 @@ def contents(root, version=34, track='syssd_bgm_default_l3'):
 
 class Stream(unittest.TestCase):
     def test_a_looping_stream_is_laid_out_like_the_game_menu_music(self):
-        data = S.stream([[1000] * 280, [-1000] * 280], 44100, volume=0x2a, loop=True)
+        data = S.stream([[1000] * 280, [-1000] * 280], 44100, volume=0x2a, loop=0)
         h = struct.unpack_from('<12I', data, 0)
         body = S.disguise(data[0x800:], S.STREAM_DELTA, reverse=True)
         self.assertEqual((h[3], h[4], h[5], h[10]), (len(body), 0x20, len(body) - 0x20, 0x2a))
@@ -42,35 +42,103 @@ class Stream(unittest.TestCase):
         self.assertEqual(flags[:2] + flags[2:4] + flags[-2:], [0, 0, 6, 6, 3, 3])
         self.assertEqual(set(flags[4:-2]), {2})
 
+    def test_an_intro_plays_once_and_the_loop_starts_on_a_frame(self):
+        data = S.stream([[1000] * 600, [-1000] * 600], 44100, loop=100)
+        h = struct.unpack_from('<12I', data, 0)
+        body = S.disguise(data[0x800:], S.STREAM_DELTA, reverse=True)
+        lead = 28 + -100 % 28                                       # silence, so sample 100 starts a frame
+        first = (lead + 100) // 28
+        self.assertEqual((h[4], h[5]), (32 * first, len(body) - 32 * first))
+        flags = [body[i + 1] for i in range(0, len(body), 16)]
+        self.assertEqual(set(flags[:2 * first]), {0})
+        self.assertEqual(flags[2 * first:2 * first + 2] + flags[-2:], [6, 6, 3, 3])
+
     def test_a_song_stream_does_not_loop(self):
         h = struct.unpack_from('<12I', S.stream([[1000] * 280], 44100), 0)
         self.assertEqual((h[4], h[5]), (0, 0))
 
 
 class Build(unittest.TestCase):
-    def test_each_arcade_version_adds_its_choice_and_a_reimport_replaces_it(self):
+    def quiet(self):
+        return lambda *_: None
+
+    def test_each_arcade_version_adds_its_select_loop_and_a_reimport_replaces_it(self):
         with tempfile.TemporaryDirectory() as d:
             mm = Path(d, 'MEGAMIX')
             mm.mkdir()
-            self.assertEqual(M.build(contents(Path(d, 'c34')), mm, progress=lambda *_: None), 'ZINRAI (AC)')
-            self.assertEqual(M.build(contents(Path(d, 'c33'), 33, 'syssd_bgm_default'), mm, progress=lambda *_: None),
-                             'SPARKLE SHOWER (AC)')
+            self.assertEqual(M.build(contents(Path(d, 'c34')), mm, self.quiet()), ['ZINRAI (AC)'])
+            self.assertEqual(M.build(contents(Path(d, 'c33'), 33, 'syssd_bgm_default'), mm, self.quiet()),
+                             ['SPARKLE SHOWER (AC)'])
             first = M.read_list(mm)
             self.assertEqual([e[2] for e in first], ['ZINRAI (AC)', 'SPARKLE SHOWER (AC)'])
-            self.assertTrue(all((mm / e[1]).is_file() and e[1].startswith('music/select_') for e in first))
+            self.assertTrue(all((mm / e[1]).is_file() and e[1].startswith('music/') for e in first))
             (Path(d, 'c34') / 'data/sound/system/0/syssd_bgm_default_l3.sd9').write_bytes(sd9([500] * 28 * 40))
-            M.build(Path(d, 'c34'), mm, progress=lambda *_: None)     # a new version of the same arcade's music
+            M.build(Path(d, 'c34'), mm, self.quiet())                   # a new version of the same arcade's music
             again = M.read_list(mm)
             self.assertEqual([e[2] for e in again], ['SPARKLE SHOWER (AC)', 'ZINRAI (AC)'])
             self.assertFalse((mm / first[0][1]).exists())
-            self.assertEqual(sorted(p.name for p in (mm / 'music').iterdir()),
-                             sorted(['music.txt'] + [Path(e[1]).name for e in again]))
+            self.assertEqual(sorted(str(p.relative_to(mm)).replace('\\', '/') for p in mm.rglob('*.bin')),
+                             sorted(e[1] for e in again))
+
+    def test_the_picker_chooses_any_menu_loop_and_unticked_ones_go(self):
+        with tempfile.TemporaryDirectory() as d:
+            mm, c = Path(d, 'MEGAMIX'), contents(Path(d, 'c34'))
+            mm.mkdir()
+            folder = c / 'data/sound/system/0'
+            for t in ('syssd_bgm_season', 'syssd_bgm_season_decide', 'syssd_bgm_arena_decide_bpl', 'syssd_bgm_default_l2'):
+                (folder / (t + '.sd9')).write_bytes(sd9([300] * 28 * 40))
+            self.assertEqual([t for t, _ in M.loops(c)], ['syssd_bgm_default_l3', 'syssd_bgm_season'])
+            M.write_wanted(mm, {'zinrai': {'syssd_bgm_season', 'syssd_bgm_default_l3'}})
+            self.assertEqual(M.build(c, mm, self.quiet()), ['ZINRAI (AC)', 'ZINRAI season'])
+            (decide,) = M.read_list(mm, 'decide')                   # season has a decide jingle, the select loop none
+            self.assertEqual(decide[1], M.read_list(mm)[1][1])
+            self.assertTrue(decide[2].startswith('music/zinrai/season_decide-') and (mm / decide[2]).is_file())
+            h = struct.unpack_from('<12I', (mm / decide[2]).read_bytes(), 0)
+            self.assertEqual((h[4], h[5]), (0, 0))                     # played once
+            M.write_wanted(mm, {'zinrai': {'syssd_bgm_season'}})
+            self.assertEqual(M.build(c, mm, self.quiet()), ['ZINRAI season'])
+            self.assertEqual([e[2] for e in M.read_list(mm)], ['ZINRAI season'])
+            self.assertEqual(len(list(mm.rglob('*.bin'))), 2)
+            M.write_wanted(mm, {'zinrai': set()})
+            self.assertEqual(M.build(c, mm, self.quiet()), [])
+            self.assertEqual(M.read_list(mm), [])
+            self.assertEqual(M.read_wanted(mm), {'zinrai': set()})
+
+    def test_an_sd9_loop_point_keeps_its_intro(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d, 'x.sd9')
+            data = bytearray(sd9([100] * 28 * 40))
+            struct.pack_into('<IIH', data, 0x14, 4 * 300, 4 * 1000, 1)
+            p.write_bytes(bytes(data))
+            self.assertEqual(M.loop_points(p), (300, 1000))
+            h = struct.unpack_from('<12I', M.stream(p)[0], 0)
+            self.assertEqual(h[4], 32 * ((28 + -300 % 28 + 300) // 28))
+            data[0x1c] = 0
+            p.write_bytes(bytes(data))
+            self.assertEqual(M.loop_points(p), (0, None))
+
+    def test_a_decide_jingle_is_found_by_either_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in ('syssd_bgm_arena_bpl_season3', 'syssd_bgm_arena_decide_bpl_season3', 'syssd_bgm_season',
+                      'syssd_bgm_season_decide', 'syssd_bgm_opening'):
+                Path(d, n + '.sd9').write_bytes(b'')
+            self.assertEqual(M.decide_of(Path(d, 'syssd_bgm_arena_bpl_season3.sd9')).stem, 'syssd_bgm_arena_decide_bpl_season3')
+            self.assertEqual(M.decide_of(Path(d, 'syssd_bgm_season.sd9')).stem, 'syssd_bgm_season_decide')
+            self.assertIsNone(M.decide_of(Path(d, 'syssd_bgm_opening.sd9')))
+
+    def test_names_fit_the_launcher_and_stay_apart(self):
+        tracks = ['syssd_bgm_default_l3', 'syssd_bgm_event1_booth_select', 'syssd_bgm_event1_booth_select_main',
+                  'syssd_bgm_bpls3_leisureland']
+        named = M.labels('SPARKLE SHOWER', tracks)
+        self.assertEqual(named['syssd_bgm_default_l3'], 'SPARKLE SHOWER (AC)')
+        self.assertEqual(len(set(named.values())), len(tracks))
+        self.assertTrue(all(len(n) <= M.NAME_MAX for n in named.values()))
 
     def test_no_select_music_is_no_choice(self):
         with tempfile.TemporaryDirectory() as d:
             c = contents(Path(d, 'c'))
             (c / 'data' / 'sound' / 'system' / '0' / 'syssd_bgm_default_l3.sd9').unlink()
-            self.assertIsNone(M.build(c, Path(d), progress=lambda *_: None))
+            self.assertEqual(M.build(c, Path(d), self.quiet()), [])
             self.assertFalse(Path(d, 'music').exists())
 
 

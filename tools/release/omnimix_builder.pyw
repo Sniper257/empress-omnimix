@@ -18,12 +18,14 @@ import threading
 import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+import select_music
 import title_colours as TC
 
 try:
-    import winsound                    # the select music's play button: Windows only
+    import winsound                    # the select music's play buttons: Windows only
 except ImportError:
     winsound = None
+PLAY, STOP = '\u25b6', '\u25a0'
 
 HERE = Path(__file__).resolve().parent
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
@@ -80,6 +82,10 @@ TEXT = {
         autosave_native='native exits',
         autosave_batch='after play',
         voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
+        loops='Select music loops...', loops_title='Select music loops',
+        loops_note='The arcade menu loops the next import converts for the launcher\'s Select music (song select, '
+                   'season, events, BPL, STEP UP ...). Click to tick or untick one.',
+        loops_play='plays the highlighted loop',
         bomb='Explosion',
         titles='Coloured song titles',
         cover='Lane cover',
@@ -155,6 +161,10 @@ TEXT = {
         autosave_native='通常の終了時',
         autosave_batch='プレー後',
         voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
+        loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
+        loops_note='次のインポートでランチャーの選曲 BGM 用に変換するアーケードのメニュー BGM です(選曲・シーズン・'
+                   'イベント・BPL・STEP UP など)。クリックで選択/解除します。',
+        loops_play='ハイライト中のループを再生',
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
         titles='曲名をスタイルの色で表示',
@@ -229,6 +239,10 @@ TEXT = {
         autosave_native='기본 종료 시',
         autosave_batch='플레이 후',
         voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
+        loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
+        loops_note='다음 가져오기에서 런처의 선곡 BGM용으로 변환할 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·'
+                   'STEP UP 등). 클릭해서 선택/해제합니다.',
+        loops_play='강조된 루프 재생',
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
         titles='곡 제목을 스타일 색으로 표시',
@@ -422,12 +436,16 @@ def launcher_choices(megamix, scan=None):
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'),
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
-             voices=(m / 'voices/voices.txt').is_file(), music=select_musics(m), bombs=bomb_packs(m),
+             voices=(m / 'voices/voices.txt').is_file(), music=select_musics(m), loops=[], bombs=bomb_packs(m),
              covers=bomb_packs(m, '2'))
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
-        c['music'] = merged(c['music'], [tuple(x) for x in index.get('music', [])])
+        c['loops'] = index.get('music', [])
+        wanted = select_music.read_wanted(m)
+        default = {x[0]: x[1] for x in reversed(c['loops'])}               # a version not picked yet: its first loop
+        c['music'] = merged(c['music'], [(x[2], x[3]) for x in c['loops']
+                                         if x[1] in wanted.get(x[0], {default[x[0]]})])
         for key in ('bombs', 'covers'):
             c[key] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get(key, [])],
                             c[key])
@@ -600,6 +618,7 @@ class Builder:
         import tkinter as tk
         from tkinter import ttk
         self.tk, self.ttk, self.root = tk, ttk, root
+        self.playing = None                      # the play button whose music winsound is playing
         self.settings = self.load()
         self.lang = self.settings.get('language') or system_language()
         self.events = queue.Queue()
@@ -936,37 +955,11 @@ class Builder:
 
         def listen_button(form, box, megamix, sources):
             """A play button beside the select music choice: plays the chosen one; pressed again, stops."""
-            button = ttk.Button(form, text='\u25b6', width=3)
+            button = ttk.Button(form, text=PLAY, width=3)
             button.grid(row=int(box.grid_info()['row']), column=2, sticky='w')
-
-            def stop(*_):
-                winsound.PlaySound(None, winsound.SND_PURGE)
-                button.configure(text='\u25b6')
-                button.playing = False
-
-            def toggle():
-                if button.playing:
-                    return stop()
-                import hashlib
-                import select_music
-                try:
-                    source = Path(sources.get(box.get()) or select_music.empress(megamix))
-                    key = hashlib.sha1(('%s %d' % (source.resolve(), source.stat().st_mtime_ns)).encode()).hexdigest()[:16]
-                    wav = config_file().parent / 'previews' / 'music' / (key + '.wav')
-                    if not wav.is_file():
-                        wav.parent.mkdir(parents=True, exist_ok=True)
-                        select_music.preview(source, wav.with_suffix('.tmp'))
-                        wav.with_suffix('.tmp').replace(wav)
-                    winsound.PlaySound(str(wav), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
-                except (OSError, ValueError, RuntimeError) as e:
-                    return self.tell(self.t('no_listen', error=e))
-                button.configure(text='\u25a0')
-                button.playing = True
-
-            button.playing = False
-            button.configure(command=toggle)
-            box.bind('<<ComboboxSelected>>', lambda *_: button.playing and stop(), add='+')
-            button.bind('<Destroy>', lambda *_: button.playing and stop())
+            button.configure(command=lambda: self.listen(button, lambda: sources.get(box.get()) or
+                                                          select_music.empress(megamix)))
+            box.bind('<<ComboboxSelected>>', lambda *_: self.listen(None, None), add='+')
 
         def number(form, key):
             row = form.grid_size()[1]
@@ -994,11 +987,14 @@ class Builder:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
         if choices['covers']:
             pick(skin, 'coverpack', 'cover', [(0, self.t('bomb_ingame'))] + sorted(choices['covers']), current['coverpack'])
-        if choices['music']:
+        if choices['music'] or choices['loops']:
             pick(skin, 'selectmusic', 'music', [('', self.t('empress'))] + [(n, n) for n, _ in choices['music']],
                  current['selectmusic'])
             if winsound:
                 listen_button(skin, boxes['selectmusic'][0], megamix, dict(choices['music']))
+        if choices['loops']:
+            ttk.Button(skin, text=self.t('loops'), command=lambda: self.loops_window(megamix, win, choices['loops'])).grid(
+                row=skin.grid_size()[1], column=1, sticky='w', padx=8, pady=(2, 0))
         pick(skin, 'titles', 'titles', [(1, self.t('on')), (0, self.t('off'))], int(TC.enabled(megamix)))
         found = [(d, n) for d, n in choices['styles'] if d != 'custom']      # installed, and those the import adds
         if found:
@@ -1088,6 +1084,78 @@ class Builder:
         ttk.Button(buttons, text=self.t('reset_all'), command=lambda: [reset(s) for s in styles]).pack(side='left', padx=6)
         ttk.Button(buttons, text=self.t('save'), command=save).pack(side='left', padx=6)
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')
+        self.place(win)
+        win.grab_set()
+        win.bind('<Destroy>', lambda e: e.widget is win and parent.winfo_exists() and parent.grab_set())
+
+    def listen(self, button, source):
+        """Play source() (a .sd9 or an EMPRESS stream, as a WAV made once) and show it on button; the button that is
+        playing, or None, stops it."""
+        if self.playing:
+            winsound.PlaySound(None, winsound.SND_PURGE)
+            if self.playing.winfo_exists():
+                self.playing.configure(text=PLAY)
+            stopped, self.playing = self.playing, None
+            if stopped is button or button is None:
+                return
+        if button is None:
+            return
+        import hashlib
+        try:
+            path = Path(source())
+            key = hashlib.sha1(('%s %d' % (path.resolve(), path.stat().st_mtime_ns)).encode()).hexdigest()[:16]
+            wav = config_file().parent / 'previews' / 'music' / (key + '.wav')
+            if not wav.is_file():
+                wav.parent.mkdir(parents=True, exist_ok=True)
+                select_music.preview(path, wav.with_suffix('.tmp'))
+                wav.with_suffix('.tmp').replace(wav)
+            winsound.PlaySound(str(wav), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+        except (OSError, ValueError, RuntimeError, ImportError) as e:     # ImportError: numpy, for .sd9 (Install packages)
+            return self.tell(self.t('no_listen', error=e))
+        button.configure(text=STOP)
+        self.playing = button
+        button.bind('<Destroy>', lambda *_: self.playing is button and self.listen(None, None), add='+')
+
+    def loops_window(self, megamix, parent, loops):
+        """The arcade data's menu loops (omnimix_preview's music: style folder, loop, name, .sd9) to tick for the
+        launcher's Select music; each can be listened to. Saved to music/wanted.txt for the next import."""
+        tk, ttk = self.tk, self.ttk
+        wanted = select_music.read_wanted(megamix)
+        first = {x[0]: x[1] for x in reversed(loops)}
+        win = tk.Toplevel(parent)
+        win.title(self.t('loops_title'))
+        win.transient(parent)
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill='both', expand=True)
+        ttk.Label(body, text=self.t('loops_note'), wraplength=560, justify='left').pack(anchor='w', pady=(0, 8))
+        frame = ttk.Frame(body)
+        frame.pack(fill='both', expand=True)
+        box = tk.Listbox(frame, selectmode='multiple', height=18, width=44, exportselection=False, activestyle='dotbox')
+        bar = ttk.Scrollbar(frame, orient='vertical', command=box.yview)
+        box.configure(yscrollcommand=bar.set)
+        box.pack(side='left', fill='both', expand=True)
+        bar.pack(side='left', fill='y')
+        for i, (folder, track, name, _) in enumerate(loops):
+            box.insert('end', name)
+            if track in wanted.get(folder, {first[folder]}):
+                box.selection_set(i)
+        buttons = ttk.Frame(body)
+        buttons.pack(fill='x', pady=(10, 0))
+        if winsound:
+            play = ttk.Button(buttons, text=PLAY, width=3)
+            play.configure(command=lambda: self.listen(play, lambda: loops[box.index('active')][3]))
+            play.pack(side='left')
+            ttk.Label(buttons, text=self.t('loops_play')).pack(side='left', padx=6)
+
+        def save():
+            ticked = set(box.curselection())
+            chosen = {k: set(v) for k, v in wanted.items()}
+            for folder in first:
+                chosen[folder] = {x[1] for i, x in enumerate(loops) if x[0] == folder and i in ticked}
+            select_music.write_wanted(megamix, chosen)
+            win.destroy()
+        ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='right')
+        ttk.Button(buttons, text=self.t('save'), command=save).pack(side='right', padx=6)
         self.place(win)
         win.grab_set()
         win.bind('<Destroy>', lambda e: e.widget is win and parent.winfo_exists() and parent.grab_set())

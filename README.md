@@ -44,8 +44,9 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Arcade folder voices: every style folder says its name when you open it. The launcher's **Folder voices**
   setting can also switch every folder (styles, levels, alphabet, DJ levels, clear lamps...) to either of the
   arcade's two narrators: ARCADE 1 or ARCADE 2.
-- The arcade's song select music: pick it under **Select music** in the launcher's Skin settings (for example
-  ZINRAI (AC)); each arcade version you import adds its own
+- Arcade menu music on the song select screen: tick loops under **Select music loops...** in the Builder (song
+  select, season, events, BPL, STEP UP ...; listen with ▶), then pick one under **Select music** in the launcher's
+  Skin settings. A loop's decide jingle plays when you pick a song; one without a jingle fades out as EMPRESS's does
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
 - OMNIMIX Builder: every step in one window, in English, Japanese or Korean
