@@ -942,7 +942,7 @@ class Builder:
 
         def pick(form, key, label, items, value):
             values, pictured = [x[1] for x in items], any(len(x) > 2 for x in items)
-            if pictured:                                # a picture to show: the choice goes under its preview
+            if pictured:                                # a picture to show: the choice goes above its preview
                 if key == 'coverpack':
                     column = ttk.Frame(body)
                     column.grid(row=1, column=2, rowspan=2, sticky='ns', padx=(10, 0))
@@ -954,10 +954,10 @@ class Builder:
                     shown.columnconfigure(at, weight=1, uniform='preview')
                     holder = tk.Frame(column, background='#101218', width=250, height=156)
                 ttk.Label(column, text=self.t(label)).pack(anchor='w')
+                box = ttk.Combobox(column, values=values, state='readonly', width=1)
+                box.pack(fill='x', pady=(2, 4))
                 holder.pack_propagate(False)
                 holder.pack(fill='both', expand=True)
-                box = ttk.Combobox(column, values=values, state='readonly', width=1)
-                box.pack(fill='x', pady=(4, 0))
             else:
                 row = form.grid_size()[1]
                 ttk.Label(form, text=self.t(label)).grid(row=row, column=0, sticky='w', pady=2)
