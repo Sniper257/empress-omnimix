@@ -11,9 +11,10 @@ season, events, BPL, STEP UP ...; loops() lists them) can be a choice; MEGAMIX/m
 (`<style folder> <loop>` lines, the Builder's picker writes it; a version it does not name gives its song select
 loop, TRACKS). Each becomes an EMPRESS menu stream that loops as the game's own do, its intro played once
 (spu_adpcm.stream), as loud as EMPRESS's select music, in MEGAMIX/music/<style folder>/<loop>-<hash>.bin;
-music/music.txt lists them as `select <file> <name>`, and a loop's decide jingle (played once when a song is picked;
-decide_of) as `decide <loop file> <jingle file>`. The launcher puts the chosen loop in the place of file 44, EMPRESS's
-own select music, and its jingle, or silence for a loop without one, in the place of the sound a pick plays.
+music/music.txt lists them as `select <file> <name>`, and a loop's decide jingle (decide_of) as `decide <loop file>
+<bank file>`: EMPRESS's system bank (file 2, always loaded) with the jingle as its sound 3, the decide sound the game
+plays when a mode or song is picked (jingle_bank). The launcher puts the chosen loop in the place of file 44, EMPRESS's
+own select music, and that bank in the place of file 2; for a loop without a jingle, the picks play nothing.
 """
 import argparse
 import hashlib
@@ -40,6 +41,7 @@ NAME_MAX = 27             # the launcher's names (main.c musics[].name)
 DECIDE = '_decide'        # a jingle after a pick
 LAYERS = ('_l0', '_l1', '_l2')             # the select loop's layers, and itself with its intro
 FILE_TABLE, FILE_LBA0, EMPRESS_FILE = 0x23c2f0, 0x1c7b1, 44    # launcher/main.c: the game's file table, file 44
+SYSTEM_BANK, DECIDE_SLOT = 2, 3              # sound 3 of file 2: the decide sound (0x140260 (3) at every pick)
 
 
 def folder_of(contents):
@@ -105,9 +107,9 @@ def loop_points(sd9):
     return (start // 4, end // 4) if on and end > start else (0, None)
 
 
-def stream(sd9, volume=None, loop=True):
-    """(EMPRESS stream, its volume) of the .sd9's sound: looping, its intro (before the loop point) played once, as loud
-    as EMPRESS's select music; or played once (a jingle, at its loop's volume)."""
+def stream(sd9):
+    """The .sd9's sound as an EMPRESS stream: looping, its intro (before the loop point) played once, as loud as
+    EMPRESS's select music."""
     import numpy as np
     data = Path(sd9).read_bytes()
     at = data.find(b'RIFF')
@@ -118,23 +120,65 @@ def stream(sd9, volume=None, loop=True):
     pcm = pcm[:, :end]
     if first >= pcm.shape[1]:
         first = 0
-    if volume is None:
-        mono = pcm.astype(np.float64).mean(0)
-        rms = math.sqrt(float((mono ** 2).mean())) or 1.0
-        volume = max(1, min(0x7f, round(LOUDNESS * 0x7f / rms)))
-    return S.stream([pcm[0], pcm[-1]], rate, volume=volume, loop=first if loop else None), volume
+    mono = pcm.astype(np.float64).mean(0)
+    rms = math.sqrt(float((mono ** 2).mean())) or 1.0
+    volume = max(1, min(0x7f, round(LOUDNESS * 0x7f / rms)))
+    return S.stream([pcm[0], pcm[-1]], rate, volume=volume, loop=first)
 
 
-def empress(megamix):
-    """EMPRESS's own select music (file 44) in MEGAMIX, from the game's file table and EMPRESS/base.txt."""
+def empress(megamix, file=EMPRESS_FILE):
+    """The game's file (its select music, file 44, unless named) in MEGAMIX, from the file table and EMPRESS/base.txt."""
     m = Path(megamix)
     exe = (m / 'EMPRESS' / 'SLPM_552.21').read_bytes()
-    at, _, size = struct.unpack_from('<3I', exe, FILE_TABLE - 0x100000 + 0x80 + 12 * EMPRESS_FILE)
+    at, _, size = struct.unpack_from('<3I', exe, FILE_TABLE - 0x100000 + 0x80 + 12 * file)
     for line in (m / 'EMPRESS' / 'base.txt').read_text(encoding='utf-8').splitlines():
         p = line.split()
         if len(p) == 5 and p[0] == 'E' and int(p[1]) == FILE_LBA0 + at and int(p[3]) == size:
             return m / p[4]
-    raise FileNotFoundError('EMPRESS select music')
+    raise FileNotFoundError('EMPRESS file %d' % file)
+
+
+def jingle_bank(bank, sd9):
+    """EMPRESS's system bank with the .sd9's sound as its decide sound: as loud as EMPRESS's own, in the room its own
+    takes (the bank stays no bigger, so the game's memory holds it as before): stereo at 32 kHz, 24 kHz when that is
+    too long, cut with a short fade past what 24 kHz holds."""
+    import numpy as np
+    import keysound_bank as K
+    parsed = K.read(bank)
+    row = parsed['slots'][DECIDE_SLOT]
+    own = parsed['samples'][row['sample']]
+    room = own['bytes']
+    native = np.array([S.decode(f) for f in own['frames']], dtype=np.float64)
+    data = Path(sd9).read_bytes()
+    rate, pcm = A.pcm(data[data.find(b'RIFF'):])
+    pcm = pcm[[0, -1]].astype(np.float64)
+    pcm *= math.sqrt(float((native ** 2).mean())) / (math.sqrt(float((pcm ** 2).mean())) or 1.0)
+    for to in (32000, 24000):
+        out = K.resample(pcm, rate, to)
+        if 32 + -(-out.shape[1] // 28) * 16 <= room:
+            break
+    keep = (room - 32) // 16 * 28
+    if out.shape[1] > keep:
+        fade = min(keep, to // 5)
+        out = out[:, :keep]
+        out[:, keep - fade:] *= np.linspace(1, 0, fade)
+    frames = [K.channel_frames(K.soft_limit(c).round().clip(-32768, 32767)) for c in out]
+    shared = sum(r['sample'] == row['sample'] for r in parsed['slots'].values()) > 1
+    samples = parsed['samples'] + [None] if shared else list(parsed['samples'])
+    at = len(samples) - 1 if shared else row['sample']
+    samples[at] = {'bytes': len(frames[0]), 'channels': 2, 'rate_code': K.RATE_CODES[to], 'frames': frames}
+    table = bytearray(bank[:K.TABLE])
+    struct.pack_into('<iBBH', table, DECIDE_SLOT * 16 + 4, round(out.shape[1] * 1000 / to),
+                     table[DECIDE_SLOT * 16 + 8], table[DECIDE_SLOT * 16 + 9], at)
+    entries, body = bytearray(), bytearray()
+    for x in samples:
+        entries += struct.pack('<IIBBHI', len(body), x['bytes'], x['channels'], 0, x['rate_code'], 0)
+        body += b''.join(x['frames'])
+    head = struct.pack('<4I', len(samples), len(body), *struct.unpack_from('<2I', bank, K.TABLE + 8))
+    out = bytes(table) + head + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
+    if len(out) > len(bank):
+        raise ValueError('%s: no room for the decide jingle' % Path(sd9).name)
+    return out
 
 
 def preview(source, wav):
@@ -247,9 +291,9 @@ def build(contents, megamix, progress=print):
     m, out = Path(megamix), Path(megamix) / 'music' / folder
     files = dict(loops(contents))
     named = labels(style_name, files)
-    entries, decides, names = [], [], []
+    entries, decides, names, system = [], [], [], None
     for track in chosen(contents, megamix):
-        data, volume = stream(files[track])
+        data = stream(files[track])
         rel = 'music/%s/%s-%s.bin' % (folder, track[len('syssd_bgm_'):], hashlib.sha256(data).hexdigest()[:12])
         save(m, rel, data)
         name = named[track]
@@ -257,7 +301,8 @@ def build(contents, megamix, progress=print):
         names.append(name)
         jingle = decide_of(files[track])
         if jingle:
-            once, _ = stream(jingle, volume, loop=False)
+            system = system or empress(m, SYSTEM_BANK).read_bytes()
+            once = jingle_bank(system, jingle)
             jrel = 'music/%s/%s-%s.bin' % (folder, jingle.stem[len('syssd_bgm_'):], hashlib.sha256(once).hexdigest()[:12])
             save(m, jrel, once)
             decides.append(['decide', rel, jrel])

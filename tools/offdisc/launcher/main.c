@@ -604,18 +604,18 @@ static const char *const VOICE_NAMES[VOICE_SETS] = { "EMPRESS", "ARCADE 1", "ARC
 static char voice_bank[VOICE_SETS][VOICE_FILES][64];
 
 /* music/music.txt (select_music.py): `select <file> <name>`, the arcade menu loops picked, and `decide <file>
- * <jingle>`, a loop's decide jingle. The chosen loop takes the place of file 44, EMPRESS's own select music, in the
- * game's file table, as a folder voice variant does. Every song pick (DECIDES, one per mode) fades the music out over 6
- * frames and plays EMPRESS's decide sound (sound 3): with a loop chosen, the sound goes; with its own jingle, file 55 (a
- * silent stream nothing plays) takes it and the pick starts it in place of the fade, so it plays on into the next screen. */
+ * <bank>`, a loop's decide jingle. The chosen loop takes the place of file 44, EMPRESS's own select music, in the
+ * game's file table, as a folder voice variant does. Every pick of a mode or song (DECIDES) fades the music out over 6
+ * frames and plays EMPRESS's decide sound, sound 3 of its system bank (file 2, loaded at boot): a loop's jingle comes
+ * as that whole bank with the jingle for sound 3 (no bigger than the game's own), and takes the place of file 2; for a
+ * loop without one, the picks play nothing. */
 #define MUSIC_FILE 44
 #define MUSIC_MAX 32
-#define JINGLE_FILE 55
+#define JINGLE_FILE 2
 static const u32 DECIDES[] = { 0x159ef0, 0x15a0d4, 0x15a210, 0x15a758, 0x16deec, 0x1719d0, 0x22d9a4 };
-static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 }, JINGLE_NATIVE[3] = { 0x45f7, 0x14, 0x9fa0 };
+static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 }, JINGLE_NATIVE[3] = { 0x19e, 0x3ce, 0x1e6ff0 };
 static const u32 DECIDE_NATIVE[4] = { 0x0c04f70c, 0, 0x0c050098, 0x24040003 },  /* jal 0x13dc30 (fade); jal 0x140260 (sound 3) */
-                 DECIDE_SILENT[4] = { 0x0c04f70c, 0, 0, 0x24040003 },
-                 DECIDE_JINGLE[4] = { 0x0c04f79c, 0x24040000 | JINGLE_FILE, 0, 0x24040003 }; /* jal 0x13de70 (stream a0) */
+                 DECIDE_SILENT[4] = { 0x0c04f70c, 0, 0, 0x24040003 };
 static struct { char rel[64], name[28], decide[64]; } musics[MUSIC_MAX];
 static int n_musics;
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
@@ -726,9 +726,10 @@ static int music_choose(void)
     if (jingle)
         for (int w = 0; w < 3; w++)
             errs += apply_word(FILE_TABLE + JINGLE_FILE * 12 + w * 4, JINGLE_NATIVE[w], sound_ext->jingle[i][w], "select music");
-    for (unsigned d = 0; d < sizeof DECIDES / sizeof *DECIDES; d++)
-        for (int w = 0; w < 4; w++)
-            errs += apply_word(DECIDES[d] + w * 4, DECIDE_NATIVE[w], (jingle ? DECIDE_JINGLE : DECIDE_SILENT)[w], "select music");
+    else
+        for (unsigned d = 0; d < sizeof DECIDES / sizeof *DECIDES; d++)
+            for (int w = 0; w < 4; w++)
+                errs += apply_word(DECIDES[d] + w * 4, DECIDE_NATIVE[w], DECIDE_SILENT[w], "select music");
     if (!errs) logf_("select music: %s%s\n", musics[i].name, jingle ? " (decide jingle)" : "");
     return errs ? -1 : 0;
 }

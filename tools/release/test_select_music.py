@@ -32,6 +32,37 @@ def contents(root, version=34, track='syssd_bgm_default_l3'):
     return Path(root)
 
 
+def system_bank(decide_bytes=4000, others=(800, 1600)):
+    """An EMPRESS sound bank like file 2: slot 3 (sample 1) the decide sound, a level square wave in both channels."""
+    import keysound_bank as K
+    sizes = [others[0], decide_bytes, others[1]]
+    table = bytearray(K.TABLE)
+    table[:4], table[8:10] = K.MAGIC, b'ZZ'
+    for slot, sample in ((1, 0), (2, 0), (3, 1), (4, 2)):
+        struct.pack_into('<BBBBiBBHB', table, slot * 16, 0x50, 116, 0x81, 1, 1000, 1, 0x7f, sample, 0x55)
+    loud = S.encode([4000 if i % 40 < 20 else -4000 for i in range(28 * 60)])
+    entries, body = bytearray(), bytearray()
+    for n in sizes:
+        frames = bytes(16) + (loud * 9)[:n - 32] + K.END_FRAME
+        entries += struct.pack('<IIBBHI', len(body), n, 2, 0, K.RATE_CODES[32000], 0)
+        body += frames + frames
+    return bytes(table) + struct.pack('<4I', len(sizes), len(body), 1, 0) + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
+
+
+def megamix(root):
+    """MEGAMIX with EMPRESS's file table giving file 2, the system bank."""
+    root.mkdir()
+    (root / 'EMPRESS').mkdir()
+    exe = bytearray(M.FILE_TABLE - 0x100000 + 0x80 + 12 * 56)
+    bank = system_bank()
+    struct.pack_into('<3I', exe, M.FILE_TABLE - 0x100000 + 0x80 + 12 * M.SYSTEM_BANK, 0x40, -(-len(bank) // 2048), len(bank))
+    (root / 'EMPRESS' / 'SLPM_552.21').write_bytes(bytes(exe))
+    (root / 'EMPRESS' / 'base.txt').write_text('E %d 0 %d a/00/02\n' % (M.FILE_LBA0 + 0x40, len(bank)), encoding='utf-8')
+    (root / 'a' / '00').mkdir(parents=True)
+    (root / 'a' / '00' / '02').write_bytes(bank)
+    return root
+
+
 class Stream(unittest.TestCase):
     def test_a_looping_stream_is_laid_out_like_the_game_menu_music(self):
         data = S.stream([[1000] * 280, [-1000] * 280], 44100, volume=0x2a, loop=0)
@@ -53,13 +84,9 @@ class Stream(unittest.TestCase):
         self.assertEqual(set(flags[:2 * first]), {0})
         self.assertEqual(flags[2 * first:2 * first + 2] + flags[-2:], [6, 6, 3, 3])
 
-    def test_a_once_stream_ends_like_the_game_own(self):
-        data = S.stream([[1000] * 280, [-1000] * 280], 44100)
-        h = struct.unpack_from('<12I', data, 0)
+    def test_a_song_stream_does_not_loop(self):
+        h = struct.unpack_from('<12I', S.stream([[1000] * 280], 44100), 0)
         self.assertEqual((h[4], h[5]), (0, 0))
-        body = S.disguise(data[0x800:0x800 + h[3]], S.STREAM_DELTA, reverse=True)
-        flags = body[1::16]
-        self.assertEqual((set(flags[:-2]), flags[-2:]), ({0}, bytes([1, 1])))      # EMPRESS's files 52, 53: 0 ... 1
 
 
 class Build(unittest.TestCase):
@@ -86,8 +113,7 @@ class Build(unittest.TestCase):
 
     def test_the_picker_chooses_any_menu_loop_and_unticked_ones_go(self):
         with tempfile.TemporaryDirectory() as d:
-            mm, c = Path(d, 'MEGAMIX'), contents(Path(d, 'c34'))
-            mm.mkdir()
+            mm, c = megamix(Path(d, 'MEGAMIX')), contents(Path(d, 'c34'))
             folder = c / 'data/sound/system/0'
             for t in ('syssd_bgm_season', 'syssd_bgm_season_decide', 'syssd_bgm_arena_decide_bpl', 'syssd_bgm_default_l2'):
                 (folder / (t + '.sd9')).write_bytes(sd9([300] * 28 * 40))
@@ -97,8 +123,10 @@ class Build(unittest.TestCase):
             (decide,) = M.read_list(mm, 'decide')                   # season has a decide jingle, the select loop none
             self.assertEqual(decide[1], M.read_list(mm)[1][1])
             self.assertTrue(decide[2].startswith('music/zinrai/season_decide-') and (mm / decide[2]).is_file())
-            h = struct.unpack_from('<12I', (mm / decide[2]).read_bytes(), 0)
-            self.assertEqual((h[4], h[5]), (0, 0))                     # played once
+            import keysound_bank as K
+            made = (mm / decide[2]).read_bytes()                       # the system bank, its decide sound the jingle
+            self.assertLessEqual(len(made), len((mm / 'a/00/02').read_bytes()))
+            self.assertEqual(sorted(K.read(made)['slots']), [1, 2, 3, 4])
             M.write_wanted(mm, {'zinrai': {'syssd_bgm_season'}})
             self.assertEqual(M.build(c, mm, self.quiet()), ['ZINRAI season'])
             self.assertEqual([e[2] for e in M.read_list(mm)], ['ZINRAI season'])
@@ -131,11 +159,34 @@ class Build(unittest.TestCase):
             struct.pack_into('<IIH', data, 0x14, 4 * 300, 4 * 1000, 1)
             p.write_bytes(bytes(data))
             self.assertEqual(M.loop_points(p), (300, 1000))
-            h = struct.unpack_from('<12I', M.stream(p)[0], 0)
+            h = struct.unpack_from('<12I', M.stream(p), 0)
             self.assertEqual(h[4], 32 * ((28 + -300 % 28 + 300) // 28))
             data[0x1c] = 0
             p.write_bytes(bytes(data))
             self.assertEqual(M.loop_points(p), (0, None))
+
+    def test_a_jingle_takes_the_decide_sound_in_the_room_of_its_own(self):
+        import keysound_bank as K
+        bank = system_bank(decide_bytes=4000)
+        native = K.read(bank)
+        with tempfile.TemporaryDirectory() as d:
+            short, long_ = Path(d, 'short.sd9'), Path(d, 'long.sd9')
+            short.write_bytes(sd9([(i * 37 % 200 - 100) * 10 for i in range(3000)], 32000))
+            long_.write_bytes(sd9([(i * 37 % 200 - 100) * 10 for i in range(20000)], 32000))
+            for f, rate in ((short, 32000), (long_, 24000)):
+                out = M.jingle_bank(bank, f)
+                self.assertLessEqual(len(out), len(bank))
+                got = K.read(out)
+                three = got['slots'][3]
+                sample = got['samples'][three['sample']]
+                self.assertEqual((sample['rate'], sample['channels']), (rate, 2))
+                self.assertLessEqual(sample['bytes'], 4000)
+                self.assertEqual({n: s for n, s in got['slots'].items() if n != 3}.keys(), {1, 2, 4})
+                self.assertEqual(got['samples'][got['slots'][4]['sample']]['frames'],
+                                 native['samples'][native['slots'][4]['sample']]['frames'])
+                rms = lambda fr: (sum(v * v for v in S.decode(fr)) / max(1, len(S.decode(fr)))) ** 0.5
+                own = rms(native['samples'][1]['frames'][0])
+                self.assertAlmostEqual(rms(sample['frames'][0]) / own, 1, delta=0.35)   # as loud as EMPRESS's
 
     def test_a_decide_jingle_is_found_by_either_name(self):
         with tempfile.TemporaryDirectory() as d:
