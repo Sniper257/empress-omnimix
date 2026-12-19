@@ -85,8 +85,12 @@ TEXT = {
         loops='Select music loops...', loops_title='Select music loops',
         loops_note='The arcade menu loops the next import converts for the launcher\'s Select music (song select, '
                    'season, events, BPL, STEP UP ...). Click to tick or untick one. [*] has a decide jingle, played '
-                   'when you pick a song; the others fade to silence.',
-        loops_play='plays the highlighted loop',
+                   'when you pick a song; the others fade to silence. Add arcade folder takes another version\'s '
+                   'loops (its songs are not imported). Save converts them.',
+        loops_add='Add arcade folder...', loops_none='{path} holds no arcade menu music (data/sound/system).',
+        loops_have='{name} is listed already.', loops_later='Something is running: the loops convert at the next import.',
+        loops_done='Select music loops converted: rebuild the cache to use them.',
+        loops_failed='Select music loops were not converted (see above); the next import tries again.',
         bomb='Explosion',
         titles='Coloured song titles',
         cover='Lane cover',
@@ -165,8 +169,12 @@ TEXT = {
         loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
         loops_note='次のインポートでランチャーの選曲 BGM 用に変換するアーケードのメニュー BGM です(選曲・シーズン・'
                    'イベント・BPL・STEP UP など)。クリックで選択/解除します。[*] は曲決定時に鳴る決定ジングル付き、'
-                   'ほかは無音にフェードアウトします。',
-        loops_play='ハイライト中のループを再生',
+                   'ほかは無音にフェードアウトします。「アーケードフォルダーを追加」で別バージョンのループも使えます'
+                   '(曲はインポートしません)。保存すると変換します。',
+        loops_add='アーケードフォルダーを追加...', loops_none='{path} にアーケードのメニュー BGM(data/sound/system)がありません。',
+        loops_have='{name} はすでに一覧にあります。', loops_later='実行中の処理があります: ループは次のインポートで変換されます。',
+        loops_done='選曲 BGM のループを変換しました: キャッシュを作り直すと使えます。',
+        loops_failed='選曲 BGM のループを変換できませんでした(上を参照)。次のインポートで再試行します。',
         bomb='爆発エフェクト',
         lanebright='レーンの明るさ',
         titles='曲名をスタイルの色で表示',
@@ -244,8 +252,12 @@ TEXT = {
         loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
         loops_note='다음 가져오기에서 런처의 선곡 BGM용으로 변환할 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·'
                    'STEP UP 등). 클릭해서 선택/해제합니다. [*]는 곡을 고를 때 울리는 결정 징글이 있고, 나머지는 '
-                   '무음으로 페이드아웃됩니다.',
-        loops_play='강조된 루프 재생',
+                   '무음으로 페이드아웃됩니다. 「아케이드 폴더 추가」로 다른 버전의 루프도 쓸 수 있습니다(곡은 '
+                   '가져오지 않습니다). 저장하면 변환합니다.',
+        loops_add='아케이드 폴더 추가...', loops_none='{path}에 아케이드 메뉴 BGM(data/sound/system)이 없습니다.',
+        loops_have='{name}은(는) 이미 목록에 있습니다.', loops_later='실행 중인 작업이 있습니다: 루프는 다음 가져오기에서 변환됩니다.',
+        loops_done='선곡 BGM 루프를 변환했습니다: 캐시를 다시 만들면 사용할 수 있습니다.',
+        loops_failed='선곡 BGM 루프를 변환하지 못했습니다(위 참고). 다음 가져오기에서 다시 시도합니다.',
         bomb='폭발 이펙트',
         lanebright='레인 밝기',
         titles='곡 제목을 스타일 색으로 표시',
@@ -1120,11 +1132,20 @@ class Builder:
         button.bind('<Destroy>', lambda *_: self.playing is button and self.listen(None, None), add='+')
 
     def loops_window(self, megamix, parent, loops):
-        """The arcade data's menu loops (omnimix_preview's music: style folder, loop, name, .sd9) to tick for the
-        launcher's Select music; each can be listened to. Saved to music/wanted.txt for the next import."""
+        """Menu loops to tick for the launcher's Select music: the scanned arcade data's (omnimix_preview's music), and
+        those of other arcade folders added here for their music alone (music/sources.txt). Each can be listened to.
+        Save keeps the choice (music/wanted.txt) and converts it now; the arcade import refreshes it too."""
         tk, ttk = self.tk, self.ttk
+        from tkinter import filedialog
+        loops = list(loops)
+        versions = {x[0] for x in loops}
+        for source in select_music.read_sources(megamix):
+            more = select_music.offered(source)
+            if more and more[0][0] not in versions:
+                versions.add(more[0][0])
+                loops += more
         wanted = select_music.read_wanted(megamix)
-        first = {x[0]: x[1] for x in reversed(loops)}
+        added = []
         win = tk.Toplevel(parent)
         win.title(self.t('loops_title'))
         win.transient(parent)
@@ -1138,30 +1159,65 @@ class Builder:
         box.configure(yscrollcommand=bar.set)
         box.pack(side='left', fill='both', expand=True)
         bar.pack(side='left', fill='y')
-        for i, (folder, track, name, _, *jingle) in enumerate(loops):
-            box.insert('end', name + (' [*]' if jingle and jingle[0] else ''))
-            if track in wanted.get(folder, {first[folder]}):
-                box.selection_set(i)
+
+        def show(entries):
+            first = {}
+            for folder, track, name, _, jingle in entries:
+                first.setdefault(folder, track)
+                box.insert('end', name + (' [*]' if jingle else ''))
+                if track in wanted.get(folder, {first[folder]}):
+                    box.selection_set('end')
+        show(loops)
+
+        def add():
+            picked = filedialog.askdirectory(parent=win, title=self.t('loops_add'))
+            contents = select_music.contents_of(picked) if picked else None
+            more = select_music.offered(contents) if contents else []
+            if not more:
+                return picked and self.tell(self.t('loops_none', path=picked))
+            if more[0][0] in versions:
+                return self.tell(self.t('loops_have', name=more[0][2].split(' ')[0]))
+            versions.add(more[0][0])
+            added.append(contents)
+            loops.extend(more)
+            show(more)
+            box.see('end')
         buttons = ttk.Frame(body)
         buttons.pack(fill='x', pady=(10, 0))
         if winsound:
             play = ttk.Button(buttons, text=PLAY, width=3)
             play.configure(command=lambda: self.listen(play, lambda: loops[box.index('active')][3]))
             play.pack(side='left')
-            ttk.Label(buttons, text=self.t('loops_play')).pack(side='left', padx=6)
+        ttk.Button(buttons, text=self.t('loops_add'), command=add).pack(side='left', padx=6)
 
         def save():
             ticked = set(box.curselection())
             chosen = {k: set(v) for k, v in wanted.items()}
-            for folder in first:
+            for folder in versions:
                 chosen[folder] = {x[1] for i, x in enumerate(loops) if x[0] == folder and i in ticked}
             select_music.write_wanted(megamix, chosen)
+            for contents in added:
+                select_music.add_source(megamix, contents)
+            scanned = self.vars['contents'].get().strip().strip('"')
             win.destroy()
+            self.convert_music(megamix, [scanned] if scanned and Path(scanned).is_dir() else [])
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='right')
         ttk.Button(buttons, text=self.t('save'), command=save).pack(side='right', padx=6)
         self.place(win)
         win.grab_set()
         win.bind('<Destroy>', lambda e: e.widget is win and parent.winfo_exists() and parent.grab_set())
+
+    def convert_music(self, megamix, contents):
+        """The ticked menu loops into MEGAMIX/music now (select_music.py on the arcade packages' Python), logged."""
+        if self.worker and self.worker.is_alive():
+            return self.tell(self.t('loops_later'))
+        cmd = [python_exe(), str(HERE / 'select_music.py'), str(megamix)] + [str(c) for c in contents]
+
+        def run():
+            code = self.execute(cmd, self.env())
+            self.emit(self.t('loops_done') if not code else self.t('loops_failed'))
+        self.worker = threading.Thread(target=run, daemon=True)
+        self.worker.start()
 
     def remod_coming(self, megamix):
         """ReMOD's patch is in MEGAMIX already, or this run installs it: the launcher then shows gauge auto shift."""

@@ -89,7 +89,7 @@ def main(argv=None):
     if not a.skip_music:
         import select_music
         print('== song select music')
-        select_music.build(contents, megamix)
+        select_music.build_all(megamix, [contents])
 
     if not a.skip_movies:
         import arcade_movie

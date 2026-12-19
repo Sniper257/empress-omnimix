@@ -223,10 +223,7 @@ def main(argv=None):
     index['styles'] = styles(a.contents)
     index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
     import select_music
-    found = select_music.style(a.contents)
-    loops = select_music.loops(a.contents) if found else []
-    named = select_music.labels(found[1], [t for t, _ in loops]) if found else {}
-    index['music'] = [[found[0], t, named[t], str(p), bool(select_music.decide_of(p))] for t, p in loops]
+    index['music'] = select_music.offered(a.contents)
     index['bombs'] = explosions(a.contents, a.out, step)
     index['covers'] = covers(a.contents, a.out, step)
     print('[%d/%d]' % (total, total), flush=True)

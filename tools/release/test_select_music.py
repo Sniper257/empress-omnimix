@@ -104,6 +104,22 @@ class Build(unittest.TestCase):
             self.assertEqual(M.read_list(mm), [])
             self.assertEqual(M.read_wanted(mm), {'zinrai': set()})
 
+    def test_other_arcade_folders_give_their_loops_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            mm = Path(d, 'MEGAMIX')
+            mm.mkdir()
+            main, other = contents(Path(d, 'zinrai', 'contents')), contents(Path(d, 'pinky'), 32)
+            self.assertEqual(M.contents_of(Path(d, 'zinrai')), main)            # the folder above contents/ will do
+            self.assertIsNone(M.contents_of(d))
+            self.assertEqual([x[2] for x in M.offered(other)], ['PINKY CRUSH (AC)'])
+            M.add_source(mm, other)
+            M.add_source(mm, other)
+            self.assertEqual(M.read_sources(mm), [other])
+            M.build_all(mm, [main], self.quiet())
+            self.assertEqual([e[2] for e in M.read_list(mm)], ['ZINRAI (AC)', 'PINKY CRUSH (AC)'])
+            M.build_all(mm, [other], self.quiet())                                # each version once
+            self.assertEqual(len(M.read_list(mm)), 2)
+
     def test_an_sd9_loop_point_keeps_its_intro(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d, 'x.sd9')

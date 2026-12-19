@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Arcade menu music loops for the launcher's Select music choice.
 
-  py select_music.py CONTENTS MEGAMIX
+  py select_music.py MEGAMIX [CONTENTS ...]
+
+converts the wanted loops of each CONTENTS and of every arcade folder in MEGAMIX/music/sources.txt (other versions'
+arcade data added in the Builder for their menu music alone: their songs are not imported).
 
 Every menu loop of an arcade version the importer reads (CONTENTS/data/sound/system/0/syssd_bgm_*.sd9: song select,
 season, events, BPL, STEP UP ...; loops() lists them) can be a choice; MEGAMIX/music/wanted.txt says which
@@ -31,6 +34,7 @@ TRACKS = ('syssd_bgm_default_l3', 'syssd_bgm_default')
 LOUDNESS = 4120          # EMPRESS's select music (file 44): RMS of its decoded samples x its volume 0x33 / 0x7f
 LIST = 'music.txt'
 WANTED = 'wanted.txt'
+SOURCES = 'sources.txt'
 NONE = '-'                # a wanted.txt line `<style folder> -`: none of that version's loops
 NAME_MAX = 27             # the launcher's names (main.c musics[].name)
 DECIDE = '_decide'        # a jingle after a pick
@@ -167,6 +171,41 @@ def save(m, rel, data):
         (m / rel).with_suffix('.tmp').replace(m / rel)
 
 
+def offered(contents):
+    """[[style folder, loop, name, .sd9, has a decide jingle]] of CONTENTS's menu loops ([] if it is no arcade data)."""
+    found = style(contents)
+    if not found:
+        return []
+    found_loops = loops(contents)
+    named = labels(found[1], [t for t, _ in found_loops])
+    return [[found[0], t, named[t], str(p), bool(decide_of(p))] for t, p in found_loops]
+
+
+def read_sources(megamix):
+    """The other arcade folders whose menu music is offered (music/sources.txt), those still there."""
+    path = Path(megamix) / 'music' / SOURCES
+    lines = path.read_text(encoding='utf-8').splitlines() if path.is_file() else []
+    return [Path(l) for l in lines if l.strip() and Path(l).is_dir()]
+
+
+def add_source(megamix, contents):
+    """CONTENTS's menu music offered from now on (music/sources.txt)."""
+    known = [str(p) for p in read_sources(megamix)]
+    if str(contents) not in known:
+        out = Path(megamix) / 'music'
+        out.mkdir(parents=True, exist_ok=True)
+        (out / (SOURCES + '.tmp')).write_text(''.join(l + '\n' for l in known + [str(contents)]), encoding='utf-8')
+        (out / (SOURCES + '.tmp')).replace(out / SOURCES)
+
+
+def contents_of(folder):
+    """The arcade data folder at or just under folder (its contents/), or None."""
+    for c in (Path(folder), Path(folder) / 'contents'):
+        if (c / 'data' / 'sound' / 'system' / '0').is_dir():
+            return c
+    return None
+
+
 def read_wanted(megamix):
     """{style folder: set of loops} from music/wanted.txt."""
     path = Path(megamix) / 'music' / WANTED
@@ -240,12 +279,22 @@ def build(contents, megamix, progress=print):
     return names
 
 
+def build_all(megamix, contents=(), progress=print):
+    """build() for each of contents and every folder in music/sources.txt, each arcade version once."""
+    done = set()
+    for c in list(contents) + read_sources(megamix):
+        found = style(c)
+        if found and found[0] not in done:
+            done.add(found[0])
+            build(c, megamix, progress)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('contents', type=Path)
     p.add_argument('megamix', type=Path)
+    p.add_argument('contents', type=Path, nargs='*')
     a = p.parse_args(argv)
-    build(a.contents, a.megamix)
+    build_all(a.megamix, a.contents)
 
 
 if __name__ == '__main__':
