@@ -30,6 +30,7 @@ PLAY, STOP = '\u25b6', '\u25a0'
 HERE = Path(__file__).resolve().parent
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
+COVER_VIEW = (370, 300)                 # beside the notes and explosion previews, as tall as they and the folders
 MEGAMIX_REMOD = 'name PS2 IIDX ReMOD'          # mods/<dir>/mod.txt of ReMOD's build for the original MEGAMIX
 DEVICES = (('mmce0', 'mmce0:'), ('mmce1', 'mmce1:'), ('usb', 'mass:'))
 # Written by the PS2: a copy never replaces them on the storage
@@ -926,11 +927,11 @@ class Builder:
         body = ttk.Frame(win, padding=12)
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
-        ttk.Label(body, text=self.t('o_note'), wraplength=900, justify='left').grid(row=0, column=0, columnspan=2,
+        ttk.Label(body, text=self.t('o_note'), wraplength=900, justify='left').grid(row=0, column=0, columnspan=3,
                                                                                   sticky='w', pady=(0, 10))
         boxes, tenths = {}, {}
         forms = ttk.Frame(body)
-        forms.grid(row=1, column=0, columnspan=2, sticky='w')
+        forms.grid(row=1, column=0, columnspan=3, sticky='w')
         main = ttk.LabelFrame(forms, text=self.t('o_main'), padding=8)
         main.pack(side='left', anchor='n', fill='y')
         skin = ttk.LabelFrame(forms, text=self.t('o_skin'), padding=8)
@@ -948,10 +949,15 @@ class Builder:
             box.grid(row=row, column=1, sticky='w', padx=8, pady=2)
             boxes[key] = (box, items)
             if any(len(x) > 2 for x in items):
-                column = ttk.Frame(shown)
-                column.pack(side='left', anchor='n', padx=(0, 12))
+                if key == 'coverpack':                  # the tall one fills the space beside the other previews
+                    column = ttk.Frame(body)
+                    column.grid(row=2, column=2, rowspan=3, sticky='ne', pady=(8, 0))
+                else:
+                    column = ttk.Frame(shown)
+                    column.pack(side='left', anchor='n', padx=(0, 12))
                 ttk.Label(column, text=self.t(label)).pack(anchor='w')
-                holder = tk.Frame(column, background='#101218', width=310, height=156)
+                holder = tk.Frame(column, background='#101218', width=COVER_VIEW[0] if key == 'coverpack' else 310,
+                                  height=COVER_VIEW[1] if key == 'coverpack' else 156)
                 holder.pack_propagate(False)
                 holder.pack(anchor='w')
                 view = tk.Label(holder, background='#101218', foreground='#9aa0ab')
@@ -1035,7 +1041,7 @@ class Builder:
                     side='left', padx=(0, 6))
             row += 2
         buttons = ttk.Frame(body)
-        buttons.grid(row=row, column=0, columnspan=2, sticky='e', pady=(12, 0))
+        buttons.grid(row=row, column=0, columnspan=3, sticky='e', pady=(12, 0))
 
         def save():
             o = {k: next(x[0] for x in items if x[1] == box.get()) for k, (box, items) in boxes.items()}
