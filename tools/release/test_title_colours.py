@@ -106,6 +106,38 @@ class TitleColours(unittest.TestCase):
         for row in self.colours(self.sprites['custom'])[4:15]:              # no colour of its own: grey stays grey
             self.assertTrue(all(max(c) - min(c) <= 12 for c in row), row)
 
+    def empress_song_filed_under(self, style, song=5, sprite=0):
+        """EMPRESS's song N in songs/<style>/id_N, its record's wheel handle naming the container's sprite."""
+        exe = bytearray(C.EXE_TABLE + (song + 1) * C.SONG_RECORD)
+        struct.pack_into('<I', exe, C.EXE_TABLE + song * C.SONG_RECORD + 0xb8, C.WHEEL << 16 | sprite)
+        (self.root / 'EMPRESS').mkdir(exist_ok=True)
+        (self.root / C.EXE).write_bytes(bytes(exe))
+        folder = self.root / 'songs' / style / ('id_%d' % song)
+        folder.mkdir(parents=True)
+        (folder / 'song.txt').write_text('name X\nid %d\nE 1 1 1 a/00/00\n' % song, encoding='utf-8')
+
+    def sprite_colours(self):
+        c = Container((self.root / C.CONTAINER).read_bytes())
+        pal, raw, (w, _) = c.palette(0), c.chunk(1), c.sizes[0]
+        x0, y0, sw, sh = c.rects[0]
+        return {pal[raw[1024 + offset(x0 + x, y0 + y, w)]][:3] for y in range(sh) for x in range(sw)}
+
+    def test_empress_songs_filed_under_a_style_take_its_gradient_in_the_container(self):
+        C.recolour(self.root, progress=lambda *a: None)                    # coloured before this was known
+        plain = self.sprite_colours()
+        self.empress_song_filed_under('gold')
+        self.assertIn('gold', C.detected(self.root))
+        C.recolour(self.root, progress=lambda *a: None)
+        gold = set(C.shades(C.COLOURS['gold']))
+        self.assertTrue(gold & self.sprite_colours())
+        self.assertFalse(gold & plain)
+        C.load(self.root / 'none')
+        files = {C.CONTAINER: {'bytes': len(self.original), 'sha256': sha(self.original)}}
+        self.assertEqual(megamix.check_files(self.root, files), [])
+        before = (self.root / C.CONTAINER).read_bytes()
+        self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
+        self.assertEqual((self.root / C.CONTAINER).read_bytes(), before)
+
     def test_native_titles_stay_close_and_the_slot_keeps_its_size(self):
         C.recolour(self.root, progress=lambda *a: None)
         after = (self.root / C.CONTAINER).read_bytes()

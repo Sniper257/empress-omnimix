@@ -4,7 +4,8 @@ Every wheel title (container 0x12a, record b8) is drawn from one 256-colour pale
 shared with EMPRESS's own titles. MEGAMIX renders the other styles' titles grey, as that palette holds only EMPRESS's
 grey, pink and cyan. recolour() packs EMPRESS's colours into fewer entries (its texture is remapped to them), gives
 every style a short gradient of its colour in the freed ones, and redraws each song's wheel title in its style's
-gradient. Installed files keep their pinned identity: a file is changed only while it is the original, and
+gradient. EMPRESS's own songs filed under another style (songs/<style>/id_N) have no title file: their sprite in the
+container itself (the game's record of song N, field b8) is redrawn there. Installed files keep their pinned identity: a file is changed only while it is the original, and
 .megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
 under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
@@ -24,6 +25,8 @@ ORIGINAL = KEPT + '/' + CONTAINER
 OFF = '.megamix/title-colours.off'
 CHOSEN = '.megamix/title-colours-styles.json'
 APPLIED = '.megamix/title-colours-applied.json'
+EXE, EXE_TABLE, SONG_RECORD = 'EMPRESS/SLPM_552.21', 0x178bf0, 0x134    # sirius_probe: EMPRESS's song records
+WHEEL = 0x12a                   # the wheel titles' container: a song record's +0xb8 is WHEEL << 16 | its sprite
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
@@ -62,7 +65,8 @@ def order(style):
 
 def detected(root):
     """The style folders of root whose songs have wheel titles (not custom), in order()."""
-    return sorted({style for _, style in wheel_sprites(root) if style != 'custom'}, key=order)
+    found = {style for _, style in wheel_sprites(root)} | set(native_titles(root).values())
+    return sorted(found - {'custom'}, key=order)
 
 
 def auto(taken):
@@ -160,7 +164,7 @@ def median_cut(colours, n):
 
 class Plan:
     """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
-    def __init__(self, original, colours=COLOURS):
+    def __init__(self, original, colours=COLOURS, natives=None):
         if 255 - 3 * len(colours) < NATIVE_MIN:
             raise ValueError('Too many styles for one wheel palette')
         self.n = shades_per(len(colours))
@@ -197,19 +201,27 @@ class Plan:
         self.old = old
         self.lut = [self.clear if i == self.clear else self.near(p[:3], free[:len(native)]) for i, p in enumerate(old)]
         self.black = free[0]
+        self.natives = {k: v for k, v in (natives or {}).items() if v in self.style and k < len(self.container.rects)}
 
     def near(self, c, pool):
         return min(pool, key=lambda i: (sum((self.palette[i][k] - c[k]) ** 2 for k in range(3)), i))
 
     def container_bytes(self, original):
         from bga_codec import lzss_encode
-        from text_native import swizzle
+        from text_native import offset, swizzle
         c = self.container
         raw = bytearray(c.chunk(1))
         for i, p in enumerate(self.palette):
             raw[swizzle(i) * 4:swizzle(i) * 4 + 4] = bytes((*p, 0 if i == self.clear else 128))
         for at in range(1024, len(raw)):
             raw[at] = self.lut[raw[at]]
+        w = self.container.sizes[0][0]
+        old = c.chunk(1)
+        for number, style in sorted(self.natives.items()):
+            x0, y0, sw, sh = self.container.rects[number]
+            at = [1024 + offset(x0 + x, y0 + y, w) for y in range(sh) for x in range(sw)]
+            for a, v in zip(at, self.paint(bytes(old[a] for a in at), sw, sh, self.clear, style)):
+                raw[a] = v
         off, n = struct.unpack_from('<HH', original)
         _, meta_at, meta_packed = c.chunks[0]
         packed = lzss_encode(bytes(raw), 48)
@@ -226,9 +238,13 @@ class Plan:
         px = data[12:]
         if sheet != 0 or clear != self.clear or len(px) != w * h:
             raise ValueError('Wheel sprite of another palette')
+        return data[:12] + self.paint(px, w, h, clear, style)
+
+    def paint(self, px, w, h, clear, style):
+        """Pixels of the original palette in style's gradient (or only remapped, for a style without one)."""
         entries = self.style.get(style)
         if entries is None:
-            return data[:12] + bytes(self.lut[i] for i in px)
+            return bytes(self.lut[i] for i in px)
         lum = [0 if i == clear else max(self.old[i][:3]) for i in px]
         lit = sorted(v for v in lum if v > 96)
         peak = lit[len(lit) * 9 // 10] if lit else 255
@@ -249,7 +265,7 @@ class Plan:
                 if key not in cache:
                     cache[key] = self.near([v * t for v in grad], pool)
                 out.append(cache[key])
-        return data[:12] + bytes(out)
+        return bytes(out)
 
 
 _record = {}
@@ -288,6 +304,24 @@ def wheel_sprites(root):
             f = line.split()
             if len(f) == 4 and f[:3] == ['S', '12a', 'b8'] and '/' not in f[3] and '\\' not in f[3]:
                 out.append(((song.parent / f[3]).relative_to(root).as_posix(), song.parent.parent.name))
+    return out
+
+
+def native_titles(root):
+    """{container sprite: style} of EMPRESS's own songs in root's style folders (song.txt "id N")."""
+    try:
+        exe = (Path(root) / EXE).read_bytes()
+    except OSError:
+        return {}
+    out = {}
+    for song in sorted(Path(root).glob('songs/*/*/song.txt')):
+        for line in song.read_text(encoding='utf-8', errors='replace').splitlines():
+            f = line.split()
+            if len(f) == 2 and f[0] == 'id' and f[1].isdigit():
+                at = EXE_TABLE + int(f[1]) * SONG_RECORD + 0xb8
+                handle = struct.unpack_from('<I', exe, at)[0] if at + 4 <= len(exe) else 0
+                if handle >> 16 == WHEEL:
+                    out[handle & 0xffff] = song.parent.parent.name
     return out
 
 
@@ -369,7 +403,7 @@ def recolour(root, progress=print, batch=64):
         progress('Title colours: the original wheel container is missing; titles left as they are')
         return 0
     try:
-        plan = Plan(data, colours(root))
+        plan = Plan(data, colours(root), native_titles(root))
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
@@ -379,12 +413,12 @@ def recolour(root, progress=print, batch=64):
     if now == CONTAINER_SHA:
         (root / ORIGINAL).parent.mkdir(parents=True, exist_ok=True)
         write(root / ORIGINAL, data)
-        jobs.append((CONTAINER, now, plan.container_bytes(data)))
     elif record.get(CONTAINER, [None, None])[1] != now:
         progress('Title colours: %s is neither the original nor its coloured form; titles left as they are' % CONTAINER)
         return 0
-    elif applied != wanted:                       # titles kept coloured (no originals): the palette takes the new colours
-        jobs.append((CONTAINER, CONTAINER_SHA, plan.container_bytes(data)))
+    coloured = plan.container_bytes(data)          # new colours, or EMPRESS songs filed under another style
+    if sha(coloured) != now:
+        jobs.append((CONTAINER, CONTAINER_SHA, coloured))
     sprites = wheel_sprites(root)
     done = 0
     for at in range(0, len(sprites) or 1, batch):
