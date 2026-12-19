@@ -142,6 +142,13 @@ static unsigned long long ca_cover_draw(u32 top,FS_ARGS){
  *(u32 *)(hud+0x228)=saved;hud[13]=flag;ca.filter=2;return r;
 }
 unsigned long long ca_cover_top_call(FS_ARGS){return ca_cover_draw(1,FS_PASS);}
+/* The judge line pass, where ReMOD's LIFT draws the cover handle under the lane: a custom cover there too. */
+unsigned long long ca_lift_call(FS_ARGS){
+ if(!ca.custom_cover)return CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);
+ u8 *hud=*(u8 **)0x2ad5e8;u32 saved=*(u32 *)(hud+0x228);u8 flag=hud[13];*(u32 *)(hud+0x228)=ca.custom_cover<<16;hud[13]=0;
+ unsigned long long r=CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);
+ *(u32 *)(hud+0x228)=saved;hud[13]=flag;return r;
+}
 unsigned long long ca_cover_bottom_call(FS_ARGS){return ca_cover_draw(0,FS_PASS);}
 
 /* Apply native system options BEFORE1FA3E0, so the whole geometry/BGA and

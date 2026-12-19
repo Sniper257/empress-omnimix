@@ -1855,6 +1855,7 @@ input_snapshot_hook:
         GSM_BODY ca_cover_bottom_body,0x27bdff00,0x24020002,0x1fc198
         ASSET_HOOK ca_cover_bottom_hook,ca_cover_bottom_call
         ASSET_HOOK ca_cover_gate_hook,ca_cover_gate
+        ASSET_HOOK ca_lift_hook,ca_lift_call
         .globl ca_turn_hook
 ca_turn_hook:
         SAVE
