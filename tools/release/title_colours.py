@@ -4,8 +4,8 @@ Every wheel title (container 0x12a, record b8) is drawn from one 256-colour pale
 shared with EMPRESS's own titles. MEGAMIX renders the other styles' titles grey, as that palette holds only EMPRESS's
 grey, pink and cyan. recolour() packs EMPRESS's colours into fewer entries (its texture is remapped to them), gives
 every style a short gradient of its colour in the freed ones, and redraws each song's wheel title in its style's
-gradient. EMPRESS's own songs filed under another style (songs/<style>/id_N) have no title file: their sprite in the
-container itself (the game's record of song N, field b8) is redrawn there. Installed files keep their pinned identity: a file is changed only while it is the original, and
+gradient. EMPRESS's own songs filed under an older style (songs/<style>/id_N) have no title file: their sprite in the
+container itself (the game's record of song N, field b8) is redrawn there; those in EMPRESS's folder keep its looks. Installed files keep their pinned identity: a file is changed only while it is the original, and
 .megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
 under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
@@ -308,13 +308,15 @@ def wheel_sprites(root):
 
 
 def native_titles(root):
-    """{container sprite: style} of EMPRESS's own songs in root's style folders (song.txt "id N")."""
+    """{container sprite: style} of EMPRESS's own songs filed under older styles (song.txt "id N"; not songs/empress)."""
     try:
         exe = (Path(root) / EXE).read_bytes()
     except OSError:
         return {}
     out = {}
     for song in sorted(Path(root).glob('songs/*/*/song.txt')):
+        if song.parent.parent.name == 'empress':
+            continue
         for line in song.read_text(encoding='utf-8', errors='replace').splitlines():
             f = line.split()
             if len(f) == 2 and f[0] == 'id' and f[1].isdigit():

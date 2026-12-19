@@ -131,6 +131,13 @@ class TitleColours(unittest.TestCase):
         gold = set(C.shades(C.COLOURS['gold']))
         self.assertTrue(gold & self.sprite_colours())
         self.assertFalse(gold & plain)
+        native = self.root / 'songs' / 'empress' / 'id_6'                   # in EMPRESS's own folder: as it was
+        native.mkdir(parents=True)
+        (native / 'song.txt').write_text('id 6\n', encoding='utf-8')
+        exe = bytearray((self.root / C.EXE).read_bytes()) + bytes(C.SONG_RECORD)
+        struct.pack_into('<I', exe, C.EXE_TABLE + 6 * C.SONG_RECORD + 0xb8, C.WHEEL << 16 | 1)
+        (self.root / C.EXE).write_bytes(bytes(exe))
+        self.assertEqual(C.native_titles(self.root), {0: 'gold'})
         C.load(self.root / 'none')
         files = {C.CONTAINER: {'bytes': len(self.original), 'sha256': sha(self.original)}}
         self.assertEqual(megamix.check_files(self.root, files), [])

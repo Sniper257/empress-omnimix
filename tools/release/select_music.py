@@ -3,8 +3,8 @@
 
   py select_music.py CONTENTS MEGAMIX
 
-CONTENTS/data/sound/system/0/syssd_bgm_default_l3.sd9 is the arcade's song select loop (l2 is the same loop with
-an intro, played first). It becomes an EMPRESS menu stream that loops as the game's own do (spu_adpcm.stream),
+Any arcade version the importer reads gives its own choice, named after its style: CONTENTS/data/sound/system/0 holds
+its song select loop (TRACKS). It becomes an EMPRESS menu stream that loops as the game's own do (spu_adpcm.stream),
 as loud as EMPRESS's select music, in MEGAMIX/music/select_<style>-<hash>.bin; music/music.txt lists one
 `select <file> <name>` line per arcade version imported. The launcher puts the chosen one in the place of file 44,
 EMPRESS's own select music.
@@ -22,6 +22,8 @@ import arcade_batch as B  # noqa: E402
 import arcade_data as A  # noqa: E402
 import spu_adpcm as S  # noqa: E402
 
+# each arcade version's song select loop, the first found: BISTROVER (28) to ZINRAI (34) name it default_l3 (l2 is the
+# same loop with an intro, played first); an earlier version's name goes here once its data has been looked at
 TRACKS = ('syssd_bgm_default_l3', 'syssd_bgm_default')
 LOUDNESS = 4120          # EMPRESS's select music (file 44): RMS of its decoded samples x its volume 0x33 / 0x7f
 LIST = 'music.txt'
