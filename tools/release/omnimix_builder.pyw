@@ -1262,13 +1262,14 @@ class Builder:
 
     def convert_music(self, megamix, contents):
         """The ticked menu loops into MEGAMIX/music now (select_music.py on the arcade packages' Python), logged."""
-        if self.worker and self.worker.is_alive():
+        if self.worker:
             return self.tell(self.t('loops_later'))
         cmd = [python_exe(), str(HERE / 'select_music.py'), str(megamix)] + [str(c) for c in contents]
 
         def run():
             code = self.execute(cmd, self.env())
             self.emit(self.t('loops_done') if not code else self.t('loops_failed'))
+            self.events.put(('converted',))
         self.worker = threading.Thread(target=run, daemon=True)
         self.worker.start()
 
@@ -1541,6 +1542,8 @@ class Builder:
                         self.part(0)
                 elif kind == 'scanned':
                     self.scanned(event[1])
+                elif kind == 'converted':
+                    self.worker = None
                 elif kind == 'count':
                     self.part(event[1] / event[2])
                 elif kind == 'step':
