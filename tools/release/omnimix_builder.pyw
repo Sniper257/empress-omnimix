@@ -30,7 +30,7 @@ PLAY, STOP = '\u25b6', '\u25a0'
 HERE = Path(__file__).resolve().parent
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
-COVER_WIDTH = 252                       # omnimix_preview's tall lane cover, with a little room
+COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 MEGAMIX_REMOD = 'name PS2 IIDX ReMOD'          # mods/<dir>/mod.txt of ReMOD's build for the original MEGAMIX
 DEVICES = (('mmce0', 'mmce0:'), ('mmce1', 'mmce1:'), ('usb', 'mass:'))
 # Written by the PS2: a copy never replaces them on the storage

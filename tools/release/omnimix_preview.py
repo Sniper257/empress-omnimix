@@ -149,12 +149,13 @@ def explosions(contents, out, progress):
 
 
 def cover_preview(path):
-    """The whole cover as the narrow lane shows it, at the builder's tall preview size."""
+    """The whole cover in its own proportions, at the builder's tall preview size."""
     import lane_covers as C
     from PIL import Image
-    w = round(COVER_HEIGHT * C.TEMPLATES['narrow'][1] / C.HEIGHT)
+    img = C.picture(path)
+    w = round(COVER_HEIGHT * img.width / img.height)
     out = Image.new('RGBA', (w, COVER_HEIGHT), (0, 0, 0, 255))
-    out.alpha_composite(C.picture(path).resize((w, COVER_HEIGHT), Image.LANCZOS))
+    out.alpha_composite(img.resize((w, COVER_HEIGHT), Image.LANCZOS))
     return out.convert('RGB')
 
 
@@ -164,7 +165,7 @@ def covers(contents, out, progress):
     rows = []
     for n, f in C.covers(contents):
         png = out / ('cover%03d.png' % n)
-        stamp = '%d %d %d' % (f.stat().st_size, f.stat().st_mtime_ns, COVER_HEIGHT)
+        stamp = '%d %d %d whole' % (f.stat().st_size, f.stat().st_mtime_ns, COVER_HEIGHT)
         stamp_file = png.with_suffix('.stamp')
         if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
             try:
