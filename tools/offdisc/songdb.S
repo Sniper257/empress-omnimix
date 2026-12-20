@@ -1868,6 +1868,7 @@ input_snapshot_hook:
         ASSET_HOOK ca_cover_bottom_hook,ca_cover_bottom_call
         ASSET_HOOK ca_cover_gate_hook,ca_cover_gate
         ASSET_HOOK ca_lift_hook,ca_lift_call
+        ASSET_HOOK sp_music_hook,song_preview_music      # the select music start after its countdown (song_preview.c)
         .globl ca_turn_hook
 ca_turn_hook:
         SAVE

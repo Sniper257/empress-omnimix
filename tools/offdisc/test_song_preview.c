@@ -45,15 +45,18 @@ int main(void)
     bad |= expect(6, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC });
     I32(scene + 0x2c) = 0;                        /* off the song select: no calls */
     frames(40, 5);
-    I32(scene + 0x2c) = 3;
-    frames(40, FIRST + 2);                        /* back, on a song without a clip: the music plays on */
-    bad |= expect(6, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC });
-    I32(scene + 0x2c) = 0; frames(5, 5);          /* a result, then back on a song with a clip, through a transition */
-    I32(scene + 0x2c) = 3; I32(state + 0x3c) = 2; frames(5, 5);
-    I32(state + 0x3c) = 1; frames(2, 5);          /* its preview with no wait */
+    I32(scene + 0x2c) = 3; I32(state + 0x3c) = 2; /* back from a result on a song with a clip: at once, mid-transition */
+    frames(1, 5);
+    bad |= expect(7, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC });
+    song_preview_music(44);                       /* the game's own select music start gives way to it */
+    frames(10, 5);
+    I32(state + 0x3c) = 1; frames(10, 5);         /* browsing: it plays on */
     bad |= expect(7, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC });
     frames(5, FIRST + 2); frames(5, 5);           /* then the usual wait again */
     bad |= expect(8, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC, MUSIC });
+    I32(scene + 0x2c) = 0; frames(1, 5);          /* gone: the game's start plays again */
+    song_preview_music(44);
+    bad |= expect(9, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC, MUSIC, MUSIC });
     printf(bad ? "FAIL\n" : "ok\n");
     for (u32 i = 0; bad && i < n_log; i++) printf("%x\n", log_[i]);
     return bad;

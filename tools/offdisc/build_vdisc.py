@@ -190,7 +190,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
 for _at,_w0,_w1,_name in [(0x1fac80,0x27bdffb0,0x3c030028,'load'),(0x1ff550,0x27bdffd0,0x0000382d,'bomb_init'),(0x1ff340,0x27bdff80,0xffbf0070,'bomb_hit'),(0x1fbf10,0x27bdff30,0xffbf00a0,'cover_top'),(0x1fc190,0x27bdff00,0x24020002,'cover_bottom')]:
     assert _at not in HOOKS and _at+4 not in HOOKS
     HOOKS[_at]=(_w0,'j','ca_'+_name+'_hook');HOOKS[_at+4]=(_w1,None,None)
-for _at,_target,_name in [(0x1fb86c,0x131410,'ca_turn_hook'),(0x1fbfa0,0x1f6430,'ca_cover_gate_hook'),(0x1fc260,0x1f6430,'ca_cover_gate_hook'),(0x1faf78,0x1fb360,'ca_lift_hook')]:
+for _at,_target,_name in [(0x1fb86c,0x131410,'ca_turn_hook'),(0x1fbfa0,0x1f6430,'ca_cover_gate_hook'),(0x1fc260,0x1f6430,'ca_cover_gate_hook'),(0x1faf78,0x1fb360,'ca_lift_hook'),(0x15cb48,0x13de70,'sp_music_hook')]:
     assert _at not in HOOKS;HOOKS[_at]=(JAL(_target),'jal',_name)
 # Resource entry hooks protect all callers, rather than selected UI call sites.
 RESOURCE_HOOKS = (
