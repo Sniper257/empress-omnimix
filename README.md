@@ -192,8 +192,8 @@ py megamix.py cache "D:\MEGAMIX" --game-path mmce1:/MEGAMIX/
 ```
 
 For `--game-path`, start with the device: `mmce0:` for MMCE slot 1, `mmce1:` for slot 2, `mass:` for a USB drive.
-Then add the folder's path on that device, ending with `/`. It must match the path the launcher uses exactly, or the
-PS2 ignores this cache and builds its own.
+Then add the folder's path on that device, ending with `/`. The cache works wherever the folder ends up: you can move
+it between USB and either MMCE slot later, or rename it, without building the cache again.
 
 Build the cache again after you import songs or skins, update OMNIMIX, add or remove ReMOD, or change the frame.
 Other settings, such as note and judgement skins, video mode, autosave, folder voices, select music and lane brightness, don't need

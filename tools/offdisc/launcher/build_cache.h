@@ -64,6 +64,20 @@ static int bc_token(char token[65])
             return 0;
     return 1;
 }
+/* The prepared images name the game folder nowhere when the runtime opens every file through the folder prefix it
+ * is given at each boot (prefix_bind) and no module path is patched in: then a cache made for one folder (USB, either
+ * MMCE slot, a PC build) is used from any. Input capture keeps a log path in the image, so it stays tied to its folder. */
+static const char *bc_folder(void)
+{
+    char *meta = slurp(runtime_txt(), 0), *p = meta, *l;
+    int prefixed = 0, patched = 0;
+    while (meta && (l = line(&p))) {
+        prefixed |= !strncmp(l, "path_prefix 2 ", 14);
+        patched |= l[0] == 'S' && l[1] == ' ';
+    }
+    free(meta);
+    return prefixed && !patched && !input_mode ? "any folder" : DEV;
+}
 static int bc_key(u32 key[2])
 {
     char token[65];
@@ -71,7 +85,7 @@ static int bc_key(u32 key[2])
     key[1] = 5381u;
     if (!bc_token(token))
         return WHY(bc_why, "no source seal (launcher/source.id) or logging is on"), 0;
-    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R168/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
+    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R169/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1 %s",bc_folder());bc_hash(key,key+1,identity,strlen(identity)+1);}
     if(debug_enabled)bc_hash(key,key+1,"diagnostic/1",sizeof("diagnostic/1"));
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));
@@ -338,7 +352,7 @@ static int sc_key(u32 key[2])
     key[1] = 5381u;
     if (!bc_token(token))
         return WHY(sc_why, "no source seal (launcher/source.id) or logging is on"), 0;
-    {char identity[160];snprintf(identity,sizeof identity,"R28 menu/2 %s",DEV);bc_hash(key,key+1,identity,strlen(identity)+1);}
+    bc_hash(key,key+1,"R29 menu/2",sizeof("R29 menu/2"));   /* launcher structs only: folder names relative to the game folder */
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));
 #endif

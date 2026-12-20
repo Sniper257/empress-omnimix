@@ -2782,10 +2782,7 @@ static int build_inner(u32 *entry)
         if(*(u32*)prep_at!=1){free(vt);return -1;}
         ((u32*)prep_at)[1]=1;
     }
-    if(compact_extent_paths){
-      if(prefix_bytes!=64||prefix_at<RES_LO||prefix_at>RES_LO+(u32)vlen-64||strlen(DEV)>=64){free(vt);return -1;}
-      memset((void *)prefix_at,0,prefix_bytes);memcpy((void *)prefix_at,DEV,strlen(DEV)+1);
-    }
+    if(compact_extent_paths&&(prefix_bytes!=64||prefix_at<RES_LO||prefix_at>RES_LO+(u32)vlen-64||strlen(DEV)>=64)){free(vt);return -1;}
     if(select_profile_mode&&!compact_extent_paths){free(vt);return -1;}
 #if defined(USB_BOOT_JOURNAL) && !defined(HOST_TEST)
     if(boot_journal_at<RES_LO || boot_journal_at+8>RES_LO+(u32)vlen ||
@@ -3225,6 +3222,27 @@ static int boot_patches(void)
     return errs ? -1 : 0;
 }
 
+/* The game folder the runtime opens every file through (vdisc.c vd_path_prefix), at every boot: a prepared image
+ * holds none (bc_folder), so it boots from wherever the folder is now. */
+static int prefix_bind(void)
+{
+    int length = 0, seen = 0;
+    unsigned at = 0, size = 0;
+    char *meta = slurp(runtime_txt(), &length), *p = meta, *l;
+    long bytes = fsize(runtime_bin());
+    while (meta && (l = line(&p)))
+        if (!strncmp(l, "path_prefix 2 ", 14) && (seen++ || sscanf(l + 14, "%x %u", &at, &size) != 2))
+            seen = 2;
+    free(meta);
+    if (!seen)
+        return 0;
+    if (seen != 1 || size != 64 || bytes <= 64 || at < RES_LO || at > RES_LO + (unsigned)bytes - size || strlen(DEV) >= size)
+        return -1;
+    memset((void *)(unsigned long)at, 0, size);
+    memcpy((void *)(unsigned long)at, DEV, strlen(DEV) + 1);
+    return 0;
+}
+
 static int build(u32 *entry)
 {
     int result;u32 key[2];
@@ -3239,6 +3257,7 @@ static int build(u32 *entry)
         if(!result && sealed)bc_store(key,*entry);
     }
     bc_report();
+    if(!result && prefix_bind()){logf_("runtime: path prefix ABI mismatch\n");result=-1;}
     if(!result && save_profile_bind()){logf_("runtime: save profile ABI mismatch\n");result=-1;}
     if(!result && select_profile_bind()){logf_("runtime: select profile ABI mismatch\n");result=-1;}
     if(!result && shared_settings_bind()){logf_("runtime: shared settings ABI mismatch\n");result=-1;}

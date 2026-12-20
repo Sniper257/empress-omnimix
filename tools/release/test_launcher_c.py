@@ -43,6 +43,9 @@ class LauncherC(unittest.TestCase):
     def test_select_music(self):
         self.run_test('test_select_music')
 
+    def test_cache_folder(self):
+        self.run_test('test_cache_folder')
+
     def test_catalog_lines(self):
         self.run_test('test_catalog_lines')
 

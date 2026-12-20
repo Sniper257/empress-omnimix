@@ -14,10 +14,10 @@ Build the cache (choose the PC directory and the actual PS2 game-data path):
     python megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
     python megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
 
-mmce0: means MMCE in slot1; mmce1: means slot2. Use the exact device/path the
-launcher uses. mass: and mass0: have distinct cache keys; do not guess an alias.
-The executable's location is irrelevant. A cache built for another game-data
-path will safely miss and be rebuilt by the launcher.
+mmce0: means MMCE in slot1; mmce1: means slot2. The cache does not depend on
+this path: the same cache works if the game-data folder is later moved to USB or
+either MMCE slot, or renamed. (With input capture on, the cache stays tied to
+its path.)
 
 Use the launcher.cfg that you intend to use on the PS2. If it lives elsewhere:
     python megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/

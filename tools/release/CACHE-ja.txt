@@ -13,9 +13,9 @@ PC上のMEGAMIXフォルダと、PS2で実際に使うゲームデータのパ�
     python megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
     python megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
 
-mmce0:はスロット1、mmce1:はスロット2です。mass:とmass0:も別のキーに
-なります。ELFの場所ではなく、ランチャーが使うゲームデータのパスを正確に
-指定してください。パスが違えばキャッシュは使われず、PS2側で再生成されます。
+mmce0:はスロット1、mmce1:はスロット2です。キャッシュはこのパスに左右され
+ません。あとでゲームデータのフォルダーをUSBやどちらのMMCEスロットへ移しても、
+名前を変えても、同じキャッシュが使えます（入力キャプチャー使用時は除く）。
 
 PS2で使用するlauncher.cfgを使ってください。設定が別の場所にある場合：
     python megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/
