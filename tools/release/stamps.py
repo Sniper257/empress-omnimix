@@ -9,8 +9,9 @@ from pathlib import Path
 
 
 class Stamps:
-    def __init__(self, folder, name, code, extra=b''):
-        """code: the converter files (paths) whose change makes every output stale; extra: other inputs (bytes)."""
+    def __init__(self, folder, name, code, extra=b'', same=()):
+        """code: the converter files (paths) whose change makes every output stale; extra: other inputs (bytes);
+        same: fingerprints of earlier converters whose results are still the same."""
         self.path = Path(folder) / ('.%s.json' % name)
         try:
             self.old = json.loads(self.path.read_text(encoding='utf-8'))
@@ -21,6 +22,7 @@ class Stamps:
         for f in sorted(str(c) for c in code):
             h.update(Path(f).read_bytes())
         self.code = h.hexdigest()[:16]
+        self.same = set(same)
 
     def stamp(self, src):
         st = Path(src).stat()
@@ -29,10 +31,14 @@ class Stamps:
     def get(self, src):
         """The result kept for src when it and the converters are unchanged (and kept again for this run), else None."""
         old = self.old.get(Path(src).name)
-        if old and old.get('stamp') == self.stamp(src):
-            self.new[Path(src).name] = old
-            return old['result']
-        return None
+        if not old:
+            return None
+        stamp = self.stamp(src)
+        file, _, code = old.get('stamp', '').rpartition(' ')
+        if file != stamp.rpartition(' ')[0] or code not in self.same | {self.code}:
+            return None
+        self.new[Path(src).name] = {'stamp': stamp, 'result': old['result']}
+        return old['result']
 
     def put(self, src, result):
         self.new[Path(src).name] = {'stamp': self.stamp(src), 'result': result}

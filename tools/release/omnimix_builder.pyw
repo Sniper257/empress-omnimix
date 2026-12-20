@@ -533,6 +533,9 @@ def apply_options(text, o):
     return out
 
 
+BAR = re.compile(r'\[(\d+)/(\d+)\]')          # a line that only moves the progress bar
+
+
 def write_options(folder, o):
     """Into folder/launcher.cfg; refused while the PS2's settings journal holds an unfinished save."""
     cfg, pending = Path(folder) / 'launcher.cfg', Path(folder) / 'launcher.cfg.pending'
@@ -1509,7 +1512,7 @@ class Builder:
 
     def emit(self, line):
         self.events.put(('line', line))
-        if self.logfile:
+        if self.logfile and not BAR.fullmatch(line.strip()):
             self.logfile.write(line + '\n')
             self.logfile.flush()
 
@@ -1567,14 +1570,13 @@ class Builder:
         self.root.destroy()
 
     def pump(self):
-        count = re.compile(r'\[(\d+)/(\d+)\]')
         try:
             while True:
                 event = self.events.get_nowait()
                 kind = event[0]
                 if kind == 'line':
-                    m = count.search(event[1])
-                    if not m or m.end() - m.start() != len(event[1].strip()):
+                    m = BAR.search(event[1])
+                    if not m or not BAR.fullmatch(event[1].strip()):
                         self.write(event[1])
                     if m and int(m.group(2)) and self.scan:
                         self.scan_bar['value'] = 1000 * int(m.group(1)) / int(m.group(2))

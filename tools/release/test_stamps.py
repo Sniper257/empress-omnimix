@@ -27,6 +27,19 @@ class StampsTest(unittest.TestCase):
             tool.write_text('v2')
             self.assertIsNone(Stamps(d / 'out', 'x', [tool]).get(src))
 
+    def test_results_of_an_earlier_converter_with_the_same_output_are_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'a.ifs'
+            src.write_bytes(b'x')
+            old = Stamps(d, 'test', [], b'v1')
+            old.put(src, 7)
+            old.save()
+            self.assertIsNone(Stamps(d, 'test', [], b'v2').get(src))
+            again = Stamps(d, 'test', [], b'v2', same=[old.code])
+            self.assertEqual(again.get(src), 7)
+            again.save()
+            self.assertEqual(Stamps(d, 'test', [], b'v2').get(src), 7)
+
     def test_sources_not_seen_this_run_drop_out(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

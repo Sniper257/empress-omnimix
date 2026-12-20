@@ -28,7 +28,10 @@ RATE = 44100
 FOLDER, INDEX = 'previews', 'previews/previews.txt'
 SECTOR = 2048
 FADE, TAIL, FPS = RATE * 3 // 2, RATE // 2, 60          # fade-out, silence after it, game frames per second
-CODE = [Path(__file__), HERE / 'spu_adpcm.py', HERE / 'keysound_bank.py', HERE / 'select_music.py']
+# what the caches are made of: raise a version when its output changes, so other edits keep the clips
+CLIPS = b'clips 2 %d %d %d' % (RATE, FADE, TAIL)
+COUNTS = b'note counts 1'
+SAME_CLIPS, SAME_COUNTS = ['00a8c189af3991a9'], ['59bd55df7ecce66a']   # the same output, keyed on the code (7203c3b)
 
 
 def clip(source):
@@ -127,7 +130,7 @@ def console_sources(megamix, work, db, sources, progress):
         near = {i for t, ids in titles.items() if t != name and len(name) >= 2 and (
             t.startswith(name) or len(t) >= 4 and name.startswith(t)) for i in ids} - exact
         candidates[folder] = exact, near
-    counts = Stamps(work, 'note_counts', CODE[:1])
+    counts = Stamps(work, 'note_counts', [], COUNTS, SAME_COUNTS)
     wanted = {sid for e, n in candidates.values() for sid in e | n}
     have = {sid: counts.get(sources[sid]) for sid in wanted}
     read = run(note_counts, [sources[sid] for sid in wanted if have[sid] is None], progress, 'charts read')
@@ -156,7 +159,7 @@ def build(contents, megamix, work, progress=print):
     songs = {f: i for f, i in arcade_songs(m).items() if i in sources}
     songs.update({f: i for f, i in console_sources(m, work, db, sources, progress).items() if f not in songs})
     (work / FOLDER).mkdir(parents=True, exist_ok=True)
-    cache = Stamps(work / FOLDER, 'clips', CODE)
+    cache = Stamps(work / FOLDER, 'clips', [], CLIPS, SAME_CLIPS)
     kept = {sid: cache.get(sources[sid]) for sid in set(songs.values())}
     todo = [sources[sid] for sid, name in kept.items() if name is None or (name and not (work / FOLDER / name).is_file())]
     if todo:
