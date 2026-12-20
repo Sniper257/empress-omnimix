@@ -17,7 +17,7 @@
   "ci/dependencies.json": "c05baaa738eff79071a37e37f743976d07369a766a5f4ad011314ce0b924e66b",
   "ci/dependencies.py": "ec948cea111721320ea05e0dc4eca3c063f01440398264de3ebe40b1a0d5b919",
   "ci/generate_iop_build.py": "9eb19a41b15c19c8055f48af8ccad01385e6c8a7b6a862684b7fc93490e0bb05",
-  "ci/launcher-resources.json": "2e1e08b9739734dba3d00935c1fab275de199ccba0fe2bad484567d76d7469cb",
+  "ci/launcher-resources.json": "2eadaf978e6cfe8ff99c7b9638f79b6b2b1c905e89da9b7564c40e8f4213bda7",
   "ci/module-templates/mmce_modules.c.in": "72cea793dd305b9049cbe6b530cb50dd73215ee0ee9a9a1e70b98752cfa81c86",
   "ci/module-templates/usb_input_modules.c.in": "c2833bc4dc384670af6b180debc7abdafb37a862ed49f8ac81bcaad37a768a0b",
   "ci/module-templates/usb_modules.c.in": "593314891bd807876b25e996e0bbfb6b751f557dcd72817fa999d2c66aae4362",
