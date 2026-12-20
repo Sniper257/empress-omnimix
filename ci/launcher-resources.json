@@ -1,21 +1,21 @@
 {
   "console": {
     "template": {
-      "bytes": 3558740,
-      "sha256": "8f394f9df75f27b9df66751b6317bbb6c7ffd89ef3c78cb022e5c0fc4b73f9cf"
+      "bytes": 3561288,
+      "sha256": "1e0826d0e83c9b6445a4c45b8f1604fc37692baff5ed5e78f9f179ffcfc0d99d"
     },
     "output": {
-      "bytes": 369524,
-      "sha256": "eb0a681b66879ef4929bacbbdf636e8908b886117273e2a5a29de060644915e9"
+      "bytes": 370244,
+      "sha256": "49807400bf2cba244fb6d1708bafcf49822a6a3aa44e4bc9fb7d0bc5555c9265"
     },
     "recipe": {
       "format": "megamix/iso-launcher-template-v1",
       "source": "id",
-      "template_sha256": "8f394f9df75f27b9df66751b6317bbb6c7ffd89ef3c78cb022e5c0fc4b73f9cf",
-      "unpacked_sha256": "18a5bffbd3803194d2f38115804b59596ba7ee96690057be0b05dc71841e0d58",
+      "template_sha256": "1e0826d0e83c9b6445a4c45b8f1604fc37692baff5ed5e78f9f179ffcfc0d99d",
+      "unpacked_sha256": "2d8f256714838f44c950762efbc2645887845296c0fd4c650fd6f8375bfc0ef0",
       "spans": [
         {
-          "at": 605440,
+          "at": 607616,
           "bytes": 278353,
           "iso_offset": 620544,
           "source_bytes": 278353,
@@ -24,7 +24,7 @@
           "transform": "copy"
         },
         {
-          "at": 883840,
+          "at": 886016,
           "bytes": 278353,
           "iso_offset": 620544,
           "source_bytes": 278353,
@@ -33,7 +33,7 @@
           "transform": "copy"
         },
         {
-          "at": 1334144,
+          "at": 1336448,
           "bytes": 378400,
           "iso_offset": 277774336,
           "source_bytes": 1026048,
@@ -56,8 +56,8 @@
     "memory": {
       "base": 10485760,
       "entry": 10492456,
-      "bytes": 2335704,
-      "sha256": "71f3c4ee41d21981b9b98ef694e7e7ecd43c73d5e6d90dc872632fbd3bd7d3a3"
+      "bytes": 2338520,
+      "sha256": "0ccc57e384b34b1f4e4dfb8c7077ed1e1536f3ff6cb5b2eb9d4b1a851061b0f7"
     }
   },
   "host": {
