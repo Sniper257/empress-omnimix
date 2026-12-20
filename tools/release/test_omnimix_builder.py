@@ -107,6 +107,12 @@ class LauncherOptions(unittest.TestCase):
         self.assertIn('\nselectmusic ZINRAI (AC)\n', builder.apply_options(self.CFG, o))
         self.assertNotIn('selectmusic', builder.apply_options(self.CFG + 'selectmusic ZINRAI (AC)\n', dict(o, selectmusic='')))
 
+    def test_autoboot_is_written_after_autosave(self):
+        o = builder.read_options(self.CFG + 'autoboot 1\n')
+        self.assertEqual(o['autoboot'], 1)
+        self.assertIn('video 1\nautoboot 1\n', builder.apply_options(self.CFG, o))
+        self.assertNotIn('autoboot', builder.apply_options(self.CFG + 'autoboot 1\n', dict(o, autoboot=0)))
+
     def test_reads_the_cache_settings(self):
         o = builder.read_options(self.CFG)
         self.assertEqual((o['video'], o['noteskin'], o['judgeskin'], o['styleoff']), (1, 'arcade06', '', ['sirius']))

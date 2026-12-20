@@ -264,6 +264,8 @@ The main menu contains:
   note height and frame pack. More options are in the in-game skin editor.
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.
+- Autoboot: start the game straight away without this menu. Hold START
+  (on any controller) while "Autoboot enabled" shows to get the menu back.
 - Bind USB controller: assign and configure a USB controller for either player.
 - Change game file location: select another installation, then restart
   the launcher.

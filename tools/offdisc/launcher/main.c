@@ -130,6 +130,7 @@ int msp_stage(msp_config *);
 static u32 save_probe_address;
 static const char *INPUT_MODES[]={"off","sample only","sample + export","I/O only + export"};
 static int save_batch; /* optional autosave batching; native setting still enables/disables autosave */
+static int autoboot;   /* start the game without this menu unless START is held (autoboot_go) */
 static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with ReMOD (its MOD MENU does not open) */
 static int bomb_pack;    /* launcher.cfg `bombpack N`: custom explosion pack N for both players, 0 = the in-game setting */
 static int cover_pack;   /* launcher.cfg `coverpack N`: custom lane cover N for both players, 0 = the in-game setting */
@@ -994,6 +995,7 @@ static void cfg_load(void)
     int i;
     while ((l = line(&p))) {
         if (!strncmp(l, "savebatch ", 10)) save_batch = atoi(l + 10) == 1;
+        if (!strncmp(l, "autoboot ", 9)) autoboot = atoi(l + 9) == 1;
         if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
         if (!strncmp(l, "foldervoice ", 12)) folder_voice = atoi(l + 12);
         if (!strncmp(l, "selectmusic ", 12)) snprintf(select_music, sizeof select_music, "%s", l + 12);
@@ -1055,6 +1057,7 @@ static int cfg_save(void)
 #endif
     EMIT("video %d\n",video);
     if(save_batch)EMIT("savebatch 1\n");
+    if(autoboot)EMIT("autoboot 1\n");
     if(!remod_gas)EMIT("remodgas 0\n");
     if(folder_voice)EMIT("foldervoice %d\n",folder_voice);
     if(music_index()>=0)EMIT("selectmusic %s\n",select_music);
@@ -1074,8 +1077,8 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[19+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
-        char dynamic[MAXI+MAXSTYLE][80];unsigned keys=14+MM_KEY_COUNT,d=0;
+        const char *owned[20+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
+        char dynamic[MAXI+MAXSTYLE][80];unsigned keys=15+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
@@ -3404,13 +3407,14 @@ static int vis_style[MAXSTYLE], n_vis;
 
 /* Profile management is parked. Keep the selected compact profile and its
  * guarded first-start/recovery path; ordinary navigation does not expose it. */
-#define REMOD_GAS_ROW 4         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
-#define VOICE_ROW 5             /* only with arcade folder voices imported */
-#define USB_ROW 6
+#define AUTOBOOT_ROW 4
+#define REMOD_GAS_ROW 5         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
+#define VOICE_ROW 6             /* only with arcade folder voices imported */
+#define USB_ROW 7
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 7
+#define MAIN_BASE_ROWS 8
 #else
-#define MAIN_BASE_ROWS 6
+#define MAIN_BASE_ROWS 7
 #endif
 static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present); }
 #ifdef PORTABLE_LAUNCHER
@@ -3452,6 +3456,8 @@ static void draw_main(int cur)
     row(y, cur == 2, b, C_TEXT); y += step;
     snprintf(b,sizeof b,"Autosave: < %s >",save_batch?"after play":"native exits");
     row(y,cur==3,b,C_TEXT); y+=step;
+    snprintf(b,sizeof b,"Autoboot: < %s >",autoboot?"ON":"OFF");
+    row(y,cur==AUTOBOOT_ROW,b,C_TEXT); y+=step;
     if(remod_present()){
         snprintf(b,sizeof b,"Gauge auto shift: < %s >",remod_gas?"ON":"OFF");
         row(y,cur==REMOD_GAS_ROW,b,C_TEXT); y+=step;
@@ -3475,6 +3481,7 @@ static void draw_main(int cur)
 #endif
     text_c(y,"UP / DOWN  select     LEFT / RIGHT  change     X  open",C_DIM);
     text_c(y+ROW,cur==3?(save_batch?"After FREE results; requires AUTOSAVE":"Uses in-game AUTOSAVE at native exits"):
+           cur==AUTOBOOT_ROW?"Starts the game; hold START while it loads for this menu":
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
            "START  build and play",C_DIM);
@@ -3967,6 +3974,17 @@ static void progress(int pct, const char *what)
 }
 
 /* full-screen message: logo + centred lines of `msg` */
+static void message(const char *msg,const char *footer);
+/* Autoboot: half a second to hold START (any controller) for this menu; 1 = start the game */
+static int autoboot_go(void)
+{
+    for (int frame = 0; frame < 30; frame++) {
+        message("Autoboot enabled", "Hold START to enter launcher options");
+        if (pad_get() & PAD_START)
+            return 0;
+    }
+    return 1;
+}
 static void message(const char *msg,const char *footer)
 {
     static char buf[sizeof log_];char *p=buf,*l,*lines[12];
@@ -4092,7 +4110,9 @@ int main(int argc,char **argv)
 #endif
     pm_resume_pending();
     {unsigned any=0;for(unsigned j=0;j<16;j++)any|=save_create_uuid[j];if(profile_prompt || !any){pm_enter();sub=5;cur=0;}}
-    for (;;) {                                 /* sub 0 = main screen, 1 = mods, 2 = songs, 3 = skin settings */
+    int menu = !(autoboot && !sub && autoboot_go());
+    old = 0xffffffffu;                         /* the START that opened the menu does not start the game */
+    while (menu) {                                 /* sub 0 = main screen, 1 = mods, 2 = songs, 3 = skin settings */
         u32 b = pad_get(), nb = b & ~old;
         old = b;
         if(sub==5){
@@ -4134,6 +4154,7 @@ int main(int argc,char **argv)
                 video=(video+((nb&PAD_LEFT)?2:1))%3;gfx_apply_video();
             }
             if(cur==3 && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))save_batch^=1;
+            if(cur==AUTOBOOT_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))autoboot^=1;
             if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
             if(cur==VOICE_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS))){
                 int d=(nb & PAD_LEFT)?VOICE_SETS-1:1;

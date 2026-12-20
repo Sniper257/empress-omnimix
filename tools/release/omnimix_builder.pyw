@@ -83,6 +83,7 @@ TEXT = {
         autosave='Autosave',
         autosave_native='native exits',
         autosave_batch='after play',
+        autoboot='Autoboot', autoboot_off='off: the launcher menu', autoboot_on='on: hold START for the menu',
         voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
         loops='Select music loops...', loops_title='Select music loops',
         loops_note='Arcade menu music (song select, season, events, BPL, STEP UP ...) for the launcher\'s Select '
@@ -170,6 +171,7 @@ TEXT = {
         autosave='オートセーブ',
         autosave_native='通常の終了時',
         autosave_batch='プレー後',
+        autoboot='オートブート', autoboot_off='オフ：ランチャーメニュー', autoboot_on='オン：START 長押しでメニュー',
         voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
         loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
         loops_note='ランチャーの選曲 BGM に使うアーケードのメニュー BGM です(選曲・シーズン・イベント・BPL・STEP UP など)。\n'
@@ -256,6 +258,7 @@ TEXT = {
         autosave='자동 저장',
         autosave_native='기본 종료 시',
         autosave_batch='플레이 후',
+        autoboot='자동 부팅', autoboot_off='끄기: 런처 메뉴', autoboot_on='켜기: START를 누르고 있으면 메뉴',
         voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
         loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
         loops_note='런처의 선곡 BGM에 쓸 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·STEP UP 등).\n'
@@ -389,7 +392,7 @@ def default_work(megamix):
 
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
-OPTION_KEYS = ('video ', 'savebatch ', 'remodgas ', 'foldervoice ', 'selectmusic ', 'bombpack ', 'coverpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
+OPTION_KEYS = ('video ', 'savebatch ', 'autoboot ', 'remodgas ', 'foldervoice ', 'selectmusic ', 'bombpack ', 'coverpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
                'judgeskin ', 'styleoff ')     # frame: no alternative frames yet, left to the launcher
 CFG_MAX = 8192
 TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
@@ -498,11 +501,11 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, remodgas=1, foldervoice=0, selectmusic='', bombpack=0, coverpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
+    o = dict(video=0, savebatch=0, autoboot=0, remodgas=1, foldervoice=0, selectmusic='', bombpack=0, coverpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
              judgeskin='', styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
-        if key in ('video', 'savebatch', 'foldervoice', 'bombpack', 'coverpack'):
+        if key in ('video', 'savebatch', 'autoboot', 'foldervoice', 'bombpack', 'coverpack'):
             o[key] = int(value) if value.isdigit() else 0
         elif key == 'remodgas':
             o[key] = int(value == '1')
@@ -519,7 +522,7 @@ def apply_options(text, o):
     """launcher.cfg with the cache settings replaced, written in the launcher's own order and form."""
     owned = tuple(k for k in OPTION_KEYS if k.strip() not in SHOWN_ONLY or k.strip() in o)
     keep = [x for x in text.splitlines() if x.strip() and not x.startswith(owned)]
-    new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else [])
+    new = ['video %d' % o['video']] + (['savebatch 1'] if o['savebatch'] else []) + (['autoboot 1'] if o.get('autoboot') else [])
     new += ['remodgas 0'] if o.get('remodgas', 1) == 0 else []
     new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
     new += ['selectmusic ' + o['selectmusic']] if o.get('selectmusic') else []
@@ -1067,6 +1070,7 @@ class Builder:
         pick(main, 'video', 'video', list(enumerate(VIDEO)), current['video'])
         pick(main, 'savebatch', 'autosave', [(0, self.t('autosave_native')), (1, self.t('autosave_batch'))],
              current['savebatch'])
+        pick(main, 'autoboot', 'autoboot', [(0, self.t('autoboot_off')), (1, self.t('autoboot_on'))], current['autoboot'])
         if self.remod_coming(megamix):
             pick(main, 'remodgas', 'gas', [(1, self.t('on')), (0, self.t('off'))], current['remodgas'])
         if choices['voices']:
