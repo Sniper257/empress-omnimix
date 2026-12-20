@@ -70,7 +70,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - **[ffmpeg](https://ffmpeg.org/download.html)**, installed so that typing `ffmpeg` in a terminal works.
 - **Disk space**: the converted songs need a lot of room on your PC and on the PS2 storage. Check your free space
   before you start.
-- **Storage for the PS2**: a USB drive or an MMCE device (such as SD2PSX) formatted as **exFAT**. For the complete
+- **Storage for the PS2**: a USB drive or an MMCE device (such as SD2PSX) formatted as **exFAT** or **FAT32**. For the complete
   song list, use an SD card or USB drive of at least **128 GB**.
 
 Converting the songs may take a long time, depending on your PC. You can stop at any time with Ctrl+C. Running

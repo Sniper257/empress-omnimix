@@ -64,7 +64,7 @@ TEXT = {
         no_ffmpeg_manual='ffmpeg was not found. Install it so that typing ffmpeg in a terminal works, '
                          'or put ffmpeg.exe in this OMNIMIX folder, then press Start again.',
         low_space='Only {free} GB is free on {drive}. Importing every song needs much more room. Carry on?',
-        not_exfat='{path} is on a {fs} drive. The PS2 needs exFAT. Carry on anyway?',
+        not_ps2_fs='{path} is on a {fs} drive. The PS2 reads only exFAT or FAT32 drives. Carry on anyway?',
         no_room='{need} GB more is needed on {path}, but only {free} GB is free.',
         remod_missing='{name} is not in {path}. Give ReMOD\'s {zip} or that .pnach file.',
         remod_megamix='{path} is ReMOD for the original MEGAMIX, which does not work with OMNIMIX. '
@@ -151,7 +151,7 @@ TEXT = {
         no_ffmpeg_manual='ffmpeg が見つかりません。ターミナルで ffmpeg と入力して動くようにインストールするか、'
                          'ffmpeg.exe をこの OMNIMIX フォルダーに置いてから、もう一度「開始」を押してください。',
         low_space='{drive} の空き容量が {free} GB しかありません。全曲のインポートにはもっと多くの容量が必要です。続けますか?',
-        not_exfat='{path} は {fs} のドライブです。PS2 には exFAT が必要です。このまま続けますか?',
+        not_ps2_fs='{path} は {fs} のドライブです。PS2 が読めるのは exFAT か FAT32 のドライブだけです。このまま続けますか?',
         no_room='{path} にはあと {need} GB 必要ですが、空きは {free} GB しかありません。',
         remod_missing='{path} に {name} がありません。ReMOD の {zip} か、その .pnach ファイルを指定してください。',
         remod_megamix='{path} は元の MEGAMIX 用の ReMOD で、OMNIMIX では動きません。'
@@ -237,7 +237,7 @@ TEXT = {
         no_ffmpeg_manual='ffmpeg를 찾을 수 없습니다. 터미널에서 ffmpeg를 입력하면 실행되도록 설치하거나, '
                          'ffmpeg.exe를 이 OMNIMIX 폴더에 넣은 뒤 다시 "시작"을 누르세요.',
         low_space='{drive}의 여유 공간이 {free}GB뿐입니다. 모든 곡을 가져오려면 훨씬 더 많은 공간이 필요합니다. 계속할까요?',
-        not_exfat='{path}은(는) {fs} 드라이브입니다. PS2에는 exFAT이 필요합니다. 그래도 계속할까요?',
+        not_ps2_fs='{path}은(는) {fs} 드라이브입니다. PS2는 exFAT 또는 FAT32 드라이브만 읽을 수 있습니다. 그래도 계속할까요?',
         no_room='{path}에 {need}GB가 더 필요하지만 여유 공간은 {free}GB뿐입니다.',
         remod_missing='{path}에 {name}이(가) 없습니다. ReMOD의 {zip}이나 그 .pnach 파일을 지정하세요.',
         remod_megamix='{path}은(는) 원래 MEGAMIX용 ReMOD이며 OMNIMIX에서는 작동하지 않습니다. '
@@ -1390,8 +1390,8 @@ class Builder:
 
         storage = target if 'copy' in chosen else megamix
         fs, removable = drive_info(storage)
-        if fs and fs.lower() != 'exfat' and ('copy' in chosen or removable):
-            if not self.ask(self.t('not_exfat', path=storage, fs=fs)):
+        if fs and fs.lower() not in ('exfat', 'fat32') and ('copy' in chosen or removable):
+            if not self.ask(self.t('not_ps2_fs', path=storage, fs=fs)):
                 return None
         if 'import' in chosen:
             for p in (megamix, Path(v['work'])):
