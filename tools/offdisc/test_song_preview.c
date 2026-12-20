@@ -12,17 +12,21 @@ static u8 *MS_STATE = state;
 #define SP_TABLE table
 static s32 song_catalog_row(s32 id) { return id; }
 static void sp_start(u32 file) { log_[n_log++] = file << 16 | table[54 * 3]; }
+static u32 now;
+static u32 sp_clock(void) { return now; }
 #include "song_preview.c"
-static void frames(int n, s32 focus) { I32(state + 0x24) = focus; while (n--) song_preview_update(scene, 0); }
+static void frames(int n, s32 focus) { I32(state + 0x24) = focus; while (n--) { now += 294912000u / 60; song_preview_update(scene, 0); } }
+static void away(int seconds) { now += 294912000u * seconds; }
 static int expect(u32 n, const u32 *want)
 {
     int bad = n_log != n;
     for (u32 i = 0; !bad && i < n; i++) bad = log_[i] != want[i];
     return bad;
 }
+#define EXPECT(...) do { const u32 w[] = { __VA_ARGS__ }; if (expect(sizeof w / 4, w)) { printf("line %d\n", __LINE__); bad = 1; } } while (0)
 int main(void)
 {
-    const u32 CLIP = 54u << 16 | 0x1234, DISC = 54u << 16 | 0x2000, MUSIC = 44u << 16 | 0x45f7;
+    const u32 CLIP = 54u << 16 | 0x1234, DISC = 54u << 16 | 0x2000, MUSIC = 44u << 16 | 0x45f7, BGM8 = 8u << 16 | 0x45f7;
     int bad = 0;
     I32(scene + 0x2c) = 3; I32(state + 0x3c) = 1;
     table[54 * 3] = 0x45f7;
@@ -31,32 +35,42 @@ int main(void)
     frames(5, -1);                                /* arriving on a folder */
     frames(5, FIRST + 2);                         /* scrolling with the select music on: left alone */
     frames(40, FIRST + 1);                        /* settles on a song with a clip: it starts, table put back */
-    bad |= expect(1, (u32[]){ CLIP }) || table[54 * 3] != 0x45f7;
+    EXPECT(CLIP);
+    if (table[54 * 3] != 0x45f7) bad = 1;
     frames(700, FIRST + 1);                       /* plays once, then the select music, and stays so */
-    bad |= expect(2, (u32[]){ CLIP, MUSIC });
+    EXPECT(CLIP, MUSIC);
     frames(5, -1); frames(40, 5);                 /* music on, through a folder to a disc song with a clip */
-    bad |= expect(3, (u32[]){ CLIP, MUSIC, DISC });
+    EXPECT(CLIP, MUSIC, DISC);
     frames(5, FIRST + 2); frames(5, FIRST + 3);   /* moving off a preview: the select music at once, then scrolling */
     frames(40, -1);
-    bad |= expect(4, (u32[]){ CLIP, MUSIC, DISC, MUSIC });
+    EXPECT(CLIP, MUSIC, DISC, MUSIC);
     frames(40, FIRST + 1); frames(1, -1);         /* a preview, then the folder closes (not browsing) */
     I32(state + 0x3c) = 2; frames(10, -1);
     I32(state + 0x3c) = 1; frames(40, -1);
-    bad |= expect(6, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC });
-    I32(scene + 0x2c) = 0;                        /* off the song select: no calls */
-    frames(40, 5);
-    I32(scene + 0x2c) = 3; I32(state + 0x3c) = 2; /* back from a result on a song with a clip: at once, mid-transition */
-    frames(1, 5);
-    bad |= expect(7, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC });
-    song_preview_music(44);                       /* the game's own select music start gives way to it */
-    frames(10, 5);
-    I32(state + 0x3c) = 1; frames(10, 5);         /* browsing: it plays on */
-    bad |= expect(7, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC });
-    frames(5, FIRST + 2); frames(5, 5);           /* then the usual wait again */
-    bad |= expect(8, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC, MUSIC });
-    I32(scene + 0x2c) = 0; frames(1, 5);          /* gone: the game's start plays again */
-    song_preview_music(44);
-    bad |= expect(9, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC, MUSIC, MUSIC });
+    EXPECT(CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC);
+    frames(40, 5);                                /* a preview, then a pick: the song select goes, the game's way */
+    I32(scene + 0x2c) = 5; frames(20, 5);
+    song_preview_music(44);                       /* a start on the way out stays the game's */
+    EXPECT(CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC, MUSIC);
+    n_log = 0;
+    away(150);                                    /* the song and its result */
+    I32(scene + 0x2c) = 1; frames(1, 5);          /* back: the first frame of the song select plays the preview */
+    EXPECT(DISC);
+    song_preview_music(44);                       /* the game's select music start gives way to it */
+    frames(30, 5);
+    I32(scene + 0x2c) = 3; frames(30, 5);         /* the wheel: it plays on */
+    EXPECT(DISC);
+    frames(5, FIRST + 2); frames(5, 5);           /* then the usual way again */
+    EXPECT(DISC, MUSIC);
+    n_log = 0;
+    away(150);                                    /* back on a folder: the game's start plays */
+    I32(scene + 0x2c) = 1; frames(1, -1);
+    song_preview_music(8);
+    I32(scene + 0x2c) = 3; frames(40, FIRST + 1); frames(5, FIRST + 2);   /* the select music is the BGM option's */
+    EXPECT(BGM8, CLIP, BGM8);
+    n_log = 0;
+    away(150); song_preview_music(44);            /* the main menu: the song select is not updating */
+    EXPECT(MUSIC);
     printf(bad ? "FAIL\n" : "ok\n");
     for (u32 i = 0; bad && i < n_log; i++) printf("%x\n", log_[i]);
     return bad;
