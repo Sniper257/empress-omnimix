@@ -28,6 +28,7 @@ int main(void)
     table[54 * 3] = 0x45f7;
     preview[(FIRST + 1) * 2] = 0x1234; preview[(FIRST + 1) * 2 + 1] = 125 | 600 << 16;
     preview[5 * 2] = 0x2000; preview[5 * 2 + 1] = 100 | 300 << 16;
+    frames(5, -1);                                /* arriving on a folder */
     frames(5, FIRST + 2);                         /* scrolling with the select music on: left alone */
     frames(40, FIRST + 1);                        /* settles on a song with a clip: it starts, table put back */
     bad |= expect(1, (u32[]){ CLIP }) || table[54 * 3] != 0x45f7;
@@ -47,6 +48,12 @@ int main(void)
     I32(scene + 0x2c) = 3;
     frames(40, FIRST + 2);                        /* back, on a song without a clip: the music plays on */
     bad |= expect(6, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC });
+    I32(scene + 0x2c) = 0; frames(5, 5);          /* a result, then back on a song with a clip, through a transition */
+    I32(scene + 0x2c) = 3; I32(state + 0x3c) = 2; frames(5, 5);
+    I32(state + 0x3c) = 1; frames(2, 5);          /* its preview with no wait */
+    bad |= expect(7, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC });
+    frames(5, FIRST + 2); frames(5, 5);           /* then the usual wait again */
+    bad |= expect(8, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC, DISC, MUSIC });
     printf(bad ? "FAIL\n" : "ok\n");
     for (u32 i = 0; bad && i < n_log; i++) printf("%x\n", log_[i]);
     return bad;

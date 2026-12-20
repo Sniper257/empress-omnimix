@@ -2,8 +2,9 @@
  * once a song with a clip has stayed highlighted for SP_SETTLE frames its preview plays once, then the select music
  * (file 44) comes back. Moving off a preview, or anything but browsing (a folder closing, a menu over the wheel), brings
  * the select music back at once, and it plays on through the scrolling. The clip plays through file SP_FILE of the
- * game's table, pointed at it for the start (which copies the sectors) and then put back. Picks and exits are the
- * game's: they fade or stop the stream themselves. */
+ * game's table, pointed at it for the start (which copies the sectors) and then put back. Coming into the song select
+ * (back from a result) the highlighted song's preview starts at once. Picks and exits are the game's: they fade or
+ * stop the stream themselves. */
 #define SP_FILE 54                      /* a silent dummy stream nothing loads by number */
 #define SP_MUSIC 44
 #define SP_SETTLE 30
@@ -13,7 +14,7 @@
 #endif
 #define SP_AWAY (~0u - 1)               /* not the song select: the game owns the stream */
 #define SP_BUSY (~0u - 2)               /* the song select, not browsing */
-static struct { u32 row, frames, previewing, heard; } sp = { ~0u, 0, 0, 0 };
+static struct { u32 row, frames, previewing, heard, arriving; } sp = { ~0u, 0, 0, 0, 1 };
 
 static u32 sp_row(u8 *scene, u32 modal)
 {
@@ -34,10 +35,12 @@ static void sp_music(void)
 static void song_preview_update(u8 *scene, u32 modal)
 {
     u32 row = sp_row(scene, modal);
-    if (row == SP_AWAY) { sp.row = ~0u; sp.frames = sp.heard = sp.previewing = 0; return; }
+    if (row == SP_AWAY) { sp.row = ~0u; sp.frames = sp.heard = sp.previewing = 0; sp.arriving = 1; return; }
     if (row != sp.row || row == SP_BUSY) {
         if (sp.previewing) sp_music();
-        sp.row = row; sp.frames = sp.heard = 0;
+        sp.row = row; sp.heard = 0;
+        sp.frames = sp.arriving && row != SP_BUSY ? SP_SETTLE : 0;
+        sp.arriving &= row == SP_BUSY;
         return;
     }
     sp.frames++;
