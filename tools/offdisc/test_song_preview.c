@@ -12,7 +12,6 @@ static u8 *MS_STATE = state;
 #define SP_TABLE table
 static s32 song_catalog_row(s32 id) { return id; }
 static void sp_start(u32 file) { log_[n_log++] = file << 16 | table[54 * 3]; }
-static void sp_stop(void) { log_[n_log++] = 0xffff; }
 #include "song_preview.c"
 static void frames(int n, s32 focus) { I32(state + 0x24) = focus; while (n--) song_preview_update(scene, 0); }
 static int expect(u32 n, const u32 *want)
@@ -23,7 +22,7 @@ static int expect(u32 n, const u32 *want)
 }
 int main(void)
 {
-    const u32 CLIP = 54u << 16 | 0x1234, DISC = 54u << 16 | 0x2000, MUSIC = 44u << 16 | 0x45f7, STOP = 0xffff;
+    const u32 CLIP = 54u << 16 | 0x1234, DISC = 54u << 16 | 0x2000, MUSIC = 44u << 16 | 0x45f7;
     int bad = 0;
     I32(scene + 0x2c) = 3; I32(state + 0x3c) = 1;
     table[54 * 3] = 0x45f7;
@@ -36,14 +35,18 @@ int main(void)
     bad |= expect(2, (u32[]){ CLIP, MUSIC });
     frames(5, -1); frames(40, 5);                 /* music on, through a folder to a disc song with a clip */
     bad |= expect(3, (u32[]){ CLIP, MUSIC, DISC });
-    frames(5, FIRST + 2);                         /* moving off a preview cuts it */
-    frames(40, -1);                               /* rests on a folder: the select music again */
-    bad |= expect(5, (u32[]){ CLIP, MUSIC, DISC, STOP, MUSIC });
+    frames(5, FIRST + 2); frames(5, FIRST + 3);   /* moving off a preview: the select music at once, then scrolling */
+    frames(40, -1);
+    bad |= expect(4, (u32[]){ CLIP, MUSIC, DISC, MUSIC });
+    frames(40, FIRST + 1); frames(1, -1);         /* a preview, then the folder closes (not browsing) */
+    I32(state + 0x3c) = 2; frames(10, -1);
+    I32(state + 0x3c) = 1; frames(40, -1);
+    bad |= expect(6, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC });
     I32(scene + 0x2c) = 0;                        /* off the song select: no calls */
     frames(40, 5);
     I32(scene + 0x2c) = 3;
     frames(40, FIRST + 2);                        /* back, on a song without a clip: the music plays on */
-    bad |= expect(5, (u32[]){ CLIP, MUSIC, DISC, STOP, MUSIC });
+    bad |= expect(6, (u32[]){ CLIP, MUSIC, DISC, MUSIC, CLIP, MUSIC });
     printf(bad ? "FAIL\n" : "ok\n");
     for (u32 i = 0; bad && i < n_log; i++) printf("%x\n", log_[i]);
     return bad;

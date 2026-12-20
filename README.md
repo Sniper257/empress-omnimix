@@ -53,7 +53,7 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
   the Builder's **Revived console songs** picks the console or the arcade version (found from your own files: same title and matching charts)
 - Song previews on the song wheel: rest on a song for half a second to hear its arcade preview once before the select
   music returns, for imported songs and
-  for the disc songs that are also in your arcade data (Builder: **song previews**, about 750 MB; untick to save space)
+  for the disc songs that are also in your arcade data (Builder: **song previews**, about 1.5 GB; untick to save space)
 - Songs with different keysounds per difficulty play the right sounds on each chart
 - Personal-best graphs and the score percentage for imported songs
 - OMNIMIX Builder: every step in one window, in English, Japanese or Korean

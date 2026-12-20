@@ -24,7 +24,7 @@ import revivals as R  # noqa: E402
 import spu_adpcm as S  # noqa: E402
 from stamps import Stamps  # noqa: E402
 
-RATE = 22050
+RATE = 44100
 FOLDER, INDEX = 'previews', 'previews/previews.txt'
 SECTOR = 2048
 FADE, TAIL, FPS = RATE * 3 // 2, RATE // 2, 60          # fade-out, silence after it, game frames per second
