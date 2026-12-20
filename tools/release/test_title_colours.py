@@ -157,15 +157,26 @@ class TitleColours(unittest.TestCase):
         self.assertEqual([p[3] for p in pn].count(0), 1)
         self.assertEqual(new.meta, old.meta)
 
+    def files(self):
+        return {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and p != self.root / C.SEEN}
+
     def test_a_second_run_changes_nothing_and_restored_originals_are_coloured_again(self):
         C.recolour(self.root, progress=lambda *a: None)
-        before = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        before = self.files()
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
-        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+        self.assertEqual(before, self.files())
         (self.root / C.CONTAINER).write_bytes(self.original)                # an update restores the originals
         (self.root / self.sprites['sirius']).write_bytes(title())
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 1)
-        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+        self.assertEqual(before, self.files())
+
+    def test_nothing_changed_reads_no_song(self):
+        quiet = lambda *a: None
+        C.recolour(self.root, progress=quiet)
+        with mock.patch.object(C, 'wheel_sprites', side_effect=AssertionError('read the songs')):
+            self.assertEqual(C.recolour(self.root, progress=quiet), 0)
+        (self.root / self.sprites['sirius']).write_bytes(title())          # a title put back: looked at again
+        self.assertEqual(C.recolour(self.root, progress=quiet), 1)
 
     def test_pinned_checks_accept_the_coloured_files(self):
         files = {C.CONTAINER: {'bytes': len(self.original), 'sha256': sha(self.original)}}

@@ -25,6 +25,7 @@ ORIGINAL = KEPT + '/' + CONTAINER
 OFF = '.megamix/title-colours.off'
 CHOSEN = '.megamix/title-colours-styles.json'
 APPLIED = '.megamix/title-colours-applied.json'
+SEEN = '.megamix/title-colours-seen.txt'   # the song folders as last coloured (fingerprint)
 EXE, EXE_TABLE, SONG_RECORD = 'EMPRESS/SLPM_552.21', 0x178bf0, 0x134    # sirius_probe: EMPRESS's song records
 WHEEL = 0x12a                   # the wheel titles' container: a song record's +0xb8 is WHEEL << 16 | its sprite
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
@@ -296,6 +297,30 @@ def original(root):
     return None
 
 
+def fingerprint(root):
+    """Every song folder's files (name, size, time) and the files colouring reads: unchanged means nothing to do.
+    The folder listings carry the sizes and times, so no file is opened."""
+    h = hashlib.sha256()
+    songs = Path(root) / 'songs'
+    try:
+        styles = sorted(e.name for e in os.scandir(songs) if e.is_dir())
+    except OSError:
+        return None
+    for style in styles:
+        for song in sorted((e.name for e in os.scandir(songs / style) if e.is_dir()), key=str):
+            for e in sorted(os.scandir(songs / style / song), key=lambda e: e.name):
+                if e.is_file():
+                    st = e.stat()
+                    h.update(b'%s/%s/%s %d %d\n' % (style.encode(), song.encode(), e.name.encode(), st.st_size, st.st_mtime_ns))
+    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED):
+        try:
+            st = (Path(root) / name).stat()
+            h.update(b'%s %d %d\n' % (name.encode(), st.st_size, st.st_mtime_ns))
+        except OSError:
+            h.update(name.encode() + b' -\n')
+    return h.hexdigest()
+
+
 def wheel_sprites(root):
     """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line)."""
     out = []
@@ -390,6 +415,13 @@ def recolour(root, progress=print, batch=64):
     root = Path(root)
     if not enabled(root):
         return restore(root, progress)
+    seen = fingerprint(root)
+    try:
+        if seen and (root / SEEN).read_text(encoding='utf-8').strip() == seen:
+            return 0
+    except OSError:
+        pass
+    progress('Title colours: checking the wheel titles')
     wanted = {k: '#%06x' % v for k, v in colours(root).items()}
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
@@ -449,6 +481,9 @@ def recolour(root, progress=print, batch=64):
             jobs = []
     (root / APPLIED).parent.mkdir(parents=True, exist_ok=True)
     write(root / APPLIED, (json.dumps(wanted, indent=1, sort_keys=True) + '\n').encode('utf-8'))
+    seen = fingerprint(root)
+    if seen:
+        write(root / SEEN, (seen + '\n').encode('utf-8'))
     load(root)
     if done:
         progress('Title colours: %d wheel titles coloured by style' % done)
