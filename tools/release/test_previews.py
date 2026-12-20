@@ -40,6 +40,16 @@ class Banks(unittest.TestCase):
             self.assertFalse((d / 'mm' / 'previews' / 'red.bin').exists())
 
 
+class ArcadeSongs(unittest.TestCase):
+    def test_the_arcade_id_is_found_after_the_catalog_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            song = Path(d) / 'songs' / 'sirius' / 'almagest'
+            song.mkdir(parents=True)
+            (song / 'song.txt').write_text('name Almagest\r\nrecord record.bin\r\n' +
+                                           'catalog C arcade 17016 0 1 x\r\n' * 8 + 'arcade 17016\r\nF d0 4 pack.bin\r\n')
+            self.assertEqual(P.arcade_songs(d), {'sirius/almagest': 17016})
+
+
 class ConsoleSources(unittest.TestCase):
     def test_a_console_song_takes_the_arcade_song_its_name_and_charts_match(self):
         console = [('1st_style/first_0', '511', (83, 99, 511, 786)),           # names as R.norm leaves them

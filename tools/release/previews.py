@@ -32,8 +32,9 @@ CODE = [Path(__file__), HERE / 'spu_adpcm.py', HERE / 'keysound_bank.py', HERE /
 
 
 def clip(source):
-    """The source's preview clip as an EMPRESS stream played once: faded out, then TAIL of silence that covers the
-    moment the select music takes over. None when it has none."""
+    """The source's preview clip as an EMPRESS stream: faded out, then TAIL of silence that covers the moment the
+    select music takes over (song_preview.c, after frames()). Laid out as the looping select music, the only kind the
+    game's music start (0x13de70) plays. None when it has none."""
     import numpy as np
     import arcade_convert as C
     import keysound_bank as K
@@ -49,7 +50,7 @@ def clip(source):
     fade = min(FADE, pcm.shape[1])
     pcm[:, -fade:] *= np.linspace(1, 0, fade)
     pcm = np.pad(pcm, ((0, 0), (0, TAIL))).round().clip(-32768, 32767).astype(np.int16)
-    return S.stream([pcm[0], pcm[1]], RATE, volume=M.volume(pcm))
+    return S.stream([pcm[0], pcm[1]], RATE, volume=M.volume(pcm), loop=0)
 
 
 def frames(data):
@@ -76,52 +77,68 @@ def safe_clip(source):
         return None, str(e)
 
 
-def run(work, items):
-    """{item: work(item)} over a process pool (one job per CPU thread, as arcade_batch)."""
+def run(work, items, progress=None, what=''):
+    """{item: work(item)} over a process pool (one job per CPU thread, as arcade_batch). With progress: [n/m] for the
+    Builder's bar after each item, and a line every EVERY items."""
     import concurrent.futures
+    import contextlib
     import arcade_batch as B
     items = sorted(set(items))
-    if len(items) < 4:
-        return {i: work(i) for i in items}
-    with concurrent.futures.ProcessPoolExecutor(max_workers=B.auto_jobs()[0]) as pool:
-        return dict(zip(items, pool.map(work, items, chunksize=4)))
+    with (concurrent.futures.ProcessPoolExecutor(max_workers=B.auto_jobs()[0]) if len(items) >= 4
+          else contextlib.nullcontext()) as pool:
+        done, out = pool.map(work, items, chunksize=4) if pool else map(work, items), {}
+        for i, (item, result) in enumerate(zip(items, done), 1):
+            out[item] = result
+            if progress:
+                progress('[%d/%d]' % (i, len(items)))
+                if i % EVERY == 0 or i == len(items):
+                    progress('previews: %s %d/%d' % (what, i, len(items)))
+        return out
+
+
+EVERY = 100
 
 
 def arcade_songs(megamix):
     """{style/folder: arcade id} of the imported arcade songs."""
     out = {}
     for txt in (Path(megamix) / 'songs').glob('*/*/song.txt'):
-        for line in txt.read_text(encoding='utf-8', errors='replace').splitlines()[:8]:
+        for line in txt.read_text(encoding='utf-8', errors='replace').splitlines():
             if line.startswith('arcade ') and line[7:].strip().isdigit():
                 out['%s/%s' % (txt.parent.parent.name, txt.parent.name)] = int(line[7:])
+                break
     return out
 
 
 def console_sources(megamix, work, db, sources, progress):
-    """{style/folder: arcade id} of the console songs whose arcade original is in the data."""
+    """{style/folder: arcade id} of the console songs whose arcade original is in the data: the same title with a chart
+    in common; a title it starts (5.1.1. for 5.1.1. (old)) or one starting it, with two. Charts tie between an id and
+    its copy (+500): the lower id."""
     titles = {}
     for sid, r in db['songs'].items():
         if int(sid) in sources:
             for t in (r.get('title'), r.get('ascii_title')):
                 if R.norm(t):
                     titles.setdefault(R.norm(t), set()).add(int(sid))
-    console = [(folder, name, set(record) - {0}) for folder, name, record in R.index(megamix, work) if len(name) >= 2]
+    console = [(folder, name, set(record) - {0}) for folder, name, record in R.index(megamix, work) if name]
     candidates = {}
     for folder, name, _ in console:
         exact = titles.get(name, set())
-        candidates[folder] = (exact, {i for t, ids in titles.items() if t != name and t.startswith(name) for i in ids})
+        near = {i for t, ids in titles.items() if t != name and len(name) >= 2 and (
+            t.startswith(name) or len(t) >= 4 and name.startswith(t)) for i in ids} - exact
+        candidates[folder] = exact, near
     counts = Stamps(work, 'note_counts', CODE[:1])
-    wanted = {sid for e, p in candidates.values() for sid in e | p}
+    wanted = {sid for e, n in candidates.values() for sid in e | n}
     have = {sid: counts.get(sources[sid]) for sid in wanted}
-    read = run(note_counts, [sources[sid] for sid in wanted if have[sid] is None])
+    read = run(note_counts, [sources[sid] for sid in wanted if have[sid] is None], progress, 'charts read')
     have.update({sid: read[sources[sid]] for sid in wanted if have[sid] is None})
     found = {}
     for folder, name, mine in console:
-        exact, prefix = candidates[folder]
-        best = sorted((len(mine & set(have[sid])), sid) for sid in exact | prefix
+        exact, near = candidates[folder]
+        best = sorted((-len(mine & set(have[sid])), sid) for sid in exact | near
                       if len(mine & set(have[sid])) >= (1 if sid in exact else 2))
-        if best and (len(best) == 1 or best[-1][0] > best[-2][0]):
-            found[folder] = best[-1][1]
+        if best and (len(best) == 1 or best[0][0] < best[1][0] or best[1][1] - best[0][1] == 500):
+            found[folder] = best[0][1]
     for sid in wanted:
         counts.put(sources[sid], have[sid])
     counts.save()
@@ -144,7 +161,7 @@ def build(contents, megamix, work, progress=print):
     todo = [sources[sid] for sid, name in kept.items() if name is None or (name and not (work / FOLDER / name).is_file())]
     if todo:
         progress('previews: converting %d clips' % len(todo))
-    made = run(safe_clip, todo)
+    made = run(safe_clip, todo, progress, 'clips converted')
     for sid in kept:
         if sources[sid] in made:
             data, why = made[sources[sid]]
