@@ -270,6 +270,12 @@ The main menu contains:
 - Change game file location: select another installation, then restart
   the launcher.
 
+The launcher finds its game data itself. Beside its game data (in the OMNIMIX
+folder) it uses that. Anywhere else it uses the last location it found, or
+searches USB and both MMCE slots, three folders deep, and shows "Game data
+located in: ..." (with several, you choose one). MEGAMIX folders without the
+arcade import are told apart and skipped.
+
 The first launch takes longer because the launcher needs to generate its caches.
 Later launches reuse them. Adding discs or changing enabled folders can trigger
 another rebuild.

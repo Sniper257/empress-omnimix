@@ -2,11 +2,17 @@
  * Use physical pad until USB profiles have been found; every page has Back. */
 static char dl_binding_import[DL_ROOT],dl_origin[DL_ROOT];
 static unsigned dl_origin_writable;
+/* OMNIMIX game data: the EMPRESS files, the song list and an OMNIMIX runtime (a MEGAMIX folder's runtime has no
+ * "product omnimix" line). */
 static int dl_valid_game(const char *root){
  if(dl_device(root)!=1&&dl_device(root)!=2)return 0;
  FILE *f=fopen(dl_join(root,"EMPRESS/base.txt"),"rb");char b[2];int ok=f&&fread(b,1,2,f)==2&&b[0]=='E'&&b[1]==' ';if(f&&fclose(f))ok=0;
- const char *required[]={"EMPRESS/SLPM_552.21","songs/styles.txt","launcher/vdisc-portable.bin","launcher/vdisc-portable.txt"};
- for(unsigned i=0;ok&&i<4;i++){f=fopen(dl_join(root,required[i]),"rb");if(!f)ok=0;else if(fclose(f))ok=0;}return ok;
+ const char *required[]={"EMPRESS/SLPM_552.21","songs/styles.txt","launcher/vdisc-portable.bin"};
+ for(unsigned i=0;ok&&i<3;i++){f=fopen(dl_join(root,required[i]),"rb");if(!f)ok=0;else if(fclose(f))ok=0;}
+ enum{META=1<<17};char *meta=ok?malloc(META+1):0;size_t n=0;
+ if(meta&&(f=fopen(dl_join(root,"launcher/vdisc-portable.txt"),"rb"))){n=fread(meta,1,META,f);fclose(f);}
+ if(meta)meta[n]=0;ok=meta&&strstr(meta,"\nproduct omnimix\n")!=0;
+ free(meta);return ok;
 }
 static int dl_writable(const char *root){
  char path[256];unsigned count;
@@ -76,13 +82,54 @@ static int dl_browse_menu(unsigned cancellable,u32 (*input)(void)){
   }
   if(!(press&PAD_CROSS))continue;
   if(!page){strcpy(path,devices[cur]);page=1;cur=0;n=dl_list(path);if(n<0){snprintf(notice,sizeof notice,"Storage unavailable; go back to retry");n=0;}else notice[0]=0;continue;}
-  if(cur==0){if(dl_valid_game(path)){strcpy(dl_game,path);free(dl_dirs);dl_dirs=0;dl_dirs_cap=0;return 0;}snprintf(notice,sizeof notice,"No compatible MEGAMIX game files in this folder");continue;}
+  if(cur==0){if(dl_valid_game(path)){strcpy(dl_game,path);free(dl_dirs);dl_dirs=0;dl_dirs_cap=0;return 0;}snprintf(notice,sizeof notice,"No OMNIMIX game data in this folder");continue;}
   if(cur>=2){char candidate[DL_ROOT];if(snprintf(candidate,sizeof candidate,"%s%s/",path,dl_dirs[cur-2])>=(int)sizeof candidate){snprintf(notice,sizeof notice,"Path exceeds the current 63-character limit");continue;}
    strcpy(path,candidate);n=dl_list(path);if(n<0){snprintf(notice,sizeof notice,"Directory unavailable or too many folders");n=0;}else notice[0]=0;cur=0;
   }
  }
 }
 static int dl_browse(void){return dl_browse_menu(0,0);}
+
+/* Game data the launcher is not beside: folders up to DL_DEPTH deep on the boot device, then the other drives. */
+#define DL_DEPTH 3
+#define DL_FOUND 8
+static char dl_found[DL_FOUND][DL_ROOT];
+static unsigned dl_nfound;
+static void dl_search_in(const char *dir,unsigned depth){
+ if(dl_nfound==DL_FOUND)return;
+ if(dl_valid_game(dir)){strcpy(dl_found[dl_nfound++],dir);return;}
+ int n=depth<DL_DEPTH?dl_list(dir):0;if(n<=0)return;
+ char (*names)[64]=malloc(n*64);if(!names)return;memcpy(names,dl_dirs,n*64);
+ for(int i=0;i<n&&dl_nfound<DL_FOUND;i++){
+  char sub[DL_ROOT];
+  if(names[i][0]=='$'||!strcmp(names[i],"System Volume Information")||snprintf(sub,sizeof sub,"%s%s/",dir,names[i])>=(int)sizeof sub)continue;
+  dl_search_in(sub,depth+1);
+ }
+ free(names);
+}
+static unsigned dl_pick(void){
+ unsigned cur=0;u32 old=0xffffffff;
+ for(;;){
+  frame_begin();text_c(18,"GAME DATA FOUND",C_HEAD);text_c(50,"Choose the game data to use",C_DIM);
+  for(unsigned i=0;i<dl_nfound;i++)row(90+i*ROW,i==cur,dl_found[i],C_TEXT);
+  text_c(gs->Height-30,"UP / DOWN choose   X confirm",C_DIM);frame_end();
+  u32 b=pad_physical(),p=b&~old;old=b;
+  if(p&PAD_DOWN)cur=(cur+1)%dl_nfound;if(p&PAD_UP)cur=(cur+dl_nfound-1)%dl_nfound;if(p&PAD_CROSS)return cur;
+ }
+}
+static void dl_search(const char *origin){
+ const char *drives[]={"mass:/","mass1:/","mmce0:/","mmce1:/"};
+ char first[DL_ROOT]={0};const char *colon=strchr(origin,':');
+ if(colon&&colon-origin<DL_ROOT-2){memcpy(first,origin,colon-origin+1);strcat(first,"/");if(!strcmp(first,"mass0:/"))strcpy(first,"mass:/");}
+ for(unsigned i=0;i<20;i++)message("Searching for game data","");
+ if(first[0]&&dl_device(first))dl_search_in(first,0);
+ for(unsigned i=0;i<4;i++)if(strcmp(drives[i],first))dl_search_in(drives[i],0);
+ free(dl_dirs);dl_dirs=0;dl_dirs_cap=0;
+ if(!dl_nfound)return;
+ strcpy(dl_game,dl_found[dl_nfound>1?dl_pick():0]);
+ char where[96];snprintf(where,sizeof where,"Game data located in: %s",dl_game);
+ for(unsigned i=0;i<120;i++)message(where,"");
+}
 static int dl_migrate(void){
  /* First relocation only: copy existing checked preferences from the game
   * install. Never overwrite a nonempty config beside the executable. */
@@ -141,11 +188,14 @@ static int dl_setup(int argc,char **argv){
   strcpy(origin,dl_config);strcpy(dl_origin,origin);writable=dl_writable(origin);dl_origin_writable=writable;
   if(writable){if(dl_set_config(origin))return -1;dl_persistent=1;saved=dl_open_config();if(saved<0)return -1;}
  }
- if(!saved&&origin[0]&&dl_valid_game(origin))strcpy(dl_game,origin);
- /* A later explicit location change overrides a boot config's older gamepath.
-  * The unselected nonempty config remains untouched. */
- if(dl_locator(0))return -1;
- if(!dl_game[0]&&dl_browse())return -1;
+ /* Beside its game data the launcher always uses it; otherwise the location chosen last (a boot config's gamepath,
+  * overridden by megamix.path), else a search of the drives, else the browser. A searched location is kept. */
+ if(origin[0]&&dl_valid_game(origin))strcpy(dl_game,origin);
+ else {
+  if(dl_locator(0))return -1;
+  if(!dl_game[0]){dl_search(origin);if(dl_game[0]&&dl_locator(1))return -1;}
+  if(!dl_game[0]&&dl_browse())return -1;
+ }
  char selected[DL_ROOT];strcpy(selected,dl_game);
  if(!writable){
   if(!dl_writable(selected)||dl_set_config(selected))return -1;dl_persistent=0;
