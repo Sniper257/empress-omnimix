@@ -57,7 +57,7 @@ int main(void)
     I32(scene + 0x2c) = 1; frames(1, 5);          /* back: the first frame of the song select plays the preview */
     EXPECT(DISC);
     song_preview_music(44);                       /* the game's select music start gives way to it */
-    frames(30, 5);
+    frames(30, 5); away(1); frames(30, 5);        /* loading stalls on the way in change nothing */
     I32(scene + 0x2c) = 3; frames(30, 5);         /* the wheel: it plays on */
     EXPECT(DISC);
     frames(5, FIRST + 2); frames(5, 5);           /* then the usual way again */

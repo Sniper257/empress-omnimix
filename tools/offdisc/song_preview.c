@@ -4,9 +4,9 @@
  * at once, and it plays on through the scrolling. Coming into the song select (back from a result) the highlighted
  * song's preview starts on its first frame, through the entry animation (scene +0x2c not yet 3); the game's select
  * music start (0x15cb48, the file of the BGM option) gives way to it while the song select is updating (within
- * SP_LIVE of its last frame) and not on its way out. A visit starts after SP_VISIT without song select frames; the
- * EE clock wraps every 14.5 s, so now and then a visit is taken for the last one going on and the preview waits for
- * the wheel. The clip plays through file SP_FILE of the game's table, pointed at it for the start (which copies the
+ * SP_LIVE of its last frame) and not on its way out. Once the wheel has been up, SP_VISIT without song select frames
+ * starts a new visit (loading stalls while coming in do not); the EE clock wraps every 14.5 s, so now and then a visit
+ * is taken for the last one going on and the preview waits for the wheel. The clip plays through file SP_FILE of the game's table, pointed at it for the start (which copies the
  * sectors) and then put back. Picks and exits are the game's: they fade or stop the stream. */
 #define SP_FILE 54                      /* a silent dummy stream nothing loads by number */
 #define SP_SETTLE 30
@@ -65,7 +65,7 @@ void song_preview_music(u32 file)
 static void song_preview_update(u8 *scene, u32 modal)
 {
     u32 now = sp_clock(), state, row;
-    if (!sp.live || now - sp.seen > SP_VISIT) {
+    if (!sp.live || sp.visited && now - sp.seen > SP_VISIT) {
         sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.browsed = sp.early = sp.visited = 0; sp.arriving = 1;
     }
     sp.seen = now; sp.live = 1;
