@@ -3,12 +3,14 @@
 static char dl_binding_import[DL_ROOT],dl_origin[DL_ROOT];
 static unsigned dl_origin_writable;
 /* OMNIMIX game data: the EMPRESS files, the song list and an OMNIMIX runtime (a MEGAMIX folder's runtime has no
- * "product omnimix" line). */
+ * "product omnimix" line). dl_why says what the last folder lacked; the browser shows it. */
+static char dl_why[80],dl_start_note[100];
 static int dl_valid_game(const char *root){
- if(dl_device(root)!=1&&dl_device(root)!=2)return 0;
+ if(dl_device(root)!=1&&dl_device(root)!=2)return snprintf(dl_why,sizeof dl_why,"not USB or MMCE"),0;
  FILE *f=fopen(dl_join(root,"EMPRESS/base.txt"),"rb");char b[2];int ok=f&&fread(b,1,2,f)==2&&b[0]=='E'&&b[1]==' ';if(f&&fclose(f))ok=0;
+ if(!ok)return snprintf(dl_why,sizeof dl_why,f?"EMPRESS/base.txt unreadable":"no EMPRESS/base.txt"),0;
  const char *required[]={"EMPRESS/SLPM_552.21","songs/styles.txt","launcher/vdisc-portable.bin"};
- for(unsigned i=0;ok&&i<3;i++){f=fopen(dl_join(root,required[i]),"rb");if(!f)ok=0;else if(fclose(f))ok=0;}
+ for(unsigned i=0;ok&&i<3;i++){f=fopen(dl_join(root,required[i]),"rb");if(!f||fclose(f)){snprintf(dl_why,sizeof dl_why,"no %s",required[i]);return 0;}}
  /* sized, then read to its exact length: reading past the end fails on fileXio and MMCE (cfg_read_io) */
  char *meta=0;long length=-1;unsigned n=0;
  if(ok&&(f=fopen(dl_join(root,"launcher/vdisc-portable.txt"),"rb"))){
@@ -17,6 +19,8 @@ static int dl_valid_game(const char *root){
   fclose(f);
  }
  if(meta)meta[n]=0;ok=meta&&n==(unsigned)length&&strstr(meta,"\nproduct omnimix\n")!=0;
+ if(!ok)snprintf(dl_why,sizeof dl_why,!meta||n!=(unsigned)length?"launcher/vdisc-portable.txt unreadable (%ld bytes, read %u)":
+                 "not an OMNIMIX runtime: update it with the Builder",length,n);
  free(meta);return ok;
 }
 static int dl_writable(const char *root){
@@ -67,6 +71,7 @@ static int dl_list(const char *path){
 static int dl_browse_menu(unsigned cancellable,u32 (*input)(void)){
  const char *devices[]={"mass:/","mass0:/","mass1:/","mmce0:/","mmce1:/"};
  char path[DL_ROOT]={0},notice[100]="Select USB storage or an MMCE slot";
+ if(dl_start_note[0]&&!cancellable)snprintf(notice,sizeof notice,"%s",dl_start_note);
  int page=0,cur=0,n=5;u32 old=0xffffffff;
  for(;;){
   unsigned count=page?n+2:5+cancellable;unsigned shown=(gs->Height-150)/ROW;if(shown<2)shown=2;if(shown>8)shown=8;
@@ -87,7 +92,7 @@ static int dl_browse_menu(unsigned cancellable,u32 (*input)(void)){
   }
   if(!(press&PAD_CROSS))continue;
   if(!page){strcpy(path,devices[cur]);page=1;cur=0;n=dl_list(path);if(n<0){snprintf(notice,sizeof notice,"Storage unavailable; go back to retry");n=0;}else notice[0]=0;continue;}
-  if(cur==0){if(dl_valid_game(path)){strcpy(dl_game,path);free(dl_dirs);dl_dirs=0;dl_dirs_cap=0;return 0;}snprintf(notice,sizeof notice,"No OMNIMIX game data in this folder");continue;}
+  if(cur==0){if(dl_valid_game(path)){strcpy(dl_game,path);free(dl_dirs);dl_dirs=0;dl_dirs_cap=0;return 0;}snprintf(notice,sizeof notice,"No OMNIMIX game data here: %s",dl_why);continue;}
   if(cur>=2){char candidate[DL_ROOT];if(snprintf(candidate,sizeof candidate,"%s%s/",path,dl_dirs[cur-2])>=(int)sizeof candidate){snprintf(notice,sizeof notice,"Path exceeds the current 63-character limit");continue;}
    strcpy(path,candidate);n=dl_list(path);if(n<0){snprintf(notice,sizeof notice,"Directory unavailable or too many folders");n=0;}else notice[0]=0;cur=0;
   }
@@ -197,6 +202,8 @@ static int dl_setup(int argc,char **argv){
   * overridden by megamix.path), else a search of the drives, else the browser. A searched location is kept. */
  if(origin[0]&&dl_valid_game(origin))strcpy(dl_game,origin);
  else {
+  if(origin[0])snprintf(dl_start_note,sizeof dl_start_note,"Started from %s: %s",origin,dl_why);
+  else snprintf(dl_start_note,sizeof dl_start_note,"Start path not understood: %.70s",argc&&argv&&argv[0]?argv[0]:"(none)");
   if(dl_locator(0))return -1;
   if(!dl_game[0]){dl_search(origin);if(dl_game[0]&&dl_locator(1))return -1;}
   if(!dl_game[0]&&dl_browse())return -1;
