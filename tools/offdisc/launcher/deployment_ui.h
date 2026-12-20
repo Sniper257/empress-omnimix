@@ -9,9 +9,14 @@ static int dl_valid_game(const char *root){
  FILE *f=fopen(dl_join(root,"EMPRESS/base.txt"),"rb");char b[2];int ok=f&&fread(b,1,2,f)==2&&b[0]=='E'&&b[1]==' ';if(f&&fclose(f))ok=0;
  const char *required[]={"EMPRESS/SLPM_552.21","songs/styles.txt","launcher/vdisc-portable.bin"};
  for(unsigned i=0;ok&&i<3;i++){f=fopen(dl_join(root,required[i]),"rb");if(!f)ok=0;else if(fclose(f))ok=0;}
- enum{META=1<<17};char *meta=ok?malloc(META+1):0;size_t n=0;
- if(meta&&(f=fopen(dl_join(root,"launcher/vdisc-portable.txt"),"rb"))){n=fread(meta,1,META,f);fclose(f);}
- if(meta)meta[n]=0;ok=meta&&strstr(meta,"\nproduct omnimix\n")!=0;
+ /* sized, then read to its exact length: reading past the end fails on fileXio and MMCE (cfg_read_io) */
+ char *meta=0;long length=-1;unsigned n=0;
+ if(ok&&(f=fopen(dl_join(root,"launcher/vdisc-portable.txt"),"rb"))){
+  if(!fseek(f,0,SEEK_END)&&(length=ftell(f))>0&&length<(1<<20)&&!fseek(f,0,SEEK_SET)&&(meta=malloc(length+1)))
+   while(n<(unsigned)length){unsigned got=fread(meta+n,1,(unsigned)length-n,f);if(!got||ferror(f))break;n+=got;}
+  fclose(f);
+ }
+ if(meta)meta[n]=0;ok=meta&&n==(unsigned)length&&strstr(meta,"\nproduct omnimix\n")!=0;
  free(meta);return ok;
 }
 static int dl_writable(const char *root){
