@@ -6,7 +6,7 @@
 #   0x19bca0/0x19bac0/0x19b8e0 j sv_*   save record getters (save, song, style, diff) -> dummies for added songs
 #   0x14cf18 j st_hook, 0x14d15c j ld_hook, 0x132080 jal mv_hook   file table lookups: fid >= 1062 -> fid_tab
 #   0x229c5c.. jal rv_*        rival panel getters: no rival data for added songs
-#   folders: 0x2114c4/0x2115b4 jal fb_hook (after FUN_00213550 builds the folders),
+#   folders: 0x2114c4/0x2115b4 jal fb_hook (after FUN_00213550 builds the folders), 0x2115cc jal bb_hook (BEGINNER),
 #   thunks 0x2113b0 (count), 0x210d70 (lamp), 0x2113c0 (open list) -> fc_hook / fl_hook / fo_hook (songdb.c),
 #   folder menu loops 0x18bbc4/0x18f2e8/0x1926e0 jal next_s3/s1/s0 (id 0x2b is followed by 59),
 #   visibility 0x18bb54/0x18f1d8/0x1925cc (menu build), 0x190e78/0x191c34 (saved folder) jal vis_hook,
@@ -266,6 +266,18 @@ fb_hook:
         jal 0x213550
         nop
         jal fold_build
+        ld $a0, 0xa0($sp)
+        RESTORE
+        jr $ra
+        nop
+
+        # replaces jal FUN_00213250 (a0 = ctx): the game's BEGINNER list, then the added songs with a BEGINNER chart
+        .globl bb_hook
+bb_hook:
+        SAVE
+        jal 0x213250
+        nop
+        jal fold_beginner
         ld $a0, 0xa0($sp)
         RESTORE
         jr $ra

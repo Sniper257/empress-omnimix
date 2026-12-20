@@ -50,7 +50,7 @@ TEXT = {
         s_update='Update MEGAMIX to OMNIMIX', s_remod='Install ReMOD', s_import='Import arcade songs',
         movies='make background movies', skins='note skins, judgement skins, explosions',
         previews='song previews', revived='Revived console songs:', revived_console='console versions', revived_arcade='arcade revivals', s_cache='Build the song list cache',
-        s_copy='Copy to PS2 storage', start='Start', stop='Stop', open_log='Open log', log_failed='Cannot open {path}: {error}', browse='Browse...',
+        s_copy='Copy to PS2 storage', start='Start', stop='Stop', open_log='Open log', log_failed='Cannot open {path}: {error}', crashed='Something went wrong: {error}\nThe details are in the log.', browse='Browse...',
         ready='Ready.', done='Done. Everything finished.', failed='Stopped: {step} failed. See the log.',
         stopped='Stopped.', running='Step {n} of {total}: {step}', confirm_stop='Stop the running step?',
         confirm_quit='A step is still running. Stop it and quit?', nothing='Tick at least one step.',
@@ -137,7 +137,7 @@ TEXT = {
         steps='手順', s_update='MEGAMIX を OMNIMIX に更新', s_remod='ReMOD を導入', s_import='アーケードの楽曲をインポート',
         movies='背景ムービーを作る', skins='ノーツスキン・判定スキン・爆発',
         previews='選曲プレビュー', revived='AC で復活した CS 曲:', revived_console='CS 版', revived_arcade='AC 版', s_cache='楽曲リストのキャッシュを作る',
-        s_copy='PS2 用ストレージにコピー', start='開始', stop='中止', open_log='ログを開く', log_failed='{path} を開けません: {error}', browse='参照...',
+        s_copy='PS2 用ストレージにコピー', start='開始', stop='中止', open_log='ログを開く', log_failed='{path} を開けません: {error}', crashed='問題が発生しました: {error}\n詳細はログにあります。', browse='参照...',
         ready='準備完了。', done='完了しました。', failed='「{step}」で失敗しました。ログを確認してください。',
         stopped='中止しました。', running='手順 {n}/{total}: {step}', confirm_stop='実行中の手順を中止しますか?',
         confirm_quit='手順を実行中です。中止して終了しますか?', nothing='手順を 1 つ以上選んでください。',
@@ -223,7 +223,7 @@ TEXT = {
         game_path='PS2 경로', steps='단계', s_update='MEGAMIX를 OMNIMIX로 업데이트', s_remod='ReMOD 설치',
         s_import='아케이드 곡 가져오기', movies='배경 무비 만들기', skins='노트 스킨·판정 스킨·폭발',
         previews='선곡 미리듣기', revived='AC에서 부활한 CS 곡:', revived_console='CS 버전', revived_arcade='AC 버전', s_cache='곡 목록 캐시 만들기',
-        s_copy='PS2용 저장 장치에 복사', start='시작', stop='중지', open_log='로그 열기', log_failed='{path}을(를) 열 수 없습니다: {error}', browse='찾아보기...',
+        s_copy='PS2용 저장 장치에 복사', start='시작', stop='중지', open_log='로그 열기', log_failed='{path}을(를) 열 수 없습니다: {error}', crashed='문제가 발생했습니다: {error}\n자세한 내용은 로그에 있습니다.', browse='찾아보기...',
         ready='준비되었습니다.', done='모두 완료되었습니다.', failed='"{step}" 단계에서 실패했습니다. 로그를 확인하세요.',
         stopped='중지했습니다.', running='{total}단계 중 {n}단계: {step}', confirm_stop='실행 중인 단계를 중지할까요?',
         confirm_quit='단계가 아직 실행 중입니다. 중지하고 종료할까요?', nothing='단계를 하나 이상 선택하세요.',
@@ -678,7 +678,7 @@ class Builder:
                       for n in ('update', 'remod', 'import', 'cache', 'copy')}
         self.movies = tk.BooleanVar(value=self.settings.get('movies', True))
         self.skins = tk.BooleanVar(value=self.settings.get('skins', True))
-        self.previews = tk.BooleanVar(value=self.settings.get('previews', True))
+        self.song_previews = tk.BooleanVar(value=self.settings.get('previews', True))
         self.revived = self.settings.get('revived', 'console')
         self.auto_path = self.settings.get('auto_path', True)
         self.pending_options = self.settings.get('pending_options')
@@ -691,7 +691,24 @@ class Builder:
         self.vars['remod'].trace_add('write', lambda *_: self.steps['remod'].set(bool(self.vars['remod'].get())))
         self.refresh_path()
         self.root.protocol('WM_DELETE_WINDOW', self.quit)
+        self.root.report_callback_exception = self.callback_error
         self.root.after(100, self.pump)
+
+    def callback_error(self, kind, error, trace):
+        """A failure in a window: into the log and builder.log, its window's grab released, and said."""
+        import traceback
+        text = ''.join(traceback.format_exception(kind, error, trace))
+        try:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.log_path, 'a', encoding='utf-8') as f:
+                f.write(text)
+        except OSError:
+            pass
+        self.write(text.rstrip())
+        grab = self.root.grab_current()
+        if grab:
+            grab.grab_release()
+        self.tell(self.t('crashed', error=error))
 
     def t(self, key, **kw):
         return TEXT[self.lang].get(key, TEXT['en'][key]).format(**kw)
@@ -705,7 +722,7 @@ class Builder:
     def save(self):
         data = {n: v.get() for n, v in self.vars.items()}
         data.update({'step_' + n: v.get() for n, v in self.steps.items()}, device=self.device.get(),
-                    movies=self.movies.get(), skins=self.skins.get(), previews=self.previews.get(), revived=self.revived, language=self.lang, auto_path=self.auto_path,
+                    movies=self.movies.get(), skins=self.skins.get(), previews=self.song_previews.get(), revived=self.revived, language=self.lang, auto_path=self.auto_path,
                     pending_options=self.pending_options)
         try:
             config_file().parent.mkdir(parents=True, exist_ok=True)
@@ -780,7 +797,7 @@ class Builder:
                 row=n % 3, column=n // 3, sticky='w', padx=(0, 24), pady=1)
         extras = ttk.Frame(steps)
         extras.grid(row=3, column=0, columnspan=2, sticky='w', padx=(22, 0))
-        for key, var in (('movies', self.movies), ('skins', self.skins), ('previews', self.previews)):
+        for key, var in (('movies', self.movies), ('skins', self.skins), ('previews', self.song_previews)):
             ttk.Checkbutton(extras, text=self.t(key), variable=var).pack(side='left', padx=(0, 12))
         revival = ttk.Frame(steps)
         revival.grid(row=4, column=0, columnspan=2, sticky='w', padx=(22, 0), pady=(2, 0))
@@ -1409,7 +1426,7 @@ class Builder:
             actions.append(('s_remod', lambda: self.emit('ReMOD: %s' % remod_install(v['remod'], megamix))))
         if 'import' in chosen:
             cmd = [py, str(HERE / 'arcade_import.py'), v['contents'], str(megamix), '--out', v['work']]
-            cmd += ([] if self.movies.get() else ['--skip-movies']) + ([] if self.previews.get() else ['--skip-previews'])
+            cmd += ([] if self.movies.get() else ['--skip-movies']) + ([] if self.song_previews.get() else ['--skip-previews'])
             cmd += ['--revived', self.revived]
             cmd += [] if self.skins.get() else ['--skip-skins']
             actions.append(('s_import', cmd))

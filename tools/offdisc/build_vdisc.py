@@ -114,6 +114,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x132080: (0x8c420000, 'jal', 'mv_hook'),
          # CUSTOM folder
          0x2114c4: (JAL(0x213550), 'jal', 'fb_hook'), 0x2115b4: (JAL(0x213550), 'jal', 'fb_hook'),
+         0x2115cc: (JAL(0x213250), 'jal', 'bb_hook'),
          0x2113b0: (J(0x212960), 'j', 'fc_hook'), 0x210d70: (J(0x212c80), 'j', 'fl_hook'),
          0x2113c0: (J(0x2118b0), 'j', 'fo_hook'),
          # Display/summary counters need the whole folder, not the native view.

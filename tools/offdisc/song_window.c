@@ -179,8 +179,8 @@ static s32 key_alias(s32 key)
 
 s32 fold_total(u8 *ctx,s32 id,s32 diff)
 {
-    pool_t *p=pool_live(ctx);s32 vf=vf_of(id),n;
-    if (vf<0 || !p || !I32(ctx+0x2072c))return g_count(ctx,id,diff);
+    pool_t *p=pool_live(ctx);s32 vf=folder_vf(ctx,p,id),n;
+    if (vf<0)return g_count(ctx,id,diff);
     n=p->cnt[vf][one_list(vf)?0:dix(diff)];
     if (vf>=VF_LEVEL)n+=g_count(ctx,id,diff);
     return n;
@@ -191,13 +191,13 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span(),fill_ticks=0,sort_ticks=0,bind_ticks=0,stage;
 #endif
-    pool_t *p=pool_live(ctx);u8 *l; s32 vf=vf_of(id),d=dix(diff),i,k,e,n=0,
+    pool_t *p=pool_live(ctx);u8 *l; s32 vf=folder_vf(ctx,p,id),beginner=vf>=0 && !I32(ctx+0x2072c),d=dix(diff),i,k,e,n=0,
         dp=I32(ctx+0x20728),smode=I32(ctx+0x20724),mode=I32(ctx+0x20734),
         keep=MS_STATE?alias_key(I32(MS_STATE+0x24)):-1;
     /* Retail A-Z folders ignore LEVEL/BPM/save sorting. */
     if(vf>=VF_ALPHA && vf<VF_NOPLAY)mode=1;
     window_reset();
-    if (vf<0 || !p || !I32(ctx+0x2072c)) {
+    if (vf<0) {
         g_open(ctx,id,diff,songs,diffs);
 #ifdef SELECT_PROFILE
         if(profile_start)sp_note(10,3,sp_span()-profile_start,id,d,0,0,0,0,0);
@@ -205,7 +205,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         return;
     }
     if (!window_storage(p->cnt[vf][one_list(vf)?0:d])) {I32(ctx+0x1fb84)=0;return;}
-    l=game_list(ctx,vf,d);
+    l=beginner?ctx+1000:game_list(ctx,vf,d);
     if (!l)l=ctx;
     for (i=0;i<I32(l+4);i++) {
         s32 s=l[0x1f8+i],ed=l[9+i];
@@ -215,6 +215,10 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         LOOP_PAD();
     }
     for (k=0;k<(s32)sdb.n_new;k++) {
+        if (beginner) {
+            if (n<window.capacity && p->listed[k]) {window.rows[n].key=SONG_KEY+k;window.rows[n].diff=3;n++;}
+            continue;
+        }
         for (e=one_list(vf)?0:d;e<(one_list(vf)?5:d+1);e++) {
             if (n<window.capacity && in_vf(p,k,e,vf,d,dp,smode)) {
                 window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;

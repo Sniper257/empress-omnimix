@@ -20,7 +20,6 @@ Known bugs/limitations
   MEGAMIX folder.
 - STATISTICS and RIVAL menus are probably broken, as no changes were made to them
 - Global unlock supplied by MEGAMIX doesn't apply to GALLERY
-- BEGINNER menu does not include new songs
 
 Reporting bugs
 --------------

@@ -98,12 +98,29 @@ static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
 /* pools whose added-song lists predate a profile LOAD (save_runtime.c ps_apply_imports): the game keeps its music
  * select contexts across a load, so each is rebuilt the next time it is asked about */
 static u8 pools_stale;
+/* pools of BEGINNER contexts (ctx +0x2072c = 0): the game builds one list there, FUN_00213250, of the songs with a
+ * BEGINNER chart (SP difficulty 3), and opens it whatever folder is asked for */
+static u8 pools_beginner;
 void fold_build(u8 *ctx);
+void fold_beginner(u8 *ctx);
 static pool_t *pool_live(u8 *ctx)
 {
     pool_t *p = pool_of(ctx, 0);
-    if (p && I32(ctx + 0x2072c) && pools_stale >> (p - sdb.pools) & 1) fold_build(ctx);
+    u32 bit = p ? 1u << (p - sdb.pools) : 0;
+    if (pools_stale & bit) {
+        if (I32(ctx + 0x2072c)) fold_build(ctx);
+        else if (pools_beginner & bit) fold_beginner(ctx);
+    }
     return p;
+}
+
+static s32 vf_of(s32 id);
+/* the virtual folder our counts and lists answer for, -1 = the game's alone */
+static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
+{
+    if (!p) return -1;
+    if (!I32(ctx + 0x2072c)) return pools_beginner >> (p - sdb.pools) & 1 ? VF_ALL : -1;
+    return vf_of(id);
 }
 
 /* virtual folder of a music-select folder id, -1 = the game's alone */
@@ -389,6 +406,7 @@ void fold_build(u8 *ctx)
     s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, vf;
     pool_t *p = pool_of(ctx, 1);
     pools_stale &= ~(1u << (p - sdb.pools));
+    pools_beginner &= ~(1u << (p - sdb.pools));
     window_reset();
     for (vf = 0; vf < NVF; vf++)
         for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
@@ -439,14 +457,32 @@ void fold_build(u8 *ctx)
 #endif
 }
 
+/* after FUN_00213250 (BEGINNER: the game's songs with a BEGINNER chart, ctx +1000): the added songs with one */
+void fold_beginner(u8 *ctx)
+{
+    pool_t *p = pool_of(ctx, 1);
+    u32 bit = 1u << (p - sdb.pools);
+    s32 k, vf, d, n = 0;
+    pools_stale &= ~bit;
+    pools_beginner |= bit;
+    window_reset();
+    for (k = 0; k < (s32)sdb.n_new; k++) {
+        p->listed[k] = (!sdb.var_main || sdb.var_main[k] == NOSLOT) && slot_summary(k)[SUM_LEVELS + 3] ? 1 << 3 : 0;
+        n += p->listed[k] != 0;
+        LOOP_PAD();
+    }
+    for (vf = 0; vf < NVF; vf++)
+        for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = vf == VF_ALL ? n : 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
+}
+
 static s32 dix(s32 diff) { return (u32)diff < 5 ? diff : 0; }
 
 /* thunk 0x2113b0: songs in the folder */
 s32 fold_count(u8 *ctx, s32 id, s32 diff)
 {
     pool_t *p = pool_live(ctx);
-    s32 vf = vf_of(id), n;
-    if (vf < 0 || !p || !I32(ctx + 0x2072c)) return g_count(ctx, id, diff);
+    s32 vf = folder_vf(ctx, p, id), n;
+    if (vf < 0) return g_count(ctx, id, diff);
     n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
     if (vf >= VF_LEVEL) n += g_count(ctx, id, diff);
     if (!window_storage(p->cnt[vf][one_list(vf) ? 0 : dix(diff)]))return 0;
