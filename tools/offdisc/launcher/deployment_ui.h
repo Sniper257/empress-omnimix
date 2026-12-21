@@ -100,6 +100,16 @@ static int dl_browse_menu(unsigned cancellable,u32 (*input)(void)){
 }
 static int dl_browse(void){return dl_browse_menu(0,0);}
 
+/* The launcher reset the IOP and loaded its own drivers, so storage mounts a moment after it starts (longer in
+ * PCSX2): wait up to DL_SETTLE frames for dir to open, saying so once it takes a while. */
+#define DL_SETTLE 300
+static void dl_settle(const char *dir){
+ for(unsigned frame=0;frame<DL_SETTLE;frame++){
+  int fd=fileXioDopen(dir);if(fd>=0){fileXioDclose(fd);return;}
+  message(frame<12?"":"Waiting for storage",frame<12?"":dir);
+ }
+}
+
 /* Game data the launcher is not beside: folders up to DL_DEPTH deep on the boot device, then the other drives. */
 #define DL_DEPTH 3
 #define DL_FOUND 8
@@ -131,6 +141,7 @@ static void dl_search(const char *origin){
  const char *drives[]={"mass:/","mass1:/","mmce0:/","mmce1:/"};
  char first[DL_ROOT]={0};const char *colon=strchr(origin,':');
  if(colon&&colon-origin<DL_ROOT-2){memcpy(first,origin,colon-origin+1);strcat(first,"/");if(!strcmp(first,"mass0:/"))strcpy(first,"mass:/");}
+ if(dl_device(first)!=1)dl_settle("mass:/");
  for(unsigned i=0;i<20;i++)message("Searching for game data","");
  if(first[0]&&dl_device(first))dl_search_in(first,0);
  for(unsigned i=0;i<4;i++)if(strcmp(drives[i],first))dl_search_in(drives[i],0);
@@ -195,11 +206,13 @@ static int dl_locator(int save){
 static int dl_setup(int argc,char **argv){
  int writable=0,saved=0;char origin[DL_ROOT]={0};
  if(argc&&argv&&argv[0]&&!dl_exedir(argv[0])){
+  if(!strncmp(dl_config,"mass0:",6))memmove(dl_config+4,dl_config+5,strlen(dl_config+5)+1);   /* the first USB drive: mass: */
   strcpy(origin,dl_config);strcpy(dl_origin,origin);writable=dl_writable(origin);dl_origin_writable=writable;
   if(writable){if(dl_set_config(origin))return -1;dl_persistent=1;saved=dl_open_config();if(saved<0)return -1;}
  }
  /* Beside its game data the launcher always uses it; otherwise the location chosen last (a boot config's gamepath,
   * overridden by megamix.path), else a search of the drives, else the browser. A searched location is kept. */
+ if(origin[0]&&dl_device(origin)&&dl_device(origin)!=3)dl_settle(origin);
  if(origin[0]&&dl_valid_game(origin))strcpy(dl_game,origin);
  else {
   if(origin[0])snprintf(dl_start_note,sizeof dl_start_note,"Started from %s: %s",origin,dl_why);
