@@ -278,9 +278,14 @@ unsigned long long fhs_cover_call(FS_ARGS)
   changed[s]|=FH_COVER(s)!=before[s]||(!visible[s]&&FH_VISIBLE(s))||(fh_lift(s)&&visible[s]&&!FH_VISIBLE(s));fh_capture(s);
  }
  for(u32 s=0;s<2;s++){LOOP_PAD();if(changed[s]){fh_solve(s);if(fhs.dp&&fh_links(0))break;}}
- if(RM_ACTIVE(RM_DETAIL)&&fhs.live)for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fhs.mask&(1u<<s)))continue;u32 p=fh_profile(s);
-  if((u32)FH_COVER(s)<=320)fh_store(&menu_control.options.cover[p],(u32)FH_COVER(s));fh_store(&menu_control.options.visible[p],FH_VISIBLE(s)!=0);}
  return r;
+}
+/* ReMOD: SUD+ kept between songs (fh_start's restore), read every play frame: ReMOD moves it in its own code,
+ * not only through the cover update above */
+static void fh_keep(void){
+ if(!RM_ACTIVE(RM_DETAIL)||!fhs.live)return;
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fhs.mask&(1u<<s)))continue;u32 p=fh_profile(s);
+  if((u32)FH_COVER(s)<=320)fh_store(&menu_control.options.cover[p],(u32)FH_COVER(s));fh_store(&menu_control.options.visible[p],FH_VISIBLE(s)!=0);}
 }
 unsigned long long fhs_velocity_call(FS_ARGS){u32 s=(u32)a;fhs.last_side=s;return fh_floating(s)?fh_div(fh_mul((u32)b*1204,fhs.units[s]),400000):fhs_velocity_body(FS_PASS);}
 unsigned long long fhs_ring_call(FS_ARGS){u32 object=(u32)a,s=object==0x79e148;return fhs_ring_body(a,(object==0x79dfa0||object==0x79e148)&&fh_floating(s)?fhs.units[s]:b,c,d,e,f,g,h);}

@@ -591,7 +591,7 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
 
 #ifndef HOST_TEST
 #ifdef PLAY_LIFT
-static u32 lift_pixels(u32);static void lift_sync(void),lift_prepare(void),lift_draw(void);
+static u32 lift_pixels(u32);static void lift_sync(void),lift_prepare(void),lift_draw(void),fh_keep(void);
 static u32 lift_route_mask;
 #endif
 #include "customize_render.c"
