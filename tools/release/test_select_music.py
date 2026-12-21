@@ -191,11 +191,12 @@ class Build(unittest.TestCase):
     def test_a_decide_jingle_is_found_by_either_name(self):
         with tempfile.TemporaryDirectory() as d:
             for n in ('syssd_bgm_arena_bpl_season3', 'syssd_bgm_arena_decide_bpl_season3', 'syssd_bgm_season',
-                      'syssd_bgm_season_decide', 'syssd_bgm_opening'):
+                      'syssd_bgm_season_decide', 'syssd_bgm_opening', 'syssd_bgm_default_l3', 'syssd_music_decide_se'):
                 Path(d, n + '.sd9').write_bytes(b'')
             self.assertEqual(M.decide_of(Path(d, 'syssd_bgm_arena_bpl_season3.sd9')).stem, 'syssd_bgm_arena_decide_bpl_season3')
             self.assertEqual(M.decide_of(Path(d, 'syssd_bgm_season.sd9')).stem, 'syssd_bgm_season_decide')
             self.assertIsNone(M.decide_of(Path(d, 'syssd_bgm_opening.sd9')))
+            self.assertEqual(M.decide_of(Path(d, 'syssd_bgm_default_l3.sd9')).stem, 'syssd_music_decide_se')
 
     def test_names_fit_the_launcher_and_stay_apart(self):
         tracks = ['syssd_bgm_default_l3', 'syssd_bgm_event1_booth_select', 'syssd_bgm_event1_booth_select_main',

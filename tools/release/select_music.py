@@ -39,6 +39,7 @@ SOURCES = 'sources.txt'
 NONE = '-'                # a wanted.txt line `<style folder> -`: none of that version's loops
 NAME_MAX = 27             # the launcher's names (main.c musics[].name)
 DECIDE = '_decide'        # a jingle after a pick
+SELECT_DECIDE = 'syssd_music_decide_se'    # the song select loop's (TRACKS): the arcade's own song decide
 LAYERS = ('_l0', '_l1', '_l2')             # the select loop's layers, and itself with its intro
 FILE_TABLE, FILE_LBA0, EMPRESS_FILE = 0x23c2f0, 0x1c7b1, 44    # launcher/main.c: the game's file table, file 44
 SYSTEM_BANK, DECIDE_SLOT = 2, 3              # sound 3 of file 2: the decide sound (0x140260 (3) at every pick)
@@ -93,10 +94,11 @@ def style(contents):
 
 def decide_of(sd9):
     """The loop's decide jingle beside it, or None: <loop>_decide, or _decide after its first word
-    (arena_bpl_season3: arena_decide_bpl_season3)."""
+    (arena_bpl_season3: arena_decide_bpl_season3); the song select loop's is SELECT_DECIDE."""
     stem, folder = Path(sd9).stem, Path(sd9).parent
     head, _, rest = stem[len('syssd_bgm_'):].partition('_')
-    names = [stem + DECIDE] + (['syssd_bgm_%s%s_%s' % (head, DECIDE, rest)] if rest else [])
+    names = [SELECT_DECIDE] if stem in TRACKS else \
+        [stem + DECIDE] + (['syssd_bgm_%s%s_%s' % (head, DECIDE, rest)] if rest else [])
     return next((folder / (n + '.sd9') for n in names if (folder / (n + '.sd9')).is_file()), None)
 
 
@@ -306,7 +308,7 @@ def build(contents, megamix, progress=print):
         if jingle:
             system = system or empress(m, SYSTEM_BANK).read_bytes()
             once = jingle_bank(system, jingle)
-            jrel = 'music/%s/%s-%s.bin' % (folder, jingle.stem[len('syssd_bgm_'):], hashlib.sha256(once).hexdigest()[:12])
+            jrel = 'music/%s/%s-%s.bin' % (folder, jingle.stem.removeprefix('syssd_bgm_'), hashlib.sha256(once).hexdigest()[:12])
             save(m, jrel, once)
             decides.append(['decide', rel, jrel])
         progress('%s: %s (%d KB)%s' % (name, rel, len(data) // 1024, ' + decide jingle' if jingle else ''))
