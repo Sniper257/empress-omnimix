@@ -202,13 +202,13 @@ class IFS:
                         name = subchild.attribute("name")
                         if name is None:
                             raise Exception(f"Texture entry {subchild} has no name!")
-                        if " " in name:
-                            # Certain files that were corrupted on create or copy
-                            # seem to have spaces in the name which shouldn't be
-                            # allowed. Lob them off.
+                        # A name may hold spaces ("06_line_nyoro b", "bg_c04_f "), and the clips refer to it
+                        # whole. Only a file stored under the name cut at its first space (corrupted on create
+                        # or copy) is taken by the cut name.
+                        oldname = os.path.join(texdir, hashlib.md5(name.encode(encoding)).hexdigest())
+                        if " " in name and oldname not in self.__files:
                             name = name[: name.find(" ")]
-                        md5sum = hashlib.md5(name.encode(encoding)).hexdigest()
-                        oldname = os.path.join(texdir, md5sum)
+                            oldname = os.path.join(texdir, hashlib.md5(name.encode(encoding)).hexdigest())
                         newname = os.path.join(texdir, name)
 
                         if oldname in self.__files:

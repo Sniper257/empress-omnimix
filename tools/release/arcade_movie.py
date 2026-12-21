@@ -31,7 +31,7 @@ import arcade_data as A  # noqa: E402
 
 MOVIE_FIELD = 0x58
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
-LAYER_REVISION = 3                    # raised when drawing layers improves: older layered movies are drawn again
+LAYER_REVISION = 4                    # raised when drawing layers improves: older layered movies are drawn again
 DRAWN_REVISION = 2                    # ... unless they drew and the change since only fixes clips that failed (3)
 NAME_AT, NAME_LEN = 0x690, 0x20
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
@@ -169,7 +169,8 @@ def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
 
 def layers_due(path):
     """A layered movie is drawn again when it was made before movies recorded their revision, or with an older one:
-    one whose clips drew, older than DRAWN_REVISION; one whose clips failed (an error under the line), any older."""
+    one whose clips drew, older than DRAWN_REVISION; one whose clips failed or drew in part (a note under the line),
+    any older."""
     try:
         lines = path.read_text(encoding='utf-8').splitlines()
     except OSError:
@@ -189,7 +190,7 @@ def run(job):
             try:
                 note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'], job['notes'],
                                       job['sid'])
-                stamp.write_text('revision %d\n' % LAYER_REVISION, encoding='utf-8')
+                stamp.write_text('revision %d\n%s' % (LAYER_REVISION, note + '\n' if note else ''), encoding='utf-8')
                 return job['dst'], note
             except Exception as e:  # noqa: BLE001 - the genre movie alone until drawing layers improves
                 encode(job['src'], job['dst'], job['seconds'])

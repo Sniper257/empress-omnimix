@@ -1561,15 +1561,34 @@ class SWF(VerboseOutput, TrackedCoverage):
 
                 running_pointer += event_size
 
+            matrix_color = False
             if flags & 0x10000:
-                # Some sort of filter data? Not sure what this is either. Needs more investigation
-                # if I encounter files with it. This seems to match up with SWF documentation on
-                # filters. Still have yet to see any files with it.
+                # Filters, as in SWF. Read: one colour matrix (u32 8, u32 type 6, 4x5 16.16 values, the fifth
+                # column a 0..1 bias) with no cross terms, e.g. IIDX 26036's brightening: it is the same as a
+                # mult/add colour after the placement's own. Others are skipped and drawn without.
                 unhandled_flags &= ~0x10000
                 count, filter_size = struct.unpack("<HH", datachunk[running_pointer : (running_pointer + 4)])
                 self.add_coverage(dataoffset + running_pointer, 4)
+                matrix = None
+                if count == 1 and filter_size == 92 and struct.unpack(
+                    "<II", datachunk[(running_pointer + 4) : (running_pointer + 12)]
+                ) == (8, 6):
+                    values = [
+                        v / 65536.0
+                        for v in struct.unpack("<20i", datachunk[(running_pointer + 12) : (running_pointer + 92)])
+                    ]
+                    rows = [values[i * 5 : i * 5 + 5] for i in range(4)]
+                    if all(rows[i][j] == 0.0 for i in range(4) for j in range(4) if i != j):
+                        matrix = rows
                 running_pointer += filter_size
-                unrecognized_options = True
+                if matrix is None:
+                    unrecognized_options = True
+                else:
+                    matrix_color = True
+                    for channel, row in zip("rgba", matrix):
+                        scale, bias = row[["r", "g", "b", "a"].index(channel)], row[4]
+                        setattr(multcolor, channel, getattr(multcolor, channel) * scale)
+                        setattr(addcolor, channel, getattr(addcolor, channel) * scale + bias)
 
                 # TODO: This is not understood at all. I need to find data that uses it to continue.
                 # running_pointer + 4 starts a series of shorts (exactly count of them) which are
@@ -1615,6 +1634,11 @@ class SWF(VerboseOutput, TrackedCoverage):
                     f"{prefix}    Rotation Z Origin: {rotation_origin.z}",
                     component="tags",
                 )
+
+            if flags & 0x100000000:
+                # Carries no data (IIDX 25+ layer clips, e.g. copula 23027: every byte is consumed without it);
+                # its meaning is unknown and the clips draw correctly without it.
+                unhandled_flags &= ~0x100000000
 
             if flags & 0x2000000:
                 # Same as above, but initializing to 0, 0, 0 instead of from data.
@@ -1864,7 +1888,7 @@ class SWF(VerboseOutput, TrackedCoverage):
                 self.vprint(f"{prefix}    Ignore transform matrix", component="tags")
                 transform_information = False
 
-            if flags & 0x8:
+            if flags & 0x8 or matrix_color:
                 self.vprint(f"{prefix}    Use color information", component="tags")
                 color_information = True
             else:
