@@ -1,7 +1,7 @@
 /* Song wheel previews (tools/release/previews.py; the launcher gives each row its clip, sdb.preview), as in the arcade:
  * once a song with a clip has stayed highlighted for SP_SETTLE frames its preview plays once, then the select music
- * comes back. Moving off a preview, it plays on while the cursor steps: the next song's preview takes over when it
- * settles, the select music when it settles on a song without one or is still moving after SP_DRIFT frames. A folder
+ * comes back. Moving off a preview cuts to silence (file SP_FILE's own, silent, entry) while the cursor steps: the next song's preview takes over when it
+ * settles, the select music when it settles on a song without one or moves on SP_DRIFT frames or more after leaving. A folder
  * closing or a menu opening over the wheel brings the select music back at once. Coming into the song select (back from a result) the highlighted
  * song's preview starts on its first frame, through the entry animation (scene +0x2c not yet 3); the game's select
  * music start (0x15cb48, the file of the BGM option) gives way to it while the song select is updating (within
@@ -11,7 +11,7 @@
  * sectors) and then put back. Picks and exits are the game's: they fade or stop the stream. */
 #define SP_FILE 54                      /* a silent dummy stream nothing loads by number */
 #define SP_SETTLE 30
-#define SP_DRIFT 60
+#define SP_DRIFT 30
 #define SP_CLOCK 294912000u
 #define SP_LIVE (SP_CLOCK / 60 * 3)
 #define SP_VISIT (SP_CLOCK / 2)
@@ -93,10 +93,10 @@ static void song_preview_update(u8 *scene, u32 modal)
     row = modal || ui_active || (state != 1 && state != 3) ? SP_BUSY : sp_focus();
     sp.browsed |= row != SP_BUSY;
     if (!sp.browsed) row = sp.row;                                /* still coming in: the arrival preview plays on */
-    if (sp.left && ++sp.left > SP_DRIFT) sp_music();
+    if (sp.left) sp.left++;
     if (row != sp.row || row == SP_BUSY) {
-        if (sp.previewing && row == SP_BUSY) sp_music();
-        else if (sp.previewing && !sp.left) sp.left = 1;
+        if (sp.previewing && (row == SP_BUSY || sp.left > SP_DRIFT)) sp_music();
+        else if (sp.previewing && !sp.left) { sp_start(SP_FILE); sp.left = 1; }
         sp.row = row; sp.frames = sp.heard = 0;
         return;
     }
