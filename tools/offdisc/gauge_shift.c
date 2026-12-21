@@ -21,6 +21,10 @@ extern struct mm_control menu_control;
 #define gsm_native_rate_sample ((s32 (*)(s32,s32))0x204830)
 #define gsm_select ((s32 (*)(s32))0x13ad30)
 #define gsm_rect ((void (*)(s32,s32,s32,s32,u32,s32))0x12ff00)
+#define gsm_chosen_hard(s) (((s32 (*)(s32))0x1d9f30)(s))   /* the player's saved hard option, what ReMOD reads */
+#endif
+#ifndef gsm_chosen_hard
+#define gsm_chosen_hard(s) gsm_opt(s)[8]
 #endif
 #ifndef gsm_player
 #define gsm_player(s) 1u
@@ -31,7 +35,10 @@ extern struct mm_control menu_control;
 /* ReMOD's gauges (launcher remod_apply): EX-HARD is the hard option 3 (its own gauge kind, BAD -10% POOR -18%,
  * no relief), ASSIST EASY the easy option 2 (the EASY gauge, cleared at 60%). With either section applied the
  * shift runs as the arcade's: EX-HARD -> HARD -> GROOVE -> EASY -> ASSIST EASY, downward from the chosen one.
- * Simulated gauges: 0 GROOVE, 1 EASY, 2 HARD, 3 EX-HARD; ASSIST EASY reads the EASY gauge (GSM_AEASY). */
+ * Simulated gauges: 0 GROOVE, 1 EASY, 2 HARD, 3 EX-HARD; ASSIST EASY reads the EASY gauge (GSM_AEASY).
+ * ReMOD gives EX-HARD the gauge kind 5 (0x1a13c0) from the saved option, which may come after this init: the
+ * EX-HARD simulation takes kind 5 itself rather than the native gauge's kind at the time. */
+#define GSM_EXH_KIND 5
 #define GSM_EXH 3
 #define GSM_AEASY 4
 u32 gauge_shift_enabled;
@@ -77,7 +84,7 @@ void gsm_init(s32 n0,s32 n1)
     if (!gauge_shift_enabled || gsm_mode()!=4) return;
     for (s=0;s<2;s++) {
         kind=gsm_native(s)[2]; notes=s ? n1:n0;
-        exh=RM_ACTIVE(RM_EXHARD) && gsm_opt(s)[8]==3;                  /* ReMOD EX-HARD: its own kind */
+        exh=RM_ACTIVE(RM_EXHARD) && (gsm_opt(s)[8]==3 || kind==GSM_EXH_KIND || gsm_chosen_hard(s)==3);
         if (!gsm_player(s) || !(gsm_mask() & (1u<<s)) || (!exh && (kind<0 || kind>2)) || !notes || gsm_opt(s)[8]==2) continue;
         gsm_copy(gsm_start[s],gsm_native(s));
         gsm_options[s][0]=gsm_opt(s)[7]; gsm_options[s][1]=gsm_opt(s)[8];
@@ -85,7 +92,7 @@ void gsm_init(s32 n0,s32 n1)
         for (k=0;k<gsm_sims[s];k++) {
             s32 *g=gsm_gauge[s][k];
             gsm_copy(g,gsm_native(s));
-            if (k<3) g[2]=k;                                            /* EX-HARD keeps the chosen gauge's kind */
+            g[2]=k<3 ? k:GSM_EXH_KIND;
             g[3]=g[4]=k>=2 ? 5000:1100;
             gsm_coeff(g);
             for (j=0;j<5;j++) { gsm_calc(g,j,(long long)notes); LOOP_PAD(); }
