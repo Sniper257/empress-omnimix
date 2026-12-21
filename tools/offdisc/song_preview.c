@@ -1,6 +1,6 @@
 /* Song wheel previews (tools/release/previews.py; the launcher gives each row its clip, sdb.preview), as in the arcade:
  * once a song with a clip has stayed highlighted for SP_SETTLE frames its preview plays once, then the select music
- * comes back. Moving off a preview, it plays on while the cursor steps: the next song's preview takes over when it
+ * comes back. Moving off a preview cuts to silence (file SP_FILE's own, silent, entry) while the cursor steps: the next song's preview takes over when it
  * settles, the select music when it settles on a song without one or is still moving after SP_DRIFT frames. A folder
  * closing or a menu opening over the wheel brings the select music back at once. Coming into the song select (back from a result) the highlighted
  * song's preview starts on its first frame, through the entry animation (scene +0x2c not yet 3); the game's select
@@ -96,7 +96,7 @@ static void song_preview_update(u8 *scene, u32 modal)
     if (sp.left && ++sp.left > SP_DRIFT) sp_music();
     if (row != sp.row || row == SP_BUSY) {
         if (sp.previewing && row == SP_BUSY) sp_music();
-        else if (sp.previewing && !sp.left) sp.left = 1;
+        else if (sp.previewing && !sp.left) { sp_start(SP_FILE); sp.left = 1; }
         sp.row = row; sp.frames = sp.heard = 0;
         return;
     }
