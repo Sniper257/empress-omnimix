@@ -19,6 +19,7 @@ static int dl_root(char out[DL_ROOT],const char *in){
  for(unsigned i=k;i<n;i++)if(b[i]==':' || (b[i]=='/'&&b[i+1]=='/') ||
    (b[i]=='/'&&b[i+1]=='.'&&(b[i+2]=='/'||!b[i+2]||
      (b[i+2]=='.'&&(b[i+3]=='/'||!b[i+3])))))return -1;
+ if(n==k&&!strncmp(b,"host",4)){memcpy(out,b,n+1);return 0;}   /* host: alone: PCSX2 resolves it to the ELF's folder */
  if(n==k||b[n-1]!='/'){if(n>=DL_ROOT-1)return -1;b[n++]='/';}
  b[n]=0;memcpy(out,b,n+1);return 0;
 }
@@ -27,10 +28,12 @@ static int dl_device(const char *p){
  if(p[0]=='m'&&!strncmp(p,"mass",4)&&p[4]>='0'&&p[4]<='9'&&p[5]==':')return 1;
  if(!strncmp(p,"mmce",4)&&(p[4]=='0'||p[4]=='1')&&p[5]==':')return 2;
  if(!strncmp(p,"mc",2)&&(p[2]=='0'||p[2]=='1')&&p[3]==':')return 3;
+ if(!strncmp(p,"host",4)&&(p[4]==':'||(p[4]>='0'&&p[4]<='9'&&p[5]==':')))return 4;
  return 0;
 }
 static int dl_exedir(const char *exe){
  char b[DL_PATH];unsigned n=exe?strlen(exe):0;if(!n||n>=sizeof b)return -1;
+ if(dl_device(exe)==4)return dl_root(dl_config,"host:");   /* PCSX2 direct boot passes the ELF's full Windows path */
  memcpy(b,exe,n+1);for(unsigned i=0;i<n;i++)if(b[i]=='\\')b[i]='/';
  char *end=strrchr(b,'/');if(!end){end=strchr(b,':');if(!end)return -1;end++;*end=0;}
  else end[1]=0;

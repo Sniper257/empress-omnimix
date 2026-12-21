@@ -6,7 +6,7 @@ static unsigned dl_origin_writable;
  * "product omnimix" line). dl_why says what the last folder lacked; the browser shows it. */
 static char dl_why[80],dl_start_note[100];
 static int dl_valid_game(const char *root){
- if(dl_device(root)!=1&&dl_device(root)!=2)return snprintf(dl_why,sizeof dl_why,"not USB or MMCE"),0;
+ if(dl_device(root)!=1&&dl_device(root)!=2&&dl_device(root)!=4)return snprintf(dl_why,sizeof dl_why,"not USB, MMCE or PCSX2 host"),0;
  FILE *f=fopen(dl_join(root,"EMPRESS/base.txt"),"rb");char b[2];int ok=f&&fread(b,1,2,f)==2&&b[0]=='E'&&b[1]==' ';if(f&&fclose(f))ok=0;
  if(!ok)return snprintf(dl_why,sizeof dl_why,f?"EMPRESS/base.txt unreadable":"no EMPRESS/base.txt"),0;
  const char *required[]={"EMPRESS/SLPM_552.21","songs/styles.txt","launcher/vdisc-portable.bin"};
@@ -212,7 +212,7 @@ static int dl_setup(int argc,char **argv){
  }
  /* Beside its game data the launcher always uses it; otherwise the location chosen last (a boot config's gamepath,
   * overridden by megamix.path), else a search of the drives, else the browser. A searched location is kept. */
- if(origin[0]&&dl_device(origin)&&dl_device(origin)!=3)dl_settle(origin);
+ if(dl_device(origin)==1||dl_device(origin)==2)dl_settle(origin);
  if(origin[0]&&dl_valid_game(origin))strcpy(dl_game,origin);
  else {
   if(origin[0])snprintf(dl_start_note,sizeof dl_start_note,"Started from %s: %s",origin,dl_why);

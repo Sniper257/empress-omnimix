@@ -46,6 +46,9 @@ class LauncherC(unittest.TestCase):
     def test_cache_folder(self):
         self.run_test('test_cache_folder')
 
+    def test_game_paths(self):
+        self.run_test('test_game_paths')
+
     def test_catalog_lines(self):
         self.run_test('test_catalog_lines')
 
