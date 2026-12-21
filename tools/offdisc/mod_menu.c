@@ -98,7 +98,6 @@ static __attribute__((noinline)) u32 menu_shortcut(void){
 static int menu_save(void)
 {
     if(!menu_control.path[0])return -10;
-    if(RM_ACTIVE(RM_ON))return 0; /* ReMOD: the play options are forced off this session; keep the saved ones */
     char *old=malloc_(MM_CFG_MAX+1),*out=malloc_(MM_CFG_MAX+1);
     u8 *scratch=malloc_(MM_CFG_MAX+MM_PENDING_HEADER+1);s32 result=-11;
     if(old && out && scratch){
@@ -107,7 +106,11 @@ static int menu_save(void)
             struct mm_options check;mm_defaults(&check);
             if(mm_parse(&check,old,n))result=-12;
             else {
-                char fields[1536];int size=mm_emit(&menu.draft,fields,sizeof fields-1);
+                /* ReMOD: the play options are forced off this session, so the file keeps its own; only the SUD+
+                 * white number and its visibility, carried between songs (floating_hispeed.c), are written */
+                const struct mm_options *src=&menu.draft;
+                if(RM_ACTIVE(RM_ON)){for(u32 i=0;i<4;i++){LOOP_PAD();check.cover[i]=menu.draft.cover[i];check.visible[i]=menu.draft.visible[i];}src=&check;}
+                char fields[1536];int size=mm_emit(src,fields,sizeof fields-1);
                 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
                 const char *keys[MM_KEY_COUNT+CS_KEYS];for(u32 k=0;k<MM_KEY_COUNT;k++){LOOP_PAD();keys[k]=mm_keys[k];}for(u32 k=0;k<CS_KEYS;k++){LOOP_PAD();keys[MM_KEY_COUNT+k]=cs_keys[k];}
                 struct cs_preferences check_skin;cs_defaults(&check_skin);
@@ -251,7 +254,7 @@ static u32 menu_update(u8 *scene)
         lq_restore(&menu_control.options);nm_restore_preferences(&menu_control.options);menu.native_seeded=1;
     }
     #if !defined(MOD_MENU_TEST) || defined(MOD_MENU_FHS_TEST)
-    if(!menu.active && (fhs.dirty||menu.timing_dirty) && !menu.fhs_attempt && !RM_ACTIVE(RM_ON)){ /* ReMOD: its options are all off here; keep the file */
+    if(!menu.active && (fhs.dirty||menu.timing_dirty) && !menu.fhs_attempt){
         menu.fhs_attempt=1;menu.draft=menu_control.options;
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
         /* Automatic preference commits can happen before MOD MENU was ever
