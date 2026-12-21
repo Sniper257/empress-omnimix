@@ -41,8 +41,8 @@ int main(void)
     EXPECT(CLIP, MUSIC);
     frames(5, -1); frames(40, 5);                 /* music on, through a folder to a disc song with a clip */
     EXPECT(CLIP, MUSIC, DISC);
-    frames(5, FIRST + 2); frames(5, FIRST + 3);   /* moving off a preview: the select music at once, then scrolling */
-    frames(40, -1);
+    frames(5, FIRST + 2); frames(5, FIRST + 3);   /* moving off a preview: it plays on while the cursor steps, */
+    frames(40, -1);                               /* the select music once it settles on a row without a clip */
     EXPECT(CLIP, MUSIC, DISC, MUSIC);
     frames(40, FIRST + 1); frames(1, -1);         /* a preview, then the folder closes (not browsing) */
     I32(state + 0x3c) = 2; frames(10, -1);
@@ -60,17 +60,23 @@ int main(void)
     frames(30, 5); away(1); frames(30, 5);        /* loading stalls on the way in change nothing */
     I32(scene + 0x2c) = 3; frames(30, 5);         /* the wheel: it plays on */
     EXPECT(DISC);
-    frames(5, FIRST + 2); frames(5, 5);           /* then the usual way again */
+    frames(5, FIRST + 2); frames(40, -1);         /* then the usual way again */
     EXPECT(DISC, MUSIC);
     n_log = 0;
     away(150);                                    /* back on a folder: the game's start plays */
     I32(scene + 0x2c) = 1; frames(1, -1);
     song_preview_music(8);
-    I32(scene + 0x2c) = 3; frames(40, FIRST + 1); frames(5, FIRST + 2);   /* the select music is the BGM option's */
+    I32(scene + 0x2c) = 3; frames(40, FIRST + 1); frames(40, FIRST + 2);  /* the select music is the BGM option's */
     EXPECT(BGM8, CLIP, BGM8);
     n_log = 0;
     away(150); song_preview_music(44);            /* the main menu: the song select is not updating */
     EXPECT(MUSIC);
+    n_log = 0; away(150); I32(scene + 0x2c) = 3; frames(1, -1); frames(40, 5); frames(40, FIRST + 1);
+    EXPECT(DISC, CLIP);                           /* one step from preview to preview: no select music between */
+    for (int i = 0; i < 20; i++) frames(4, FIRST + 2 + (i & 1));
+    EXPECT(DISC, CLIP, MUSIC);                     /* still scrolling after SP_DRIFT: the select music */
+    frames(40, FIRST + 1);
+    EXPECT(DISC, CLIP, MUSIC, CLIP);
     printf(bad ? "FAIL\n" : "ok\n");
     for (u32 i = 0; bad && i < n_log; i++) printf("%x\n", log_[i]);
     return bad;

@@ -1,7 +1,8 @@
 /* Song wheel previews (tools/release/previews.py; the launcher gives each row its clip, sdb.preview), as in the arcade:
  * once a song with a clip has stayed highlighted for SP_SETTLE frames its preview plays once, then the select music
- * comes back. Moving off a preview, or a folder closing or a menu opening over the wheel, brings the select music back
- * at once, and it plays on through the scrolling. Coming into the song select (back from a result) the highlighted
+ * comes back. Moving off a preview, it plays on while the cursor steps: the next song's preview takes over when it
+ * settles, the select music when it settles on a song without one or is still moving after SP_DRIFT frames. A folder
+ * closing or a menu opening over the wheel brings the select music back at once. Coming into the song select (back from a result) the highlighted
  * song's preview starts on its first frame, through the entry animation (scene +0x2c not yet 3); the game's select
  * music start (0x15cb48, the file of the BGM option) gives way to it while the song select is updating (within
  * SP_LIVE of its last frame) and not on its way out. Once the wheel has been up, SP_VISIT without song select frames
@@ -10,6 +11,7 @@
  * sectors) and then put back. Picks and exits are the game's: they fade or stop the stream. */
 #define SP_FILE 54                      /* a silent dummy stream nothing loads by number */
 #define SP_SETTLE 30
+#define SP_DRIFT 60
 #define SP_CLOCK 294912000u
 #define SP_LIVE (SP_CLOCK / 60 * 3)
 #define SP_VISIT (SP_CLOCK / 2)
@@ -20,9 +22,9 @@
 static u32 sp_clock(void) { u32 n; __asm__ volatile("mfc0 %0,$9" : "=r"(n)); return n; }
 #endif
 static struct {
-    u32 row, frames, previewing, heard, arriving, browsed, early;
+    u32 row, frames, previewing, heard, arriving, browsed, early, left;   /* left: frames since moving off a preview */
     u32 music, seen, live, visited, wheel;  /* visited: the wheel came up this visit; wheel: it is up now */
-} sp = { ~0u, 0, 0, 0, 1, 0, 0, 44 };
+} sp = { ~0u, 0, 0, 0, 1, 0, 0, 0, 44 };
 
 /* the highlighted row when it has a clip, else ~0u */
 static u32 sp_focus(void)
@@ -35,7 +37,7 @@ static u32 sp_focus(void)
 static void sp_music(void)
 {
     sp_start(sp.music);
-    sp.previewing = 0;
+    sp.previewing = sp.left = 0;
 }
 
 static void sp_preview(u32 row)
@@ -46,7 +48,7 @@ static void sp_preview(u32 row)
     entry[0] = native[0]; entry[1] = native[1]; entry[2] = native[2];
     sp.row = row;
     sp.previewing = sp.heard = 1;
-    sp.frames = 0;
+    sp.frames = sp.left = 0;
 }
 
 /* replaces the game's select music start at 0x15cb48 */
@@ -66,13 +68,13 @@ static void song_preview_update(u8 *scene, u32 modal)
 {
     u32 now = sp_clock(), state, row;
     if (!sp.live || sp.visited && now - sp.seen > SP_VISIT) {
-        sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.browsed = sp.early = sp.visited = 0; sp.arriving = 1;
+        sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.browsed = sp.early = sp.visited = sp.left = 0; sp.arriving = 1;
     }
     sp.seen = now; sp.live = 1;
     sp.wheel = scene && MS_STATE && I32(scene + 0x2c) == 3;
     if (!sp.wheel) {
         if (sp.visited || !MS_STATE) {                            /* on the way out: the game's */
-            sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = 0;
+            sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = sp.left = 0;
         } else if (sp.early) sp.frames++;
         else if ((row = sp_focus()) != ~0u) { sp_preview(row); sp.early = 1; }
         return;
@@ -91,13 +93,17 @@ static void song_preview_update(u8 *scene, u32 modal)
     row = modal || ui_active || (state != 1 && state != 3) ? SP_BUSY : sp_focus();
     sp.browsed |= row != SP_BUSY;
     if (!sp.browsed) row = sp.row;                                /* still coming in: the arrival preview plays on */
+    if (sp.left && ++sp.left > SP_DRIFT) sp_music();
     if (row != sp.row || row == SP_BUSY) {
-        if (sp.previewing) sp_music();
+        if (sp.previewing && row == SP_BUSY) sp_music();
+        else if (sp.previewing && !sp.left) sp.left = 1;
         sp.row = row; sp.frames = sp.heard = 0;
         return;
     }
     sp.frames++;
-    if (sp.previewing) {
+    if (sp.left) {
+        if (sp.frames >= SP_SETTLE) row != ~0u ? sp_preview(row) : sp_music();
+    } else if (sp.previewing) {
         if (sp.frames >= sdb.preview[row * 2 + 1] >> 16) sp_music();
     } else if (sp.frames >= SP_SETTLE && row != ~0u && !sp.heard) sp_preview(row);
 }
