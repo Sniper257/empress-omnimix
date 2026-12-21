@@ -308,6 +308,21 @@ static void cache_hash(u32 *a,u32 *b,const u8 *p,int n){if(!lpl_enabled){cache_h
 #define cache_publish cache_publish_profile_body
 #endif
 /* One cache file written whole: from src (rewound here) or from data; 0 when every byte landed. */
+/* A finished .tmp swapped in under its name. PCSX2's host: has no rename (and reports its deletes as failed), so
+ * where rename is missing the bytes are copied over and the .tmp is removed. */
+static int file_move(const char *from,const char *to)
+{
+    if (!rename(from,to)) return 0;
+    remove(to);
+    if (!rename(from,to)) return 0;
+    FILE *in=fopen(from,"rb"),*out=in?fopen(to,"wb"):0;char buf[4096];size_t n;int bad=!out;
+    while (!bad && (n=fread(buf,1,sizeof buf,in))>0) bad=fwrite(buf,1,n,out)!=n;
+    if (in && ferror(in)) bad=1;
+    if (in) fclose(in);
+    if (out && fclose(out)) bad=1;
+    remove(from);
+    return bad?-1:0;
+}
 static int cache_write(const char *path, FILE *src, const u8 *data, int len, u8 *buf, int cap)
 {
     FILE *f=fopen(path,"wb");int n,total=0,good;
@@ -338,7 +353,7 @@ static int cache_publish(char *rel, int cap, const char *tag, const u8 *data, in
     snprintf(path,sizeof path,"%s%s",DEV,rel);
     /* The name is the content's hash: a file there with other bytes is a copy cut off by a power loss or damaged
      * on the card, written again. New bytes go to a .tmp swapped in whole, so a cut leaves no half file under the
-     * name; a device without rename gets them written in place. */
+     * name (file_move). */
     if ((f=fopen(path,"rb"))) {
         total=0;
         while ((n=fread(buf,1,sizeof buf,f))>0) { cache_hash(&ca,&cb,buf,n);total+=n; }
@@ -349,7 +364,7 @@ static int cache_publish(char *rel, int cap, const char *tag, const u8 *data, in
     }
     snprintf(temp,sizeof temp,"%s.tmp",path);
     good=!cache_write(temp,src,data,len,buf,sizeof buf);
-    if (good) { remove(path);if (rename(temp,path)) { remove(temp);good=!cache_write(path,src,data,len,buf,sizeof buf); } }
+    if (good) good=!file_move(temp,path);
     else remove(temp);
     if (src) fclose(src);
     if (!good) logf_("cannot write %s\n",rel);

@@ -326,10 +326,8 @@ static void bc_store(const u32 key[2], u32 entry)
     if (fclose(f))
         ok = 0;
     f = 0;
-    if (ok && rename(temp, path)) {   /* a cache of the same name, from the PC or a cut-short boot */
-        remove(path);
-        ok = !rename(temp, path);
-    }
+    if (ok)
+        ok = !file_move(temp, path);   /* replaces a cache of the same name, from the PC or a cut-short boot */
     WHY(bc_why, "not saved: cannot write or rename %s", rel);
     if (ok) {
         bc_saved = 1;
@@ -448,10 +446,8 @@ static void sc_store(void)
              fwrite(songs, 1, bytes - lists, f) == bytes - lists;
         if (fclose(f))
             ok = 0;
-        if (ok && rename(tmp, path)) {
-            remove(path);
-            ok = !rename(tmp, path);
-        }
+        if (ok)
+            ok = !file_move(tmp, path);
         sc_saved = ok;
     }
     if (!sc_saved)

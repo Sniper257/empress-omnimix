@@ -38,7 +38,9 @@ static int dl_writable(const char *root){
  if(fileXioClose(fd)<0)good=0;
  fd=fileXioOpen(path,1,0);char check[sizeof bytes];
  if(fd<0)good=0;else{if(fileXioRead(fd,check,sizeof check)!=sizeof check||memcmp(check,bytes,sizeof check))good=0;if(fileXioClose(fd)<0)good=0;}
- if(fileXioRemove(path)<0)good=0;return good;
+ /* PCSX2's host: deletes the file but reports a failure: gone is what counts */
+ if(fileXioRemove(path)<0&&(fd=fileXioOpen(path,1,0))>=0){fileXioClose(fd);good=0;}
+ return good;
 }
 static int dl_open_config(void){
  /* Nontruncating canonical bootstrap, then normal checked undo recovery. */
