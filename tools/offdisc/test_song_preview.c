@@ -34,21 +34,21 @@ int main(void)
     preview[5 * 2] = 0x2000; preview[5 * 2 + 1] = 100 | 300 << 16;
     frames(5, -1);                                /* arriving on a folder */
     frames(5, FIRST + 2);                         /* scrolling with the select music on: left alone */
-    frames(40, FIRST + 1);                        /* settles on a song with a clip: it starts, table put back */
+    frames(50, FIRST + 1);                        /* settles on a song with a clip: it starts, table put back */
     EXPECT(CLIP);
     if (table[54 * 3] != 0x45f7) bad = 1;
     frames(700, FIRST + 1);                       /* plays once, then the select music, and stays so */
     EXPECT(CLIP, MUSIC);
-    frames(5, -1); frames(40, 5);                 /* music on, through a folder to a disc song with a clip */
+    frames(5, -1); frames(50, 5);                 /* music on, through a folder to a disc song with a clip */
     EXPECT(CLIP, MUSIC, DISC);
     frames(5, FIRST + 2); frames(5, FIRST + 3);   /* moving off a preview: silence while the cursor steps, */
-    frames(40, -1);                               /* the select music once it settles on a row without a clip */
+    frames(50, -1);                               /* the select music once it settles on a row without a clip */
     EXPECT(CLIP, MUSIC, DISC, HUSH, MUSIC);
-    frames(40, FIRST + 1); frames(1, -1);         /* a preview, then the folder closes (not browsing) */
+    frames(50, FIRST + 1); frames(1, -1);         /* a preview, then the folder closes (not browsing) */
     I32(state + 0x3c) = 2; frames(10, -1);
-    I32(state + 0x3c) = 1; frames(40, -1);
+    I32(state + 0x3c) = 1; frames(50, -1);
     EXPECT(CLIP, MUSIC, DISC, HUSH, MUSIC, CLIP, HUSH, MUSIC);
-    frames(40, 5);                                /* a preview, then a pick: the song select goes, the game's way */
+    frames(50, 5);                                /* a preview, then a pick: the song select goes, the game's way */
     I32(scene + 0x2c) = 5; frames(20, 5);
     song_preview_music(44);                       /* a start on the way out stays the game's */
     EXPECT(CLIP, MUSIC, DISC, HUSH, MUSIC, CLIP, HUSH, MUSIC, DISC, MUSIC);
@@ -60,23 +60,25 @@ int main(void)
     frames(30, 5); away(1); frames(30, 5);        /* loading stalls on the way in change nothing */
     I32(scene + 0x2c) = 3; frames(30, 5);         /* the wheel: it plays on */
     EXPECT(DISC);
-    frames(5, FIRST + 2); frames(40, -1);         /* then the usual way again */
+    frames(5, FIRST + 2); frames(50, -1);         /* then the usual way again */
     EXPECT(DISC, HUSH, MUSIC);
     n_log = 0;
     away(150);                                    /* back on a folder: the game's start plays */
     I32(scene + 0x2c) = 1; frames(1, -1);
     song_preview_music(8);
-    I32(scene + 0x2c) = 3; frames(40, FIRST + 1); frames(40, FIRST + 2);  /* the select music is the BGM option's */
+    I32(scene + 0x2c) = 3; frames(50, FIRST + 1); frames(50, FIRST + 2);  /* the select music is the BGM option's */
     EXPECT(BGM8, CLIP, HUSH, BGM8);
     n_log = 0;
     away(150); song_preview_music(44);            /* the main menu: the song select is not updating */
     EXPECT(MUSIC);
-    n_log = 0; away(150); I32(scene + 0x2c) = 3; frames(1, -1); frames(40, 5); frames(40, FIRST + 1);
+    n_log = 0; away(150); I32(scene + 0x2c) = 3; frames(1, -1); frames(50, 5); frames(50, FIRST + 1);
     EXPECT(DISC, HUSH, CLIP);                     /* one step from preview to preview: silence between */
     for (int i = 0; i < 20; i++) frames(4, FIRST + 2 + (i & 1));
     EXPECT(DISC, HUSH, CLIP, HUSH, MUSIC);        /* still scrolling after SP_DRIFT: the select music */
-    frames(40, FIRST + 1);
+    frames(50, FIRST + 1);
     EXPECT(DISC, HUSH, CLIP, HUSH, MUSIC, CLIP);
+    n_log = 0; frames(10, FIRST + 2); frames(50, 5);
+    EXPECT(HUSH, DISC);                           /* two steps, then a rest: no select music either */
     printf(bad ? "FAIL\n" : "ok\n");
     for (u32 i = 0; bad && i < n_log; i++) printf("%x\n", log_[i]);
     return bad;
