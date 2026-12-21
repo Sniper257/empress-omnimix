@@ -8,7 +8,7 @@ static char dl_why[80],dl_start_note[100];
 static int dl_valid_game(const char *root){
  if(dl_device(root)!=1&&dl_device(root)!=2&&dl_device(root)!=4)return snprintf(dl_why,sizeof dl_why,"not USB, MMCE or PCSX2 host"),0;
  FILE *f=fopen(dl_join(root,"EMPRESS/base.txt"),"rb");char b[2];int ok=f&&fread(b,1,2,f)==2&&b[0]=='E'&&b[1]==' ';if(f&&fclose(f))ok=0;
- if(!ok)return snprintf(dl_why,sizeof dl_why,f?"EMPRESS/base.txt unreadable":"no EMPRESS/base.txt"),0;
+ if(!ok)return snprintf(dl_why,sizeof dl_why,f?"EMPRESS/base.txt unreadable":dl_device(root)==4?"turn on PCSX2's Enable Host Filesystem":"no EMPRESS/base.txt"),0;
  const char *required[]={"EMPRESS/SLPM_552.21","songs/styles.txt","launcher/vdisc-portable.bin"};
  for(unsigned i=0;ok&&i<3;i++){f=fopen(dl_join(root,required[i]),"rb");if(!f||fclose(f)){snprintf(dl_why,sizeof dl_why,"no %s",required[i]);return 0;}}
  /* sized, then read to its exact length: reading past the end fails on fileXio and MMCE (cfg_read_io) */
