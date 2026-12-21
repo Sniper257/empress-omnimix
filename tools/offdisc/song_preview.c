@@ -10,8 +10,8 @@
  * is taken for the last one going on and the preview waits for the wheel. The clip plays through file SP_FILE of the game's table, pointed at it for the start (which copies the
  * sectors) and then put back. Picks and exits are the game's: they fade or stop the stream. */
 #define SP_FILE 54                      /* a silent dummy stream nothing loads by number */
-#define SP_SETTLE 45
-#define SP_DRIFT 45
+#define SP_SETTLE 30
+#define SP_DRIFT 30
 #define SP_CLOCK 294912000u
 #define SP_LIVE (SP_CLOCK / 60 * 3)
 #define SP_VISIT (SP_CLOCK / 2)
