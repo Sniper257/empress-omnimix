@@ -42,7 +42,7 @@ static int dl_writable(const char *root){
 }
 static int dl_open_config(void){
  /* Nontruncating canonical bootstrap, then normal checked undo recovery. */
- FILE *f=fopen(dl_settings(),"ab");if(!f)return -1;if(fclose(f))return -1;
+ FILE *f=fopen(dl_settings(),"ab");if(!f||fclose(f))return cfg_error_status=f?"Could not close launcher.cfg":"Could not open or create launcher.cfg",-1;
  char *text=cfg_read_text();if(!text)return -1;
  char *p=text,*l;unsigned seen=0;char found[DL_ROOT]={0};
  while((l=line(&p)))if(!strncmp(l,"gamepath ",9)){seen++;if(dl_root(found,l+9))seen=2;}
@@ -203,6 +203,7 @@ static int dl_locator(int save){
  }
  free(scratch);free(old);return result;
 }
+static int dl_fail(const char *why){cfg_error_status=why;return -1;}
 static int dl_setup(int argc,char **argv){
  int writable=0,saved=0;char origin[DL_ROOT]={0};
  if(argc&&argv&&argv[0]&&!dl_exedir(argv[0])){
@@ -210,7 +211,7 @@ static int dl_setup(int argc,char **argv){
   strcpy(origin,dl_config);strcpy(dl_origin,origin);
   if(dl_device(origin)==1||dl_device(origin)==2)dl_settle(origin);
   writable=dl_writable(origin);dl_origin_writable=writable;
-  if(writable){if(dl_set_config(origin))return -1;dl_persistent=1;saved=dl_open_config();if(saved<0)return -1;}
+  if(writable){if(dl_set_config(origin))return dl_fail("Launcher folder path is too long");dl_persistent=1;saved=dl_open_config();if(saved<0)return -1;}
  }
  /* Beside its game data the launcher always uses it; otherwise the location chosen last (a boot config's gamepath,
   * overridden by megamix.path), else a search of the drives, else the browser. A searched location is kept. */
@@ -218,25 +219,26 @@ static int dl_setup(int argc,char **argv){
  else {
   if(origin[0])snprintf(dl_start_note,sizeof dl_start_note,"Started from %s: %s",origin,dl_why);
   else snprintf(dl_start_note,sizeof dl_start_note,"Start path not understood: %.70s",argc&&argv&&argv[0]?argv[0]:"(none)");
-  if(dl_locator(0))return -1;
-  if(!dl_game[0]){dl_search(origin);if(dl_game[0]&&dl_locator(1))return -1;}
+  if(dl_locator(0))return dl_fail("Could not read megamix.path");
+  if(!dl_game[0]){dl_search(origin);if(dl_game[0]&&dl_locator(1))return dl_fail("Could not write megamix.path");}
   if(!dl_game[0]&&dl_browse())return -1;
  }
  char selected[DL_ROOT];strcpy(selected,dl_game);
  if(!writable){
-  if(!dl_writable(selected)||dl_set_config(selected))return -1;dl_persistent=0;
+  if(!dl_writable(selected))return dl_fail("Game folder is read-only (write test failed)");
+  if(dl_set_config(selected))return dl_fail("Game folder path is too long");dl_persistent=0;
   if(dl_open_config()<0)return -1;strcpy(dl_game,selected);
   if(origin[0]&&strcmp(origin,selected)&&dl_config_present(origin)){
    if(!dl_choose_config(dl_join(origin,"launcher.cfg"),dl_settings(),1)){
-    if(dl_copy_config(dl_join(origin,"launcher.cfg")))return -1;
+    if(dl_copy_config(dl_join(origin,"launcher.cfg")))return dl_fail("Could not copy launcher.cfg to the game folder");
    }
   }else {
    for(unsigned i=0;i<90;i++)message("Settings will be saved with the game files","Boot location is unavailable or read-only");
   }
  }else if(strcmp(origin,selected)&&dl_config_present(selected)){
   unsigned use_game=dl_choose_config(dl_join(origin,"launcher.cfg"),dl_join(selected,"launcher.cfg"),0);
-  if(use_game){if(dl_set_config(selected)||dl_open_config()<0)return -1;strcpy(dl_game,selected);}
-  else if(dl_migrate())return -1; /* only import into an empty boot config */
+  if(use_game){if(dl_set_config(selected))return dl_fail("Game folder path is too long");if(dl_open_config()<0)return -1;strcpy(dl_game,selected);}
+  else if(dl_migrate())return dl_fail("Could not copy settings to the launcher folder"); /* only import into an empty boot config */
  }
  return 0;
 }
