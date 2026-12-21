@@ -207,12 +207,13 @@ static int dl_setup(int argc,char **argv){
  int writable=0,saved=0;char origin[DL_ROOT]={0};
  if(argc&&argv&&argv[0]&&!dl_exedir(argv[0])){
   if(!strncmp(dl_config,"mass0:",6))memmove(dl_config+4,dl_config+5,strlen(dl_config+5)+1);   /* the first USB drive: mass: */
-  strcpy(origin,dl_config);strcpy(dl_origin,origin);writable=dl_writable(origin);dl_origin_writable=writable;
+  strcpy(origin,dl_config);strcpy(dl_origin,origin);
+  if(dl_device(origin)==1||dl_device(origin)==2)dl_settle(origin);
+  writable=dl_writable(origin);dl_origin_writable=writable;
   if(writable){if(dl_set_config(origin))return -1;dl_persistent=1;saved=dl_open_config();if(saved<0)return -1;}
  }
  /* Beside its game data the launcher always uses it; otherwise the location chosen last (a boot config's gamepath,
   * overridden by megamix.path), else a search of the drives, else the browser. A searched location is kept. */
- if(dl_device(origin)==1||dl_device(origin)==2)dl_settle(origin);
  if(origin[0]&&dl_valid_game(origin))strcpy(dl_game,origin);
  else {
   if(origin[0])snprintf(dl_start_note,sizeof dl_start_note,"Started from %s: %s",origin,dl_why);
