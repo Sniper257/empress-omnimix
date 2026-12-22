@@ -157,6 +157,7 @@ static s32 bind_keys(u16 *keys,s32 n)
     if (MS_STATE) {
         pin_alias(I32(MS_STATE+0x24),now);pin_alias(I32(MS_STATE+0x28),now);
     }
+    pin_alias(song_now(),now);  /* back from a play the song select looks for it by this alias */
     for (i=0;i<n;i++) {
         if (keys[i]==NOSLOT || keys[i]<SONG_KEY || sdb.alias_of[keys[i]-SONG_KEY])continue;
         best=-1;
@@ -244,12 +245,14 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #endif
     window.initial_base=0;window.view=n>SONG_VIEW?SONG_VIEW:n;
     i=n;
-    if (n>SONG_VIEW && keep>=0) {
-        for (i=0;i<n;i++) {
+    for (k=0;k<2 && i==n && n>SONG_VIEW;k++) {
+        /* back from a play the cursor is not set yet: the song just played */
+        if (k)keep=alias_key(song_now());
+        for (i=0;keep>=0 && i<n;i++) {
             if (window.rows[i].key==keep) {
                 /* the kept song where the wheel's first tick centres it (song_window_tick), the view wrapping round
                  * the folder: no jump while the song select comes in (the cursor showed another song for a second) */
-                k=d==3?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+k)/2-k),n);break;
+                s32 h=d==3?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+h)/2-h),n);break;
             }
             LOOP_PAD();
         }
