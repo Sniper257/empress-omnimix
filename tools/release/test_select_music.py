@@ -235,8 +235,10 @@ def test_an_older_versions_differing_loops_come_beneath_unticked():
     import struct
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        for n, version, loops in ((0, 32, {'syssd_bgm_default_l3': b'old', 'syssd_bgm_season': b'same', 'syssd_bgm_bpls3': b'x'}),
-                                  (1, 33, {'syssd_bgm_default_l3': b'new', 'syssd_bgm_season': b'same'})):
+        for n, version, loops in ((0, 32, {'syssd_bgm_default_l3': b'old', 'syssd_bgm_season': b'same', 'syssd_bgm_bpls3': b'x',
+                                           'syssd_bgm_result': b'x', 'syssd_bgm_arena': b'new'}),
+                                  (1, 33, {'syssd_bgm_default_l3': b'new', 'syssd_bgm_season': b'same',
+                                           'syssd_bgm_cardout': b'new'})):
             system = Path(d) / 'data' / 'sound' / 'system' / str(n)
             system.mkdir(parents=True)
             for name, data in loops.items():

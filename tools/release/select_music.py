@@ -92,18 +92,25 @@ def labels(style_name, tracks):
 
 
 def loops(contents, system=None, newer=None):
-    """[(track, .sd9)] of CONTENTS's menu loops (or a system folder's), its song select loop first; with newer (the
-    newer version's system folder beside it) only those it does not have the same."""
+    """[(track, .sd9)] of CONTENTS's menu loops (or a system folder's), its song select loop first, each sound once
+    (cardout is the select loop again, arena_result the arena's ...); with newer (the newer version's system folder
+    beside it) only those it does not have under any name."""
+    seen = {sound(p) for _, p in loops(contents, newer)} if newer else set()
     folder = system or folder_of(contents)
     select = select_loop(folder)
     found = sorted(p for p in folder.glob('syssd_bgm_*.sd9')
                    if p != select and DECIDE not in p.stem and not p.stem.endswith(LAYERS))
-    out = [(p.stem, p) for p in ([select] if select else []) + found]
-    return [(t, p) for t, p in out if not (newer and same_file(p, newer / p.name))]
+    out = []
+    for p in ([select] if select else []) + found:
+        if sound(p) not in seen:
+            seen.add(sound(p))
+            out.append((p.stem, p))
+    return out
 
 
-def same_file(a, b):
-    return b.is_file() and a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+def sound(sd9):
+    """What the .sd9 holds, in short: two with the same are the same loop."""
+    return hashlib.sha1(Path(sd9).read_bytes()).hexdigest()
 
 
 def parts(contents):
