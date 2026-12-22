@@ -130,6 +130,21 @@ def song_variants(entry64):
     return ''.join(chr(c) if 0x21 <= c < 0x7f else '0' for c in e).ljust(10, '0')
 
 
+def source_print(song, source):
+    """What a song is built from, in short: its texts, levels, volume, chart variants and version from the music
+    data, its .1 charts and the names and sizes of its other files (keysounds by size only: reading them would add
+    minutes to every run). A song whose print changed since its conversion is converted again."""
+    h = hashlib.sha1(json.dumps([song['texts'], song['levels'], song_volume(song['entry']), song_variants(song['entry']),
+                                 song['version']], sort_keys=True, ensure_ascii=False).encode())
+    source = Path(source)
+    for f in sorted(source.iterdir()) if source.is_dir() else [source]:
+        if f.is_file():
+            h.update(('%s %d\n' % (f.name.lower(), f.stat().st_size)).encode())
+            if f.suffix.lower() == '.1':
+                h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
 def find_sources(root):
     """{song id: path} of every <id>.ifs and <id>/ folder with <id>.1 in the sound folders (sound_folders);
     within one folder an <id>/ folder wins over an <id>.ifs."""
@@ -445,12 +460,15 @@ def convert_song(job):
     import arcade_songfolder as F
     import arcade_text as X
     import text_raster as R
-    row = {'id': job['id'], 'title': job['title'], 'style': job['style'], 'folder': job['folder']}
+    row = {'id': job['id'], 'title': job['title'], 'style': job['style'], 'folder': job['folder'],
+           'source_print': job['source_print']}
     try:
         work = Path(job['work'])
         layout = 'native' if job.get('empress_audio') else 'split'
         made = work / 'convert.json'
-        unchanged = ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
+        if job.get('source_changed') and made.is_file():
+            made.unlink()                                   # its data changed since: convert again
+        unchanged = not job.get('source_changed') and ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
                      and bool((job.get('previous') or {}).get('ok'))
                      and not legendaria_missing(made, Path(job['dest']) / 'song.txt', job.get('previous')))
         if made.is_file() and read_json(made) is None:
@@ -988,6 +1006,22 @@ def main(argv=None):
         raise SystemExit('%s is cut off (a run stopped while writing it); restore it from %s.tmp if that is whole, '
                          'or delete it to convert every song again' % (report_path, report_path.name))
     previous = {r['id']: r for r in earlier['songs']}
+    # songs converted before prints were kept: trusted when this is the data folder of the earlier run, else redone
+    arcade_dir = str(Path(a.arcade).resolve())
+    same_data = earlier.get('arcade') == arcade_dir
+    prints = {s['id']: source_print(s, sources[s['id']]) for s in songs}
+    changed = []
+    for s in songs:
+        old = previous.get(s['id'])
+        if old and old.get('ok') and old.get('source_print', prints[s['id']] if same_data else None) != prints[s['id']]:
+            changed.append(s)
+        elif old:
+            old['source_print'] = prints[s['id']]
+    if changed:
+        print('%d songs changed in the data since they were converted (or come from another data folder), converted '
+              'again: %s' % (len(changed), ', '.join('%s %s' % (s['id'], s['title']) for s in changed[:20])
+                             + (', ...' if len(changed) > 20 else '')))
+    changed = {s['id'] for s in changed}
     name_folders(songs, previous, megamix, out)
     # styles: folder art for versions MEGAMIX has no folder for; one font atlas per style if needed
     import arcade_style as S
@@ -1005,7 +1039,7 @@ def main(argv=None):
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
         built = out / 'songs' / s['style'] / s['folder'] / 'song.txt'
-        done = (previous.get(s['id'], {}).get('ok') and built.is_file()
+        done = (s['id'] not in changed and previous.get(s['id'], {}).get('ok') and built.is_file()
                 and not legendaria_missing(out / 'work' / str(s['id']) / 'convert.json', built, previous[s['id']])
                 and (previous[s['id']].get('layout', 'split') == ('native' if a.empress_audio else 'split')
                      or (a.empress_audio and previous[s['id']].get('legacy_for_voices')))
@@ -1027,6 +1061,7 @@ def main(argv=None):
                      'busy_voices': a.busy_voices, 'busy_seconds': a.busy_seconds, 'rush_starts': a.rush_starts,
                      'rush_seconds': a.rush_seconds, 'previous': previous.get(s['id']),
                      'source': str(sources[s['id']]), 'work': str(out / 'work' / str(s['id'])),
+                     'source_print': prints[s['id']], 'source_changed': s['id'] in changed,
                      'megamix': str(megamix), 'template': str(template), 'sprites': str(sprites) if sprites else None,
                      'atlas': str(atlases[s['style']]) if atlases[s['style']] else None,
                      'dest': str(out / 'songs' / s['style'] / s['folder'])})
@@ -1050,10 +1085,10 @@ def main(argv=None):
             rows[r['id']] = r
             print('[%d/%d] %s %s: %s' % (n, len(jobs), r['id'], r['title'], 'ok' if r.get('ok') else r['error']))
             print(''.join('    ' + line + '\n' for line in log.splitlines()), end='', flush=True)
-            report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown,
+            report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown, 'arcade': arcade_dir,
                       'style_names': {str(v): list(n) for v, n in named.items()}}
             write_json(report_path, report, ensure_ascii=False)
-    report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown,
+    report = {'songs': sorted(rows.values(), key=lambda x: x['id']), 'unknown_ids': unknown, 'arcade': arcade_dir,
               'style_names': {str(v): list(n) for v, n in named.items()}}
     write_json(report_path, report, ensure_ascii=False)
     this = {s['id'] for s in songs}

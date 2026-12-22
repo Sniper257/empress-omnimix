@@ -53,6 +53,23 @@ class Batch(unittest.TestCase):
 
     setUp, tearDown, bundle = TR.ReleaseTests.setUp, TR.ReleaseTests.tearDown, TR.ReleaseTests.bundle
 
+    def test_source_print_follows_what_the_song_is_built_from(self):
+        import base64, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d, '1001')
+            src.mkdir()
+            (src / '1001.1').write_bytes(b'charts')
+            (src / '1001.2dx').write_bytes(b'keys')
+            song = {'texts': {'title': 'A'}, 'levels': [1, 2], 'entry': base64.b64encode(bytes(0x700)).decode(), 'version': 30}
+            first = B.source_print(song, src)
+            self.assertEqual(B.source_print(song, src), first)
+            (src / '1001.1').write_bytes(b'charts!')
+            second = B.source_print(song, src)
+            self.assertNotEqual(second, first)
+            self.assertNotEqual(B.source_print(dict(song, levels=[1, 3]), src), second)
+            (src / '1001.2dx').write_bytes(b'keys, longer')
+            self.assertNotEqual(B.source_print(song, src), second)
+
     def test_find_sources_and_versions(self):
         r = self.root / 'ac'
         (r / 'loose' / '32083').mkdir(parents=True)
