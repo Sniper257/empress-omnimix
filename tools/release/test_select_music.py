@@ -24,7 +24,7 @@ def sd9(samples, rate=44100):
 def contents(root, version=34, track='syssd_bgm_default_l3'):
     folder = Path(root, 'data', 'sound', 'system', '0')
     folder.mkdir(parents=True)
-    (folder / (track + '.sd9')).write_bytes(sd9([(i * 997 % 4000) - 2000 for i in range(28 * 40)]))
+    (folder / (track + '.sd9')).write_bytes(sd9([(i * (997 + version) % 4000) - 2000 for i in range(28 * 40)]))  # each version's own
     for n, v in ((0, version), (1, version - 1)):                  # info/1: the previous version's list
         info = Path(root, 'data', 'info', str(n))
         info.mkdir(parents=True)
@@ -255,3 +255,16 @@ def test_an_older_versions_differing_loops_come_beneath_unticked():
             ('pinky_crush', 'syssd_bgm_default_l3', True), ('pinky_crush', 'syssd_bgm_bpls3', True)]
         assert M.chosen('pinky_crush', parts[1][2], d, newest=False) == []
         assert M.chosen('sparkle_shower', parts[0][2], d) == ['syssd_bgm_default_l3']
+
+
+def test_a_loop_stays_with_the_newest_version_across_arcade_folders():
+    with tempfile.TemporaryDirectory() as d:
+        def sd9(name, data):
+            (Path(d) / name).write_bytes(data)
+            return Path(d) / name
+        zinrai = ('zinrai', 'ZINRAI', [('syssd_bgm_default_l3', sd9('z', b'zinrai')), ('syssd_bgm_bpl', sd9('b1', b'bpl'))])
+        sparkle = ('sparkle_shower', 'SPARKLE SHOWER', [('syssd_bgm_default_l3', sd9('s', b'sparkle')),
+                                                        ('syssd_bgm_bpl', sd9('b2', b'bpl'))])
+        merged = M.merge([[sparkle], [zinrai]])
+        assert [(p[0], [t for t, _ in p[2]], p[-1]) for p in merged] == [
+            ('sparkle_shower', ['syssd_bgm_default_l3'], True), ('zinrai', ['syssd_bgm_default_l3', 'syssd_bgm_bpl'], True)]

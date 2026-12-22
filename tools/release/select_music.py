@@ -17,6 +17,7 @@ plays when a mode or song is picked (jingle_bank). The launcher puts the chosen 
 own select music, and that bank in the place of file 2; a loop without a jingle keeps EMPRESS's.
 """
 import argparse
+import functools
 import hashlib
 import math
 import struct
@@ -111,6 +112,15 @@ def loops(contents, system=None, newer=None):
 def sound(sd9):
     """What the .sd9 plays, in short: its loop points and its WAV, not the rest of its header (a version's copy of
     another's loop differs at +0x1e, its file number)."""
+    try:
+        st = Path(sd9).stat()
+    except OSError:
+        return str(sd9)                         # gone since the scan: a sound of its own
+    return _sound(str(sd9), st.st_size, st.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=None)
+def _sound(sd9, size, mtime):
     data = Path(sd9).read_bytes()
     return hashlib.sha1(data[0x14:0x1e] + data[max(data.find(b'RIFF'), 0):]).hexdigest()
 
@@ -272,8 +282,8 @@ def offered(contents):
 
 def merge_offered(groups):
     """merge() for offered() rows: several arcade folders' rows, each version once."""
-    grouped = [[(f, [r for r in rows if r[0] == f]) for f in dict.fromkeys(r[0] for r in rows)] for rows in groups]
-    return [r for _, rows, _ in merge(grouped) for r in rows]
+    grouped = [[(f, None, [r for r in rows if r[0] == f]) for f in dict.fromkeys(r[0] for r in rows)] for rows in groups]
+    return [r for _, _, rows, _ in merge(grouped, lambda r: r[3]) for r in rows]
 
 
 def entries(found):
@@ -395,17 +405,27 @@ def build_all(megamix, contents=(), progress=print):
         build_version(megamix, folder, style_name, files, newest, progress)
 
 
-def merge(groups):
+def merge(groups, path=lambda x: x[1]):
     """[(*part, newest)] of several arcade folders' parts(), each version once: a folder's newest version wins over
-    another's older one kept beside it (an install of that version itself has all of its loops)."""
+    another's older one kept beside it (an install of that version itself has all of its loops). A loop stays with
+    the newest version that has its sound: the older ones' lists leave it out (path: an entry's .sd9)."""
     taken = {}
     for rank in (0, 1):
         for g, found in enumerate(groups):
             for i, part in enumerate(found):
                 if (i > 0) == rank and part[0] not in taken:
                     taken[part[0]] = (g, i)
-    return [(*part, i == 0) for g, found in enumerate(groups) for i, part in enumerate(found)
-            if taken.get(part[0]) == (g, i)]
+    chosen = [(g, i, part) for g, found in enumerate(groups) for i, part in enumerate(found)
+              if taken.get(part[0]) == (g, i)]
+    seen, kept = set(), {}
+    for g, i, part in sorted(chosen, key=lambda x: -version_of(x[2][0])):
+        kept[g, i] = [x for x in part[2] if sound(path(x)) not in seen]
+        seen.update(sound(path(x)) for x in part[2])
+    return [(part[0], part[1], kept[g, i], *part[3:], i == 0) for g, i, part in chosen]
+
+
+def version_of(folder):
+    return next((v for v, (f, *_) in B.BUILT_IN_STYLES.items() if f == folder), 0)
 
 
 def main(argv=None):
