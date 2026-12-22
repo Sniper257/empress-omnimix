@@ -153,6 +153,7 @@ static s32 bind_keys(u16 *keys,s32 n,s32 pin)
         pin_alias(I32(MS_STATE+0x24),now);pin_alias(I32(MS_STATE+0x28),now);
     }
     if (pin>=0)pin_alias(pin,now);
+    pin_alias(song_now(),now);   /* coming back from a play, before the song select is up: the title card's */
     for (i=0;i<n;i++) {
         if (keys[i]==NOSLOT || keys[i]<SONG_KEY || sdb.alias_of[keys[i]-SONG_KEY])continue;
         best=-1;
