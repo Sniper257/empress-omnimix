@@ -20,9 +20,7 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #define menu_option_timing(v) (((void (*)(s32))0x1cb450)(v))
 #define menu_native_rect ((void (*)(const short *,unsigned long long,u32,s32))0x137ec0)
 #endif
-/* CUSTOMIZE PLAY SCENE (the live skin editor) is left out of the shipped menu: FAST/SLOW, its counters and the BPM
- * notice are player options again */
-#if (defined(__mips__) && defined(PLAY_PREVIEW)) || defined(MOD_MENU_TEST)
+#if (defined(__mips__) && (defined(USB_HID) || defined(PLAY_PREVIEW))) || defined(MOD_MENU_TEST)
 #define MENU_PREVIEW_ROW 1
 #else
 #define MENU_PREVIEW_ROW 0

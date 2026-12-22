@@ -262,7 +262,7 @@ PS2接続のコントローラーと設定済みのUSBコントローラーは�
   またはSync-on-Greenに対応したRGB接続が必要です。
 - Songs：インストール済みの曲フォルダを有効・無効にします。
 - Skin settings：レーンの明るさ、キービームの長さ、ノーツ画像、
-  ノーツの高さ、フレームパックの初期設定。
+  ノーツの高さ、フレームパックの初期設定。詳細はゲーム内のスキンエディターで変更できます。
 - Autosave：従来の終了時セーブ、または選曲画面に戻った後のセーブを選択します。
   ゲーム内のAUTOSAVEもONにする必要があります。
 - Autoboot：このメニューを出さずにすぐゲームを始めます。「Autoboot enabled」
@@ -343,9 +343,6 @@ R-RANDOMとTrainerは7鍵プレイ用です。
 - Floating Hi-Speed：FHSを有効にします。Lock cover / START resetは別途設定できます。
   操作は「プレイ」を参照してください。
 - LIFT：下側のカバーと判定ラインの引き上げを有効にします。
-- FAST/SLOW：OFF、TYPE A / B / C。早押し・遅押しを表示します。
-- F/S counters：判定カウンターの横にFAST/SLOWの数を表示します。
-- BPM change notice：OFF、TYPE A / B / C / D。
 
 ## Adjustment timing（判定タイミング調整）
 
@@ -372,6 +369,41 @@ USBを割り当て済みのプレイヤー向けです。
 - Assign new controller：元のコントローラーを抜いて新しいものを接続し、
   種類の選択、ボタン割り当て、ターンテーブル設定を行います。
 - Change controller type：割り当てを消さずに種類を変更します。
+
+## Customize play scene（プレイ画面のカスタマイズ）
+
+ライブスキンエディターを開きます。FAST/SLOWとBPM変化通知もここで設定できます。
+
+## スキンカスタマイズ
+
+選択中のレイアウトでAUTOのプレビュー譜面を読み込みます。
+プレイ画面を見ながら設定を変更し、保存またはキャンセルしてください。
+
+設定できる項目：
+
+- Lane light：レーンの明るさ。
+- Keybeam height：キービームの高さ。
+- Note height：ノーツの高さ。
+- Judgement height：判定文字の高さ。
+- FAST/SLOW：OFF、TYPE A / B / C。
+- F/S counters：判定数表示の横にFAST/SLOWの累計を表示・非表示。
+- BPM notice：OFF、TYPE A / B / C / D。
+- Ghost：OFF、TYPE A / B / C。
+- Frame：従来のEMPRESSのフレーム。
+- Notes：EMPRESSのノーツ画像。
+- Explosion art：RANDOMを含む、従来のEMPRESSの判定爆発。
+- Explosion size：70～130%、10%刻み。標準は100%。
+- Turntable：ターンテーブル。
+- Lane cover：レーンカバー。
+- Play layout：SP・DPのOriginal / Arcade。
+- DP type：Type A / B。
+
+BATTLEではP1とP2の値が横に並びます。対応する設定・画像はプレイヤーごとに変更でき、
+フレームとレイアウトは共通です。DPは1人分の設定を左右両方に使います。
+
+対応する画像の変更では、プレビューを止めずに切り替えます。
+レイアウトの変更時は再読み込みします。OriginalのDPでは、BGA部分の代わりに
+画面中央のオーバーレイを使います。
 
 ## プレイ
 
