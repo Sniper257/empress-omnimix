@@ -211,6 +211,6 @@ python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.z
 - [EMPRESS MEGAMIX](https://github.com/marysiamzawka/empress-megamix) — このプロジェクトの土台
 - DragonMinded による [bemaniutils](https://github.com/DragonMinded/bemaniutils) — アーケードのアーカイブの読み込みとアニメーションレイヤーの描画に使用(パブリックドメイン)
 - RetroGamerMatsu による [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
-- saboten731 による [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.3-rc) — 9 つの修正を組み込んでいます
+- saboten731 による [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.3-rc) — 修正 01〜06・08・09 を組み込んでいます
 
 ライセンスについては [NOTICE.txt](NOTICE.txt) と [LICENSE](LICENSE) を参照してください。
