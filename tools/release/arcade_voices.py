@@ -74,6 +74,28 @@ def sources(contents):
     return out
 
 
+def version(contents):
+    """The arcade version of CONTENTS (its newest song list's), or 0."""
+    import arcade_import
+    lists = arcade_import.music_lists(Path(contents))
+    try:
+        return max(A.read_music_data(f.read_bytes(), raw=True)['version'] for f in lists) if lists else 0
+    except (OSError, ValueError, KeyError):
+        return 0
+
+
+def catalogue(contents):
+    """[(voice name, [.sd9 of Folder voices 1 and 2, or None])] for listening: styles newest first, then EMPRESS's
+    folders in its order, then any others."""
+    import arcade_batch as B
+    found = sources(contents)
+    have = set().union(*found.values())
+    styles = [arcade_name(folder) for _, (folder, _, _) in sorted(B.STYLES.items(), reverse=True)]
+    known = list(dict.fromkeys(styles + list(FOLDERS.values())))
+    order = [n for n in known if n in have] + sorted(have - set(known))
+    return [(n, [found[k].get(n) for k in NARRATORS]) for n in order]
+
+
 def voice_pcm(sd9, tail_db):
     """(rate, mono float samples): silence and echo tail trimmed, at EMPRESS's loudness."""
     import numpy as np

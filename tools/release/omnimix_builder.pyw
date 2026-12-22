@@ -18,6 +18,7 @@ import threading
 import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+import arcade_voices
 import select_music
 import title_colours as TC
 
@@ -85,6 +86,10 @@ TEXT = {
         autosave_batch='after play',
         autoboot='Autoboot', autoboot_off='off: the launcher menu', autoboot_on='on: hold START for the menu',
         voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
+        voices_listen='Listen...', voices_title='Folder voices', close='Close',
+        voices_note='The arcade\'s folder voices in {folder}, the newest arcade data found. Columns 1 and 2 are '
+                    'the Folder voices choices of the same numbers; \u2014 means that narrator has no voice for it.',
+        voices_none='No arcade data to listen from: choose the arcade folder in the main window first.',
         loops='Select music loops...', loops_title='Select music loops',
         loops_note='Arcade menu music (song select, season, events, BPL, STEP UP ...) for the launcher\'s Select '
                    'music.\n\u2022 Tick a loop to make it a Select music choice; untick it to remove it.\n'
@@ -173,6 +178,10 @@ TEXT = {
         autosave_batch='プレー後',
         autoboot='オートブート', autoboot_off='オフ：ランチャーメニュー', autoboot_on='オン：START 長押しでメニュー',
         voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
+        voices_listen='試聴...', voices_title='フォルダーボイス', close='閉じる',
+        voices_note='見つかった最新のアーケードデータ {folder} のフォルダーボイスです。列 1 と 2 は同じ番号の'
+                    'フォルダーボイス設定です。\u2014 はそのナレーターにボイスがないことを示します。',
+        voices_none='試聴するアーケードデータがありません。先にメイン画面でアーケードフォルダーを選んでください。',
         loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
         loops_note='ランチャーの選曲 BGM に使うアーケードのメニュー BGM です(選曲・シーズン・イベント・BPL・STEP UP など)。\n'
                    '\u2022 チェックしたループが選曲 BGM の選択肢になります。外すと選択肢から消えます。\n'
@@ -260,6 +269,10 @@ TEXT = {
         autosave_batch='플레이 후',
         autoboot='자동 부팅', autoboot_off='끄기: 런처 메뉴', autoboot_on='켜기: START를 누르고 있으면 메뉴',
         voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
+        voices_listen='듣기...', voices_title='폴더 보이스', close='닫기',
+        voices_note='찾은 가장 새로운 아케이드 데이터 {folder}의 폴더 보이스입니다. 1열과 2열은 같은 번호의 '
+                    '폴더 보이스 설정입니다. \u2014 는 그 내레이터에게 해당 보이스가 없다는 뜻입니다.',
+        voices_none='들어 볼 아케이드 데이터가 없습니다. 먼저 메인 창에서 아케이드 폴더를 고르세요.',
         loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
         loops_note='런처의 선곡 BGM에 쓸 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·STEP UP 등).\n'
                    '\u2022 체크한 루프가 선곡 BGM의 선택지가 됩니다. 체크를 해제하면 선택지에서 빠집니다.\n'
@@ -1076,6 +1089,9 @@ class Builder:
         if choices['voices']:
             pick(main, 'foldervoice', 'voices', [(0, self.t('voices_empress'))] +
                  [(n, self.t('voices_arcade', n=n)) for n in (1, 2)], current['foldervoice'])
+            if winsound:
+                ttk.Button(main, text=self.t('voices_listen'), command=lambda: self.voices_window(megamix, win)).grid(
+                    row=int(boxes['foldervoice'][0].grid_info()['row']), column=2, sticky='w')
         number(skin, 'lanebright')
         number(skin, 'beamlen')
         pick(skin, 'noteskin', 'notes', [('', self.t('empress'))] + choices['notes'], current['noteskin'])
@@ -1198,9 +1214,9 @@ class Builder:
         win.grab_set()
         win.bind('<Destroy>', lambda e: e.widget is win and parent.winfo_exists() and parent.grab_set())
 
-    def listen(self, button, source):
-        """Play source() (a .sd9 or an EMPRESS stream, as a WAV made once) and show it on button; the button that is
-        playing, or None, stops it."""
+    def listen(self, button, source, loop=True):
+        """Play source() (a .sd9 or an EMPRESS stream, as a WAV made once) and show it on button, looped or once; the
+        button that is playing, or None, stops it."""
         if self.playing:
             winsound.PlaySound(None, winsound.SND_PURGE)
             if self.playing.winfo_exists():
@@ -1219,12 +1235,62 @@ class Builder:
                 wav.parent.mkdir(parents=True, exist_ok=True)
                 select_music.preview(path, wav.with_suffix('.tmp'))
                 wav.with_suffix('.tmp').replace(wav)
-            winsound.PlaySound(str(wav), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+            winsound.PlaySound(str(wav), winsound.SND_FILENAME | winsound.SND_ASYNC | (winsound.SND_LOOP if loop else 0))
         except (OSError, ValueError, RuntimeError, ImportError) as e:     # ImportError: numpy, for .sd9 (Install packages)
             return self.tell(self.t('no_listen', error=e))
         button.configure(text=STOP)
         self.playing = button
         button.bind('<Destroy>', lambda *_: self.playing is button and self.listen(None, None), add='+')
+
+    def voices_window(self, megamix, parent):
+        """The folder voices of the newest arcade data known (the main window's arcade folder and those added for their
+        music), Folder voices 1 and 2 side by side, each with a play button."""
+        tk, ttk = self.tk, self.ttk
+        found = [select_music.contents_of(f) for f in [self.vars['contents'].get().strip().strip('"')] +
+                 select_music.read_sources(megamix) if str(f)]
+        found = [(arcade_voices.version(c), c) for c in found if c]
+        if not found:
+            return self.tell(self.t('voices_none'))
+        contents = max(found, key=lambda x: x[0])[1]
+        voices = arcade_voices.catalogue(contents)
+        if not voices:
+            return self.tell(self.t('voices_none'))
+        ttk.Style().configure('Row.TButton', padding=0)
+        win = tk.Toplevel(parent)
+        win.title(self.t('voices_title'))
+        win.transient(parent)
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill='both', expand=True)
+        ttk.Label(body, text=self.t('voices_note', folder=contents), wraplength=420, justify='left').pack(anchor='w', pady=(0, 8))
+        frame = ttk.Frame(body, relief='sunken', borderwidth=1)
+        frame.pack(fill='both', expand=True)
+        canvas = tk.Canvas(frame, width=400, height=420, highlightthickness=0,
+                           background=ttk.Style().lookup('TFrame', 'background'))
+        bar = ttk.Scrollbar(frame, orient='vertical', command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        canvas.pack(side='left', fill='both', expand=True)
+        bar.pack(side='left', fill='y')
+        rows = ttk.Frame(canvas, padding=(6, 4))
+        canvas.create_window(0, 0, window=rows, anchor='nw')
+        rows.bind('<Configure>', lambda *_: canvas.configure(scrollregion=canvas.bbox('all')))
+        win.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-e.delta // 120, 'units'))
+        win.bind('<Button-4>', lambda *_: canvas.yview_scroll(-1, 'units'))
+        win.bind('<Button-5>', lambda *_: canvas.yview_scroll(1, 'units'))
+        for column, head in ((1, '1'), (2, '2')):
+            ttk.Label(rows, text=head).grid(row=0, column=column, padx=4)
+        for row, (name, files) in enumerate(voices, 1):
+            ttk.Label(rows, text=name.replace('_', ' ')).grid(row=row, column=0, sticky='w', padx=(0, 12))
+            for column, sd9 in enumerate(files, 1):
+                if sd9 is None:
+                    ttk.Label(rows, text='\u2014').grid(row=row, column=column, padx=4)
+                    continue
+                play = ttk.Button(rows, text=PLAY, width=3, style='Row.TButton')
+                play.configure(command=lambda b=play, f=sd9: self.listen(b, lambda: f, loop=False))
+                play.grid(row=row, column=column, padx=4, pady=1)
+        ttk.Button(body, text=self.t('close'), command=win.destroy).pack(anchor='e', pady=(10, 0))
+        self.place(win)
+        win.grab_set()
+        win.bind('<Destroy>', lambda e: e.widget is win and (self.listen(None, None), parent.winfo_exists() and parent.grab_set()))
 
     def loops_window(self, megamix, parent, loops, saved):
         """Menu loops to tick for the launcher's Select music (menu_loops), each with its own play button; other arcade
