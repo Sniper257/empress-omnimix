@@ -83,7 +83,32 @@ typedef struct {
     u32 combo_step;                    /* +96 judgement skin combo digit spacing, px, byte n-1 for n digits (combo_step_hook); 0 = 16 */
     u32 remod;                         /* +100 ReMOD patches applied (launcher remod_apply): RM_* */
     u16 cover_fid[2];                  /* +104 launcher Lane cover: its narrow and wide data1 containers, 0 = in-game */
+    u32 cover_pack;                    /* +108 ... its id (launcher.cfg coverpack), 0 = in-game */
+    struct note_skins {                /* +112 the Notes choices, switched in the customize editor too (skin_notes_use) */
+        u32 count, current;            /* choices (0 = EMPRESS's own, then skins/notes/<dir>); the one in use */
+        u32 ent[2], tab[2];            /* the note containers' data1 entries (#109 / #146) and handle tables */
+        struct { char name[28], dir[16]; u32 rows, ent[2][2], hand[2][4]; } skin[33];  /* by side; 0 = the game's */
+    } notes;
 } skin_t;
+
+/* Notes choice k in use: the note containers' entries and handle tables pointed at it (the launcher at boot, the
+ * customize editor live; each play scene loads them). Written out for both sides: no loops (the EE's short-loop
+ * erratum, LOOP_PAD in the runtime). */
+static inline void skin_notes_side(skin_t *s, u32 k, u32 side)
+{
+    const struct note_skins *t = &s->notes;
+    u32 *e = (u32 *)(unsigned long)t->ent[side], *h = (u32 *)(unsigned long)t->tab[side];
+    const u32 *hand = t->skin[k].hand[side];
+    e[1] = t->skin[k].ent[side][0]; e[2] = t->skin[k].ent[side][1];
+    h[0] = hand[0]; h[1] = hand[1]; h[2] = hand[2]; h[3] = hand[3];
+    s->skin_first[side] = k && t->skin[k].ent[side][1] != t->skin[0].ent[side][1] ? hand[0] & 0xffff : 0xffff;
+}
+static inline void skin_notes_use(skin_t *s, u32 k)
+{
+    if (k >= s->notes.count) return;
+    skin_notes_side(s, k, 0); skin_notes_side(s, k, 1);
+    s->note_rows = s->notes.skin[k].rows; s->notes.current = k;
+}
 /* skin.remod: ReMOD on, its sections that replace MEGAMIX features, and the shared sprite tint word (0xff000) */
 #define RM_ON 1u
 #define RM_LIFT 2u

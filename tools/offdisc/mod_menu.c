@@ -95,6 +95,17 @@ static __attribute__((noinline)) u32 menu_shortcut(void){
     u32 held=(menu_raw(0)|menu_raw(1))&0x900,press=held&~menu.hot_held;
     menu.hot_held=held;return press&0x100?2:press&0x800?1:0;
 }
+#ifndef MOD_MENU_TEST
+/* The launcher's Notes, Lane cover and Explosion settings as the customize editor left them: one note skin and one
+ * lane cover for both players; an explosion pack when both players have the same one */
+static int menu_skin_choices(char *out,unsigned cap){
+ unsigned n=0;const struct note_skins *t=&skin.notes;int bomb=menu_customize.art[0][1];
+ if(t->current&&(mm_append(out,cap,&n,"noteskin ",9)||mm_append(out,cap,&n,t->skin[t->current].dir,mm_length(t->skin[t->current].dir))||mm_append(out,cap,&n,"\n",1)))return -1;
+ if(skin.cover_pack&&(mm_append(out,cap,&n,"coverpack ",10)||mm_number(out,cap,&n,skin.cover_pack)||mm_append(out,cap,&n,"\n",1)))return -1;
+ if(bomb>(int)CUSTOM_BOMB_BASE&&bomb==menu_customize.art[1][1]&&(mm_append(out,cap,&n,"bombpack ",9)||mm_number(out,cap,&n,bomb-CUSTOM_BOMB_BASE)||mm_append(out,cap,&n,"\n",1)))return -1;
+ return n;
+}
+#endif
 static int menu_save(void)
 {
     if(!menu_control.path[0])return -10;
@@ -112,10 +123,14 @@ static int menu_save(void)
                 if(RM_ACTIVE(RM_ON)){for(u32 i=0;i<4;i++){LOOP_PAD();check.cover[i]=menu.draft.cover[i];check.visible[i]=menu.draft.visible[i];}src=&check;}
                 char fields[1536];int size=mm_emit(src,fields,sizeof fields-1);
                 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
-                const char *keys[MM_KEY_COUNT+CS_KEYS];for(u32 k=0;k<MM_KEY_COUNT;k++){LOOP_PAD();keys[k]=mm_keys[k];}for(u32 k=0;k<CS_KEYS;k++){LOOP_PAD();keys[MM_KEY_COUNT+k]=cs_keys[k];}
+                const char *keys[MM_KEY_COUNT+CS_KEYS+3];for(u32 k=0;k<MM_KEY_COUNT;k++){LOOP_PAD();keys[k]=mm_keys[k];}for(u32 k=0;k<CS_KEYS;k++){LOOP_PAD();keys[MM_KEY_COUNT+k]=cs_keys[k];}
                 struct cs_preferences check_skin;cs_defaults(&check_skin);
-                int add=size<0?-1:cs_emit(&menu_customize,fields+size,sizeof fields-size-1);
-                int merged=(size<0||add<0||cs_parse(&check_skin,old,n))?-1:mm_merge(old,n,fields,size+add,keys,MM_KEY_COUNT+CS_KEYS,out,MM_CFG_MAX-1);
+                int add=size<0?-1:cs_emit(&menu_customize,fields+size,sizeof fields-size-1),nk=MM_KEY_COUNT+CS_KEYS;
+                #ifndef MOD_MENU_TEST
+                if(skin.notes.count&&add>=0){int more=menu_skin_choices(fields+size+add,sizeof fields-size-add-1);add=more<0?-1:add+more;
+                 keys[nk++]="noteskin";keys[nk++]="coverpack";keys[nk++]="bombpack";}
+                #endif
+                int merged=(size<0||add<0||cs_parse(&check_skin,old,n))?-1:mm_merge(old,n,fields,size+add,keys,nk,out,MM_CFG_MAX-1);
 #else
                 int merged=size<0?-1:mm_merge(old,n,fields,size,mm_keys,MM_KEY_COUNT,out,MM_CFG_MAX-1);
 #endif

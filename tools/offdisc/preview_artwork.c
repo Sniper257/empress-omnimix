@@ -95,13 +95,12 @@ static void pa_failed(u32 side,u32 sequence){
  if(a->serial[side]==sequence){a->error=120;*pa_preference(side)=a->applied[side];a->wanted[side]=side==2?(*(u8 **)0x2ad5e8)[9]:side<2?ca.cover[side]:a->applied[side];if(pv->exit&&pv->accept){pv->exit=pv->accept=0;}}
 }
 static void pv_art_change(u32 side,u32 kind,u32 value){
- if(side>1||kind>4)return;
+ if(side>1||kind>3)return;
  struct pv_art_state *a=&pv->art;
  if(!kind){ca_preview_effect(side,kind,value);return;}
  if(kind==1){
   u32 job=5+side;if(value<=10&&!ca.custom_bomb[side]){ca_preview_effect(side,1,value);a->applied[job]=a->wanted[job]=value;a->serial[job]++;return;}side=job;
- }else if(kind==4)side+=3;
- else if(kind==3){
+ }else if(kind==3){
   side=2;u32 current=(*(u8 **)0x2ad5e8)[9];
   if(value==7){value=ca_random(7);if(value==6)value=0;}
   if(current==6||value==6||(skin.frame_pack&&**(u32 **)0x2ad5e8==2)){pv->reload=1;return;}

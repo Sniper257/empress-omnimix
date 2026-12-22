@@ -26,6 +26,7 @@ static void pv_editor_begin(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();if(pv->cs_draft.value[s][3]<0)pv->cs_draft.value[s][3]=cs_native_judge();if(pv->cs_draft.ghost[s]<0)pv->cs_draft.ghost[s]=cs_native_ghost();pv->nav_held[s]=pv->nav_repeat[s]=0;}
  for(u32 s=0;s<2;s++){LOOP_PAD();pv->art.applied[s]=pv->cs_draft.art[s][2];}
  pv->art.applied[2]=pv->cs_draft.frame;
+ ca_skin_begin();
  pv->row=pv->edit_mask=pv->accept=0;pv->hide=RM_ACTIVE(RM_DETAIL)?0xb0u:0; /* FAST/SLOW, F/S COUNTERS, GHOST: ReMOD's DETAIL OPTION */cs_live=&pv->cs_draft;cs_apply();pv_editor_display();
 }
 static void pv_editor_display(void){
@@ -39,13 +40,14 @@ static void pv_editor_change(u32 side,s32 delta){
  else if(pv->row==5){if(side)pv->display_draft.counters2^=1;else pv->display_draft.counters^=1;}
  else if(pv->row==6)pv->display_draft.bpm_notice[side]=(pv->display_draft.bpm_notice[side]+(delta<0?4:1))%5;
  else if(pv->row==7)pv->cs_draft.ghost[side]=(pv->cs_draft.ghost[side]+(delta<0?3:1))%4;
+ else if(pv->row==13&&ca_cover_step(&pv->cs_draft.art[side][2],delta))pv->reload=1;
  else if(pv->row==8||pv->row==10||pv->row==12||pv->row==13){
   u32 kind=pv->row==8?3:pv->row==10?1:pv->row==12?0:2;
   s32 *v=kind==3?&pv->cs_draft.frame:&pv->cs_draft.art[side][kind];
   u32 n=kind==3?8:cs_art_high[kind]+1;*v=kind==1?cs_art_next(1,*v,delta):(*v+n+(delta<0?-1:1))%n;
   pv_art_change(side,kind,*v);
  }
- else if(pv->row==9){pv->cs_draft.notes[side]=cs_art_next(0,pv->cs_draft.notes[side],delta);pv_art_change(side,4,pv->cs_draft.notes[side]);}
+ else if(pv->row==9&&ca_notes_step(delta))pv->reload=1;
  else if(pv->row==11){int *v=&pv->cs_draft.bomb_size[side];*v+=delta*10;if(*v<70)*v=70;if(*v>130)*v=130;cs_apply();}
  else if(pv->row==14||pv->row==15){
   s32 *v=pv->row==14?&pv->cs_draft.layout:&pv->cs_draft.dp_type;*v^=1;pv->reload=1;
@@ -82,13 +84,13 @@ static void pv_editor_value(char *text,u32 row,u32 side){
  else if(row==5){const char *v=mm_counters(&pv->display_draft,side)?"ON":"OFF";mm_append(text,31,&n,v,mm_length(v));}
  else if(row==6){const char *v[]={"OFF","A","B","C","D"};const char *a=v[pv->display_draft.bpm_notice[side]];mm_append(text,31,&n,a,mm_length(a));}
  else if(row==7){const char *v[]={"OFF","A","B","C"};const char *a=v[pv->cs_draft.ghost[side]];mm_append(text,31,&n,a,mm_length(a));}
- else if(row==8||row==10||row==12||row==13){u32 kind=row==8?3:row==10?1:row==12?0:2;
+ else if(row>=8&&row<=13&&row!=11){u32 kind=row==8?3:row==10?1:row==12?0:2;
   u32 id=kind==3?pv->cs_draft.frame:pv->cs_draft.art[side][kind],last=kind==3?7:cs_art_high[kind];
-  if(kind==1){const char *name=cs_bomb_name(id);mm_append(text,31,&n,name,mm_length(name));}
+  const char *name=row==9?ca_skin_name(1):kind==2?ca_skin_name(0):kind==1?cs_bomb_name(id):0;
+  if(name)mm_append(text,31,&n,name,mm_length(name));
   else if(id==last)mm_append(text,31,&n,"RANDOM",6);
   else {mm_append(text,31,&n,"TYPE ",5);mm_number(text,31,&n,id+1);}
  }
- else if(row==9){const struct custom_art_pack *p=cs_pack(0,pv->cs_draft.notes[side]);const char *v=p?p->name:"EMPRESS";mm_append(text,31,&n,v,mm_length(v));}
  else if(row==11){mm_number(text,31,&n,pv->cs_draft.bomb_size[side]);mm_append(text,31,&n,"%",1);}
  else if(row==14){const char *v=pv->cs_draft.layout?"ARCADE":"ORIGINAL";mm_append(text,31,&n,v,mm_length(v));}
  else if(row==15)mm_append(text,31,&n,pv->cs_draft.dp_type?"TYPE B":"TYPE A",6);
@@ -169,7 +171,9 @@ static void pv_editor_draw(void){
  menu_native_rect(r,0,layout==5?70:95,3);
 }
 static void pv_editor_adopt(void){
+ u32 changed=ca_skin_done(pv->accept);
  if(!pv->accept){if(pv->quit_menu)menu_close(0);return;}
+ menu.dirty|=changed;
  menu_customize=pv->cs_draft;
  menu.draft.type[0]=pv->display_draft.type[0];menu.draft.type[1]=pv->display_draft.type[1];
  menu.draft.counters=pv->display_draft.counters;menu.draft.counters2=pv->display_draft.counters2;

@@ -46,6 +46,45 @@ static __attribute__((noinline)) void ca_preview_pack(u32 side,u32 kind,u32 valu
   }
  }
 }
+/* The customize editor's Notes and Lane cover: the launcher's settings, one for both players, taken up as each
+ * scene loads. Resident: the preview overlay is full. */
+static __attribute__((noinline)) u32 ca_notes_step(s32 delta){
+ u32 n=skin.notes.count;if(n<2)return 0;
+ skin_notes_use(&skin,(skin.notes.current+n+(delta<0?-1:1))%n);cs_apply();return 1;
+}
+/* Lane cover choices: the game's covers (the last is RANDOM), then each cover pack prepared in both lane widths */
+static u32 ca_cover_pack(u32 i){
+ const struct custom_art_catalog *c=skin.custom_art;if(!c||c->version!=CUSTOM_ART_VERSION)return 0;
+ const struct custom_art_pack *wide=c->packs+c->count[0]+c->count[1];
+ for(u32 k=0,n=0;k<c->count[2];k++){LOOP_PAD();if(cs_pack(3,wide[k].id)&&n++==i)return wide[k].id;}
+ return 0;
+}
+static void ca_cover_use(u32 id){
+ const struct custom_art_pack *narrow=cs_pack(3,id),*wide=cs_pack(2,id);
+ skin.cover_pack=narrow&&wide?id:0;skin.cover_fid[0]=narrow&&wide?narrow->fid:0;skin.cover_fid[1]=narrow&&wide?wide->fid:0;
+}
+/* 1: a pack chosen or left, taken up at the next scene load; 0: a step between the game's own covers */
+static __attribute__((noinline)) u32 ca_cover_step(s32 *native,s32 delta){
+ u32 game=cs_art_high[2]+1,n=0,at=0,id;
+ for(;(id=ca_cover_pack(n));n++){LOOP_PAD();if(id==skin.cover_pack)at=n+1;}
+ if(!n)return 0;
+ if(!at){if(*native!=(delta<0?0:(s32)game-1))return 0;ca_cover_use(ca_cover_pack(delta<0?n-1:0));return 1;}
+ at=at-1+(delta<0?-1:1);
+ if(at<n)ca_cover_use(ca_cover_pack(at));else{ca_cover_use(0);*native=delta<0?game-1:0;}
+ return 1;
+}
+static __attribute__((noinline)) const char *ca_skin_name(u32 notes){
+ return notes?skin.notes.count?skin.notes.skin[skin.notes.current].name:"EMPRESS":skin.cover_pack?cs_pack(2,skin.cover_pack)->name:0;
+}
+static u32 ca_skin_was;
+static u32 ca_skin_state(void){return skin.notes.current|skin.cover_pack<<8;}
+static __attribute__((noinline)) void ca_skin_begin(void){ca_skin_was=ca_skin_state();}
+/* the editor closing: whether its Notes or Lane cover changed; back as they were unless kept */
+static __attribute__((noinline)) u32 ca_skin_done(u32 keep){
+ u32 was=ca_skin_was;if(ca_skin_state()==was)return 0;
+ if(!keep){skin_notes_use(&skin,was&0xff);ca_cover_use(was>>8);cs_apply();}
+ return 1;
+}
 extern unsigned long long ca_load_body(FS_ARGS),ca_bomb_init_body(FS_ARGS),ca_bomb_hit_body(FS_ARGS),ca_cover_top_body(FS_ARGS),ca_cover_bottom_body(FS_ARGS);
 static int ca_custom_queue(u32 id){
  u32 n=*(u32 *)0x2ad030;
