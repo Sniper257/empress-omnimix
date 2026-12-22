@@ -519,6 +519,37 @@ static void asset_grow(u32 bytes)
 #define asset_grow(bytes) asset_native_trim(ASSET_WORKSPACE_FLOOR-(bytes))
 #endif
 #ifdef ASSET_FRAME_ORDER
+/* A 480 movie with no room left beside a large bank: the song plays with an EMPRESS 240 movie in its place rather
+ * than going straight to RESULT (the record's movie file +0x58, +0x60 and size flag +0x62, read again by the movie
+ * setup 0x1fa190), and gets its own back at play exit */
+static const u8 asset_movie_fields[7]={0x58,0x59,0x5a,0x5b,0x60,0x61,0x62};
+static u8 *asset_movie_swapped,asset_movie_was[7];
+static u32 asset_movie_with;
+static s32 asset_movie_swap(void)
+{
+#ifndef ASSET_MEMORY_TEST
+    u8 *r=rec_of(song_ctx(),asset_song()),*e;
+    if(asset_movie_swapped || !r)return 0;
+    for(s32 id=0;id<FIRST;id++){
+        e=rec_of(song_ctx(),id);
+        if(e && e!=r && *(u32 *)(e+0x58)+1u>1u && !(e[0x62]&2)){
+            for(u32 i=0;i<7;i++){u32 at=asset_movie_fields[i];asset_movie_was[i]=r[at];r[at]=e[at];LOOP_PAD();}
+            asset_movie_with=*(u32 *)(e+0x58);asset_movie_swapped=r;return 1;
+        }
+        LOOP_PAD();
+    }
+#endif
+    return 0;
+}
+static void asset_movie_unswap(void)
+{
+    u8 *r=asset_movie_swapped;
+    if(!r)return;
+    if(*(u32 *)(r+0x58)==asset_movie_with){   /* still that record: an alias bound again reads its own */
+        for(u32 i=0;i<7;i++){r[asset_movie_fields[i]]=asset_movie_was[i];LOOP_PAD();}
+    }
+    asset_movie_swapped=0;
+}
 /* Before PLAY starts the movie, hold its whole work/frame set. Large BGA
  * sheets can fragment the heap so the native constructor would wait forever;
  * a frame that cannot be allocated is carved from the stream ring instead.
@@ -549,7 +580,8 @@ s32 asset_movie_prepare(void)
     }
     if(frame[0])asset_movie_frame_free(frame[0]);
     if(work)asset_movie_free(work);
-    asset_frames_cancel();return 0;
+    asset_frames_cancel();
+    return w==480 && asset_movie_swap()?asset_movie_prepare():0;
 }
 #endif
 
@@ -650,6 +682,7 @@ static void asset_retire_attack_no3(void)
 void asset_workspace_exit(s32 big)
 {
 #ifdef ASSET_FRAME_ORDER
+    asset_movie_unswap();
     asset_frames_cancel();asset_frame_bytes=0;
 #endif
 #ifdef EXIT_TRACE
