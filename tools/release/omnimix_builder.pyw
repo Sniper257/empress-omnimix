@@ -474,21 +474,16 @@ def select_musics(megamix):
 
 
 def menu_loops(megamix, scanned):
-    """scanned (omnimix_preview's music) and the loops of the other arcade folders added for their music, a version once."""
-    loops, versions = list(scanned), {x[0] for x in scanned}
-    for source in select_music.read_sources(megamix):
-        more = select_music.offered(source)
-        if more and more[0][0] not in versions:
-            versions.add(more[0][0])
-            loops += more
-    return loops
+    """scanned (omnimix_preview's music) and the loops of the other arcade folders added for their music, a version once
+    (select_music.merge)."""
+    return select_music.merge_offered([list(scanned)] + [select_music.offered(s) for s in select_music.read_sources(megamix)])
 
 
 def select_choices(megamix, loops):
     """[(name, file)] for the Select music choice: the converted loops, then those ticked but not converted yet (each
-    version's first loop until one is ticked)."""
+    version's first loop until one is ticked; none of an older version kept beside a newer one)."""
     wanted = select_music.read_wanted(megamix)
-    default = {x[0]: x[1] for x in reversed(loops)}
+    default = {x[0]: None if x[5:6] == [True] else x[1] for x in reversed(loops)}
     return merged(select_musics(megamix), [(x[2], x[3]) for x in loops if x[1] in wanted.get(x[0], {default[x[0]]})])
 
 
@@ -1330,8 +1325,8 @@ class Builder:
 
         def show(entries):
             first = {}
-            for folder, track, name, sd9, jingle in entries:
-                first.setdefault(folder, track)
+            for folder, track, name, sd9, jingle, *older in entries:
+                first.setdefault(folder, None if older and older[0] else track)    # an older version: none ticked
                 ticks.append(tk.BooleanVar(value=track in wanted.get(folder, {first[folder]})))
                 row = rows.grid_size()[1]
                 if winsound:
@@ -1350,7 +1345,8 @@ class Builder:
                 return picked and self.tell(self.t('loops_none', path=picked))
             if more[0][0] in versions:
                 return self.tell(self.t('loops_have', name=more[0][2].split(' ')[0]))
-            versions.add(more[0][0])
+            more = [x for x in more if x[0] not in versions]
+            versions.update(x[0] for x in more)
             added.append(contents)
             loops.extend(more)
             show(more)

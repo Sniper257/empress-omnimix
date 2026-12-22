@@ -33,10 +33,10 @@ def music_lists(contents):
     return omni + base
 
 
-def system_folders(contents):
-    """CONTENTS's data/sound/system/<n> folders (menu music, narrator voices), the newest version's first: folder n
-    goes with data/info/<n>, and which holds the newest moves (ZINRAI's own are in 0, SPARKLE SHOWER's in 1 beside
-    PINKY CRUSH's in 0)."""
+def system_versions(contents):
+    """[(version, folder)] of CONTENTS's data/sound/system/<n> folders (menu music, narrator voices), the newest
+    version's first: folder n goes with data/info/<n>'s song list (0 if it has none), and which holds the newest moves
+    (ZINRAI's own are in 0, SPARKLE SHOWER's in 1 beside PINKY CRUSH's in 0)."""
     import struct
     system = Path(contents) / 'data' / 'sound' / 'system'
     folders = sorted(p for p in system.iterdir() if p.is_dir() and p.name.isdigit()) if system.is_dir() else []
@@ -47,7 +47,12 @@ def system_folders(contents):
                 return struct.unpack('<4sI', f.read(8))[1]
         except (OSError, struct.error):
             return 0
-    return sorted(folders, key=lambda p: (-version(p), int(p.name)))
+    return sorted(((version(p), p) for p in folders), key=lambda x: (-x[0], int(x[1].name)))
+
+
+def system_folders(contents):
+    """system_versions' folders."""
+    return [p for _, p in system_versions(contents)]
 
 
 def need_packages(*modules):

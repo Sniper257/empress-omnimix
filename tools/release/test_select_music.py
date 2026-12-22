@@ -229,3 +229,27 @@ def test_the_newest_versions_menu_sounds_are_used():
             (Path(d) / 'data' / 'info' / str(n) / 'music_data.bin').write_bytes(b'IIDX' + struct.pack('<I', version))
         assert [p.name for p in arcade_import.system_folders(d)] == ['1', '0']     # SPARKLE SHOWER beside PINKY CRUSH
         assert M.folder_of(d).name == '1'
+
+
+def test_an_older_versions_differing_loops_come_beneath_unticked():
+    import struct
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for n, version, loops in ((0, 32, {'syssd_bgm_default_l3': b'old', 'syssd_bgm_season': b'same', 'syssd_bgm_bpls3': b'x'}),
+                                  (1, 33, {'syssd_bgm_default_l3': b'new', 'syssd_bgm_season': b'same'})):
+            system = Path(d) / 'data' / 'sound' / 'system' / str(n)
+            system.mkdir(parents=True)
+            for name, data in loops.items():
+                (system / (name + '.sd9')).write_bytes(data)
+            (Path(d) / 'data' / 'info' / str(n)).mkdir(parents=True)
+            (Path(d) / 'data' / 'info' / str(n) / 'music_data.bin').write_bytes(b'IIDX' + struct.pack('<I', version))
+        style, M.style = M.style, lambda c: ('sparkle_shower', 'SPARKLE SHOWER')
+        try:
+            rows, parts = M.offered(d), M.parts(d)
+        finally:
+            M.style = style
+        assert [(r[0], r[1], r[5]) for r in rows] == [
+            ('sparkle_shower', 'syssd_bgm_default_l3', False), ('sparkle_shower', 'syssd_bgm_season', False),
+            ('pinky_crush', 'syssd_bgm_default_l3', True), ('pinky_crush', 'syssd_bgm_bpls3', True)]
+        assert M.chosen('pinky_crush', parts[1][2], d, newest=False) == []
+        assert M.chosen('sparkle_shower', parts[0][2], d) == ['syssd_bgm_default_l3']

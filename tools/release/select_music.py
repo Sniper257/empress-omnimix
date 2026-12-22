@@ -53,8 +53,26 @@ def folder_of(contents):
 
 def source(contents):
     """The select loop's .sd9, or None."""
-    folder = folder_of(contents)
-    return next((folder / (t + '.sd9') for t in TRACKS if (folder / (t + '.sd9')).is_file()), None)
+    return select_loop(folder_of(contents))
+
+
+def select_loop(system):
+    """A system folder's song select loop, or None."""
+    return next((system / (t + '.sd9') for t in TRACKS if (system / (t + '.sd9')).is_file()), None)
+
+
+def versions(contents):
+    """[(style folder, style name, system folder)] of CONTENTS: its newest version (its newest song list's), then an
+    older one whose menu sounds it keeps beside them (data/info/<n>, data/sound/system/<n>), each once."""
+    import arcade_import
+    found = style(contents)
+    if not found:
+        return []
+    out = [(*found, folder_of(contents))]
+    for version, system in arcade_import.system_versions(contents)[1:]:
+        if version in B.BUILT_IN_STYLES and B.BUILT_IN_STYLES[version][0] not in {x[0] for x in out}:
+            out.append((*B.BUILT_IN_STYLES[version][:2], system))
+    return out
 
 
 def labels(style_name, tracks):
@@ -73,12 +91,27 @@ def labels(style_name, tracks):
     return out
 
 
-def loops(contents):
-    """[(track, .sd9)] of CONTENTS's menu loops, its song select loop first."""
-    folder, select = folder_of(contents), source(contents)
+def loops(contents, system=None, newer=None):
+    """[(track, .sd9)] of CONTENTS's menu loops (or a system folder's), its song select loop first; with newer (the
+    newer version's system folder beside it) only those it does not have the same."""
+    folder = system or folder_of(contents)
+    select = select_loop(folder)
     found = sorted(p for p in folder.glob('syssd_bgm_*.sd9')
                    if p != select and DECIDE not in p.stem and not p.stem.endswith(LAYERS))
-    return [(p.stem, p) for p in ([select] if select else []) + found]
+    out = [(p.stem, p) for p in ([select] if select else []) + found]
+    return [(t, p) for t, p in out if not (newer and same_file(p, newer / p.name))]
+
+
+def same_file(a, b):
+    return b.is_file() and a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+
+
+def parts(contents):
+    """[(style folder, style name, [(track, .sd9)])] of CONTENTS's versions: the newest's loops, then an older one's
+    that differ from the newest's."""
+    found = versions(contents)
+    return [(folder, name, loops(contents, system, None if i == 0 else found[0][2]))
+            for i, (folder, name, system) in enumerate(found)]
 
 
 def style(contents):
@@ -223,13 +256,24 @@ def save(m, rel, data):
 
 
 def offered(contents):
-    """[[style folder, loop, name, .sd9, has a decide jingle]] of CONTENTS's menu loops ([] if it is no arcade data)."""
-    found = style(contents)
-    if not found:
-        return []
-    found_loops = loops(contents)
-    named = labels(found[1], [t for t, _ in found_loops])
-    return [[found[0], t, named[t], str(p), bool(decide_of(p))] for t, p in found_loops]
+    """[[style folder, loop, name, .sd9, has a decide jingle, older]] of CONTENTS's menu loops, the newest version's,
+    then (older) one's kept beside them that differ from its ([] if it is no arcade data)."""
+    return entries(parts(contents))
+
+
+def merge_offered(groups):
+    """merge() for offered() rows: several arcade folders' rows, each version once."""
+    grouped = [[(f, [r for r in rows if r[0] == f]) for f in dict.fromkeys(r[0] for r in rows)] for rows in groups]
+    return [r for _, rows, _ in merge(grouped) for r in rows]
+
+
+def entries(found):
+    """offered()'s rows of parts."""
+    out = []
+    for i, (folder, style_name, loops_found, *_) in enumerate(found):
+        named = labels(style_name, [t for t, _ in loops_found])
+        out += [[folder, t, named[t], str(p), bool(decide_of(p)), i > 0] for t, p in loops_found]
+    return out
 
 
 def read_sources(megamix):
@@ -278,28 +322,33 @@ def write_wanted(megamix, wanted):
     tmp.replace(out / WANTED)
 
 
-def chosen(contents, megamix):
-    """The tracks of CONTENTS's loops() that music/wanted.txt asks for (its song select loop when it names none)."""
-    found = style(contents)
-    tracks = [t for t, _ in loops(contents)]
-    if not found or not tracks:
-        return []
-    wanted = read_wanted(megamix).get(found[0])
-    return [t for t in tracks if t in wanted] if wanted is not None else tracks[:1] if source(contents) else []
+def chosen(folder, found, megamix, newest=True):
+    """The tracks of found (a version's loops) that music/wanted.txt asks for under folder; when it names none, the
+    newest version's song select loop."""
+    tracks = [t for t, _ in found]
+    wanted = read_wanted(megamix).get(folder)
+    if wanted is not None:
+        return [t for t in tracks if t in wanted]
+    return tracks[:1] if newest and tracks and tracks[0] in TRACKS else []
 
 
 def build(contents, megamix, progress=print):
-    """This arcade version's wanted loops into music/ (others of its own taken out); returns their names."""
-    found = style(contents)
+    """Each of this arcade data's versions' wanted loops into music/ (others of their own taken out); returns their
+    names."""
+    found = parts(contents)
     if not found:
         progress('no arcade version found in %s' % contents)
         return []
-    folder, style_name = found
-    m, out = Path(megamix), Path(megamix) / 'music' / folder
-    files = dict(loops(contents))
+    return [n for i, (folder, style_name, files) in enumerate(found)
+            for n in build_version(megamix, folder, style_name, files, i == 0, progress)]
+
+
+def build_version(megamix, folder, style_name, found, newest, progress):
+    m = Path(megamix)
+    files = dict(found)
     named = labels(style_name, files)
     entries, decides, names, system = [], [], [], None
-    for track in chosen(contents, megamix):
+    for track in chosen(folder, found, megamix, newest):
         data = stream(files[track])
         rel = 'music/%s/%s-%s.bin' % (folder, track[len('syssd_bgm_'):], hashlib.sha256(data).hexdigest()[:12])
         save(m, rel, data)
@@ -333,12 +382,21 @@ def build(contents, megamix, progress=print):
 
 def build_all(megamix, contents=(), progress=print):
     """build() for each of contents and every folder in music/sources.txt, each arcade version once."""
-    done = set()
-    for c in list(contents) + read_sources(megamix):
-        found = style(c)
-        if found and found[0] not in done:
-            done.add(found[0])
-            build(c, megamix, progress)
+    for folder, style_name, files, newest in merge([parts(c) for c in list(contents) + read_sources(megamix)]):
+        build_version(megamix, folder, style_name, files, newest, progress)
+
+
+def merge(groups):
+    """[(*part, newest)] of several arcade folders' parts(), each version once: a folder's newest version wins over
+    another's older one kept beside it (an install of that version itself has all of its loops)."""
+    taken = {}
+    for rank in (0, 1):
+        for g, found in enumerate(groups):
+            for i, part in enumerate(found):
+                if (i > 0) == rank and part[0] not in taken:
+                    taken[part[0]] = (g, i)
+    return [(*part, i == 0) for g, found in enumerate(groups) for i, part in enumerate(found)
+            if taken.get(part[0]) == (g, i)]
 
 
 def main(argv=None):
