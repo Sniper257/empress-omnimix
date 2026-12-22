@@ -216,3 +216,16 @@ class Build(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_the_newest_versions_menu_sounds_are_used():
+    import struct
+    import tempfile
+    import arcade_import
+    with tempfile.TemporaryDirectory() as d:
+        for n, version in ((0, 32), (1, 33)):
+            (Path(d) / 'data' / 'sound' / 'system' / str(n)).mkdir(parents=True)
+            (Path(d) / 'data' / 'info' / str(n)).mkdir(parents=True)
+            (Path(d) / 'data' / 'info' / str(n) / 'music_data.bin').write_bytes(b'IIDX' + struct.pack('<I', version))
+        assert [p.name for p in arcade_import.system_folders(d)] == ['1', '0']     # SPARKLE SHOWER beside PINKY CRUSH
+        assert M.folder_of(d).name == '1'

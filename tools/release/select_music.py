@@ -6,7 +6,7 @@
 converts the wanted loops of each CONTENTS and of every arcade folder in MEGAMIX/music/sources.txt (other versions'
 arcade data added in the Builder for their menu music alone: their songs are not imported).
 
-Every menu loop of an arcade version the importer reads (CONTENTS/data/sound/system/0/syssd_bgm_*.sd9: song select,
+Every menu loop of an arcade version the importer reads (CONTENTS/data/sound/system/<newest>/syssd_bgm_*.sd9: song select,
 season, events, BPL, STEP UP ...; loops() lists them) can be a choice; MEGAMIX/music/wanted.txt says which
 (`<style folder> <loop>` lines, the Builder's picker writes it; a version it does not name gives its song select
 loop, TRACKS). Each becomes an EMPRESS menu stream that loops as the game's own do, its intro played once
@@ -46,7 +46,9 @@ SYSTEM_BANK, DECIDE_SLOT = 2, 3              # sound 3 of file 2: the decide sou
 
 
 def folder_of(contents):
-    return Path(contents) / 'data' / 'sound' / 'system' / '0'
+    """The newest version's menu sounds (arcade_import.system_folders)."""
+    import arcade_import
+    return next(iter(arcade_import.system_folders(contents)), Path(contents) / 'data' / 'sound' / 'system' / '0')
 
 
 def source(contents):

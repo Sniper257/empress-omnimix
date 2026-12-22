@@ -87,8 +87,9 @@ TEXT = {
         autoboot='Autoboot', autoboot_off='off: the launcher menu', autoboot_on='on: hold START for the menu',
         voices='Folder voices', music='Select music', no_listen='Cannot play it: {error}',
         voices_listen='Listen...', voices_title='Folder voices', close='Close',
-        voices_note='The arcade\'s folder voices in {folder}, the newest arcade data found. Columns 1 and 2 are '
-                    'the Folder voices choices of the same numbers; \u2014 means that narrator has no voice for it.',
+        voices_note='The arcade\'s folder voices in {folder}, the newest arcade data found: its current narrator '
+                    'and the previous version\'s, as the Folder voices choices offer them; \u2014 means that narrator '
+                    'has no voice for it.', voices_current='current', voices_previous='previous',
         voices_none='No arcade data to listen from: choose the arcade folder in the main window first.',
         loops='Select music loops...', loops_title='Select music loops',
         loops_note='Arcade menu music (song select, season, events, BPL, STEP UP ...) for the launcher\'s Select '
@@ -121,7 +122,7 @@ TEXT = {
         o_build='Build with these settings',
         bomb_ingame='in-game setting',
         voices_empress="EMPRESS's own (arcade for newer styles)",
-        voices_arcade='arcade narrator {n}, every folder',
+        voices_arcade_1='arcade, current narrator (every folder)', voices_arcade_2='arcade, previous narrator (every folder)',
         folders='Song folders',
         empress='EMPRESS',
         save='Save',
@@ -179,8 +180,9 @@ TEXT = {
         autoboot='オートブート', autoboot_off='オフ：ランチャーメニュー', autoboot_on='オン：START 長押しでメニュー',
         voices='フォルダーボイス', music='選曲 BGM', no_listen='再生できません: {error}',
         voices_listen='試聴...', voices_title='フォルダーボイス', close='閉じる',
-        voices_note='見つかった最新のアーケードデータ {folder} のフォルダーボイスです。列 1 と 2 は同じ番号の'
-                    'フォルダーボイス設定です。\u2014 はそのナレーターにボイスがないことを示します。',
+        voices_note='見つかった最新のアーケードデータ {folder} のフォルダーボイスです。現在のナレーターと前の'
+                    'バージョンのナレーターで、フォルダーボイス設定と同じです。\u2014 はそのナレーターにボイスが'
+                    'ないことを示します。', voices_current='現在', voices_previous='前',
         voices_none='試聴するアーケードデータがありません。先にメイン画面でアーケードフォルダーを選んでください。',
         loops='選曲 BGM のループ...', loops_title='選曲 BGM のループ',
         loops_note='ランチャーの選曲 BGM に使うアーケードのメニュー BGM です(選曲・シーズン・イベント・BPL・STEP UP など)。\n'
@@ -213,7 +215,7 @@ TEXT = {
         o_build='この設定でビルド',
         bomb_ingame='ゲーム内の設定',
         voices_empress='EMPRESS のもの(新しいスタイルはアーケード)',
-        voices_arcade='アーケードのナレーター {n}(全フォルダー)',
+        voices_arcade_1='アーケード、現在のナレーター(全フォルダー)', voices_arcade_2='アーケード、前のナレーター(全フォルダー)',
         folders='楽曲フォルダー',
         empress='EMPRESS',
         save='保存',
@@ -270,8 +272,9 @@ TEXT = {
         autoboot='자동 부팅', autoboot_off='끄기: 런처 메뉴', autoboot_on='켜기: START를 누르고 있으면 메뉴',
         voices='폴더 보이스', music='선곡 BGM', no_listen='재생할 수 없습니다: {error}',
         voices_listen='듣기...', voices_title='폴더 보이스', close='닫기',
-        voices_note='찾은 가장 새로운 아케이드 데이터 {folder}의 폴더 보이스입니다. 1열과 2열은 같은 번호의 '
-                    '폴더 보이스 설정입니다. \u2014 는 그 내레이터에게 해당 보이스가 없다는 뜻입니다.',
+        voices_note='찾은 가장 새로운 아케이드 데이터 {folder}의 폴더 보이스입니다. 현재 내레이터와 이전 '
+                    '버전의 내레이터로, 폴더 보이스 설정과 같습니다. \u2014 는 그 내레이터에게 해당 보이스가 없다는 '
+                    '뜻입니다.', voices_current='현재', voices_previous='이전',
         voices_none='들어 볼 아케이드 데이터가 없습니다. 먼저 메인 창에서 아케이드 폴더를 고르세요.',
         loops='선곡 BGM 루프...', loops_title='선곡 BGM 루프',
         loops_note='런처의 선곡 BGM에 쓸 아케이드 메뉴 BGM입니다(선곡·시즌·이벤트·BPL·STEP UP 등).\n'
@@ -304,7 +307,7 @@ TEXT = {
         o_build='이 설정으로 빌드',
         bomb_ingame='게임 내 설정',
         voices_empress='EMPRESS 것(새 스타일은 아케이드)',
-        voices_arcade='아케이드 내레이터 {n}(모든 폴더)',
+        voices_arcade_1='아케이드, 현재 내레이터(모든 폴더)', voices_arcade_2='아케이드, 이전 내레이터(모든 폴더)',
         folders='곡 폴더',
         empress='EMPRESS',
         save='저장',
@@ -1088,7 +1091,7 @@ class Builder:
             pick(main, 'remodgas', 'gas', [(1, self.t('on')), (0, self.t('off'))], current['remodgas'])
         if choices['voices']:
             pick(main, 'foldervoice', 'voices', [(0, self.t('voices_empress'))] +
-                 [(n, self.t('voices_arcade', n=n)) for n in (1, 2)], current['foldervoice'])
+                 [(n, self.t('voices_arcade_%d' % n)) for n in (1, 2)], current['foldervoice'])
             if winsound:
                 ttk.Button(main, text=self.t('voices_listen'), command=lambda: self.voices_window(megamix, win)).grid(
                     row=int(boxes['foldervoice'][0].grid_info()['row']), column=2, sticky='w')
@@ -1276,7 +1279,7 @@ class Builder:
         win.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-e.delta // 120, 'units'))
         win.bind('<Button-4>', lambda *_: canvas.yview_scroll(-1, 'units'))
         win.bind('<Button-5>', lambda *_: canvas.yview_scroll(1, 'units'))
-        for column, head in ((1, '1'), (2, '2')):
+        for column, head in ((1, self.t('voices_current')), (2, self.t('voices_previous'))):
             ttk.Label(rows, text=head).grid(row=0, column=column, padx=4)
         for row, (name, files) in enumerate(voices, 1):
             ttk.Label(rows, text=name.replace('_', ' ')).grid(row=row, column=0, sticky='w', padx=(0, 12))

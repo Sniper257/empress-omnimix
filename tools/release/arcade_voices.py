@@ -10,11 +10,12 @@ gives each of the game's folders its sound. The whole bank must end below the pr
 loads at +0x4a9000 of the sound work area (0x13a630; the game stops otherwise), and its slots must be contiguous
 (0x13eb50 counts them up to the first empty one: a bank with fewer slots than the others repeats its last).
 
-The arcade has two narrators (CONTENTS/data/sound/system/0 and 1, syssd_category_voice_<name>.sd9). This writes
-three variants of each navigator's bank to MEGAMIX/voices, which the launcher's "Folder voices" setting picks:
-  0 EMPRESS   the game's own voices, and arcade narrator 1's for styles newer than EMPRESS
-  1, 2        arcade narrator 1 or 2 for every folder it has a voice for: styles, levels, alphabet, DJ levels,
-              clear lamps, favourites, rival, no score (the game's own stay for the rest)
+The arcade has two narrators (CONTENTS/data/sound/system/0 and 1, syssd_category_voice_<name>.sd9): the current
+version's and the previous one's, in whichever folder goes with the newest song list (arcade_import.system_folders).
+This writes three variants of each navigator's bank to MEGAMIX/voices, which the launcher's "Folder voices" picks:
+  0 EMPRESS   the game's own voices, and the current narrator's for styles newer than EMPRESS
+  1, 2        the current or the previous narrator for every folder it has a voice for: styles, levels, alphabet,
+              DJ levels, clear lamps, favourites, rival, no score (the game's own stay for the rest)
 Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
 loudness of EMPRESS's own, at 32 kHz (24 kHz for the last ones when room runs short), every ADPCM shift tried.
 voices.txt, which the launcher reads:
@@ -43,10 +44,10 @@ SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the w
 RATES = (32000, 24000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
-TAIL_DB = {'0': 36, '1': 27}                   # an echo tail is cut this far below the voice's peak (narrator 1's
+TAIL_DB = {'0': 36, '1': 27}                   # an echo tail is cut this far below the voice's peak (the previous's
                                                # long echoes shorter, so all its voices fit in stereo)...
 FADE = 0.03                                    # ...and faded out over this many seconds
-NARRATORS = ('0', '1')
+NARRATORS = ('0', '1')                         # the current narrator, the previous one
 OLD = {'2dx1': '1st_style', '2dxss': 'substream', '2dx2': '2nd_style', '2dx3': '3rd_style', '2dx4': '4th_style',
        '2dx5': '5th_style', '2dx6': '6th_style', '2dx7': '7th_style', '2dx8': '8th_style', '2dx9': '9th_style',
        '2dx10': '10th_style', '2dxred': 'red', 'happy': 'happy_sky', 'dist': 'distorted', 'gold': 'gold',
@@ -66,12 +67,11 @@ def arcade_name(style):
 
 
 def sources(contents):
-    """{narrator: {arcade voice name: .sd9 path}}."""
-    out = {}
-    for n in NARRATORS:
-        folder = Path(contents) / 'data' / 'sound' / 'system' / n
-        out[n] = {f.stem[len('syssd_category_voice_'):]: f for f in sorted(folder.glob('syssd_category_voice_*.sd9'))}
-    return out
+    """{narrator: {arcade voice name: .sd9 path}}, the current narrator first."""
+    import arcade_import
+    folders = arcade_import.system_folders(contents)
+    return {n: {f.stem[len('syssd_category_voice_'):]: f for f in sorted(folder.glob('syssd_category_voice_*.sd9'))}
+                if folder else {} for n, folder in zip(NARRATORS, folders + [None] * len(NARRATORS))}
 
 
 def version(contents):
@@ -85,8 +85,8 @@ def version(contents):
 
 
 def catalogue(contents):
-    """[(voice name, [.sd9 of Folder voices 1 and 2, or None])] for listening: styles newest first, then EMPRESS's
-    folders in its order, then any others."""
+    """[(voice name, [.sd9 of the current and the previous narrator, or None])] for listening: styles newest first,
+    then EMPRESS's folders in its order, then any others."""
     import arcade_batch as B
     found = sources(contents)
     have = set().union(*found.values())

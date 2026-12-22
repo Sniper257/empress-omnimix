@@ -33,6 +33,23 @@ def music_lists(contents):
     return omni + base
 
 
+def system_folders(contents):
+    """CONTENTS's data/sound/system/<n> folders (menu music, narrator voices), the newest version's first: folder n
+    goes with data/info/<n>, and which holds the newest moves (ZINRAI's own are in 0, SPARKLE SHOWER's in 1 beside
+    PINKY CRUSH's in 0)."""
+    import struct
+    system = Path(contents) / 'data' / 'sound' / 'system'
+    folders = sorted(p for p in system.iterdir() if p.is_dir() and p.name.isdigit()) if system.is_dir() else []
+
+    def version(folder):
+        try:
+            with open(Path(contents) / 'data' / 'info' / folder.name / 'music_data.bin', 'rb') as f:
+                return struct.unpack('<4sI', f.read(8))[1]
+        except (OSError, struct.error):
+            return 0
+    return sorted(folders, key=lambda p: (-version(p), int(p.name)))
+
+
 def need_packages(*modules):
     import importlib.util
     missing = [m for m in modules if importlib.util.find_spec(m) is None]
