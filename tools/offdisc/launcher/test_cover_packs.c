@@ -20,9 +20,9 @@ int main(void) {
         { { 19, 500 }, { 1, 501 }, { 151, 502 }, { 1, 503 } } };
     skin = &s; s.custom_art = &cat.c;
     cover_pack = 1; cover_choose();
-    assert(s.cover_fid[0] == 503 && s.cover_fid[1] == 501 && s.cover_pack == 1);          /* narrow, wide */
+    assert(s.cover_fid[0] == 503 && s.cover_fid[1] == 501);          /* narrow, wide */
     cover_pack = 151; cover_choose();
-    assert(!s.cover_fid[0] && !s.cover_fid[1] && !s.cover_pack);      /* no narrow one: the in-game cover */
+    assert(!s.cover_fid[0] && !s.cover_fid[1]);                       /* no narrow one: the in-game cover */
     cover_pack = 0; cover_choose();
     assert(!s.cover_fid[0] && !s.cover_fid[1]);
     puts("cover packs: ok");

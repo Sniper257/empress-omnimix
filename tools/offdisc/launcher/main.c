@@ -1052,9 +1052,6 @@ static void cfg_load(void)
     if (lane_b < 0 || lane_b > SKIN_LANE_MAX) lane_b = 10;
     if (beam_len < SKIN_BEAM_MIN || beam_len > SKIN_BEAM_MAX) beam_len = 10;
     if (note_h < SKIN_NOTE_MIN || note_h > SKIN_NOTE_MAX) note_h = 10;
-    /* an explosion pack both players chose in the customize editor is the Explosion setting too */
-    if (!bomb_pack && shared_customize.art[0][1] == shared_customize.art[1][1] &&
-        shared_customize.art[0][1] > (int)CUSTOM_BOMB_BASE) bomb_pack = shared_customize.art[0][1] - CUSTOM_BOMB_BASE;
 }
 
 static int cfg_emit(char *out,unsigned *n,const char *fmt,...)
@@ -1950,41 +1947,24 @@ static int judge_skin_build(void)
     return errs ? -1 : 0;
 }
 
-/* The Notes choices for the runtime (skin_t notes): the game's own first, as the image holds them, then each
- * prepared skin (a side it has none for keeps the game's). The customize menu's note packs supersede them. */
-static void notes_publish(void)
-{
-    struct note_skins *t = &skin->notes;
-    memset(t, 0, sizeof *t);
-    for (int side = 0; side < 2; side++) {
-        t->ent[side] = DATA1_TAB + note_cont[side] * 16; t->tab[side] = note_tab[side];
-        t->skin[0].ent[side][0] = W(t->ent[side])[1]; t->skin[0].ent[side][1] = W(t->ent[side])[2];
-        for (int k = 0; k < 4; k++) t->skin[0].hand[side][k] = *W(note_tab[side] + k * 4);
-    }
-    strcpy(t->skin[0].name, "EMPRESS"); t->skin[0].rows = 6; t->count = 1;
-    for (int i = 0; skin_prep && !(skin->custom_art && skin->custom_art->count[0]) && i < n_nskins &&
-                    t->count < sizeof t->skin / sizeof t->skin[0]; i++) {
-        const note_prep_t *p = &skin_prep->note[i];
-        if (!p->ent[0][1] && !p->ent[1][1]) continue;
-        typeof(t->skin[0]) *c = &t->skin[t->count];
-        *c = t->skin[0];
-        snprintf(c->name, sizeof c->name, "%s", nskins[i].name);
-        snprintf(c->dir, sizeof c->dir, "%s", nskins[i].dir);
-        c->rows = nskins[i].rows;
-        for (int side = 0; side < 2; side++)
-            if (p->ent[side][1]) memcpy(c->ent[side], p->ent[side], sizeof c->ent[side]), memcpy(c->hand[side], p->hand[side], sizeof c->hand[side]);
-        if (i == note_skin - 1) t->current = t->count;
-        t->count++;
-    }
-}
-
 /* every boot, built or restored: the chosen note and judgement skins (the image keeps the game's own tables) */
 static int skin_choose(void)
 {
-    int k;
+    int side, k;
     skin->combo_step = 0;                           /* the game's own 16 px digit spacing */
-    notes_publish();
-    skin_notes_use(skin, skin->notes.current);
+    if (skin->custom_art && skin->custom_art->count[0]) {   /* the customize menu's note packs supersede the Skin page */
+        skin->note_rows = 6; skin->skin_first[0] = skin->skin_first[1] = 0xffff;
+    } else {
+        skin->note_rows = note_skin ? nskins[note_skin - 1].rows : 6;
+        for (side = 0; note_skin && skin_prep && side < 2; side++) {
+            note_prep_t *p = &skin_prep->note[note_skin - 1];
+            u32 *ent = (u32 *)(DATA1_TAB + note_cont[side] * 16);
+            if (!p->ent[side][1]) continue;
+            ent[1] = p->ent[side][0]; ent[2] = p->ent[side][1];
+            for (k = 0; k < 4; k++) *W(note_tab[side] + k * 4) = p->hand[side][k];
+            skin->skin_first[side] = p->hand[side][0] & 0xffff;
+        }
+    }
     if (judge_skin && skin_prep && skin_prep->judge[judge_skin - 1].ent[1]) {
         const judge_prep_t *p = &skin_prep->judge[judge_skin - 1];
         const jskin_t *j = &jskins[judge_skin - 1];
@@ -3227,14 +3207,14 @@ static void cover_choose(void)
 {
     const struct custom_art_catalog *c = skin->custom_art;
     unsigned at = 0, fid[2] = { 0, 0 };
-    skin->cover_fid[0] = skin->cover_fid[1] = 0; skin->cover_pack = 0;
+    skin->cover_fid[0] = skin->cover_fid[1] = 0;
     if (!cover_pack || !c || c->version != CUSTOM_ART_VERSION) return;
     for (unsigned k = 0; k < CUSTOM_ART_KINDS; k++) {
         for (unsigned i = 0; i < c->count[k]; i++)
             if (k > 1 && c->packs[at + i].id == (unsigned)cover_pack) fid[k == 2] = c->packs[at + i].fid;
         at += c->count[k];
     }
-    if (fid[0] && fid[1]) { skin->cover_fid[0] = fid[0]; skin->cover_fid[1] = fid[1]; skin->cover_pack = cover_pack; }
+    if (fid[0] && fid[1]) { skin->cover_fid[0] = fid[0]; skin->cover_fid[1] = fid[1]; }
     else logf_("lane cover %d: not in the prepared build\n", cover_pack);
 }
 
@@ -4210,8 +4190,6 @@ int main(int argc,char **argv)
                 if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_bombs : 1)) % (n_bombs + 1);
                 if (nb & PAD_SQUARE) n = 0;
                 bomb_pack = n ? bombs[n - 1].id : 0;
-                for (int s = 0; !n && s < 2; s++)      /* the in-game setting: not a pack chosen in the editor either */
-                    if (shared_customize.art[s][1] > (int)CUSTOM_BOMB_BASE) shared_customize.art[s][1] = -1;
                 draw_skin(k, tick++);
                 continue;
             }
