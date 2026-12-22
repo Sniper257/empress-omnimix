@@ -507,7 +507,6 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
     return n ? lamp_of(ctx, mask) : 0;
 }
 
-#define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #include "song_window.c"
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
@@ -1008,6 +1007,7 @@ s32 vis_cur(u8 *save, s32 id, s32 mode, s32 x)
 /* ---- song variants ---- */
 
 #ifndef HOST_TEST
+#define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #define pad_select ((s32 (*)(s32))0x13ad30)                    /* SELECT held (port), NO CRIME J's check */
 #define pad_cw ((s32 (*)(s32))0x13ae50)                        /* turntable clockwise (+0x59 of the pad state) */
 #define pad_ccw ((s32 (*)(s32))0x13ae70)                       /* turntable counter-clockwise (+0x57) */
