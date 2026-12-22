@@ -564,6 +564,7 @@ def main():
             module=os.path.join(out,kind+'-ui.bin')
             run(['llvm-objcopy','-O','binary','-j','.ui_'+kind,elf,module])
             payload=open(module,'rb').read()
+            if kind=='preview' and not payload:continue      # the editor left out of the menu: nothing loads it
             assert 0<len(payload)<=sizes['spr_buf'],('UI overlay too large',kind,len(payload))
             bad_ui=check(payload[:syms['__ui_'+kind+'_text_end']-syms['spr_buf']],syms['spr_buf'])
             assert not bad_ui,bad_ui

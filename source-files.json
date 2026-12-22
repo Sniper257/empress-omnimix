@@ -1457,7 +1457,7 @@
   "tools/offdisc/boot_text_font.h": "d3cfa3d6bab2e47e64fd63341eb0fc20467681c8fec5e37306b6493b33ec2853",
   "tools/offdisc/boot_trace.c": "abf2611daced62205a88753c306b063b1de848eab6142432757c2462801053fc",
   "tools/offdisc/bpm_notice.c": "fff3a25f9dbfd5807896dbe8ef45a986bff6c5910b06ed548fe867dea3490e98",
-  "tools/offdisc/build_vdisc.py": "97904135e766f65d37095d6dc3c5044e39c758072748e17e86d2b3d7dc3df79a",
+  "tools/offdisc/build_vdisc.py": "b4ede8e25df4719aadd5ec5ea01a049b69a6ca218d421a5fa3d3713ffbe955b1",
   "tools/offdisc/cache_builder.c": "4bf9cda9e0189ec39cf028d8f9bf4d7362284aceae054b4e9a4c903babdb1ebd",
   "tools/offdisc/chart_catalog.json": "9600d72f000c83bebe76705ce2a4dce171a28060f2fcc7bf5947218f75053a6f",
   "tools/offdisc/chart_catalog.py": "4e700b648188e1779989c2565e23052079ca8876d2a0e156a6cc58be2e0fd60c",
