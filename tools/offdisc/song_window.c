@@ -138,6 +138,12 @@ static void pin_alias(s32 id,u32 stamp)
     if (a!=PROBE && a!=VARIANT && song_catalog_row(id)>=FIRST)sdb.stamp[a]=stamp;
 }
 
+#if defined(INPUT_LOG) && !defined(SONG_PREVIEW_TEST)
+static void sp_note(u32 code,u32 a,u32 b);  /* the debug runtime's preview trace (song_preview.c) */
+#define sw_note(code,a,b) sp_note(code,a,b)
+#else
+#define sw_note(code,a,b) ((void)0)
+#endif
 /* pin: a song (alias id) whose alias stays bound, or -1 */
 static s32 bind_keys(u16 *keys,s32 n,s32 pin)
 {
@@ -187,6 +193,7 @@ static struct fold_focus {u8 *ctx;s32 id,key,song;} *fold_focus;
 s32 fold_open(u8 *scene,s32 id,s32 song,s32 a3)
 {
     struct fold_focus f={(u8 *)I32(scene+0xd4),id,alias_key(song),song},*was=fold_focus;
+    sw_note(13,(u32)id,(u32)song);
     fold_focus=&f;s32 r=fold_open_native(scene,id,song,a3);fold_focus=was;
     return r;
 }
@@ -253,6 +260,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     window.initial_base=0;window.view=n>SONG_VIEW?SONG_VIEW:n;
     const struct fold_focus *focus=fold_focus && fold_focus->ctx==ctx && fold_focus->id==id && fold_focus->key>=0?fold_focus:0;
     if (focus)keep=focus->key;
+    i=n;
     if (n>SONG_VIEW && keep>=0) {
         for (i=0;i<n;i++) {
             if (window.rows[i].key==keep && (!focus || window.rows[i].diff==d)) {
@@ -262,6 +270,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
             LOOP_PAD();
         }
     }
+    sw_note(9,(u32)keep,(u32)(focus!=0)<<15|(u32)id);sw_note(10,(u32)n,(u32)i<<8|(u32)window.initial_base);
     {
         u16 keys[SONG_VIEW];
         for (i=0;i<window.view;i++) {keys[i]=window.rows[window.initial_base+i].key;LOOP_PAD();}
@@ -382,6 +391,7 @@ void song_window_tick(u8 *wheel)
         xpos[i]=I32(wheel+0x634+wrap_row(i+delta,n)*4);
         lamps[i]=wheel[0x3e2+wrap_row(i+delta,n)];LOOP_PAD();
     }
+    sw_note(12,(u32)physical,(u32)window.initial<<15|(u32)focus);
     if (!bind_keys(keys,n,-1))return;
     for (i=0;i<n;i++) {
         j=wrap_row(focus+i-n/2,window.n+window.header);
