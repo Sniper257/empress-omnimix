@@ -6,8 +6,7 @@
  * song's preview starts on its first frame, through the entry animation (scene +0x2c not yet 3); the game's select
  * music start (0x15cb48, the file of the BGM option) gives way to it while the song select is updating (within
  * SP_LIVE of its last frame) and not on its way out. Once the wheel has been up, SP_VISIT without song select frames
- * starts a new visit (loading stalls while coming in do not, nor the game's select music start during one, once the
- * arrival preview is on); the EE clock wraps every 14.5 s, so now and then a visit
+ * starts a new visit (loading stalls while coming in do not); the EE clock wraps every 14.5 s, so now and then a visit
  * is taken for the last one going on and the preview waits for the wheel. The clip plays through file SP_FILE of the game's table, pointed at it for the start (which copies the
  * sectors) and then put back. Picks and exits are the game's: they fade or stop the stream. */
 #define SP_FILE 54                      /* a silent dummy stream nothing loads by number */
@@ -65,7 +64,6 @@ void song_preview_music(u32 file)
 {
     u32 row;
     sp.music = file;
-    if (sp.live && !sp.visited && sp.early && sp.previewing) return;   /* coming in, its preview on: whatever stalls */
     if (sp.live && sp_clock() - sp.seen < SP_LIVE && (!sp.visited || sp.wheel) && MS_STATE &&
         (row = sp.visited ? sp_focus() : sp_arrival_focus()) != ~0u) {
         if (!sp.previewing || sp.row != row) sp_preview(row);
@@ -84,17 +82,16 @@ static void song_preview_update(u8 *scene, u32 modal)
     sp.seen = now; sp.live = 1;
     sp.wheel = scene && MS_STATE && I32(scene + 0x2c) == 3;
     if (!sp.wheel) {
-        if (sp.visited) {                                         /* on the way out: the game's */
+        if (sp.visited || !MS_STATE) {                            /* on the way out: the game's */
             sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = sp.left = 0;
-        } else if (!MS_STATE) return;                             /* still loading on the way in */
-        else if (sp.early) sp.frames++;
+        } else if (sp.early) sp.frames++;
         else if ((row = sp_arrival_focus()) != ~0u) { sp_preview(row); sp.early = 1; }
         return;
     }
     sp.visited = 1;
     if (sp.arriving) {
         row = sp_focus();
-        if (!(sp.previewing && sp.row == row)) {
+        if (!(sp.early && sp.previewing && sp.row == row)) {
             if (row != ~0u) sp_preview(row);
             else sp.row = row;
         }
