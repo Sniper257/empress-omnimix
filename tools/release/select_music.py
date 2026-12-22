@@ -109,8 +109,10 @@ def loops(contents, system=None, newer=None):
 
 
 def sound(sd9):
-    """What the .sd9 holds, in short: two with the same are the same loop."""
-    return hashlib.sha1(Path(sd9).read_bytes()).hexdigest()
+    """What the .sd9 plays, in short: its loop points and its WAV, not the rest of its header (a version's copy of
+    another's loop differs at +0x1e, its file number)."""
+    data = Path(sd9).read_bytes()
+    return hashlib.sha1(data[0x14:0x1e] + data[max(data.find(b'RIFF'), 0):]).hexdigest()
 
 
 def parts(contents):
