@@ -106,6 +106,10 @@ static u32 fs_outside(u32 hud,u32 side,u32 length,u32 dp_center,s32 *x,u32 *step
  u32 fit=(hi-lo)/length;if(fit>10)fit=10;if(fit<2)return 0;*step=fit;
  *x=dp_center?(lo+hi-(s32)(length*fit))/2:right?hi-(s32)(length*fit):lo;return 1;
 }
+/* Fix Patcher v1.3-rc fix 09 (saboten731): in DP each side shows the FAST/SLOW of its own lanes (P1's TYPE, one
+ * shared count); the second side's gauge is the first's */
+static u32 fs_lanes(void){u32 m=gsm_mask();return fs_dp()&&(m&1)?m|2:m;}
+static u32 fs_shown(u32 side){return fs_side[side].shown&&(u32)(fs_frame()-fs_side[side].stamp)<22;}
 static void fs_reset(void)
 {
     for(u32 s=0;s<2;s++){
@@ -149,10 +153,10 @@ static void fs_record(u32 event,u32 lane,u32 side,s32 delta,u32 timed)
     u32 owner=fs_dp()?0:side;
     (void)lane;
     u32 band=fs_band(event,delta,timed);
-    if(band==4){fs_side[owner].shown=0;return;}
+    if(band==4){fs_side[side].shown=0;return;}
     if(band>8)return;
     u32 late=band>=5;
-    fs_side[owner].stamp=fs_frame();fs_side[owner].shown=1;fs_side[owner].late=late;
+    fs_side[side].stamp=fs_frame();fs_side[side].shown=1;fs_side[side].late=late;
     /* Counter bands were empirically compared with LDJ independently of
      * timing-word visibility.
      * BAD and all empty/missed POOR bands display only, never count. */
@@ -289,9 +293,8 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
                 s32 center=(s32)fs_word(hud+0x104+(u32)side*4)+97;
                 s32 left=center-((s32)n*10+4+40)/2;
                 c=(unsigned long long)(s32)(left+5);
-                u32 owner=fs_dp()?0:(u32)side;
-                if(!(fs_auto()&(1u<<side))&&(gsm_mask()&(1u<<side))&&fs_side[owner].shown&&(u32)(fs_frame()-fs_side[owner].stamp)<22&&fs_phase()>=5&&fs_phase()<8&&fs_font_ready())
-                    fs_text(fs_side[owner].late?"SLOW":"FAST",fs_side[owner].late?4:1,left+(s32)n*10+4,fs_judge_y(hud,(u32)side)-13,100);
+                if(!(fs_auto()&(1u<<side))&&(fs_lanes()&(1u<<side))&&fs_shown((u32)side)&&fs_phase()>=5&&fs_phase()<8&&fs_font_ready())
+                    fs_text(fs_side[side].late?"SLOW":"FAST",fs_side[side].late?4:1,left+(s32)n*10+4,fs_judge_y(hud,(u32)side)-13,100);
                 fs_pair_drawn|=1u<<side;
             }
         }
@@ -317,9 +320,9 @@ unsigned long long fs_play(FS_ARGS)
     u32 is_dp=fs_dp();
     for(u32 s=0;s<2;s++){
         if(fs_auto()&(1u<<s)){LOOP_PAD();continue;}
-        if(!(gsm_mask()&(1u<<s)) || (is_dp && s)){LOOP_PAD();continue;}
-        u32 type=fs_type[s];
-        if(type<3 && !(type==0&&fs_player_ghost(s)==1) && fs_side[s].shown && (u32)(fs_frame()-fs_side[s].stamp)<22){
+        if(!(fs_lanes()&(1u<<s))){LOOP_PAD();continue;}
+        u32 type=fs_type[is_dp?0:s];
+        if(type<3 && !(type==0&&fs_player_ghost(s)==1) && fs_shown(s)){
             s32 gap=(s32)fs_word(hud+0x108)-(s32)fs_word(hud+0x104);
             u32 short_word=gap>=100 && gap<400 && (type==2 || (type==1 && fs_word(hud)==4));
             const char *word=fs_side[s].late?(short_word?"SL":"SLOW"):(short_word?"FA":"FAST");
@@ -335,7 +338,7 @@ unsigned long long fs_play(FS_ARGS)
 static void fs_pair_fallback(void){
  if(!fast_slow_enabled||!fs_font_ready()||fs_phase()<5||fs_phase()>=8)return;
  u32 hud=fs_word(0x2ad5e8);if(!hud)return;
- for(u32 s=0;s<2;s++){LOOP_PAD();if((fs_pair_drawn&(1u<<s))||fs_type[s]||fs_player_ghost(s)!=1||(fs_auto()&(1u<<s))||!(gsm_mask()&(1u<<s))||(fs_dp()&&s)||!fs_side[s].shown||(u32)(fs_frame()-fs_side[s].stamp)>=22)continue;
+ for(u32 s=0;s<2;s++){LOOP_PAD();if((fs_pair_drawn&(1u<<s))||fs_type[fs_dp()?0:s]||fs_player_ghost(s)!=1||(fs_auto()&(1u<<s))||!(fs_lanes()&(1u<<s))||!fs_shown(s))continue;
   s32 x,y;fs_word_position(hud,s,0,&x,&y);fs_text(fs_side[s].late?"SLOW":"FAST",fs_side[s].late?4:1,x,y,100);
  }
 }

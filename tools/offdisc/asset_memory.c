@@ -262,6 +262,7 @@ static void asset_frame_sample(u32 at)
  * the launcher's borrowed work tail. Native ring/frame addresses are fixed. */
 static void *asset_movie_carved[2],*asset_movie_ring_base;
 static void *asset_movie_ready[2],*asset_movie_ready_work;
+static void *asset_movie_reserved;          /* a 480 movie's work, held since the bank's workspace growth */
 #define ASSET_MOVIE_RING ((u8 *)0x624b80)
 void asset_movie_ring(u8 *ring,u8 *base,u32 bytes)
 {
@@ -288,6 +289,7 @@ void asset_movie_frame_free(void *p)
 }
 static void asset_frames_cancel(void)
 {
+    if(asset_movie_reserved){asset_free(asset_movie_reserved);asset_movie_reserved=0;}
     for(u32 i=0;i<2;i++)if(asset_frames[i]){asset_movie_frame_free(asset_frames[i]);asset_frames[i]=0;}
 }
 static void asset_frames_reserve(u32 back)
@@ -501,7 +503,7 @@ void asset_movie_free(void *base)
 volatile u32 asset_grow_diag[32];
 #ifndef ASSET_MEMORY_TEST
 #define asset_workspace_ptr (*(volatile u32 *)0x2ad06cu)
-static void asset_grow(u32 bytes)
+static u32 asset_grow(u32 bytes)
 {
     volatile u32 *d=asset_grow_diag;
     u32 total=0,largest=0,count=0,status;
@@ -514,10 +516,14 @@ static void asset_grow(u32 bytes)
     void *p=asset_frame_back_alloc(bytes);
     asset_workspace_ptr=(u32)(unsigned long)p;d[2]=(u32)(unsigned long)p;
     __asm__ volatile("":::"memory");d[0]=0x31575247u; /* GRW1 */
+    return p!=0;
 }
 #else
-#define asset_grow(bytes) asset_native_trim(ASSET_WORKSPACE_FLOOR-(bytes))
+#define asset_grow(bytes) (asset_native_trim(ASSET_WORKSPACE_FLOOR-(bytes)),1)
 #endif
+/* Fix Patcher v1.3-rc fix 07 (saboten731): a bank growth no single block can take (avant-guerre and others) left
+ * no workspace and the song went straight to RESULT. It falls back to the ordinary workspace, without a movie. */
+static u8 asset_grow_failed;
 #ifdef ASSET_FRAME_ORDER
 /* Before PLAY starts the movie, hold its whole work/frame set. Large BGA
  * sheets can fragment the heap so the native constructor would wait forever;
@@ -527,11 +533,13 @@ s32 asset_movie_prepare(void)
 {
     u32 w=0,h=0,bytes,i;
     void *work,*frame[2]={0,0};
-    if(asset_movie_ready_work || asset_movie_ready[0] || asset_movie_carved[0] || asset_movie_carved[1])return 0;
+    if(asset_grow_failed || asset_movie_ready_work || asset_movie_ready[0] || asset_movie_carved[0] || asset_movie_carved[1])return 0;
     asset_dimensions(&w,&h);
-    if(w!=h || (w!=480 && w!=240))return 0;
+    if(w!=h || (w!=480 && w!=240)){asset_frames_cancel();return 0;}
     bytes=w*w;
-    work=asset_movie_alloc(bytes*9/2+10240);
+    if(w!=480 && asset_movie_reserved)asset_frames_cancel();
+    if((work=asset_movie_reserved))asset_movie_reserved=0;
+    else work=asset_movie_alloc(bytes*9/2+10240);
     if(work)for(i=0;i<2;i++){
         void **slot,*carve;
         frame[i]=asset_movie_frame_take(bytes*4);
@@ -551,11 +559,29 @@ s32 asset_movie_prepare(void)
     if(work)asset_movie_free(work);
     asset_frames_cancel();return 0;
 }
+/* After a large bank's growth, before the BGA sheets split the heap: a 480 movie's work and first frame, the work
+ * below the frame (fix 07) */
+static void asset_movie_reserve(void)
+{
+    const u32 frame=480*480*4,work=480*480*9/2+10240;
+    u8 *f=asset_alloc(frame),*k;
+    if(!f)return;
+    k=asset_alloc(work);
+    if(!k || k>=f+frame){
+        if(k)asset_free(k);
+        asset_free(f);
+        if(!(k=asset_alloc(work)))return;
+        if(!(f=asset_alloc(frame))){asset_free(k);return;}
+    }
+    asset_movie_reserved=k;asset_frames[0]=f;asset_frame_attempted=3;asset_frame_bytes=frame;
+}
 #endif
 
 void asset_workspace(s32 big)
 {
 #ifdef ASSET_FRAME_ORDER
+    u32 idle=!asset_movie_carved[0] && !asset_movie_carved[1] && !asset_movie_ready[0] && !asset_movie_ready[1] &&
+             !asset_movie_ready_work && !asset_frames[0] && !asset_frames[1] && !asset_memory.movie_busy;
     /* Native completed-exit/queue barriers precede every new chart. Only
      * unconsumed pointers belong to us; never free a handed-out movie frame. */
     asset_frames_cancel();asset_frame_attempted=asset_frame_bytes=0;
@@ -589,7 +615,11 @@ void asset_workspace(s32 big)
                  * A negative delta grows beyond the ordinary floor. Keep the
                  * entire largest referenced WVB read, not the fixed D08000
                  * maximum. No bank, sample-cache or stream policy changes. */
-                asset_grow(bytes);return;
+                if(!asset_grow(bytes)){asset_grow_failed=1;asset_native_workspace(0);return;}
+#ifdef ASSET_FRAME_ORDER
+                if(idle && bytes>0xd08000 && w==480 && h==480 && !asset_back_frames[0] && !asset_back_frames[1])asset_movie_reserve();
+#endif
+                return;
             }
         } else if(!big && plan && !(plan&ASSET_WORKSPACE_ABSOLUTE)) {
             asset_workspace_trimmed=1;asset_native_trim(plan);return;
@@ -650,8 +680,11 @@ static void asset_retire_attack_no3(void)
 void asset_workspace_exit(s32 big)
 {
 #ifdef ASSET_FRAME_ORDER
+    if(asset_movie_ready_work){asset_movie_free(asset_movie_ready_work);asset_movie_ready_work=0;}
+    for(u32 i=0;i<2;i++){if(asset_movie_ready[i]){asset_movie_frame_free(asset_movie_ready[i]);asset_movie_ready[i]=0;}LOOP_PAD();}
     asset_frames_cancel();asset_frame_bytes=0;
 #endif
+    asset_grow_failed=0;
 #ifdef EXIT_TRACE
     extern void exit_trace_mark(u32);exit_trace_mark(0x14);
 #endif
