@@ -82,9 +82,10 @@ static void song_preview_update(u8 *scene, u32 modal)
     sp.seen = now; sp.live = 1;
     sp.wheel = scene && MS_STATE && I32(scene + 0x2c) == 3;
     if (!sp.wheel) {
-        if (sp.visited || !MS_STATE) {                            /* on the way out: the game's */
+        if (sp.visited) {                                         /* on the way out: the game's */
             sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = sp.left = 0;
-        } else if (sp.early) sp.frames++;
+        } else if (!MS_STATE) return;                             /* still loading on the way in */
+        else if (sp.early) sp.frames++;
         else if ((row = sp_arrival_focus()) != ~0u) { sp_preview(row); sp.early = 1; }
         return;
     }
