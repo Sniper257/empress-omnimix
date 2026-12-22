@@ -155,9 +155,9 @@ void input_probe_flush(void)
 #ifdef HOLDS
     /* debug logs of hold builds: the holds runtime's counters (holds_dbg[32], 'HDBG') after the header */
     extern volatile unsigned holds_dbg[32];
-    u8 header[INPUT_PROBE_HEADER_BYTES+128+256];
+    u8 header[INPUT_PROBE_HEADER_BYTES+128+512+256];
 #else
-    u8 header[INPUT_PROBE_HEADER_BYTES+256];
+    u8 header[INPUT_PROBE_HEADER_BYTES+512+256];
 #endif
     for(unsigned i=0;i<sizeof header;i++){header[i]=0;LOOP_PAD();}
     const char *magic="MMIXINP1";for(unsigned i=0;i<8;i++){header[i]=magic[i];LOOP_PAD();}
@@ -173,6 +173,9 @@ void input_probe_flush(void)
 #ifdef HOLDS
     for(unsigned i=0;i<32;i++){ip_write32(header+INPUT_PROBE_HEADER_BYTES+4*i,holds_dbg[i]);LOOP_PAD();}
 #endif
+    /* the song preview's steps since the last RESULT (song_preview.c sp_trace, 'SPV1') */
+    {extern volatile unsigned sp_trace[128];extern void sp_trace_reset(void);unsigned at=sizeof header-768;
+     sp_trace[0]=0x31565053u;for(unsigned i=0;i<128;i++){ip_write32(header+at+4*i,sp_trace[i]);LOOP_PAD();}sp_trace_reset();}
     /* the last large-bank growth (asset_memory.c asset_grow): 'GRW1', old / new workspace, bytes,
      * walk status << 16 | free blocks, free bytes, then up to 13 free blocks (base, size) */
     {extern volatile unsigned asset_grow_diag[32];unsigned at=sizeof header-256;

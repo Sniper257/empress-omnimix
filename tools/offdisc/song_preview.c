@@ -27,6 +27,35 @@ static struct {
     s32 cursor; u32 cursor_row;             /* the cursor's song (its id) last browsed, and that row */
 } sp = { ~0u, 0, 0, 0, 1, 0, 0, 0, 44, 0, 0, 0, 0, -1, ~0u };
 
+#if defined(INPUT_LOG) && !defined(SONG_PREVIEW_TEST)
+/* debug runtime: the preview's steps since the last RESULT ('SPV1' in the next input log, input_probe.c), each
+ * code << 24 | frame, then a << 16 | b */
+volatile u32 sp_trace[128];
+static u32 sp_traced, sp_frame, sp_last;
+static void sp_note(u32 code, u32 a, u32 b)
+{
+    if (sp_traced >= 63) return;
+    sp_trace[2 + sp_traced * 2] = code << 24 | (sp_frame & 0xffffff);
+    sp_trace[3 + sp_traced * 2] = a << 16 | (b & 0xffff);
+    sp_trace[1] = ++sp_traced;
+}
+void sp_trace_reset(void) { sp_traced = sp_trace[1] = 0; sp_last = ~0u; }
+static u32 sp_focus(void);
+/* each frame: the cursor's id, the row it names, the scene state and the preview's flags, when they change */
+static __attribute__((noinline)) void sp_watch(u8 *scene)
+{
+    static u8 none[0x30];
+    u32 id = 0xff, at = 0xfff, state = (u32)I32((scene ? scene : none) + 0x2c) & 0xf, key;
+    sp_frame++;
+    if (MS_STATE) { id = (u32)I32(MS_STATE + 0x24) & 0xff; at = sp_focus() & 0xfff; }
+    key = id << 24 | at << 12 | state << 8 | sp.visited << 3 | sp.early << 2 | sp.previewing << 1 | (MS_STATE != 0);
+    if (key != sp_last) { sp_last = key; sp_note(7, key >> 16, key); }
+}
+#else
+#define sp_note(code, a, b) ((void)0)
+#define sp_watch(scene) ((void)0)
+#endif
+
 /* the highlighted row when it has a clip, else ~0u */
 static u32 sp_focus(void)
 {
@@ -45,6 +74,7 @@ static u32 sp_arrival_focus(void)
 static void sp_music(void)
 {
     sp_start(sp.music);
+    sp_note(2, sp.music, 0);
     sp.previewing = sp.left = 0;
 }
 
@@ -53,6 +83,7 @@ static void sp_preview(u32 row)
     u32 *entry = SP_TABLE + SP_FILE * 3, native[3] = { entry[0], entry[1], entry[2] }, n = sdb.preview[row * 2 + 1] & 0xffff;
     entry[0] = sdb.preview[row * 2]; entry[1] = n; entry[2] = n * 2048;
     sp_start(SP_FILE);
+    sp_note(1, row, MS_STATE ? I32(MS_STATE + 0x24) : 0xffff);
     entry[0] = native[0]; entry[1] = native[1]; entry[2] = native[2];
     sp.row = row;
     sp.previewing = sp.heard = 1;
@@ -64,6 +95,7 @@ void song_preview_music(u32 file)
 {
     u32 row;
     sp.music = file;
+    sp_note(4, file, sp.live << 3 | sp.visited << 2 | sp.early << 1 | sp.previewing);
     if (sp.live && sp_clock() - sp.seen < SP_LIVE && (!sp.visited || sp.wheel) && MS_STATE &&
         (row = sp.visited ? sp_focus() : sp_arrival_focus()) != ~0u) {
         if (!sp.previewing || sp.row != row) sp_preview(row);
@@ -76,13 +108,16 @@ void song_preview_music(u32 file)
 static void song_preview_update(u8 *scene, u32 modal)
 {
     u32 now = sp_clock(), state, row;
+    sp_watch(scene);
     if (!sp.live || sp.visited && now - sp.seen > SP_VISIT) {
+        sp_note(5, 0, 0);
         sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.browsed = sp.early = sp.visited = sp.left = 0; sp.arriving = 1;
     }
     sp.seen = now; sp.live = 1;
     sp.wheel = scene && MS_STATE && I32(scene + 0x2c) == 3;
     if (!sp.wheel) {
         if (sp.visited) {                                         /* on the way out: the game's */
+            if (sp.previewing || sp.early) sp_note(6, sp.row, 0);
             sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = sp.left = 0;
         } else if (!MS_STATE) return;                             /* still loading on the way in */
         else if (sp.early) sp.frames++;
@@ -92,6 +127,7 @@ static void song_preview_update(u8 *scene, u32 modal)
     sp.visited = 1;
     if (sp.arriving) {
         row = sp_focus();
+        sp_note(8, row, sp.row << 4 | sp.early << 1 | sp.previewing);
         if (!(sp.early && sp.previewing && sp.row == row)) {
             if (row != ~0u) sp_preview(row);
             else sp.row = row;
