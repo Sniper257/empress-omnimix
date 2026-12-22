@@ -87,14 +87,8 @@ void song_preview_music(u32 file)
 {
     u32 row;
     sp.music = file;
-<<<<<<< HEAD
     sp_note(4, file, sp.live << 3 | sp.visited << 2 | sp.early << 1 | sp.previewing);
-    if (sp.live && sp_clock() - sp.seen < SP_LIVE && (!sp.visited || sp.wheel) && MS_STATE &&
-        (row = sp.visited ? sp_focus() : sp_arrival_focus()) != ~0u) {
-=======
-    if (sp.live && !sp.visited && sp.early && sp.previewing) return;   /* coming in, its preview on: whatever stalls */
     if (sp.live && sp_clock() - sp.seen < SP_LIVE && (!sp.visited || sp.wheel) && MS_STATE && (row = sp_focus()) != ~0u) {
->>>>>>> parent of b981cac (Previews: back from a play, the cursor still on the song last browsed plays that song's preview, not the one an imported song's alias was bound to meanwhile)
         if (!sp.previewing || sp.row != row) sp_preview(row);
         sp.early = sp.arriving;
         return;
@@ -113,21 +107,11 @@ static void song_preview_update(u8 *scene, u32 modal)
     sp.seen = now; sp.live = 1;
     sp.wheel = scene && MS_STATE && I32(scene + 0x2c) == 3;
     if (!sp.wheel) {
-<<<<<<< HEAD
-        if (sp.visited) {                                         /* on the way out: the game's */
-            if (sp.previewing || sp.early) sp_note(6, sp.row, 0);
-=======
         if (sp.visited || !MS_STATE) {                            /* on the way out: the game's */
->>>>>>> parent of f5b83bb (Previews: on the way back in, a frame without the song select state no longer drops the arrival preview (it started over once the state was there))
+            if (sp.previewing || sp.early) sp_note(6, sp.row, 0);
             sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = sp.left = 0;
-<<<<<<< HEAD
         } else if (sp.early) sp.frames++;
-        else if ((row = sp_arrival_focus()) != ~0u) { sp_preview(row); sp.early = 1; }
-=======
-        } else if (!MS_STATE) return;                             /* still loading on the way in */
-        else if (sp.early) sp.frames++;
         else if ((row = sp_focus()) != ~0u) { sp_preview(row); sp.early = 1; }
->>>>>>> parent of b981cac (Previews: back from a play, the cursor still on the song last browsed plays that song's preview, not the one an imported song's alias was bound to meanwhile)
         return;
     }
     sp.visited = 1;

@@ -1605,7 +1605,7 @@
   "tools/offdisc/select_profiler/protocol.h": "0c339446573f6b0d603f9a7b452b1dd5a240c0e59646fab2166c339e70195e84",
   "tools/offdisc/select_profiler/screen.c": "ef815962d91a3e369383b6268434517a3740c36639544dc47e51eb388273587b",
   "tools/offdisc/select_profiler/video_marker.h": "b2d98f1fa759be6628531f3d8e421440a26e6076cbfa27353a61ac1bc896b575",
-  "tools/offdisc/song_preview.c": "c52cc0d42bf1d44208dbd36e3dc059302710f662e958907ef2ccca21ead42204",
+  "tools/offdisc/song_preview.c": "ad42976bf5c1e3beef469646a4c9ba58adf25f7ac00690054da1e277f9e3092f",
   "tools/offdisc/song_reference.c": "2344d235571eead16ce2c87744f92d5c03ac2144ef3dd8f95486bb8bd6007537",
   "tools/offdisc/song_resources.c": "2d7c1a12965fd1519c0f88289fa78f1c1f91819c8d94fa170761b7a26c682e7c",
   "tools/offdisc/song_resources.h": "b0ba8c3678912a4997b82ea14f7af69747281ae481c8a68bfc3befca48fb69d8",
