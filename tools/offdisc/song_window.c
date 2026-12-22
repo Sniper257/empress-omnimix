@@ -264,8 +264,9 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     if (n>SONG_VIEW && keep>=0) {
         for (i=0;i<n;i++) {
             if (window.rows[i].key==keep && (!focus || window.rows[i].diff==d)) {
-                k=i-SONG_VIEW/2;if (k<0)k=0;if (k>n-SONG_VIEW)k=n-SONG_VIEW;
-                window.initial_base=k;break;
+                /* the kept song where the wheel's first tick centres it (song_window_tick), the view wrapping round
+                 * the folder: no jump while the song select comes in (the cursor showed another song for a second) */
+                k=d==3?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+k)/2-k),n);break;
             }
             LOOP_PAD();
         }
@@ -273,7 +274,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     sw_note(9,(u32)keep,(u32)(focus!=0)<<15|(u32)id);sw_note(10,(u32)n,(u32)i<<8|(u32)window.initial_base);
     {
         u16 keys[SONG_VIEW];
-        for (i=0;i<window.view;i++) {keys[i]=window.rows[window.initial_base+i].key;LOOP_PAD();}
+        for (i=0;i<window.view;i++) {keys[i]=window.rows[wrap_row(window.initial_base+i,n)].key;LOOP_PAD();}
 #ifdef SELECT_PROFILE
         stage=sp_span();
 #endif
@@ -282,7 +283,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         if(stage)bind_ticks=sp_span()-stage;
 #endif
         for (i=0;i<window.view;i++) {
-            songs[i]=key_alias(keys[i]);diffs[i]=window.rows[window.initial_base+i].diff;LOOP_PAD();
+            songs[i]=key_alias(keys[i]);diffs[i]=window.rows[wrap_row(window.initial_base+i,n)].diff;LOOP_PAD();
         }
     }
     /* Native callers own the one/two special rows preceding these outputs. */
@@ -299,7 +300,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 
 static s32 view_global(s32 physical)
 {
-    if (window.initial)return physical<window.header?physical:physical+window.initial_base;
+    if (window.initial)return physical<window.header?physical:window.header+wrap_row(physical-window.header+window.initial_base,window.n);
     return wrap_row(window.origin+physical,window.n+window.header);
 }
 
