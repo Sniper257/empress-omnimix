@@ -135,13 +135,23 @@ class Extent:
         return out
 
 
+_pack_movies = {}
+
+
 def accepted(name, row):
-    """The SHA256s a file recorded as row may have: its own, the Fix Patcher's fixed bank, its title-coloured form."""
-    return bank_fix.accepted(name, row) + title_colours.accepted(name, row)
+    """The SHA256s a file recorded as row may have: its own, the Fix Patcher's fixed bank, its title-coloured form, a
+    song pack song.txt naming its shrunk movie (arcade_movie.py)."""
+    shrunk = _pack_movies.get(name)
+    return bank_fix.accepted(name, row) + title_colours.accepted(name, row) + \
+        ((shrunk['edited'],) if shrunk and shrunk.get('edited') and shrunk['original'] == row['sha256'] else ())
 
 
 def check_files(root, files, resolve=None):
     title_colours.load(root)
+    record = Path(root) / '.megamix/pack-movies.json'
+    _pack_movies.clear()
+    if record.is_file():
+        _pack_movies.update(json.loads(record.read_text(encoding='utf-8')))
     failures = []
     for name, row in sorted(files.items()):
         try:

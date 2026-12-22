@@ -20,3 +20,28 @@ def test_installed_and_movie_files(tmp_path):
     for p in (movie / '19po.mp4', movie / '26036.wmv', mod / '26036.mp4'):
         p.write_bytes(b'')
     assert M.movie_files(tmp_path / 'c') == {'19po': movie / '19po.mp4', '26036': mod / '26036.mp4'}
+
+
+def test_pack_jobs_shrink_only_a_480_movie_beside_an_oversized_bank(tmp_path):
+    import hashlib
+    import json
+    def mpeg(path, width):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'\x00\x00\x01\xb3' + bytes([width >> 4, (width & 15) << 4, width & 255, 0x13]) + bytes(64))
+    songs = []
+    for d, bank, width in (('big', M.PACK_BANK + 1, 480), ('small', M.PACK_BANK - 1, 480), ('narrow', M.PACK_BANK + 1, 240)):
+        mpeg(tmp_path / 'a' / d / 'mv', width)
+        (tmp_path / 'a' / d / 'bk').write_bytes(bytes(bank))
+        txt = tmp_path / 'songs' / 'pack' / d / 'song.txt'
+        txt.parent.mkdir(parents=True)
+        txt.write_text('name X\nF e8 2 /a/%s/bk\nF ec 2 /a/big/bk\nF 58 4 /a/%s/mv\n' % (d, d), encoding='utf-8')
+        songs.append({'dir': d, 'style': 'pack'})
+    files = {'songs/pack/%s/song.txt' % s['dir']: {'sha256': hashlib.sha256((tmp_path / 'songs/pack' / s['dir'] / 'song.txt').read_bytes()).hexdigest()} for s in songs}
+    (tmp_path / '.megamix').mkdir()
+    (tmp_path / '.megamix/installed.json').write_text(json.dumps({'packages': {'p': {'songs': songs, 'files': files}}}))
+    jobs, record = M.pack_jobs(tmp_path)
+    assert [j['pack'] for j in jobs] == ['songs/pack/big/song.txt']
+    assert record['songs/pack/big/song.txt']['movie'] == '/a/big/mv'
+    M.set_movie(tmp_path / 'songs/pack/big', 'movie.mpg')
+    (tmp_path / M.PACK_MOVIES).write_text(json.dumps(record))
+    assert [j['src'] for j in M.pack_jobs(tmp_path)[0]] == [tmp_path / 'a/big/mv']   # found again through the record

@@ -203,6 +203,60 @@ def run(job):
         return job['dst'], 'failed (%s: %s)' % (type(e).__name__, e)
 
 
+PACK_MOVIES = '.megamix/pack-movies.json'   # song pack songs whose 480 movie was shrunk: {song.txt: {movie, original, edited}}
+PACK_BANK = 14_100_000                      # a loaded keysound bank past this leaves no room for a 480 movie's 2.8 MB
+
+
+def bank_bytes(megamix, lines):
+    """The largest keysound bank a song.txt loads (record +0xe8..0x107, the first file of each 8-byte group; the
+    others are streamed)."""
+    sizes = [0]
+    for l in lines:
+        p = l.split()
+        if len(p) == 4 and p[0] == 'F' and p[3].startswith('/a/'):
+            at = int(p[1], 16)
+            if 0xe8 <= at < 0x108 and (at - 0xe8) & 7 < 4 and (megamix / p[3][1:]).is_file():
+                sizes.append((megamix / p[3][1:]).stat().st_size)
+    return max(sizes)
+
+
+def movie_width(path):
+    """The width of an MPEG movie from its sequence header, or 0."""
+    with open(path, 'rb') as f:
+        head = f.read(1 << 16)
+    at = head.find(b'\x00\x00\x01\xb3')
+    return head[at + 4] << 4 | head[at + 5] >> 4 if 0 <= at < len(head) - 8 else 0
+
+
+def pack_jobs(megamix):
+    """Song pack songs with a keysound bank past PACK_BANK and a 480 movie: the movie shrunk to 240 in the song's
+    folder, so it fits beside the bank (the game would otherwise go straight to RESULT, as for avant-guerre)."""
+    import json
+    state = megamix / '.megamix/installed.json'
+    if not state.is_file():
+        return [], {}
+    record_path = megamix / PACK_MOVIES
+    record = json.loads(record_path.read_text(encoding='utf-8')) if record_path.is_file() else {}
+    jobs = []
+    for source, package in json.loads(state.read_text(encoding='utf-8'))['packages'].items():
+        for song in package.get('songs', []) if source != 'id' else []:
+            name = 'songs/%s/%s/song.txt' % (song['style'], song['dir'])
+            txt = megamix / name
+            if not txt.is_file():
+                continue
+            lines = txt.read_text(encoding='utf-8').splitlines()
+            movie = next((l.split()[3] for l in lines if l.lower().startswith('f %x ' % MOVIE_FIELD)), '')
+            if movie == 'movie.mpg' and name in record:
+                movie = record[name]['movie']
+            if not movie.startswith('/a/') or not (megamix / movie[1:]).is_file() or bank_bytes(megamix, lines) <= PACK_BANK \
+                    or movie_width(megamix / movie[1:]) != 480:
+                continue
+            record.setdefault(name, {'movie': movie, 'original': package['files'][name]['sha256']})
+            jobs.append({'kind': 'own', 'src': megamix / movie[1:], 'dst': txt.with_name('movie.mpg'), 'seconds': None,
+                         'users': [(txt.parent, 'movie.mpg')], 'pack': name})
+    return jobs, record
+
+
 def set_movie(folder, path):
     """song.txt: the F line for the movie field replaced by one naming path."""
     txt = folder / 'song.txt'
@@ -254,6 +308,8 @@ def main(argv=None):
                          'users': [(folder, 'movie.mpg')]})
         else:
             shared.setdefault(name, []).append((sid, folder))
+    pack, pack_record = pack_jobs(megamix)
+    jobs += pack
     movies = megamix / 'movies'
     movies.mkdir(exist_ok=True)
     for name, users in shared.items():                  # once, long enough for its longest song
@@ -281,6 +337,12 @@ def main(argv=None):
         if job['dst'].is_file():
             for folder, path in job['users']:
                 set_movie(folder, path)
+            if job.get('pack'):
+                import hashlib
+                pack_record[job['pack']]['edited'] = hashlib.sha256((megamix / job['pack']).read_bytes()).hexdigest()
+    if pack_record:
+        import json
+        (megamix / PACK_MOVIES).write_text(json.dumps(pack_record, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     if missing:
         print('no movie found for: %s' % ', '.join(map(str, missing[:30])))
     print('rebuild the launcher cache if you use one')
