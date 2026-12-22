@@ -116,11 +116,14 @@ static void song_preview_update(u8 *scene, u32 modal)
     sp.seen = now; sp.live = 1;
     sp.wheel = scene && MS_STATE && I32(scene + 0x2c) == 3;
     if (!sp.wheel) {
+<<<<<<< HEAD
         if (sp.visited) {                                         /* on the way out: the game's */
             if (sp.previewing || sp.early) sp_note(6, sp.row, 0);
+=======
+        if (sp.visited || !MS_STATE) {                            /* on the way out: the game's */
+>>>>>>> parent of f5b83bb (Previews: on the way back in, a frame without the song select state no longer drops the arrival preview (it started over once the state was there))
             sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.early = sp.left = 0;
-        } else if (!MS_STATE) return;                             /* still loading on the way in */
-        else if (sp.early) sp.frames++;
+        } else if (sp.early) sp.frames++;
         else if ((row = sp_arrival_focus()) != ~0u) { sp_preview(row); sp.early = 1; }
         return;
     }

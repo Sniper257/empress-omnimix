@@ -68,7 +68,6 @@ int main(void)
     I32(scene + 0x2c) = 5; frames(20, 5);         /* picked */
     away(150); rebound = FIRST + 1;               /* back: its alias still names another song */
     I32(scene + 0x2c) = 1; frames(1, 5); song_preview_music(44); frames(30, 5);
-    { u8 *s = MS_STATE; MS_STATE = 0; frames(5, 5); MS_STATE = s; }   /* the song select not there for a moment */
     rebound = -1; I32(scene + 0x2c) = 3; frames(30, 5);   /* bound again as the wheel comes up */
     EXPECT(DISC);                                 /* its own preview, once */
     n_log = 0;
