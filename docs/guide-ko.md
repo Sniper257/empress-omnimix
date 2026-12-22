@@ -254,7 +254,6 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   디스플레이와 컴포넌트 케이블, 또는 Sync-on-Green을 지원하는 RGB 연결이 필요합니다.
 - Songs: 설치된 곡 폴더를 켜거나 끕니다.
 - Skin settings: 레인 밝기, 키 빔 길이, 노트 이미지, 노트 높이, 프레임 팩의 초기 설정.
-  더 자세한 설정은 게임 내 스킨 에디터에서 변경할 수 있습니다.
 - Autosave: 기존의 종료 시 저장 또는 선곡 화면으로 돌아온 뒤 저장 중에서 선택합니다.
   게임 내 AUTOSAVE도 켜야 합니다.
 - Autoboot: 이 메뉴 없이 바로 게임을 시작합니다. "Autoboot enabled"가
@@ -330,6 +329,9 @@ R-RANDOM과 Trainer는 7키 플레이용입니다.
 - Floating Hi-Speed: FHS를 켭니다. Lock cover / START reset은 별도로 설정할 수 있습니다.
   조작법은 '플레이'를 참고하세요.
 - LIFT: 아래쪽 커버와 판정선 올리기를 켭니다.
+- FAST/SLOW: OFF, TYPE A / B / C. 빠르게/늦게 친 것을 표시합니다.
+- F/S counters: 판정 카운터 옆에 FAST/SLOW 수를 표시합니다.
+- BPM change notice: OFF, TYPE A / B / C / D.
 
 ## Adjustment timing (판정 타이밍 조정)
 
@@ -356,41 +358,6 @@ CMD:에는 적용 중인 배치 옵션 또는 Trainer 배치가 나옵니다.
 - Assign new controller: 기존 컨트롤러를 뽑고 새 컨트롤러를 연결한 뒤,
   종류 선택, 버튼 할당, 턴테이블 설정을 진행합니다.
 - Change controller type: 할당을 지우지 않고 종류를 바꿉니다.
-
-## Customize play scene (플레이 화면 커스터마이즈)
-
-실시간 스킨 에디터를 엽니다. FAST/SLOW와 BPM 변속 알림도 여기서 설정합니다.
-
-## 스킨 커스터마이즈
-
-선택한 레이아웃으로 오토플레이 미리보기 채보를 불러옵니다.
-플레이 화면을 보면서 값을 바꾸고 저장하거나 취소하세요.
-
-설정 가능한 항목:
-
-- Lane light: 레인 밝기.
-- Keybeam height: 키 빔 높이.
-- Note height: 노트 높이.
-- Judgement height: 판정 문자 높이.
-- FAST/SLOW: OFF, TYPE A / B / C.
-- F/S counters: 판정 개수 옆에 FAST/SLOW 누적 개수를 표시하거나 숨깁니다.
-- BPM notice: OFF, TYPE A / B / C / D.
-- Ghost: OFF, TYPE A / B / C.
-- Frame: 기존 EMPRESS 프레임.
-- Notes: EMPRESS 노트 이미지.
-- Explosion art: RANDOM을 포함한 기존 EMPRESS 폭발 이펙트.
-- Explosion size: 70~130%, 10% 단위. 기본 100%.
-- Turntable: 턴테이블.
-- Lane cover: 레인 커버.
-- Play layout: 싱글과 DP의 Original / Arcade.
-- DP type: Type A / B.
-
-배틀에서는 P1과 P2 값이 나란히 표시됩니다. 해당 설정과 이미지는 플레이어별로 적용되고,
-프레임/레이아웃은 공유합니다. DP는 한 플레이어의 설정을 양쪽 필드에 사용합니다.
-
-지원하는 이미지는 미리보기를 멈추지 않고 바꿀 수 있습니다.
-레이아웃을 변경하면 미리보기를 다시 불러옵니다.
-Original DP는 BGA 영역 대신 화면 중앙의 오버레이를 사용합니다.
 
 ## 플레이
 
