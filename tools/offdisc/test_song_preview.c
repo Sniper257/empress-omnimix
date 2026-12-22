@@ -10,7 +10,8 @@ static u8 *MS_STATE = state;
 #define I32(p) (*(s32 *)(p))
 #define SONG_PREVIEW_TEST
 #define SP_TABLE table
-static s32 song_catalog_row(s32 id) { return id; }
+static s32 rebound = -1;                  /* an alias bound to another song for a while */
+static s32 song_catalog_row(s32 id) { return id == 5 && rebound >= 0 ? rebound : id; }
 static void sp_start(u32 file) { log_[n_log++] = file << 16 | table[54 * 3]; }
 static u32 now;
 static u32 sp_clock(void) { return now; }
@@ -64,6 +65,13 @@ int main(void)
     EXPECT(DISC);
     frames(5, FIRST + 2); frames(50, -1);         /* then the usual way again */
     EXPECT(DISC, HUSH, MUSIC);
+    n_log = 0;
+    frames(5, 5); frames(50, 5); n_log = 0;       /* browsing song 5 (its preview ends, the music back) */
+    I32(scene + 0x2c) = 5; frames(20, 5);         /* picked */
+    away(150); rebound = FIRST + 1;               /* back: its alias still names another song */
+    I32(scene + 0x2c) = 1; frames(1, 5); song_preview_music(44); frames(30, 5);
+    rebound = -1; I32(scene + 0x2c) = 3; frames(30, 5);   /* bound again as the wheel comes up */
+    EXPECT(DISC);                                 /* its own preview, once */
     n_log = 0;
     away(150);                                    /* back on a folder: the game's start plays */
     I32(scene + 0x2c) = 1; frames(1, -1);
