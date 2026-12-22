@@ -299,7 +299,6 @@ bb_hook:
         CCALL fl_hook, fold_lamp        # thunk 0x210d70 (folder lamp: ctx, id, diff)
         CCALL fo_hook, fold_copy        # thunk 0x2113c0 (open folder: ctx, id, diff, songs out, diffs out = t0)
         CCALL window_random_hook, song_window_random
-        CCALL fold_open_hook, fold_open  # 0x19229c: the folder opened on a song (back from a play)
 
         # MUSIC NUMBER: s2 holds the original interpolated value, s4 the
         # animation params. Keep native <=999 rendering and its interpolation.

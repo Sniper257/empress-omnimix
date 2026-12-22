@@ -126,7 +126,6 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x18a230: (0x27bdff90, 'j', 'window_update_hook'), 0x18a234: (0xffbf0060, None, None),
          0x1db4f0: (0x27bdffa0, 'j', 'window_tick_hook'), 0x1db4f4: (0xffbf0050, None, None),
          0x18afd4: (JAL(0x1d7aa0), 'jal', 'window_random_hook'),
-         0x19229c: (JAL(0x18fd40), 'jal', 'fold_open_hook'),
          0x18c154: (JAL(0x1d7aa0), 'jal', 'window_random_hook'),
          # Static RANDOM SELECT panel; native roulette selection remains intact.
          **{va: (JAL(target), 'jal', sym) for target,sym,sites in

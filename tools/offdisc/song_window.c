@@ -144,8 +144,7 @@ static void sp_note(u32 code,u32 a,u32 b);  /* the debug runtime's preview trace
 #else
 #define sw_note(code,a,b) ((void)0)
 #endif
-/* pin: a song (alias id) whose alias stays bound, or -1 */
-static s32 bind_keys(u16 *keys,s32 n,s32 pin)
+static s32 bind_keys(u16 *keys,s32 n)
 {
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span();
@@ -158,7 +157,6 @@ static s32 bind_keys(u16 *keys,s32 n,s32 pin)
     if (MS_STATE) {
         pin_alias(I32(MS_STATE+0x24),now);pin_alias(I32(MS_STATE+0x28),now);
     }
-    if (pin>=0)pin_alias(pin,now);
     for (i=0;i<n;i++) {
         if (keys[i]==NOSLOT || keys[i]<SONG_KEY || sdb.alias_of[keys[i]-SONG_KEY])continue;
         best=-1;
@@ -183,18 +181,6 @@ static s32 bind_keys(u16 *keys,s32 n,s32 pin)
 static s32 key_alias(s32 key)
 {
     return key<SONG_KEY?key:sdb.alias_of[key-SONG_KEY];
-}
-
-/* Fix Patcher v1.3-rc fix 08 (saboten731): the game opening a folder on a song (0x19229c, back from a play) names
- * it to fold_copy, which centres the wheel on its row (that difficulty's) and keeps its alias bound */
-static struct fold_focus {u8 *ctx;s32 id,key,song;} *fold_focus;
-#define fold_open_native ((s32 (*)(u8 *,s32,s32,s32))0x18fd40)
-s32 fold_open(u8 *scene,s32 id,s32 song,s32 a3)
-{
-    struct fold_focus f={(u8 *)I32(scene+0xd4),id,alias_key(song),song},*was=fold_focus;
-    sw_note(13,(u32)id,(u32)song);
-    fold_focus=&f;s32 r=fold_open_native(scene,id,song,a3);fold_focus=was;
-    return r;
 }
 
 s32 fold_total(u8 *ctx,s32 id,s32 diff)
@@ -257,12 +243,10 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     if(stage)sort_ticks=sp_span()-stage;
 #endif
     window.initial_base=0;window.view=n>SONG_VIEW?SONG_VIEW:n;
-    const struct fold_focus *focus=fold_focus && fold_focus->ctx==ctx && fold_focus->id==id && fold_focus->key>=0?fold_focus:0;
-    if (focus)keep=focus->key;
     i=n;
     if (n>SONG_VIEW && keep>=0) {
         for (i=0;i<n;i++) {
-            if (window.rows[i].key==keep && (!focus || window.rows[i].diff==d)) {
+            if (window.rows[i].key==keep) {
                 /* the kept song where the wheel's first tick centres it (song_window_tick), the view wrapping round
                  * the folder: no jump while the song select comes in (the cursor showed another song for a second) */
                 k=d==3?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+k)/2-k),n);break;
@@ -270,14 +254,14 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
             LOOP_PAD();
         }
     }
-    sw_note(9,(u32)keep,(u32)(focus!=0)<<15|(u32)id);sw_note(10,(u32)n,(u32)i<<8|(u32)window.initial_base);
+    sw_note(9,(u32)keep,(u32)id);sw_note(10,(u32)n,(u32)i<<8|(u32)window.initial_base);
     {
         u16 keys[SONG_VIEW];
         for (i=0;i<window.view;i++) {keys[i]=window.rows[wrap_row(window.initial_base+i,n)].key;LOOP_PAD();}
 #ifdef SELECT_PROFILE
         stage=sp_span();
 #endif
-        if (!bind_keys(keys,window.view,focus?focus->song:-1))return;
+        if (!bind_keys(keys,window.view))return;
 #ifdef SELECT_PROFILE
         if(stage)bind_ticks=sp_span()-stage;
 #endif
@@ -392,7 +376,7 @@ void song_window_tick(u8 *wheel)
         lamps[i]=wheel[0x3e2+wrap_row(i+delta,n)];LOOP_PAD();
     }
     sw_note(12,(u32)physical,(u32)window.initial<<15|(u32)focus);
-    if (!bind_keys(keys,n,-1))return;
+    if (!bind_keys(keys,n))return;
     for (i=0;i<n;i++) {
         j=wrap_row(focus+i-n/2,window.n+window.header);
         window.songs[i]=j<window.header?(j==0?125:124):key_alias(keys[i]);
@@ -419,7 +403,7 @@ s32 song_window_random(s32 range)
         return wheel_random(range);
     for (j=0;j<window.view;j++) {k=alias_key((s8)(window.wheel?window.wheel[j]:window.songs[j]));keys[j]=k<0?NOSLOT:k;LOOP_PAD();}
     k=wheel_random(window.n);keys[window.view]=window.rows[k].key;
-    if (!bind_keys(keys,window.view+1,-1))return 0;
+    if (!bind_keys(keys,window.view+1))return 0;
     window.songs[window.view]=key_alias(keys[window.view]);
     window.diffs[window.view]=window.rows[k].diff;
     return window.view-2;

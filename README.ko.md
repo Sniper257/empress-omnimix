@@ -264,7 +264,7 @@ python ci/build_builder.py --work-dir /tmp/omnimix-build --output dist/omnimix.z
 - DragonMinded의 [bemaniutils](https://github.com/DragonMinded/bemaniutils) — 아케이드 아카이브 읽기와 애니메이션 레이어
   그리기에 사용(퍼블릭 도메인)
 - RetroGamerMatsu의 [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher)
-- saboten731의 [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.3-rc) — 수정 01~06, 08, 09가
+- saboten731의 [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) (v1.3-rc) — 수정 01~06, 09가
   포함되어 있습니다
 
 라이선스는 [NOTICE.txt](NOTICE.txt)와 [LICENSE](LICENSE)를 참조하세요.

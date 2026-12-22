@@ -279,6 +279,6 @@ Use a new `--work-dir` for each build. For a build without network access, add
   drawing the animated layers (public domain)
 - [PS2 IIDX ReMOD Patcher](https://github.com/RetroGamerMatsu/PS2_IIDX_ReMOD_Patcher) by RetroGamerMatsu
 - [EMPRESS MEGAMIX Fix Patcher](https://github.com/saboten731/empress-megamix-fix-patcher) by saboten731 (v1.3-rc),
-  whose fixes 01–06, 08 and 09 are built in
+  whose fixes 01–06 and 09 are built in
 
 See [NOTICE.txt](NOTICE.txt) and [LICENSE](LICENSE) for licences.
