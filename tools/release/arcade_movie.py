@@ -22,7 +22,7 @@ import shutil
 import struct
 import subprocess
 import sys
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -267,9 +267,13 @@ def main(argv=None):
     print('%d songs: %d own movies, %d with layer clips, %d shared movies; %d to encode (%d at once)%s'
           % (len(songs), count('own'), count('layered'), count('shared'), len(todo), n,
              ', %d without a movie' % len(missing) if missing else ''))
+    # clip drawing is parallel inside each job too (afp_blend): its threads shared out, not all of them per job
+    os.environ.setdefault('NUMBA_NUM_THREADS', str(max(1, (os.cpu_count() or 2) // n)))
     done = 0
     with ProcessPoolExecutor(n) as pool:
-        for dst, err in pool.map(run, [{k: v for k, v in j.items() if k != 'users'} for j in todo]):
+        pending = [pool.submit(run, {k: v for k, v in j.items() if k != 'users'}) for j in todo]
+        for future in as_completed(pending):
+            dst, err = future.result()
             done += 1
             print('[%d/%d] %s%s' % (done, len(todo), dst.relative_to(megamix), ': ' + err if err else ''),
                   flush=True)
