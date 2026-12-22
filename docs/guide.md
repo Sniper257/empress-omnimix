@@ -261,7 +261,7 @@ The main menu contains:
   supports Sync-on-Green.
 - Songs: enable or disable installed song folders.
 - Skin settings: initial lane brightness, keybeam length, note artwork,
-  note height and frame pack. More options are in the in-game skin editor.
+  note height and frame pack.
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START
@@ -342,6 +342,9 @@ saving in this build.
 - Floating Hi-Speed: enables FHS, with a separate Lock cover / START reset
   option. Controls are listed under Play.
 - LIFT: enables the lower cover and raised hit position.
+- FAST/SLOW: OFF or TYPE A / B / C, shown when you hit early or late.
+- F/S counters: show or hide the FAST/SLOW counts beside the judge counters.
+- BPM change notice: OFF or TYPE A / B / C / D.
 
 ## Adjustment timing
 
@@ -368,41 +371,6 @@ For a player already assigned to USB:
 - Assign new controller: unplug the old controller, plug in the new one,
   then go through type selection, button binding and turntable setup.
 - Change controller type: switch type without clearing the bindings.
-
-## Customize play scene
-
-Opens the live skin editor. FAST/SLOW and BPM notice settings are here too.
-
-## Skin customization
-
-The editor loads an autoplay preview chart in your selected layout.
-Change settings while watching the playfield, then save or cancel.
-
-Available options:
-
-- Lane light.
-- Keybeam height.
-- Note height.
-- Judgement height.
-- FAST/SLOW: OFF, TYPE A / B / C.
-- F/S counters: show or hide them beside the judge counters.
-- BPM notice: OFF, TYPE A / B / C / D.
-- Ghost: OFF, TYPE A / B / C.
-- Frame: vanilla EMPRESS frames.
-- Notes: EMPRESS note artwork.
-- Explosion art: vanilla EMPRESS effects, including RANDOM.
-- Explosion size: 70–130% in 10% steps; default 100%.
-- Turntable.
-- Lane cover.
-- Play layout: Original / Arcade for single play and DP.
-- DP type: Type A / B.
-
-Battle shows P1 and P2 values side by side. Applicable settings and artwork are
-per player; frame/layout choices are shared. DP uses one player's settings for
-both fields.
-
-Artwork changes keep the preview running where supported. Layout changes
-reload it. Original DP uses a central overlay in place of the BGA panel.
 
 ## Play
 
