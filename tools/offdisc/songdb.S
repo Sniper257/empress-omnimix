@@ -1655,6 +1655,7 @@ asset_length_guard:
 1:      jr $ra
         li $2,1
         ASSET_HOOK asset_workspace_hook, asset_workspace
+        ASSET_HOOK draw_buffer_hook, draw_buffer_alloc
         ASSET_HOOK asset_movie_alloc_hook, asset_movie_alloc
         ASSET_HOOK asset_movie_free_hook, asset_movie_free
 #ifdef ASSET_FRAME_ORDER

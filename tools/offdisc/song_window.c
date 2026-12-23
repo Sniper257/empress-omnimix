@@ -12,10 +12,12 @@ static void window_reset(void) { window.active=0;window.wheel=0; }
 /* Reserve storage before reporting rows to a native caller. An allocation
  * failure yields an empty folder, never an advertised but unwritten tail.
  * Session saves are reserved here too, so alias eviction cannot fail mid-scroll. */
+void draw_buffer_hold(void);   /* asset_memory.c */
 static s32 window_storage(s32 added)
 {
     RT_STEP(0x52);
     s32 capacity=((added+LIST_MAX+511)&~511);song_row_t *rows;
+    draw_buffer_hold();
     if (!ensure_saves())return 0;
     if (window.capacity>=added+LIST_MAX)return 1;
     rows=malloc_(capacity*sizeof(song_row_t));
