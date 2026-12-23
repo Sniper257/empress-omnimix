@@ -61,6 +61,7 @@ const void *vd_io_snapshot(unsigned *);
 #include "return_trace.c"
 #else
 #define rt_frame() ((void)0)
+#define rt_disarm() ((void)0)
 #endif
 static unsigned ip_auto(void)
 {
@@ -79,6 +80,7 @@ void input_probe_start(void)
     extern void boot_trace_stop(void);boot_trace_stop();
 #endif
     ip_native_reset(); /* Displaced native note/queue reset ALWAYS executes. */
+    rt_disarm();
 #ifdef PLAY_PREVIEW_ACTIVE
     if(PLAY_PREVIEW_ACTIVE())return;
 #endif

@@ -1804,6 +1804,22 @@ asset_queue_hook:
         ASSET_HOOK input_frame_hook, input_probe_frame
         ASSET_HOOK input_read_hook, input_probe_read
         ASSET_HOOK input_start_hook, input_probe_start
+        # the heap's allocate entries (vtable +0xc front, +0x14 back), lent by return_trace.c: the caller's sp and ra
+        # go to rt_sp / rt_ra, then the C side calls the original with the same arguments
+        .globl rt_front_hook
+rt_front_hook:
+        lui $1,%hi(rt_sp)
+        sw $29,%lo(rt_sp)($1)
+        lui $1,%hi(rt_ra)
+        j rt_front
+        sw $31,%lo(rt_ra)($1)
+        .globl rt_back_hook
+rt_back_hook:
+        lui $1,%hi(rt_sp)
+        sw $29,%lo(rt_sp)($1)
+        lui $1,%hi(rt_ra)
+        j rt_back
+        sw $31,%lo(rt_ra)($1)
         # Original scePadRead stack: selected snapshot +58 sequence, +60 length.
         # Only AT and A2 scratch; restore original A2 length/A0 destination.
         # No extra cache invalidation, DMA read, pad call, or stack adjustment.

@@ -22,10 +22,11 @@ typedef int s32;
 #include "song_resources.h"
 #ifdef INPUT_LOG
 extern volatile u32 rt_step;
-void rt_arm(void);
+void rt_arm(void),rt_select(void);
 #define RT_STEP(n) (rt_step=(n))
 #else
 #define RT_STEP(n) ((void)0)
+#define rt_select() ((void)0)
 #endif
 
 #define LIST 1000                      /* the game's song list: +4 count, +8 lamp mask, +9 diff[495], +0x1f8 song[495] */
