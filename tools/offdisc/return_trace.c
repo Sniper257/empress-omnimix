@@ -1,4 +1,4 @@
-/* Debug builds only: from each RESULT exit until the song list has run 600 frames, a 128-byte record
+/* Debug builds only: from each RESULT exit until the song list has run 3600 frames, a 128-byte record
  * (logs/return-NNNN.bin), appended and closed as it goes so the file survives a crash. The heap's two allocate
  * entries are lent for that time: every failed allocation and every one of 128 KiB or more writes a record.
  * Records also come when the scene or step changes, when a 16 KiB chunk of the runtime's code or of the
@@ -8,7 +8,7 @@
  * allocations (size, caller) before this one, oldest first. */
 #define RT_CHUNK 0x4000u
 #define RT_MAX 192u
-#define RT_SELECT_FRAMES 600u
+#define RT_SELECT_FRAMES 3600u
 #define RT_SWEEP 8u
 #define RT_LARGE 0x20000u
 #define rt_scene() (*(volatile u32 *)0x2ad534)
