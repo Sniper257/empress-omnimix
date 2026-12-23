@@ -57,6 +57,11 @@ const void *vd_io_snapshot(unsigned *);
 #ifdef AUDIO_PROBE
 #include "audio_probe.c"
 #endif
+#ifndef INPUT_PROBE_TEST
+#include "return_trace.c"
+#else
+#define rt_frame() ((void)0)
+#endif
 static unsigned ip_auto(void)
 {
     unsigned mask=ip_autoplay();
@@ -109,6 +114,7 @@ int input_probe_read(int port,int slot,u8 *data)
 }
 unsigned long long input_probe_frame(void)
 {
+    rt_frame();
 #ifdef AUDIO_PROBE
     return ap_input_frame();
 #else

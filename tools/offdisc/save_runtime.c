@@ -571,6 +571,7 @@ void save_result(u8 *result)
  * was the invalid barrier that prevented even entering the result screen. */
 void save_result_exit(u8 *scene,unsigned long long arg1,unsigned long long arg2)
 {
+    RT_STEP(0x30+(I32(scene+0x2c)&15));
 #ifdef EXIT_TRACE
     u32 trace_state=I32(scene+0x2c)&15;
 #endif
@@ -583,6 +584,7 @@ void save_result_exit(u8 *scene,unsigned long long arg1,unsigned long long arg2)
         lp_export();
 #endif
         input_probe_flush();
+        rt_arm();
 #ifdef SAVE_PROFILE
         sp_flush();
 #endif

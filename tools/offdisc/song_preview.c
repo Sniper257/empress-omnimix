@@ -100,6 +100,7 @@ static void song_preview_update(u8 *scene, u32 modal)
 {
     u32 now = sp_clock(), state, row;
     sp_watch(scene);
+    RT_STEP(0x60);
     if (!sp.live || sp.visited && now - sp.seen > SP_VISIT) {
         sp_note(5, 0, 0);
         sp.row = ~0u; sp.frames = sp.heard = sp.previewing = sp.browsed = sp.early = sp.visited = sp.left = 0; sp.arriving = 1;

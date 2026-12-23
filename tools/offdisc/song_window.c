@@ -14,6 +14,7 @@ static void window_reset(void) { window.active=0;window.wheel=0; }
  * Session saves are reserved here too, so alias eviction cannot fail mid-scroll. */
 static s32 window_storage(s32 added)
 {
+    RT_STEP(0x52);
     s32 capacity=((added+LIST_MAX+511)&~511);song_row_t *rows;
     if (!ensure_saves())return 0;
     if (window.capacity>=added+LIST_MAX)return 1;
@@ -195,6 +196,7 @@ s32 fold_total(u8 *ctx,s32 id,s32 diff)
 
 void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 {
+    RT_STEP(0x51);
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span(),fill_ticks=0,sort_ticks=0,bind_ticks=0,stage;
 #endif

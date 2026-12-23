@@ -148,7 +148,7 @@ static void sa_enter(void){
    extra=((sdb.n_new*4+127)&~127u)+WC_PAGES*WC_PAGE;
   }else sa.wheel_bank=0;
  }else sa.wheel_bank=0;
- sa.data=malloc_(2*sa.capacity+extra);
+ RT_STEP(0x54);sa.data=malloc_(2*sa.capacity+extra);
  if(!sa.data&&extra){sa.capacity=basic;sa.wheel_bank=0;extra=0;sa.data=malloc_(2*sa.capacity);}
  if(sa.data&&extra){
   sa.index=(u32*)(sa.data+2*sa.capacity);sa.pages=(u8*)sa.index+((sdb.n_new*4+127)&~127u);

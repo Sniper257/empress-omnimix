@@ -20,6 +20,13 @@ typedef unsigned int u32;
 typedef int s32;
 #include "songdb.h"
 #include "song_resources.h"
+#ifdef INPUT_LOG
+extern volatile u32 rt_step;
+void rt_arm(void);
+#define RT_STEP(n) (rt_step=(n))
+#else
+#define RT_STEP(n) ((void)0)
+#endif
 
 #define LIST 1000                      /* the game's song list: +4 count, +8 lamp mask, +9 diff[495], +0x1f8 song[495] */
 #define LIST_MAX 495
@@ -400,6 +407,7 @@ static void filter(u8 *l, s32 mode)
  * masks per virtual folder; EMPRESS songs of our folders out of the EMPRESS folder */
 void fold_build(u8 *ctx)
 {
+    RT_STEP(0x50);
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span();
 #endif

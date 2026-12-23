@@ -867,7 +867,7 @@ done:
 }
 #endif
 
-#if defined(EXIT_TRACE) || defined(PREP_PROBE) || defined(PREVIEW_TRACE)
+#if defined(EXIT_TRACE) || defined(PREP_PROBE) || defined(PREVIEW_TRACE) || defined(INPUT_LOG)
 /* Separate exit-only journal. Each128B record is written and closed before
  * returning. No truncation, live pad capture or changes to the CD read path.
  * Poll the shared fileio lock: diagnostic contention disables the journal
