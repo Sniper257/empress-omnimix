@@ -30,6 +30,8 @@ sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
 
 MOVIE_FIELD = 0x58
+MOVIE_SIZE = 0x62                           # record byte: bit 1 set for a 480 movie, else 240
+SMALL_RECORD = 'record-240.bin'
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
 LAYER_REVISION = 4                    # raised when drawing layers improves: older layered movies are drawn again
 DRAWN_REVISION = 2                    # ... unless they drew and the change since only fixes clips that failed (3)
@@ -267,6 +269,22 @@ def set_movie(folder, path):
     os.replace(tmp, txt)
 
 
+def set_small(folder):
+    """song.txt names a copy of its record that says the movie is 240: the game sizes the movie's memory by it. A copy,
+    since the launcher's cache notices a changed song.txt but not a changed record."""
+    txt = folder / 'song.txt'
+    lines = txt.read_text(encoding='utf-8').splitlines()
+    at = next(i for i, l in enumerate(lines) if l.startswith('record '))
+    data = bytearray((folder / lines[at][7:].strip()).read_bytes())
+    if data[MOVIE_SIZE] & 2:
+        data[MOVIE_SIZE] &= ~2
+        (folder / SMALL_RECORD).write_bytes(data)
+        lines[at] = 'record ' + SMALL_RECORD
+        tmp = txt.with_name('song.txt.tmp')
+        tmp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        os.replace(tmp, txt)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
@@ -339,6 +357,7 @@ def main(argv=None):
                 set_movie(folder, path)
             if job.get('pack'):
                 import hashlib
+                set_small(folder)
                 pack_record[job['pack']]['edited'] = hashlib.sha256((megamix / job['pack']).read_bytes()).hexdigest()
     if pack_record:
         import json

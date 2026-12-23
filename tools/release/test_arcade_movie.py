@@ -45,3 +45,17 @@ def test_pack_jobs_shrink_only_a_480_movie_beside_an_oversized_bank(tmp_path):
     M.set_movie(tmp_path / 'songs/pack/big', 'movie.mpg')
     (tmp_path / M.PACK_MOVIES).write_text(json.dumps(record))
     assert [j['src'] for j in M.pack_jobs(tmp_path)[0]] == [tmp_path / 'a/big/mv']   # found again through the record
+
+
+def test_a_shrunk_movie_gets_a_240_record(tmp_path):
+    record = bytearray(0x134)
+    record[M.MOVIE_SIZE] = 2
+    (tmp_path / 'record.bin').write_bytes(record)
+    (tmp_path / 'song.txt').write_text('name X\nrecord record.bin\nF 58 4 movie.mpg\n', encoding='utf-8')
+    M.set_small(tmp_path)
+    text = (tmp_path / 'song.txt').read_bytes()
+    assert text.split() == b'name X record record-240.bin F 58 4 movie.mpg'.split()
+    assert (tmp_path / 'record.bin').read_bytes() == record                 # the pack's own file stays as released
+    assert (tmp_path / M.SMALL_RECORD).read_bytes()[M.MOVIE_SIZE] == 0
+    M.set_small(tmp_path)
+    assert (tmp_path / 'song.txt').read_bytes() == text
