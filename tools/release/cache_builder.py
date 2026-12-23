@@ -84,7 +84,7 @@ def _preflight(root,config,engine_dir):
         try:st=(parents[parent]/leaf).lstat()
         except FileNotFoundError:raise ValueError('Missing installed source file: '+n)from None
         if stat.S_ISLNK(st.st_mode):raise ValueError('Symlink in installed source file: '+n)
-        if not stat.S_ISREG(st.st_mode)or st.st_size!=row['bytes']:raise ValueError('Incomplete installed source file: '+n)
+        if not stat.S_ISREG(st.st_mode)or st.st_size!=row['bytes']and M.check_files(root,{n:row}):raise ValueError('Incomplete installed source file: '+n)
     observed.update({'.megamix/installed.json':_record(state_path),'megamix-package.json':_record(M.path_in(root,'megamix-package.json'))})
     return target,spec,wasm,observed,config_bytes,token.decode()
 

@@ -18,7 +18,7 @@ static struct {
  u32 focus_key,focus_off,focus_bytes,drawing,published;
  u32 reads,ready,failed,discarded,peak,badkey;
  u32 kind,read_bank,need[SA_DEMAND],wheel_state,wheel_bank,wheel_bytes,page_first,uploads;
- u32 *index;u8 *pages;u32 page[WC_PAGES],page_age[WC_PAGES],page_bytes[WC_PAGES];
+ u32 *index;u8 *pages;u32 page_count;u32 page[WC_PAGES],page_age[WC_PAGES],page_bytes[WC_PAGES];
 } sa;
 static int sa_cached(u32,u32);
 static u8 *spr_cont(spr_cache_t *);
@@ -62,7 +62,7 @@ static void sa_wheel_publish(void){
  if(sa.kind==1)sa.wheel_state=1;
  else {
   u32 oldest=0;
-  for(u32 i=0;i<WC_PAGES;i++){
+  for(u32 i=0;i<sa.page_count;i++){
    if(sa.page[i]==~0u){oldest=i;break;}
    if(sa.page_age[i]<sa.page_age[oldest])oldest=i;LOOP_PAD();
   }
@@ -75,7 +75,7 @@ static const u8 *sa_wheel_source(u32 k,u32 touch){
  if(sa.wheel_state!=1||k>=sdb.n_new||ui_active||sa_word(0x78b70c)||
     (sa_word(0x78af08)&&!sa_owned_queue()))return 0;
  u32 off=sa.index[k];if(off==~0u)return 0;
- for(u32 i=0;i<WC_PAGES;i++){if(off>=sa.page[i]&&off-sa.page[i]<sa.page_bytes[i]){
+ for(u32 i=0;i<sa.page_count;i++){if(off>=sa.page[i]&&off-sa.page[i]<sa.page_bytes[i]){
   u32 pos=off-sa.page[i];if(sa.page_bytes[i]-pos<12)continue;
   const u8 *p=sa.pages+i*WC_PAGE+pos;
   u32 w=spr_u16(p+4),h=spr_u16(p+6);
@@ -139,20 +139,22 @@ static void sa_enter(void){
  /* One worker half plus one main-owned current-song half. The latter survives
   * later wheel reads, so native delayed title/genre/artist callbacks stay hits.
   * Both halves are SELECT-only and retire before preview/chart workspace. */
- u32 basic=sa.capacity,extra=0;
+ u32 basic=sa.capacity,extra=0,index=(sdb.n_new*4+127)&~127u;
  sa.wheel_bank=wheel_cache.version==WC_VERSION?wheel_cache.bank:0;
  if(sa.wheel_bank&&sdb.n_new<=(0x7fffffffu-16-WC_PAGE)/4){
   sa.wheel_bytes=vd_extent_size(sa.wheel_bank);sa.page_first=(16+sdb.n_new*4+WC_PAGE-1)&~(WC_PAGE-1);
   if(sa.wheel_bytes>=sa.page_first+WC_PAGE&&!(sa.wheel_bytes&(WC_PAGE-1))){
    if(sa.capacity<WC_PAGE)sa.capacity=WC_PAGE;
-   extra=((sdb.n_new*4+127)&~127u)+WC_PAGES*WC_PAGE;
+   extra=index+WC_PAGES*WC_PAGE;
   }else sa.wheel_bank=0;
  }else sa.wheel_bank=0;
- RT_STEP(0x54);sa.data=malloc_(2*sa.capacity+extra);
+ RT_STEP(0x54);
+ /* A tight heap (back from a large-bank song) keeps fewer cached wheel pages before it gives up the cache. */
+ while(!(sa.data=malloc_(2*sa.capacity+extra))&&extra>index+WC_PAGE){extra-=WC_PAGE;LOOP_PAD();}
  if(!sa.data&&extra){sa.capacity=basic;sa.wheel_bank=0;extra=0;sa.data=malloc_(2*sa.capacity);}
  if(sa.data&&extra){
-  sa.index=(u32*)(sa.data+2*sa.capacity);sa.pages=(u8*)sa.index+((sdb.n_new*4+127)&~127u);
-  for(u32 i=0;i<WC_PAGES;i++){sa.page[i]=~0u;sa.page_age[i]=sa.page_bytes[i]=0;LOOP_PAD();}
+  sa.index=(u32*)(sa.data+2*sa.capacity);sa.pages=(u8*)sa.index+index;sa.page_count=(extra-index)/WC_PAGE;
+  for(u32 i=0;i<sa.page_count;i++){sa.page[i]=~0u;sa.page_age[i]=sa.page_bytes[i]=0;LOOP_PAD();}
  }
  sa.wheel_state=0;
  if(sa.data){sa.focus_data=sa.data+sa.capacity;sa.live=1;if(2*sa.capacity+extra>sa.peak)sa.peak=2*sa.capacity+extra;}

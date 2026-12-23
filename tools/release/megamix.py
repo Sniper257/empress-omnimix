@@ -32,6 +32,7 @@ from audio_transform import convert as convert_audio,assemble_bank
 import bank_fix
 from bank_fix import fixed as fixed_bank,FIXED as FIXED_BANKS
 import title_colours
+import title_fixes
 from vcdiff import decode
 from xor_delta import decode as decode_xor
 
@@ -142,12 +143,12 @@ def accepted(name, row):
     """The SHA256s a file recorded as row may have: its own, the Fix Patcher's fixed bank, its title-coloured form, a
     song pack song.txt naming its shrunk movie (arcade_movie.py)."""
     shrunk = _pack_movies.get(name)
-    return bank_fix.accepted(name, row) + title_colours.accepted(name, row) + \
+    return bank_fix.accepted(name, row) + title_colours.accepted(name, row) + title_fixes.accepted(name, row) + \
         ((shrunk['edited'],) if shrunk and shrunk.get('edited') and shrunk['original'] == row['sha256'] else ())
 
 
 def check_files(root, files, resolve=None):
-    title_colours.load(root)
+    title_colours.load(root);title_fixes.load(root)
     record = Path(root) / '.megamix/pack-movies.json'
     _pack_movies.clear()
     if record.is_file():
@@ -156,7 +157,7 @@ def check_files(root, files, resolve=None):
     for name, row in sorted(files.items()):
         try:
             path = resolve(name) if resolve is not None else path_in(root, name)
-            if path.stat().st_size != row['bytes'] or hash_file(path) not in accepted(name, row):
+            if hash_file(path) not in accepted(name, row):   # a redrawn title or edited song.txt has another size
                 failures.append(name+': size/SHA256 mismatch')
         except OSError as e:
             failures.append(name+': '+str(e))
@@ -679,12 +680,12 @@ def _install(pack, root, progress, manifest, resolve):
     if journal.exists() and json.loads(journal.read_text(encoding='utf-8'))!=transaction:
         raise ValueError('Finish the previous interrupted pack install first')
     # Refuse existing unrelated payloads before writing anything.
-    title_colours.load(root)
+    title_colours.load(root);title_fixes.load(root)
     missing=0
     for n,row in manifest['files'].items():
         dst=path_in(root,n)
         if not dst.exists():missing+=1
-        if dst.exists() and (dst.stat().st_size!=row['bytes'] or hash_file(dst) not in accepted(n,row)):
+        if dst.exists() and hash_file(dst) not in accepted(n,row):
             raise ValueError('Existing payload differs; preserved without replacement: '+n)
     if previous and previous['content_id']==manifest['content_id'] and not journal.exists()and not missing:
         progress('Source already installed; payload verified, nothing changed')
@@ -815,6 +816,11 @@ def update(iso, root, bundle, progress=print):
         lock.unlink(missing_ok=True)
 
 
+def finish_titles(root):
+    title_fixes.apply(root)
+    title_colours.recolour(root)
+
+
 def fix_banks(root, progress=print):
     """Fix Patcher v1.1 fix 05 on an existing installation: the keysound banks still in their original form."""
     done = 0
@@ -942,7 +948,7 @@ def main(argv=None):
         p.add_argument('--config-dir',type=Path,help='PC directory containing the launcher.cfg actually used')
         p.add_argument('--settings-path',help='console path to that separate configuration directory')
         p.add_argument('--temp-dir',type=Path,help='PC directory for temporary build files')
-        a=p.parse_args(argv[1:]);fix_banks(a.root);title_colours.recolour(a.root);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
+        a=p.parse_args(argv[1:]);fix_banks(a.root);finish_titles(a.root);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
     elif argv and argv[0]=='index':
         p=argparse.ArgumentParser(description='Refresh song indexes, keeping hand-added song folders')
         p.add_argument('root',type=Path);a=p.parse_args(argv[1:]);reindex(a.root)
@@ -950,11 +956,11 @@ def main(argv=None):
         p=argparse.ArgumentParser(description='Update the launcher and runtimes of an installed base from this release')
         p.add_argument('iso',type=Path,help='the EMPRESS Disc1 ISO the base was built from');p.add_argument('root',type=Path)
         p.add_argument('--bundle',type=Path,default=Path(__file__).with_name('release.mmr'))
-        a=p.parse_args(argv[1:]);update(a.iso,a.root,a.bundle);title_colours.recolour(a.root)
+        a=p.parse_args(argv[1:]);update(a.iso,a.root,a.bundle);finish_titles(a.root)
     elif argv and argv[0] in ('install','verify'):
         command=argv.pop(0);p=argparse.ArgumentParser(description=__doc__)
         if command=='install':
-            p.add_argument('pack',type=Path);p.add_argument('root',type=Path);a=p.parse_args(argv);install(a.pack,a.root);title_colours.recolour(a.root)
+            p.add_argument('pack',type=Path);p.add_argument('root',type=Path);a=p.parse_args(argv);install(a.pack,a.root);finish_titles(a.root)
         else:
             p.add_argument('root',type=Path);a=p.parse_args(argv);failures=verify(a.root)
             if failures:raise ValueError('\n'.join(failures[:20]))
@@ -973,7 +979,7 @@ def main(argv=None):
             if folder.is_dir():
                 from font_folder import scan
                 if scan(folder,explicit=False):fonts=folder
-        build(a.iso,a.output,a.bundle,a.target,fonts=fonts);title_colours.recolour(a.output)
+        build(a.iso,a.output,a.bundle,a.target,fonts=fonts);finish_titles(a.output)
 
 
 if __name__=='__main__':
