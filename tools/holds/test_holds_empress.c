@@ -26,8 +26,11 @@ static hu32 draw_h[64], ndraw; static hs32 draw_y[64], draw_zy[64], draw_px[64],
 void test_draw(hu32 handle, hs32 x, hs32 y, hs32 zy, hs32 px, hs32 py) { (void)x; if (ndraw < 64) { draw_h[ndraw] = handle; draw_y[ndraw] = y; draw_zy[ndraw] = zy; draw_px[ndraw] = px; draw_py[ndraw++] = py; } }
 static hu8 record[0x134] __attribute__((aligned(4)));
 hu8 *test_record(void) { return record; }
-static int kept[2];
-void test_judge_keep(hu32 side) { kept[side & 1]++; }
+hs32 test_display[6] = {-1, -1}, test_combo = 7;     /* frames left, combo, judgement, per side */
+static void judged(hu32 side, hs32 judge) { test_display[side] = 30; test_display[4 + side] = judge; }
+static void frame(long long t) { hu32 s; holds_frame_hook(t); for (s = 0; s < 2; s++) if (test_display[s] >= 0) test_display[s]--; }
+static hu32 effect_anim[256], effect_tick[256], effect_lane[256], neffect;
+void test_effect(hu32 anim, hu32 tick, hu32 lane) { if (neffect < 256) { effect_anim[neffect] = anim; effect_tick[neffect] = tick; effect_lane[neffect++] = lane; } }
 static int gains;
 void test_gain(hu32 side) { (void)side; gains++; }
 static int spawned;
@@ -48,17 +51,25 @@ int main(void)
     for (t = 0; t < 100; t++) holds_frame_hook(t);
     /* the game judges the P2 head 1 tick late; key held until the end */
     holds_on_judgement(7, 1u << 15 | 2, 0);   /* slow GOOD: still a hit */
+    judged(1, 2);
     keys[1] = 1u << 2;
-    for (t = 100; t < 130; t++) holds_frame_hook(t);
-    CHECK(kept[1] >= 28 && kept[0] == 0);         /* held: P2's head judgement stays on screen, P1's untouched */
-    holds_on_judgement(0xa, 1u << 15 | 5, 0);     /* another P2 note is hit meanwhile: its judgement shows */
-    kept[1] = 0;
-    for (t = 130; t < 161; t++) holds_frame_hook(t);
-    CHECK(kept[1] == 0);                          /* ... and fades as the game's own do */
+    neffect = 0;
+    for (t = 100; t < 131; t++) { frame(t); CHECK(test_display[5] == 2); }   /* the head's GOOD runs its half second */
+    for (; t < 140; t++) { hs32 was = test_display[1]; frame(t); CHECK(test_display[1] >= 0 && test_display[1] != was && test_display[5] == 0 && test_display[3] == 7); }
+    judged(1, 1);                                 /* another P2 note is hit meanwhile: its GREAT runs too */
+    test_combo = 8;
+    for (; t < 150; t++) { frame(t); CHECK(test_display[1] == 169 - t && test_display[5] == 1); }
+    test_display[1] = 1;                          /* ... to its last two frames */
+    for (; t < 152; t++) { frame(t); CHECK(test_display[5] == 1); }
+    for (; t < 160; t++) { frame(t); CHECK(test_display[1] >= 0 && test_display[5] == 0 && test_display[3] == 8); }   /* and PGREAT is back */
     keys[1] = 0;
-    kept[1] = 0;
-    for (t = 161; t < 200; t++) holds_frame_hook(t);
-    CHECK(kept[1] < 5);                           /* after its end is judged: the game's own half second again */
+    for (; t < 170; t++) frame(t);
+    CHECK(test_display[0] < 0 && test_display[2] == 0);     /* P1's display untouched */
+    CHECK(neffect >= 60 && neffect <= 64 && effect_anim[0] == 0 && effect_lane[0] == 10);    /* a white key's light, every frame held */
+    CHECK(effect_tick[neffect - 1] == effect_tick[0] + neffect - 1);
+    neffect = 0;
+    for (; t < 200; t++) frame(t);
+    CHECK(test_display[1] < 0 && neffect == 0);   /* released: the display fades as the game's own, the light is gone */
     CHECK(logged(0xa, 1u << 15 | 2) == 1);        /* tail PGREAT (code 0xa) logged on P2 lane 3 */
     /* HCN head missed (code 0xf at its tick): an empty POOR at once, then one per 16th */
     nring = 0;

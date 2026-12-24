@@ -47,6 +47,10 @@ static void ca_custom_load(u8 *hud){
  const struct cs_preferences *p=ca_prefs();u32 style=cs_style(),dp=cs_dp();
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
  u32 cover=skin.cover_fid[hud[5]?0:1];ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
+#ifdef HOLDS
+ /* the held notes' light, for songs with hold sprites only */
+ hold_art=hd_last(109)||hd_last(146)?cs_pack(0,HOLD_ART_ID):0;if(hold_art&&!ca_custom_queue(hold_art->fid))hold_art=0;
+#endif
  for(u32 s=0;s<2;s++){LOOP_PAD();ca.custom_bomb[s]=0;
   if(style<2&&s!=style)continue;u32 owner=dp?0:s;
   const struct custom_art_pack *bomb=cs_pack(1,p->art[owner][1]-CUSTOM_BOMB_BASE);

@@ -44,8 +44,10 @@ extern void test_native_spawn(hu8 *note);
 #define H_NATIVE_SPAWN(note) test_native_spawn(note)
 extern void test_play(hu32 index, hu32 side);
 #define H_PLAY_NOTE(note, side) test_play((note)[8], (side))
-extern void test_judge_keep(hu32 side);
-#define H_JUDGE_KEEP(side) test_judge_keep(side)
+extern hs32 test_display[6];
+#define H_DISPLAY() test_display
+extern hs32 test_combo;
+#define H_COMBO(side) ((void)(side), test_combo)
 extern volatile hu32 test_auto_press;
 #define H_AUTO_PRESS test_auto_press
 #else
@@ -85,20 +87,15 @@ static void h_play_note(const hu8 *note, hu32 side)
     ((void (*)(hu32))0x140260)(req);
 }
 #define H_PLAY_NOTE(note, side) h_play_note((note), (side))
-/* the judgement display (FUN_001feaf0, called for every judgement the ring reports): per side, +0xfc the
- * judgement, +0xec frames left, set to 0x1e (half a second). A note's judgement stays until the next one; a
- * hold has none from its head to its end, so the head's faded. Held, the frames left stop at HD_JUDGE_KEEP,
- * past the 0x1e..0x1b pop-in, so it stays as the game shows it, until the end's judgement replaces it. */
-#define HD_JUDGE_KEEP 20
-static void h_judge_keep(hu32 side)
+/* the judgement display (FUN_001feaf0, called for every judgement the ring reports): [side] frames left, set to 0x1e
+ * and drawn down to 0; [2 + side] the combo beside it; [4 + side] the judgement, 0 = PGREAT */
+static hs32 *h_display(void)
 {
     hu32 o = *(volatile hu32 *)(unsigned long)(h_gp() - 0x7608);
-    volatile hs32 *left;
-    if (o < 0x100000u || o >= 0x2000000u || (o & 3u)) return;
-    left = (volatile hs32 *)(unsigned long)(o + 0xec + side * 4u);
-    if (*left < HD_JUDGE_KEEP) *left = HD_JUDGE_KEEP;
+    return o < 0x100000u || o >= 0x2000000u || (o & 3u) ? 0 : (hs32 *)(unsigned long)(o + 0xec);
 }
-#define H_JUDGE_KEEP(side) h_judge_keep(side)
+#define H_DISPLAY() h_display()
+#define H_COMBO(side) ((hs32 (*)(hu32))0x204ef0)(((hs32 (*)(void))0x205d50)() ? 0 : (side))
 #endif
 
 #define CODE_PGREAT 0xau
@@ -125,6 +122,7 @@ static void dbg_event(const hold_event *e)
     holds_dbg[17 + 2 * k] = (hu32)e->judge << 28 | (e->index & 0xfffu) << 16 | (hu32)e->lane << 8 | (dbg_keys & 0xffu);
 }                 /* tick being processed (holds_draw.c stamps note draws with it) */
 static void hd_reset(void);
+static void hd_effects(void);
 /* multi-spin scratch: per hold, MSS_PREV = a section on the same turntable ends where this one starts
  * (its head is a middle note), MSS_NEXT = one starts where this one ends (arcade_data.read_charts:
  * MSS sections are touching BSS holds; plain holds on one lane never touch) */
@@ -195,9 +193,23 @@ static void mss_link(void)
 static hold_def play_defs[HOLDS_MAX];
 static hu8 chart_lane[HOLDS_MAX];
 
-/* per side: the judgement on screen is a hold head's (the held hold keeps it shown); any other note's
- * judgement on that side takes the display back, and it fades as the game's own do */
-static hu8 judge_owned[2];
+/* While a note is held PGREAT flashes (bm2dx.dll 0x82d010 shows it again every 8 frames). Any judgement, the head's too,
+ * first runs its own half second. PGREAT's colours follow frames left % 6: from FLASH_FROM down to 0 is four whole
+ * turns, so the loop has no seam. */
+#define FLASH_FROM 23
+static hu8 flashing[2];
+static void held_judgement(hu32 side, int held)
+{
+    hs32 *d = H_DISPLAY();
+    if (!d) return;
+    if (!held || d[side] > FLASH_FROM) { flashing[side] = 0; return; }
+    if (d[side] < 0) {
+        d[side] = FLASH_FROM;
+        d[4 + side] = 0;
+        flashing[side] = 1;
+    }
+    if (flashing[side]) d[2 + side] = H_COMBO(side);
+}
 
 static void arm(void)
 {
@@ -223,7 +235,6 @@ static void arm(void)
     mss_link();
     spun_at[0] = spun_at[1] = -100;
     for (n = 0; n < HOLDS_MAX; n++) { tail_note[n] = 0; LOOP_PAD(); }
-    judge_owned[0] = judge_owned[1] = 0;
     holds_dbg[1] = (hu32)armed;
     holds_dbg[2] = chart_n;
 }
@@ -356,7 +367,6 @@ int holds_on_judgement(hu32 code, hu32 id, int dir)
     if (code == CODE_EMPTY_POOR) {
         lane = ((id >> 15) & 1u) * 8u + (id & 7u);
         if (tail_empty_poor(lane)) { holds_ddbg[9]++; dbg_report(code, id, -1); return 1; }
-        judge_owned[(id >> 15) & 1u] = 0;          /* an empty POOR of its own replaces the display */
         return 0;
     }
     judge = judge_of_code(code);
@@ -371,7 +381,6 @@ int holds_on_judgement(hu32 code, hu32 id, int dir)
         if (r >= 0) r |= 0x100;
     }
     dbg_report(code, id, r);
-    judge_owned[(id >> 15) & 1u] = r >= 0;
     return 0;
 }
 
@@ -483,17 +492,18 @@ void holds_frame_hook(long long tick)
     holds_frame(&holds, (hs32)tick, keys, tt);
     while ((n = holds_pop(&holds, ev, 16)) != 0)
         for (i = 0; i < n; i++) apply(&ev[i]);
-    {                                             /* a held hold keeps the side's last judgement on screen */
+    {
         hu32 held = 0, lane;
         for (lane = 0; lane < HOLDS_LANES; lane++) {
             hs32 a = holds.active[lane];
-            if (a >= 0 && (holds.state[a] == HS_HOLDING || holds.state[a] == HS_LOOSE)) held |= 1u << (lane >> 3);
+            if (a >= 0 && holds.state[a] == HS_HOLDING) held |= 1u << (lane >> 3);
             LOOP_PAD();
         }
-        if ((held & 1u) && judge_owned[0]) H_JUDGE_KEEP(0);
-        if ((held & 2u) && judge_owned[1]) H_JUDGE_KEEP(1);
+        held_judgement(0, held & 1u);
+        held_judgement(1, held & 2u);
     }
     hd_frame();
+    hd_effects();
 }
 
 #include "holds_draw.c"

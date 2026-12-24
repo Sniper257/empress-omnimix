@@ -34,7 +34,7 @@ import text_native as T  # noqa: E402
 
 SCALE = 113 / 256
 BUDGET = 160 * 1024             # sheet bytes (palette + pixels) of one pack
-LEVEL = (100, 100)              # each frame's level key (EMPRESS's own: 91 or 100, then 100); None: an empty list
+LEVEL = (100, 100)              # each frame's level key (EMPRESS's own: 91 or 100, then 100)
 LIT = 8                         # a pixel brighter than this in any channel is part of the explosion
 COMPILED = 'custom/compiled/'
 # the arcade's own names (its customize list, by expNN); EMPRESS has 0-8 under the same names, so those say (AC)
@@ -43,22 +43,30 @@ NAMES = ('Default (AC)', 'First generation (AC)', '9th style (AC)', 'IIDX RED (A
          'Only One Bomb', 'PENDUAL', 'copula', 'SINOBUZ', 'CANNON SPARK', 'Rootage', 'HEROIC VERSE', 'BISTROVER',
          'Nice Flash', 'RESIDENT', 'EPOLIS', 'Pinky Crush', 'Sparkle Shower', 'ZINRAI')
 CATALOG = 'custom/catalog.txt'
+# the light at the judge line while a note is held (lnote00.ifs, bm2dx.dll 0x91e080): white key, blue key, turntable of
+# CN / BSS, then of HCN / HBSS, and the ticks each kept frame shows. Catalog kind 0 id 63; holds_draw.c numbers them.
+HOLDS, HOLD_ID = 'lnote00.ifs', 63
+HOLD_CLIPS = ((('lnote00_lo_siro_push', 'lnote00_lo_ao_push', 'lnote00_lo_scr_push'), 2),
+              (('lnote00_lo_siro2_push', 'lnote00_lo_ao2_push', 'lnote00_lo_scr2_push'), 3))
+HOLD_TICKS = 24                 # their 25th frame is the first again
 
 
-def render(path, scale):
-    """[(RGB array)] of the explosion's frames at 60 fps on black, and the stage centre in them."""
+def open_layers(path):
+    import arcade_layers
+    return arcade_layers.Layers(path)
+
+
+def render(layers, clip):
+    """[(RGB array)] of a clip's frames at 60 fps on black, and the stage centre in them."""
     import numpy as np
-    import arcade_layers as L
     from bemani.format.afp.types import Color, Matrix
-    layers = L.Layers(path)
-    clip = Path(path).stem
     if clip not in layers.names:
-        raise ValueError('%s holds no %s animation' % (path, clip))
+        raise ValueError('no %s animation' % clip)
     box = layers.r.compute_path_location(clip)
     frames = [np.asarray(img.convert('RGB')) for img in layers.r.render_path(
         clip, background_color=Color(0.0, 0.0, 0.0, 1.0), only_frames=list(range(1, layers.length(clip) + 1)),
-        movie_transform=Matrix.affine(a=scale, b=0.0, c=0.0, d=scale, tx=0.0, ty=0.0))]
-    return frames, (box.width * scale / 2, box.height * scale / 2)
+        movie_transform=Matrix.affine(a=SCALE, b=0.0, c=0.0, d=SCALE, tx=0.0, ty=0.0))]
+    return frames, (box.width * SCALE / 2, box.height * SCALE / 2)
 
 
 def trimmed(frames, centre):
@@ -167,99 +175,126 @@ def layout(w, h):
     return _layouts[w, h]
 
 
-def container(crops, centre, ticks):
-    """A data1 container with animation 0 playing the crops, ticks each, from one sheet; (bytes, total ticks, anchor)."""
+def container(sheets):
+    """A data1 container of looped or one-shot animations, sheets = [[(crops, centre, ticks per crop), ...], ...]: the
+    animations are numbered through all sheets, those of one inner list share its sheet and palette."""
     from bga_codec import lzss_encode
-    shown = [(k, c) for k, c in enumerate(crops) if c]
-    sw, sh, at, raw = sheet(crops)
-    n = len(shown)
+    clips = [clip for group in sheets for clip in group]
+    rects, records, images = [], [], []
+    for n, group in enumerate(sheets):
+        sw, sh, at, raw = sheet([c for crops, _, _ in group for c in crops])
+        images.append((sw, sh, raw))
+        lit = [c for crops, _, _ in group for c in crops if c]
+        rects += [(x, n * 1024 + y, c[2].shape[1], c[2].shape[0]) for (x, y), c in zip(at, lit)]
     rects_at = 208
-    records_at = rects_at + 8 * n
-    keys_at = records_at + 36 * (n + 1)
-    table_at = keys_at + 32 * n
-    meta = bytearray(-(table_at + 4) // 16 * -16)     # the sheet after it must start on a quadword: the game DMAs it
-    total = len(crops) * ticks
-    struct.pack_into('<4H2I', meta, 0, 0, 1, 1, n, rects_at, table_at)
-    struct.pack_into('<2H', meta, 16, sw, sh)
-    cx, cy = round(centre[0]), round(centre[1])
-    for s, ((k, (x0, y0, img)), (x, y)) in enumerate(zip(shown, at)):
-        struct.pack_into('<4H', meta, rects_at + 8 * s, x, y, img.shape[1], img.shape[0])
-        keys = keys_at + 32 * s
-        struct.pack_into('<6HI2H4I', meta, records_at + 36 * s, 0, s, 2, 100, k * ticks, (k + 1) * ticks, 0,
-                         cx - x0, cy - y0, keys, 0, keys + 24, 0)
-        struct.pack_into('<H6xH6xH6x', meta, keys, k * ticks, (k + 1) * ticks, 0xffff)
-        struct.pack_into('<H2BH2x', meta, keys + 24, k * ticks, *LEVEL, 0xffff) if LEVEL else struct.pack_into('<H', meta, keys + 24, 0xffff)
-    struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, 0xffff, 0xffff, 0, 0xffff, 0, total, 0, cx, cy, 0, 0, 0, 0)
-    struct.pack_into('<I', meta, table_at, records_at)
-    chunks = [bytes(meta), raw]
+    records_at = rects_at + 8 * len(rects)
+    keys_at = records_at + 36 * (len(rects) + len(clips))
+    table_at = keys_at + 32 * len(rects)
+    meta = bytearray(-(table_at + 4 * len(clips)) // 16 * -16)     # the sheet after it must start on a quadword: the game DMAs it
+    struct.pack_into('<4H2I', meta, 0, 0, len(sheets), len(clips), len(rects), rects_at, table_at)
+    for n, (sw, sh, _) in enumerate(images):
+        struct.pack_into('<2H', meta, 16 + 4 * n, sw, sh)
+    for s, r in enumerate(rects):
+        struct.pack_into('<4H', meta, rects_at + 8 * s, *r)
+    s, at = 0, records_at
+    for a, (crops, centre, ticks) in enumerate(clips):
+        struct.pack_into('<I', meta, table_at + 4 * a, at)
+        cx, cy = round(centre[0]), round(centre[1])
+        for k, c in enumerate(crops):
+            if not c:
+                continue
+            first, end, keys = k * ticks, (k + 1) * ticks, keys_at + 32 * s
+            struct.pack_into('<6HI2H4I', meta, at, 0, s, 2, 100, first, end, 0, cx - c[0], cy - c[1], keys, 0, keys + 24, 0)
+            struct.pack_into('<H6xH6xH6x', meta, keys, first, end, 0xffff)
+            struct.pack_into('<H2BH2x', meta, keys + 24, first, *LEVEL, 0xffff)
+            s, at = s + 1, at + 36
+        struct.pack_into('<6HI2H4I', meta, at, 0xffff, 0xffff, 0, 0xffff, 0, len(crops) * ticks, 0, cx, cy, 0, 0, 0, 0)
+        at += 36
+    chunks = [bytes(meta)] + [raw for _, _, raw in images]
     packed = [lzss_encode(c, 48) for c in chunks]
-    head = struct.pack('<HH', 4 + 8 * 2, 1) + b''.join(struct.pack('<II', len(r), len(p)) for r, p in zip(chunks, packed))
-    return head + b''.join(packed), total, (cx, cy)
+    head = struct.pack('<HH', 4 + 8 * len(chunks), len(sheets)) + b''.join(struct.pack('<II', len(r), len(p)) for r, p in zip(chunks, packed))
+    return head + b''.join(packed)
 
 
 def build_pack(path):
     """(container bytes, total ticks, anchor) of one expNN.ifs."""
-    frames, centre = render(path, SCALE)
+    layers = open_layers(path)
+    frames, centre = render(layers, Path(path).stem)
     crops, ticks, shrink = fit(frames, centre)
     if not any(crops):
         raise ValueError('%s draws nothing' % path)
-    return container(crops, (centre[0] * shrink, centre[1] * shrink), ticks)
+    centre = (round(centre[0] * shrink), round(centre[1] * shrink))
+    return container([[(crops, centre, ticks)]]), len(crops) * ticks, centre
+
+
+def build_holds(path):
+    """(container bytes, total ticks, anchor) of the held-note effects: HOLD_CLIPS, looped while a note is held."""
+    layers = open_layers(path)
+    sheets = []
+    for clips, step in HOLD_CLIPS:
+        sheets.append([])
+        for clip in clips:
+            frames, centre = render(layers, clip)
+            sheets[-1].append((trimmed(frames[:HOLD_TICKS:step], centre), centre, step))
+    return container(sheets), HOLD_TICKS, (0, 0)
 
 
 def read_catalog(megamix):
-    """Catalog lines kept from other tools: not ours (paths outside COMPILED + 'arcade_exp')."""
+    """Catalog lines kept from other tools: not ours (paths outside COMPILED + 'arcade_exp' / 'arcade_hold')."""
     path = Path(megamix) / CATALOG
     if not path.is_file():
         return []
     lines = path.read_text(encoding='utf-8').splitlines()[1:]
-    return [l for l in lines if l.strip() and (' %sarcade_exp' % COMPILED) not in l]
+    return [l for l in lines if l.strip() and not any(' %sarcade_%s' % (COMPILED, x) in l for x in ('exp', 'hold'))]
 
 
 def build(contents, megamix, progress=print):
-    megamix = Path(megamix)
-    sources = sorted(p for p in (Path(contents) / 'data' / 'graphic').glob('exp*.ifs') if re.fullmatch(r'exp\d\d', p.stem))
+    megamix, graphic = Path(megamix), Path(contents) / 'data' / 'graphic'
+    sources = sorted(p for p in graphic.glob('exp*.ifs') if re.fullmatch(r'exp\d\d', p.stem))
     if not sources:
-        progress('no note explosions under %s/data/graphic' % contents)
+        progress('no note explosions under %s' % graphic)
         return []
     keep = read_catalog(megamix)
-    taken = {int(l.split()[1]) for l in keep if l.split()[0] == '1'}
+    taken = {tuple(map(int, l.split()[:2])) for l in keep}
+    jobs = [(1, int(p.stem[3:]) + 1, p, build_pack,         # the customize setting stores the id: the same art keeps its own
+             NAMES[int(p.stem[3:])] if int(p.stem[3:]) < len(NAMES) else 'ARCADE %s' % p.stem[3:]) for p in sources]
+    if (graphic / HOLDS).is_file():
+        jobs.insert(0, (0, HOLD_ID, graphic / HOLDS, build_holds, 'HELD NOTES'))
     out = megamix / COMPILED
     out.mkdir(parents=True, exist_ok=True)
     import arcade_layers
     from stamps import Stamps
     stamps = Stamps(out, 'explosions', (__file__, arcade_layers.__file__, T.__file__))
     made, lines = [], []
-    for i, src in enumerate(sources):
-        number = int(src.stem[3:])
-        pack = number + 1                       # the customize setting stores it: the same art keeps the same id
-        if pack > 63 or pack in taken:
+    for i, (kind, pack, src, make, label) in enumerate(jobs):
+        if pack > 63 or (kind, pack) in taken:
             progress('%s: skipped (customize id %d is in use)' % (src.name, pack))
             continue
         kept = stamps.get(src)
         if kept and (out / kept[0]).is_file():
-            progress('[%d/%d] %s: unchanged' % (i + 1, len(sources), src.name))
+            progress('[%d/%d] %s: unchanged' % (i + 1, len(jobs), src.name))
             name, ticks, x, y = kept
         else:
-            progress('[%d/%d] %s' % (i + 1, len(sources), src.name))
+            progress('[%d/%d] %s' % (i + 1, len(jobs), src.name))
             try:
-                data, ticks, (x, y) = build_pack(src)
+                data, ticks, (x, y) = make(src)
             except Exception as e:  # noqa: BLE001 - one broken animation must not stop the rest
                 progress('%s: skipped (%s)' % (src.name, e))
                 continue
             if not (0 <= x <= 256 and 0 <= y <= 256 and ticks <= 120):
                 progress('%s: skipped (too big for an explosion)' % src.name)
                 continue
-            name = 'arcade_%s-%s.bin' % (src.stem, hashlib.sha256(data).hexdigest()[:12])   # new art, new cache key
+            name = 'arcade_%s-%s.bin' % ('hold' if make is build_holds else src.stem,
+                                         hashlib.sha256(data).hexdigest()[:12])     # new art, new cache key
             dest = out / name
             if not dest.is_file() or dest.read_bytes() != data:
                 tmp = dest.with_suffix('.tmp')
                 tmp.write_bytes(data)
                 tmp.replace(dest)
             stamps.put(src, [name, ticks, x, y])
-        lines.append('1 %d %d %d %d %s%s %s' % (pack, ticks, x, y, COMPILED, name,
-                                                 NAMES[number] if number < len(NAMES) else 'ARCADE %02d' % number))
+        lines.append('%d %d %d %d %d %s%s %s' % (kind, pack, ticks, x, y, COMPILED, name, label))
         made.append(name)
-    for old in out.glob('arcade_exp*.bin'):
+    for old in [*out.glob('arcade_exp*.bin'), *out.glob('arcade_hold*.bin')]:
         if old.name not in made:
             old.unlink()
     stamps.save()
@@ -267,7 +302,7 @@ def build(contents, megamix, progress=print):
     tmp = megamix / (CATALOG + '.tmp')
     tmp.write_text('MMCA1\n' + ''.join(l + '\n' for l in kinds), encoding='utf-8', newline='\n')
     tmp.replace(megamix / CATALOG)
-    progress('note explosions: %d packs' % len(made))
+    progress('note explosions: %d packs' % sum(l.startswith('1 ') for l in lines))
     return made
 
 

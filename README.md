@@ -38,6 +38,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Arcade lane covers for SUDDEN+ / LIFT: pick one under **Lane cover** in the launcher's Skin settings
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
+- Held notes: the arcade's looping light at the judge line (one look for charge notes and scratches, another for hell
+  charge notes), and PGREAT flashes for as long as the note is held
 - Arcade note explosions under their arcade names (the ones EMPRESS also has are marked (AC)): pick one under
   **Explosion** in the launcher's Skin settings, which overrides the in-game choice for both players until set back to
   "in-game setting"

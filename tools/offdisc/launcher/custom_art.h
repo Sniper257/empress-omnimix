@@ -3,7 +3,8 @@
 /* Launcher-owned immutable catalog. IDs are pack identities, never row numbers.
  * One selected pack per owner/type is loaded by the ordinary PLAY worker. */
 #define CUSTOM_ART_VERSION 2u
-#define CUSTOM_ART_MAX 63u      /* note (kind 0) and explosion (1) ids: the customize menu stores them */
+#define CUSTOM_ART_MAX 63u      /* explosion ids (kind 1): the customize menu stores them */
+#define HOLD_ART_ID 63u         /* kind 0: the light of held notes (explosion_packs.py), not a choice */
 #define CUSTOM_COVER_MAX 511u   /* lane cover ids, wide (kind 2) and narrow (3): the launcher's Lane cover setting */
 #define CUSTOM_ART_KINDS 4u
 #define CUSTOM_BOMB_BASE 32u

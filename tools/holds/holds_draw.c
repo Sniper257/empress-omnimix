@@ -55,6 +55,8 @@ extern hu8 *test_record(void);
 #define HD_DRAW_BODY HD_DRAW
 #define HD_RECORD() test_record()
 #define HD_LIFT(side) 0
+extern void test_effect(hu32 anim, hu32 tick, hu32 lane);
+#define HD_EFFECT(anim, tick, lane) test_effect((anim), (tick), (lane))
 #else
 #define HD_NATIVE_DRAW ((void (*)(hu32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hu32, hs32))0x12fdd0)
 #define HD_DRAW(h, x, y, zy, px, py, clip) HD_NATIVE_DRAW((h), (x), (y), 100, (zy), (px), (py), 100, 0, 0, (clip), HD_LAYER_CAP)
@@ -66,6 +68,19 @@ extern hu32 lift_y[2];
 #else
 #define HD_LIFT(side) 0
 #endif
+/* explosion_packs.py build_holds, loaded with the play scene (customize_assets.c ca_custom_load); 0 = none */
+static const struct custom_art_pack *hold_art;
+/* the same draw as the game's own explosions (0x1ff298): on the lane's hit point, additive, layer 11, 3/4 wide on
+ * the narrow lanes */
+static void h_effect(hu32 anim, hu32 tick, hu32 lane)
+{
+    const hu8 *hud = *(const hu8 **)0x2ad5e8;
+    if (!hold_art || !hud) return;
+    ((void (*)(hu32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hu32, hs32, hs32))0x12fae0)(
+        hold_art->fid << 16 | anim, (hs32)(tick % hold_art->frames), *(const short *)(hud + 0x70 + lane * 2u),
+        0x13f - HD_LIFT(lane >> 3), hud[5] ? 75 : 100, 100, 0, 0, 100, 90, 0, 2, h_gp() - 0x7d38, 11, 0);
+}
+#define HD_EFFECT(anim, tick, lane) h_effect((anim), (tick), (lane))
 #endif
 
 static hs32 hd_x[HOLDS_LANES];
@@ -292,6 +307,22 @@ static void hd_frame(void)
                 kind, hd_x[lane], HD_TOP_Y, HD_BASE(judge) - top_cap, hd_clip[side]);
         if (lit)                                          /* the start cap rides the line only while held */
             HD_CAP(last - (HD_SPRITES - 1) + group, kind, hd_x[lane], HD_BASE(judge), hd_clip[side]);
+    }
+}
+
+/* the light at the judge line of every lane being held, looped from its head (bm2dx.dll 0x91e560 .. 0x91e5a0) */
+static void hd_effects(void)
+{
+    hu32 lane;
+    for (lane = 0; lane < HOLDS_LANES; lane++) {
+        hs32 i = holds.active[lane];
+        const hold_def *d;
+        hu32 kind;
+        LOOP_PAD();
+        if (i < 0 || holds.state[i] != HS_HOLDING) continue;
+        d = &chart_defs[i];
+        hd_group(d, lane, &kind);
+        HD_EFFECT((d->kind == HOLD_HCN || d->kind == HOLD_HBSS ? 3u : 0u) + kind, hd_now > d->start ? (hu32)(hd_now - d->start) : 0u, lane);
     }
 }
 
