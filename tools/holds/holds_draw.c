@@ -347,6 +347,6 @@ static void hd_heads_gone(hu32 keys, const hs8 tt[2])
             (void)tt;
             if (hd_now - spun_at[d->lane >> 3] > 8) continue;
         } else if (!((keys >> d->lane) & 1u)) continue;
-        if (holds_head(&holds, d->lane, d->start, J_GREAT, hd_now) >= 0) { holds_ddbg[4]++; dbg_report(0xfe, lane_id(d->lane), (int)i); }
+        if (holds_head(&holds, d->lane, d->start, J_GREAT, hd_now) >= 0) { held_judge[d->lane >> 3] = -1; holds_ddbg[4]++; dbg_report(0xfe, lane_id(d->lane), (int)i); }
     }
 }

@@ -55,13 +55,13 @@ int main(void)
     keys[1] = 1u << 2;
     neffect = 0;
     for (t = 100; t < 131; t++) { frame(t); CHECK(test_display[5] == 2); }   /* the head's GOOD runs its half second */
-    for (; t < 140; t++) { hs32 was = test_display[1]; frame(t); CHECK(test_display[1] >= 0 && test_display[1] != was && test_display[5] == 0 && test_display[3] == 7); }
+    for (; t < 140; t++) { hs32 was = test_display[1]; frame(t); CHECK(test_display[1] >= 0 && test_display[1] != was && test_display[5] == 2 && test_display[3] == 7); }
     judged(1, 1);                                 /* another P2 note is hit meanwhile: its GREAT runs too */
     test_combo = 8;
     for (; t < 150; t++) { frame(t); CHECK(test_display[1] == 169 - t && test_display[5] == 1); }
     test_display[1] = 1;                          /* ... to its last two frames */
     for (; t < 152; t++) { frame(t); CHECK(test_display[5] == 1); }
-    for (; t < 160; t++) { frame(t); CHECK(test_display[1] >= 0 && test_display[5] == 0 && test_display[3] == 8); }   /* and PGREAT is back */
+    for (; t < 160; t++) { frame(t); CHECK(test_display[1] >= 0 && test_display[5] == 2 && test_display[3] == 8); }   /* and the hold's GOOD is back */
     keys[1] = 0;
     for (; t < 170; t++) frame(t);
     CHECK(test_display[0] < 0 && test_display[2] == 0);     /* P1's display untouched */

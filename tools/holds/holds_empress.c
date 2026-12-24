@@ -193,19 +193,20 @@ static void mss_link(void)
 static hold_def play_defs[HOLDS_MAX];
 static hu8 chart_lane[HOLDS_MAX];
 
-/* While a note is held PGREAT flashes (bm2dx.dll 0x82d010 shows it again every 8 frames). Any judgement, the head's too,
- * first runs its own half second. PGREAT's colours follow frames left % 6: from FLASH_FROM down to 0 is four whole
- * turns, so the loop has no seam. */
-#define FLASH_FROM 23
+/* While a note is held its judgement flashes (bm2dx.dll 0x82d949 restarts the text's time every 10 frames). Any
+ * judgement, the head's too, first runs its own half second; then the hold's is back. PGREAT's colours follow frames
+ * left % 6, the others blink by frames left % 5: each loop is whole turns down to 0, so it has no seam. */
+#define FLASH_FROM(judge) ((judge) ? 24 : 23)
+static hs32 held_judge[2] = {-1, -1};        /* of the side's last hold head; -1: not reported, what is on screen */
 static hu8 flashing[2];
 static void held_judgement(hu32 side, int held)
 {
     hs32 *d = H_DISPLAY();
     if (!d) return;
-    if (!held || d[side] > FLASH_FROM) { flashing[side] = 0; return; }
+    if (!held || d[side] > FLASH_FROM(1)) { flashing[side] = 0; return; }
     if (d[side] < 0) {
-        d[side] = FLASH_FROM;
-        d[4 + side] = 0;
+        if (held_judge[side] >= 0) d[4 + side] = held_judge[side];
+        d[side] = FLASH_FROM(d[4 + side]);
         flashing[side] = 1;
     }
     if (flashing[side]) d[2 + side] = H_COMBO(side);
@@ -381,6 +382,7 @@ int holds_on_judgement(hu32 code, hu32 id, int dir)
         if (r >= 0) r |= 0x100;
     }
     dbg_report(code, id, r);
+    if (r >= 0) held_judge[lane >> 3] = judge;
     return 0;
 }
 

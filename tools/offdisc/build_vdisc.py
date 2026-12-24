@@ -673,9 +673,10 @@ def main():
         # per-tick hold rules after the native note update; delay slot (ld a0 tick) unchanged
         assert word(0x1e5cb8)==JAL(0x1e6bb0),(hex(word(0x1e5cb8)),)
         lines.append('W %x %08x %08x' % (0x1e5cb8,word(0x1e5cb8),JAL(syms['holds_frame_entry'])))
-        # PGREAT flashing over a hold after a miss (holds_empress.c held_judgement): no digits for a combo of 0
-        assert word(0x1fe9f8)==0x0014182a,(hex(word(0x1fe9f8)),)
-        lines.append('W 1fe9f8 0014182a 0013182a')
+        # a hold's GREAT / GOOD, PGREAT flashing after another note's miss (holds_empress.c held_judgement): no digits for a combo of 0
+        for va in (0x1fe7e0,0x1fe9f8):
+            assert word(va)==0x0014182a,(hex(word(va)),)
+            lines.append('W %x 0014182a 0013182a' % va)
         # spawner: hold tail notes never judged (holds_spawn_hook); delay slot (move a0, s2) unchanged
         assert word(0x1e7d14)==JAL(0x1ebf90),(hex(word(0x1e7d14)),)
         lines.append('W %x %08x %08x' % (0x1e7d14,word(0x1e7d14),JAL(syms['holds_spawn_entry'])))
