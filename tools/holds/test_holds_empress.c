@@ -268,6 +268,30 @@ int main(void)
         CHECK(ndraw == 2 && (draw_h[0] & 0xffff) >= 500 + 24 + 2 && (draw_h[0] & 0xffff) <= 500 + 24 + 4);   /* body, */
         CHECK(draw_h[1] == (109u << 16 | (500 + 36)) && draw_y[1] == draw_y[0] - (19 / 2 - 1) - 19 / 2);   /* then the middle note, centred on the joint; the body starts below it */
     }
+    /* MSS notes in the order they spawn: the joint's note is the second section's head, not the first's end, which
+     * comes a tick later; with that end on screen the first section is drawn by it alone, nothing from the lane top */
+    {
+        static hu8 joint[0x20] __attribute__((aligned(4))), end[0x20] __attribute__((aligned(4)));
+        static const hold_def mss[2] = {{300, 340, 7, HOLD_BSS, 0}, {340, 400, 7, HOLD_BSS, 0}};
+        long long tt;
+        *(hu32 *)(record + 0x38) = 109u << 16 | 536u;
+        holds_set_chart(mss, 2);
+        keys[0] = 0; tt_in[0] = 0;
+        for (tt = 0; tt < 300; tt++) holds_frame_hook(tt);
+        make_note(joint, 0, 7, 340); holds_spawn_hook(joint);
+        make_note(end, 0, 7, 341); holds_spawn_hook(end);
+        CHECK(joint[0xb] == 1 && end[0xb] == 0);
+        holds_on_judgement(0xa, 7, 0, 1);
+        tt_in[0] = 1;
+        for (tt = 300; tt < 320; tt++) { holds_note_hook(end, 109u << 16 | 601, 30, 0x140 - (341 - (hs32)tt) * 5, 0, 0); holds_frame_hook(tt); }
+        holds_frame_hook(320);
+        CHECK(holds_note_hook(end, 109u << 16 | 601, 30, 220, 0, 0) == 1);
+        ndraw = 0;
+        holds_frame_hook(321);
+        ndraw = 0;
+        CHECK(holds_note_hook(end, 109u << 16 | 601, 30, 225, 0, 0) == 1 && ndraw > 0 && draw_y[0] > 200);
+        tt_in[0] = 0;
+    }
     /* the tail drawn before the head in a frame: the body runs to where the head is now (last frame's y
      * plus one tick of scroll), not where it was, which left a gap above the start cap */
     {

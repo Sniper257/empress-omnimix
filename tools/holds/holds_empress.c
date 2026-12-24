@@ -278,11 +278,15 @@ void holds_spawn_hook(hu8 *note)
         t = *(const short *)(note + 0x18);
         lane = note[0xa] * 8u + note[9];
         clane = chart_lane_of(note, lane);
+        /* heads first: at an MSS joint the next section's head comes before the end of the one before it */
         for (i = 0; i < chart_n; i++) {
-            if (chart_lane[i] == clane && chart_defs[i].start == t) {                     /* a head */
+            if (chart_lane[i] == clane && chart_defs[i].start == t) {
                 play_defs[i].lane = (hu8)lane;                                           /* its lane on screen */
                 break;
             }
+            LOOP_PAD();
+        }
+        for (i = i < chart_n ? chart_n : 0; i < chart_n; i++) {
             if (!tail_note[i] && chart_lane[i] == clane && holds_tail_tick(&chart_defs[i], t)) {   /* its tail: on the head's lane;
                                                                     one each, a note right after it is a real one */
                 if (chart_defs[i].lane != lane) {                                      /* S-RANDOM and the like */
