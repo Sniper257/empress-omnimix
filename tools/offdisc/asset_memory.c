@@ -1029,13 +1029,14 @@ failed_queue:
 /* Checked, private staged decode. Resident so UI scratch does not grow with
  * the supported32-sheet custom banks. Caller owns publication/dequeue. */
 static __attribute__((noinline)) int asset_preview_decode(u32 *q,u32 *staged){
- u32 h[68],n,total,offset,meta;u8 *base=0;u32 bytes=q[5]<<11;
+ u32 h[68],n,total,offset,meta,table;u8 *base=0;u32 bytes=q[5]<<11;
  if(q[2]||!q[5]||q[5]>1024||vd_pread(q[4],0,8,h)!=8)goto failed;
- n=h[0]>>16;if(!n||n>32||(h[0]&65535)!=16+n*8||h[1])goto failed;
- if(vd_pread(q[4],8,8*(n+1),h+2)!=(s32)(8*(n+1)))goto failed;
- meta=total=h[2];offset=16+n*8;if(meta<36||meta>65536)goto failed;
+ /* the chunk table ends where the data starts, with or without a zero word before it */
+ n=h[0]>>16;offset=h[0]&65535;if(!n||n>32||(offset!=12+n*8&&offset!=16+n*8))goto failed;
+ table=offset-8*(n+1);if(vd_pread(q[4],table,8*(n+1),h+2)!=(s32)(8*(n+1)))goto failed;
+ meta=total=h[2];if(meta<36||meta>65536)goto failed;
  for(u32 i=0;i<=n;i++){LOOP_PAD();if(!h[3+i*2]||h[3+i*2]>bytes-offset)goto failed;offset+=h[3+i*2];if(i){if(h[2+i*2]>0x110000-total)goto failed;total+=h[2+i*2];}}
- base=asset_alloc(total);if(!base)goto failed;offset=16+n*8;
+ base=asset_alloc(total);if(!base)goto failed;offset=table+8*(n+1);
  if(!asset_stream_chunk(q[4],offset,h[3],base,meta,meta))goto failed;offset+=h[3];
  /* Bound everything followed by135860 before relocating native pointers. */
  u32 rect=*(u32 *)(base+8),anim=*(u32 *)(base+12),sprites=*(u16 *)(base+6),anims=*(u16 *)(base+4);

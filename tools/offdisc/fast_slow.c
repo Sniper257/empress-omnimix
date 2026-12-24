@@ -30,7 +30,8 @@ extern struct mm_control menu_control;
  * A five-argument declaration leaves a7 as an arbitrary pointer. */
 #define fs_native_text ((s32 (*)(const char *,s32,s32,s32,s32,s32,s32,const void *,s32))0x1e1850)
 #define fs_native_small_text ((unsigned long long (*)(FS_ARGS,unsigned long long))0x1e1730)
-#define fs_keys(s) (*(volatile u32 *)(unsigned long)(0x724cf0+(s)*0x1c0)&0x7fu)
+/* keys down: held (+0x16c of the pad record) and pressed this frame (+0x170) */
+#define fs_keys(s) ((fs_word(0x724cec+(s)*0x1c0)|fs_word(0x724cf0+(s)*0x1c0))&0x7fu)
 extern unsigned long long fs_ring_body(FS_ARGS),fs_play_body(FS_ARGS),fs_result_body(FS_ARGS),fs_input_body(FS_ARGS);
 #endif
 #ifndef fs_player_ghost
@@ -89,7 +90,7 @@ static s32 __attribute__((noinline)) fs_text(const char *s,s32 colour,s32 x,s32 
 static s32 fs_text_sized(const char *s,s32 colour,s32 x,s32 y,s32 alpha,u32 step,s32 rotation,s32 layer,const void *rect,s32 flags){
  if(step==10)return fs_native_text(s,colour,x,y,alpha,rotation,layer,rect,flags);
  fs_native_colour(colour,0,6);u32 n=0;
- while(s[n]&&n<23){LOOP_PAD();fs_native_glyph(fs_glyph(s[n])+colour,x+(s32)n*(s32)step,y,step*10,100,0,0,alpha,rotation,layer,rect,flags);n++;}return n;
+ while(s[n]&&n<39){LOOP_PAD();fs_native_glyph(fs_glyph(s[n])+colour,x+(s32)n*(s32)step,y,step*10,100,0,0,alpha,rotation,layer,rect,flags);n++;}return n;
 }
 /* These are actual native2815A0/frame animation lane rectangles, not HD pixel
  * projections. C/D notices must ALIGN away from their edge, not be centred on

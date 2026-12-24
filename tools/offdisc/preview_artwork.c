@@ -71,6 +71,13 @@ static void pn_show(u32 *entry,const u32 *in){
  pv->art.sheet=sheet;
 }
 
+/* PLAY draws its notes from its own copy of the sprite table, {handle, s16 width, height}, made as a play starts (0x1e6314) */
+static void pn_draw(void){
+ const u32 *entry=pa_entry(pv->art.slot[PA_NOTES]),*tab=skin_word(skin_note_tab[pa_width()]);
+ for(u32 i=0;i<4;i++){LOOP_PAD();u32 *own=(u32 *)(unsigned long)(0x79d9f0+i*8);
+  own[0]=tab[i];own[1]=((const u32 *)(unsigned long)entry[0x85])[(tab[i]&0xffff)*2+1];}
+}
+
 static void pa_drop(void){
  struct pv_art_state *a=&pv->art;
  if(a->staged[0]){if(a->owner==PA_NOTES)asset_free((void *)(unsigned long)a->staged[0]);else asset_release((void *)(unsigned long)a->staged[0]);}
@@ -130,7 +137,7 @@ static int pa_attach(void){
 static void pa_show(u32 job){
  struct pv_art_state *a=&pv->art;u32 v=a->want[job];
  if(job==PA_COVER)pc_show(v);
- else if(job==PA_NOTES){skin_note_sprites(&skin,v);cs_apply();}
+ else if(job==PA_NOTES){skin_note_sprites(&skin,v);if(a->slot[job]!=PA_NONE)pn_draw();cs_apply();}
  else if(job==PA_JUDGE)skin_judge_sprites(&skin,v);
  else if(job>=PA_BOMB)ca_show_effect(job-PA_BOMB,1,v);
  a->shown[job]=*pa_choice(job);if(job==PA_BOMB&&cs_dp())a->shown[PA_BOMB+1]=*pa_choice(PA_BOMB+1);

@@ -202,9 +202,10 @@ static int pv_editor_font(void){
  for(u32 i=0;i<n;i++){LOOP_PAD();u32 p=0x34aa80+i*0x228;if(fs_word(p+0x210)==452)return fs_word(p)&&fs_word(p+12)==414;}
  return 0;
 }
-/* centred in w pixels, 6 to 10 a letter, cut where even 6 does not fit */
+/* centred in w pixels, 6 to 10 a letter, cut where even 6 does not fit; the font has no small letters */
 static void pv_centre(char *text,u32 colour,s32 x,s32 y,s32 w){
  s32 n=mm_length(text),step;if(n*6>w){n=w/6;text[n]=0;}
+ for(s32 i=0;i<n;i++){LOOP_PAD();if(text[i]>='a'&&text[i]<='z')text[i]-=32;}
  if(!n)return;step=w/n;if(step>10)step=10;
  fs_text_sized(text,colour,x+(w-n*step)/2,y,100,step,0,2,0,0);
 }

@@ -1,6 +1,6 @@
 /* CUSTOMIZE PLAY SCENE on the host (32-bit): the menu and its art loader over the game's memory map, with real container
  * files. Arguments: a note container for each choice (0 = the game's own, the others skins), then --, then the
- * judgement containers. tools/release/test_scene_menu.py makes them. */
+ * judgement containers, the first with the shorter header of explosion_packs.py. tools/release/test_scene_menu.py makes them. */
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,15 +58,18 @@ static int asset_stream_chunk(u32 lba,u32 off,u32 packed,u8 *out,u32 raw,u32 kee
   else{u32 a=*in++,v=*in++,n=(v&15)+3;a|=(v&240)<<4;for(u32 i=0;i<n&&k<raw;i++){u8 c=ring[(a+i)&4095];out[k++]=ring[w]=c;w=(w+1)&4095;}}
  }return in<=end;
 }
-static void container(u32 *entry,u32 file){                       /* the game's own load of a whole container */
- u32 n=files[file].b[2],h[68],off=16+n*8,total=0;memcpy(h,files[file].b,16+n*8);
- for(u32 i=0;i<=n;i++)total+=h[2+i*2];
- u8 *b=asset_alloc(total);u32 at=0;for(u32 i=0;i<=n;i++){assert(asset_stream_chunk(file,off,h[3+i*2],b+at,h[2+i*2],h[2+i*2]));off+=h[3+i*2];
-  if(i){entry[5+(i-1)*4]=(u32)b+at+1024;entry[6+(i-1)*4]=entry[7+(i-1)*4]=(u32)b+at;entry[i*4]=*(u16 *)(b+12+i*4)/2|(u32)*(u16 *)(b+14+i*4)/2<<16;}
-  at+=h[2+i*2];}
- entry[0]=(u32)b;entry[1]=n;entry[2]=*(u16 *)(b+4);entry[3]=*(u16 *)(b+6);entry[0x85]=(u32)b+*(u32 *)(b+8);entry[0x86]=(u32)b+*(u32 *)(b+12);
+/* 0x135860 as asset_register: the record of a container unpacked in one piece at entry[0] */
+static void asset_register(u32 *entry){
+ u8 *b=(u8 *)entry[0];u32 n=*(u16 *)(b+2);
+ for(u32 i=0;i<n;i++)entry[4+i*4]=*(u16 *)(b+16+i*4)/2|(u32)*(u16 *)(b+18+i*4)/2<<16;
+ entry[1]=n;entry[2]=*(u16 *)(b+4);entry[3]=*(u16 *)(b+6);entry[0x85]=(u32)b+*(u32 *)(b+8);entry[0x86]=(u32)b+*(u32 *)(b+12);
 }
-static int asset_preview_decode(u32 *q,u32 *staged){if(fail_reads)return 0;container(staged,q[4]);return 1;}
+#define asset_preview_decode real_decode
+#include "preview_decode.inc"                                    /* asset_memory.c's, cut out by the test */
+#undef asset_preview_decode
+static u32 sectors(u32 file){return (files[file].n+2047)>>11;}
+static void container(u32 *entry,u32 file){u32 q[7]={0,0,0,0,file,sectors(file)};assert(real_decode(q,entry));}      /* the game's own load of a whole container */
+static int asset_preview_decode(u32 *q,u32 *staged){return real_decode(q,staged);}
 
 static u8 *play_preview_record;
 #include "preview_artwork.h"
@@ -116,8 +119,8 @@ static u32 *sprite(u32 *entry,u32 handle,u32 *w,u32 *h){
 }
 static void same_notes(u32 choice,u32 file,u32 w){
  u32 fresh[0x8a]={0};container(fresh,file);
- for(u32 i=0;i<4;i++){u32 a,b,c,d,handle=skin_word(skin_note_tab[w])[i],*p=sprite(SLOT(1),handle,&a,&b),*q=sprite(fresh,skin.set->n[choice].hand[w][i],&c,&d);
-  assert(a==c&&b==d&&!memcmp(p,q,a*b*4));free(p);free(q);}
+ for(u32 i=0;i<4;i++){u32 a,b,c,d,*drawn=(u32 *)(0x79d9f0+i*8),*p=sprite(SLOT(1),drawn[0],&a,&b),*q=sprite(fresh,skin.set->n[choice].hand[w][i],&c,&d);
+  assert(a==c&&b==d&&!memcmp(p,q,a*b*4)&&drawn[1]==(a|b<<16));free(p);free(q);}
  asset_free((void *)fresh[0]);
 }
 static void load_scene(u32 w){                                    /* what PLAY loads: frame, notes, cover, judgement */
@@ -125,6 +128,7 @@ static void load_scene(u32 w){                                    /* what PLAY l
  u32 ids[5]={7,skin_note_cont[w],(w?147:110)+ca.cover[0],183,452};
  for(u32 i=0;i<5;i++)if(i==1||i==3)container(SLOT(i),skin_word(SKIN_ENTRIES+ids[i]*16)[1]);else{SLOT(i)[0]=(u32)asset_alloc(16);SLOT(i)[3]=414;}
  for(u32 i=0;i<5;i++)SLOT(i)[0x84]=ids[i];
+ for(u32 i=0;i<4;i++){u32 *own=(u32 *)(0x79d9f0+i*8);own[0]=skin_word(skin_note_tab[w])[i];own[1]=((u32 *)SLOT(1)[0x85])[(own[0]&0xffff)*2+1];}   /* 0x1e6314 */
 }
 static void unload(void){pv_art_clear();for(u32 i=0;i<fs_word(0x2ad030);i++)if(SLOT(i)[0])asset_free((void *)SLOT(i)[0]);fs_word(0x2ad030)=0;}
 static struct pv_state state;
@@ -145,20 +149,20 @@ int main(int argc,char **argv){
  /* the launcher's table */
  struct skin_set set={notes,judges};note_choice_t n[80]={0};judge_choice_t j[80]={0};set.n=n;set.j=j;skin.set=&set;
  for(u32 k=0;k<notes;k++){u32 sprites=*(u16 *)files[k].b;(void)sprites;sprintf(n[k].name,"notes %u",k);sprintf(n[k].dir,"n%u",k);n[k].rows=6+k;
-  u32 e[0x8a]={0};container(e,k);for(u32 w=0;w<2;w++){n[k].file[w][0]=k;n[k].file[w][1]=1;for(u32 i=0;i<4;i++)n[k].hand[w][i]=skin_note_cont[w]<<16|(k?e[3]-4+i:i);}
+  u32 e[0x8a]={0};container(e,k);for(u32 w=0;w<2;w++){n[k].file[w][0]=k;n[k].file[w][1]=sectors(k);for(u32 i=0;i<4;i++)n[k].hand[w][i]=skin_note_cont[w]<<16|(k?e[3]-4+i:i);}
   asset_free((void *)e[0]);}
  n[2].file[1][1]=0;                                                /* not prepared for wide lanes */
- for(u32 k=0;k<judges;k++){sprintf(j[k].name,"judge %u",k);sprintf(j[k].dir,"j%u",k);j[k].step=k?0x10101010*k:0;j[k].file[0]=notes+k;j[k].file[1]=1;for(u32 i=0;i<47;i++)j[k].hand[i]=183u<<16|(100+i);for(u32 i=0;i<12;i++)j[k].place[i]=k*16+i;}
+ for(u32 k=0;k<judges;k++){sprintf(j[k].name,"judge %u",k);sprintf(j[k].dir,"j%u",k);j[k].step=k?0x10101010*k:0;j[k].file[0]=notes+k;j[k].file[1]=sectors(notes+k);for(u32 i=0;i<47;i++)j[k].hand[i]=183u<<16|(100+i);for(u32 i=0;i<12;i++)j[k].place[i]=k*16+i;}
  for(u32 i=0;i<50;i++)set.judge_tab[i]=183u<<16|i;
  struct {struct custom_art_catalog c;struct custom_art_pack p[7];} cat={{CUSTOM_ART_VERSION,{0,1,3,3}},{{4,900,9,0,0,"Bomb"},{1,901,1,0,0,"Cover A"},{2,902,1,0,0,"Cover B"},{9,903,1,0,0,"Cover C"},{1,911,1},{2,912,1},{9,913,1}}};
- skin.custom_art=&cat.c;for(u32 id=100;id<920;id++){u32 *e=skin_word(0x500000+id*16);e[1]=cover_file;e[2]=1;}
+ skin.custom_art=&cat.c;for(u32 id=100;id<920;id++){u32 *e=skin_word(0x500000+id*16);e[1]=cover_file;e[2]=sectors(cover_file);}
  cs_defaults(&customize);menu_customize=customize;
  skin_note_files(&set,0);skin_note_sprites(&skin,0);skin_judge_file(&set,0);skin_judge_sprites(&skin,0);
  u32 *note_entry=skin_word(SKIN_ENTRIES+109*16),*judge_entry=skin_word(SKIN_ENTRIES+183*16);
 
  for(u32 w=0;w<2;w++){
   /* the game's own notes to every skin and back round, each drawn as its own container draws it */
-  open_menu(0,w);go(PR_NOTES);assert(strstr(screen,"NOTES 1/")&&strstr(screen,"notes 0"));
+  open_menu(0,w);go(PR_NOTES);assert(strstr(screen,"NOTES 1/")&&strstr(screen,"NOTES 0|"));
   for(u32 k=1;k<=notes;k++){press(MENU_RIGHT);frames(40,0);u32 c=k%notes,f=c&&n[c].file[w][1]?c:0;assert(pv->skins.note==(s32)c&&set.note==c);same_notes(f,f,w);assert(skin.note_rows==n[c].rows);}
   /* quick presses load only the last */
   for(u32 k=1;k<notes;k++)press(MENU_RIGHT);frames(60,0);assert(set.note==notes-1);if(n[notes-1].file[w][1])same_notes(notes-1,notes-1,w);
@@ -169,7 +173,7 @@ int main(int argc,char **argv){
  /* judgement, lane cover and explosion, saved */
  open_menu(0,0);go(PR_JUDGE);press(MENU_RIGHT);frames(40,0);assert(set.judge==1&&judge_entry[1]==notes+1&&*skin_word(SKIN_JUDGE_TAB+8)==(183u<<16|101)&&skin.combo_step==0x10101010);
  go(PR_COVER);fs_word(0x7a32b0)=0;*(u8 *)0x2ad564=0;frame(0);assert(fs_word(0x7a32b0)==2&&*(u8 *)0x2ad564==1&&*(short *)0x2ad560==160);
- press(MENU_LEFT);assert(pv->skins.cover==39);frames(40,0);assert(ca.custom_cover==913&&strstr(screen,"Cover C")&&strstr(screen,"40/40"));
+ press(MENU_LEFT);assert(pv->skins.cover==39);frames(40,0);assert(ca.custom_cover==913&&strstr(screen,"COVER C")&&strstr(screen,"40/40"));
  press(MENU_LEFT);frames(40,0);assert(ca.custom_cover==912);
  go(PR_BOMB);assert(fs_word(0x7a32b0)==0&&*(u8 *)0x2ad564==0);press(MENU_LEFT);frames(40,0);assert(ca.custom_bomb[0]&&ca.custom_bomb[0]->fid==900);
  go(PR_NOTES);press(MENU_RIGHT);shortcut=1;frame(0);                /* saved before it has loaded */

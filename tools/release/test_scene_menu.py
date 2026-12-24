@@ -9,7 +9,7 @@ from pathlib import Path
 from test_launcher_c import OFFDISC, _cc
 
 
-def container(sheets, sprites):
+def container(sheets, sprites, pad=4):
     """An EMPRESS container: sheets [(w, h, palette + pixels)], sprites [(sheet, x, y, w, h)], one empty animation."""
     n, rect = len(sheets), 16 + len(sheets) * 4
     anim = rect + len(sprites) * 8
@@ -22,7 +22,7 @@ def container(sheets, sprites):
         return b''.join(b'\xff' + b[i:i + 8] for i in range(0, len(b), 8))
     raw = [meta] + [d for _, _, d in sheets]
     packed = [literals(b) for b in raw]
-    return struct.pack('<2I', n << 16 | 16 + n * 8, 0) + b''.join(
+    return struct.pack('<I', n << 16 | 12 + pad + n * 8) + bytes(pad) + b''.join(
         struct.pack('<2I', len(b), len(p)) for b, p in zip(raw, packed)) + b''.join(packed)
 
 
@@ -45,10 +45,15 @@ class SceneMenu(unittest.TestCase):
             self.skipTest('no 32-bit C compiler')
         with tempfile.TemporaryDirectory() as d:
             out, files = Path(d) / 'test', []
-            for k, b in enumerate(note_containers(5) + note_containers(3)):
+            source = (OFFDISC / 'asset_memory.c').read_text(encoding='utf-8')
+            start = source.index('static __attribute__((noinline)) int asset_preview_decode(')
+            (Path(d) / 'preview_decode.inc').write_text(source[start:source.index('\n}', start) + 3])
+            judges = note_containers(3)
+            judges[0] = container([(128, 64, bytes(1024 + 128 * 64))], [(0, 0, 0, 8, 6)], pad=0)      # as explosion_packs.py's
+            for k, b in enumerate(note_containers(5) + judges):
                 files.append(Path(d) / str(k))
                 files[-1].write_bytes(b)
-            r = subprocess.run([cc, '-m32', '-no-pie', '-std=gnu99', '-DHOST_TEST', '-w', '-I' + str(OFFDISC),
+            r = subprocess.run([cc, '-m32', '-no-pie', '-std=gnu99', '-DHOST_TEST', '-w', '-I' + str(OFFDISC), '-I' + d,
                                 str(OFFDISC / 'test_scene_menu.c'), '-o', str(out)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             r = subprocess.run([str(out)] + files[:5] + ['--'] + files[5:], capture_output=True, text=True)

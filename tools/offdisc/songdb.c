@@ -694,7 +694,7 @@ s32 vd_pread(u32 lba, u32 off, u32 n, void *buf);             /* vdisc.c */
 #define TEXCACHE ((u8 *)0x38d9a0)       /* VRAM texture cache, 0x18 bytes each: +4 pixels, +0x10 TEX0 (0 = upload) */
 #define N_TEX (*(short *)0x2ad044)
 
-u8 spr_buf[12 + SPR_W * 56] __attribute__((aligned(64)));       /* the menu overlays too (ui_overlay.c) */
+u8 spr_buf[12 + SPR_W * 57] __attribute__((aligned(64)));       /* the menu overlays too (ui_overlay.c) */
 static u32 ui_active; /* Exclusive code/read-window/result-title ownership. */
 static void spr_forget_result(void);
 /* A shared read window in the EXISTING scratch buffer. Adjacent title/genre/
