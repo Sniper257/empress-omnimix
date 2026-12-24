@@ -334,7 +334,8 @@ def source_seal(state,edits=''):
 
 PACK_MOVIES = '.megamix/pack-movies.json'   # arcade_movie.py's record of shrunk song pack movies
 MOVIE_STARTS = '.megamix/movie-starts.json'  # ... and of the frame each arcade song's movie starts at
-EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES, MOVIE_STARTS)
+HOLD_SET = '.megamix/hold-sprites.id'       # the shared charge-note sprites (record_holds)
+EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES, MOVIE_STARTS, HOLD_SET)
 
 
 def edits_token(root):
@@ -937,6 +938,13 @@ def share_holds(root, progress=print):
         shutil.rmtree(holds);changed+=1
     if changed:progress('Hold sprites: %d songs now share %s/ (%d files)'%(changed,SHARED_HOLDS,len(list(shared.glob('*.spr')))))
     return changed
+
+
+def record_holds(root):
+    """What the shared hold sprites are, for the source seal: replaced in place, they change no song.txt."""
+    files=sorted(path_in(root,SHARED_HOLDS).rglob('*.spr'));record=path_in(root,HOLD_SET)
+    want=hash_bytes(b''.join(f.relative_to(root).as_posix().encode()+b'\0'+f.read_bytes()for f in files)).encode()
+    if files and(not record.is_file()or record.read_bytes()!=want):record.write_bytes(want)
 
 
 def reindex(root, progress=print):

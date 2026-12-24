@@ -1,8 +1,9 @@
-"""Arcade charge-note textures (konami_tex.py PNGs) -> EMPRESS-size SPR1 sprites for the hold renderer.
+"""Arcade charge-note textures (graphic .ifs) -> EMPRESS-size SPR1 sprites for the hold renderer.
 
-  python3 tools/release/konami_tex.py notes_cn00.ifs GFX/full
-  python3 tools/holds/hold_sprites.py GFX/full GFX/full OUT/
-  (the first folder may be a note-height variant, e.g. notes_cn00_short.ifs; missing names come from the second)
+  python3 tools/holds/hold_sprites.py CONTENTS OUT/
+
+CN, BSS and MSS come from notes_cn00.ifs. HCN and HBSS have a file of their own, notes_hcn00.ifs (the same image names
+in both; notes_cn00's notes_cn2_* / notes_bss2_* look like plain CN); without it, notes_cn00's are used.
 
 Writes OUT/<name>.spr (SPR1, 8-bit, own palette), OUT/sprites.json (sizes, pivots) and OUT/preview.png for the
 narrow (16:9) lanes, and the same in OUT/wide for the wide (4:3) lanes.
@@ -177,21 +178,46 @@ def write_set(sources, out, wide):
     return len(previews)
 
 
-def main(argv=None):
+def textures(arcade):
+    """(notes_cn00.ifs, notes_hcn00.ifs) under an arcade folder, None for one that is not there."""
+    cn = next(iter(arcade_files([Path(arcade)], 'notes_cn00.ifs') or sorted(Path(arcade).rglob('notes_cn00.ifs'))), None)
+    hell = cn.with_name('notes_hcn00.ifs') if cn else None
+    return cn, hell if hell and hell.is_file() else None
+
+
+def build(cn, hell, out):
+    """Both sets (OUT and OUT/wide) from the texture files; returns the number of sprites in each."""
+    import tempfile
+    import konami_tex
     from PIL import Image
+    with tempfile.TemporaryDirectory() as tmp:
+        plain, own = Path(tmp) / 'cn', Path(tmp) / 'hcn'
+        konami_tex.main([str(cn), str(plain)])
+        if hell:
+            konami_tex.main([str(hell), str(own)])
+        sources = {}
+        for name, arcade, _, _ in catalogue():
+            folders = (own, plain) if name.startswith(('hcn_', 'hbss_')) else (plain,)
+            names = [n for n in (arcade, OLD_NAMES.get(arcade)) if n]
+            src = next((d / (n + '.png') for d in folders for n in names if (d / (n + '.png')).is_file()), None)
+            if src is None:
+                raise ValueError('%s has no %s' % (cn, arcade))
+            sources[arcade] = Image.open(src).convert('RGBA')
+        write_set(sources, out / 'wide', True)
+        return write_set(sources, out, False)
+
+
+def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 3:
+    if len(argv) != 2:
         sys.exit(__doc__)
-    short, full, out = (Path(p) for p in argv)
-    sources = {}
-    for name, arcade, kind, part in catalogue():
-        src = next((d / (n + '.png') for d in (short, full) for n in (arcade, OLD_NAMES.get(arcade))
-                    if n and (d / (n + '.png')).is_file()), full / (arcade + '.png'))
-        sources[arcade] = Image.open(src).convert('RGBA')
-    n = write_set(sources, out, False)
-    write_set(sources, out / 'wide', True)
-    print('%d sprites -> %s (and %s)' % (n, out, out / 'wide'))
+    cn, hell = textures(argv[0])
+    if cn is None:
+        sys.exit('no notes_cn00.ifs under %s' % argv[0])
+    out = Path(argv[1])
+    print('%d sprites -> %s (and %s)' % (build(cn, hell, out), out, out / 'wide'))
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'release'))      # konami_tex.py, in the repo
     main()

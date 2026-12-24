@@ -35,6 +35,29 @@ class Spr1(unittest.TestCase):
         self.assertEqual(S.decode(da).getpixel((0, 0))[:3], (200, 10, 10))
         self.assertEqual(S.decode(db).getpixel((1, 1))[:3], (10, 10, 200))
 
+    def test_hell_notes_come_from_their_own_file(self):
+        import tempfile
+        from unittest import mock
+        from PIL import Image
+        def unpack(argv):
+            colour = (200, 0, 200, 255) if 'hcn' in argv[0] else (200, 200, 0, 255)
+            Path(argv[1]).mkdir()
+            for _, name, _, part in S.catalogue():
+                Image.new('RGBA', (54, 26), colour).save(Path(argv[1]) / (name + '.png'))
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, konami_tex=mock.Mock(main=unpack)):
+            graphic = Path(d) / 'contents' / 'data' / 'graphic'
+            graphic.mkdir(parents=True)
+            (graphic / 'notes_cn00.ifs').write_bytes(b'')
+            self.assertEqual(S.textures(Path(d) / 'contents'), (graphic / 'notes_cn00.ifs', None))
+            (graphic / 'notes_hcn00.ifs').write_bytes(b'')
+            cn, hell = S.textures(Path(d) / 'contents')
+            S.build(cn, hell, Path(d) / 'out')
+            green = lambda n: S.decode((Path(d) / 'out' / n).read_bytes()).convert('RGB').getpixel((5, 5))[1]
+            for name in ('hcn_white_start.spr', 'hbss_beam1.spr', 'wide/hcn_black_end.spr'):
+                self.assertLess(green(name), 20, name)
+            for name in ('cn_white_start.spr', 'bss_beam1.spr', 'mss_middle.spr'):
+                self.assertGreater(green(name), 180, name)
+
     def test_swizzle_is_csm1(self):
         self.assertEqual([S.swizzle(i) for i in (0, 8, 16, 24, 31, 40)], [0, 16, 8, 24, 31, 48])
 
