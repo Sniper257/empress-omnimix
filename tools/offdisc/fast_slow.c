@@ -13,7 +13,7 @@ int holds_on_judgement(unsigned code,unsigned id,int delta,int hit); /* holds_em
 #ifndef FAST_SLOW_TEST
 #include "menu_settings.h"
 extern struct mm_control menu_control;
-#define fs_judge_y(h,s) cs_judge_y(h,s)
+#define fs_judge_y(h,s) (cs_judge_y(h,s)-remod_lift(s))
 #define fs_player_counters(s) mm_counters(&menu_control.options,fs_dp()?0:(s))
 #define fs_word(a) (*(volatile u32 *)(unsigned long)(a))
 #define fs_phase() fs_word(0x2ad534)

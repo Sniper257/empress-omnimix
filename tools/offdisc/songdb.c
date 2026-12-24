@@ -1063,6 +1063,9 @@ s32 variant_song(void)
 }
 
 #ifndef HOST_TEST
+/* pixels ReMOD's own LIFT has a side's judge line up: the bottom of the game's note clip (0x25f2b0) is 0x141 less it.
+ * It moves the judgement text as that is drawn, so the height the game keeps for it does not have it. */
+static s32 remod_lift(u32 side){return RM_ACTIVE(RM_LIFT)?0x141-*(const volatile short *)(unsigned long)(0x25f2b6u+side*8u):0;}
 #include "gauge_shift.c"
 static void bn_reset(void),bn_start(void),bn_draw(void);
 static u32 fh_wait_field(void);

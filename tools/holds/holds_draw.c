@@ -64,13 +64,8 @@ extern void test_effect(hu32 anim, hu32 tick, hu32 lane);
 #define HD_RECORD() ((hu8 *(*)(hu8 *, hs32))0x1e19a0)(0, ((hs32 (*)(void))0x205e00)())
 #ifdef PLAY_LIFT
 extern hu32 lift_y[2];
-/* pixels the judge line is up: MEGAMIX's LIFT, or ReMOD's, whose own offset shows in the bottom of the game's note
- * clip (0x25f2b0, 0x141 - LIFT, set as it draws a side's notes) */
-static hs32 hd_lift(hu32 side)
-{
-    return RM_ACTIVE(RM_LIFT) ? 0x141 - *(const volatile short *)(unsigned long)(0x25f2b6u + side * 8u) : (hs32)lift_y[side];
-}
-#define HD_LIFT(side) hd_lift((side) & 1u)
+/* MEGAMIX's LIFT is 0 while ReMOD's is applied */
+#define HD_LIFT(side) ((hs32)lift_y[(side) & 1u] + remod_lift((side) & 1u))
 #else
 #define HD_LIFT(side) 0
 #endif
