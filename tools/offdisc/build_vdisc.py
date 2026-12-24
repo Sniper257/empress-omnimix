@@ -93,7 +93,8 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x1f212c: (JAL(0x13a420), 'jal', 'asset_workspace_exit_hook'),
          0x1f2f40: (JAL(0x13a420), 'jal', 'asset_workspace_exit_hook'),
          0x14cb78: (JAL(0x13bed0), 'jal', 'asset_queue_hook'),
-         0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'),
+         0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
+         0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
          0x1322e4: (JAL(0x13a4c0), 'jal', 'asset_movie_alloc_hook'),
          0x131bd8: (JAL(0x13a4b0), 'jal', 'asset_movie_free_hook'),
          # BGA layer sprites: imported aliases bind their own layer clips, and

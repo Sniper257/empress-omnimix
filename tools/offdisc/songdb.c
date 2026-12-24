@@ -757,12 +757,13 @@ static u32 swz(u32 x, u32 y, u32 w)
 }
 
 /* handle of song slot k's sprite in container c: a cache slot, loaded from the bank on a miss */
-/* the loaded copy of a title container, 0 = not loaded */
+/* the loaded copy of a title container, 0 = not loaded (or its load found no memory: base 0) */
 static u8 *spr_cont(spr_cache_t *sc)
 {
     u32 i;
     for (i = 0; i < (u32)N_CONTS; i++) {
-        if (*(u32 *)(CONTS + i * 0x228 + 0x210) == sc->cont) return CONTS + i * 0x228;
+        u8 *e = CONTS + i * 0x228;
+        if (*(u32 *)(e + 0x210) == sc->cont && *(u32 *)e) return e;
         LOOP_PAD();
     }
     return 0;

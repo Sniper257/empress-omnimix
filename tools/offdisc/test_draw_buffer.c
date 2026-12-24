@@ -12,6 +12,10 @@ static void asset_frame_back_free(void *p){assert(p==&block&&held);gap+=held;hel
 static void draw_buffer_make(s32 packets){
  u32 n=(packets?packets*32+2000:194000)*8;tries++;if(n<=gap){made=1;asked=n;gap-=n;}
 }
+static u32 art;
+static void draw_buffer_art_free(void){gap+=art;art=0;}
+static void draw_buffer_free(void){gap+=asked;made=asked=0;}
+static void *asset_alloc(u32 n){if(n>gap)return 0;gap-=n;return &block;}
 #include "draw_buffer.c"
 static void start(u32 bytes){gap=bytes;held=made=asked=tries=0;draw_buffer_space=0;heap_grown=0;}
 static void graphics(u32 bytes){gap=gap>bytes?gap-bytes:0;}
@@ -25,5 +29,10 @@ int main(void){
  /* an ordinary list build holds nothing; after a growth it does; never beside a buffer */
  start(4000000);draw_buffer_hold();assert(!held);heap_grown=1;draw_buffer_hold();assert(held);
  draw_buffer_release();assert(!held&&gap==4000000);made=1;draw_buffer_hold();assert(!held);
+ /* a closed list leaves nothing behind */
+ start(1000000);made=1;asked=1552000;art=206592;draw_buffer_close();assert(!made&&!art&&gap==1000000+1552000+206592);
+ /* the background model takes the held space rather than none */
+ start(2000000);draw_buffer_reserve();assert(model_alloc(400000)&&held);assert(model_alloc(956032)&&!held);
+ assert(!model_alloc(3000000));
  puts("draw buffer: ok");return 0;
 }

@@ -5,6 +5,12 @@
 #ifndef DRAW_BUFFER_TEST
 #define draw_buffer_made() (*(volatile u32 *)(unsigned long)(*(volatile u32 *)0x2acc68+4))
 #define draw_buffer_make(packets) (((void (*)(s32))0x14b840)(packets))
+#define draw_buffer_free() (((void (*)(void))0x14b7e0)())
+#ifdef SPR_ASYNC
+#define draw_buffer_art_free() sa_retire()
+#else
+#define draw_buffer_art_free() ((void)0)
+#endif
 #endif
 #define DRAW_BUFFER_BYTES 1552128u
 #define DRAW_BUFFER_PACKETS 6000        /* the game's size, which its callers ask for as 0 */
@@ -34,4 +40,18 @@ void draw_buffer_alloc(s32 packets)
         if(draw_buffer_made() || packets<1000)return;
         packets-=packets/8;LOOP_PAD();
     }
+}
+/* A screen closes. The song list's title cache goes with it: left behind, it splits the space the next list needs. */
+void draw_buffer_close(void)
+{
+    draw_buffer_art_free();
+    draw_buffer_free();
+}
+/* The background's 3D model. The game does not check that it got the space and writes the model to address 0, so the
+ * held space gives way first. */
+void *model_alloc(u32 bytes)
+{
+    void *p=asset_alloc(bytes);
+    if(!p && draw_buffer_space){draw_buffer_release();p=asset_alloc(bytes);}
+    return p;
 }
