@@ -11,11 +11,14 @@ Output is what EMPRESS's own movies are: MPEG-2 video only, 240x240, 30 fps, abo
 2.3 Mbit/s, in 16 KB program-stream packs. The arcade's 4:3 picture is fitted with black bars above and below.
 A song's own movie goes into its folder; a genre movie is made once, as long as the longest song using it
 (looped), into MEGAMIX/movies/, and shared; a song with layer clips (graphic/<id>.ifs, music_data +0x6b4) gets
-its genre movie with the clips drawn over it as the arcade schedules them (arcade_layers.py), in its own folder. song.txt gets `F 58 4 <movie>` (record +0x58, the movie file id).
+its genre movie with the clips drawn over it as the arcade schedules them (arcade_layers.py), in its own folder. song.txt gets `F 58 4 <movie>` (record +0x58, the movie file id),
+and the record the frame the arcade starts the movie at.
 """
 import argparse
 import contextlib
+import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -30,6 +33,10 @@ sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
 
 MOVIE_FIELD = 0x58
+MOVIE_START = 0x60                          # record s16: the frame (60 a second, 0 = the chart's start) the movie starts
+DELAY_AT = 0x68e                            # music data s16: the same on the arcade; EMPRESS's own songs have it less 2
+FIRST_START = -122                          # EMPRESS's earliest: one before the game's counter begins would never start
+STARTS = '.megamix/movie-starts.json'       # {song folder: [start, frames cut off the movie's own beginning]}
 MOVIE_SIZE = 0x62                           # record byte: bit 1 set for a 480 movie, else 240
 SMALL_RECORD = 'record-240.bin'
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
@@ -56,6 +63,16 @@ def song_entries(music_files):
 
 def movie_name(entry):
     return entry[NAME_AT:NAME_AT + NAME_LEN].split(b'\0')[0].decode('ascii', 'replace').strip().lower()
+
+
+def movie_delay(entry):
+    return struct.unpack_from('<h', entry, DELAY_AT)[0]
+
+
+def movie_start(entry):
+    """(record +0x60, frames to cut off the movie so that a start before FIRST_START still lines up)."""
+    start = movie_delay(entry) - 2
+    return max(start, FIRST_START), max(FIRST_START - start, 0)
 
 
 def movie_files(contents):
@@ -102,10 +119,12 @@ def finish(tmp, dst):
     os.replace(tmp, dst)
 
 
-def encode(src, dst, seconds=None):
-    """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given."""
+def encode(src, dst, seconds=None, cut=0):
+    """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given, or leaves out
+    its first `cut` frames (60 a second)."""
     tmp = dst.with_name(dst.name + '.tmp')
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y'] + (['-stream_loop', '-1'] if seconds else []) + ['-i', str(src)]
+    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y'] + (['-stream_loop', '-1'] if seconds else []) \
+        + (['-ss', '%.4f' % (cut / 60)] if cut else []) + ['-i', str(src)]
     cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT] + ENCODE + [str(tmp)]
     subprocess.run(cmd, check=True, timeout=1800)
     finish(tmp, dst)
@@ -199,7 +218,7 @@ def run(job):
                 stamp.write_text('revision %d\n%s: %s\n' % (LAYER_REVISION, type(e).__name__, e), encoding='utf-8')
                 return job['dst'], 'layer clips failed (%s: %s); the movie plays without them' % (type(e).__name__, e)
         else:
-            encode(job['src'], job['dst'], job['seconds'])
+            encode(job['src'], job['dst'], job['seconds'], job.get('cut', 0))
         return job['dst'], None
     except Exception as e:  # noqa: BLE001 - reported, the song keeps the movie it had
         return job['dst'], 'failed (%s: %s)' % (type(e).__name__, e)
@@ -233,7 +252,6 @@ def movie_width(path):
 def pack_jobs(megamix):
     """Song pack songs with a keysound bank past PACK_BANK and a 480 movie: the movie shrunk to 240 in the song's
     folder, so it fits beside the bank (the game would otherwise go straight to RESULT, as for avant-guerre)."""
-    import json
     state = megamix / '.megamix/installed.json'
     if not state.is_file():
         return [], {}
@@ -269,6 +287,18 @@ def set_movie(folder, path):
     os.replace(tmp, txt)
 
 
+def set_start(folder, start):
+    """The song's record: its movie starts at frame `start`."""
+    lines = (folder / 'song.txt').read_text(encoding='utf-8').splitlines()
+    path = folder / next(l[7:].strip() for l in lines if l.startswith('record '))
+    data = bytearray(path.read_bytes())
+    if struct.unpack_from('<h', data, MOVIE_START)[0] != start:
+        struct.pack_into('<h', data, MOVIE_START, start)
+        tmp = path.with_name(path.name + '.tmp')
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+
+
 def set_small(folder):
     """song.txt names a copy of its record that says the movie is 240: the game sizes the movie's memory by it. A copy,
     since the launcher's cache notices a changed song.txt but not a changed record."""
@@ -300,29 +330,35 @@ def main(argv=None):
     import arcade_convert as C
     import arcade_import as I
     import arcade_layers as L
+    import megamix as M
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
     entries, files, songs = song_entries(I.music_lists(contents)), movie_files(contents), installed(megamix)
     if a.ids:
         want = {int(x) for x in a.ids.split(',') if x.strip()}
         songs = {k: v for k, v in songs.items() if k in want}
     sources = B.find_sources(contents)
-    jobs, shared, missing = [], {}, []
+    starts_path = megamix / STARTS
+    starts = json.loads(starts_path.read_text(encoding='utf-8')) if starts_path.is_file() else {}
+    place = lambda folder: '%s/%s' % (folder.parent.name, folder.name)
+    jobs, shared, missing, timed = [], {}, [], {}
     for sid, folder in sorted(songs.items()):
         entry = entries.get(sid)
         name = movie_name(entry) if entry else ''
         if name not in files:
             missing.append(sid)
             continue
+        start, cut = movie_start(entry)
+        timed[folder] = [start, cut if name.isdigit() else 0]
         if name.isdigit():                              # its own movie, which plays alone
             jobs.append({'kind': 'own', 'src': files[name], 'dst': folder / 'movie.mpg', 'seconds': None,
-                         'users': [(folder, 'movie.mpg')]})
+                         'cut': cut, 'users': [(folder, 'movie.mpg')]})
             continue
         clips = L.clips_of(entry)
         ifs = L.layer_file(contents, entry, sid) if clips and sid in sources else None
         if ifs:                                         # the genre movie with its clips: a movie of its own
             one = C._song_files(sources[sid])[0]('.1')
             jobs.append({'kind': 'layered', 'src': files[name], 'dst': folder / 'movie.mpg', 'sid': sid, 'ifs': ifs,
-                         'clips': clips, 'notes': L.note_times(one), 'seconds': song_seconds(sources[sid]) + 2,
+                         'clips': clips, 'notes': [t - movie_delay(entry) * 1000 / 60 for t in L.note_times(one)], 'seconds': song_seconds(sources[sid]) + 2,
                          'users': [(folder, 'movie.mpg')]})
         else:
             shared.setdefault(name, []).append((sid, folder))
@@ -335,6 +371,7 @@ def main(argv=None):
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
     todo = [j for j in jobs if a.redo or not j['dst'].is_file()
+            or 'cut' in j and starts.get(place(j['dst'].parent), [0, 0])[1] != j['cut']
             or j['kind'] == 'layered' and (a.redo_layers or layers_due(j['dst'].with_name(LAYERS)))]
     n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
@@ -343,12 +380,14 @@ def main(argv=None):
              ', %d without a movie' % len(missing) if missing else ''))
     # clip drawing is parallel inside each job too (afp_blend): its threads shared out, not all of them per job
     os.environ.setdefault('NUMBA_NUM_THREADS', str(max(1, (os.cpu_count() or 2) // n)))
-    done = 0
+    done, failed = 0, set()
     with ProcessPoolExecutor(n) as pool:
         pending = [pool.submit(run, {k: v for k, v in j.items() if k != 'users'}) for j in todo]
         for future in as_completed(pending):
             dst, err = future.result()
             done += 1
+            if err and err.startswith('failed'):
+                failed.add(dst)
             print('[%d/%d] %s%s' % (done, len(todo), dst.relative_to(megamix), ': ' + err if err else ''),
                   flush=True)
     for job in jobs:
@@ -356,14 +395,22 @@ def main(argv=None):
             for folder, path in job['users']:
                 set_movie(folder, path)
             if job.get('pack'):
-                import hashlib
                 set_small(folder)
                 pack_record[job['pack']]['edited'] = hashlib.sha256((megamix / job['pack']).read_bytes()).hexdigest()
+    for folder, (start, cut) in timed.items():
+        if folder / 'movie.mpg' in failed:                 # the movie it had, not cut
+            cut = starts.get(place(folder), [0, 0])[1]
+        set_start(folder, start)
+        starts[place(folder)] = [start, cut]
+    if timed:
+        starts_path.parent.mkdir(exist_ok=True)
+        starts_path.write_text(json.dumps(starts, sort_keys=True, separators=(',', ':')) + '\n', encoding='utf-8')
+        print('%d songs start their movie when the arcade does' % len(timed))
     if pack_record:
-        import json
         (megamix / PACK_MOVIES).write_text(json.dumps(pack_record, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     if missing:
         print('no movie found for: %s' % ', '.join(map(str, missing[:30])))
+    M.reseal(megamix)
     print('rebuild the launcher cache if you use one')
 
 

@@ -1,3 +1,5 @@
+import struct
+
 import arcade_movie as M
 
 
@@ -59,3 +61,29 @@ def test_a_shrunk_movie_gets_a_240_record(tmp_path):
     assert (tmp_path / M.SMALL_RECORD).read_bytes()[M.MOVIE_SIZE] == 0
     M.set_small(tmp_path)
     assert (tmp_path / 'song.txt').read_bytes() == text
+
+
+def entry(delay):
+    e = bytearray(2040)
+    struct.pack_into('<h', e, M.DELAY_AT, delay)
+    return bytes(e)
+
+
+def test_movie_start_follows_empress_and_cuts_what_starts_too_early():
+    assert [M.movie_start(entry(d)) for d in (0, -60, -120, 100, -220)] == \
+        [(-2, 0), (-62, 0), (-122, 0), (98, 0), (-122, 100)]
+
+
+def test_set_start_changes_only_the_start_and_a_reimport_keeps_it(tmp_path):
+    import arcade_batch as B
+    old, new = tmp_path / 'old', tmp_path / 'new'
+    for d in (old, new):
+        d.mkdir()
+        (d / 'record.bin').write_bytes(bytes(range(256)) + bytes(0x34))
+        (d / 'song.txt').write_text('name X\nrecord record.bin\n', encoding='utf-8')
+    M.set_movie(old, 'movie.mpg')
+    M.set_start(old, -2)
+    a, b = bytes(range(256)) + bytes(0x34), (old / 'record.bin').read_bytes()
+    assert b[0x60:0x62] == b'\xfe\xff' and a[:0x60] + a[0x62:] == b[:0x60] + b[0x62:]
+    B.keep_movie(old)(new)
+    assert (new / 'record.bin').read_bytes() == b

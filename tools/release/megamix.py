@@ -333,7 +333,8 @@ def source_seal(state,edits=''):
 
 
 PACK_MOVIES = '.megamix/pack-movies.json'   # arcade_movie.py's record of shrunk song pack movies
-EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES)
+MOVIE_STARTS = '.megamix/movie-starts.json'  # ... and of the frame each arcade song's movie starts at
+EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES, MOVIE_STARTS)
 
 
 def edits_token(root):
@@ -832,9 +833,13 @@ def update(iso, root, bundle, progress=print):
 
 
 def finish_titles(root):
-    """Titles drawn and coloured in place, then a new source seal if anything changed, so no older cache is used."""
     title_fixes.apply(root)
     title_colours.recolour(root)
+    reseal(root)
+
+
+def reseal(root):
+    """A new source seal if anything was changed in place, so the launcher uses no older cache."""
     installed=path_in(root,'.megamix/installed.json')
     if not installed.is_file() or path_in(root,'.megamix/install-journal.json').exists():return
     state=json.loads(installed.read_bytes());seal=path_in(root,'launcher/source.id')
