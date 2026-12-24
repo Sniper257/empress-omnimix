@@ -76,16 +76,17 @@ static const struct custom_art_pack *hold_art;
 /* CN art of a blue key sits half a pixel left of its centre, and the game rounds the middle of a 13 pixel lane down:
  * together a pixel */
 #define HD_ART_BLUE 1u
-/* the BSS ring as measured on the arcade: as wide as the lane, wider and taller than its clip is */
+/* the turntable's ring, BSS and HBSS (the second three clips), is drawn as wide as its lane, as on the arcade */
 #define HD_ART_RING 2u
+#define HD_RING_SIZE 142
 static void h_effect(hu32 anim, hu32 tick, hu32 lane)
 {
     const hu8 *hud = *(const hu8 **)0x2ad5e8;
-    int ring = anim == HD_ART_RING;
+    hs32 size = anim % 3u == HD_ART_RING ? HD_RING_SIZE : 100;
     if (!hold_art || !hud) return;
     ((void (*)(hu32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hu32, hs32, hs32))0x12fae0)(
         hold_art->fid << 16 | anim, (hs32)(tick % hold_art->frames), *(const short *)(hud + 0x70 + lane * 2u) + (anim == HD_ART_BLUE),
-        0x13f - HD_LIFT(lane >> 3), (hud[5] ? 75 : 100) * (ring ? 120 : 100) / 100, ring ? 136 : 100, 0, 0, 100, 90, 0, 2, h_gp() - 0x7d38, 11, 0);
+        0x13f - HD_LIFT(lane >> 3), hud[5] ? size * 3 / 4 : size, size, 0, 0, 100, 90, 0, 2, h_gp() - 0x7d38, 11, 0);
 }
 #define HD_EFFECT(anim, tick, lane) h_effect((anim), (tick), (lane))
 #endif

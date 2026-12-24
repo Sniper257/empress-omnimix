@@ -1461,7 +1461,7 @@
   "tools/holds/hold_sprites.py": "54ee5df6275a366bf64f55c6329bf38adbb5182880251df752c4249150f9c2cc",
   "tools/holds/holds.c": "8f1d9786b7fa852b9237966fca70c80854e8d75cce7424a4e5512cc45886d7e4",
   "tools/holds/holds.h": "3c5740a9c8f725db0b08d5abe8a1ca55ae83d130de0002be0d6971f9356a0143",
-  "tools/holds/holds_draw.c": "94ffbb65e00c97d395bdc3b0808caa753bfed034c4ab30e282de8102964a9952",
+  "tools/holds/holds_draw.c": "61aeb6fa6aa4113f11e41db955a15bce003ee0cd851502c1f2999b2fe3648ffd",
   "tools/holds/holds_empress.c": "17630bbf9a06409d45385fd451ae86b5f21495243fda26a9fba5876ae02c8bd3",
   "tools/holds/judge_skins.py": "e8bd37d4646c156430472c64f37ab0a61e60c3648241d7087443d9fc2396b732",
   "tools/holds/note_skins.py": "9c1f1e812de779c0200b194c8a60e246f47d4b6035d305231a875763b4e278bc",
