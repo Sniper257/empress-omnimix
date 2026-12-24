@@ -45,12 +45,23 @@ static void menu_apply(void)
     fs_type[0]=menu_control.options.type[0];fs_type[1]=menu_control.options.type[1];
     fs_counters_enabled=mm_any_counters(&menu_control.options);
 }
+/* ReMOD's DETAIL OPTION turns the game's own offset off (0x1e7c3c) and applies the same byte itself, one for both
+ * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. */
+#define MENU_TIMING_REMOD RM_ACTIVE(RM_DETAIL)
+static s32 menu_timing_clamp(s32 v){s32 most=MENU_TIMING_REMOD?100:50;return v>most?most:v<-most?-most:v;}
+static s32 menu_timing(const struct mm_options *p,u32 side){return mm_timing(p,MENU_TIMING_REMOD?0:side);}
+static void menu_timing_text(char *line,s32 v){
+ unsigned n=0,value=(v<0?-v:v)*(MENU_TIMING_REMOD?5:10);
+ mm_append(line,79,&n,"ADJUSTMENT TIMING: ",19);mm_append(line,79,&n,v<0?"-":"+",1);
+ mm_number(line,79,&n,value/100);mm_append(line,79,&n,".",1);mm_number(line,79,&n,value/10%10);
+ if(MENU_TIMING_REMOD)mm_number(line,79,&n,value%10);
+}
 /* One-time config precedence AFTER native startup LOAD. Later native Options
  * changes are read on opening and can be committed here; no second offset. */
 static void menu_seed(void)
 {
     if(menu.seeded)return;u8 *system=menu_system();if(!system)return;
-    if(menu_control.options.timing==MM_TIMING_UNSET){menu_control.options.timing=menu_get_timing(system);menu.dirty=1;}
+    if(menu_control.options.timing==MM_TIMING_UNSET){menu_control.options.timing=menu_timing_clamp((signed char)menu_get_timing(system));menu.dirty=1;}
     else {menu_set_timing(system,menu_control.options.timing);menu_option_timing(menu_control.options.timing);}
     mm_players(&menu_control.options);menu_apply();menu.seeded=1;
 }
@@ -63,7 +74,7 @@ unsigned long long player_note_timing(FS_ARGS){
 }
 static void menu_sync_timing(void){
  if(menu.active)return;u8 *system=menu_system();if(!system)return;s32 v=(signed char)menu_get_timing(system);
- if(v>=-50&&v<=50&&v!=menu_control.options.timing){menu_control.options.timing=v;menu.dirty=menu.timing_dirty=1;menu.fhs_attempt=0;}
+ if(v==menu_timing_clamp(v)&&v!=menu_control.options.timing){menu_control.options.timing=v;menu.dirty=menu.timing_dirty=1;menu.fhs_attempt=0;}
 }
 #define MENU_DOWN 1u
 #define MENU_UP 2u
@@ -214,7 +225,7 @@ static void menu_change(int delta){
  if(menu.page==MENU_PLAYER){if(menu.row==5){menu.draft.lift[menu.owner]^=1;return;}if(menu.row==0){if(menu.owner)menu.draft.gas2^=1;else menu.draft.gas^=1;}
   else {u32 s=menu.owner;if(menu.row==1)menu.draft.type[s]=(menu.draft.type[s]+(delta<0?3:1))&3;else if(menu.row==2){if(s)menu.draft.counters2^=1;else menu.draft.counters^=1;}else if(menu.row==4)menu.draft.bpm_notice[s]=(menu.draft.bpm_notice[s]+(delta<0?4:1))%5;}
   return;}
- if(menu.row==2){int v=mm_timing(&menu.draft,menu.owner)+delta;if(v< -50)v= -50;if(v>50)v=50;if(menu.owner)menu.draft.timing2=v;else menu.draft.timing=v;}
+ if(menu.row==2){s32 v=menu_timing_clamp(menu_timing(&menu.draft,menu.owner)+delta);if(menu.owner&&!MENU_TIMING_REMOD)menu.draft.timing2=v;else menu.draft.timing=v;}
 }
 static void menu_pattern_accept(void){
  u32 colour=menu.draft.lane[menu.owner]==LQ_COLOUR;
@@ -404,7 +415,7 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
         else if(menu.page==MENU_PATTERN){if(i<7){char label[16]="LANE 0: ";label[5]='1'+i;u32 colour=menu.draft.lane[s]==LQ_COLOUR;char glyph[2]={colour?(menu.seq[i]?'B':'W'):'1'+menu.seq[i],0};menu_line(line,label,glyph);pattern=1;}else {const char *v[]={"RECORD KEY SEQUENCE","APPLY PATTERN","RESET PATTERN","BACK"};menu_line(line,v[i-7],"");}}
         else if(i==0)menu_line(line,"LANE OPTIONS",nm_available()?"  >":"  (FREE ONLY)");
         else if(i==1)menu_line(line,"PLAYER OPTIONS  >","");
-        else if(i==2){unsigned n=0;mm_append(line,79,&n,"ADJUSTMENT TIMING: ",19);int v=mm_timing(&menu.draft,s);mm_append(line,79,&n,v<0?"-":"+",1);if(v<0)v=-v;mm_number(line,79,&n,v/10);mm_append(line,79,&n,".",1);mm_number(line,79,&n,v%10);}
+        else if(i==2)menu_timing_text(line,menu_timing(&menu.draft,s));
         else if(i==3)menu_line(line,"GAME OPTIONS",nm_available()?"  >":"  (FREE ONLY)");
         else menu_line(line,i==4?"REBIND CONTROLLER  >":i==5&&MENU_PREVIEW_ROW?"CUSTOMIZE PLAY SCENE  >":i==5+MENU_PREVIEW_ROW?"SAVE AND EXIT":"CANCEL","");
  *pink_out=pink;*pattern_out=pattern;
