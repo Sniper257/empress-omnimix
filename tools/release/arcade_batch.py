@@ -48,7 +48,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
-import title_colours as TC  # noqa: E402
+from megamix import finish_titles  # noqa: E402
 
 GAME_VERSION = 988          # music_data v32 entry: u16 game version (0 1st style, 1 substream, 2 2nd style, ...)
 # version -> (style folder, folder label (native label glyphs: upper case), caption, style name)
@@ -1122,7 +1122,7 @@ def main(argv=None):
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
                  **{r['id']: 'is too big for the PS2' for r in too_big}, **revived})
-        TC.recolour(megamix)
+        finish_titles(megamix)
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)
     else:
         print('results in %s; run again with --install to add them to MEGAMIX' % (out / 'songs'))

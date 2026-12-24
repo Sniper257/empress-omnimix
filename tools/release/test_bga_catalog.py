@@ -1,6 +1,6 @@
 """BGA ownership and plan annotation use generated graphics only."""
 from pathlib import Path
-import copy,hashlib,json,tempfile,unittest
+import hashlib,json,tempfile,unittest
 from bga_catalog import attach
 
 class CatalogOwnership(unittest.TestCase):

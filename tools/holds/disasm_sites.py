@@ -15,7 +15,6 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-import sys
 
 HERE = Path(__file__).resolve().parent
 EXE_SHA256 = '0daef4193e51ed3c49f49db9d84aa673d9aab783d004bec4fa6a02f6d520914f'   # tools/release/retail_discs.json

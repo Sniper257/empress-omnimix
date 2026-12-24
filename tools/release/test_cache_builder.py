@@ -1,5 +1,5 @@
 """Offline cache boundaries; a valid tiny receipt exercises publishing safely."""
-import copy,json,tempfile,unittest
+import tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import cache_builder as C,megamix as M
@@ -31,6 +31,17 @@ class CacheTests(unittest.TestCase):
   def write(p,b):writes.append(p.name);real(p,b)
   with patch.object(M,'write_atomic',side_effect=write):r=self.generate()
   self.assertEqual(r['bytes'],14);self.assertEqual(writes[-2:], [self.boot,'pc-build.json']);self.assertFalse((self.root/'cache/sprites_build.tmp').exists());self.assert_preserved()
+ def test_only_caches_nothing_can_use_are_removed(self):
+  import os
+  c=self.root/'cache';h=lambda x:x*16
+  def put(n,b,age):(c/n).write_bytes(b);os.utime(c/n,(1e9-age,1e9-age))
+  os.utime(self.root/'launcher/source.id',(1e9,1e9))
+  put('boot_'+h('1')+'.bin',b'cache/d0109_notes_'+h('2').encode()+b'_1f.bin',100)       # before the last update
+  put('menu_'+h('3')+'.bin',b'',100);put('d0109_notes_'+h('2')+'_1f.bin',b'x',100)
+  put('boot_'+h('4')+'.bin',b'\0cache/sprites_'+h('5').encode()+b'_2a.bin\0',-100)     # other settings, still good
+  put('sprites_'+h('5')+'_2a.bin',b'x',100);put('sprites_build.tmp',b'x',-100);put('last_boot.txt',b'x',100)
+  self.generate();left={p.name for p in c.iterdir()}
+  self.assertEqual(left,{self.boot,self.menu,'sprites_abc.bin','boot_'+h('4')+'.bin','sprites_'+h('5')+'_2a.bin','old.bin','last_boot.txt','pc-build.json'})
  def test_lock_does_not_remove_other_lock(self):
   p=self.root/'.megamix/install.lock';p.write_text('someone else')
   with self.assertRaisesRegex(ValueError,'lock'):self.generate()

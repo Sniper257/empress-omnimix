@@ -1,4 +1,4 @@
-import copy,hashlib,struct,unittest
+import struct,unittest
 from source_edit import apply,describe,normalize_container
 
 class SourceEdits(unittest.TestCase):

@@ -1,4 +1,4 @@
-import copy,hashlib,json,os,tempfile,unittest,sys
+import json,tempfile,unittest
 from pathlib import Path
 import folder_presentation as F,megamix as M
 class PresentationTests(unittest.TestCase):

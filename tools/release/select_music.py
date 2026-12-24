@@ -38,6 +38,7 @@ LIST = 'music.txt'
 WANTED = 'wanted.txt'
 SOURCES = 'sources.txt'
 NONE = '-'                # a wanted.txt line `<style folder> -`: none of that version's loops
+LOOPS_MAX = 64            # as many as the launcher reads (main.c MUSIC_MAX)
 NAME_MAX = 27             # the launcher's names (main.c musics[].name)
 DECIDE = '_decide'        # a jingle after a pick
 SELECT_DECIDE = 'syssd_music_decide_se'    # the song select loop's (TRACKS): the arcade's own song decide
@@ -403,6 +404,9 @@ def build_all(megamix, contents=(), progress=print):
     """build() for each of contents and every folder in music/sources.txt, each arcade version once."""
     for folder, style_name, files, newest in merge([parts(c) for c in list(contents) + read_sources(megamix)]):
         build_version(megamix, folder, style_name, files, newest, progress)
+    listed = len(read_list(megamix))
+    if listed > LOOPS_MAX:
+        progress('Select music: %d loops are listed but the launcher offers the first %d; choose fewer' % (listed, LOOPS_MAX))
 
 
 def merge(groups, path=lambda x: x[1]):

@@ -2,7 +2,7 @@
 import copy,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-import megamix as M,source_versions as V,apply_version_hotfix as H
+import megamix as M,source_versions as V
 
 class VersionTests(unittest.TestCase):
  def setUp(self):
@@ -12,14 +12,6 @@ class VersionTests(unittest.TestCase):
   self.root=self.top/'MEGAMIX';self.root.mkdir();self.pack=self.top/'pack';self.pack.mkdir()
   self.put(self.root,self.base);self.put(self.pack,self.red)
   M.finalize_base(self.root,self.base);self.save(self.root/'megamix-package.json',self.base)
-  self.bundle=self.top/'hotfix';self.bundle.mkdir()
-  self.info=dict(hotfix=H.HOTFIX,song_versions=V.POLICY,origins={p['content_id']:p for p in(self.base,self.red)},presentation={'id-console':self.base},payload={},targets={},style_order=self.base['style_order'])
-  for p,root in((self.base,self.root),(self.red,self.pack)):
-   pre=copy.deepcopy(p)
-   if p['source']=='id':pre['runtime_revision']='R163/R157-game-runtime'
-   else:pre['generator_revision']='R163/R157-game-runtime'
-   pre['content_id']=M.content_id(pre);q,_,_=V.normalize(pre,lambda n:(root/n).read_bytes());self.info['targets'][p['source']+'-'+p['target']]=q
-  self.save(self.bundle/'hotfix.json',self.info)
   for n,b in [('launcher.cfg',b'personal'),('controllers.0',b'binds'),('scores.dat',b'scores')]:(self.root/n).write_bytes(b)
  def tearDown(self):self.patch.stop();self.tmp.cleanup()
  def save(self,p,v):p.write_text(json.dumps(v))
@@ -52,44 +44,12 @@ class VersionTests(unittest.TestCase):
   old=(self.pack/'songs/happy_sky/red_1/record.bin').read_bytes();new=changed['songs/red/red_1/record.bin'];self.assertEqual([i for i,(a,b)in enumerate(zip(old,new))if a!=b],[0x54])
   self.assertIn(b'variant red/red_1 replace',changed['songs/red/red_2/song.txt'])
   q,_,c=V.normalize(p,lambda n:changed[n]if n in changed else(self.pack/routes[n]).read_bytes());self.assertEqual(p,q);self.assertEqual(c,{})
- def test_updater_and_old_append_install_are_idempotent(self):
-  H.run(self.root,self.bundle);M.install(self.pack,self.root,progress=lambda _:None);self.check()
-  before=(self.root/'.megamix/installed.json').read_bytes();M.install(self.pack,self.root,progress=lambda _:None);self.check();self.assertEqual(before,(self.root/'.megamix/installed.json').read_bytes())
-  self.assertIn('red_1',(self.root/'songs/red/index.txt').read_text());self.assertFalse((self.root/'songs/happy_sky/red_1/song.txt').exists())
- def test_existing_append_is_relocated_and_rollback_restores_exact_metadata(self):
-  M.install(self.pack,self.root,progress=lambda _:None);before=(self.root/'.megamix/installed.json').read_bytes()
-  # Keep an unrelated file in the old directory.
-  stray=self.root/'songs/happy_sky/red_1/personal.txt';stray.write_bytes(b'keep')
-  H.run(self.root,self.bundle);self.check();self.assertEqual(stray.read_bytes(),b'keep')
-  H.run(self.root,self.bundle,rollback=True);self.assertEqual(before,(self.root/'.megamix/installed.json').read_bytes());self.check()
  def test_new_pack_requires_new_base_policy(self):
   p,routes,changed=V.normalize(self.red,lambda n:(self.pack/n).read_bytes());new=self.top/'new-pack';new.mkdir()
   for n,old in routes.items():
    f=new/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(changed[n]if n in changed else(self.pack/old).read_bytes())
   self.save(new/'megamix-package.json',p)
   with self.assertRaisesRegex(ValueError,'Update the base'):M.install(new,self.root,progress=lambda _:None)
- def test_interruption_resume_and_rollback(self):
-  M.install(self.pack,self.root,progress=lambda _:None)
-  def fail(i,n):
-   if i==2:raise OSError('power loss')
-  with self.assertRaises(OSError):H.run(self.root,self.bundle,after_write=fail)
-  self.assertFalse((self.root/'launcher/source.id').exists());H.run(self.root,self.bundle);self.check();H.run(self.root,self.bundle,rollback=True);self.check()
- def test_conflicting_destination_is_preserved(self):
-  n=self.root/'songs/red/id_1/song.txt';n.parent.mkdir(parents=True);n.write_bytes(b'other')
-  with self.assertRaisesRegex(ValueError,'destination'):H.run(self.root,self.bundle)
-  self.assertEqual(n.read_bytes(),b'other');self.assertFalse((self.root/'.megamix/hotfix-r163/journal.json').exists())
- def test_changed_source_is_preserved(self):
-  n=self.root/'EMPRESS/SLPM_552.21';n.write_bytes(b'changed')
-  with self.assertRaisesRegex(ValueError,'differs'):H.run(self.root,self.bundle)
-  self.assertEqual(n.read_bytes(),b'changed')
- def test_changed_after_update_refuses_rollback(self):
-  H.run(self.root,self.bundle);(self.root/'songs/red/id_1/song.txt').write_bytes(b'modified')
-  with self.assertRaisesRegex(ValueError,'changed since staging'):H.run(self.root,self.bundle,rollback=True)
- def test_lock_and_symlink_refused(self):
-  lock=self.root/'.megamix/install.lock';lock.write_bytes(b'active')
-  with self.assertRaisesRegex(ValueError,'lock'):H.run(self.root,self.bundle)
-  lock.unlink();p=self.root/'songs/red';p.mkdir(exist_ok=True);(p/'id_1').symlink_to(self.top/'outside',target_is_directory=True)
-  with self.assertRaises(ValueError):H.run(self.root,self.bundle)
  def test_incomplete_source_and_wrong_policy_refused(self):
   p=copy.deepcopy(self.red);p['songs'].pop();p['content_id']=M.content_id(p)
   with self.assertRaises(ValueError):V.normalize(p,lambda n:(self.pack/n).read_bytes())

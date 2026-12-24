@@ -4,7 +4,6 @@ Transport files are never game payloads. The immutable manifest names both their
 hashes and the final game hashes. Activation happens only after materialization.
 """
 import hashlib
-from pathlib import Path
 
 MAX_RESOURCE=16*1024*1024
 

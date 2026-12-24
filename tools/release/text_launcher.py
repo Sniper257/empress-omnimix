@@ -1,5 +1,5 @@
 """Source-only launcher font atlas generation using the portable coverage profile."""
-import base64,json,math,zlib
+import base64,zlib
 from text_raster import Mask
 
 

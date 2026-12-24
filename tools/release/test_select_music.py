@@ -89,6 +89,12 @@ class Stream(unittest.TestCase):
         self.assertEqual((h[4], h[5]), (0, 0))
 
 
+class Limit(unittest.TestCase):
+    def test_the_builder_warns_at_the_launchers_own_limit(self):
+        main = (Path(__file__).parents[1] / 'offdisc/launcher/main.c').read_text(encoding='utf-8')
+        self.assertIn('#define MUSIC_MAX %d ' % M.LOOPS_MAX, main)
+
+
 class Build(unittest.TestCase):
     def quiet(self):
         return lambda *_: None

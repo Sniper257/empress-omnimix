@@ -3,7 +3,6 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 from text_native import Container,extract,render_sprite,title_card
-from text_raster import Atlas
 
 
 def digest(data):return hashlib.sha256(data).hexdigest()

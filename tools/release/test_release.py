@@ -1,7 +1,7 @@
 """Release boundaries: real xdelta encoder, independent Python consumer, recovery.
 Run python3 -m unittest discover -s tools/release -p test_release.py -v
 """
-import copy,hashlib,io,json,os,random,shutil,subprocess,sys,tempfile,unittest,zipfile,struct
+import io,json,os,random,shutil,subprocess,sys,tempfile,unittest,zipfile,struct
 from pathlib import Path
 from unittest.mock import patch
 import megamix as M

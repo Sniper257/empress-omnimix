@@ -4,7 +4,6 @@ Python3.10+, standard library only. Font atlases are built by prepare_text_fonts
 """
 import base64
 import json
-import struct
 import zlib
 from pathlib import Path
 

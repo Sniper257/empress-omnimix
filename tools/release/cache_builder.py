@@ -120,6 +120,26 @@ def _execute(wasm,root,config,out,game_path,settings_path):
     return receipt
 
 
+CACHE_FILE=re.compile(r'[A-Za-z0-9_]+_[0-9a-f]{16}(_[0-9a-f]+)?\.bin')
+CACHE_TEMP=re.compile(r'[A-Za-z0-9_]+(_build|\.bin)\.tmp')
+
+
+def prune(root,products):
+    """Delete the launcher's cache files that nothing can use: boots and menus older than the last update of
+    launcher/ (its files are in their key), files no kept boot names, and unfinished writes. Returns (files, bytes)."""
+    cache=root/'cache';updated=max((p.stat().st_mtime for p in(root/'launcher').iterdir()if p.is_file()),default=0)
+    files=[p for p in cache.iterdir()if p.is_file()and not p.is_symlink()]
+    cached={p.name:p for p in files if CACHE_FILE.fullmatch(p.name)}
+    heads=[n for n in cached if n.startswith(('boot_','menu_'))]
+    keep=set(products)|{n for n in heads if cached[n].stat().st_mtime>=updated-2}
+    for n in heads:
+        if n in keep and n.startswith('boot_'):keep.update(m.decode()for m in re.findall(rb'cache/([A-Za-z0-9_]+\.bin)',cached[n].read_bytes()))
+    old=[p for n,p in cached.items()if n not in keep]+[p for p in files if CACHE_TEMP.fullmatch(p.name)]
+    freed=sum(p.stat().st_size for p in old)
+    for p in old:p.unlink()
+    return len(old),freed
+
+
 def generate(root,game_path,config_dir=None,settings_path=None,temp_dir=None,progress=print,engine_dir=None):
     import megamix as M
     root=Path(root).absolute();config=Path(config_dir).absolute()if config_dir else root
@@ -166,6 +186,9 @@ def generate(root,game_path,config_dir=None,settings_path=None,temp_dir=None,pro
             result=dict(schema=1,engine=spec['wasm']['sha256'],game_path=game_path,settings_path=settings_path,source_seal=token,files=rows,boot=boots[0],menu=menus[0],bytes=sum(r['bytes']for r in rows.values()),launcher_restore_verified=True)
             if (out/'cache'/'last_boot.txt').is_file():   # the key's inputs as the PC saw them, beside the console's last_boot.txt
                 M.write_atomic(M.path_in(root,'cache/pc_boot.txt'),(out/'cache'/'last_boot.txt').read_bytes())
-            M.save_json(receipt,result);M.sync_directory(root/'cache');progress('Cache ready: '+str(len(rows))+' files, '+str(result['bytes'])+' bytes. Settings and saves unchanged.')
+            M.save_json(receipt,result)
+            removed,freed=prune(root,products);M.sync_directory(root/'cache')
+            if removed:progress('Old cache files removed: %d (%.0f MB)'%(removed,freed/1e6))
+            progress('Cache ready: '+str(len(rows))+' files, '+str(result['bytes'])+' bytes. Settings and saves unchanged.')
             return result
     finally:lock.unlink(missing_ok=True);M.sync_directory(admin)

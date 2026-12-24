@@ -1,5 +1,4 @@
 """Song text graphics for arcade songs: texts from music data, title card, song.txt lines."""
-import struct
 import unittest
 
 import arcade_text as X

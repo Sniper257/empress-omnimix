@@ -13,7 +13,7 @@ parser.add_argument('--fonts',required=True,type=__import__('pathlib').Path)
 parser.add_argument('--output',required=True,type=__import__('pathlib').Path)
 args=parser.parse_args()
 from pathlib import Path
-import sys,struct,json,numpy as np,hashlib
+import sys,struct,json,numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 ROOT=args.project or Path(__file__).resolve().parents[2];sys.path[:0]=[str(ROOT/'tools/offdisc'),str(ROOT/'tools/e16'),str(ROOT/'tools'),str(ROOT/'iidx-ps2tools')]
 import mk_version_folders as V,songfolder,title_gfx as T,mk_label as M

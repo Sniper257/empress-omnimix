@@ -1,8 +1,8 @@
-import unittest,struct,zlib,json,hashlib
+import unittest,struct,zlib,hashlib
 from pathlib import Path
-from text_raster import Mask,Atlas,fitted,split_title
-from text_native import Container,lzss,map_pixels,title_card,card_metadata
-from text_assets import Generator,resource,output_name
+from text_raster import Mask,Atlas,fitted
+from text_native import Container,lzss,map_pixels,card_metadata
+from text_assets import resource,output_name
 O=Path(__file__).parent
 FONT=O/'text-fonts/open-v1.mga'
 class TextTests(unittest.TestCase):

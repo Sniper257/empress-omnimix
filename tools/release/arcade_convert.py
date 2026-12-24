@@ -568,11 +568,6 @@ def native_busy(source, variants='', level=BUSY_VOICES, rush=RUSH_STARTS):
     return {names[k]: v for k, v in busy.items()}, {names[k]: v for k, v in rushed.items()}
 
 
-def native_voices(source, variants=''):
-    """{chart name: voice_peaks} for the --native layout of a song's source, without converting it."""
-    return {n: v['voices'] for n, v in native_load(source, variants).items()}
-
-
 def stream_start(source):
     """ms at which the --native stream's track (backing_track) starts in the charts; None without one."""
     charts, keys, sid = load_song(source)

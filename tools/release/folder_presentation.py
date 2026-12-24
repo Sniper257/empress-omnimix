@@ -3,7 +3,7 @@
 PB owns its original artwork beneath one of its song directories. Base assets
 are independent generated fallbacks; activation selects from the installed set.
 """
-import hashlib,json
+import hashlib
 from pathlib import PurePosixPath
 STYLES=('1st_style','substream','2nd_style','3rd_style','4th_style','5th_style','6th_style','7th_style','8th_style','9th_style','10th_style','red','happy_sky','distorted','gold','dj_troopers')
 NAMES={s:s.replace('_',' ') for s in STYLES}

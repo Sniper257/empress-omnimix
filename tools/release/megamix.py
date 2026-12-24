@@ -21,7 +21,6 @@ import os
 from pathlib import Path, PurePosixPath
 import shutil
 import sys
-import time
 import uuid
 import zipfile
 
@@ -149,7 +148,7 @@ def accepted(name, row):
 
 def check_files(root, files, resolve=None):
     title_colours.load(root);title_fixes.load(root)
-    record = Path(root) / '.megamix/pack-movies.json'
+    record = Path(root) / PACK_MOVIES
     _pack_movies.clear()
     if record.is_file():
         _pack_movies.update(json.loads(record.read_text(encoding='utf-8')))
@@ -327,7 +326,24 @@ def coverage_text(state,indexed,styles):
     return '\n'.join(lines)+'\n'
 
 
-def indexes(state,hidden=frozenset()):
+def source_seal(state,edits=''):
+    identity={'activation_policy':2,'contract': state['contract'], 'packages': {k:v['content_id'] for k,v in state['packages'].items()}}
+    if edits:identity['edits']=edits
+    return hash_bytes(canonical(identity))
+
+
+PACK_MOVIES = '.megamix/pack-movies.json'   # arcade_movie.py's record of shrunk song pack movies
+EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES)
+
+
+def edits_token(root):
+    """What was changed in place since the packages were installed ('' for nothing): the launcher's cache key sees
+    song.txt files but not sprites or records, so the source seal carries it."""
+    found = [path.read_bytes() for path in (path_in(root, n) for n in EDITS) if path.is_file()]
+    return hash_bytes(b'\0'.join(found)) if found else ''
+
+
+def indexes(state,hidden=frozenset(),edits=''):
     by_style = {}
     indexed=indexed_songs(state,hidden)
     for song in indexed:
@@ -344,8 +360,7 @@ def indexes(state,hidden=frozenset()):
         out['songs/'+style+'/index.txt'] = ''.join(n+'\n' for n in sorted(by_style.get(style, [])))
     out['catalog/coverage.txt']=coverage_text(state,indexed,[st for st in known if st in by_style])
     # Independent of preferences, save updates, import order and timestamps.
-    seal = hash_bytes(canonical({'activation_policy':2,'contract': state['contract'], 'packages': {k:v['content_id'] for k,v in state['packages'].items()}}))
-    out['launcher/source.id'] = seal
+    out['launcher/source.id'] = source_seal(state,edits)
     return out
 
 
@@ -381,7 +396,7 @@ def local_songs(root, state):
 
 def activate_indexes(root, state):
     local=local_songs(root,state);hidden=revived_hidden(root)
-    generated = indexes(state,hidden)
+    generated = indexes(state,hidden,edits_token(root))
     if local:
         styles=generated['songs/styles.txt'].splitlines()
         for style,rows in local.items():
@@ -817,8 +832,15 @@ def update(iso, root, bundle, progress=print):
 
 
 def finish_titles(root):
+    """Titles drawn and coloured in place, then a new source seal if anything changed, so no older cache is used."""
     title_fixes.apply(root)
     title_colours.recolour(root)
+    installed=path_in(root,'.megamix/installed.json')
+    if not installed.is_file() or path_in(root,'.megamix/install-journal.json').exists():return
+    state=json.loads(installed.read_bytes());seal=path_in(root,'launcher/source.id')
+    want=source_seal(state,edits_token(root)).encode()
+    if not seal.is_file() or seal.read_bytes()!=want or state['generated'].get('launcher/source.id',{}).get('sha256')!=hash_bytes(want):
+        activate_indexes(root,state)
 
 
 def fix_banks(root, progress=print):

@@ -85,7 +85,7 @@ static int bc_key(u32 key[2])
     key[1] = 5381u;
     if (!bc_token(token))
         return WHY(bc_why, "no source seal (launcher/source.id) or logging is on"), 0;
-    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R169/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1 %s",bc_folder());bc_hash(key,key+1,identity,strlen(identity)+1);}
+    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R169/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1/music64 %s",bc_folder());bc_hash(key,key+1,identity,strlen(identity)+1);}
     if(debug_enabled)bc_hash(key,key+1,"diagnostic/1",sizeof("diagnostic/1"));
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));

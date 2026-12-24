@@ -1,5 +1,5 @@
 """Portable malformed-input and semantics checks, no retail fixture files."""
-import copy,hashlib,struct,unittest
+import hashlib,struct,unittest
 import bga_transform as B
 from bga_source_lz import decode_lz
 from bga_quantize import quantize

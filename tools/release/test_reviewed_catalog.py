@@ -1,5 +1,5 @@
 """R171 user-reviewed chart coverage, slots, preferences and source fallbacks."""
-import json,sys,unittest,hashlib
+import sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'offdisc'))
 import chart_catalog as C

@@ -1,5 +1,5 @@
 """Synthetic resources only; no retail fixture is needed for these checks."""
-import copy,hashlib,lzma,struct,unittest
+import copy,lzma,struct,unittest
 import iso_launcher as L
 
 class Launcher(unittest.TestCase):

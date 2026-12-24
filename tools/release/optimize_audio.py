@@ -2,7 +2,7 @@
 This is optional for new capsules: freeze_release now emits these operations itself.
 """
 from pathlib import Path
-import argparse,json,struct,zipfile,os,time,hashlib
+import argparse,json,struct,zipfile,os,hashlib
 from audio_transform import convert,NAMES,legacy_bank_recipe,assemble_bank
 from megamix import canonical,hash_bytes,hash_file,Extent
 import io

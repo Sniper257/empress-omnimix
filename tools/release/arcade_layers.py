@@ -11,7 +11,6 @@ the project note arcade-layer-clips.md):
 Clips are drawn with bemaniutils (vendored, public domain) and afp_blend's compiled compositing.
 """
 import random
-import re
 import struct
 import sys
 from pathlib import Path
@@ -139,12 +138,3 @@ class Layers:
             yield canvas
 
 
-def song_layers(contents, entry, sid):
-    """(Layers, clip names) for a song with layer clips whose .ifs is in the data, else None."""
-    names = clips_of(entry)
-    path = layer_file(contents, entry, sid) if names else None
-    if path is None:
-        return None
-    layers = Layers(path)
-    names = [n for n in names if n in layers.names and re.fullmatch(r'[\w.-]+', n)]
-    return (layers, names) if names else None

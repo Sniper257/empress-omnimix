@@ -1,5 +1,5 @@
 """Byte-exact sparse audio masks, including shifted/padded edges and corruption."""
-import io,random,unittest,zlib
+import io,random,unittest
 from xor_delta import difference,decode
 
 

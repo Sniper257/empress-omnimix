@@ -50,5 +50,27 @@ class TitleFixes(unittest.TestCase):
         self.assertEqual(M.check_files(self.root, {NAME: self.row}), [])
 
 
+class Seal(unittest.TestCase):
+    def test_a_title_changed_in_place_gives_a_new_source_seal_once(self):
+        with tempfile.TemporaryDirectory() as top:
+            root = Path(top)
+            self.addCleanup(C.load, top + '/none')
+            self.addCleanup(F.load, top + '/none')
+            (root / '.megamix').mkdir()
+            state = dict(contract='c', style_order=[], generated={}, packages=dict(id=dict(content_id='p', songs=[], files={})))
+            (root / '.megamix/installed.json').write_text(json.dumps(state))
+            read = lambda: (root / 'launcher/source.id').read_bytes()
+            with mock.patch.object(C, 'recolour'):
+                M.finish_titles(root)
+                plain = read()
+                self.assertEqual(plain.decode(), M.source_seal(state))      # nothing changed: as released
+                C.save_record(root, {NAME: ['a', 'b']})
+                M.finish_titles(root)
+                self.assertNotEqual(read(), plain)
+                with mock.patch.object(M, 'activate_indexes') as again:
+                    M.finish_titles(root)
+                again.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

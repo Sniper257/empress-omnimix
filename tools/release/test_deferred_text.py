@@ -1,8 +1,7 @@
-import copy,hashlib,json,tempfile,unittest,zipfile,struct
+import copy,json,tempfile,unittest,zipfile,struct
 from pathlib import Path
 from unittest.mock import patch
 import megamix as M
-from text_native import title_card,Container
 from text_raster import Atlas
 from text_assets import Generator
 import deferred_text as D

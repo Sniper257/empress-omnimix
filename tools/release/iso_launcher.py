@@ -80,23 +80,6 @@ def fill(template, recipe, read_iso):
     return out
 
 
-def edit_source(source, edits):
-    """Apply small reviewed byte edits to the original executable, fail closed."""
-    if not 0 < len(source) <= MAX_ELF:
-        raise ValueError('Invalid native executable size')
-    out = bytearray(source)
-    previous = 0
-    for row in edits:
-        at, before, after = row['at'], bytes.fromhex(row['before']), bytes.fromhex(row['after'])
-        if type(at) is not int or at < previous or not before or len(before) != len(after) or at + len(before) > len(out):
-            raise ValueError('Invalid or overlapping executable edit')
-        if out[at:at+len(before)] != before:
-            raise ValueError('Original executable edit precondition mismatch')
-        out[at:at+len(before)] = after
-        previous = at + len(before)
-    return bytes(out)
-
-
 def pack(raw, stub, spec):
     """Use Python LZMA and the qualified stub, preserving loaded memory exactly.
 

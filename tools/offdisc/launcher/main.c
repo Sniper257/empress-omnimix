@@ -625,7 +625,7 @@ static char voice_bank[VOICE_SETS][VOICE_FILES][64];
  * of its system bank (file 2, loaded at boot): a loop's jingle comes as that whole bank with the jingle for sound 3 (no
  * bigger than the game's own), and takes the place of file 2; a loop without one keeps EMPRESS's. */
 #define MUSIC_FILE 44
-#define MUSIC_MAX 32
+#define MUSIC_MAX 64                              /* select_music.py LOOPS_MAX */
 #define JINGLE_FILE 2
 static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 }, JINGLE_NATIVE[3] = { 0x19e, 0x3ce, 0x1e6ff0 };
 static struct { char rel[64], name[28], decide[64]; } musics[MUSIC_MAX];
