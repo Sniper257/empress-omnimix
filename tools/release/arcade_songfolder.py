@@ -8,7 +8,7 @@ to the MEGAMIX catalog/charts.txt (the launcher rejects an added song with no ca
 Install as songs/custom/<folder>.
 
 Record fields (0x134 bytes; launcher/main.c add_song, song_resources.c, song_window.c):
-  0x00  title (ASCII, upper case; also the A-Z folder sort)      0x42/0x44  s16 BPM min / max (-1 = constant)
+  0x00  title (ASCII, upper case; also the A-Z folder sort)      0x42/0x44  s16 BPM min / max (-1 = constant), 0x46 start
   0x4a  levels SP N,H,A,B,X then DP N,H,A,B,X                    0x54  version (16 EMPRESS; 17 SIRIUS, the default)
   0x58  file id kept from the template (the movie; arcade_movie.py sets its own)
   0x94, 0x9a  title card (data1 index)    0xac..0xbb  title sprite indices     0xbd  large-bank flag
@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arcade_data as A  # noqa: E402
 import holds_format as H  # noqa: E402
+import start_bpm  # noqa: E402
 
 ORDER = ['SPN', 'SPH', 'SPA', 'SPB', 'SPX', 'DPN', 'DPH', 'DPA', 'DPB', 'DPX']   # level / catalog order
 # chart file id per difficulty: launcher/coalesce_catalog.h `fields` (level index ch -> field)
@@ -110,6 +111,8 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
     bpms = [b for c in report['charts'].values() if c.get('bpm') for b in c['bpm']]
     lo, hi = int(round(min(bpms))), int(round(max(bpms)))
     struct.pack_into('<hh', rec, 0x42, lo, -1 if lo == hi else hi)
+    struct.pack_into('<h', rec, start_bpm.START, start_bpm.of_charts(
+        f.read_bytes() for f in (chart_file(converted, n) for n in ORDER) if f.is_file()) or -1)
     rec[0x54] = version
     rec[0xbd] = 1
     for f in CHART_FIELD.values():

@@ -14,7 +14,6 @@ extern struct mm_control menu_control;
 #define fh_native_rect ((void (*)(const short *,unsigned long long,u32,s32))0x137ec0)
 #define fh_native_text fs_native_text
 #define fh_bpm() (((s32 (*)(void))0x1ea850)())
-#define fh_bpm_set(bpm) (((void (*)(u32))0x1ea830)(bpm))
 #define fh_regul(s) (((u32 (*)(u32))0x205b60)(s))
 #define fh_sudden(s) (((u32 (*)(u32))0x205910)(s)||fh_byte(0x2ad568+(s)))
 #define fh_hidden(s) (((u32 (*)(u32))0x2059d0)(s))
@@ -170,7 +169,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
 }
 static void fh_start_chart(void)
 {
- if(!fhs.need_start || (!RM_ACTIVE(RM_DETAIL)&&!fh_enabled(0)&&!fh_enabled(1)))return;
+ if(!fhs.need_start || (!fh_enabled(0)&&!fh_enabled(1)))return;
  fhs.start_bpm=fh_opening_bpm();fhs.need_start=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s))continue;u32 p=fh_profile(s);
   u32 bpm=fh_regul(s)?150:fhs.start_bpm?fhs.start_bpm:fh_bpm();
@@ -215,19 +214,8 @@ unsigned long long fhs_speed_call(FS_ARGS)
  unsigned long long r=fhs_speed_body(FS_PASS);fhs.scope=fhs.paired=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();if(fh_enabled(s))FH_COVER(s)=before[s];}return r;
 }
-/* ReMOD's floating hi-speed is worked out in the first cover update from the game's current BPM. That is the record's
- * until the first note, the song's lowest for one without a start BPM of its own (0x1e3460), and the chart is not
- * loaded yet: the update waits for it, and the BPM is the chart's opening one until the song starts. 0 = wait. */
-static u32 fh_remod_ready(void)
-{
- if(!RM_ACTIVE(RM_DETAIL)||!fhs.live||fs_phase()>=5)return 1;
- if(fhs.need_start)return fs_phase()>=4;
- if(fhs.start_bpm)fh_bpm_set(fhs.start_bpm);
- return 1;
-}
 unsigned long long fhs_cover_call(FS_ARGS)
 {
- if(!fh_remod_ready())return 0;
  u8 hold[2]={FH_HOLD(0),FH_HOLD(1)};u32 lock[2]={0,0},changed[2]={0,0};short before[2];u8 visible[2];
 #ifdef PLAY_LIFT
  u32 route[2]={0,0},old_lift[2]={lift_pixels(0),lift_pixels(1)};
