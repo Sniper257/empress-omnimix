@@ -285,3 +285,4 @@ def install():
 
     render.affine_composite = affine_composite
     render.perspective_composite = perspective_composite
+    render.print = lambda *_, **__: None        # it warns of every looped animation

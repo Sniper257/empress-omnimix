@@ -7,7 +7,7 @@
 #endif
 #define FS_ARGS unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,unsigned long long e,unsigned long long f,unsigned long long g,unsigned long long h
 #ifdef HOLDS
-int holds_on_judgement(unsigned code,unsigned id,int dir); /* holds_empress.c: 1 = drop it */
+int holds_on_judgement(unsigned code,unsigned id,int delta,int hit); /* holds_empress.c: 1 = drop it */
 #endif
 #define FS_PASS a,b,c,d,e,f,g,h
 #ifndef FAST_SLOW_TEST
@@ -167,7 +167,7 @@ static void fs_record(u32 event,u32 lane,u32 side,s32 delta,u32 timed)
 unsigned long long fs_timed(FS_ARGS)
 {
 #ifdef HOLDS
-    if(holds_on_judgement((u32)a&65535,(u32)b&65535,(s32)d<0?-1:(s32)d>0?1:0))return 0; /* a tail note's empty POOR */
+    if(holds_on_judgement((u32)a&65535,(u32)b&65535,(s32)d,1))return 0; /* a tail note's empty POOR */
 #endif
     fs_record((u32)a&65535,(u32)b&65535,(u32)c,(s32)d,1);
     return fs_ring_body(a,b,0,0,0,0,0,0);
@@ -175,7 +175,7 @@ unsigned long long fs_timed(FS_ARGS)
 unsigned long long fs_ring(FS_ARGS)
 {
 #ifdef HOLDS
-    if(holds_on_judgement((u32)a&65535,(u32)b&65535,0))return 0;
+    if(holds_on_judgement((u32)a&65535,(u32)b&65535,0,0))return 0;
 #endif
     fs_record((u32)a&65535,(u32)b&65535,((u32)b>>15)&1,0,0);
     return fs_ring_body(FS_PASS);

@@ -4,7 +4,7 @@
 #include "holds.h"
 
 void holds_set_chart(const hold_def *defs, hu32 n);
-int holds_on_judgement(hu32 code, hu32 id, int dir);
+int holds_on_judgement(hu32 code, hu32 id, hs32 delta, int hit);
 void holds_frame_hook(long long tick);
 void holds_spawn_hook(hu8 *note);
 
@@ -50,7 +50,7 @@ int main(void)
     holds_set_chart(chart, 2);
     for (t = 0; t < 100; t++) holds_frame_hook(t);
     /* the game judges the P2 head 1 tick late; key held until the end */
-    holds_on_judgement(7, 1u << 15 | 2, 0);   /* slow GOOD: still a hit */
+    holds_on_judgement(7, 1u << 15 | 2, 0, 1);   /* slow GOOD: still a hit */
     judged(1, 2);
     keys[1] = 1u << 2;
     neffect = 0;
@@ -74,20 +74,20 @@ int main(void)
     /* HCN head missed (code 0xf at its tick): an empty POOR at once, then one per 16th */
     nring = 0;
     holds_frame_hook(200);
-    holds_on_judgement(0xf, 0, 0);
+    holds_on_judgement(0xf, 0, 0, 0);
     for (t = 201; t < 240; t++) holds_frame_hook(t);
     CHECK(logged(0xb, 0) == 3);                   /* empty POORs at 200 (the miss), then 218, 224 (none at 206, 212) */
     CHECK(logged(0xf, 0) == 0 && logged(0xa, 0) == 0);  /* the game's own miss is the real POOR; end adds nothing */
     /* empty POORs and judgements far from any hold are ignored */
     nring = 0;
-    holds_on_judgement(0xb, 0, 0);
-    holds_on_judgement(0xa, 3, 0);
+    holds_on_judgement(0xb, 0, 0, 1);
+    holds_on_judgement(0xa, 3, 0, 1);
     CHECK(nring == 0);
     /* a restart (tick counter back to 0) re-arms the chart */
     nring = 0;
     holds_frame_hook(0);
     for (t = 1; t < 100; t++) holds_frame_hook(t);
-    holds_on_judgement(0xa, 1u << 15 | 2, 0);   /* a PGREAT head */
+    holds_on_judgement(0xa, 1u << 15 | 2, 0, 1);   /* a PGREAT head */
     keys[1] = 1u << 2;
     for (t = 100; t < 150; t++) holds_frame_hook(t);
     keys[1] = 0;
@@ -136,7 +136,7 @@ int main(void)
         CHECK(holds_note_hook(n, 146u << 16 | 601, 80, 200, 0, 0) == 0);
         /* head hit and held, both notes gone: the frame pass draws body + start cap on the judge line */
         for (tt = 250; tt <= 300; tt++) holds_frame_hook(tt);
-        holds_on_judgement(0xa, 2, 0);
+        holds_on_judgement(0xa, 2, 0, 1);
         keys[0] = 1u << 2;
         for (tt = 301; tt < 305; tt++) holds_frame_hook(tt);
         ndraw = 0;
@@ -206,7 +206,7 @@ int main(void)
         keys[0] = 1u << 2;
         for (tt = 0; tt <= 300; tt++) holds_frame_hook(tt);
         make_note(n, 0, 2, 300); holds_note_hook(n, 109u << 16 | 601, 80, 0x140, 0, 0);
-        holds_on_judgement(0xa, 2, 0);
+        holds_on_judgement(0xa, 2, 0, 1);
         for (tt = 301; tt < 320; tt++) holds_frame_hook(tt);
         keys[0] = 0;
         for (tt = 320; tt < 340; tt++) holds_frame_hook(tt);                           /* POOR at 320 */
@@ -244,12 +244,12 @@ int main(void)
         holds_set_chart(mss, 2);
         keys[0] = 0; tt_in[0] = 0; nring = 0;
         for (tt = 0; tt < 300; tt++) holds_frame_hook(tt);
-        holds_on_judgement(0xa, 7, 0);                                   /* first head */
+        holds_on_judgement(0xa, 7, 0, 1);                                   /* first head */
         tt_in[0] = 1;
         for (tt = 300; tt < 340; tt++) holds_frame_hook(tt);
         tt_in[0] = 0x81;                                                 /* reversed at the joint */
         holds_frame_hook(340);
-        holds_on_judgement(0xa, 7, 0);                                   /* the middle note: second head */
+        holds_on_judgement(0xa, 7, 0, 1);                                   /* the middle note: second head */
         before = nring;
         for (tt = 341; tt < 400; tt++) holds_frame_hook(tt);
         tt_in[0] = 1;                                                    /* reversed again at the end */
@@ -294,10 +294,10 @@ int main(void)
         long long tt;
         holds_set_chart(one, 1);
         for (tt = 0; tt <= 402; tt++) holds_frame_hook(tt);
-        CHECK(holds_on_judgement(0xb, 7, -1) == 1);
-        CHECK(holds_on_judgement(0xb, 3, -1) == 0);                      /* another lane */
+        CHECK(holds_on_judgement(0xb, 7, -1, 1) == 1);
+        CHECK(holds_on_judgement(0xb, 3, -1, 1) == 0);                      /* another lane */
         for (tt = 403; tt <= 500; tt++) holds_frame_hook(tt);
-        CHECK(holds_on_judgement(0xb, 7, -1) == 0);                      /* long after the end */
+        CHECK(holds_on_judgement(0xb, 7, -1, 1) == 0);                      /* long after the end */
     }
     /* CN held past the tail window: BAD (code 8) on that lane, like the arcade */
     {
@@ -307,7 +307,7 @@ int main(void)
         keys[0] = keys[1] = 0;
         for (tt = 0; tt < 300; tt++) holds_frame_hook(tt);
         nring = 0;
-        holds_on_judgement(0xa, 3, 0);
+        holds_on_judgement(0xa, 3, 0, 1);
         keys[0] = 1u << 3;
         for (tt = 300; tt < 380; tt++) holds_frame_hook(tt);
         keys[0] = 0;
@@ -325,10 +325,10 @@ int main(void)
         make_note(tn, 0, 7, 360); tn[8] = 0x33; holds_spawn_hook(tn);
         make_note(cn, 0, 2, 380); cn[8] = 0x21; holds_spawn_hook(cn);
         for (tt = 250; tt < 300; tt++) holds_frame_hook(tt);
-        holds_on_judgement(0xa, 7, 0);
+        holds_on_judgement(0xa, 7, 0, 1);
         tt_in[0] = 0x01;                                   /* spinning one way */
         for (tt = 300; tt < 320; tt++) holds_frame_hook(tt);
-        holds_on_judgement(0xa, 2, 0); keys[0] = 1u << 2;
+        holds_on_judgement(0xa, 2, 0, 1); keys[0] = 1u << 2;
         for (tt = 320; tt < 360; tt++) holds_frame_hook(tt);
         tt_in[0] = 0x81;                                   /* backspin at the end */
         for (tt = 360; tt < 380; tt++) holds_frame_hook(tt);
@@ -373,7 +373,7 @@ int main(void)
         keys[0] = keys[1] = 0;
         for (tt = 0; tt < 299; tt++) holds_frame_hook(tt);
         nring = 0;
-        holds_on_judgement(5, 2, 0);
+        holds_on_judgement(5, 2, -2, 1);
         pressed[0] = 1u << 2;                      /* pressed this tick, not yet in the held mask */
         holds_frame_hook(299);
         pressed[0] = 0;
@@ -396,8 +396,8 @@ int main(void)
         for (tt = 1; tt < 299; tt++) holds_frame_hook(tt);
         autoplay = 1;
         nring = 0;
-        holds_on_judgement(0xa, 2, 0);             /* the game hits both heads itself */
-        holds_on_judgement(0xa, 7, 0);
+        holds_on_judgement(0xa, 2, -2, 1);            /* the game hits both heads itself */
+        holds_on_judgement(0xa, 7, -2, 1);
         for (tt = 299; tt < 430; tt++) holds_frame_hook(tt);
         autoplay = 0;
         for (i = 0; i < nring; i++) if (ring_code[i] == 0xf || ring_code[i] == 0xb || ring_code[i] == 0xe || ring_code[i] == 9) bad++;
@@ -415,39 +415,80 @@ int main(void)
         for (tt = 1; tt < 299; tt++) holds_frame_hook(tt);
         autoplay = 1;
         nring = 0;
-        holds_on_judgement(0xa, 2, 0);
+        holds_on_judgement(0xa, 2, -2, 1);
         for (tt = 299; tt < 402; tt++) holds_frame_hook(tt);
-        holds_on_judgement(0xa, 2, 0);
+        holds_on_judgement(0xa, 2, 0, 1);
         for (tt = 402; tt < 480; tt++) holds_frame_hook(tt);
         autoplay = 0;
         for (i = 0; i < nring; i++) if (ring_code[i] == 0xf || ring_code[i] == 0xb || ring_code[i] == 0xe || ring_code[i] == 9 || ring_code[i] == 4 || ring_code[i] == 8) bad++;
         CHECK(bad == 0);
         CHECK(logged(0xa, 2) == 2);                                           /* both ends PGREAT */
     }
-    /* AUTO PLAY presses at every chart note, the tails too: a held lane's press is taken back, so its
-     * keysound does not play again at the end; a head's press is left alone */
+    /* AUTO PLAY presses at every chart note, the tails too: a tail's press is taken back, so its
+     * keysound does not play again and the note after it is not hit early; a head's press is left alone */
     {
         static const hold_def two[2] = {{300, 400, 2, HOLD_CN, 0}, {300, 380, 8 + 7, HOLD_BSS, 0}};
         long long tt;
         hu32 head, tails = 0;
+        static hu8 cn[0x20] __attribute__((aligned(4))), bss[0x20] __attribute__((aligned(4)));
         holds_set_chart(two, 2);
         keys[0] = keys[1] = pressed[0] = 0; tt_in[0] = tt_in[1] = 0;
         holds_frame_hook(0);
         for (tt = 1; tt < 300; tt++) holds_frame_hook(tt);
+        make_note(cn, 0, 2, 401); holds_spawn_hook(cn);      /* moved off a shared row: after the end */
+        make_note(bss, 1, 7, 380); holds_spawn_hook(bss);
         autoplay = 3;
         test_auto_press = 1u << 2 | 0xc00000u;
         holds_frame_hook(300);
         head = test_auto_press;
-        holds_on_judgement(0xa, 2, 0);
-        holds_on_judgement(0xa, 1u << 15 | 7, 0);
+        holds_on_judgement(0xa, 2, 0, 1);
+        holds_on_judgement(0xa, 1u << 15 | 7, 0, 1);
         for (tt = 301; tt < 430; tt++) {
-            test_auto_press = tt == 380 ? 0xc00000u : tt == 400 ? 1u << 2 : 0;
+            test_auto_press = tt == 380 ? 0xc00000u : tt == 401 ? 1u << 2 : 0;
             holds_frame_hook(tt);
             tails |= test_auto_press;
         }
         autoplay = 0;
         CHECK(head == (1u << 2 | 0xc00000u));
         CHECK(tails == 0);
+    }
+    /* a quick scratch before a BSS is not its head, whatever the player's or AUTO PLAY's timing; one right after its end
+     * is a note of its own: judged, drawn and pressed */
+    {
+        static hu8 tail[0x20] __attribute__((aligned(4))), after[0x20] __attribute__((aligned(4)));
+        static const hold_def one[1] = {{300, 340, 7, HOLD_BSS, 0}};
+        long long tt;
+        int gap;
+        *(hu32 *)(record + 0x38) = 109u << 16 | 536u;
+        for (gap = 2; gap <= 14; gap += 3) {
+            holds_set_chart(one, 1);
+            keys[0] = pressed[0] = 0; tt_in[0] = 0;
+            holds_frame_hook(0);
+            for (tt = 1; tt < 280; tt++) holds_frame_hook(tt);
+            make_note(tail, 0, 7, 340); holds_spawn_hook(tail);
+            make_note(after, 0, 7, 342); holds_spawn_hook(after);
+            CHECK(tail[0xb] == 0 && after[0xb] == 1);
+            autoplay = 1; nring = 0; neffect = 0;
+            for (; tt < 300; tt++) {
+                holds_frame_hook(tt);
+                if (tt == 300 - gap) holds_on_judgement(0xa, 7, 0, 1);
+            }
+            CHECK(neffect == 0);                                        /* not held yet */
+            test_auto_press = 0x300000u;
+            holds_frame_hook(300);
+            CHECK(test_auto_press == 0x300000u);                        /* the BSS's own press reaches the game */
+            holds_on_judgement(0xa, 7, 0, 1);
+            for (tt = 301; tt < 360; tt++) {
+                test_auto_press = tt == 340 || tt == 342 ? 0x300000u : 0;
+                holds_frame_hook(tt);
+                CHECK(test_auto_press == (tt == 342 ? 0x300000u : 0u));
+            }
+            CHECK(neffect == 39 || neffect == 40);
+            CHECK(logged(0xa, 7) == 1 && nring == 1);
+            autoplay = 0; test_auto_press = 0;
+            ndraw = 0;
+            CHECK(holds_note_hook(after, 109u << 16 | 601, 30, 100, 0, 0) == 0 && ndraw == 0);    /* the game draws it */
+        }
     }
     if (failures) { printf("%d failures\n", failures); return 1; }
     printf("holds_empress: all tests passed\n");

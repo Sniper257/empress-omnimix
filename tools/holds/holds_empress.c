@@ -173,6 +173,7 @@ void holds_set_chart(const hold_def *defs, hu32 n)
 /* each hold's tail note object, from its spawn (for the BSS end sound; tail_live checks it is still that note) */
 static hu8 *tail_note[HOLDS_MAX];
 extern volatile hu32 holds_ddbg[12];
+static hu32 hd_from;                /* first hold not yet over (hd_frame) */
 
 static void mss_link(void)
 {
@@ -282,7 +283,8 @@ void holds_spawn_hook(hu8 *note)
                 play_defs[i].lane = (hu8)lane;                                           /* its lane on screen */
                 break;
             }
-            if (chart_lane[i] == clane && holds_tail_tick(&chart_defs[i], t)) {          /* its tail: on the head's lane */
+            if (!tail_note[i] && chart_lane[i] == clane && holds_tail_tick(&chart_defs[i], t)) {   /* its tail: on the head's lane;
+                                                                    one each, a note right after it is a real one */
                 if (chart_defs[i].lane != lane) {                                      /* S-RANDOM and the like */
                     note[9] = chart_defs[i].lane & 7u; note[0xa] = chart_defs[i].lane >> 3;
 #ifndef HOLDS_TEST
@@ -323,23 +325,6 @@ static void dbg_report(hu32 code, hu32 id, int r)
     holds_jdbg[3 + 2 * k] = ((id >> 15) & 1u) << 31 | (r >= 0 && (r & 0x100) ? 1u << 30 : 0) | (r < 0 ? 0xfffu : (hu32)r & 0xfffu);
 }
 
-/* Called from fs_ring() for every native judgement, before it is logged. */
-/* where a judged note can be, as start - now in ticks: the judgement's own window (IIDX: PGREAT ~1
- * frame, GREAT ~2, GOOD ~7, BAD ~15, plus a tick of slack), cut to one side by FAST/SLOW where the
- * code or the timed delta says. Short CNs sit a few ticks from other notes on the same key; one
- * window for every judgement took a CN head from a neighbouring note's hit (then POOR on release). */
-static void head_range(hu32 code, int judge, int dir, int scratch, hs32 *lo, hs32 *hi)
-{
-    static const hs8 w[5] = {3, 4, 9, HEAD_WINDOW, HEAD_WINDOW};
-    hs32 a = w[judge];
-    *lo = -a; *hi = a;
-    if (judge == J_POOR) { *lo = -(HEAD_WINDOW + 3); *hi = 1; return; }   /* misses come after the window */
-    if (scratch) { *lo = -HEAD_WINDOW; *hi = HEAD_WINDOW; return; }        /* the turntable's reports came outside
-                                                                     the key windows (BSS heads went missed) */
-    if (code == 5 || code == 4 || (code == 6 && dir < 0)) *lo = -1;       /* FAST: the note is still ahead */
-    if (code == 7 || code == 8 || (code == 6 && dir > 0)) *hi = 1;        /* SLOW: the note has passed */
-}
-
 /* An empty POOR the game gave because of a tail note: the tail is a real note to the game, never
  * judgeable, so a turntable reversal at a BSS end (or a press near a CN end) found it and the game
  * showed an empty POOR the arcade does not have. True if a hold on the lane ends within the window. */
@@ -356,9 +341,10 @@ static int tail_empty_poor(hu32 lane)
 }
 
 /* Called from fs_timed() / fs_ring() for every native judgement, before it is logged.
- * dir: sign of the timed hit delta (-1 early, +1 late), 0 if the ring gave none.
+ * hit: a key or turntable hit, delta = this tick - the judged note's (the game's own distance to it), so it names the
+ * note. Matched by time alone, a quick scratch took the BSS after it. Otherwise a miss, reported after its window.
  * Returns 1 to drop the judgement (an empty POOR caused by a tail note, see tail_empty_poor). */
-int holds_on_judgement(hu32 code, hu32 id, int dir)
+int holds_on_judgement(hu32 code, hu32 id, hs32 delta, int hit)
 {
     int judge, r;
     hu32 lane;
@@ -373,7 +359,8 @@ int holds_on_judgement(hu32 code, hu32 id, int dir)
     judge = judge_of_code(code);
     if (judge < 0) return 0;
     lane = ((id >> 15) & 1u) * 8u + (id & 7u);
-    head_range(code, judge, dir, (lane & 7u) == 7u, &lo, &hi);
+    lo = hit ? -delta - 1 : -(HEAD_WINDOW + 3);
+    hi = hit ? -delta + 1 : 1;
     r = holds_head_in(&holds, lane, last_tick, lo, hi, (hu32)judge);
     /* a hit that names no pending hold on its lane: the hold whose key is down (chords where the
      * report's lane is not the head's) */
@@ -441,19 +428,23 @@ static hs32 auto_hold[2] = {-1, -1};
 static hs8 auto_spin[2] = {1, 1};
 static void autoplay_holds(hu32 *keys, hs8 tt[2])
 {
-    hu32 sides = H_AUTOPLAY(), lane;
+    hu32 sides = H_AUTOPLAY(), lane, k;
     holds.auto_lanes = (sides & 1u ? 0xffu : 0u) | (sides & 2u ? 0xff00u : 0u);
     if (!sides) return;
+    /* The game's AUTO PLAY presses at every chart note, the tails too: that played the lane's keysound again, or hit
+     * the note after the tail early */
+    for (k = hd_from; k < chart_n && chart_defs[k].start <= hd_now; k++) {
+        hu32 key = chart_defs[k].lane & 7u, side = chart_defs[k].lane >> 3;
+        LOOP_PAD();
+        if (tail_live(k) && *(const short *)(tail_note[k] + 0x18) == hd_now)
+            H_AUTO_PRESS &= ~(key == 7u ? 0x300000u << side * 2u : (1u << key) << side * 7u);
+    }
     for (lane = 0; lane < HOLDS_LANES; lane++) {
         hs32 i = holds.active[lane];
         hu32 side = lane >> 3;
         LOOP_PAD();
         if (!(sides >> side & 1u) || i < 0) continue;
         if (holds.state[i] != HS_HOLDING && holds.state[i] != HS_LOOSE) continue;
-        /* The game's AUTO PLAY presses at every chart note, the tail too: a press of the held lane would
-         * play the lane's keysound again. Not at an MSS middle note, which is the next section's head. */
-        if (!(i < HOLDS_MAX && (mss_chain[i] & MSS_NEXT)))
-            H_AUTO_PRESS &= ~((lane & 7u) == 7u ? 0x300000u << side * 2u : (1u << (lane & 7u)) << side * 7u);
         if ((lane & 7u) == 7u) {
             if (auto_hold[side] != i) {                     /* a new BSS / MSS section */
                 auto_spin[side] = (mss_chain[i] & MSS_PREV) ? (hs8)-auto_spin[side] : 1;

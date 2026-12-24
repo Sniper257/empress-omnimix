@@ -92,7 +92,6 @@ static hu32 hd_head_frame[HOLDS_MAX], hd_frames;
 /* per hold: its tail was judged POOR (let go early, or a missed head): the frame pass keeps its unlit
  * body until the tail is on screen */
 static hu8 hd_poor[HOLDS_MAX];
-static hu32 hd_from;                /* frame pass: first hold not yet over */
 /* holds_ddbg: [1] head draws, [2] tail draws, [3] frame-pass bodies, [4] heads found gone, [9] empty POORs
  * dropped (tail notes, holds_empress.c tail_empty_poor),
  * [5] / [6] / [7] last tail drawn: tick, hold index, y; [8] bodies clamped */
@@ -113,7 +112,7 @@ static void hd_reset(void)
 }
 
 /* hold index whose head (tail = 0) or tail (tail = 1) is this note, or -1 */
-static hs32 hd_find(hu32 lane, hs32 t, int *tail)
+static hs32 hd_find(const hu8 *note, hu32 lane, hs32 t, int *tail)
 {
     hu32 i;
     for (i = 0; i < chart_n; i++) {
@@ -121,7 +120,7 @@ static hs32 hd_find(hu32 lane, hs32 t, int *tail)
         LOOP_PAD();
     }
     for (i = 0; i < chart_n; i++) {
-        if (chart_defs[i].lane == lane && holds_tail_tick(&chart_defs[i], t)) { *tail = 1; return (hs32)i; }
+        if (chart_defs[i].lane == lane && holds_tail_tick(&chart_defs[i], t) && (!tail_note[i] || tail_note[i] == note)) { *tail = 1; return (hs32)i; }
         LOOP_PAD();
     }
     return -1;
@@ -220,7 +219,7 @@ int holds_note_hook(hu8 *note, hu32 handle, hs32 x, hs32 y, hu32 side, hu32 clip
     if (note[9] > 7) return 0;
     lane = side * 8u + note[9];
     t = *(const short *)(note + 0x18);
-    if ((i = hd_find(lane, t, &tail)) < 0) return 0;
+    if ((i = hd_find(note, lane, t, &tail)) < 0) return 0;
     holds_dbg[4]++;
     if (!(last = hd_last(cont))) { holds_dbg[5]++; return 0; }   /* no hold sprites: native notes */
     d = &chart_defs[i];
