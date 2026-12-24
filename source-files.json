@@ -1484,7 +1484,7 @@
   "tools/offdisc/chart_catalog.json": "9600d72f000c83bebe76705ce2a4dce171a28060f2fcc7bf5947218f75053a6f",
   "tools/offdisc/chart_catalog.py": "4e700b648188e1779989c2565e23052079ca8876d2a0e156a6cc58be2e0fd60c",
   "tools/offdisc/custom_art.h": "0aa8375b476316c97f964ee566f5ee33321aee0b00545bdef51d8ebc1650c28d",
-  "tools/offdisc/customize_assets.c": "6ff4c577107f1ef25c2b6d59c36ff476112435f916db26d05a40f0abac6204f4",
+  "tools/offdisc/customize_assets.c": "d6637ee3a06f4407e56b2f96a87a4cedfbab1f67910be9b3dfcdf58758a6cb6e",
   "tools/offdisc/customize_judgement.c": "af3fc550157900fffdb235e8eba6b3cd836126cbc9a5467fd0f83be435d2d8d0",
   "tools/offdisc/customize_render.c": "b1053bce56700650d76321c30d93dd8937772b1519822f7216dec269270d82f1",
   "tools/offdisc/customize_settings.h": "72d70af74bac6ab4f336ffe2862d9ef7cccf036fbe823850a129f115c29b4fc7",

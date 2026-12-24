@@ -87,7 +87,7 @@ unsigned long long ca_bomb_hit_call(FS_ARGS){
   * around the hit): scale 0 spawns them with no size and no travel. */
  u32 scale=ca_particle_scale;ca_particle_scale=ca.custom_bomb[(u32)a]?0:skin.field[(u32)a].bomb_scale;
 #ifdef PLAY_LIFT
- u32 old_lift=lift_particle_y;lift_particle_y=lift_pixels((u32)a);
+ u32 old_lift=lift_particle_y;lift_particle_y=lift_pixels((u32)a)+(u32)remod_lift((u32)a); /* ReMOD leaves these at the lane's bottom */
 #endif
  unsigned long long r=ca_bomb_hit_body(FS_PASS);
 #ifdef PLAY_LIFT
