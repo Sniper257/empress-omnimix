@@ -63,6 +63,7 @@ def pack(capsule,output,readme):
     for folder in ('text-fonts','vendor/bemani','licenses/text-fonts'):
         for p in sorted((HERE/folder).rglob('*')):
             if p.is_file() and '__pycache__' not in p.parts:paths[p.relative_to(HERE).as_posix()]=p
+    for name in ('builder_core.py','builder_text.py','discs.py'):paths[name]=HERE/name
     paths['OMNIMIX Builder.pyw']=HERE/'omnimix_builder.pyw'
     paths['LICENSE']=HERE/'licenses/MEGAMIX-MIT.txt'
     paths['NOTICE.txt']=HERE/'licenses/MEGAMIX-NOTICES.txt'

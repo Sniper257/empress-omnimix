@@ -90,23 +90,25 @@ Python packages that the import needs:
 py -m pip install -r requirements-arcade.txt
 ```
 
-To update OMNIMIX later, extract the new release into a new folder and use that one instead.
+To update OMNIMIX later, use **Update** in the Builder, or extract the new release over this folder.
 
 ## The easy way: OMNIMIX Builder
 
-`OMNIMIX Builder.pyw` in that folder does steps 2 to 5 below in one window. Double-click it. It needs Python and
-ffmpeg like the steps below. It installs the Python packages itself and, on Windows, offers to install ffmpeg.
+`OMNIMIX Builder.pyw` in that folder does everything on this page in one window. Double-click it. It only needs Python:
+it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job:
 
-1. Choose your MEGAMIX folder, your EMPRESS ISO and your arcade `contents` folder. The work folder is filled in
-   for you.
-2. If you use them, choose ReMOD's `PS2_IIDX_ReMOD_pnach_PCSX2.zip`, and the folder on your SD card or USB drive to copy to.
-3. Choose where the PS2 plays it from: MMCE slot 1, MMCE slot 2 or USB drive. The PS2 path is filled in for you.
-4. Press **Launcher options...** and pick the video mode, skins, frame and song folders. They are part of the
-   cache, so set them before building and the PS2 starts straight away.
-5. Press **Start**. You can stop at any time, and the next Start carries on.
+- **Set up:** from your ISOs to a playable folder in one go. Choose a new folder, your EMPRESS ISO and, if you have them,
+  your arcade `contents` folder and ReMOD's zip. Your other supported PS2 discs are found beside the EMPRESS ISO.
+- **Update:** a new `omnimix.zip` in your Downloads folder is found by itself. The Builder updates itself first, then your
+  MEGAMIX folder.
+- **Add songs:** from an arcade folder, or from more PS2 discs.
+- **Settings:** video mode, skins, lane cover, music and song folders. The song list is only rebuilt when it has to be.
+- **Copy to PS2 storage:** only new and changed files. It never deletes anything, and it never replaces the settings that
+  the PS2 saved on the storage.
+- **Advanced:** choose the steps yourself.
 
-The copy only adds new and changed files. It never deletes anything, and it never replaces the settings that the
-PS2 saved on the storage.
+Each page lists what will happen and what is still missing before you press **Start**. You can stop at any time, and the
+next Start carries on.
 
 ## 2. Update your MEGAMIX to OMNIMIX
 

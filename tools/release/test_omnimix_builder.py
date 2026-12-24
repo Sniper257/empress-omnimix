@@ -14,17 +14,6 @@ loader.exec_module(builder)
 
 
 class Paths(unittest.TestCase):
-    def test_game_path_from_a_windows_folder(self):
-        self.assertEqual(builder.game_path('mmce1', r'E:\omnimix'), 'mmce1:/omnimix/')
-        self.assertEqual(builder.game_path('usb', 'F:\\games\\MEGAMIX\\'), 'mass:/games/MEGAMIX/')
-        self.assertEqual(builder.game_path('mmce0', 'E:\\'), 'mmce0:/')
-
-    def test_game_paths_the_launcher_accepts(self):
-        for good in ('mmce0:/MEGAMIX/', 'mass:/a/b/', 'mmce1:/'):
-            self.assertTrue(builder.valid_game_path(good), good)
-        for bad in ('mmce0:/MEGAMIX', 'E:/MEGAMIX/', 'mmce2:/x/', 'mass:\\x\\'):
-            self.assertFalse(builder.valid_game_path(bad), bad)
-
     def test_a_whole_drive_gets_the_megamix_folder_name(self):
         root = Path(os.path.abspath(os.sep))
         self.assertEqual(builder.copy_target(root, Path('D:/x/OMNIMIX')), root / 'OMNIMIX')
