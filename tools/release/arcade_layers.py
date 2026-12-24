@@ -2,9 +2,11 @@
 the project note arcade-layer-clips.md):
 
 - the movie plays from the song's start;
-- when no clip plays and the wait is over, the next key press starts a random eligible clip of slots 1..8
-  (music_data +0x6b4, 0x20 each), played once;
-- each clip's end starts a wait of 60..179 frames at 60 fps;
+- slot 1 named `seq`: the .ifs animation `seq` is a timeline of frame labels counted from the song's start (plus
+  music_data +0x7d4), each starting the clip of its name, in the version (a / b) for a good or a poor DJ level;
+- the other clips of slots 1..8 answer key presses: when no clip plays and the wait is over, the next press starts a
+  random one of those whose measure ranges hold the current measure, played once;
+- a timed clip cuts a key press clip off; the end of either starts a wait of 60..179 frames at 60 fps;
 - slot 0 plays on a BAD or POOR, so never here: the baked movie is a full-combo play, its key presses the notes
   of the song's busiest chart. The random choices are seeded by song id.
 
@@ -13,6 +15,7 @@ Clips are drawn with bemaniutils (vendored, public domain) and afp_blend's compi
 import random
 import struct
 import sys
+from bisect import bisect_right
 from pathlib import Path
 
 import numpy as np
@@ -24,33 +27,27 @@ import arcade_data as A  # noqa: E402
 
 SLOTS_AT, SLOT_LEN, SLOT_COUNT = 0x6b4, 0x20, 9
 IFS_NAME_AT, IFS_NAME_LEN = 0x7d8, 0x20
+TIMELINE, TIMELINE_AT = 'seq', 0x7d4       # the timeline's slot 1 name, and its s32 shift in frames
 CLIP_FPS, FPS = 60, 30
 WAIT = (60, 180)                     # random.randrange: 60..179 frames
 SIZE = (320, 240)                    # composited at this size, 4:3 like the movies
 
 
-def eligible(name, stage=1):
-    """Clip name of a slot and whether it plays at this stage: a name may end in _a_b or _a_b_c_d stage ranges
-    (`fine` = 999); without them it always does."""
-    parts = name.split('_')
-    nums = []
+def clip_ranges(slot):
+    """(clip name, [(first, last) measure]) of a slot name, which may end in _a_b or _a_b_c_d (`fine` = 999); without
+    ranges the clip always plays."""
+    parts, nums = slot.split('_'), []
     while len(parts) > 1 and (parts[-1].isdigit() or parts[-1] == 'fine'):
         nums.insert(0, 999 if parts[-1] == 'fine' else int(parts[-1]))
         parts.pop()
-    ranges = list(zip(nums[0::2], nums[1::2]))
-    return '_'.join(parts), not ranges or any(a <= stage <= b for a, b in ranges)
+    return '_'.join(parts), list(zip(nums[0::2], nums[1::2]))
 
 
 def clips_of(entry):
-    """Clip names of slots 1..8 that play at stage 1."""
-    out = []
-    for k in range(1, SLOT_COUNT):
-        raw = entry[SLOTS_AT + k * SLOT_LEN:SLOTS_AT + (k + 1) * SLOT_LEN].split(b'\0')[0].decode('ascii', 'replace')
-        if raw:
-            name, plays = eligible(raw)
-            if plays and name not in out:
-                out.append(name)
-    return out
+    """(whether the song has a timeline, [(key press clip, measure ranges)]) of slots 1..8."""
+    slots = [entry[at:at + SLOT_LEN].split(b'\0')[0].decode('ascii', 'replace')
+             for at in range(SLOTS_AT + SLOT_LEN, SLOTS_AT + SLOT_COUNT * SLOT_LEN, SLOT_LEN)]
+    return slots[0] == TIMELINE, [clip_ranges(s) for s in slots if s and not s.startswith(TIMELINE)]
 
 
 def layer_file(contents, entry, sid):
@@ -63,35 +60,43 @@ def layer_file(contents, entry, sid):
     return None
 
 
-def note_times(one):
-    """Note times (ms) of the chart with the most notes in an arcade .1: the key presses of the play."""
-    best = []
+def play_of(one):
+    """(note times, bar line times) in ms of the chart with the most notes in an arcade .1: the play's key presses
+    and measures."""
+    best = [], []
     for slot, off, size in A.chart_directory(one):
-        times = []
+        notes, bars = [], set()
         for i in range(off, off + size, 8):
             t, kind = struct.unpack_from('<iB', one, i)
             if t == 0x7fffffff:
                 break
             if kind in (0, 1):
-                times.append(t)
-        if len(times) > len(best):
-            best = times
-    return sorted(best)
+                notes.append(t)
+            elif kind == 12:
+                bars.add(t)
+        if len(notes) > len(best[0]):
+            best = sorted(notes), sorted(bars)
+    return best
 
 
-def schedule(clip_frames, notes, sid, end_ms):
-    """[(start ms, clip)] over the song: each clip at the first note once the previous one and its wait are over."""
+def schedule(lengths, clips, timed, notes, bars, sid, end_ms):
+    """[(start ms, clip)] over the song, a later one cutting off the one before: `timed` [(ms, clip)] as they come,
+    and the key press `clips` [(clip, measure ranges)] between them. `lengths` are {clip: frames at CLIP_FPS}."""
     rng = random.Random(sid)
-    names = sorted(clip_frames)
-    plan, ready, i = [], 0.0, 0
-    while names:
-        while i < len(notes) and notes[i] < ready:
-            i += 1
-        if i == len(notes) or notes[i] >= end_ms:
-            break
-        clip = rng.choice(names)
-        plan.append((notes[i], clip))
-        ready = notes[i] + clip_frames[clip] * 1000 / CLIP_FPS + rng.randrange(*WAIT) * 1000 / CLIP_FPS
+    timed, plan, ready = sorted(timed), [], 0.0
+
+    def play(ms, clip):
+        plan.append((ms, clip))
+        return ms + (lengths[clip] + rng.randrange(*WAIT)) * 1000 / CLIP_FPS
+
+    for note in [n for n in notes if n < end_ms] + [end_ms]:
+        while timed and timed[0][0] <= note:
+            ready = play(*timed.pop(0))
+        if ready <= note < end_ms:
+            measure = bisect_right(bars, note) - 1
+            choice = [clip for clip, ranges in clips if not ranges or any(a <= measure <= b for a, b in ranges)]
+            if choice:
+                ready = play(note, rng.choice(choice))
     return plan
 
 
@@ -107,7 +112,7 @@ class Layers:
         from bemani.format.ifs import IFS
         afp_blend.install()
         ifs = IFS(Path(path).read_bytes(), decode_textures=True)
-        self.r = AFPRenderer()
+        self.r = AFPRenderer({}, {}, {})             # its defaults are shared by every renderer
         geo, tex, afp, bsi = ('geo' + os.sep, 'tex' + os.sep, 'afp' + os.sep, 'afp' + os.sep + 'bsi' + os.sep)
         for f in ifs.filenames:
             if f.startswith(geo):
@@ -121,6 +126,17 @@ class Layers:
     def length(self, clip):
         """Frames of a clip at CLIP_FPS."""
         return next(len(s.frames) for s in self.r.swfs.values() if s.exported_name == clip)
+
+    def timeline(self, shift):
+        """[(start ms, clip)] of the timeline's labels, in the version for a good DJ level; the labels that only choose
+        the version (djlv_, branch) have no clip."""
+        labels = next((s.labels for s in self.r.swfs.values() if s.exported_name == TIMELINE), {})
+        out = []
+        for label, frame in labels.items():
+            clip = next((label + v for v in ('a', '_1p') if label + v in self.names), None)
+            if clip:
+                out.append((max(frame + shift, 0) * 1000 / CLIP_FPS, clip))
+        return out
 
     def frames(self, clip):
         from bemani.format.afp.types import Color, Matrix

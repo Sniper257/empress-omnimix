@@ -40,8 +40,8 @@ STARTS = '.megamix/movie-starts.json'       # {song folder: [start, frames cut o
 MOVIE_SIZE = 0x62                           # record byte: bit 1 set for a 480 movie, else 240
 SMALL_RECORD = 'record-240.bin'
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
-LAYER_REVISION = 4                    # raised when drawing layers improves: older layered movies are drawn again
-DRAWN_REVISION = 2                    # ... unless they drew and the change since only fixes clips that failed (3)
+LAYER_REVISION = 5                    # raised when drawing layers improves: older layered movies are drawn again
+DRAWN_REVISION = 5                    # ... unless they drew and the changes since only fix clips that failed
 NAME_AT, NAME_LEN = 0x690, 0x20
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
 ENCODE = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2300k',
@@ -130,15 +130,20 @@ def encode(src, dst, seconds=None, cut=0):
     finish(tmp, dst)
 
 
-def encode_layered(src, dst, seconds, ifs, clips, notes, sid):
-    """The genre movie with the song's layer clips over it (arcade_layers), looped up to `seconds`."""
+def encode_layered(src, dst, seconds, ifs, entry, one, sid):
+    """The genre movie with the song's layer clips over it (arcade_layers), looped up to `seconds`; `one` is the
+    song's arcade .1. The clips follow the song, which the movie may not start with."""
     import tempfile
     import numpy as np
     import arcade_layers as L
     w, h = L.SIZE
     layers = L.Layers(ifs)
-    clips = [c for c in clips if c in layers.names]
-    plan = L.schedule({c: layers.length(c) for c in clips}, notes, sid, seconds * 1000)
+    has_timeline, clips = L.clips_of(entry)
+    clips = [(c, ranges) for c, ranges in clips if c in layers.names]
+    timed = layers.timeline(struct.unpack_from('<i', entry, L.TIMELINE_AT)[0]) if has_timeline else []
+    lengths = {c: layers.length(c) for c, _ in clips} | {c: layers.length(c) for _, c in timed}
+    lead = movie_delay(entry) * 1000 / 60
+    plan = [(ms - lead, c) for ms, c in L.schedule(lengths, clips, timed, *L.play_of(one), sid, seconds * 1000 + lead)]
     if not plan:
         encode(src, dst, seconds)
         return None
@@ -209,7 +214,7 @@ def run(job):
             stamp = job['dst'].with_name(LAYERS)
             job['dst'].with_name('movie.retry').unlink(missing_ok=True)
             try:
-                note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['clips'], job['notes'],
+                note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['entry'], job['one'],
                                       job['sid'])
                 stamp.write_text('revision %d\n%s' % (LAYER_REVISION, note + '\n' if note else ''), encoding='utf-8')
                 return job['dst'], note
@@ -353,13 +358,11 @@ def main(argv=None):
             jobs.append({'kind': 'own', 'src': files[name], 'dst': folder / 'movie.mpg', 'seconds': None,
                          'cut': cut, 'users': [(folder, 'movie.mpg')]})
             continue
-        clips = L.clips_of(entry)
-        ifs = L.layer_file(contents, entry, sid) if clips and sid in sources else None
+        ifs = L.layer_file(contents, entry, sid) if any(L.clips_of(entry)) and sid in sources else None
         if ifs:                                         # the genre movie with its clips: a movie of its own
-            one = C._song_files(sources[sid])[0]('.1')
             jobs.append({'kind': 'layered', 'src': files[name], 'dst': folder / 'movie.mpg', 'sid': sid, 'ifs': ifs,
-                         'clips': clips, 'notes': [t - movie_delay(entry) * 1000 / 60 for t in L.note_times(one)], 'seconds': song_seconds(sources[sid]) + 2,
-                         'users': [(folder, 'movie.mpg')]})
+                         'entry': entry, 'one': C._song_files(sources[sid])[0]('.1'),
+                         'seconds': song_seconds(sources[sid]) + 2, 'users': [(folder, 'movie.mpg')]})
         else:
             shared.setdefault(name, []).append((sid, folder))
     pack, pack_record = pack_jobs(megamix)
