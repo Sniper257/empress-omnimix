@@ -364,6 +364,23 @@ For a player already assigned to USB:
   then go through type selection, button binding and turntable setup.
 - Change controller type: switch type without clearing the bindings.
 
+Customize play scene
+--------------------
+
+Changes the look of the play screen while a demo plays, so you see every
+change as you make it. These are the launcher's Skin settings under the same
+names: what you save here shows in the launcher, and the other way round.
+
+- Skin: lane brightness, keybeam length, notes, note height, judgement,
+  explosion and lane cover. The lane cover drops into view on its row.
+- Scene: explosion size, judge height, turntable, frame, FAST/SLOW,
+  F/S counters, BPM notice, ghost, play layout and DP type.
+
+Left / right changes a value; hold it to move faster through long lists.
+START saves and leaves, SELECT leaves without saving. In battle, P1 and P2
+values are side by side; notes, judgement, lane cover, frame and layout are
+one choice for both. Changing the layout or DP type loads the scene again.
+
 Play
 ----
 

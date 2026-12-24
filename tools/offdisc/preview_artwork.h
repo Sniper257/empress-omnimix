@@ -1,12 +1,14 @@
-/* Only the private preview owns these heap words. One graphics-worker request
- * at a time, two records per artwork type, and one unpublished replacement. */
+/* Artwork CUSTOMIZE PLAY SCENE loads while its demo plays: one request at a time, taken up between two frames. */
+enum {PA_COVER,PA_FRAME,PA_NOTES,PA_JUDGE,PA_BOMB,PA_JOBS=PA_BOMB+2};      /* PA_BOMB + player */
+enum {PA_IDLE,PA_LOADING,PA_LOADED,PA_FAILED};
 struct pv_art_state {
- /* Jobs: covers0/1, shared frame2, notes3/4, explosions5/6. Custom
-  * records are reserved lazily, reused, and never exceed the native16 slots. */
- u32 attached,slots,native_slot[2],wanted[7],applied[7],delay[7],serial[7];
- u32 owner,cover,sequence,turn,error,finished;
- volatile u32 state; /*0 idle,1 queued/working,2 decoded,3 failed */
- u32 frame_slot,objects[6];
- u32 custom_slot[2][2];
- u32 staged[0x228/4];
+ u32 attached;                                  /* 1: the scene's containers found, 2: not usable */
+ u32 want[PA_JOBS],delay[PA_JOBS],serial[PA_JOBS]; /* resolved choice (RANDOM drawn), frames until it loads, changes */
+ s32 shown[PA_JOBS];                            /* the choice on screen */
+ u32 owner,sequence,turn,error,finished;
+ volatile u32 state;                            /* PA_IDLE.. of the request `owner` made at serial `sequence` */
+ u32 slot[PA_JOBS],covers,cover[3];             /* container records: 16 = none; every loaded lane cover's */
+ u32 sheet;                                     /* the note skin sheet put into the note container */
+ u32 objects[6];                                /* the frame's (preview_frame.c) */
+ u32 staged[0x228/4];                           /* the record being loaded, or PN_* of a note skin */
 };

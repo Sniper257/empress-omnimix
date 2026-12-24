@@ -85,7 +85,7 @@ static int bc_key(u32 key[2])
     key[1] = 5381u;
     if (!bc_token(token))
         return WHY(bc_why, "no source seal (launcher/source.id) or logging is on"), 0;
-    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R169/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1/music64 %s",bc_folder());bc_hash(key,key+1,identity,strlen(identity)+1);}
+    {char identity[160];snprintf(identity,sizeof identity,"MEGAMIX prepared build R169/wheel1/scalars1/alphabet1/coalesce1/listingfamily1/songsum1/music64/skins2 %s",bc_folder());bc_hash(key,key+1,identity,strlen(identity)+1);}
     if(debug_enabled)bc_hash(key,key+1,"diagnostic/1",sizeof("diagnostic/1"));
 #ifdef USB_HID
     bc_hash(key,key+1,"USB-HID/2",sizeof("USB-HID/2"));
@@ -163,7 +163,7 @@ static int bc_load(const u32 key[2], u32 *entry)
         h[2] != key[0] || h[3] != key[1] || h[4] < BC_LO || h[4] >= RES_LO || (h[4] & 3) ||
         !bc_span(h[5], sizeof(sdb_t)) || !bc_span(h[6], 52) || !bc_span(h[7], 24) ||
         h[8] > BC_PAGES || h[9] > 256 || h[10] > BC_MAX || h[11] != BC_BYTES ||
-        (h[12] && !bc_span(h[12], sizeof *sound_ext)) || (h[13] && !bc_span(h[13], sizeof *skin_prep)))
+        (h[12] && !bc_span(h[12], sizeof *sound_ext)) || (h[13] && !bc_span(h[13], sizeof *skin_set)))
         goto done;
     WHY(bc_why, "out of memory for %u bytes", h[10]);
     if (!(blob = malloc(h[10] ? h[10] : 1)))
@@ -230,7 +230,7 @@ static int bc_load(const u32 key[2], u32 *entry)
     sdb = (sdb_t *)h[5];
     asset_mem = (u32 *)h[6];
     sound_ext = (void *)h[12];
-    skin_prep = (void *)h[13];
+    skin_set = (void *)h[13];
     bc_hit = hit = 1;
     bc_why[0] = 0;
     logf_("Prepared build cache hit: %u pages, %u checked products\n", h[8], h[9]);
@@ -256,7 +256,7 @@ static void bc_store(const u32 key[2], u32 entry)
 {
     enum { LIST_MAX = 256 * (16 + 200) };
     u32 h[16] = {0x3743424du, 1,        key[0], key[1], entry, (u32)sdb, (u32)asset_mem, 0, 0, 0,
-                 0,           BC_BYTES, (u32)sound_ext, (u32)skin_prep, 0, 0};
+                 0,           BC_BYTES, (u32)sound_ext, (u32)skin_set, 0, 0};
     u8 *list = malloc(LIST_MAX), *p = list;
     u32 *vd = (u32 *)RES_LO;
     char rel[96], path[256], temp[260], spelled[256];

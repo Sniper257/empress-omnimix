@@ -26,24 +26,15 @@ static void ca_prepare(u8 *play){
  }
  u32 primary=cs_style()==1?1:0;play[12]=ca.cover[primary];play[13]=play[12]==10||play[12]==12;
 }
-static void ca_preview_effect(u32 side,u32 kind,u32 value){
- if(side>1||kind>1)return;
+/* CUSTOMIZE PLAY SCENE, between frames: another turntable (kind 0) or explosion (1) whose art is loaded. The old
+ * explosion's bursts end: their timer counts its own frames. */
+static __attribute__((noinline)) void ca_show_effect(u32 side,u32 kind,u32 value){
  s32 resolved=value==9?(s32)ca_random(9):(s32)value;
- if(kind)ca.bomb[side]=resolved;else ca.turn[side]=resolved;
- if(cs_dp()){if(kind)ca.bomb[1]=ca.bomb[0];else ca.turn[1]=ca.turn[0];}
-}
-/* Main-thread preview commit, after prior-frame DMA. No scene reconstruction,
- * chart reset or hit-time I/O. End only the old artwork's bursts: their timer
- * belongs to its own timeline and cannot be interpreted by a different pack. */
-static __attribute__((noinline)) void ca_preview_pack(u32 side,u32 kind,u32 value){
- const struct custom_art_pack *p=cs_pack(kind,kind?value-CUSTOM_BOMB_BASE:value);
- if(kind)ca_preview_effect(side,1,value);
- for(u32 s=0;s<2;s++){LOOP_PAD();if(!cs_dp()&&s!=side)continue;
-  if(!kind)skin.field[s].pad[0]=p?(p->fid<<16)+((*(u8 **)0x2ad5e8)[5]?3:0):0;
-  else if(ca.custom_bomb[s]!=p){
-   for(u32 lane=0;lane<8;lane++){LOOP_PAD();*(s32 *)(*(u8 **)0x2ad5e8+0x10+s*32+lane*4)=-1;}
-   ca.custom_bomb[s]=p;
-  }
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(s!=side&&!cs_dp())continue;
+  if(!kind){ca.turn[s]=resolved;continue;}
+  const struct custom_art_pack *p=cs_pack(1,value-CUSTOM_BOMB_BASE);ca.bomb[s]=resolved;
+  if(ca.custom_bomb[s]==p)continue;ca.custom_bomb[s]=p;
+  for(u32 lane=0;lane<8;lane++){LOOP_PAD();*(s32 *)(*(u8 **)0x2ad5e8+0x10+s*32+lane*4)=-1;}
  }
 }
 extern unsigned long long ca_load_body(FS_ARGS),ca_bomb_init_body(FS_ARGS),ca_bomb_hit_body(FS_ARGS),ca_cover_top_body(FS_ARGS),ca_cover_bottom_body(FS_ARGS);
@@ -56,10 +47,9 @@ static void ca_custom_load(u8 *hud){
  const struct cs_preferences *p=ca_prefs();u32 style=cs_style(),dp=cs_dp();
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
  u32 cover=skin.cover_fid[hud[5]?0:1];ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
- for(u32 s=0;s<2;s++){LOOP_PAD();skin.field[s].pad[0]=0;ca.custom_bomb[s]=0;
+ for(u32 s=0;s<2;s++){LOOP_PAD();ca.custom_bomb[s]=0;
   if(style<2&&s!=style)continue;u32 owner=dp?0:s;
-  const struct custom_art_pack *note=cs_pack(0,p->notes[owner]),*bomb=cs_pack(1,p->art[owner][1]-CUSTOM_BOMB_BASE);
-  if(note&&ca_custom_queue(note->fid))skin.field[s].pad[0]=(note->fid<<16)+(hud[5]?3:0);
+  const struct custom_art_pack *bomb=cs_pack(1,p->art[owner][1]-CUSTOM_BOMB_BASE);
   if(bomb&&ca_custom_queue(bomb->fid))ca.custom_bomb[s]=bomb;
  }
 }
@@ -91,7 +81,7 @@ unsigned long long ca_bomb_hit_call(FS_ARGS){
  }
  /* A custom pack's sheet has no particle art where the native particles read theirs (they stamped pieces of it
   * around the hit): scale 0 spawns them with no size and no travel. */
- u32 scale=ca_particle_scale;ca_particle_scale=ca.custom_bomb[(u32)a]?0:skin.field[(u32)a].pad[1];
+ u32 scale=ca_particle_scale;ca_particle_scale=ca.custom_bomb[(u32)a]?0:skin.field[(u32)a].bomb_scale;
 #ifdef PLAY_LIFT
  u32 old_lift=lift_particle_y;lift_particle_y=lift_pixels((u32)a);
 #endif

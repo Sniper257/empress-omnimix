@@ -4,118 +4,190 @@
 static void pv_editor_begin(void){}
 static void pv_editor_draw(void){}
 static void pv_editor_adopt(void){}
+static void pv_editor_reload(void){}
 static void pv_editor_update(void){u32 held=menu_navigation(menu.owner),press=held&~pv->held;pv->held=held;if(!held)pv->armed=1;if(pv->armed&&(press&(MENU_OK|MENU_BACK)))pv->exit=1;}
 #else
-static void pv_editor_display(void);
 #ifndef RM_ACTIVE
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
-static u32 pv_editor_properties(void){return pv->style>=4?14:pv->style>=2?16:15;}
-static void pv_editor_move(u32 down){
- u32 count=pv_editor_properties(),i=pv->row<16?pv->row:count+pv->row-16;
- do{LOOP_PAD();i=(i+(down?1:count+1))%(count+2);}while(pv->hide>>i&1);
- pv->row=i<count?i:16+i-count;
-}
+/* The launcher's Skin settings under their names there, then the options only this menu has */
+enum {PR_LANE,PR_BEAM,PR_NOTES,PR_NOTEH,PR_JUDGE,PR_BOMB,PR_COVER,PR_BOMBSIZE,PR_JUDGEH,PR_TURN,PR_FRAME,
+ PR_FASTSLOW,PR_COUNTERS,PR_BPM,PR_GHOST,PR_LAYOUT,PR_DPTYPE,PR_SAVE,PR_CANCEL,PR_ROWS};
+#define PR_BIT(r) (1u<<(r))
+#define PR_SHARED (PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
+#define PR_ART (PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
+#define PR_PAGE 4u
+static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
+static int pr_value_row(u32 row){return row<=PR_BEAM?(int)row:row==PR_NOTEH?2:row==PR_JUDGEH?3:-1;}
 
-static void pv_editor_begin(void){
- pv->cs_draft=menu_customize;
- if(pv->cs_draft.layout<0)pv->cs_draft.layout=*(u32 *)(cs_system()+0x84)==1;
- if(pv->cs_draft.dp_type<0)pv->cs_draft.dp_type=*(u32 *)(cs_system()+0x88)==1;
- if(pv->cs_draft.frame<0)pv->cs_draft.frame=cs_native_asset(0);
- for(u32 s=0;s<2;s++){LOOP_PAD();for(u32 k=0;k<3;k++){LOOP_PAD();if(pv->cs_draft.art[s][k]<0)pv->cs_draft.art[s][k]=cs_native_asset(k==0?2:k==1?3:1);}}cs_players(&pv->cs_draft);pv->display_draft=menu.draft;
- for(u32 s=0;s<2;s++){LOOP_PAD();if(pv->cs_draft.value[s][3]<0)pv->cs_draft.value[s][3]=cs_native_judge();if(pv->cs_draft.ghost[s]<0)pv->cs_draft.ghost[s]=cs_native_ghost();pv->nav_held[s]=pv->nav_repeat[s]=0;}
- for(u32 s=0;s<2;s++){LOOP_PAD();pv->art.applied[s]=pv->cs_draft.art[s][2];}
- pv->art.applied[2]=pv->cs_draft.frame;
- pv->row=pv->edit_mask=pv->accept=0;pv->hide=RM_ACTIVE(RM_DETAIL)?0xb0u:0; /* FAST/SLOW, F/S COUNTERS, GHOST: ReMOD's DETAIL OPTION */cs_live=&pv->cs_draft;cs_apply();pv_editor_display();
+/* The skins in use: while the menu is open the note container is some skin's even for EMPRESS's own notes, which
+ * every skin's container has too (preview_artwork.c) */
+static void pv_skins_use(const struct pv_skins *k,u32 open){
+ struct skin_set *t=skin.set;
+ if(t){
+  skin_note_files(t,k->note);
+  for(u32 w=0;open&&w<2;w++){LOOP_PAD();if(k->note&&t->n[k->note].file[w][1])continue;
+   for(u32 i=1;i<t->notes;i++){LOOP_PAD();const u32 *f=t->n[i].file[w];if(!f[1])continue;
+    u32 *entry=skin_word(SKIN_ENTRIES+skin_note_cont[w]*16);entry[1]=f[0];entry[2]=f[1];break;}
+  }
+  skin_note_sprites(&skin,k->note);skin_judge_file(t,k->judge);skin_judge_sprites(&skin,k->judge);
+ }
+ const struct custom_art_pack *wide=pc_pack(k->cover),*narrow=wide?cs_pack(3,wide->id):0;
+ skin.cover_pack=narrow?wide->id:0;skin.cover_fid[0]=narrow?narrow->fid:0;skin.cover_fid[1]=narrow?wide->fid:0;
+ cs_apply();
 }
+static u32 pv_ready(u32 row,u32 k){return row==PR_NOTES?skin_note_ready(skin.set,k):skin_judge_ready(skin.set,k);}
+static u32 pv_choices(u32 row){
+ if(row==PR_COVER)return pc_count();
+ if(row==PR_FRAME)return 8;
+ if(row!=PR_NOTES&&row!=PR_JUDGE)return 0;
+ return !skin.set?1:row==PR_NOTES?skin.set->notes:skin.set->judges;
+}
+static void pv_editor_display(void);
+static void pv_editor_begin(void){
+ struct cs_preferences *d=&pv->cs_draft;*d=menu_customize;
+ if(d->layout<0)d->layout=*(u32 *)(cs_system()+0x84)==1;
+ if(d->dp_type<0)d->dp_type=*(u32 *)(cs_system()+0x88)==1;
+ if(d->frame<0)d->frame=cs_native_asset(0);
+ for(u32 s=0;s<2;s++){LOOP_PAD();
+  if(d->art[s][0]<0)d->art[s][0]=cs_native_asset(2);
+  if(d->art[s][1]<0||(d->art[s][1]>10&&!cs_pack(1,d->art[s][1]-CUSTOM_BOMB_BASE)))d->art[s][1]=cs_native_asset(3);
+  if(d->value[s][3]<0)d->value[s][3]=cs_native_judge();if(d->ghost[s]<0)d->ghost[s]=cs_native_ghost();
+  pv->nav_held[s]=pv->nav_repeat[s]=0;
+ }
+ cs_players(d);pv->display_draft=menu.draft;
+ struct pv_skins *k=&pv->skins_was;k->note=skin.set?skin.set->note:0;k->judge=skin.set?skin.set->judge:0;
+ k->cover=d->art[0][2]>=0?d->art[0][2]:cs_native_asset(1);
+ for(u32 i=PC_RANDOM+1;skin.cover_pack&&i<pc_count();i++){LOOP_PAD();if(pc_pack(i)->id==skin.cover_pack){k->cover=i;break;}}
+ pv->skins=*k;
+ pv->hide=RM_ACTIVE(RM_DETAIL)?PR_BIT(PR_FASTSLOW)|PR_BIT(PR_COUNTERS)|PR_BIT(PR_GHOST):0;     /* ReMOD's DETAIL OPTION */
+ if(!skin.set||skin.set->notes<2)pv->hide|=PR_BIT(PR_NOTES);
+ if(!skin.set||skin.set->judges<2)pv->hide|=PR_BIT(PR_JUDGE);
+ if(pv->style>=4)pv->hide|=PR_BIT(PR_LAYOUT);
+ if(pv->style!=2&&pv->style!=3)pv->hide|=PR_BIT(PR_DPTYPE);
+ pv->row=pv->edit_mask=pv->accept=pv->peek.on=0;cs_live=d;pv_skins_use(k,1);pv_editor_display();
+}
+/* The scene loads again: with every choice, those still waiting to load too */
+static void pv_editor_reload(void){pv->peek.on=0;pv_skins_use(&pv->skins,1);}
 static void pv_editor_display(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();fs_type[s]=pv->display_draft.type[s];menu_control.options.type[s]=fs_type[s];menu_control.options.bpm_notice[s]=pv->display_draft.bpm_notice[s];}
  menu_control.options.counters=pv->display_draft.counters;menu_control.options.counters2=pv->display_draft.counters2;
  fs_counters_enabled=mm_any_counters(&menu_control.options);
 }
-static void pv_editor_change(u32 side,s32 delta){
- if(pv->row<4){s32 *v=&pv->cs_draft.value[side][pv->row],n=*v+delta;if(n<cs_low[pv->row])n=cs_low[pv->row];if(n>cs_high[pv->row])n=cs_high[pv->row];*v=n;cs_apply();}
- else if(pv->row==4)pv->display_draft.type[side]=(pv->display_draft.type[side]+(delta<0?3:1))%4;
- else if(pv->row==5){if(side)pv->display_draft.counters2^=1;else pv->display_draft.counters^=1;}
- else if(pv->row==6)pv->display_draft.bpm_notice[side]=(pv->display_draft.bpm_notice[side]+(delta<0?4:1))%5;
- else if(pv->row==7)pv->cs_draft.ghost[side]=(pv->cs_draft.ghost[side]+(delta<0?3:1))%4;
- else if(pv->row==8||pv->row==10||pv->row==12||pv->row==13){
-  u32 kind=pv->row==8?3:pv->row==10?1:pv->row==12?0:2;
-  s32 *v=kind==3?&pv->cs_draft.frame:&pv->cs_draft.art[side][kind];
-  u32 n=kind==3?8:cs_art_high[kind]+1;*v=kind==1?cs_art_next(1,*v,delta):(*v+n+(delta<0?-1:1))%n;
-  pv_art_change(side,kind,*v);
+
+/* The lane cover halfway down while its row is chosen, and back as it was after */
+static void pv_editor_peek(void){
+ u32 on=pv->row==PR_COVER&&!pv->exit&&!pv->reload;
+ if(!on&&!pv->peek.on)return;
+ for(u32 s=0;s<2;s++){LOOP_PAD();
+  u32 *option=(u32 *)(unsigned long)(0x7a32b0+s*0x2c);volatile short *cover=(volatile short *)(unsigned long)(0x2ad560+s*2);volatile u8 *visible=(volatile u8 *)(unsigned long)(0x2ad564+s);
+  if(on&&!pv->peek.on){pv->peek.option[s]=*option;pv->peek.cover[s]=*cover;pv->peek.visible[s]=*visible;}
+  *option=on?2:pv->peek.option[s];*cover=on?160:pv->peek.cover[s];*visible=on?1:pv->peek.visible[s];
  }
- else if(pv->row==9){pv->cs_draft.notes[side]=cs_art_next(0,pv->cs_draft.notes[side],delta);pv_art_change(side,4,pv->cs_draft.notes[side]);}
- else if(pv->row==11){int *v=&pv->cs_draft.bomb_size[side];*v+=delta*10;if(*v<70)*v=70;if(*v>130)*v=130;cs_apply();}
- else if(pv->row==14||pv->row==15){
-  s32 *v=pv->row==14?&pv->cs_draft.layout:&pv->cs_draft.dp_type;*v^=1;pv->reload=1;
+ pv->peek.on=on;
+}
+static void pv_editor_move(s32 delta){
+ do{LOOP_PAD();pv->row=(pv->row+PR_ROWS+delta)%PR_ROWS;}while(pv->hide>>pv->row&1);
+}
+static s32 pv_step(s32 v,u32 n,s32 delta){return (s32)(((u32)v+n*8+delta)%n);}
+static void pv_editor_change(u32 side,s32 delta){
+ struct cs_preferences *d=&pv->cs_draft;struct mm_options *o=&pv->display_draft;s32 one=delta<0?-1:1,*v;int k=pr_value_row(pv->row);
+ if(PR_BIT(pv->row)&PR_ART&&pv->art.attached!=1)return;
+ if(k>=0){v=&d->value[side][k];*v+=one;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];cs_apply();}
+ else switch(pv->row){
+ case PR_NOTES:case PR_JUDGE:
+  v=pv->row==PR_NOTES?&pv->skins.note:&pv->skins.judge;
+  do{LOOP_PAD();*v=pv_step(*v,pv_choices(pv->row),one);}while(!pv_ready(pv->row,*v));
+  pv_art_change(pv->row==PR_NOTES?PA_NOTES:PA_JUDGE);break;
+ case PR_COVER:pv->skins.cover=pv_step(pv->skins.cover,pc_count(),delta);pv_art_change(PA_COVER);break;
+ case PR_BOMB:
+  v=&d->art[side][1];do{LOOP_PAD();*v=pv_step(*v,CUSTOM_BOMB_BASE+CUSTOM_ART_MAX+1,one);}while(*v>10&&!cs_pack(1,(u32)*v-CUSTOM_BOMB_BASE));
+  pv_art_change(PA_BOMB+side);break;
+ case PR_TURN:v=&d->art[side][0];*v=pv_step(*v,cs_art_high[0]+1,one);ca_show_effect(side,0,*v);break;
+ case PR_FRAME:d->frame=pv_step(d->frame,8,one);pv_art_change(PA_FRAME);break;
+ case PR_BOMBSIZE:v=&d->bomb_size[side];*v+=one*10;if(*v<70)*v=70;if(*v>130)*v=130;cs_apply();break;
+ case PR_FASTSLOW:o->type[side]=pv_step(o->type[side],4,one);break;
+ case PR_COUNTERS:if(side)o->counters2^=1;else o->counters^=1;break;
+ case PR_BPM:o->bpm_notice[side]=pv_step(o->bpm_notice[side],5,one);break;
+ case PR_GHOST:d->ghost[side]=pv_step(d->ghost[side],4,one);break;
+ case PR_LAYOUT:d->layout^=1;pv->reload=1;break;
+ case PR_DPTYPE:d->dp_type^=1;pv->reload=1;break;
  }
  pv_editor_display();
 }
-static void pv_editor_update(void){
+/* Held keys: a step every 5 frames, every 2 after a second, then 5 choices at a time through the lane covers */
+static u32 pv_editor_repeat(u32 now,u32 side,s32 *stride){
+ u32 n=++pv->nav_repeat[side],long_list=pv_choices(pv->row)>40;*stride=1;
+ if(n<24)return 0;
+ if(n<84||!long_list)return (n-24)%5==0?now&(MENU_UP|MENU_DOWN|MENU_LEFT|MENU_RIGHT):0;
+ if(n>=180)*stride=5;
+ return n&1?0:now&(MENU_UP|MENU_DOWN|MENU_LEFT|MENU_RIGHT);
+}
+static void pv_editor_input(void){
  u32 shortcut=menu_shortcut();if(shortcut&&!pv->exit){pv->quit_menu=pv->exit=1;pv->accept=shortcut==1;}
  if(pv->phase!=PV_PLAY||fs_phase()!=5)return;
- u32 mask=pv->style==0?1:pv->style==1?2:pv->style<4?1:3;
- u32 all=0,held[2]={0,0};for(u32 side=0;side<2;side++){LOOP_PAD();if(mask&(1u<<side)){held[side]=menu_navigation(side);if(pv->style==2||pv->style==3)held[side]|=menu_navigation(1);all|=held[side]|(menu_raw(side)&0x900);}}
- if(!pv->armed){if(!all)pv->armed=1;for(u32 s=0;s<2;s++)pv->nav_held[s]=held[s];return;}
- for(u32 s=0;s<2;s++){LOOP_PAD();if(!(mask&(1u<<s)))continue;
-  if(pv->row==8&&pv->edit_mask&&!(pv->edit_mask&(1u<<s)))continue;
-  u32 now=held[s],press=now&~pv->nav_held[s];
-  if(now&&now==pv->nav_held[s]){if(++pv->nav_repeat[s]>=24&&(pv->nav_repeat[s]-24)%5==0)press=now&(MENU_UP|MENU_DOWN|MENU_LEFT|MENU_RIGHT);}else pv->nav_repeat[s]=0;
+ u32 mask=pv->style==0?1:pv->style==1?2:pv->style<4?1:3,all=0,held[2]={0,0};
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(!(mask>>s&1))continue;
+  held[s]=menu_navigation(s);if(pv->style==2||pv->style==3)held[s]|=menu_navigation(1);all|=held[s]|(menu_raw(s)&0x900);}
+ if(!pv->armed){if(!all)pv->armed=1;for(u32 s=0;s<2;s++){LOOP_PAD();pv->nav_held[s]=held[s];pv->nav_repeat[s]=0;}return;}
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(!(mask>>s&1))continue;
+  u32 bit=1u<<s,now=held[s],press=now&~pv->nav_held[s];s32 stride=1;
+  if((PR_SHARED>>pv->row&1)&&pv->edit_mask&&!(pv->edit_mask&bit))continue;     /* the other player is choosing */
+  if(now&&now==pv->nav_held[s])press=pv_editor_repeat(now,s,&stride);else pv->nav_repeat[s]=0;
   pv->nav_held[s]=now;
-  if(press&MENU_BACK){if(pv->edit_mask&(1u<<s))pv->edit_mask&=~(1u<<s);else{pv->exit=1;pv->accept=0;}continue;}
-  if(pv->edit_mask&(1u<<s)){
-   if(press&(MENU_UP|MENU_RIGHT))pv_editor_change(s,1);if(press&(MENU_DOWN|MENU_LEFT))pv_editor_change(s,-1);
-   if(press&MENU_OK)pv->edit_mask&=~(1u<<s);
-  }else{
-   if(!pv->edit_mask){if(press&MENU_DOWN)pv_editor_move(1);if(press&MENU_UP)pv_editor_move(0);}
-   if(press&MENU_OK){if(pv->row<16)pv->edit_mask|=1u<<s;else{pv->accept=pv->row==16;pv->exit=1;}}
-   if(pv->row<16&&(press&(MENU_LEFT|MENU_RIGHT)))pv_editor_change(s,press&MENU_LEFT?-1:1);
+  if(press&MENU_BACK){if(pv->edit_mask&bit)pv->edit_mask&=~bit;else{pv->exit=1;pv->accept=0;}continue;}
+  if(pv->edit_mask&bit){
+   if(press&(MENU_UP|MENU_RIGHT))pv_editor_change(s,stride);if(press&(MENU_DOWN|MENU_LEFT))pv_editor_change(s,-stride);
+   if(press&MENU_OK)pv->edit_mask&=~bit;continue;
   }
+  if(!pv->edit_mask){if(press&MENU_DOWN)pv_editor_move(1);if(press&MENU_UP)pv_editor_move(-1);}
+  if(pv->row>=PR_SAVE){if(press&MENU_OK){pv->accept=pv->row==PR_SAVE;pv->exit=1;}continue;}
+  if(press&MENU_OK)pv->edit_mask|=bit;
+  if(press&(MENU_LEFT|MENU_RIGHT))pv_editor_change(s,press&MENU_LEFT?-stride:stride);
  }
 }
+static void pv_editor_update(void){pv_editor_input();pv_editor_peek();}
+
+static void pv_text(char *text,unsigned *n,const char *v){mm_append(text,39,n,v,mm_length(v));}
 static void pv_editor_value(char *text,u32 row,u32 side){
- unsigned n=0;text[0]=0;u32 v=row<4?pv->cs_draft.value[side][row]:0;
- if(row<3){mm_number(text,31,&n,v/10);mm_append(text,31,&n,".",1);mm_number(text,31,&n,v%10);}
- else if(row==3){if(!v)mm_append(text,31,&n,"OFF",3);else mm_number(text,31,&n,v);}
- else if(row==4){const char *v[]={"A","B","C","OFF"};mm_append(text,31,&n,v[pv->display_draft.type[side]],mm_length(v[pv->display_draft.type[side]]));}
- else if(row==5){const char *v=mm_counters(&pv->display_draft,side)?"ON":"OFF";mm_append(text,31,&n,v,mm_length(v));}
- else if(row==6){const char *v[]={"OFF","A","B","C","D"};const char *a=v[pv->display_draft.bpm_notice[side]];mm_append(text,31,&n,a,mm_length(a));}
- else if(row==7){const char *v[]={"OFF","A","B","C"};const char *a=v[pv->cs_draft.ghost[side]];mm_append(text,31,&n,a,mm_length(a));}
- else if(row==8||row==10||row==12||row==13){u32 kind=row==8?3:row==10?1:row==12?0:2;
-  u32 id=kind==3?pv->cs_draft.frame:pv->cs_draft.art[side][kind],last=kind==3?7:cs_art_high[kind];
-  if(kind==1){const char *name=cs_bomb_name(id);mm_append(text,31,&n,name,mm_length(name));}
-  else if(id==last)mm_append(text,31,&n,"RANDOM",6);
-  else {mm_append(text,31,&n,"TYPE ",5);mm_number(text,31,&n,id+1);}
+ static const char *const kinds[]={"A","B","C","D"};
+ const struct cs_preferences *d=&pv->cs_draft;unsigned n=0;text[0]=0;int k=pr_value_row(row);
+ if(k>=0){u32 v=d->value[side][k];
+  if(k==3){if(v)mm_number(text,39,&n,v);else pv_text(text,&n,"OFF");}
+  else{mm_number(text,39,&n,v/10);pv_text(text,&n,".");mm_number(text,39,&n,v%10);}
+  return;
  }
- else if(row==9){const struct custom_art_pack *p=cs_pack(0,pv->cs_draft.notes[side]);const char *v=p?p->name:"EMPRESS";mm_append(text,31,&n,v,mm_length(v));}
- else if(row==11){mm_number(text,31,&n,pv->cs_draft.bomb_size[side]);mm_append(text,31,&n,"%",1);}
- else if(row==14){const char *v=pv->cs_draft.layout?"ARCADE":"ORIGINAL";mm_append(text,31,&n,v,mm_length(v));}
- else if(row==15)mm_append(text,31,&n,pv->cs_draft.dp_type?"TYPE B":"TYPE A",6);
+ u32 type=~0u,off=0; /* TYPE A..: `off` is OFF */
+ switch(row){
+ case PR_NOTES:pv_text(text,&n,skin.set->n[pv->skins.note].name);return;
+ case PR_JUDGE:pv_text(text,&n,skin.set->j[pv->skins.judge].name);return;
+ case PR_BOMB:pv_text(text,&n,cs_bomb_name(d->art[side][1]));return;
+ case PR_BOMBSIZE:mm_number(text,39,&n,d->bomb_size[side]);pv_text(text,&n,"%");return;
+ case PR_COUNTERS:pv_text(text,&n,mm_counters(&pv->display_draft,side)?"ON":"OFF");return;
+ case PR_LAYOUT:pv_text(text,&n,d->layout?"ARCADE":"ORIGINAL");return;
+ case PR_DPTYPE:pv_text(text,&n,d->dp_type?"TYPE B":"TYPE A");return;
+ case PR_FASTSLOW:type=pv->display_draft.type[side];off=3;break;
+ case PR_BPM:type=pv->display_draft.bpm_notice[side]-1;break;
+ case PR_GHOST:type=d->ghost[side]-1;break;
+ case PR_COVER:{const struct custom_art_pack *p=pc_pack(pv->skins.cover);if(p){pv_text(text,&n,p->name);return;}}
+ }
+ if(type!=~0u||row==PR_BPM||row==PR_GHOST){pv_text(text,&n,type==~0u||(off&&type==off)?"OFF":kinds[type]);return;}
+ u32 v=row==PR_COVER?(u32)pv->skins.cover:row==PR_FRAME?(u32)d->frame:(u32)d->art[side][0],random=row==PR_COVER?PC_RANDOM:row==PR_FRAME?7u:(u32)cs_art_high[0];
+ if(v==random)pv_text(text,&n,"RANDOM");else{pv_text(text,&n,row==PR_COVER?"EMPRESS ":"TYPE ");mm_number(text,39,&n,v+1);}
 }
+/* Native AUTO already draws PGREAT/combo through1FE450. Reusing those animation handles here would enqueue a second
+ * copy. Only the disabled AUTO F/S and BPM notices need isolated position samples. */
 static void pv_editor_samples(u32 hud){
  u32 mask=pv->style==0?1:pv->style==1?2:3;
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!(mask&(1u<<s)))continue;
-  if(pv->row==8&&pv->edit_mask&&!(pv->edit_mask&(1u<<s)))continue;
-  /* Native AUTO already draws PGREAT/combo through1FE450. Reusing those
-   * animation handles here would enqueue a second copy. Only the disabled
-   * AUTO F/S and BPM notices need isolated position samples. */
   u32 owner=cs_dp()?0:s,type=pv->display_draft.type[owner];s32 x,y;
-  if(type<3){fs_word_position(hud,s,type,&x,&y);if(type==0&&cs_ghost(s)==1)x=(s32)fs_word(hud+0x104+s*4)+124;fs_text("FAST",1,x,y,100);}
+  if(type<3&&!RM_ACTIVE(RM_DETAIL)){fs_word_position(hud,s,type,&x,&y);if(type==0&&cs_ghost(s)==1)x=(s32)fs_word(hud+0x104+s*4)+124;fs_text("FAST",1,x,y,100);}
   type=pv->display_draft.bpm_notice[owner];if(type&&bn_position(hud,s,type,9,&x,&y)){u32 step=10;if(type>=3)fs_outside(hud,s,9,cs_dp()&&type==4,&x,&step);fs_text_sized("120 > 150",1,x,y,100,step,0,2,0,0);}
-  type=cs_ghost(s);if(type){
+  type=RM_ACTIVE(RM_DETAIL)?0:cs_ghost(s);if(type){
    static const short ax[6][2]={{75,521},{203,393},{135,135},{460,460},{82,272},{155,442}};
    u32 layout=fs_word(hud);if(layout<6)fs_ghost_text((unsigned long long)(unsigned long)"+0088",0,ax[layout][s],*(short *)(unsigned long)(hud+0x10c)-7,100,0,2,0,0,s);
   }
  }
-}
-/* White is idle; the owner's colour identifies an active value edit. A shared
- * frame cell uses the player who acquired its exclusive edit focus. */
-static u32 pv_editor_colour(u32 row,u32 side){
- if(row!=pv->row)return 0;
- if(row==8||row==14||row==15){if(!pv->edit_mask)return 0;side=(pv->edit_mask&1)?0:1;}
- else if(!(pv->edit_mask&(1u<<side)))return 0;
- return side?1:4;
 }
 static int pv_editor_font(void){
  /* Only our private replacement is allowed through the ordinary queue guard.
@@ -130,6 +202,36 @@ static int pv_editor_font(void){
  for(u32 i=0;i<n;i++){LOOP_PAD();u32 p=0x34aa80+i*0x228;if(fs_word(p+0x210)==452)return fs_word(p)&&fs_word(p+12)==414;}
  return 0;
 }
+/* centred in w pixels, 6 to 10 a letter, cut where even 6 does not fit */
+static void pv_centre(char *text,u32 colour,s32 x,s32 y,s32 w){
+ s32 n=mm_length(text),step;if(n*6>w){n=w/6;text[n]=0;}
+ if(!n)return;step=w/n;if(step>10)step=10;
+ fs_text_sized(text,colour,x+(w-n*step)/2,y,100,step,0,2,0,0);
+}
+static void pv_editor_rows(s32 x,s32 y,s32 w){
+ u32 at=0,first,seen=0;for(u32 r=0;r<pv->row;r++){LOOP_PAD();at+=!(pv->hide>>r&1);}
+ first=at/PR_PAGE*PR_PAGE;
+ for(u32 row=0;row<PR_ROWS;row++){LOOP_PAD();if(pv->hide>>row&1)continue;u32 k=seen++;if(k<first||k>=first+PR_PAGE)continue;
+  s32 yy=y+(s32)(k-first)*44;u32 hover=row==pv->row,n=pv_choices(row);char text[40];unsigned len=0;
+  text[0]=0;pv_text(text,&len,pr_names[row]);
+  if(hover&&n>1&&row!=PR_FRAME){                /* where in the list: 120/383 */
+   pv_text(text,&len," ");mm_number(text,39,&len,(row==PR_NOTES?pv->skins.note:row==PR_JUDGE?pv->skins.judge:pv->skins.cover)+1);pv_text(text,&len,"/");mm_number(text,39,&len,n);}
+  pv_centre(text,0,x+4,yy+(row<PR_SAVE?2:10),w-8);
+  if(row<PR_SAVE){
+   u32 pair=pv->style>=4&&!(PR_SHARED>>row&1),cells=pair?2:1;s32 cell=(w-8)/(s32)cells;
+   for(u32 c=0;c<cells;c++){LOOP_PAD();
+    u32 side=pair?c:pv->style==1?1:0,edit=hover&&(pair?pv->edit_mask>>c&1:pv->edit_mask!=0),by=pair?c:pv->edit_mask==2;
+    s32 xx=x+4+(s32)c*cell;pv_editor_value(text,row,side);pv_centre(text,edit?(by?1:4):0,xx+2,yy+20,cell-4);
+    if(edit){short box[4]={xx+2,(short)(yy+17),cell-4,19};menu_native_rect(box,by?0x602015:0x151560,80,3);}
+   }
+   if(pair){short split[4]={(short)(x+w/2),(short)(yy+20),1,13};menu_native_rect(split,0x705050,90,3);}
+  }
+  if(hover){short band[4]={x+4,yy,w-8,40};menu_native_rect(band,0x302828,80,3);short edge[4]={x+4,yy,3,40};menu_native_rect(edge,0x603060,100,3);}
+  short rule[4]={x+4,(short)(yy+41),w-8,1};menu_native_rect(rule,0x503040,80,3);
+ }
+ char page[16];unsigned n=0;mm_number(page,15,&n,at/PR_PAGE+1);mm_append(page,15,&n,"/",1);mm_number(page,15,&n,(seen+PR_PAGE-1)/PR_PAGE);
+ fs_text(page,0,x+w-8-(s32)n*10,y-20,100);
+}
 static void pv_editor_draw(void){
  u32 hud=fs_word(0x2ad5e8);if(!hud||fs_phase()!=5||!pv_editor_font())return;
  pv_editor_samples(hud);
@@ -138,39 +240,25 @@ static void pv_editor_draw(void){
   * CS battle has small outer movies: keep the compact panel outside lanes. */
  static const short panes[6][4]={{200,60,240,280},{4,64,140,284},{330,60,270,280},{40,60,270,280},{400,60,235,280},{200,90,240,280}};
  u32 layout=fs_word(hud);if(layout>5)return;const short *r=panes[layout];s32 x=r[0],y=r[1],w=r[2];
- const char *labels[]={"LANE LIGHT","KEYBEAM","NOTE HEIGHT","JUDGE HEIGHT","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","FRAME GLOBAL","NOTES","EXPLOSION ART","EXPLOSION SIZE","TURNTABLE","LANE COVER","PLAY LAYOUT","DP TYPE","SAVE / EXIT","CANCEL"};
- fs_text("CUSTOMIZE",3,x+8,y+8,100);
- if(pv->style>=4){fs_text_sized("P1",4,x+8,y+23,100,8,0,2,0,0);fs_text_sized("P2",1,x+w-24,y+23,100,8,0,2,0,0);}
- u32 props=pv_editor_properties(),pages=(props+2)/3+1,start=pv->row>=16?16:pv->row/3*3,count=start==16?2:props-start;if(count>3)count=3;
- s32 yy=y-17;
- for(u32 i=0;i<count;i++){LOOP_PAD();u32 row=start+i;if(pv->hide>>row&1)continue;yy+=55;u32 hover=row==pv->row;char value[32];
-  s32 labelstep=(w-16)/(s32)mm_length(labels[row]);if(labelstep>9)labelstep=9;
-  fs_text_sized(labels[row],0,x+(w-(s32)mm_length(labels[row])*labelstep)/2,yy,100,labelstep,0,2,0,0);
-  if(row<16){
-   if(pv->style>=4&&row!=8){
-    for(u32 side=0;side<2;side++){LOOP_PAD();pv_editor_value(value,row,side);s32 cell=w/2-10,step=cell/(s32)mm_length(value);if(step>10)step=10;
-     s32 xx=x+5+side*(w/2);fs_text_sized(value,pv_editor_colour(row,side),xx+(cell-(s32)mm_length(value)*step)/2,yy+20,100,step,0,2,0,0);
-     if(hover&&(pv->edit_mask&(1u<<side))){short c[4]={xx,(short)(yy+16),cell,20};menu_native_rect(c,0x383030,80,3);}
-    }
-    short separator[4]={(short)(x+w/2),(short)(yy+19),1,14};menu_native_rect(separator,0x705050,90,3);
-   }else{u32 owner=pv->style==1?1:0;pv_editor_value(value,row,owner);s32 step=10;if((s32)mm_length(value)*step>w-12)step=(w-12)/(s32)mm_length(value);
-    fs_text_sized(value,pv_editor_colour(row,owner),x+(w-(s32)mm_length(value)*step)/2,yy+20,100,step,0,2,0,0);
-   }
-  }
-  if(hover){short band[4]={x+4,(short)(yy-4),w-8,row<16?43:24};menu_native_rect(band,0x302828,80,3);}
-  short rule[4]={x+4,(short)(yy+43),w-8,1};menu_native_rect(rule,0x503040,80,3);
- }
+ fs_text_sized(pv->row<=PR_COVER?"SKIN":pv->row<PR_SAVE?"SCENE":"DONE",3,x+8,y+8,100,10,0,2,0,0);
+ if(pv->style>=4){fs_text_sized("P1",4,x+56,y+8,100,8,0,2,0,0);fs_text_sized("P2",1,x+76,y+8,100,8,0,2,0,0);}
+ pv_editor_rows(x,y+28,w);
  u32 scheme=menu_scheme(menu.owner),pad=scheme==1||scheme==4;
- const char *hint=pv->art.error?"LOAD FAILED":pv->art.state?"LOADING ART":pv->edit_mask?(pad?"D-PAD VALUE":"1/2 VALUE"):(pad?"D-PAD MOVE":"1/2 MOVE");
- fs_text_sized(hint,pv->art.error?3:0,x+8,y+r[3]-58,100,8,0,2,0,0);
- fs_text_sized(pad?"O EDIT / DONE":scheme==3?"5 EDIT / DONE":"6 EDIT / DONE",0,x+8,y+r[3]-40,100,9,0,2,0,0);
- char page[16];unsigned n=0;mm_number(page,15,&n,pv->row>=16?pages:pv->row/3+1);mm_append(page,15,&n," / ",3);mm_number(page,15,&n,pages);fs_text(page,0,x+w-58,y+r[3]-20,100);
+ char hint[40];unsigned n=0;hint[0]=0;
+ pv_text(hint,&n,pv->art.error?"NOT LOADED - KEPT THE LAST":pv->art.state?"LOADING":pv->edit_mask?(pad?"D-PAD VALUE  O DONE":scheme==3?"1/2 VALUE  5 DONE":"1/2 VALUE  6 DONE"):(pad?"D-PAD MOVE  O EDIT":scheme==3?"1/2 MOVE  5 EDIT":"1/2 MOVE  6 EDIT"));
+ pv_centre(hint,pv->art.error?3:0,x+4,y+r[3]-62,w-8);
+ n=0;hint[0]=0;pv_text(hint,&n,"START SAVE");pv_centre(hint,0,x+4,y+r[3]-42,w-8);
+ n=0;hint[0]=0;pv_text(hint,&n,"SELECT CANCEL");pv_centre(hint,0,x+4,y+r[3]-24,w-8);
  short accent[4]={x,y,w,2};menu_native_rect(accent,0x603060,100,3);
  menu_native_rect(r,0,layout==5?70:95,3);
 }
 static void pv_editor_adopt(void){
- if(!pv->accept){if(pv->quit_menu)menu_close(0);return;}
+ struct pv_skins *k=&pv->skins;
+ if(!pv->accept){pv_skins_use(&pv->skins_was,0);if(pv->quit_menu)menu_close(0);return;}
  menu_customize=pv->cs_draft;
+ if(k->cover<=(s32)PC_RANDOM)menu_customize.art[0][2]=menu_customize.art[1][2]=k->cover;
+ if(k->cover==pv->skins_was.cover)for(u32 s=0;s<2;s++){LOOP_PAD();menu_customize.art[s][2]=customize.art[s][2];}
+ pv_skins_use(k,0);menu.skins=menu.dirty=1;
  menu.draft.type[0]=pv->display_draft.type[0];menu.draft.type[1]=pv->display_draft.type[1];
  menu.draft.counters=pv->display_draft.counters;menu.draft.counters2=pv->display_draft.counters2;
  menu.draft.bpm_notice[0]=pv->display_draft.bpm_notice[0];menu.draft.bpm_notice[1]=pv->display_draft.bpm_notice[1];

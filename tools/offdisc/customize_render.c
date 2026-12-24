@@ -20,7 +20,7 @@ static void cs_apply(void){
   u32 v=lane*128/10;if(v>255)v=255;
   skin.field[s].tint=v*0x10101;skin.field[s].zoom=note*10;skin.field[s].zoom_skin=note*60/rows;
   skin.field[s].beam_dy=256*(10-beam)/10;skin.field[s].beam_zoom=beam*10;skin.field[s].judge=judge;
-  skin.field[s].pad[1]=p->bomb_size[owner];
+  skin.field[s].bomb_scale=p->bomb_size[owner];
  }cs_initialized=1;
 }
 static u32 cs_lane_side(const u8 *params){
@@ -46,15 +46,8 @@ static u8 *cs_system(void){return CS_NATIVE(0x1686e0,u8 *(*)(void))();}
 
 static const struct custom_art_pack *cs_pack(u32 kind,u32 id){
  const struct custom_art_catalog *c=skin.custom_art;if(!c||c->version!=CUSTOM_ART_VERSION)return 0;
- u32 at=kind?c->count[0]:0,n=c->count[kind];
+ u32 at=0,n=c->count[kind];for(u32 k=0;k<kind;k++){LOOP_PAD();at+=c->count[k];}
  for(u32 i=0;i<n;i++){LOOP_PAD();if(c->packs[at+i].id==id)return c->packs+at+i;}return 0;
-}
-/* Stable IDs survive catalog reordering and missing packs. Native entries
- * precede custom explosions; RANDOM/PER HIT retain their original families. */
-static u32 cs_art_next(u32 kind,u32 value,s32 delta){
- for(u32 i=0;i<96;i++){LOOP_PAD();value=(value+(delta<0?95:1))%96;
-  if(kind?value<=10|| (value>CUSTOM_BOMB_BASE&&cs_pack(1,value-CUSTOM_BOMB_BASE)):!value||cs_pack(0,value))return value;
- }return 0;
 }
 /* Keep verified native labels beside the catalog lookup, outside UI scratch. */
 static __attribute__((noinline)) const char *cs_bomb_name(u32 value){

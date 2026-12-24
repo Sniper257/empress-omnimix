@@ -18,7 +18,7 @@ static u32 pf_static(u32 slot,u32 id,s32 x,s32 y){
  return PV_CALL(0x131460,u32 (*)(u32,unsigned long long,s32,s32,u32,u32,u32))(pv->art.objects[slot],id,x,y,0,100,0);
 }
 static void pf_show(void){
- struct pv_art_state *a=&pv->art;u32 *h=*(u32 **)0x2ad5e8,layout=h[0],theme=a->wanted[2],off=theme*24+layout*4;
+ struct pv_art_state *a=&pv->art;u32 *h=*(u32 **)0x2ad5e8,layout=h[0],theme=a->want[PA_FRAME],off=theme*24+layout*4;
  for(u32 i=0x5b;i<0x62;i++){h[i]=0;LOOP_PAD();}
  u32 anim=theme?*(u32 *)(unsigned long)(0x2816c0+off):pf_id(0)<<16;
  if(anim)h[theme?0x5d:0x5b]=PV_CALL(0x1310f0,u32 (*)(u32,unsigned long long,u32,s32,s32,u32,u32))(a->objects[0],anim,1,0,0,16,0);
@@ -33,5 +33,5 @@ static void pf_show(void){
    if(side?((u8 *)h)[7]:!((u8 *)h)[6])h[0x60+side]=pf_static(4+side,*(u32 *)(unsigned long)(0x281970+at),pos[side],pos[2]);
   }
  }
- ((u8 *)h)[9]=theme;((u8 *)h)[4]=theme==6;a->applied[2]=pv->cs_draft.frame;
+ ((u8 *)h)[9]=theme;((u8 *)h)[4]=theme==6;
 }

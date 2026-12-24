@@ -836,36 +836,6 @@ note_hook:
         sll $13,$17,5                  # native node side, retained in s1
         addiu $13,$13,24
         addu $13,$1,$13                # physical-field scalar block
-        lw $14,24($13)                 # selected custom note bank, or zero
-        beq $14,$zero,7f
-        nop
-        addiu $15,$zero,109
-        bne $12,$15,5f
-        lui $15,0x26
-        b 6f
-        addiu $15,$15,-0xcd0            # native/legacy SP note handles25F330
-5:      addiu $1,$zero,146
-        bne $12,$1,7f
-        addiu $15,$15,-0xca0            # wide25F360
-6:      lw $1,0($15)
-        beq $4,$1,8f
-        nop
-        lw $1,4($15)
-        beq $4,$1,8f
-        addiu $14,$14,1
-        lw $1,8($15)
-        beq $4,$1,8f
-        addiu $14,$14,1
-        lw $1,12($15)
-        bne $4,$1,7f
-        nop
-8:      move $4,$14
-        lw $8,4($13)
-        addiu $10,$zero,6
-        j 0x12fdd0
-        addiu $6,$6,3
-7:      lui $1,%hi(skin)
-        addiu $1,$1,%lo(skin)
         addiu $12, $12, -109
         beq $12, $zero, 1f
         addiu $12, $12, 109 - 146

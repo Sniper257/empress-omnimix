@@ -1,13 +1,14 @@
-/* Preview overlay only. The resident queue gate admits just this preview's
- * staged record. Worker completion is consumed before scene/overlay teardown. */
+/* Artwork of CUSTOMIZE PLAY SCENE (overlay). Containers are loaded by the game's graphics worker into `staged` and
+ * put into the scene's records between frames, after the previous frame's DMA. */
 #ifndef PV_ART_TEST
 #define pa_entries ((u32 *)0x34aa80)
 #define pa_count (*(u32 *)0x2ad030)
 #define pa_idle_native() PV0(0x14cf70)
+#define pa_hud() (*(u8 **)0x2ad5e8)
 #endif
+#define PA_NONE 16u
 static u32 *pa_entry(u32 n){return pa_entries+n*(0x228/4);}
 static void pa_zero(u32 *p,u32 words){for(u32 i=0;i<words;i++){p[i]=0;LOOP_PAD();}}
-static void pv_art_init(void){pa_zero((u32 *)&pv->art,sizeof pv->art/4);}
 static void pa_barrier(void){
 #ifdef __mips__
  __asm__ volatile("sync":::"memory");
@@ -15,143 +16,194 @@ static void pa_barrier(void){
  __asm__ volatile("":::"memory");
 #endif
 }
-static void pa_drop(void){
- if(pv->art.staged[0])asset_release((void *)(unsigned long)pv->art.staged[0]);
- pv->art.staged[0]=0;
+static u32 pa_width(void){return pa_hud()[5]?0:1;}          /* the scene's lanes: 0 narrow, 1 wide */
+static u32 pa_find(u32 id){
+ for(u32 i=0;i<pa_count&&i<PA_NONE;i++){LOOP_PAD();if(pa_entry(i)[0]&&pa_entry(i)[0x84]==id)return i;}return PA_NONE;
 }
+static s32 *pa_choice(u32 job){
+ return job==PA_COVER?&pv->skins.cover:job==PA_FRAME?&pv->cs_draft.frame:job==PA_NOTES?&pv->skins.note:job==PA_JUDGE?&pv->skins.judge:&pv->cs_draft.art[job-PA_BOMB][1];
+}
+
+/* Lane cover choices, one for both players: the game's 0-35, RANDOM, then the launcher's covers */
+#define PC_RANDOM 36u
+static const struct custom_art_pack *pc_pack(u32 v){
+ const struct custom_art_catalog *c=skin.custom_art;
+ return v>PC_RANDOM&&c&&c->version==CUSTOM_ART_VERSION&&v-PC_RANDOM-1<c->count[2]?c->packs+c->count[0]+c->count[1]+v-PC_RANDOM-1:0;
+}
+static u32 pc_count(void){const struct custom_art_catalog *c=skin.custom_art;return PC_RANDOM+1+(c&&c->version==CUSTOM_ART_VERSION?c->count[2]:0);}
+static u32 pc_container(u32 v){
+ if(v<PC_RANDOM)return *(u32 *)(unsigned long)(0x281e00+v*8+pa_width()*4);
+ const struct custom_art_pack *p=pc_pack(v);if(p&&!pa_width())p=cs_pack(3,p->id);return p?p->fid:0;
+}
+static u32 pc_shown(u32 id){return ca.custom_cover?id==ca.custom_cover:id==ca_cover_id(pa_hud(),0)||id==ca_cover_id(pa_hud(),1);}
+static void pc_show(u32 v){
+ u8 *hud=pa_hud();ca.custom_cover=v>PC_RANDOM?pc_container(v):0;if(v>PC_RANDOM)return;
+ ca.cover[0]=ca.cover[1]=hud[12]=v;hud[13]=v==10||v==12;*(u32 *)(hud+0x228)=pc_container(v)<<16;
+}
+
+static u32 pn_hand(u32 i){return skin.set->n[pv->art.want[PA_NOTES]].hand[pa_width()][i]&0xffff;}
+/* A note skin differs from the others in the last sheet of the note container and its four sprites' places in it, so
+ * only those are read. The scene is loaded with some skin's container (pv_skins_use), which has the sheet. */
+enum {PN_SHEET,PN_SIZE,PN_RECT};
+static u32 pn_load(u32 *q,u32 *out,const u32 *entry){
+ u32 h[2+2*33],n=entry[1],at,meta;u8 *base,*sheet=0;const u32 *live=(const u32 *)(unsigned long)entry[0];
+ if(n<1||n>32||vd_pread(q[4],0,16+n*8,h)!=(s32)(16+n*8)||h[0]!=(n<<16|(16+n*8)))return 0;
+ meta=h[2];if(meta<36||meta>65536||!(base=asset_alloc(meta)))return 0;
+ at=16+n*8;
+ if(asset_stream_chunk(q[4],at,h[3],base,meta,meta)&&*(u32 *)base==live[0]&&*(u32 *)(base+4)==live[1]&&*(u32 *)(base+8)==live[2]){
+  u32 size=*(u32 *)(base+12+n*4),raw=1024+(size&0xffff)*(size>>16),ok=h[n*2+2]==raw;
+  for(u32 i=0;i<4;i++){LOOP_PAD();
+   const u32 *rect=(const u32 *)(base+live[2]+pn_hand(i)*8);
+   out[PN_RECT+i*2]=rect[0];out[PN_RECT+i*2+1]=rect[1];if(rect[0]>>26!=n-1)ok=0;
+  }
+  for(u32 i=0;i<n;i++){LOOP_PAD();at+=h[3+i*2];}
+  if(ok&&(sheet=asset_alloc(raw))&&!asset_stream_chunk(q[4],at,h[n*2+3],sheet,raw,raw)){asset_free(sheet);sheet=0;}
+  out[PN_SIZE]=size;
+ }
+ asset_free(base);out[PN_SHEET]=(u32)(unsigned long)sheet;return sheet!=0;
+}
+static void pn_show(u32 *entry,const u32 *in){
+ u32 last=entry[1]-1,sheet=in[PN_SHEET],size=in[PN_SIZE],*rects=(u32 *)(unsigned long)entry[0x85];
+ for(u32 i=0;i<4;i++){LOOP_PAD();u32 *r=rects+pn_hand(i)*2;r[0]=in[PN_RECT+i*2];r[1]=in[PN_RECT+i*2+1];}
+ entry[4+last*4]=(size&0xffff)>>1|(size>>17)<<16;
+ entry[5+last*4]=sheet+1024;entry[6+last*4]=entry[7+last*4]=sheet;
+ if(pv->art.sheet)asset_free((void *)(unsigned long)pv->art.sheet);
+ pv->art.sheet=sheet;
+}
+
+static void pa_drop(void){
+ struct pv_art_state *a=&pv->art;
+ if(a->staged[0]){if(a->owner==PA_NOTES)asset_free((void *)(unsigned long)a->staged[0]);else asset_release((void *)(unsigned long)a->staged[0]);}
+ a->staged[0]=0;
+}
+static void pv_art_init(void){pa_zero((u32 *)&pv->art,sizeof pv->art/4);}
+/* The scene's containers are unloaded next; the request has been drained (pv_art_idle) */
 static void pv_art_clear(void){
- /* Native retirement is entered only after pv_art_idle, including natural
-  * chart end, queued Cancel and frame reload. Current native slots are owned
-  * by the following ALL-container unload, not by this staging cleanup. */
- pa_drop();pv_art_init();
+ pa_drop();if(pv->art.sheet)asset_free((void *)(unsigned long)pv->art.sheet);pv_art_init();
 }
 #include "preview_frame.c"
-static __attribute__((noinline)) s32 *pa_preference(u32 s){
- return s==2?&pv->cs_draft.frame:s<2?&pv->cs_draft.art[s][2]:s<5?&pv->cs_draft.notes[s-3]:&pv->cs_draft.art[s-5][1];
-}
+/* Leaving waits for the request, and saving for every choice to be on screen or refused */
 static int pv_art_idle(void){
- struct pv_art_state *a=&pv->art;if(a->state)return 0;
- if(a->attached==1&&pv->exit&&pv->accept&&!pv->reload&&!a->finished){
-  for(u32 s=0;s<7;s++){LOOP_PAD();if(a->applied[s]!=(u32)*pa_preference(s))return 0;}
- }
+ struct pv_art_state *a=&pv->art;if(a->state!=PA_IDLE)return 0;
+ if(a->attached==1&&pv->exit&&pv->accept&&!pv->reload&&!a->finished)
+  for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();if(a->shown[j]!=*pa_choice(j))return 0;}
  return 1;
 }
-static u32 pa_id(u32 cover){u8 *hud=*(u8 **)0x2ad5e8;return *(u32 *)(unsigned long)(0x281e00+cover*8+(hud[5]?0:4));}
 static u32 pa_mask(void){return pv->style==0?1:pv->style==1?2:cs_dp()?1:3;}
-static __attribute__((noinline)) u32 pa_job_id(u32 s){
- if(s<2)return pa_id(pv->art.wanted[s]);if(s==2)return pf_id(pv->art.wanted[s]);
- const struct custom_art_pack *p=cs_pack(s>=5,pv->art.wanted[s]-(s>=5?CUSTOM_BOMB_BASE:0));return p?p->fid:0;
+/* the container of a job's choice; 0: nothing to load */
+static u32 pa_container(u32 job){
+ u32 v=pv->art.want[job];
+ if(job==PA_COVER)return pc_container(v);
+ if(job==PA_FRAME)return pf_id(v);
+ if(job==PA_JUDGE)return SKIN_JUDGE_CONT;
+ if(job==PA_NOTES)return v&&skin.set->n[v].file[pa_width()][1]?skin_note_cont[pa_width()]:0;
+ const struct custom_art_pack *p=cs_pack(1,v-CUSTOM_BOMB_BASE);return p?p->fid:0;
 }
-static __attribute__((noinline)) u32 pa_pool(u32 s,u32 i){return s==2?pv->art.frame_slot:s<2?pv->art.native_slot[i]:pv->art.custom_slot[s>=5][i];}
-static u32 pa_pool_size(u32 s){return s==2?1:s<2?pv->art.slots:2;}
-static u32 pa_find(u32 s,u32 id){
- for(u32 i=0;i<pa_pool_size(s);i++){LOOP_PAD();u32 k=pa_pool(s,i);if(k<16&&pa_entry(k)[0]&&pa_entry(k)[0x84]==id)return k;}return 16;
-}
-static __attribute__((noinline)) u32 pa_target(u32 s){
- u32 keep=0;if(s<2&&pa_mask()==3)keep=pa_id(ca.cover[s^1]);
- /* The peer's requested ID can differ from its still-visible art. Protect
-  * the actual current handle, not the queued destination. */
- if(s>=3&&pa_mask()==3){u32 side=(s-3)&1;keep=s<5?skin.field[side^1].pad[0]>>16:ca.custom_bomb[side^1]?ca.custom_bomb[side^1]->fid:0;}
- for(u32 i=0;i<pa_pool_size(s);i++){LOOP_PAD();u32 k=pa_pool(s,i);if(k<16&&(!pa_entry(k)[0]||pa_entry(k)[0x84]!=keep))return k;}
- if(s>=3&&pa_count<16){
-  u32 *pool=pv->art.custom_slot[s>=5];for(u32 i=0;i<2;i++){LOOP_PAD();if(pool[i]==16){u32 k=pa_count++;pool[i]=k;pa_zero(pa_entry(k),0x228/4);pa_entry(k)[0x84]=0xffff;return k;}}
- }return 16;
+/* the record a loaded container goes into: its own, or one nothing on screen uses */
+static u32 pa_target(u32 job){
+ struct pv_art_state *a=&pv->art;
+ if(job==PA_COVER){
+  for(u32 i=0;i<a->covers;i++){LOOP_PAD();if(!pc_shown(pa_entry(a->cover[i])[0x84]))return a->cover[i];}
+  return a->covers?a->cover[0]:PA_NONE;
+ }
+ if(job<PA_BOMB)return a->slot[job];
+ u32 peer=pa_mask()==3&&ca.custom_bomb[(job-PA_BOMB)^1]?ca.custom_bomb[(job-PA_BOMB)^1]->fid:0;
+ for(u32 i=0;i<2;i++){LOOP_PAD();
+  u32 k=a->slot[PA_BOMB+i];
+  if(k==PA_NONE&&pa_count<PA_NONE){k=a->slot[PA_BOMB+i]=pa_count;pa_zero(pa_entry(k),0x228/4);pa_entry(k)[0x84]=0xffff;pa_count=k+1;}
+  if(k!=PA_NONE&&(!peer||pa_entry(k)[0x84]!=peer))return k;
+ }
+ return PA_NONE;
 }
 static int pa_attach(void){
- struct pv_art_state *a=&pv->art;u32 first=(*(u8 **)0x2ad5e8)[5]?110:147;
- if(pa_count>16)return 0;
- for(u32 s=0;s<7;s++){LOOP_PAD();a->applied[s]=a->wanted[s]=*pa_preference(s);}
- for(u32 s=0;s<2;s++){LOOP_PAD();a->wanted[s]=ca.cover[s];a->custom_slot[0][s]=a->custom_slot[1][s]=16;}
- a->wanted[2]=(*(u8 **)0x2ad5e8)[9];a->frame_slot=16;
- for(u32 i=0;i<pa_count;i++){LOOP_PAD();u32 *p=pa_entry(i);if(!p[0])continue;
-  if(p[0x84]==pf_id(a->wanted[2]))a->frame_slot=i;
-  if(p[0x84]>=first&&p[0x84]<first+36){if(a->slots==2)return 0;a->native_slot[a->slots++]=i;}
-  for(u32 kind=0;kind<2;kind++){LOOP_PAD();if(p[0x84]!=pa_job_id(3+kind*2)&&p[0x84]!=pa_job_id(4+kind*2))continue;
-   u32 *pool=a->custom_slot[kind];pool[pool[0]==16?0:1]=i;
-  }
- }
- if(!a->slots)return 0;
- if(pa_mask()==3&&a->slots==1){if(pa_count==16)return 0;u32 i=pa_count;u32 *p=pa_entry(i);pa_zero(p,0x228/4);p[0x84]=0xffff;a->native_slot[a->slots++]=i;pa_count=i+1;}
+ struct pv_art_state *a=&pv->art;u32 first=pa_width()?147:110;
+ for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();a->shown[j]=*pa_choice(j);a->want[j]=a->shown[j];a->slot[j]=PA_NONE;}
+ if(pa_count>PA_NONE)return 0;
+ a->want[PA_FRAME]=pa_hud()[9];
+ a->slot[PA_FRAME]=pa_find(pf_id(a->want[PA_FRAME]));
+ a->slot[PA_NOTES]=pa_find(skin_note_cont[pa_width()]);a->slot[PA_JUDGE]=pa_find(SKIN_JUDGE_CONT);
+ for(u32 s=0;s<2;s++){LOOP_PAD();u32 id=pa_container(PA_BOMB+s);if(id&&!(s&&a->slot[PA_BOMB]==pa_find(id)))a->slot[PA_BOMB+s]=pa_find(id);}
+ for(u32 i=0;i<pa_count;i++){LOOP_PAD();u32 id=pa_entry(i)[0x84];
+  if(pa_entry(i)[0]&&a->covers<3&&((id>=first&&id<first+36)||id==ca.custom_cover))a->cover[a->covers++]=i;}
  return 1;
 }
-static void pa_show(u32 side){
- struct pv_art_state *a=&pv->art;ca.cover[side]=a->wanted[side];a->applied[side]=pv->cs_draft.art[side][2];
- if(cs_dp()){ca.cover[1]=ca.cover[0];a->applied[1]=a->applied[0];}
- u8 *hud=*(u8 **)0x2ad5e8;u32 primary=pv->style==1?1:0;
- hud[12]=ca.cover[primary];hud[13]=hud[12]==10||hud[12]==12;*(u32 *)(hud+0x228)=pa_id(ca.cover[primary])<<16;
+static void pa_show(u32 job){
+ struct pv_art_state *a=&pv->art;u32 v=a->want[job];
+ if(job==PA_COVER)pc_show(v);
+ else if(job==PA_NOTES){skin_note_sprites(&skin,v);cs_apply();}
+ else if(job==PA_JUDGE)skin_judge_sprites(&skin,v);
+ else if(job>=PA_BOMB)ca_show_effect(job-PA_BOMB,1,v);
+ a->shown[job]=*pa_choice(job);if(job==PA_BOMB&&cs_dp())a->shown[PA_BOMB+1]=*pa_choice(PA_BOMB+1);
 }
-static __attribute__((noinline)) void pa_custom_show(u32 s){
- struct pv_art_state *a=&pv->art;u32 side=(s-3)&1,kind=s>=5;
- if(a->applied[s]==a->wanted[s])return;ca_preview_pack(side,kind,a->wanted[s]);a->applied[s]=a->wanted[s];
- /* Returning to native art frees unreferenced custom sheets. Empty reserved
-  * records stay reusable; browsing never appends an unbounded history. */
- for(u32 i=0;i<2;i++){LOOP_PAD();u32 k=a->custom_slot[kind][i];if(k>=16||!pa_entry(k)[0])continue;u32 id=pa_entry(k)[0x84],used=0;
-  for(u32 p=0;p<2;p++){LOOP_PAD();u32 visible=kind?(ca.custom_bomb[p]?ca.custom_bomb[p]->fid:0):skin.field[p].pad[0]>>16;if(visible==id)used=1;}
-  if(!used){asset_release((void *)(unsigned long)pa_entry(k)[0]);pa_zero(pa_entry(k),0x228/4);pa_entry(k)[0x84]=0xffff;}
- }
-}
-static void pa_failed(u32 side,u32 sequence){
+/* A choice that did not load goes back to the one on screen, and the editor stays open */
+static void pa_failed(u32 job){
  struct pv_art_state *a=&pv->art;
- if(a->serial[side]==sequence){a->error=120;*pa_preference(side)=a->applied[side];a->wanted[side]=side==2?(*(u8 **)0x2ad5e8)[9]:side<2?ca.cover[side]:a->applied[side];if(pv->exit&&pv->accept){pv->exit=pv->accept=0;}}
+ a->error=120;*pa_choice(job)=a->shown[job];a->delay[job]=0;a->want[job]=a->shown[job];
+ if(job==PA_FRAME&&pa_hud())a->want[job]=pa_hud()[9];
+ if(job==PA_JUDGE)skin_judge_file(skin.set,a->shown[job]);
+ if(pv->exit&&pv->accept)pv->exit=pv->accept=0;
 }
-static void pv_art_change(u32 side,u32 kind,u32 value){
- if(side>1||kind>4)return;
- struct pv_art_state *a=&pv->art;
- if(!kind){ca_preview_effect(side,kind,value);return;}
- if(kind==1){
-  u32 job=5+side;if(value<=10&&!ca.custom_bomb[side]){ca_preview_effect(side,1,value);a->applied[job]=a->wanted[job]=value;a->serial[job]++;return;}side=job;
- }else if(kind==4)side+=3;
- else if(kind==3){
-  side=2;u32 current=(*(u8 **)0x2ad5e8)[9];
-  if(value==7){value=ca_random(7);if(value==6)value=0;}
-  if(current==6||value==6||(skin.frame_pack&&**(u32 **)0x2ad5e8==2)){pv->reload=1;return;}
-  if(a->attached!=1||a->frame_slot==16||!pf_reserve()){pa_failed(side,a->serial[side]);return;}
+/* The draft's choice for `job` changed */
+static void pv_art_change(u32 job){
+ struct pv_art_state *a=&pv->art;u32 v=*pa_choice(job);
+ if(a->attached!=1){pa_failed(job);return;}
+ a->serial[job]++;a->error=0;a->delay[job]=8;
+ if(job==PA_COVER)v=ca_cover_resolve(v);
+ if(job==PA_FRAME){
+  if(v==7){v=ca_random(7);if(v==6)v=0;}
+  if(pa_hud()[9]==6||v==6||(skin.frame_pack&&*(u32 *)pa_hud()==2)){pv->reload=1;return;}
+  if(a->slot[job]==PA_NONE||!pf_reserve()){pa_failed(job);return;}
  }
- if(a->attached!=1){pa_failed(side,a->serial[side]);return;}
- a->wanted[side]=side<2?ca_cover_resolve(value):value;a->delay[side]=8;a->serial[side]++;a->error=0;
+ a->want[job]=v;
 }
-/* Worker stays in the live overlay; bounded decoding is a resident helper. */
+/* The game's graphics worker, for this overlay's request only */
 static __attribute__((noinline)) int pv_art_queue(u32 *q){
- if(!pv||q[0]!=0x1359d0||q[1]!=(u32)(unsigned long)pv->art.staged)return 0;
- struct pv_art_state *a=&pv->art;if(a->state!=1)return 0;
- u32 ok=asset_preview_decode(q,a->staged);pa_barrier();a->state=ok?2:3;return 1;
+ if(!pv||q[0]!=0x1359d0||q[1]!=(u32)(unsigned long)pv->art.staged||pv->art.state!=PA_LOADING)return 0;
+ struct pv_art_state *a=&pv->art;
+ u32 ok=a->owner==PA_NOTES?pn_load(q,a->staged,pa_entry(a->slot[PA_NOTES])):(u32)asset_preview_decode(q,a->staged);
+ pa_barrier();a->state=ok?PA_LOADED:PA_FAILED;return 1;
+}
+static void pa_take_up(u32 job){
+ struct pv_art_state *a=&pv->art;
+ if(job==PA_NOTES){pn_show(pa_entry(a->slot[job]),a->staged);a->staged[0]=0;pa_show(job);return;}
+ u32 k=pa_target(job);if(k==PA_NONE){pa_failed(job);return;}
+ u32 *p=pa_entry(k),old=p[0],own[3]={p[0x87],p[0x88],p[0x89]};
+ mm_copy(p,a->staged,0x228);a->staged[0]=0;
+ if(job==PA_FRAME||job==PA_JUDGE)mm_copy(p+0x87,own,sizeof own);
+ if(job==PA_FRAME){pf_show();a->shown[job]=*pa_choice(job);}else pa_show(job);
+ if(old)asset_release((void *)(unsigned long)old);
 }
 static void pv_art_tick(void){
- struct pv_art_state *a=&pv->art;u32 saving=pv->exit&&pv->accept&&!pv->reload&&!a->finished;
- u32 closing=(pv->exit&&!pv->accept)||pv->reload||a->finished;
+ struct pv_art_state *a=&pv->art;
+ u32 saving=pv->exit&&pv->accept&&!pv->reload&&!a->finished,closing=(pv->exit&&!pv->accept)||pv->reload||a->finished;
  if(a->error)a->error--;
  if(!a->attached){
   if(closing||fs_phase()!=5||!pa_idle_native())return;
-  a->attached=pa_attach()?1:2;if(a->attached==2){a->error=120;return;}
+  a->attached=pa_attach()?1:2;if(a->attached==2)a->error=120;
  }
  if(a->attached!=1)return;
- if(a->state){
-  /* Ready alone is not native dequeue, nor permission to retire worker code. */
-  if(a->state==1||!pa_idle_native())return;
-  pa_barrier();u32 s=a->owner;
-  if(a->state==2&&!closing&&a->serial[s]==a->sequence){
-   u32 k=pa_target(s);
-   if(k<16){
-    /* Prior DMA has completed and51980 reset texture identities. Publish
-     * metadata/handles together before this frame's native PLAY producers. */
-    u32 *p=pa_entry(k),old=p[0],callback=p[0x88],context=p[0x89];mm_copy(p,a->staged,0x228);a->staged[0]=0;
-    if(s==2){p[0x88]=callback;p[0x89]=context;pf_show();}else if(s<2)pa_show(s);else pa_custom_show(s);
-    if(old)asset_release((void *)(unsigned long)old);
-   }else pa_failed(s,a->sequence);
-  }else if(a->state==3&&!closing)pa_failed(s,a->sequence);
-  pa_drop();a->state=0;
+ if(a->state!=PA_IDLE){
+  /* loaded is not yet dequeued: the worker may still be in this overlay */
+  if(a->state==PA_LOADING||!pa_idle_native())return;
+  pa_barrier();u32 job=a->owner,current=!closing&&a->serial[job]==a->sequence;
+  if(current){if(a->state==PA_LOADED)pa_take_up(job);else pa_failed(job);}
+  pa_drop();a->state=PA_IDLE;
  }
  if(closing||fs_phase()!=5)return;
- u32 mask=pa_mask();
- for(u32 s=0;s<7;s++){LOOP_PAD();if(saving)a->delay[s]=0;else if(a->delay[s])a->delay[s]--;}
- for(u32 i=0;i<7;i++){LOOP_PAD();u32 s=a->turn+i;if(s>=7)s-=7;u32 side=s<2?s:(s-3)&1;
-  if((s!=2&&!(mask&(1u<<side)))||a->delay[s])continue;
-  u32 id=pa_job_id(s);if(s==2&&a->frame_slot==16)continue;
-  if(!id||pa_find(s,id)<16){if(s==2)a->applied[s]=pv->cs_draft.frame;else if(s<2)pa_show(s);else pa_custom_show(s);continue;}
+ for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();if(saving)a->delay[j]=0;else if(a->delay[j])a->delay[j]--;}
+ for(u32 i=0;i<PA_JOBS;i++){LOOP_PAD();u32 job=(a->turn+i)%PA_JOBS;
+  if(a->delay[job]||a->shown[job]==*pa_choice(job))continue;
+  if(job>=PA_BOMB&&!(pa_mask()>>(job-PA_BOMB)&1)){a->shown[job]=*pa_choice(job);continue;}
+  u32 id=pa_container(job);
+  if(!id||((job==PA_COVER||job>=PA_BOMB)&&pa_find(id)!=PA_NONE)){
+   if(!id&&job==PA_COVER)pa_failed(job);else pa_show(job);continue;
+  }
   if(!pa_idle_native())return;
-  if(pa_target(s)==16){pa_failed(s,a->serial[s]);continue;}
-  pa_zero(a->staged,0x228/4);a->staged[0x84]=id;a->owner=s;a->cover=a->wanted[s];a->sequence=a->serial[s];a->turn=s==6?0:s+1;
-  pa_barrier();a->state=1;
+  if(pa_target(job)==PA_NONE){pa_failed(job);continue;}
+  if(job==PA_NOTES)skin_note_files(skin.set,a->want[job]);
+  if(job==PA_JUDGE)skin_judge_file(skin.set,a->want[job]);
+  pa_zero(a->staged,0x228/4);a->staged[0x84]=id;a->owner=job;a->sequence=a->serial[job];a->turn=job+1;
+  pa_barrier();a->state=PA_LOADING;
   PV_CALL(0x14d1c0,void (*)(u32,u32,u32,u32))(id,0,0x1359d0,(u32)(unsigned long)a->staged);return;
  }
 }

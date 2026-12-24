@@ -70,7 +70,7 @@ static struct mm_control *remod_ctl;                    /* runtime MOD MENU sett
 #define FID0 1062                                 /* first added file id */
 #define C_LBA 1219665u                            /* BM2DX16C.DAT: added file offsets are relative to it */
 #define DATA1_LBA 134588u
-#define DATA1_TAB 0x239c80u                       /* data1 entries {id, offset, sectors, ?} */
+#define DATA1_TAB SKIN_ENTRIES                      /* data1 entries {id, offset, sectors, ?} */
 #define DATA1_PTRS 0x23b970u                      /* pointer per data1 index, 463 */
 #define DATA1_N 463
 #define VBASE 0x400000u                           /* virtual sectors for added files */
@@ -1092,12 +1092,12 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[21+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
+        const char *owned[23+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=16+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
-        owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";
+        owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";owned[keys++]="customnotes1";owned[keys++]="customnotes2";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -1521,8 +1521,6 @@ static int skin_apply(u32 skin_at)
  * #146 (wide) as the game will load them (after the mods: their extents and data1 entries, e.g. CN's relocation),
  * written to cache/, data1 entry repointed; the note handle tables (0x25f330 / 0x25f360: entries 0 white, 1 black,
  * 2 turntable, 3 auto) point at them, the runtime's note_hook scales them by their own height */
-#define NOTE_TAB_SP 0x25f330u
-#define NOTE_TAB_WD 0x25f360u
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
 
 static u8 *spr_file(const char *path, spr_t *s, int *len)
@@ -1542,12 +1540,10 @@ static u8 *spr_file(const char *path, spr_t *s, int *len)
 /* EMPRESS draws two lane widths (narrow 16:9 lanes, wide 4:3 ones), each from its own note container (#109 / #146):
  * note skins and charge notes have a set for each (note_skins.py, hold_sprites.py), chosen by the width of the
  * game's own white note there, measured once before any skin replaces it */
-static const int note_cont[2] = { 109, 146 };
-static const u32 note_tab[2] = { NOTE_TAB_SP, NOTE_TAB_WD };
 
 static u8 *note_cont_read(int side, const ext_t **e, int *len)
 {
-    u32 *ent = (u32 *)(DATA1_TAB + note_cont[side] * 16);
+    u32 *ent = (u32 *)(DATA1_TAB + skin_note_cont[side] * 16);
     *e = ext_mod_at(DATA1_LBA + ent[1]);
     return *e ? (u8 *)slurp((char *)(RES_LO + (*e)->path) + strlen(DEV), len) : 0;
 }
@@ -1567,7 +1563,7 @@ static int note_wide(int side)
         const ext_t *e;
         int len = 0;
         u8 *d = note_cont_read(side, &e, &len);
-        known[side] = notes_wide(d, len, *W(note_tab[side]) & 0xffff);
+        known[side] = notes_wide(d, len, *W(skin_note_tab[side]) & 0xffff);
         free(d);
     }
     return known[side];
@@ -1594,17 +1590,19 @@ static void hold_lanes(char *path, int size, u32 cont)
 }
 
 /* Every installed skin is prepared in the build; skin_choose points the game at the chosen one at every boot, so
- * changing skins never rebuilds. In the reserved block (the prepared build's header points here); a zero file entry
- * = that one not prepared (the game's own kept there). Handles in full (container << 16 | sprite). */
-#define JUDGE_SPRITES 47
-typedef struct { u32 ent[2][2], hand[2][4]; } note_prep_t;          /* by side: data1 entry words 1-2, 4 handles */
-typedef struct { u32 ent[2], hand[JUDGE_SPRITES]; } judge_prep_t;
-typedef struct { note_prep_t note[32]; judge_prep_t judge[32]; } skin_prep_t;
-static skin_prep_t *skin_prep;
+ * changing skins never rebuilds. The table (songdb.h) is in the reserved block, and the prepared build's header
+ * points at it: CUSTOMIZE PLAY SCENE switches skins with it too. */
+static struct skin_set *skin_set;
 
-static int skin_prep_alloc(void)
+static int skin_set_alloc(void)
 {
-    if (!skin_prep && !(skin_prep = tab_alloc(sizeof *skin_prep))) { logf_("skins: no room for the skin table\n"); return -1; }
+    u32 n = (n_nskins + 1) * sizeof(note_choice_t), j = (n_jskins + 1) * sizeof(judge_choice_t);
+    if (skin_set) return 0;
+    if (!(skin_set = tab_alloc(sizeof *skin_set + n + j))) { logf_("skins: no room for the skin table\n"); return -1; }
+    memset(skin_set, 0, sizeof *skin_set + n + j);
+    skin_set->n = (note_choice_t *)(skin_set + 1);
+    skin_set->j = (judge_choice_t *)((u8 *)skin_set->n + n);
+    skin_set->notes = n_nskins + 1; skin_set->judges = n_jskins + 1;
     return 0;
 }
 
@@ -1612,7 +1610,10 @@ static int note_skin_prepare(int i)
 {
     static const char *kind[4] = { "white", "black", "turn", "auto" };
     int side, k, len, outlen, errs = 0;
-    note_prep_t *prep = &skin_prep->note[i];
+    note_choice_t *prep = &skin_set->n[i + 1];
+    snprintf(prep->name, sizeof prep->name, "%s", nskins[i].name);
+    snprintf(prep->dir, sizeof prep->dir, "%s", nskins[i].dir);
+    prep->rows = nskins[i].rows;
     for (side = 0; side < 2; side++) {
         u32 sec, size, at;
         const ext_t *e;
@@ -1620,33 +1621,33 @@ static int note_skin_prepare(int i)
         u8 *data = note_cont_read(side, &e, &len), *out, *buf[4] = { 0 };
         spr_t s[4];
         char path[160], rel[64], err[96];
-        if (!e) { logf_("note skin: container #%d not found\n", note_cont[side]); errs++; continue; }
-        if (!data) { logf_("note skin: cannot read container #%d\n", note_cont[side]); errs++; }
+        if (!e) { logf_("note skin: container #%d not found\n", skin_note_cont[side]); errs++; continue; }
+        if (!data) { logf_("note skin: cannot read container #%d\n", skin_note_cont[side]); errs++; }
         int game[4] = { 0 }, wider = 0;
         for (k = 0; k < 4; k++) {
             int l, gh = 0;
-            u32 *px = data ? cont_sprite_rgba(data, len, *W(note_tab[side] + k * 4) & 0xffff, &game[k], &gh) : 0;
+            u32 *px = data ? cont_sprite_rgba(data, len, *W(skin_note_tab[side] + k * 4) & 0xffff, &game[k], &gh) : 0;
             free(px);
             snprintf(path, sizeof path, "skins/notes/%s/%s_%s.spr", nskins[i].dir, lanes, kind[k]);
             if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("note skin: bad %s\n", path); errs++; }
             else if (game[k] && s[k].w > game[k] + 1) wider = 1;
         }
         if (wider) {    /* a note wider than the game's (one more column, as the narrow set) crashed a song */
-            logf_("note skin %s: wider than the game's notes in #%d; the game's kept there\n", nskins[i].name, note_cont[side]);
+            logf_("note skin %s: wider than the game's notes in #%d; the game's kept there\n", nskins[i].name, skin_note_cont[side]);
             free(data);
             for (k = 0; k < 4; k++) free(buf[k]);
             continue;
         }
-        out = data && buf[0] && buf[1] && buf[2] && buf[3] ? cont_add(data, len, note_cont[side], s, 4, &outlen, err, sizeof err) : 0;
-        if (data && !out && buf[3]) { logf_("note skin #%d: %s\n", note_cont[side], err); errs++; }
+        out = data && buf[0] && buf[1] && buf[2] && buf[3] ? cont_add(data, len, skin_note_cont[side], s, 4, &outlen, err, sizeof err) : 0;
+        if (data && !out && buf[3]) { logf_("note skin #%d: %s\n", skin_note_cont[side], err); errs++; }
         free(data);
         for (k = 0; k < 4; k++) free(buf[k]);
         if (!out) continue;
-        snprintf(path, sizeof path, "d%04d_notes", note_cont[side]);
+        snprintf(path, sizeof path, "d%04d_notes", skin_note_cont[side]);
         if (cache_publish(rel, sizeof rel, path, out, outlen, 0)) { free(out); errs++; continue; }
         free(out);
         if (!(at = vfile(rel, &sec, &size, rel))) { errs++; continue; }
-        prep->ent[side][0] = at - DATA1_LBA; prep->ent[side][1] = sec;
+        prep->file[side][0] = at - DATA1_LBA; prep->file[side][1] = sec;
         for (k = 0; k < 4; k++) prep->hand[side][k] = s[k].handle;
     }
     logf_("note skin %s: prepared\n", nskins[i].name);
@@ -1656,7 +1657,7 @@ static int note_skin_prepare(int i)
 static int note_skin_build(void)
 {
     int errs = 0;
-    if (skin_prep_alloc()) return -1;
+    if (skin_set_alloc()) return -1;
     for (int i = 0; i < n_nskins; i++) errs += note_skin_prepare(i) != 0;
     return errs ? -1 : 0;
 }
@@ -1892,35 +1893,31 @@ static int remod_apply(void)
     return 0;
 }
 
-#define JUDGE_CONT 183
-#define JUDGE_TAB 0x281b90u
-#define JUDGE_ENTRIES 50
-#define JUDGE_PLACE 0x282060u                       /* s16 x 12: GREAT word, GOOD word, first digit, by digit count */
 static int judge_skin_prepare(int i)
 {
-    static spr_t s[JUDGE_SPRITES], group[JUDGE_SPRITES];
-    u8 *buf[JUDGE_SPRITES] = { 0 }, used[JUDGE_SPRITES] = { 0 }, *data = 0, *out;
-    int idx[JUDGE_SPRITES], k, j, n, l, len = 0, errs = 0;
-    u32 *ent = (u32 *)(DATA1_TAB + JUDGE_CONT * 16), lba = DATA1_LBA + ent[1], sec, size, at;
+    static spr_t s[SKIN_JUDGE_SPRITES], group[SKIN_JUDGE_SPRITES];
+    u8 *buf[SKIN_JUDGE_SPRITES] = { 0 }, used[SKIN_JUDGE_SPRITES] = { 0 }, *data = 0, *out;
+    int idx[SKIN_JUDGE_SPRITES], k, j, n, l, len = 0, errs = 0;
+    u32 *ent = (u32 *)(DATA1_TAB + SKIN_JUDGE_CONT * 16), lba = DATA1_LBA + ent[1], sec, size, at;
     const ext_t *e;
     char path[160], rel[64], err[96];
-    if (!(e = ext_mod_at(lba))) { logf_("judgement skin: container #%d not found\n", JUDGE_CONT); return -1; }
-    for (k = 0; k < JUDGE_SPRITES; k++) {
+    if (!(e = ext_mod_at(lba))) { logf_("judgement skin: container #%d not found\n", SKIN_JUDGE_CONT); return -1; }
+    for (k = 0; k < SKIN_JUDGE_SPRITES; k++) {
         snprintf(path, sizeof path, "skins/judge/%s/%02d.spr", jskins[i].dir, k);
         if (!(buf[k] = spr_file(path, &s[k], &l))) { logf_("judgement skin: bad %s\n", path); errs++; }
     }
     if (!errs && !(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) {
-        logf_("judgement skin: cannot read container #%d\n", JUDGE_CONT); errs++;
+        logf_("judgement skin: cannot read container #%d\n", SKIN_JUDGE_CONT); errs++;
     }
-    for (k = 0; !errs && k < JUDGE_SPRITES; k++) {
+    for (k = 0; !errs && k < SKIN_JUDGE_SPRITES; k++) {
         if (used[k]) continue;
-        for (n = 0, j = k; j < JUDGE_SPRITES; j++) {
+        for (n = 0, j = k; j < SKIN_JUDGE_SPRITES; j++) {
             int same = s[j].pal && s[k].pal ? !memcmp(s[j].pal, s[k].pal, 0x400) : !s[j].pal && !s[k].pal && s[j].sheet == s[k].sheet;
             if (used[j] || !same) continue;
             group[n] = s[j]; idx[n++] = j; used[j] = 1;
         }
-        if (!(out = cont_add(data, len, JUDGE_CONT, group, n, &len, err, sizeof err))) {
-            logf_("judgement skin #%d: %s\n", JUDGE_CONT, err); errs++; break;
+        if (!(out = cont_add(data, len, SKIN_JUDGE_CONT, group, n, &len, err, sizeof err))) {
+            logf_("judgement skin #%d: %s\n", SKIN_JUDGE_CONT, err); errs++; break;
         }
         for (j = 0; j < n; j++) s[idx[j]].handle = group[j].handle;
         free(data); data = out;
@@ -1928,57 +1925,53 @@ static int judge_skin_prepare(int i)
     if (!errs) {
         if (cache_publish(rel, sizeof rel, "d0183_judge", data, len, 0) || !(at = vfile(rel, &sec, &size, rel))) errs++;
         else {
-            judge_prep_t *prep = &skin_prep->judge[i];
-            prep->ent[0] = at - DATA1_LBA; prep->ent[1] = sec;
-            for (k = 0; k < JUDGE_SPRITES; k++) prep->hand[k] = s[k].handle;
+            const jskin_t *j = &jskins[i];
+            judge_choice_t *prep = &skin_set->j[i + 1];
+            snprintf(prep->name, sizeof prep->name, "%s", j->name);
+            snprintf(prep->dir, sizeof prep->dir, "%s", j->dir);
+            prep->step = j->step[0] | j->step[1] << 8 | j->step[2] << 16 | (u32)j->step[3] << 24;
+            memcpy(prep->place, j->placed ? j->place : (short *)SKIN_JUDGE_PLACE, sizeof prep->place);
+            prep->file[0] = at - DATA1_LBA; prep->file[1] = sec;
+            for (k = 0; k < SKIN_JUDGE_SPRITES; k++) prep->hand[k] = s[k].handle;
             logf_("judgement skin %s: prepared, %d KB\n", jskins[i].name, len >> 10);
         }
     }
     free(data);
-    for (k = 0; k < JUDGE_SPRITES; k++) free(buf[k]);
+    for (k = 0; k < SKIN_JUDGE_SPRITES; k++) free(buf[k]);
     return errs ? -1 : 0;
 }
 
 static int judge_skin_build(void)
 {
     int errs = 0;
-    if (skin_prep_alloc()) return -1;
+    if (skin_set_alloc()) return -1;
     for (int i = 0; i < n_jskins; i++) errs += judge_skin_prepare(i) != 0;
     return errs ? -1 : 0;
 }
 
-/* every boot, built or restored: the chosen note and judgement skins (the image keeps the game's own tables) */
+/* every boot, built or restored: the chosen note and judgement skins (the image keeps the game's own tables, which
+ * choice 0 is read from) */
 static int skin_choose(void)
 {
-    int side, k;
+    struct skin_set *t = skin->set = skin_set;
+    skin->note_rows = 6; skin->skin_first[0] = skin->skin_first[1] = 0xffff;
     skin->combo_step = 0;                           /* the game's own 16 px digit spacing */
-    if (skin->custom_art && skin->custom_art->count[0]) {   /* the customize menu's note packs supersede the Skin page */
-        skin->note_rows = 6; skin->skin_first[0] = skin->skin_first[1] = 0xffff;
-    } else {
-        skin->note_rows = note_skin ? nskins[note_skin - 1].rows : 6;
-        for (side = 0; note_skin && skin_prep && side < 2; side++) {
-            note_prep_t *p = &skin_prep->note[note_skin - 1];
-            u32 *ent = (u32 *)(DATA1_TAB + note_cont[side] * 16);
-            if (!p->ent[side][1]) continue;
-            ent[1] = p->ent[side][0]; ent[2] = p->ent[side][1];
-            for (k = 0; k < 4; k++) *W(note_tab[side] + k * 4) = p->hand[side][k];
-            skin->skin_first[side] = p->hand[side][0] & 0xffff;
-        }
+    if (!t) return 0;
+    strcpy(t->n[0].name, "EMPRESS"); strcpy(t->j[0].name, "EMPRESS");
+    t->n[0].rows = 6;
+    for (int side = 0; side < 2; side++) {
+        u32 *ent = W(DATA1_TAB + skin_note_cont[side] * 16);
+        t->n[0].file[side][0] = ent[1]; t->n[0].file[side][1] = ent[2];
+        memcpy(t->n[0].hand[side], W(skin_note_tab[side]), sizeof t->n[0].hand[side]);
     }
-    if (judge_skin && skin_prep && skin_prep->judge[judge_skin - 1].ent[1]) {
-        const judge_prep_t *p = &skin_prep->judge[judge_skin - 1];
-        const jskin_t *j = &jskins[judge_skin - 1];
-        u32 *ent = (u32 *)(DATA1_TAB + JUDGE_CONT * 16);
-        ent[1] = p->ent[0]; ent[2] = p->ent[1];
-        for (k = 0; k < JUDGE_ENTRIES; k++) {
-            u32 v = *W(JUDGE_TAB + k * 8);
-            if (v >> 16 == JUDGE_CONT && (v & 0xffff) < JUDGE_SPRITES) *W(JUDGE_TAB + k * 8) = p->hand[v & 0xffff];
-        }
-        skin->combo_step = j->step[0] | j->step[1] << 8 | j->step[2] << 16 | (u32)j->step[3] << 24;
-        if (j->placed) memcpy((void *)JUDGE_PLACE, j->place, sizeof j->place);
-    }
-    logf_("skins: notes %s, judgement %s\n", note_skin ? nskins[note_skin - 1].name : "EMPRESS",
-          judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
+    t->j[0].file[0] = W(DATA1_TAB + SKIN_JUDGE_CONT * 16)[1]; t->j[0].file[1] = W(DATA1_TAB + SKIN_JUDGE_CONT * 16)[2];
+    memcpy(t->j[0].place, W(SKIN_JUDGE_PLACE), sizeof t->j[0].place);
+    for (int k = 0; k < SKIN_JUDGE_ENTRIES; k++) t->judge_tab[k] = *W(SKIN_JUDGE_TAB + k * 8);
+    u32 note = (u32)note_skin < t->notes && skin_note_ready(t, note_skin) ? note_skin : 0;
+    u32 judge = (u32)judge_skin < t->judges && skin_judge_ready(t, judge_skin) ? judge_skin : 0;
+    skin_note_files(t, note); skin_note_sprites(skin, note);
+    skin_judge_file(t, judge); skin_judge_sprites(skin, judge);
+    logf_("skins: notes %s, judgement %s\n", t->n[note].name, t->j[judge].name);
     return 0;
 }
 
@@ -3207,14 +3200,14 @@ static void cover_choose(void)
 {
     const struct custom_art_catalog *c = skin->custom_art;
     unsigned at = 0, fid[2] = { 0, 0 };
-    skin->cover_fid[0] = skin->cover_fid[1] = 0;
+    skin->cover_fid[0] = skin->cover_fid[1] = 0; skin->cover_pack = 0;
     if (!cover_pack || !c || c->version != CUSTOM_ART_VERSION) return;
     for (unsigned k = 0; k < CUSTOM_ART_KINDS; k++) {
         for (unsigned i = 0; i < c->count[k]; i++)
             if (k > 1 && c->packs[at + i].id == (unsigned)cover_pack) fid[k == 2] = c->packs[at + i].fid;
         at += c->count[k];
     }
-    if (fid[0] && fid[1]) { skin->cover_fid[0] = fid[0]; skin->cover_fid[1] = fid[1]; }
+    if (fid[0] && fid[1]) { skin->cover_fid[0] = fid[0]; skin->cover_fid[1] = fid[1]; skin->cover_pack = cover_pack; }
     else logf_("lane cover %d: not in the prepared build\n", cover_pack);
 }
 
@@ -3701,20 +3694,20 @@ static void preview_load(void)
 /* the judgement text over the preview lanes: EMPRESS's own (#183) or the chosen skin's NN.spr, placed by the same
  * tables the game uses (EMPRESS's, or the skin's `place` / `step`, judge_skins.py), cycling P-GREAT (flashing) and
  * GREAT over 1- to 4-digit combos */
-static GSTEXTURE t_judge[JUDGE_SPRITES];
+static GSTEXTURE t_judge[SKIN_JUDGE_SPRITES];
 static int judge_for = -2, judge_ok;
 static void judge_load(void)
 {
     char path[96];
     int k, len, bad = 0;
     if (judge_skin) {
-        for (k = 0; k < JUDGE_SPRITES; k++) {
+        for (k = 0; k < SKIN_JUDGE_SPRITES; k++) {
             snprintf(path, sizeof path, "skins/judge/%s/%02d.spr", jskins[judge_skin - 1].dir, k);
             bad |= spr_tex(&t_judge[k], path);
         }
     } else {
         u8 *d = d1_load(183, &len);
-        for (k = 0; k < JUDGE_SPRITES; k++) bad |= sprite_tex(&t_judge[k], d, len, k, GS_FILTER_LINEAR);
+        for (k = 0; k < SKIN_JUDGE_SPRITES; k++) bad |= sprite_tex(&t_judge[k], d, len, k, GS_FILTER_LINEAR);
         free(d);
     }
     judge_for = judge_skin;
@@ -4189,6 +4182,8 @@ int main(int argc,char **argv)
                 int n = bomb_index() + 1;
                 if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_bombs : 1)) % (n_bombs + 1);
                 if (nb & PAD_SQUARE) n = 0;
+                if (!n && bomb_pack) for (int s = 0; s < 2; s++)     /* not a pack chosen in game either */
+                    if (shared_customize.art[s][1] > (int)CUSTOM_BOMB_BASE) shared_customize.art[s][1] = -1;
                 bomb_pack = n ? bombs[n - 1].id : 0;
                 draw_skin(k, tick++);
                 continue;

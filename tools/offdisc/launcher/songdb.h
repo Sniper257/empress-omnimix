@@ -77,13 +77,77 @@ typedef struct {
     u16 skin_first[2];                 /* +12 first note skin sprite in #109 / #146 (0xffff = none) */
     int beam_dy;                       /* +16 keybeam y shift (beam_hook): 256 * (1 - length) */
     u32 frame_pack;                    /* +20 0 original, 1 DJT, 2 8th; P1 wide SP (#69, layout 2) */
-    struct {u32 tint,zoom,zoom_skin;int beam_dy;u32 beam_zoom,judge,pad[2];} field[2]; /* +24, +56 physical fields */
+    struct {u32 tint,zoom,zoom_skin;int beam_dy;u32 beam_zoom,judge,unused,bomb_scale;} field[2]; /* +24, +56 physical fields */
     u32 note_rows;                     /* selected note-art source height */
     struct custom_art_catalog *custom_art; /* +92 catalog, immutable after launch */
     u32 combo_step;                    /* +96 judgement skin combo digit spacing, px, byte n-1 for n digits (combo_step_hook); 0 = 16 */
     u32 remod;                         /* +100 ReMOD patches applied (launcher remod_apply): RM_* */
     u16 cover_fid[2];                  /* +104 launcher Lane cover: its narrow and wide data1 containers, 0 = in-game */
+    u32 cover_pack;                    /* +108 ... its id (launcher.cfg coverpack), 0 = in-game */
+    struct skin_set *set;              /* +112 the Notes and Judgement choices */
 } skin_t;
+
+/* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
+ * SCENE. Choice 0 is the game's own; a choice whose files are 0 was not prepared. Handles are container << 16 | sprite. */
+#define SKIN_ENTRIES 0x239c80u         /* data1 entries {id, offset, sectors, ?} */
+#define SKIN_JUDGE_CONT 183
+#define SKIN_JUDGE_TAB 0x281b90u       /* {handle, ?} x SKIN_JUDGE_ENTRIES */
+#define SKIN_JUDGE_ENTRIES 50
+#define SKIN_JUDGE_SPRITES 47
+#define SKIN_JUDGE_PLACE 0x282060u     /* s16 x 12: GREAT word, GOOD word, first digit, by digit count */
+static const u32 skin_note_cont[2] = { 109, 146 }, skin_note_tab[2] = { 0x25f330u, 0x25f360u };    /* narrow, wide lanes */
+typedef struct { char name[28], dir[16]; u32 rows, file[2][2], hand[2][4]; } note_choice_t;       /* by lane width */
+typedef struct { char name[28], dir[16]; u32 step; short place[12]; u32 file[2], hand[SKIN_JUDGE_SPRITES]; } judge_choice_t;
+struct skin_set {
+    u32 notes, judges, note, judge;    /* choices of each, and the one in use */
+    note_choice_t *n;
+    judge_choice_t *j;
+    u32 judge_tab[SKIN_JUDGE_ENTRIES]; /* the game's own handles */
+};
+#ifndef SKIN_PAD
+#define SKIN_PAD() ((void)0)           /* the runtime pads short loops (LOOP_PAD) */
+#endif
+static inline u32 *skin_word(u32 at) { return (u32 *)(unsigned long)at; }
+static inline int skin_note_ready(const struct skin_set *t, u32 k) { return !k || t->n[k].file[0][1] || t->n[k].file[1][1]; }
+static inline int skin_judge_ready(const struct skin_set *t, u32 k) { return !k || t->j[k].file[1]; }
+/* the note containers' files: the next play scene loads choice k's (the game's where a width has none) */
+static inline void skin_note_files(const struct skin_set *t, u32 k)
+{
+    for (u32 w = 0; w < 2; w++) {
+        const u32 *file = t->n[t->n[k].file[w][1] ? k : 0].file[w];
+        u32 *entry = skin_word(SKIN_ENTRIES + skin_note_cont[w] * 16);
+        entry[1] = file[0]; entry[2] = file[1]; SKIN_PAD();
+    }
+}
+/* ... and the sprites drawn from them */
+static inline void skin_note_sprites(skin_t *s, u32 k)
+{
+    struct skin_set *t = s->set;
+    for (u32 w = 0; w < 2; w++) {
+        u32 own = !k || !t->n[k].file[w][1];
+        const u32 *hand = t->n[own ? 0 : k].hand[w];
+        for (u32 i = 0; i < 4; i++) { skin_word(skin_note_tab[w])[i] = hand[i]; SKIN_PAD(); }
+        s->skin_first[w] = own ? 0xffff : (u16)hand[0];
+    }
+    s->note_rows = t->n[k].rows; t->note = k;
+}
+static inline void skin_judge_file(const struct skin_set *t, u32 k)
+{
+    u32 *entry = skin_word(SKIN_ENTRIES + SKIN_JUDGE_CONT * 16);
+    entry[1] = t->j[k].file[0]; entry[2] = t->j[k].file[1];
+}
+static inline void skin_judge_sprites(skin_t *s, u32 k)
+{
+    struct skin_set *t = s->set;
+    const judge_choice_t *j = &t->j[k];
+    for (u32 i = 0; i < SKIN_JUDGE_ENTRIES; i++) {
+        u32 v = t->judge_tab[i];
+        if (k && v >> 16 == SKIN_JUDGE_CONT && (v & 0xffff) < SKIN_JUDGE_SPRITES) v = j->hand[v & 0xffff];
+        *skin_word(SKIN_JUDGE_TAB + i * 8) = v; SKIN_PAD();
+    }
+    for (u32 i = 0; i < 12; i++) { ((short *)skin_word(SKIN_JUDGE_PLACE))[i] = j->place[i]; SKIN_PAD(); }
+    s->combo_step = j->step; t->judge = k;
+}
 /* skin.remod: ReMOD on, its sections that replace MEGAMIX features, and the shared sprite tint word (0xff000) */
 #define RM_ON 1u
 #define RM_LIFT 2u

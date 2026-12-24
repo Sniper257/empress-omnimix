@@ -28,7 +28,9 @@ static struct pv_state {
  __typeof__(fs_side) counts;struct mm_options options;
  u32 stopping,style,reload;
  struct cs_preferences cs_draft;struct mm_options display_draft;
- u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide; /* hide: rows ReMOD replaces (editor) */
+ struct pv_skins {s32 cover,note,judge;} skins,skins_was;      /* choices of the launcher's Lane cover, Notes, Judgement */
+ u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide;      /* hide: rows with nothing to choose */
+ struct {u32 on,option[2];short cover[2];u8 visible[2];} peek; /* the lane cover brought into view on its row */
  struct pv_art_state art;
  u32 native_layout[2];
  u32 quit_menu;
@@ -39,7 +41,7 @@ static void pv_art_init(void){for(u32 i=0;i<sizeof pv->art/4;i++){((u32 *)&pv->a
 static void pv_art_clear(void){pv_art_init();}
 static void pv_art_tick(void){}
 static int pv_art_idle(void){return 1;}
-static void pv_art_change(u32 side,u32 kind,u32 value){(void)side;(void)kind;(void)value;}
+static void pv_art_change(u32 job){(void)job;}
 #else
 #include "preview_artwork.c"
 #endif
@@ -52,7 +54,7 @@ static void preview_trace_boundary(u32);
 #define PVT(n) ((void)0)
 #define PVB(n) ((void)0)
 #endif
-static void pv_editor_begin(void),pv_editor_update(void),pv_editor_draw(void),pv_editor_adopt(void);
+static void pv_editor_begin(void),pv_editor_update(void),pv_editor_draw(void),pv_editor_adopt(void),pv_editor_reload(void);
 static void pv_layout_restore(void){
 #if !defined(PLAY_PREVIEW_TEST) || defined(PLAY_PREVIEW_EDITOR_TEST)
  mm_copy(cs_system()+0x84,pv->native_layout,8);
@@ -97,7 +99,7 @@ static void pv_finish(u8 *scene){
  /* Common phase5 runs ONLY after1f2170 has drained PLAY. Child remains alive
   * until native action queue deletes it, so the cloned vtable is retained. */
  pv_retire();
- if(!pv->exit){pv->cycles++;pv->stopping=pv->reload=0;pv->armed=0;I32(scene+0x2c)=I32(scene+0x30)=0;I32(scene+0x34)=I32(scene+0x38)=0;PV1(0x155e00,scene);return;}
+ if(!pv->exit){pv_editor_reload();pv->cycles++;pv->stopping=pv->reload=0;pv->armed=0;I32(scene+0x2c)=I32(scene+0x30)=0;I32(scene+0x34)=I32(scene+0x38)=0;PV1(0x155e00,scene);return;}
  play_preview_record=0;pv_restore();pv->phase=PV_RETURN;
  /* Native resource constructor reloads textures/sounds. Its scoped1919a0
   * bridge retains the exact existing SELECT lists, wheel and window bindings. */
