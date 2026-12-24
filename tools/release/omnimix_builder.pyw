@@ -62,13 +62,15 @@ class Builder:
         if self.settings.get('step_copy') is False:      # settings of an older Builder with copying switched off
             self.vars['copy_to'].set('')
         self.flags = {n: tk.BooleanVar(value=self.settings.get(n, True)) for n in FLAGS}
+        self.extras = {n: tk.BooleanVar() for n in EXTRAS}        # what an 'extras' run adds: ticked anew each time
+        self.names = {}                          # {version newer than this release: its name}
         self.revived = self.settings.get('revived', 'console')
         chosen = self.settings.get('steps', CUSTOM)
         self.steps = {n: tk.BooleanVar(value=n in chosen) for n in CUSTOM}
         self.pending_options = self.settings.get('pending_options')
         self.rebuild = self.settings.get('rebuild', False)       # a saved choice waits for the next cache
         self.job, self.rows, self.result = None, [], None
-        for x in (*self.vars.values(), *self.flags.values(), *self.steps.values()):
+        for x in (*self.vars.values(), *self.flags.values(), *self.steps.values(), *self.extras.values()):
             x.trace_add('write', lambda *_: self.changed())
         self.style()
         root.geometry('860x%d' % min(760, root.winfo_screenheight() - 120))
@@ -114,7 +116,7 @@ class Builder:
     def save(self):
         data = {n: v.get() for n, v in self.vars.items() if n != 'release'}
         data.update({n: v.get() for n, v in self.flags.items()}, steps=[n for n, v in self.steps.items() if v.get()],
-                    revived=self.revived, language=self.lang, pending_options=self.pending_options, rebuild=self.rebuild)
+                    revived=self.revived, names={str(n): v.get() for n, v in self.names.items()}, language=self.lang, pending_options=self.pending_options, rebuild=self.rebuild)
         try:
             config_file().parent.mkdir(parents=True, exist_ok=True)
             config_file().write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding='utf-8')
@@ -123,10 +125,10 @@ class Builder:
 
     def paths(self):
         """The chosen paths, quotes and all left out; the work folder's own default stays empty."""
-        return {n: v.get().strip().strip('"') for n, v in self.vars.items()}
+        return dict({n: v.get().strip().strip('"') for n, v in self.vars.items()}, names={n: v.get() for n, v in self.names.items()})
 
     def options_of_job(self):
-        return dict({n: v.get() for n, v in self.flags.items()}, revived=self.revived, steps=[n for n, v in self.steps.items() if v.get()])
+        return dict({n: v.get() for n, v in self.flags.items()}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, steps=[n for n, v in self.steps.items() if v.get()])
 
     # -- the window: a header, and one page under it (home, or a job)
     def style(self):
@@ -179,7 +181,7 @@ class Builder:
         for w in self.page.winfo_children():
             w.destroy()
         self.job, self.result, self.log, self.start_button = job, None, None, None
-        self.marks, self.plan_box = {}, None
+        self.plan_box, self.names_shown = None, []
         if job:
             self.job_page(job)
         else:
@@ -195,7 +197,7 @@ class Builder:
         else:
             state = self.t('home_gone', path=v['megamix']) if v['megamix'] else self.t('home_none')
         self.ttk.Label(self.page, text=state, style='Quiet.TLabel').pack(anchor='w', pady=(0, 10))
-        order = ('update', 'songs', 'settings', 'copy', 'full') if ready else ('full', 'update', 'songs', 'settings', 'copy')
+        order = ('update', 'songs', 'extras', 'settings', 'copy', 'full') if ready else ('full', 'update', 'songs', 'extras', 'settings', 'copy')
         for job in order:
             self.card(job, main=job == order[0])
         self.link(self.page, self.t('j_custom') + '  \u2014  ' + self.t('d_custom'), lambda: self.show('custom')).pack(anchor='w', pady=(8, 0))
@@ -256,11 +258,12 @@ class Builder:
         self.form.pack(fill='x')
         if job != 'settings':
             ttk.Label(self.form, text=self.t('d_' + job), style='Quiet.TLabel').pack(anchor='w', pady=(0, 8))
-            files = ttk.Frame(self.form)
+            files = self.files_box = ttk.Frame(self.form)
             files.pack(fill='x')
             files.columnconfigure(1, weight=1)
             for row, name in enumerate(FIELDS[job]):
                 self.path_row(files, row, name)
+            self.names_box = ttk.Frame(self.form)
             self.job_options(job)
         ttk.Label(page, text=self.t('will'), font=(self.family, 10, 'bold')).pack(anchor='w', pady=(12, 2))
         self.plan_box = ttk.Frame(page)
@@ -278,13 +281,35 @@ class Builder:
 
     def path_row(self, parent, row, name):
         ttk = self.ttk
-        optional = name in OPTIONAL and not (name == 'copy_to' and self.job == 'copy')
+        optional = name in OPTIONAL and (self.job, name) not in (('copy', 'copy_to'), ('extras', 'contents'))
         ttk.Label(parent, text=self.t(name) + (' (%s)' % self.t('optional') if optional else '')).grid(row=row, column=0, sticky='w')
         ttk.Entry(parent, textvariable=self.vars[name]).grid(row=row, column=1, sticky='ew', padx=8, pady=3)
         ttk.Button(parent, text=self.t('choose'), command=lambda: self.browse(name)).grid(row=row, column=2)
 
+    def name_rows(self):
+        """A box for the name of each version newer than this release, while the plan imports one."""
+        v = self.paths()
+        found = new_versions(v['contents'], work_folder(v)) if any(r.step == 'import' and r.state == 'run' for r in self.rows) else []
+        if found == self.names_shown:
+            return
+        self.names_shown = found
+        for w in self.names_box.winfo_children():
+            w.destroy()
+        self.names_box.pack_forget()
+        for row, n in enumerate(found):
+            if n not in self.names:
+                self.names[n] = self.tk.StringVar(value=self.settings.get('names', {}).get(str(n), ''))
+                self.names[n].trace_add('write', lambda *_: self.changed())
+            self.ttk.Label(self.names_box, text=self.t('style_name', n=n)).grid(row=row, column=0, sticky='w')
+            self.ttk.Entry(self.names_box, textvariable=self.names[n], width=28).grid(row=row, column=1, sticky='w', padx=8, pady=3)
+        if found:
+            self.names_box.pack(fill='x', pady=(6, 0), after=self.files_box)
+
     def job_options(self, job):
         ttk = self.ttk
+        if job == 'extras':
+            for key in EXTRAS:
+                ttk.Checkbutton(self.form, text=self.t('e_' + key), variable=self.extras[key]).pack(anchor='w', pady=(6 if key == 'movies' else 1, 0))
         if job == 'custom':
             ticks = ttk.Frame(self.form)
             ticks.pack(anchor='w', pady=(8, 0))
@@ -330,6 +355,8 @@ class Builder:
         if not self.plan_box or self.worker or self.result:
             return
         self.rows = check(self.job, self.paths(), self.options_of_job(), self.tools)
+        if self.job != 'settings':
+            self.name_rows()
         self.draw_plan({})
         wrong = any(r.state == 'need' for r in self.rows) or not any(r.state == 'run' for r in self.rows)
         self.start_button.configure(state='disabled' if wrong or not self.tools else 'normal')
@@ -491,6 +518,9 @@ class Builder:
         if any(r.state == 'need' for r in rows):
             self.result = None
             return self.plan_now()
+        if self.job == 'extras':                 # added now: later updates and imports keep them up to date
+            for key in set(self.flags) & set(o['extras']):
+                self.flags[key].set(True)
         self.save()
         self.rows, self.done, self.result = rows, {}, 'running'
         actions = self.actions(rows, v, o)

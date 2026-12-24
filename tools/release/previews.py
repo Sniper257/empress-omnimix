@@ -181,10 +181,6 @@ def build(contents, megamix, work, progress=print):
     progress('previews: %d songs, %d without a clip' % (len(clips), missing))
 
 
-def remove(megamix):
-    shutil.rmtree(Path(megamix) / FOLDER, ignore_errors=True)
-
-
 def write_banks(megamix, clips):
     """previews/<style>.bin and previews/previews.txt from {style/folder: clip file}; a bank already holding the
     same clips is left as it is."""

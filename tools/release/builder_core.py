@@ -5,12 +5,15 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
 from collections import namedtuple
 from pathlib import Path, PurePosixPath
 
+import arcade_batch
+import arcade_import
 import discs
 import select_music
 from builder_text import TEXT
@@ -24,7 +27,7 @@ MEGAMIX_REMOD = 'name PS2 IIDX ReMOD'          # mods/<dir>/mod.txt of ReMOD's b
 PS2_OWNED = {'launcher.cfg', 'launcher.cfg.pending', 'debug.cfg'}
 PS2_OWNED_PREFIX = ('controllers.',)
 PS2_OWNED_SUFFIX = ('.log',)
-PACKAGES = {'import': ('numpy', 'PIL', 'fontTools', 'numba'), 'cache': ('wasmtime',)}
+PACKAGES = {'import': ('numpy', 'PIL', 'fontTools', 'numba'), 'extras': ('numpy', 'PIL', 'fontTools', 'numba'), 'cache': ('wasmtime',)}
 WINDOWS = os.name == 'nt'
 NO_WINDOW = 0x08000000 if WINDOWS else 0
 
@@ -351,16 +354,19 @@ def free_gb(path):
 GAME_PATH = 'mass:/MEGAMIX/'            # a cache works from any folder and device: the tools only want some PS2 path
 JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'songs': ('discs', 'import', 'cache', 'copy'),
+        'extras': ('extras', 'cache', 'copy'),
         'copy': ('copy',),
         'full': ('base', 'update', 'discs', 'remod', 'import', 'cache', 'copy'),
         'settings': ('cache', 'copy')}
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
           'songs': ('megamix', 'contents', 'iso', 'copy_to'),
+          'extras': ('megamix', 'contents', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'remod', 'copy_to'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'remod', 'copy_to', 'work')}
+EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
 OPTIONAL = {'release', 'contents', 'remod', 'copy_to', 'work'}
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -452,6 +458,13 @@ def check(job, v, o, tools):
                 add(step, 'skip', 'n_storage_away', {'path': v['contents']})
             else:
                 add(step, 'need', 'x_contents', {}, 'contents')
+        elif step == 'extras':
+            if not (contents and (Path(v['contents']) / 'data').is_dir()):
+                add(step, 'need', 'x_contents', {}, 'contents')
+            elif not o['extras']:
+                add(step, 'need', 'x_extras')
+            else:
+                add(step, 'run', 'n_slow' if 'movies' in o['extras'] else '')
         elif step == 'cache':
             add(step, 'run')
         elif step == 'copy':
@@ -465,10 +478,49 @@ def check(job, v, o, tools):
             else:
                 add(step, 'run')
     running = {r.step for r in rows if r.state == 'run'}
-    if 'import' in running and megamix and inside(work_folder(v), megamix):
+    if running & {'import', 'extras'} and megamix and inside(work_folder(v), megamix):
         add('', 'need', 'x_work', {}, 'work')
+    if 'import' in running:
+        wrong = style_name_problem(v, new_versions(v['contents'], work_folder(v)))
+        if wrong:
+            add('', 'need', 'x_style_name', {'name': wrong})
     rows += warnings(v, running) if megamix else []
-    return tool_rows(rows, running, tools)
+    return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
+
+
+def new_versions(contents, work):
+    """Versions of the arcade folder newer than this release and without a name from an earlier import: [35]."""
+    known = max(arcade_batch.BUILT_IN_STYLES)
+    found = known
+    for path in arcade_import.music_lists(Path(contents)) if contents else ():
+        try:
+            with open(path, 'rb') as f:
+                magic, version = struct.unpack('<4sI', f.read(8))
+        except (OSError, struct.error):
+            continue
+        if magic == b'IIDX' and version < 1000:
+            found = max(found, version)
+    try:
+        named = json.loads((Path(work) / 'batch.json').read_text(encoding='utf-8')).get('style_names') or {}
+    except (OSError, ValueError):
+        named = {}
+    return [n for n in range(known + 1, found + 1) if str(n) not in named]
+
+
+def style_name_problem(v, versions):
+    """A name given to a new version that another style folder has; None when they are all right."""
+    try:
+        state = json.loads((Path(v['megamix']) / '.megamix' / 'installed.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        state = {}
+    taken = {s[0] for s in arcade_batch.BUILT_IN_STYLES.values()} | set(state.get('style_order', ()))
+    for n in versions:
+        name = v['names'].get(n, '').strip()
+        folder = arcade_batch.style_named(n, name)[0]
+        if name and folder in taken:
+            return name
+        taken.add(folder)
+    return None
 
 
 def warnings(v, running):
@@ -486,7 +538,7 @@ def warnings(v, running):
     return out
 
 
-def tool_rows(rows, running, tools):
+def tool_rows(rows, running, tools, ffmpeg):
     """The installs the running steps need, before the first of them."""
     if not tools:
         return rows
@@ -494,7 +546,7 @@ def tool_rows(rows, running, tools):
     new = []
     if any(n in tools['missing'] for s in running for n in PACKAGES.get(s, ())):
         new.append(Row('pip', 'run'))
-    if 'import' in running and not tools['ffmpeg']:
+    if ffmpeg and not tools['ffmpeg']:
         new.append(Row('ffmpeg', 'run') if tools['winget'] else Row('ffmpeg', 'need', 'x_ffmpeg'))
     return rows[:first] + new + rows[first:] if new else rows
 
@@ -511,6 +563,12 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
+    for version in new_versions(v['contents'], work):
+        name = v['names'].get(version, '').strip()
+        if name:
+            imported += ['--style-name', '%d=%s' % (version, name)]
+    extras = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work,
+              '--only', ','.join(part for x in EXTRAS if x in o['extras'] for part in EXTRAS[x])]
     cache = [py, tool('megamix.py'), 'cache', megamix, '--game-path', GAME_PATH]
     running = {r.step for r in rows if r.state == 'run'}
     if 'copy' in running and (copy_target(v['copy_to'], megamix) / 'launcher.cfg').is_file():
@@ -521,7 +579,7 @@ def commands(rows, v, o):
              'base': [py, tool('discs.py'), v['iso'], megamix, '--work', work, '--base-only'],
              'discs': [py, tool('discs.py'), v['iso'], megamix, '--work', work],
              'update': [py, tool('megamix.py'), 'update', v['iso'], megamix],
-             'import': imported, 'cache': cache}
+             'import': imported, 'extras': extras, 'cache': cache}
     return {s: c for s, c in every.items() if s in running}
 
 

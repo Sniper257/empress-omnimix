@@ -97,11 +97,14 @@ To update OMNIMIX later, use **Update** in the Builder, or extract the new relea
 `OMNIMIX Builder.pyw` in that folder does everything on this page in one window. Double-click it. It only needs Python:
 it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job:
 
-- **Set up:** from your ISOs to a playable folder in one go. Choose a new folder, your EMPRESS ISO and, if you have them,
+- **Full install:** from your ISOs to a playable folder in one go. Choose a new folder, your EMPRESS ISO and, if you have them,
   your arcade `contents` folder and ReMOD's zip. Your other supported PS2 discs are found beside the EMPRESS ISO.
 - **Update:** a new `omnimix.zip` in your Downloads folder is found by itself. The Builder updates itself first, then your
   MEGAMIX folder.
-- **Add songs:** from an arcade folder, or from more PS2 discs.
+- **Add songs:** from a newer arcade game, or from more PS2 discs. If the game is newer than this release knows, you can
+  name its song folder.
+- **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, song previews,
+  menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
 - **Settings:** video mode, skins, lane cover, music and song folders. The song list is only rebuilt when it has to be.
 - **Copy to PS2 storage:** only new and changed files. It never deletes anything, and it never replaces the settings that
   the PS2 saved on the storage.

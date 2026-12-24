@@ -11,7 +11,7 @@ import builder_core as B
 import discs
 
 TOOLS = {'missing': [], 'ffmpeg': True, 'winget': False}
-OPTIONS = dict(movies=True, skins=True, previews=True, discs=True, revived='console', steps=list(B.CUSTOM))
+OPTIONS = dict(movies=True, skins=True, previews=True, discs=True, revived='console', steps=list(B.CUSTOM), extras=['movies'])
 DISCS = [('id', 'EMPRESS Disc1', 100), ('gold', 'GOLD', 200), ('red', 'IIDX RED', 300)]
 
 
@@ -30,7 +30,7 @@ class Jobs(unittest.TestCase):
         (self.d / 'arcade' / 'data').mkdir(parents=True)
         (self.d / 'card').mkdir()
         self.v = dict(release='', megamix=str(self.megamix), iso=str(self.d / 'isos' / 'EMPRESS.iso'), contents=str(self.d / 'arcade'),
-                      work='', remod='', copy_to='')
+                      work='', remod='', copy_to='', names={})
         for p in (mock.patch.object(discs, 'supported', lambda *a: DISCS), mock.patch.object(B, 'free_gb', lambda p: 500)):
             p.start()
             self.addCleanup(p.stop)
@@ -91,6 +91,70 @@ class Jobs(unittest.TestCase):
         self.assertNotIn('--skip-skins', cmds['import'])
         self.assertIn(str(self.d / 'card'), cmds['cache'])
         self.assertEqual(cmds['import'][cmds['import'].index('--out') + 1], str(self.d / 'pc' / 'arcade-batch'))
+
+
+def music_list(contents, version):
+    p = Path(contents) / 'data' / 'info' / '0'
+    p.mkdir(parents=True, exist_ok=True)
+    (p / 'music_data.bin').write_bytes(b'IIDX' + version.to_bytes(4, 'little'))
+
+
+class Extras(unittest.TestCase):
+    setUp, plan = Jobs.setUp, Jobs.plan
+
+    def command(self, job, **o):
+        o = dict(OPTIONS, **o)
+        return B.commands(B.check(job, self.v, o, TOOLS), self.v, o)
+
+    def test_only_what_is_ticked(self):
+        self.assertEqual(self.plan('extras'), dict(extras='run', cache='run', copy='skip'))
+        self.assertEqual(self.plan('extras', o=dict(extras=[]))['extras'], 'need')
+        self.assertEqual(self.plan('extras', contents='')['extras'], 'need')
+        self.assertEqual(self.command('extras', extras=['skins', 'music'])['extras'][-2:], ['--only', 'skins,music,voices'])
+        none = {'missing': [], 'ffmpeg': False, 'winget': True}
+        self.assertIn('ffmpeg', self.plan('extras', tools=none))
+        self.assertNotIn('ffmpeg', self.plan('extras', tools=none, o=dict(extras=['skins'])))
+
+    def test_every_command_is_one_its_tool_takes(self):
+        """The import runs its parts, and no others, for the command of each job."""
+        import arcade_batch
+        import arcade_import
+        modules = dict(arcade_batch='songs', note_skins='skins', judge_skins='skins', explosion_packs='skins', lane_covers='skins',
+                       arcade_voices='voices', select_music='music', previews='previews', arcade_movie='movies')
+        ran, args = set(), []
+
+        def fake(part):
+            m = mock.MagicMock()
+            for f in ('main', 'build', 'build_all'):
+                getattr(m, f).side_effect = lambda *a, **k: (ran.add(part), args.extend(a[0] if isinstance(a[0], list) else []))
+            return m
+        everything = {'songs', 'skins', 'voices', 'music', 'previews', 'movies'}
+        music_list(self.v['contents'], 35)
+        self.v['names'] = {35: 'NEXT GAME'}
+        for job, o, parts in (('songs', {}, everything), ('update', dict(movies=False, previews=False), everything - {'movies', 'previews'}),
+                              ('extras', dict(extras=['movies']), {'movies'}), ('extras', dict(extras=['previews', 'skins']), {'previews', 'skins'}),
+                              ('extras', dict(extras=['music']), {'music', 'voices'})):
+            ran.clear()
+            args.clear()
+            cmds = self.command(job, **o)
+            line = (cmds.get('import') or cmds.get('extras'))[2:]
+            with mock.patch.dict('sys.modules', {m: fake(p) for m, p in modules.items()}), \
+                    mock.patch.object(arcade_import, 'need_packages'), mock.patch('builtins.print'):
+                arcade_import.main(line)
+            self.assertEqual(ran, parts, job)
+            self.assertEqual('35=NEXT GAME' in args, 'songs' in parts)
+
+    def test_a_newer_game_is_asked_for_its_name_once(self):
+        work = self.d / 'pc' / 'arcade-batch'
+        music_list(self.v['contents'], 34)
+        self.assertEqual(B.new_versions(self.v['contents'], work), [])
+        music_list(self.v['contents'], 35)
+        self.assertEqual(B.new_versions(self.v['contents'], work), [35])
+        self.assertNotIn('need', self.plan('songs').values())                       # a name is optional
+        self.assertIn('need', self.plan('songs', names={35: 'Zinrai'}).values())    # a folder there is already
+        work.mkdir()
+        (work / 'batch.json').write_text(json.dumps({'style_names': {'35': ['next', 'NEXT', 'Next']}}))
+        self.assertEqual(B.new_versions(self.v['contents'], work), [])
 
 
 def release(path, files):

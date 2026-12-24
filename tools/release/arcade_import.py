@@ -2,7 +2,8 @@
 """Everything from an arcade IIDX install into MEGAMIX in one go.
 
   py arcade_import.py CONTENTS MEGAMIX [--style 17-33] [--jobs N] [--skip-skins] [--skip-songs] [--skip-movies]
-                     [--skip-voices] [--skip-music]
+                     [--skip-voices] [--skip-music] [--skip-previews]
+  py arcade_import.py CONTENTS MEGAMIX --only movies,skins,previews,voices,music      (any of them)
 
 CONTENTS is the game's contents folder (the one holding data/ and data_mods/), MEGAMIX your built MEGAMIX folder.
 In order:
@@ -14,13 +15,14 @@ In order:
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
      and the arcade's song select music (select_music.py) into MEGAMIX/music
   4. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
-Then rebuild the launcher cache if you use one. Other options are passed on to arcade_batch.py.
+A part left out keeps what is installed. Then rebuild the launcher cache if you use one. Other options are passed on to arcade_batch.py.
 """
 import argparse
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+EXTRAS = ('movies', 'skins', 'previews', 'voices', 'music')
 sys.path.insert(0, str(HERE))
 if not (HERE / 'hold_sprites.py').is_file():          # the repo: tools/holds beside tools/release
     sys.path.append(str(HERE.parent / 'holds'))
@@ -73,8 +75,15 @@ def main(argv=None):
     p.add_argument('--skip-voices', action='store_true', help='no arcade folder voices')
     p.add_argument('--skip-music', action='store_true', help='no arcade song select music')
     p.add_argument('--skip-previews', action='store_true', help='no song wheel previews')
+    p.add_argument('--only', type=lambda s: s.split(','), metavar='PART,...', help='just these, for the songs already there: ' + ', '.join(EXTRAS))
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
+    if a.only:
+        if set(a.only) - set(EXTRAS):
+            p.error('--only: any of ' + ', '.join(EXTRAS))
+        a.skip_songs = True
+        for part in EXTRAS:
+            setattr(a, 'skip_' + part, part not in a.only)
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
     work = (a.out or megamix / 'arcade-batch').absolute()
     batch_args += ['--out', str(work)]
@@ -117,10 +126,8 @@ def main(argv=None):
         print('== song select music')
         select_music.build_all(megamix, [contents])
 
-    import previews
-    if a.skip_previews:
-        previews.remove(megamix)
-    else:
+    if not a.skip_previews:
+        import previews
         print('== song previews')
         previews.build(contents, megamix, work)
 
