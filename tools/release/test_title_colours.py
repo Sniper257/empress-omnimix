@@ -229,6 +229,30 @@ class TitleColours(unittest.TestCase):
         C.recolour(self.root, progress=lambda *a: None)
         self.assertIn(C.shades(C.COLOURS['distorted'])[0], self.colours(self.sprites['distorted'])[4])
 
+    def test_only_the_ticked_styles_are_coloured(self):
+        quiet = lambda *a: None
+        self.empress_song_filed_under('gold')
+        C.recolour(self.root, progress=quiet)
+        everyone = C.colours(self.root)
+        C.choose(self.root, dict(everyone, distorted=0x123456), ['distorted', 'gold'])
+        self.assertEqual(C.read_grey(self.root), {'distorted', 'gold'})
+        self.assertEqual(C.colours(self.root)['distorted'], 0x123456)           # its colour is kept for later
+        C.recolour(self.root, progress=quiet)
+        for row in self.colours(self.sprites['distorted'])[4:15]:
+            self.assertTrue(all(max(c) - min(c) <= 12 for c in row), row)
+        self.assertFalse(set(C.shades(C.COLOURS['gold'])) & self.sprite_colours())
+        self.assertIn(C.shades(C.COLOURS['sirius'])[0], self.colours(self.sprites['sirius'])[4])
+        self.assertEqual(C.recolour(self.root, progress=quiet), 0)
+        C.choose(self.root, {'sirius': C.COLOURS['sirius']}, ['sirius'])        # the others' choices stay
+        self.assertEqual(C.read_grey(self.root), {'distorted', 'gold', 'sirius'})
+        C.recolour(self.root, progress=quiet)                                   # none at all
+        for row in self.colours(self.sprites['sirius'])[4:15]:
+            self.assertTrue(all(max(c) - min(c) <= 12 for c in row), row)
+        C.choose(self.root, everyone)
+        self.assertFalse((self.root / C.CHOSEN).exists())
+        C.recolour(self.root, progress=quiet)
+        self.assertIn(C.shades(C.COLOURS['distorted'])[0], self.colours(self.sprites['distorted'])[4])
+
     def test_an_unknown_container_is_left_alone(self):
         (self.root / C.CONTAINER).write_bytes(bytes(len(self.original)))
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)

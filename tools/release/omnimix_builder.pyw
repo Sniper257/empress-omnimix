@@ -796,12 +796,13 @@ class Builder:
         win.grab_set()
 
     def colours_window(self, megamix, parent, found):
-        """Song title colours of the styles found (dir, name): a sample title in each, a picker, the defaults back."""
+        """Song title colours of the styles found (dir, name): a tick to colour it, a sample title, a picker, the default back."""
         tk, ttk = self.tk, self.ttk
         from tkinter import colorchooser
         names = {d: TC.NAMES.get(d, n) for d, n in found}
         chosen = TC.colours(megamix, names)
-        base = TC.defaults(names)
+        base, grey = TC.defaults(names), TC.read_grey(megamix)
+        on = {s: tk.BooleanVar(value=s not in grey) for s in names}
         win = tk.Toplevel(parent, background=BACK)
         win.title(self.t('colours_title'))
         win.transient(parent)
@@ -809,10 +810,17 @@ class Builder:
         body.pack(fill='both', expand=True)
         ttk.Label(body, text=self.t('colours_note'), wraplength=760, justify='left').grid(row=0, column=0, columnspan=8,
                                                                                          sticky='w', pady=(0, 10))
-        samples = {}
+        samples, pickers = {}, {}
 
         def paint(style):
-            samples[style].configure(foreground='#%06x' % chosen[style])
+            samples[style].configure(foreground='#%06x' % chosen[style] if on[style].get() else '#c8c8c8')
+            for button in pickers[style]:
+                button.configure(state='normal' if on[style].get() else 'disabled')
+
+        def tick_all(value):
+            for style in styles:
+                on[style].set(value)
+                paint(style)
 
         def change(style):
             rgb, _ = colorchooser.askcolor('#%06x' % chosen[style], parent=win, title=names[style])
@@ -827,20 +835,24 @@ class Builder:
         per = -(-len(styles) // 2)                      # two columns, all in view
         for i, style in enumerate(styles):
             r, c = 1 + i % per, (i // per) * 4
-            ttk.Label(body, text=names[style]).grid(row=r, column=c, sticky='w', padx=(0 if c == 0 else 24, 8))
+            ttk.Checkbutton(body, text=names[style], variable=on[style], command=lambda s=style: paint(s)).grid(row=r, column=c, sticky='w', padx=(0 if c == 0 else 24, 8))
             samples[style] = tk.Label(body, text='Programmed Sun', background='#202228', font=('Segoe UI', 10, 'bold'),
                                       width=16, anchor='w', padx=6)
             samples[style].grid(row=r, column=c + 1, sticky='w', pady=1)
+            pickers[style] = [ttk.Button(body, text=self.t(key), command=lambda s=style, act=act: act(s))
+                              for key, act in (('change', change), ('reset', reset))]
+            for k, button in enumerate(pickers[style]):
+                button.grid(row=r, column=c + 2 + k, padx=(4, 4 - 4 * k))
             paint(style)
-            ttk.Button(body, text=self.t('change'), command=lambda s=style: change(s)).grid(row=r, column=c + 2, padx=4)
-            ttk.Button(body, text=self.t('reset'), command=lambda s=style: reset(s)).grid(row=r, column=c + 3)
         buttons = ttk.Frame(body)
         buttons.grid(row=per + 1, column=0, columnspan=8, sticky='e', pady=(12, 0))
 
         def save():
-            TC.choose(megamix, chosen)
+            TC.choose(megamix, chosen, [s for s in styles if not on[s].get()])
             self.stale()
             win.destroy()
+        for key, value in (('all_on', True), ('all_off', False)):
+            ttk.Button(buttons, text=self.t(key), command=lambda v=value: tick_all(v)).pack(side='left', padx=6)
         ttk.Button(buttons, text=self.t('reset_all'), command=lambda: [reset(s) for s in styles]).pack(side='left', padx=6)
         ttk.Button(buttons, text=self.t('save'), command=save).pack(side='left', padx=6)
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='left')

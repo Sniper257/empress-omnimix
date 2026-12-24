@@ -34,7 +34,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - BEGINNER and Leggendaria charts (Leggendaria plays as BLACK ANOTHER)
 - Title, artist and genre art
 - Song wheel titles coloured by the style each song comes from, for every PS2 and arcade style (EMPRESS's own
-  titles keep their colours). Turn it off or pick each style's colour under **Title colours...** in the Builder
+  titles keep their colours). Turn it off, or pick which styles are coloured and
+  in what colour under **Title colours...** in the Builder
 - Arcade lane covers for SUDDEN+ / LIFT: pick one under **Lane cover** in the launcher's Skin settings
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options

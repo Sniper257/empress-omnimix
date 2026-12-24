@@ -9,7 +9,7 @@ container itself (the game's record of song N, field b8) is redrawn there; those
 .megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
 under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
-.megamix/title-colours-styles.json holds the colours chosen in its editor (redrawn from the originals on a change)."""
+.megamix/title-colours-styles.json holds the colours chosen in its editor and the styles left grey (redrawn from the originals on a change)."""
 import hashlib
 import json
 import os
@@ -24,6 +24,7 @@ KEPT = '.megamix/title-colours'
 ORIGINAL = KEPT + '/' + CONTAINER
 OFF = '.megamix/title-colours.off'
 CHOSEN = '.megamix/title-colours-styles.json'
+GREY = 'uncoloured'             # its list of styles left grey
 APPLIED = '.megamix/title-colours-applied.json'
 SEEN = '.megamix/title-colours-seen.txt'   # the song folders as last coloured (fingerprint)
 EXE, EXE_TABLE, SONG_RECORD = 'EMPRESS/SLPM_552.21', 0x178bf0, 0x134    # sirius_probe: EMPRESS's song records
@@ -86,13 +87,23 @@ def defaults(styles):
     return out
 
 
-def read_chosen(root):
+def read_editor(root):
     try:
         chosen = json.loads((Path(root) / CHOSEN).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
+    return chosen if isinstance(chosen, dict) else {}
+
+
+def read_grey(root):
+    """The style folders whose titles the editor leaves grey."""
+    grey = read_editor(root).get(GREY)
+    return {s for s in grey if isinstance(s, str)} if isinstance(grey, list) else set()
+
+
+def read_chosen(root):
     out = {}
-    for style, value in chosen.items() if isinstance(chosen, dict) else ():
+    for style, value in read_editor(root).items():
         if isinstance(value, str) and len(value) == 7 and value[0] == '#':
             try:
                 out[style] = int(value[1:], 16)
@@ -108,16 +119,20 @@ def colours(root, styles=None):
     return out
 
 
-def choose(root, chosen):
-    """The editor's {style folder: colour}; only those that differ from defaults() are kept (with those of styles not
-    shown now, for when they come back)."""
+def choose(root, chosen, grey=()):
+    """The editor's {style folder: colour} and the styles of it left grey; only what differs from defaults() is kept
+    (with the choices for styles not shown now, for when they come back)."""
     base = defaults(chosen)
     keep = {k: v for k, v in read_chosen(root).items() if k not in chosen}
     keep.update({k: v for k, v in chosen.items() if v != base[k]})
+    out = {k: '#%06x' % v for k, v in sorted(keep.items())}
+    grey = sorted((read_grey(root) - set(chosen)) | (set(grey) & set(chosen)))
+    if grey:
+        out[GREY] = grey
     path = Path(root) / CHOSEN
-    if keep:
+    if out:
         path.parent.mkdir(parents=True, exist_ok=True)
-        write(path, (json.dumps({k: '#%06x' % v for k, v in sorted(keep.items())}, indent=1) + '\n').encode('utf-8'))
+        write(path, (json.dumps(out, indent=1) + '\n').encode('utf-8'))
     else:
         path.unlink(missing_ok=True)
 
@@ -422,7 +437,9 @@ def recolour(root, progress=print, batch=64):
     except OSError:
         pass
     progress('Title colours: checking the wheel titles')
-    wanted = {k: '#%06x' % v for k, v in colours(root).items()}
+    grey = read_grey(root)
+    chosen = {k: v for k, v in colours(root).items() if k not in grey}
+    wanted = {k: '#%06x' % v for k, v in chosen.items()}
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
     except (OSError, ValueError):
@@ -437,7 +454,7 @@ def recolour(root, progress=print, batch=64):
         progress('Title colours: the original wheel container is missing; titles left as they are')
         return 0
     try:
-        plan = Plan(data, colours(root), native_titles(root))
+        plan = Plan(data, chosen, native_titles(root))
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
