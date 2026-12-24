@@ -501,34 +501,7 @@ void asset_movie_free(void *base)
 volatile u32 asset_grow_diag[32];
 #ifndef ASSET_MEMORY_TEST
 #define asset_workspace_ptr (*(volatile u32 *)0x2ad06cu)
-/* After a growth the folder rows and the restored workspace leave the free space in other places, and the select
- * graphics fill the only gap that holds the song list's draw buffer (0x14b840: 1,552,000 bytes, taken last; it has no
- * null check, so the list was drawn over address 0). Every screen frees that buffer and makes its own, so from the
- * first growth on, each time the song list is built the space is held at the top of the heap from its first folder
- * (window_storage) until the buffer is made; graphics that no longer fit whole load in sheets. */
-#define DRAW_BUFFER_BYTES 1552128u
-#define draw_buffer_made() (*(volatile u32 *)(unsigned long)(*(volatile u32 *)0x2acc68+4))
-static void *draw_buffer_space;
-static u32 heap_grown;
-static void draw_buffer_release(void)
-{
-    if(draw_buffer_space)asset_frame_back_free(draw_buffer_space);
-    draw_buffer_space=0;
-}
-void draw_buffer_hold(void)
-{
-    if(heap_grown && !draw_buffer_space && !draw_buffer_made())draw_buffer_space=asset_frame_back_alloc(DRAW_BUFFER_BYTES);
-}
-/* A buffer that still does not fit is made smaller, never left at address 0. */
-void draw_buffer_alloc(s32 packets)
-{
-    draw_buffer_release();
-    for(;;){
-        ((void (*)(s32))0x14b840)(packets);
-        if(draw_buffer_made() || packets<1000)return;
-        packets-=packets/8;LOOP_PAD();
-    }
-}
+#include "draw_buffer.c"
 static void asset_grow(u32 bytes)
 {
     heap_grown=1;

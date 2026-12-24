@@ -92,8 +92,9 @@ static void pv_select_reload(u8 *scene){
   * graphics requests: container0 (bars/lamps) and12a (song titles). Restore
   * those requests without resetting the retained wheel/canonical aliases.
   * Font1c4 from229380 is already in18b1e0's base list: do not enqueue twice.
-  * Queue before parent phase0; native asset-idle barrier precedes any draw. */
- PV1(0x18b1e0,scene);PV1(0x136190,0);PV1(0x136190,0x12a);
+  * Queue before parent phase0; native asset-idle barrier precedes any draw.
+  * The kept lists and pv split the heap the graphics fill: hold the draw buffer's space first. */
+ draw_buffer_reserve();PV1(0x18b1e0,scene);PV1(0x136190,0);PV1(0x136190,0x12a);
 }
 static void pv_finish(u8 *scene){
  /* Common phase5 runs ONLY after1f2170 has drained PLAY. Child remains alive
