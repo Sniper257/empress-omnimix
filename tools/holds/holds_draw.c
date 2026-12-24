@@ -78,12 +78,15 @@ static hs32 hd_lift(hu32 side)
 static const struct custom_art_pack *hold_art;
 /* the same draw as the game's own explosions (0x1ff298): on the lane's hit point, additive, layer 11, 3/4 wide on
  * the narrow lanes */
+/* CN art of a blue key sits half a pixel left of its centre, and the game rounds the middle of a 13 pixel lane down:
+ * together a pixel */
+#define HD_ART_BLUE 1u
 static void h_effect(hu32 anim, hu32 tick, hu32 lane)
 {
     const hu8 *hud = *(const hu8 **)0x2ad5e8;
     if (!hold_art || !hud) return;
     ((void (*)(hu32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hs32, hu32, hs32, hs32))0x12fae0)(
-        hold_art->fid << 16 | anim, (hs32)(tick % hold_art->frames), *(const short *)(hud + 0x70 + lane * 2u),
+        hold_art->fid << 16 | anim, (hs32)(tick % hold_art->frames), *(const short *)(hud + 0x70 + lane * 2u) + (anim == HD_ART_BLUE),
         0x13f - HD_LIFT(lane >> 3), hud[5] ? 75 : 100, 100, 0, 0, 100, 90, 0, 2, h_gp() - 0x7d38, 11, 0);
 }
 #define HD_EFFECT(anim, tick, lane) h_effect((anim), (tick), (lane))
