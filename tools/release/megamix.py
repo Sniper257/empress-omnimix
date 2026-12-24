@@ -4,7 +4,7 @@
   python3 megamix.py GAME.iso OUTPUT
   python3 megamix.py install APPEND_PACK MEGAMIX_DIRECTORY
   python3 megamix.py verify DIRECTORY
-  python3 megamix.py cache DIRECTORY --game-path mmce0:/MEGAMIX/
+  python3 megamix.py cache DIRECTORY
   python3 megamix.py update "EMPRESS DVD1.iso" MEGAMIX_DIRECTORY
   python3 megamix.py index MEGAMIX_DIRECTORY
 
@@ -971,7 +971,7 @@ def main(argv=None):
             sys.exit('Python package wasmtime missing. In the OMNIMIX folder, run once:\n  py -m pip install -r requirements-arcade.txt')
         from cache_builder import generate
         p=argparse.ArgumentParser(description='Build launcher caches from an existing MEGAMIX installation')
-        p.add_argument('root',type=Path);p.add_argument('--game-path',required=True,help='exact PS2 path, e.g. mmce0:/MEGAMIX/ or mass:/MEGAMIX/; HOST: host:')
+        p.add_argument('root',type=Path);p.add_argument('--game-path',help='PS2 path of the folder, e.g. mmce0:/MEGAMIX/: only for a cache made with input capture on, which works from no other')
         p.add_argument('--config-dir',type=Path,help='PC directory containing the launcher.cfg actually used')
         p.add_argument('--settings-path',help='console path to that separate configuration directory')
         p.add_argument('--temp-dir',type=Path,help='PC directory for temporary build files')

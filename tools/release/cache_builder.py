@@ -8,13 +8,14 @@ from pathlib import Path
 import gc,hashlib,json,os,re,stat,tempfile
 
 HERE=Path(__file__).resolve().parent
+# The engine wants some PS2 path; the cache works from any (build_cache.h bc_folder), except one made with input capture on.
+DEFAULT_PATHS={'console':'mass:/MEGAMIX/','host':'host:'}
 
 
 def logical_path(value,game=True,target='console'):
     if target=='host':
         if value!='host:':raise ValueError('HOST cache paths must be host:')
         return value
-    if not isinstance(value,str):raise ValueError('Supply the console game-data path with --game-path')
     value=value.replace('\\','/')
     devices=r'(?:mass[0-9]?|mmce[01])' if game else r'(?:mass[0-9]?|mmce[01]|mc[01])'
     if not re.fullmatch(devices+r':(?:/[^:\x00-\x1f]*)?',value):raise ValueError('Unsupported console '+('game'if game else'configuration')+' path')
@@ -140,7 +141,7 @@ def prune(root,products):
     return len(old),freed
 
 
-def generate(root,game_path,config_dir=None,settings_path=None,temp_dir=None,progress=print,engine_dir=None):
+def generate(root,game_path=None,config_dir=None,settings_path=None,temp_dir=None,progress=print,engine_dir=None):
     import megamix as M
     root=Path(root).absolute();config=Path(config_dir).absolute()if config_dir else root
     engine_dir=Path(engine_dir)if engine_dir else HERE/'cache-engine'
@@ -152,11 +153,10 @@ def generate(root,game_path,config_dir=None,settings_path=None,temp_dir=None,pro
     try:
         with os.fdopen(fd,'w')as f:f.write('offline-cache '+str(os.getpid())+'\n');f.flush();os.fsync(f.fileno())
         target,spec,wasm,observed,config_bytes,token=_preflight(root,config,engine_dir)
-        game_path=logical_path(game_path,target=target)
-        if config_dir is not None and config!=root and settings_path is None:raise ValueError('Separate configuration folder needs its console --settings-path too')
+        game_path=logical_path(game_path or DEFAULT_PATHS[target],target=target)
         settings_path=logical_path(settings_path or game_path,False,target)
         progress('Using settings: '+str(config/'launcher.cfg'))
-        progress('Building '+target+' cache for '+game_path+' using the selected launcher.cfg...')
+        progress('Building '+target+' cache using the selected launcher.cfg...')
         with tempfile.TemporaryDirectory(prefix='megamix-cache-',dir=temp_dir,ignore_cleanup_errors=True)as tmp:
             stage=Path(tmp);settings=stage/'settings';settings.mkdir();out=stage/'output';(out/'cache').mkdir(parents=True)
             for n,b in config_bytes.items():

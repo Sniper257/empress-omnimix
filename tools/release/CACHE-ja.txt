@@ -9,18 +9,16 @@ Linux/macOSでは必要に応じてpythonをpython3に読み替えてくださ�
 通常のISOからの生成・追加インストール・検証には不要です。
 コンパイラ、PS2SDK、フォントも不要です。
 
-PC上のMEGAMIXフォルダと、PS2で実際に使うゲームデータのパスを指定します。
-    python megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
-    python megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
+PC上のMEGAMIXフォルダを指定します。
+    python megamix.py cache "X:\MEGAMIX"
 
-mmce0:はスロット1、mmce1:はスロット2です。キャッシュはこのパスに左右され
-ません。あとでゲームデータのフォルダーをUSBやどちらのMMCEスロットへ移しても、
-名前を変えても、同じキャッシュが使えます（入力キャプチャー使用時は除く）。
+同じキャッシュがUSBでもどちらのMMCEスロットでも使え、あとでゲームデータの
+フォルダーを移動したり名前を変えたりしてもそのまま使えます（入力キャプチャー
+使用時だけは--game-pathでPS2上のパスを指定します。例：mmce0:/MEGAMIX/）。
 
 PS2で使用するlauncher.cfgを使ってください。設定が別の場所にある場合：
-    python megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/
---config-dirはPC上の設定フォルダ、--settings-pathはPS2上の設定フォルダです。
-HOST版は--game-path host:を指定します。
+    python megamix.py cache "X:\MEGAMIX" --config-dir "Y:\APPS\MEGAMIX"
+--config-dirはPC上の設定フォルダです。
 
 debug.cfgのdebugとprepprobeは0にしてください（debug 0 / prepprobe 0）。
 設定保存や追加インストール・更新の処理が未完了なら先に完了させてください。

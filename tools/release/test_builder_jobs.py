@@ -89,7 +89,8 @@ class Jobs(unittest.TestCase):
         self.assertEqual(sorted(cmds), ['cache', 'import', 'update'])
         self.assertIn('--skip-movies', cmds['import'])
         self.assertNotIn('--skip-skins', cmds['import'])
-        self.assertIn(str(self.d / 'card'), cmds['cache'])
+        self.assertEqual(cmds['cache'][2:], ['cache', v['megamix'], '--config-dir', cmds['cache'][-1]])
+        self.assertTrue(cmds['cache'][-1].startswith(str(self.d / 'card')))
         self.assertEqual(cmds['import'][cmds['import'].index('--out') + 1], str(self.d / 'pc' / 'arcade-batch'))
 
 

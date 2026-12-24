@@ -216,26 +216,22 @@ python3 -m pip install "wasmtime>=50.0.1,<51"
 ```
 
 Windowsはpython3をpyに読み替えます。システム管理のPythonでは上記の仮想環境を使ってください。
-PC上のフォルダと、PS2で使う正確なゲームデータのパスを指定します。
+PC上のフォルダを指定します。
 
 ```sh
-python3 megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
-python3 megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
+python3 megamix.py cache "X:\MEGAMIX"
 ```
 
---game-pathはELFの場所ではなく、PS2上のゲームデータのパスです。
-MMCEはスロット1がmmce0:、スロット2がmmce1:、USBはmass:です。
-mass:とmass0:の違いも含め、ランチャーのパスと完全に一致させてください。
-違う場合はキャッシュが再生成されます。例：mmce1:/MEGAMIX/、mass:/Games/BM/。
-HOSTはhost:です。
+キャッシュはデバイスやフォルダの場所に左右されません。あとでゲームのフォルダを
+移動したり名前を変えたりしても、作り直す必要はありません。
 
 PS2で使うlauncher.cfgを指定してください。設定が別の場所にある場合：
 
 ```sh
-python3 megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/
+python3 megamix.py cache "X:\MEGAMIX" --config-dir "Y:\APPS\MEGAMIX"
 ```
 
---config-dirはPCの設定フォルダ、--settings-pathはそのPS2上のパスです。
+--config-dirはPCの設定フォルダです。
 debug.cfgはdebug 0とprepprobe 0にしてください。設定保存や追加・更新が未完了なら先に
 完了させてください。インストーラーのロック中や基本ファイルの破損時は生成できません。
 

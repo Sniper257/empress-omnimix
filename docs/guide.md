@@ -215,25 +215,22 @@ python3 -m pip install "wasmtime>=50.0.1,<51"
 ```
 
 On Windows, use py instead of python3. For system-managed Python, use a venv
-as above. Then specify the PC folder and the exact PS2 game-data path:
+as above. Then give the PC folder:
 
 ```sh
-python3 megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
-python3 megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
+python3 megamix.py cache "X:\MEGAMIX"
 ```
 
-For --game-path, use the PS2 game-data path, not the ELF location. MMCE uses
-mmce0: for slot 1 and mmce1: for slot 2; USB uses mass:. Match the launcher
-path exactly, including mass: versus mass0:, or it will rebuild the cache.
-For example: mmce1:/MEGAMIX/ or mass:/Games/BM/. HOST uses host:.
+The cache works from any device and folder, so the game folder can be moved or
+renamed later without building it again.
 
 Use your PS2's intended launcher.cfg. If settings live outside the game folder:
 
 ```sh
-python3 megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/
+python3 megamix.py cache "X:\MEGAMIX" --config-dir "Y:\APPS\MEGAMIX"
 ```
 
---config-dir is the PC settings folder; --settings-path is its PS2 path.
+--config-dir is the PC settings folder.
 Keep debug 0 and prepprobe 0 in debug.cfg. Finish pending settings saves and
 pack installs/updates first; active installer locks or damaged core files block
 cache generation.

@@ -9,7 +9,7 @@ class CacheTests(unittest.TestCase):
   self.assertEqual(C.logical_path('mc0:/APPS/MM/',False),'mc0:/APPS/MM/')
   self.assertEqual(C.logical_path('host:',target='host'),'host:')
  def test_invalid_paths_rejected(self):
-  for v in [None,'','/tmp/a','mc0:/MEGAMIX/','mmce2:/x/','mass:/../x/','mass:/./x/','mass://x','mass:/x:bad','mass:/'+70*'a','mass:/\nx/']:
+  for v in ['','/tmp/a','mc0:/MEGAMIX/','mmce2:/x/','mass:/../x/','mass:/./x/','mass://x','mass:/x:bad','mass:/'+70*'a','mass:/\nx/']:
    with self.subTest(v=v),self.assertRaises(ValueError):C.logical_path(v)
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.top=Path(self.tmp.name);self.root=self.top/'MEGAMIX';(self.root/'.megamix').mkdir(parents=True)
@@ -24,6 +24,13 @@ class CacheTests(unittest.TestCase):
   return self.outcome
  def generate(self,**kw):
   with patch.object(C,'_preflight',side_effect=self.preflight),patch.object(C,'_execute',side_effect=self.execute):return C.generate(self.root,'mass:/DATA/',progress=lambda _:None,**kw)
+ def test_no_console_path_needed_for_either_target(self):
+  for target,want in (('console','mass:/MEGAMIX/'),('host','host:')):
+   seen=[];settings=self.top/'card';settings.mkdir(exist_ok=True);(settings/'launcher.cfg').write_bytes(b'video 0\n');(settings/'launcher.cfg.pending').write_bytes(b'')
+   preflight=lambda *a:(target,)+self.preflight()[1:]
+   def execute(*a):seen.append(a[4:]);return self.execute(*a)
+   with self.subTest(target=target),patch.object(C,'_preflight',side_effect=preflight),patch.object(C,'_execute',side_effect=execute):
+    C.generate(self.root,config_dir=settings,progress=lambda _:None);self.assertEqual(seen,[(want,want)]*2)
  def assert_preserved(self):
   self.assertEqual((self.root/'launcher.cfg').read_bytes(),b'video 0\n');self.assertEqual((self.root/'private-save.bin').read_bytes(),b'scores');self.assertEqual((self.root/'cache/old.bin').read_bytes(),b'prior cache');self.assertFalse((self.root/'.megamix/install.lock').exists())
  def test_publication_only_caches_and_last_boot(self):

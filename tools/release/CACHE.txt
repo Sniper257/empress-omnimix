@@ -10,19 +10,16 @@ On Linux/macOS use python3 instead of python if needed.
 Normal ISO generation/install/verify commands do not need this runtime.
 No compiler, PS2SDK or fonts are needed.
 
-Build the cache (choose the PC directory and the actual PS2 game-data path):
-    python megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
-    python megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
+Build the cache (choose the PC directory):
+    python megamix.py cache "X:\MEGAMIX"
 
-mmce0: means MMCE in slot1; mmce1: means slot2. The cache does not depend on
-this path: the same cache works if the game-data folder is later moved to USB or
-either MMCE slot, or renamed. (With input capture on, the cache stays tied to
-its path.)
+The same cache works from USB and either MMCE slot, and if the game-data folder
+is later moved or renamed. (With input capture on it is tied to one folder: give
+that with --game-path, such as mmce0:/MEGAMIX/.)
 
 Use the launcher.cfg that you intend to use on the PS2. If it lives elsewhere:
-    python megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/
-The second PC directory contains launcher.cfg. The second PS2 path identifies
-its configuration directory. HOST builds use --game-path host:.
+    python megamix.py cache "X:\MEGAMIX" --config-dir "Y:\APPS\MEGAMIX"
+The second PC directory contains launcher.cfg.
 
 Keep debug0 and prepprobe0 (written as "debug 0" and "prepprobe 0" in debug.cfg).
 Finish any pending settings save or interrupted pack/update first. The command

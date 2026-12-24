@@ -193,14 +193,13 @@ with `ReMOD:` say whether the patch was found and applied.
 Without a cache, the PS2 builds the song list itself on its first boot. With the full library that can take an
 hour or more. Your PC does the same work in a few minutes, and the PS2 then boots straight in.
 
-In the same terminal, give your MEGAMIX folder and the path the PS2 will use to reach it:
+In the same terminal, give your MEGAMIX folder:
 
 ```
-py megamix.py cache "D:\MEGAMIX" --game-path mmce1:/MEGAMIX/
+py megamix.py cache "D:\MEGAMIX"
 ```
 
-For `--game-path`, start with the device: `mmce0:` for MMCE slot 1, `mmce1:` for slot 2, `mass:` for a USB drive.
-Then add the folder's path on that device, ending with `/`. The cache works wherever the folder ends up: you can move
+The cache works wherever the folder ends up: you can move
 it between USB and either MMCE slot later, or rename it, without building the cache again.
 
 Build the cache again after you import songs or skins, update OMNIMIX, add or remove ReMOD, or change the frame.

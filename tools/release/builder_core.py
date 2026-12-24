@@ -351,7 +351,6 @@ def free_gb(path):
     return shutil.disk_usage(p).free / 1e9
 
 # -- the jobs of the home screen: what each does with the chosen folders and files
-GAME_PATH = 'mass:/MEGAMIX/'            # a cache works from any folder and device: the tools only want some PS2 path
 JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'songs': ('discs', 'import', 'cache', 'copy'),
         'extras': ('extras', 'cache', 'copy'),
@@ -569,10 +568,10 @@ def commands(rows, v, o):
             imported += ['--style-name', '%d=%s' % (version, name)]
     extras = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work,
               '--only', ','.join(part for x in EXTRAS if x in o['extras'] for part in EXTRAS[x])]
-    cache = [py, tool('megamix.py'), 'cache', megamix, '--game-path', GAME_PATH]
+    cache = [py, tool('megamix.py'), 'cache', megamix]
     running = {r.step for r in rows if r.state == 'run'}
     if 'copy' in running and (copy_target(v['copy_to'], megamix) / 'launcher.cfg').is_file():
-        cache += ['--config-dir', str(copy_target(v['copy_to'], megamix)), '--settings-path', GAME_PATH]
+        cache += ['--config-dir', str(copy_target(v['copy_to'], megamix))]
     every = {'pip': [py, '-m', 'pip', 'install', '--disable-pip-version-check', '-r', tool('requirements-arcade.txt')],
              'ffmpeg': ['winget', 'install', '-e', '--id', 'Gyan.FFmpeg', '--silent', '--accept-source-agreements',
                         '--accept-package-agreements'],

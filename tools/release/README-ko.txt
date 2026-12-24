@@ -196,21 +196,18 @@ PC에서 캐시를 미리 생성하면 이 시간을 줄일 수 있습니다.
     python3 -m pip install "wasmtime>=50.0.1,<51"
 
 Windows에서는 python3 대신 py를 사용하세요. 시스템 관리 Python에서는 위의 가상 환경을
-사용하세요. PC의 폴더와 PS2에서 실제로 쓰는 정확한 게임 데이터 경로를 지정합니다.
+사용하세요. PC의 폴더를 지정합니다.
 
-    python3 megamix.py cache "X:\MEGAMIX" --game-path mmce0:/MEGAMIX/
-    python3 megamix.py cache "/media/USB/Games/BM" --game-path mass:/Games/BM/
+    python3 megamix.py cache "X:\MEGAMIX"
 
---game-path에는 ELF 위치가 아닌 PS2의 게임 데이터 경로를 쓰세요.
-MMCE는 슬롯 1이 mmce0:, 슬롯 2가 mmce1:이며 USB는 mass:입니다.
-mass:와 mass0:의 차이까지 런처의 경로와 정확히 맞추세요. 다르면 캐시를 다시 만듭니다.
-예: mmce1:/MEGAMIX/, mass:/Games/BM/. HOST는 host:입니다.
+캐시는 장치나 폴더 위치에 묶이지 않습니다. 나중에 게임 폴더를 옮기거나 이름을 바꿔도
+다시 만들 필요가 없습니다.
 
 PS2에서 사용할 launcher.cfg를 기준으로 생성하세요. 설정이 다른 위치에 있다면:
 
-    python3 megamix.py cache "X:\MEGAMIX" --game-path mmce1:/MEGAMIX/ --config-dir "Y:\APPS\MEGAMIX" --settings-path mc0:/APPS/MEGAMIX/
+    python3 megamix.py cache "X:\MEGAMIX" --config-dir "Y:\APPS\MEGAMIX"
 
---config-dir은 PC의 설정 폴더, --settings-path는 그 폴더의 PS2 경로입니다.
+--config-dir은 PC의 설정 폴더입니다.
 debug.cfg는 debug 0, prepprobe 0으로 두세요. 미완료 설정 저장이나 팩 설치/업데이트가
 있으면 먼저 마치세요. 설치 잠금이 있거나 기본 파일이 손상됐으면 캐시를 생성하지 않습니다.
 
