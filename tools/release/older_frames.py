@@ -5,7 +5,8 @@
 
 They are made for 640x480 with the lanes, keys and displays where EMPRESS's narrow frame (data1 67) has them, so they
 take its place as they are, for either player or both; the game goes on drawing its own numbers. The art is one picture
-per frame here, as it stands once its opening animation is over. frame_black.if has empty lanes for the black lane mod.
+per frame here, as it stands once its opening animation is over. frame.if is for the narrow lane, wide.if and wide_2p.if
+(data1 69 and 70) for the wide one of either side, *_black.if have empty lanes for the black lane mod.
 
 SIRIUS: a folder per frame with 0.gcz, one packed sheet, and system.idx, its sprites and animations, laid out as in the
 PS2's containers. The other two: a TXP2 file per frame, drawn by the AFP renderer; its displays are marked in red.
@@ -31,6 +32,7 @@ BLACK = 0, 0, 0
 LANE, SIDE = (25, 0, 144, 321), 446         # 1P's lane; 2P's is the same mirrored, 446 to the right
 KEYS = 10, 323, 171, 53                     # 1P's turntable and keys as the game places sprites 12..15, 2P's 449 right
 KEYS_2P = 459
+FILES = 'frame', 'wide', 'wide_2p'
 SHUTTERS = 'GG_SHILED1', 'GG_SHILED2', 'PAR_SHILED1', 'PAR_SHILED2', 'VJ_SHILED_L', 'VJ_SHILED_R'   # over the displays
 PARTS = (0, 322, 240, 158), (400, 322, 240, 158), (240, 380, 160, 100)
 SIDES = (0, 0, 25, 322), (169, 0, 2, 322), (469, 0, 2, 322), (615, 0, 25, 322)
@@ -63,6 +65,26 @@ BRIGHT = {'sirius': mirrored((174, 353, 209, 372), (50, 412, 153, 428), (80, 428
           **dict.fromkeys(RESORT, RESORT_PERCENT),
           'resort_anthem': RESORT_PERCENT + mirrored((52, 411, 143, 428), (80, 428, 143, 445))}
 NO_BOX = 'sirius', 'sirius_black'           # their hi-speed has no box of its own
+
+# The wide lane's frame, for 1P: the lower plates stay, lane and keys get EMPRESS's wide columns and the gauge plate is
+# drawn out at columns without lettering. {column here: column there}
+WIDE_LANE = 41, 0, 233, 321
+LANE_COLUMNS = {25: 41, 55: 90, 73: 118, 87: 142, 105: 170, 119: 194, 137: 222, 151: 246, 169: 274}
+KEY_COLUMNS = {55: 90, 71: 114, 87: 141, 103: 166, 119: 193, 135: 218, 151: 245, 167: 270, 171: 275}
+PLATE, BOX = 367, 374                       # rows: the gauge plate's top, the percentage box's end
+PLATE_SHIFT, BOX_SHIFT, GAUGE_SHIFT = 11, 104, 161
+# rows of the lower plates' top, columns to draw out: by 120 and 30, or by all at the first
+SEAMS = {'sirius': (396, 163, 190), 'sirius_black': (396, 163, 190), 'distorted': (404, 150, 190), 'resort_anthem': (403, 140, 190),
+         'resort_anthem_red': (409, 140, 190), 'resort_anthem_blue': (409, 140, 190), 'resort_anthem_silver': (409, 128, None),
+         'lincle': (402, 140, 190), 'lincle_silver': (405, 140, 190), 'lincle_purple': (403, 140, 190)}
+SEAM = 405, 150, 190
+GAP, TRIM = (238, 402), 490                 # over the BPM display, filled with the top of 2P's score plate from x 490 on
+WIDE_PARTS = (0, 0, 41, 322), (274, 0, 2, 322), (603, 0, 25, 380), (0, 322, 402, 158), (402, 380, 238, 100)
+# the wide frames' callbacks: the narrow one's display and how far right it went; 2P's
+WIDE_CALLS = ({0: (1, BOX_SHIFT), 1: (2, 0), 2: (10, 0), 3: (11, 0), 4: (12, 0), 5: (13, 0), 6: (14, PLATE_SHIFT),
+               **{n: (n + 8, BOX_SHIFT) for n in (7, 8, 9)}, **{n: (n + 8, 0) for n in range(10, 14)}},
+              {0: (0, -BOX_SHIFT), 1: (2, 0), 2: (4, 0), 3: (5, 0), 4: (12, 0), 5: (3, 0), 6: (6, -PLATE_SHIFT - 2),
+               **{n: (n, -BOX_SHIFT) for n in (7, 8, 9)}, **{n: (n + 8, 0) for n in range(10, 14)}})
 
 
 def sheet(data):
@@ -210,6 +232,7 @@ def readable(img, name, calls):
         x, y = calls[number][:2]
         if name in NO_BOX:
             draw.rectangle((x - 3, y - 1, x + 20, y + 9), fill=F.DARK + (255,))
+        if name not in SIRIUS or name in NO_BOX:
             continue
         for i in range(x - 6, x + 26):
             for j in range(y - 5, y + 14):
@@ -242,6 +265,72 @@ def container(img, calls, black=False):
     return F.container([first + cut(SIDES), cut(PARTS)], records)
 
 
+def widened(img, name):
+    """1P's wide frame out of the narrow one."""
+    from PIL import Image, ImageDraw
+    seam, first, second = SEAMS.get(name, SEAM)
+    out = Image.new('RGBA', F.SIZE)
+
+    def put(x0, y0, x1, y1, x, width=None):
+        piece = img.crop((x0, y0, x1, y1))
+        if width:
+            piece = piece.resize((width, y1 - y0), Image.NEAREST if y0 == 0 or x1 - x0 == 1 else Image.BILINEAR)
+        out.paste(piece, (x, y0))
+
+    def columns(there, y0, y1):
+        for (x0, a), (x1, b) in zip(there.items(), list(there.items())[1:]):
+            put(x0, y0, x1, y1, a, b - a)
+
+    put(0, seam, *F.SIZE, 0)
+    put(0, 0, 25, 322, 16)
+    put(169, 0, 171, 322, 274)
+    put(615, 0, 640, 322, 603)
+    out.paste(img.crop((615, 200, 640, 200 + seam - 322)), (603, 322))
+    columns(LANE_COLUMNS, 0, 322)
+    put(0, PLATE, first, seam, PLATE_SHIFT)
+    put(first - 1, PLATE, first, seam, PLATE_SHIFT + first, GAUGE_SHIFT + 229 - PLATE_SHIFT - first)
+    if second:
+        put(first, BOX, second, seam, first + GAUGE_SHIFT - 30)
+        put(second - 1, BOX, second, seam, second + GAUGE_SHIFT - 30, 30)
+    put(second or first, BOX, 240, seam, (second or first) + GAUGE_SHIFT)
+    put(226, PLATE, 240, BOX, 226 + GAUGE_SHIFT)
+    put(0, 322, 55, PLATE, 16, 74)                          # evenly, which leaves the turntable round, its middle at x 64
+    turntable = Image.new('L', (74, 50))                    # (older_disc_hook, songdb.S) and down over the plate
+    ImageDraw.Draw(turntable).ellipse((24, 0, 72, 48), fill=255)
+    out.paste(img.crop((0, 322, 55, 372)).resize((74, 50), Image.BILINEAR), (16, 322), turntable)
+    columns(KEY_COLUMNS, 322, PLATE)
+    put(171, 322, 240, BOX, 171 + BOX_SHIFT)
+    px = out.load()
+    half = (GAP[1] - GAP[0]) // 2
+    for n, x in enumerate(range(*GAP)):
+        y = seam
+        while not px[x, y][3]:
+            px[x, y] = px[TRIM + min(n, 2 * half - 1 - n), y]
+            y += 1
+    for y, above in ((seam, 1), (PLATE, 1), (seam - 1, -1)):  # a dark line where a cut shows
+        for x in range(F.SIZE[0] if y == seam else 402):
+            if px[x, y][3] and not px[x, y - above][3]:
+                px[x, y - above] = BLACK + (255,)
+    return out
+
+
+def wide_container(img, calls, name, side, black=False):
+    from PIL import Image, ImageOps
+    if side:                                                # drawn mirrored, so that its lettering is not
+        img = ImageOps.mirror(widened(ImageOps.mirror(img), name))
+    else:
+        img = widened(img, name)
+    boxes = [(F.SIZE[0] - x - w, y, w, h) if side else (x, y, w, h) for x, y, w, h in (WIDE_LANE,) + WIDE_PARTS]
+    pictures = [img.crop((x, y, x + w, y + h)) for x, y, w, h in boxes]
+    if black:
+        pictures[0] = Image.new('RGBA', WIDE_LANE[2:], BLACK + (255,))
+    records = [(3, n, calls[narrow][0] + dx, calls[narrow][1], 0 if n in (6, 13) else 2, *calls[narrow][2:])
+               for n, (narrow, dx) in WIDE_CALLS[side].items()]
+    records += [(0, 2 + n, *box[:2]) for n, box in enumerate(boxes)]                # its lane is sprite 2
+    blank = Image.new('RGBA', (1, 1))
+    return F.container([[blank, blank] + pictures[:4], pictures[4:]], records)
+
+
 def frames(source):
     """[(name, reader, its files)] of an arcade's graphics folder."""
     if (source / 'gmframe0.bin').is_file():
@@ -262,12 +351,17 @@ def build(folder, megamix, progress=print):
             data = [f.read_bytes() for f in files]
             stamp = hashlib.sha256(tools + b''.join(data)).hexdigest()
             if (out / F.STAMP).is_file() and (out / F.STAMP).read_text() == stamp and all(
-                    (out / f).is_file() for f in ('frame.if', 'frame_black.if')):
+                    (out / (f + b + '.if')).is_file() for f in FILES for b in ('', '_black')):
                 progress('%s: unchanged' % name)
                 continue
             img, calls = reader(data, name)
             img = readable(solid(img), name, calls)
-            made = {'frame.if': container(img, calls), 'frame_black.if': container(img, calls, True), F.STAMP: stamp.encode()}
+            made = {}
+            for black, mark in ((False, ''), (True, '_black')):
+                made['frame%s.if' % mark] = container(img, calls, black)
+                for side in (0, 1):
+                    made['%s%s.if' % (FILES[1 + side], mark)] = wide_container(img, calls, name, side, black)
+            made[F.STAMP] = stamp.encode()
         except Exception as e:  # noqa: BLE001 - one frame we cannot read must not stop the others
             progress('%s: skipped (%s)' % (name, e))
             continue

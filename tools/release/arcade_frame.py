@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import struct
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -237,6 +238,7 @@ BACKDROP = (288, 410, 352, 70), (288, 322, 102, 88), (390, 380, 162, 30), (552, 
 ROUND_PARTS = ((180, 0, 460, 44), (180, 410, 460, 70)), ((503, 44, 137, 366),)
 
 
+@lru_cache(None)
 def packed(sizes):
     """(w, h, [(x, y)]) of a small sheet for pictures of these sizes, a pixel apart."""
     order = sorted(range(len(sizes)), key=lambda i: (-max(sizes[i]), -min(sizes[i])))
@@ -270,7 +272,7 @@ def sheet(pictures):
     """(w, h, [(x, y)], raw chunk) of pictures on one sheet: 255 colours and a clear one."""
     import numpy as np
     from PIL import Image
-    w, h, at = packed([p.size for p in pictures])
+    w, h, at = packed(tuple(p.size for p in pictures))
     whole = Image.new('RGBA', (w, h))
     for i, p in enumerate(pictures):
         whole.paste(p, at[i])
@@ -289,10 +291,15 @@ def sheet(pictures):
     return w, h, at, bytes(raw)
 
 
+@lru_cache(8)                           # frames that differ in their lane share the other sheet
+def encoded_chunk(raw):
+    from bga_codec import lzss_encode
+    return lzss_encode(raw, 48)
+
+
 def container(groups, still):
     """A frame container: groups = [[picture, ..], ..], a sheet each, numbered through; still = [(kind, number, x, y,
     blend, pivot x, pivot y), ..], its first animation, front to back. The standard frame's other six are empty."""
-    from bga_codec import lzss_encode
     sheets = [sheet(g) for g in groups]
     rects = [(x, n * 1024 + y, *p.size) for n, (g, s) in enumerate(zip(groups, sheets)) for (x, y), p in zip(s[2], g)]
     rects_at = -(-(16 + 4 * len(sheets)) // 16) * 16
@@ -314,7 +321,7 @@ def container(groups, still):
         struct.pack_into('<6HI2H4I', meta, at, 0xffff, 0xffff, 0, 0xffff, 0, 60, 0, *centre, 0, 0, 0, 0)
     struct.pack_into('<7I', meta, table_at, records_at, *[end + 36] * 6)
     chunks = [bytes(meta)] + [s[3] for s in sheets]
-    encoded = [lzss_encode(c, 48) for c in chunks]
+    encoded = [encoded_chunk(c) for c in chunks]
     return (struct.pack('<HH', 4 + 8 * len(chunks), len(sheets)) +
             b''.join(struct.pack('<II', len(c), len(p)) for c, p in zip(chunks, encoded)) + b''.join(encoded))
 

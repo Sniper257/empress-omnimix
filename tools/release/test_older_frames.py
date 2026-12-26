@@ -99,6 +99,39 @@ class OlderFrames(unittest.TestCase):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: unchanged', said)
 
+    def test_a_frame_for_the_wide_lane_of_either_side(self):
+        S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', lambda line: None)
+        for side, name in enumerate(('wide', 'wide_2p')):
+            c = T.Container((self.d / 'MEGAMIX' / S.OUT / 'iidx_red' / (name + '.if')).read_bytes())
+            self.assertLessEqual(sum(w * h + 1024 for w, h in c.sizes), 640 * 448 + 1024)       # the original's sheet
+            self.assertEqual(c.sprite(2)[:2], S.WIDE_LANE[2:])
+            meta, calls, still = c.meta, {}, {}
+            at = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0]
+            while struct.unpack_from('<H', meta, at)[0] != 0xffff:
+                record = struct.unpack_from('<6HI2H4I', meta, at)
+                (calls if record[0] == 3 else still)[record[1]] = struct.unpack_from('<2h', meta, record[9] + 2)
+                at += 36
+            self.assertEqual(sorted(calls), list(range(14)))
+            self.assertEqual(still[2], (366 if side else 41, 0))                    # where the game's notes are
+            self.assertEqual(calls[5], (465, 417) if side else (212, 417))          # the lower plates have not moved
+
+    def test_the_gauge_plate_is_drawn_out_without_gaps(self):
+        img = Image.new('RGBA', F.SIZE)
+        img.paste((40, 60, 80, 255), (0, 322, 640, 480))
+        for name in (*S.SIRIUS, *S.RESORT, *S.LINCLE):
+            wide = S.widened(img, name)
+            seam = S.SEAMS.get(name, S.SEAM)[0]
+            for y in (S.PLATE + 2, S.BOX, seam - 2):
+                self.assertTrue(all(wide.getpixel((x, y))[3] for x in range(S.PLATE_SHIFT, 401)), (name, y))
+            self.assertTrue(all(wide.getpixel((x, 340))[3] for x in range(16, 344)), name)
+
+    def test_the_gap_over_the_bpm_display_is_filled(self):
+        img = Image.new('RGBA', F.SIZE)
+        img.paste((40, 60, 80, 255), (0, 322, 640, 480))
+        img.paste((0, 0, 0, 0), (238, 380, 402, 417))
+        wide = S.widened(img, 'iidx_red')
+        self.assertTrue(all(wide.getpixel((x, y))[3] for x in range(*S.GAP) for y in range(S.SEAM[0], 420)))
+
     def test_the_later_arcades_have_a_place_for_every_display(self):
         self.assertEqual(sorted(S.RESORT_CALLS), sorted(ours for _, ours in S.CALLBACKS))
         (self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys').mkdir(parents=True)

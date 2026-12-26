@@ -755,6 +755,25 @@ eighth_turntable_hook:
 1:      j 0x1fb650
         nop
 
+        # Its place (object, x, y; $16 = the layout): the older arcades' wide frames (older_frames.py) have the turntable
+        # five pixels nearer to the keys.
+        .globl older_disc_hook
+older_disc_hook:
+        lui $2, %hi(skin + 20)
+        lw $2, %lo(skin + 20)($2)
+        sltiu $2, $2, 4
+        bne $2, $zero, 9f
+        addiu $3, $16, -2
+        beq $3, $zero, 8f
+        li $2, 1
+        bne $3, $2, 9f
+        nop
+        b 9f
+        addiu $5, $5, -5
+8:      addiu $5, $5, 5
+9:      j 0x131390
+        nop
+
         # The native top-to-bottom timer is independent of the frame root.
         # CS8 already draws its horizontal source timer beside the gauge.
         .globl eighth_progress_hook

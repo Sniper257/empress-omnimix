@@ -38,7 +38,7 @@ class ArcadeFrame(unittest.TestCase):
 
     def test_a_sheet_keeps_its_pictures_apart(self):
         sizes = [(41, 321), (329, 158), (17, 321), (161, 42), (352, 70), (102, 88), (50, 322), (50, 88), (1, 1), (1, 1)]
-        w, h, at = F.packed(sizes)
+        w, h, at = F.packed(tuple(sizes))
         used = set()
         for (x, y), (pw, ph) in zip(at, sizes):
             self.assertTrue(x + pw <= w <= 640 and y + ph <= h <= 1024)
