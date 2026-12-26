@@ -139,23 +139,25 @@ def ex_prefix():
 
 
 def note_badge(text, *stops):
-    """CN / HCN / MSS on song select, 25 x 17 (about 2 : 1 on a 16:9 screen): white on black between two bars, bright in
-    the middle. Both sides of every letter are as wide; CN, having the room, is bolder."""
+    """CN / HCN / MSS on song select, 23 x 15 (2 : 1 on a 16:9 screen): square letters, white on black between two bars,
+    bright in the middle. Three letters have thin strokes, two have bold ones."""
     letters = {
-        'C': ('#####',) + ('#....',) * 7 + ('#####',),
-        'H': ('#...#',) * 4 + ('#####',) + ('#...#',) * 4,
-        'N': ('#...#', '##..#', '##..#', '#.#.#', '#.#.#', '#.#.#', '#..##', '#..##', '#...#'),
-        'M': ('#...#', '##.##', '##.##', '#.#.#', '#.#.#') + ('#...#',) * 4,
-        'S': ('#####',) + ('#....',) * 3 + ('#####',) + ('....#',) * 3 + ('#####',)}
+        'C': ('#####',) + ('#....',) * 5 + ('#####',),
+        'H': ('#...#',) * 3 + ('#####',) + ('#...#',) * 3,
+        'N': ('###.#',) + ('#.#.#',) * 5 + ('#.###',),
+        'M': ('#####',) + ('#.#.#',) * 6,
+        'S': ('#####', '#....', '#....', '#####', '....#', '....#', '#####')}
     if len(text) == 2:
-        letters.update(C=('#######',) * 2 + ('##.....',) * 5 + ('#######',) * 2,
-                       N=('##...##', '###..##', '###..##', '####.##', '##.#.##', '##.####', '##..###', '##..###', '##...##'))
-    w, h = 25, 17
-    px, x = set(), (w - sum(len(letters[c][0]) + 2 for c in text) + 2) // 2
+        letters = {'C': ('########',) * 2 + ('##......',) * 3 + ('########',) * 2,
+                   'N': ('#####.##',) * 2 + ('##.##.##',) * 3 + ('##.#####',) * 2}
+    w, h = 23, 15
+    px, x = set(), 3
     for c in text:
         px |= {(x + i, 4 + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
-        x += len(letters[c][0]) + 2
-    badge = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)}, 0, 1, (0, 0, 0)).fill(px, 0, 1, (255, 255, 255))
+        x += len(letters[c][0]) + 1
+    level = {(x, 5 if y == 4 else 9) for x, y in px if len(text) > 2 and y in (4, 10) and {(x - 1, y), (x + 1, y)} & px} - px
+    badge = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)}, 0, 1, (0, 0, 0)).fill(
+        level, 0, 1, (80, 80, 80)).fill(px, 0, 1, (255, 255, 255))       # level strokes are thinner on the screen
     for x in range(1, w - 1):
         badge.fill({(x, y) for y in (1, 2, h - 3, h - 2)}, 0, 1, blend(stops, abs(x - w // 2) / (w // 2 - 1)))
     return badge.image
