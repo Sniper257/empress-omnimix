@@ -4,6 +4,7 @@
 #ifndef SELECT_BADGES_TEST
 #define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
 #define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
+#define song_level ((s32 (*)(s32,s32,s32))0x1e3860)                                       /* song, dp, difficulty */
 #define sprite_size ((void (*)(u32,short *))0x12fe80)                                        /* .., width, height */
 /* the title table's address, in the code that reads it (0x190ca4 lui, 0x190ca8 addiu: the launcher moves it) */
 static u32 folder_title(s32 id)
@@ -24,6 +25,7 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
 #define EX_WIDTH 51
 #define EX_OVERLAP 3                    /* its black edge over the title's */
+#define SHADE 60                        /* of 100, taken off the gem of a difficulty the song does not have */
 #define LEGGENDARIA_GEM 0x12f0036u
 #define GEM_LEVELS 0x25d98cu            /* the levels drawn in LEGGENDARIA's gem, 1..12 from +4 */
 
@@ -60,11 +62,23 @@ static void select_title(u8 *params)
     BADGE_DRAW(sdb.badge[4],2,copy);
 }
 
+/* a slot's gem taken off itself (blend 1: what is there - sprite * level), from the params of ANOTHER's level */
+static void shade_gem(const u8 *params,s32 slot)
+{
+    static const struct {u8 sprite,anchor;short x;} gem[4]={{0x38,36,-151},{0x37,36,-76},{0x35,36,0},{0x36,39,75}};
+    u8 copy[64];
+    memcpy_(copy,params,sizeof copy);
+    I32(copy+8)+=gem[slot].x;I32(copy+12)+=4;
+    I32(copy+0x18)=gem[slot].anchor;I32(copy+0x1c)=25;
+    I32(copy+0x20)=-SHADE*I32(params+0x20)/100;
+    BADGE_DRAW(0x12f0000u|gem[slot].sprite,1,copy);
+}
+
 /* 0x190860, before the game draws one of song select's variable sprites: the panel's levels (0xa..0xc: A H N), gem
  * (0xd) and glow (0xe) move with the gems, and LEGGENDARIA's gem and level follow ANOTHER's */
 void select_draw(u8 *params)
 {
-    s32 type=I32(params),i,level,song;
+    s32 type=I32(params),i,level,song,dp;
     if (type==9 && MS_STATE)select_title(params);
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
@@ -76,8 +90,11 @@ void select_draw(u8 *params)
     }
     if (type!=0xa)return;
     song=(s8)I32(MS_STATE+0x28);
-    for (i=0;i<4;i++) {                                                                     /* on the gems' top left */
-        u32 sprite=chart_badge(song,select_dp(),MIXED_DIFFS[i]);
+    if (song_catalog_row(song)<0)return;                                                    /* a folder, RANDOM */
+    dp=select_dp();
+    for (i=0;i<(I32(MS_STATE+0x38)==2?4:3);i++) {
+        u32 sprite=chart_badge(song,dp,MIXED_DIFFS[i]);                                     /* on the gem's top left */
+        if (song_level(song,dp,MIXED_DIFFS[i])<=0)shade_gem(params,i);
         if (sprite)badge_beside(params,sprite,(i-2)*SLOT_STEP-38,-28,-1);
         LOOP_PAD();
     }

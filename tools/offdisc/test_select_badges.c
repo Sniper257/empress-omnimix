@@ -15,8 +15,9 @@ static struct {u32 *chart_notes,badge[5];} sdb;
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
-static s32 dp,score;
-#define select_dp() dp
+static s32 style,score,missing=-1;
+#define song_level(song,dp,d) ((d)==missing?0:7)
+#define select_dp() style
 #define score_shown(song,mode,d) score
 static u32 folder_title(s32 id){return id;}
 static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:247;}
@@ -39,9 +40,12 @@ int main(void){
  assert(draw(0xe,159)==70&&!n&&draw(0x2a,346)==346&&!n&&draw(0xb,229)==140&&!n);
  assert(draw(0xa,304)==215&&n==2&&drawn[0].sprite==101&&drawn[0].x==215-150-38&&drawn[0].ax==0&&drawn[0].y==256);
  assert(drawn[1].sprite==103&&drawn[1].x==177);
- dp=1;draw(0xa,304);assert(n==1&&drawn[0].sprite==102&&drawn[0].x==252);
+ style=1;draw(0xa,304);assert(n==1&&drawn[0].sprite==102&&drawn[0].x==252);
+ /* a difficulty the song does not have: its gem, darkened, under the badges */
+ missing=1;draw(0xa,304);assert(n==2&&drawn[0].sprite==0x12f0037&&drawn[0].x==228-89&&drawn[0].y==288&&drawn[0].ax==36);
+ missing=4;draw(0xa,304);assert(n==2&&drawn[0].sprite==LEGGENDARIA_GEM&&drawn[0].x==290&&drawn[0].ax==39);
  I32(state+0x28)=125;draw(0xa,304);assert(!n);                          /* a folder's rows */
- wheel[3]=(u8)-9;wheel[4]=125;I32(wheel+0x5f0)=2;dp=0;
+ wheel[3]=(u8)-9;wheel[4]=125;I32(wheel+0x5f0)=2;style=0;
  n=0;select_row(wheel,3,0,380,200,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==345&&drawn[0].y==206&&drawn[0].ax==640);
  score=1;n=0;select_row(wheel,3,2,380,200,50);assert(n==1&&drawn[0].sprite==103&&drawn[0].x==309);
  score=0;I32(wheel+0x5f0)=3;n=0;select_row(wheel,3,0,370,200,100);assert(drawn[0].x==329);
