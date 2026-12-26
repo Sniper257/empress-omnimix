@@ -32,6 +32,7 @@ BLACK = 0, 0, 0
 LANE, SIDE = (25, 0, 144, 321), 446         # 1P's lane; 2P's is the same mirrored, 446 to the right
 KEYS = 10, 323, 171, 53                     # 1P's turntable and keys as the game places sprites 12..15, 2P's 449 right
 KEYS_2P = 459
+PERCENT_SIGN = 0, 29, 8, 53                 # of 2P's gauge, in the corner of its keys' picture
 FILES = 'frame', 'wide', 'wide_2p'
 SHUTTERS = 'GG_SHILED1', 'GG_SHILED2', 'PAR_SHILED1', 'PAR_SHILED2', 'VJ_SHILED_L', 'VJ_SHILED_R'   # over the displays
 PARTS = (0, 322, 240, 158), (400, 322, 240, 158), (240, 380, 160, 100)
@@ -42,16 +43,22 @@ CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6
 KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 / 14, by the side of the turntable
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
-# EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED are those of the frames that differ
+# EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED: by how much a frame's own differ
 RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (460, 423, 0, 0),
-                13: (208, 423, 0, 0), 4: (500, 429, 0, 0), 5: (500, 415, 0, 0), 10: (82, 429, 0, 0), 11: (52, 415, 0, 0),
+                13: (208, 423, 0, 0), 4: (498, 428, 0, 0), 5: (498, 412, 0, 0), 10: (82, 428, 0, 0), 11: (52, 412, 0, 0),
                 6: (613, 381, 0, 0), 14: (23, 381, 0, 0), 7: (421, 351, 0, 0), 8: (430, 351, 0, 0), 9: (443, 351, 0, 0),
                 15: (178, 351, 0, 0), 16: (187, 351, 0, 0), 17: (200, 351, 0, 0), 18: (298, 453, 0, 0), 19: (313, 453, 0, 0),
                 20: (328, 453, 0, 0), 21: (320, 431, 52, 6)}
+DIGITS_2P, DIGITS_1P = (4, 5), (10, 11)     # max combo and score
 LINCLE_MOVED = {2: (0, 1), 12: (0, 1), 21: (0, 3)}
-GOTHIC_MOVED = {**LINCLE_MOVED, 3: (-3, -1), 13: (-1, -1), 18: (-2, 1), 19: (-2, 1), 20: (-2, 1)}
-MOVED = {'resort_anthem': dict.fromkeys((3, 4, 5, 10, 11, 13), (0, -1)), 'lincle': LINCLE_MOVED,
-         'lincle_silver': GOTHIC_MOVED, 'lincle_purple': GOTHIC_MOVED}
+GOTHIC_MOVED = {**LINCLE_MOVED, **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, 1)),
+                3: (-3, -1), 13: (-1, -1), 18: (-2, 1), 19: (-2, 1), 20: (-2, 1)}
+MOVED = {'dj_troopers': {3: (-3, 0), 13: (-3, 0)},              # so that the game's own label covers the printed one
+         'happy_sky': dict.fromkeys(DIGITS_2P, (-2, 0)),
+         'resort_anthem': {3: (0, -1), 13: (0, -1)}, 'resort_anthem_blue': {5: (0, 1), 11: (0, 1)},
+         'resort_anthem_silver': {5: (0, 1), 11: (0, 1)},
+         'lincle': {**LINCLE_MOVED, **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, -1))},
+         'lincle_silver': {**GOTHIC_MOVED, **dict.fromkeys(DIGITS_1P, (-2, 1))}, 'lincle_purple': GOTHIC_MOVED}
 
 
 def mirrored(*boxes):
@@ -79,6 +86,7 @@ SEAMS = {'sirius': (396, 163, 190), 'sirius_black': (396, 163, 190), 'distorted'
          'lincle': (402, 140, 190), 'lincle_silver': (405, 140, 190), 'lincle_purple': (403, 140, 190)}
 SEAM = 405, 150, 190
 GAP, TRIM = (238, 402), 490                 # over the BPM display, filled with the top of 2P's score plate from x 490 on
+FAR_EDGE = (615, 618), (622, 640)           # 2P's border without the slot of its progress bar, beside the movie
 WIDE_PARTS = (0, 0, 41, 322), (274, 0, 2, 322), (603, 0, 25, 380), (0, 322, 402, 158), (402, 380, 238, 100)
 # the wide frames' callbacks: the narrow one's display and how far right it went; 2P's
 WIDE_CALLS = ({0: (1, BOX_SHIFT), 1: (2, 0), 2: (10, 0), 3: (11, 0), 4: (12, 0), 5: (13, 0), 6: (14, PLATE_SHIFT),
@@ -165,12 +173,14 @@ def settled(index, picture, name):
     return draw(index.animations[name], 0, 0, Image.new('RGBA', F.SIZE)), calls
 
 
+def moved(calls, name):
+    by = MOVED.get(name, {})
+    return {n: (*map(sum, zip(at, by.get(n, (0, 0)))), *at[2:]) for n, at in calls.items()}
+
+
 def sirius(files, name):
     img, calls = settled(Index(files[1]), sheet(files[0]), 'SINGLE')
-    calls = {ours: calls[theirs] for theirs, ours in CALLBACKS}
-    if name == 'dj_troopers':                       # so that the game's own label covers the printed one
-        calls.update({n: (calls[n][0] - 3, *calls[n][1:]) for n in (3, 13)})
-    return img, calls
+    return img, moved({ours: calls[theirs] for theirs, ours in CALLBACKS}, name)
 
 
 class Txp2:
@@ -205,8 +215,7 @@ def txp2(files, name):
         top = next(row for row in range(h) if img.getpixel((left + w // 2, row))[3] > 250)
         for row in range(top):
             img.paste(img.crop((left, 100, left + w, 101)), (left, row))
-    moved = MOVED.get(name, {})
-    return img, {n: (*map(sum, zip(at, moved.get(n, (0, 0)))), *at[2:]) for n, at in RESORT_CALLS.items()}
+    return img, moved(RESORT_CALLS, name)
 
 
 def solid(img):
@@ -249,6 +258,7 @@ def keys(img):
     one_turned, two_turned = one.copy(), two.copy()
     one_turned.paste(row(469, 624), (469 - SIDE - x, 0))
     two_turned.paste(row(16, 171), (16 + SIDE - KEYS_2P, 0))
+    two_turned.paste(two.crop(PERCENT_SIGN), PERCENT_SIGN)
     return one, one_turned, two, two_turned
 
 
@@ -284,8 +294,11 @@ def widened(img, name):
     put(0, seam, *F.SIZE, 0)
     put(0, 0, 25, 322, 16)
     put(169, 0, 171, 322, 274)
-    put(615, 0, 640, 322, 603)
-    out.paste(img.crop((615, 200, 640, 200 + seam - 322)), (603, 322))
+    x = 603
+    for x0, x1 in FAR_EDGE:
+        put(x0, 0, x1, 322, x)
+        out.paste(img.crop((x0, 200, x1, 200 + seam - 322)), (x, 322))
+        x += x1 - x0
     columns(LANE_COLUMNS, 0, 322)
     put(0, PLATE, first, seam, PLATE_SHIFT)
     put(first - 1, PLATE, first, seam, PLATE_SHIFT + first, GAUGE_SHIFT + 229 - PLATE_SHIFT - first)

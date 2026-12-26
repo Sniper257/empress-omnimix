@@ -132,6 +132,28 @@ class OlderFrames(unittest.TestCase):
         wide = S.widened(img, 'iidx_red')
         self.assertTrue(all(wide.getpixel((x, y))[3] for x in range(*S.GAP) for y in range(S.SEAM[0], 420)))
 
+    def test_the_far_border_has_no_slot_for_a_progress_bar(self):
+        img = Image.new('RGBA', F.SIZE)
+        img.paste((40, 60, 80, 255), (615, 0, 640, 480))
+        img.paste((40, 60, 80, 255), (0, 400, 640, 480))
+        img.paste((255, 0, 0, 255), (618, 0, 622, 480))
+        wide = S.widened(img, 'iidx_red')
+        for y in (0, 200, 340):
+            self.assertEqual({wide.getpixel((x, y)) for x in range(603, 624)}, {(40, 60, 80, 255)}, y)
+
+    def test_two_players_percent_sign_stays_beside_a_turned_turntable(self):
+        img = Image.new('RGBA', F.SIZE)
+        img.paste((40, 60, 80, 255), (0, 322, 640, 480))
+        img.paste((255, 0, 0, 255), (457, 352, 467, 370))
+        self.assertEqual(S.keys(img)[3].getpixel((5, 35)), (255, 0, 0, 255))
+
+    def test_score_and_max_combo_do_not_touch(self):
+        visible = range(2, 15)                              # the rows of the game's 17 high digits that are lit
+        for name in (*S.RESORT, *S.LINCLE):
+            calls = S.moved(S.RESORT_CALLS, name)
+            for combo, score in (S.DIGITS_1P, S.DIGITS_2P):
+                self.assertGreaterEqual(calls[combo][1] - calls[score][1], len(visible) + 2, name)
+
     def test_the_later_arcades_have_a_place_for_every_display(self):
         self.assertEqual(sorted(S.RESORT_CALLS), sorted(ours for _, ours in S.CALLBACKS))
         (self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys').mkdir(parents=True)
