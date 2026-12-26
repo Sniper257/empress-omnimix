@@ -139,8 +139,8 @@ def ex_prefix():
 
 
 def note_badge(text, light, dark):
-    """CN / HCN / MSS on song select, 23 x 15 (2 : 1 on a 16:9 screen): square letters, white on black between two bars,
-    the upper one lighter to the right, the lower one to the left. Three letters have thin strokes, two have bold ones."""
+    """CN / HCN / MSS on song select, 23 x 17: square letters, white on black between two bars, the upper one
+    lighter to the right, the lower one to the left; beside the letters the black is one pixel wide. Three letters have thin strokes, two have bold ones."""
     letters = {
         'C': ('#####',) + ('#....',) * 5 + ('#####',),
         'H': ('#...#',) * 3 + ('#####',) + ('#...#',) * 3,
@@ -150,17 +150,18 @@ def note_badge(text, light, dark):
     if len(text) == 2:
         letters = {'C': ('########',) * 2 + ('##......',) * 3 + ('########',) * 2,
                    'N': ('#####.##',) * 2 + ('##.##.##',) * 3 + ('##.#####',) * 2}
-    w, h = 23, 15
+    w, h, top = 23, 17, 5
     px, x = set(), 3
     for c in text:
-        px |= {(x + i, 4 + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
+        px |= {(x + i, top + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
         x += len(letters[c][0]) + 1
-    level = {(x, 5 if y == 4 else 9) for x, y in px if len(text) > 2 and y in (4, 10) and {(x - 1, y), (x + 1, y)} & px} - px
-    badge = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)}, 0, 1, (0, 0, 0)).fill(
+    level = {(x, top + 1 if y == top else top + 5) for x, y in px if len(text) > 2 and y in (top, top + 6) and {(x - 1, y), (x + 1, y)} & px} - px
+    beside = {(x, y) for x in (0, 1, w - 2, w - 1) for y in range(top, top + 7)}
+    badge = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)} - beside, 0, 1, (0, 0, 0)).fill(
         level, 0, 1, (80, 80, 80)).fill(px, 0, 1, (255, 255, 255))       # level strokes are thinner on the screen
     for x in range(1, w - 1):
         t = (x - 1) / (w - 3)
-        badge.fill({(x, 1), (x, 2)}, 0, 1, blend((dark, light), t)).fill({(x, h - 3), (x, h - 2)}, 0, 1, blend((light, dark), t))
+        badge.fill({(x, 2), (x, 3)}, 0, 1, blend((dark, light), t)).fill({(x, h - 4), (x, h - 3)}, 0, 1, blend((light, dark), t))
     return badge.image
 
 
