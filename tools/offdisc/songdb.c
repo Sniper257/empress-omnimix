@@ -424,6 +424,14 @@ static void filter(u8 *l, s32 mode)
     l[8] = mask;
 }
 
+/* chart e, with its lamp mask, shown in folder vf at the folder's difficulty d */
+static void fold_chart(pool_t *p, s32 vf, s32 d, s32 e, u32 lamps)
+{
+    p->cnt[vf][d]++;
+    p->mask[vf][d] &= lamps;
+    if (e == d) { p->own[vf] |= 1 << d; p->closed[vf][d] &= lamps; }
+}
+
 /* after FUN_00213550 (the game's folder lists): which charts of the added songs this context lists, songs and lamp
  * masks per virtual folder; EMPRESS songs of our folders out of the EMPRESS folder */
 void fold_build(u8 *ctx)
@@ -437,8 +445,10 @@ void fold_build(u8 *ctx)
     pools_stale &= ~(1u << (p - sdb.pools));
     pools_beginner &= ~(1u << (p - sdb.pools));
     window_reset();
-    for (vf = 0; vf < NVF; vf++)
-        for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
+    for (vf = 0; vf < NVF; vf++) {
+        p->own[vf] = 0;
+        for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = 0; p->mask[vf][d] = p->closed[vf][d] = 0xff; LOOP_PAD(); }
+    }
     for (i = 0; i < FIRST; i++) { game_charts[i] = 0; LOOP_PAD(); }
     for (i = 0; i < n; i++) {                           /* EMPRESS songs of our folders (the game's song list) */
         s32 s = ctx[0x1f8 + i];
@@ -448,7 +458,7 @@ void fold_build(u8 *ctx)
     for (i = 0; i < FIRST; i++) {
         for (d = 0; d < 5; d++) {
             s32 e = game_chart(i, d);
-            if (e >= 0) { vf = sdb.emp_fold[i]; p->cnt[vf][d]++; p->mask[vf][d] &= lamp_mask(i, e, mode); }
+            if (e >= 0) fold_chart(p, sdb.emp_fold[i], d, e, lamp_mask(i, e, mode));
             LOOP_PAD();
         }
         LOOP_PAD();
@@ -468,14 +478,14 @@ void fold_build(u8 *ctx)
                 u32 lm = lamp_mask(PROBE, d, mode);
                 s32 own[3] = { sdb.slot_fold[k], VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]), VF_ALL };
                 for (vf = VF_LEVEL; vf <= VF_NOPLAY; vf++) {
-                    if (one_list(vf) && in_vf(p, k, d, vf, 0, dp, mode)) { p->cnt[vf][0]++; p->mask[vf][0] &= lm; }
+                    if (one_list(vf) && in_vf(p, k, d, vf, 0, dp, mode)) fold_chart(p, vf, 0, 0, lm);
                     LOOP_PAD();
                 }
                 for (i = 0; i < 5; i++) {               /* the folder difficulties this chart is shown for */
                     s32 j;
                     if (chart_for(bits, i) == d)
                         for (j = 0; j < 3; j++) {
-                            if (own[j] < NVF) { p->cnt[own[j]][i]++; p->mask[own[j]][i] &= lm; }
+                            if (own[j] < NVF) fold_chart(p, own[j], i, d, lm);
                             LOOP_PAD();
                         }
                     LOOP_PAD();
@@ -511,7 +521,7 @@ void fold_beginner(u8 *ctx)
         LOOP_PAD();
     }
     for (vf = 0; vf < NVF; vf++)
-        for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = vf == VF_ALL ? n : 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
+        for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = vf == VF_ALL ? n : 0; p->mask[vf][d] = p->closed[vf][d] = 0xff; LOOP_PAD(); }
 }
 
 static s32 dix(s32 diff) { return (u32)diff < 5 ? mixed_pick(diff) : 0; }
@@ -534,17 +544,16 @@ s32 fold_count(u8 *ctx, s32 id, s32 diff)
     return n > SONG_VIEW ? SONG_VIEW : n;
 }
 
-/* thunk 0x210d70: folder lamp */
-s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
+static s32 fold_lamp_of(u8 *ctx, s32 id, s32 diff, s32 open)
 {
     pool_t *p = pool_live(ctx);
     s32 vf = vf_of(id), d, n;
     u8 mask, *l;
     if (vf < 0 || !p || (vf == VF_EMPRESS && !I32(ctx + 0x2072c))) return g_lamp(ctx, id, diff);
     d = one_list(vf) ? 0 : dix(diff);
-    n = p->cnt[vf][d];
-    mask = p->mask[vf][d];
-    if (sdb.all_charts && vf >= VF_LEVEL && !one_list(vf) && d != 3) {
+    n = open || d == 3 ? p->cnt[vf][d] : p->own[vf] >> d & 1;
+    mask = open ? p->mask[vf][d] : p->closed[vf][d];
+    if (open && sdb.all_charts && vf >= VF_LEVEL && !one_list(vf) && d != 3) {
         s32 s, e;
         n += game_songs(ctx, vf, d);
         for (s = 0; s < FIRST; s++) {
@@ -558,6 +567,10 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
     if (vf == VF_NOPLAY) return n ? 0 : 4;          /* like the game's NO PLAY folder */
     return n ? lamp_of(ctx, mask) : 0;
 }
+/* thunk 0x210d70: the lamp of a closed folder, for the charts of the selected difficulty alone */
+s32 fold_lamp(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, diff, 0); }
+/* jal 0x190074: the opened folder's own lamp, for the charts it shows */
+s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, diff, 1); }
 
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #include "song_window.c"

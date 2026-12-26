@@ -297,6 +297,7 @@ bb_hook:
         CCALL ft_hook, fold_total       # display/stat counts: complete canonical folder
         CCALL fc_hook, fold_count       # thunk 0x2113b0 (folder song count: ctx, id, diff)
         CCALL fl_hook, fold_lamp        # thunk 0x210d70 (folder lamp: ctx, id, diff)
+        CCALL fl_open_hook, fold_lamp_open      # 0x190074 (the opened folder's lamp)
         CCALL fo_hook, fold_copy        # thunk 0x2113c0 (open folder: ctx, id, diff, songs out, diffs out = t0)
         CCALL window_random_hook, song_window_random
 

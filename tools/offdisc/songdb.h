@@ -67,7 +67,9 @@ typedef struct {                       /* per music-select context */
     u8 *ctx;                           /* 0 = free */
     u8 *listed;                        /* per slot: bit d = chart (song, diff d) listed in this context */
     u16 cnt[NVF][5];                   /* songs per virtual folder and difficulty (diff 0 for one-list folders) */
-    u8 mask[NVF][5];                   /* lamp mask per virtual folder and difficulty */
+    u8 mask[NVF][5];                   /* lamp mask per virtual folder and difficulty, of the charts counted */
+    u8 closed[NVF][5];                 /* ... of the folder difficulty's own charts, for a closed folder */
+    u8 own[NVF];                       /* bit d = the folder has charts of difficulty d itself */
 } pool_t;
 
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
