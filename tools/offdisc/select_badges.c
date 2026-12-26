@@ -100,15 +100,18 @@ void select_draw(u8 *params)
     }
 }
 
-/* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge */
-void select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level)
+/* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves
+ * as the box does: that slides from 380 to 370 on its way to the middle, where its frame reaches 6 px further, and
+ * opens from `tall` % of its height */
+void select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
 {
     static const short screen[4]={0,0,640,480};
     s32 song=(s8)wheel[row];
     u32 sprite;
+    s32 slid=x>=380?0:x<=370?10:380-x;
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return;
-    x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?71:row==I32(wheel+0x5f0)?41:35);
-    BADGE_DRAW_AT(sprite,x,I32(wheel+0x620)+y+6,100,100,0,0,level,100-level,2,screen,I32(wheel+0x614));
+    x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?71:35+slid*6/10);
+    BADGE_DRAW_AT(sprite,x,I32(wheel+0x620)+y+6+17*(100-tall)/200,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
 }
 
 /* the song's or folder's text beside the wheel, by its animations (container 303): BPM, folder title, MUSIC NUMBER, song */

@@ -331,8 +331,9 @@ select_draw_hook:
         j 0x190868
         addiu $sp, $sp, -0x40
 
-        # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): opacity on the stack or in t2.
-        .macro ROW_HOOK name, back, opacity:vararg
+        # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
+        # its opacity on the stack, the second only an opacity, in t2.
+        .macro ROW_HOOK name, back, opacity, height
         .globl \name
 \name:
         addiu $sp, $sp, -0x40
@@ -346,6 +347,7 @@ select_draw_hook:
         move $7, $8
         move $8, $9
         \opacity
+        \height
         SAVE
         jal select_row
         nop
@@ -371,8 +373,8 @@ select_draw_hook:
         j 0x1dd2d8
         sd $ra, 0xb0($sp)
         .endm
-        ROW_HOOK row_a_hook, ROW_BACK_A, lw $9, 0x40($sp)
-        ROW_HOOK row_b_hook, ROW_BACK_B, move $9, $10
+        ROW_HOOK row_a_hook, ROW_BACK_A, "lw $9, 0x40($sp)", "move $10, $11"
+        ROW_HOOK row_b_hook, ROW_BACK_B, "move $9, $10", "li $10, 100"
 
         # Synchronize the scene cursor before native selection/input update.
         # Original prologue: addiu sp,-0x70; sd ra,0x60(sp).

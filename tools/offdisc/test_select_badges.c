@@ -46,12 +46,14 @@ int main(void){
  missing=4;draw(0xa,304);assert(n==2&&drawn[0].sprite==LEGGENDARIA_GEM&&drawn[0].x==290&&drawn[0].ax==39);
  I32(state+0x28)=125;draw(0xa,304);assert(!n);                          /* a folder's rows */
  wheel[3]=(u8)-9;wheel[4]=125;I32(wheel+0x5f0)=2;style=0;
- n=0;select_row(wheel,3,0,380,200,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==345&&drawn[0].y==206&&drawn[0].ax==640);
- score=1;n=0;select_row(wheel,3,2,380,200,50);assert(n==1&&drawn[0].sprite==103&&drawn[0].x==309);
- score=0;I32(wheel+0x5f0)=3;n=0;select_row(wheel,3,0,370,200,100);assert(drawn[0].x==329);
- n=0;select_row(wheel,3,1,380,200,100);select_row(wheel,4,0,380,200,100);select_row(wheel,3,0,380,200,0);assert(!n);
- I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100);assert(!n);       /* the folder wheel */
- sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100);assert(!n);
+ n=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==345&&drawn[0].y==206&&drawn[0].ax==640);
+ score=1;n=0;select_row(wheel,3,2,380,200,50,100);assert(n==1&&drawn[0].sprite==103&&drawn[0].x==309);
+ score=0;n=0;select_row(wheel,3,0,370,200,100,100);assert(drawn[0].x==329);
+ {s32 last=345;for(s32 x=380;x>=370;x--){n=0;select_row(wheel,3,0,x,200,100,100);assert(last-drawn[0].x<=2&&drawn[0].x<=last);last=drawn[0].x;}assert(last==329);}
+ n=0;select_row(wheel,3,0,380,200,100,300);assert(drawn[0].y==206-17);    /* a list opening: the middle stays */
+ n=0;select_row(wheel,3,1,380,200,100,100);select_row(wheel,4,0,380,200,100,100);select_row(wheel,3,0,380,200,0,100);assert(!n);
+ I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
+ sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);
  /* titles: as they are, ASSIST CLEAR's narrower, EX- before HARD CLEAR's */
  memset(params,0,64);I32(params)=9;I32(params+8)=347;I32(params+0x10)=100;n=0;
  I32(state+0x30)=32;select_draw(params);assert(!n&&I32(params+0x10)==100&&I32(params+8)==347);
