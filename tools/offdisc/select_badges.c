@@ -22,7 +22,7 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
 #endif
 #define SLOT_STEP 75                    /* from one gem to the next */
 #define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges */
-#define BADGE_W 25
+#define BADGE_W 23
 #define BADGE_H 17
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
 #define EX_WIDTH 51
@@ -97,7 +97,7 @@ void select_draw(u8 *params)
     for (i=0;i<(I32(MS_STATE+0x38)==2?4:3);i++) {
         u32 sprite=chart_badge(song,dp,MIXED_DIFFS[i]);                                     /* on the gem's top left */
         if (song_level(song,dp,MIXED_DIFFS[i])<=0)shade_gem(params,i);
-        if (sprite)badge_beside(params,sprite,(i-2)*SLOT_STEP-34,-28,-1);
+        if (sprite)badge_beside(params,sprite,(i-2)*SLOT_STEP-33,-28,-1);
         LOOP_PAD();
     }
 }
