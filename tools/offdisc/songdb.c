@@ -701,11 +701,16 @@ static void cs_apply(void){}
 /* Called after the original play geometry setup, before any frame is queued.
  * The imported base frame uses its own intro, so bypass native frame themes
  * for this layout only. This changes the play object, never the saved choice. */
+#ifndef HOST_TEST
+static void arcade_frame_select(u8 *play);
+static s32 arcade_hud(const s32 *node);
+#endif
 void frame_select(u8 *play)
 {
     cs_apply();
 #ifndef HOST_TEST
     ca_frame(play);
+    arcade_frame_select(play);
 #endif
     if ((skin.frame_pack == 1 || skin.frame_pack == 2) && I32(play) == 2) {
         play[9] = 0;
@@ -1165,6 +1170,9 @@ static u32 fh_wait_field(void);
 #include "customize_assets.c"
 #include "bpm_notice.c"
 #include "floating_hispeed.c"
+#ifndef HOST_TEST
+#include "arcade_frame.c"
+#endif
 #ifdef PLAY_LIFT
 #include "lift.c"
 #endif

@@ -171,7 +171,8 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x135540: (0x27bdffe0, 'j', 'tint_hook'), 0x135544: (0xffbf0000, None, None),
          # keybeam draws: y shift for the keybeam length (zoomY itself = launcher words at 0x1fe26c / 0x1fe3d4)
          0x1fe284: (JAL(0x12fae0), 'jal', 'beam_hook'), 0x1fe3ec: (JAL(0x12fae0), 'jal', 'beam_scratch_hook'),
-         0x1fa880: (JAL(0x1fa3e0), 'jal', 'frame_setup_hook'),
+         0x1fa880: (JAL(0x1fa3e0), 'jal', 'frame_setup_hook'), 0x1fa5ac: (JAL(0x16a470), 'jal', 'arcade_frame_mode_hook'),
+         0x1f3594: (0x0320f809, 'jal', 'arcade_layers_hook'),
          # P1 wide judge-count text: clear the wider 8th gauge housing, using native text/assets
          0x1f66bc: (0x24140184, 'j', 'judge_pos_hook'),
          # Original CS8 HUD callback + effects, scoped at runtime to pack2/layout2.
@@ -516,7 +517,7 @@ def main():
     probe_id=None
     if os.environ.get('INPUT_LOG')=='1':
         h=hashlib.sha256()
-        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
+        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
             h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         h.update(('FILE_IO_LOG='+os.environ.get('FILE_IO_LOG','0')+' USB_BENCH='+os.environ.get('USB_BENCH','0')+' MMCE_BENCH='+os.environ.get('MMCE_BENCH','0')+' PORTABLE_LAUNCHER='+os.environ.get('PORTABLE_LAUNCHER','0')).encode())
         if holds:

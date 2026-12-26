@@ -14,6 +14,7 @@ int holds_on_judgement(unsigned code,unsigned id,int delta,int hit); /* holds_em
 #include "menu_settings.h"
 extern struct mm_control menu_control;
 #define fs_judge_y(h,s) (cs_judge_y(h,s)-remod_lift(s))
+#define fs_judge_set(h,s) cs_judge_y(h,s)            /* for what ReMOD lifts itself */
 #define fs_player_counters(s) mm_counters(&menu_control.options,fs_dp()?0:(s))
 #define fs_word(a) (*(volatile u32 *)(unsigned long)(a))
 #define fs_phase() fs_word(0x2ad534)
@@ -42,6 +43,9 @@ extern unsigned long long fs_ring_body(FS_ARGS),fs_play_body(FS_ARGS),fs_result_
 #endif
 #ifndef fs_judge_y
 #define fs_judge_y(h,s) (*(short *)(unsigned long)((h)+0x10c))
+#endif
+#ifndef fs_judge_set
+#define fs_judge_set(h,s) fs_judge_y(h,s)
 #endif
 /* Retail ghost getters require the current settings pointer in a0. Use the
  * same client/argument as native1fb950; a no-argument getter is invalid. */
@@ -277,7 +281,7 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
 #endif
     if(hud&&mode&&side<2){
         if(mode>1){s32 fx,fy;fs_word_position(hud,(u32)side,mode-1,&fx,&fy);d=(unsigned long long)(s32)(fy+27);}
-        else d=(unsigned long long)((s32)d+fs_judge_y(hud,(u32)side)-*(short *)(unsigned long)(hud+0x10c));
+        else d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-*(short *)(unsigned long)(hud+0x10c));
         if(mode>1){
             const char *text=(const char *)(unsigned long)a;u32 n=0,step;while(n<16&&text[n]){n++;LOOP_PAD();}
             s32 x;if(n<16&&fs_outside(hud,(u32)side,n,0,&x,&step)){

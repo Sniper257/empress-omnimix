@@ -81,6 +81,7 @@ static struct pv_state {
  struct pv_skins {s32 cover,note,judge,beam;} skins,skins_was;u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide;
  struct {u32 on,option[2];short cover[2];u8 visible[2];} peek;struct pv_art_state art;
 } *pv;
+static u32 arcade_frame_on;
 #include "preview_artwork.c"
 static void menu_close(u32 save){menu.saved=save;if(save){customize=menu_customize;cs_apply();}}
 #define PLAY_PREVIEW_EDITOR_TEST

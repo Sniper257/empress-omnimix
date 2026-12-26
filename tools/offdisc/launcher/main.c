@@ -153,10 +153,11 @@ static int n_nskins;
 typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]; } jskin_t;     /* skins/judge/<dir>/ (judge_skins.py) */
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
-static int frame_pack, frame_available;       /* bitmask of installed frame packs; only P1 wide SP */
-static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide" };
-static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP" };
-#define FRAME_COUNT 3
+static int frame_pack, frame_available;       /* bitmask of installed frame packs */
+static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower" };
+static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP", "SPARKLE SHOWER" };
+#define FRAME_COUNT 4
+#define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; the others: P1 wide SP */
 #define SKIN_LANE_MAX 20
 #define SKIN_BEAM_MIN 1
 #define SKIN_BEAM_MAX 20
@@ -2024,34 +2025,40 @@ static int skin_choose(void)
     return 0;
 }
 
+static const char *frame_path(int pack, int file, int black)
+{
+    static char path[128];
+    snprintf(path, sizeof path, "skins/frames/%s/%s%s.if", FRAME_DIR[pack], pack != FRAME_ARCADE ? "frame" : file ? "full" : "left",
+             black ? "_black" : "");
+    return path;
+}
+
 static void read_frames(void)
 {
-    int i;
-    char path[128];
+    int i, k;
     frame_available = 1;                            /* original frame is always available */
     for (i = 1; i < FRAME_COUNT; i++) {
-        snprintf(path, sizeof path, "skins/frames/%s/frame.if", FRAME_DIR[i]);
-        if (fsize(path) <= 0) continue;
-        snprintf(path, sizeof path, "skins/frames/%s/frame_black.if", FRAME_DIR[i]);
-        if (fsize(path) > 0) frame_available |= 1 << i;
+        for (k = 0; k < 4 && fsize(frame_path(i, k >> 1, k & 1)) > 0; k++) ;
+        if (k == 4) frame_available |= 1 << i;
     }
 }
 
 static int frame_build(void)
 {
-    char path[128];
     u32 at, sec, size, *ent = (u32 *)(DATA1_TAB + 69 * 16);
+    int k;
     if (!frame_pack) return 0;
     if (frame_pack < 0 || frame_pack >= FRAME_COUNT || !(frame_available & (1 << frame_pack))) {
         logf_("frame: selected pack missing\n"); return -1;
     }
-    snprintf(path, sizeof path, "skins/frames/%s/%s", FRAME_DIR[frame_pack], mods_on("blacklane") ? "frame_black.if" : "frame.if");
-    if (!(at = vfile(path, &sec, &size, "frame"))) return -1;
-    ent[1] = at - DATA1_LBA;
-    ent[2] = sec;
+    for (k = 0; k < (frame_pack == FRAME_ARCADE ? 2 : 1); k++) {
+        u32 *file = frame_pack == FRAME_ARCADE ? skin->frame_file[k] : ent + 1;
+        if (!(at = vfile(frame_path(frame_pack, k, mods_on("blacklane")), &sec, &size, "frame"))) return -1;
+        file[0] = at - DATA1_LBA;                   /* the arcade frame's are put in place song by song (arcade_frame.c) */
+        file[1] = sec;
+    }
     skin->frame_pack = frame_pack;
-    logf_("frame: %s (#69, layout 2), %u KB%s\n", FRAME_NAME[frame_pack], size >> 10,
-          mods_on("blacklane") ? ", black lane" : "");
+    logf_("frame: %s%s\n", FRAME_NAME[frame_pack], mods_on("blacklane") ? ", black lane" : "");
     return 0;
 }
 
@@ -4127,7 +4134,7 @@ static void draw_skin(int cur, int t)
     text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
          "SQUARE  back to default", C_DIM); y += ROW;
     text(x, y, "O  back     START  play", C_DIM);
-    if (frame_pack) text(px - 15, py - ROW, "P1 WIDE SP IN GAME", C_DIM);
+    if (frame_pack) text(px - 15, py - ROW, frame_pack == FRAME_ARCADE ? "1P SP IN GAME" : "P1 WIDE SP IN GAME", C_DIM);
     if (n_covers) cover_preview(px - 84, py + 80);
     if (prev_state > 0) preview_draw(px, py, t);
     else text(px - 40, py + 140, prev_state < 0 ? "(no preview: art not found)" : "loading...", C_DIM);

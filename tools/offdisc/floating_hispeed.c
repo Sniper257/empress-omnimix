@@ -339,7 +339,15 @@ FH_HUD(fhs_hud1_call,fhs_hud1_body,node[0]==5,0)
 FH_HUD(fhs_hud2_call,fhs_hud2_body,node[0]==3,0)
 FH_HUD(fhs_hud3_call,fhs_hud3_body,node[0]==3,0)
 FH_HUD(fhs_hud4_call,fhs_hud4_body,node[0]==3,0)
-FH_HUD(fhs_hud5_call,fhs_hud5_body,node[0]==3||node[0]==13,node[0]==3?1:0)
+unsigned long long fhs_hud5_call(FS_ARGS)
+{
+ s32 *node=(s32 *)(unsigned long)a;
+#ifndef FHS_TEST
+ if(node[0]==100)return arcade_hud(node);
+#endif
+ if((node[0]==3||node[0]==13)&&fh_hud(node[0]==3,node))return 0;
+ return fhs_hud5_body(FS_PASS);
+}
 
 unsigned long long fhs_bar_index(FS_ARGS)
 {

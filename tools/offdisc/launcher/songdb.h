@@ -83,7 +83,7 @@ typedef struct {
     u32 note_zoom_skin;                /* +8  ... for note skin sprites (their own height) */
     u16 skin_first[2];                 /* +12 first note skin sprite in #109 / #146 (0xffff = none) */
     int beam_dy;                       /* +16 keybeam y shift (beam_hook): 256 * (1 - length) */
-    u32 frame_pack;                    /* +20 0 original, 1 DJT, 2 8th; P1 wide SP (#69, layout 2) */
+    u32 frame_pack;                    /* +20 0 original, 1 DJT, 2 8th; P1 wide SP (#69, layout 2); 3 arcade (arcade_frame.c) */
     struct {u32 tint,zoom,zoom_skin;int beam_dy;u32 beam_zoom,judge,unused,bomb_scale;} field[2]; /* +24, +56 physical fields */
     u32 note_rows;                     /* selected note-art source height */
     struct custom_art_catalog *custom_art; /* +92 catalog, immutable after launch */
@@ -94,6 +94,7 @@ typedef struct {
     struct skin_set *set;              /* +112 the Notes and Judgement choices */
     u32 beam_fid;                      /* +116 lane beams: their data1 container, 0 = EMPRESS's */
     u32 beam_pack;                     /* +120 ... their id (launcher.cfg beampack), 0 = EMPRESS's */
+    u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, lane panel only / whole */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

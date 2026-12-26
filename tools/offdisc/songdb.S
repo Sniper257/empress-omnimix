@@ -610,6 +610,31 @@ frame_setup_hook:
         jr $ra
         nop
 
+        # The display mode as the play scene asks for it (arcade_frame.c)
+        .globl arcade_frame_mode_hook
+arcade_frame_mode_hook:
+        SAVE
+        jal arcade_frame_mode
+        nop
+        RESTORE
+        jr $ra
+        nop
+
+        # The song's layers over its movie, a virtual call: arcade_frame_layer moves their sprites meanwhile
+        .globl arcade_layers_hook
+arcade_layers_hook:
+        SAVE
+        li $2, 1
+        lui $3, %hi(af_layers)
+        sw $2, %lo(af_layers)($3)
+        jalr $25
+        nop
+        lui $3, %hi(af_layers)
+        sw $zero, %lo(af_layers)($3)
+        RESTORE
+        jr $ra
+        nop
+
         # Imported root callback100 draws original CS8 numbers/gauge/labels.
         .globl eighth_callback_hook
 eighth_callback_hook:
@@ -745,8 +770,12 @@ ca_particle_hook:
         # in the frame artwork; eighth_hud draws its original input ring.
         .globl eighth_turntable_hook
 eighth_turntable_hook:
+        lui $2, %hi(arcade_frame_on)
+        lw $2, %lo(arcade_frame_on)($2)
+        bne $2, $zero, 2f
+        nop
         EIGHTH_CHECK 1f
-        jr $ra
+2:      jr $ra
         nop
 1:      j 0x1fb650
         nop
@@ -755,8 +784,12 @@ eighth_turntable_hook:
         # CS8 already draws its horizontal source timer beside the gauge.
         .globl eighth_progress_hook
 eighth_progress_hook:
+        lui $2, %hi(arcade_frame_on)
+        lw $2, %lo(arcade_frame_on)($2)
+        bne $2, $zero, 2f
+        nop
         EIGHTH_CHECK 1f
-        jr $ra
+2:      jr $ra
         nop
 1:      j 0x1ff7d0
         nop
