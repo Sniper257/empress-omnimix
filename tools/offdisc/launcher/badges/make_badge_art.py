@@ -139,21 +139,25 @@ def ex_prefix():
 
 
 def note_badge(text, *stops):
-    """CN / HCN / MSS on song select, 29 x 13: a flat plate in a light edge, both sides of every letter as wide."""
+    """CN / HCN / MSS on song select, 25 x 17 (about 2 : 1 on a 16:9 screen): a flat plate in a light edge. Both sides of
+    every letter are as wide; CN, having the room, is bolder, as in the arcade."""
     letters = {
-        'C': ('######',) + ('##....',) * 5 + ('######',),
-        'H': ('##..##',) * 3 + ('######',) + ('##..##',) * 3,
-        'N': ('##...##', '###..##', '####.##', '##.#.##', '##.####', '##..###', '##...##'),
-        'M': ('##...##', '###.###', '#######', '##.#.##') + ('##...##',) * 3,
-        'S': ('######', '##....', '##....', '######', '....##', '....##', '######')}
-    w, h = 29, 13
+        'C': ('#####',) + ('#....',) * 7 + ('#####',),
+        'H': ('#...#',) * 4 + ('#####',) + ('#...#',) * 4,
+        'N': ('#...#', '##..#', '##..#', '#.#.#', '#.#.#', '#.#.#', '#..##', '#..##', '#...#'),
+        'M': ('#...#', '##.##', '##.##', '#.#.#', '#.#.#') + ('#...#',) * 4,
+        'S': ('#####',) + ('#....',) * 3 + ('#####',) + ('....#',) * 3 + ('#####',)}
+    if len(text) == 2:
+        letters.update(C=('#######',) * 2 + ('##.....',) * 5 + ('#######',) * 2,
+                       N=('##...##', '###..##', '###..##', '####.##', '##.#.##', '##.####', '##..###', '##..###', '##...##'))
+    w, h = 25, 17
     px, x = set(), (w - sum(len(letters[c][0]) + 2 for c in text) + 2) // 2
     for c in text:
-        px |= {(x + i, 3 + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
+        px |= {(x + i, 4 + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
         x += len(letters[c][0]) + 2
     plate = lambda n: {(x, y) for x in range(n, w - n) for y in range(n, h - n)}
-    return Art(w, h).fill(plate(0), 0, 1, (12, 5, 15)).fill(plate(1), 1, 11, (246, 244, 250), (150, 144, 160)).fill(
-        plate(2), 2, 10, *stops).fill({(a + 1, b + 1) for a, b in px}, 0, 1, tuple(c // 3 for c in stops[1])).fill(
+    return Art(w, h).fill(plate(0), 0, 1, (12, 5, 15)).fill(plate(1), 1, h - 2, (246, 244, 250), (150, 144, 160)).fill(
+        plate(2), 2, h - 3, *stops).fill({(a + 1, b + 1) for a, b in px}, 0, 1, tuple(c // 3 for c in stops[1])).fill(
             px, 0, 1, (255, 255, 255)).image
 
 

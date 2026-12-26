@@ -38,19 +38,19 @@ int main(void){
  I32(state+0x38)=1;assert(draw(0xd,304)==215&&!n);                      /* no LEGGENDARIA to choose */
  I32(state+0x38)=2;assert(draw(0xd,304)==215&&n==1&&drawn[0].sprite==LEGGENDARIA_GEM&&drawn[0].x==290&&drawn[0].ax==39);
  assert(draw(0xe,159)==70&&!n&&draw(0x2a,346)==346&&!n&&draw(0xb,229)==140&&!n);
- assert(draw(0xa,304)==215&&n==2&&drawn[0].sprite==101&&drawn[0].x==215-150-36&&drawn[0].ax==0&&drawn[0].y==258);
- assert(drawn[1].sprite==103&&drawn[1].x==179);
- style=1;draw(0xa,304);assert(n==1&&drawn[0].sprite==102&&drawn[0].x==254);
+ assert(draw(0xa,304)==215&&n==2&&drawn[0].sprite==101&&drawn[0].x==215-150-34&&drawn[0].ax==0&&drawn[0].y==256);
+ assert(drawn[1].sprite==103&&drawn[1].x==181);
+ style=1;draw(0xa,304);assert(n==1&&drawn[0].sprite==102&&drawn[0].x==256);
  /* a difficulty the song does not have: its gem, darkened, under the badges */
  missing=1;draw(0xa,304);assert(n==2&&drawn[0].sprite==0x12f0037&&drawn[0].x==228-89&&drawn[0].y==288&&drawn[0].ax==36);
  missing=4;draw(0xa,304);assert(n==2&&drawn[0].sprite==LEGGENDARIA_GEM&&drawn[0].x==290&&drawn[0].ax==39);
  I32(state+0x28)=125;draw(0xa,304);assert(!n);                          /* a folder's rows */
  wheel[3]=(u8)-9;wheel[4]=125;I32(wheel+0x5f0)=2;style=0;
- n=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==349&&drawn[0].y==208&&drawn[0].ax==640);
- score=1;n=0;select_row(wheel,3,2,380,200,50,100);assert(n==1&&drawn[0].sprite==103&&drawn[0].x==313);
- score=0;n=0;select_row(wheel,3,0,370,200,100,100);assert(drawn[0].x==333);
- {s32 last=349;for(s32 x=380;x>=370;x--){n=0;select_row(wheel,3,0,x,200,100,100);assert(last-drawn[0].x<=2&&drawn[0].x<=last);last=drawn[0].x;}assert(last==333);}
- n=0;select_row(wheel,3,0,380,200,100,300);assert(drawn[0].y==208-13);    /* a list opening: the middle stays */
+ n=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==353&&drawn[0].y==206&&drawn[0].ax==640);
+ score=1;n=0;select_row(wheel,3,2,380,200,50,100);assert(n==1&&drawn[0].sprite==103&&drawn[0].x==317);
+ score=0;n=0;select_row(wheel,3,0,370,200,100,100);assert(drawn[0].x==337);
+ {s32 last=353;for(s32 x=380;x>=370;x--){n=0;select_row(wheel,3,0,x,200,100,100);assert(last-drawn[0].x<=2&&drawn[0].x<=last);last=drawn[0].x;}assert(last==337);}
+ n=0;select_row(wheel,3,0,380,200,100,300);assert(drawn[0].y==206-17);    /* a list opening: the middle stays */
  n=0;select_row(wheel,3,1,380,200,100,100);select_row(wheel,4,0,380,200,100,100);select_row(wheel,3,0,380,200,0,100);assert(!n);
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);
