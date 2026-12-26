@@ -432,6 +432,8 @@ static void fold_chart(pool_t *p, s32 vf, s32 d, s32 e, u32 lamps)
     if (e == d) { p->own[vf] |= 1 << d; p->closed[vf][d] &= lamps; }
 }
 
+static u32 folds_built = 1;                 /* counts the times the folder lists were built */
+
 /* after FUN_00213550 (the game's folder lists): which charts of the added songs this context lists, songs and lamp
  * masks per virtual folder; EMPRESS songs of our folders out of the EMPRESS folder */
 void fold_build(u8 *ctx)
@@ -444,6 +446,7 @@ void fold_build(u8 *ctx)
     pool_t *p = pool_of(ctx, 1);
     pools_stale &= ~(1u << (p - sdb.pools));
     pools_beginner &= ~(1u << (p - sdb.pools));
+    folds_built++;
     window_reset();
     for (vf = 0; vf < NVF; vf++) {
         p->own[vf] = 0;
@@ -578,8 +581,7 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, dif
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
  * workspace sits at the top of the heap, lands just below it and keeps the freed workspace from joining
- * the free space under it (an 8.3 MB block and the 7.2 MB workspace, split by these 81 KB at 2,407
- * songs). The growth frees it with the workspace. It is not taken again during play (a table taken
+ * the free space under it (an 8.3 MB block and the 7.2 MB workspace, split by the table). The growth frees it with the workspace. It is not taken again during play (a table taken
  * there did not survive the play: every folder showed the same rows after it); music select builds
  * its folders again after a play (fold_build, fold_copy) and window_storage takes a new one then. */
 void window_rows_release(void)
@@ -616,16 +618,10 @@ static void tally(u8 *ctx, s32 s, s32 d, u8 *sv, s32 riv, s32 *grade, s32 *lamp,
 /* jal site 0x1918a4: folder stats panel FUN_00210d80(ctx, id, diff, grades[9], lamps[6], rivals[3]). The game counts
  * its own lists (EMPRESS songs) and gives -1s for ids >= 0x2b; ours are counted here, added songs added to LEVEL /
  * A-Z / NO PLAY too (bound aliases have their dummy saves, unbound slots are unplayed) */
-void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
+static void fold_tally(u8 *ctx, pool_t *p, s32 id, s32 diff, s32 vf, s32 riv, s32 *grade, s32 *lamp, s32 *rv)
 {
-#ifdef SELECT_PROFILE
-    unsigned profile_start=sp_span();
-#endif
-    pool_t *p = pool_live(ctx);
-    s32 vf = vf_of(id), d = dix(diff), smode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), riv, i, k, e;
+    s32 d = dix(diff), smode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), i, k, e;
     g_stats(ctx, id, diff, grade, lamp, rv);
-    if (vf < 0 || !p || !I32(ctx + 0x2072c)) return;
-    riv = rival_idx() - 2;
     if (vf < VF_LEVEL || (sdb.all_charts && !one_list(vf))) {   /* the EMPRESS songs, as shown */
         for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
         game_charts_read(ctx, vf);
@@ -635,7 +631,6 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
         }
     }
     for (k = 0; k < (s32)sdb.n_new; k++) {
-        s32 a = sdb.alias_of[k];
         for (e = 0; e < 5; e++) {
             if (in_vf(p, k, e, vf, d, dp, smode))
                 tally(ctx, -1, e, slot_save(k, smode, e), riv, grade, lamp, rv);
@@ -649,9 +644,29 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
         if (i < 3 && rv[i] > 999) rv[i] = 999;
         LOOP_PAD();
     }
+}
+
+/* The panel asks again every frame, and NO PLAY can hold 7,000 charts: a folder is counted once (folds_built is new
+ * whenever the lists are). */
+void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
+{
+    static struct { u32 built; u8 *ctx; s32 id, diff, riv, grade[9], lamp[6], rv[3]; } seen;
+    pool_t *p = pool_live(ctx);
+    s32 vf = vf_of(id), d = dix(diff), riv = rival_idx() - 2;
+    if (vf < 0 || !p || !I32(ctx + 0x2072c)) { g_stats(ctx, id, diff, grade, lamp, rv); return; }
+    if (seen.built != folds_built || seen.ctx != ctx || seen.id != id || seen.diff != d || seen.riv != riv) {
 #ifdef SELECT_PROFILE
-    if(profile_start)sp_note(10,2,sp_span()-profile_start,id,d,vf,smode,dp,0,0);
+        unsigned profile_start=sp_span();
 #endif
+        fold_tally(ctx, p, id, diff, vf, riv, seen.grade, seen.lamp, seen.rv);
+        seen.built = folds_built; seen.ctx = ctx; seen.id = id; seen.diff = d; seen.riv = riv;
+#ifdef SELECT_PROFILE
+        if(profile_start)sp_note(10,2,sp_span()-profile_start,id,d,vf,I32(ctx+0x20724),I32(ctx+0x20728),0,0);
+#endif
+    }
+    memcpy_(grade, seen.grade, sizeof seen.grade);
+    memcpy_(lamp, seen.lamp, sizeof seen.lamp);
+    memcpy_(rv, seen.rv, sizeof seen.rv);
 }
 
 #ifndef HOST_TEST

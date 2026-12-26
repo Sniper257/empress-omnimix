@@ -1,6 +1,8 @@
 /* Canonical song rows never enter a native byte array. Only this bounded,
- * cyclic view is handed to the original wheel/selection animation code. */
-typedef struct { u16 key; u8 diff,pad; s32 order; } song_row_t;
+ * cyclic view is handed to the original wheel/selection animation code. NO PLAY
+ * can hold 7,000 rows after a song with a large bank, so a row is 4 bytes. */
+typedef struct { u16 key:13,diff:3; short order; } song_row_t;
+_Static_assert(sizeof(song_row_t)==4,"song row");
 static struct {
     song_row_t *rows;
     s32 capacity,n,header,view,origin,initial,initial_base,active,id,diff,mixed;
@@ -13,6 +15,7 @@ static void window_reset(void) { window.active=0;window.wheel=0; }
  * failure yields an empty folder, never an advertised but unwritten tail.
  * Session saves are reserved here too, so alias eviction cannot fail mid-scroll. */
 void draw_buffer_hold(void);   /* asset_memory.c */
+void window_rows_release(void);
 static s32 window_storage(s32 added)
 {
     RT_STEP(0x52);
@@ -21,7 +24,11 @@ static s32 window_storage(s32 added)
     if (!ensure_saves())return 0;
     if (window.capacity>=added+LIST_MAX)return 1;
     rows=malloc_(capacity*sizeof(song_row_t));
-    if (!rows)return 0;
+    if (!rows) {                            /* the present table's space may be what is missing */
+        window_rows_release();
+        rows=malloc_(capacity*sizeof(song_row_t));
+        if (!rows)return 0;
+    }
     if (window.rows)free_(window.rows);
     window.rows=rows;window.capacity=capacity;return 1;
 }
@@ -122,6 +129,8 @@ static s32 row_order(u8 *ctx,song_row_t *r,s32 mode,s32 dp,s32 smode)
     default:return 0;
     }
 }
+
+static short row_clamp(s32 order) { return order>32767?32767:order<-32768?-32768:order; }
 
 static void row_sift(s32 root,s32 end)
 {
@@ -255,7 +264,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #ifdef SELECT_PROFILE
     if(profile_start)fill_ticks=sp_span()-profile_start;stage=sp_span();
 #endif
-    for (i=0;i<n;i++) {window.rows[i].order=row_order(ctx,window.rows+i,mode,dp,smode);LOOP_PAD();}
+    for (i=0;i<n;i++) {window.rows[i].order=row_clamp(row_order(ctx,window.rows+i,mode,dp,smode));LOOP_PAD();}
     rows_sort();
 #ifdef SELECT_PROFILE
     if(stage)sort_ticks=sp_span()-stage;

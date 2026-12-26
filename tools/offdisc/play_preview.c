@@ -86,6 +86,12 @@ static void pv_retire(void){
   * 14c2b0 frees/reset models AND renderer work, as native155b40 does. */
  pv_art_clear();PVT(0x41);PV0(0x13db90);PVT(0x42);PV0(0x1357e0);PVT(0x43);PV0(0x14c2b0);PVT(0x44);
 }
+/* The song list's number groups (4 in MS_STATE) each keep a sprite of the shared pool, which PLAY emptied and used:
+ * without a new one they draw with another sprite's pivot, off their place. */
+static void pv_digits_reset(void){
+ static const u16 sprite[4]={0xd0,0x258,0x350,0x598};
+ for(u32 i=0;MS_STATE && i<4;i++){I32(MS_STATE+sprite[i])=0;LOOP_PAD();}
+}
 static void pv_select_reload(u8 *scene){
  /*18b1e0 reloads SELECT's base resources, while our1919a0 bridge retains
   * the list allocations. Its skipped1dc530 wheel constructor also owned two
@@ -94,7 +100,7 @@ static void pv_select_reload(u8 *scene){
   * Font1c4 from229380 is already in18b1e0's base list: do not enqueue twice.
   * Queue before parent phase0; native asset-idle barrier precedes any draw.
   * The kept lists and pv split the heap the graphics fill: hold the draw buffer's space first. */
- draw_buffer_reserve();PV1(0x18b1e0,scene);PV1(0x136190,0);PV1(0x136190,0x12a);
+ pv_digits_reset();draw_buffer_reserve();PV1(0x18b1e0,scene);PV1(0x136190,0);PV1(0x136190,0x12a);
 }
 static void pv_finish(u8 *scene){
  /* Common phase5 runs ONLY after1f2170 has drained PLAY. Child remains alive
