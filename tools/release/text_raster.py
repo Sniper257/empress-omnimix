@@ -143,8 +143,9 @@ def split_title(text):
     return text[:cut].strip(),text[cut:].strip()
 
 
-def fitted(atlas,text,role,top,bottom,height,width,bold=0,xscale=1.0):
-    """Supersample4x; fit actual ink to protect descenders, accents and outline."""
+def fitted(atlas,text,role,top,bottom,height,width,bold=0,xscale=1.0,condensed=None):
+    """Supersample4x; fit actual ink to protect descenders, accents and outline. condensed: the scale of a text too wide
+    for the slot."""
     if not 3<=width<=640 or not 3<=height<=384 or not 0<=top<=bottom<height:
         raise ValueError('Invalid text slot')
     cap=bottom-top+1
@@ -154,7 +155,8 @@ def fitted(atlas,text,role,top,bottom,height,width,bold=0,xscale=1.0):
     # Keep one full output pixel free for the outline at every edge.
     ink=im.crop(box)
     fit_h=min(ink.h,(height-2)*4)
-    fit_w=min(max(1,round(ink.w*xscale)),(width-4)*4)
+    fit_w=max(1,round(ink.w*xscale));limit=(width-4)*4
+    if fit_w>limit:fit_w=min(round(fit_w*(condensed or 1)),limit)
     ink=ink.resize(fit_w,fit_h)
     out=Mask(fit_w+8,height*4)
     y=box[1] if box[1]>=4 and box[3]<=(height-1)*4 else 4

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import arcade_font as F
 import prepare_text_fonts as P
-from text_raster import Atlas
+from text_raster import Atlas, fitted
 
 try:
     from fontTools.fontBuilder import FontBuilder
@@ -84,6 +84,13 @@ class ArcadeFont(unittest.TestCase):
         atlas, wheel = self.glyphs()
         self.assertEqual(atlas.info['glyphs'][wheel['l']]['advance'], F.LATIN['least'] * 64)
         self.assertEqual(atlas.info['glyphs'][wheel['\u30cf']]['size'][1], atlas.info['glyphs'][wheel['A']]['size'][1])
+
+    def test_a_title_too_long_takes_the_condensed_width(self):
+        atlas, _ = self.glyphs()
+        width = lambda text, limit: fitted(atlas, text, 'wheel', 2, 15, 21, limit, condensed=.85).w
+        self.assertEqual(width('AEAE', 250), width('AEAE', 640))
+        self.assertAlmostEqual(width('AE' * 12, 250) / width('AE' * 12, 640), .85, delta=.02)
+        self.assertLessEqual(width('AE' * 20, 250), 250)
 
     def test_no_font_or_a_broken_one_leaves_the_open_lettering(self):
         self.assertTrue(F.identity(self.root))

@@ -38,13 +38,14 @@ import title_colours as TC  # noqa: E402
 #   cd SRC && python3 prepare_text_fonts.py open-fonts.json text-fonts/arcade-corpus.json text-fonts/arcade-v2.mga
 # Add a song's text to arcade-corpus.json when a glyph is missing.
 ATLAS = HERE / 'text-fonts' / 'arcade-v2.mga'
-# name: (container bytes, role, reference sprite, max width, bold, xscale, rows), from text_sprites.json; rows: as tall as
-# EMPRESS's own wheel titles, which reach below the line where the reference sprite has nothing
+# name: (container bytes, role, reference sprite, max width, bold, xscale, rows, condensed), from text_sprites.json; rows: as
+# tall as EMPRESS's own wheel titles, which reach below the line where the reference sprite has nothing; condensed: EMPRESS
+# draws its titles in two widths, the second .85 of the first, for every one that would be wider than its widest (248)
 SPRITES = {
-    'wheel': (139264, 'wheel', 76, 255, 0, 1.0, 21),
-    'title': (505856, 'large_title', 84, 266, 1, 1.2, None),
-    'genre': (96256, 'genre_artist', 22, 218, 1, 1.0, None),
-    'artist': (86016, 'genre_artist', 81, 262, 1, 1.0, None),
+    'wheel': (139264, 'wheel', 76, 250, 0, 1.0, 21, .85),
+    'title': (505856, 'large_title', 84, 266, 1, 1.2, None, None),
+    'genre': (96256, 'genre_artist', 22, 218, 1, 1.0, None, None),
+    'artist': (86016, 'genre_artist', 81, 262, 1, 1.0, None, None),
 }
 LINES = {'wheel': ('12a', 'b8'), 'title': ('12b', 'b0'), 'genre': ('12c', 'ac'), 'artist': ('12d', 'b4')}
 
