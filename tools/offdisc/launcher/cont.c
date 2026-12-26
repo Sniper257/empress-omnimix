@@ -115,7 +115,23 @@ static int pack(spr_t *s, int n, int W, int gap, int *H, int maxsheets)
     return sn + 1;
 }
 
-/* the container with sprites s[0..n) added on new sheets of width W: placement by pack(), or (strip > 0) the first
+/* the sheet width that holds the sprites in the least memory, on no more sheets than the usual 512 takes (a container
+ * has 32 at most); a sheet has a palette of its own */
+static int snug_width(spr_t *s, int n, int gap, int maxsheets)
+{
+    int H[32], W, k, best = 512, least = 0, most = pack(s, n, 512, gap, H, maxsheets);
+    if (most < 0) most = maxsheets;
+    else for (k = 0; k < most; k++) least += 0x400 + 512 * H[k];
+    for (W = 640; W; W -= 128) {
+        int bytes = 0, ns = pack(s, n, W, gap, H, most);
+        if (ns < 0) continue;
+        for (k = 0; k < ns; k++) bytes += 0x400 + W * H[k];
+        if (!least || bytes < least) { least = bytes; best = W; }
+    }
+    return best;
+}
+
+/* the container with sprites s[0..n) added on new sheets of width W (0: the best one): placement by pack(), or (strip > 0) the first
  * nstrip as blank full-width strips of `strip` rows (SHEET_H / strip per sheet), the rest as empty 0x0 rects */
 static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int strip, int nstrip,
                  void (*edit)(u8 *meta, int len), int *outlen, char *err, int errlen)
@@ -151,8 +167,11 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
         }
         for (k = 0; k < ns; k++) H[k] = ((k < ns - 1 ? per : nstrip - k * per) * strip + 63) & ~63;
         if (ns > slots) ns = -1;
-    } else
-        ns = pack(s, n, W, W == 256 ? 1 : 2, H, slots);
+    } else {
+        int gap = W == 256 ? 1 : 2;
+        if (!W) W = snug_width(s, n, gap, slots);
+        ns = pack(s, n, W, gap, H, slots);
+    }
     if (ns < 0) { snprintf(err, errlen, "sprites do not fit %d sheets of %dx%d", slots, W, SHEET_H); free(meta); return 0; }
 
     /* palette: the sprites' own, or the reference sheet's (unpack that chunk up to its palette) */
@@ -164,12 +183,13 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
         lzss_dec(p, ref_pk, pal, 0x400);
     }
 
-    /* metadata: sheet sizes, rect table copy + new rects at the end */
-    pos = (meta_len + 15) & ~15;
+    /* metadata: sheet sizes, new rects at the end after a copy of the rect table, or after the copy an earlier
+     * addition put there */
+    pos = slots == 32 && ((rect_off + sprites * 8 + 15) & ~15) == meta_len ? rect_off : (meta_len + 15) & ~15;
     new_meta_len = (pos + (sprites + n) * 8 + 15) & ~15;
     meta2 = calloc(new_meta_len, 1);
     memcpy(meta2, meta, meta_len);
-    memcpy(meta2 + pos, meta + rect_off, sprites * 8);
+    memmove(meta2 + pos, meta + rect_off, sprites * 8);
     for (i = 0; i < n; i++) {
         u8 *r = meta2 + pos + (sprites + i) * 8;
         wr16(r, s[i].x); wr16(r + 2, (sheets + s[i].sn) * 1024 + s[i].y); wr16(r + 4, s[i].w); wr16(r + 6, s[i].h);
@@ -225,7 +245,7 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
 
 u8 *cont_add(const u8 *data, int len, int idx, spr_t *s, int n, int *outlen, char *err, int errlen)
 {
-    return build(data, len, idx, s, n, 512, 0, 0, 0, outlen, err, errlen);
+    return build(data, len, idx, s, n, 0, 0, 0, 0, outlen, err, errlen);
 }
 
 u8 *cont_replace(const u8 *data, int len, int idx, spr_t *s, int n, void (*edit)(u8 *meta, int len), int *outlen,

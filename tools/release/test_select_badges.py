@@ -52,6 +52,28 @@ int main(int n, char **v)
 }
 '''
 
+ADD = r'''
+#include <stdio.h>
+#include <stdlib.h>
+#include "cont.h"
+int main(int n, char **v)
+{
+    static u8 pal[0x400], px[1 << 16];
+    char err[96]; int len, out, i, k; u8 *data = malloc(1 << 22), *o; FILE *f = fopen(v[1], "rb");
+    len = fread(data, 1, 1 << 22, f); fclose(f);
+    pal[4] = 200; pal[7] = 0x80;
+    for (i = 0; i < 1 << 16; i++) px[i] = 1;
+    for (k = 0; k < 2 && n > 2; k++) {
+        spr_t s[4] = { { .w = 0 } };
+        for (i = 0; i < 4; i++) { s[i].w = 30; s[i].h = 20; s[i].px = px; s[i].pal = pal; }
+        if (!(o = cont_add(data, len, 9, s, 4, &out, err, sizeof err))) return 1;
+        free(data); data = o; len = out;
+    }
+    f = fopen(v[2], "wb"); fwrite(data, 1, len, f); fclose(f); free(data);
+    return 0;
+}
+'''
+
 
 class SelectBadges(unittest.TestCase):
     def compiled(self, d, args):
@@ -101,6 +123,22 @@ class SelectBadges(unittest.TestCase):
         for n in (0, 2, 3):
             for p, q in zip(before.sprite(n)[2], after.sprite(n)[2]):
                 self.assertLess(max(abs(a - b) for a, b in zip(p, q)), 16)
+
+    def test_added_sheets_are_no_larger_than_their_sprites_need(self):
+        data = X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])
+        launcher = TOOLS / 'offdisc/launcher'
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'in').write_bytes(data)
+            (d / 'main.c').write_text(ADD)
+            exe = self.compiled(d, ['-I', launcher, d / 'main.c', launcher / 'cont.c'])
+            subprocess.run([exe, str(d / 'in'), str(d / 'out')], check=True)
+            before, after = T.Container(data), T.Container((d / 'out').read_bytes())
+        n = len(before.rects)
+        self.assertEqual(after.sizes, before.sizes + [(128, 64)] * 2)
+        self.assertEqual((after.rects[:n], len(after.rects)), (before.rects, n + 8))
+        for i in range(n, n + 8):
+            self.assertEqual({tuple(p) for p in after.sprite(i)[2]}, {(200, 0, 0, 0x80)})
 
 
 def chart(*holds):

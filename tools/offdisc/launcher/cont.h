@@ -19,7 +19,7 @@ typedef struct {
 } spr_t;
 
 int lzss_dec(const u8 *in, int inlen, u8 *out, int outlen);
-/* returns a malloc'd container with the sprites added on a new sheet (0 + err on failure) */
+/* returns a malloc'd container with the sprites added on new sheets, no larger than they need (0 + err on failure) */
 u8 *cont_add(const u8 *data, int len, int idx, spr_t *s, int n, int *outlen, char *err, int errlen);
 /* cont_add on 256-wide sheets (small additions); sprites with .replace are drawn for that number from now on; `edit`
  * may change the metadata */
