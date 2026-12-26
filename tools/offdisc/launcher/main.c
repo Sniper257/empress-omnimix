@@ -1749,6 +1749,12 @@ static u32 rm_exh_word(u32 w, u32 prev)
     if ((op == 0x24 || op == 0x28) && (imm == 0x6e7 || imm == 0x6e8)) return w + (0x7cc - 0x6e8);   /* lbu / sb */
     return w;
 }
+/* a wheel row's song test, slti r,s1,99 or 100: RANDOM and the folders are 124.. in MEGAMIX, added songs lie below */
+static u32 rm_song_word(u32 w)
+{
+    u32 imm = w & 0xffff;
+    return (w & 0xffe00000u) == 0x2a200000u && (imm == 99 || imm == 100) ? (w & 0xffff0000u) | 124 : w;
+}
 static int remod_present(void)
 {
     if (remod_have < 0) remod_have = fsize(remod_file) > 0;
@@ -1806,7 +1812,8 @@ static int remod_apply(void)
     memset(rm_used, 0, sizeof rm_used);
     for (i = 0; i < n; i++) if (pw[i].at >= RM_LO && pw[i].at < RM_HI && !(pw[i].at & 3)) {
         u32 k = (pw[i].at - RM_LO) / 4;
-        *W(pw[i].at) = pw[i].val; rm_used[k >> 3] |= 1 << (k & 7);
+        *W(pw[i].at) = pw[i].sec & (RM_DJLEVEL | RM_EXHARD) ? rm_song_word(pw[i].val) : pw[i].val;
+        rm_used[k >> 3] |= 1 << (k & 7);
     }
     if (flags & RM_EXHARD) {                            /* the EX-HARD CLEAR folder in MEGAMIX's folder menu */
         int moved = 0;
