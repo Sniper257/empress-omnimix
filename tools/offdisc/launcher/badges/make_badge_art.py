@@ -88,6 +88,23 @@ def result_word():
         core, 2, 12, (214, 0, 214), (150, 0, 150)).image
 
 
+def score_word():
+    """The stage result's small one, 92 x 10."""
+    px = word(1, 1, 8, 2, 3, dict(L=7, E=7, G=8, N=8, D=8, A=8, R=8))
+    return Art(92, 10).fill(grown(px), 0, 1, (70, 0, 70)).fill(px, 1, 8, (255, 110, 255), (255, 21, 255)).image
+
+
+def training_word(w, h, top, *stops, glow=None, strike=None):
+    """The training menu's, on its black."""
+    left = (w - 69) // 2
+    px = word(left, top, 14, 2, 6, dict(L=5, E=5, G=6, N=6, D=6, A=6, R=6))
+    a = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)}, 0, 1, (0, 0, 0))
+    if glow:
+        a.fill(grown(px, 2), 0, 1, tuple(c // 2 for c in glow)).fill(grown(px), 0, 1, glow)
+    a.fill(px, top, top + 13, *stops)
+    return a.fill({(x, y) for x in range(left - 3, w) for y in range(top + 6, top + 9)}, 0, 1, strike).image if strike else a.image
+
+
 def play_word():
     px = word(1, 1, 12, 2, 5, dict(L=4, E=5, G=6, N=6, D=6, A=6, R=6))
     return Art(70, 14).fill(grown(px), 0, 13, (96, 0, 96)).fill(px, 1, 12, (255, 200, 255), (255, 90, 255), (255, 21, 255)).image
@@ -126,10 +143,15 @@ def art():
         yield name, Image.open(HERE / (name + '.png')).convert('RGBA')
     yield 'badge', badge_text()
     yield 'result', result_word()
+    yield 'score', score_word()
     yield 'play', play_word()
     yield 'card', card_word(95, 34, 5, 24)
     yield 'records', card_word(96, 23, 3, 17)
     yield 'stats', card_word(96, 23, 3, 17, (0, 0, 0))
+    yield 'training', training_word(81, 28, 7, (255, 110, 255), (244, 21, 244))
+    yield 'training_off', training_word(81, 28, 7, (110, 0, 110), strike=(175, 0, 175))
+    yield 'training_mode', training_word(83, 20, 3, (255, 110, 255), (244, 21, 244))
+    yield 'training_lit', training_word(83, 20, 3, (255, 255, 255), glow=(150, 150, 150))
     yield 'letter', letter_l()
     yield 'ex', ex_prefix()
 

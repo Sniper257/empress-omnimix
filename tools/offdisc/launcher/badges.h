@@ -16,8 +16,12 @@ typedef struct {
 #define GEM_BOWS 58
 #define GEM_WORD_Y 39
 static const badge_t badge_list[] = {
+    { 0, 6, 1, 1, HUE_MAGENTA, 0, 0 }, { 0, 11, 1, 8, HUE_MAGENTA, 0, 0 }, { 0, 17, 1, 14, HUE_MAGENTA, 0, 0 }, /* its rows' edge, whole and halves */
     { 0, 128, 12, 101, HUE_RAMP, 0, 0 },                /* the song wheel's levels, from ANOTHER's */
+    { 2, 151, 1, 0, 0, &art_result, 0 }, { 2, 200, 1, 0, 0, &art_score, 0 },        /* stage result */
     { 183, 68, 1, 0, 0, &art_play, 0 },                 /* play */
+    { 294, 101, 1, 0, 0, &art_training, 0 }, { 294, 102, 1, 0, 0, &art_training_off, 0 },
+    { 294, 176, 1, 0, 0, &art_training_mode, 0 }, { 294, 177, 1, 0, 0, &art_training_lit, 0 },
     { 302, 11, 1, 0, 0, &art_card, 0 },                 /* stage card and options */
     { 302, 29, 12, 14, HUE_MAGENTA, 0, 0 },             /* the levels in the gems, from ANOTHER's */
     { 303, GEM, 1, GEM, HUE_MAGENTA, &art_badge, 0 },
@@ -27,7 +31,8 @@ static const badge_t badge_list[] = {
     { 306, 316, 1, 0, 0, &art_stats, 0 },
     { 306, 332, 1, 331, HUE_MAGENTA, &art_letter, 0 },  /* DP */
     { 306, 336, 1, 335, HUE_MAGENTA, &art_letter, 0 },  /* SP */
-    { 312, 98, 1, 0, 0, &art_result, 0 },               /* result */
+    { 312, 98, 1, 0, 0, &art_result, 0 },               /* course result */
+    { 454, 195, 1, 0, 0, &art_stats, 0 },               /* rivals */
 };
 #define NBADGE (int)(sizeof badge_list / sizeof *badge_list)
 

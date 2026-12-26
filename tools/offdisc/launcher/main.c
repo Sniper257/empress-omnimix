@@ -2340,7 +2340,7 @@ static int read_charge_notes(void)
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
-    static const u16 cont[] = { 0, 183, 302, 303, 305, 306, 312 };
+    static const u16 cont[] = { 0, 2, 183, 294, 302, 303, 305, 306, 312, 454 };
     int errs = 0, len, outlen;
     u32 sec, size, at;
     char rel[64], path[32], err[96];
