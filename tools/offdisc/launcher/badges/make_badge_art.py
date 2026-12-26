@@ -139,8 +139,8 @@ def ex_prefix():
 
 
 def note_badge(text, *stops):
-    """CN / HCN / MSS on song select, 25 x 17 (about 2 : 1 on a 16:9 screen): a flat plate in a light edge. Both sides of
-    every letter are as wide; CN, having the room, is bolder, as in the arcade."""
+    """CN / HCN / MSS on song select, 25 x 17 (about 2 : 1 on a 16:9 screen): white on black between two bars, bright in
+    the middle. Both sides of every letter are as wide; CN, having the room, is bolder."""
     letters = {
         'C': ('#####',) + ('#....',) * 7 + ('#####',),
         'H': ('#...#',) * 4 + ('#####',) + ('#...#',) * 4,
@@ -155,16 +155,16 @@ def note_badge(text, *stops):
     for c in text:
         px |= {(x + i, 4 + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
         x += len(letters[c][0]) + 2
-    plate = lambda n: {(x, y) for x in range(n, w - n) for y in range(n, h - n)}
-    return Art(w, h).fill(plate(0), 0, 1, (12, 5, 15)).fill(plate(1), 1, h - 2, (246, 244, 250), (150, 144, 160)).fill(
-        plate(2), 2, h - 3, *stops).fill({(a + 1, b + 1) for a, b in px}, 0, 1, tuple(c // 3 for c in stops[1])).fill(
-            px, 0, 1, (255, 255, 255)).image
+    badge = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)}, 0, 1, (0, 0, 0)).fill(px, 0, 1, (255, 255, 255))
+    for x in range(1, w - 1):
+        badge.fill({(x, y) for y in (1, 2, h - 3, h - 2)}, 0, 1, blend(stops, abs(x - w // 2) / (w // 2 - 1)))
+    return badge.image
 
 
 def art():
-    yield 'cn', note_badge('CN', (240, 160, 24), (188, 100, 0))
-    yield 'hcn', note_badge('HCN', (232, 40, 72), (160, 4, 36))
-    yield 'mss', note_badge('MSS', (40, 150, 244), (8, 80, 192))
+    yield 'cn', note_badge('CN', (255, 226, 40), (255, 122, 0))
+    yield 'hcn', note_badge('HCN', (255, 140, 40), (236, 0, 24))
+    yield 'mss', note_badge('MSS', (90, 232, 255), (0, 92, 255))
     yield 'badge', badge_text()
     yield 'result', result_word()
     yield 'score', score_word()
