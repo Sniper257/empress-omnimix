@@ -44,20 +44,19 @@ LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
 # EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED: by how much a frame's own differ
 RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (464, 424, 0, 0),
-                13: (212, 424, 0, 0), 4: (498, 428, 0, 0), 5: (498, 412, 0, 0), 10: (82, 428, 0, 0), 11: (52, 412, 0, 0),
-                6: (613, 381, 0, 0), 14: (23, 381, 0, 0), 7: (421, 351, 0, 0), 8: (430, 351, 0, 0), 9: (443, 351, 0, 0),
+                13: (212, 424, 0, 0), 4: (498, 428, 0, 0), 5: (498, 413, 0, 0), 10: (82, 428, 0, 0), 11: (52, 413, 0, 0),
+                6: (613, 381, 0, 0), 14: (23, 381, 0, 0), 7: (418, 351, 0, 0), 8: (427, 351, 0, 0), 9: (440, 351, 0, 0),
                 15: (178, 351, 0, 0), 16: (187, 351, 0, 0), 17: (200, 351, 0, 0), 18: (298, 453, 0, 0), 19: (313, 453, 0, 0),
-                20: (328, 453, 0, 0), 21: (320, 431, 52, 6)}
-DIGITS_2P, DIGITS_1P = (4, 5), (10, 11)     # max combo and score
-LINCLE_MOVED = {2: (0, 1), 12: (0, 1), 21: (0, 3)}
-GOTHIC_MOVED = {**LINCLE_MOVED, **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, 1)),
-                3: (-4, -1), 13: (-1, -1), 18: (-2, 1), 19: (-2, 1), 20: (-2, 1)}
-MOVED = {**dict.fromkeys(('sirius', 'sirius_black'), {3: (-1, 1)}),
-         'happy_sky': dict.fromkeys(DIGITS_2P, (-2, 0)),
-         'resort_anthem': {3: (-1, -1), 13: (-1, -1)}, 'resort_anthem_blue': {5: (0, 1), 11: (0, 1)},
-         'resort_anthem_silver': {5: (0, 1), 11: (0, 1)},
-         'lincle': {**LINCLE_MOVED, 13: (1, 0), **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, -1))},
-         'lincle_silver': {**GOTHIC_MOVED, **dict.fromkeys(DIGITS_1P, (-2, 1))}, 'lincle_purple': GOTHIC_MOVED}
+                20: (328, 453, 0, 0), 21: (320, 430, 52, 6)}
+SIRIUS_MOVED = {2: (0, -1), 3: (-1, 1), 4: (0, -1), **dict.fromkeys((7, 8, 9), (-1, 0)), 12: (0, -1)}
+GOTHIC_MOVED = {2: (0, 1), 3: (-4, -1), 4: (0, 1), 10: (0, 1), 12: (-1, 1), 13: (-1, -1),
+                **dict.fromkeys((18, 19, 20), (0, 1)), 21: (0, 4)}
+MOVED = {'sirius': SIRIUS_MOVED, 'sirius_black': SIRIUS_MOVED, 'iidx_red': {2: (-1, 0)},
+         'happy_sky': {2: (-1, 0), 4: (-2, -1), 5: (-2, 0)},
+         'distorted': {2: (-1, 0), 4: (-2, -1), 5: (-2, 0), 10: (1, 0), 11: (1, 0)},
+         'resort_anthem': {3: (-1, -1), 13: (-1, -1)},
+         'lincle': {2: (0, 2), 4: (-2, 0), 5: (-2, -1), 10: (2, 0), 11: (2, -1), 12: (0, 2), 13: (1, 0), 21: (0, 4)},
+         'lincle_silver': {**GOTHIC_MOVED, 10: (-1, 1), 11: (-1, 0)}, 'lincle_purple': GOTHIC_MOVED}
 
 
 # The opening, at the times of EMPRESS's: the borders drop in, the lower plates come from the sides and from below, those
@@ -77,9 +76,9 @@ def mirrored(*boxes):
 
 
 # displays too bright for the game's glowing digits, darkened
-RESORT_PERCENT = (172, 347, 214, 370), (412, 347, 457, 370)
-BRIGHT = {'sirius': mirrored((174, 353, 209, 372), (50, 412, 153, 428), (80, 428, 153, 446), (159, 440, 234, 460)),
-          'sirius_black': mirrored((174, 353, 209, 372), (159, 440, 234, 460)),
+RESORT_PERCENT = (172, 347, 214, 370), (412, 347, 455, 370)
+BRIGHT = {'sirius': mirrored((174, 353, 211, 372), (50, 412, 153, 428), (80, 428, 153, 446), (159, 440, 234, 460)),
+          'sirius_black': mirrored((174, 353, 211, 372), (159, 440, 234, 460)),
           **dict.fromkeys(RESORT, RESORT_PERCENT),
           'resort_anthem': RESORT_PERCENT + mirrored((52, 411, 143, 428), (80, 428, 143, 445))}
 

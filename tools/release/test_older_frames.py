@@ -174,7 +174,7 @@ class OlderFrames(unittest.TestCase):
         visible = range(2, 15)                              # the rows of the game's 17 high digits that are lit
         for name in (*S.RESORT, *S.LINCLE):
             calls = S.moved(S.RESORT_CALLS, name)
-            for combo, score in (S.DIGITS_1P, S.DIGITS_2P):
+            for combo, score in ((10, 11), (4, 5)):
                 self.assertGreaterEqual(calls[combo][1] - calls[score][1], len(visible) + 2, name)
 
     def test_the_later_arcades_have_a_place_for_every_display(self):
