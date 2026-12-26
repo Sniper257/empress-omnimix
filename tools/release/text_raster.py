@@ -9,6 +9,7 @@ from pathlib import Path
 
 MAX_PIXELS = 16 * 1024 * 1024
 MAX_TEXT = 512
+MAX_ATLAS = 256 * 1024 * 1024      # unpacked: 131 MB with every arcade title at once, a style needs about 40
 
 
 def inflate(data, limit):
@@ -94,7 +95,7 @@ class Atlas:
     def __init__(self, data):
         if data[:4]!=b'MGA1' or len(data)>32*1024*1024:
             raise ValueError('Invalid font atlas')
-        self.info=json.loads(inflate(data[4:],64*1024*1024))
+        self.info=json.loads(inflate(data[4:],MAX_ATLAS))
         if self.info.get('format')!=1 or self.info.get('cap')!=192:
             raise ValueError('Unsupported font atlas')
         self.roles=self.info['roles'];self.cache={};self.scaled={}

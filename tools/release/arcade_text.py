@@ -18,6 +18,7 @@ containers from a MEGAMIX base (text_sprites.json "bases": a/40/29, a/21/41, a/3
 checked by SHA-256. Each style comes from a reference sprite of that container and the render
 settings text_sprites.json uses for the release's own songs.
 """
+import functools
 import hashlib
 import json
 from pathlib import Path
@@ -37,12 +38,13 @@ import title_colours as TC  # noqa: E402
 #   cd SRC && python3 prepare_text_fonts.py open-fonts.json text-fonts/arcade-corpus.json text-fonts/arcade-v2.mga
 # Add a song's text to arcade-corpus.json when a glyph is missing.
 ATLAS = HERE / 'text-fonts' / 'arcade-v2.mga'
-# name: (container bytes, role, reference sprite, max width, bold, xscale), from text_sprites.json
+# name: (container bytes, role, reference sprite, max width, bold, xscale, rows), from text_sprites.json; rows: as tall as
+# EMPRESS's own wheel titles, which reach below the line where the reference sprite has nothing
 SPRITES = {
-    'wheel': (139264, 'wheel', 76, 255, 0, 1.0),
-    'title': (505856, 'large_title', 84, 266, 1, 1.2),
-    'genre': (96256, 'genre_artist', 22, 218, 1, 1.0),
-    'artist': (86016, 'genre_artist', 81, 262, 1, 1.0),
+    'wheel': (139264, 'wheel', 76, 255, 0, 1.0, 21),
+    'title': (505856, 'large_title', 84, 266, 1, 1.2, None),
+    'genre': (96256, 'genre_artist', 22, 218, 1, 1.0, None),
+    'artist': (86016, 'genre_artist', 81, 262, 1, 1.0, None),
 }
 LINES = {'wheel': ('12a', 'b8'), 'title': ('12b', 'b0'), 'genre': ('12c', 'ac'), 'artist': ('12d', 'b4')}
 
@@ -99,6 +101,20 @@ def missing_glyphs(a, text, role):
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def opened(data):
+    """A container of the game, unpacked once for all titles."""
+    return T.Container(data)
+
+
+def sprite(a, name, text, containers):
+    """The bytes of one title sprite, None without its container."""
+    size, role, reference, *settings = SPRITES[name]
+    if size not in containers:
+        return None
+    return T.render_sprite(a, text, role, opened(containers[size]), reference, *settings)
+
+
 def render(texts, containers=None, a=None):
     """{file name: bytes}: card.if always, the four .spr files when containers ({size: bytes}) are given.
     A title the atlas cannot draw falls back to the ASCII title."""
@@ -111,10 +127,10 @@ def render(texts, containers=None, a=None):
         if gone:
             raise ValueError('%s %r: no glyph for %s in the font atlas (add the text to text-fonts/arcade-corpus.json and rebuild, see ATLAS)' % (key, texts[key], ''.join(gone)))
     out = {'card.if': T.title_card(a, {k: texts[k] for k in ('title', 'genre', 'artist')})}
-    for name, (size, role, ref, width, bold, xs) in SPRITES.items():
-        if containers and size in containers:
-            out[name + '.spr'] = T.render_sprite(a, texts['artist' if name == 'artist' else 'genre' if name == 'genre' else 'title'],
-                                                 role, T.Container(containers[size]), ref, width, bold, xs)
+    for name in SPRITES:
+        data = sprite(a, name, texts['title' if name == 'wheel' else name], containers or {})
+        if data:
+            out[name + '.spr'] = data
     return out
 
 

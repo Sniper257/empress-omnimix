@@ -5,7 +5,8 @@ shared with EMPRESS's own titles. MEGAMIX renders the other styles' titles grey,
 grey, pink and cyan. recolour() packs EMPRESS's colours into fewer entries (its texture is remapped to them), gives
 every style a short gradient of its colour in the freed ones, and redraws each song's wheel title in its style's
 gradient. EMPRESS's own songs filed under an older style (songs/<style>/id_N) have no title file: their sprite in the
-container itself (the game's record of song N, field b8) is redrawn there; those in EMPRESS's folder keep its looks. Installed files keep their pinned identity: a file is changed only while it is the original, and
+container itself (the game's record of song N, field b8) is redrawn there; those in EMPRESS's folder keep its looks.
+While the option is off, or their style is left grey, EMPRESS's pink and cyan titles are redrawn in its grey. Installed files keep their pinned identity: a file is changed only while it is the original, and
 .megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
 under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
@@ -30,6 +31,7 @@ SEEN = '.megamix/title-colours-seen.txt'   # the song folders as last coloured (
 EXE, EXE_TABLE, SONG_RECORD = 'EMPRESS/SLPM_552.21', 0x178bf0, 0x134    # sirius_probe: EMPRESS's song records
 WHEEL = 0x12a                   # the wheel titles' container: a song record's +0xb8 is WHEEL << 16 | its sprite
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
+GREY_TOP, GREY_BOTTOM = (234,) * 3, (167,) * 3       # the gradient of the grey titles EMPRESS has itself
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
 COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
@@ -67,7 +69,7 @@ def order(style):
 
 def detected(root):
     """The style folders of root whose songs have wheel titles (not custom), in order()."""
-    found = {style for _, style in wheel_sprites(root)} | set(native_titles(root).values())
+    found = {style for _, style in wheel_sprites(root)} | set(native_titles(root).values()) - {'empress'}
     return sorted(found - {'custom'}, key=order)
 
 
@@ -178,9 +180,71 @@ def median_cut(colours, n):
     return [tuple(round(sum(c[k] * w for c, w in b) / sum(w for _, w in b)) for k in range(3)) for b in boxes]
 
 
+def redraw(px, w, h, clear, palette, top, bottom, near):
+    """Pixels of palette in a gradient from top to bottom over the letters' rows; near finds a colour's entry."""
+    lum = [0 if i == clear else max(palette[i][:3]) for i in px]
+    lit = sorted(v for v in lum if v > 96)
+    peak = lit[len(lit) * 9 // 10] if lit else 255
+    rows = [y for y in range(h) if any(lum[y * w + x] > peak * .6 for x in range(w))] or [0]
+    cache, out = {}, bytearray()
+    for y in range(h):
+        f = min(max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0), 1)
+        grad = [top[k] + (bottom[k] - top[k]) * f for k in range(3)]
+        for x in range(w):
+            i = px[y * w + x]
+            if i != clear and (y, i) not in cache:
+                t = min(lum[y * w + x] / peak, 1)
+                cache[y, i] = near([v * t for v in grad])
+            out.append(clear if i == clear else cache[y, i])
+    return bytes(out)
+
+
+def pixels_at(container, number):
+    """Where a sprite's pixels are in the container's texture chunk, and its size."""
+    from text_native import offset
+    x0, y0, w, h = container.rects[number]
+    return [1024 + offset(x0 + x, y0 + y, container.sizes[0][0]) for y in range(h) for x in range(w)], w, h
+
+
+def grey_titles(container, raw, numbers=None):
+    """Redraw EMPRESS's pink and cyan titles (those of numbers, or all) in its own grey, in raw, the texture chunk."""
+    old = container.palette(0)
+    clear = next(i for i, p in enumerate(old) if p[3] == 0)
+    greys = [i for i, p in enumerate(old) if i != clear and max(p[:3]) - min(p[:3]) <= 8]
+    near = lambda c: min(greys, key=lambda i: (abs(old[i][0] - c[0]), i))
+    for number in range(len(container.rects)) if numbers is None else numbers:
+        at, w, h = pixels_at(container, number)
+        px = bytes(raw[a] for a in at)
+        bright = [old[i] for i in px if i != clear and max(old[i][:3]) > 150]
+        if sum(max(p[:3]) - min(p[:3]) for p in bright) > 12 * len(bright):
+            for a, v in zip(at, redraw(px, w, h, clear, old, GREY_TOP, GREY_BOTTOM, near)):
+                raw[a] = v
+
+
+def repacked(original, container, raw):
+    """The original container with another texture chunk, at its size."""
+    from bga_codec import lzss_encode
+    off, n = struct.unpack_from('<HH', original)
+    _, meta_at, meta_packed = container.chunks[0]
+    packed = lzss_encode(bytes(raw), 48)
+    out = original[:off - 8] + struct.pack('<II', len(raw), len(packed)) + original[meta_at:meta_at + meta_packed] + packed
+    if n != 1 or len(out) > len(original):
+        raise ValueError('Recoloured wheel container does not fit its slot')
+    return out + bytes(len(original) - len(out))
+
+
+def grey_container(original):
+    """The original container with every title grey."""
+    from text_native import Container
+    container = Container(original)
+    raw = bytearray(container.chunk(1))
+    grey_titles(container, raw)
+    return repacked(original, container, raw)
+
+
 class Plan:
     """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
-    def __init__(self, original, colours=COLOURS, natives=None):
+    def __init__(self, original, colours=COLOURS, natives=None, grey=()):
         if 255 - 3 * len(colours) < NATIVE_MIN:
             raise ValueError('Too many styles for one wheel palette')
         self.n = shades_per(len(colours))
@@ -218,33 +282,26 @@ class Plan:
         self.lut = [self.clear if i == self.clear else self.near(p[:3], free[:len(native)]) for i, p in enumerate(old)]
         self.black = free[0]
         self.natives = {k: v for k, v in (natives or {}).items() if v in self.style and k < len(self.container.rects)}
+        self.grey = [k for k, v in (natives or {}).items() if v in grey and k < len(self.container.rects)]
 
     def near(self, c, pool):
         return min(pool, key=lambda i: (sum((self.palette[i][k] - c[k]) ** 2 for k in range(3)), i))
 
     def container_bytes(self, original):
-        from bga_codec import lzss_encode
-        from text_native import offset, swizzle
+        from text_native import swizzle
         c = self.container
         raw = bytearray(c.chunk(1))
+        grey_titles(c, raw, self.grey)
         for i, p in enumerate(self.palette):
             raw[swizzle(i) * 4:swizzle(i) * 4 + 4] = bytes((*p, 0 if i == self.clear else 128))
         for at in range(1024, len(raw)):
             raw[at] = self.lut[raw[at]]
-        w = self.container.sizes[0][0]
         old = c.chunk(1)
         for number, style in sorted(self.natives.items()):
-            x0, y0, sw, sh = self.container.rects[number]
-            at = [1024 + offset(x0 + x, y0 + y, w) for y in range(sh) for x in range(sw)]
-            for a, v in zip(at, self.paint(bytes(old[a] for a in at), sw, sh, self.clear, style)):
+            at, w, h = pixels_at(c, number)
+            for a, v in zip(at, self.paint(bytes(old[a] for a in at), w, h, self.clear, style)):
                 raw[a] = v
-        off, n = struct.unpack_from('<HH', original)
-        _, meta_at, meta_packed = c.chunks[0]
-        packed = lzss_encode(bytes(raw), 48)
-        out = original[:off - 8] + struct.pack('<II', len(raw), len(packed)) + original[meta_at:meta_at + meta_packed] + packed
-        if n != 1 or len(out) > len(original):
-            raise ValueError('Recoloured wheel container does not fit its slot')
-        return out + bytes(len(original) - len(out))
+        return repacked(original, c, raw)
 
     def sprite(self, data, style):
         """A wheel title drawn in the original palette, redrawn in style's gradient (or only remapped)."""
@@ -261,27 +318,8 @@ class Plan:
         entries = self.style.get(style)
         if entries is None:
             return bytes(self.lut[i] for i in px)
-        lum = [0 if i == clear else max(self.old[i][:3]) for i in px]
-        lit = sorted(v for v in lum if v > 96)
-        peak = lit[len(lit) * 9 // 10] if lit else 255
-        rows = [y for y in range(h) if any(lum[y * w + x] > peak * .6 for x in range(w))] or [0]
         top, bottom, *_ = shades(self.colours[style], self.n)
-        pool = entries + [self.black]
-        cache, out = {}, bytearray()
-        for y in range(h):
-            f = min(max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0), 1)
-            grad = [top[k] + (bottom[k] - top[k]) * f for k in range(3)]
-            for x in range(w):
-                i = px[y * w + x]
-                if i == clear:
-                    out.append(clear)
-                    continue
-                t = min(lum[y * w + x] / peak, 1)
-                key = (y, i)
-                if key not in cache:
-                    cache[key] = self.near([v * t for v in grad], pool)
-                out.append(cache[key])
-        return bytes(out)
+        return redraw(px, w, h, clear, self.old, top, bottom, lambda c: self.near(c, entries + [self.black]))
 
 
 _record = {}
@@ -327,7 +365,7 @@ def fingerprint(root):
                 if e.is_file():
                     st = e.stat()
                     h.update(b'%s/%s/%s %d %d\n' % (style.encode(), song.encode(), e.name.encode(), st.st_size, st.st_mtime_ns))
-    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED):
+    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED, OFF):
         try:
             st = (Path(root) / name).stat()
             h.update(b'%s %d %d\n' % (name.encode(), st.st_size, st.st_mtime_ns))
@@ -348,15 +386,13 @@ def wheel_sprites(root):
 
 
 def native_titles(root):
-    """{container sprite: style} of EMPRESS's own songs filed under older styles (song.txt "id N"; not songs/empress)."""
+    """{container sprite: style} of EMPRESS's own songs, by the style they are filed under (song.txt "id N")."""
     try:
         exe = (Path(root) / EXE).read_bytes()
     except OSError:
         return {}
     out = {}
     for song in sorted(Path(root).glob('songs/*/*/song.txt')):
-        if song.parent.parent.name == 'empress':
-            continue
         for line in song.read_text(encoding='utf-8', errors='replace').splitlines():
             f = line.split()
             if len(f) == 2 and f[0] == 'id' and f[1].isdigit():
@@ -392,7 +428,7 @@ def save_record(root, record):
 
 
 def restore(root, progress=print):
-    """Put every coloured file back to its kept original (the option was switched off)."""
+    """Put every coloured file back to its kept original."""
     root = Path(root)
     load(root)
     record, done, lost = dict(_record), 0, 0
@@ -423,13 +459,38 @@ def restore(root, progress=print):
     return done
 
 
+def looked(root):
+    """Remember that nothing is left to do until a song or a choice changes."""
+    seen = fingerprint(root)
+    if seen:
+        write(root / SEEN, (seen + '\n').encode('utf-8'))
+
+
+def all_grey(root, progress=print):
+    """No colours: MEGAMIX's grey titles again, and EMPRESS's own pink and cyan ones grey like them."""
+    load(root)
+    data, now = original(root), (root / CONTAINER).read_bytes() if (root / CONTAINER).is_file() else b''
+    pair = _record.get(CONTAINER)
+    done = 0
+    if len(_record) > 1 or pair and pair[1] != sha(now) or not pair:
+        done = restore(root, progress)
+        now = (root / CONTAINER).read_bytes() if now else now
+    if data and sha(now) == CONTAINER_SHA:
+        grey = grey_container(data)
+        (root / ORIGINAL).parent.mkdir(parents=True, exist_ok=True)
+        write(root / ORIGINAL, data)
+        save_record(root, dict(_record, **{CONTAINER: [CONTAINER_SHA, sha(grey)]}))
+        write(root / CONTAINER, grey)
+    looked(root)
+    load(root)
+    return done
+
+
 def recolour(root, progress=print, batch=64):
     """Colour the wheel titles of the installation at root (again after anything restored originals), or put them
     back while the option is off. Each batch's pairs are recorded and its originals kept before its files change, so a
     stopped run never leaves a coloured file unrecorded."""
     root = Path(root)
-    if not enabled(root):
-        return restore(root, progress)
     seen = fingerprint(root)
     try:
         if seen and (root / SEEN).read_text(encoding='utf-8').strip() == seen:
@@ -437,6 +498,8 @@ def recolour(root, progress=print, batch=64):
     except OSError:
         pass
     progress('Title colours: checking the wheel titles')
+    if not enabled(root):
+        return all_grey(root, progress)
     grey = read_grey(root)
     chosen = {k: v for k, v in colours(root).items() if k not in grey}
     wanted = {k: '#%06x' % v for k, v in chosen.items()}
@@ -454,7 +517,8 @@ def recolour(root, progress=print, batch=64):
         progress('Title colours: the original wheel container is missing; titles left as they are')
         return 0
     try:
-        plan = Plan(data, chosen, native_titles(root))
+        natives = native_titles(root)
+        plan = Plan(data, chosen, {k: v for k, v in natives.items() if v != 'empress' or v in grey}, grey)
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
@@ -498,9 +562,7 @@ def recolour(root, progress=print, batch=64):
             jobs = []
     (root / APPLIED).parent.mkdir(parents=True, exist_ok=True)
     write(root / APPLIED, (json.dumps(wanted, indent=1, sort_keys=True) + '\n').encode('utf-8'))
-    seen = fingerprint(root)
-    if seen:
-        write(root / SEEN, (seen + '\n').encode('utf-8'))
+    looked(root)
     load(root)
     if done:
         progress('Title colours: %d wheel titles coloured by style' % done)

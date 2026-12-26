@@ -109,7 +109,7 @@ def main(argv=None):
             import arcade_songdb
             import wheel_titles
             print('== song wheel titles')
-            wheel_titles.redraw(megamix, work, arcade_songdb.build(lists))
+            wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists))
         import judge_skins
         import note_skins
         print('== note skins')

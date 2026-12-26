@@ -29,8 +29,7 @@ class WheelTitles(unittest.TestCase):
                 (song / 'song.txt').write_text(lines)
                 (song / 'wheel.spr').write_bytes(b'old')
         size = W.X.SPRITES['wheel'][0]
-        for target, value in (('X.base_containers', lambda root: {size: b'c'}), ('T.Container', lambda b: b),
-                              ('T.render_sprite', lambda a, text, *rest: text.encode())):
+        for target, value in (('X.base_containers', lambda root: {size: b'c'}), ('X.sprite', lambda a, name, text, *rest: text.encode())):
             p = mock.patch('wheel_titles.' + target, value)
             p.start()
             self.addCleanup(p.stop)
@@ -39,7 +38,7 @@ class WheelTitles(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def run_it(self):
-        return W.redraw(self.root, self.work, self.songs, lambda s: None)
+        return W.redraw(self.root / 'arcade', self.root, self.work, self.songs, lambda s: None)
 
     def test_only_ours_once_and_in_both_places(self):
         self.assertEqual(self.run_it(), 2)

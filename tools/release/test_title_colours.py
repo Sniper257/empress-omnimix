@@ -31,6 +31,10 @@ def palette():
     return pal
 
 
+def shade(x, y):
+    return 120 + (x + y) % 100 if y < 24 and x < 64 else (x * 2 + y) % 256      # the title: pink, dark to bright
+
+
 def container():
     pal = palette()
     raw = bytearray(1024 + W * H)
@@ -38,7 +42,7 @@ def container():
         raw[swizzle(i) * 4:swizzle(i) * 4 + 4] = bytes(p)
     for y in range(H):
         for x in range(W):
-            raw[1024 + offset(x, y, W)] = CLEAR if y < 8 else (x * 2 + y) % 256 if (x * 2 + y) % 256 != CLEAR else 0
+            raw[1024 + offset(x, y, W)] = CLEAR if y < 8 else shade(x, y) if shade(x, y) != CLEAR else 0
     meta = bytearray(40)
     struct.pack_into('<4H2I', meta, 0, 0, 1, 0, 1, 24, 0)
     struct.pack_into('<2H', meta, 16, W, H)
@@ -137,7 +141,8 @@ class TitleColours(unittest.TestCase):
         exe = bytearray((self.root / C.EXE).read_bytes()) + bytes(C.SONG_RECORD)
         struct.pack_into('<I', exe, C.EXE_TABLE + 6 * C.SONG_RECORD + 0xb8, C.WHEEL << 16 | 1)
         (self.root / C.EXE).write_bytes(bytes(exe))
-        self.assertEqual(C.native_titles(self.root), {0: 'gold'})
+        self.assertEqual(C.native_titles(self.root), {0: 'gold', 1: 'empress'})
+        self.assertNotIn('empress', C.detected(self.root))
         C.load(self.root / 'none')
         files = {C.CONTAINER: {'bytes': len(self.original), 'sha256': sha(self.original)}}
         self.assertEqual(megamix.check_files(self.root, files), [])
@@ -196,8 +201,15 @@ class TitleColours(unittest.TestCase):
         coloured = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts}
         C.enable(self.root, False)
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 3)
-        self.assertEqual(start, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts})
-        self.assertEqual(json.loads((self.root / C.RECORD).read_text(encoding='utf-8')), {})
+        off = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts}
+        self.assertFalse(off.pop(self.root / C.CONTAINER) == start.pop(self.root / C.CONTAINER))
+        self.assertEqual(start, off)                                            # the songs' files as they came
+        self.assertTrue(all(max(c) - min(c) <= 12 for c in self.sprite_colours()))   # EMPRESS's pink ones grey too
+        self.assertEqual(list(json.loads((self.root / C.RECORD).read_text(encoding='utf-8'))), [C.CONTAINER])
+        self.assertEqual(megamix.check_files(self.root, {C.CONTAINER: {'bytes': len(self.original), 'sha256': sha(self.original)}}), [])
+        self.assertEqual(C.original(self.root), self.original)
+        with mock.patch.object(C, 'grey_container', side_effect=AssertionError('drawn again')):
+            self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 0)
         C.enable(self.root, True)
         self.assertEqual(C.recolour(self.root, progress=lambda *a: None), 3)
         self.assertEqual(coloured, {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and '.megamix' not in p.parts})
@@ -252,6 +264,16 @@ class TitleColours(unittest.TestCase):
         self.assertFalse((self.root / C.CHOSEN).exists())
         C.recolour(self.root, progress=quiet)
         self.assertIn(C.shades(C.COLOURS['distorted'])[0], self.colours(self.sprites['distorted'])[4])
+
+    def test_empress_left_grey_greys_its_own_titles(self):
+        quiet = lambda *a: None
+        self.empress_song_filed_under('empress')
+        C.recolour(self.root, progress=quiet)
+        self.assertTrue(any(max(c) - min(c) > 60 for c in self.sprite_colours()))
+        C.choose(self.root, {'empress': C.COLOURS['empress']}, ['empress'])
+        C.recolour(self.root, progress=quiet)
+        self.assertTrue(all(max(c) - min(c) <= 24 for c in self.sprite_colours()))
+        self.assertIn(C.shades(C.COLOURS['sirius'])[0], self.colours(self.sprites['sirius'])[4])
 
     def test_an_unknown_container_is_left_alone(self):
         (self.root / C.CONTAINER).write_bytes(bytes(len(self.original)))

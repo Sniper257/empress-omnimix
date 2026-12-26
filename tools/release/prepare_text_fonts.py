@@ -60,6 +60,64 @@ def thicker(im,x,y):
     return im
 
 
+MARKS={'\u0301':'\u00b4','\u0308':'\u00a8','\u0304':'\uffe3','\u0303':'\uff5e','\u0302':'\uff3e','\u0300':'\uff40'}      # combining: the mark a Japanese font has
+
+
+def accented(ch,cmap):
+    """(letter, mark) of a character the font lacks but can be put together in, else None."""
+    parts=unicodedata.normalize('NFD',ch)
+    return (parts[0],MARKS[parts[1]])if len(parts)==2 and parts[1]in MARKS and ord(parts[0])in cmap and ord(MARKS[parts[1]])in cmap else None
+
+
+def ink(f,ch):
+    """(picture, left, top) of a character, without empty edges."""
+    from PIL import Image,ImageDraw
+    l,t,r,b=f.getbbox(ch);im=Image.new('L',(r-l,b-t));ImageDraw.Draw(im).text((-l,-t),ch,font=f,fill=255)
+    box=im.getbbox();return im.crop(box),l+box[0],t+box[1]
+
+
+# Characters made of other letters: (letter, the part of its ink taken as left, top, right, bottom, x, y, scale x, scale y)
+# with x and y from the pen and the top of the capitals, a capital being 1 high; a negative scale mirrors.
+JOINED={
+    '\u00a1':[('!',(0,0,1,1),.12,.25,1,-1)],
+    '\u00b2':[('2',(0,0,1,1),.06,0,.62,.58)],
+    '\u00c6':[('A',(0,0,.62,1),0,0,1,1),('E',(0,0,1,1),.56,0,.95,1)],
+    '\u00e6':[('a',(0,0,1,1),.06,.25,1,1),('e',(0,0,1,1),.66,.25,1,1)],
+    '\u00f8':[('o',(0,0,1,1),.06,.25,1,1),('/',(0,0,1,1),.18,.15,1.05,.86)],
+    '\u03ad':[('\u03b5',(0,0,1,1),.06,.25,1,1),("'",(0,0,1,1),.26,-.1,.8,.75)],
+    '\u03c2':[('\u03b6',(0,.2,1,1),.06,.25,1,1)],
+    '\u266b':[('\u266a',(0,0,1,1),0,-.08,.8,1),('\u266a',(0,0,1,1),.58,-.08,.8,1)],
+    '\u7131':[('\u706b',(0,0,1,1),.24,-.12,.62,.55),('\u706b',(0,0,1,1),0,.5,.52,.58),('\u706b',(0,0,1,1),.6,.5,.52,.58)],
+}
+
+
+def joinable(ch,cmap):
+    return ch in JOINED and all(ord(p[0])in cmap for p in JOINED[ch])
+
+
+def join(f,ch,origin):
+    """(picture, left, top, advance) of a JOINED character."""
+    from PIL import Image,ImageChops,ImageOps
+    placed=[]
+    for letter,part,x,y,sx,sy in JOINED[ch]:
+        im=ink(f,letter)[0];im=im.crop([round(v*(im.width,im.height)[k%2])for k,v in enumerate(part)])
+        if sy<0:im=ImageOps.flip(im)
+        placed.append((im.resize((max(1,round(im.width*sx)),max(1,round(im.height*abs(sy)))),Image.LANCZOS),round(x*CAP),round(origin+y*CAP)))
+    left,top=min(p[1]for p in placed),min(p[2]for p in placed);right=max(x+im.width for im,x,_ in placed);out=Image.new('L',(right-left,max(y+im.height for im,_,y in placed)-top))
+    for im,x,y in placed:
+        layer=Image.new('L',out.size);layer.paste(im,(x-left,y-top));out=ImageChops.lighter(out,layer)
+    return out,left,top,right+round(.06*CAP)
+
+
+def put_together(f,letter,mark):
+    """(picture, left, top, advance) of the letter with the mark, as narrow as the letter, just above it."""
+    from PIL import Image
+    a,left,top=ink(f,letter);m=ink(f,mark)[0];w=min(m.width,round(a.width*.8));gap=round(CAP*.07)
+    m=m.resize((w,max(round(CAP*.1),round(m.height*w/m.width))),Image.LANCZOS)
+    out=Image.new('L',(a.width,a.height+gap+m.height));out.paste(m,((a.width-w)//2,0));out.paste(a,(0,m.height+gap))
+    return out,left,top-gap-m.height,f.getlength(letter)
+
+
 def font_coverage(tt):
     from fontTools.ttLib import TTLibError
     try:return set(tt.getBestCmap()or{})
@@ -91,8 +149,8 @@ def compile_profile(profile, corpus, output, fallback=None):
     chars={c for c in chars if ord(c)>=32 and unicodedata.category(c)!='Cc'}
     pairs=set(''.join(q) for q in itertools.product((chr(i) for i in range(32,127)),repeat=2))
     pairs.update(t[i:i+2] for t in strings for i in range(len(t)-1))
-    fonts={};sources=list(base.info['sources'])if base else []
-    for key,row in sorted(spec['fonts'].items()):
+    fonts={};sizes={};sources=list(base.info['sources'])if base else []
+    for key,row in sorted(spec['fonts'].items(),key=lambda x:('like' in x[1],x[0])):        # like: at another font's size and place
         p=(path.parent/row['file']).resolve();face=row.get('face',0)
         digest=hashlib.sha256(p.read_bytes()).hexdigest()
         if row.get('sha256') and digest!=row['sha256']:raise ValueError('Font hash mismatch: '+key)
@@ -104,34 +162,40 @@ def compile_profile(profile, corpus, output, fallback=None):
             return f
         sample='漢' if row.get('japanese') else 'H';target=round(CAP*1.12) if row.get('japanese') else CAP
         size=target
-        for _ in range(3):
+        for _ in range(0 if 'like' in row else 3):
             f=make(max(1,round(size)));bb=f.getbbox(sample);size*=target/(bb[3]-bb[1])
-        f=make(max(1,round(size)));bb=f.getbbox(sample)
-        origin=(bb[1]+bb[3])/2-CAP/2 if row.get('japanese') else bb[1]
+        if 'like' in row:size,origin=sizes[row['like']];f=make(size)
+        else:size=max(1,round(size));f=make(size);bb=f.getbbox(sample);origin=(bb[1]+bb[3])/2-CAP/2 if row.get('japanese') else bb[1]
+        sizes[key]=size,origin
         fonts[key]=(f,cmap,origin)
         source=dict(key=key,sha256=digest,face=face,name=f.getname(),copyright=copyrights,license=row.get('license','user-supplied; not redistributed'),source=row.get('source'),axes=row.get('axes'))
-        source.update({k:row[k] for k in('width','spacing','grow')if k in row});sources.append(source)
+        source.update({k:row[k] for k in('width','spacing','gap','least','like','grow')if k in row});sources.append(source)
     roles={};missing=[];shared=dict(base.info['glyphs'])if base else {}
     for role,chains in spec['roles'].items():
         primary=chains['latin'];jp=chains.get('japanese',primary);glyphs={};chosen={}
         for ch in sorted(chars):
             chain=jp if ord(ch)>=0x2000 else primary
             chain=[k for k,letters in chains.get('letters',{}).items() if ch in letters]+chain
-            font_key=next((k for k in chain if ord(ch) in fonts[k][1]),None)
+            font_key=next((k for k in chain if ord(ch) in fonts[k][1] or accented(ch,fonts[k][1]) or joinable(ch,fonts[k][1])),None)
             if font_key is None:
                 if base and ch in base.roles[role]['glyphs']:
                     glyphs[ch]=base.roles[role]['glyphs'][ch];chosen[ch]=None;continue
                 missing.append((role,ch));continue
-            f,_,origin=fonts[font_key];box=f.getbbox(ch);l,t,r,b=box
+            f,cmap,origin=fonts[font_key];built=ord(ch) not in cmap
+            if built:picture,l,t,length=join(f,ch,origin)if joinable(ch,cmap)else put_together(f,*accented(ch,cmap));r,b=l+picture.width,t+picture.height
+            else:l,t,r,b=f.getbbox(ch);length=f.getlength(ch)
             # Padding supports subsequent quarter-pixel emboldening without clipping.
             pad=8;w,h=max(1,r-l)+2*pad,max(1,b-t)+2*pad
-            im=Image.new('L',(w,h));ImageDraw.Draw(im).text((pad-l,pad-t),ch,font=f,fill=255)
+            im=Image.new('L',(w,h))
+            if built:im.paste(picture,(pad,pad))
+            else:ImageDraw.Draw(im).text((pad-l,pad-t),ch,font=f,fill=255)
             gid=font_key+':'+str(ord(ch))
-            # width and spacing (the advance) are shares of the font's own, a letter stays in the middle; grow: see thicker()
-            row=spec['fonts'][font_key];wide=row.get('width',1);step=row.get('spacing',wide);length=f.getlength(ch)
+            # width and spacing (the advance) are shares of the font's own, gap is added to every advance (CAP to a capital's
+            # height), a letter stays in the middle; grow: see thicker()
+            row=spec['fonts'][font_key];wide=row.get('width',1);step=row.get('spacing',wide);room=max(length*step+row.get('gap',0),row.get('least',0))-length*wide
             if wide!=1:w=max(1,round(w*wide));im=im.resize((w,h),Image.LANCZOS)
             if 'grow' in row:im=thicker(im,*row['grow'])
-            if gid not in shared:shared[gid]=dict(size=[w,h],offset=[round((l-pad)*wide+length*(step-wide)/2),round(t-origin)-pad],advance=round(length*step*64),pixels=base64.b64encode(im.tobytes()).decode('ascii'),font=font_key)
+            if gid not in shared:shared[gid]=dict(size=[w,h],offset=[round((l-pad)*wide+room/2),round(t-origin)-pad],advance=round((length*wide+room)*64),pixels=base64.b64encode(im.tobytes()).decode('ascii'),font=font_key)
             glyphs[ch]=gid
             chosen[ch]=font_key
         kern={}
@@ -141,10 +205,10 @@ def compile_profile(profile, corpus, output, fallback=None):
                 if delta:kern[pair]=delta
                 continue
             if chosen.get(pair[0])is None:continue
-            if pair[0] not in chosen or chosen.get(pair[0])!=chosen.get(pair[1]):continue
+            if pair[0] not in chosen or chosen.get(pair[0])!=chosen.get(pair[1])or any(ord(c)not in fonts[chosen[c]][1]for c in pair):continue
             f=fonts[chosen[pair[0]]][0]
             row=spec['fonts'][chosen[pair[0]]];step=row.get('spacing',row.get('width',1))
-            delta=round(f.getlength(pair)*step*64)-shared[glyphs[pair[0]]]['advance']-shared[glyphs[pair[1]]]['advance']
+            delta=round((f.getlength(pair)-f.getlength(pair[0])-f.getlength(pair[1]))*step*64)
             if delta:kern[pair]=delta
         roles[role]=dict(glyphs=glyphs,kern=kern)
     if missing:

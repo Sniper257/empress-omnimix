@@ -251,8 +251,16 @@ FONTS_CHECKED = set()     # font folders already checked this run
 FONT_PROFILE = HERE / 'text-fonts' / 'arcade-fonts.sources.json'
 
 
-def style_atlas(out, style, texts, profile):
-    """The bundled arcade atlas when it draws every text of the style, else one built for them (cached)."""
+def style_atlas(out, style, texts, contents):
+    """The atlas for a style's texts: the open one, its wheel lettering replaced by the arcade's when the data has it."""
+    import arcade_font
+    import arcade_text as X
+    base = open_atlas(out, style, texts, FONT_PROFILE)
+    return arcade_font.atlas(contents, base or X.ATLAS, out / 'fonts', [t['title'] for t in texts] + [t['ascii_title'] for t in texts]) or base
+
+
+def open_atlas(out, style, texts, profile):
+    """The bundled atlas when it draws every text of the style, else one built for them (cached); None for the bundled."""
     import arcade_text as X
     import text_raster as R
     base = X.atlas()
@@ -1048,7 +1056,7 @@ def main(argv=None):
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
             S.write_style(out, style, caption, label, caption, [], containers, version=v)
         texts = [s['texts'] for s in members]
-        atlases[style] = style_atlas(out, style, texts, FONT_PROFILE)
+        atlases[style] = style_atlas(out, style, texts, a.arcade)
     import arcade_convert as C
     jobs = []
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}

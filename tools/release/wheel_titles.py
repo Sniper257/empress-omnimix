@@ -8,8 +8,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import arcade_font
 import arcade_text as X
-import text_native as T
 import text_raster as R
 
 RECORD = '.megamix/wheel-titles.json'   # {song folder: what its title was drawn from}
@@ -27,20 +27,20 @@ def arcade_number(song):
     return number if ours else None
 
 
-def redraw(megamix, work, songs, progress=print):
-    """songs: the arcade song list (arcade_songdb.build)."""
+def redraw(contents, megamix, work, songs, progress=print):
+    """songs: the arcade song list (arcade_songdb.build) of the contents folder."""
     import arcade_batch as B
     megamix, work = Path(megamix), Path(work)
-    size, role, reference, width, bold, xscale = X.SPRITES['wheel']
-    source = X.base_containers(megamix).get(size)
-    if not source:
+    size, role, *settings = X.SPRITES['wheel']
+    containers = X.base_containers(megamix)
+    if size not in containers:
         return 0
     record = megamix / RECORD
     try:
         drawn = json.loads(record.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         drawn = {}
-    font = hashlib.sha256(B.FONT_PROFILE.read_bytes()).hexdigest()[:12]
+    font = hashlib.sha256(B.FONT_PROFILE.read_bytes() + repr(settings).encode()).hexdigest()[:12] + arcade_font.identity(contents)
     todo, kept = {}, {}
     for song in sorted((megamix / 'songs').glob('*/*/song.txt')):
         info = B.song_info(songs, arcade_number(song))
@@ -54,13 +54,13 @@ def redraw(megamix, work, songs, progress=print):
             todo.setdefault(song.parent.parent.name, []).append((name, key, info))
     count = 0
     for style, members in todo.items():
-        path = B.style_atlas(work, style, [i['texts'] for _, _, i in members], B.FONT_PROFILE)
-        atlas, container = R.Atlas.load(path) if path else X.atlas(), T.Container(source)
+        path = B.style_atlas(work, style, [i['texts'] for _, _, i in members], contents)
+        atlas = R.Atlas.load(path) if path else X.atlas()
         for name, key, info in members:
             title = info['texts']['title']
             if X.missing_glyphs(atlas, title, role):
                 title = info['texts']['ascii_title']
-            data = T.render_sprite(atlas, title, role, container, reference, width, bold, xscale)
+            data = X.sprite(atlas, 'wheel', title, containers)
             for folder in (megamix / name, work / name):
                 if (folder / SPRITE).is_file():
                     tmp = folder / (SPRITE + '.tmp')

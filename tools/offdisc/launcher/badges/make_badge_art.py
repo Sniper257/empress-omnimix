@@ -1,4 +1,4 @@
-"""badge_art.h: our own art for the CN / HCN / MSS badges (the PNGs here) and the LEGGENDARIA lettering (drawn below).
+"""badge_art.h: our own art, the CN / HCN / MSS badges and the LEGGENDARIA lettering.
 badges.h joins it with the player's own game graphics. Run after a change; needs Pillow."""
 from pathlib import Path
 
@@ -138,9 +138,29 @@ def ex_prefix():
         px, 2, 36, (255, 255, 255), (200, 255, 252), (125, 255, 248), (5, 255, 240)).image
 
 
+def note_badge(text, *stops):
+    """CN / HCN / MSS on song select, 29 x 13: a flat plate in a light edge, both sides of every letter as wide."""
+    letters = {
+        'C': ('######',) + ('##....',) * 5 + ('######',),
+        'H': ('##..##',) * 3 + ('######',) + ('##..##',) * 3,
+        'N': ('##...##', '###..##', '####.##', '##.#.##', '##.####', '##..###', '##...##'),
+        'M': ('##...##', '###.###', '#######', '##.#.##') + ('##...##',) * 3,
+        'S': ('######', '##....', '##....', '######', '....##', '....##', '######')}
+    w, h = 29, 13
+    px, x = set(), (w - sum(len(letters[c][0]) + 2 for c in text) + 2) // 2
+    for c in text:
+        px |= {(x + i, 3 + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
+        x += len(letters[c][0]) + 2
+    plate = lambda n: {(x, y) for x in range(n, w - n) for y in range(n, h - n)}
+    return Art(w, h).fill(plate(0), 0, 1, (12, 5, 15)).fill(plate(1), 1, 11, (246, 244, 250), (150, 144, 160)).fill(
+        plate(2), 2, 10, *stops).fill({(a + 1, b + 1) for a, b in px}, 0, 1, tuple(c // 3 for c in stops[1])).fill(
+            px, 0, 1, (255, 255, 255)).image
+
+
 def art():
-    for name in ('cn', 'hcn', 'mss'):
-        yield name, Image.open(HERE / (name + '.png')).convert('RGBA')
+    yield 'cn', note_badge('CN', (240, 160, 24), (188, 100, 0))
+    yield 'hcn', note_badge('HCN', (232, 40, 72), (160, 4, 36))
+    yield 'mss', note_badge('MSS', (40, 150, 244), (8, 80, 192))
     yield 'badge', badge_text()
     yield 'result', result_word()
     yield 'score', score_word()

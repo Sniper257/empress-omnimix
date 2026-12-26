@@ -37,13 +37,7 @@ def accepted(name, row):
 
 def draw(root, sprite, text):
     import arcade_text
-    import text_native
-    size, role, reference, width, bold, xscale = arcade_text.SPRITES[sprite]
-    containers = arcade_text.base_containers(root)
-    if size not in containers:
-        return None
-    return text_native.render_sprite(arcade_text.atlas(), text, role, text_native.Container(containers[size]),
-                                     reference, width, bold, xscale)
+    return arcade_text.sprite(arcade_text.atlas(), sprite, text, arcade_text.base_containers(root))
 
 
 def apply(root, progress=print):

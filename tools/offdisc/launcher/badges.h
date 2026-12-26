@@ -27,6 +27,7 @@ static const badge_t badge_list[] = {
     { 302, 11, 1, 0, 0, &art_card, 0 },                 /* stage card and options */
     { 302, 29, 12, 14, HUE_MAGENTA, 0, 0 },             /* the levels in the gems, from ANOTHER's */
     { 303, GEM, 1, GEM, HUE_MAGENTA, &art_badge, 0 },
+    { 303, 33, 1, 30, HUE_MAGENTA, 0, 0 },              /* the glow and DECIDE? on the chosen gem, from ANOTHER's */
     { 303, 0, 0, 0, 0, &art_cn, 1 }, { 303, 0, 0, 0, 0, &art_hcn, 2 }, { 303, 0, 0, 0, 0, &art_mss, 3 },
     { 303, 0, 0, 0, 0, &art_ex, 4 },
     { 305, 82, 1, 0, 0, &art_records, 0 },
@@ -140,8 +141,8 @@ static void badge_slots(u8 *meta, int len)
     }
 }
 
-/* one container with its sprites (malloc'd, 0 on failure); handle[1..4] = the runtime's badges */
-static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *outlen, char *err, int errlen)
+/* one container with its sprites on a sheet of their own or painted over the old ones (malloc'd, 0 on failure) */
+static u8 *badge_sprites(const u8 *data, int len, int cont, int sheet, u32 *handle, int *outlen, char *err, int errlen)
 {
     static spr_t s[32];
     static u32 pal[256], stored[256];
@@ -150,7 +151,7 @@ static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *
     u8 *out = 0;
     memset(s, 0, sizeof s); memset(pal, 0, sizeof pal);
     for (i = 0; i < NBADGE; i++)
-        for (k = 0; badge_list[i].cont == cont && k < (badge_list[i].count ? badge_list[i].count : 1); k++) {
+        for (k = 0; badge_list[i].cont == cont && (cont == 303 && badge_list[i].over) == sheet && k < (badge_list[i].count ? badge_list[i].count : 1); k++) {
             u32 *px = badge_image(data, len, &badge_list[i], k, &w, &h);
             u8 *index = px ? malloc(w * h) : 0;
             if (!index) { free(px); bad = 1; break; }
@@ -162,11 +163,21 @@ static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *
         }
     for (i = 0; i < 256; i++) stored[i ^ (((i >> 3 ^ i >> 4) & 1) * 0x18)] = pal[i];          /* CSM1 */
     if (bad) snprintf(err, errlen, "a sprite is missing");
-    else out = cont == 303 ? cont_replace(data, len, cont, s, n, badge_slots, outlen, err, errlen)
-                           : cont_paint(data, len, s, n, outlen, err, errlen);
+    else out = sheet ? cont_replace(data, len, cont, s, n, badge_slots, outlen, err, errlen)
+                     : cont_paint(data, len, s, n, outlen, err, errlen);
     for (i = 0; i < n; i++) {
         if (out && which[i]) handle[which[i]] = s[i].handle;
         free((void *)s[i].px);
     }
+    return out;
+}
+
+/* handle[1..4] = the runtime's badges */
+static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *outlen, char *err, int errlen)
+{
+    u8 *painted = badge_sprites(data, len, cont, 0, handle, outlen, err, errlen), *out;
+    if (!painted || cont != 303) return painted;
+    out = badge_sprites(painted, *outlen, cont, 1, handle, outlen, err, errlen);
+    free(painted);
     return out;
 }
