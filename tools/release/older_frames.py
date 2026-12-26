@@ -56,7 +56,7 @@ MOVED = {'sirius': SIRIUS_MOVED, 'sirius_black': SIRIUS_MOVED, 'iidx_red': {2: (
          'distorted': {2: (-1, 0), 4: (-2, -1), 5: (-2, 0), 10: (1, 0), 11: (1, 0)},
          'resort_anthem': {3: (-1, -1), 13: (-1, -1)},
          'lincle': {2: (0, 2), 4: (-2, 0), 5: (-2, -1), 10: (2, 0), 11: (2, -1), 12: (0, 2), 13: (1, 0), 21: (0, 4)},
-         'lincle_silver': {**GOTHIC_MOVED, 10: (-1, 1), 11: (-1, 0)}, 'lincle_purple': GOTHIC_MOVED}
+         'lincle_silver': {**GOTHIC_MOVED, 4: (0, 0), 10: (-1, 0), 11: (-1, 0)}, 'lincle_purple': GOTHIC_MOVED}
 
 
 # The opening, at the times of EMPRESS's: the borders drop in, the lower plates come from the sides and from below, those
