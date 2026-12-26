@@ -2028,7 +2028,7 @@ static int skin_choose(void)
 static const char *frame_path(int pack, int file, int black)
 {
     static char path[128];
-    snprintf(path, sizeof path, "skins/frames/%s/%s%s.if", FRAME_DIR[pack], pack != FRAME_ARCADE ? "frame" : file ? "full" : "left",
+    snprintf(path, sizeof path, "skins/frames/%s/%s%s.if", FRAME_DIR[pack], pack != FRAME_ARCADE ? "frame" : file ? "full" : "wide",
              black ? "_black" : "");
     return path;
 }

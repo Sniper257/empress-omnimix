@@ -21,7 +21,7 @@ OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
 @unittest.skipIf(F is None, 'Pillow or numpy is not installed')
 class ArcadeFrame(unittest.TestCase):
     def container(self):
-        first = [F.hud(Image.new('RGBA', F.LANE[2:], (20, 20, 20, 255)))[n] for n in F.HUD]
+        first = [F.hud(F.FULL, Image.new('RGBA', F.FULL.lane[2:], (20, 20, 20, 255)))[n] for n in F.HUD]
         panel = Image.new('RGBA', (40, 30), (190, 255, 60, 255))
         panel.paste((0, 0, 0, 0), (0, 0, 10, 10))
         return first, panel, F.container([first, [panel]], [(3, F.CALLBACK, 0, 0), (0, len(F.HUD), 5, 322)])
@@ -49,12 +49,13 @@ class ArcadeFrame(unittest.TestCase):
     def test_the_runtime_names_the_same_sprites(self):
         source = (OFFDISC / 'arcade_frame.c').read_text(encoding='utf-8')
         names = re.search(r'enum \{ (AF_LIT.*?)AF_PERCENT', source, re.S).group(1)
-        self.assertEqual([n.strip()[3:].lower() for n in names.split(',') if n.strip()], list(F.HUD[:8]))
-        self.assertEqual(F.HUD.index('percent0'), 8)
+        self.assertEqual([n.strip()[3:].lower() for n in names.split(',') if n.strip()], list(F.HUD[:F.HUD.index('percent0')]))
         widths = re.search(r'widths\[\]=\{([\d,]+)\}', source).group(1)
         self.assertEqual([int(v) for v in widths.split(',')], [F.word(n, c).width for n, c in F.LEVELS])
         self.assertIn('if(node[0]==%d)return arcade_hud(node);' % F.CALLBACK,
                       (OFFDISC / 'floating_hispeed.c').read_text(encoding='utf-8'))
+        lanes = re.search(r'lane_spr:.*?\.byte ([\d, ]+)', (OFFDISC / 'songdb.S').read_text(encoding='utf-8'), re.S).group(1).split(', ')
+        self.assertEqual([int(lanes[0]), int(lanes[2])], [F.HUD.index('lane'), F.HUD.index('lane_wide')])
 
     def test_the_drawing(self):
         cc = shutil.which('gcc') or shutil.which('cc')
@@ -64,22 +65,45 @@ class ArcadeFrame(unittest.TestCase):
             exe = Path(d) / 'test'
             subprocess.run([cc, '-std=gnu99', str(OFFDISC / 'test_arcade_frame.c'), '-o', str(exe)], check=True)
             run = lambda *a: [l.split() for l in subprocess.run([str(exe), *a], capture_output=True, text=True, check=True).stdout.splitlines()]
-            window = lambda *a: next((l[1:5], l[5:]) for l in run(*a) if l[0] == 'M')
-            self.assertEqual(window('l', '0', '0', '1'), (['168', '0', '480', '480'], ['11', '12']))
-            self.assertEqual(window('f', '0', '0', '1'), (['137', '44', '366', '366'], ['21', '22']))
-            self.assertEqual(int(window('f', '1', '0', '1')[0][0]) + 366, 470)          # up to the score graph
-            self.assertEqual(window('f', '0', '0', '2')[1], ['1', '2'])                  # 2P or both: the game's own frame
-            self.assertEqual(window('f', '0', '0', '3')[1], ['1', '2'])
-            lines = run('f', '0', '0', '1')
-            self.assertEqual(lines[-1], ['E', '0', '1', '2'])                            # another frame: the game's file is back
-            self.assertEqual(lines[-2], ['L', '137', '44', '117', '88', '0'])
-            sizes = {F.HUD.index(n): p.size for n, p in F.hud(Image.new('RGBA', F.LANE[2:])).items()}
-            boxes = ((133, 384, 163, 396), (57, 425, 105, 437), (119, 424, 162, 436), (268, 430, 374, 445), (17, 399, 167, 409),
-                     (455, 17, 513, 45), (15, 23, 20, 308))
-            for l in (l for l in lines if l[0] in 'DP'):
-                s, x, y, u, w, h = map(int, l[1:])
-                w, h = (w, h) if l[0] == 'P' else sizes[s]
-                self.assertTrue(any(a <= x and b <= y and x + w <= c and y + h <= e for a, b, c, e in boxes), l)
+            line = lambda name, *a: next(l[1:] for l in run(*a) if l[0] == name)
+            native = ['0', '1', '2', '3', '4']
+            for layout, on, files in (('0', '2', ['21', '22', '3', '4']), ('2', '1', ['1', '2', '11', '12'])):
+                self.assertEqual(line('S', layout, '0', '0', '1'), [on, *files, '640', '480'])
+                for players in '23':                                        # 2P or both: the game's own frame
+                    self.assertEqual(line('S', layout, '0', '0', players)[:5], native)
+            self.assertEqual(line('S', '4', '0', '0', '1')[:5], native)
+            self.assertEqual(line('E', '0', '0', '0', '1'), native + ['640', '422'])   # another frame: as the game had it
+            self.assertEqual(line('E', '2', '0', '0', '1'), native + ['602', '422'])
+            self.assertEqual(int(line('M', '0', '1', '0', '1')[0]) + 366, 470)         # up to the score graph
+            for layout in '02':
+                for graph in '01':
+                    self.layers(line('M', layout, graph, '0', '1'), line('V', layout, graph, '0', '1'))
+            boxes = {F.FULL: ((133, 384, 163, 396), (57, 425, 105, 437), (119, 424, 162, 436), (268, 430, 374, 445),
+                              (17, 399, 167, 409), (455, 17, 513, 45), (15, 23, 20, 308)),
+                     F.WIDE: ((214, 384, 271, 396), (93, 425, 171, 437), (193, 424, 261, 436), (385, 436, 546, 451),
+                              (29, 399, 270, 409), (27, 23, 34, 308))}
+            for layout, version in (('0', F.FULL), ('2', F.WIDE)):
+                sizes = {F.HUD.index(n): p.size for n, p in F.hud(version, Image.new('RGBA', version.lane[2:])).items()}
+                drawn = [l for l in run(layout, '0', '0', '1') if l[0] in 'DP']
+                self.assertGreater(len(drawn), 20)
+                for l in drawn:
+                    s, x, y, u, w, h = map(int, l[1:])
+                    w, h = (w, h) if l[0] == 'P' else sizes[s]
+                    self.assertTrue(any(a <= x and b <= y and x + w <= c and y + h <= e for a, b, c, e in boxes[version]), l)
+
+    def layers(self, movie, view):
+        """A layer made for all of the standard movie (162, 0, 314 x 416) covers the moved one, by 3 pixels at most."""
+        x, y, w, h = map(int, movie)
+        at, zoom, pane = [int(v) for v in view[:2]], [float(v) / 100 for v in view[2:4]], [int(v) for v in view[4:]]
+        for start, size, first, last, a, z in ((x, w, 162, 476, at[0], zoom[0]), (y, h, 0, 416, at[1], zoom[1])):
+            self.assertLessEqual(-3, a + first * z - start)
+            self.assertLessEqual(a + first * z - start, 1)
+            self.assertLessEqual(-1, a + last * z - start - size)
+            self.assertLessEqual(a + last * z - start - size, 4)
+        self.assertGreaterEqual(pane[0], max(x, 0))
+        self.assertGreaterEqual(pane[1], max(y, 0))
+        self.assertLessEqual(pane[0] + pane[2], min(x + w, 640))
+        self.assertLessEqual(pane[1] + pane[3], min(y + h, 480))
 
 
 if __name__ == '__main__':

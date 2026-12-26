@@ -140,11 +140,6 @@ static void asset_bga_axis(u32 src,u32 size,s32 lo,s32 hi,u32 range,u32 unit,s32
     }
     *scale=step;
 }
-#ifdef ASSET_MEMORY_TEST
-#define arcade_frame_layer(p) ((void)0)
-#else
-void arcade_frame_layer(s32 *p);
-#endif
 #define asset_sprite_draw ((void (*)(u8 *,const u16 *,u8 *))0x135540)
 #define asset_gs_cursor (*(u32 **)0x2ad040)
 void asset_bga_draw(u8 *entry,const u16 *rect,u8 *p,u8 *node)
@@ -157,7 +152,6 @@ void asset_bga_draw(u8 *entry,const u16 *rect,u8 *p,u8 *node)
         asset_bga_axis(key[1],rect[2],168,298,304,102,(s32 *)p,(s32 *)(p+8),(s32 *)(p+16));
         asset_bga_axis(key[2],rect[3],0,219,416,190,(s32 *)(p+4),(s32 *)(p+12),(s32 *)(p+20));
     }
-    arcade_frame_layer((s32 *)p);
     asset_sprite_draw(entry,rect,p);
     if(!packet)return;
     /* Exactly one native textured sprite: GIF tag, optional alpha/clamp, UV/XY pairs. */

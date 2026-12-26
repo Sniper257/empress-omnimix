@@ -610,31 +610,6 @@ frame_setup_hook:
         jr $ra
         nop
 
-        # The display mode as the play scene asks for it (arcade_frame.c)
-        .globl arcade_frame_mode_hook
-arcade_frame_mode_hook:
-        SAVE
-        jal arcade_frame_mode
-        nop
-        RESTORE
-        jr $ra
-        nop
-
-        # The song's layers over its movie, a virtual call: arcade_frame_layer moves their sprites meanwhile
-        .globl arcade_layers_hook
-arcade_layers_hook:
-        SAVE
-        li $2, 1
-        lui $3, %hi(af_layers)
-        sw $2, %lo(af_layers)($3)
-        jalr $25
-        nop
-        lui $3, %hi(af_layers)
-        sw $zero, %lo(af_layers)($3)
-        RESTORE
-        jr $ra
-        nop
-
         # Imported root callback100 draws original CS8 numbers/gauge/labels.
         .globl eighth_callback_hook
 eighth_callback_hook:
@@ -1606,6 +1581,7 @@ resource_cached_grade_delta:
         ASSET_HOOK asset_unpack_hook, asset_unpack
 #endif
         ASSET_HOOK asset_bga_bind_hook, asset_bga_bind
+        ASSET_HOOK arcade_layers_hook, arcade_layers_place
         .globl asset_bga_draw_hook
 asset_bga_draw_hook:
         SAVE

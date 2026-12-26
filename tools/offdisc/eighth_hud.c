@@ -155,6 +155,9 @@ s32 eighth_hud(u8 *param)
     static s32 previous_tick,previous_gauge,rise_tick=-1;
     s32 gauge,mode,fx,width,hard,tick,frame,end,progress,reset,edge;
     const short *r;
+#ifndef E8_TEST
+    if (arcade_frame_on)return arcade_hud((const s32 *)param);
+#endif
     (void)param;
     if (!eighth_active())return 0;
     gauge=E8_GAUGE_VALUE();

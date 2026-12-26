@@ -704,6 +704,7 @@ static void cs_apply(void){}
 #ifndef HOST_TEST
 static void arcade_frame_select(u8 *play);
 static s32 arcade_hud(const s32 *node);
+extern u32 arcade_frame_on;
 #endif
 void frame_select(u8 *play)
 {
@@ -740,7 +741,7 @@ void lane_draw(u8 *entry, u16 *rect, u8 *params, s32 k)
     static const u16 djt_wide_in[4] = { 2, 0, 233, 321 };
     static const u16 eighth_wide_in[4] = { 0, 0, 233, 321 };
     if (!coloured && k == 2 && skin.frame_pack == 1) in = djt_wide_in;
-    if (!coloured && k == 2 && skin.frame_pack == 2) in = eighth_wide_in;
+    if (!coloured && k == 2 && (skin.frame_pack == 2 || arcade_frame_on)) in = eighth_wide_in;
     u32 *tint = RM_ACTIVE(RM_TINT) ? (u32 *)0xff000 : &cur_tint, resting = *tint;   /* ReMOD: its tint word */
     s32 px = I32(params + 8), py = I32(params + 12), i;
     s32 w = rect[2], h = rect[3], x1 = in[0] + in[2], y1 = in[1] + in[3];

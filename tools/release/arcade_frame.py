@@ -3,13 +3,14 @@
 
   py arcade_frame.py CONTENTS MEGAMIX
 
-Four containers that stand in for the standard frame (data1 67) while 1P plays alone: left*.if, the lane panel over a
-large movie, for the standard display mode, and full*.if, with the arcade's surround, for the arcade one; *_black.if
-have an empty lane for the black lane mod.
+Four containers that stand in for the game's own frames while 1P plays alone: full*.if, with the arcade's surround, for
+the narrow lane of the arcade display mode (data1 67), and wide*.if, the lane panel over a large movie, for the wide lane
+of the standard one (69); *_black.if have an empty lane for the black lane mod.
 
-The art is 1920x1080. Scaled to the game's 640x480 its lane and keys fall on EMPRESS's own, but the lettering does
-not survive: it is wiped first and drawn again in a font made for that size, as are the digits, gauge and timer. They
-are sprites with fixed numbers (HUD below = tools/offdisc/arcade_frame.c), drawn by the runtime for callback 100.
+The art is 1920x1080. Scaled to the game's 640x480 its lane and keys fall on EMPRESS's narrow ones, stretched sideways
+on the wide ones, but the lettering does not survive: it is wiped first and drawn again in a font made for that size, as
+are the digits, gauge and timer. They are sprites with fixed numbers (HUD below = tools/offdisc/arcade_frame.c), drawn
+by the runtime for callback 100.
 """
 import argparse
 import hashlib
@@ -26,18 +27,32 @@ SOURCE = 'data/graphic/gmframe33.ifs'
 OUT = 'skins/frames/sparkle_shower'
 STAMP = 'source.txt'
 SIZE = 640, 480
-LANE = 25, 0, 144, 321                  # x, y, w, h; sprite 3 as in EMPRESS's (songdb.S lane_spr)
 CALLBACK = 100
 DARK = 8, 9, 11
 WHITE = 255, 255, 255
-GAUGE = 50, 10                          # cells of 3 px, height
+CELL_COUNT, GAUGE_H = 50, 10
 CELLS = {'lit': ((60, 235, 255), (255, 60, 70)), 'dim': ((12, 52, 58), (74, 14, 20)),
          'hard': ((255, 60, 70),) * 2, 'hard_dim': ((74, 14, 20),) * 2}
-DIGITS = (('percent', 8, 9), ('score', 10, 8), ('speed', 8, 8), ('bpm', 11, 10))
+DIGITS = 'percent', 'score', 'speed', 'bpm'
+
+
+class Version:
+    """A frame's measures: zoom and left are the art's x scale and place, lane the lane's x and width, digits their sizes."""
+    def __init__(self, zoom, left, lane, sprite, gauge, digits):
+        self.zoom, self.left, self.lane, self.sprite = zoom, left, (*lane, 321), sprite
+        self.gauge, self.digits = gauge, dict(zip(DIGITS, digits))
+
+    def x(self, art):
+        return round(self.left + art * self.zoom)
+
+
+FULL = Version(1 / 3, 0, (25, 0, 144), 'lane', 150, ((8, 9), (10, 8), (8, 8), (11, 10)))
+WIDE = Version(232 / 434, 42 - 75 * 232 / 434, (41, 0, 233), 'lane_wide', 241, ((12, 9), (15, 8), (12, 8), (16, 10)))
 LEVELS = (('NORMAL', (90, 190, 255)), ('HYPER', (255, 200, 60)), ('ANOTHER', (255, 90, 90)),
           ('BEGINNER', (110, 230, 90)), ('LEGGENDARIA', (255, 110, 255)))
-HUD = ('lit', 'dim', 'hard', 'lane', 'hard_dim', 'timer', 'dot', 'level') + tuple(
-    '%s%d' % (name, d) for name, _, _ in DIGITS for d in range(10)) + tuple(name for name, _ in LEVELS)
+# the lanes' numbers are those of EMPRESS's own (songdb.S lane_spr); each frame has one of them
+HUD = ('lit', 'dim', 'lane_wide', 'lane', 'hard', 'hard_dim', 'timer', 'dot', 'level') + tuple(
+    '%s%d' % (name, d) for name in DIGITS for d in range(10)) + tuple(name for name, _ in LEVELS)
 
 FONT = {
     'A': '.##.#..######..##..#', 'B': '###.#..####.#..####.', 'C': '.####...#...#....###', 'D': '###.#..##..##..####.',
@@ -55,8 +70,8 @@ PANEL_FILL = ((398, 866, 503, 892), (170, 957, 316, 982), (358, 955, 484, 980), 
 ROUND_WIPE = ((914, 1053, 1006, 1068), (845, 1000, 874, 1012), (1042, 1000, 1078, 1012), (428, 42, 516, 60),
               (1406, 42, 1492, 60), (424, 68, 518, 90), (1400, 68, 1496, 90))
 ROUND_FILL = ((904, 970, 1016, 1010), (684, 44, 1236, 92))
-PANEL_TEXT = (('GROOVE GAUGE', 47, 391), ('SCORE', 80, 418), ('HI-SPEED', 139, 418), ('S', 18, 18), ('E', 18, 306), ('%', 165, 390))
-ROUND_TEXT = (('BPM', 320, 444), ('MIN', 287, 444), ('MAX', 354, 444))
+PANEL_TEXT = (('GROOVE GAUGE', 141, 391), ('SCORE', 240, 418), ('HI-SPEED', 417, 418), ('S', 54, 18), ('E', 54, 306), ('%', 495, 390))
+ROUND_TEXT = (('BPM', 960, 444), ('MIN', 861, 444), ('MAX', 1062, 444))     # x in the art's pixels, y in the game's
 
 
 def text(img, words, middle, y, colour=WHITE, shadow=(20, 24, 28)):
@@ -91,15 +106,16 @@ def word(words, colour):
     return img.crop(img.getbbox())
 
 
-def gauge(colours):
+def gauge(colours, width):
     from PIL import Image
-    cells, h = GAUGE
-    img = Image.new('RGBA', (cells * 3, h), DARK + (255,))
-    for x in range(cells * 3):
-        for y in range(h):
-            if x % 3 < 2:
-                shade = 1.15 if y < 2 else .75 if y > 7 else 1
-                img.putpixel((x, y), tuple(min(255, int(v * shade)) for v in colours[x // 3 >= 40]) + (255,))
+    img = Image.new('RGBA', (width, GAUGE_H), DARK + (255,))
+    ends = [round(width * i / CELL_COUNT) for i in range(CELL_COUNT + 1)]
+    for i in range(CELL_COUNT):
+        for y in range(GAUGE_H):
+            shade = 1.15 if y < 2 else .75 if y > 7 else 1
+            colour = tuple(min(255, int(v * shade)) for v in colours[i >= 40]) + (255,)
+            for x in range(ends[i], ends[i + 1] - 1):
+                img.putpixel((x, y), colour)
     return img
 
 
@@ -111,12 +127,13 @@ def timer():
     return img
 
 
-def hud(lane):
+def hud(version, lane):
     """{name of HUD: picture}."""
     from PIL import Image
-    out = {name: gauge(c) for name, c in CELLS.items()}
-    out.update(lane=lane, timer=timer(), dot=Image.new('RGBA', (2, 2), WHITE + (255,)), level=word('LV.', WHITE))
-    out.update({'%s%d' % (name, d): digit(str(d), w, h) for name, w, h in DIGITS for d in range(10)})
+    out = {name: gauge(c, version.gauge) for name, c in CELLS.items()}
+    out.update(dict.fromkeys(('lane', 'lane_wide'), Image.new('RGBA', (1, 1))), **{version.sprite: lane})
+    out.update(timer=timer(), dot=Image.new('RGBA', (2, 2), WHITE + (255,)), level=word('LV.', WHITE))
+    out.update({'%s%d' % (name, d): digit(str(d), *version.digits[name]) for name in DIGITS for d in range(10)})
     out.update({name: word(name, c) for name, c in LEVELS})
     return out
 
@@ -158,43 +175,45 @@ def cleaned(img, wipe, fill):
     return img
 
 
-def scaled(img):
+def scaled(img, version):
     """At the game's size, sharpened, with hard edges as its own frames have."""
     from PIL import Image, ImageFilter
-    small = img.convert('RGBa').resize(SIZE, Image.LANCZOS).convert('RGBA')
+    small = img.convert('RGBa').resize((round(img.width * version.zoom), SIZE[1]), Image.LANCZOS).convert('RGBA')
     alpha = small.getchannel('A').point(lambda v: 255 if v >= 128 else 0)
     small = small.convert('RGB').filter(ImageFilter.UnsharpMask(1, 90, 0)).convert('RGBA')
     small.putalpha(alpha)
-    return small
+    out = Image.new('RGBA', SIZE)
+    for x in range(version.x(0)):                           # the art's edge goes on to the screen's
+        out.paste(small.crop((0, 0, 1, SIZE[1])), (x, 0))
+    out.paste(small, (version.x(0), 0))
+    return out
 
 
 def art(path):
-    """(panel, surround, lane), pictures at the game's size."""
+    """(panel, surround), pictures at the art's size without their lettering."""
     layers = X.open_layers(path)
     layers.r.textures = _Parts(layers.r.textures)
     panel, surround = (rendered(layers, c) for c in ('1p_frame', 'center_frame_sp'))
-    panel = scaled(cleaned(panel, PANEL_WIPE, PANEL_FILL))
-    surround = scaled(cleaned(surround, ROUND_WIPE, ROUND_FILL))
-    for words, x, y in PANEL_TEXT:
-        text(panel, words, x, y)
-    for words, x, y in ROUND_TEXT:
-        text(surround, words, x, y)
-    x, y, w, h = LANE
-    lane = panel.crop((x, y, x + w, y + h))
-    panel.paste((0, 0, 0, 0), (x, y, x + w, y + h))
-    return panel, surround, lane
+    return cleaned(panel, PANEL_WIPE, PANEL_FILL), cleaned(surround, ROUND_WIPE, ROUND_FILL)
 
 
-def plate(surround):
+def lettered(img, version, lines):
+    img = scaled(img, version)
+    for words, x, y in lines:
+        text(img, words, version.x(x), y)
+    return img
+
+
+def plate(surround, version):
     """The surround's BPM display alone."""
     from PIL import Image, ImageDraw
     mask = Image.new('L', SIZE)
-    ImageDraw.Draw(mask).polygon(((270, 418), (296, 411), (344, 411), (370, 418), (370, 444), (360, 452), (280, 452), (270, 444)), fill=255)
-    return Image.composite(surround, Image.new('RGBA', SIZE), mask)
+    ImageDraw.Draw(mask).polygon([(version.x(x), y) for x, y in PLATE], fill=255)
+    return Image.composite(surround, Image.new('RGBA', SIZE), mask).crop((version.x(810), 411, version.x(1110) + 1, 453))
 
 
-PANEL_PARTS = ((0, 322, 204, 158), (0, 0, 25, 322), (169, 0, 13, 322))
-PLATE_PART = (270, 411, 101, 42)
+PLATE = (810, 418), (888, 411), (1032, 411), (1110, 418), (1110, 444), (1080, 452), (840, 452), (810, 444)
+PLATE_AT = 465, 417                     # of the wide frame: its middle under the movie, its top
 ROUND_PARTS = ((180, 0, 460, 44), (180, 410, 460, 70)), ((503, 44, 137, 366),)
 
 
@@ -273,24 +292,37 @@ def container(groups, still):
             b''.join(struct.pack('<II', len(c), len(p)) for c, p in zip(chunks, packed)) + b''.join(packed))
 
 
+def panel_parts(panel, version):
+    """The lane panel round its lane: [(x, y, w, h)]."""
+    x, _, w, h = version.lane
+    right = panel.crop((x + w, 0, SIZE[0], h)).getbbox()[2]
+    bottom = panel.crop((0, h, SIZE[0], SIZE[1])).getbbox()[2]
+    return (0, h, bottom, SIZE[1] - h), (0, 0, x, h), (x + w, 0, right, h)
+
+
 def frames(path):
     """{file name: container}."""
     from PIL import Image
-    panel, surround, lane = art(path)
+    panel_art, surround_art = art(path)
     out = {}
-    cut = lambda img, boxes: [img.crop((x, y, x + w, y + h)) for x, y, w, h in boxes]
-    for black in (False, True):
-        pictures = hud(Image.new('RGBA', LANE[2:], (0, 0, 0, 255)) if black else lane)
-        first = [pictures[name] for name in HUD]
-        for full in (False, True):
-            groups = [first, cut(panel, PANEL_PARTS) + ([] if full else cut(plate(surround), [PLATE_PART]))]
-            boxes = list(PANEL_PARTS) + ([] if full else [PLATE_PART])
-            for part in ROUND_PARTS if full else ():
-                groups.append(cut(surround, part))
-                boxes += part
-            still = [(3, CALLBACK, 0, 0), (0, HUD.index('lane'), *LANE[:2])]
-            still += [(0, len(HUD) + n, x, y) for n, (x, y, _, _) in enumerate(boxes)]
-            out['%s%s.if' % ('full' if full else 'left', '_black' if black else '')] = container(groups, still)
+    cut = lambda img, boxes: [(img.crop((x, y, x + w, y + h)), (x, y)) for x, y, w, h in boxes]
+    for name, version in (('wide', WIDE), ('full', FULL)):
+        panel, surround = lettered(panel_art, version, PANEL_TEXT), lettered(surround_art, version, ROUND_TEXT)
+        x, y, w, h = version.lane
+        parts = [cut(panel, panel_parts(panel, version))]
+        if version is FULL:
+            parts += [cut(surround, p) for p in ROUND_PARTS]
+        else:
+            bpm = plate(surround, version)
+            parts[0].append((bpm, (PLATE_AT[0] - bpm.width // 2, PLATE_AT[1])))
+        placed = [at for group in parts for _, at in group]
+        still = [(3, CALLBACK, 0, 0), (0, HUD.index(version.sprite), x, y)]
+        still += [(0, len(HUD) + n, *at) for n, at in enumerate(placed)]
+        for black in (False, True):
+            lane = Image.new('RGBA', (w, h), (0, 0, 0, 255)) if black else panel.crop((x, y, x + w, y + h))
+            pictures = hud(version, lane)
+            groups = [[pictures[n] for n in HUD]] + [[p for p, _ in group] for group in parts]
+            out['%s%s.if' % (name, '_black' if black else '')] = container(groups, still)
     return out
 
 
@@ -300,7 +332,7 @@ def build(contents, megamix, progress=print):
         progress('no %s in the arcade folder' % SOURCE)
         return False
     stamp = hashlib.sha256(Path(__file__).read_bytes() + src.read_bytes()).hexdigest()
-    names = [n + b + '.if' for n in ('left', 'full') for b in ('', '_black')]
+    names = [n + b + '.if' for n in ('wide', 'full') for b in ('', '_black')]
     if all((out / n).is_file() for n in names) and (out / STAMP).is_file() and (out / STAMP).read_text() == stamp:
         progress('SPARKLE SHOWER frame: unchanged')
         return True

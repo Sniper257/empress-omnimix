@@ -35,6 +35,7 @@ WORDS = {0x192a40: (0x0c04c398, 0), # RANDOM: let native title intro play instea
          0x1001d0: (0x3c04007c, 0x3c040099),     # SetupHeap(0x7c4700) -> 0x994700
          0x152dc4: (0x3c03007c, 0x3c030099),     # arena start, same
          0x2360f4: (0x007c4700, 0x00994700),     # libc sbrk heap pointer (data word, init = _end)
+         0x1fa150: (0x2402025a, 0x0100102d),    # layout 2's movie: cut to the width in 0x2acefc (arcade_frame.c), not 602
          0x1f66c0: (0x1000000c, 0x2413ffee),    # judge x hook delay: original layout2 y offset -18
          # song select shows LEGGENDARIA beside ANOTHER (select_badges.c), not in its place: ANOTHER keeps its gem and
          # level, and the glow has a fourth position
@@ -171,8 +172,8 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x135540: (0x27bdffe0, 'j', 'tint_hook'), 0x135544: (0xffbf0000, None, None),
          # keybeam draws: y shift for the keybeam length (zoomY itself = launcher words at 0x1fe26c / 0x1fe3d4)
          0x1fe284: (JAL(0x12fae0), 'jal', 'beam_hook'), 0x1fe3ec: (JAL(0x12fae0), 'jal', 'beam_scratch_hook'),
-         0x1fa880: (JAL(0x1fa3e0), 'jal', 'frame_setup_hook'), 0x1fa5ac: (JAL(0x16a470), 'jal', 'arcade_frame_mode_hook'),
-         0x1f3594: (0x0320f809, 'jal', 'arcade_layers_hook'),
+         0x1fa880: (JAL(0x1fa3e0), 'jal', 'frame_setup_hook'),
+         0x22c83c: (JAL(0x22c9a0), 'jal', 'arcade_layers_hook'),
          # P1 wide judge-count text: clear the wider 8th gauge housing, using native text/assets
          0x1f66bc: (0x24140184, 'j', 'judge_pos_hook'),
          # Original CS8 HUD callback + effects, scoped at runtime to pack2/layout2.
