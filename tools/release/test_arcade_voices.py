@@ -99,6 +99,23 @@ class Voices(unittest.TestCase):
         self.assertFalse(np.array_equal(sirius[0][:2000], sirius[1][:2000]))
         self.assertTrue(np.array_equal(*resort))                    # narrator 2 has none: narrator 1's keeps the slot
 
+    def test_ex_hard_clear_gets_a_voice_of_its_own(self):
+        folder = self.contents / 'data' / 'sound' / 'system' / '0'
+        (folder / 'syssd_category_voice_exhard.sd9').write_bytes(sd9(0.5, 600))
+        V.build(self.contents, self.megamix, progress=lambda *_: None)
+        banks, _ = self.banks()
+        self.assertIn('folder exhard 79', (self.megamix / 'voices' / 'voices.txt').read_text().splitlines())
+        for bank in banks.values():
+            self.assertEqual(sorted(bank['slots']), list(range(1, 65)))
+
+    def test_folders_with_the_same_voice_store_it_once(self):
+        V.build(self.contents, self.megamix, progress=lambda *_: None)
+        slots = self.banks()[0][1, 39]['slots']
+        self.assertEqual(len({slots[n]['sample'] for n in RIVALS}), 1)
+
+    def test_rate_codes_are_the_games(self):
+        self.assertEqual({r: V.rate_code(r) for r in K.RATE_CODES}, K.RATE_CODES)
+
     def test_echo_tail_and_loudness(self):
         rate, clean = V.voice_pcm(self.contents / 'data/sound/system/0/syssd_category_voice_lv12.sd9', V.TAIL_DB['0'])
         _, echo = V.voice_pcm(self.contents / 'data/sound/system/1/syssd_category_voice_lv12.sd9', V.TAIL_DB['1'])

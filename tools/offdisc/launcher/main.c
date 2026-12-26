@@ -633,6 +633,7 @@ static struct { char rel[64], name[28], decide[64]; } musics[MUSIC_MAX];
 static int n_musics;
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
+static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's */
 static int voice_sets;                            /* bit n: variant n has all its banks */
 #define voices_present (voice_sets & 1)
 
@@ -642,7 +643,7 @@ static void read_voices(void)
 {
     char *b = slurp("voices/voices.txt", 0), *p = b, *l, dir[48];
     int i, set, id, v, banks[VOICE_SETS] = { 0 };
-    voice_sets = 0;
+    voice_sets = exhard_voice = 0;
     for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     memset(voice_bank, 0, sizeof voice_bank);
     if (!b) return;
@@ -655,13 +656,13 @@ static void read_voices(void)
             banks[set]++;
         } else if (sscanf(l, "style %47s %d", dir, &v) == 2 && v > 0 && v < 0x800) {
             for (i = 0; i < n_styles; i++) if (!strcmp(styles[i].dir, dir)) styles[i].avoice = v;
-        }
+        } else if (sscanf(l, "folder exhard %d", &v) == 1 && v > 0 && v < 0x800) exhard_voice = v;
     }
     free(b);
     for (set = 0; set < VOICE_SETS; set++) if (banks[set] == VOICE_FILES) voice_sets |= 1 << set;
     if (!voices_present) {
         logf_("voices: banks missing, arcade folder voices off\n");
-        voice_sets = 0;
+        voice_sets = exhard_voice = 0;
         for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     }
 }
@@ -1823,7 +1824,7 @@ static int remod_apply(void)
         }
         for (i = 0; i < 4; i++) {                       /* its bar, label, caption and voice: HARD CLEAR's (32) */
             u32 *t = fold_table(i);
-            if (t) t[RM_EXH_FOLDER] = i ? t[32] : 0x2a;
+            if (t) t[RM_EXH_FOLDER] = !i ? 0x2a : i == 3 && exhard_voice ? (u32)exhard_voice : t[32];
         }
         logf_("ReMOD: EX-HARD CLEAR folder as id %d (%d words changed)\n", RM_EXH_FOLDER, moved);
     }

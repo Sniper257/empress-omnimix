@@ -5,7 +5,7 @@
 typedef struct { u16 w, h; const u32 *pal; const u8 *px; } art_t;
 #include "badge_art.h"
 
-enum { HUE_NONE, HUE_MAGENTA, HUE_RAMP };
+enum { HUE_NONE, HUE_MAGENTA, HUE_RAMP, HUE_CLEAR };
 typedef struct {
     u16 cont, sprite, count, from;     /* sprites replaced (`count` in a row; 0 = one added), and those they start from */
     u8 hue;
@@ -18,6 +18,7 @@ typedef struct {
 #define GEM_WORD_Y 39
 static const badge_t badge_list[] = {
     { 0, 6, 1, 1, HUE_MAGENTA, 0, 0 }, { 0, 11, 1, 8, HUE_MAGENTA, 0, 0 }, { 0, 17, 1, 14, HUE_MAGENTA, 0, 0 }, /* its rows' edge, whole and halves */
+    { 0, 7, 1, 7, HUE_CLEAR, 0, 0 }, { 0, 12, 1, 12, HUE_CLEAR, 0, 0 }, { 0, 18, 1, 18, HUE_CLEAR, 0, 0 },      /* the black one over it */
     { 0, 128, 12, 101, HUE_RAMP, 0, 0 },                /* the song wheel's levels, from ANOTHER's */
     { 2, 151, 1, 0, 0, &art_result, 0 }, { 2, 200, 1, 0, 0, &art_score, 0 },        /* stage result */
     { 183, 68, 1, 0, 0, &art_play, 0 },                 /* play */
@@ -84,7 +85,7 @@ static u32 *badge_image(const u8 *data, int len, const badge_t *b, int k, int *w
     if (b->hue) {
         if (!(px = cont_sprite_rgba(data, len, b->from + k, w, h))) return 0;
         for (i = 0; i < *w * *h; i++) if (px[i] >> 24 && light(px[i]) > most) most = light(px[i]);
-        for (i = 0; i < *w * *h; i++) px[i] = b->hue == HUE_RAMP ? ramp(px[i], most) : to_magenta(px[i]);
+        for (i = 0; i < *w * *h; i++) px[i] = b->hue == HUE_CLEAR ? 0 : b->hue == HUE_RAMP ? ramp(px[i], most) : to_magenta(px[i]);
         if (b->cont == 303 && b->sprite == GEM) {
             u32 *gem = badge_gem(data, len, px, w, *h);
             free(px);

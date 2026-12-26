@@ -17,10 +17,12 @@ This writes three variants of each navigator's bank to MEGAMIX/voices, which the
   1, 2        the current or the previous narrator for every folder it has a voice for: styles, levels, alphabet,
               DJ levels, clear lamps, favourites, rival, no score (the game's own stay for the rest)
 Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
-loudness of EMPRESS's own, at 32 kHz (24 kHz for the last ones when room runs short), every ADPCM shift tried.
+loudness of EMPRESS's own, at 32 to 20 kHz (most of EMPRESS's own are at 24): the best that
+leaves room for them all, every ADPCM shift tried.
 voices.txt, which the launcher reads:
   bank <variant> <file id> voices/<file>  the launcher puts the file at fresh sectors and points the file table there
   style <style folder> <folder voice>     a newer style's added voice
+  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR)
 """
 import argparse
 import hashlib
@@ -41,7 +43,7 @@ FOLDER_VOICES_VA = 0x25d590
 BANK_IDS = (39, 40, 41, 42)
 FIRST_SOUND = 15                               # sounds 1..15 come from files 1 and 3
 SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the work area, less a 64 KB margin
-RATES = (32000, 24000)
+RATES = (32000, 24000, 22050, 20000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
 TAIL_DB = {'0': 36, '1': 27}                   # an echo tail is cut this far below the voice's peak (the previous's
@@ -60,6 +62,14 @@ FOLDERS = {0: 'allver', 1: 'empress', **{3 + k: 'lv%d' % (k + 1) for k in range(
            22: 'aaa', 23: 'aa', 24: 'a', 25: 'b', 26: 'c', 27: 'd', 28: 'e', 29: 'f',
            30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy', 36: 'failed',
            37: 'favorite', 38: 'favorite', 39: 'rival', 40: 'rival', 41: 'noscore'}
+
+ADDED = ('exhard',)                            # folders EMPRESS has no voice for
+
+
+def rate_code(rate):
+    """The key that plays a sample as recorded (note 60 = 48 kHz), rounded up, and 1/128 semitones back from it."""
+    key = 60 - 12 * math.log2(rate / 48000)
+    return math.ceil(key) << 8 | round((math.ceil(key) - key) * 128)
 
 
 def arcade_name(style):
@@ -123,22 +133,30 @@ def voice_pcm(sd9, tail_db):
 
 
 class Narrator:
-    """One narrator's voices, each read once and encoded once per rate."""
+    """One narrator's voices, each read once, and encoded once per rate it is used at."""
 
     def __init__(self, paths, tail_db):
-        self.paths, self.tail_db, self.pcm, self.encoded = paths, tail_db, {}, {}
+        self.paths, self.tail_db, self.source, self.pcm, self.encoded = paths, tail_db, {}, {}, {}
 
     def __contains__(self, name):
         return name in self.paths
 
+    def samples(self, name, rate):
+        import numpy as np
+        if (name, rate) not in self.pcm:
+            if name not in self.source:
+                self.source[name] = voice_pcm(self.paths[name], self.tail_db)
+            src, mono = self.source[name]
+            self.pcm[name, rate] = np.clip(np.round(K.resample(mono[None], src, rate)[0]), -32768, 32767).astype(np.int16)
+        return self.pcm[name, rate]
+
+    def size(self, name, rate):
+        return K.adpcm_bytes(len(self.samples(name, rate)))
+
     def frames(self, name, rate):
         """(plain ADPCM frames, length in ms)."""
-        import numpy as np
         if (name, rate) not in self.encoded:
-            if name not in self.pcm:
-                self.pcm[name] = voice_pcm(self.paths[name], self.tail_db)
-            src, mono = self.pcm[name]
-            pcm = np.clip(np.round(K.resample(mono[None], src, rate)[0]), -32768, 32767).astype(np.int16)
+            pcm = self.samples(name, rate)
             self.encoded[name, rate] = (K.channel_frames(pcm, thorough=True), math.ceil(len(pcm) * 1000 / rate))
         return self.encoded[name, rate]
 
@@ -185,38 +203,41 @@ def parse(bank):
     return _parsed[bank]
 
 
-def layout(bank, replace, append):
-    """(parsed bank, native samples still played, size of the new bank) with the slots in replace and the
-    appended voices given as their frames."""
+def layout(bank, replace, voices):
+    """(parsed bank, native samples still played, size of the new bank) with the slots in replace no longer playing
+    theirs and voices of these sizes added."""
     parsed = parse(bank)
     used = {s['sample'] for n, s in parsed['slots'].items() if n not in replace}
     kept = [i for i in range(len(parsed['samples'])) if i in used]
     data = sum(parsed['samples'][i]['bytes'] * parsed['samples'][i]['channels'] for i in kept)
-    data += sum(2 * len(f) for f in list(replace.values()) + list(append))   # stereo: the game plays both
-    return parsed, kept, K.TABLE + 16 + 16 * (len(kept) + len(replace) + len(append)) + data
+    data += sum(voices)
+    return parsed, kept, K.TABLE + 16 + 16 * (len(kept) + len(voices)) + data
 
 
-def assemble(bank, replace, append, first):
-    """The bank with each slot in replace, and slots first, first + 1, ... from append, playing the given
-    ((frames, ms), rate) voices, stored in both channels as the game always plays two; native samples nothing plays any more are dropped."""
+def assemble(bank, replace, append, first, voices):
+    """The bank with each slot in replace, and slots first, first + 1, ... from append, playing the voice named there,
+    voices[name] = ((frames, ms), rate). A voice is stored once, in both channels as the game always plays two;
+    native samples nothing plays any more are dropped."""
     if first <= last_slot(bank) or first + len(append) - 1 > K.MAX_SLOT:
         raise ValueError('no room in the voice bank')
-    parsed, kept, _ = layout(bank, {n: v[0][0] for n, v in replace.items()}, [v[0][0] for v in append])
+    parsed, kept, _ = layout(bank, replace, ())
     table = bytearray(bank[:K.TABLE])
     index = {old: new for new, old in enumerate(kept)}
-    entries, data = bytearray(), bytearray()
+    entries, data, stored = bytearray(), bytearray(), {}
     for old in kept:
         s = parsed['samples'][old]
         entries += struct.pack('<IIBBHI', len(data), s['bytes'], s['channels'], 0, s['rate_code'], 0)
         data += b''.join(s['frames'])
 
-    def put(slot, voice, template):
-        (frames, ms), rate = voice
+    def put(slot, name, template):
+        (frames, ms), rate = voices[name]
+        if name not in stored:
+            stored[name] = len(entries) // 16
+            entries.extend(struct.pack('<IIBBHI', len(data), len(frames), 2, 0, rate_code(rate), 0))
+            data.extend(frames + frames)
         row = bytearray(template)
-        struct.pack_into('<iBBH', row, 4, ms, row[8], row[9], len(entries) // 16)
+        struct.pack_into('<iBBH', row, 4, ms, row[8], row[9], stored[name])
         table[slot * 16:slot * 16 + 16] = row
-        entries.extend(struct.pack('<IIBBHI', len(data), len(frames), 2, 0, K.RATE_CODES[rate], 0))
-        data.extend(frames + frames)
 
     for n, s in parsed['slots'].items():
         if n in replace:
@@ -234,16 +255,18 @@ def assemble(bank, replace, append, first):
 
 def fit(banks, replace, append, size_of):
     """(slots replaced, {voice: rate}) within SELECT_ROOM in every bank: every appended voice, then as many
-    replacements as fit, the earlier voices at the higher rate. ValueError if the appended ones do not fit."""
+    replacements as fit, at the best rates that hold them, the earlier voices at the higher of two. ValueError if the
+    appended ones do not fit."""
     order = list(dict.fromkeys(list(append) + list(replace.values())))
     need = len(dict.fromkeys(append))
     for n in range(len(order), need - 1, -1):
         keys = order[:n]
         chosen = {s: k for s, k in replace.items() if k in keys}
-        for high in range(n, -1, -1):
-            rates = {k: RATES[0] if i < high else RATES[-1] for i, k in enumerate(keys)}
-            if all(size_of(b, chosen, append, rates) <= SELECT_ROOM for b in banks.values()):
-                return chosen, rates
+        for better, worse in zip(RATES, RATES[1:]):
+            for high in range(n, -1, -1):
+                rates = {k: better if i < high else worse for i, k in enumerate(keys)}
+                if all(size_of(b, chosen, rates) <= SELECT_ROOM for b in banks.values()):
+                    return chosen, rates
     raise ValueError('the added voices do not fit')
 
 
@@ -265,22 +288,21 @@ def build(contents, megamix, progress=print):
     newer = [s for s in installed_styles(megamix)
              if s not in OLD.values() and any(arcade_name(s) in v for v in narrators.values())]
     first = 1 + max(last_slot(b) for b in banks.values())
+    added = [arcade_name(s) for s in newer] + [n for n in ADDED if any(n in v for v in narrators.values())]
 
     def frames(key, rates):
         return narrators[key[0]].frames(key[1], rates[key])
 
-    def size_of(bank, replace, append, rates):
-        return layout(bank, {s: frames(k, rates)[0] for s, k in replace.items()},
-                      [frames(k, rates)[0] for k in append])[2]
+    def size_of(bank, replace, rates):
+        return layout(bank, replace, [narrators[k[0]].size(k[1], r) for k, r in rates.items()])[2]
 
     out = megamix / 'voices'
     out.mkdir(exist_ok=True)
     lines, written, done = [], set(), {}
     variants = [(0, NARRATORS[0], False)] + [(1 + k, n, True) for k, n in enumerate(NARRATORS) if found[n]]
     for variant, narrator, replacing in variants:
-        # an added style keeps its slot in every variant: the other narrator's voice when this one has none
-        append = [next((n, arcade_name(s)) for n in (narrator,) + NARRATORS if arcade_name(s) in narrators[n])
-                  for s in newer]
+        # an added voice keeps its slot in every variant: the other narrator's when this one has none
+        append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) for name in added]
         replace = {s: (narrator, name) for s, name in sorted(own.items()) if replacing and name in narrators[narrator]}
         try:
             chosen, rates = fit(banks, replace, append, size_of)
@@ -290,8 +312,7 @@ def build(contents, megamix, progress=print):
             progress('folder voices %d: %s' % (variant, e))
             continue
         for i, bank in banks.items():
-            data = assemble(bank, {s: (frames(k, rates), rates[k]) for s, k in chosen.items()},
-                            [(frames(k, rates), rates[k]) for k in append], first)
+            data = assemble(bank, chosen, append, first, {k: (frames(k, rates), r) for k, r in rates.items()})
             name = '%d-%d-%s.bin' % (variant, i, hashlib.sha256(data).hexdigest()[:12])
             if not (out / name).is_file() or (out / name).read_bytes() != data:
                 tmp = out / (name + '.tmp')
@@ -299,11 +320,13 @@ def build(contents, megamix, progress=print):
                 tmp.replace(out / name)
             written.add(name)
             lines.append('bank %d %d voices/%s' % (variant, i, name))
-        low = sum(r != RATES[0] for r in rates.values())
         done[variant] = len(chosen) + len(append)
-        progress('folder voices %d: %d replaced, %d added%s' % (variant, len(chosen), len(append),
-                                                               ', %d at 24 kHz' % low if low else ''))
-    lines += ['style %s %d' % (s, FIRST_SOUND + first + k) for k, s in enumerate(newer)]
+        used = ', '.join('%d at %d kHz' % (n, r // 1000) for r in RATES for n in [list(rates.values()).count(r)] if n)
+        progress('folder voices %d: %d replaced, %d added (%s)%s' % (
+            variant, len(chosen), len(append), used,
+            '; no room for %d more, EMPRESS\'s stay' % (len(replace) - len(chosen)) if len(chosen) < len(replace) else ''))
+    lines += ['%s %d' % (what, FIRST_SOUND + first + k)
+              for k, what in enumerate(['style ' + s for s in newer] + ['folder ' + n for n in added[len(newer):]])]
     tmp = out / 'voices.txt.tmp'
     tmp.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
     tmp.replace(out / 'voices.txt')
