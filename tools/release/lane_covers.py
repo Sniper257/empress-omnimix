@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / 'vendor'))
+import arcade_names  # noqa: E402
 import text_native as T  # noqa: E402
 
 COMPILED = 'custom/compiled/'
@@ -99,11 +100,6 @@ def container(base, c, rgb):
     return out + bytes(-len(out) % 16)
 
 
-def name(number):
-    """The launcher's name for arcade cover number (laneNNN)."""
-    return 'Lane cover %03d' % number
-
-
 def covers(contents):
     """[(number, path)] of the still covers in the arcade data."""
     return sorted((int(p.stem[4:]), p) for p in (Path(contents) / 'data' / 'graphic').glob('lane*.ifs')
@@ -132,7 +128,9 @@ def build(contents, megamix, progress=print):
     out.mkdir(parents=True, exist_ok=True)
     import konami_tex
     from stamps import Stamps
-    stamps = Stamps(out, 'covers', (__file__, konami_tex.__file__, T.__file__), b''.join(b[0] for b in bases.values()))
+    stamps = Stamps(out, 'covers', (__file__, konami_tex.__file__, T.__file__), b''.join(b[0] for b in bases.values()),
+                    same=('9943e486a10195c6',))     # only the names changed
+    names = arcade_names.names(contents, 'covers', [n for n, _ in sources], 'Lane cover %03d')
     made, lines = [], []
     for i, (number, src) in enumerate(sources):
         cover = number + 1                       # the launcher setting stores it: the same art keeps the same id
@@ -159,7 +157,7 @@ def build(contents, megamix, progress=print):
                     tmp.replace(dest)
             stamps.put(src, files)
         for w in TEMPLATES:
-            lines.append('%d %d 1 0 0 %s%s %s' % (KIND[w], cover, COMPILED, files[w], name(number)))
+            lines.append('%d %d 1 0 0 %s%s %s' % (KIND[w], cover, COMPILED, files[w], names[number]))
             made.append(files[w])
     for old in out.glob('arcade_lane*.bin'):
         if old.name not in made:

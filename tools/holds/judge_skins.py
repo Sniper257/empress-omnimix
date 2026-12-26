@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / 'release'))
 
+import arcade_names  # noqa: E402
 import hold_sprites as H  # noqa: E402
 
 COLOURS = 'brgy'                      # arcade digit suffixes in EMPRESS's order: blue, pink, white, yellow
@@ -62,10 +63,6 @@ WORDS = ['judge_p_great_blue', 'judge_p_great_pink', 'judge_p_great_white', 'jud
 SPRITES = WORDS + ['judge_combo_%d%s' % (d, c) for d in range(10) for c in COLOURS]
 FAMILIES = [[0] + [7 + 4 * d + 0 for d in range(10)], [1] + [7 + 4 * d + 1 for d in range(10)],
             [2] + [7 + 4 * d + 2 for d in range(10)], [3] + [7 + 4 * d + 3 for d in range(10)], [4, 5, 6]]
-NAMES = {0: 'Arcade Default', 1: 'Digital', 2: 'smart', 3: 'Metallic Blue', 4: 'techno', 5: 'wire', 6: 'ABYSS',
-         7: 'SPADA', 8: 'ANCIENT', 9: 'Only One Judge', 10: 'Electric bulletin board style', 11: 'SINOBUZ',
-         12: 'Segment', 13: 'Rootage', 14: 'HEROIC VERSE', 15: 'BISTROVER JUDGE', 16: 'CastHour', 17: 'RESIDENT',
-         18: 'EPOLIS', 19: 'Pinky Crush', 20: 'Sparkle Shower'}   # the arcade's customize list, in file order
 
 
 def art(img):
@@ -159,6 +156,8 @@ def main(argv=None):
     listed = (a.out / 'list.txt').read_text(encoding='utf-8').split() if (a.out / 'list.txt').is_file() else []
     from stamps import Stamps
     stamps = Stamps(a.out, 'sources', (__file__, konami_tex.__file__, H.__file__))
+    numbers = [int(m.group(1)) for m in (re.search(r'judge(\d\d)\.ifs$', f.name) for f in a.ifs) if m]
+    names = arcade_names.names(arcade_names.contents_of(a.ifs[0]), 'judge', numbers, 'Arcade %02d') if numbers else {}
     made = []
     for f in sorted(a.ifs, key=lambda f: f.name[-11:]):
         m = re.search(r'judge(\d\d)\.ifs$', f.name)
@@ -168,11 +167,12 @@ def main(argv=None):
         n = int(m.group(1))
         d = 'arcade%02d' % n
         if stamps.get(f) == d and any((a.out / d).iterdir() if (a.out / d).is_dir() else ()):
+            arcade_names.rename(a.out / d / 'skin.txt', names[n])
             print('%s: unchanged' % f.name)
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 konami_tex.main([str(f), tmp])
-                write_skin(Path(tmp), a.out / d, NAMES.get(n, 'Arcade %02d' % n))
+                write_skin(Path(tmp), a.out / d, names[n])
             stamps.put(f, d)
         made.append(d)
         if d not in listed:

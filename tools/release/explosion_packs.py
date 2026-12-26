@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / 'vendor'))
+import arcade_names  # noqa: E402
 import text_native as T  # noqa: E402
 
 SCALE = 113 / 256
@@ -37,11 +38,6 @@ BUDGET = 160 * 1024             # sheet bytes (palette + pixels) of one pack
 LEVEL = (100, 100)              # each frame's level key (EMPRESS's own: 91 or 100, then 100)
 LIT = 8                         # a pixel brighter than this in any channel is part of the explosion
 COMPILED = 'custom/compiled/'
-# the arcade's own names (its customize list, by expNN); EMPRESS has 0-8 under the same names, so those say (AC)
-NAMES = ('Default (AC)', 'First generation (AC)', '9th style (AC)', 'IIDX RED (AC)', 'HAPPY SKY (AC)', 'DistorteD (AC)',
-         'GOLD (AC)', 'DJ TROOPERS (AC)', 'EMPRESS (AC)', 'SIRIUS', 'Resort Anthem', 'Lincle', 'tricoro', 'SPADA',
-         'Only One Bomb', 'PENDUAL', 'copula', 'SINOBUZ', 'CANNON SPARK', 'Rootage', 'HEROIC VERSE', 'BISTROVER',
-         'Nice Flash', 'RESIDENT', 'EPOLIS', 'Pinky Crush', 'Sparkle Shower', 'ZINRAI')
 CATALOG = 'custom/catalog.txt'
 # the light at the judge line while a note is held (lnote00.ifs, bm2dx.dll 0x91e080): white key, blue key, turntable of
 # CN / BSS, then of HCN / HBSS, and the ticks each kept frame shows. Catalog kind 0 id 63; holds_draw.c numbers them.
@@ -256,15 +252,16 @@ def build(contents, megamix, progress=print):
         return []
     keep = read_catalog(megamix)
     taken = {tuple(map(int, l.split()[:2])) for l in keep}
-    jobs = [(1, int(p.stem[3:]) + 1, p, build_pack,         # the customize setting stores the id: the same art keeps its own
-             NAMES[int(p.stem[3:])] if int(p.stem[3:]) < len(NAMES) else 'ARCADE %s' % p.stem[3:]) for p in sources]
+    names = arcade_names.names(contents, 'bombs', [int(p.stem[3:]) for p in sources], 'Arcade %02d')
+    jobs = [(1, int(p.stem[3:]) + 1, p, build_pack, names[int(p.stem[3:])])   # the customize setting stores the id: the same art keeps its own
+            for p in sources]
     if (graphic / HOLDS).is_file():
         jobs.insert(0, (0, HOLD_ID, graphic / HOLDS, build_holds, 'HELD NOTES'))
     out = megamix / COMPILED
     out.mkdir(parents=True, exist_ok=True)
     import arcade_layers
     from stamps import Stamps
-    stamps = Stamps(out, 'explosions', (__file__, arcade_layers.__file__, T.__file__))
+    stamps = Stamps(out, 'explosions', (__file__, arcade_layers.__file__, T.__file__), same=('09def2ee88849a46',))    # only the names changed
     made, lines = [], []
     for i, (kind, pack, src, make, label) in enumerate(jobs):
         if pack > 63 or (kind, pack) in taken:

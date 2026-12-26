@@ -21,6 +21,8 @@ sys.path.insert(0, str(HERE))
 if not (HERE / 'hold_sprites.py').is_file():          # the repo: tools/holds beside tools/release
     sys.path.append(str(HERE.parent / 'holds'))
 
+import arcade_names  # noqa: E402
+
 BACK = (16, 18, 24, 255)
 LANE = (34, 38, 48, 255)
 
@@ -73,18 +75,18 @@ def judge_preview(pngs):
     return fit(out, 300, 90) if out.width > 300 else out
 
 
-def skins(contents, out, pattern, number, names, skip, preview, progress):
+def skins(contents, out, option, skip, preview, progress):
     import hold_sprites as H
     import konami_tex
     found = []
-    for f in H.arcade_files([contents], pattern):
-        m = re.search(number, f.name)
+    for f in H.arcade_files([contents], option + '*.ifs'):
+        m = re.search(r'^%s(\d\d)\.ifs$' % option, f.name)
         if m and int(m.group(1)) not in skip:
             found.append((int(m.group(1)), f))
-    rows = []
+    rows, names = [], arcade_names.names(contents, option, [n for n, _ in found], 'Arcade %02d')
     for n, f in sorted(found):
         d = 'arcade%02d' % n
-        png = out / (pattern.split('*')[0] + d[6:] + '.png')
+        png = out / (option + d[6:] + '.png')
         stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
         stamp_file = png.with_suffix('.stamp')
         if not png.is_file() or not stamp_file.is_file() or stamp_file.read_text(encoding='utf-8') != stamp:
@@ -92,7 +94,7 @@ def skins(contents, out, pattern, number, names, skip, preview, progress):
                 konami_tex.main([str(f), tmp])
                 preview(Path(tmp)).save(png)
             stamp_file.write_text(stamp, encoding='utf-8')
-        rows.append({'dir': d, 'name': names.get(n, 'Arcade %02d' % n), 'png': png.name})
+        rows.append({'dir': d, 'name': names[n], 'png': png.name})
         progress()
     return rows
 
@@ -128,9 +130,9 @@ def bomb_preview(path):
 
 def explosions(contents, out, progress):
     """[[customize id, name, png]] of the explosion packs explosion_packs.py makes."""
-    import explosion_packs
-    rows = []
-    for f in sorted((Path(contents) / 'data' / 'graphic').glob('exp[0-9][0-9].ifs')):
+    rows, files = [], sorted((Path(contents) / 'data' / 'graphic').glob('exp[0-9][0-9].ifs'))
+    names = arcade_names.names(contents, 'bombs', [int(f.stem[3:]) for f in files], 'Arcade %02d')
+    for f in files:
         n = int(f.stem[3:])
         png = out / ('bomb%02d.png' % n)
         stamp = '%d %d' % (f.stat().st_size, f.stat().st_mtime_ns)
@@ -142,7 +144,7 @@ def explosions(contents, out, progress):
             except Exception as e:  # noqa: BLE001 - a picture the renderer cannot draw just goes without a preview
                 png.unlink(missing_ok=True)
                 print('%s: no preview (%s)' % (f.name, e), flush=True)
-        rows.append([n + 1, explosion_packs.NAMES[n] if n < len(explosion_packs.NAMES) else 'ARCADE %02d' % n]
+        rows.append([n + 1, names[n]]
                     + ([png.name] if png.is_file() else []))
         progress()
     return rows
@@ -162,8 +164,9 @@ def cover_preview(path):
 def covers(contents, out, progress):
     """[[cover id, name, png]] of the lane covers lane_covers.py makes."""
     import lane_covers as C
-    rows = []
-    for n, f in C.covers(contents):
+    rows, files = [], C.covers(contents)
+    names = arcade_names.names(contents, 'covers', [n for n, _ in files], 'Lane cover %03d')
+    for n, f in files:
         png = out / ('cover%03d.png' % n)
         stamp = '%d %d %d whole' % (f.stat().st_size, f.stat().st_mtime_ns, COVER_HEIGHT)
         stamp_file = png.with_suffix('.stamp')
@@ -174,23 +177,22 @@ def covers(contents, out, progress):
             except Exception as e:  # noqa: BLE001 - a picture that cannot be read just goes without a preview
                 png.unlink(missing_ok=True)
                 print('%s: no preview (%s)' % (f.name, e), flush=True)
-        rows.append([n + 1, C.name(n)] + ([png.name] if png.is_file() else []))
+        rows.append([n + 1, names[n]] + ([png.name] if png.is_file() else []))
         progress()
     return rows
 
 
 def beam_preview(path):
-    """The held beams of a turntable, a white and a blue lane above the judgement line; None for an animated set."""
+    """The held beams of a turntable, a white and a blue lane above the judgement line."""
     import lane_beams as B
     from PIL import Image
-    images = B.pictures(path)
-    if not images:
-        return None
-    scale, arts = 150 / B.HEIGHT, B.fitted(images)
+    held = [next(f for f in clip if f[2] <= 4 < f[3]) for clip in B.clips(path)[0]]
     out = Image.new('RGB', (246, 154), BACK[:3])
-    x = (out.width - sum(round(a.shape[1] * 1.5) + 2 for a in arts)) // 2
-    for a in arts:
-        cell = Image.fromarray(a).resize((round(a.shape[1] * 1.5), round(a.shape[0] * scale)), Image.LANCZOS)
+    x = (out.width - sum(round(part[1] * 1.5) + 2 for part in B.PARTS)) // 2
+    for (art, x0, _, _), part in zip(held, B.PARTS):
+        cell = Image.new('RGB', (part[1], B.HEIGHT))
+        cell.paste(Image.fromarray(art), (x0, B.HEIGHT - art.shape[0]))
+        cell = cell.resize((round(part[1] * 1.5), 150), Image.LANCZOS)
         out.paste(cell, (x, 0))
         out.paste((200, 30, 30), (x, cell.height, x + cell.width, cell.height + 3))
         x += cell.width + 2
@@ -200,18 +202,18 @@ def beam_preview(path):
 def beams(contents, out, progress):
     """[[beam id, name, png]] of the lane beams lane_beams.py makes."""
     import lane_beams as B
-    rows = []
-    for n, f in B.beams(contents):
+    rows, files = [], B.beams(contents)
+    names = arcade_names.names(contents, 'beams', [n for n, _ in files], 'Lane beam %02d')
+    for n, f in files:
         progress()
         try:
             image = beam_preview(f)
         except Exception as e:  # noqa: BLE001 - lane_beams.py leaves a broken one out too
             print('%s: no preview (%s)' % (f.name, e), flush=True)
             continue
-        if image:
-            png = out / ('beam%02d.png' % n)
-            image.save(png)
-            rows.append([n + 1, B.name(n), png.name])
+        png = out / ('beam%02d.png' % n)
+        image.save(png)
+        rows.append([n + 1, names[n], png.name])
     return rows
 
 
@@ -251,10 +253,8 @@ def main(argv=None):
     def step():
         done[0] += 1
         print('[%d/%d]' % (done[0], total), flush=True)
-    index = {'notes': skins(a.contents, a.out, 'notes*.ifs', r'^notes(\d\d)\.ifs$', note_skins.NAMES,
-                            note_skins.SKIP, note_preview, step),
-             'judge': skins(a.contents, a.out, 'judge*.ifs', r'^judge(\d\d)\.ifs$', judge_skins.NAMES,
-                            set(), judge_preview, step)}
+    index = {'notes': skins(a.contents, a.out, 'notes', note_skins.SKIP, note_preview, step),
+             'judge': skins(a.contents, a.out, 'judge', set(), judge_preview, step)}
     index['styles'] = styles(a.contents)
     index['voices'] = any((a.contents / 'data' / 'sound' / 'system').glob('*/syssd_category_voice_*.sd9'))
     import select_music

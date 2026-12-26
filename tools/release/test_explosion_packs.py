@@ -139,7 +139,7 @@ class Catalog(unittest.TestCase):
             self.assertRegex(lines[2], r'^0 63 24 0 0 custom/compiled/arcade_hold-\w+\.bin HELD NOTES$')
             ours = [l.split() for l in lines[4:]]
             self.assertEqual([(l[1], l[2], l[3], l[4], ' '.join(l[6:])) for l in ours],
-                             [('1', '12', '30', '31', 'Default (AC)'), ('14', '12', '30', '31', 'SPADA')])   # 05 is taken
+                             [('1', '12', '30', '31', 'Arcade 00 (AC)'), ('14', '12', '30', '31', 'Arcade 13')])   # 05 is taken
             names = sorted(p.name for p in (megamix / 'custom' / 'compiled').glob('arcade_exp*'))
             self.assertEqual([n.split('-')[0] for n in names], ['arcade_exp00', 'arcade_exp13'])
 

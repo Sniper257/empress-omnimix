@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Arcade lane beams (data/graphic/beamNN.ifs, the still ones) -> MEGAMIX custom lane beams, picked in the launcher.
+"""Arcade lane beams (data/graphic/beamNN.ifs) -> MEGAMIX custom lane beams, picked in the launcher.
 
   py lane_beams.py CONTENTS MEGAMIX
 
-Each .ifs holds three pictures, one per kind of lane: turntable, white key, blue key. They become the animations 0-2 of
-one data1 container with a sheet and palette of its own, drawn in place of EMPRESS's beams (songdb.S beam_hook) and
-added to the lanes, so black adds nothing. The art has the wide lanes' size; the runtime narrows it for narrow lanes.
+They become the animations turntable, white key, blue key of one data1 container with a sheet and palette of its own,
+drawn in place of EMPRESS's beams (songdb.S beam_hook) and added to the lanes, so black adds nothing. The art has the
+wide lanes' size; the runtime narrows it for narrow lanes.
 
-An animation is one record as EMPRESS's own beams have it (data1 0x92, animations 0x15-0x19): position keys at the
-lane's left edge and 256 px above the judge line, size keys and level keys (the formats are in explosion_packs.py; a
-size key is u16 tick, u16 width %, u16 height %, u16 0). The game shows tick 4 while a key is held and runs on when it
-is let go. EMPRESS's reach their full height at tick 6, so held ones are shorter; the arcade's stand at full height
-while held, so these do at tick 4.
+The arcade (bm2dx.dll 0x1808f0920) shows frame 1 of a beam's clip when its key is pressed, frame 3 for as long as it
+is held, then runs to the clip's end. EMPRESS does the same with ticks 3 and 4, so frame n is tick n + 1 here. Most
+clips are one still picture: half height in frame 1, whole from frame 2, gone after frame 10. The others (lightning)
+are drawn frame by frame, every second one kept, as in the explosion packs.
 
-custom/catalog.txt gets `4 id 60 0 0 path name` lines. The animated beam (lightning) is left out.
+Records are EMPRESS's own beams' (data1 0x92, animations 0x15-0x19; formats in explosion_packs.py), with position keys
+at the lane's left edge and 256 px above the judge line, and size keys (u16 tick, u16 width %, u16 height %, u16 0).
+custom/catalog.txt gets `4 id 60 0 0 path name` lines.
 """
 import argparse
 import hashlib
@@ -24,19 +25,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import arcade_names  # noqa: E402
 import explosion_packs as X  # noqa: E402
 import konami_tex as K  # noqa: E402
 
 KIND, TICKS = 4, 60
-PARTS = (('playm_bar_turn', 48, 25, 24), ('playm_bar_white', 26, 13, 12), ('playm_bar_black', 22, 12, 12))
-#        picture, width, x of its position key and of its anchor (EMPRESS's own wide beams')
-HEIGHT = 255                    # with the pixel between sprites, a sheet of 256 rows
+PARTS = (('turn', 48, 25, 24), ('white', 26, 13, 12), ('black', 22, 12, 12))
+#        the arcade's name, width, x of its position key and of its anchor (EMPRESS's own wide beams')
+HEIGHT = 255                    # with the pixel between sprites, a still beam's sheet has 256 rows
 JUDGE = 256                     # the judge line's y in the animation
-LANE = 321 / 725                # EMPRESS's lane height for the arcade's
-SIZES = ((0, 100, 0), (4, 100, 100), (6, 100, 100), (20, 0, 100))
-LEVELS = ((6, 100, 100), (20, 0, 100))
-NAMES = {0: 'Teal', 1: 'Orange', 2: 'Pink', 3: 'White', 5: 'Stars', 6: 'Spotlight', 7: 'Needle', 8: 'Crimson',
-         9: 'Flame', 10: 'Edges', 11: 'Glow', 12: 'Yellow', 13: 'Pink stars', 14: 'Amber'}
+STAGE = 725                     # the arcade's lane height ..
+LANE = 321 / STAGE              # .. and EMPRESS's for it
+STILL_END = 12
+STILL_SIZES = ((3, 100, 50), (4, 100, 100))
+FRAMES = ((1, 0, 4), (3, 4, 6), (5, 6, 8), (7, 8, 10), (9, 10, 12), (11, 12, 14), (13, 14, 16))    # clip frame, ticks
 
 
 def beams(contents):
@@ -45,19 +47,16 @@ def beams(contents):
                   if re.fullmatch(r'beam\d\d', p.stem))
 
 
-def name(number):
-    return NAMES.get(number, 'Lane beam %02d' % number)
-
-
 def pictures(path):
-    """The three pictures (turntable, white, blue) as lit on black, or None for an animated beam."""
+    """The three pictures of a still beam, as lit on black, or None for an animated one."""
     from PIL import Image
     found = {i['name']: i for i in K.images(Path(path).read_bytes())}
-    if any(part[0] not in found for part in PARTS):
+    if any('playm_bar_' + part[0] not in found for part in PARTS):
         return None
     out = []
     for part in PARTS:
-        art = Image.frombytes('RGBA', tuple(found[part[0]]['size']), K.to_rgba(found[part[0]]))
+        source = found['playm_bar_' + part[0]]
+        art = Image.frombytes('RGBA', tuple(source['size']), K.to_rgba(source))
         lit = Image.new('RGBA', art.size, (0, 0, 0, 255))
         lit.alpha_composite(art)
         out.append(lit.convert('RGB'))
@@ -65,7 +64,7 @@ def pictures(path):
 
 
 def fitted(images):
-    """The pictures at the game's size, standing on their bottom edge; all lowered alike if one is too tall."""
+    """Still pictures at the game's size, standing on their bottom edge; all lowered alike if one is too tall."""
     import numpy as np
     from PIL import Image
     full = max(i.height for i in images)
@@ -80,14 +79,43 @@ def fitted(images):
     return out
 
 
-def container(arts):
+def drawn(path):
+    """[[(art, its x in the lane, first tick, end tick)]] of an animated beam's three clips, cut to what is lit."""
+    import numpy as np
+    from PIL import Image
+    from bemani.format.afp.types import Color
+    layers = X.open_layers(path)
+    out = []
+    for part, width, _, _ in PARTS:
+        frames = layers.r.render_path('beam_' + part, background_color=Color(0.0, 0.0, 0.0, 1.0),
+                                      only_frames=[f + 1 for f, _, _ in FRAMES])
+        clip = []
+        for image, (_, first, end) in zip(frames, FRAMES):
+            art = np.asarray(image.convert('RGB').resize((width, round(STAGE * LANE)), Image.LANCZOS))
+            rows, columns = (art.max(2) > X.LIT).nonzero()
+            if len(rows):
+                x0 = int(columns.min())
+                clip.append((art[max(int(rows.min()), len(art) - HEIGHT):, x0:int(columns.max()) + 1], x0, first, end))
+        out.append(clip)
+    return out
+
+
+def clips(path):
+    """(the three clips as drawn() gives them, size keys)."""
+    images = pictures(path)
+    if images:
+        return [[(art, 0, 0, STILL_END)] for art in fitted(images)], STILL_SIZES
+    return drawn(path), ()
+
+
+def container(three, sizes):
     from bga_codec import lzss_encode
-    width, height, places, raw = X.sheet([(0, 0, a) for a in arts])
-    count = len(arts)
+    frames = [f for clip in three for f in clip]
+    width, height, places, raw = X.sheet([(0, 0, f[0]) for f in frames])
     rects_at = 208
-    records_at = rects_at + 8 * count
-    table_at = records_at + 72 * count
-    keys_at = table_at + 4 * count
+    records_at = rects_at + 8 * len(frames)
+    table_at = records_at + 36 * (len(frames) + len(three))
+    keys_at = table_at + 4 * len(three)
     keys = bytearray()
 
     def add(form, rows):
@@ -96,20 +124,24 @@ def container(arts):
             keys.extend(struct.pack(form, *row))
         keys.extend(struct.pack('<H6x', 0xffff))
         return at
-    sizes, levels = add('<3H2x', SIZES), add('<H2B', LEVELS)
+    size_keys, level_keys = add('<3H2x', sizes) if sizes else 0, add('<H2B', ((0, 100, 100),))
     meta = bytearray(keys_at)
-    struct.pack_into('<4H2I2H', meta, 0, 0, 1, count, count, rects_at, table_at, width, height)
-    for k, ((x, y), art, (_, w, left, anchor)) in enumerate(zip(places, arts, PARTS)):
-        struct.pack_into('<4H', meta, rects_at + 8 * k, x, y, w, art.shape[0])
-        at = records_at + 72 * k
-        position = add('<3H2x', ((0, left, JUDGE), (TICKS, left, JUDGE)))
-        struct.pack_into('<6HI2H4I', meta, at, 0, k, 2, 100, 0, TICKS, 0, anchor, art.shape[0], position, sizes, levels, 0)
-        struct.pack_into('<6HI2H4I', meta, at + 36, 0xffff, 0xffff, 0, 0xffff, 0, TICKS, 0, w // 2, JUDGE // 2, 0, 0, 0, 0)
+    struct.pack_into('<4H2I2H', meta, 0, 0, 1, len(three), len(frames), rects_at, table_at, width, height)
+    for s, ((x, y), f) in enumerate(zip(places, frames)):
+        struct.pack_into('<4H', meta, rects_at + 8 * s, x, y, f[0].shape[1], f[0].shape[0])
+    s, at = 0, records_at
+    for k, (clip, (_, lane, left, anchor)) in enumerate(zip(three, PARTS)):
         struct.pack_into('<I', meta, table_at + 4 * k, at)
+        position = add('<3H2x', ((0, left, JUDGE), (TICKS, left, JUDGE)))
+        for art, x0, first, end in clip:
+            struct.pack_into('<6HI2h4I', meta, at, 0, s, 2, 100, first, end, 0, anchor - x0, art.shape[0], position, size_keys, level_keys, 0)
+            s, at = s + 1, at + 36
+        struct.pack_into('<6HI2H4I', meta, at, 0xffff, 0xffff, 0, 0xffff, 0, TICKS, 0, lane // 2, JUDGE // 2, 0, 0, 0, 0)
+        at += 36
     meta += keys
     meta += bytes(-len(meta) % 16)              # the sheet after it must start on a quadword: the game DMAs it
     packed = [lzss_encode(bytes(chunk), 48) for chunk in (meta, raw)]
-    return (struct.pack('<2H4I', 20, 1, len(meta), len(packed[0]), len(raw), len(packed[1]))) + b''.join(packed)
+    return struct.pack('<2H4I', 20, 1, len(meta), len(packed[0]), len(raw), len(packed[1])) + b''.join(packed)
 
 
 def read_catalog(megamix):
@@ -133,6 +165,7 @@ def build(contents, megamix, progress=print):
     out.mkdir(parents=True, exist_ok=True)
     from stamps import Stamps
     stamps = Stamps(out, 'beams', (__file__, X.__file__, K.__file__))
+    names = arcade_names.names(contents, 'beams', [n for n, _ in sources], 'Lane beam %02d')
     made, lines = [], []
     for number, src in sources:
         beam = number + 1                       # the setting stores it: the same art keeps the same id
@@ -142,11 +175,7 @@ def build(contents, megamix, progress=print):
         file = stamps.get(src)
         if not file or not (out / file).is_file():
             try:
-                images = pictures(src)
-                if not images:
-                    progress('%s: skipped (animated)' % src.name)
-                    continue
-                data = container(fitted(images))
+                data = container(*clips(src))
             except Exception as e:  # noqa: BLE001 - one broken beam must not stop the rest
                 progress('%s: skipped (%s)' % (src.name, e))
                 continue
@@ -155,7 +184,7 @@ def build(contents, megamix, progress=print):
             tmp.write_bytes(data)
             tmp.replace(out / file)
             stamps.put(src, file)
-        lines.append('%d %d %d 0 0 %s%s %s' % (KIND, beam, TICKS, X.COMPILED, file, name(number)))
+        lines.append('%d %d %d 0 0 %s%s %s' % (KIND, beam, TICKS, X.COMPILED, file, names[number]))
         made.append(file)
     for old in out.glob('arcade_beam*.bin'):
         if old.name not in made:

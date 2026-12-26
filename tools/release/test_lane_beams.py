@@ -25,24 +25,37 @@ def three(rows=500):
 
 
 class LaneBeams(unittest.TestCase):
-    def test_animations_as_the_game_reads_them(self):
-        c = T.Container(B.container(B.fitted(three())))
+    def test_a_still_beam_as_the_game_reads_it(self):
+        with mock.patch.object(B, 'pictures', lambda p: three()):
+            c = T.Container(B.container(*B.clips('beam00.ifs')))
         self.assertEqual(c.sizes, [(128, 256)])                 # small: it is loaded beside a song's samples
         self.assertEqual(len(c.meta) % 16, 0)
         for k, (_, width, left, anchor) in enumerate(B.PARTS):
             r, end = records(c.meta, k)
-            self.assertEqual(r[:9], (0, k, 2, 100, 0, 60, 0, anchor, 255))
+            self.assertEqual(r[:9], (0, k, 2, 100, 0, 12, 0, anchor, 255))
             self.assertEqual((end[5], end[7], end[8]), (60, width // 2, 128))
             self.assertEqual(struct.unpack_from('<3H', c.meta, r[9]), (0, left, 256))
-            sizes = [struct.unpack_from('<4H', c.meta, r[10] + 8 * n) for n in range(5)]
-            self.assertEqual(sizes[1], (4, 100, 100, 0))        # full height at the tick a held key shows
-            self.assertEqual((sizes[3][:3], sizes[4][0]), ((20, 0, 100), 0xffff))
-            self.assertEqual([struct.unpack_from('<H', c.meta, r[11] + 4 * n)[0] for n in range(3)], [6, 20, 0xffff])
+            sizes = [struct.unpack_from('<4H', c.meta, r[10] + 8 * n) for n in range(3)]
+            self.assertEqual(sizes[:2], [(3, 100, 50, 0), (4, 100, 100, 0)])        # tick 4: what a held key shows
+            self.assertEqual((sizes[2][0], struct.unpack_from('<H2BH', c.meta, r[11])), (0xffff, (0, 100, 100, 0xffff)))
             w, h, px = c.sprite(k)
             got = np.array(px, np.uint8).reshape(h, w, 4)
             self.assertEqual((w, h), (width, 255))
             self.assertGreater(int(got[-1, w // 2, k]), 240)
             self.assertLess(int(got[5, w // 2, :3].max()), 8)
+
+    def test_an_animated_beam_stands_in_its_lane(self):
+        clip = [(np.full((100 - 10 * n, 6, 3), 200, np.uint8), 15 + n, first, end) for n, (_, first, end) in enumerate(B.FRAMES)]
+        c = T.Container(B.container([clip] * 3, ()))
+        for k, (_, _, _, anchor) in enumerate(B.PARTS):
+            *rs, end = records(c.meta, k)
+            self.assertEqual([(r[4], r[5]) for r in rs], [f[1:] for f in B.FRAMES])
+            self.assertEqual([r[10] for r in rs], [0] * 7)
+            at = [struct.unpack('<h', struct.pack('<H', r[7]))[0] for r in rs]
+            self.assertEqual(at, [anchor - 15 - n for n in range(7)])               # left of its anchor or right of it
+            self.assertEqual([c.rects[r[1]][3] for r in rs], [r[8] for r in rs])    # on the judge line
+        ticks = [t for _, first, end in B.FRAMES for t in range(first, end)]
+        self.assertEqual(ticks, list(range(16)))
 
     def test_a_tall_beam_is_lowered_not_cut(self):
         a = B.fitted([art(92, 700, (255, 0, 0)), *three(300)[1:]])
@@ -55,16 +68,16 @@ class LaneBeams(unittest.TestCase):
             graphic.mkdir(parents=True)
             (megamix / 'custom').mkdir(parents=True)
             (megamix / 'custom' / 'catalog.txt').write_text('MMCA1\n3 1 1 0 0 custom/compiled/x.bin Lane cover 000\n')
-            for n in ('beam00', 'beam00_long', 'beam04', 'beam09'):
+            for n in ('beam00', 'beam00_long', 'beam09'):
                 (graphic / (n + '.ifs')).write_bytes(n.encode())
-            pictures = mock.Mock(side_effect=lambda p: None if p.stem == 'beam04' else three())
+            pictures = mock.Mock(side_effect=lambda p: three())
             with mock.patch.object(B, 'pictures', pictures):
                 for _ in range(2):
                     made = B.build(Path(d) / 'c', megamix, lambda s: None)
-            self.assertEqual(pictures.call_count, 4)            # the animated one is looked at again, the rest are kept
+            self.assertEqual(pictures.call_count, 2)            # kept the second time
             lines = (megamix / 'custom' / 'catalog.txt').read_text().splitlines()
             self.assertEqual([l.split()[:2] for l in lines[1:]], [['3', '1'], ['4', '1'], ['4', '10']])
-            self.assertTrue(lines[-1].endswith(' Flame'))
+            self.assertTrue(lines[-1].endswith(' Lane beam 09'))
             self.assertEqual(sorted(made), sorted(p.name for p in (megamix / 'custom' / 'compiled').glob('*.bin')))
 
 

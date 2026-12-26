@@ -14,7 +14,7 @@ draws them at the Skin page's note height (note_zoom_skin = height * 60 / rows),
 Height ROWS (12, twice the game's 6-row notes, so the arcade's edge highlight survives). All sprites share one
 palette: cont_add takes a call's sprites only with byte-identical palettes.
 
-Skin names: the arcade's customize list, in file order; the launcher's font is ASCII. notes00, the arcade's default,
+Skin names: the arcade program's own (release/arcade_names.py). notes00, the arcade's default,
 is EMPRESS's own default look, so it is not made (and is dropped from an earlier run's list).
 """
 import argparse
@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / 'release'))
 
+import arcade_names  # noqa: E402
 import hold_sprites as H  # noqa: E402
 
 KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
@@ -35,9 +36,6 @@ KINDS = (('white', 'notes_white', 'white'), ('black', 'notes_black', 'black'),
 ROWS = 12
 LANES = (('narrow', H.WIDTH), ('wide', H.WIDE))
 SKIP = {0}
-NAMES = {1: 'Gorgeous (Yellow/Pink)', 2: 'Aqua (Blue/Emerald)', 3: 'Gal (Pink/Purple)',
-         4: 'Photon (Default colour)', 5: 'Pastel (Default colour)', 6: 'Simple Color (Default colour)',
-         7: 'Light (Default thinner)', 8: 'tricoro (Yellow/Blue)', 9: 'Bubble (Default/transparent)', 10: 'Fruity'}
 
 
 def skin_images(pngs, widths):
@@ -86,6 +84,8 @@ def main(argv=None):
     listed = [d for d in listed if d not in {'arcade%02d' % n for n in SKIP}]
     from stamps import Stamps
     stamps = Stamps(a.out, 'sources', (__file__, konami_tex.__file__, H.__file__))
+    numbers = [int(m.group(1)) for m in (re.search(r'notes(\d\d)\.ifs$', f.name) for f in a.ifs) if m]
+    names = arcade_names.names(arcade_names.contents_of(a.ifs[0]), 'notes', numbers, 'Arcade %02d') if numbers else {}
     made = []
     for f in sorted(a.ifs, key=lambda f: f.name[-12:]):
         m = re.search(r'notes(\d\d)\.ifs$', f.name)
@@ -97,11 +97,12 @@ def main(argv=None):
             continue
         d = 'arcade%02d' % n
         if stamps.get(f) == d and any((a.out / d).iterdir() if (a.out / d).is_dir() else ()):
+            arcade_names.rename(a.out / d / 'skin.txt', names[n])
             print('%s: unchanged' % f.name)
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 konami_tex.main([str(f), tmp])
-                write_skin(Path(tmp), a.out / d, NAMES.get(n, 'Arcade %02d' % n))
+                write_skin(Path(tmp), a.out / d, names[n])
             stamps.put(f, d)
         made.append(d)
         if d not in listed:
