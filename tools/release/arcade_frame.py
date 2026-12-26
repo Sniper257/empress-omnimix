@@ -10,7 +10,7 @@ of the standard one (69); *_black.if have an empty lane for the black lane mod.
 The art is 1920x1080. Scaled to the game's 640x480 its lane and keys fall on EMPRESS's narrow ones, stretched sideways
 on the wide ones, but the lettering does not survive: it is wiped first and drawn again in a font made for that size, as
 are the digits, gauge and timer. They are sprites with fixed numbers (HUD below = tools/offdisc/arcade_frame.c), drawn
-by the runtime for callback 100.
+by the runtime for callback 100. The wide frame also has the backdrop of the score graph, which hides the movie there.
 """
 import argparse
 import hashlib
@@ -36,18 +36,27 @@ CELLS = {'lit': ((60, 235, 255), (255, 60, 70)), 'dim': ((12, 52, 58), (74, 14, 
 DIGITS = 'percent', 'score', 'speed', 'bpm'
 
 
-class Version:
-    """A frame's measures: zoom and left are the art's x scale and place, lane the lane's x and width, digits their sizes."""
-    def __init__(self, zoom, left, lane, sprite, gauge, digits):
-        self.zoom, self.left, self.lane, self.sprite = zoom, left, (*lane, 321), sprite
-        self.gauge, self.digits = gauge, dict(zip(DIGITS, digits))
+class Place:
+    """Where the art's columns land on the screen."""
+    def __init__(self, zoom, art, screen):
+        self.zoom, self.left = zoom, screen - art * zoom
 
     def x(self, art):
         return round(self.left + art * self.zoom)
 
 
-FULL = Version(1 / 3, 0, (25, 0, 144), 'lane', 150, ((8, 9), (10, 8), (8, 8), (11, 10)))
-WIDE = Version(232 / 434, 42 - 75 * 232 / 434, (41, 0, 233), 'lane_wide', 241, ((12, 9), (15, 8), (12, 8), (16, 10)))
+class Version:
+    """A frame's measures: panel and surround are the places of its art, lane the lane's x and width, gauge its width and
+    digits their sizes."""
+    def __init__(self, panel, surround, lane, sprite, gauge, digits):
+        self.panel, self.surround, self.lane, self.sprite = panel, surround, (*lane, 321), sprite
+        self.gauge, self.digits = gauge, dict(zip(DIGITS, digits))
+
+
+WIDE_ZOOM = 232 / 434                   # EMPRESS's wide lane over the art's
+FULL = Version(Place(1 / 3, 0, 0), Place(1 / 3, 0, 0), (25, 0, 144), 'lane', 150, ((8, 9), (10, 8), (8, 8), (11, 10)))
+WIDE = Version(Place(WIDE_ZOOM, 75, 42), Place(WIDE_ZOOM, 960, 465), (41, 0, 233), 'lane_wide', 241,
+               ((12, 9), (15, 8), (12, 8), (16, 10)))
 LEVELS = (('NORMAL', (90, 190, 255)), ('HYPER', (255, 200, 60)), ('ANOTHER', (255, 90, 90)),
           ('BEGINNER', (110, 230, 90)), ('LEGGENDARIA', (255, 110, 255)))
 # the lanes' numbers are those of EMPRESS's own (songdb.S lane_spr); each frame has one of them
@@ -175,17 +184,17 @@ def cleaned(img, wipe, fill):
     return img
 
 
-def scaled(img, version):
+def scaled(img, place):
     """At the game's size, sharpened, with hard edges as its own frames have."""
     from PIL import Image, ImageFilter
-    small = img.convert('RGBa').resize((round(img.width * version.zoom), SIZE[1]), Image.LANCZOS).convert('RGBA')
+    small = img.convert('RGBa').resize((round(img.width * place.zoom), SIZE[1]), Image.LANCZOS).convert('RGBA')
     alpha = small.getchannel('A').point(lambda v: 255 if v >= 128 else 0)
     small = small.convert('RGB').filter(ImageFilter.UnsharpMask(1, 90, 0)).convert('RGBA')
     small.putalpha(alpha)
     out = Image.new('RGBA', SIZE)
-    for x in range(version.x(0)):                           # the art's edge goes on to the screen's
+    for x in range(place.x(0)):                           # the art's edge goes on to the screen's
         out.paste(small.crop((0, 0, 1, SIZE[1])), (x, 0))
-    out.paste(small, (version.x(0), 0))
+    out.paste(small, (place.x(0), 0))
     return out
 
 
@@ -197,53 +206,71 @@ def art(path):
     return cleaned(panel, PANEL_WIPE, PANEL_FILL), cleaned(surround, ROUND_WIPE, ROUND_FILL)
 
 
-def lettered(img, version, lines):
-    img = scaled(img, version)
+def lettered(img, place, lines):
+    img = scaled(img, place)
     for words, x, y in lines:
-        text(img, words, version.x(x), y)
+        text(img, words, place.x(x), y)
     return img
 
 
-def plate(surround, version):
-    """The surround's BPM display alone."""
+def plate(surround, place):
+    """The surround's BPM display alone, and its place."""
     from PIL import Image, ImageDraw
     mask = Image.new('L', SIZE)
-    ImageDraw.Draw(mask).polygon([(version.x(x), y) for x, y in PLATE], fill=255)
-    return Image.composite(surround, Image.new('RGBA', SIZE), mask).crop((version.x(810), 411, version.x(1110) + 1, 453))
+    ImageDraw.Draw(mask).polygon([(place.x(x), y) for x, y in PLATE], fill=255)
+    box = mask.getbbox()
+    return Image.composite(surround, Image.new('RGBA', SIZE), mask).crop(box), box[:2]
+
+
+def backdrop(surround_art, surround):
+    """What shows round the score graph of the wide layout: the surround's side panels, each at the other side, over its
+    bottom bar."""
+    left, right = (scaled(surround_art, Place(WIDE_ZOOM, art, screen)) for art, screen in ((1509, 288), (411, SIZE[0])))
+    middle = (288 + SIZE[0]) // 2
+    left.paste(right.crop((middle, 0, *SIZE)), (middle, 0))
+    left.paste(surround.crop((0, 410, *SIZE)), (0, 410))
+    return left
 
 
 PLATE = (810, 418), (888, 411), (1032, 411), (1110, 418), (1110, 444), (1080, 452), (840, 452), (810, 444)
-PLATE_AT = 465, 417                     # of the wide frame: its middle under the movie, its top
+BACKDROP = (288, 410, 352, 70), (288, 322, 102, 88), (390, 380, 162, 30), (552, 380, 38, 30), (590, 0, 50, 322), (590, 322, 50, 88)     # as in arcade_frame.c
 ROUND_PARTS = ((180, 0, 460, 44), (180, 410, 460, 70)), ((503, 44, 137, 366),)
+
+
+def packed(sizes):
+    """(w, h, [(x, y)]) of a small sheet for pictures of these sizes, a pixel apart."""
+    order = sorted(range(len(sizes)), key=lambda i: (-max(sizes[i]), -min(sizes[i])))
+    best = None
+    for w in range(16 * -(-max(s[0] for s in sizes) // 16), 641, 16):
+        free, at = [(0, 0, w + 1, 1025)], {}                # the largest empty rectangles: x0, y0, x1, y1
+        for i in order:
+            pw, ph = sizes[i][0] + 1, sizes[i][1] + 1
+            spots = [(y + ph, x, y) for x, y, x1, y1 in free if x1 - x >= pw and y1 - y >= ph]
+            if not spots:
+                break
+            _, x, y = min(spots)
+            at[i] = x, y
+            rest = []
+            for f in free:
+                if x >= f[2] or x + pw <= f[0] or y >= f[3] or y + ph <= f[1]:
+                    rest.append(f)
+                    continue
+                rest += [c for c in ((f[0], f[1], x, f[3]), (x + pw, f[1], f[2], f[3]), (f[0], f[1], f[2], y), (f[0], y + ph, f[2], f[3]))
+                         if c[2] > c[0] and c[3] > c[1]]
+            rest = list(dict.fromkeys(rest))
+            free = [c for c in rest if not any(c != d and d[0] <= c[0] and d[1] <= c[1] and d[2] >= c[2] and d[3] >= c[3] for d in rest)]
+        else:
+            h = -(-max(at[i][1] + sizes[i][1] for i in at) // 4) * 4
+            if not best or w * h < best[0] * best[1]:
+                best = w, h, [at[i] for i in range(len(sizes))]
+    return best
 
 
 def sheet(pictures):
     """(w, h, [(x, y)], raw chunk) of pictures on one sheet: 255 colours and a clear one."""
     import numpy as np
     from PIL import Image
-    order = sorted(range(len(pictures)), key=lambda i: (-pictures[i].height, -pictures[i].width))
-    best = None
-    for w in range(16 * -(-max(p.width for p in pictures) // 16), 641, 16):
-        at, x, y, tall = {}, 0, 0, 0
-        columns = []                    # [x, width, next y]: a picture goes under the first column wide enough
-        for i in order:
-            pw, ph = pictures[i].size
-            spot = next((c for c in columns if c[1] >= pw + 1 and c[2] + ph <= tall), None)
-            if spot:
-                at[i] = spot[0], spot[2]
-                spot[2] += ph + 1
-                continue
-            if x + pw > w:
-                x, y = 0, tall
-                columns = []
-            at[i] = x, y
-            columns.append([x, pw + 1, y + ph + 1])
-            tall = max(tall, y + ph + 1)
-            x += pw + 1
-        h = -(-max(at[i][1] + pictures[i].height for i in at) // 4) * 4
-        if h <= 1024 and (not best or w * h < best[0]):
-            best = w * h, w, h, at
-    _, w, h, at = best
+    w, h, at = packed([p.size for p in pictures])
     whole = Image.new('RGBA', (w, h))
     for i, p in enumerate(pictures):
         whole.paste(p, at[i])
@@ -259,7 +286,7 @@ def sheet(pictures):
     pixels = np.empty(w * h, np.uint8)
     pixels[X.layout(w, h)] = index.reshape(-1)
     raw[1024:] = pixels.tobytes()
-    return w, h, [at[i] for i in range(len(pictures))], bytes(raw)
+    return w, h, at, bytes(raw)
 
 
 def container(groups, still):
@@ -287,9 +314,9 @@ def container(groups, still):
         struct.pack_into('<6HI2H4I', meta, at, 0xffff, 0xffff, 0, 0xffff, 0, 60, 0, *centre, 0, 0, 0, 0)
     struct.pack_into('<7I', meta, table_at, records_at, *[end + 36] * 6)
     chunks = [bytes(meta)] + [s[3] for s in sheets]
-    packed = [lzss_encode(c, 48) for c in chunks]
+    encoded = [lzss_encode(c, 48) for c in chunks]
     return (struct.pack('<HH', 4 + 8 * len(chunks), len(sheets)) +
-            b''.join(struct.pack('<II', len(c), len(p)) for c, p in zip(chunks, packed)) + b''.join(packed))
+            b''.join(struct.pack('<II', len(c), len(p)) for c, p in zip(chunks, encoded)) + b''.join(encoded))
 
 
 def panel_parts(panel, version):
@@ -307,22 +334,25 @@ def frames(path):
     out = {}
     cut = lambda img, boxes: [(img.crop((x, y, x + w, y + h)), (x, y)) for x, y, w, h in boxes]
     for name, version in (('wide', WIDE), ('full', FULL)):
-        panel, surround = lettered(panel_art, version, PANEL_TEXT), lettered(surround_art, version, ROUND_TEXT)
+        panel = lettered(panel_art, version.panel, PANEL_TEXT)
+        surround = lettered(surround_art, version.surround, ROUND_TEXT)
         x, y, w, h = version.lane
-        parts = [cut(panel, panel_parts(panel, version))]
+        still = cut(panel, panel_parts(panel, version))
         if version is FULL:
-            parts += [cut(surround, p) for p in ROUND_PARTS]
+            groups = [still] + [cut(surround, p) for p in ROUND_PARTS]
+            hidden = []
         else:
-            bpm = plate(surround, version)
-            parts[0].append((bpm, (PLATE_AT[0] - bpm.width // 2, PLATE_AT[1])))
-        placed = [at for group in parts for _, at in group]
-        still = [(3, CALLBACK, 0, 0), (0, HUD.index(version.sprite), x, y)]
-        still += [(0, len(HUD) + n, *at) for n, at in enumerate(placed)]
+            groups = [still + [plate(surround, version.surround)]]
+            hidden = [p for p, _ in cut(backdrop(surround_art, surround), BACKDROP)]
+        first = len(HUD) + len(hidden)
+        records = [(3, CALLBACK, 0, 0), (0, HUD.index(version.sprite), x, y)]
+        records += [(0, first + n, *at) for n, at in enumerate(at for group in groups for _, at in group)]
+        sheets = [[p for p, _ in group] for group in groups]
+        sheets[0] = hidden + sheets[0]
         for black in (False, True):
             lane = Image.new('RGBA', (w, h), (0, 0, 0, 255)) if black else panel.crop((x, y, x + w, y + h))
             pictures = hud(version, lane)
-            groups = [[pictures[n] for n in HUD]] + [[p for p, _ in group] for group in parts]
-            out['%s%s.if' % (name, '_black' if black else '')] = container(groups, still)
+            out['%s%s.if' % (name, '_black' if black else '')] = container([[pictures[n] for n in HUD]] + sheets, records)
     return out
 
 

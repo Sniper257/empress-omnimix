@@ -3,7 +3,7 @@
  * lane, the arcade display mode) has the arcade's whole surround, layout 2 (wide lane, the standard one) the lane panel
  * over a large movie. Included by songdb.c. */
 enum { AF_LIT, AF_DIM, AF_LANE_WIDE, AF_LANE, AF_HARD, AF_HARD_DIM, AF_TIMER, AF_DOT, AF_LEVEL,
-       AF_PERCENT, AF_SCORE=AF_PERCENT+10, AF_SPEED=AF_SCORE+10, AF_BPM=AF_SPEED+10, AF_NAMES=AF_BPM+10 };
+       AF_PERCENT, AF_SCORE=AF_PERCENT+10, AF_SPEED=AF_SCORE+10, AF_BPM=AF_SPEED+10, AF_NAMES=AF_BPM+10, AF_BACKDROP=AF_NAMES+5 };
 enum { AF_OFF, AF_WIDE, AF_FULL };
 u32 arcade_frame_on;                    /* AF_*, of the song being played (songdb.S reads it) */
 #ifndef AF_TEST
@@ -22,17 +22,18 @@ u32 arcade_frame_on;                    /* AF_*, of the song being played (songd
 #endif
 
 /* [AF_* - 1][score graph]: the movie, and the part of it left free for the song's layers. The wide layout's graph (from
- * x 275) hides the movie. */
+ * x 275) hides the movie; af_backdrop fills what it leaves free. */
 static const struct { short movie[4],pane[4]; } af_window[2][2]={
     {{{282,-4,366,488},{291,0,349,480}},{{300,10,280,300},{300,10,280,300}}},
     {{{137,44,366,366},{180,44,323,366}},{{104,44,366,366},{180,44,290,366}}}};
+static const short af_backdrop[6][2]={{288,410},{288,322},{390,380},{552,380},{590,0},{590,322}};
 static u32 af_sprites,af_shown;                         /* container of the frame << 16; af_window's score graph */
 
 /* right ends and digit steps */
-static const struct af_places { short percent,percent_step,score,score_step,speed,speed_step,bpm,bpm_step,bpm_y,min,max,range_step,range_y,
+static const struct af_places { short percent,percent_step,score,score_step,speed,speed_step,bpm,bpm_step,min,max,range_step,
                                       timer,gauge,gauge_w; } af_places[2]={
-    {263,15,169,18,258,15,495,20,438,441,543,14,440,29,29,241},
-    {163,10,105,12,157,10,341,13,432,302,370,10,434,16,17,150}};
+    {263,15,169,18,258,15,495,20,441,543,14,29,29,241},
+    {163,10,105,12,157,10,341,13,302,370,10,16,17,150}};
 
 /* after the scene's geometry, before its containers are queued */
 static void arcade_frame_select(u8 *play)
@@ -106,9 +107,9 @@ static s32 arcade_hud(const s32 *node)
     x=af_number(speed<1000?speed%100:speed%100/10,speed<1000?2:1,AF_SPEED,at->speed_step,at->speed,427,layer)-3;
     af_draw(AF_DOT,x,433,layer);
     af_number(speed/100,1,AF_SPEED,at->speed_step,x-1,427,layer);
-    af_number(E8_BPM(),1,AF_BPM,at->bpm_step,at->bpm,at->bpm_y,layer);
-    af_number(*(const short *)(record+0x42),1,AF_SPEED,at->range_step,at->min,at->range_y,layer);
-    af_number(*(const short *)(record+0x44),1,AF_SPEED,at->range_step,at->max,at->range_y,layer);
+    af_number(E8_BPM(),1,AF_BPM,at->bpm_step,at->bpm,432,layer);
+    af_number(*(const short *)(record+0x42),1,AF_SPEED,at->range_step,at->min,434,layer);
+    af_number(*(const short *)(record+0x44),1,AF_SPEED,at->range_step,at->max,434,layer);
     if(arcade_frame_on==AF_FULL && !af_shown && (u32)difficulty<5){
         af_draw(AF_NAMES+difficulty,484-widths[difficulty]/2,20,layer);
         x=af_number(af_chart_level(af_song(),0,difficulty),1,AF_SPEED,at->speed_step,500,31,layer);
@@ -121,5 +122,7 @@ static s32 arcade_hud(const s32 *node)
     }
     if(lit>0)af_part(hard?AF_HARD:AF_LIT,at->gauge,399,0,(lit*at->gauge_w+25)/50,10,layer);
     af_draw(hard?AF_HARD_DIM:AF_DIM,at->gauge,399,layer);
+    if(arcade_frame_on==AF_WIDE && af_shown)                        /* behind the panel, with the movie */
+        for(u32 i=0;i<6;i++){af_draw(AF_BACKDROP+i,af_backdrop[i][0],af_backdrop[i][1],layer+1);LOOP_PAD();}
     return 0;
 }

@@ -36,6 +36,17 @@ class ArcadeFrame(unittest.TestCase):
             self.assertEqual([v[3] > 0 for v in px], [v > 127 for v in p.getchannel('A').tobytes()], n)
         self.assertEqual(c.sprite(len(F.HUD))[2][-1][:3], (190, 255, 60))
 
+    def test_a_sheet_keeps_its_pictures_apart(self):
+        sizes = [(41, 321), (329, 158), (17, 321), (161, 42), (352, 70), (102, 88), (50, 322), (50, 88), (1, 1), (1, 1)]
+        w, h, at = F.packed(sizes)
+        used = set()
+        for (x, y), (pw, ph) in zip(at, sizes):
+            self.assertTrue(x + pw <= w <= 640 and y + ph <= h <= 1024)
+            pixels = {(i, j) for i in range(x, x + pw) for j in range(y, y + ph)}
+            self.assertFalse(used & pixels)
+            used |= pixels
+        self.assertGreater(len(used), .75 * w * h)
+
     def test_its_animations(self):
         meta = T.Container(self.container()[2]).meta
         table = struct.unpack_from('<4H2I', meta)[5]
@@ -80,16 +91,20 @@ class ArcadeFrame(unittest.TestCase):
                     self.layers(line('M', layout, graph, '0', '1'), line('V', layout, graph, '0', '1'))
             boxes = {F.FULL: ((133, 384, 163, 396), (57, 425, 105, 437), (119, 424, 162, 436), (268, 430, 374, 445),
                               (17, 399, 167, 409), (455, 17, 513, 45), (15, 23, 20, 308)),
-                     F.WIDE: ((214, 384, 271, 396), (93, 425, 171, 437), (193, 424, 261, 436), (385, 436, 546, 451),
+                     F.WIDE: ((214, 384, 271, 396), (93, 425, 171, 437), (193, 424, 261, 436), (385, 430, 546, 445),
                               (29, 399, 270, 409), (27, 23, 34, 308))}
             for layout, version in (('0', F.FULL), ('2', F.WIDE)):
                 sizes = {F.HUD.index(n): p.size for n, p in F.hud(version, Image.new('RGBA', version.lane[2:])).items()}
                 drawn = [l for l in run(layout, '0', '0', '1') if l[0] in 'DP']
                 self.assertGreater(len(drawn), 20)
+                self.assertFalse([l for l in drawn if int(l[1]) >= len(F.HUD)])
                 for l in drawn:
                     s, x, y, u, w, h = map(int, l[1:])
                     w, h = (w, h) if l[0] == 'P' else sizes[s]
                     self.assertTrue(any(a <= x and b <= y and x + w <= c and y + h <= e for a, b, c, e in boxes[version]), l)
+            drawn = [l for l in run('2', '1', '0', '1') if l[0] == 'D' and int(l[1]) >= len(F.HUD)]
+            self.assertEqual([tuple(map(int, l[1:4])) for l in drawn],
+                             [(len(F.HUD) + n, *part[:2]) for n, part in enumerate(F.BACKDROP)])
 
     def layers(self, movie, view):
         """A layer made for all of the standard movie (162, 0, 314 x 416) covers the moved one, by 3 pixels at most."""
