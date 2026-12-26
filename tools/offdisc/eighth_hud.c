@@ -6,7 +6,7 @@
 #define E8_PLAY (*(u8 **)0x2ad5e8)
 #define E8_ENTRIES ((u8 *)0x34aa80)
 #define E8_COUNT (*(s32 *)0x2ad030)
-#define E8_SCORE() (((s32 (*)(s32))0x204180)(0))
+#define E8_SCORE() (((s32 (*)(s32))(cs_ex_score()?0x204140:0x204180))(0))
 #define E8_BPM() (((s32 (*)(void))0x1ea850)())
 #define E8_GAUGE_VALUE() (((s32 (*)(s32))0x204cf0)(0))
 #define E8_HARD() (((s32 (*)(s32))0x205b10)(0))
@@ -188,7 +188,7 @@ s32 eighth_hud(u8 *param)
     if (gauge==100)eighth_flash(1,tick);
     else if (hard && rise_tick>=0 && tick-rise_tick<60)eighth_flash(0,tick-rise_tick);
     eighth_stage();
-    eighth_number(E8_SCORE(),6,115,424,0);
+    eighth_number(E8_SCORE(),cs_ex_score()?4:6,115,424,0);
     eighth_number(E8_BPM(),3,115,446,0);
     eighth_number(gauge,3,272,348,1);
     if (E8_SCRATCH())

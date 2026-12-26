@@ -4081,12 +4081,12 @@ static void preview_draw(int x0, int y0, int t)
 
 /* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / BEAM_SKIN_ROW / MUSIC_SKIN_ROW
  * (only with packs or music) cycle bomb_pack / cover_pack / beam_pack / select_music */
-#define SKIN_ROWS 10
+#define SKIN_ROWS 11
 #define FRAME_SKIN_ROW 4
-#define BOMB_SKIN_ROW 6
-#define COVER_SKIN_ROW 7
-#define BEAM_SKIN_ROW 8
-#define MUSIC_SKIN_ROW 9
+#define BOMB_SKIN_ROW 7
+#define COVER_SKIN_ROW 8
+#define BEAM_SKIN_ROW 9
+#define MUSIC_SKIN_ROW 10
 /* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover / Keybeams without packs */
 static int skin_hidden(int k)
 {
@@ -4095,20 +4095,24 @@ static int skin_hidden(int k)
 }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
-    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin };
-    static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN, 0, 0 }, d[SKIN_ROWS] = { 10, 10, 0, 10, 0, 0 };
+    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin, &shared_customize.ex_score };
+    static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN }, d[SKIN_ROWS] = { 10, 10, 0, 10 };
     *v = val[k]; *lo = l[k]; *def = d[k];
     *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX :
-          k == 4 ? FRAME_COUNT - 1 : n_jskins;
+          k == 4 ? FRAME_COUNT - 1 : k == 5 ? n_jskins : 1;
 }
 
 static void draw_skin(int cur, int t)
 {
     char b[96];
     int y, x = 40, w = 310, i, px = gs->Width - 200, py = (gs->Height - 321) / 2;
+    int lines = 5, step;                            /* the title, Exit and the keys, then every row to choose */
+    for (i = 0; i < SKIN_ROWS; i++) lines += !skin_hidden(i);
+    step = (gs->Height - 2 * MENU_SAFE) / lines;
+    if (step > ROW + 8) step = ROW + 8;
     frame_begin();
-    y = py;
-    text(x, y, "SKIN SETTINGS", C_HEAD); y += ROW + 16;
+    y = (gs->Height - lines * step) / 2;
+    text(x, y, "SKIN SETTINGS", C_HEAD); y += step;
     for (i = 0; i < SKIN_ROWS; i++) {
         if (i == 0) snprintf(b, sizeof b, "Lane brightness      < %d.%d >", lane_b / 10, lane_b % 10);
         if (i == 1) snprintf(b, sizeof b, "Keybeam length       < %d.%d >", beam_len / 10, beam_len % 10);
@@ -4116,6 +4120,7 @@ static void draw_skin(int cur, int t)
         if (i == 3) snprintf(b, sizeof b, "Note height          < %d.%d >", note_h / 10, note_h % 10);
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
+        if (i == 6) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
         if (skin_hidden(i)) continue;
         if (i == BOMB_SKIN_ROW) {
             int n = bomb_index();
@@ -4133,15 +4138,14 @@ static void draw_skin(int cur, int t)
             int n = music_index();
             snprintf(b, sizeof b, "Select music  < %s >", n < 0 ? "EMPRESS" : musics[n].name);
         }
-        if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 3, x + w, y + ROW + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
-        text(x, y, b, cur == i ? C_SEL : C_TEXT); y += ROW + 8;
+        if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
+        text(x, y, b, cur == i ? C_SEL : C_TEXT); y += step;
     }
-    if(cur==SKIN_ROWS)gsKit_prim_sprite(gs,x-10,y+3,x+w,y+ROW+1,1,RGBA(0x70,0x10,0x48,0x50));
-    text(x,y,"Exit",cur==SKIN_ROWS?C_SEL:C_TEXT);y+=ROW;
-    y += 8;
-    text(x, y, "LEFT / RIGHT  change", C_DIM); y += ROW;
+    if (cur == SKIN_ROWS) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
+    text(x, y, "Exit", cur == SKIN_ROWS ? C_SEL : C_TEXT); y += step;
+    text(x, y, "LEFT / RIGHT  change", C_DIM); y += step;
     text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
-         "SQUARE  back to default", C_DIM); y += ROW;
+         "SQUARE  back to default", C_DIM); y += step;
     text(x, y, "O  back     START  play", C_DIM);
     if (frame_pack) text(px - 15, py - ROW, frame_pack == FRAME_ARCADE ? "1P SP IN GAME" : frame_pack > FRAME_ARCADE ? "SP IN GAME" : "P1 WIDE SP IN GAME", C_DIM);
     if (n_covers) cover_preview(px - 84, py + 80);

@@ -12,6 +12,7 @@ static u32 cs_style(void){u8 *c=CS_NATIVE(0x1686f0,u8 *(*)(void))();return CS_NA
 static s32 cs_native_judge(void){return (signed char)CS_NATIVE(0x1686e0,u8 *(*)(void))()[0x94];}
 static u32 cs_native_ghost(void){u8 *p=CS_NATIVE(0x168630,u8 *(*)(void))();return p[6]&&p[5]<3?p[5]+1:0;}
 static u32 cs_ghost(u32 side){const struct cs_preferences *p=cs_live?cs_live:&customize;s32 v=p->ghost[cs_dp()?0:side];return v<0?cs_native_ghost():(u32)v;}
+static u32 cs_ex_score(void){return (cs_live?cs_live:&customize)->ex_score;}
 static void cs_apply(void){
  const struct cs_preferences *p=cs_live?cs_live:&customize;u32 dp=cs_dp(),rows=skin.note_rows?skin.note_rows:6;
  for(u32 s=0;s<2;s++){LOOP_PAD();u32 owner=dp?0:s;

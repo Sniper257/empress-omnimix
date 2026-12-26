@@ -258,7 +258,7 @@ The main menu contains:
   supports Sync-on-Green.
 - Songs: enable or disable installed song folders.
 - Skin settings: initial lane brightness, keybeam length, note artwork,
-  note height and frame pack.
+  note height, frame pack and score display.
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START
@@ -380,8 +380,10 @@ names: what you save here shows in the launcher, and the other way round.
 
 - Skin: lane brightness, keybeam length, notes, note height, judgement,
   explosion and lane cover. The lane cover drops into view on its row.
-- Scene: explosion size, judge height, turntable, frame, FAST/SLOW,
-  F/S counters, BPM notice, ghost, play layout and DP type.
+- Scene: explosion size, judge height, turntable, frame, score display,
+  FAST/SLOW, F/S counters, BPM notice, ghost, play layout and DP type.
+- Score display: EX SCORE shows your EX score in the SCORE box during play.
+  Saved scores and the result screen stay the same.
 
 Left / right changes a value; hold it to move faster through long lists.
 START saves and leaves, SELECT leaves without saving. In battle, P1 and P2

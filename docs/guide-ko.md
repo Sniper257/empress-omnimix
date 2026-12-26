@@ -366,8 +366,10 @@ CMD:에는 적용 중인 배치 옵션 또는 Trainer 배치가 나옵니다.
 
 - Skin: 레인 밝기, 키 빔 길이, 노트, 노트 높이, 판정 문자, 폭발, 레인 커버.
   레인 커버는 항목을 선택하면 화면에 내려옵니다.
-- Scene: 폭발 크기, 판정 높이, 턴테이블, 프레임, FAST/SLOW, F/S counters,
-  BPM notice, 고스트, 플레이 레이아웃, DP type.
+- Scene: 폭발 크기, 판정 높이, 턴테이블, 프레임, Score display, FAST/SLOW,
+  F/S counters, BPM notice, 고스트, 플레이 레이아웃, DP type.
+- Score display: EX SCORE로 하면 플레이 중 SCORE 칸에 EX 스코어를 표시합니다.
+  저장되는 스코어와 결과 화면은 그대로입니다.
 
 좌우로 값을 바꾸며, 길게 누르면 긴 목록을 빠르게 넘깁니다. START는 저장하고
 나가기, SELECT는 저장하지 않고 나가기입니다. 배틀에서는 P1과 P2 값이 나란히

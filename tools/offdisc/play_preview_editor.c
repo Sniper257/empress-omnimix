@@ -12,12 +12,12 @@ static void pv_editor_update(void){u32 held=menu_navigation(menu.owner),press=he
 #endif
 /* The launcher's Skin settings under their names there, then the options only this menu has */
 enum {PR_LANE,PR_BEAMLEN,PR_BEAM,PR_NOTES,PR_NOTEH,PR_JUDGE,PR_BOMB,PR_COVER,PR_BOMBSIZE,PR_JUDGEH,PR_TURN,PR_FRAME,
- PR_FASTSLOW,PR_COUNTERS,PR_BPM,PR_GHOST,PR_LAYOUT,PR_DPTYPE,PR_SAVE,PR_CANCEL,PR_ROWS};
+ PR_SCORE,PR_FASTSLOW,PR_COUNTERS,PR_BPM,PR_GHOST,PR_LAYOUT,PR_DPTYPE,PR_SAVE,PR_CANCEL,PR_ROWS};
 #define PR_BIT(r) (1u<<(r))
-#define PR_SHARED (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
+#define PR_SHARED (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_SCORE)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
 #define PR_ART (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
 #define PR_PAGE 4u
-static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","KEYBEAMS","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
+static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","KEYBEAMS","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","SCORE DISPLAY","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
 static int pr_value_row(u32 row){return row<=PR_BEAMLEN?(int)row:row==PR_NOTEH?2:row==PR_JUDGEH?3:-1;}
 
 /* The skins in use: while the menu is open the note container is some skin's even for EMPRESS's own notes, which
@@ -115,6 +115,7 @@ static void pv_editor_change(u32 side,s32 delta){
  case PR_COUNTERS:if(side)o->counters2^=1;else o->counters^=1;break;
  case PR_BPM:o->bpm_notice[side]=pv_step(o->bpm_notice[side],5,one);break;
  case PR_GHOST:d->ghost[side]=pv_step(d->ghost[side],4,one);break;
+ case PR_SCORE:d->ex_score^=1;break;
  case PR_LAYOUT:d->layout^=1;pv->reload=1;break;
  case PR_DPTYPE:d->dp_type^=1;pv->reload=1;break;
  }
@@ -170,6 +171,7 @@ static void pv_editor_value(char *text,u32 row,u32 side){
  case PR_BOMB:pv_text(text,&n,cs_bomb_name(d->art[side][1]));return;
  case PR_BOMBSIZE:mm_number(text,39,&n,d->bomb_size[side]);pv_text(text,&n,"%");return;
  case PR_COUNTERS:pv_text(text,&n,mm_counters(&pv->display_draft,side)?"ON":"OFF");return;
+ case PR_SCORE:pv_text(text,&n,d->ex_score?"EX SCORE":"SCORE");return;
  case PR_LAYOUT:pv_text(text,&n,d->layout?"ARCADE":"ORIGINAL");return;
  case PR_DPTYPE:pv_text(text,&n,d->dp_type?"TYPE B":"TYPE A");return;
  case PR_FASTSLOW:type=pv->display_draft.type[side];off=3;break;
