@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The play frames of the SIRIUS and Resort Anthem arcades (graph_data/sys/gmframe*) -> MEGAMIX/skins/frames.
+"""The play frames of the SIRIUS, Resort Anthem and Lincle arcades (gmframe*) -> MEGAMIX/skins/frames.
 
   py older_frames.py ARCADE_FOLDER MEGAMIX
 
@@ -8,7 +8,7 @@ take its place as they are, for either player or both; the game goes on drawing 
 per frame here, as it stands once its opening animation is over. frame_black.if has empty lanes for the black lane mod.
 
 SIRIUS: a folder per frame with 0.gcz, one packed sheet, and system.idx, its sprites and animations, laid out as in the
-PS2's containers. Resort Anthem: a TXP2 file per frame, drawn by the AFP renderer; its displays are marked in red.
+PS2's containers. The other two: a TXP2 file per frame, drawn by the AFP renderer; its displays are marked in red.
 """
 import argparse
 import hashlib
@@ -25,13 +25,14 @@ from arcade_import import older_graphics  # noqa: E402
 
 SIRIUS = {'sirius': 0, 'sirius_black': 6, 'iidx_red': 1, 'happy_sky': 2, 'distorted': 3, 'gold': 4, 'dj_troopers': 5}
 RESORT = {'resort_anthem': 0, 'resort_anthem_red': 1, 'resort_anthem_blue': 2, 'resort_anthem_silver': 3}
+LINCLE = {'lincle': 0, 'lincle_silver': 1, 'lincle_purple': 2}         # its 3 is Resort Anthem's
 OUT = 'skins/frames'
 BLACK = 0, 0, 0
 LANE, SIDE = (25, 0, 144, 321), 446         # 1P's lane; 2P's is the same mirrored, 446 to the right
 KEYS = 10, 323, 171, 53                     # 1P's turntable and keys as the game places sprites 12..15, 2P's 449 right
 KEYS_2P = 459
 SHUTTERS = 'GG_SHILED1', 'GG_SHILED2', 'PAR_SHILED1', 'PAR_SHILED2', 'VJ_SHILED_L', 'VJ_SHILED_R'   # over the displays
-PARTS = (0, 322, 240, 158), (400, 322, 240, 158), (240, 410, 160, 70)
+PARTS = (0, 322, 240, 158), (400, 322, 240, 158), (240, 380, 160, 100)
 SIDES = (0, 0, 25, 322), (169, 0, 2, 322), (469, 0, 2, 322), (615, 0, 25, 322)
 # the arcade's callbacks -> EMPRESS's (0x201560), front to back
 CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6), (205, 7), (206, 8), (207, 9), (110, 10),
@@ -39,12 +40,16 @@ CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6
 KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 / 14, by the side of the turntable
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
-# EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot (score and hi-speed are 1 higher in its first frame)
+# EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED are those of the frames that differ
 RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (460, 423, 0, 0),
                 13: (208, 423, 0, 0), 4: (500, 429, 0, 0), 5: (500, 415, 0, 0), 10: (82, 429, 0, 0), 11: (52, 415, 0, 0),
                 6: (613, 381, 0, 0), 14: (23, 381, 0, 0), 7: (421, 351, 0, 0), 8: (430, 351, 0, 0), 9: (443, 351, 0, 0),
                 15: (178, 351, 0, 0), 16: (187, 351, 0, 0), 17: (200, 351, 0, 0), 18: (298, 453, 0, 0), 19: (313, 453, 0, 0),
                 20: (328, 453, 0, 0), 21: (320, 431, 52, 6)}
+LINCLE_MOVED = {2: (0, 1), 12: (0, 1), 21: (0, 3)}
+GOTHIC_MOVED = {**LINCLE_MOVED, 3: (-3, -1), 13: (-1, -1), 18: (-2, 1), 19: (-2, 1), 20: (-2, 1)}
+MOVED = {'resort_anthem': dict.fromkeys((3, 4, 5, 10, 11, 13), (0, -1)), 'lincle': LINCLE_MOVED,
+         'lincle_silver': GOTHIC_MOVED, 'lincle_purple': GOTHIC_MOVED}
 
 
 def mirrored(*boxes):
@@ -171,15 +176,15 @@ class Txp2:
         return next(len(s.frames) for s in self.r.swfs.values() if s.exported_name == clip)
 
 
-def resort(files, name):
+def txp2(files, name):
     img = F.rendered(Txp2(files[0]), 'single')
     x, y, w, h = LANE
-    for left in (x, x + SIDE):                      # one frame's lanes stop short of the top
+    for left in (x, x + SIDE):                      # some lanes stop short of the top
         top = next(row for row in range(h) if img.getpixel((left + w // 2, row))[3] > 250)
         for row in range(top):
             img.paste(img.crop((left, 100, left + w, 101)), (left, row))
-    up = name == 'resort_anthem'
-    return img, {n: (at[0], at[1] - (up and n in (3, 4, 5, 10, 11, 13)), *at[2:]) for n, at in RESORT_CALLS.items()}
+    moved = MOVED.get(name, {})
+    return img, {n: (*map(sum, zip(at, moved.get(n, (0, 0)))), *at[2:]) for n, at in RESORT_CALLS.items()}
 
 
 def solid(img):
@@ -240,14 +245,15 @@ def container(img, calls, black=False):
 def frames(source):
     """[(name, reader, its files)] of an arcade's graphics folder."""
     if (source / 'gmframe0.bin').is_file():
-        return [(name, resort, [source / ('gmframe%d.bin' % n)]) for name, n in RESORT.items()]
+        style = LINCLE if source.name == 'graphic' else RESORT
+        return [(name, txp2, [source / ('gmframe%d.bin' % n)]) for name, n in style.items()]
     return [(name, sirius, [source / ('gmframe%d' % n) / f for f in ('0.gcz', 'system.idx')]) for name, n in SIRIUS.items()]
 
 
 def build(folder, megamix, progress=print):
     source = older_graphics(folder)
     if not source:
-        progress('no SIRIUS or Resort Anthem play frames in %s' % folder)
+        progress('no SIRIUS, Resort Anthem or Lincle play frames in %s' % folder)
         return False
     tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes()).digest()
     for name, reader, files in frames(source):

@@ -13,7 +13,7 @@ In order:
   2. the wheel titles of songs converted in an earlier lettering (wheel_titles.py), charge note sprites into MEGAMIX/holds, note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
      note explosions (expNN.ifs), lane covers (laneNNN.ifs) and lane beams (beamNN.ifs) into
      MEGAMIX/custom (explosion_packs.py, lane_covers.py, lane_beams.py)
-     and its play frame (arcade_frame.py; with --older, the SIRIUS and Resort Anthem arcades' too) into MEGAMIX/skins/frames
+     and its play frame (arcade_frame.py; with --older, the SIRIUS, Resort Anthem and Lincle arcades' too) into MEGAMIX/skins/frames
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
      and the arcade's song select music (select_music.py) into MEGAMIX/music
   4. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
@@ -60,8 +60,9 @@ def system_folders(contents):
 
 
 def older_graphics(folder):
-    """The folder of the SIRIUS or Resort Anthem arcade's play frames (gmframe0..) in or below the one given, or None."""
-    for above in ('', 'sys/', 'graph_data/sys/', 'data/graph_data/sys/', '*/data/graph_data/sys/', '*/*/data/graph_data/sys/'):
+    """The folder of the SIRIUS, Resort Anthem or Lincle arcade's play frames (gmframe0..) in or below the one given, or None."""
+    below = [d + sys for sys in ('graph_data/sys/', 'graphic/') for d in ('', 'data/', '*/data/', '*/*/data/')]
+    for above in ['', 'sys/'] + below:
         for tail in ('gmframe0/0.gcz', 'gmframe0.bin'):
             for found in sorted(Path(folder).glob(above + tail)):
                 return found.parents[tail.count('/')]
@@ -88,7 +89,7 @@ def main(argv=None):
     p.add_argument('--skip-previews', action='store_true', help='no song wheel previews')
     p.add_argument('--only', type=lambda s: s.split(','), metavar='PART,...', help='just these, for the songs already there: ' + ', '.join(EXTRAS))
     p.add_argument('--older', type=Path, action='append', default=[], metavar='FOLDER',
-                   help="the SIRIUS or Resort Anthem arcade's folder, for its play frames (older_frames.py); repeatable")
+                   help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its play frames (older_frames.py); repeatable")
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     if a.only:

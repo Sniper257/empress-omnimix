@@ -99,13 +99,18 @@ class OlderFrames(unittest.TestCase):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: unchanged', said)
 
-    def test_resort_anthem_has_a_place_for_every_display(self):
+    def test_the_later_arcades_have_a_place_for_every_display(self):
         self.assertEqual(sorted(S.RESORT_CALLS), sorted(ours for _, ours in S.CALLBACKS))
         (self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys').mkdir(parents=True)
         sys = self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys'
         (sys / 'gmframe0.bin').write_bytes(b'broken')
         self.assertEqual(arcade_import.older_graphics(self.d / 'JDZ'), sys)
         self.assertEqual([n for n, _, _ in S.frames(sys)], list(S.RESORT))
+        lincle = self.d / 'KDZ' / 'contents' / 'data' / 'graphic'
+        lincle.mkdir(parents=True)
+        (lincle / 'gmframe0.bin').write_bytes(b'broken')
+        self.assertEqual(arcade_import.older_graphics(self.d / 'KDZ'), lincle)
+        self.assertEqual([n for n, _, _ in S.frames(lincle)], list(S.LINCLE))
         said = []
         S.build(self.d / 'JDZ', self.d / 'MEGAMIX', said.append)
         self.assertEqual(len([line for line in said if 'skipped' in line]), len(S.RESORT))
@@ -113,7 +118,7 @@ class OlderFrames(unittest.TestCase):
     def test_the_launcher_knows_every_frame(self):
         text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         listed = text[text.index('FRAME_DIR[] = {'):text.index('FRAME_NAME[]')]
-        for name in (*S.SIRIUS, *S.RESORT):
+        for name in (*S.SIRIUS, *S.RESORT, *S.LINCLE):
             self.assertIn('"%s"' % name, listed)
 
     def test_the_builder_passes_the_folder_on(self):
