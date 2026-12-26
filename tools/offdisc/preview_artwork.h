@@ -1,5 +1,5 @@
 /* Artwork CUSTOMIZE PLAY SCENE loads while its demo plays: one request at a time, taken up between two frames. */
-enum {PA_COVER,PA_FRAME,PA_NOTES,PA_JUDGE,PA_BOMB,PA_JOBS=PA_BOMB+2};      /* PA_BOMB + player */
+enum {PA_COVER,PA_FRAME,PA_NOTES,PA_JUDGE,PA_BEAM,PA_BOMB,PA_JOBS=PA_BOMB+2};      /* PA_BOMB + player */
 enum {PA_IDLE,PA_LOADING,PA_LOADED,PA_FAILED};
 struct pv_art_state {
  u32 attached;                                  /* 1: the scene's containers found, 2: not usable */

@@ -37,6 +37,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
   titles keep their colours). Turn it off, or pick which styles are coloured and
   in what colour under **Title colours...** in the Builder
 - Arcade lane covers for SUDDEN+ / LIFT: pick one under **Lane cover** in the launcher's Skin settings
+- Arcade lane beams: pick a set under **Keybeams** in the launcher's Skin settings or in CUSTOMIZE PLAY SCENE. **Keybeam
+  length** works with them too
 - Background movies, including the animated layers that the arcade draws over them
 - Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
 - Held notes: the arcade's looping light at the judge line (one look for charge notes and scratches, another for hell
@@ -106,9 +108,9 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
   MEGAMIX folder.
 - **Add songs:** from a newer arcade game, or from more PS2 discs. If the game is newer than this release knows, you can
   name its song folder.
-- **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, song previews,
+- **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, keybeams, song previews,
   menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
-- **Settings:** video mode, skins, lane cover, music and song folders. The song list is only rebuilt when it has to be.
+- **Settings:** video mode, skins, lane cover, keybeams, music and song folders. The song list is only rebuilt when it has to be.
 - **Copy to PS2 storage:** only new and changed files. It never deletes anything, and it never replaces the settings that
   the PS2 saved on the storage.
 - **Advanced:** choose the steps yourself.

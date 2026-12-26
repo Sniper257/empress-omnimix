@@ -11,14 +11,14 @@ static void pv_editor_update(void){u32 held=menu_navigation(menu.owner),press=he
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
 /* The launcher's Skin settings under their names there, then the options only this menu has */
-enum {PR_LANE,PR_BEAM,PR_NOTES,PR_NOTEH,PR_JUDGE,PR_BOMB,PR_COVER,PR_BOMBSIZE,PR_JUDGEH,PR_TURN,PR_FRAME,
+enum {PR_LANE,PR_BEAMLEN,PR_BEAM,PR_NOTES,PR_NOTEH,PR_JUDGE,PR_BOMB,PR_COVER,PR_BOMBSIZE,PR_JUDGEH,PR_TURN,PR_FRAME,
  PR_FASTSLOW,PR_COUNTERS,PR_BPM,PR_GHOST,PR_LAYOUT,PR_DPTYPE,PR_SAVE,PR_CANCEL,PR_ROWS};
 #define PR_BIT(r) (1u<<(r))
-#define PR_SHARED (PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
-#define PR_ART (PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
+#define PR_SHARED (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
+#define PR_ART (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
 #define PR_PAGE 4u
-static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
-static int pr_value_row(u32 row){return row<=PR_BEAM?(int)row:row==PR_NOTEH?2:row==PR_JUDGEH?3:-1;}
+static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","KEYBEAMS","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
+static int pr_value_row(u32 row){return row<=PR_BEAMLEN?(int)row:row==PR_NOTEH?2:row==PR_JUDGEH?3:-1;}
 
 /* The skins in use: while the menu is open the note container is some skin's even for EMPRESS's own notes, which
  * every skin's container has too (preview_artwork.c) */
@@ -34,11 +34,13 @@ static void pv_skins_use(const struct pv_skins *k,u32 open){
  }
  const struct custom_art_pack *wide=pc_pack(k->cover),*narrow=wide?cs_pack(3,wide->id):0;
  skin.cover_pack=narrow?wide->id:0;skin.cover_fid[0]=narrow?narrow->fid:0;skin.cover_fid[1]=narrow?wide->fid:0;
+ const struct custom_art_pack *beam=pb_pack(k->beam);skin.beam_pack=beam?beam->id:0;skin.beam_fid=beam?beam->fid:0;
  cs_apply();
 }
 static u32 pv_ready(u32 row,u32 k){return row==PR_NOTES?skin_note_ready(skin.set,k):skin_judge_ready(skin.set,k);}
 static u32 pv_choices(u32 row){
  if(row==PR_COVER)return pc_count();
+ if(row==PR_BEAM)return pb_count();
  if(row==PR_FRAME)return 8;
  if(row!=PR_NOTES&&row!=PR_JUDGE)return 0;
  return !skin.set?1:row==PR_NOTES?skin.set->notes:skin.set->judges;
@@ -59,10 +61,12 @@ static void pv_editor_begin(void){
  struct pv_skins *k=&pv->skins_was;k->note=skin.set?skin.set->note:0;k->judge=skin.set?skin.set->judge:0;
  k->cover=d->art[0][2]>=0?d->art[0][2]:cs_native_asset(1);
  for(u32 i=PC_RANDOM+1;skin.cover_pack&&i<pc_count();i++){LOOP_PAD();if(pc_pack(i)->id==skin.cover_pack){k->cover=i;break;}}
+ k->beam=0;for(u32 i=1;skin.beam_pack&&i<pb_count();i++){LOOP_PAD();if(pb_pack(i)->id==skin.beam_pack){k->beam=i;break;}}
  pv->skins=*k;
  pv->hide=RM_ACTIVE(RM_DETAIL)?PR_BIT(PR_FASTSLOW)|PR_BIT(PR_COUNTERS)|PR_BIT(PR_GHOST):0;     /* ReMOD's DETAIL OPTION */
  if(!skin.set||skin.set->notes<2)pv->hide|=PR_BIT(PR_NOTES);
  if(!skin.set||skin.set->judges<2)pv->hide|=PR_BIT(PR_JUDGE);
+ if(pb_count()<2)pv->hide|=PR_BIT(PR_BEAM);
  if(pv->style>=4)pv->hide|=PR_BIT(PR_LAYOUT);
  if(pv->style!=2&&pv->style!=3)pv->hide|=PR_BIT(PR_DPTYPE);
  pv->row=pv->edit_mask=pv->accept=pv->peek.on=0;cs_live=d;pv_skins_use(k,1);pv_editor_display();
@@ -100,6 +104,7 @@ static void pv_editor_change(u32 side,s32 delta){
   do{LOOP_PAD();*v=pv_step(*v,pv_choices(pv->row),one);}while(!pv_ready(pv->row,*v));
   pv_art_change(pv->row==PR_NOTES?PA_NOTES:PA_JUDGE);break;
  case PR_COVER:pv->skins.cover=pv_step(pv->skins.cover,pc_count(),delta);pv_art_change(PA_COVER);break;
+ case PR_BEAM:pv->skins.beam=pv_step(pv->skins.beam,pb_count(),one);pv_art_change(PA_BEAM);break;
  case PR_BOMB:
   v=&d->art[side][1];do{LOOP_PAD();*v=pv_step(*v,CUSTOM_BOMB_BASE+CUSTOM_ART_MAX+1,one);}while(*v>10&&!cs_pack(1,(u32)*v-CUSTOM_BOMB_BASE));
   pv_art_change(PA_BOMB+side);break;
@@ -161,6 +166,7 @@ static void pv_editor_value(char *text,u32 row,u32 side){
  switch(row){
  case PR_NOTES:pv_text(text,&n,skin.set->n[pv->skins.note].name);return;
  case PR_JUDGE:pv_text(text,&n,skin.set->j[pv->skins.judge].name);return;
+ case PR_BEAM:{const struct custom_art_pack *p=pb_pack(pv->skins.beam);pv_text(text,&n,p?p->name:"EMPRESS");return;}
  case PR_BOMB:pv_text(text,&n,cs_bomb_name(d->art[side][1]));return;
  case PR_BOMBSIZE:mm_number(text,39,&n,d->bomb_size[side]);pv_text(text,&n,"%");return;
  case PR_COUNTERS:pv_text(text,&n,mm_counters(&pv->display_draft,side)?"ON":"OFF");return;
@@ -216,7 +222,7 @@ static void pv_editor_rows(s32 x,s32 y,s32 w){
   s32 yy=y+(s32)(k-first)*44;u32 hover=row==pv->row,n=pv_choices(row);char text[40];unsigned len=0;
   text[0]=0;pv_text(text,&len,pr_names[row]);
   if(hover&&n>1&&row!=PR_FRAME){                /* where in the list: 120/383 */
-   pv_text(text,&len," ");mm_number(text,39,&len,(row==PR_NOTES?pv->skins.note:row==PR_JUDGE?pv->skins.judge:pv->skins.cover)+1);pv_text(text,&len,"/");mm_number(text,39,&len,n);}
+   pv_text(text,&len," ");mm_number(text,39,&len,(row==PR_NOTES?pv->skins.note:row==PR_JUDGE?pv->skins.judge:row==PR_BEAM?pv->skins.beam:pv->skins.cover)+1);pv_text(text,&len,"/");mm_number(text,39,&len,n);}
   pv_centre(text,0,x+4,yy+(row<PR_SAVE?2:10),w-8);
   if(row<PR_SAVE){
    u32 pair=pv->style>=4&&!(PR_SHARED>>row&1),cells=pair?2:1;s32 cell=(w-8)/(s32)cells;

@@ -108,9 +108,9 @@ static __attribute__((noinline)) u32 menu_shortcut(void){
     menu.hot_held=held;return press&0x100?2:press&0x800?1:0;
 }
 #ifndef MOD_MENU_TEST
-/* The launcher's own settings CUSTOMIZE PLAY SCENE changed (menu.skins): one note skin, judgement and lane cover, and
+/* The launcher's own settings CUSTOMIZE PLAY SCENE changed (menu.skins): one note skin, judgement, lane cover and lane beam, and
  * an explosion pack when both players have the same */
-static const char *const menu_skin_keys[4]={"noteskin","judgeskin","coverpack","bombpack"};
+static const char *const menu_skin_keys[5]={"noteskin","judgeskin","coverpack","bombpack","beampack"};
 static int menu_skin_line(char *out,unsigned cap,unsigned *n,u32 key,const char *dir,u32 number){
  return mm_append(out,cap,n,menu_skin_keys[key],mm_length(menu_skin_keys[key]))||mm_append(out,cap,n," ",1)||
   (dir?mm_append(out,cap,n,dir,mm_length(dir)):mm_number(out,cap,n,number))||mm_append(out,cap,n,"\n",1);
@@ -120,6 +120,7 @@ static int menu_skin_emit(char *out,unsigned cap){
  if(t&&t->note)bad|=menu_skin_line(out,cap,&n,0,t->n[t->note].dir,0);
  if(t&&t->judge)bad|=menu_skin_line(out,cap,&n,1,t->j[t->judge].dir,0);
  if(skin.cover_pack)bad|=menu_skin_line(out,cap,&n,2,0,skin.cover_pack);
+ if(skin.beam_pack)bad|=menu_skin_line(out,cap,&n,4,0,skin.beam_pack);
  if(bomb>(int)CUSTOM_BOMB_BASE&&bomb==menu_customize.art[1][1])bad|=menu_skin_line(out,cap,&n,3,0,bomb-CUSTOM_BOMB_BASE);
  return bad?-1:(int)n;
 }
@@ -141,13 +142,13 @@ static int menu_save(void)
                 if(RM_ACTIVE(RM_ON)){for(u32 i=0;i<4;i++){LOOP_PAD();check.cover[i]=menu.draft.cover[i];check.visible[i]=menu.draft.visible[i];}src=&check;}
                 char fields[1536];int size=mm_emit(src,fields,sizeof fields-1);
                 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
-                const char *keys[MM_KEY_COUNT+CS_KEYS+4];u32 count=MM_KEY_COUNT+CS_KEYS;for(u32 k=0;k<MM_KEY_COUNT;k++){LOOP_PAD();keys[k]=mm_keys[k];}for(u32 k=0;k<CS_KEYS;k++){LOOP_PAD();keys[MM_KEY_COUNT+k]=cs_keys[k];}
+                const char *keys[MM_KEY_COUNT+CS_KEYS+5];u32 count=MM_KEY_COUNT+CS_KEYS;for(u32 k=0;k<MM_KEY_COUNT;k++){LOOP_PAD();keys[k]=mm_keys[k];}for(u32 k=0;k<CS_KEYS;k++){LOOP_PAD();keys[MM_KEY_COUNT+k]=cs_keys[k];}
                 struct cs_preferences check_skin;cs_defaults(&check_skin);
                 int add=size<0?-1:cs_emit(&menu_customize,fields+size,sizeof fields-size-1);
 #ifndef MOD_MENU_TEST
                 if(menu.skins&&add>=0){
                  int more=menu_skin_emit(fields+size+add,sizeof fields-size-add-1);add=more<0?-1:add+more;
-                 for(u32 k=0;k<4;k++){LOOP_PAD();keys[count++]=menu_skin_keys[k];}
+                 for(u32 k=0;k<sizeof menu_skin_keys/sizeof *menu_skin_keys;k++){LOOP_PAD();keys[count++]=menu_skin_keys[k];}
                 }
 #endif
                 int merged=(size<0||add<0||cs_parse(&check_skin,old,n))?-1:mm_merge(old,n,fields,size+add,keys,count,out,MM_CFG_MAX-1);

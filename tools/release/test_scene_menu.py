@@ -48,6 +48,9 @@ class SceneMenu(unittest.TestCase):
             source = (OFFDISC / 'asset_memory.c').read_text(encoding='utf-8')
             start = source.index('static __attribute__((noinline)) int asset_preview_decode(')
             (Path(d) / 'preview_decode.inc').write_text(source[start:source.index('\n}', start) + 3])
+            source = (OFFDISC / 'customize_assets.c').read_text(encoding='utf-8')
+            start = source.index('static void ca_beam_show(')
+            (Path(d) / 'beam_show.inc').write_text(source[start:source.index('\n}', start) + 3])
             judges = note_containers(3)
             judges[0] = container([(128, 64, bytes(1024 + 128 * 64))], [(0, 0, 0, 8, 6)], pad=0)      # as explosion_packs.py's
             for k, b in enumerate(note_containers(5) + judges):

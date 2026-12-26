@@ -102,7 +102,7 @@ def default_work(megamix):
 
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
-OPTION_KEYS = ('video ', 'savebatch ', 'autoboot ', 'remodgas ', 'foldervoice ', 'selectmusic ', 'bombpack ', 'coverpack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
+OPTION_KEYS = ('video ', 'savebatch ', 'autoboot ', 'remodgas ', 'foldervoice ', 'selectmusic ', 'bombpack ', 'coverpack ', 'beampack ', 'lanebright ', 'beamlen ', 'noteh ', 'noteskin ',
                'judgeskin ', 'styleoff ')     # frame: no alternative frames yet, left to the launcher
 CFG_MAX = 8192
 TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # tenths, as the launcher keeps them
@@ -148,7 +148,7 @@ def merged(first, then):
 
 
 def bomb_packs(megamix, kind='1'):
-    """[(id, name)] of the explosion packs (kind 1) or lane covers (kind 2) in MEGAMIX/custom/catalog.txt."""
+    """[(id, name)] of the explosion packs (kind 1), lane covers (kind 2) or lane beams (kind 4) in MEGAMIX/custom/catalog.txt."""
     path = Path(megamix) / 'custom' / 'catalog.txt'
     lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
     out = []
@@ -189,12 +189,12 @@ def launcher_choices(megamix, scan=None):
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
              voices=(m / 'voices/voices.txt').is_file(), loops=menu_loops(m, scan[1].get('music', []) if scan else []),
              bombs=bomb_packs(m),
-             covers=bomb_packs(m, '2'))
+             covers=bomb_packs(m, '2'), beams=bomb_packs(m, '4'))
     c['music'] = select_choices(m, c['loops'])
     if scan:
         folder, index = scan
         c['voices'] = c['voices'] or bool(index.get('voices'))
-        for key in ('bombs', 'covers'):
+        for key in ('bombs', 'covers', 'beams'):
             c[key] = merged([tuple(x[:2]) + ((folder / x[2],) if len(x) > 2 else ()) for x in index.get(key, [])],
                             c[key])
         for key in ('notes', 'judge'):
@@ -205,11 +205,11 @@ def launcher_choices(megamix, scan=None):
 
 
 def read_options(text):
-    o = dict(video=0, savebatch=0, autoboot=0, remodgas=1, foldervoice=0, selectmusic='', bombpack=0, coverpack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
+    o = dict(video=0, savebatch=0, autoboot=0, remodgas=1, foldervoice=0, selectmusic='', bombpack=0, coverpack=0, beampack=0, lanebright=10, beamlen=10, noteh=10, noteskin='',
              judgeskin='', styleoff=[])
     for line in text.splitlines():
         key, _, value = line.strip().partition(' ')
-        if key in ('video', 'savebatch', 'autoboot', 'foldervoice', 'bombpack', 'coverpack'):
+        if key in ('video', 'savebatch', 'autoboot', 'foldervoice', 'bombpack', 'coverpack', 'beampack'):
             o[key] = int(value) if value.isdigit() else 0
         elif key == 'remodgas':
             o[key] = int(value == '1')
@@ -230,7 +230,7 @@ def apply_options(text, o):
     new += ['remodgas 0'] if o.get('remodgas', 1) == 0 else []
     new += ['foldervoice %d' % o['foldervoice']] if o.get('foldervoice') else []
     new += ['selectmusic ' + o['selectmusic']] if o.get('selectmusic') else []
-    new += ['%s %d' % (k, o[k]) for k in ('bombpack', 'coverpack') if o.get(k)]
+    new += ['%s %d' % (k, o[k]) for k in ('bombpack', 'coverpack', 'beampack') if o.get(k)]
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin') if o[k]]
     new += ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]

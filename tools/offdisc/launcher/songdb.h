@@ -92,6 +92,8 @@ typedef struct {
     u16 cover_fid[2];                  /* +104 launcher Lane cover: its narrow and wide data1 containers, 0 = in-game */
     u32 cover_pack;                    /* +108 ... its id (launcher.cfg coverpack), 0 = in-game */
     struct skin_set *set;              /* +112 the Notes and Judgement choices */
+    u32 beam_fid;                      /* +116 lane beams: their data1 container, 0 = EMPRESS's */
+    u32 beam_pack;                     /* +120 ... their id (launcher.cfg beampack), 0 = EMPRESS's */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

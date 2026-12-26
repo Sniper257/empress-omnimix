@@ -179,6 +179,42 @@ def covers(contents, out, progress):
     return rows
 
 
+def beam_preview(path):
+    """The held beams of a turntable, a white and a blue lane above the judgement line; None for an animated set."""
+    import lane_beams as B
+    from PIL import Image
+    images = B.pictures(path)
+    if not images:
+        return None
+    scale, arts = 150 / B.HEIGHT, B.fitted(images)
+    out = Image.new('RGB', (246, 154), BACK[:3])
+    x = (out.width - sum(round(a.shape[1] * 1.5) + 2 for a in arts)) // 2
+    for a in arts:
+        cell = Image.fromarray(a).resize((round(a.shape[1] * 1.5), round(a.shape[0] * scale)), Image.LANCZOS)
+        out.paste(cell, (x, 0))
+        out.paste((200, 30, 30), (x, cell.height, x + cell.width, cell.height + 3))
+        x += cell.width + 2
+    return out
+
+
+def beams(contents, out, progress):
+    """[[beam id, name, png]] of the lane beams lane_beams.py makes."""
+    import lane_beams as B
+    rows = []
+    for n, f in B.beams(contents):
+        progress()
+        try:
+            image = beam_preview(f)
+        except Exception as e:  # noqa: BLE001 - lane_beams.py leaves a broken one out too
+            print('%s: no preview (%s)' % (f.name, e), flush=True)
+            continue
+        if image:
+            png = out / ('beam%02d.png' % n)
+            image.save(png)
+            rows.append([n + 1, B.name(n), png.name])
+    return rows
+
+
 def styles(contents):
     """The style folders the import puts songs into, newest first as it lists them."""
     import arcade_batch as B
@@ -205,10 +241,11 @@ def main(argv=None):
     import judge_skins
     import note_skins
     a.out.mkdir(parents=True, exist_ok=True)
+    import lane_beams
     import lane_covers
     bombs = len(list((a.contents / 'data' / 'graphic').glob('exp[0-9][0-9].ifs')))
     total = (len(H.arcade_files([a.contents], 'notes*.ifs')) + len(H.arcade_files([a.contents], 'judge*.ifs')) + bombs
-             + len(lane_covers.covers(a.contents)) + 1)
+             + len(lane_covers.covers(a.contents)) + len(lane_beams.beams(a.contents)) + 1)
     done = [0]
 
     def step():
@@ -224,6 +261,7 @@ def main(argv=None):
     index['music'] = select_music.offered(a.contents)
     index['bombs'] = explosions(a.contents, a.out, step)
     index['covers'] = covers(a.contents, a.out, step)
+    index['beams'] = beams(a.contents, a.out, step)
     print('[%d/%d]' % (total, total), flush=True)
     (a.out / 'index.json').write_text(json.dumps(index, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print('%d note skins, %d judgement skins, %d styles' % (len(index['notes']), len(index['judge']),

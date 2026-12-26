@@ -21,7 +21,7 @@ static u32 pa_find(u32 id){
  for(u32 i=0;i<pa_count&&i<PA_NONE;i++){LOOP_PAD();if(pa_entry(i)[0]&&pa_entry(i)[0x84]==id)return i;}return PA_NONE;
 }
 static s32 *pa_choice(u32 job){
- return job==PA_COVER?&pv->skins.cover:job==PA_FRAME?&pv->cs_draft.frame:job==PA_NOTES?&pv->skins.note:job==PA_JUDGE?&pv->skins.judge:&pv->cs_draft.art[job-PA_BOMB][1];
+ return job==PA_COVER?&pv->skins.cover:job==PA_FRAME?&pv->cs_draft.frame:job==PA_NOTES?&pv->skins.note:job==PA_JUDGE?&pv->skins.judge:job==PA_BEAM?&pv->skins.beam:&pv->cs_draft.art[job-PA_BOMB][1];
 }
 
 /* Lane cover choices, one for both players: the game's 0-35, RANDOM, then the launcher's covers */
@@ -39,6 +39,13 @@ static u32 pc_shown(u32 id){return ca.custom_cover?id==ca.custom_cover:id==ca_co
 static void pc_show(u32 v){
  u8 *hud=pa_hud();ca.custom_cover=v>PC_RANDOM?pc_container(v):0;if(v>PC_RANDOM)return;
  ca.cover[0]=ca.cover[1]=hud[12]=v;hud[13]=v==10||v==12;*(u32 *)(hud+0x228)=pc_container(v)<<16;
+}
+
+/* Lane beam choices, one for both players: 0 EMPRESS's own, then the launcher's */
+static u32 pb_count(void){const struct custom_art_catalog *c=skin.custom_art;return 1+(c&&c->version==CUSTOM_ART_VERSION?c->count[LANE_BEAM_KIND]:0);}
+static const struct custom_art_pack *pb_pack(u32 v){
+ const struct custom_art_catalog *c=skin.custom_art;if(!v||v>=pb_count())return 0;
+ for(u32 k=0;k<LANE_BEAM_KIND;k++){LOOP_PAD();v+=c->count[k];}return c->packs+v-1;
 }
 
 static u32 pn_hand(u32 i){return skin.set->n[pv->art.want[PA_NOTES]].hand[pa_width()][i]&0xffff;}
@@ -104,7 +111,12 @@ static u32 pa_container(u32 job){
  if(job==PA_FRAME)return pf_id(v);
  if(job==PA_JUDGE)return SKIN_JUDGE_CONT;
  if(job==PA_NOTES)return v&&skin.set->n[v].file[pa_width()][1]?skin_note_cont[pa_width()]:0;
- const struct custom_art_pack *p=cs_pack(1,v-CUSTOM_BOMB_BASE);return p?p->fid:0;
+ const struct custom_art_pack *p=job==PA_BEAM?pb_pack(v):cs_pack(1,v-CUSTOM_BOMB_BASE);return p?p->fid:0;
+}
+/* a record of its own for art the scene was loaded without */
+static u32 pa_append(void){
+ if(pa_count>=PA_NONE)return PA_NONE;
+ u32 k=pa_count;pa_zero(pa_entry(k),0x228/4);pa_entry(k)[0x84]=0xffff;pa_count=k+1;return k;
 }
 /* the record a loaded container goes into: its own, or one nothing on screen uses */
 static u32 pa_target(u32 job){
@@ -113,11 +125,12 @@ static u32 pa_target(u32 job){
   for(u32 i=0;i<a->covers;i++){LOOP_PAD();if(!pc_shown(pa_entry(a->cover[i])[0x84]))return a->cover[i];}
   return a->covers?a->cover[0]:PA_NONE;
  }
+ if(job==PA_BEAM&&a->slot[job]==PA_NONE)a->slot[job]=pa_append();
  if(job<PA_BOMB)return a->slot[job];
  u32 peer=pa_mask()==3&&ca.custom_bomb[(job-PA_BOMB)^1]?ca.custom_bomb[(job-PA_BOMB)^1]->fid:0;
  for(u32 i=0;i<2;i++){LOOP_PAD();
   u32 k=a->slot[PA_BOMB+i];
-  if(k==PA_NONE&&pa_count<PA_NONE){k=a->slot[PA_BOMB+i]=pa_count;pa_zero(pa_entry(k),0x228/4);pa_entry(k)[0x84]=0xffff;pa_count=k+1;}
+  if(k==PA_NONE)k=a->slot[PA_BOMB+i]=pa_append();
   if(k!=PA_NONE&&(!peer||pa_entry(k)[0x84]!=peer))return k;
  }
  return PA_NONE;
@@ -129,6 +142,7 @@ static int pa_attach(void){
  a->want[PA_FRAME]=pa_hud()[9];
  a->slot[PA_FRAME]=pa_find(pf_id(a->want[PA_FRAME]));
  a->slot[PA_NOTES]=pa_find(skin_note_cont[pa_width()]);a->slot[PA_JUDGE]=pa_find(SKIN_JUDGE_CONT);
+ {u32 id=pa_container(PA_BEAM);if(id)a->slot[PA_BEAM]=pa_find(id);}
  for(u32 s=0;s<2;s++){LOOP_PAD();u32 id=pa_container(PA_BOMB+s);if(id&&!(s&&a->slot[PA_BOMB]==pa_find(id)))a->slot[PA_BOMB+s]=pa_find(id);}
  for(u32 i=0;i<pa_count;i++){LOOP_PAD();u32 id=pa_entry(i)[0x84];
   if(pa_entry(i)[0]&&a->covers<3&&((id>=first&&id<first+36)||id==ca.custom_cover))a->cover[a->covers++]=i;}
@@ -139,6 +153,7 @@ static void pa_show(u32 job){
  if(job==PA_COVER)pc_show(v);
  else if(job==PA_NOTES){skin_note_sprites(&skin,v);if(a->slot[job]!=PA_NONE)pn_draw();cs_apply();}
  else if(job==PA_JUDGE)skin_judge_sprites(&skin,v);
+ else if(job==PA_BEAM)ca_beam_show(pa_container(job));
  else if(job>=PA_BOMB)ca_show_effect(job-PA_BOMB,1,v);
  a->shown[job]=*pa_choice(job);if(job==PA_BOMB&&cs_dp())a->shown[PA_BOMB+1]=*pa_choice(PA_BOMB+1);
 }
@@ -202,7 +217,7 @@ static void pv_art_tick(void){
   if(a->delay[job]||a->shown[job]==*pa_choice(job))continue;
   if(job>=PA_BOMB&&!(pa_mask()>>(job-PA_BOMB)&1)){a->shown[job]=*pa_choice(job);continue;}
   u32 id=pa_container(job);
-  if(!id||((job==PA_COVER||job>=PA_BOMB)&&pa_find(id)!=PA_NONE)){
+  if(!id||((job==PA_COVER||job>=PA_BEAM)&&pa_find(id)!=PA_NONE)){
    if(!id&&job==PA_COVER)pa_failed(job);else pa_show(job);continue;
   }
   if(!pa_idle_native())return;

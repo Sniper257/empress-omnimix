@@ -11,7 +11,8 @@ In order:
      data/info's music_data.bin), installed into MEGAMIX (--install, which also puts the style folders newest
      first); the work folder lets a stopped run go on
   2. charge note sprites into MEGAMIX/holds, note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
-     note explosions (expNN.ifs) and lane covers (laneNNN.ifs) into MEGAMIX/custom (explosion_packs.py, lane_covers.py)
+     note explosions (expNN.ifs), lane covers (laneNNN.ifs) and lane beams (beamNN.ifs) into
+     MEGAMIX/custom (explosion_packs.py, lane_covers.py, lane_beams.py)
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
      and the arcade's song select music (select_music.py) into MEGAMIX/music
   4. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
@@ -118,6 +119,9 @@ def main(argv=None):
         import lane_covers
         print('== lane covers')
         lane_covers.build(contents, megamix)
+        import lane_beams
+        print('== lane beams')
+        lane_beams.build(contents, megamix)
 
     if not a.skip_voices:
         import arcade_voices

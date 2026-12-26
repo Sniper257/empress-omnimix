@@ -2,6 +2,13 @@
  * the preview may explicitly change resident effect families without I/O. */
 static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2];} ca;
 u32 ca_particle_scale=100;
+/* the chosen lane beams for beam_hook (songdb.S): {animation, width %} of turntable, white key, blue key; 0 = the game's */
+u32 beam_art[3][2];
+static void ca_beam_show(u32 fid){
+ static const u8 narrow[3]={61,65,59};                        /* narrow lanes' width for the wide art */
+ u32 wide=!(*(u8 **)0x2ad5e8)[5];
+ for(u32 k=0;k<3;k++){LOOP_PAD();beam_art[k][0]=fid?fid<<16|k:0;beam_art[k][1]=wide?100:narrow[k];}
+}
 #ifdef PLAY_LIFT
 u32 lift_particle_y;
 #endif
@@ -47,6 +54,7 @@ static void ca_custom_load(u8 *hud){
  const struct cs_preferences *p=ca_prefs();u32 style=cs_style(),dp=cs_dp();
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
  u32 cover=skin.cover_fid[hud[5]?0:1];ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
+ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
 #ifdef HOLDS
  /* the held notes' light, for songs with hold sprites only */
  hold_art=hd_last(109)||hd_last(146)?cs_pack(0,HOLD_ART_ID):0;if(hold_art&&!ca_custom_queue(hold_art->fid))hold_art=0;

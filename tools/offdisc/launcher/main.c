@@ -134,6 +134,7 @@ static int autoboot;   /* start the game without this menu unless START is held 
 static int all_songs = 1; /* launcher.cfg `allsongs 0`: folders show only songs with the selected difficulty */
 static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with ReMOD (its MOD MENU does not open) */
 static int bomb_pack;    /* launcher.cfg `bombpack N`: custom explosion pack N for both players, 0 = the in-game setting */
+static int beam_pack;    /* launcher.cfg `beampack N`: custom lane beams N for both players, 0 = EMPRESS's */
 static int cover_pack;   /* launcher.cfg `coverpack N`: custom lane cover N for both players, 0 = the in-game setting */
 static int folder_voice; /* launcher.cfg `foldervoice N`: the voices/ variant (0 EMPRESS, 1 and 2 arcade narrators) */
 static char select_music[28]; /* launcher.cfg `selectmusic <name>`: song select music from music/music.txt, "" = EMPRESS's */
@@ -795,6 +796,30 @@ static void read_cover_packs(void)
     free(b);
 }
 
+/* custom/catalog.txt lane beams (kind 4) */
+static struct { int id; char name[28], path[96]; } beams[CUSTOM_ART_MAX];
+static int n_beams;
+
+static void read_beam_packs(void)
+{
+    char *b = slurp("custom/catalog.txt", 0), *p = b, *l;
+    n_beams = 0;
+    if (!b) return;
+    if ((l = line(&p)) && !strcmp(l, "MMCA1"))
+        while ((l = line(&p)) && n_beams < (int)CUSTOM_ART_MAX) {
+            unsigned kind, id, frames; int x, y, at = 0; char path[96];
+            if (sscanf(l, "%u %u %u %d %d %95s %n", &kind, &id, &frames, &x, &y, path, &at) == 6 && at && kind == LANE_BEAM_KIND &&
+                id && id <= CUSTOM_ART_MAX && strlen(l + at) <= 27) {
+                beams[n_beams].id = id;
+                snprintf(beams[n_beams].name, sizeof beams[0].name, "%s", l + at);
+                snprintf(beams[n_beams].path, sizeof beams[0].path, "%s", path);
+                n_beams++;
+            }
+        }
+    free(b);
+}
+
+static int beam_index(void) { for (int i = 0; i < n_beams; i++) if (beams[i].id == beam_pack) return i; return -1; }
 static int cover_index(void) { for (int i = 0; i < n_covers; i++) if (covers[i].id == cover_pack) return i; return -1; }
 
 static void read_styles(void)
@@ -1019,6 +1044,7 @@ static void cfg_load(void)
         if (!strncmp(l, "selectmusic ", 12)) snprintf(select_music, sizeof select_music, "%s", l + 12);
         if (!strncmp(l, "bombpack ", 9)) bomb_pack = atoi(l + 9);
         if (!strncmp(l, "coverpack ", 10)) cover_pack = atoi(l + 10);
+        if (!strncmp(l, "beampack ", 9)) beam_pack = atoi(l + 9);
         if (!strncmp(l, "saveformat ", 11)) {int v=atoi(l+11);if(v==1 || v==2)save_format=v;else save_config_error=1;}
         if (!strncmp(l, "saveuuid ", 9) && save_uuid_parse(l+9))save_config_error=1;
         if(!strncmp(l,"profileprompt ",14)){
@@ -1082,6 +1108,7 @@ static int cfg_save(void)
     if(music_index()>=0)EMIT("selectmusic %s\n",select_music);
     if(bomb_pack)EMIT("bombpack %d\n",bomb_pack);
     if(cover_pack)EMIT("coverpack %d\n",cover_pack);
+    if(beam_pack)EMIT("beampack %d\n",beam_pack);
     if(save_format!=1)EMIT("saveformat %d\n",save_format);
     if(profile_prompt)EMIT("profileprompt 1\n");
     if(selected_profile.managed)EMIT("profileslot %u\nprofiledir %s\n",selected_profile.port+1,selected_profile.directory);
@@ -1096,12 +1123,12 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[24+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
+        const char *owned[25+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=16+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
-        owned[keys++]="allsongs";owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";owned[keys++]="customnotes1";owned[keys++]="customnotes2";
+        owned[keys++]="allsongs";owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";owned[keys++]="beampack";owned[keys++]="customnotes1";owned[keys++]="customnotes2";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -2174,7 +2201,7 @@ static int custom_art_build(void)
     
     while((l=line(&p)))if(*l)n++;
     free(b);b=slurp("custom/catalog.txt",0);if(!b)return -1;
-    if(n>126+2*CUSTOM_COVER_MAX){free(b);return -1;}
+    if(n>3*CUSTOM_ART_MAX+2*CUSTOM_COVER_MAX){free(b);return -1;}
     struct custom_art_catalog *cat=tab_alloc(sizeof *cat+n*sizeof cat->packs[0]);
     if(!cat){free(b);return -1;}cat->version=CUSTOM_ART_VERSION;
     p=b;line(&p);n=0;unsigned last=0;
@@ -3307,11 +3334,24 @@ static void cover_choose(void)
     if (!cover_pack || !c || c->version != CUSTOM_ART_VERSION) return;
     for (unsigned k = 0; k < CUSTOM_ART_KINDS; k++) {
         for (unsigned i = 0; i < c->count[k]; i++)
-            if (k > 1 && c->packs[at + i].id == (unsigned)cover_pack) fid[k == 2] = c->packs[at + i].fid;
+            if ((k == 2 || k == 3) && c->packs[at + i].id == (unsigned)cover_pack) fid[k == 2] = c->packs[at + i].fid;
         at += c->count[k];
     }
     if (fid[0] && fid[1]) { skin->cover_fid[0] = fid[0]; skin->cover_fid[1] = fid[1]; skin->cover_pack = cover_pack; }
     else logf_("lane cover %d: not in the prepared build\n", cover_pack);
+}
+
+/* the chosen lane beams' registered container for the runtime */
+static void beam_choose(void)
+{
+    const struct custom_art_catalog *c = skin->custom_art;
+    unsigned at = 0;
+    skin->beam_fid = skin->beam_pack = 0;
+    if (!beam_pack || !c || c->version != CUSTOM_ART_VERSION) return;
+    for (unsigned k = 0; k < LANE_BEAM_KIND; k++) at += c->count[k];
+    for (unsigned i = 0; i < c->count[LANE_BEAM_KIND]; i++)
+        if (c->packs[at + i].id == (unsigned)beam_pack) { skin->beam_fid = c->packs[at + i].fid; skin->beam_pack = beam_pack; return; }
+    logf_("lane beams %d: not in the prepared build\n", beam_pack);
 }
 
 static int boot_patches(void)
@@ -3322,7 +3362,7 @@ static int boot_patches(void)
     if (voice_choose()) { logf_("voices: not chosen\n"); errs++; }
     sdb->all_charts = (u32)all_songs;
     if (music_choose()) { logf_("select music: not chosen\n"); errs++; }
-    if (skin) { skin_choose(); cover_choose(); }
+    if (skin) { skin_choose(); cover_choose(); beam_choose(); }
     {
         char *meta = slurp(runtime_txt(), 0), *p = meta, *l;
         u32 save_at = 0;
@@ -3930,6 +3970,19 @@ static void cover_preview(int x, int y)
     gsKit_prim_sprite_texture(gs, &t_cover, x, y, 0, 0, x + 72, y + 160.5f, t_cover.Width, t_cover.Height, 2, WHITE);
 }
 
+/* the chosen lane beams (lane_beams.py): turntable, white, blue */
+static GSTEXTURE t_beam_pack[3];
+static int beam_for = -1, beam_ok;
+static void beam_load(void)
+{
+    int n = beam_index(), len;
+    u8 *d = n >= 0 ? (u8 *)slurp(beams[n].path, &len) : 0;
+    beam_ok = d != 0;
+    for (int k = 0; k < 3 && beam_ok; k++) beam_ok = !sprite_tex(&t_beam_pack[k], d, len, k, GS_FILTER_LINEAR);
+    free(d);
+    beam_for = beam_pack;
+}
+
 static void preview_draw(int x0, int y0, int t)
 {
     static const int lane_x[8] = { 0, 31, 49, 63, 81, 95, 113, 127 };
@@ -3954,15 +4007,18 @@ static void preview_draw(int x0, int y0, int t)
             preview_sprite(tn, x0 + lane_x[i], yb - nh, lane_w[i], nh, x0, y0);
         }
     }
+    if (beam_for != beam_pack) beam_load();
+    int full = beam_ok ? 4 : 6;                      /* the tick of full height: the arcade's have it while held */
+    if (beam_ok) gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);        /* additive */
     for (i = 0; i < 8; i++) {
         int k = i == 0 ? 0 : (i & 1) ? 1 : 2, f;
         float sx, sy, w, h, x;                       /* sub-pixel like the game (no 1-px jitter while narrowing) */
-        GSTEXTURE *tx = &t_beam[k];
+        GSTEXTURE *tx = beam_ok ? &t_beam_pack[k] : &t_beam[k];
         if ((held & ~held_old) >> i & 1) beam_f[i] = 2;                   /* press */
         if ((held >> i & 1) && beam_f[i] > 3) beam_f[i] = 3;               /* held */
         f = ++beam_f[i];
         if (f > 1000) beam_f[i] = f = 1000;
-        sy = f >= 6 ? 1.0f : f / 6.0f;
+        sy = f >= full ? 1.0f : (float)f / full;
         sx = f <= 6 ? 1.0f : f >= 20 ? 0.0f : 1.0f - (f - 6) / 14.0f;
         w = lane_w[i] * sx;
         h = 256.0f * beam_len / 10.0f * sy;
@@ -3971,6 +4027,7 @@ static void preview_draw(int x0, int y0, int t)
             preview_sprite(tx, x, y0 + 321 - h, w, h, x0, y0);
         }
     }
+    if (beam_ok) gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     if (bomb_for != bomb_pack) bomb_load();
     if (bomb_n) {
         gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);    /* additive, as the game draws them */
@@ -3985,18 +4042,19 @@ static void preview_draw(int x0, int y0, int t)
     judge_preview(x0, y0, t);
 }
 
-/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / MUSIC_SKIN_ROW (only with packs or
- * music) cycle bomb_pack / cover_pack / select_music */
-#define SKIN_ROWS 9
+/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / BEAM_SKIN_ROW / MUSIC_SKIN_ROW
+ * (only with packs or music) cycle bomb_pack / cover_pack / beam_pack / select_music */
+#define SKIN_ROWS 10
 #define FRAME_SKIN_ROW 4
 #define BOMB_SKIN_ROW 6
 #define COVER_SKIN_ROW 7
-#define MUSIC_SKIN_ROW 8
-/* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover without packs */
+#define BEAM_SKIN_ROW 8
+#define MUSIC_SKIN_ROW 9
+/* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover / Keybeams without packs */
 static int skin_hidden(int k)
 {
     return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs) ||
-           (k == COVER_SKIN_ROW && !n_covers) || (k == MUSIC_SKIN_ROW && !n_musics);
+           (k == COVER_SKIN_ROW && !n_covers) || (k == BEAM_SKIN_ROW && !n_beams) || (k == MUSIC_SKIN_ROW && !n_musics);
 }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
@@ -4029,6 +4087,10 @@ static void draw_skin(int cur, int t)
         if (i == COVER_SKIN_ROW) {
             int n = cover_index();
             snprintf(b, sizeof b, "Lane cover  < %s >", n < 0 ? "in-game setting" : covers[n].name);
+        }
+        if (i == BEAM_SKIN_ROW) {
+            int n = beam_index();
+            snprintf(b, sizeof b, "Keybeams  < %s >", n < 0 ? "EMPRESS" : beams[n].name);
         }
         if (i == MUSIC_SKIN_ROW) {
             int n = music_index();
@@ -4183,6 +4245,7 @@ int main(int argc,char **argv)
     read_musics();
     read_bomb_packs();
     read_cover_packs();
+    read_beam_packs();
 #ifdef HARDWARE_BENCH
     bench_boot_note("L03 read available note skins");
 #endif
@@ -4302,6 +4365,14 @@ int main(int argc,char **argv)
                 if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_musics : 1)) % (n_musics + 1);
                 if (nb & PAD_SQUARE) n = 0;
                 snprintf(select_music, sizeof select_music, "%s", n ? musics[n - 1].name : "");
+                draw_skin(k, tick++);
+                continue;
+            }
+            if (k == BEAM_SKIN_ROW) {                /* 0 = EMPRESS's own, n = beams[n-1] */
+                int n = beam_index() + 1;
+                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_beams : 1)) % (n_beams + 1);
+                if (nb & PAD_SQUARE) n = 0;
+                beam_pack = n ? beams[n - 1].id : 0;
                 draw_skin(k, tick++);
                 continue;
             }

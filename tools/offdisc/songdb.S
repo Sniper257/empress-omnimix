@@ -811,13 +811,25 @@ judge_pos_hook:
         # skin.beam_dy = 256 * (1 - length) to keep its end on the judge line
         .globl beam_hook
 beam_hook:
-        sll $12,$fp,5                  # native key loop field
+        andi $14,$21,1                 # key 0-6: white, blue, white ..
+        addiu $14,$14,1
         b 1f
-        nop
+        sll $12,$fp,5                  # native key loop field
         .globl beam_scratch_hook
 beam_scratch_hook:
+        move $14,$0
         sll $12,$18,5                  # native scratch loop field
 1:
+        sll $14,$14,3
+        lui $1,%hi(beam_art)
+        addiu $1,$1,%lo(beam_art)
+        addu $1,$1,$14
+        lw $13,0($1)
+        beqz $13,2f
+        nop
+        move $4,$13                    # the chosen beams' animation and width
+        lw $8,4($1)
+2:
 #ifdef PLAY_LIFT
         srl $13,$12,3
         lui $1,%hi(lift_y)

@@ -690,7 +690,7 @@ class Builder:
                             self.previews[item[2]] = tk.PhotoImage(file=str(item[2]))
                         view.configure(image=self.previews[item[2]], text='')
                     else:
-                        view.configure(image='', text=self.t('no_preview') if not item[0] and key not in ('bombpack', 'coverpack') else item[1])
+                        view.configure(image='', text=self.t('no_preview') if not item[0] and key not in ('bombpack', 'coverpack', 'beampack') else item[1])
                 box.bind('<<ComboboxSelected>>', show)
                 show()
 
@@ -730,6 +730,8 @@ class Builder:
         pick(skin, 'judgeskin', 'judge', [('', self.t('empress'))] + choices['judge'], current['judgeskin'])
         if choices['bombs']:
             pick(skin, 'bombpack', 'bomb', [(0, self.t('bomb_ingame'))] + sorted(choices['bombs']), current['bombpack'])
+        if choices['beams']:
+            pick(skin, 'beampack', 'beam', [(0, self.t('empress'))] + sorted(choices['beams']), current['beampack'])
         if choices['covers']:
             pick(skin, 'coverpack', 'cover', [(0, self.t('bomb_ingame'))] + sorted(choices['covers']), current['coverpack'])
         if choices['music'] or choices['loops']:
