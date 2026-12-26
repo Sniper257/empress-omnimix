@@ -140,7 +140,7 @@ def ex_prefix():
 
 def note_badge(text, light, dark):
     """CN / HCN / MSS on song select, 25 x 17: square letters, white on black between two bars, the upper one
-    lighter to the right, the lower one to the left; beside the letters the black is one pixel wide. Three letters have thin strokes, two have bold ones."""
+    lighter to the right, the lower one to the left; the bars' black edge is two pixels wide, the letters' one. Three letters have thin strokes, two have bold ones."""
     letters = {
         'C': ('#####',) + ('#....',) * 5 + ('#####',),
         'H': ('#...#',) * 3 + ('#####',) + ('#...#',) * 3,
@@ -156,7 +156,7 @@ def note_badge(text, light, dark):
         px |= {(x + i, top + j) for j, row in enumerate(letters[c]) for i, k in enumerate(row) if k == '#'}
         x += len(letters[c][0]) + 1
     level = {(x, top + 1 if y == top else top + 5) for x, y in px if len(text) > 2 and y in (top, top + 6) and {(x - 1, y), (x + 1, y)} & px} - px
-    beside = {(x, y) for x in (0, 1, 2, w - 3, w - 2, w - 1) for y in range(top, top + 7)}
+    beside = {(x, y) for x in (0, 1, 2, w - 3, w - 2, w - 1) for y in range(top + 1, top + 6)}
     badge = Art(w, h).fill({(x, y) for x in range(w) for y in range(h)} - beside, 0, 1, (0, 0, 0)).fill(
         level, 0, 1, (80, 80, 80)).fill(px, 0, 1, (255, 255, 255))       # level strokes are thinner on the screen
     for x in range(2, w - 2):
