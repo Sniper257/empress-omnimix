@@ -207,9 +207,13 @@ typedef struct {
      * the clip's sector in the game's file table numbering (0 = none) and its sectors */
     u32 preview_version;                /* PREVIEW_VERSION */
     u32 *preview;                       /* (FIRST + n_new) * 2: start sector, sectors | play frames << 16 */
+    /* charts that start at another BPM than their song's record says (tools/release/start_bpm.py) */
+    u32 start_bpm_n;
+    u32 *start_bpm;                     /* START_BPM_KEY(row, chart index as in chart_index) | BPM */
 } sdb_t;
 
 #define PREVIEW_VERSION 2
+#define START_BPM_KEY(row, chart) ((u32)(row) << 14 | (u32)(chart) << 10)
 
 #define REC_VERSION 1
 #define REC_BUF (53 * 0x134)            /* 16,324 bytes: 53 records per read */

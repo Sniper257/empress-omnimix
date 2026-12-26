@@ -2255,6 +2255,47 @@ static char emp_dir[FIRST][112];                  /* EMPRESS id -> "<style>/<son
 static u32 pv_hash(const char *s) { u32 h = 2166136261u; while (*s) h = (h ^ (u8)*s++) * 16777619u; return h; }
 static const char *pv_key(u32 row) { return row < FIRST ? emp_dir[row] : slot_dir[row - FIRST]; }
 
+/* rows by `<style>/<song>`, for files that name songs: 0 = no memory or too many */
+static u16 *song_hash(void)
+{
+    u32 rows = FIRST + sdb->n_new;
+    u16 *hash = rows > PV_HASH / 2 ? 0 : calloc(PV_HASH, 2);
+    for (u32 row = 0; hash && row < rows; row++) {
+        if (row < FIRST && !sdb->present[row]) continue;
+        u32 h = pv_hash(pv_key(row));
+        while (hash[h & (PV_HASH - 1)]) h++;
+        hash[h & (PV_HASH - 1)] = row + 1;
+    }
+    return hash;
+}
+static u32 song_find(const u16 *hash, const char *key)
+{
+    u32 r;
+    for (u32 h = pv_hash(key); (r = hash[h & (PV_HASH - 1)]); h++) if (!strcmp(pv_key(r - 1), key)) return r - 1;
+    return ~0u;
+}
+
+/* catalog/start-bpm.txt (tools/release/start_bpm.py): `<style>/<song> <chart> <BPM>` */
+static int read_start_bpms(void)
+{
+    char *b = slurp("catalog/start-bpm.txt", 0), *p = b, *l, key[112];
+    u32 chart, bpm, row, lines = 0;
+    u16 *hash;
+    sdb->start_bpm_n = 0; sdb->start_bpm = 0;
+    if (!b) return 0;
+    for (l = b; *l; l++) lines += *l == '\n';
+    if (!(hash = song_hash()) || !(sdb->start_bpm = tab_alloc(lines * 4 + 4))) {
+        free(b); free(hash); logf_("start BPM: no room\n"); return -1;
+    }
+    while ((l = line(&p)) && sdb->start_bpm_n < lines) {
+        if (sscanf(l, "%111s %u %u", key, &chart, &bpm) != 3 || chart > 9 || !bpm || bpm > 1023) continue;
+        if ((row = song_find(hash, key)) != ~0u) sdb->start_bpm[sdb->start_bpm_n++] = START_BPM_KEY(row, chart) | bpm;
+    }
+    free(b); free(hash);
+    logf_("start BPM: %u charts\n", sdb->start_bpm_n);
+    return 0;
+}
+
 static int read_previews(void)
 {
     char *b = slurp("previews/previews.txt", 0), *p = b, *l, key[112], rel[80];
@@ -2263,20 +2304,13 @@ static int read_previews(void)
     sdb->preview_version = 0; sdb->preview = 0;
     if (!b) return 0;
     if (rows > PV_HASH / 2) { free(b); logf_("previews: off, more than %d songs\n", PV_HASH / 2); return 0; }
-    if (!(hash = calloc(PV_HASH, 2)) || !(sdb->preview = tab_alloc(rows * 8))) {
+    if (!(hash = song_hash()) || !(sdb->preview = tab_alloc(rows * 8))) {
         free(b); free(hash); logf_("previews: block full\n"); return -1;
     }
     memset(sdb->preview, 0, rows * 8);
-    for (u32 row = 0; row < rows; row++) {
-        if (row < FIRST && !sdb->present[row]) continue;
-        u32 h = pv_hash(pv_key(row));
-        while (hash[h & (PV_HASH - 1)]) h++;
-        hash[h & (PV_HASH - 1)] = row + 1;
-    }
     while ((l = line(&p))) {
         if (sscanf(l, "%111s %79s %u %u %u", key, rel, &first, &n, &len) != 5 || strncmp(rel, "previews/", 9) || strstr(rel, "..")) continue;
-        u32 h = pv_hash(key), row = ~0u;
-        for (u32 r; (r = hash[h & (PV_HASH - 1)]); h++) if (!strcmp(pv_key(r - 1), key)) { row = r - 1; break; }
+        u32 row = song_find(hash, key);
         if (row == ~0u || !(at = vfile(rel, &sec, &size, "previews")) || !n || n > 0xffff || !len || len > 0xffff || first + n > sec) continue;
         sdb->preview[row * 2] = at - FILE_LBA0 + first; sdb->preview[row * 2 + 1] = n | len << 16;
         found++;
@@ -2963,6 +2997,7 @@ static int build_inner(u32 *entry)
     }
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
     if (read_previews()) errs++;
+    if (read_start_bpms()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

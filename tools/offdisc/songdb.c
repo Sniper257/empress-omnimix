@@ -224,6 +224,16 @@ const u8 *chart_identity(s32 song, s32 dp, s32 diff)
     s32 row=song_catalog_row(song);
     return row<0?0:chart_identity_row(row,dp,diff);
 }
+/* The BPM a song opens with (0x1e3460): the chart's own if it is not the record's. The chart itself loads later. */
+s32 start_bpm(s32 song, s32 diff)
+{
+    s32 row=song_catalog_row(song);
+    if (row>=0 && (u32)diff<5) {
+        u32 key=START_BPM_KEY(row,(((s32 (*)(void))0x205d50)()?5:0)+diff), i;   /* DP: 0x205d50 */
+        for (i=0;i<sdb.start_bpm_n;i++) { if ((sdb.start_bpm[i]^key)<1024)return sdb.start_bpm[i]&1023; LOOP_PAD(); }
+    }
+    return ((s32 (*)(s32,s32))0x1e3460)(song,diff);
+}
 /* bit i (0..9: SP N/H/A/B/X, DP N/H/A/B/X) = slot k has that chart (a save key) */
 static u32 slot_charts(s32 k)
 {

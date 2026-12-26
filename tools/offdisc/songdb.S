@@ -1625,6 +1625,7 @@ asset_length_guard:
 1:      jr $ra
         li $2,1
         ASSET_HOOK asset_workspace_hook, asset_workspace
+        ASSET_HOOK start_bpm_hook, start_bpm
         ASSET_HOOK draw_buffer_hook, draw_buffer_alloc
         ASSET_HOOK draw_buffer_close_hook, draw_buffer_close
         ASSET_HOOK model_alloc_hook, model_alloc
