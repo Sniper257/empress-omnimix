@@ -30,13 +30,17 @@
 #define SONG_VIEW 95                   /* song rows, plus at most two native special rows */
 
 /* "virtual folders" the runtime adds songs to: ours (59..103), then the game's LEVEL 1-12 (ids 3..14, one list for
- * all difficulties), A-Z groups (ids 15..21, per difficulty), NO PLAY (id 30, one list) */
+ * all difficulties), A-Z groups (ids 15..21, per difficulty), NO PLAY (id 30, one list), DJ LEVEL AAA..F (ids 22..29)
+ * and the clear lamps FULL COMBO, HARD, CLEAR, EASY, ASSIST, NO CLEAR (ids 31..36) and ReMOD's EX-HARD (one list) */
 #define VF_LEVEL NFOLD
 #define VF_ALPHA (VF_LEVEL + 12)
 #define VF_NOPLAY (VF_ALPHA + 7)
 #define VF_ALL (VF_NOPLAY + 1)
 #define VF_EMPRESS (VF_ALL + 1)          /* the game's own EMPRESS folder (id 1), only with all_charts */
-#define NVF (VF_EMPRESS + 1)
+#define VF_GRADE (VF_EMPRESS + 1)
+#define VF_LAMP (VF_GRADE + 8)
+#define VF_EXHARD (VF_LAMP + 6)
+#define NVF (VF_EXHARD + 1)
 
 /* title sprites of added songs (wheel 0x12a, big 0x12b, genre 0x12c, artist 0x12d): loaded on demand into a few
  * slots per container (blank full-width strips the launcher adds, cont_strips) from the sprite bank file */

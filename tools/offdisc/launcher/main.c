@@ -1681,7 +1681,6 @@ static int note_skin_build(void)
 #define RM_LO 0xd0000u
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
-static u32 *fold_tab[4];                               /* folders(): bar, label, caption, voice per folder id */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
 static u32 remod_fs_at, remod_gsm_at;                  /* runtime FAST/SLOW and gauge auto shift flag words */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
@@ -1756,6 +1755,15 @@ static int remod_present(void)
     return remod_have;
 }
 
+/* folders()' table (bar, label, caption, voice) from the code that reads it, so on a boot from the cache too; 0 = the
+ * game's own, too short for our ids */
+static u32 *fold_table(int k)
+{
+    static const u32 site[4][2] = { { 0x1dd17c, 0x1dd180 }, { 0x1dd110, 0x1dd120 }, { 0x190ca4, 0x190ca8 }, { 0x18cfc0, 0x18cfc4 } };
+    u32 at = (*W(site[k][0]) << 16) + (int)(short)*W(site[k][1]);
+    return at >= RES_LO ? (u32 *)W(at) : 0;
+}
+
 static int remod_apply(void)
 {
     int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
@@ -1806,15 +1814,18 @@ static int remod_apply(void)
             u32 at = pw[i].at, w = *W(at), x = rm_exh_word(w, at > RM_LO ? *W(at - 4) : 0);
             if (x != w) { *W(at) = x; moved++; }
         }
-        if (fold_tab[0]) {                              /* its bar, label, caption and voice: HARD CLEAR's (32) */
-            for (i = 1; i < 4; i++) fold_tab[i][RM_EXH_FOLDER] = fold_tab[i][32];
-            fold_tab[0][RM_EXH_FOLDER] = 0x2a;
+        for (i = 0; i < 4; i++) {                       /* its bar, label, caption and voice: HARD CLEAR's (32) */
+            u32 *t = fold_table(i);
+            if (t) t[RM_EXH_FOLDER] = i ? t[32] : 0x2a;
         }
         logf_("ReMOD: EX-HARD CLEAR folder as id %d (%d words changed)\n", RM_EXH_FOLDER, moved);
     }
     for (i = 0; i < n; i++) {
         u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
         if (at < RM_HI || at >= 0x2000000u || (at & 3)) continue;
+        if (pw[i].sec == RM_EXHARD && (at == 0x19190c || at == 0x192eb8 ||
+                                       at == 0x210d70 || at == 0x2113b0 || at == 0x2113c0))
+            continue;                                   /* the runtime answers for its folder (songdb.c vf_of) */
         cur = pw[i].was;                                /* MEGAMIX's word: ReMOD sections repeat shared words */
         if (!rm_find(ow, no, at, &o) || cur == o) { *W(at) = val; continue; }
         if (!rm_jump(val) || !rm_jump(cur)) { kept++; logf_("ReMOD: %x kept MEGAMIX's %08x (ReMOD %08x)\n", at, cur, val); continue; }
@@ -2698,7 +2709,7 @@ static int folders(void)
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
     u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0;
     for (k = 0; k < 4; k++) {
-        t[k] = fold_tab[k] = tab_alloc(NFTAB * 4);
+        t[k] = tab_alloc(NFTAB * 4);
         if (!t[k]) { logf_("block full (folder tables)\n"); return -1; }
         memcpy(t[k], (void *)tabs[k], 60 * 4);
         for (i = 60; i < NFTAB; i++) t[k][i] = k == 1 ? 0xffffffffu : 0;

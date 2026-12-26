@@ -42,6 +42,7 @@ void select_draw(u8 *params)
     s32 type=I32(params),i,level,song;
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
+    I32(params+0x38)=0;                                                                     /* cut to its old place */
     if (I32(MS_STATE+0x38)==2) {
         if (type==0xd)badge_beside(params,LEGGENDARIA_GEM,SLOT_STEP,0,3);                   /* 4 px wider */
         level=I32(MS_STATE+0x62c+3*4);

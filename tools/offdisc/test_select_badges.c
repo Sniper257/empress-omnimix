@@ -22,7 +22,7 @@ static draw_t drawn[8];static s32 n;
 #undef GEM_LEVELS
 #include "select_badges.c"
 static u8 params[64];
-static s32 draw(s32 type,s32 x){memset(params,0,64);I32(params)=type;I32(params+8)=x;I32(params+12)=284;I32(params+0x18)=36;n=0;select_draw(params);return I32(params+8);}
+static s32 draw(s32 type,s32 x){memset(params,0,64);I32(params)=type;I32(params+8)=x;I32(params+12)=284;I32(params+0x18)=36;I32(params+0x38)=1;n=0;select_draw(params);assert(!I32(params+0x38)==(I32(params+8)!=x));return I32(params+8);}
 int main(void){
  static u8 wheel[0x700];
  u32 notes[2]={0,1u|3u<<4|2u<<18};                                      /* SP N CN, SP A MSS, DP X HCN */

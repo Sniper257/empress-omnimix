@@ -11,6 +11,14 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define NOFOLD 255
 #define SONG_KEY 256
 #define VF_LEVEL NFOLD
+#define VF_NOPLAY (VF_LEVEL+19)
+#define VF_GRADE (VF_NOPLAY+3)
+#define VF_LAMP (VF_GRADE+8)
+#define VF_EXHARD (VF_LAMP+6)
+#define SUM_LEVELS 4
+#define RM_EXHARD 16u
+static unsigned remod;
+#define RM_ACTIVE(bit) (remod&(bit))
 #define I32(p) (*(s32 *)(p))
 #define LIST 1000
 static struct {u32 all_charts;u8 emp_fold[FIRST];} sdb;
@@ -23,6 +31,9 @@ static u32 window_charts(s32 key){return charts[key<SONG_KEY?key:key-SONG_KEY+FI
 static s32 native;
 static s32 mixed_native_step(u8 *s,s32 song){(void)song;native++;I32(s+0x54)=(I32(s+0x54)+1)%I32(MS_STATE+4);return 1;}
 static s32 mixed_unlocked(s32 s,s32 d){(void)s;(void)d;return 1;}
+static u8 summary[16];
+static const u8 *slot_summary(s32 k){(void)k;return summary;}
+#include "song_lists.c"
 #include "song_mixed.c"
 #include "song_mixed_scene.c"
 enum {N=1,H=2,A=4,X=16};
@@ -37,7 +48,18 @@ static void open_folder(s32 asked){
 static void scroll(s32 at){mixed_update(scene);I32(state+8)=at;I32(scene+0x54)=mixed_index(at<2?window.diff:scene[0x2d5+at]);mixed_update(scene);}
 static s32 shown(void){return mixed_now(scene);}
 static void press(s32 at){mixed_update(scene);mixed_step(scene,(s8)songs[at]);open_folder(shown());mixed_update(scene);}
+/* the one-list folders of a chart */
+static void test_lists(void){
+ u8 save[28]={0};static const s32 lamp[8]={5,5,4,3,2,1,0,0};s32 i;
+ summary[SUM_LEVELS+2]=12;summary[SUM_LEVELS+7]=1;
+ assert(level_vf(0,2,0)==VF_LEVEL+11&&level_vf(0,2,1)==VF_LEVEL&&level_vf(0,1,0)==-1);
+ for(i=0;i<10;i++){save[0xb]=i<<4;assert(grade_vf(save)==(i<8?VF_GRADE+i:i==9?VF_NOPLAY:-1));}
+ for(i=0;i<8;i++){save[0xf]=i<<5;assert(lamp_vf(save)==VF_LAMP+lamp[i]);}
+ save[0xf]=5<<5;save[0x1b]=0x80;assert(lamp_vf(save)==VF_LAMP+1);
+ remod=RM_EXHARD;assert(lamp_vf(save)==VF_EXHARD);save[0x1b]=0;assert(lamp_vf(save)==VF_LAMP+1);
+}
 int main(void){
+ test_lists();
  assert(chart_for(N|H,4)==4&&chart_for(N,2)==2);                       /* off: as it was */
  sdb.all_charts=1;
  assert(chart_for(N|H,4)==1&&chart_for(N|H|A,4)==2&&chart_for(N,2)==0&&chart_for(A,0)==2&&chart_for(X,1)==4);

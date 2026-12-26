@@ -142,11 +142,17 @@ static s32 vf_of(s32 id)
     if ((u32)(id - FOLD0) < NFOLD) return id - FOLD0;
     if (id >= 3 && id <= 14) return VF_LEVEL + id - 3;
     if (id >= 15 && id <= 21) return VF_ALPHA + id - 15;
+    if (id >= 22 && id <= 29) return VF_GRADE + id - 22;
     if (id == 30) return VF_NOPLAY;
+    if (id >= 31 && id <= 36) return VF_LAMP + id - 31;
+    if (id == RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD)) return VF_EXHARD;
     return -1;
 }
 
-static s32 one_list(s32 vf) { return (vf >= VF_LEVEL && vf < VF_ALPHA) || vf == VF_NOPLAY; }
+/* ReMOD opens its EX-HARD CLEAR folder as HARD CLEAR (32) with a flag */
+static s32 opened_id(s32 id) { return id == 32 && RM_ACTIVE(RM_EXHARD) && *(u32 *)0xfe3d4 ? RM_EXH_FOLDER : id; }
+
+static s32 one_list(s32 vf) { return (vf >= VF_LEVEL && vf < VF_ALPHA) || vf == VF_NOPLAY || vf >= VF_GRADE; }
 
 /* the game's own list behind a virtual folder (EMPRESS songs), 0 = none */
 static u8 *game_list(u8 *ctx, s32 vf, s32 d)
@@ -156,7 +162,15 @@ static u8 *game_list(u8 *ctx, s32 vf, s32 d)
     if (vf < VF_LEVEL) return 0;
     if (vf < VF_ALPHA) return ctx + 16000 + (vf - VF_LEVEL) * LIST;
     if (vf < VF_NOPLAY) return ctx + 28000 + (vf - VF_ALPHA) * 5000 + d * LIST;
-    return ctx + 88000;
+    if (vf == VF_NOPLAY) return ctx + 88000;
+    if (vf < VF_LAMP) return ctx + 63000 + (vf - VF_GRADE) * LIST;
+    if (vf < VF_EXHARD) return ctx + 72000 + (vf - VF_LAMP) * LIST;
+    for (d = 0; d < 4; d++) {                           /* ReMOD's own, one a context */
+        u8 *l = (u8 *)0xfb000 + d * 0x400;
+        if (*(u8 **)(l + LIST) == ctx) return l;
+        LOOP_PAD();
+    }
+    return 0;
 }
 
 static u8 *save_of(s32 id, s32 mode, s32 d)
@@ -390,21 +404,18 @@ static s32 alpha(s32 c)
 
 #include "song_mixed.c"
 
+#include "song_lists.c"
+
 /* does pair (slot, d) of a context belong in virtual folder vf (diff = the folder's difficulty)? */
 static s32 in_vf(pool_t *p, s32 k, s32 d, s32 vf, s32 diff, s32 dp, s32 mode)
 {
-    const u8 *rec = slot_summary(k);
-    s32 lv;
     if (!(p->listed[k] >> d & 1) || vf == VF_EMPRESS) return 0;
     if (!one_list(vf) && d != chart_for(p->listed[k], diff)) return 0;
     if (vf < VF_LEVEL) return sdb.slot_fold[k] == vf;
     if (vf == VF_ALL) return 1;
-    if (vf < VF_ALPHA) {
-        lv = rec[SUM_LEVELS + (dp ? 5 : 0) + d];
-        return lv == vf - VF_LEVEL + 1;
-    }
-    if (vf < VF_NOPLAY) return alpha(rec[SUM_TITLE]) == vf - VF_ALPHA;
-    return slot_save(k, mode, d)[0xb] >> 4 == 9;
+    if (vf < VF_ALPHA) return level_vf(k, d, dp) == vf;
+    if (vf < VF_NOPLAY) return alpha(slot_summary(k)[SUM_TITLE]) == vf - VF_ALPHA;
+    return (vf < VF_LAMP ? grade_vf : lamp_vf)(slot_save(k, mode, d)) == vf;
 }
 
 /* drop the songs shown in our folders (CUSTOM, SIRIUS, ...) from one of the game's lists, recompute its lamp mask */
@@ -480,10 +491,9 @@ void fold_build(u8 *ctx)
             if (bits >> d & 1) {
                 u32 lm = lamp_mask(PROBE, d, mode);
                 s32 own[3] = { sdb.slot_fold[k], VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]), VF_ALL };
-                for (vf = VF_LEVEL; vf <= VF_NOPLAY; vf++) {
-                    if (one_list(vf) && in_vf(p, k, d, vf, 0, dp, mode)) fold_chart(p, vf, 0, 0, lm);
-                    LOOP_PAD();
-                }
+                const u8 *save = slot_save(k, mode, d);
+                s32 single[3] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save) };
+                for (i = 0; i < 3; i++) { if (single[i] >= 0) fold_chart(p, single[i], 0, 0, lm); LOOP_PAD(); }
                 for (i = 0; i < 5; i++) {               /* the folder difficulties this chart is shown for */
                     s32 j;
                     if (chart_for(bits, i) == d)
@@ -532,6 +542,7 @@ static s32 dix(s32 diff) { return (u32)diff < 5 ? mixed_pick(diff) : 0; }
 /* the EMPRESS songs in a virtual folder of the game's (LEVEL and up) */
 static s32 game_count(u8 *ctx, s32 vf, s32 id, s32 diff)
 {
+    if (vf >= VF_GRADE) { u8 *l = game_list(ctx, vf, 0); return l ? I32(l + 4) : 0; }
     return sdb.all_charts && !one_list(vf) && diff != 3 ? game_songs(ctx, vf, dix(diff)) : g_count(ctx, id, diff);
 }
 
@@ -539,7 +550,7 @@ static s32 game_count(u8 *ctx, s32 vf, s32 id, s32 diff)
 s32 fold_count(u8 *ctx, s32 id, s32 diff)
 {
     pool_t *p = pool_live(ctx);
-    s32 vf = folder_vf(ctx, p, id), n;
+    s32 vf = folder_vf(ctx, p, id = opened_id(id)), n;
     if (vf < 0) return g_count(ctx, id, diff);
     n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
     if (vf >= VF_LEVEL) n += game_count(ctx, vf, id, diff);
@@ -573,7 +584,7 @@ static s32 fold_lamp_of(u8 *ctx, s32 id, s32 diff, s32 open)
 /* thunk 0x210d70: the lamp of a closed folder, for the charts of the selected difficulty alone */
 s32 fold_lamp(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, diff, 0); }
 /* jal 0x190074: the opened folder's own lamp, for the charts it shows */
-s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, diff, 1); }
+s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_id(id), diff, 1); }
 
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #include "song_window.c"
@@ -623,8 +634,15 @@ static void fold_tally(u8 *ctx, pool_t *p, s32 id, s32 diff, s32 vf, s32 riv, s3
 {
     s32 d = dix(diff), smode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), i, k, e;
     g_stats(ctx, id, diff, grade, lamp, rv);
-    if (vf < VF_LEVEL || (sdb.all_charts && !one_list(vf))) {   /* the EMPRESS songs, as shown */
+    if (vf < VF_LEVEL || vf == VF_EXHARD || (sdb.all_charts && !one_list(vf)))
         for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
+    if (vf == VF_EXHARD) {
+        const u8 *l = game_list(ctx, vf, 0);
+        for (i = 0; l && i < I32(l + 4); i++) {
+            tally(ctx, l[0x1f8 + i], l[9 + i], save_rec(l[0x1f8 + i], smode, l[9 + i]), riv, grade, lamp, rv);
+            LOOP_PAD();
+        }
+    } else if (vf < VF_LEVEL || (sdb.all_charts && !one_list(vf))) {   /* the EMPRESS songs, as shown */
         game_charts_read(ctx, vf);
         for (i = 0; i < FIRST; i++) {
             if ((e = game_chart(i, d)) >= 0) tally(ctx, i, e, save_rec(i, smode, e), riv, grade, lamp, rv);

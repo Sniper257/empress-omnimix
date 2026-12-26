@@ -120,11 +120,14 @@ static void badge_slots(u8 *meta, int len)
         int at = *(int *)(meta + table + 4 * a);
         for (; at >= records && at + 36 <= len; at += 36) {
             u16 *r = (u16 *)(meta + at);
-            int key = *(int *)(r + 10);
+            int key = *(int *)(r + 10), from = r[1] == 0x37 ? 228 : 153;
             if (r[1] == 0xffff) break;
-            if (r[0] || (r[1] != 0x37 && r[1] != 0x38) || key < records || key + 8 > len) continue;
-            short *pos = (short *)(meta + key);
-            if (pos[1] == (r[1] == 0x37 ? 228 : 153) && pos[2] == 288) pos[1] -= SLOT_SHIFT;
+            if (r[0] || (r[1] != 0x37 && r[1] != 0x38) || key < records) continue;
+            for (; key + 8 <= len; key += 8) {                             /* tick, x, y, ? .. tick 0xffff */
+                short *pos = (short *)(meta + key);
+                if (pos[0] == -1) break;
+                if (pos[1] == from && pos[2] == 288) pos[1] -= SLOT_SHIFT;
+            }
         }
     }
 }

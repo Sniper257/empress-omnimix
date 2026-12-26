@@ -220,7 +220,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span(),fill_ticks=0,sort_ticks=0,bind_ticks=0,stage;
 #endif
-    pool_t *p=pool_live(ctx);u8 *l; s32 vf=folder_vf(ctx,p,id),beginner=vf>=0 && !I32(ctx+0x2072c),d=dix(diff),i,k,e,n=0,
+    pool_t *p=pool_live(ctx);u8 *l; s32 vf=folder_vf(ctx,p,id=opened_id(id)),beginner=vf>=0 && !I32(ctx+0x2072c),d=dix(diff),i,k,e,n=0,
         dp=I32(ctx+0x20728),smode=I32(ctx+0x20724),mode=I32(ctx+0x20734),
         keep=MS_STATE?alias_key(I32(MS_STATE+0x24)):-1;
     /* Retail A-Z folders ignore LEVEL/BPM/save sorting. */
@@ -236,7 +236,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     if (!window_storage(p->cnt[vf][one_list(vf)?0:d])) {I32(ctx+0x1fb84)=0;return;}
     if (beginner || one_list(vf)) {
         l=beginner?ctx+1000:game_list(ctx,vf,d);
-        for (i=0;i<I32(l+4);i++) {
+        for (i=0;l && i<I32(l+4);i++) {
             if (l[0x1f8+i]<FIRST && n<window.capacity) {window.rows[n].key=l[0x1f8+i];window.rows[n].diff=l[9+i];n++;}
             LOOP_PAD();
         }
@@ -369,6 +369,7 @@ void song_count_wide(u8 *params,s32 value)
     memcpy_(copy,params,sizeof copy);
     right=I32(params+8)+(17-I32(params+0x18))*zoom/100;
     zoom=zoom*3/digits;I32(copy+0x10)=zoom;I32(copy+0x18)=0;
+    I32(copy+0x38)=0;                       /* not cut to the native digit's place */
     for (i=0;i<digits;i++) {
         I32(copy+8)=right-17*zoom*(i+1)/100;
         COUNT_DRAW(COUNT_GLYPHS[value%10],2,copy);value/=10;LOOP_PAD();
