@@ -110,6 +110,17 @@ def letter_l():
         {(x + 35, y + 5) for x, y in glyph('L', 9, 11, 2, 5)}, 0, 1, (255, 21, 255)).image
 
 
+def ex_prefix():
+    """"EX-" before the game's HARD CLEAR title on song select, in its letters' shape and colours."""
+    px = {(x, y) for y in range(3, 37) for x in range(2, 16 if y < 10 or y > 30 or 15 <= y < 21 else 11)}
+    for y in range(3, 37):
+        lean = abs(y - 19) * 5 / 17
+        px |= {(x, y) for x in range(19, 38) if min(abs(x - 28 - lean), abs(x - 28 + lean)) <= 4}
+    px |= {(x, y) for x in range(41, 49) for y in range(19, 25)}
+    return Art(51, 39).fill(grown(px, 2), 0, 1, (0, 0, 0)).fill(
+        px, 2, 36, (255, 255, 255), (200, 255, 252), (125, 255, 248), (5, 255, 240)).image
+
+
 def art():
     for name in ('cn', 'hcn', 'mss'):
         yield name, Image.open(HERE / (name + '.png')).convert('RGBA')
@@ -120,6 +131,7 @@ def art():
     yield 'records', card_word(96, 23, 3, 17)
     yield 'stats', card_word(96, 23, 3, 17, (0, 0, 0))
     yield 'letter', letter_l()
+    yield 'ex', ex_prefix()
 
 
 def packed(image, colours=40):

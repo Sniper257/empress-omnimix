@@ -218,7 +218,7 @@ typedef struct {
     u32 start_bpm_n;
     u32 *start_bpm;                     /* START_BPM_KEY(row, chart index as in chart_index) | BPM */
     u32 *chart_notes;                   /* per row, 2 bits a chart (chart_index order): 0 none, 1 CN, 2 HCN, 3 MSS */
-    u32 badge[4];                       /* their sprites on song select (launcher badges.h) */
+    u32 badge[5];                       /* their sprites on song select (launcher badges.h); 4 = "EX-" for a title */
     u32 all_charts;                     /* folders show songs without the selected difficulty too (song_mixed.c) */
 } sdb_t;
 

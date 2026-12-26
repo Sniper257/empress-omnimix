@@ -4,17 +4,22 @@
 #include <string.h>
 typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned short u16;typedef signed char s8;
 #define LOOP_PAD()
+#define RM_EXH_FOLDER 58
+#define RM_EXHARD 16u
+#define RM_ACTIVE(bit) 1
 #define SELECT_BADGES_TEST
 #define SLOT_SHIFT 89
 #define I32(p) (*(s32 *)(p))
 #define memcpy_ memcpy
-static struct {u32 *chart_notes,badge[4];} sdb;
+static struct {u32 *chart_notes,badge[5];} sdb;
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
 static s32 dp,score;
 #define select_dp() dp
 #define score_shown(song,mode,d) score
+static u32 folder_title(s32 id){return id;}
+static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:247;}
 typedef struct {u32 sprite;s32 x,y,ax;} draw_t;
 static draw_t drawn[8];static s32 n;
 #define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18)})
@@ -43,5 +48,11 @@ int main(void){
  n=0;select_row(wheel,3,1,380,200,100);select_row(wheel,4,0,380,200,100);select_row(wheel,3,0,380,200,0);assert(!n);
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100);assert(!n);
+ /* titles: as they are, ASSIST CLEAR's narrower, EX- before HARD CLEAR's */
+ memset(params,0,64);I32(params)=9;I32(params+8)=347;I32(params+0x10)=100;n=0;
+ I32(state+0x30)=32;select_draw(params);assert(!n&&I32(params+0x10)==100&&I32(params+8)==347);
+ I32(state+0x30)=35;select_draw(params);assert(!n&&I32(params+0x10)==90);
+ sdb.badge[4]=104;I32(params+0x10)=100;I32(state+0x30)=58;select_draw(params);
+ assert(n==1&&drawn[0].sprite==104&&I32(params+0x10)==93&&drawn[0].x==347-244*93/100&&drawn[0].ax==EX_WIDTH);
  puts("select badges: ok");return 0;
 }

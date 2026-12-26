@@ -4,6 +4,12 @@
 #ifndef SELECT_BADGES_TEST
 #define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
 #define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
+#define sprite_size ((void (*)(u32,short *))0x12fe80)                                        /* .., width, height */
+/* the title table's address, in the code that reads it (0x190ca4 lui, 0x190ca8 addiu: the launcher moves it) */
+static u32 folder_title(s32 id)
+{
+    return ((u32 *)(unsigned long)((*(u32 *)0x190ca4<<16)+(s32)*(short *)0x190ca8))[id];
+}
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
 #define score_shown(song,mode,d) remod_score(song,mode,d)
 static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has a badge for this row (0xfe080) */
@@ -15,6 +21,9 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
 #endif
 #define SLOT_STEP 75                    /* from one gem to the next */
 #define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: a badge's width */
+#define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
+#define EX_WIDTH 51
+#define EX_OVERLAP 3                    /* its black edge over the title's */
 #define LEGGENDARIA_GEM 0x12f0036u
 #define GEM_LEVELS 0x25d98cu            /* the levels drawn in LEGGENDARIA's gem, 1..12 from +4 */
 
@@ -35,11 +44,28 @@ static void badge_beside(const u8 *params,u32 sprite,s32 dx,s32 dy,s32 anchor)
     BADGE_DRAW(sprite,2,copy);
 }
 
+/* a folder's title (the game's sprite, right-aligned): narrower where it would reach the screen's edge, and "EX-"
+ * before HARD CLEAR's for ReMOD's EX-HARD CLEAR */
+static void select_title(u8 *params)
+{
+    s32 id=I32(MS_STATE+0x30),ex=id==RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD) && sdb.badge[4]?EX_WIDTH-EX_OVERLAP:0,w,zoom;
+    short size[4];
+    sprite_size(folder_title(id),size);
+    w=size[2];zoom=I32(params+0x10);
+    if (w+ex>TITLE_WIDTH)zoom=I32(params+0x10)=zoom*TITLE_WIDTH/(w+ex);
+    if (!ex)return;
+    u8 copy[64];
+    memcpy_(copy,params,sizeof copy);
+    I32(copy+8)-=(w-EX_OVERLAP)*zoom/100;I32(copy+0x18)=EX_WIDTH;I32(copy+0x38)=0;
+    BADGE_DRAW(sdb.badge[4],2,copy);
+}
+
 /* 0x190860, before the game draws one of song select's variable sprites: the panel's levels (0xa..0xc: A H N), gem
  * (0xd) and glow (0xe) move with the gems, and LEGGENDARIA's gem and level follow ANOTHER's */
 void select_draw(u8 *params)
 {
     s32 type=I32(params),i,level,song;
+    if (type==9 && MS_STATE)select_title(params);
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
     I32(params+0x38)=0;                                                                     /* cut to its old place */

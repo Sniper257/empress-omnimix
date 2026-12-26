@@ -22,6 +22,7 @@ static const badge_t badge_list[] = {
     { 302, 29, 12, 14, HUE_MAGENTA, 0, 0 },             /* the levels in the gems, from ANOTHER's */
     { 303, GEM, 1, GEM, HUE_MAGENTA, &art_badge, 0 },
     { 303, 0, 0, 0, 0, &art_cn, 1 }, { 303, 0, 0, 0, 0, &art_hcn, 2 }, { 303, 0, 0, 0, 0, &art_mss, 3 },
+    { 303, 0, 0, 0, 0, &art_ex, 4 },
     { 305, 82, 1, 0, 0, &art_records, 0 },
     { 306, 316, 1, 0, 0, &art_stats, 0 },
     { 306, 332, 1, 331, HUE_MAGENTA, &art_letter, 0 },  /* DP */
@@ -132,7 +133,7 @@ static void badge_slots(u8 *meta, int len)
     }
 }
 
-/* one container with its sprites (malloc'd, 0 on failure); handle[1..3] = the runtime's badges */
+/* one container with its sprites (malloc'd, 0 on failure); handle[1..4] = the runtime's badges */
 static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *outlen, char *err, int errlen)
 {
     static spr_t s[32];
