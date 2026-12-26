@@ -713,7 +713,7 @@ void frame_select(u8 *play)
     ca_frame(play);
     arcade_frame_select(play);
 #endif
-    if ((skin.frame_pack == 1 || skin.frame_pack == 2) && I32(play) == 2) {
+    if (FRAME_FITS(skin.frame_pack, I32(play))) {
         play[9] = 0;
         play[4] = 0;
     }

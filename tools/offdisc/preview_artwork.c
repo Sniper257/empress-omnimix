@@ -173,7 +173,7 @@ static void pv_art_change(u32 job){
  if(job==PA_COVER)v=ca_cover_resolve(v);
  if(job==PA_FRAME){
   if(v==7){v=ca_random(7);if(v==6)v=0;}
-  if(pa_hud()[9]==6||v==6||arcade_frame_on||(skin.frame_pack&&*(u32 *)pa_hud()==2)){pv->reload=1;return;}
+  if(pa_hud()[9]==6||v==6||arcade_frame_on||FRAME_FITS(skin.frame_pack,*(s32 *)pa_hud())){pv->reload=1;return;}
   if(a->slot[job]==PA_NONE||!pf_reserve()){pa_failed(job);return;}
  }
  a->want[job]=v;

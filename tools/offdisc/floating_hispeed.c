@@ -327,8 +327,8 @@ static u32 fh_hud(u32 side,s32 *node)
   * Positions follow the native callback/fade; no texture or font is generated. */
  short rect[4]={(short)(node[2]-56),(short)(node[3]-2),76,12};
  /* Native GS per-layer queues prepend packets. Submit text first, then
-  * its clearing rectangle: the mask executes first, text last. Use the
-  * callback's actual layer (node+34), not the song-select font default2. */
+  * its clearing rectangle: the mask executes first, text last. node+34
+  * is the callback's blend, 2: a layer well in front of the frame (node+3c). */
  u32 layer=(u16)node[13];
  fh_native_text(text,0,rect[0]+(76-(s32)n*10)/2,rect[1],node[8],0,layer,0,0);
  fh_native_rect(rect,0,100,layer);return 1;

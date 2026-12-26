@@ -92,7 +92,7 @@ static s32 arcade_hud(const s32 *node)
     static s32 seen;
     static const u8 widths[]={31,24,34,39,54};                      /* the names' */
     const struct af_places *at=&af_places[arcade_frame_on-1];
-    u32 layer=(u16)node[13];
+    u32 layer=(u32)node[15];
     s32 gauge=E8_GAUGE_VALUE(),hard=E8_HARD(),tick=E8_TICK(),lit,frame=E8_FRAME(),end=E8_END(),difficulty=E8_DIFFICULTY(),speed,x;
     s32 great=E8_JUDGEMENT(1),just=E8_JUDGEMENT(0),good=E8_JUDGEMENT(2);
     const u8 *record=rec_of(0,af_song());

@@ -99,12 +99,13 @@ class ArcadeFrame(unittest.TestCase):
                 self.assertGreater(len(drawn), 20)
                 self.assertFalse([l for l in drawn if int(l[1]) >= len(F.HUD)])
                 for l in drawn:
-                    s, x, y, u, w, h = map(int, l[1:])
+                    s, x, y, u, w, h, layer = map(int, l[1:])
+                    self.assertEqual(layer, 28)
                     w, h = (w, h) if l[0] == 'P' else sizes[s]
                     self.assertTrue(any(a <= x and b <= y and x + w <= c and y + h <= e for a, b, c, e in boxes[version]), l)
             drawn = [l for l in run('2', '1', '0', '1') if l[0] == 'D' and int(l[1]) >= len(F.HUD)]
-            self.assertEqual([tuple(map(int, l[1:4])) for l in drawn],
-                             [(len(F.HUD) + n, *part[:2]) for n, part in enumerate(F.BACKDROP)])
+            self.assertEqual([(*map(int, l[1:4]), int(l[-1])) for l in drawn],
+                             [(len(F.HUD) + n, *part[:2], 29) for n, part in enumerate(F.BACKDROP)])          # behind the frame
 
     def layers(self, movie, view):
         """A layer made for all of the standard movie (162, 0, 314 x 416) covers the moved one, by 3 pixels at most."""

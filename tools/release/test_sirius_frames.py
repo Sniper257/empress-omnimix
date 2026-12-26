@@ -1,0 +1,120 @@
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+import arcade_import
+import builder_core
+from bga_codec import lzss_encode
+
+try:
+    import numpy  # noqa: F401
+    from PIL import Image
+    import arcade_frame as F
+    import sirius_frames as S
+    import text_native as T
+except ImportError:
+    S = None
+
+PANEL, SHUTTER, LANE = (200, 30, 40, 255), (120, 120, 120, 255), (9, 9, 9, 255)
+
+
+def arcade(folder):
+    """A gmframe folder: a panel over the lower part, a shutter over a display, a hi-speed box, lanes and every callback."""
+    sheet = Image.new('RGBA', (656, 500))
+    rects = [(0, 0, 640, 158), (0, 160, 40, 20), (50, 160, 20, 10), (0, 200, 144, 300)]
+    for (x, y, w, h), colour in zip(rects, (PANEL, SHUTTER, (255, 255, 255, 255), LANE)):
+        sheet.paste(colour, (x, y, x + w, y + h))
+    b, g, r, a = (sheet.getchannel(c) for c in 'BGRA')
+    raw = b'GC\0\0' + struct.pack('>I2H2H', sheet.width * sheet.height * 4 + 24, 0, 0, *sheet.size) + b'\0\0\0 ' + bytes(4)
+    raw += Image.merge('RGBA', (b, g, r, a)).tobytes()
+    (folder / '0.gcz').write_bytes(struct.pack('<I', len(raw)) + lzss_encode(raw, 8))
+
+    places = {theirs: (20 + 7 * n, 330 + 4 * n) for n, (theirs, _) in enumerate(S.CALLBACKS)}
+    places[111], places[211] = (212, 417), (465, 417)
+    shown = [(3, n, *at, None) for n, at in places.items()]
+    shown += [(0, 2, 211, 416, None), (0, 2, 464, 416, None), (0, 1, 180, 350, None), (0, 0, 0, 322, [(0, 0x6400), (30, 0x64)]),
+              (0, 3, 25, 0, None), (0, 3, 471, 0, None)]
+    keys, records = bytearray(), bytearray()
+    start = 0x1b8 + 8 * len(rects)
+    for kind, number, x, y, alpha in shown:
+        at = start + len(keys)
+        keys += struct.pack('<12h', 0, x - 5, y, 0, 40, x, y, 0, -1, 0, 0, 0)
+        fade = start + len(keys) if alpha else 0
+        for key in alpha or ():
+            keys += struct.pack('<2H', *key)
+        keys += struct.pack('<2h', -1, 0) if alpha else b''
+        records += struct.pack('<6HI2h4I', kind, number, 2, 0, 0, 60, 0, 0, 0, at, 0, fade, 0)
+    end = b'\xff\xff\xff\xff' + bytes(32)
+    data = bytearray(0x1b8)
+    struct.pack_into('<I', data, 16, start + len(keys))
+    data += b''.join(struct.pack('<4H', *r) for r in rects) + keys + end + records + end
+    for name, number in (('PANEL', 0), ('GG_SHILED1', 1), ('BOX', 2), ('LANE_L', 3), ('DOUBLE', 0), ('SINGLE', 1)):
+        data += name.encode() + struct.pack('<BH', 0, number)
+    (folder / 'system.idx').write_bytes(struct.pack('<I', len(data)) + data + bytes(3))
+
+
+@unittest.skipIf(S is None, 'Pillow or numpy is not installed')
+class SiriusFrames(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.d = Path(d.name)
+        source = self.d / 'SIRIUSAC' / 'JDJ' / 'data' / 'graph_data' / 'sys' / 'gmframe1'
+        source.mkdir(parents=True)
+        arcade(source)
+        (source.parent / 'gmframe0').mkdir()
+        (source.parent / 'gmframe0' / '0.gcz').write_bytes(b'broken')
+
+    def test_the_folder_is_found_from_any_level(self):
+        for at in ('SIRIUSAC', 'SIRIUSAC/JDJ', 'SIRIUSAC/JDJ/data', 'SIRIUSAC/JDJ/data/graph_data/sys'):
+            self.assertEqual(arcade_import.sirius_graphics(self.d / at).name, 'sys', at)
+        self.assertIsNone(arcade_import.sirius_graphics(self.d / 'SIRIUSAC' / 'JDJ' / 'data' / 'graph_data' / 'sys' / 'gmframe1'))
+
+    def test_a_frame_takes_the_place_of_the_narrow_one(self):
+        said = []
+        self.assertTrue(S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append))
+        self.assertIn('iidx_red: made', said)                                   # a broken or missing one is left out
+        self.assertTrue(any(line.startswith('sirius: skipped') for line in said))
+        self.assertEqual([p.name for p in (self.d / 'MEGAMIX' / S.OUT).iterdir()], ['iidx_red'])
+        c = T.Container((self.d / 'MEGAMIX' / S.OUT / 'iidx_red' / 'frame.if').read_bytes())
+        self.assertLessEqual(sum(w * h + 1024 for w, h in c.sizes), 640 * 704 + 2048)       # the original's sheets
+        size = lambda n: c.sprite(n)[:2]
+        self.assertEqual(size(3), S.LANE[2:])
+        self.assertEqual([size(n) for n in range(12, 16)], [S.KEYS[2:]] * 4)
+        parts = {n: c.sprite(S.FIRST_FREE + len(S.SIDES) + n) for n in range(len(S.PARTS))}
+        pixel = lambda n, x, y: parts[n][2][(y - S.PARTS[n][1]) * parts[n][0] + x - S.PARTS[n][0]]
+        self.assertEqual(pixel(0, 190, 355), (200, 30, 40, 128))                # the shutter is open
+        self.assertEqual(pixel(0, 215, 420), (*F.DARK, 128))                    # the white box is dark for light digits
+        self.assertEqual(pixel(1, 470, 420), (*F.DARK, 128))
+        meta = c.meta
+        at = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0]
+        numbers = []
+        while struct.unpack_from('<H', meta, at)[0] != 0xffff:
+            kind, number = struct.unpack_from('<2H', meta, at)
+            if kind == 3:
+                numbers.append(number)
+            at += 36
+        self.assertEqual(sorted(numbers), [*range(22), 24, 25, 30, 31])
+        S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
+        self.assertIn('iidx_red: unchanged', said)
+
+    def test_the_launcher_knows_every_frame(self):
+        text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
+        listed = text[text.index('FRAME_DIR[] = {'):text.index('FRAME_NAME[]')]
+        for name in S.FRAMES:
+            self.assertIn('"%s"' % name, listed)
+
+    def test_the_builder_passes_the_folder_on(self):
+        v = dict(megamix=str(self.d), iso='', contents=str(self.d), work='', remod='', copy_to='', names={}, sirius='X')
+        o = dict(movies=True, skins=True, previews=True, revived='console', extras=['skins'])
+        rows = [builder_core.Row(s, 'run') for s in ('import', 'extras')]
+        for line in builder_core.commands(rows, v, o).values():
+            self.assertEqual(line[line.index('--sirius') + 1], 'X')
+        self.assertIn('w_sirius', [r.text for r in builder_core.warnings(v, {'extras'})])
+        v['sirius'] = str(self.d / 'SIRIUSAC')
+        self.assertNotIn('w_sirius', [r.text for r in builder_core.warnings(v, {'extras'})])
+
+
+if __name__ == '__main__':
+    unittest.main()

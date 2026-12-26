@@ -18,8 +18,8 @@ static u8 play[600];static s32 hard,graph;
 #define af_chart_level(a,b,c) 12
 #define af_speed() 1736000
 #define af_view(v,l,o) ((void)0)
-#define af_draw(s,x,y,l) printf("D %d %d %d 0 0 0\n",s,x,y)
-#define af_part(s,x,y,u,w,h,l) printf("P %d %d %d %d %d %d\n",s,x,y,u,w,h)
+#define af_draw(s,x,y,l) printf("D %d %d %d 0 0 0 %d\n",s,x,y,(s32)(l))
+#define af_part(s,x,y,u,w,h,l) printf("P %d %d %d %d %d %d %d\n",s,x,y,u,w,h,(s32)(l))
 #define E8_PLAY play
 #define E8_GAUGE_VALUE() 78
 #define E8_HARD() hard
@@ -44,7 +44,8 @@ int main(int n,char **v)
     s32 node[16]={100},view[6]={0};
     float zoom[2];
     if(n!=5)return 2;
-    node[13]=16;*(short *)(rec+0x42)=95;*(short *)(rec+0x44)=190;
+    node[13]=2;node[15]=28;                                  /* blend, layer */
+    *(short *)(rec+0x42)=95;*(short *)(rec+0x44)=190;
     play[0]=v[1][0]-'0';graph=v[2][0]-'0';hard=v[3][0]-'0';players=v[4][0]-'0';
     arcade_frame_select(play);
     printf("M %d %d %d %d\n",af_movie[0],af_movie[1],af_movie[2],af_movie[3]);

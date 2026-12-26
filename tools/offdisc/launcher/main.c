@@ -154,10 +154,12 @@ typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
-static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower" };
-static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP", "SPARKLE SHOWER" };
-#define FRAME_COUNT 4
-#define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; the others: P1 wide SP */
+static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
+                                   "happy_sky", "distorted", "gold", "dj_troopers" };
+static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP", "SPARKLE SHOWER", "SIRIUS", "SIRIUS BLACK",
+                                    "IIDX RED", "HAPPY SKY", "DISTORTED", "GOLD", "DJ TROOPERS" };
+#define FRAME_COUNT 11
+#define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; before it: P1 wide SP; after it: the narrow lane */
 #define SKIN_LANE_MAX 20
 #define SKIN_BEAM_MIN 1
 #define SKIN_BEAM_MAX 20
@@ -2045,7 +2047,7 @@ static void read_frames(void)
 
 static int frame_build(void)
 {
-    u32 at, sec, size, *ent = (u32 *)(DATA1_TAB + 69 * 16);
+    u32 at, sec, size, *ent = (u32 *)(DATA1_TAB + (frame_pack > FRAME_ARCADE ? 67 : 69) * 16);
     int k;
     if (!frame_pack) return 0;
     if (frame_pack < 0 || frame_pack >= FRAME_COUNT || !(frame_available & (1 << frame_pack))) {
@@ -4134,7 +4136,7 @@ static void draw_skin(int cur, int t)
     text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
          "SQUARE  back to default", C_DIM); y += ROW;
     text(x, y, "O  back     START  play", C_DIM);
-    if (frame_pack) text(px - 15, py - ROW, frame_pack == FRAME_ARCADE ? "1P SP IN GAME" : "P1 WIDE SP IN GAME", C_DIM);
+    if (frame_pack) text(px - 15, py - ROW, frame_pack == FRAME_ARCADE ? "1P SP IN GAME" : frame_pack > FRAME_ARCADE ? "SP, ARCADE DISPLAY MODE" : "P1 WIDE SP IN GAME", C_DIM);
     if (n_covers) cover_preview(px - 84, py + 80);
     if (prev_state > 0) preview_draw(px, py, t);
     else text(px - 40, py + 140, prev_state < 0 ? "(no preview: art not found)" : "loading...", C_DIM);

@@ -290,8 +290,8 @@ def sheet(pictures):
 
 
 def container(groups, still):
-    """A frame container: groups = [[picture, ..], ..], a sheet each, numbered through; still = [(kind, number, x, y), ..],
-    its first animation, front to back. The standard frame's other six are empty."""
+    """A frame container: groups = [[picture, ..], ..], a sheet each, numbered through; still = [(kind, number, x, y,
+    blend, pivot x, pivot y), ..], its first animation, front to back. The standard frame's other six are empty."""
     from bga_codec import lzss_encode
     sheets = [sheet(g) for g in groups]
     rects = [(x, n * 1024 + y, *p.size) for n, (g, s) in enumerate(zip(groups, sheets)) for (x, y), p in zip(s[2], g)]
@@ -305,9 +305,9 @@ def container(groups, still):
         struct.pack_into('<2H', meta, 16 + 4 * n, w, h)
     for n, r in enumerate(rects):
         struct.pack_into('<4H', meta, rects_at + 8 * n, *r)
-    for n, (kind, number, x, y) in enumerate(still):
-        keys = keys_at + 24 * n
-        struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, kind, number, 0, 100, 0, 60, 0, 0, 0, keys, 0, 0, 0)
+    for n, (kind, number, x, y, *more) in enumerate(still):
+        keys, (blend, px, py) = keys_at + 24 * n, more or (0, 0, 0)
+        struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, kind, number, blend, 100, 0, 60, 0, px, py, keys, 0, 0, 0)
         struct.pack_into('<H2hH H2hH H6x', meta, keys, 0, x, y, 0, 60, x, y, 0, 0xffff)
     end = records_at + 36 * len(still)
     for at, centre in ((end, (SIZE[0] // 2, SIZE[1] // 2)), (end + 36, (0, 0))):
