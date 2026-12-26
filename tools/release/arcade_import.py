@@ -10,7 +10,7 @@ In order:
   1. songs: arcade_batch.py with the song lists found under CONTENTS (data_mods' music_omni.bin first, then
      data/info's music_data.bin), installed into MEGAMIX (--install, which also puts the style folders newest
      first); the work folder lets a stopped run go on
-  2. charge note sprites into MEGAMIX/holds, note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
+  2. the wheel titles of songs converted in an earlier lettering (wheel_titles.py), charge note sprites into MEGAMIX/holds, note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
      note explosions (expNN.ifs), lane covers (laneNNN.ifs) and lane beams (beamNN.ifs) into
      MEGAMIX/custom (explosion_packs.py, lane_covers.py, lane_beams.py)
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
@@ -104,6 +104,12 @@ def main(argv=None):
         arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args)
 
     if not a.skip_skins:
+        lists = music_lists(contents)
+        if lists:
+            import arcade_songdb
+            import wheel_titles
+            print('== song wheel titles')
+            wheel_titles.redraw(megamix, work, arcade_songdb.build(lists))
         import judge_skins
         import note_skins
         print('== note skins')

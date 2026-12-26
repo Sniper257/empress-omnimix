@@ -2,7 +2,7 @@
 
 Arcade IIDX draws song text with fonts, so nothing is converted: the title, genre and artist from
 music_data / music_omni (UTF-16) are rendered with the release's open font atlas
-(text-fonts/arcade-v1.mga, see ATLAS) through the same text_native functions the release uses for its own
+(text-fonts/arcade-v2.mga, see ATLAS) through the same text_native functions the release uses for its own
 text, in the native styles:
 
   card.if      title card (data1 container, 384x384), text_native.title_card   song.txt: card card.if
@@ -31,14 +31,15 @@ import text_raster as R  # noqa: E402
 import title_colours as TC  # noqa: E402
 
 # the release's open atlas plus the characters of converted arcade songs (text-fonts/arcade-corpus.json:
-# corpus.json + their titles, genres and artists), built the same way from the same pinned fonts:
-#   python3 fetch_text_fonts.py text-fonts/open-fonts.sources.json SRC
-#   cd SRC && python3 prepare_text_fonts.py open-fonts.json text-fonts/arcade-corpus.json text-fonts/arcade-v1.mga
-# (the release's own glyphs come out identical). Add a song's text to arcade-corpus.json when a glyph is missing.
-ATLAS = HERE / 'text-fonts' / 'arcade-v1.mga'
+# corpus.json + their titles, genres and artists), built the same way from pinned fonts, with a wheel lettering chosen
+# and measured against EMPRESS's own wheel titles:
+#   python3 fetch_text_fonts.py text-fonts/arcade-fonts.sources.json SRC
+#   cd SRC && python3 prepare_text_fonts.py open-fonts.json text-fonts/arcade-corpus.json text-fonts/arcade-v2.mga
+# Add a song's text to arcade-corpus.json when a glyph is missing.
+ATLAS = HERE / 'text-fonts' / 'arcade-v2.mga'
 # name: (container bytes, role, reference sprite, max width, bold, xscale), from text_sprites.json
 SPRITES = {
-    'wheel': (139264, 'wheel', 76, 255, 0, 0.81),
+    'wheel': (139264, 'wheel', 76, 255, 0, 1.0),
     'title': (505856, 'large_title', 84, 266, 1, 1.2),
     'genre': (96256, 'genre_artist', 22, 218, 1, 1.0),
     'artist': (86016, 'genre_artist', 81, 262, 1, 1.0),

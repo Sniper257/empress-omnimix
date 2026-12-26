@@ -248,6 +248,9 @@ def parse_styles(text):
 FONTS_CHECKED = set()     # font folders already checked this run
 
 
+FONT_PROFILE = HERE / 'text-fonts' / 'arcade-fonts.sources.json'
+
+
 def style_atlas(out, style, texts, profile):
     """The bundled arcade atlas when it draws every text of the style, else one built for them (cached)."""
     import arcade_text as X
@@ -263,7 +266,7 @@ def style_atlas(out, style, texts, profile):
             if t.get(k) and t[k] not in seen:
                 seen.add(t[k]); corpus.append(t[k])
     blob = json.dumps(corpus, ensure_ascii=False).encode()
-    path = out / 'fonts' / ('%s-%s.mga' % (style, hashlib.sha256(blob).hexdigest()[:12]))
+    path = out / 'fonts' / ('%s-%s.mga' % (style, hashlib.sha256(profile.read_bytes() + blob).hexdigest()[:12]))
     if path.is_file():
         try:
             R.Atlas.load(path)
@@ -1045,7 +1048,7 @@ def main(argv=None):
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
             S.write_style(out, style, caption, label, caption, [], containers, version=v)
         texts = [s['texts'] for s in members]
-        atlases[style] = style_atlas(out, style, texts, HERE / 'text-fonts' / 'open-fonts.sources.json')
+        atlases[style] = style_atlas(out, style, texts, FONT_PROFILE)
     import arcade_convert as C
     jobs = []
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}

@@ -1,0 +1,74 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import arcade_batch as B  # noqa: E402
+import text_raster as R  # noqa: E402
+import wheel_titles as W  # noqa: E402
+
+
+class WheelTitles(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root, self.work = Path(folder.name) / 'm', Path(folder.name) / 'w'
+        self.songs = {'songs': {str(n): dict(title=t, ascii_title=a, genre='G', artist='A', entry='', version=30, levels=[])
+                                for n, t, a in ((30001, 'Title', 'TITLE'), (30002, '\u9fa5', 'ASCII'))}}
+        for name, lines in (('new/one', 'name One\narcade 30001\nS 12a b8 wheel.spr\n'),
+                            ('new/two', 'name Two\narcade 30002\nS 12a b8 wheel.spr\n'),
+                            ('new/gone', 'name Gone\narcade 39999\nS 12a b8 wheel.spr\n'),
+                            ('gold/disc', 'name Disc\nS 12a b8 t12a_b8.spr\n')):
+            for base in (self.root, self.work):
+                song = base / 'songs' / name
+                song.mkdir(parents=True)
+                (song / 'song.txt').write_text(lines)
+                (song / 'wheel.spr').write_bytes(b'old')
+        size = W.X.SPRITES['wheel'][0]
+        for target, value in (('X.base_containers', lambda root: {size: b'c'}), ('T.Container', lambda b: b),
+                              ('T.render_sprite', lambda a, text, *rest: text.encode())):
+            p = mock.patch('wheel_titles.' + target, value)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.object(B, 'style_atlas', lambda *a: None)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def run_it(self):
+        return W.redraw(self.root, self.work, self.songs, lambda s: None)
+
+    def test_only_ours_once_and_in_both_places(self):
+        self.assertEqual(self.run_it(), 2)
+        for base in (self.root, self.work):
+            got = {n: (base / 'songs' / n / 'wheel.spr').read_bytes() for n in ('new/one', 'new/two', 'new/gone', 'gold/disc')}
+            self.assertEqual(got, {'new/one': b'Title', 'new/two': b'ASCII', 'new/gone': b'old', 'gold/disc': b'old'})
+        self.assertEqual(self.run_it(), 0)
+        self.songs['songs']['30001']['title'] = 'Other'
+        self.assertEqual(self.run_it(), 1)
+
+    def test_a_new_lettering_draws_all_again(self):
+        self.run_it()
+        profile = self.work / 'profile.json'
+        profile.write_text('{}')
+        with mock.patch.object(B, 'FONT_PROFILE', profile):
+            self.assertEqual(self.run_it(), 2)
+
+    def test_the_lettering_is_even(self):
+        """The fonts it is put together from have capitals of one height and close stroke widths."""
+        a = R.Atlas.load(W.X.ATLAS)
+        stems = []
+        for ch in 'HLFPEKD':
+            g, m = a.glyph('wheel', ch)
+            top = -g['offset'][1]
+            row = m.p[(top + 45) * m.w:(top + 46) * m.w]
+            stems.append(sum(row[:m.w // 3]) / 255)
+        self.assertLess(max(stems) - min(stems), 8)
+        self.assertEqual({f['key'] for f in a.info['sources']}, set(json.loads(B.FONT_PROFILE.read_text())['fonts']))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -52,6 +52,14 @@ def legacy_coverage(raw, num_glyphs):
     raise ValueError('No usable Unicode cmap')
 
 
+def thicker(im,x,y):
+    """The letter with its upright strokes x and its level strokes y pixels wider (CAP to a capital's height)."""
+    from PIL import ImageChops
+    for dx,dy in[(1 if k%2 else-1,0)for k in range(x)]+[(0,1 if k%2 else-1)for k in range(y)]:
+        im=ImageChops.lighter(im,ImageChops.offset(im,dx,dy))
+    return im
+
+
 def font_coverage(tt):
     from fontTools.ttLib import TTLibError
     try:return set(tt.getBestCmap()or{})
@@ -101,12 +109,14 @@ def compile_profile(profile, corpus, output, fallback=None):
         f=make(max(1,round(size)));bb=f.getbbox(sample)
         origin=(bb[1]+bb[3])/2-CAP/2 if row.get('japanese') else bb[1]
         fonts[key]=(f,cmap,origin)
-        sources.append(dict(key=key,sha256=digest,face=face,name=f.getname(),copyright=copyrights,license=row.get('license','user-supplied; not redistributed'),source=row.get('source'),axes=row.get('axes')))
+        source=dict(key=key,sha256=digest,face=face,name=f.getname(),copyright=copyrights,license=row.get('license','user-supplied; not redistributed'),source=row.get('source'),axes=row.get('axes'))
+        source.update({k:row[k] for k in('width','spacing','grow')if k in row});sources.append(source)
     roles={};missing=[];shared=dict(base.info['glyphs'])if base else {}
     for role,chains in spec['roles'].items():
         primary=chains['latin'];jp=chains.get('japanese',primary);glyphs={};chosen={}
         for ch in sorted(chars):
             chain=jp if ord(ch)>=0x2000 else primary
+            chain=[k for k,letters in chains.get('letters',{}).items() if ch in letters]+chain
             font_key=next((k for k in chain if ord(ch) in fonts[k][1]),None)
             if font_key is None:
                 if base and ch in base.roles[role]['glyphs']:
@@ -117,7 +127,11 @@ def compile_profile(profile, corpus, output, fallback=None):
             pad=8;w,h=max(1,r-l)+2*pad,max(1,b-t)+2*pad
             im=Image.new('L',(w,h));ImageDraw.Draw(im).text((pad-l,pad-t),ch,font=f,fill=255)
             gid=font_key+':'+str(ord(ch))
-            if gid not in shared:shared[gid]=dict(size=[w,h],offset=[l-pad,round(t-origin)-pad],advance=round(f.getlength(ch)*64),pixels=base64.b64encode(im.tobytes()).decode('ascii'),font=font_key)
+            # width and spacing (the advance) are shares of the font's own, a letter stays in the middle; grow: see thicker()
+            row=spec['fonts'][font_key];wide=row.get('width',1);step=row.get('spacing',wide);length=f.getlength(ch)
+            if wide!=1:w=max(1,round(w*wide));im=im.resize((w,h),Image.LANCZOS)
+            if 'grow' in row:im=thicker(im,*row['grow'])
+            if gid not in shared:shared[gid]=dict(size=[w,h],offset=[round((l-pad)*wide+length*(step-wide)/2),round(t-origin)-pad],advance=round(length*step*64),pixels=base64.b64encode(im.tobytes()).decode('ascii'),font=font_key)
             glyphs[ch]=gid
             chosen[ch]=font_key
         kern={}
@@ -129,7 +143,8 @@ def compile_profile(profile, corpus, output, fallback=None):
             if chosen.get(pair[0])is None:continue
             if pair[0] not in chosen or chosen.get(pair[0])!=chosen.get(pair[1]):continue
             f=fonts[chosen[pair[0]]][0]
-            delta=round(f.getlength(pair)*64)-shared[glyphs[pair[0]]]['advance']-shared[glyphs[pair[1]]]['advance']
+            row=spec['fonts'][chosen[pair[0]]];step=row.get('spacing',row.get('width',1))
+            delta=round(f.getlength(pair)*step*64)-shared[glyphs[pair[0]]]['advance']-shared[glyphs[pair[1]]]['advance']
             if delta:kern[pair]=delta
         roles[role]=dict(glyphs=glyphs,kern=kern)
     if missing:
