@@ -294,3 +294,114 @@ u8 *cont_meta(const u8 *data, int len, int *mlen)
     *mlen = RD32(tab);
     return meta;
 }
+
+#define CSM1(i) ((i) ^ ((((i) >> 3) ^ ((i) >> 4)) & 1) * 0x18)
+
+typedef struct { u32 word, count; int into; } shade_t;
+
+static u32 shade_gap(u32 a, u32 b)
+{
+    int i, d, sum = 0;
+    for (i = 0; i < 32; i += 8) { d = (int)(a >> i & 255) - (int)(b >> i & 255); sum += d * d * (i == 24 ? 4 : 1); }
+    return sum;
+}
+
+/* c[0..n) down to 256 colours: of the closest two the rarer becomes the other */
+static void shades_merge(shade_t *c, int n)
+{
+    int i, j, left = 0;
+    for (i = 0; i < n; i++) { c[i].into = i; left += c[i].count != 0; }
+    for (; left > 256; left--) {
+        u32 least = ~0u, d;
+        int a = 0, b = 0;
+        for (i = 0; i < n && least; i++) {
+            if (!c[i].count) continue;
+            for (j = i + 1; j < n; j++)
+                if (c[j].count && (d = shade_gap(c[i].word, c[j].word)) < least) { least = d; a = i; b = j; }
+        }
+        if (c[a].count < c[b].count) { i = a; a = b; b = i; }
+        c[a].count += c[b].count; c[b].count = 0; c[b].into = a;
+    }
+    for (i = 0; i < n; i++) while (c[i].into != c[c[i].into].into) c[i].into = c[c[i].into].into;
+}
+
+/* the sprites of one sheet, over its chunk as unpacked */
+static void sheet_paint(u8 *raw, int w, int h, const u8 *rects, const spr_t *s, int n, int sheet)
+{
+    static shade_t c[512];
+    u8 map[512], taken[256] = { 0 };
+    int i, k, x, y, free_at = 0;
+    memset(c, 0, sizeof c); memset(map, 0, sizeof map);
+    for (i = 0; i < 256; i++) c[i].word = RD32(raw + CSM1(i) * 4);
+    for (i = 0; i < w * h; i++) c[raw[0x400 + i]].count++;
+    for (k = 0; k < n; k++) {
+        const u8 *r = rects + (s[k].replace - 1) * 8;
+        int left = RD16(r), top = RD16(r + 2) % 1024;
+        if (RD16(r + 2) / 1024 != sheet) continue;
+        for (y = 0; y < s[k].h; y++)
+            for (x = 0; x < s[k].w; x++) {
+                i = s[k].px[y * s[k].w + x];
+                c[raw[0x400 + swz8(left + x, top + y, w)]].count--;
+                c[256 + i].count++; c[256 + i].word = RD32(s[k].pal + CSM1(i) * 4);
+            }
+    }
+    shades_merge(c, 512);
+    for (i = 0; i < 256; i++) if (c[i].count) { taken[i] = 1; map[i] = i; }
+    for (i = 256; i < 512; i++) if (c[i].count) {
+        while (taken[free_at]) free_at++;
+        taken[map[i] = free_at] = 1;
+        wr32(raw + CSM1(free_at) * 4, c[i].word);
+    }
+    for (i = 0; i < w * h; i++) raw[0x400 + i] = map[c[raw[0x400 + i]].into];
+    for (k = 0; k < n; k++) {
+        const u8 *r = rects + (s[k].replace - 1) * 8;
+        if (RD16(r + 2) / 1024 != sheet) continue;
+        for (y = 0; y < s[k].h; y++)
+            for (x = 0; x < s[k].w; x++)
+                raw[0x400 + swz8(RD16(r) + x, RD16(r + 2) % 1024 + y, w)] = map[c[256 + s[k].px[y * s[k].w + x]].into];
+    }
+}
+
+u8 *cont_paint(const u8 *data, int len, const spr_t *s, int n, int *outlen, char *err, int errlen)
+{
+    int off = RD16(data), sheets = RD16(data + 2), start = off - (sheets + 1) * 8, i, k, meta_len, total = len;
+    const u8 *tab = data + start, *in = data + off, *rects;
+    u8 *meta = cont_meta(data, len, &meta_len), *out = 0, *o;
+    u32 painted = 0;
+    snprintf(err, errlen, "metadata unpack");
+    if (!meta || sheets > 32) goto done;
+    rects = meta + RD32(meta + 8);
+    for (i = 0; i < n; i++) {
+        const u8 *r = rects + (s[i].replace - 1) * 8;
+        int sheet = s[i].replace > 0 && s[i].replace <= RD16(meta + 6) ? RD16(r + 2) / 1024 : sheets;
+        snprintf(err, errlen, "sprite %d is not as expected", s[i].replace - 1);
+        if (sheet >= sheets || RD16(r + 4) != s[i].w || RD16(r + 6) != s[i].h ||
+            RD16(r) + s[i].w > RD16(meta + 0x10 + sheet * 4) ||
+            RD16(r + 2) % 1024 + s[i].h > RD16(meta + 0x12 + sheet * 4)) goto done;
+        if (!(painted >> sheet & 1)) total += RD32(tab + (sheet + 1) * 8) * 9 / 8 + 1;
+        painted |= 1u << sheet;
+    }
+    snprintf(err, errlen, "out of memory (%d KB)", total >> 10);
+    if (!(out = malloc(total))) goto done;
+    memcpy(out, data, off);
+    o = out + off;
+    for (k = 0; k <= sheets; k++) {
+        int size = RD32(tab + k * 8), packed = RD32(tab + k * 8 + 4), sheet = k - 1;
+        if (k && painted >> sheet & 1) {
+            int w = RD16(meta + 0x10 + sheet * 4), h = RD16(meta + 0x12 + sheet * 4);
+            u8 *raw = size == 0x400 + w * h ? malloc(size) : 0;
+            if (!raw || lzss_dec(in, packed, raw, size) != size) {
+                snprintf(err, errlen, "sheet %d unpack", sheet); free(raw); free(out); out = 0; goto done;
+            }
+            sheet_paint(raw, w, h, rects, s, n, sheet);
+            wr32(out + start + k * 8 + 4, i = lzss_lit(raw, size, o));
+            o += i;
+            free(raw);
+        } else { memcpy(o, in, packed); o += packed; }
+        in += packed;
+    }
+    *outlen = o - out;
+done:
+    free(meta);
+    return out;
+}

@@ -25,6 +25,9 @@ u8 *cont_add(const u8 *data, int len, int idx, spr_t *s, int n, int *outlen, cha
  * may change the metadata */
 u8 *cont_replace(const u8 *data, int len, int idx, spr_t *s, int n, void (*edit)(u8 *meta, int len), int *outlen,
                  char *err, int errlen);
+/* sprites painted over the ones .replace names, which are as large, on their own sheets: the container takes no more
+ * memory in the game. A sheet's closest colours are merged where its palette has no room for theirs */
+u8 *cont_paint(const u8 *data, int len, const spr_t *s, int n, int *outlen, char *err, int errlen);
 /* the container with n blank sprite slots added: full-width strips of `strip` rows (multiple of 8) on new sheets of
  * width W (multiple of 128), palette of `sheet`, filled with index `clear`, followed by `songs` empty (0x0) sprites,
  * one per song (the runtime points them at a strip); *first = the first slot's sprite index (songs from first + n) */

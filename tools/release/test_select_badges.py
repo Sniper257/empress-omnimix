@@ -34,6 +34,24 @@ int main(int n, char **v)
 }
 '''
 
+PAINT = r'''
+#include <stdio.h>
+#include <stdlib.h>
+#include "cont.h"
+int main(int n, char **v)
+{
+    static u8 pal[0x400], px[1 << 16];
+    char err[96]; int len, out, i, w = atoi(v[3]), h = atoi(v[4]); u8 *data = malloc(1 << 22), *o; FILE *f = fopen(v[1], "rb");
+    spr_t s = { .w = w, .h = h, .px = px, .pal = pal, .replace = 2 };
+    len = fread(data, 1, 1 << 22, f); fclose(f);
+    for (i = 0; i < w * h; i++) px[i] = 1 + i % 2;
+    pal[4] = 255; pal[5] = 21; pal[6] = 255; pal[7] = 0x80; pal[8] = 1; pal[9] = 2; pal[10] = 3; pal[11] = 0x80;
+    if (n < 5 || !(o = cont_paint(data, len, &s, 1, &out, err, sizeof err))) return 1;
+    f = fopen(v[2], "wb"); fwrite(o, 1, out, f); fclose(f); free(o); free(data);
+    return 0;
+}
+'''
+
 
 class SelectBadges(unittest.TestCase):
     def compiled(self, d, args):
@@ -63,6 +81,26 @@ class SelectBadges(unittest.TestCase):
         self.assertEqual(after.rects[1], after.rects[added])
         self.assertEqual([p[0] for p in after.sprite(1)[2]], [200, 100] * 3)
         self.assertEqual((after.sprite(0), after.meta[0]), (before.sprite(0), 7))
+
+    def test_a_painted_sprite_takes_no_more_memory(self):
+        fs = frames()[:4]
+        data = X.container([[(X.trimmed(fs, (20, 20)), (20, 20), 1)]])
+        before = T.Container(data)
+        w, h = before.rects[1][2:]
+        launcher = TOOLS / 'offdisc/launcher'
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'in').write_bytes(data)
+            (d / 'main.c').write_text(PAINT)
+            exe = self.compiled(d, ['-I', launcher, d / 'main.c', launcher / 'cont.c'])
+            subprocess.run([exe, str(d / 'in'), str(d / 'out'), str(w), str(h)], check=True)
+            after = T.Container((d / 'out').read_bytes())
+            wrong = subprocess.run([exe, str(d / 'in'), str(d / 'no'), str(w + 1), str(h)]).returncode
+        self.assertEqual((after.meta, after.sizes, wrong), (before.meta, before.sizes, 1))
+        self.assertEqual({tuple(p) for p in after.sprite(1)[2]}, {(255, 21, 255, 0x80), (1, 2, 3, 0x80)})
+        for n in (0, 2, 3):
+            for p, q in zip(before.sprite(n)[2], after.sprite(n)[2]):
+                self.assertLess(max(abs(a - b) for a, b in zip(p, q)), 16)
 
 
 def chart(*holds):

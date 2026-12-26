@@ -1,6 +1,7 @@
 /* LEGGENDARIA in place of the black ANOTHER, and the CN / HCN / MSS badges, in the game's own sprite containers.
- * Made at the launcher's build from the player's graphics and our art (badge_art.h, badges/make_badge_art.py): a new
- * sprite takes the old one's number, so every screen that draws it shows it. Built on the PC by test_badges.c too. */
+ * Made at the launcher's build from the player's graphics and our art (badge_art.h, badges/make_badge_art.py): painted
+ * over the old sprites, since PLAY beside a full-size sample bank has no memory for another sheet; song select, with
+ * sprites of its own to add, gets one. Built on the PC by test_badges.c too. */
 typedef struct { u16 w, h; const u32 *pal; const u8 *px; } art_t;
 #include "badge_art.h"
 
@@ -160,7 +161,8 @@ static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *
         }
     for (i = 0; i < 256; i++) stored[i ^ (((i >> 3 ^ i >> 4) & 1) * 0x18)] = pal[i];          /* CSM1 */
     if (bad) snprintf(err, errlen, "a sprite is missing");
-    else out = cont_replace(data, len, cont, s, n, cont == 303 ? badge_slots : 0, outlen, err, errlen);
+    else out = cont == 303 ? cont_replace(data, len, cont, s, n, badge_slots, outlen, err, errlen)
+                           : cont_paint(data, len, s, n, outlen, err, errlen);
     for (i = 0; i < n; i++) {
         if (out && which[i]) handle[which[i]] = s[i].handle;
         free((void *)s[i].px);
