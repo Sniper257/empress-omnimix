@@ -3,7 +3,7 @@
 typedef struct { u16 key; u8 diff,pad; s32 order; } song_row_t;
 static struct {
     song_row_t *rows;
-    s32 capacity,n,header,view,origin,initial,initial_base,active,id,diff;
+    s32 capacity,n,header,view,origin,initial,initial_base,active,id,diff,mixed;
     u8 *ctx,*songs,*diffs,*wheel;
 } window;
 
@@ -61,6 +61,15 @@ static s32 alias_key(s32 id)
 {
     s32 row=song_catalog_row(id);
     return row<0?-1:row<FIRST?row:SONG_KEY+row-FIRST;
+}
+
+/* bit d = the song (canonical key) has chart d in the folder shown */
+static u32 window_charts(s32 key)
+{
+    pool_t *p=pool_live(window.ctx);s32 i;u32 bits=0;
+    if (key>=SONG_KEY)return p?p->listed[key-SONG_KEY]:0;
+    for (i=0;i<I32(window.ctx+4);i++) {if (window.ctx[0x1f8+i]==key)bits|=1u<<window.ctx[9+i];LOOP_PAD();}
+    return bits;
 }
 
 static s32 title_compare(song_row_t *a,song_row_t *b)
@@ -192,7 +201,7 @@ s32 fold_total(u8 *ctx,s32 id,s32 diff)
     pool_t *p=pool_live(ctx);s32 vf=folder_vf(ctx,p,id),n;
     if (vf<0)return g_count(ctx,id,diff);
     n=p->cnt[vf][one_list(vf)?0:dix(diff)];
-    if (vf>=VF_LEVEL)n+=g_count(ctx,id,diff);
+    if (vf>=VF_LEVEL)n+=game_count(ctx,vf,id,diff);
     return n;
 }
 
@@ -216,21 +225,25 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         return;
     }
     if (!window_storage(p->cnt[vf][one_list(vf)?0:d])) {I32(ctx+0x1fb84)=0;return;}
-    l=beginner?ctx+1000:game_list(ctx,vf,d);
-    if (!l)l=ctx;
-    for (i=0;i<I32(l+4);i++) {
-        s32 s=l[0x1f8+i],ed=l[9+i];
-        if (s<FIRST && (vf>=VF_LEVEL || (sdb.emp_fold[s]==vf && ed==d)) && n<window.capacity) {
-            window.rows[n].key=s;window.rows[n].diff=ed;n++;
+    if (beginner || one_list(vf)) {
+        l=beginner?ctx+1000:game_list(ctx,vf,d);
+        for (i=0;i<I32(l+4);i++) {
+            if (l[0x1f8+i]<FIRST && n<window.capacity) {window.rows[n].key=l[0x1f8+i];window.rows[n].diff=l[9+i];n++;}
+            LOOP_PAD();
         }
-        LOOP_PAD();
+    } else {
+        game_charts_read(ctx,vf);
+        for (i=0;i<FIRST;i++) {
+            if ((e=game_chart(i,d))>=0 && n<window.capacity) {window.rows[n].key=i;window.rows[n].diff=e;n++;}
+            LOOP_PAD();
+        }
     }
     for (k=0;k<(s32)sdb.n_new;k++) {
         if (beginner) {
             if (n<window.capacity && p->listed[k]) {window.rows[n].key=SONG_KEY+k;window.rows[n].diff=3;n++;}
             continue;
         }
-        for (e=one_list(vf)?0:d;e<(one_list(vf)?5:d+1);e++) {
+        for (e=0;e<5;e++) {
             if (n<window.capacity && in_vf(p,k,e,vf,d,dp,smode)) {
                 window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;
             }
@@ -238,7 +251,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         }
         LOOP_PAD();
     }
-    window.n=n;window.ctx=ctx;window.id=id;window.diff=d;
+    window.n=n;window.ctx=ctx;window.id=id;window.diff=d;window.mixed=sdb.all_charts && !beginner && !one_list(vf) && d!=3;
 #ifdef SELECT_PROFILE
     if(profile_start)fill_ticks=sp_span()-profile_start;stage=sp_span();
 #endif
@@ -364,6 +377,8 @@ void song_window_tick(u8 *wheel)
     if (physical<0 || physical>=n)return;
     if (window.wheel && window.wheel!=wheel) {window_reset();return;}
     window.wheel=wheel;
+    /* the game writes the row's difficulty over the special rows' */
+    for (i=0;window.mixed && window.initial && i<window.header;i++) {window.diffs[i]=window.diff;LOOP_PAD();}
     if (window.n<=SONG_VIEW)return;
     menu=I32(MS_STATE+0x3c)!=3;
     /* Several native menu/back paths explicitly use rows0/1 as shortcuts to
@@ -372,7 +387,7 @@ void song_window_tick(u8 *wheel)
     if (menu && I32(MS_STATE+8)==0)focus=0;
     delta=physical-n/2;
     changed=window.initial || delta!=0 || focus!=view_global(physical);
-    if (!window.initial && window.header && window.diffs[0]!=window.diff) {
+    if (!window.mixed && !window.initial && window.header && window.diffs[0]!=window.diff) {
         window.diff=window.diffs[0];changed=1;
     }
     if (!changed) {if (!menu)I32(MS_STATE+8)=physical;return;}

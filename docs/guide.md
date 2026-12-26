@@ -263,6 +263,9 @@ The main menu contains:
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START
   (on any controller) while "Autoboot enabled" shows to get the menu back.
+- Folders show: every song (a song without the selected difficulty shows its
+  next lower chart, as in newer arcade versions), or only songs with the
+  selected difficulty, as in EMPRESS.
 - Bind USB controller: assign and configure a USB controller for either player.
 - Change game file location: select another installation, then restart
   the launcher.

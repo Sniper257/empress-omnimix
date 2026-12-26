@@ -35,7 +35,8 @@
 #define VF_ALPHA (VF_LEVEL + 12)
 #define VF_NOPLAY (VF_ALPHA + 7)
 #define VF_ALL (VF_NOPLAY + 1)
-#define NVF (VF_ALL + 1)
+#define VF_EMPRESS (VF_ALL + 1)          /* the game's own EMPRESS folder (id 1), only with all_charts */
+#define NVF (VF_EMPRESS + 1)
 
 /* title sprites of added songs (wheel 0x12a, big 0x12b, genre 0x12c, artist 0x12d): loaded on demand into a few
  * slots per container (blank full-width strips the launcher adds, cont_strips) from the sprite bank file */
@@ -210,6 +211,7 @@ typedef struct {
     /* charts that start at another BPM than their song's record says (tools/release/start_bpm.py) */
     u32 start_bpm_n;
     u32 *start_bpm;                     /* START_BPM_KEY(row, chart index as in chart_index) | BPM */
+    u32 all_charts;                     /* folders show songs without the selected difficulty too (song_mixed.c) */
 } sdb_t;
 
 #define PREVIEW_VERSION 2
