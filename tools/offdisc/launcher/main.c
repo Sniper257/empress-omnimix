@@ -2046,6 +2046,7 @@ static void read_frames(void)
     frame_available = 1;                            /* original frame is always available */
     for (int i = 1; i < FRAME_COUNT; i++) {
         const char *const *file = FRAME_FILES[FRAME_KIND(i)].file;
+        if (i == FRAME_ARCADE) continue;            /* not ready yet */
         while (*file && fsize(frame_path(i, *file, 0)) > 0 && fsize(frame_path(i, *file, 1)) > 0) file++;
         if (!*file) frame_available |= 1 << i;
     }

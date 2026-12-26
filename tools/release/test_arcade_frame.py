@@ -45,7 +45,8 @@ class ArcadeFrame(unittest.TestCase):
             pixels = {(i, j) for i in range(x, x + pw) for j in range(y, y + ph)}
             self.assertFalse(used & pixels)
             used |= pixels
-        self.assertGreater(len(used), .75 * w * h)
+        self.assertGreater(len(used), .6 * w * h)
+        self.assertEqual((w % F.PAGE[0], h % F.PAGE[1]), (0, 0))
 
     def test_its_animations(self):
         meta = T.Container(self.container()[2]).meta

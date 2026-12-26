@@ -54,6 +54,24 @@ def arcade(folder):
     (folder / 'system.idx').write_bytes(struct.pack('<I', len(data)) + data + bytes(3))
 
 
+def opening(meta):
+    """The records of a container's first animation, their key lists read."""
+    def keys(at, size):
+        found = []
+        while at and struct.unpack_from('<h', meta, at)[0] != -1:
+            found.append(struct.unpack_from('<%dh' % size, meta, at)[:3])
+            at += 2 * size
+        return found
+
+    at, records = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0], []
+    while struct.unpack_from('<H', meta, at)[0] != 0xffff:
+        kind, number, blend, _, start, _, _, px, py, path, zoom, alpha, _ = struct.unpack_from('<6HI2h4I', meta, at)
+        records.append(dict(kind=kind, number=number, blend=blend, start=start, pivot=(px, py), path=keys(path, 4),
+                            zoom=keys(zoom, 4), alpha=keys(alpha, 2)))
+        at += 36
+    return records
+
+
 @unittest.skipIf(S is None, 'Pillow or numpy is not installed')
 class OlderFrames(unittest.TestCase):
     def setUp(self):
@@ -82,20 +100,27 @@ class OlderFrames(unittest.TestCase):
         size = lambda n: c.sprite(n)[:2]
         self.assertEqual(size(3), S.LANE[2:])
         self.assertEqual([size(n) for n in range(12, 16)], [S.KEYS[2:]] * 4)
-        parts = {n: c.sprite(S.FIRST_FREE + len(S.SIDES) + n) for n in range(len(S.PARTS))}
-        pixel = lambda n, x, y: parts[n][2][(y - S.PARTS[n][1]) * parts[n][0] + x - S.PARTS[n][0]]
-        self.assertEqual(pixel(0, 190, 355), (200, 30, 40, 128))                # the shutter is open
-        self.assertEqual(pixel(0, 215, 420), (*F.DARK, 128))                    # the white box is dark for light digits
-        self.assertEqual(pixel(1, 470, 420), (*F.DARK, 128))
-        meta = c.meta
-        at = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0]
-        numbers = []
-        while struct.unpack_from('<H', meta, at)[0] != 0xffff:
-            kind, number = struct.unpack_from('<2H', meta, at)
-            if kind == 3:
-                numbers.append(number)
-            at += 36
-        self.assertEqual(sorted(numbers), [*range(22), 24, 25, 30, 31])
+        for w, h in c.sizes:                                                    # the game uploads whole pages only
+            self.assertEqual((w % 128, h % 64), (0, 0))
+        records = opening(c.meta)
+        still = {r['number']: r for r in records if r['kind'] == 0 and not r['blend']}
+
+        def pixel(x, y):
+            for number, r in still.items():
+                w, h, pixels = c.sprite(number)
+                left, top = (at - pivot for at, pivot in zip(r['path'][-1][1:], r['pivot']))
+                if left <= x < left + w and top <= y < top + h:
+                    return pixels[(y - top) * w + x - left]
+        self.assertEqual(pixel(190, 355), (200, 30, 40, 128))                   # the shutter is open
+        self.assertEqual(pixel(215, 420), (*F.DARK, 128))                       # the white box is dark for light digits
+        self.assertEqual(pixel(470, 420), (*F.DARK, 128))
+        self.assertEqual(sorted(r['number'] for r in records if r['kind'] == 3), [*range(22), 24, 25, 30, 31])
+        sizes = {number: c.sprite(number)[:2] for number in still}
+        for number, r in still.items():                                         # everything comes from off the screen or grows
+            _, x, y = r['path'][0]
+            w, h = sizes[number]
+            self.assertTrue(r['zoom'] or x + w <= 0 or x >= 640 or y + h <= 0 or y >= 480, number)
+            self.assertLessEqual(max(r['path'][-1][0], r['start']), 26)         # there before the turntable's emblem is
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: unchanged', said)
 
@@ -105,12 +130,10 @@ class OlderFrames(unittest.TestCase):
             c = T.Container((self.d / 'MEGAMIX' / S.OUT / 'iidx_red' / (name + '.if')).read_bytes())
             self.assertLessEqual(sum(w * h + 1024 for w, h in c.sizes), 640 * 448 + 1024)       # the original's sheet
             self.assertEqual(c.sprite(2)[:2], S.WIDE_LANE[2:])
-            meta, calls, still = c.meta, {}, {}
-            at = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0]
-            while struct.unpack_from('<H', meta, at)[0] != 0xffff:
-                record = struct.unpack_from('<6HI2H4I', meta, at)
-                (calls if record[0] == 3 else still)[record[1]] = struct.unpack_from('<2h', meta, record[9] + 2)
-                at += 36
+            for w, h in c.sizes:
+                self.assertEqual((w % 128, h % 64), (0, 0))
+            calls, still = ({r['number']: tuple(at - pivot * (kind == 0) for at, pivot in zip(r['path'][-1][1:], r['pivot']))
+                             for r in opening(c.meta) if r['kind'] == kind} for kind in (3, 0))
             self.assertEqual(sorted(calls), list(range(14)))
             self.assertEqual(still[2], (366 if side else 41, 0))                    # where the game's notes are
             self.assertEqual(calls[5], (465, 417) if side else (212, 417))          # the lower plates have not moved

@@ -18,6 +18,7 @@ import struct
 import sys
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -28,6 +29,8 @@ SOURCE = 'data/graphic/gmframe33.ifs'
 OUT = 'skins/frames/sparkle_shower'
 STAMP = 'source.txt'
 SIZE = 640, 480
+PAGE = 128, 64
+LENGTH = 60                             # of a frame's opening; it stands still at its last frame
 CALLBACK = 100
 DARK = 8, 9, 11
 WHITE = 255, 255, 255
@@ -240,11 +243,12 @@ ROUND_PARTS = ((180, 0, 460, 44), (180, 410, 460, 70)), ((503, 44, 137, 366),)
 
 @lru_cache(None)
 def packed(sizes):
-    """(w, h, [(x, y)]) of a small sheet for pictures of these sizes, a pixel apart."""
+    """(w, h, [(x, y)]) of a small sheet for pictures of these sizes, a pixel apart. The game uploads whole pages (PAGE) only."""
+    pages = lambda size, page: -(-size // page) * page
     order = sorted(range(len(sizes)), key=lambda i: (-max(sizes[i]), -min(sizes[i])))
     best = None
-    for w in range(16 * -(-max(s[0] for s in sizes) // 16), 641, 16):
-        free, at = [(0, 0, w + 1, 1025)], {}                # the largest empty rectangles: x0, y0, x1, y1
+    for w in range(pages(max(s[0] for s in sizes), PAGE[0]), SIZE[0] + 1, PAGE[0]):
+        free, at = [(0, 0, w + 1, 1024)], {}                # the largest empty rectangles: x0, y0, x1, y1
         for i in order:
             pw, ph = sizes[i][0] + 1, sizes[i][1] + 1
             spots = [(y + ph, x, y) for x, y, x1, y1 in free if x1 - x >= pw and y1 - y >= ph]
@@ -262,7 +266,7 @@ def packed(sizes):
             rest = list(dict.fromkeys(rest))
             free = [c for c in rest if not any(c != d and d[0] <= c[0] and d[1] <= c[1] and d[2] >= c[2] and d[3] >= c[3] for d in rest)]
         else:
-            h = -(-max(at[i][1] + sizes[i][1] for i in at) // 4) * 4
+            h = pages(max(at[i][1] + sizes[i][1] for i in at), PAGE[1])
             if not best or w * h < best[0] * best[1]:
                 best = w, h, [at[i] for i in range(len(sizes))]
     return best
@@ -297,30 +301,53 @@ def encoded_chunk(raw):
     return lzss_encode(raw, 48)
 
 
-def container(groups, still):
-    """A frame container: groups = [[picture, ..], ..], a sheet each, numbered through; still = [(kind, number, x, y,
-    blend, pivot x, pivot y), ..], its first animation, front to back. The standard frame's other six are empty."""
+class Record(NamedTuple):
+    """One line of an animation: a sprite (kind 0) or a callback (3), its pivot at x, y from frame start on. Keys: path =
+    (frame, dx, dy) from there, zoom = (frame, x %, y %), alpha = (frame, value), 100 = solid; between keys it moves evenly."""
+    kind: int
+    number: int
+    x: int
+    y: int
+    blend: int = 0
+    px: int = 0
+    py: int = 0
+    start: int = 0
+    end: int = LENGTH
+    path: tuple = ((0, 0, 0),)
+    zoom: tuple = ()
+    alpha: tuple = ()
+
+    def keys(self):
+        """Its key lists, packed."""
+        path = [struct.pack('<4h', t, self.x + dx, self.y + dy, 0) for t, dx, dy in self.path]
+        zoom = [struct.pack('<4h', *key, 0) for key in self.zoom]
+        alpha = [struct.pack('<2H', *key) for key in self.alpha]
+        return [b''.join(keys) + struct.pack('<2h', -1, 0) if keys else b'' for keys in (path, zoom, alpha)]
+
+
+def container(groups, records):
+    """A frame container: groups = [[picture, ..], ..], a sheet each, numbered through; records = [Record or the values of
+    one, ..], its first animation, front to back. The standard frame's other six are empty."""
     sheets = [sheet(g) for g in groups]
     rects = [(x, n * 1024 + y, *p.size) for n, (g, s) in enumerate(zip(groups, sheets)) for (x, y), p in zip(s[2], g)]
     rects_at = -(-(16 + 4 * len(sheets)) // 16) * 16
     records_at = rects_at + 8 * len(rects)
-    keys_at = records_at + 36 * (len(still) + 2)
-    table_at = keys_at + 24 * len(still)
-    meta = bytearray(-(table_at + 4 * 7) // 16 * -16)
-    struct.pack_into('<4H2I', meta, 0, 0, len(sheets), 7, len(rects), rects_at, table_at)
-    for n, (w, h, _, _) in enumerate(sheets):
-        struct.pack_into('<2H', meta, 16 + 4 * n, w, h)
-    for n, r in enumerate(rects):
-        struct.pack_into('<4H', meta, rects_at + 8 * n, *r)
-    for n, (kind, number, x, y, *more) in enumerate(still):
-        keys, (blend, px, py) = keys_at + 24 * n, more or (0, 0, 0)
-        struct.pack_into('<6HI2H4I', meta, records_at + 36 * n, kind, number, blend, 100, 0, 60, 0, px, py, keys, 0, 0, 0)
-        struct.pack_into('<H2hH H2hH H6x', meta, keys, 0, x, y, 0, 60, x, y, 0, 0xffff)
-    end = records_at + 36 * len(still)
-    for at, centre in ((end, (SIZE[0] // 2, SIZE[1] // 2)), (end + 36, (0, 0))):
-        struct.pack_into('<6HI2H4I', meta, at, 0xffff, 0xffff, 0, 0xffff, 0, 60, 0, *centre, 0, 0, 0, 0)
-    struct.pack_into('<7I', meta, table_at, records_at, *[end + 36] * 6)
-    chunks = [bytes(meta)] + [s[3] for s in sheets]
+    keys_at = records_at + 36 * (len(records) + 2)
+    lines, keys = b'', b''
+    for r in (Record(*r) for r in records):
+        at = []
+        for packed_keys in r.keys():
+            at.append(keys_at + len(keys) if packed_keys else 0)
+            keys += packed_keys
+        lines += struct.pack('<6HI2h4I', r.kind, r.number, r.blend, 100, r.start, r.end, 0, r.px, r.py, *at, 0)
+    centre = SIZE[0] // 2, SIZE[1] // 2
+    end = [struct.pack('<6HI2h4I', 0xffff, 0xffff, 0, 0xffff, 0, LENGTH, 0, *at, 0, 0, 0, 0) for at in (centre, (0, 0))]
+    meta = struct.pack('<4H2I', 0, len(sheets), 7, len(rects), rects_at, keys_at + len(keys))
+    meta += b''.join(struct.pack('<2H', w, h) for w, h, _, _ in sheets)
+    meta = meta.ljust(rects_at, b'\0') + b''.join(struct.pack('<4H', *r) for r in rects) + lines + b''.join(end) + keys
+    meta += struct.pack('<7I', records_at, *[records_at + 36 * (len(records) + 1)] * 6)
+    meta = meta.ljust(-(-len(meta) // 16) * 16, b'\0')
+    chunks = [meta] + [s[3] for s in sheets]
     encoded = [encoded_chunk(c) for c in chunks]
     return (struct.pack('<HH', 4 + 8 * len(chunks), len(sheets)) +
             b''.join(struct.pack('<II', len(c), len(p)) for c, p in zip(chunks, encoded)) + b''.join(encoded))
