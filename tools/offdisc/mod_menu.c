@@ -372,6 +372,7 @@ unsigned long long menu_update_call(FS_ARGS)
     if(menu_update((u8 *)(unsigned long)a))return 0;
     song_window_update((u8 *)(unsigned long)a);
     mixed_update((u8 *)(unsigned long)a);
+    select_layout((u8 *)(unsigned long)a);
     unsigned long long result=menu_update_body(FS_PASS);
 #ifdef SELECT_PROFILE
     sp_after_update();

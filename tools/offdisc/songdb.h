@@ -213,10 +213,13 @@ typedef struct {
     /* charts that start at another BPM than their song's record says (tools/release/start_bpm.py) */
     u32 start_bpm_n;
     u32 *start_bpm;                     /* START_BPM_KEY(row, chart index as in chart_index) | BPM */
+    u32 *chart_notes;                   /* per row, 2 bits a chart (chart_index order): 0 none, 1 CN, 2 HCN, 3 MSS */
+    u32 badge[4];                       /* their sprites on song select (launcher badges.h) */
     u32 all_charts;                     /* folders show songs without the selected difficulty too (song_mixed.c) */
 } sdb_t;
 
 #define PREVIEW_VERSION 2
+#define SLOT_SHIFT 89                  /* song select's difficulty gems: left by one for LEGGENDARIA, and clear of the wheel's badges */
 #define START_BPM_KEY(row, chart) ((u32)(row) << 14 | (u32)(chart) << 10)
 
 #define REC_VERSION 1

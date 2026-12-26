@@ -88,10 +88,10 @@ static void swizzle8(const u8 *lin, u8 *raw, int w, int h)
 }
 
 /* shelf packing, tallest first, onto sheets of W x SHEET_H (as many as needed); fills H[] with each sheet's height
- * (multiple of 64); returns the number of sheets or -1. SHEET_H = 512 like the game's own sheets: a 512x1024 8-bit
+ * (multiple of 64), `gap` transparent px between sprites; returns the number of sheets or -1. SHEET_H = 512 like the game's own sheets: a 512x1024 8-bit
  * sheet is 0x8000 quadwords, one more than a GIF DMA transfer can carry (hung the GS in music select). */
 #define SHEET_H 512
-static int pack(spr_t *s, int n, int W, int *H, int maxsheets)
+static int pack(spr_t *s, int n, int W, int gap, int *H, int maxsheets)
 {
     int i, j, x = 0, y = 0, shelf = 0, sn = 0, *ord = malloc(n * sizeof(int));
     for (i = 0; i < n; i++) ord[i] = i;
@@ -100,15 +100,15 @@ static int pack(spr_t *s, int n, int W, int *H, int maxsheets)
     for (i = 0; i < n; i++) {
         spr_t *p = &s[ord[i]];
         if (p->w + 2 > W || p->h + 2 > SHEET_H) { free(ord); return -1; }
-        if (x + p->w + 2 > W) { y += shelf; x = 0; shelf = 0; }
-        if (y + p->h + 2 > SHEET_H) {              /* sheet full: next one */
+        if (x + p->w + gap > W) { y += shelf; x = 0; shelf = 0; }
+        if (y + p->h + gap > SHEET_H) {              /* sheet full: next one */
             H[sn] = SHEET_H;
             if (++sn >= maxsheets) { free(ord); return -1; }
             x = y = shelf = 0;
         }
         p->x = x + 1; p->y = y + 1; p->sn = sn;    /* 1 px transparent border */
-        x += p->w + 2;
-        if (p->h + 2 > shelf) shelf = p->h + 2;
+        x += p->w + gap;
+        if (p->h + gap > shelf) shelf = p->h + gap;
     }
     free(ord);
     H[sn] = (y + shelf + 63) & ~63;
@@ -117,8 +117,8 @@ static int pack(spr_t *s, int n, int W, int *H, int maxsheets)
 
 /* the container with sprites s[0..n) added on new sheets of width W: placement by pack(), or (strip > 0) the first
  * nstrip as blank full-width strips of `strip` rows (SHEET_H / strip per sheet), the rest as empty 0x0 rects */
-static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int strip, int nstrip, int *outlen,
-                 char *err, int errlen)
+static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int strip, int nstrip,
+                 void (*edit)(u8 *meta, int len), int *outlen, char *err, int errlen)
 {
     int data_off = RD16(data), cnt = RD16(data + 2), start = data_off - (cnt + 1) * 8, i, k, ns;
     int meta_len, new_meta_len, rect_off, sheets, sprites, ref, pos, mpk, total, ref_pk, H[32], slots;
@@ -152,7 +152,7 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
         for (k = 0; k < ns; k++) H[k] = ((k < ns - 1 ? per : nstrip - k * per) * strip + 63) & ~63;
         if (ns > slots) ns = -1;
     } else
-        ns = pack(s, n, W, H, slots);
+        ns = pack(s, n, W, W == 256 ? 1 : 2, H, slots);
     if (ns < 0) { snprintf(err, errlen, "sprites do not fit %d sheets of %dx%d", slots, W, SHEET_H); free(meta); return 0; }
 
     /* palette: the sprites' own, or the reference sheet's (unpack that chunk up to its palette) */
@@ -174,9 +174,11 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
         u8 *r = meta2 + pos + (sprites + i) * 8;
         wr16(r, s[i].x); wr16(r + 2, (sheets + s[i].sn) * 1024 + s[i].y); wr16(r + 4, s[i].w); wr16(r + 6, s[i].h);
         s[i].handle = (u32)idx << 16 | (sprites + i);
+        if (s[i].replace && s[i].replace <= sprites) memcpy(meta2 + pos + (s[i].replace - 1) * 8, r, 8);
     }
     wr16(meta2 + 2, sheets + ns); wr16(meta2 + 6, sprites + n); wr32(meta2 + 8, pos);
     for (k = 0; k < ns; k++) { wr16(meta2 + 0x10 + 4 * (sheets + k), W); wr16(meta2 + 0x12 + 4 * (sheets + k), H[k]); }
+    if (edit) edit(meta2, meta_len);
     free(meta);
 
     /* container: header, table (+ns entries), packed chunks */
@@ -223,7 +225,13 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
 
 u8 *cont_add(const u8 *data, int len, int idx, spr_t *s, int n, int *outlen, char *err, int errlen)
 {
-    return build(data, len, idx, s, n, 512, 0, 0, outlen, err, errlen);
+    return build(data, len, idx, s, n, 512, 0, 0, 0, outlen, err, errlen);
+}
+
+u8 *cont_replace(const u8 *data, int len, int idx, spr_t *s, int n, void (*edit)(u8 *meta, int len), int *outlen,
+                 char *err, int errlen)
+{
+    return build(data, len, idx, s, n, 256, 0, 0, edit, outlen, err, errlen);
 }
 
 u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, int strip, int n, int songs,
@@ -236,7 +244,7 @@ u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, i
     for (i = 0; i < n + songs; i++) {
         s[i].w = i < n ? W : 0; s[i].h = i < n ? strip : 0; s[i].sheet = sheet; s[i].clear = clear;
     }
-    out = build(data, len, idx, s, n + songs, W, strip, n, outlen, err, errlen);
+    out = build(data, len, idx, s, n + songs, W, strip, n, 0, outlen, err, errlen);
     if (out) *first = s[0].handle & 0xffff;
     free(s);
     return out;

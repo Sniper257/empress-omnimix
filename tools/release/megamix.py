@@ -33,6 +33,7 @@ from bank_fix import fixed as fixed_bank,FIXED as FIXED_BANKS
 import title_colours
 import title_fixes
 import start_bpm
+import charge_notes
 from vcdiff import decode
 from xor_delta import decode as decode_xor
 
@@ -336,7 +337,7 @@ def source_seal(state,edits=''):
 PACK_MOVIES = '.megamix/pack-movies.json'   # arcade_movie.py's record of shrunk song pack movies
 MOVIE_STARTS = '.megamix/movie-starts.json'  # ... and of the frame each arcade song's movie starts at
 HOLD_SET = '.megamix/hold-sprites.id'       # the shared charge-note sprites (record_holds)
-EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES, MOVIE_STARTS, HOLD_SET, start_bpm.RECORD)
+EDITS = (title_colours.RECORD, title_fixes.RECORD, PACK_MOVIES, MOVIE_STARTS, HOLD_SET, start_bpm.RECORD, charge_notes.RECORD)
 
 
 def edits_token(root):
@@ -836,6 +837,7 @@ def update(iso, root, bundle, progress=print):
 
 def finish_titles(root):
     start_bpm.apply(root)
+    charge_notes.apply(root)
     title_fixes.apply(root)
     title_colours.recolour(root)
     reseal(root)

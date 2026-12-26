@@ -363,7 +363,7 @@ void song_window_update(u8 *scene)
 #endif
 void song_count_wide(u8 *params,s32 value)
 {
-    u8 copy[36];s32 n=value,digits=0,i,zoom=I32(params+0x10),right;
+    u8 copy[64];s32 n=value,digits=0,i,zoom=I32(params+0x10),right;
     if (I32(params)!=0x1c)return;
     do {digits++;n/=10;LOOP_PAD();} while(n);
     memcpy_(copy,params,sizeof copy);

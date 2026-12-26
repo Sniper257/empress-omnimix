@@ -14,12 +14,17 @@ typedef struct {
     const u8 *pal;                     /* own palette (0x400 bytes as stored in a sheet chunk, CSM1 order) instead of
                                           `sheet`'s; all sprites added in one call share it (same contents) */
     int x, y, sn;                      /* placement: new sheet number and position (set by cont_add) */
+    int replace;                       /* cont_replace: 1 + the sprite whose number it takes as well, 0 = none */
     u32 handle;                        /* container << 16 | sprite (set by cont_add) */
 } spr_t;
 
 int lzss_dec(const u8 *in, int inlen, u8 *out, int outlen);
 /* returns a malloc'd container with the sprites added on a new sheet (0 + err on failure) */
 u8 *cont_add(const u8 *data, int len, int idx, spr_t *s, int n, int *outlen, char *err, int errlen);
+/* cont_add on 256-wide sheets (small additions); sprites with .replace are drawn for that number from now on; `edit`
+ * may change the metadata */
+u8 *cont_replace(const u8 *data, int len, int idx, spr_t *s, int n, void (*edit)(u8 *meta, int len), int *outlen,
+                 char *err, int errlen);
 /* the container with n blank sprite slots added: full-width strips of `strip` rows (multiple of 8) on new sheets of
  * width W (multiple of 128), palette of `sheet`, filled with index `clear`, followed by `songs` empty (0x0) sprites,
  * one per song (the runtime points them at a strip); *first = the first slot's sprite index (songs from first + n) */

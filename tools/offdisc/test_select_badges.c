@@ -1,0 +1,47 @@
+/* Host test of select_badges.c: what is drawn beside the difficulty panel's own sprites and the wheel's rows. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned short u16;typedef signed char s8;
+#define LOOP_PAD()
+#define SELECT_BADGES_TEST
+#define SLOT_SHIFT 89
+#define I32(p) (*(s32 *)(p))
+#define memcpy_ memcpy
+static struct {u32 *chart_notes,badge[4];} sdb;
+static u8 state[0x700],*MS_STATE=state;
+static const u8 MIXED_DIFFS[4]={0,1,2,4};
+static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
+static s32 dp,score;
+#define select_dp() dp
+#define score_shown(song,mode,d) score
+typedef struct {u32 sprite;s32 x,y,ax;} draw_t;
+static draw_t drawn[8];static s32 n;
+#define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18)})
+#define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
+#undef GEM_LEVELS
+#include "select_badges.c"
+static u8 params[64];
+static s32 draw(s32 type,s32 x){memset(params,0,64);I32(params)=type;I32(params+8)=x;I32(params+12)=284;I32(params+0x18)=36;n=0;select_draw(params);return I32(params+8);}
+int main(void){
+ static u8 wheel[0x700];
+ u32 notes[2]={0,1u|3u<<4|2u<<18};                                      /* SP N CN, SP A MSS, DP X HCN */
+ sdb.chart_notes=notes;sdb.badge[1]=101;sdb.badge[2]=102;sdb.badge[3]=103;
+ I32(state+0x28)=-9;
+ assert(draw(0xd,304)==304&&!n);                                        /* BEGINNER's panel stays */
+ I32(state+0x38)=1;assert(draw(0xd,304)==215&&!n);                      /* no LEGGENDARIA to choose */
+ I32(state+0x38)=2;assert(draw(0xd,304)==215&&n==1&&drawn[0].sprite==LEGGENDARIA_GEM&&drawn[0].x==290&&drawn[0].ax==39);
+ assert(draw(0xe,159)==70&&!n&&draw(0x2a,346)==346&&!n&&draw(0xb,229)==140&&!n);
+ assert(draw(0xa,304)==215&&n==2&&drawn[0].sprite==101&&drawn[0].x==215-150-38&&drawn[0].ax==0&&drawn[0].y==256);
+ assert(drawn[1].sprite==103&&drawn[1].x==177);
+ dp=1;draw(0xa,304);assert(n==1&&drawn[0].sprite==102&&drawn[0].x==252);
+ I32(state+0x28)=125;draw(0xa,304);assert(!n);                          /* a folder's rows */
+ wheel[3]=(u8)-9;wheel[4]=125;I32(wheel+0x5f0)=2;dp=0;
+ n=0;select_row(wheel,3,0,380,200,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==345&&drawn[0].y==206&&drawn[0].ax==640);
+ score=1;n=0;select_row(wheel,3,2,380,200,50);assert(n==1&&drawn[0].sprite==103&&drawn[0].x==309);
+ score=0;I32(wheel+0x5f0)=3;n=0;select_row(wheel,3,0,370,200,100);assert(drawn[0].x==329);
+ n=0;select_row(wheel,3,1,380,200,100);select_row(wheel,4,0,380,200,100);select_row(wheel,3,0,380,200,0);assert(!n);
+ I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100);assert(!n);       /* the folder wheel */
+ sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100);assert(!n);
+ puts("select badges: ok");return 0;
+}

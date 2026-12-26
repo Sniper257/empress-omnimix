@@ -1,0 +1,101 @@
+import json
+import shutil
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import charge_notes as C
+import explosion_packs as X
+import holds_format as H
+import text_native as T
+from test_explosion_packs import frames
+
+TOOLS = Path(__file__).resolve().parents[1]
+REPLACE = r'''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cont.h"
+static void edit(u8 *meta, int len) { (void)len; meta[0] = 7; }
+int main(int n, char **v)
+{
+    static u8 pal[0x400], px[6] = { 1, 2, 1, 2, 1, 2 };
+    char err[96]; int len, out; u8 *data = malloc(1 << 22), *o; FILE *f = fopen(v[1], "rb");
+    spr_t s = { .w = 3, .h = 2, .px = px, .pal = pal, .replace = 2 };
+    len = fread(data, 1, 1 << 22, f); fclose(f);
+    pal[4] = 200; pal[7] = 0x80; pal[8] = 100; pal[11] = 0x80;
+    if (n < 3 || !(o = cont_replace(data, len, 9, &s, 1, edit, &out, err, sizeof err))) return 1;
+    f = fopen(v[2], "wb"); fwrite(o, 1, out, f); fclose(f); free(o); free(data);
+    printf("%d\n", s.handle & 0xffff);
+    return 0;
+}
+'''
+
+
+class SelectBadges(unittest.TestCase):
+    def compiled(self, d, args):
+        cc = shutil.which('gcc') or shutil.which('cc')
+        if not cc:
+            self.skipTest('no C compiler')
+        exe = Path(d) / 'test'
+        subprocess.run([cc, '-std=gnu99', '-Wall', '-Wextra', *map(str, args), '-o', str(exe)], check=True)
+        return str(exe)
+
+    def test_panel_and_wheel(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([self.compiled(d, ['-Wno-int-to-pointer-cast', TOOLS / 'offdisc/test_select_badges.c'])], check=True)
+
+    def test_a_replaced_sprite_is_the_new_art_and_the_others_stay(self):
+        fs = frames()[:4]
+        data = X.container([[(X.trimmed(fs, (20, 20)), (20, 20), 1)]])
+        launcher = TOOLS / 'offdisc/launcher'
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'in').write_bytes(data)
+            (d / 'main.c').write_text(REPLACE)
+            exe = self.compiled(d, ['-I', launcher, d / 'main.c', launcher / 'cont.c'])
+            added = int(subprocess.run([exe, str(d / 'in'), str(d / 'out')], check=True, capture_output=True).stdout)
+            before, after = T.Container(data), T.Container((d / 'out').read_bytes())
+        self.assertEqual((added, len(after.rects), after.sizes[-1]), (len(before.rects), len(before.rects) + 1, (256, 64)))
+        self.assertEqual(after.rects[1], after.rects[added])
+        self.assertEqual([p[0] for p in after.sprite(1)[2]], [200, 100] * 3)
+        self.assertEqual((after.sprite(0), after.meta[0]), (before.sprite(0), 7))
+
+
+def chart(*holds):
+    return b'\0' * 16 + H.MAGIC + struct.pack('<HH', H.VERSION, len(holds)) + b''.join(H.RECORD.pack(*h, 0) for h in holds)
+
+
+@mock.patch('chart_transform.crypt', lambda data, *_: data)
+@mock.patch('chart_transform.decode_lz', lambda data: data)
+class ChargeNotes(unittest.TestCase):
+    def test_kinds(self):
+        self.assertEqual(C.kind(b'\0' * 32), 0)
+        self.assertEqual(C.kind(chart((0, 9, 3, H.CN), (5, 9, 7, H.BSS))), C.CN)
+        self.assertEqual(C.kind(chart((0, 9, 7, H.HBSS))), C.HCN)
+        self.assertEqual(C.kind(chart((0, 9, 7, H.BSS), (9, 12, 15, H.BSS))), C.CN)          # two turntables
+        self.assertEqual(C.kind(chart((0, 9, 7, H.BSS), (3, 4, 1, H.CN), (9, 12, 7, H.BSS))), C.MSS)
+        self.assertEqual(C.kind(chart((0, 9, 3, H.CN))[:-4]), 0)                             # cut short
+
+    def test_songs_are_read_once_and_listed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name, holds in (('a', b'S 6d 38 /holds/cn.spr\n'), ('b', b'')):
+                folder = root / 'songs/x' / name
+                folder.mkdir(parents=True)
+                (folder / 'song.txt').write_bytes(b'F d0 4 n.bin\nF e4 4 l.bin\n' + holds)
+                (folder / 'n.bin').write_bytes(chart((0, 9, 3, H.CN)))
+                (folder / 'l.bin').write_bytes(chart((0, 9, 3, H.HCN)))
+            self.assertEqual((C.apply(root, str), C.apply(root, str)), (1, 0))
+            self.assertEqual((root / C.INDEX).read_text(), 'x/a %x\n' % (1 | 2 << 18))
+            self.assertEqual(list(json.loads((root / C.RECORD).read_text())), ['x/a'])
+            shutil.rmtree(root / 'songs/x/a')
+            C.apply(root, str)
+            self.assertEqual((root / C.INDEX).read_text(), '')
+
+
+if __name__ == '__main__':
+    unittest.main()

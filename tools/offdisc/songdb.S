@@ -319,6 +319,61 @@ song_count_hook:
         j 0x193a3c
         mult $3, $18
 
+        # Song select's variable sprites (0x190860; its second word runs as the jump's delay slot).
+        .globl select_draw_hook
+select_draw_hook:
+        SAVE
+        jal select_draw
+        nop
+        ld $4, 0xa0($sp)
+        RESTORE
+        li $3, 0x1e
+        j 0x190868
+        addiu $sp, $sp, -0x40
+
+        # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): opacity on the stack or in t2.
+        .macro ROW_HOOK name, back, opacity:vararg
+        .globl \name
+\name:
+        addiu $sp, $sp, -0x40
+        sd $5, 0x00($sp)
+        sd $6, 0x08($sp)
+        sd $7, 0x10($sp)
+        sd $8, 0x18($sp)
+        sd $9, 0x20($sp)
+        sd $10, 0x28($sp)
+        sd $11, 0x30($sp)
+        move $7, $8
+        move $8, $9
+        \opacity
+        SAVE
+        jal select_row
+        nop
+        ld $4, 0xa0($sp)
+        RESTORE
+        ld $5, 0x00($sp)
+        ld $6, 0x08($sp)
+        ld $7, 0x10($sp)
+        ld $8, 0x18($sp)
+        ld $9, 0x20($sp)
+        ld $10, 0x28($sp)
+        ld $11, 0x30($sp)
+        addiu $sp, $sp, 0x40
+        \back
+        .endm
+        .macro ROW_BACK_A
+        addiu $sp, $sp, -0x120
+        j 0x1dcd18
+        move $2, $5
+        .endm
+        .macro ROW_BACK_B
+        addiu $sp, $sp, -0xd0
+        j 0x1dd2d8
+        sd $ra, 0xb0($sp)
+        .endm
+        ROW_HOOK row_a_hook, ROW_BACK_A, lw $9, 0x40($sp)
+        ROW_HOOK row_b_hook, ROW_BACK_B, move $9, $10
+
         # Synchronize the scene cursor before native selection/input update.
         # Original prologue: addiu sp,-0x70; sd ra,0x60(sp).
         .globl window_update_hook

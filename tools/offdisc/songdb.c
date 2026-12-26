@@ -578,6 +578,7 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, dif
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #include "song_window.c"
 #include "song_mixed_scene.c"
+#include "select_badges.c"
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
  * workspace sits at the top of the heap, lands just below it and keeps the freed workspace from joining

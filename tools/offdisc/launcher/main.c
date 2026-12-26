@@ -2299,6 +2299,50 @@ static int read_start_bpms(void)
     return 0;
 }
 
+/* catalog/charge-notes.txt (tools/release/charge_notes.py): `<style>/<song> <2 bits a chart, hexadecimal>` */
+static int read_charge_notes(void)
+{
+    char *b = slurp("catalog/charge-notes.txt", 0), *p = b, *l, key[112];
+    u32 kinds, row, rows = FIRST + sdb->n_new, found = 0;
+    u16 *hash;
+    sdb->chart_notes = 0;
+    if (!b) return 0;
+    if (!(hash = song_hash()) || !(sdb->chart_notes = tab_alloc(rows * 4))) {
+        free(b); free(hash); logf_("charge notes: no room\n"); return -1;
+    }
+    memset(sdb->chart_notes, 0, rows * 4);
+    while ((l = line(&p)))
+        if (sscanf(l, "%111s %x", key, &kinds) == 2 && (row = song_find(hash, key)) != ~0u) { sdb->chart_notes[row] = kinds; found++; }
+    free(b); free(hash);
+    logf_("charge notes: %u songs\n", found);
+    return 0;
+}
+
+#include "badges.h"
+/* before anything else adds to these containers */
+static int badges_build(void)
+{
+    static const u16 cont[] = { 0, 183, 302, 303, 305, 306, 312 };
+    int errs = 0, len, outlen;
+    u32 sec, size, at;
+    char rel[64], path[32], err[96];
+    memset(sdb->badge, 0, sizeof sdb->badge);
+    for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
+        u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
+        const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
+        u8 *data = e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
+        strcpy(err, "cannot read");
+        out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
+        free(data);
+        snprintf(path, sizeof path, "d%04d_badges", cont[i]);
+        if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) {
+            logf_("badges: container #%d: %s\n", cont[i], err); errs++;
+        } else { ent[1] = at - DATA1_LBA; ent[2] = sec; }
+        free(out);
+    }
+    return errs ? -1 : 0;
+}
+
 static int read_previews(void)
 {
     char *b = slurp("previews/previews.txt", 0), *p = b, *l, key[112], rel[80];
@@ -3001,6 +3045,8 @@ static int build_inner(u32 *entry)
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
+    if (read_charge_notes()) errs++;
+    if (badges_build()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

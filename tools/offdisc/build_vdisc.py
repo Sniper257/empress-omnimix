@@ -35,7 +35,12 @@ WORDS = {0x192a40: (0x0c04c398, 0), # RANDOM: let native title intro play instea
          0x1001d0: (0x3c04007c, 0x3c040099),     # SetupHeap(0x7c4700) -> 0x994700
          0x152dc4: (0x3c03007c, 0x3c030099),     # arena start, same
          0x2360f4: (0x007c4700, 0x00994700),     # libc sbrk heap pointer (data word, init = _end)
-         0x1f66c0: (0x1000000c, 0x2413ffee)}    # judge x hook delay: original layout2 y offset -18
+         0x1f66c0: (0x1000000c, 0x2413ffee),    # judge x hook delay: original layout2 y offset -18
+         # song select shows LEGGENDARIA beside ANOTHER (select_badges.c), not in its place: ANOTHER keeps its gem and
+         # level, and the glow has a fourth position
+         0x190afc: (0x54620004, 0x10000004), 0x193390: (0x14660005, 0x10000005), 0x193fe4: (0x14620002, 0x10000002),
+         0x194134: (0x14620002, 0x10000002), 0x25d88c: (150, 225),
+         0x1dd2d4: (0xffbf00b0, 0)}             # row_b_hook does it
 # The USB launcher has just rebooted the original IOPRP310 from an EE buffer
 # and restored USB. Avoid rebooting it again from mass: in FUN_0012f790.
 # Keep native service/client initialization and all seven original module loads.
@@ -95,6 +100,8 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x14cb78: (JAL(0x13bed0), 'jal', 'asset_queue_hook'),
          **{va: (JAL(0x194d30), 'jal', 'mixed_step_hook') for va in (0x18c9d4, 0x18d1e8, 0x18e2c0, 0x18ef5c)},
          0x1f631c: (JAL(0x1e3460), 'jal', 'start_bpm_hook'),
+         0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
          0x1322e4: (JAL(0x13a4c0), 'jal', 'asset_movie_alloc_hook'),

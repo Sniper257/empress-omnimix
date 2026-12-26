@@ -1,0 +1,81 @@
+/* Song select's difficulty panel with four difficulties side by side (EMPRESS showed LEGGENDARIA, its black ANOTHER, in
+ * ANOTHER's place once selected), and the CN / HCN / MSS badges on it and beside the song wheel's rows. The art and the
+ * NORMAL and HYPER gems' new places are the launcher's (launcher/badges.h). */
+#ifndef SELECT_BADGES_TEST
+#define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
+#define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
+#define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
+#define score_shown(song,mode,d) remod_score(song,mode,d)
+static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has a badge for this row (0xfe080) */
+{
+    if (!RM_ACTIVE(RM_DJLEVEL))return 0;
+    s32 save=((s32 (*)(s32,s32,s32,s32))0x19bca0)(((s32 (*)(void))0x168650)(),song,mode,d);
+    return save && ((s32 (*)(s32))0x19d090)(save)<8;
+}
+#endif
+#define SLOT_STEP 75                    /* from one gem to the next */
+#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: a badge's width */
+#define LEGGENDARIA_GEM 0x12f0036u
+#define GEM_LEVELS 0x25d98cu            /* the levels drawn in LEGGENDARIA's gem, 1..12 from +4 */
+
+/* the badge of a song's chart (d as in the game: N H A B X), 0 = none */
+static u32 chart_badge(s32 song,s32 dp,s32 d)
+{
+    s32 row=(u32)d<5 && sdb.chart_notes?song_catalog_row(song):-1;
+    return row<0?0:sdb.badge[sdb.chart_notes[row]>>2*((dp?5:0)+d)&3];
+}
+
+static void badge_beside(const u8 *params,u32 sprite,s32 dx,s32 dy,s32 anchor)
+{
+    u8 copy[64];
+    memcpy_(copy,params,sizeof copy);
+    I32(copy+8)+=dx;I32(copy+12)+=dy;
+    if (anchor<0)I32(copy+0x18)=I32(copy+0x1c)=0;
+    else I32(copy+0x18)+=anchor;
+    BADGE_DRAW(sprite,2,copy);
+}
+
+/* 0x190860, before the game draws one of song select's variable sprites: the panel's levels (0xa..0xc: A H N), gem
+ * (0xd) and glow (0xe) move with the gems, and LEGGENDARIA's gem and level follow ANOTHER's */
+void select_draw(u8 *params)
+{
+    s32 type=I32(params),i,level,song;
+    if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return;                    /* BEGINNER: as it was */
+    I32(params+8)-=SLOT_SHIFT;
+    if (I32(MS_STATE+0x38)==2) {
+        if (type==0xd)badge_beside(params,LEGGENDARIA_GEM,SLOT_STEP,0,3);                   /* 4 px wider */
+        level=I32(MS_STATE+0x62c+3*4);
+        if (type==0xa && level>0 && level<13)badge_beside(params,*(u32 *)(unsigned long)(GEM_LEVELS+level*4),SLOT_STEP,0,0);
+    }
+    if (type!=0xa)return;
+    song=(s8)I32(MS_STATE+0x28);
+    for (i=0;i<4;i++) {                                                                     /* on the gems' top left */
+        u32 sprite=chart_badge(song,select_dp(),MIXED_DIFFS[i]);
+        if (sprite)badge_beside(params,sprite,(i-2)*SLOT_STEP-38,-28,-1);
+        LOOP_PAD();
+    }
+}
+
+/* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge */
+void select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level)
+{
+    static const short screen[4]={0,0,640,480};
+    s32 song=(s8)wheel[row];
+    u32 sprite;
+    if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return;
+    x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?71:row==I32(wheel+0x5f0)?41:35);
+    BADGE_DRAW_AT(sprite,x,I32(wheel+0x620)+y+6,100,100,0,0,level,100-level,2,screen,I32(wheel+0x614));
+}
+
+/* the song's or folder's text beside the wheel, by its animations (container 303): BPM, folder title, MUSIC NUMBER, song */
+static void select_layout(u8 *scene)
+{
+    static const u8 info[]={2,3,4,0x10,0x18};
+    u32 at,i;
+    for (at=0x9c;at<0xc0;at+=4) {
+        u8 *part=*(u8 **)(scene+at);
+        if (!part || (*(u32 *)part>>16)!=0x12f)continue;
+        for (i=0;i<sizeof info;i++) {if (*(u16 *)part==info[i])*(short *)(part+8)=-INFO_SHIFT;LOOP_PAD();}
+        LOOP_PAD();
+    }
+}
