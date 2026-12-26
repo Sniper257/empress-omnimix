@@ -25,7 +25,7 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
 #define EX_WIDTH 51
 #define EX_OVERLAP 3                    /* its black edge over the title's */
-#define SHADE 60                        /* of 100, taken off the gem of a difficulty the song does not have */
+#define SHADE 70                        /* of 100, taken off the gem of a difficulty the song does not have */
 #define LEGGENDARIA_GEM 0x12f0036u
 #define GEM_LEVELS 0x25d98cu            /* the levels drawn in LEGGENDARIA's gem, 1..12 from +4 */
 

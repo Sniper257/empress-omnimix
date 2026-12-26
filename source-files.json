@@ -1623,7 +1623,7 @@
   "tools/offdisc/save_runtime.c": "5b42551c2b8b6c5752274f53c168451f975d4a5d1463ad802dc2b103b39f0863",
   "tools/offdisc/save_text.h": "85f47c38a6d3bd5d0d154dc1a7c95cc933a7c158bcb9511632160192b971f8eb",
   "tools/offdisc/select_artwork.c": "a976455e5ede271bf2d8b3ec9314020af872dcb6e32ea575afa41b0f0fe594c1",
-  "tools/offdisc/select_badges.c": "1cb1fba35c17ef233b7537e1ae55bdca2bbd04aced7f70dd8e546ef05372cb69",
+  "tools/offdisc/select_badges.c": "a2597ff8a45f07be63ce3ff2338a1dc1f3ea39fcda0a9a63fed72cbbe681b90d",
   "tools/offdisc/select_profiler/boot.c": "96665fef4cbf8c8724091522dda9e375baaf42e99981b1821259f48111aed53f",
   "tools/offdisc/select_profiler/capture.c": "e7ae2fae32a456a511008707336052d0bdea6d7008ac80d796b06b2bd678d144",
   "tools/offdisc/select_profiler/capture.h": "690f067f0ad839e40f1bcca73c3fde2d8f8e29aa700345b7338bda65a7332115",
