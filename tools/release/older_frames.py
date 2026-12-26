@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""The play frames of the SIRIUS arcade (graph_data/sys/gmframe0..6) -> MEGAMIX/skins/frames.
+"""The play frames of the SIRIUS and Resort Anthem arcades (graph_data/sys/gmframe*) -> MEGAMIX/skins/frames.
 
-  py sirius_frames.py SIRIUS_FOLDER MEGAMIX
+  py older_frames.py ARCADE_FOLDER MEGAMIX
 
 They are made for 640x480 with the lanes, keys and displays where EMPRESS's narrow frame (data1 67) has them, so they
 take its place as they are, for either player or both; the game goes on drawing its own numbers. The art is one picture
 per frame here, as it stands once its opening animation is over. frame_black.if has empty lanes for the black lane mod.
 
-A folder holds 0.gcz, one packed sheet, and system.idx, its sprites and animations, laid out as in the PS2's containers.
+SIRIUS: a folder per frame with 0.gcz, one packed sheet, and system.idx, its sprites and animations, laid out as in the
+PS2's containers. Resort Anthem: a TXP2 file per frame, drawn by the AFP renderer; its displays are marked in red.
 """
 import argparse
 import hashlib
@@ -20,9 +21,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_frame as F  # noqa: E402
 import text_native as T  # noqa: E402
-from arcade_import import sirius_graphics  # noqa: E402
+from arcade_import import older_graphics  # noqa: E402
 
-FRAMES = {'sirius': 0, 'sirius_black': 6, 'iidx_red': 1, 'happy_sky': 2, 'distorted': 3, 'gold': 4, 'dj_troopers': 5}
+SIRIUS = {'sirius': 0, 'sirius_black': 6, 'iidx_red': 1, 'happy_sky': 2, 'distorted': 3, 'gold': 4, 'dj_troopers': 5}
+RESORT = {'resort_anthem': 0, 'resort_anthem_red': 1, 'resort_anthem_blue': 2, 'resort_anthem_silver': 3}
 OUT = 'skins/frames'
 BLACK = 0, 0, 0
 LANE, SIDE = (25, 0, 144, 321), 446         # 1P's lane; 2P's is the same mirrored, 446 to the right
@@ -37,9 +39,25 @@ CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6
 KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 / 14, by the side of the turntable
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
-# displays too bright for the game's glowing digits, darkened (1P's; 2P's are mirrored)
-BRIGHT = {'sirius': ((174, 353, 209, 372), (50, 412, 153, 428), (80, 428, 153, 446), (159, 440, 234, 460)),
-          'sirius_black': ((174, 353, 209, 372), (159, 440, 234, 460))}
+# EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot (score and hi-speed are 1 higher in its first frame)
+RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (460, 423, 0, 0),
+                13: (208, 423, 0, 0), 4: (500, 429, 0, 0), 5: (500, 415, 0, 0), 10: (82, 429, 0, 0), 11: (52, 415, 0, 0),
+                6: (613, 381, 0, 0), 14: (23, 381, 0, 0), 7: (421, 351, 0, 0), 8: (430, 351, 0, 0), 9: (443, 351, 0, 0),
+                15: (178, 351, 0, 0), 16: (187, 351, 0, 0), 17: (200, 351, 0, 0), 18: (298, 453, 0, 0), 19: (313, 453, 0, 0),
+                20: (328, 453, 0, 0), 21: (320, 431, 52, 6)}
+
+
+def mirrored(*boxes):
+    return boxes + tuple((F.SIZE[0] - x1, y0, F.SIZE[0] - x0, y1) for x0, y0, x1, y1 in boxes)
+
+
+# displays too bright for the game's glowing digits, darkened
+RESORT_PERCENT = (172, 347, 214, 370), (412, 347, 457, 370)
+BRIGHT = {'sirius': mirrored((174, 353, 209, 372), (50, 412, 153, 428), (80, 428, 153, 446), (159, 440, 234, 460)),
+          'sirius_black': mirrored((174, 353, 209, 372), (159, 440, 234, 460)),
+          **dict.fromkeys(RESORT, RESORT_PERCENT),
+          'resort_anthem': RESORT_PERCENT + mirrored((52, 411, 143, 428), (80, 428, 143, 445))}
+NO_BOX = 'sirius', 'sirius_black'           # their hi-speed has no box of its own
 
 
 def sheet(data):
@@ -87,7 +105,7 @@ class Index:
 
 
 def settled(index, picture, name):
-    """(picture, {callback: (x, y, pivot x, pivot y)}) of an animation at its last frame, without its lanes."""
+    """(picture, {the arcade's callback: (x, y, pivot x, pivot y)}) of an animation at its last frame, without its lanes."""
     from PIL import Image
     calls = {}
 
@@ -120,6 +138,50 @@ def settled(index, picture, name):
     return draw(index.animations[name], 0, 0, Image.new('RGBA', F.SIZE)), calls
 
 
+def sirius(files, name):
+    img, calls = settled(Index(files[1]), sheet(files[0]), 'SINGLE')
+    calls = {ours: calls[theirs] for theirs, ours in CALLBACKS}
+    if name == 'dj_troopers':                       # so that the game's own label covers the printed one
+        calls.update({n: (calls[n][0] - 3, *calls[n][1:]) for n in (3, 13)})
+    return img, calls
+
+
+class Txp2:
+    """A TXP2 file loaded for drawing (arcade_frame.rendered), its red marks hidden."""
+    def __init__(self, data):
+        import afp_blend
+        import arcade_layers  # noqa: F401 - it finds the bemani package
+        from bemani.format.afp import AFPRenderer, TXP2File
+        from bemani.format.afp.types import Color
+        afp_blend.install()
+        file = TXP2File(data)
+        self.r = AFPRenderer({}, {}, {})            # its defaults are shared by every renderer
+        for shape in file.shapes:
+            for part in shape.draw_params:
+                if part.region is None and part.blend and (part.blend.r, part.blend.g, part.blend.b) == (1, 0, 0):
+                    part.blend = Color(0., 0., 0., 0.)
+            self.r.add_shape(shape.name, shape)
+        for name, region in zip(file.regionmap.entries, file.texture_to_region):
+            img = file.textures[region.textureno].img
+            self.r.add_texture(name, img.crop((region.left // 2, region.top // 2, region.right // 2, region.bottom // 2)))
+        for swf in file.swfdata:
+            self.r.add_swf(swf.exported_name, swf)
+
+    def length(self, clip):
+        return next(len(s.frames) for s in self.r.swfs.values() if s.exported_name == clip)
+
+
+def resort(files, name):
+    img = F.rendered(Txp2(files[0]), 'single')
+    x, y, w, h = LANE
+    for left in (x, x + SIDE):                      # one frame's lanes stop short of the top
+        top = next(row for row in range(h) if img.getpixel((left + w // 2, row))[3] > 250)
+        for row in range(top):
+            img.paste(img.crop((left, 100, left + w, 101)), (left, row))
+    up = name == 'resort_anthem'
+    return img, {n: (at[0], at[1] - (up and n in (3, 4, 5, 10, 11, 13)), *at[2:]) for n, at in RESORT_CALLS.items()}
+
+
 def solid(img):
     """Hard edges: glows stay where only black is behind them, not over the movie."""
     import numpy as np
@@ -136,12 +198,12 @@ def readable(img, name, calls):
     """Dark displays for digits the game draws as light: the hi-speed boxes and BRIGHT."""
     from PIL import Image, ImageDraw
     draw = ImageDraw.Draw(img)
-    for x0, y0, x1, y1 in BRIGHT.get(name, ()):
-        for box in ((x0, y0, x1, y1), (F.SIZE[0] - x1, y0, F.SIZE[0] - x0, y1)):
-            img.paste(Image.blend(img.crop(box).convert('RGB'), Image.new('RGB', (x1 - x0, y1 - y0), F.DARK), .78), box)
-    for number in (111, 211):
+    for box in BRIGHT.get(name, ()):
+        part = img.crop(box).convert('RGB')
+        img.paste(Image.blend(part, Image.new('RGB', part.size, F.DARK), .78), box)
+    for number in (3, 13):
         x, y = calls[number][:2]
-        if name in BRIGHT:
+        if name in NO_BOX:
             draw.rectangle((x - 3, y - 1, x + 20, y + 9), fill=F.DARK + (255,))
             continue
         for i in range(x - 6, x + 26):
@@ -162,27 +224,33 @@ def keys(img):
     return one, one_turned, two, two_turned
 
 
-def container(name, img, calls, black=False):
+def container(img, calls, black=False):
     from PIL import Image
     x, y, w, h = LANE
     lane = Image.new('RGBA', (w, h), BLACK + (255,)) if black else img.crop((x, y, x + w, y + h))
     blank = Image.new('RGBA', (1, 1))
     first = [blank] * 3 + [lane] + [blank] * 8 + list(keys(img))
     cut = lambda boxes: [img.crop((x, y, x + w, y + h)) for x, y, w, h in boxes]
-    records = [(3, ours, *calls[theirs][:2], 0 if ours in (6, 14, 21) else 2, *calls[theirs][2:]) for theirs, ours in CALLBACKS]
+    records = [(3, n, *calls[n][:2], 0 if n in (6, 14, 21) else 2, *calls[n][2:]) for _, n in CALLBACKS]
     records += [(3, n, x, KEYS[1]) for n, x in KEY_CALLBACKS] + [(3, n, x, 0) for n, x in LANE_CALLBACKS]
     records += [(0, FIRST_FREE + n, *box[:2]) for n, box in enumerate(SIDES + PARTS)]
     return F.container([first + cut(SIDES), cut(PARTS)], records)
 
 
+def frames(source):
+    """[(name, reader, its files)] of an arcade's graphics folder."""
+    if (source / 'gmframe0.bin').is_file():
+        return [(name, resort, [source / ('gmframe%d.bin' % n)]) for name, n in RESORT.items()]
+    return [(name, sirius, [source / ('gmframe%d' % n) / f for f in ('0.gcz', 'system.idx')]) for name, n in SIRIUS.items()]
+
+
 def build(folder, megamix, progress=print):
-    source = sirius_graphics(folder)
+    source = older_graphics(folder)
     if not source:
-        progress('no SIRIUS play frames (graph_data/sys/gmframe0) in %s' % folder)
+        progress('no SIRIUS or Resort Anthem play frames in %s' % folder)
         return False
     tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes()).digest()
-    for name, number in FRAMES.items():
-        files = [source / ('gmframe%d' % number) / f for f in ('0.gcz', 'system.idx')]
+    for name, reader, files in frames(source):
         out = Path(megamix) / OUT / name
         try:
             data = [f.read_bytes() for f in files]
@@ -191,12 +259,9 @@ def build(folder, megamix, progress=print):
                     (out / f).is_file() for f in ('frame.if', 'frame_black.if')):
                 progress('%s: unchanged' % name)
                 continue
-            img, calls = settled(Index(data[1]), sheet(data[0]), 'SINGLE')
-            if name == 'dj_troopers':                       # so that the game's own label covers the printed one
-                calls.update({n: (calls[n][0] - 3, *calls[n][1:]) for n in (111, 211)})
+            img, calls = reader(data, name)
             img = readable(solid(img), name, calls)
-            made = {'frame.if': container(name, img, calls), 'frame_black.if': container(name, img, calls, True),
-                    F.STAMP: stamp.encode()}
+            made = {'frame.if': container(img, calls), 'frame_black.if': container(img, calls, True), F.STAMP: stamp.encode()}
         except Exception as e:  # noqa: BLE001 - one frame we cannot read must not stop the others
             progress('%s: skipped (%s)' % (name, e))
             continue
@@ -211,10 +276,10 @@ def build(folder, megamix, progress=print):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('sirius', type=Path)
+    p.add_argument('arcade', type=Path)
     p.add_argument('megamix', type=Path)
     a = p.parse_args(argv)
-    return 0 if build(a.sirius, a.megamix) else 1
+    return 0 if build(a.arcade, a.megamix) else 1
 
 
 if __name__ == '__main__':

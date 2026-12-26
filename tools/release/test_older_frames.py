@@ -11,7 +11,7 @@ try:
     import numpy  # noqa: F401
     from PIL import Image
     import arcade_frame as F
-    import sirius_frames as S
+    import older_frames as S
     import text_native as T
 except ImportError:
     S = None
@@ -55,7 +55,7 @@ def arcade(folder):
 
 
 @unittest.skipIf(S is None, 'Pillow or numpy is not installed')
-class SiriusFrames(unittest.TestCase):
+class OlderFrames(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
@@ -68,8 +68,8 @@ class SiriusFrames(unittest.TestCase):
 
     def test_the_folder_is_found_from_any_level(self):
         for at in ('SIRIUSAC', 'SIRIUSAC/JDJ', 'SIRIUSAC/JDJ/data', 'SIRIUSAC/JDJ/data/graph_data/sys'):
-            self.assertEqual(arcade_import.sirius_graphics(self.d / at).name, 'sys', at)
-        self.assertIsNone(arcade_import.sirius_graphics(self.d / 'SIRIUSAC' / 'JDJ' / 'data' / 'graph_data' / 'sys' / 'gmframe1'))
+            self.assertEqual(arcade_import.older_graphics(self.d / at).name, 'sys', at)
+        self.assertIsNone(arcade_import.older_graphics(self.d / 'SIRIUSAC' / 'JDJ' / 'data' / 'graph_data' / 'sys' / 'gmframe1'))
 
     def test_a_frame_takes_the_place_of_the_narrow_one(self):
         said = []
@@ -99,21 +99,33 @@ class SiriusFrames(unittest.TestCase):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: unchanged', said)
 
+    def test_resort_anthem_has_a_place_for_every_display(self):
+        self.assertEqual(sorted(S.RESORT_CALLS), sorted(ours for _, ours in S.CALLBACKS))
+        (self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys').mkdir(parents=True)
+        sys = self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys'
+        (sys / 'gmframe0.bin').write_bytes(b'broken')
+        self.assertEqual(arcade_import.older_graphics(self.d / 'JDZ'), sys)
+        self.assertEqual([n for n, _, _ in S.frames(sys)], list(S.RESORT))
+        said = []
+        S.build(self.d / 'JDZ', self.d / 'MEGAMIX', said.append)
+        self.assertEqual(len([line for line in said if 'skipped' in line]), len(S.RESORT))
+
     def test_the_launcher_knows_every_frame(self):
         text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         listed = text[text.index('FRAME_DIR[] = {'):text.index('FRAME_NAME[]')]
-        for name in S.FRAMES:
+        for name in (*S.SIRIUS, *S.RESORT):
             self.assertIn('"%s"' % name, listed)
 
     def test_the_builder_passes_the_folder_on(self):
-        v = dict(megamix=str(self.d), iso='', contents=str(self.d), work='', remod='', copy_to='', names={}, sirius='X')
+        v = dict(megamix=str(self.d), iso='', contents=str(self.d), work='', remod='', copy_to='', names={}, older='X; "Y Z" ;')
         o = dict(movies=True, skins=True, previews=True, revived='console', extras=['skins'])
         rows = [builder_core.Row(s, 'run') for s in ('import', 'extras')]
         for line in builder_core.commands(rows, v, o).values():
-            self.assertEqual(line[line.index('--sirius') + 1], 'X')
-        self.assertIn('w_sirius', [r.text for r in builder_core.warnings(v, {'extras'})])
-        v['sirius'] = str(self.d / 'SIRIUSAC')
-        self.assertNotIn('w_sirius', [r.text for r in builder_core.warnings(v, {'extras'})])
+            at = line.index('--older')
+            self.assertEqual(line[at:at + 4], ['--older', 'X', '--older', 'Y Z'])
+        self.assertIn('w_older', [r.text for r in builder_core.warnings(v, {'extras'})])
+        v['older'] = str(self.d / 'SIRIUSAC')
+        self.assertNotIn('w_older', [r.text for r in builder_core.warnings(v, {'extras'})])
 
 
 if __name__ == '__main__':

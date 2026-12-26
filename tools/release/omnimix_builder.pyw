@@ -25,7 +25,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'sirius', 'work', 'remod', 'copy_to')
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to')
 FLAGS = ('movies', 'skins', 'previews', 'discs')
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
@@ -334,15 +334,17 @@ class Builder:
 
     def browse(self, name):
         from tkinter import filedialog
-        start = self.vars[name].get() or self.vars['megamix'].get() or str(Path.home())
+        chosen = older_folders(self.paths()) if name == 'older' else []
+        start = chosen[-1] if chosen else self.vars[name].get() or self.vars['megamix'].get() or str(Path.home())
         start = start if Path(start).is_dir() else str(Path(start).parent)
         kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip')}
         if name in kinds:
             picked = filedialog.askopenfilename(initialdir=start, title=self.t(name), filetypes=[kinds[name], ('*', '*.*')])
         else:
             picked = filedialog.askdirectory(initialdir=start, title=self.t(name))
-        if picked:
-            self.vars[name].set(str(Path(picked)))
+        if picked:                               # the older arcades' folders add up
+            picked = str(Path(picked))
+            self.vars[name].set('; '.join([p for p in chosen if p != picked] + [picked]))
 
     def changed(self):
         """Something was chosen: the plan again, once the typing pauses."""

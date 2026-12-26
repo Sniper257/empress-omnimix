@@ -360,13 +360,13 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
           'songs': ('megamix', 'contents', 'iso', 'copy_to'),
-          'extras': ('megamix', 'contents', 'sirius', 'copy_to'),
+          'extras': ('megamix', 'contents', 'older', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
-          'full': ('megamix', 'iso', 'contents', 'sirius', 'remod', 'copy_to'),
+          'full': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to'),
           'settings': ('megamix', 'copy_to'),
-          'custom': ('megamix', 'iso', 'contents', 'sirius', 'remod', 'copy_to', 'work')}
+          'custom': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to', 'work')}
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'sirius', 'remod', 'copy_to', 'work'}
+OPTIONAL = {'release', 'contents', 'older', 'remod', 'copy_to', 'work'}
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
 
@@ -522,6 +522,11 @@ def style_name_problem(v, versions):
     return None
 
 
+def older_folders(v):
+    """The older arcades' folders: the field holds several, with ; between them."""
+    return [p.strip().strip('"') for p in v.get('older', '').split(';') if p.strip()]
+
+
 def warnings(v, running):
     out, seen = [], set()
     if 'import' in running:
@@ -530,8 +535,8 @@ def warnings(v, running):
             if free < 40 and drive not in seen:
                 seen.add(drive)
                 out.append(Row('', 'warn', 'w_space', {'free': '%.0f' % free, 'drive': drive}))
-    if v.get('sirius') and {'import', 'extras'} & set(running) and not arcade_import.sirius_graphics(v['sirius']):
-        out.append(Row('', 'warn', 'w_sirius', {'path': v['sirius']}))
+    if {'import', 'extras'} & set(running):
+        out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
     if 'copy' in running:
         fs, _ = drive_info(v['copy_to'])
         if fs and fs.lower() not in ('exfat', 'fat32'):
@@ -570,9 +575,9 @@ def commands(rows, v, o):
             imported += ['--style-name', '%d=%s' % (version, name)]
     extras = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work,
               '--only', ','.join(part for x in EXTRAS if x in o['extras'] for part in EXTRAS[x])]
-    if v.get('sirius'):
+    for folder in older_folders(v):
         for line in (imported, extras):
-            line += ['--sirius', v['sirius']]
+            line += ['--older', folder]
     cache = [py, tool('megamix.py'), 'cache', megamix]
     running = {r.step for r in rows if r.state == 'run'}
     if 'copy' in running and (copy_target(v['copy_to'], megamix) / 'launcher.cfg').is_file():

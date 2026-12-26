@@ -155,10 +155,12 @@ static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
-                                   "happy_sky", "distorted", "gold", "dj_troopers" };
+                                   "happy_sky", "distorted", "gold", "dj_troopers", "resort_anthem", "resort_anthem_red",
+                                   "resort_anthem_blue", "resort_anthem_silver" };
 static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP", "SPARKLE SHOWER", "SIRIUS", "SIRIUS BLACK",
-                                    "IIDX RED", "HAPPY SKY", "DISTORTED", "GOLD", "DJ TROOPERS" };
-#define FRAME_COUNT 11
+                                    "IIDX RED", "HAPPY SKY", "DISTORTED", "GOLD", "DJ TROOPERS", "RESORT ANTHEM", "RESORT ANTHEM RED",
+                                    "RESORT ANTHEM BLUE", "RESORT ANTHEM SILVER" };
+#define FRAME_COUNT 15
 #define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; before it: P1 wide SP; after it: the narrow lane */
 #define SKIN_LANE_MAX 20
 #define SKIN_BEAM_MIN 1
