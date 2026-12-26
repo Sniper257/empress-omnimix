@@ -43,20 +43,20 @@ KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 /
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
 # EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED: by how much a frame's own differ
-RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (460, 423, 0, 0),
-                13: (208, 423, 0, 0), 4: (498, 428, 0, 0), 5: (498, 412, 0, 0), 10: (82, 428, 0, 0), 11: (52, 412, 0, 0),
+RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (464, 424, 0, 0),
+                13: (212, 424, 0, 0), 4: (498, 428, 0, 0), 5: (498, 412, 0, 0), 10: (82, 428, 0, 0), 11: (52, 412, 0, 0),
                 6: (613, 381, 0, 0), 14: (23, 381, 0, 0), 7: (421, 351, 0, 0), 8: (430, 351, 0, 0), 9: (443, 351, 0, 0),
                 15: (178, 351, 0, 0), 16: (187, 351, 0, 0), 17: (200, 351, 0, 0), 18: (298, 453, 0, 0), 19: (313, 453, 0, 0),
                 20: (328, 453, 0, 0), 21: (320, 431, 52, 6)}
 DIGITS_2P, DIGITS_1P = (4, 5), (10, 11)     # max combo and score
 LINCLE_MOVED = {2: (0, 1), 12: (0, 1), 21: (0, 3)}
 GOTHIC_MOVED = {**LINCLE_MOVED, **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, 1)),
-                3: (-3, -1), 13: (-1, -1), 18: (-2, 1), 19: (-2, 1), 20: (-2, 1)}
-MOVED = {'dj_troopers': {3: (-3, 0), 13: (-3, 0)},              # so that the game's own label covers the printed one
+                3: (-4, -1), 13: (-1, -1), 18: (-2, 1), 19: (-2, 1), 20: (-2, 1)}
+MOVED = {**dict.fromkeys(('sirius', 'sirius_black'), {3: (-1, 1)}),
          'happy_sky': dict.fromkeys(DIGITS_2P, (-2, 0)),
-         'resort_anthem': {3: (0, -1), 13: (0, -1)}, 'resort_anthem_blue': {5: (0, 1), 11: (0, 1)},
+         'resort_anthem': {3: (-1, -1), 13: (-1, -1)}, 'resort_anthem_blue': {5: (0, 1), 11: (0, 1)},
          'resort_anthem_silver': {5: (0, 1), 11: (0, 1)},
-         'lincle': {**LINCLE_MOVED, **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, -1))},
+         'lincle': {**LINCLE_MOVED, 13: (1, 0), **dict.fromkeys(DIGITS_2P + DIGITS_1P, (0, -1))},
          'lincle_silver': {**GOTHIC_MOVED, **dict.fromkeys(DIGITS_1P, (-2, 1))}, 'lincle_purple': GOTHIC_MOVED}
 
 
@@ -82,7 +82,6 @@ BRIGHT = {'sirius': mirrored((174, 353, 209, 372), (50, 412, 153, 428), (80, 428
           'sirius_black': mirrored((174, 353, 209, 372), (159, 440, 234, 460)),
           **dict.fromkeys(RESORT, RESORT_PERCENT),
           'resort_anthem': RESORT_PERCENT + mirrored((52, 411, 143, 428), (80, 428, 143, 445))}
-NO_BOX = 'sirius', 'sirius_black'           # their hi-speed has no box of its own
 
 # The wide lane's frame, for 1P: the lower plates stay, lane and keys get EMPRESS's wide columns and the gauge plate is
 # drawn out at columns without lettering. {column here: column there}
@@ -241,22 +240,16 @@ def solid(img):
 
 
 def readable(img, name, calls):
-    """Dark displays for digits the game draws as light: the hi-speed boxes and BRIGHT."""
+    """Dark displays for digits the game draws as light: BRIGHT and SIRIUS's hi-speed boxes, a pixel larger than the
+    floating hi-speed (20 pixels wide from x - 2 on; the game's own number has 16 from x)."""
     from PIL import Image, ImageDraw
     draw = ImageDraw.Draw(img)
     for box in BRIGHT.get(name, ()):
         part = img.crop(box).convert('RGB')
         img.paste(Image.blend(part, Image.new('RGB', part.size, F.DARK), .78), box)
-    for number in (3, 13):
+    for number in (3, 13) if name in SIRIUS else ():
         x, y = calls[number][:2]
-        if name in NO_BOX:
-            draw.rectangle((x - 3, y - 1, x + 20, y + 9), fill=F.DARK + (255,))
-        if name not in SIRIUS or name in NO_BOX:
-            continue
-        for i in range(x - 6, x + 26):
-            for j in range(y - 5, y + 14):
-                if min(img.getpixel((i, j))[:3]) > 236:
-                    img.putpixel((i, j), F.DARK + (255,))
+        draw.rectangle((x - 3, y - 1, x + 18, y + 7), fill=F.DARK + (255,))
     return img
 
 

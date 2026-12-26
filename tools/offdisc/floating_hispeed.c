@@ -315,11 +315,32 @@ static u32 fh_wait_field(void)
  if(fhs.loading_wait){fs_word(0x2ad5b8)=fs_word(0x2ad5bc)=0;fhs.loading_wait=0;}
  return 0;
 }
-static u32 fh_hud(u32 side,s32 *node)
+/* The speed as small as ReMOD's and in the colour of the game's own number: 20x7 pixels around the middle of its 16x7
+ * place, for the frames of the older arcades (older_frames.py), whose displays differ in size. */
+static void fh_small_number(u32 hundred,s32 *node)
+{
+ static const u8 parts[10]={0x7d,0x50,0x37,0x57,0x5a,0x4f,0x6f,0x51,0x7f,0x5f};
+ static const u8 part[7][4]={{0,0,5,1},{0,3,5,1},{0,6,5,1},{0,0,2,4},{3,0,2,4},{0,3,2,4},{3,3,2,4}};
+ u32 long_=hundred>=1000,value=long_?hundred/10:hundred,layer=(u16)node[13],unit=100;
+ s32 x=node[2]-2,y=node[3];
+ for(u32 i=0;i<3;i++,unit/=10){
+  LOOP_PAD();
+  u32 on=parts[value/unit%10];
+  for(u32 k=0;k<7;k++){
+   LOOP_PAD();
+   if(!(on&(1u<<k)))continue;
+   short rect[4]={(short)(x+part[k][0]),(short)(y+part[k][1]),part[k][2],part[k][3]};fh_native_rect(rect,0xffa800,node[8],layer);
+  }
+  x+=6;
+  if(i==long_){short dot[4]={(short)x,(short)(y+6),2,1};fh_native_rect(dot,0xffa800,node[8],layer);x+=3;}
+ }
+}
+static u32 fh_hud(u32 side,s32 *node,u32 single)
 {
  if(!fh_floating(side))return 0;if(!fh_side_visible(side)||!fs_font_ready())return 1;
  if(node[8]<=0)return 1;
  char text[12];unsigned n=0;u32 hundred=fh_div((unsigned long long)fhs.units[side]+2000,4000);
+ if(single&&skin.frame_pack>3){fh_small_number(hundred,node);return 1;}
  mm_append(text,11,&n,"F ",2);mm_number(text,11,&n,hundred/100);mm_append(text,11,&n,".",1);if(hundred%100<10)mm_append(text,11,&n,"0",1);mm_number(text,11,&n,hundred%100);
  /* Source HS value is16x7 at the RIGHT of the cell. Source FONT452 advances
   *10px with12px glyphs. Center the whole F/speed within the76x12 inner cell,
@@ -333,19 +354,19 @@ static u32 fh_hud(u32 side,s32 *node)
  fh_native_text(text,0,rect[0]+(76-(s32)n*10)/2,rect[1],node[8],0,layer,0,0);
  fh_native_rect(rect,0,100,layer);return 1;
 }
-#define FH_HUD(name,body,test,side) unsigned long long name(FS_ARGS){s32 *node=(s32 *)(unsigned long)a;if((test)&&fh_hud((side),node))return 0;return body(FS_PASS);}
-FH_HUD(fhs_hud0_call,fhs_hud0_body,node[0]==5,1)
-FH_HUD(fhs_hud1_call,fhs_hud1_body,node[0]==5,0)
-FH_HUD(fhs_hud2_call,fhs_hud2_body,node[0]==3,0)
-FH_HUD(fhs_hud3_call,fhs_hud3_body,node[0]==3,0)
-FH_HUD(fhs_hud4_call,fhs_hud4_body,node[0]==3,0)
+#define FH_HUD(name,body,test,side,single) unsigned long long name(FS_ARGS){s32 *node=(s32 *)(unsigned long)a;if((test)&&fh_hud((side),node,(single)))return 0;return body(FS_PASS);}
+FH_HUD(fhs_hud0_call,fhs_hud0_body,node[0]==5,1,1)
+FH_HUD(fhs_hud1_call,fhs_hud1_body,node[0]==5,0,1)
+FH_HUD(fhs_hud2_call,fhs_hud2_body,node[0]==3,0,0)
+FH_HUD(fhs_hud3_call,fhs_hud3_body,node[0]==3,0,0)
+FH_HUD(fhs_hud4_call,fhs_hud4_body,node[0]==3,0,0)
 unsigned long long fhs_hud5_call(FS_ARGS)
 {
  s32 *node=(s32 *)(unsigned long)a;
 #ifndef FHS_TEST
  if(node[0]==100)return arcade_hud(node);
 #endif
- if((node[0]==3||node[0]==13)&&fh_hud(node[0]==3,node))return 0;
+ if((node[0]==3||node[0]==13)&&fh_hud(node[0]==3,node,1))return 0;
  return fhs_hud5_body(FS_PASS);
 }
 
