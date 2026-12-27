@@ -27,7 +27,7 @@ except ImportError:
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to')
-FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'listed': False}
+FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True}
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
          'running': ('\u25b8', ACCENT), 'done': ('\u2713', '#2e7d32'), 'failed': ('\u2717', '#c62828')}
@@ -66,6 +66,7 @@ class Builder:
         self.extras = {n: tk.BooleanVar() for n in EXTRAS}        # what an 'extras' run adds: ticked anew each time
         self.names = {}                          # {version newer than this release: its name}
         self.revived = self.settings.get('revived', 'console')
+        self.songs = self.settings.get('songs', 'all')
         chosen = self.settings.get('steps', CUSTOM)
         self.steps = {n: tk.BooleanVar(value=n in chosen) for n in CUSTOM}
         self.pending_options = self.settings.get('pending_options')
@@ -117,7 +118,7 @@ class Builder:
     def save(self):
         data = {n: v.get() for n, v in self.vars.items() if n != 'release'}
         data.update({n: v.get() for n, v in self.flags.items()}, steps=[n for n, v in self.steps.items() if v.get()],
-                    revived=self.revived, names={str(n): v.get() for n, v in self.names.items()}, language=self.lang, pending_options=self.pending_options, rebuild=self.rebuild)
+                    revived=self.revived, songs=self.songs, names={str(n): v.get() for n, v in self.names.items()}, language=self.lang, pending_options=self.pending_options, rebuild=self.rebuild)
         try:
             config_file().parent.mkdir(parents=True, exist_ok=True)
             config_file().write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding='utf-8')
@@ -129,7 +130,7 @@ class Builder:
         return dict({n: v.get().strip().strip('"') for n, v in self.vars.items()}, names={n: v.get() for n, v in self.names.items()})
 
     def options_of_job(self):
-        return dict({n: v.get() for n, v in self.flags.items()}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, steps=[n for n, v in self.steps.items() if v.get()])
+        return dict({n: v.get() for n, v in self.flags.items()}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, songs=self.songs, steps=[n for n, v in self.steps.items() if v.get()])
 
     # -- the window: a header, and one page under it (home, or a job)
     def style(self):
@@ -319,20 +320,29 @@ class Builder:
         if job in ('songs', 'full'):
             ttk.Checkbutton(self.form, text=self.t('discs'), variable=self.flags['discs']).pack(anchor='w', pady=(8, 0))
         if job in ('songs', 'full', 'custom'):
-            ttk.Checkbutton(self.form, text=self.t('listed'), variable=self.flags['listed']).pack(anchor='w', pady=(6, 0))
+            self.choice('songs', SONG_LISTS, 62)
             extras = ttk.Frame(self.form)
             extras.pack(anchor='w', pady=(6, 0))
             for key in ('movies', 'skins', 'previews'):
                 ttk.Checkbutton(extras, text=self.t(key), variable=self.flags[key]).pack(side='left', padx=(0, 14))
-            revival = ttk.Frame(self.form)
-            revival.pack(anchor='w', pady=(6, 0))
-            ttk.Label(revival, text=self.t('revived')).pack(side='left', padx=(0, 6))
-            sides = {self.t('revived_' + k): k for k in ('console', 'arcade')}
-            box = ttk.Combobox(revival, values=list(sides), state='readonly', width=18)
-            box.set(self.t('revived_' + self.revived))
-            box.bind('<<ComboboxSelected>>', lambda e: setattr(self, 'revived', sides[box.get()]))
-            arrow_keys(box)
-            box.pack(side='left')
+            self.choice('revived', ('console', 'arcade'), 18)
+
+    def choice(self, name, keys, width):
+        """A label and a drop-down for self.<name>, its texts <name>_<key>."""
+        ttk = self.ttk
+        row = ttk.Frame(self.form)
+        row.pack(anchor='w', pady=(6, 0))
+        ttk.Label(row, text=self.t('c_' + name)).pack(side='left', padx=(0, 6))
+        texts = {self.t('c_%s_%s' % (name, k)): k for k in keys}
+        box = ttk.Combobox(row, values=list(texts), state='readonly', width=width)
+        box.set(self.t('c_%s_%s' % (name, getattr(self, name))))
+
+        def chosen(event):
+            setattr(self, name, texts[box.get()])
+            self.changed()
+        box.bind('<<ComboboxSelected>>', chosen)
+        arrow_keys(box)
+        box.pack(side='left')
 
     def browse(self, name):
         from tkinter import filedialog
@@ -553,6 +563,8 @@ class Builder:
         out = [(r.step, own.get(r.step) or cmds[r.step]) for r in rows if r.state == 'run']
         if any(s == 'copy' for s, _ in out) and self.pending_options:
             out.insert(next(i for i, (s, _) in enumerate(out) if s in ('cache', 'copy')), (None, lambda: self.settle(copy_target(v['copy_to'], megamix))))
+        if o['songs'] == 'sirius' and 'import' in cmds and not is_sirius(megamix):      # the first time: later choices stay
+            out.insert(next(i for i, (s, _) in enumerate(out) if s == 'import') + 1, (None, self.sirius_settings))
         off = megamix_remod_off(megamix)
         if off:
             out.insert(0, (None, lambda: [self.emit(self.t('remod_off', dir=d, name=REMOD_NAME)) for d in off]))
@@ -562,7 +574,7 @@ class Builder:
         """Settings saved while the PS2 storage was away: onto it now (a new copy takes the PC folder's launcher.cfg)."""
         if (target / 'launcher.cfg').is_file():
             try:
-                write_options(target, self.pending_options)
+                write_options(target, lambda text: apply_options(text, self.pending_options))
             except RuntimeError as e:
                 raise RuntimeError(self.t('o_busy', path=e)) from None
         self.pending_options = None
@@ -764,7 +776,7 @@ class Builder:
         if found:
             ttk.Button(skin, text=self.t('colours'), command=lambda: self.colours_window(megamix, win, found)).grid(
                 row=skin.grid_size()[1], column=1, sticky='w', padx=8, pady=2)
-        styles = {d: tk.BooleanVar(value=d not in current['styleoff'] or d == LOCKED_STYLE) for d, _ in choices['styles']}
+        styles = {d: tk.BooleanVar(value=d not in current['styleoff']) for d, _ in choices['styles']}
         if styles:
             folders = ttk.LabelFrame(left, text=self.t('folders'), padding=8)
             folders.pack(fill='both', expand=True, pady=(10, 0))
@@ -772,15 +784,11 @@ class Builder:
             inner.pack(anchor='w')
             per = -(-len(choices['styles']) // 4)         # four columns, filled top to bottom, all in view
             for i, (d, name) in enumerate(choices['styles']):
-                locked = d == LOCKED_STYLE
-                ttk.Checkbutton(inner, text=name + (' (%s)' % self.t('locked') if locked else ''), variable=styles[d],
-                                state='disabled' if locked else 'normal').grid(row=i % per, column=i // per,
-                                                                               sticky='w', padx=(0, 16))
+                ttk.Checkbutton(inner, text=name, variable=styles[d]).grid(row=i % per, column=i // per, sticky='w', padx=(0, 16))
             toggles = ttk.Frame(folders)
             toggles.pack(anchor='w', pady=(6, 0))
             for key, value in (('all_on', True), ('all_off', False)):
-                ttk.Button(toggles, text=self.t(key), command=lambda v=value: [x.set(v or d == LOCKED_STYLE)
-                                                                              for d, x in styles.items()]).pack(
+                ttk.Button(toggles, text=self.t(key), command=lambda v=value: [x.set(v) for x in styles.values()]).pack(
                     side='left', padx=(0, 6))
         buttons = ttk.Frame(body)
         buttons.grid(row=3, column=0, columnspan=3, sticky='e', pady=(12, 0))
@@ -1045,13 +1053,18 @@ class Builder:
         """ReMOD's patch is in MEGAMIX already, or this run installs it: the launcher then shows gauge auto shift."""
         return (Path(megamix) / 'remod' / REMOD_NAME).is_file() or bool(self.vars['remod'].get())
 
+    def sirius_settings(self):
+        for folder in filter(None, self.option_folders()):
+            write_options(folder, sirius_options)
+        self.emit(self.t('o_sirius'))
+
     def store_options(self, o):
         """Into the PC folder's launcher.cfg and the PS2 storage's; onto the storage at the next Start if it is away."""
         megamix, card = self.option_folders()
         written = []
         try:
             for folder in filter(None, (megamix, card)):
-                write_options(folder, o)
+                write_options(folder, lambda text: apply_options(text, o))
                 written.append(str(folder / 'launcher.cfg'))
         except RuntimeError as e:
             self.tell(self.t('o_busy', path=e))

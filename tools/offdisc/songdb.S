@@ -1596,6 +1596,9 @@ course_hook:
         jr $31
         nop
 
+        # the title screen's demo list (title_demo.c), jal sites of FUN_001a2c10
+        CCALL demo_hook, title_demo
+
         .macro ASSET_HOOK name, body
         .globl \name
 \name:

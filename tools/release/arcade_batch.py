@@ -74,6 +74,8 @@ BUILT_IN_STYLES = {
 }
 STYLES = dict(BUILT_IN_STYLES)  # this run's: the built-in ones plus name_styles()
 FIRST_STYLE = min(BUILT_IN_STYLES)   # earlier styles come with the MEGAMIX build's own discs
+OLDER = FIRST_STYLE - 1, ('old_version', 'OLD VERSION', 'OLD VERSION')     # the one folder of older songs that a --song-list names
+OLDER_VOICE = 18            # the game's own voice for its OLD VERSION folder
 STYLE_SLOTS = 44            # launcher songdb.h NFOLD - 1: style folders besides CUSTOM
 TEMPLATE_SONG = 2           # All My Turn: the record template (dump_record.py)
 
@@ -157,7 +159,7 @@ def find_sources(root):
 
 
 def song_list(path):
-    """The song ids of a list file (song-list.txt): one a line, notes after a #."""
+    """The song ids of a list file (song-list.txt, sirius-ps2.txt): one a line, notes after a #."""
     ids = set()
     for n, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
         number = line.partition('#')[0].strip()
@@ -168,6 +170,19 @@ def song_list(path):
     if not ids:
         raise SystemExit('%s lists no songs' % path)
     return ids
+
+
+def older_songs(songs):
+    """The songs from before FIRST_STYLE go into one folder together, which counts as a style of this run."""
+    old = [s for s in songs if s['version'] < FIRST_STYLE]
+    for s in old:
+        s['version'] = OLDER[0]
+    if old:
+        styles = dict([OLDER])
+        styles.update(STYLES)
+        STYLES.clear()
+        STYLES.update(styles)
+    return old
 
 
 def slug(title, used):
@@ -936,7 +951,8 @@ def main(argv=None):
     p.add_argument('--out', type=Path, help='output and work folder (default MEGAMIX/arcade-batch)')
     p.add_argument('--ids', help='only these song ids, comma separated')
     p.add_argument('--song-list', type=Path, metavar='FILE', help='only the songs of this text file, one id a line '
-                   '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle)')
+                   '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle; sirius-ps2.txt: SIRIUS as a PS2 game); '
+                   'the older songs it names go into an OLD VERSION folder')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
     p.add_argument('--jobs', type=int, default=0,
                    help='songs converted in parallel (default: from this PC, one per CPU thread while each has %.2f GB '
@@ -1014,12 +1030,13 @@ def main(argv=None):
         if info is None:
             unknown.append(sid)
             continue
-        if info['version'] >= FIRST_STYLE and (versions is None or info['version'] in versions):
+        if info['version'] in versions if versions else info['version'] >= FIRST_STYLE or a.song_list:
             songs.append(info)
     copies = mobile_copies(songs, sources)
     songs = [s for s in songs if s['id'] not in copies]
     if a.limit:
         songs = songs[:a.limit]
+    older = older_songs(songs)
     if not songs:
         sys.exit('no songs of %s found in %s (%d song sources seen)'
                  % (', '.join(style_of(v)[0] for v in sorted(versions)) if versions else 'version %d or later' % FIRST_STYLE,
@@ -1073,7 +1090,8 @@ def main(argv=None):
         style, label, caption = style_of(v)
         members = [s for s in songs if s['style'] == style]
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
-            S.write_style(out, style, caption, label, caption, [], containers, version=v)
+            S.write_style(out, style, caption, label, caption, [], containers, version=v,
+                          voice=OLDER_VOICE if v == OLDER[0] else None)
         texts = [s['texts'] for s in members]
         atlases[style] = style_atlas(out, style, texts, a.arcade)
     import arcade_convert as C
@@ -1158,7 +1176,8 @@ def main(argv=None):
     if empty:
         print('%d songs have only placeholder files in this data (skipped): %s' % (len(empty), ', '.join(map(str, empty))))
     if a.install:
-        revived = revivals(megamix, out, ok, songs, a.revived)
+        # a list with older songs in it says which copy it wants: the arcade's
+        revived = revivals(megamix, out, [] if older else ok, songs, a.revived)
         ok = [r for r in ok if r['id'] not in revived]
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},

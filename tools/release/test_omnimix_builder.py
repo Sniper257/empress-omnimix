@@ -157,7 +157,7 @@ class LauncherOptions(unittest.TestCase):
             Path(d, 'launcher.cfg').write_text(self.CFG)
             Path(d, 'launcher.cfg.pending').write_bytes(b'MMIXCFG1' + bytes(30))
             with self.assertRaises(RuntimeError):
-                builder.write_options(d, builder.read_options(''))
+                builder.write_options(d, str)
             self.assertEqual(Path(d, 'launcher.cfg').read_text(), self.CFG)
 
     def test_lists_what_the_launcher_offers(self):
@@ -201,9 +201,9 @@ class ArcadeScan(unittest.TestCase):
             self.assertEqual(builder.launcher_choices(m, (m, dict(notes=[], judge=[], styles=[], music=loops)))['music'],
                              [('ZINRAI arena', 'b.sd9')])
 
-    def test_empress_can_not_be_switched_off(self):
+    def test_empress_can_be_switched_off(self):
         o = dict(builder.read_options(''), styleoff=['empress', 'gold'])
-        self.assertEqual(builder.read_options(builder.apply_options('', o))['styleoff'], ['gold'])
+        self.assertEqual(builder.read_options(builder.apply_options('', o))['styleoff'], ['empress', 'gold'])
 
 
 class Texts(unittest.TestCase):

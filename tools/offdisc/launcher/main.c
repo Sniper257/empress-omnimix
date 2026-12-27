@@ -615,9 +615,6 @@ static void read_styles_inner(void)
     free(b);
 }
 
-/* EMPRESS's own songs hold the game's native folders and defaults: switched off, the game breaks */
-static int style_locked(int i) { return !strcmp(styles[i].dir, "empress"); }
-
 /* voices/voices.txt (arcade_voices.py): the navigators' voice banks (files 39..42) in up to three variants (0 the
  * game's own voices, 1 and 2 an arcade narrator's), all with the newer styles' voices added in the same slots, and
  * those styles' voices. The picked variant's banks take fresh sectors and the game's file table points there. */
@@ -1119,7 +1116,7 @@ static void cfg_load(void)
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
         for (i = 0; i < n_styles; i++)
-            if (!strncmp(l, "styleoff ", 9) && !strcmp(l + 9, styles[i].dir) && !style_locked(i)) styles[i].on = 0;
+            if (!strncmp(l, "styleoff ", 9) && !strcmp(l + 9, styles[i].dir)) styles[i].on = 0;
     }
     free(b);
     if(selected_profile.managed){memcpy(selected_profile.uuid,save_create_uuid,16);if(!ml_valid(&selected_profile))save_config_error=1;}
@@ -2390,6 +2387,7 @@ typedef struct { int k, how, pct; char main[112]; } varq_t;
 static varq_t varq[MAXVAR];
 static int n_varq;
 static char (*slot_dir)[112];                     /* slot -> "<style>/<song>" */
+static u8 native_files[FIRST];                    /* EMPRESS's songs with their files mapped: with their folder switched off too */
 static char emp_dir[FIRST][112];                  /* EMPRESS id -> "<style>/<song>" */
 
 /* previews/previews.txt (tools/release/previews.py): `<style>/<song> <bank> <first sector> <sectors>`, the song's
@@ -2615,7 +2613,7 @@ static void asset_measure(const char *path,u32 *raw,u32 *packed)
 
 static int native_asset_plans(void)
 {
-    for(u32 id=0;id<E16_RESOURCE_SONGS;id++)if(sdb->present[id]) {
+    for(u32 id=0;id<E16_RESOURCE_SONGS;id++)if(native_files[id]) {
         u8 *rec=(u8 *)(0x278b70+id*0x134);u32 bank=0,raw=0,packed=0;
         for(u32 at=0xe8;at<0x108;at+=8)for(u32 j=0;j<2;j++){
             u32 fid=*(u16 *)(rec+at+j*2);if(fid==65535)continue;if(fid>=FID0)return -1;
@@ -2904,11 +2902,11 @@ static int folders(void)
         for (i = 60; i < NFTAB; i++) t[k][i] = k == 1 ? 0xffffffffu : 0;
     }
     /* menu order: ALL, then the styles' folders in styles.txt order, then the game's LEVEL.. folders;
-       OLD VERSION (2) is left out (the runtime also hides it) */
+       OLD VERSION (2) is left out (the runtime also hides it), and EMPRESS (1) when it is switched off */
     seq[n++] = 0;
     for (i = 0; i < (u32)n_styles; i++) {
         style_t *s = &styles[i];
-        if (s->game == 1 && !have1) { seq[n++] = 1; have1 = 1; }
+        if (s->game == 1 && !have1) { have1 = 1; if (s->on) seq[n++] = 1; }
         if (s->fold == NOFOLD) continue;
         seq[n++] = FOLD0 + s->fold;
         k = FOLD0 + s->fold;
@@ -2976,9 +2974,18 @@ static int release_row_filter(void)
     free(b);if(!version||seen!=n_styles||error){logf_("Invalid release folder coverage index\n");return -1;}return 0;
 }
 
+/* the game cannot open a song list without a song: with every folder that has some switched off, EMPRESS's comes back */
+static int songs_left(void)
+{
+    for (int i = 0; i < n_songs; i++) if (styles[songs[i].style].on && !release_covered[i]) return 0;
+    for (int i = 0; i < n_styles; i++) if (styles[i].game == 1) styles[i].on = 1;
+    logf_("no song folder is switched on: EMPRESS's is used\n");
+    return release_row_filter();
+}
+
 static int build_inner(u32 *entry)
 {
-    if(release_row_filter())return -1;
+    if(release_row_filter() || songs_left())return -1;
     lpl_stage(3);
     progress(0, "reading the game");
     int len, i, vlen, errs = 0, catalog_abi = 0;
@@ -3217,8 +3224,9 @@ static int build_inner(u32 *entry)
         for (i = 0; i < n_songs; i++) {
             song_t *sg = &songs[i];
             progress(5 + 55 * (pass * n_songs + i) / (2 * n_songs + 1), "songs");
-            if (release_covered[i] || !styles[sg->style].on || styles[sg->style].custom != (pass == 0)) continue;
-            if (sg->id >= 0) {                      /* EMPRESS song: its sectors + present flag */
+            int on = !release_covered[i] && styles[sg->style].on;
+            if ((!on && sg->id < 0) || styles[sg->style].custom != (pass == 0)) continue;
+            if (sg->id >= 0) {                      /* EMPRESS song: its sectors (its courses play it with its folder off) + present flag */
                 char *b, *q;
                 if (sg->id >= FIRST) { logf_("%s: id %d is not an EMPRESS song\n", sg->dir, sg->id); errs++; continue; }
                 snprintf(path, sizeof path, "songs/%s/%s/song.txt", styles[sg->style].dir, sg->dir);
@@ -3226,6 +3234,8 @@ static int build_inner(u32 *entry)
                 q = b;
                 while ((l = line(&q))) if (l[0] == 'E' && ext_line(l, xb, &nxb, MAXEXT, sg->dir)) { errs++; break; }
                 free(b);
+                native_files[sg->id] = 1;
+                if (!on) continue;
                 sdb->present[sg->id] = 1;
                 snprintf(emp_dir[sg->id], sizeof emp_dir[0], "%s/%s", styles[sg->style].dir, sg->dir);
                 catalog_rows[sg->id]=catalog_find("id",sg->id);
@@ -4599,7 +4609,7 @@ int main(int argc,char **argv)
                 if (nb & PAD_CROSS) {
                     if(k==rows-1){sub=0;draw_main(cur);continue;}
                     if (sub == 1) { mods[k].on ^= 1; prev_state = 0; notes_for = -1; }   /* preview art may change */
-                    else if (!style_locked(vis_style[k])) styles[vis_style[k]].on ^= 1;
+                    else styles[vis_style[k]].on ^= 1;
                 }
             }
             draw_sub(sub, k);

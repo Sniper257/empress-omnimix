@@ -133,7 +133,8 @@ def named(folder, listing, info):
     return out
 
 
-LOCKED_STYLE = 'empress'      # EMPRESS's own songs: the launcher keeps them on, the game breaks without them
+SONG_LISTS = {'all': None, 'three': 'song-list.txt', 'sirius': 'sirius-ps2.txt'}     # the arcade songs an import takes
+SIRIUS_STYLES = {'sirius', 'old_version', 'empress', 'custom'}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
 
 
 def preview_folder(contents):
@@ -235,7 +236,7 @@ def apply_options(text, o):
     new += ['%s %d' % (k, o[k]) for k in ('bombpack', 'coverpack', 'beampack') if o.get(k)]
     new += ['%s %d' % (k, o[k]) for k in TENTHS if o.get(k, 10) != 10]      # 1.0 is the launcher's default
     new += ['%s %s' % (k, o[k]) for k in ('noteskin', 'judgeskin') if o[k]]
-    new += ['styleoff ' + d for d in o['styleoff'] if d != LOCKED_STYLE]
+    new += ['styleoff ' + d for d in o['styleoff']]
     out = '\n'.join(keep[:1] + new + keep[1:] if keep and keep[0].startswith('gamepath ') else new + keep) + '\n'
     if len(out.encode('utf-8')) >= CFG_MAX:
         raise ValueError('launcher.cfg would be too long')
@@ -245,14 +246,35 @@ def apply_options(text, o):
 BAR = re.compile(r'\[(\d+)/(\d+)\]')          # a line that only moves the progress bar
 
 
-def write_options(folder, o):
-    """Into folder/launcher.cfg; refused while the PS2's settings journal holds an unfinished save."""
+def sirius_options(text):
+    """launcher.cfg for SIRIUS as a PS2 game: EMPRESS's own songs switched off, SIRIUS's menus unless others are chosen."""
+    lines = text.splitlines()
+    new = [] if 'styleoff empress' in lines else ['styleoff empress']
+    new += [] if any(x.startswith('menus ') for x in lines) else ['menus sirius']
+    return '\n'.join(lines + new) + '\n'
+
+
+def is_sirius(megamix):
+    return (Path(megamix) / 'songs' / 'old_version' / 'index.txt').is_file()
+
+
+def other_styles(megamix):
+    """Song folders that SIRIUS as a PS2 game would not have."""
+    try:
+        listed = (Path(megamix) / 'songs' / 'styles.txt').read_text(encoding='utf-8').split()
+        return [d for d in listed if d not in SIRIUS_STYLES and (Path(megamix) / 'songs' / d / 'index.txt').read_text(encoding='utf-8').strip()]
+    except OSError:
+        return []
+
+
+def write_options(folder, change):
+    """folder/launcher.cfg as change(its text) gives it; refused while the PS2's settings journal holds an unfinished save."""
     cfg, pending = Path(folder) / 'launcher.cfg', Path(folder) / 'launcher.cfg.pending'
     if pending.is_file() and pending.stat().st_size:
         raise RuntimeError(str(pending))
     text = cfg.read_text(encoding='utf-8', errors='replace') if cfg.is_file() else ''
     tmp = cfg.with_name('launcher.cfg.builder')
-    tmp.write_bytes(apply_options(text, o).encode('utf-8'))
+    tmp.write_bytes(change(text).encode('utf-8'))
     os.replace(tmp, cfg)
 
 
@@ -414,9 +436,10 @@ def check(job, v, o, tools):
     if needs_iso and not iso:
         add('', 'need', 'x_iso', {}, 'iso')
     names = disc_names(v['iso'], megamix) if 'discs' in steps and iso else []
-    want_discs = o['discs'] or job == 'custom'
+    sirius = o['songs'] == 'sirius' and 'import' in steps
+    want_discs = (o['discs'] or job == 'custom') and not sirius
     contents = bool(v['contents'])
-    if job == 'songs' and not contents and not (want_discs and names):
+    if not contents and (job == 'songs' and not (want_discs and names) or job == 'full' and sirius):
         add('', 'need', 'x_songs', {}, 'contents')
     for step in steps:
         if step == 'release':
@@ -438,7 +461,7 @@ def check(job, v, o, tools):
                 add(step, 'run')
         elif step == 'discs':
             if not want_discs:
-                add(step, 'skip', 'n_discs_off')
+                add(step, 'skip', 'n_discs_sirius' if sirius else 'n_discs_off')
             elif names:
                 add(step, 'run', 'n_discs', {'names': ', '.join(names)})
             else:
@@ -486,6 +509,12 @@ def check(job, v, o, tools):
         if wrong:
             add('', 'need', 'x_style_name', {'name': wrong})
     rows += warnings(v, running) if megamix else []
+    if sirius and 'import' in running and megamix:
+        others = other_styles(megamix)
+        if others:
+            add('', 'warn', 'w_sirius_mixed', {'path': megamix, 'n': len(others)})
+        if not older_folders(v) and not (Path(megamix) / 'skins' / 'menus' / 'sirius').is_dir():
+            add('', 'warn', 'w_sirius_menus')
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
 
 
@@ -571,7 +600,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
-    imported += ['--song-list', tool('song-list.txt')] if o.get('listed') else []
+    imported += ['--song-list', tool(SONG_LISTS[o['songs']])] if SONG_LISTS[o['songs']] else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()
         if name:

@@ -264,7 +264,7 @@ class OlderFrames(unittest.TestCase):
 
     def test_the_builder_passes_the_folder_on(self):
         v = dict(megamix=str(self.d), iso='', contents=str(self.d), work='', remod='', copy_to='', names={}, older='X; "Y Z" ;')
-        o = dict(movies=True, skins=True, previews=True, revived='console', extras=['skins'])
+        o = dict(movies=True, skins=True, previews=True, revived='console', songs='all', extras=['skins'])
         rows = [builder_core.Row(s, 'run') for s in ('import', 'extras')]
         for line in builder_core.commands(rows, v, o).values():
             at = line.index('--older')

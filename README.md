@@ -107,8 +107,12 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
 - **Update:** a new `omnimix.zip` in your Downloads folder is found by itself. The Builder updates itself first, then your
   MEGAMIX folder.
 - **Add songs:** from a newer arcade game, or from more PS2 discs. If the game is newer than this release knows, you can
-  name its song folder. **Only the arcade songs of SIRIUS, Resort Anthem and Lincle** takes just those three games' new songs, by
-  the numbers in `song-list.txt` beside the Builder. Songs imported earlier stay.
+  name its song folder. **Arcade songs** says which: every song, only the new ones of SIRIUS, Resort Anthem and Lincle
+  (the numbers in `song-list.txt` beside the Builder), or the ones below. Songs imported earlier stay.
+- **SIRIUS as a PS2 game:** in **Full install**, choose a new folder, your EMPRESS ISO, your arcade `contents` folder and the SIRIUS
+  arcade's folder, and set **Arcade songs** to it. You get SIRIUS's own songs in its folder, and in OLD VERSION the older songs that its
+  CLASS MODE and expert courses need (`sirius-ps2.txt`). They all come from the arcade folder, so no other disc is needed.
+  EMPRESS's own songs start switched off; the settings can bring them back.
 - **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, keybeams, song previews,
   menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
 - **Settings:** video mode, skins, lane cover, keybeams, music and song folders. The song list is only rebuilt when it has to be.

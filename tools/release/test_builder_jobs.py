@@ -11,7 +11,7 @@ import builder_core as B
 import discs
 
 TOOLS = {'missing': [], 'ffmpeg': True, 'winget': False}
-OPTIONS = dict(movies=True, skins=True, previews=True, discs=True, revived='console', steps=list(B.CUSTOM), extras=['movies'])
+OPTIONS = dict(movies=True, skins=True, previews=True, discs=True, revived='console', songs='all', steps=list(B.CUSTOM), extras=['movies'])
 DISCS = [('id', 'EMPRESS Disc1', 100), ('gold', 'GOLD', 200), ('red', 'IIDX RED', 300)]
 
 
@@ -116,10 +116,27 @@ class Extras(unittest.TestCase):
         self.assertIn('ffmpeg', self.plan('extras', tools=none))
         self.assertNotIn('ffmpeg', self.plan('extras', tools=none, o=dict(extras=['skins'])))
 
-    def test_the_listed_songs_only_when_ticked(self):
+    def test_the_listed_songs_only_when_chosen(self):
         self.assertNotIn('--song-list', self.command('songs')['import'])
-        line = self.command('songs', listed=True)['import']
-        self.assertTrue(Path(line[line.index('--song-list') + 1]).is_file())
+        for choice, name in B.SONG_LISTS.items():
+            if name:
+                line = self.command('songs', songs=choice)['import']
+                self.assertTrue(Path(line[line.index('--song-list') + 1]).is_file())
+
+    def test_sirius_as_a_ps2_game(self):
+        new, o = str(self.d / 'pc' / 'NEW'), dict(songs='sirius')
+        self.assertEqual({k: self.plan('full', megamix=new, o=o)[k] for k in ('base', 'discs', 'import')}, dict(base='run', discs='skip', **{'import': 'run'}))
+        self.assertEqual(self.plan('full', megamix=new, o=o, contents='')['contents'], 'need')
+        self.assertIn('w_sirius_menus', self.plan('full', megamix=new, o=o))
+        songs = self.megamix / 'songs'
+        for style in ('empress', 'sirius', 'red', 'gold'):
+            (songs / style).mkdir(parents=True)
+            (songs / style / 'index.txt').write_text('' if style == 'gold' else 'a_song\n')
+        (songs / 'styles.txt').write_text('sirius\nempress\ngold\nred\n')
+        self.plan('songs', o=o)
+        self.assertEqual([r.values['n'] for r in self.rows if r.text == 'w_sirius_mixed'], [1])
+        self.assertEqual(B.sirius_options('video 1\n'), 'video 1\nstyleoff empress\nmenus sirius\n')
+        self.assertEqual(B.sirius_options('styleoff empress\nmenus lincle\n'), 'styleoff empress\nmenus lincle\n')
 
     def test_every_command_is_one_its_tool_takes(self):
         """The import runs its parts, and no others, for the command of each job."""

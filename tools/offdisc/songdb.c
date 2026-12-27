@@ -592,6 +592,7 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_
 #include "select_badges.c"
 #include "option_keys.c"
 #include "courses.c"
+#include "title_demo.c"
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
  * workspace sits at the top of the heap, lands just below it and keeps the freed workspace from joining
@@ -1082,9 +1083,15 @@ u32 spr_panel_artist(s32 id) {return panel_spr(id,3,0xb4);}
 #define vis_orig ((s32 (*)(u8 *, s32, s32, s32))0x1d8e30)        /* FUN_001d8e30(save, id, mode, x) */
 /* MS_STATE: music-select state; +0x30 current folder. */
 
+static s32 empress_on(void)
+{
+    for (s32 i = 0; i < 99; i++) { if (sdb.present[i]) return 1; LOOP_PAD(); }
+    return 0;
+}
+
 static s32 shown(s32 id)
 {
-    if (id == 2) return 0;
+    if (id == 2 || (id == 1 && !empress_on())) return 0;
     if ((u32)(id - FOLD0) < NFOLD) return sdb.fold_n[id - FOLD0] != 0;
     return 1;
 }
@@ -1108,7 +1115,7 @@ s32 saved_folder(s32 id)
 /* 0x18bcfc: the current folder's re-check; the game resets an invisible one to 0 -> the first menu folder */
 s32 vis_cur(u8 *save, s32 id, s32 mode, s32 x)
 {
-    if (id != 2 && ((u32)(id - FOLD0) < NFOLD ? shown(id) : vis_orig(save, id, mode, x))) return 1;
+    if (shown(id) && ((u32)(id - FOLD0) < NFOLD || vis_orig(save, id, mode, x))) return 1;
     *(s32 *)(MS_STATE + 0x30) = first_folder();
     return 1;
 }

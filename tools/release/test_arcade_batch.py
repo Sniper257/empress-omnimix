@@ -1,4 +1,5 @@
 """arcade_batch: song discovery, folder names, versions, and --install into a built base."""
+import re
 import struct
 import json, shutil, unittest
 from pathlib import Path
@@ -430,8 +431,26 @@ def test_the_released_list_has_each_games_new_songs_and_no_names():
     assert all(l.lstrip('#').isdecimal() for l in lines if l.lstrip('#')[:1].isdecimal())
 
 
+def test_the_sirius_ps2_list_has_every_course_song_and_sirius_as_in_the_other_list():
+    ids = B.song_list(LIST.with_name('sirius-ps2.txt'))
+    sirius = {n for n in ids if n // 1000 == B.FIRST_STYLE}
+    assert sirius == {n for n in B.song_list(LIST) if n // 1000 == B.FIRST_STYLE}
+    header = (LIST.parents[1] / 'offdisc/launcher/courses.h').read_text(encoding='utf-8')
+    course = {int(n) for n in re.findall(r'arcade:(\d+)"', header)}
+    assert len(course) == 144 and course <= ids and ids - sirius == course - sirius
+
+
+def test_older_songs_share_one_folder(monkeypatch):
+    monkeypatch.setattr(B, 'STYLES', dict(B.BUILT_IN_STYLES))
+    songs = [{'id': 1000, 'version': 0}, {'id': 16001, 'version': 16}, {'id': 17000, 'version': 17}]
+    assert [s['id'] for s in B.older_songs(songs[2:])] == [] and list(B.STYLES)[0] == B.FIRST_STYLE
+    assert [s['id'] for s in B.older_songs(songs)] == [1000, 16001]
+    assert [B.style_of(s['version'])[0] for s in songs] == ['old_version', 'old_version', 'sirius']
+    assert list(B.STYLES)[:2] == [16, 17]
+
+
 def test_only_listed_songs_are_imported(tmp_path, monkeypatch):
-    here = {n: tmp_path for n in (17000, 17100, 18000, 20000)}
+    here = {n: tmp_path for n in (4000, 17000, 17100, 18000, 20000)}
     monkeypatch.setattr(B, 'find_sources', lambda root: here)
     monkeypatch.setattr(B, 'placeholder', lambda source: False)
     monkeypatch.setattr(B, 'song_info', lambda db, sid: {'id': sid, 'version': sid // 1000})
@@ -443,8 +462,10 @@ def test_only_listed_songs_are_imported(tmp_path, monkeypatch):
     monkeypatch.setattr(B, 'mobile_copies', stop)
     listed = tmp_path / 'list.txt'
     listed.write_text('17000\n18000\n19000\n')
+    older = tmp_path / 'older.txt'
+    older.write_text('4000\n17000\n')
     for more, ids in (([], [17000, 17100, 18000, 20000]), (['--song-list', str(listed)], [17000, 18000]),
-                      (['--song-list', str(listed), '--ids', '18000,20000'], [18000])):
+                      (['--song-list', str(older)], [4000, 17000]), (['--song-list', str(listed), '--ids', '18000,20000'], [18000])):
         try:
             B.main([str(tmp_path), str(tmp_path / 'mm'), '--db', str(tmp_path / 'db.json')] + more)
         except Chosen as e:
