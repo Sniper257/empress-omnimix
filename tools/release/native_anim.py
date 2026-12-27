@@ -87,6 +87,7 @@ class Native:
         read = records(meta, lambda n: starts[n], self.sprites)
         self.animations = [read(at) for at in starts]
         self.palettes = {}                              # sheet: a function from colours to colours
+        self.lent = ()                                  # sheets others' sprites take their colours from, by number
 
     @lru_cache(None)
     def sheet(self, n):
@@ -145,20 +146,23 @@ class Native:
             if not s.image and s.sheet in touched:
                 s.image = self.image(s)
                 new.append(s)
-        kept = sorted({s.sheet for s in self.sprites if not s.image})
-        groups = sheets_for(new)
+        kept = {s.sheet for s in self.sprites if not s.image}
+        if not kept.issuperset(self.lent):
+            raise ValueError('a sheet others take their colours from has changed')
+        others = [n for n in sorted(kept) if n not in self.lent] + sheets_for(new)
         chunks, sizes, rects = [], [], {}
-        for n in kept:
-            sizes.append(self.file.sizes[n])
-            chunks.append(with_palette(self.file.chunk(n + 1), self.palettes.get(n), self.sheet(n)[0]))
-        for s in self.sprites:
-            if not s.image:
-                rects[id(s)] = s.at[0], kept.index(s.sheet) * 1024 + s.at[1], *s.size
-        for size, places, group in groups:
-            for (x, y), s in zip(places, group):
-                rects[id(s)] = x, len(sizes) * 1024 + y, *s.image.size
-            chunks.append(sheet(size, places, [s.image for s in group]))
-            sizes.append(size)
+        while others or len(sizes) <= max(self.lent, default=-1):
+            at = len(sizes)
+            part = at if at in self.lent else others.pop(0)
+            if isinstance(part, int):
+                sizes.append(self.file.sizes[part])
+                chunks.append(with_palette(self.file.chunk(part + 1), self.palettes.get(part), self.sheet(part)[0]))
+                rects.update({id(s): (s.at[0], at * 1024 + s.at[1], *s.size) for s in self.sprites if not s.image and s.sheet == part})
+            else:
+                size, places, group = part
+                rects.update({id(s): (x, at * 1024 + y, *s.image.size) for (x, y), s in zip(places, group)})
+                sizes.append(size)
+                chunks.append(sheet(size, places, [s.image for s in group]))
         meta = self.meta(sizes, [rects[id(s)] for s in self.sprites], order)
         encoded = [encoded_chunk(c) for c in [meta] + chunks]
         return (struct.pack('<HH', 4 + 8 * len(encoded), len(chunks)) +

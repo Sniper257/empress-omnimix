@@ -50,6 +50,17 @@ class NativeAnimations(unittest.TestCase):
         for w, h in T.Container(native.packed()).sizes:                         # the game uploads whole pages only
             self.assertEqual((w % 128, h % 64), (0, 0))
 
+    def test_a_lent_sheet_keeps_its_number(self):
+        raw = N.Native(self.data).file.chunk(1)
+        native = N.Native(self.data)
+        native.lent = 0,
+        native.animations[0].records.append(M.still(N.Sprite(Image.new('RGBA', (5, 6), (1, 200, 3, 255))), 100, 50))
+        self.assertEqual(T.Container(native.packed()).chunk(1), raw)
+        for s in native.sprites:
+            s.image = native.image(s)
+        with self.assertRaises(ValueError):
+            native.packed()
+
     def test_many_colours_become_the_nearest_of_256(self):
         rng = np.random.default_rng(1)
         pixels = rng.integers(0, 256, (4000, 4), np.uint8)
@@ -105,6 +116,8 @@ class SiriusMenus(unittest.TestCase):
         c = (TOOLS / 'offdisc' / 'select_badges.c').read_text(encoding='utf-8')
         number = lambda name: int(re.search(r'#define %s \(?(?:LOOK_SPRITE\+)?(\d+)' % name, c)[1])
         self.assertEqual((number('LOOK_LEVELS'), number('LOOK_DECIDE'), number('LOOK_PITCH')), (M.FIRST_NEW, M.DECIDE, M.PITCH))
+        self.assertEqual(number('LOOK_PANEL'), M.PANEL_DRAW)
+        self.assertLessEqual(M.FIRST + 3 * M.PITCH + M.BOX + 9, M.RIGHT)
         plates = [int(n) for n in re.search(r'plate\[7\]=\{([\d,]+)', c)[1].split(',')]
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')

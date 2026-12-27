@@ -5,6 +5,8 @@
 #define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
 #define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
 #define song_level ((s32 (*)(s32,s32,s32))0x1e3860)                                       /* song, dp, difficulty */
+#define SCORE_PLACES ((s32 *)0x2613c0)  /* x, y in one player's score window: EX SCORE, MAX COMBO, PLAY COUNT, MISS COUNT,
+                                           DJ LEVEL, what is missing to the next, the lamp */
 #define SCORE_COMBO ((void (*)(u8 *,s32,s32,s32))0x21dda0)
 #define SCORE_MISS ((void (*)(u8 *,s32,s32,s32,s32))0x21dc60)
 #define sprite_size ((void (*)(u32,short *))0x12fe80)                                        /* .., width, height */
@@ -83,7 +85,9 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_SPRITE 0x12f0000u
 #define LOOK_LEVELS (LOOK_SPRITE+246)   /* 1..12 in black, then as NORMAL, HYPER, ANOTHER and LEGGENDARIA */
 #define LOOK_DECIDE (LOOK_SPRITE+30)
-#define LOOK_PITCH 70
+#define LOOK_PITCH 63
+#define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
+#define OFF_SCREEN 1000
 static void look_draw(const u8 *params,u32 sprite,s32 slot,s32 px,s32 py)
 {
     u8 copy[64];
@@ -100,19 +104,22 @@ static void look_panel(const u8 *params)
     for (i=0;i<slots;i++) {
         s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
         u32 sprite=begin || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
-        if (sprite)look_draw(params,sprite,i,36,30);
+        if (sprite)look_draw(params,sprite,i,33,30);
         if (i==at)look_draw(params,LOOK_DECIDE,i,40,-23);
         if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i,23,18);
-        if (i==at)look_draw(params,LOOK_SPRITE+plate[begin?4+i:i],i,32,27);
+        if (i==at)look_draw(params,LOOK_SPRITE+plate[begin?4+i:i],i,29,27);
         LOOP_PAD();
     }
 }
 
-/* the score window's second line: MAX COMBO, or MISS COUNT as in SIRIUS */
+/* the score window's second line: MAX COMBO, or MISS COUNT as in SIRIUS, whose window is narrower: what the game draws
+ * after this line goes to its new places, its own MISS COUNT off the screen */
 void score_line(u8 *record,s32 x,s32 y,s32 opacity)
 {
-    if (skin.menu_look)SCORE_MISS(record,x,y,opacity,2);                                    /* 2: also without a play */
-    else SCORE_COMBO(record,x,y,opacity);
+    if (!skin.menu_look) {SCORE_COMBO(record,x,y,opacity);return;}
+    SCORE_PLACES[4]=120;SCORE_PLACES[7]=OFF_SCREEN;
+    SCORE_PLACES[8]=233;SCORE_PLACES[10]=219;SCORE_PLACES[12]=140;
+    SCORE_MISS(record,x,y,opacity,2);                                                       /* 2: also without a play */
 }
 
 /* 0x190860, before the game draws one of song select's variable sprites: the panel's levels (0xa..0xc: A H N), gem
@@ -122,7 +129,7 @@ s32 select_draw(u8 *params)
 {
     s32 type=I32(params),i,level,song,dp;
     if (type==9 && MS_STATE)select_title(params);
-    if (type==0xc && MS_STATE && skin.menu_look){look_panel(params);return 1;}
+    if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return 0;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
     I32(params+0x38)=0;                                                                     /* cut to its old place */

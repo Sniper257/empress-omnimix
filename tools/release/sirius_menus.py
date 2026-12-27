@@ -126,9 +126,13 @@ def lettering(word, colour, round_, width=1.3):
     return out
 
 
-# The difficulty panel: four boxes where the arcade has three
-BOX, PITCH, FIRST = 64, 70, 80                          # a box's width, from one to the next, the first one's x
+# The difficulty panel: four boxes where the arcade has three, clear of the wheel's badges
+BOX, PITCH, FIRST = 58, 63, 62                          # a box's width, from one to the next, the first one's x
+ARCADE_BOX = 64
 PANEL = 18, 247
+RIGHT = 318                                             # where what stands beside the wheel ends
+LINE = 302                                              # the information lines' length: they are shown a little larger
+PANEL_DRAW = 96                                         # select_badges.c: the callback that draws the panel's changing parts
 LEVELS = 'BLACK', 'NORMAL', 'HYPER', 'ANOTHER'          # then LEGGENDARIA's
 FIRST_NEW = 246                                         # 303's own sprites end there: 5 x 12 levels, then the rest
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
@@ -140,15 +144,15 @@ def panel(arcade, boxes):
     from PIL import Image
     left, bar, begin = (arcade.image('DIF_BAR_' + n) for n in ('LEFT', 'RIGHT', 'RIGHT_BEGIN'))
     out = Image.new('RGBA', (FIRST - PANEL[0] + PITCH * (len(boxes) - 1) + BOX + 9, bar.height))
-    out.paste(left.crop((0, 0, 59, left.height)), (0, 1))
     x = FIRST - PANEL[0]
+    out.paste(left.crop((0, 0, x - 3, left.height)), (0, 1))
     between = bar.crop((82, 0, 83, bar.height))
-    out.paste(between.resize((out.width - 59 - 5, bar.height)), (59, 0))
+    out.paste(between.resize((out.width - x + 3 - 5, bar.height)), (x - 3, 0))
     out.paste(bar.crop((247, 0, 252, bar.height)), (out.width - 5, 0))
     for name in boxes:
         source, at = (begin, {'VERY_EASY': 0, 'EASY': 80, 'HARD': 160}[name]) if name in ('VERY_EASY', 'EASY', 'HARD') else \
             (bar, {'NORMAL': 14, 'HYPER': 94, 'ANOTHER': 174}.get(name, 174))
-        box = source.crop((at, 0, at + BOX, source.height))
+        box = narrow(source.crop((at, 0, at + ARCADE_BOX, source.height)))
         if name == 'LEGGENDARIA':
             box.paste(box.crop((2, 43, 3, 56)).resize((BOX - 4, 13)), (2, 43))
             word = lettering(name, (255, 255, 255), (24, 32, 40), .8)
@@ -158,9 +162,15 @@ def panel(arcade, boxes):
     return out
 
 
+def narrow(image):
+    """A box or plate of the arcade's at our boxes' width."""
+    from PIL import Image
+    return image.resize((image.width - ARCADE_BOX + BOX, image.height), Image.LANCZOS)
+
+
 def plate(arcade):
     """ANOTHER's plate in purple with our lettering."""
-    out = hued(arcade.image('DIF_BAR_ANOTHER'), PURPLE, 1.1)
+    out = narrow(hued(arcade.image('DIF_BAR_ANOTHER'), PURPLE, 1.1))
     out.paste((0, 0, 0, 255), (1, 37, BOX - 1, 48))
     word = lettering('LEGGENDARIA', (255, 255, 255), GLOW)
     out.alpha_composite(word, ((BOX - word.width) // 2 + 1, 36))
@@ -207,7 +217,7 @@ def screen(native, arcade, old, begin):
     if panels:
         opened = ((16, 100, 0), (30, 100, 100))
         middle = PANEL[1] + 31
-        out.append(still(12, FIRST + BOX // 2, middle, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
+        out.append(still(PANEL_DRAW, FIRST + BOX // 2, middle, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
         bar = Sprite(panel(arcade, ('VERY_EASY', 'EASY', 'HARD') if begin else ('NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA')))
         under = arcade.sprites['DIF_BAR_UNDER']
         out.append(still(under, PANEL[0] - 1, middle + 26, 16, zoom=opened, pivot=(0, 7)))
@@ -228,6 +238,7 @@ def backdrop(native):
 BUTTONS = 480, 39, 80                                   # OK and EXIT: x, y, %
 HINT, HINT_FIRST, HINT_SELECT = (-37, 22), (-44, 22), (-37, 20)
 UP = 0, -15                                             # what EMPRESS has lower beside the wheel
+ARROWS, ARROWS_LEFT = 49, -58                           # to the left of the wheel's badges
 
 
 def halved(arcade, *names):
@@ -248,6 +259,9 @@ def song_select(native, arcade):
     from PIL import Image
     halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
     A, S = native.animations, native.sprites
+    native.lent = 12,                                   # the folders' titles (arcade_style.py)
+    for name in 'IN_FRAME_04', 'IN_FRAME_05':
+        shorten(arcade.sprites[name], arcade.sprites[name].image.width - LINE)
     if len(S) != FIRST_NEW:
         raise ValueError('unknown container 303')
     img = arcade.sprites['TIME_REMAIN1'].image          # the box is for OK and EXIT
@@ -258,13 +272,14 @@ def song_select(native, arcade):
         A[n].records = [r.moved(*HINT_SELECT) for r in A[n].records]
     for n in (2, 3, 24):
         A[n].records = [r.moved(*UP) for r in A[n].records]
+    A[ARROWS].records = [r.moved(ARROWS_LEFT, 0) for r in A[ARROWS].records]
     A[25].records = [Record(**{**r.__dict__, 'keys': [[(t, 420, 56, 0) for t, *_ in r.keys[0]], *r.keys[1:]]})
                      for r in A[25].records if r.kind == CALLBACK]
     for n in (30, 31):
         A[n].records = chosen(native, arcade, A[n].records, n == 31)
 
     for n, name in PLATES.items():
-        S[n].image = arcade.image('DIF_BAR_' + name)
+        S[n].image = narrow(arcade.image('DIF_BAR_' + name))
     S[LEGGENDARIA].image = plate(arcade)
     S[DECIDE].image = arcade.image('DIF_BAR_DECIDE')
     for n, name in ((162, 'YAJI_DOWN'), (163, 'YAJI_UP'), (185, 'BPM'), (167, 'BPM_NAMI')):
@@ -326,9 +341,20 @@ def chosen(native, arcade, old, two):
             arcade.taken('X_DECIDE_PARTS_1PP', *DECIDED) + [backdrop(native)])
 
 
-def framed(arcade, size, title=True):
-    """The arcade's score window, drawn out to another size."""
+def shorten(sprite, by):
+    """A long line's picture without `by` columns of its middle."""
     from PIL import Image
+    img = sprite.image
+    out, at = Image.new('RGBA', (img.width - by, img.height)), (img.width - by) // 2
+    out.paste(img.crop((0, 0, at, img.height)))
+    out.paste(img.crop((at + by, 0, img.width, img.height)), (at, 0))
+    sprite.image = out
+
+
+def framed(arcade, size, title=True, width=None):
+    """The arcade's score window, drawn out to another size; width: of the window in it."""
+    from PIL import Image
+    whole, size = size, (width or size[0], size[1])
     img = Image.new('RGBA', arcade.sprites['SCO_DATA_W'].image.size)
     img.alpha_composite(arcade.image('SCO_DATA_W'))
     w, h = img.size
@@ -342,13 +368,16 @@ def framed(arcade, size, title=True):
     if title:
         words = arcade.image('SCO_DATA_FONT')
         out.alpha_composite(words, (8, 4))
+    if size != whole:
+        out = out.crop((0, 0, *whole))
     return out
 
 
 def score_window(native, arcade):
-    """Container 302: the windows; the rest keeps its colours but for the pinks."""
-    for n, title in ((0, True), (1, False)):
-        native.sprites[n].image = framed(arcade, native.sprites[n].size, title)
+    """Container 302: the windows; the rest keeps its colours but for the pinks. The runtime moves what stands in the
+    wide one (select_badges.c)."""
+    for n, title, width in ((0, True, RIGHT - 18), (1, False, None)):
+        native.sprites[n].image = framed(arcade, native.sprites[n].size, title, width)
     for n in (2, 124):
         native.sprites[n].image = bluer(native.image(n))
 
@@ -364,6 +393,7 @@ def added(image, under):
 def wheel(native, arcade):
     """Container 0: the chosen row and its light, the lift of the scroll bar."""
     S = native.sprites
+    native.lent = 0,                                    # the folders' names
     S[0].image = arcade.image('CA_WAKU').resize(S[0].size)
     S[55].image = added(arcade.image('LISTR'), arcade.image('LISTB'))
     S[20].image = centred(arcade.image('Y_GAUGE2'), S[20].size)
