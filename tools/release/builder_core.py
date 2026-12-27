@@ -166,10 +166,11 @@ def select_musics(megamix):
     return [(p[2], Path(megamix) / p[1]) for p in (l.split(' ', 2) for l in lines) if len(p) == 3 and p[0] == 'select']
 
 
-def menu_loops(megamix, scanned):
-    """scanned (omnimix_preview's music) and the loops of the other arcade folders added for their music, a version once
-    (select_music.merge)."""
-    return select_music.merge_offered([list(scanned)] + [select_music.offered(s) for s in select_music.read_sources(megamix)])
+def menu_loops(megamix, scanned, older=()):
+    """scanned (omnimix_preview's music) and the loops of the other arcade folders added for their music and of the
+    older arcades' (older_folders), a version once (select_music.merge)."""
+    others = dict.fromkeys(select_music.read_sources(megamix) + [Path(f) for f in older])
+    return select_music.merge_offered([list(scanned)] + [select_music.offered(s) for s in others])
 
 
 def select_choices(megamix, loops):
@@ -180,14 +181,15 @@ def select_choices(megamix, loops):
     return merged(select_musics(megamix), [(x[2], x[3]) for x in loops if x[1] in wanted.get(x[0], {default[x[0]]})])
 
 
-def launcher_choices(megamix, scan=None):
+def launcher_choices(megamix, scan=None, older=()):
     """What the launcher's menus will offer for the settings the cache is built for: this MEGAMIX folder's, plus
-    the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files)."""
+    the skins and style folders the arcade data will add (scan: omnimix_preview.py's index, with preview files) and
+    the older arcades' menu music."""
     m = Path(megamix)
     c = dict(notes=named(m, 'skins/notes/list.txt', 'skins/notes/{}/skin.txt'),
              judge=named(m, 'skins/judge/list.txt', 'skins/judge/{}/skin.txt'),
              styles=named(m, 'songs/styles.txt', 'songs/{}/style.txt'),
-             voices=(m / 'voices/voices.txt').is_file(), loops=menu_loops(m, scan[1].get('music', []) if scan else []),
+             voices=(m / 'voices/voices.txt').is_file(), loops=menu_loops(m, scan[1].get('music', []) if scan else [], older),
              bombs=bomb_packs(m),
              covers=bomb_packs(m, '2'), beams=bomb_packs(m, '4'))
     c['music'] = select_choices(m, c['loops'])

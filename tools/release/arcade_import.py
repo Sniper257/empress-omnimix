@@ -90,7 +90,8 @@ def main(argv=None):
     p.add_argument('--skip-previews', action='store_true', help='no song wheel previews')
     p.add_argument('--only', type=lambda s: s.split(','), metavar='PART,...', help='just these, for the songs already there: ' + ', '.join(EXTRAS))
     p.add_argument('--older', type=Path, action='append', default=[], metavar='FOLDER',
-                   help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its play frames (older_frames.py); repeatable")
+                   help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its play frames (older_frames.py) and "
+                        "menu music (older_sounds.py); repeatable")
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     if a.only:
@@ -157,7 +158,7 @@ def main(argv=None):
     if not a.skip_music:
         import select_music
         print('== song select music')
-        select_music.build_all(megamix, [contents])
+        select_music.build_all(megamix, [contents] + a.older)
 
     if not a.skip_previews:
         import previews

@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import older_sounds as O  # noqa: E402
 import select_music as M  # noqa: E402
 import spu_adpcm as S  # noqa: E402
 
@@ -61,6 +62,73 @@ def megamix(root):
     (root / 'a' / '00').mkdir(parents=True)
     (root / 'a' / '00' / '02').write_bytes(bank)
     return root
+
+
+def adpcm(seconds, end=400, points=None, channels=2):
+    """A .sd9 as the older arcades keep theirs: MS ADPCM, its blocks' step 400, end in the last half second."""
+    rate, block = 44100, 128 * channels
+    per = block // channels * 2 - 12
+    count = round(seconds * rate / per)
+    blocks = b''.join(bytes(channels) + struct.pack('<h', end if i >= count - rate // 2 // per else 400) * channels +
+                      bytes(4 * channels) + bytes([0x17 + i % 5]) * (block - 7 * channels) for i in range(count))
+    pairs = (256, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232)
+    fmt = struct.pack('<HHIIHHHHH14h', 2, channels, rate, rate * block // per, block, 4, 32, per, 7, *pairs)
+    wav = b'WAVEfmt ' + struct.pack('<I', len(fmt)) + fmt + b'data' + struct.pack('<I', len(blocks)) + blocks
+    wav = b'RIFF' + struct.pack('<I', len(wav)) + wav
+    start, stop = points or (0, 0)
+    return b'SD9\0' + struct.pack('<IIHHHHIIHH', 32, len(wav), 0x3231, 1, 0x40, 0x30, start * 4, stop * 4, bool(points), 0) + wav
+
+
+def older_arcade(root, sounds, place='data/sd_data/sys_sd', slots=1280):
+    """An older arcade's sys_sound.ssp: {slot: .sd9}."""
+    at = O.SLOTS + 4 * slots
+    places, body = [0] * slots, b''
+    for slot, data in sounds.items():
+        places[slot] = at + len(body)
+        body += data
+    ssp = Path(root, place, O.FILE)
+    ssp.parent.mkdir(parents=True)
+    ssp.write_bytes(O.FILE.encode().ljust(16, b'\0') + struct.pack('<2I', at, len(sounds)).ljust(O.SLOTS - 16, b'\0') +
+                    struct.pack('<%dI' % slots, *places) + body)
+    return Path(root)
+
+
+class Older(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.d = Path(d.name)
+        self.sounds = {3: adpcm(1), 40: adpcm(6), 41: adpcm(6, end=16), 42: adpcm(6, end=16, points=(4000, 90000)),
+                       50: adpcm(6, channels=1)}
+
+    def test_the_loops_are_told_from_the_jingles_and_voices(self):
+        arcade = older_arcade(self.d / 'JDJ', self.sounds)
+        found = O.find(self.d)
+        self.assertEqual(found, ('sirius', 'SIRIUS', arcade / 'data/sd_data/sys_sd' / O.FILE))
+        self.assertEqual([(t, p.stem) for t, p in O.loops(found[2])], [('syssd_bgm_menu_01', '0040'), ('syssd_bgm_menu_02', '0042')])
+        self.assertEqual(O.read(found[2] / '0042.sd9'), self.sounds[42])
+
+    def test_each_arcade_is_known_by_where_it_keeps_its_sounds(self):
+        self.assertEqual(O.find(older_arcade(self.d / 'a', self.sounds, slots=20000))[0], 'resort_anthem')
+        self.assertEqual(O.find(older_arcade(self.d / 'b', self.sounds, 'data/sound/sys_sd', 20000))[0], 'lincle')
+        self.assertIsNone(O.find(older_arcade(self.d / 'LDJ-2013090900', self.sounds, 'data/sound/sys_sd', 20000)))
+        self.assertIsNone(O.find(self.d / 'nowhere'))
+
+    def test_a_ticked_loop_is_converted_and_none_is_before(self):
+        arcade, m = older_arcade(self.d / 'JDJ', self.sounds), megamix(self.d / 'm')
+        rows = M.offered(arcade)
+        self.assertEqual([(r[0], r[2], r[5]) for r in rows], [('sirius', 'SIRIUS menu 01', True), ('sirius', 'SIRIUS menu 02', True)])
+        self.assertEqual(M.contents_of(arcade), arcade)
+        M.build_all(m, [arcade], progress=lambda *_: None)
+        self.assertEqual(M.read_list(m), [])
+        M.write_wanted(m, {'sirius': {'syssd_bgm_menu_02'}})
+        M.build_all(m, [arcade], progress=lambda *_: None)
+        (_, file, name), = M.read_list(m)
+        self.assertEqual(name, 'SIRIUS menu 02')
+        self.assertEqual((m / file).read_bytes(), M.stream(rows[1][3]))
+        self.assertEqual(M.loop_points(rows[1][3]), (4000, 90000))
+        with wave.open(str(M.preview(rows[1][3], self.d / 'x.wav'))) as w:
+            self.assertEqual((w.getnchannels(), w.getframerate()), (2, 44100))
 
 
 class Stream(unittest.TestCase):

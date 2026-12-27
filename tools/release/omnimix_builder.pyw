@@ -14,6 +14,7 @@ import threading
 from pathlib import Path
 
 import arcade_voices
+import older_sounds
 import select_music
 import title_colours as TC
 from builder_core import *  # noqa: F401,F403
@@ -633,7 +634,7 @@ class Builder:
     def options_window(self, scan):
         tk, ttk = self.tk, self.ttk
         megamix, card = self.option_folders()
-        choices = launcher_choices(megamix, scan)
+        choices = launcher_choices(megamix, scan, older_folders(self.paths()))
         source = (card or megamix) / 'launcher.cfg'
         current = read_options(source.read_text(encoding='utf-8', errors='replace') if source.is_file() else '')
         win = tk.Toplevel(self.root, background=BACK)
@@ -879,7 +880,7 @@ class Builder:
         import hashlib
         try:
             path = Path(source())
-            key = hashlib.sha1(('%s %d' % (path.resolve(), path.stat().st_mtime_ns)).encode()).hexdigest()[:16]
+            key = hashlib.sha1(('%s %d' % (path.resolve(), older_sounds.file_of(path).stat().st_mtime_ns)).encode()).hexdigest()[:16]
             wav = config_file().parent / 'previews' / 'music' / (key + '.wav')
             if not wav.is_file():
                 wav.parent.mkdir(parents=True, exist_ok=True)
@@ -1018,7 +1019,7 @@ class Builder:
             scanned = self.vars['contents'].get().strip().strip('"')
             win.destroy()
             saved(loops)
-            self.convert_music(megamix, [scanned] if scanned and Path(scanned).is_dir() else [])
+            self.convert_music(megamix, [f for f in [scanned] + older_folders(self.paths()) if f and Path(f).is_dir()])
         ttk.Button(buttons, text=self.t('cancel'), command=win.destroy).pack(side='right')
         ttk.Button(buttons, text=self.t('save'), command=save).pack(side='right', padx=6)
         self.place(win)

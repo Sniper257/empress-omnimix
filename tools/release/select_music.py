@@ -15,6 +15,9 @@ music/music.txt lists them as `select <file> <name>`, and a loop's decide jingle
 <bank file>`: EMPRESS's system bank (file 2, always loaded) with the jingle as its sound 3, the decide sound the game
 plays when a mode or song is picked (jingle_bank). The launcher puts the chosen loop in the place of file 44, EMPRESS's
 own select music, and that bank in the place of file 2; a loop without a jingle keeps EMPRESS's.
+
+The SIRIUS, Resort Anthem and Lincle arcades' loops (older_sounds.py) are offered too; they are only numbered, so none
+is taken until it is ticked.
 """
 import argparse
 import functools
@@ -28,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arcade_batch as B  # noqa: E402
 import arcade_data as A  # noqa: E402
+import older_sounds  # noqa: E402
 import spu_adpcm as S  # noqa: E402
 
 # each arcade version's song select loop, the first found: BISTROVER (28) to ZINRAI (34) name it default_l3 (l2 is the
@@ -114,7 +118,7 @@ def sound(sd9):
     """What the .sd9 plays, in short: its loop points and its WAV, not the rest of its header (a version's copy of
     another's loop differs at +0x1e, its file number)."""
     try:
-        st = Path(sd9).stat()
+        st = older_sounds.file_of(sd9).stat()
     except OSError:
         return str(sd9)                         # gone since the scan: a sound of its own
     return _sound(str(sd9), st.st_size, st.st_mtime_ns)
@@ -122,14 +126,17 @@ def sound(sd9):
 
 @functools.lru_cache(maxsize=None)
 def _sound(sd9, size, mtime):
-    data = Path(sd9).read_bytes()
+    data = older_sounds.read(sd9)
     return hashlib.sha1(data[0x14:0x1e] + data[max(data.find(b'RIFF'), 0):]).hexdigest()
 
 
 def parts(contents):
     """[(style folder, style name, [(track, .sd9)])] of CONTENTS's versions: the newest's loops, then an older one's
-    that differ from the newest's."""
+    that differ from the newest's; a SIRIUS, Resort Anthem or Lincle arcade's."""
     found = versions(contents)
+    older = None if found else older_sounds.find(contents)
+    if older:
+        return [(*older[:2], older_sounds.loops(older[2]))]
     return [(folder, name, loops(contents, system, None if i == 0 else found[0][2]))
             for i, (folder, name, system) in enumerate(found)]
 
@@ -160,14 +167,14 @@ def decide_of(sd9):
 def loop_points(sd9):
     """(first, end) samples of the .sd9's repeating part: its header's loop points (bytes of 16-bit stereo, +0x14
     and +0x18, used when +0x1c is set), else all of it (end None)."""
-    start, end, on = struct.unpack_from('<IIH', Path(sd9).read_bytes(), 0x14)
+    start, end, on = struct.unpack_from('<IIH', older_sounds.read(sd9), 0x14)
     return (start // 4, end // 4) if on and end > start else (0, None)
 
 
 def stream(sd9):
     """The .sd9's sound as an EMPRESS stream: looping, its intro (before the loop point) played once, as loud as
     EMPRESS's select music."""
-    data = Path(sd9).read_bytes()
+    data = older_sounds.read(sd9)
     at = data.find(b'RIFF')
     if at < 0:
         raise ValueError('%s holds no WAV' % sd9)
@@ -243,7 +250,7 @@ def jingle_bank(bank, sd9):
 
 def preview(source, wav):
     """A select music (.sd9, or an EMPRESS stream) as a 16-bit WAV, to listen to on the PC."""
-    data = Path(source).read_bytes()
+    data = older_sounds.read(source)
     if data[:4] == struct.pack('<I', S.STREAM_MAGIC):
         size, rate, channels = struct.unpack_from('<I', data, 12)[0], *struct.unpack_from('<2I', data, 24)
         body = S.disguise(data[0x800:0x800 + size], S.STREAM_DELTA, reverse=True)
@@ -277,7 +284,8 @@ def save(m, rel, data):
 
 def offered(contents):
     """[[style folder, loop, name, .sd9, has a decide jingle, older]] of CONTENTS's menu loops, the newest version's,
-    then (older) one's kept beside them that differ from its ([] if it is no arcade data)."""
+    then (older) one's kept beside them that differ from its ([] if it is no arcade data). Of an older one's, or one
+    whose song select loop is not known, none is ticked at first."""
     return entries(parts(contents))
 
 
@@ -292,7 +300,8 @@ def entries(found):
     out = []
     for i, (folder, style_name, loops_found, *_) in enumerate(found):
         named = labels(style_name, [t for t, _ in loops_found])
-        out += [[folder, t, named[t], str(p), bool(decide_of(p)), i > 0] for t, p in loops_found]
+        older = i > 0 or loops_found[0][1].parent.name == older_sounds.FILE if loops_found else False
+        out += [[folder, t, named[t], str(p), bool(decide_of(p)), older] for t, p in loops_found]
     return out
 
 
@@ -318,7 +327,7 @@ def contents_of(folder):
     for c in (Path(folder), Path(folder) / 'contents'):
         if (c / 'data' / 'sound' / 'system' / '0').is_dir():
             return c
-    return None
+    return Path(folder) if older_sounds.find(folder) else None
 
 
 def read_wanted(megamix):
