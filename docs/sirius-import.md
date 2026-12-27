@@ -167,6 +167,13 @@ Result for 16017: 5.70 MB bank against the CS 5.32 MB (the difference is the res
 byte-identical palettes, so all installed songs must carry the same set ("sprites use different palettes").
 `megamix.py index` (which `--install` runs) copies one set over the others: the 17 px one, the most used if several.
 
+### Volumes (song_levels.py)
+
+A bank's sound plays at its row's volume * 89.3 / 16383, a stream at its header's * 125 / 16383. Both follow the arcade's song
+volume, so notes and backing track are level as on the arcade, at 0.8 of All My Turn's own ratio to it: that puts songs where
+the discs' own are (autoplay RMS 4,000 to 5,700). Songs converted before had every sound at 76 whatever the song's volume;
+`song_levels.apply` sets theirs in place, once (`levelled` in song.txt), with the Builder's update, import and cache steps.
+
 ### Without `--native`: the BGM in streams
 
 For songs with more sounds at once than the game has voices, or a bank over 15,000,000 bytes. No disc song is laid out
@@ -176,7 +183,7 @@ The game picks them by itself: `0x1e2c80` / `0x1e2be0` ask for the group's secon
 SP's where a record has none. A stream starts at the chart's first BGM event with value 1 (chart setup at 0x13ca28), so
 slot 1 of each bank is a silent 28-sample sound and every chart starts with (0, 0x87, 0, 1). NORMAL and BEGINNER share a
 stream; when their BGM differs, the set that leaves the least out uses it and the rest is premixed into the bank in 0.5 s
-pieces. Bank and stream are brought to one loudness (`STREAMED_VOLUME`, `keysound_bank.SLOT_VOLUME`). Until
+pieces. Until
 `streamed_revision` 2 every chart's whole BGM was premixed; `arcade_batch.py` converts those songs again.
 
 `arcade_batch.py` uses this mode by default, with each song's volume (`--legacy-audio` for the earlier layout).

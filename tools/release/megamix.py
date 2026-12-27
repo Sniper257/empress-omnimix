@@ -34,6 +34,7 @@ import title_colours
 import title_fixes
 import start_bpm
 import charge_notes
+import song_levels
 from vcdiff import decode
 from xor_delta import decode as decode_xor
 
@@ -836,6 +837,7 @@ def update(iso, root, bundle, progress=print):
 
 
 def finish_titles(root):
+    song_levels.apply(root)
     start_bpm.apply(root)
     charge_notes.apply(root)
     title_fixes.apply(root)

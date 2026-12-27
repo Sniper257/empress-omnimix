@@ -3,6 +3,7 @@ import struct
 import unittest
 
 import arcade_convert as C
+import song_levels
 import holds_format as H
 import ifs
 
@@ -159,7 +160,7 @@ class Chart(unittest.TestCase):
                 w.writeframes(b''.join(struct.pack('<hh', int(9000 * math.sin(i / 5)), int(-9000 * math.sin(i / 5))) for i in range(n)))
             return b.getvalue()
         keys = [{'wav': wav(44100, 4410)}, {'wav': wav(24000, 100)}, {'wav': wav(22050, 2205)}]
-        data, slots, info = KB.build('SP', [2, 1, 3], keys)
+        data, slots, info = KB.build('SP', [2, 1, 3], keys, 76)
         self.assertEqual(slots, {2: 1, 1: 2, 3: 3})
         self.assertEqual(data[:16], b'wp\x03\x00\x10\x00\x00\x00SP' + bytes(6))
         b = KB.read(data)
@@ -172,11 +173,11 @@ class Chart(unittest.TestCase):
                 self.assertEqual(ch[:16], bytes(16))
                 self.assertEqual(ch[-16:], bytes([0, 7]) + b'\x77' * 14)
                 self.assertEqual(ch[-31], 1)                              # flag 1 on the last audio frame
-        self.assertEqual(b['slots'][1]['tail'], 76)
-        data, slots, info = KB.build('SP', [1, 2, 3], keys, aliases={1: 2})      # --native: the stream's sound
+        self.assertEqual(b['slots'][1]['volume'], 76)
+        data, slots, info = KB.build('SP', [1, 2, 3], keys, 76, aliases={1: 2})      # --native: the stream's sound
         b = KB.read(data)
         self.assertEqual(len(b['samples']), 2)
-        self.assertEqual((b['slots'][1]['sample'], b['slots'][1]['tail']), (b['slots'][2]['sample'], 0))
+        self.assertEqual((b['slots'][1]['sample'], b['slots'][1]['volume']), (b['slots'][2]['sample'], 0))
         self.assertEqual(b['slots'][1]['ms'], b['slots'][2]['ms'])
 
     def test_native_timing_and_backing_track(self):
@@ -369,15 +370,10 @@ def test_shared_bgm_and_group_stream():
     keys = [{'pcm': (44100, np.vstack([tone, tone]))}]
     data, seconds = C.group_stream({(0, 1)}, keys, 0.5, 1.0)
     head = struct.unpack_from('<12I', data, 0)
-    assert head[6] == 44100 and head[7] == 2 and head[10] == C.STREAMED_VOLUME       # rate, channels, header volume
+    assert head[6] == 44100 and head[7] == 2 and head[10] == song_levels.MIXED[1]       # rate, channels, header volume
     assert seconds == round((C.NATIVE_STREAM_LEAD + 44100) / 44100, 2)  # padded to the song's length
     silent, _ = C.group_stream(set(), keys, 1.0, 0.5)            # no shared BGM: silence, still a stream
     assert struct.unpack_from('<12I', silent, 0)[3] > 0
-
-
-def test_a_stream_is_as_loud_as_its_bank():
-    import keysound_bank as KB
-    assert abs(C.STREAMED_VOLUME * 126 * 127 * 128 / 16383 / ((KB.SLOT_VOLUME * 255 >> 8) * 127 * 11520 / 16383) - 1) < 0.03
 
 
 def test_sp_and_dp_share_a_bank_only_at_full_quality():
@@ -388,7 +384,7 @@ def test_sp_and_dp_share_a_bank_only_at_full_quality():
     sounds = {0: [1, 2], 6: [2, 3]}
     of = lambda members: sorted({v for m in members for v in sounds[m]})
     need = KB.full_bytes([1, 2, 3], keys)
-    data = KB.build('SP', [1, 2, 3], keys)[0]
+    data = KB.build('SP', [1, 2, 3], keys, 76)[0]
     assert need == len(data)
     assert C.bank_shares(sides, of, keys, need) == [sides]
     assert C.bank_shares(sides, of, keys, need - 1) == [[sides[0]], [sides[1]]]

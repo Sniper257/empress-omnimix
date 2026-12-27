@@ -32,6 +32,7 @@ import sys
 
 import arcade_data as A
 import holds_format as H
+import song_levels
 
 CLOCK = 16683
 SLOTS = {0: 'SPH', 1: 'SPN', 2: 'SPA', 3: 'SPB', 4: 'SPL', 6: 'DPH', 7: 'DPN', 8: 'DPA', 9: 'DPB', 10: 'DPL'}
@@ -371,7 +372,7 @@ def group_stream(events, keys, gain, seconds):
     n = max(mix.shape[1], round(seconds * rate))
     pcm = np.zeros((2, NATIVE_STREAM_LEAD + n), np.int16)
     pcm[:, NATIVE_STREAM_LEAD:NATIVE_STREAM_LEAD + mix.shape[1]] = np.clip(np.round(mix), -32768, 32767)
-    return S.stream([pcm[0].tolist(), pcm[1].tolist()], rate, volume=STREAMED_VOLUME), round(pcm.shape[1] / rate, 2)
+    return S.stream([pcm[0].tolist(), pcm[1].tolist()], rate, volume=song_levels.MIXED[1]), round(pcm.shape[1] / rate, 2)
 
 
 def is_hell(events):
@@ -382,7 +383,6 @@ NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
 NATIVE_REVISION = 3          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
-STREAMED_VOLUME = 54         # header volume at which a stream is as loud as a bank's sounds (keysound_bank SLOT_VOLUME)
 
 
 def keyed_sounds(charts):
@@ -597,7 +597,7 @@ def write_chart(a, report, name, events, played, **more):
 
 
 def write_report(a, report):
-    report['bank_budget'] = a.bank_budget
+    report.update(bank_budget=a.bank_budget, levelled=True)
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
 
@@ -633,7 +633,7 @@ def native(a, charts, keys, sid):
         groups[0xe8] = []
     simple = set(codes.values()) == {'0'}
     built = {}
-    volume = max(0, min(127, round(a.volume * 100 / 127)))
+    sound_volume, volume = song_levels.of_volume(a.volume)
     for field in sorted(groups):
         slots_here = groups[field]
         used = [codes[names[s]] for s in slots_here] or ['0']
@@ -685,7 +685,7 @@ def native(a, charts, keys, sid):
             alias = None
             if track:
                 alias = next((x for x in sounds[sounds.index(track) + 1:] + sounds[:sounds.index(track)][::-1]), None)
-            data, slots, info = KB.build('SP', sounds, combined, 1.0, a.bank_budget or None,
+            data, slots, info = KB.build('SP', sounds, combined, sound_volume, 1.0, a.bank_budget or None,
                                          aliases={track: alias} if track and alias else None)
             bank = 'keys_%x.bank' % field if mixed else 'keys%s.bank' % tag
             (a.output / bank).write_bytes(data)
@@ -776,7 +776,7 @@ def streamed(a, charts, keys, sid):
             gain = min(gains[m] for m in members)
             sounds = sounds_of(members)
             same = KB.identical(sounds, keys)                                       # one slot for sounds with the same audio
-            data, slots, info = KB.build('SP', [v for v in sounds if same[v] == v], keys, gain, a.bank_budget or None)
+            data, slots, info = KB.build('SP', [v for v in sounds if same[v] == v], keys, song_levels.MIXED[0], gain, a.bank_budget or None)
             slots.update({v: slots[same[v]] for v in sounds if same[v] != v})
             slots_of.update({m: slots for m in members})
             bank = 'keys_%s.bank' % tag
@@ -813,13 +813,13 @@ def main(argv=None):
     p.add_argument('--native', action='store_true',
                    help='EMPRESS\'s own layout, as on the CS disc: every arcade sound in one bank at full level, slot n = arcade sound n, every chart\'s '
                         'events kept (BGM bank-triggered), and a stream of the backing track (the BGM sound every chart '
-                        'starts, no note plays) at 0.965, its own slot pointed at the next sound\'s sample, the arcade volume '
-                        'in the stream header (--volume). Without it: each chart\'s BGM in a stream, little but the notes\' sounds in '
+                        'starts, no note plays) at 0.965, its own slot pointed at the next sound\'s sample, both at the arcade '
+                        'volume (--volume). Without it: each chart\'s BGM in a stream, little but the notes\' sounds in '
                         'the banks (streamed)')
     p.add_argument('--variants', default='', help='music_data +0x684, the keysound file per chart '
                    '(10 characters, %s; 0 = <id>.2dx, c = <id>c.2dx)' % ' '.join(VARIANT_ORDER))
     p.add_argument('--volume', type=int, default=127, help='the song\'s arcade volume (music_data +0x680, 0..127); '
-                   'with --native it goes to the stream header as volume * 100 / 127')
+                   'with --native the sounds and the stream play by it (song_levels.py)')
     p.add_argument('--hell', action='store_true', help='treat holds as HCN/HBSS even without the type-13 HCN event')
     a = p.parse_args(argv)
     charts, keys, sid = load_song(a.song)

@@ -33,7 +33,7 @@ def sd9(seconds, freq=440, echo=0.0):
 
 def native_bank(extra):
     keys = [{'pcm': (24000, np.full((2, 600), 100 * (k + 1), np.int16))} for k in range(60 + extra)]
-    return K.build('', list(range(1, 61 + extra)), keys)[0]
+    return K.build('', list(range(1, 61 + extra)), keys, 76)[0]
 
 
 def decoded(bank, slot):

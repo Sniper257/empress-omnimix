@@ -9,8 +9,7 @@ Layout, as EMPRESS's own banks and its play function 0x140260 in SLPM_552.21 use
             +0 u8 priority (0)        +1 u8 exclusive group (0xff = none)   +2 u8 0
             +3 u8 2 (0 = empty slot)  +4 s32 length in ms                    +8 u8 1
             +9 u8 0x7f                +0xa u16 sample index                +0xc u8 volume (the discs set it by song or
-            sound, 52 to 125; All My Turn 76, slot 1 has 0)   +0xd..0xf 0
-          A sound plays at volume * 89.3 of 16383 (0x142350, 0x140da0), a stream at its header's volume * 125.
+            sound, 52 to 125; All My Turn 76, slot 1 has 0; song_levels.py)   +0xd..0xf 0
   0x8000  u32 sample count, u32 data bytes, u32 1, u32 0
   0x8010  sample entries, 16 bytes: u32 offset (from the data start), u32 bytes per channel,
             u8 channels (2), u8 0, u16 rate code, u32 0
@@ -36,7 +35,6 @@ TABLE = 0x8000
 MAX_SLOT = TABLE // 16 - 1
 RATE_CODES = {44100: 0x3e44, 32000: 0x447d, 24000: 0x4800}
 END_FRAME = bytes([0, 7]) + b'\x77' * 14
-SLOT_VOLUME = 76
 SILENCE = 64            # |sample| at or below this after the last loud sample is trimmed
 LONG_SAMPLES = 6 * 44100   # sounds longer than this stay at 44.1 kHz: EMPRESS's own lower-rate samples are all
                            # short, and a long sound at a lower rate crashes the game's sound code (__divdi3 by 0)
@@ -182,12 +180,13 @@ def soft_limit(pcm, knee=0.8, full=32767.0):
     return y
 
 
-def build(name, sounds, keys, gain=1.0, budget=None, aliases=None):
+def build(name, sounds, keys, volume, gain=1.0, budget=None, aliases=None):
     """(bank bytes, {arcade keysound: slot}, info) for the given arcade keysound numbers.
+    volume: of every sound (song_levels.py).
     budget: largest bank size in bytes; the longest sounds up to LONG_SAMPLES are stored at 32 or
     24 kHz to fit (longer ones always stay at 44.1 kHz).
     aliases: {sound: other sound}: the sound keeps its slot but stores no sample of its own; its row points
-    at the other's sample with tail 0, as the CS disc's banks do for sound 1, the backing track the
+    at the other's sample with volume 0, as the CS disc's banks do for sound 1, the backing track the
     stream plays (its chart events stay, and land on that row)."""
     import numpy as np
     sounds = [s for s in sounds if 0 < s <= len(keys)]
@@ -223,7 +222,7 @@ def build(name, sounds, keys, gain=1.0, budget=None, aliases=None):
         entries.append(struct.pack('<IIBBHI', len(data), len(left), 2, 0, RATE_CODES[rate], 0))
         data += left + right
         ms = math.ceil(pcm.shape[1] * 1000 / rate)
-        struct.pack_into('<BBBBiBBHB3x', table, slots[s] * 16, 0, 0xff, 0, 2, ms, 1, 0x7f, index, SLOT_VOLUME)
+        struct.pack_into('<BBBBiBBHB3x', table, slots[s] * 16, 0, 0xff, 0, 2, ms, 1, 0x7f, index, volume)
         rates[rate] = rates.get(rate, 0) + 1
     for a, b in aliases.items():
         row = bytearray(table[slots[b] * 16:slots[b] * 16 + 16])
@@ -259,5 +258,5 @@ def read(bank):
     for n in range(1, MAX_SLOT + 1):
         row = struct.unpack_from('<BBBBiBBHB', bank, n * 16)
         if row[3]:
-            slots[n] = dict(zip(('priority', 'group', 'b2', 'used', 'ms', 'b8', 'volume', 'sample', 'tail'), row))
+            slots[n] = dict(zip(('priority', 'group', 'b2', 'used', 'ms', 'b8', 'b9', 'sample', 'volume'), row))
     return {'name': bank[8:16].rstrip(b'\0').decode('latin-1'), 'slots': slots, 'samples': samples}

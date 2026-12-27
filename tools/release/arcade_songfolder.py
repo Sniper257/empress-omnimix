@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arcade_data as A  # noqa: E402
 import holds_format as H  # noqa: E402
+import song_levels  # noqa: E402
 import start_bpm  # noqa: E402
 
 ORDER = ['SPN', 'SPH', 'SPA', 'SPB', 'SPX', 'DPN', 'DPH', 'DPA', 'DPB', 'DPX']   # level / catalog order
@@ -183,6 +184,8 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
     ident = catalog_lines(out.name, charts, song_id)
     at = 2 if song_id is not None else len(lines)
     lines[at:at] = ['catalog ' + l for l in ident.splitlines() if l]
+    if report.get('levelled'):
+        lines.append(song_levels.MARK)
     (out / 'song.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     (out / 'catalog-lines.txt').write_text(ident, encoding='utf-8')
     if pack:                                         # one disc extent for the charts and banks (song_pack.py)
