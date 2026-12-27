@@ -251,7 +251,7 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   디스플레이와 컴포넌트 케이블, 또는 Sync-on-Green을 지원하는 RGB 연결이 필요합니다.
 - Songs: 설치된 곡 폴더를 켜거나 끕니다.
 - Skin settings: 레인 밝기, 키 빔 길이, 노트 이미지, 노트 높이, 프레임 팩의 초기 설정과 선곡 화면 디자인
-  (Builder에 SIRIUS나 Resort Anthem 폴더를 지정했다면 선택 가능),
+  (Builder에 SIRIUS, Resort Anthem, Lincle 폴더를 지정했다면 선택 가능),
   LIFT 아래 표시 (레인 커버 또는 검은색 (CLASSIC)).
 - Autosave: 기존의 종료 시 저장 또는 선곡 화면으로 돌아온 뒤 저장 중에서 선택합니다.
   게임 내 AUTOSAVE도 켜야 합니다.

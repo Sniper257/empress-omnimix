@@ -366,10 +366,15 @@ club_hook:
         SAVE
         jal club_draw
         nop
-        RESTORE
-        beq $2, $zero, club_body
+        beq $2, $zero, 1f
         nop
+        jal look_under
+        nop
+        RESTORE
         jr $ra
+        nop
+1:      RESTORE
+        j club_body
         nop
 
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
@@ -437,6 +442,43 @@ row_bar_hook:
         addiu $sp, $sp, -0xa0
         j 0x1de558
         li $2, 0x32
+
+        # What the list of folders draws for a row: a bar and its name (?, x, y, ..), a lamp (?, ?, x, y, ..).
+        .macro FOLDER_HOOK name, draw, x, y
+        .globl \name
+\name:
+        addiu $sp, $sp, -0x40
+        sd $4, 0x00($sp)
+        sd $5, 0x08($sp)
+        sd $6, 0x10($sp)
+        sd $7, 0x18($sp)
+        sd $8, 0x20($sp)
+        sd $9, 0x28($sp)
+        sd $10, 0x30($sp)
+        sd $11, 0x38($sp)
+        move $4, \x
+        move $5, \y
+        move $6, $31
+        SAVE
+        jal folder_x
+        nop
+        RESTORE
+        ld $4, 0x00($sp)
+        ld $5, 0x08($sp)
+        ld $6, 0x10($sp)
+        ld $7, 0x18($sp)
+        ld $8, 0x20($sp)
+        ld $9, 0x28($sp)
+        ld $10, 0x30($sp)
+        ld $11, 0x38($sp)
+        move \x, $2
+        j \draw
+        addiu $sp, $sp, 0x40
+        .endm
+        FOLDER_HOOK folder_bar_hook, 0x1df410, $5, $6
+        FOLDER_HOOK folder_opening_hook, 0x1df230, $5, $6
+        FOLDER_HOOK folder_lamp_hook, 0x1e0050, $6, $7
+        FOLDER_HOOK folder_lamp_opening_hook, 0x1df550, $6, $7
 
         # The marker on the wheel's scroll bar (0x194824: jal 0x12fdd0, y in a2): on Resort Anthem's arc, 313 px, x 602 at
         # its middle, y 239.

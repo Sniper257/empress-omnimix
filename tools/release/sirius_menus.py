@@ -207,10 +207,9 @@ def button(record, place):
                  pivot=record.pivot)
 
 
-def screen(native, arcade, old, begin):
-    """EMPRESS's main animation (old) with the arcade's parts, front to back. The game's callbacks and the buttons and
-    hints of EMPRESS stay: the arcade has no OK and EXIT and speaks of a VEFX button."""
-    main = 'MUSIC_BEGIN_IN' if begin else 'MUSIC_IN'
+def kept(native, old, buttons, hint, hint_first):
+    """What stays of EMPRESS's main animation: (its buttons, hints and callbacks, the wheel's, whether it has the difficulties).
+    The arcades have no OK and EXIT and speak of a VEFX button."""
     n = {id(s): i for i, s in enumerate(native.sprites)}
     a = {id(x): i for i, x in enumerate(native.animations)}
     out, wheel = [], []
@@ -220,15 +219,22 @@ def screen(native, arcade, old, begin):
         if r.kind == SPRITE and what == 234:
             out.append(r)
         elif r.kind == SPRITE and what in BUTTON_SPRITES:
-            out.append(button(r, BUTTONS))
+            out.append(button(r, buttons))
         elif r.kind == SPRITE and what in HINT_SPRITES or r.kind == ANIMATION and what in HINT_ANIMATIONS:
-            out.append(r.moved(*HINT))
+            out.append(r.moved(*hint))
         elif r.kind == SPRITE and what in FIRST_HINT_SPRITES:
-            out.append(r.moved(*HINT_FIRST))
+            out.append(r.moved(*hint_first))
         elif r.kind == CALLBACK and 18 <= what <= 24:                           # the wheel, under the plates
             wheel.append(r)
         elif r.kind == CALLBACK and 74 <= what <= 81 or r.kind == ANIMATION and what == 43:
             out.append(r)
+    return out, wheel, panels
+
+
+def screen(native, arcade, old, begin):
+    """EMPRESS's main animation (old) with the arcade's parts, front to back."""
+    main = 'MUSIC_BEGIN_IN' if begin else 'MUSIC_IN'
+    out, wheel, panels = kept(native, old, BUTTONS, HINT, HINT_FIRST)
     if panels:
         opened = ((16, 100, 0), (30, 100, 100))
         middle = PANEL[1] + 31
@@ -339,6 +345,7 @@ def song_select(native, arcade):
 
 
 NESTED = 11, 35, 36
+UNDER = 36                                              # select_badges.c: free for what moves under the menu
 # sprites of EMPRESS's screen that nothing but its animations showed
 EMPRESS_ONLY = {2, 3, 8, 11, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 36, 46, 47, 50, 51, 59, 60, 61, 62, 63, 64, 74, 138, 139,
                 149, 158, 244, 31, 32, 33, 34, 35}
@@ -455,9 +462,9 @@ FAILURES = ImportError, OSError, ValueError, KeyError, IndexError, StopIteration
 
 def converted(label, megamix, folder, files, scripts, model, make, progress):
     """An arcade's song select into MEGAMIX/folder, unless what it is made of is the same as last time.
-    model: the 3D background's folder; make(originals, whether there is one) gives {container: bytes}."""
+    model: the 3D background's folder, or what makes it; make(originals, whether there is one) gives {container: bytes}."""
     originals = own_containers(megamix)
-    models = sorted(model.iterdir()) if model.is_dir() else []
+    models = sorted(model.iterdir()) if isinstance(model, Path) and model.is_dir() else []
     parts = [Path(p).read_bytes() for p in (*scripts, __file__, N.__file__, sirius_club.__file__, *files, *models)]
     stamp = hashlib.sha256(b''.join([*parts, *originals.values()])).hexdigest()
     out = Path(megamix) / folder
@@ -468,7 +475,7 @@ def converted(label, megamix, folder, files, scripts, model, make, progress):
     try:
         made, number, note = {}, sirius_club.CONTAINER, ''
         try:
-            made[number] = sirius_club.container(originals[number], sirius_club.model(model))
+            made[number] = sirius_club.container(originals[number], sirius_club.model(model) if isinstance(model, Path) else model())
         except FAILURES as e:
             note = ', without the 3D background (%s)' % (str(e) or type(e).__name__)
         made.update(make(originals, bool(made)))

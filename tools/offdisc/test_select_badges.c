@@ -34,6 +34,8 @@ typedef struct {u32 sprite;s32 x,y,ax;} draw_t;
 static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18)})
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
+static u32 under;
+#define ANIMATION_DRAW(c,a,t,f,p) (under+=(c)==303&&(a)==36&&(f)==1&&(p)[13]==26,(void)(t))
 #undef GEM_LEVELS
 #include "select_badges.c"
 static u8 params[64];
@@ -65,7 +67,9 @@ int main(void){
  SELECT_WHEEL=wheel;skin.menu_look=1;assert(row_x(wheel,380,-19)==380);
  skin.menu_look=2;for(s32 y=-40;y<=480;y++){s32 d=y-217,left=650-row_x(wheel,380,y)+380;assert((left-1)*(left-1)+d*d<=650*650&&(left+1)*(left+1)+d*d>=650*650);}
  assert(row_x(wheel,370,217)==370);
- n=0;{s32 at=select_row(wheel,3,0,380,413,100,100);assert(at==row_x(wheel,380,413)&&at>400&&drawn[0].x==355+at-380);n=0;}SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
+ n=0;{s32 at=select_row(wheel,3,0,380,413,100,100);assert(at==row_x(wheel,380,413)&&at>400&&drawn[0].x==355+at-380);n=0;}
+ assert(folder_x(380,-19,0x21b8b4)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500)==380);look_under();assert(under==1);
+ SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);
  /* titles: as they are, ASSIST CLEAR's narrower, EX- before HARD CLEAR's */

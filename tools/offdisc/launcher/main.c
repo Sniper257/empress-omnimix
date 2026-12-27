@@ -155,8 +155,8 @@ static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
 static int menu_look, menu_looks = 1;         /* MENU_NAME's; a bit for each there is art for */
-static const char *const MENU_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM" };
-static const char *const MENU_DIR[] = { "", "sirius", "resort_anthem" };      /* sirius_menus.py, resort_menus.py */
+static const char *const MENU_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM", "LINCLE" };
+static const char *const MENU_DIR[] = { "", "sirius", "resort_anthem", "lincle" };   /* *_menus.py */
 #define MENU_COUNT (int)(sizeof MENU_NAME / sizeof *MENU_NAME)
 static int lift_classic;                      /* under a lifted judge line: 0 the lane cover, 1 black */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",

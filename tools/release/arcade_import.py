@@ -147,10 +147,11 @@ def main(argv=None):
             import older_frames
             print('== play frames')
             older_frames.build(folder, megamix)
-            import sirius_menus
-            sirius_menus.build(folder, megamix)
+            import lincle_menus
             import resort_menus
-            resort_menus.build(folder, megamix)
+            import sirius_menus
+            for menus in sirius_menus, resort_menus, lincle_menus:
+                menus.build(folder, megamix)
 
     if not a.skip_voices:
         import arcade_voices

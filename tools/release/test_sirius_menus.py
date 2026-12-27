@@ -10,6 +10,7 @@ try:
     import numpy as np
     import explosion_packs as X
     import native_anim as N
+    import lincle_menus as L
     import resort_menus as R
     import sirius_menus as M
     import text_native as T
@@ -124,7 +125,7 @@ class SiriusMenus(unittest.TestCase):
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         folders = re.findall(r'"(\w*)"', re.search(r'MENU_DIR\[\] = \{(.+?)\}', launcher)[1])
-        self.assertEqual(['skins/menus/' + f for f in folders[1:]], [M.OUT, R.OUT])
+        self.assertEqual(['skins/menus/' + f for f in folders[1:]], [M.OUT, R.OUT, L.OUT])
         self.assertIn('"skins/menus/%s/%d.if"', launcher)
         self.assertIn('cont != 0 && cont != 302 && cont != 303 && cont != CLUB', launcher)
         self.assertIn('#define CLUB %d ' % M.sirius_club.CONTAINER, launcher)

@@ -15,6 +15,7 @@ static u32 folder_title(s32 id)
 {
     return ((u32 *)(unsigned long)((*(u32 *)0x190ca4<<16)+(s32)*(short *)0x190ca8))[id];
 }
+#define ANIMATION_DRAW ((void (*)(u32,u32,u32,u32,const s32 *))0x135210)                       /* flag 1: over and over */
 #define SELECT_WHEEL (*(const u8 **)0x2ad32c)                                                /* gp - 0x78c4 */
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
 #define score_shown(song,mode,d) remod_score(song,mode,d)
@@ -91,11 +92,15 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define OFF_SCREEN 1000
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
-static void look_draw(const u8 *params,u32 sprite,s32 slot,s32 px,s32 py)
+/* where a box has them, from its middle back: badge, DECIDE?, level, lit plate */
+static const signed char LOOK_BOX[2][4][2]={{{33,30},{40,-23},{23,18},{29,27}},{{7,16},{18,-34},{13,-1},{45,27}}};     /* the second is Lincle's */
+#define LOOK_LINCLE 3
+static void look_draw(const u8 *params,u32 sprite,s32 slot,u32 what)
 {
+    const signed char *p=LOOK_BOX[skin.menu_look==LOOK_LINCLE][what];
     u8 copy[64];
     memcpy_(copy,params,sizeof copy);
-    I32(copy+8)+=slot*LOOK_PITCH;I32(copy+0x18)=px;I32(copy+0x1c)=py;I32(copy+0x38)=0;
+    I32(copy+8)+=slot*LOOK_PITCH;I32(copy+0x18)=p[0];I32(copy+0x1c)=p[1];I32(copy+0x38)=0;
     BADGE_DRAW(sprite,2,copy);
 }
 
@@ -107,10 +112,10 @@ static void look_panel(const u8 *params)
     for (i=0;i<slots;i++) {
         s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
         u32 sprite=begin || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
-        if (sprite)look_draw(params,sprite,i,33,30);
-        if (i==at)look_draw(params,LOOK_DECIDE,i,40,-23);
-        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i,23,18);
-        if (i==at)look_draw(params,LOOK_SPRITE+plate[begin?4+i:i],i,29,27);
+        if (sprite)look_draw(params,sprite,i,0);
+        if (i==at)look_draw(params,LOOK_DECIDE,i,1);
+        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i,2);
+        if (i==at)look_draw(params,LOOK_SPRITE+plate[begin?4+i:i],i,3);
         LOOP_PAD();
     }
 }
@@ -158,10 +163,31 @@ s32 select_draw(u8 *params)
 #define LOOK_BENT 2
 #define LOOK_CURVE 650
 #define LOOK_MIDDLE 217                 /* the chosen row's y */
+static s32 bent(s32 x,s32 y)
+{
+    s32 d=y-LOOK_MIDDLE,q=d*d/16;
+    return skin.menu_look!=LOOK_BENT?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
+}
 s32 row_x(const u8 *wheel,s32 x,s32 y)
 {
-    s32 d=I32(wheel+0x620)+y-LOOK_MIDDLE,q=d*d/16;
-    return skin.menu_look!=LOOK_BENT || wheel!=SELECT_WHEEL?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
+    return wheel!=SELECT_WHEEL?x:bent(x,I32(wheel+0x620)+y);
+}
+/* the same for what the list of folders draws, by the address it returns to: ReMOD sends other rows this way too */
+s32 folder_x(s32 x,s32 y,u32 from)
+{
+    return from>=0x21a330 && from<0x21b914?bent(x,y):x;
+}
+
+/* the scenery an arcade has in motion behind the wheel: 303's animation 36, under the menu and over the 3D background */
+#define LOOK_UNDER 36
+#define LOOK_UNDER_LAYER 26
+void look_under(void)
+{
+    static u32 tick;
+    static s32 params[16];
+    if (skin.menu_look<2)return;
+    params[4]=params[5]=params[6]=100;params[13]=LOOK_UNDER_LAYER;
+    ANIMATION_DRAW(303,LOOK_UNDER,tick++,1,params);
 }
 
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves

@@ -34,8 +34,9 @@ SMALL_ARROW = 'yaij_mini', 'decide_yaji_line', 'yaij_mini_line', 'yaij_mini_tex'
 LINES = ('decide_line01', 'decide_line02', 'decide_line03', 'decide_line', 'decide_maru01', 'decide_maru02', 'decide_maru03', 'decide_mini1',
          'decide_mini2', 'decide_genre', 'decide_title', 'decide_artist')
 TOP, WAVES = 128, 388                                   # rows: the sunset's end; from here down the waves show
-WINDOW = 68, 128, 600, 340                              # nothing of the frame is in there
-HINT, HINT_FIRST = (0, 3), (25, 3)                       # further than SIRIUS's
+WINDOW = 68, 136, 600, 340                              # nothing of the frame is in there
+HINT, HINT_FIRST = (M.HINT[0], M.HINT[1] + 1), (M.HINT_FIRST[0] + 25, M.HINT_FIRST[1] + 1)
+FOOT = 0, WAVES, 640, 480
 WAVE = 240                                              # frames for a wave to go by
 TRACK = 590, 75
 
@@ -157,7 +158,7 @@ def panel(arcade, names):
 
 
 def waves(arcade, frame):
-    """What moves behind the wheel and never stops: the sea over the foot of the frame."""
+    """What moves under the menu and never stops: the sea over the foot of the frame."""
     sea = arcade.image('wave_bottom', 'mselect.bin')
     wide = Sprite(sea.crop((0, 0, sea.width, 100)).resize((sea.width // 2, 50)))
     out = []
@@ -167,20 +168,14 @@ def waves(arcade, frame):
             r = still(wide, x, y, 0, WAVE, zoom=((0, 200, 200),), alpha=((0, seen | 100 - seen << 8),), blend=M.NORMAL)
             r.keys[0] = [(0, x, y, 0), (WAVE, x - speed * sea.width, y, 0)]
             out.append(r)
-    foot, x, y = at(frame, (0, WAVES, 640, 480))
+    foot, x, y = at(frame, FOOT)
     return out + [still(foot, x, y, 0, WAVE)]
 
 
-def arrows(old):
-    """EMPRESS's arrows beside the wheel, inside the window, as often as they fit into a wave."""
-    out = []
-    for t in range(0, WAVE, 60):
-        for r in old:
-            by = 24 if r.keys[0][0][2] < 240 else -18
-            r = r.moved(0, by, start=r.start + t, end=r.end + t)
-            r.keys = [[(k[0] + t, *k[1:]) for k in keys] for keys in r.keys]
-            out.append(r)
-    return out
+def arrows(native):
+    """EMPRESS's arrows beside the wheel, inside the window."""
+    arrow = native.animations[M.ARROWS]
+    arrow.records = [r.moved(0, 24 if r.keys[0][0][2] < 240 else -18) for r in arrow.records]
 
 
 BUTTONS = 474, 21, 80                                   # OK and EXIT
@@ -188,24 +183,7 @@ BUTTONS = 474, 21, 80                                   # OK and EXIT
 
 def screen(native, parts, old, begin):
     """EMPRESS's main animation (old) with the arcade's parts, front to back."""
-    n = {id(s): i for i, s in enumerate(native.sprites)}
-    a = {id(x): i for i, x in enumerate(native.animations)}
-    out, wheel = [], []
-    panels = any(r.kind == CALLBACK and r.what == 12 for r in old)
-    for r in old:
-        what = n.get(id(r.what)) if r.kind == SPRITE else a.get(id(r.what)) if r.kind == ANIMATION else r.what
-        if r.kind == SPRITE and what == 234:
-            out.append(r)
-        elif r.kind == SPRITE and what in M.BUTTON_SPRITES:
-            out.append(M.button(r, BUTTONS))
-        elif r.kind == SPRITE and what in M.HINT_SPRITES or r.kind == ANIMATION and what in M.HINT_ANIMATIONS:
-            out.append(r.moved(M.HINT[0] + HINT[0], M.HINT[1] + HINT[1]))
-        elif r.kind == SPRITE and what in M.FIRST_HINT_SPRITES:
-            out.append(r.moved(M.HINT_FIRST[0] + HINT_FIRST[0], M.HINT_FIRST[1] + HINT_FIRST[1]))
-        elif r.kind == CALLBACK and 18 <= what <= 24:
-            wheel.append(r)
-        elif r.kind == CALLBACK and 74 <= what <= 81 or r.kind == ANIMATION and what == 43:
-            out.append(r)
+    out, wheel, panels = M.kept(native, old, BUTTONS, HINT, HINT_FIRST)
     out.append(still(parts['pill'], BUTTONS[0] - 20, BUTTONS[1] - 14, 16, zoom=((16, 100, 0), (28, 100, 100)), pivot=(0, 0)))
     if panels:
         middle, opened = M.PANEL[1] + 31, ((16, 100, 0), (30, 100, 100))
@@ -221,7 +199,7 @@ def screen(native, parts, old, begin):
         r = still(sprite, x, y, start)
         r.keys[0] = [(start, x + dx, y + dy, 0), (start + 8, x + dx // 8, y + dy // 8, 0), (start + 16, x, y, 0)]
         out.append(r)
-    return out + ([] if parts['island'] else [M.backdrop(native)])
+    return out + ([] if parts['island'] else [still(parts['foot'][0], *parts['foot'][1:]), M.backdrop(native)])
 
 
 # After a song was chosen: the runtime's and the game's texts, x, y and when they come; the level's name is set right
@@ -261,18 +239,16 @@ def song_select(native, arcade, island):
         raise ValueError('unknown container 303')
     frame = arcade.drawn('music_in_under', 330, SKY)
     frame.alpha_composite(arcade.drawn('music_in_under', 330, FRAME))
-    frame.alpha_composite(Image.new('RGBA', (640, 480 - WAVES), (0, 0, 0, 0)), (0, WAVES))
     palm = arcade.drawn('music_in_under', 330, ('yashinoki',))
     flower = arcade.drawn('diff_in', 150, FLOWER, 'mlist.bin')
     pill = sliced(arcade.image('dif_bg').crop((0, 0, 200, 16)).resize((200, 28)), (182, 28), 8)
     parts = dict(head=at(frame, (0, 0, 640, TOP), True), body=[at(frame, b) for b in around(WINDOW, (0, TOP, 640, WAVES))], palm=at(palm, palm.getbbox()),
-                 flower=at(flower, flower.getbbox()), track=Sprite(arcade.image('mselect_line', 'common.bin')), pill=Sprite(pill), island=island,
+                 flower=at(flower, flower.getbbox()), foot=at(frame, FOOT), track=Sprite(arcade.image('mselect_line', 'common.bin')), pill=Sprite(pill), island=island,
                  bars=[Sprite(panel(arcade, names)) for names in (('normal', 'hyper', 'another', 'leggendaria'), ('veasy', 'easy', 'hard'))])
     for n in (6, 7, 14, 15, 17):
         A[n].records = screen(native, parts, A[n].records, n == 15)
     M.own_places(native)
-    A[M.ARROWS].records = arrows(A[M.ARROWS].records) + waves(arcade, frame)
-    A[M.ARROWS].length = WAVE
+    arrows(native)
     A[30].records = A[31].records = chosen(native, arcade)
 
     for n, name in PLATES.items():
@@ -294,6 +270,8 @@ def song_select(native, arcade, island):
     for n in (150, 152, 154):
         S[n].image, S[n + 1].image = inked(native.image(n), native.image(n + 1))
     M.only_used(native)
+    if island:                                              # the runtime draws it with the 3D background
+        A[M.UNDER].records, A[M.UNDER].length = waves(arcade, frame), WAVE
 
 
 def score_window(native, arcade):
@@ -315,6 +293,18 @@ def wheel(native, arcade):
     S[64].image = arcade.image('mini_light', 'mselect.bin').resize((17, 22))
 
 
+def remade(originals, recoloured, screen_, window, wheel_, arcade):
+    """{container: bytes}, each changed by its function, EMPRESS's own pictures recoloured."""
+    made = {}
+    for number, change in ((303, screen_), (302, window), (0, wheel_)):
+        container = N.Native(originals[number])
+        for n in range(len(container.file.sizes)):
+            container.palettes[n] = recoloured
+        change(container, arcade)
+        made[number] = container.packed()
+    return made
+
+
 def build(folder, megamix, progress=print):
     """Whether the folder is Resort Anthem's."""
     source = older_graphics(folder)
@@ -322,14 +312,7 @@ def build(folder, megamix, progress=print):
         return False
 
     def make(originals, island):
-        arcade, made = Arcade(source), {}
-        for number, change in ((303, lambda c, a: song_select(c, a, island)), (302, score_window), (0, wheel)):
-            container = N.Native(originals[number])
-            for n in range(len(container.file.sizes)):
-                container.palettes[n] = orange
-            change(container, arcade)
-            made[number] = container.packed()
-        return made
+        return remade(originals, orange, lambda c, a: song_select(c, a, island), score_window, wheel, Arcade(source))
     M.converted('resort anthem', megamix, OUT, [source / f for f in FILES], (__file__, F.__file__), source.parent / sirius_club.ISLAND, make, progress)
     return True
 

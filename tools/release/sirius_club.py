@@ -286,9 +286,13 @@ def model(folder):
     order = re.findall(r'(\w+)\.bmp *=', unpacked(next(folder.glob('*.inz'))).decode('latin1'))
     scene = Scene(unpacked(next(folder.glob('*.xz'))).decode('latin1').replace('\r', ''), order)
     corners, colours, lifted = (painted if island else coloured)(scene, [picture(folder / ('%d.gcz' % n)) for n in range(max(scene.pictures) + 1)])
+    return packed(corners, colours, lifted, views(*scene.camera, scene.turned), span, near)
+
+
+def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR):
+    """The model for club.c: triangles, their colours, whether lifted, the views' matrices."""
     points, which = np.unique(corners.reshape(-1, 3).round(4), axis=0, return_inverse=True)
     triangles = which.reshape(-1, 3).astype(np.int32)
-    matrices = views(*scene.camera, scene.turned)
     if len(matrices) > 1:
         matrices = matrices[:-1]                        # the last is the first again
     counts = seen(points, triangles, lifted, matrices, near)
