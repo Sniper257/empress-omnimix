@@ -101,7 +101,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x14cb78: (JAL(0x13bed0), 'jal', 'asset_queue_hook'),
          **{va: (JAL(0x194d30), 'jal', 'mixed_step_hook') for va in (0x18c9d4, 0x18d1e8, 0x18e2c0, 0x18ef5c)},
          0x1f631c: (JAL(0x1e3460), 'jal', 'start_bpm_hook'),
-         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b128: (JAL(0x21dda0), 'jal', 'score_line_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b128: (JAL(0x21dda0), 'jal', 'score_line_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
          0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),

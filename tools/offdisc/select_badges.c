@@ -17,6 +17,7 @@ static u32 folder_title(s32 id)
 }
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
 #define score_shown(song,mode,d) remod_score(song,mode,d)
+u32 spr_panel_big(s32),spr_panel_genre(s32),spr_panel_artist(s32);
 static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has a badge for this row (0xfe080) */
 {
     if (!RM_ACTIVE(RM_DJLEVEL))return 0;
@@ -88,6 +89,7 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define OFF_SCREEN 1000
+#define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 static void look_draw(const u8 *params,u32 sprite,s32 slot,s32 px,s32 py)
 {
     u8 copy[64];
@@ -163,6 +165,20 @@ void select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return;
     x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?38:2+slid*6/10)-BADGE_W;
     BADGE_DRAW_AT(sprite,x,I32(wheel+0x620)+y+6+BADGE_H*(100-tall)/200,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
+}
+
+/* 0x190180, before the game draws one of the variable sprites after a song was chosen: it has the texts only centred.
+ * Returns whether the sprite was one of ours. */
+s32 decide_draw(u8 *params)
+{
+    u32 kind=(u32)I32(params)-LOOK_TEXT,sprite;
+    s32 song;
+    if (kind>2 || !MS_STATE)return 0;
+    song=I32(MS_STATE+0x28);
+    sprite=kind==0?spr_panel_genre(song):kind==1?spr_panel_big(song):spr_panel_artist(song);
+    I32(params+0x18)=I32(params+0x38)=0;
+    BADGE_DRAW(sprite,2,params);
+    return 1;
 }
 
 /* the song's or folder's text beside the wheel, by its animations (container 303): BPM, folder title, MUSIC NUMBER, song */

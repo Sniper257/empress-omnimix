@@ -26,6 +26,9 @@ static s32 style,score,missing=-1;
 #define score_shown(song,mode,d) score
 static u32 folder_title(s32 id){return id;}
 static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:247;}
+static u32 spr_panel_genre(s32 id){return 1000+id;}
+static u32 spr_panel_big(s32 id){return 2000+id;}
+static u32 spr_panel_artist(s32 id){return 3000+id;}
 typedef struct {u32 sprite;s32 x,y,ax;} draw_t;
 static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18)})
@@ -67,6 +70,9 @@ int main(void){
  assert(n==1&&drawn[0].sprite==104&&I32(params+0x10)==93&&drawn[0].x==347-244*93/100&&drawn[0].ax==EX_WIDTH);
  /* SIRIUS's look: all of the panel from the one callback left, front to back */
  score_line(0,1,2,3);assert(lines[0]==6&&!lines[1]&&!SCORE_PLACES[7]);
+ I32(state+0x28)=7;
+ for (s32 k=0;k<3;k++) {memset(params,0,64);I32(params)=LOOK_TEXT+k;I32(params+8)=69;I32(params+0x18)=34;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==1000*(k+1)+7&&drawn[0].x==69&&!drawn[0].ax);}
+ I32(params)=72;n=0;assert(!decide_draw(params)&&!n);                   /* the game's own, centred */
  skin.menu_look=1;lines[0]=0;score_line(0,1,2,3);assert(!lines[0]&&lines[1]==8&&SCORE_PLACES[7]==OFF_SCREEN);
  sdb.chart_notes=notes;style=0;I32(state+0x28)=-9;I32(state+0x38)=2;I32(state+0x2c)=3;
  I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=12;I32(state+0x638)=12;

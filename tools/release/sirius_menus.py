@@ -12,6 +12,7 @@ import hashlib
 import re
 import struct
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +34,7 @@ PINK, BLUE = (275, 352), 205                            # hues, degrees
 class Arcade:
     """The sprites and animations of a folder with system.idx, by name."""
     def __init__(self, folder):
+        from PIL import Image
         data = (folder / 'system.idx').read_bytes()[4:]
         rects, at = struct.unpack_from('<I', data, 4)[0], struct.unpack_from('<I', data, 16)[0]
         end = max(m.end() for m in re.finditer(rb'\xff\xff\xff\xff.{32}', data, re.S))
@@ -42,7 +44,11 @@ class Arcade:
 
         def cut(n):
             x, y, w, h = struct.unpack_from('<4H', data, rects + 8 * n)
-            return sheets[y // 1024].crop((x, y % 1024, x + w, y % 1024 + h))
+            out = Image.new('RGBA', (w, h))
+            for k in range(y // 1024, (y + h - 1) // 1024 + 1):     # some run on into the next sheet
+                part = sheets[k].crop((x, max(0, y - 1024 * k), x + w, min(sheets[k].height, y + h - 1024 * k)))
+                out.paste(part, (0, max(0, 1024 * k - y)))
+            return out
         self.sprites = {name: Sprite(cut(n)) for n, (name, _) in enumerate(names[:count])}
         read = N.records(data, lambda n: at + 36 * n, list(self.sprites.values()))
         self.animations = {name: read(at + 36 * n) for name, n in names[count:]}
@@ -227,7 +233,10 @@ def screen(native, arcade, old, begin):
             'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
     if not panels:
         skip |= {'INFORMATION', 'IN_FRAME_04', 'IN_FRAME_05'}
-    out += [r for r in arcade.animations[main].records if r.kind != CALLBACK and arcade.named(r) not in skip]
+    for r in arcade.animations[main].records:
+        name = arcade.named(r) if r.kind != CALLBACK else None
+        if name and name not in skip:
+            out.append(r.moved(*TRACK) if name in ('M_GAUGE', 'X_M_GAUGE') else r)
     return out + wheel + arcade.animations['MUSIC_BEGIN_BG' if begin else 'MUSIC_BG'].records + ([] if arcade.club else [backdrop(native)])
 
 
@@ -239,6 +248,7 @@ def backdrop(native):
 BUTTONS = 480, 39, 80                                   # OK and EXIT: x, y, %
 HINT, HINT_FIRST, HINT_SELECT = (-37, 22), (-44, 22), (-37, 20)
 UP = 0, -15                                             # what EMPRESS has lower beside the wheel
+TRACK = 1, -5                                           # the scroll bar: to where the game moves its marker
 ARROWS, ARROWS_LEFT = 49, -58                           # to the left of the wheel's badges
 
 
@@ -258,6 +268,7 @@ def halved(arcade, *names):
 def song_select(native, arcade):
     """Container 303."""
     from PIL import Image
+    arcade.sprites['DE_BG'].alone = True                    # soft colours over the whole screen
     halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
     A, S = native.animations, native.sprites
     native.lent = 12,                                   # the folders' titles (arcade_style.py)
@@ -276,8 +287,8 @@ def song_select(native, arcade):
     A[ARROWS].records = [r.moved(ARROWS_LEFT, 0) for r in A[ARROWS].records]
     A[25].records = [Record(**{**r.__dict__, 'keys': [[(t, 420, 56, 0) for t, *_ in r.keys[0]], *r.keys[1:]]})
                      for r in A[25].records if r.kind == CALLBACK]
-    for n in (30, 31):
-        A[n].records = chosen(native, arcade, A[n].records, n == 31)
+    for n in (30, 31):                                      # one player, two
+        A[n].records = chosen(arcade)
 
     for n, name in PLATES.items():
         S[n].image = narrow(arcade.image('DIF_BAR_' + name))
@@ -326,20 +337,14 @@ def shaded(image, by):
     return Image.merge('RGBA', [c.point(lambda v: int(v * by)) for c in (r, g, b)] + [a])
 
 
-DECIDED = 'DE_BG', 'DE_BG_2', 'DE_BG_LINE', 'DE_TRICOLOR', 'DE_WHITE_BAR', '3D_BIG_MARK'
-DECIDED_TITLE = 'DE_TITLE', 'DE_17'                     # where two players' difficulties stand
-NIGHT, SHADE = (4, 24, 80), 72                          # colour and %, over the arcade's bright picture: the texts are white
+# After a song was chosen. The arcade's callbacks and the game's: genre, title and artist centred, then the same from the
+# left (LOOK_TEXT in select_badges.c), and the stage
+DECIDED = {91: 70, 92: 72, 93: 71, 1: 97, 2: 98, 3: 99, 27: 46}
 
 
-def chosen(native, arcade, old, two):
-    """The screen after a song was chosen: the game's texts over the arcade's picture."""
-    keep = {id(native.sprites[n]) for n in (168, 169, 170, 171, 172, 173)}
-    from PIL import Image
-    dark = still(Sprite(Image.new('RGBA', (8, 8), NIGHT + (255,))), 320, 240, blend=NORMAL, zoom=((0, 8000, 6000),), pivot=(4, 4),
-                 alpha=((0, 100 << 8), (16, 100 << 8), (30, SHADE | 100 - SHADE << 8)))
-    return ([r for r in old if r.kind == CALLBACK or r.kind == SPRITE and id(r.what) in keep] +
-            ([] if two else arcade.taken('X_DECIDE_PARTS_1PP', *DECIDED_TITLE)) + [dark] +
-            arcade.taken('X_DECIDE_PARTS_1PP', *DECIDED) + [backdrop(native)])
+def chosen(arcade):
+    """The screen after a song was chosen, as in the arcade."""
+    return [replace(r, what=DECIDED[r.what]) if r.kind == CALLBACK else r for r in arcade.animations['MUSIC_DECIDE'].records]
 
 
 def shorten(sprite, by):
@@ -374,6 +379,9 @@ def framed(arcade, size, title=True, width=None):
     return out
 
 
+STAGES = {8: '1ST', 5: '2ND', 4: 'FINAL', 3: 'EXTRA'}
+
+
 def score_window(native, arcade):
     """Container 302: the windows; the rest keeps its colours but for the pinks. The runtime moves what stands in the
     wide one (select_badges.c)."""
@@ -381,6 +389,8 @@ def score_window(native, arcade):
         native.sprites[n].image = framed(arcade, native.sprites[n].size, title, width)
     for n in (2, 124):
         native.sprites[n].image = bluer(native.image(n))
+    for n, name in STAGES.items():
+        native.sprites[n].image = centred(arcade.image('MU_' + name), (128, 48))
 
 
 def added(image, under):
@@ -393,12 +403,14 @@ def added(image, under):
 
 def wheel(native, arcade):
     """Container 0: the chosen row and its light, the lift of the scroll bar."""
+    from PIL import Image
     S = native.sprites
     native.lent = 0,                                    # the folders' names
     S[0].image = arcade.image('CA_WAKU').resize(S[0].size)
     S[55].image = added(arcade.image('LISTR'), arcade.image('LISTB'))
     S[20].image = centred(arcade.image('Y_GAUGE2'), S[20].size)
-    S[64].image = centred(arcade.image('Y_GAUGE'), S[64].size)
+    marker = arcade.image('Y_GAUGE')                        # as wide as its channel is uneven
+    S[64].image = marker.resize((marker.width + 1, marker.height), Image.BILINEAR)
     for n in 172, 176, 177:                                  # SINGLE, DOUBLE, DJ POINT
         S[n].image = bluer(native.image(n))
     S[210].image = hued(native.image(210), BLUE / 360, 1.3, .02)

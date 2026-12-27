@@ -24,6 +24,7 @@ class Sprite:
     sheet: object = None
     at: tuple = ()
     size: tuple = ()
+    alone: bool = False                                 # on a sheet, so with 256 colours, of its own
 
 
 @dataclass(eq=False)
@@ -212,7 +213,7 @@ def sheets_for(sprites):
     out, group = [], []
     for s in sprites:
         fits = packed(tuple(q.image.size for q in group + [s]))
-        if group and (not fits or fits[1] > SHEET[1]):
+        if group and (s.alone or group[-1].alone or not fits or fits[1] > SHEET[1]):
             out.append(group)
             group = []
         group.append(s)

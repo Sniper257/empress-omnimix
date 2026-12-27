@@ -117,6 +117,7 @@ class SiriusMenus(unittest.TestCase):
         number = lambda name: int(re.search(r'#define %s \(?(?:LOOK_SPRITE\+)?(\d+)' % name, c)[1])
         self.assertEqual((number('LOOK_LEVELS'), number('LOOK_DECIDE'), number('LOOK_PITCH')), (M.FIRST_NEW, M.DECIDE, M.PITCH))
         self.assertEqual(number('LOOK_PANEL'), M.PANEL_DRAW)
+        self.assertEqual([M.DECIDED[n] for n in (1, 2, 3)], [number('LOOK_TEXT') + n for n in range(3)])
         self.assertLessEqual(M.FIRST + 3 * M.PITCH + M.BOX + 9, M.RIGHT)
         plates = [int(n) for n in re.search(r'plate\[7\]=\{([\d,]+)', c)[1].split(',')]
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])

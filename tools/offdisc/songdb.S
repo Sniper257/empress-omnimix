@@ -345,6 +345,20 @@ select_draw_hook:
         j 0x190868
         addiu $sp, $sp, -0x40
 
+        # The variable sprites after a song was chosen (0x190180).
+        GSM_BODY decide_draw_body, 0x27bdff80, 0xffbf0060, 0x190188
+        .globl decide_draw_hook
+decide_draw_hook:
+        SAVE
+        jal decide_draw
+        nop
+        ld $4, 0xa0($sp)
+        RESTORE
+        beq $2, $zero, decide_draw_body
+        nop
+        jr $ra
+        move $2, $zero
+
         # The 3D background's drawing (0x14abe0): SIRIUS's club, else EMPRESS's own.
         GSM_BODY club_body, 0x27bdffd0, 0xffbf0020, 0x14abe8
         .globl club_hook
