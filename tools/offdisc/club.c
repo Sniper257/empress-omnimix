@@ -27,6 +27,7 @@ typedef struct { float x, y, w; } corner_t;             /* x and y before they a
 
 #ifndef CLUB_TEST
 #define club_model() (*(u8 *volatile *)0x78aec8)
+#define club_unpacked() (*(volatile u32 *)0x78aba4)      /* the game's count of models; it gives the space before it fills it */
 #define club_layer() (*(volatile s32 *)0x2ad048)        /* the one the game's 3D stands on: gp - 0x7ba8 */
 #define club_order(layer) ((u32 *)(0x38d304+(layer)*16))
 #define club_address(p) ((u32)(unsigned long)(p))
@@ -186,7 +187,7 @@ u32 club_shown(s32 layer)
     u8 *model=club_model();
     const club_t *c=(const club_t *)(model+CLUB_HEAD);
     u32 *order,*list;
-    if (!model || c->magic!=CLUB_MAGIC)return 0;
+    if (!model || !club_unpacked() || c->magic!=CLUB_MAGIC)return 0;
     list=(u32 *)(model+c->at_list);
     if (!list[0])club_tick=0;                           /* just loaded */
     if (!(club_tick&1))club_build(model,c,club_tick/2);

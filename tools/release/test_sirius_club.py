@@ -23,6 +23,8 @@ HARNESS = r'''
 static unsigned char memory[1<<20] __attribute__((aligned(64)));
 static unsigned int slot[4]={0x1234};
 #define club_model() memory
+static int unpacked;
+#define club_unpacked() unpacked
 #define club_layer() 0
 #define club_order(layer) slot
 #define club_address(p) ((u32)((u8 *)(p)-memory))
@@ -35,6 +37,8 @@ int main(int n, char **a)
     FILE *f=fopen(a[1],"rb");
     if (!club_draw())puts("none");
     fread(memory,1,sizeof memory,f);
+    if (club_draw() || slot[0]!=0x1234)return 2;        /* the space is known before the model is all there */
+    unpacked=1;
     for (int i=0;i<5;i++) {
         slot[0]=0x1234;
         if (!club_draw())return 1;
