@@ -106,7 +106,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          **{va: (JAL(0x1df230), 'jal', 'folder_opening_hook') for va in (0x21a7c4, 0x21ac64)},
          **{va: (JAL(0x1e0050), 'jal', 'folder_lamp_hook') for va in (0x21b038, 0x21b4f0, 0x21b57c, 0x21b650, 0x21b6dc, 0x21b8ac)},
          **{va: (JAL(0x1df550), 'jal', 'folder_lamp_opening_hook') for va in (0x21a78c, 0x21ac24)},
-         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b128: (JAL(0x21dda0), 'jal', 'score_line_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b128: (JAL(0x21dda0), 'jal', 'score_line_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
          0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
@@ -598,7 +598,7 @@ def main():
     exe=reference
     word=reference.word
     lines = ['base %x' % RES_LO, 'conf %x' % syms['vd'], 'sdb %x' % syms['sdb'], 'skin %x' % syms['skin'],
-             'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_cover %x' % syms['lift_cover'], 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
+             'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_cover %x' % syms['lift_cover'], 'option_lit %x' % syms['option_lit_panel'], 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
              'identity %x' % syms['chart_identity_layout'],
              'save 1 %x %x' % (syms['save_policy'],syms['save_diag']),
              'profile 2 %x' % syms['save_profile_config'],

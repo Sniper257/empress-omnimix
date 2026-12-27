@@ -4,6 +4,8 @@ Its sys_sound.ssp numbers its sounds as the PS2 game's banks do, only with other
 which tells which is which. Bank 1 (file 1) has 1 to 5 as the arcade's 21 to 25, 9 as 31, 11 to 13 as 33 to 35, bank 0
 (file 2) 9 and 10 as 44 and 45. The sounds that differ and stand between those are replaced; of the menu music, song
 select's (3) and the card screen's (4) are known from the arcade's program, mode select's (2) is by its place in the list.
+The rest of what the menus play has the arcade's nearest in length and tone that nothing else plays, where there is one.
+The results' music and ticks are the arcade's own already.
 """
 from pathlib import Path
 
@@ -11,8 +13,10 @@ import older_sounds
 import select_music
 
 PER_SOUND = 20                                          # slots
-BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 36, 19: 37},      # file: {EMPRESS's sound: the arcade's}; GAME OVER, cursors, back
-         2: {3: 26, 4: 28}}                             # a song's pick and the mode's; the start from FREE's menu
+BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 36, 19: 37,       # file: {EMPRESS's sound: the arcade's}; GAME OVER, cursors, back
+             16: 32, 18: 32, 17: 43, 20: 46, 24: 47},   # by length and tone: a value's change, a submenu, song select's
+         2: {3: 26, 4: 28,                              # a song's pick and the mode's; the start from FREE's menu
+             5: 42, 6: 52, 7: 53, 11: 25, 12: 33, 13: 0, 14: 44}}   # by length and tone: jingles, the menus' four short ones
 MUSIC = {44: 3, 48: 2, 52: 4}                           # file: loop. Song select, the menus, the title
 FILES = (*BANKS, *MUSIC)
 

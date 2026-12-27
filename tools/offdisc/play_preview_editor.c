@@ -233,10 +233,10 @@ static void pv_editor_rows(s32 x,s32 y,s32 w){
     s32 xx=x+4+(s32)c*cell;pv_editor_value(text,row,side);pv_centre(text,edit?(by?1:4):0,xx+2,yy+20,cell-4);
     if(edit){short box[4]={xx+2,(short)(yy+17),cell-4,19};menu_native_rect(box,by?0x602015:0x151560,80,3);}
    }
-   if(pair){short split[4]={(short)(x+w/2),(short)(yy+20),1,13};menu_native_rect(split,menu_tint(0x603060),90,3);}
+   if(pair){short split[4]={(short)(x+w/2),(short)(yy+20),1,13};menu_native_rect(split,menu_ink(MENU_LINE),90,3);}
   }
-  if(hover){short band[4]={x+4,yy,w-8,40};menu_native_rect(band,menu_tint(0x302828),80,3);short edge[4]={x+4,yy,3,40};menu_native_rect(edge,menu_tint(0x603060),100,3);}
-  short rule[4]={x+4,(short)(yy+41),w-8,1};menu_native_rect(rule,menu_tint(0x503040),80,3);
+  if(hover){short band[4]={x+4,yy,w-8,40};menu_native_rect(band,menu_ink(MENU_BAND),80,3);short edge[4]={x+4,yy,3,40};menu_native_rect(edge,menu_ink(MENU_EDGE),100,3);}
+  short rule[4]={x+4,(short)(yy+41),w-8,1};menu_native_rect(rule,menu_ink(MENU_RULE),80,3);
  }
  char page[16];unsigned n=0;mm_number(page,15,&n,at/PR_PAGE+1);mm_append(page,15,&n,"/",1);mm_number(page,15,&n,(seen+PR_PAGE-1)/PR_PAGE);
  fs_text(page,0,x+w-8-(s32)n*10,y-20,100);
@@ -258,7 +258,7 @@ static void pv_editor_draw(void){
  pv_centre(hint,pv->art.error?3:0,x+4,y+r[3]-62,w-8);
  n=0;hint[0]=0;pv_text(hint,&n,"START SAVE");pv_centre(hint,0,x+4,y+r[3]-42,w-8);
  n=0;hint[0]=0;pv_text(hint,&n,"SELECT CANCEL");pv_centre(hint,0,x+4,y+r[3]-24,w-8);
- short accent[4]={x,y,w,2};menu_native_rect(accent,menu_tint(0x603060),100,3);
+ short accent[4]={x,y,w,2};menu_native_rect(accent,menu_ink(MENU_EDGE),100,3);
  menu_native_rect(r,0,layout==5?70:95,3);
 }
 static void pv_editor_adopt(void){

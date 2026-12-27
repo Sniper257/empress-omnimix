@@ -400,6 +400,25 @@ globe_draw:
         jr $ra
         nop
 
+        # What is chosen in song select's option windows: drawn by the game (or by ReMOD's panel), then turned by option_lit
+        .macro OPTION_LIT name, draw
+        .globl \name
+\name:
+        addiu $sp, $sp, -0x20
+        sd $ra, 0x10($sp)
+        lui $2, 0x2b
+        lw $2, -0x2fc0($2)              # 0x2ad040: where the game's drawing list goes on
+        jal \draw
+        sw $2, 0($sp)
+        jal option_lit
+        lw $4, 0($sp)
+        ld $ra, 0x10($sp)
+        jr $ra
+        addiu $sp, $sp, 0x20
+        .endm
+        OPTION_LIT option_lit_hook, 0x131270
+        OPTION_LIT option_lit_panel, 0xe0400
+
         # The menu of FREE: SIRIUS's club behind it. Its loading (0x16c924) and every frame (0x16c6fc).
         .globl free_load_hook
 free_load_hook:

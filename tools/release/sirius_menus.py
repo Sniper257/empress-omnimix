@@ -426,7 +426,7 @@ def score_window(native, arcade):
     for n in (2, 122, 124):
         native.sprites[n].image = bluer(native.image(n))
     for n in screens.OPTIONS_ON:
-        native.sprites[n].image = bluer(native.image(n), screens.cool)
+        native.sprites[n].image = bluer(native.image(n), screens.lettered)
     for n, name in STAGES.items():
         native.sprites[n].image = centred(arcade.image('MU_' + name), (128, 48))
 

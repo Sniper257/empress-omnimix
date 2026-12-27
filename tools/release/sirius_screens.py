@@ -319,9 +319,8 @@ def free(native, arcades, tools):
 
 
 # Everything else keeps EMPRESS's art in blue: courses, dan, HOW TO, options, classes, records, TRAINING, first setup ...
-RECOLOURED = (29, 30, 31, 32, 192, 193, 194, 195, 196, 198, 199, 294, 295, 296, 297, 298, 304, 305, 306, 307, 309, 310, 312,
+RECOLOURED = (29, 30, 31, 32, 192, 193, 194, 195, 196, 198, 199, 294, 295, 296, 298, 304, 305, 306, 307, 309, 310, 312,
               437, 451, 454, 455, 457)
-SETTINGS = 297                                          # START's windows on song select: their lights are orange and red
 OPTIONS_ON = range(65, 109)                             # container 302: the options' names; those that are on are orange
 
 
@@ -329,7 +328,7 @@ PORTRAIT = 192                                          # someone's skin is in i
 
 
 def recoloured(data, number, tools):
-    then = {SETTINGS: cool, PORTRAIT: lambda colours: colours}.get(number, rosy)
+    then = (lambda colours: colours) if number == PORTRAIT else rosy
     return tools.N.tinted(data, lambda colours: then(tools.blue(colours)))
 
 
@@ -344,19 +343,77 @@ def rosy(colours):
     return out
 
 
-def cool(colours):
-    """Orange as SIRIUS's blue, red as its green: the two players' lights."""
+# START's windows on song select (297) with the arcade's own frame, boxes, yellow bars and marks. The names stay EMPRESS's,
+# whose lettering ReMOD's texts among them have; option_lit in select_badges.c turns them black on the yellow
+SETTINGS = {1: 'OP_BG', 3: 'SCG_WIND', 5: 'B_GLOW', 6: 'SCG_WAKU', 42: 'GHOST_ON_TYPE_A', 43: 'GHOST_ON_TYPE_B', 44: 'GHOST_ON_TYPE_C',
+            73: 'SG_KAGE', 76: 'SCG_YAJI'}
+FRAME, GHOST, LIT = 0, 4, (37, 38, 39, 45, 56, 57, 58, 63, 64)
+TITLES = {74: ('OP_W1', (170, 276)), 75: ('OP_W2', (7, 125))}  # the frame's own heading, for the left window (whose frame is
+BAR, HEADING, EMPTY = 20, (12, 280), 150                # mirrored) and the right one; the bar's height, what has none, its look
+YELLOW = 255, 235, 110
+
+
+def yellow(colours):
+    """EMPRESS's orange and red lights as the arcade's yellow."""
     import colorsys
     out = colours.copy()
     for i, (r, g, b, _) in enumerate(colours.tolist()):
         h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-        if s > .3 and (h < .17 or h > .97):
-            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(.56 if .04 < h < .17 else .47, s, v)]
+        if s > .55 and v > .5 and (h < .17 or h > .98):
+            out[i, :3] = [round(c * v) for c in YELLOW]
     return out
 
 
-BUILD = {2: result, 3: title, 197: free, 308: game_over, 459: mode}  # container: what changes it
-FOLDERS = 'result', 'title', 'mode', 'gameover'
+def ghost_box(own, arcade):
+    """The arcade's box for the ghost score, as wide as EMPRESS's, whose heading names the PS2's button."""
+    from PIL import Image, ImageFilter
+    box = arcade.image('SCG_WIND2')
+    out, more, split, end = Image.new('RGBA', own.size), own.width - box.width, 51, 165
+    middle = more - 3                                   # EMPRESS's GHOST OFF, under the game's TYPE A ON
+    out.paste(box.crop((0, 0, split, box.height)), (0, 0))
+    out.paste(box.crop((split, 0, split + 1, box.height)).resize((middle, box.height)), (split, 0))
+    out.paste(box.crop((split, 0, end, box.height)), (split + middle, 0))
+    out.paste(box.crop((end, 0, end + 1, box.height)).resize((3, box.height)), (end + middle, 0))
+    out.paste(box.crop((end, 0, box.width, box.height)), (end + more, 0))
+    letters = own.crop((12, 3, own.width - 12, 19)).convert('L').point(lambda v: min(255, max(0, v - 120) * 2))
+    around = letters.filter(ImageFilter.MaxFilter(3))
+    out.paste((0, 24, 56), (12, 3), around)
+    out.paste((255, 255, 255), (12, 3), letters)
+    return out
+
+
+def settings(native, arcades, tools):
+    from PIL import Image
+    arcade, S = arcades('opt_select'), native.sprites
+    for n, name in SETTINGS.items():
+        if arcade.sprites[name].image.size != S[n].size:
+            raise ValueError('unknown ' + name)
+        S[n].image = arcade.image(name)
+    frame = arcade.image('OP_W2')
+    frame.paste(frame.crop((EMPTY, 0, EMPTY + 1, BAR)).resize((HEADING[1] - HEADING[0], BAR)), (HEADING[0], 0))
+    S[FRAME].image = frame
+    for n, (name, (left, right)) in TITLES.items():
+        S[n].image = arcade.image(name).crop((left, 0, right, BAR))
+    S[GHOST].image = ghost_box(native.image(GHOST), arcade)
+    bar = arcade.image('OP_GLOW_EASY').crop((10, 0, 11, 18))
+    for n in LIT:
+        S[n].image = bar.resize(S[n].size, Image.BILINEAR)
+    for n in range(len(native.file.sizes)):
+        native.palettes[n] = yellow
+
+
+def lettered(colours):
+    """The options' names in container 302: those that are on are orange on orange; now black on yellow."""
+    out = colours.copy()
+    r, g, b = colours[:, :3].astype(int).T
+    out[(r > 200) & (r < 225) & (g > 90) & (b < 40), :3] = 16, 10, 0
+    light = (r == 255) & (b < 100)
+    out[light, 1] = (120 + g[light] * 5 // 8).clip(0, 245)
+    return out
+
+
+BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
+FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select'
 NUMBERS = (*BUILD, *RECOLOURED)
 
 

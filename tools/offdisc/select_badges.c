@@ -180,6 +180,18 @@ s32 folder_x(s32 x,s32 y,u32 from)
 }
 
 /* the scenery an arcade has in motion behind the wheel: 303's animation 36, under the menu and over the 3D background */
+/* the light over a chosen option, in SIRIUS's look: its yellow less what is under it instead of added to it, so that white
+ * lettering on black turns black on yellow. list: the game's drawing list before it */
+void option_lit(u32 *list)
+{
+    u32 *end=*(u32 *volatile *)0x2ad040;
+    if (skin.menu_look!=LOOK_SIRIUS)return;
+    for (;list<end;list+=4) {
+        LOOP_PAD();
+        if (list[2]==0x42 && list[0]==0x48)list[0]=0x84;                    /* ALPHA: Cs*As+Cd -> (Cs-Cd)*As */
+    }
+}
+
 #define LOOK_UNDER 36
 #define LOOK_UNDER_LAYER 26
 void look_under(void)

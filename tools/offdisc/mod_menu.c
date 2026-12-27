@@ -431,12 +431,15 @@ static u32 menu_paired(u32 row){
  if(fs_dp()||nm_style()<4)return 0;
  return menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
 }
-/* the window's purple, blue with an arcade's menus */
-static __attribute__((noinline)) u32 menu_tint(u32 colour)
+/* the window's colours, and its text: purple and pink, or black, white and yellow with an arcade's menus */
+enum {MENU_EDGE,MENU_LINE,MENU_RULE,MENU_BAND,MENU_EDIT,MENU_PANEL};
+static __attribute__((noinline)) u32 menu_ink(u32 part)
 {
- return skin.menu_look?(colour>>2&0x3f0000)|(colour&0xffff):colour;
+ static const u32 ink[2][6]={{0x603060,0x603060,0x503040,0x302828,0x503050,0x100810},{0xffe040,0x606060,0x484848,0x303030,0x807000,0}};
+ return ink[skin.menu_look!=0][part];
 }
-#define MENU_ACCENT (skin.menu_look?1:3)                /* the headings' text: blue or pink */
+#define MENU_HEADING (skin.menu_look?0:3)
+#define MENU_ACCENT (skin.menu_look?5:3)
 static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
@@ -444,9 +447,9 @@ static void menu_draw(u8 *scene)
  short shade[4]={0,0,640,480};menu_native_rect(shade,0,70,3);
  if(menu.page==MENU_BIND){lb_draw();return;}
  const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER"};
- menu_center(titles[menu.page],MENU_ACCENT,80,76,480);
+ menu_center(titles[menu.page],MENU_HEADING,80,76,480);
  if(!fs_dp()&&nm_style()>=4){fs_text("P1",4,190,99,100);fs_text("P2",1,430,99,100);menu_center("2 PLAYER",0,240,99,160);}
- else menu_center(fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1",MENU_ACCENT,80,99,480);
+ else menu_center(fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1",MENU_HEADING,80,99,480);
  u32 first=menu.row/6*6,last=first+6;if(last>menu_rows())last=menu_rows();
  for(u32 i=first,k=0;i<last;i++){LOOP_PAD();if(menu_hidden(menu.page,i))continue;char line[80],label[80];u32 pink,pattern;menu_row_text(i,menu.owner,line,&pink,&pattern);
   s32 y=128+(s32)(k++)*39;u32 hover=i==menu.row,paired=menu_paired(i);char *value=0;
@@ -459,15 +462,15 @@ static void menu_draw(u8 *scene)
     for(u32 j=0;other[j];j++){LOOP_PAD();if(other[j]==':'){v=other+j+1;while(*v==' '){LOOP_PAD();v++;}break;}}
     s32 xx=paired?90+(s32)side*235:90,ww=paired?225:460;
     menu_center(v,unused?MENU_ACCENT:pat?((menu.draft.lane[owner]==LQ_COLOUR?menu.seq[i]:(menu.seq[i]&1))?1:0):hover&&menu.edit&&owner==menu.owner?0:paired?(side?1:4):0,xx,y+17,ww-8);
-    if(hover&&menu.edit&&(!paired||owner==menu.owner)){short cell[4]={xx,(short)(y+14),ww-8,19};menu_native_rect(cell,paired?(side?0x602015:0x151560):menu_tint(0x503050),85,3);}
+    if(hover&&menu.edit&&(!paired||owner==menu.owner)){short cell[4]={xx,(short)(y+14),ww-8,19};menu_native_rect(cell,paired?(side?0x602015:0x151560):menu_ink(MENU_EDIT),85,3);}
    }
-   if(paired){short split[4]={319,(short)(y+17),1,12};menu_native_rect(split,menu_tint(0x603060),100,3);}
+   if(paired){short split[4]={319,(short)(y+17),1,12};menu_native_rect(split,menu_ink(MENU_LINE),100,3);}
   }else{
    if(pattern){line[8]=0;menu_center(line,0,180,y+9,120);char glyph[2]={menu.draft.lane[menu.owner]==LQ_COLOUR?(menu.seq[i]?'B':'W'):'1'+menu.seq[i],0};fs_text(glyph,(menu.draft.lane[menu.owner]==LQ_COLOUR?menu.seq[i]:(menu.seq[i]&1))?1:0,340,y+9,100);}
    else menu_center(line,pink?MENU_ACCENT:0,90,y+9,460);
   }
-  if(hover){short band[4]={82,(short)(y-3),476,35};menu_native_rect(band,menu_tint(0x302828),90,3);short edge[4]={82,(short)(y-3),3,35};menu_native_rect(edge,menu_tint(0x603060),100,3);}
-  short rule[4]={82,(short)(y+33),476,1};menu_native_rect(rule,menu_tint(0x503040),70,3);
+  if(hover){short band[4]={82,(short)(y-3),476,35};menu_native_rect(band,menu_ink(MENU_BAND),90,3);short edge[4]={82,(short)(y-3),3,35};menu_native_rect(edge,menu_ink(MENU_EDGE),100,3);}
+  short rule[4]={82,(short)(y+33),476,1};menu_native_rect(rule,menu_ink(MENU_RULE),70,3);
  }
  u32 scheme=menu_scheme(menu.owner),pad=scheme==1||scheme==4;
  menu_center(pad?(menu.edit?"D-PAD VALUE   O DONE":"D-PAD MOVE   O EDIT   SQUARE BACK"):menu.edit?(scheme==3?"1/2 VALUE   5 DONE":"1/2 VALUE   6 DONE"):(scheme==3?"1/2 MOVE   5 SELECT":"1/2 MOVE   6 SELECT"),0,80,380,480);
@@ -475,8 +478,8 @@ static void menu_draw(u8 *scene)
  else if(menu.error)menu_center(menu_save_error(menu.error),4,45,406,550);
  else menu_center("START SAVE AND EXIT   SELECT DISCARD",0,75,406,490);
  char page[20];unsigned n=0;mm_number(page,19,&n,first/6+1);mm_append(page,19,&n," / ",3);mm_number(page,19,&n,(menu_rows()+5)/6);fs_text(page,0,500,434,100);
- short border[4]={78,120,484,2};menu_native_rect(border,menu_tint(0x603060),100,3);
- short panel[4]={72,64,496,386};menu_native_rect(panel,menu_tint(0x100810),90,3);
+ short border[4]={78,120,484,2};menu_native_rect(border,menu_ink(MENU_EDGE),100,3);
+ short panel[4]={72,64,496,386};menu_native_rect(panel,menu_ink(MENU_PANEL),90,3);
 }
 
 unsigned long long menu_draw_call(FS_ARGS)

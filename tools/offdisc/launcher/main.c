@@ -1754,7 +1754,7 @@ static int note_skin_build(void)
 #define RM_TINT_VAR 0xff000u
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at;   /* runtime FAST/SLOW and gauge auto shift flag words, lift_cover */
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at;   /* runtime FAST/SLOW and gauge auto shift flag words, lift_cover, option_lit_panel */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
     { "LIFT", RM_LIFT }, { "DETAIL OPTION", RM_DETAIL }, { "R-RANDOM", RM_RRAN },
@@ -1840,6 +1840,29 @@ static u32 *fold_table(int k)
     static const u32 site[4][2] = { { 0x1dd17c, 0x1dd180 }, { 0x1dd110, 0x1dd120 }, { 0x190ca4, 0x190ca8 }, { 0x18cfc0, 0x18cfc4 } };
     u32 at = (*W(site[k][0]) << 16) + (int)(short)*W(site[k][1]);
     return at >= RES_LO ? (u32 *)W(at) : 0;
+}
+
+/* With SIRIUS's look, ReMOD v0.5.3's option panel and lettering: pink as white and black, orange as yellow, what is chosen
+ * as in the game's own option windows */
+static void remod_yellow(void)
+{
+    static const u32 palettes[] = { 0xe0000, 0xf5c00, 0xe4000 };                    /* the last: lettering for the game's screens */
+    static const u32 words[][3] = {                     /* address, ReMOD's, ours: the frame around the chosen column */
+        { 0xe1674, 0x35083e0d, 0x35088010 }, { 0xe1698, 0x3508acac, 0x3508f0a0 }, { 0xe16bc, 0x35086215, 0x3508e040 },
+    };
+    for (int p = 0; p < 3; p++) {
+        u8 *c = (u8 *)W(palettes[p]);
+        for (int i = 0; i < 256; i++, c += 4) {
+            int r = c[0], g = c[1], b = c[2];
+            if (r == 213 && g == 113 && !b) { c[0] = 16; c[1] = 10; }                          /* lettering on orange */
+            else if (p == 2) { if (r == 255 && b < 100) c[1] = 120 + g * 5 / 8 > 245 ? 245 : 120 + g * 5 / 8; }     /* sirius_screens.py, lettered */
+            else if (r == 255 && b < 20) { c[1] = 235; c[2] = 110; }                          /* the light over an option */
+            else if (r > g + 12 && b > g + 6) c[0] = c[1] = c[2] = r > 200 ? 255 : g * 2 / 5;     /* EMPRESS's pink */
+        }
+    }
+    for (int i = 0; i < 3; i++) if (*W(words[i][0]) == words[i][1]) *W(words[i][0]) = words[i][2];
+    if (option_lit_at && *W(0xe1574) == rm_make(0x0c000000u, 0xe0400)) *W(0xe1574) = rm_make(0x0c000000u, option_lit_at);
+    if (rm_to(0xff294, 0x131270, 0) && rm_jump(*W(0xff28c))) *W(0xff294) = *W(0xff28c);      /* the second way out of the same routine */
 }
 
 static int remod_apply(void)
@@ -1966,6 +1989,7 @@ static int remod_apply(void)
     }
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
+    if (menu_look == 1) remod_yellow();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
@@ -2982,6 +3006,7 @@ static int build_inner(u32 *entry)
         else if (!strncmp(l, "gsm ", 4)) gsm_at = strtoul(l + 4, 0, 16);
         else if (!strncmp(l, "fast_slow ", 10)) fs_at = strtoul(l + 10, 0, 16);
         else if (!strncmp(l, "lift_cover ", 11)) lift_cover_at = strtoul(l + 11, 0, 16);
+        else if (!strncmp(l, "option_lit ", 11)) option_lit_at = strtoul(l + 11, 0, 16);
         else if (!strncmp(l, "asset_memory ", 13)) asset_at = strtoul(l + 13, 0, 16);
         else if (!strncmp(l, "save 1 ", 7)) {char *q; save_at=strtoul(l+7,&q,16);save_diag_at=strtoul(q,0,16);catalog_abi|=4;}
         else if (!strncmp(l,"input 1 ",8)) {char *q;input_at=strtoul(l+8,&q,16);build_id_at=strtoul(q,0,16);}

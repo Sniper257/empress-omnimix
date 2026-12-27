@@ -171,8 +171,14 @@ class SiriusScreens(unittest.TestCase):
         out = M.screens.rosy(colours)
         self.assertGreater(int(out[0, 2]), int(out[0, 0]))
         self.assertEqual(out[1:].tolist(), colours[1:].tolist())
-        lit = M.screens.cool(np.array([(255, 160, 0, 255)], np.uint8))[0]
-        self.assertGreater(int(lit[2]), int(lit[0]))
+
+    def test_what_is_chosen_is_yellow_with_black_lettering(self):
+        lit, red, photo, white = M.screens.yellow(np.array(
+            [(255, 82, 0, 255), (255, 71, 71, 255), (255, 178, 184, 255), (250, 250, 250, 255)], np.uint8)).tolist()
+        self.assertEqual((lit[:3], red[:3]), ([*M.screens.YELLOW],) * 2)
+        self.assertEqual((photo, white), ([255, 178, 184, 255], [250, 250, 250, 255]))
+        names = M.screens.lettered(np.array([(213, 113, 0, 255), (255, 194, 86, 255), (128, 128, 128, 255)], np.uint8)).tolist()
+        self.assertEqual(names, [[16, 10, 0, 255], [255, 241, 86, 255], [128, 128, 128, 255]])
 
     def test_a_screen_without_its_art_is_only_recoloured(self):
         data, said = NativeAnimations.data_of(self), []
