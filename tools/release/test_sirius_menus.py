@@ -147,6 +147,10 @@ class SiriusMenus(unittest.TestCase):
         build = [launcher.index(step) for step in ('\n    menu_parts();', 'if (sound_files())', 'if (badges_build())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
+        S = M.screens
+        self.assertEqual([number(n) for n in ('MODES', 'MODE_BAND', 'MODE_BOXES', 'MODE_NAMES')], [len(S.WHEEL), S.MODE_ANIMATIONS, S.MODE_ANIMATIONS + 1, S.MODE_ANIMATIONS + 4])
+        self.assertEqual(sorted(S.WHEEL), sorted(S.MODES))
+        self.assertEqual([S.SIZES[n][1] // 2 for n in S.SIZES], [int(n) for n in re.search(r'half\[3\]=\{([\d,]+)', c)[1].split(',')])
 
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')

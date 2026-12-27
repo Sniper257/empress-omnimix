@@ -94,30 +94,61 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 /* where a box has them, from its middle back: badge, DECIDE?, level, lit plate */
 static const signed char LOOK_BOX[2][4][2]={{{33,30},{40,-23},{23,18},{29,27}},{{7,16},{18,-34},{13,-1},{45,27}}};     /* the second is Lincle's */
+#define LOOK_SIRIUS 1
 #define LOOK_LINCLE 3
-static void look_draw(const u8 *params,u32 sprite,s32 slot,u32 what)
+/* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
+static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32 under)
 {
-    const signed char *p=LOOK_BOX[skin.menu_look==LOOK_LINCLE][what];
     u8 copy[64];
     memcpy_(copy,params,sizeof copy);
-    I32(copy+8)+=slot*LOOK_PITCH;I32(copy+0x18)=p[0];I32(copy+0x1c)=p[1];I32(copy+0x38)=0;
+    I32(copy+8)+=dx;I32(copy+0x18)=x;I32(copy+0x1c)=y;I32(copy+0x38)=0;
+    if (own<100 || under) {I32(copy+0x20)=own;I32(copy+0x24)=under;}
     BADGE_DRAW(sprite,2,copy);
 }
 
+/* SIRIUS's own: the bar, BEGINNER's, its left end, the strip under that, what colours a lit box */
+#define LOOK_BAR (LOOK_LEVELS+60)
+#define LOOK_LEFT (LOOK_BAR+2)
+#define LOOK_UNDER_LEFT (LOOK_BAR+3)
+#define LOOK_COLOUR (LOOK_BAR+4)
+#define LOOK_SLIDE 8                    /* frames from one difficulty to the next, in which the left end jumps out and back */
+#define LOOK_PULSE 30
 static void look_panel(const u8 *params)
 {
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
-    s32 begin=!I32(MS_STATE+0x38),slots=begin?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i;
+    static s32 was=-1,from,tick;
+    const signed char (*box)[2]=LOOK_BOX[skin.menu_look==LOOK_LINCLE];
+    s32 begin=!I32(MS_STATE+0x38),slots=begin?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
+    x=at*LOOK_PITCH;
     for (i=0;i<slots;i++) {
         s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
         u32 sprite=begin || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
-        if (sprite)look_draw(params,sprite,i,0);
-        if (i==at)look_draw(params,LOOK_DECIDE,i,1);
-        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i,2);
-        if (i==at)look_draw(params,LOOK_SPRITE+plate[begin?4+i:i],i,3);
+        if (sprite)look_draw(params,sprite,i*LOOK_PITCH,box[0][0],box[0][1],100,0);
+        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i*LOOK_PITCH,box[2][0],box[2][1],100,0);
         LOOP_PAD();
     }
+    if (at<0 || at>=slots)return;
+    lit=begin?4+at:at;
+    if (skin.menu_look!=LOOK_SIRIUS) {
+        look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
+        look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],100,0);
+        return;
+    }
+    if (was!=at) {from=was<0?x:from+(was*LOOK_PITCH-from)*(tick<LOOK_SLIDE?tick:LOOK_SLIDE)/LOOK_SLIDE;was=at;tick=0;}
+    {
+        s32 slid=tick<LOOK_SLIDE?tick:LOOK_SLIDE,out=slid<LOOK_SLIDE/2?slid:LOOK_SLIDE-slid,phase=tick%LOOK_PULSE,light;
+        light=phase<LOOK_PULSE/2?LOOK_PULSE/2-phase:phase-LOOK_PULSE/2;                      /* 15..0..15 */
+        x=from+(x-from)*slid/LOOK_SLIDE;
+        look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],1+light*49/15,100);
+        look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
+        look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],1+light*99/15,100);
+        look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1],30,70);
+        look_draw(params,LOOK_UNDER_LEFT,out*11/4,74,-25,100,0);
+        look_draw(params,LOOK_BAR+begin,0,31,31,100,0);
+        look_draw(params,LOOK_LEFT,-out*18/4,68,31,100,0);
+    }
+    tick=tick<LOOK_PULSE*2-1?tick+1:LOOK_PULSE;
 }
 
 /* the score window's second line: MAX COMBO, or MISS COUNT as in SIRIUS, whose window is narrower: what the game draws
@@ -160,7 +191,6 @@ s32 select_draw(u8 *params)
 }
 
 /* a wheel row's x: Resort Anthem's wheel is bent, a circle of LOOK_CURVE px */
-#define LOOK_SIRIUS 1
 #define LOOK_BENT 2
 #define LOOK_CURVE 650
 #define LOOK_MIDDLE 217                 /* the chosen row's y */
@@ -215,6 +245,53 @@ void free_model(void)
 void free_background(void)
 {
     if(skin.menu_look==LOOK_SIRIUS)club_shown(FREE_LAYER);
+}
+
+/* Mode select in SIRIUS's look: the arcade's wheel, whose middle is the chosen mode, where EMPRESS moves a frame along a list
+ * (the container's own list is empty). After the container's own animations (sirius_screens.py): the band behind it, the
+ * boxes as they stand, as they turn up and down, then the names, small, middling and big. */
+#define MODE_CONTAINER 459
+#define MODES 13
+#define MODE_BAND 89
+#define MODE_BOXES 90
+#define MODE_NAMES 93
+#define MODE_LAYER 9                    /* the names; under the screen's frame (8) */
+#define MODE_TURN 15
+#define MODE_OPEN 22                    /* the screen's frame from which it opens */
+static void mode_draw(u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 tall,s32 own,s32 layer)
+{
+    s32 params[16];
+    u32 i;
+    for (i=0;i<16;i++) {params[i]=0;LOOP_PAD();}
+    params[0]=x;params[1]=y;params[4]=zoom;params[5]=tall;params[6]=own;params[7]=100-own;params[8]=own<100?2:0;params[13]=layer;
+    ANIMATION_DRAW(MODE_CONTAINER,animation,tick,over,params);
+}
+void mode_wheel(const u8 *scene)
+{
+    static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};
+    static const u8 size[3]={57,100,143},half[3]={11,19,25};                                /* of the names: as wide as each other; half their height */
+    static s32 was,way,tick;
+    const u8 *state=*(const u8 *const *)(unsigned long)(scene+0x2d4);
+    s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,k;
+    if (skin.menu_look!=LOOK_SIRIUS || I32(scene+0x2c)!=3)return;
+    mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
+    if (open<=0)return;
+    if (open>10)open=10;
+    mode=(I32(state+0x24)+I32(state+0x28))%MODES;
+    if (frame<=MODE_OPEN+1) {was=mode;tick=MODE_TURN;}
+    if (was!=mode) {way=(mode-was+MODES)%MODES==MODES-1?-1:1;was=mode;tick=0;}
+    if (tick<MODE_TURN)mode_draw(MODE_BOXES+(way>0?1:2),tick,0,0,0,100,100,100,MODE_LAYER+1);
+    else mode_draw(MODE_BOXES,tick-MODE_TURN,1,0,0,100,100,100,MODE_LAYER+1);
+    for (k=1;k<8;k++) {
+        s32 to=tick<MODE_TURN?tick:MODE_TURN,left=MODE_TURN-to;
+        const short *a=place[k],*b=place[left?k+way:k];
+        s32 own=((k>1 && k<7?100:0)*to+(left && k+way>1 && k+way<7?100:0)*left)/MODE_TURN;
+        s32 zoom=100*(size[a[2]]*to+size[b[2]]*left)/(MODE_TURN*size[a[2]]);
+        if (own>0)mode_draw(MODE_NAMES+a[2]*MODES+(mode+k-4+MODES)%MODES,0,0,(a[0]*to+b[0]*left)/MODE_TURN,
+                            (a[1]*to+b[1]*left)/MODE_TURN+half[a[2]]*(10-open)/10,zoom,zoom*open/10,own,MODE_LAYER);
+        LOOP_PAD();
+    }
+    tick++;
 }
 
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves

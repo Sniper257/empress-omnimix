@@ -340,7 +340,7 @@ def painted(native, parts, tools, art):
     from sirius_screens import LIGHT, lettered, mode_name, yellow
     S, mode = native.sprites, parts['mode']
     colours = L.gradient(mode.image('STANDARD_B'))
-    name = lambda size: lambda word: mode_name(mode, tools, word, size, colours)
+    name = lambda size: lambda word: mode_name(mode, word, size, colours)
     for n, word in dict(art.button).items():
         S[n].image = button(S[n].size, word, name('S'), parts, tools)
     for n in art.flash:

@@ -58,6 +58,8 @@ class Arcade:
         self.animations = {name: read(at + 36 * n) for name, n in names[count:]}
         for animation in {id(a): a for a in self.reached()}.values():
             for r in animation.records:
+                if r.keys[3]:                           # the turns stand one address further than on the PS2
+                    r.keys[3] = N.key_list(data, struct.unpack('<I', struct.pack('<2h', *r.keys[3][0]))[0], N.KEYS[3])
                 if r.blend in (SUBTRACT, 18):           # the game subtracts by a negative opacity
                     r.blend, r.keys[2] = SUBTRACT, [(t, 100 << 8 | -v & 255) for t, v in r.keys[2]]
 
@@ -114,27 +116,34 @@ def hued(image, hue, strength=1., only=.1):
     return out
 
 
-# LEGGENDARIA, 4 x 7 letters of our own
-LETTERS = {'L': '888888f', 'E': 'f88e88f', 'G': 'f88b99f', 'N': 'f999999', 'D': 'e99999e', 'A': 'f99f999', 'R': 'f99ea99', 'I': '8888888'}
+# LEGGENDARIA in letters of our own, after the arcades' for the other difficulties: lines on a field of 1 x 1
+LETTERS = {'L': ['0,0 0,1 1,1'], 'E': ['1,0 0,0 0,1 1,1', '0,.58 .8,.58'], 'G': ['1,0 .3,0 0,.17 0,1 1,1 1,.58 .6,.58'], 'N': ['0,1 0,0', '0,.17 1,.83', '1,1 1,0'],
+           'D': ['0,0 .7,0 1,.22 1,.78 .7,1 0,1 0,0'], 'A': ['0,1 0,.17 .3,0 1,0 1,1', '0,.58 1,.58'], 'R': ['0,1 0,0 1,0 1,.58 0,.58', '.67,.58 1,.83 1,1'],
+           'I': ['0,0 0,1']}
+LETTER, STROKE, FINE = (3, 6), 1.36, 25                # px: its field, its lines (a white pixel, a little of those beside it); how much finer it is drawn first
 PURPLE = .78
 GLOW = 176, 32, 255
 
 
-def lettering(word, colour, round_, width=1.3):
-    """The word with a soft edge, 3 px of room on every side."""
-    from PIL import Image, ImageFilter
-    wide = [1 if c == 'I' else 4 for c in word]
-    mask = Image.new('L', (sum(wide) + len(word) + 5, 13))
-    x = 3
+def lettering(word, colour, round_, width=1.1, most=1.):
+    """The word, smooth, seven rows high as the arcades', 3 px of room on every side for its soft edge (at most so opaque)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    wide = [0 if c == 'I' else LETTER[0] for c in word]
+    size = round(sum(wide) + 2 * len(word)) + 5, 13
+    fine = Image.new('L', (size[0] * FINE, size[1] * FINE))
+    draw, half = ImageDraw.Draw(fine), STROKE * FINE / 2
+    x = 3.5                                             # the middle of a pixel, as all upright lines
     for c, w in zip(word, wide):
-        for y, row in enumerate(LETTERS[c]):
-            for i in range(w):
-                if int(row, 16) >> 3 - i & 1:
-                    mask.putpixel((x + i, 3 + y), 255)
-        x += w + 1
-    out = Image.new('RGBA', mask.size, round_ + (0,))
-    out.putalpha(mask.filter(ImageFilter.GaussianBlur(width)).point(lambda v: min(255, int(v * 2.6))))
-    out.paste(colour + (255,), (0, 0), mask)
+        for line in LETTERS[c]:
+            points = [((x + float(a) * w) * FINE, (3.5 + float(b) * LETTER[1]) * FINE) for a, b in (point.split(',') for point in line.split())]
+            draw.line(points, 255, round(2 * half))
+            for a, b in points:
+                draw.ellipse((a - half, b - half, a + half, b + half), 255)
+        x += w + 2
+    mask = fine.resize(size, Image.BOX)
+    out = Image.new('RGBA', size, round_ + (0,))
+    out.putalpha(mask.filter(ImageFilter.GaussianBlur(width)).point(lambda v: min(int(255 * most), int(v * 3.2))))
+    out.alpha_composite(Image.merge('RGBA', [Image.new('L', size, v) for v in colour] + [mask]))
     return out
 
 
@@ -142,6 +151,7 @@ def lettering(word, colour, round_, width=1.3):
 BOX, PITCH, FIRST = 57, 62, 58                          # a box's width, from one to the next, the first one's x
 ARCADE_BOX = 64
 PANEL = 18, 247
+BAR, BAR_LINE = 37, 57                                  # where its bar begins, where in that its blue line
 RIGHT = 312                                             # where what stands beside the wheel ends
 LINE = 294                                              # the information lines' length: they are shown a little larger
 PANEL_DRAW = 96                                         # select_badges.c: the callback that draws the panel's changing parts
@@ -152,25 +162,35 @@ LEGGENDARIA, DECIDE, BLACK = 54, 30, 233
 
 
 def panel(arcade, boxes):
-    """The bar of the panel without its plates; boxes: [(where to take it from, x there)], None = ours."""
+    """The panel's bar with its boxes, from BAR px right of its left end on: the arcade's at our pitch, LEGGENDARIA's box ours."""
     from PIL import Image
-    left, bar, begin = (arcade.image('DIF_BAR_' + n) for n in ('LEFT', 'RIGHT', 'RIGHT_BEGIN'))
-    out = Image.new('RGBA', (FIRST - PANEL[0] + PITCH * (len(boxes) - 1) + BOX + 9, bar.height))
-    x = FIRST - PANEL[0]
-    out.paste(left.crop((0, 0, x - 3, left.height)), (0, 1))
-    between = bar.crop((82, 0, 83, bar.height))
-    out.paste(between.resize((out.width - x + 3 - 5, bar.height)), (x - 3, 0))
+    bar, begin = arcade.image('DIF_BAR_RIGHT'), arcade.image('DIF_BAR_RIGHT_BEGIN')
+    out = Image.new('RGBA', (PITCH * (len(boxes) - 1) + BOX + 12, bar.height))
+    x = FIRST - PANEL[0] - BAR
+    out.paste(bar.crop((82, 0, 83, bar.height)).resize((out.width - 5, bar.height)), (0, 0))
     out.paste(bar.crop((247, 0, 252, bar.height)), (out.width - 5, 0))
     for name in boxes:
         source, at = (begin, {'VERY_EASY': 0, 'EASY': 80, 'HARD': 160}[name]) if name in ('VERY_EASY', 'EASY', 'HARD') else \
             (bar, {'NORMAL': 14, 'HYPER': 94, 'ANOTHER': 174}.get(name, 174))
-        box = narrow(source.crop((at, 0, at + ARCADE_BOX, source.height)))
+        box = narrow(source.crop((at, 0, at + ARCADE_BOX, BAR_LINE if source is bar else source.height)))
         if name == 'LEGGENDARIA':
             box.paste(box.crop((2, 43, 3, 56)).resize((BOX - 4, 13)), (2, 43))
-            word = lettering(name, (255, 255, 255), (24, 32, 40), .8)
-            box.alpha_composite(word, ((BOX - word.width) // 2 + 1, 41))
+            word = lettering(name, (255, 255, 255), (4, 14, 20), most=.72)
+            box.alpha_composite(word, ((BOX - word.width) // 2, 42))
         out.paste(box, (x, 0 if source is bar else 4))
         x += PITCH
+    end = bar.crop((220, BAR_LINE + 3, bar.width, bar.height))  # the blue line's
+    out.paste(end, (out.width - end.width, BAR_LINE + 3))
+    return out
+
+
+def panel_left(arcade):
+    """Its left end, which jumps out when the difficulty changes: narrower, without its joint to the bar."""
+    from PIL import Image
+    image = arcade.image('DIF_BAR_LEFT')
+    out = Image.new('RGBA', (image.width - 21, image.height))
+    for x, a, b in (0, 0, 7), (7, 11, 36), (32, 53, image.width):
+        out.paste(image.crop((a, 0, b, image.height)), (x, 0))
     return out
 
 
@@ -184,9 +204,18 @@ def plate(arcade):
     """ANOTHER's plate in purple with our lettering."""
     out = narrow(hued(arcade.image('DIF_BAR_ANOTHER'), PURPLE, 1.1))
     out.paste((0, 0, 0, 255), (1, 37, BOX - 1, 48))
-    word = lettering('LEGGENDARIA', (255, 255, 255), GLOW)
-    out.alpha_composite(word, ((BOX - word.width) // 2 + 1, 36))
+    word = lettering('LEGGENDARIA', (255, 255, 255), GLOW, most=.7)
+    out.alpha_composite(word, ((BOX - word.width) // 2, 37))
     return out
+
+
+def panel_parts(arcade):
+    """What select_badges.c draws after the levels: the bar, BEGINNER's, their left end, the strip under it, then what colours
+    a lit box (in the order of its plates)."""
+    another = arcade.image('DIF_ANOTHER_BG')
+    lit = [arcade.image('DIF_%s_BG' % n) for n in ('NORMAL', 'HYPER')] + [another, hued(another, PURPLE)] + [arcade.image('DIF_BAR_EASY_BG')] * 3
+    return [panel(arcade, ('NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA')), panel(arcade, ('VERY_EASY', 'EASY', 'HARD')), panel_left(arcade),
+            arcade.image('DIF_BAR_UNDER'), *map(narrow, lit)]
 
 
 def number(image):
@@ -202,14 +231,33 @@ def still(sprite, x, y, start=0, end=LAST, blend=0, alpha=(), zoom=(), kind=SPRI
 
 
 BUTTON_SPRITES = 141, 142, 160, 161, 164, 165           # OK, EXIT and their keys
+KEYPADS = 164, 165
 HINT_SPRITES, HINT_ANIMATIONS, FIRST_HINT_SPRITES = (150, 151, 166), (26, 41), (154, 155)
 
 
 def button(record, place):
     x, y, size = place
     t = record.start
-    return still(record.what, x + (record.keys[0][0][1] - 436) * size // 100, y, t, record.end, zoom=((t, 100, 0), (t + 14, size, size)),
-                 pivot=record.pivot)
+    return still(record.what, x + (record.keys[0][0][1] - 436) * size // 100, y, t, record.end, zoom=((t, 100, 0), (t + 14, 100, 100)),
+                 pivot=tuple(p * size // 100 for p in record.pivot))
+
+
+def smaller(image, size):
+    """OK, EXIT or one of their buttons at `size` %: shrunk by the game, thin lines go missing."""
+    from PIL import Image
+    return image.resize((round(image.width * size / 100), round(image.height * size / 100)), Image.LANCZOS)
+
+
+def keypad(image):
+    """The game's little keypad (a row of keys full, the other empty) smaller, drawn anew."""
+    from PIL import Image, ImageDraw
+    full = image.getpixel((5, 4))[3] > 128              # the upper row
+    colour = image.getpixel((5, 4) if full else (2, 13))
+    out = Image.new('RGBA', (19, 13))
+    draw = ImageDraw.Draw(out)
+    for x, y, lit in [(2 + 5 * k, 0, full) for k in range(3)] + [(5 * k, 7, not full) for k in range(4)]:
+        draw.rectangle((x, y, x + 3, y + 5), fill=colour if lit else None, outline=colour)
+    return out
 
 
 def kept(native, old, buttons, hint, hint_first):
@@ -244,10 +292,6 @@ def screen(native, arcade, old, begin):
         opened = ((16, 100, 0), (30, 100, 100))
         middle = PANEL[1] + 31
         out.append(still(PANEL_DRAW, FIRST + BOX // 2, middle, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
-        bar = Sprite(panel(arcade, ('VERY_EASY', 'EASY', 'HARD') if begin else ('NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA')))
-        under = arcade.sprites['DIF_BAR_UNDER']
-        out.append(still(under, PANEL[0] - 1, middle + 26, 16, zoom=opened, pivot=(0, 7)))
-        out.append(still(bar, PANEL[0], middle, 16, zoom=opened, pivot=(0, 31)))
     skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
             'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
     if not panels:
@@ -268,7 +312,7 @@ BUTTONS = 480, 39, 80                                   # OK and EXIT: x, y, %
 HINT, HINT_FIRST, HINT_SELECT = (-37, 22), (-44, 22), (-37, 20)
 UP = 0, -15                                             # what EMPRESS has lower beside the wheel
 TRACK = 1, -5                                           # the scroll bar: to where the game moves its marker
-ARROWS, ARROWS_LEFT = 49, -58                           # to the left of the wheel's badges
+ARROWS, ARROWS_DOWN = 49, 22                            # beside the wheel, over its badges: to the arcade's height
 
 
 def halved(arcade, *names):
@@ -289,15 +333,17 @@ def unlabelled(box):
     box.paste(box.crop((126, 4, 127, 20)).resize((78, 16)), (130, 4))
 
 
-def own_places(native):
-    """Where EMPRESS's own hints, texts and arrows go."""
-    A = native.animations
+def own_places(native, recolour):
+    """Where EMPRESS's own hints and texts go, and OK and EXIT at their size."""
+    A, S = native.animations, native.sprites
+    for n in BUTTON_SPRITES:
+        image = native.image(S[n]).convert('RGBA')
+        S[n].image = recolour(keypad(image) if n in KEYPADS else smaller(image, BUTTONS[2]))
     native.lent = 12,                                   # the folders' titles (arcade_style.py)
     for n in (5, 9, 10):
         A[n].records = [r.moved(*HINT_SELECT) for r in A[n].records]
     for n in (2, 3, 24):
         A[n].records = [r.moved(*UP) for r in A[n].records]
-    A[ARROWS].records = [r.moved(ARROWS_LEFT, 0) for r in A[ARROWS].records]
     A[25].records = [Record(**{**r.__dict__, 'keys': [[(t, 420, 56, 0) for t, *_ in r.keys[0]], *r.keys[1:]]})
                      for r in A[25].records if r.kind == CALLBACK]
 
@@ -326,7 +372,8 @@ def song_select(native, arcade):
     unlabelled(arcade.sprites['TIME_REMAIN1'].image)
     for n in (6, 7, 14, 15, 17):
         A[n].records = screen(native, arcade, A[n].records, n == 15)
-    own_places(native)
+    own_places(native, bluer)
+    A[ARROWS].records = [r.moved(0, ARROWS_DOWN) for r in A[ARROWS].records]
     for n in (30, 31):                                      # one player, two
         A[n].records = chosen(arcade)
 
@@ -348,6 +395,7 @@ def song_select(native, arcade):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
             S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE))))
+    S += [Sprite(image) for image in panel_parts(arcade)]
     only_used(native)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = blue

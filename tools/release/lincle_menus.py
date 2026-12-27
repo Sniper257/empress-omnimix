@@ -286,7 +286,7 @@ def song_select(native, arcade, rings_):
                  bars=[Sprite(ribbons(arcade, names)) for names in (('normal', 'hyper', 'another', 'leggendaria'), ('easy', 'plain', 'hard'))])
     for n in (6, 7, 14, 15, 17):
         A[n].records = screen(native, parts, A[n].records, n == 15)
-    M.own_places(native)
+    M.own_places(native, lambda image: M.bluer(image, amber))
     A[30].records = A[31].records = chosen(native, arcade)
 
     for n, name in PLATES.items():

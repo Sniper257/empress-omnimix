@@ -108,27 +108,62 @@ def title(native, arcades, tools):
 # Mode select: container 459. The game puts its names, buttons and texts where the callbacks are
 MODES = 'BEGINNER CUSTOMIZE DANI EXPERT FREE GALLERY OPTIONS RIVAL SAVE&LOAD STANDARD STATISTICS TRAINING TUTORIAL'.split()
 MODE_NAMES = 39, 30, 49, 70, 54, 44, 41, 51, 27, 68, 33, 36, 47      # each mode's name in EMPRESS's colours
-MODE_GLOWS = 13, 12, 16, 20, 17, 19, 14, 24, 11, 18, 22, 23, 15
 MODE_LABELS = 164, 160, 153, 174, 178, 172, 166, 176, 156, 158, 162, 168, 170   # on its button; the next one is lit
-MODE_MAIN, MODE_BACK, MODE_DECIDED, NAME_AT, GLOW_AT = 24, 2, 5, (143, 40), (150, 47)
-NAME, DESCRIPTION = (181, 222), 2
-PLATES, LIT_PLATES, CURSOR, TAB, LIT_TAB = (115, 116, 117, 118, 119), (115, 116), 109, 114, 113
+WHEEL = 'STANDARD EXPERT DANI BEGINNER TUTORIAL FREE TRAINING GALLERY STATISTICS OPTIONS CUSTOMIZE RIVAL SAVE&LOAD'.split()  # the game's order
+MODE_SPRITES, MODE_ANIMATIONS = 241, 89                 # EMPRESS's; then what the runtime draws (select_badges.c, mode_wheel)
+MODE_MAIN, MODE_BACK, MODE_DECIDED, MODE_TEXT, MODE_ARROWS, NAME_AT = 24, 2, 5, 23, 88, (143, 40)
+MODE_LIST = 33, 36, 37, 38                              # EMPRESS's list: its frame, its places
+MODE_BIG = 25, *range(6, 19)                            # the name beside it, the light behind that
+TABS = 113, 114                                         # its small buttons below
+SIZES = {'S': (88, 22), 'M': (158, 38), 'B': (210, 50)}  # the names' on the wheel
+LETTERS = {'S': 17, 'M': 28}                            # how high ours are
 STREAK = 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3'
-HEADER = (-34, -61), (128, 129, 130, 131, 143, 145, 146, 150, 151)                # OK and EXIT, into the box of the time
+BUTTONS = (480, 39), (443, 103), {128: 1, 129: 1, 130: 1, 131: 1, 143: 1, 145: 1, 146: 1, 150: 0, 151: 0}      # OK and EXIT: where to, from where; the keypads' 0
 HINTS = (-46, 13), (108, 136, 137, 138, 139, 152), (84,)
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
 KEYS = 150, 151
-GROUNDS = 78, 79                                       # of the windows at the bottom
+GROUNDS = 78, 79                                       # of the window for DJ POINT
 NAVY, LIGHT = (0, 0, 60), (40, 150, 255)
+# The backdrop, as the arcade shows it: silver above and below a dark band. (height, colour), then what that is multiplied by
+# at the left, in the middle and at the right
+SILVER = (0, (150, 170, 184)), (67, (127, 146, 160)), (80, (131, 150, 164)), (93, (127, 146, 160)), (107, (106, 127, 138)), (120, (75, 97, 108)), \
+    (139, (60, 82, 94)), (240, (34, 52, 62)), (353, (42, 62, 72)), (373, (73, 93, 106)), (387, (101, 121, 132)), (400, (126, 145, 157)), \
+    (413, (131, 150, 165)), (480, (140, 160, 172))
+SIDES = (0, (1, 1.12, 1.16)), (345, (1, 1, 1)), (640, (.95, .86, .8))
+BAND = (0, (0, 34, 55)), (345, (0, 16, 30)), (640, (0, 0, 0))
+BAND_AT, BAND_DARK = (139, 353), 84                     # from, to; %
 
 
-def mode_name(arcade, tools, word, size, colours):
-    """A mode's name: size B or S."""
+def mode_name(arcade, word, size, colours):
+    """A mode's name: size B, M or S."""
     if word + '_' + size in arcade.sprites:
         return arcade.image(word + '_' + size)
     if size == 'B':
         return L.glowing(L.written(word, colours), NAVY, 4, 1.4, 2.2)
-    return L.glowing(L.written(word, colours, 17), NAVY, 3, 1.2, 1.6)
+    return L.glowing(L.written(word, colours, LETTERS[size]), NAVY, 3, 1.2, 1.6)
+
+
+def wheel_name(image, size):
+    """In the middle of the size that the arcade's have."""
+    from PIL import Image
+    width, height = SIZES[size]
+    if image.width > width:
+        image = image.resize((width, image.height), Image.LANCZOS)
+    out = Image.new('RGBA', (width, height))
+    out.paste(image, ((width - image.width) // 2, (height - image.height) // 2))
+    return out
+
+
+def shades(width, height, columns, rows=((0, (1, 1, 1)),)):
+    """A soft backdrop, its colours by where they are (columns: across 640 px, rows: down 480)."""
+    import numpy as np
+    from PIL import Image
+
+    def along(stops, count, whole):
+        at, colours = zip(*stops)
+        return np.stack([np.interp((np.arange(count) + .5) * whole / count, at, c) for c in zip(*colours)], 1)
+    out = along(rows, height, 480)[:, None] * along(columns, width, 640)[None]
+    return Image.fromarray(np.uint8(np.clip(out + .5, 0, 255))).convert('RGBA')
 
 
 def streak(arcade, still, x, y):
@@ -138,43 +173,63 @@ def streak(arcade, still, x, y):
             for name in STREAK for r in arcade.taken('MODE_WAIT', name)]
 
 
+def backdrop(tools):
+    """Silver, on which a dark band opens; the globe is drawn over both."""
+    first, last = BAND_AT
+    silver, dark = (tools.N.Sprite(shades(160, height, *how), alone=True) for height, how in ((240, (SIDES, SILVER)), (10, (BAND,))))
+    return [tools.still(dark, 0, (first + last) // 2, 6, LONG, zoom=((6, 400, 0), (16, 400, (last - first) * 10)), blend=2, pivot=(0, 5),
+                        alpha=((6, (100 - BAND_DARK) << 8 | BAND_DARK),)),
+            tools.still(silver, 0, 0, 0, LONG, zoom=((0, 400, 200),))]
+
+
+def wheel(arcade, tools, colours):
+    """The arcade's wheel as mode_wheel draws it: the bar behind and the rulers, the boxes as they stand and turn, the names."""
+    N = tools.N
+    of = lambda name: [r for r in arcade.animations[name].records if r.kind != CALLBACK]
+    ruler = arcade.sprites['BG_MEMORI']
+    ruler.image = ruler.image.crop((0, 0, ruler.image.width, 360))
+    line = arcade.sprites['BG_MODELINE']
+    band = [tools.still(line, 323, 247, 14, LONG, zoom=((14, 100, 0), (24, 100, 100)), blend=2, pivot=(299, 30), alpha=((14, 100 << 8 | 45),)),
+            N.Record(ANIMATION, arcade.animations['X_MEMORI'], 2, 0, LONG, (0, 0), [[(0, 0, 0, 0)], [], [], []], 1)]
+    out = [N.Animation(band, LONG)]
+    out += [N.Animation(of(name), arcade.animations[name].length) for name in ('MODE_WAIT', 'MODE_UP', 'MODE_DOWN')]
+    names = {(size, word): N.Sprite(wheel_name(mode_name(arcade, word, size, colours), size)) for size in SIZES for word in WHEEL}
+    out += [N.Animation([tools.still(names[size, word], 0, 0)], 180) for size in SIZES for word in WHEEL]
+    return out, names
+
+
+# Mode select: container 459
 def mode(native, arcades, tools):
     from PIL import Image
     arcade = arcades('mode')
     S, A, still = native.sprites, native.animations, tools.still
-    if len(A) != 89 or len(S) != 241:
+    if len(A) != MODE_ANIMATIONS or len(S) != MODE_SPRITES:
         raise ValueError('unknown container 459')
     before = native.used()
     number = {id(s): n for n, s in enumerate(S)}
     shown = lambda r, *names: r.kind == SPRITE and number.get(id(r.what)) in names
-    tools.halved(arcade, *STREAK, '2_BG_BLACK', 'BG_DECISION', 'BLUEBALL', 'BG_STAR')
-    for name in 'BG_DECISION', '2_BG_BLACK':                 # soft colours over the whole screen
-        arcade.sprites[name].alone = True
+    tools.halved(arcade, *STREAK, 'BG_DECISION', 'BLUEBALL')
+    arcade.sprites['BG_DECISION'].alone = True          # soft colours over the whole screen
     colours = L.gradient(arcade.image('STANDARD_B'))
-    lone = lambda image, at, **how: still(tools.N.Sprite(image), *at, pivot=(image.width // 2, image.height // 2), **how)
+    turning, names = wheel(arcade, tools, colours)
 
-    for word, name, glow, label in zip(MODES, MODE_NAMES, MODE_GLOWS, MODE_LABELS):
-        big, small = mode_name(arcade, tools, word, 'B', colours), mode_name(arcade, tools, word, 'S', colours)
-        light = L.glowing(big, LIGHT, 16, 6, 1.1)
+    for word, name, label in zip(MODES, MODE_NAMES, MODE_LABELS):
+        big = names['B', word]
         for a in A:
             if any(shown(r, name) for r in a.records):
-                a.records = [lone(big, NAME_AT, end=a.length)]
-            elif any(shown(r, glow) for r in a.records):
-                a.records = [lone(light, GLOW_AT, end=a.length, blend=2, alpha=((0, 100 << 8), (30, 100 << 8 | 60)))]
-        for n, image in (label, tools.shaded(small, .6)), (label + 1, small):
-            S[n].image = image
-            for r in [r for a in A for r in a.records if shown(r, n)]:
-                r.pivot, r.keys[0] = (image.width // 2, image.height // 2), [(t, 77, 15, z) for t, _, _, z in r.keys[0]]
-    for n in PLATES:
-        S[n].image = tools.framed(tools.shaded(arcade.image('MINI_WAKU1'), 1 if n in LIT_PLATES else .6), None, S[n].size)
-    S[CURSOR].image = tools.framed(arcade.image('BIG_WAKU1'), None, S[CURSOR].size)
-    for n, dim in (TAB, .45), (LIT_TAB, 1):
-        plate = Image.new('RGBA', S[n].size)
-        plate.paste(tools.framed(tools.shaded(arcade.image('MINI_WAKU1'), dim), None, (46, 24)), (2, 5))
-        S[n].image = plate
+                a.records = [still(big, *NAME_AT, end=a.length, pivot=(big.image.width // 2, big.image.height // 2))]
+            elif any(shown(r, label, label + 1, *TABS) for r in a.records):
+                a.records = []
+    for n in (*MODE_LIST, *MODE_BIG):
+        A[n].records = []
+    A[MODE_TEXT].records = [r.moved(-11, 20) for r in A[MODE_TEXT].records]
+    A[MODE_ARROWS].records = [r.moved(248, 32) for r in arcade.animations['YAJI_LOOP'].records] + [
+        still(arcade.sprites['TURNTABLE'], 546, y, 5, 45, blend=2, alpha=((5, 100 << 8), (12, 100), (35, 100), (45, 100 << 8))) for y in (193, 271)]
+    A[MODE_ARROWS].length = arcade.animations['YAJI_LOOP'].length
 
-    for n in KEYS:
-        S[n].image = tools.hued(native.image(n), .56, 2, .02)
+    for n, lettered in BUTTONS[2].items():
+        image = native.image(S[n]).convert('RGBA')
+        S[n].image = tools.bluer(tools.smaller(image, 80)) if lettered else tools.hued(tools.keypad(image), .56, 2, .02)
 
     for r in [r for a in A for r in a.records if shown(r, *GROUNDS)]:
         r.keys[2] = [(r.start, 6 << 8 | 94)]
@@ -182,21 +237,25 @@ def mode(native, arcades, tools):
     old = A[MODE_MAIN].records
     frame = [r for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK and arcade.named(r) != 'TIME_REMAIN_LINE']
     tools.unlabelled(arcade.sprites['TIME_REMAIN1'].image)
-    out = [r for r in old if shown(r, 238) or r.kind == CALLBACK and 3 <= r.what <= 15]
-    out = [r.moved(0, -26) if r.kind == CALLBACK else r for r in out]
-    out += [r.moved(*HEADER[0]) for r in old if shown(r, *HEADER[1])]
-    out += [r.moved(*HINTS[0]) for r in old if shown(r, *HINTS[1]) or r.kind == ANIMATION and r.what is A[84]]
-    out += arcade.taken('MODE_IN', 'INFORMATION') + [r for r in old if shown(r, 120)]
-    out += [r for r in old if r.kind == CALLBACK and not 3 <= r.what <= 15] + frame
-    out += streak(arcade, still, *NAME)
-    A[MODE_MAIN].records = out
-    sky = arcades('title')                                  # its stars, their map and its clouds
-    A[MODE_BACK].length = sky.animations['TITLE_TAIKI'].length
-    A[MODE_BACK].records = sky.taken('TITLE_TAIKI', *SKY) + [replace(r, end=A[MODE_BACK].length) for r in arcade.animations['X_BG'].records]
 
-    names = [r for r in arcade.animations['DECIDE_FREE'].records]
+    def button(r):
+        (x, y), (from_x, from_y) = BUTTONS[:2]
+        _, at_x, at_y, _ = r.keys[0][0]
+        return replace(r, pivot=tuple(p * 4 // 5 for p in r.pivot), keys=[[(r.start, x + (at_x - from_x) * 4 // 5, y + at_y - from_y, 0)], *r.keys[1:]])
+    out = [r for r in old if shown(r, 238)] + [button(r) for r in old if shown(r, *BUTTONS[2])]
+    out += [r.moved(*HINTS[0]) for r in old if shown(r, *HINTS[1]) or r.kind == ANIMATION and r.what is A[84]]
+    out += arcade.taken('MODE_IN', 'INFORMATION')
+    for r in arcade.animations['MODE_FRAME'].records:   # PLAYER 01 and EFFECTOR OFF
+        if r.kind == CALLBACK and r.what in (901, 111):
+            what = arcade.sprites['0901' if r.what == 901 else '111']
+            out.append(replace(r, kind=SPRITE, what=what))
+    A[MODE_MAIN].records = out + frame
+    A[MODE_BACK].records, A[MODE_BACK].length = backdrop(tools), LONG
+
+    decided = [r for r in arcade.animations['DECIDE_FREE'].records]
     A[MODE_DECIDED].records = [tools.Record(CALLBACK, 0, 0, r.start, r.end, NAME_AT, [[(0, 320, 240, 0)], r.keys[1], [], []])
-                               if r.what is arcade.sprites['FREE_B'] else r for r in names]
+                               if r.what is arcade.sprites['FREE_B'] else r for r in decided]
+    A += turning
     trimmed(native, before)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = tools.blue

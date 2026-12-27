@@ -430,12 +430,13 @@ free_load_hook:
         RESTORE
         jr $ra
         nop
-        .globl free_frame_hook
-free_frame_hook:
+        .macro FRAME_HOOK name, first
+        .globl \name
+\name:
         SAVE
         move $16, $5
         move $17, $6
-        jal free_background
+        jal \first
         nop
         move $5, $16
         move $6, $17
@@ -443,6 +444,9 @@ free_frame_hook:
         RESTORE
         j 0x1559e0
         nop
+        .endm
+        FRAME_HOOK free_frame_hook, free_background
+        FRAME_HOOK mode_frame_hook, mode_wheel          # 0x15abbc
 
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
         # its opacity on the stack, the second only an opacity, in t2.

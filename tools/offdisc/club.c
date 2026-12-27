@@ -147,9 +147,9 @@ static void club_build(u8 *model, const club_t *c, u32 frame)
     for (i=0;i<sizeof before/sizeof *before;i++) {out[i]=before[i];LOOP_PAD();}
     out[2]=c->clear;out+=i;
     club_turn(model,c,frame,turned);
-    out[0]=0x1000000000008002ull;out[1]=0xe;            /* depth again, and triangles */
-    out[2]=0x50000;out[3]=0x47;out[4]=3;out[5]=0;
-    first=out+6;out=first+2;
+    out[0]=0x1000000000008003ull;out[1]=0xe;            /* depth again, and triangles, as opaque as their colours say */
+    out[2]=0x50000;out[3]=0x47;out[4]=0x44;out[5]=0x42;out[6]=0x43;out[7]=0;
+    first=out+8;out=first+2;
     end=(u64 *)(model+c->at_list+c->room)-4*8;
     for (i=0;i<words && out<end;i++,t+=32) {
         u32 bits=set[i];

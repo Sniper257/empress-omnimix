@@ -14,7 +14,7 @@ SPAN, STEP, SMALL = 20, 16, 5                            # views to a set of vis
 PLAIN = 44                                              # how far a triangle's colours may be apart
 ROUND = '02_disks'                                      # the picture whose colours go outwards
 SHADES = 8                                              # steps of the colours
-DIM = .22, .45, .75                                     # red, green, blue: the mode's name and the hints are read on it
+DIM, OPACITY = (.74, .95, 1), .26                      # pale lines over the backdrop and its dark band, as in the arcade
 
 
 def meshes(text):
@@ -107,4 +107,4 @@ def model(folder):
         matrices.append(C.views(*moves[CAMERA], moves[name][0]))
     corners = np.concatenate(corners)
     return C.packed(corners, np.concatenate(colours), np.zeros(len(corners), bool), np.stack(matrices, 1), SPAN, C.NEAR,
-                    np.concatenate(part), STEP, C.DEPTH_ONLY, SMALL)
+                    np.concatenate(part), STEP, C.DEPTH_ONLY, SMALL, OPACITY)

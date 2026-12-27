@@ -290,7 +290,7 @@ def model(folder):
     return packed(corners, colours, lifted, views(*scene.camera, scene.turned), span, near)
 
 
-def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, step=1, clear=ANY_DEPTH, small=SMALL):
+def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, step=1, clear=ANY_DEPTH, small=SMALL, opacity=1.):
     """The model for club.c: triangles, their colours, whether lifted, the views' matrices. Where parts turn on their own,
     part says which one each triangle is of and matrices has (views, parts); the PS2 gets every step-th view."""
     if part is None:
@@ -321,7 +321,7 @@ def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, 
     bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
     room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
     parts = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(),
-             (np.column_stack([palette, np.full(len(palette), 128)]).astype(np.uint8)).tobytes(), keys.tobytes(), bits.tobytes(),
+             (np.column_stack([palette, np.full(len(palette), round(128 * opacity))]).astype(np.uint8)).tobytes(), keys.tobytes(), bits.tobytes(),
              bytes(2 * len(points)), bytes(8 * len(points)), bytes(room)]
     at, places, body = HEAD + OWN, [], b''
     for part in parts:

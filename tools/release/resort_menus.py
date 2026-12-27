@@ -247,7 +247,7 @@ def song_select(native, arcade, island):
                  bars=[Sprite(panel(arcade, names)) for names in (('normal', 'hyper', 'another', 'leggendaria'), ('veasy', 'easy', 'hard'))])
     for n in (6, 7, 14, 15, 17):
         A[n].records = screen(native, parts, A[n].records, n == 15)
-    M.own_places(native)
+    M.own_places(native, lambda image: M.bluer(image, orange))
     arrows(native)
     A[30].records = A[31].records = chosen(native, arcade)
 

@@ -32,9 +32,9 @@ static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:247;}
 static u32 spr_panel_genre(s32 id){return 1000+id;}
 static u32 spr_panel_big(s32 id){return 2000+id;}
 static u32 spr_panel_artist(s32 id){return 3000+id;}
-typedef struct {u32 sprite;s32 x,y,ax;} draw_t;
+typedef struct {u32 sprite;s32 x,y,ax,own,under;} draw_t;
 static draw_t drawn[16];static s32 n;
-#define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18)})
+#define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18),I32((p)+0x20),I32((p)+0x24)})
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 static u32 under;
 #define ANIMATION_DRAW(c,a,t,f,p) (under+=(c)==303&&(a)==36&&(f)==1&&(p)[13]==26,(void)(t))
@@ -89,11 +89,19 @@ int main(void){
  skin.menu_look=1;lines[0]=0;score_line(0,1,2,3);assert(!lines[0]&&lines[1]==8&&SCORE_PLACES[7]==OFF_SCREEN);
  sdb.chart_notes=notes;style=0;I32(state+0x28)=-9;I32(state+0x38)=2;I32(state+0x2c)=3;
  I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=12;I32(state+0x638)=12;
- memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=91;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==7);
+ memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=91;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==12);
  assert(drawn[0].sprite==101&&drawn[0].x==91&&drawn[1].sprite==LOOK_LEVELS+4&&drawn[2].sprite==103&&drawn[2].x==215);
- assert(drawn[3].sprite==LOOK_LEVELS+11&&drawn[4].sprite==LOOK_DECIDE&&drawn[4].x==277);
- assert(drawn[5].sprite==LOOK_LEVELS+48+11&&drawn[6].sprite==LEGGENDARIA_GEM&&drawn[6].y==278&&I32(params+8)==91);
- I32(state+0x38)=0;I32(state+0x62c)=2;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==153);
+ assert(drawn[3].sprite==LOOK_LEVELS+11&&drawn[4].sprite==LOOK_LEVELS+48+11&&drawn[5].sprite==LOOK_DECIDE&&drawn[5].x==277&&drawn[5].under==100);
+ assert(drawn[7].sprite==LEGGENDARIA_GEM&&drawn[7].y==278&&drawn[7].own==100&&drawn[7].under==100&&I32(params+8)==91);
+ assert(drawn[8].sprite==LOOK_COLOUR+3&&drawn[8].own==30&&drawn[8].under==70&&drawn[9].sprite==LOOK_UNDER_LEFT&&drawn[10].sprite==LOOK_BAR&&drawn[11].sprite==LOOK_LEFT&&drawn[11].x==91);
+ /* to another difficulty: its colours at once, their place in 8 frames, meanwhile the left end out and back; then a second one on the way */
+ I32(state+0x2c)=2;
+ {s32 last=277,most=0;for(s32 k=0;k<40;k++){n=0;select_draw(params);assert(n==12&&drawn[7].sprite==(LOOK_SPRITE|53)&&drawn[7].x<=last&&drawn[7].x==drawn[6].x);last=drawn[7].x;if(91-drawn[11].x>most)most=91-drawn[11].x;if(k==LOOK_SLIDE)assert(last==215);if(k>=LOOK_SLIDE)assert(drawn[11].x==91);}assert(most==18);}
+ I32(state+0x2c)=1;for(s32 k=0;k<4;k++){n=0;select_draw(params);}
+ {s32 last=drawn[7].x;assert(last<215&&last>153);I32(state+0x2c)=0;n=0;select_draw(params);assert(last-drawn[7].x>=0&&last-drawn[7].x<16);}
+ I32(state+0x38)=0;I32(state+0x62c)=2;for(s32 k=0;k<10;k++){n=0;assert(select_draw(params)==1&&n==7);}
+ assert(drawn[2].sprite==(LOOK_SPRITE|57)&&drawn[2].x==153&&drawn[5].sprite==LOOK_BAR+1);
+ skin.menu_look=LOOK_LINCLE;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==153);
  I32(params)=0xd;assert(!select_draw(params));
  puts("select badges: ok");return 0;
 }
