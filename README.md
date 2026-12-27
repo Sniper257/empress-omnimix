@@ -107,7 +107,8 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
 - **Update:** a new `omnimix.zip` in your Downloads folder is found by itself. The Builder updates itself first, then your
   MEGAMIX folder.
 - **Add songs:** from a newer arcade game, or from more PS2 discs. If the game is newer than this release knows, you can
-  name its song folder.
+  name its song folder. **Only the arcade songs of SIRIUS, Resort Anthem and Lincle** takes just those three games' new songs, by
+  the numbers in `song-list.txt` beside the Builder. Songs imported earlier stay.
 - **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, keybeams, song previews,
   menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
 - **Settings:** video mode, skins, lane cover, keybeams, music and song folders. The song list is only rebuilt when it has to be.

@@ -571,6 +571,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
+    imported += ['--song-list', tool('song-list.txt')] if o.get('listed') else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()
         if name:

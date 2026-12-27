@@ -156,6 +156,20 @@ def find_sources(root):
     return found
 
 
+def song_list(path):
+    """The song ids of a list file (song-list.txt): one a line, notes after a #."""
+    ids = set()
+    for n, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
+        number = line.partition('#')[0].strip()
+        if number and not number.isdecimal():
+            raise SystemExit('%s, line %d: %r is not a song number' % (path, n, number))
+        if number:
+            ids.add(int(number))
+    if not ids:
+        raise SystemExit('%s lists no songs' % path)
+    return ids
+
+
 def slug(title, used):
     s = re.sub(r'[^a-z0-9]+', '_', title.lower()).strip('_')[:40].strip('_') or 'song'
     name, n = s, 2
@@ -921,6 +935,8 @@ def main(argv=None):
                    'MEGAMIX build)')
     p.add_argument('--out', type=Path, help='output and work folder (default MEGAMIX/arcade-batch)')
     p.add_argument('--ids', help='only these song ids, comma separated')
+    p.add_argument('--song-list', type=Path, metavar='FILE', help='only the songs of this text file, one id a line '
+                   '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle)')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
     p.add_argument('--jobs', type=int, default=0,
                    help='songs converted in parallel (default: from this PC, one per CPU thread while each has %.2f GB '
@@ -981,6 +997,11 @@ def main(argv=None):
     named = name_styles(a.style_name, (read_json(report_path) or {}).get('style_names') if report_path.is_file() else None)
     versions = parse_styles(','.join(a.style)) if a.style else None
     ids = {int(x) for x in a.ids.split(',')} if a.ids else None
+    if a.song_list:
+        listed = song_list(a.song_list)
+        print('only the %d songs of %s; %s' % (len(listed), a.song_list, 'not in this data: ' + ', '.join(map(str, sorted(listed - set(sources))))
+                                               if listed - set(sources) else 'all are in this data'))
+        ids = listed if ids is None else ids & listed
     songs = []
     unknown, empty = [], []
     for sid in sorted(sources):

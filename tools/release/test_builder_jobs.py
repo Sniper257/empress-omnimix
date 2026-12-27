@@ -116,6 +116,11 @@ class Extras(unittest.TestCase):
         self.assertIn('ffmpeg', self.plan('extras', tools=none))
         self.assertNotIn('ffmpeg', self.plan('extras', tools=none, o=dict(extras=['skins'])))
 
+    def test_the_listed_songs_only_when_ticked(self):
+        self.assertNotIn('--song-list', self.command('songs')['import'])
+        line = self.command('songs', listed=True)['import']
+        self.assertTrue(Path(line[line.index('--song-list') + 1]).is_file())
+
     def test_every_command_is_one_its_tool_takes(self):
         """The import runs its parts, and no others, for the command of each job."""
         import arcade_batch

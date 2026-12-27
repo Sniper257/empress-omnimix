@@ -8,7 +8,7 @@ HERE=Path(__file__).resolve().parent
 
 ARCADE=('arcade_import.py','arcade_batch.py','arcade_convert.py','arcade_data.py','arcade_layers.py','arcade_movie.py',
         'arcade_songdb.py','arcade_songfolder.py','arcade_style.py','arcade_text.py','afp_blend.py','bms.py','dump_record.py',
-        'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','song_pack.py','spu_adpcm.py','stamps.py','revivals.py','previews.py',
+        'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','song_pack.py','song-list.txt','spu_adpcm.py','stamps.py','revivals.py','previews.py',
         'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','fast_lzss.py','resort_menus.py','lincle_menus.py','sirius_club.py','sirius_globe.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
         'folder_recipes.json','text_sprites.json','vendor/__init__.py','licenses/bemaniutils-Unlicense.txt',
         'chart_transform.py','chart_lz.py','vendor/blowfish.py','licenses/blowfish-GPL-3.0.txt','text_raster.py',

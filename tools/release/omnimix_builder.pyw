@@ -27,7 +27,7 @@ except ImportError:
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to')
-FLAGS = ('movies', 'skins', 'previews', 'discs')
+FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'listed': False}
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
          'running': ('\u25b8', ACCENT), 'done': ('\u2713', '#2e7d32'), 'failed': ('\u2717', '#c62828')}
@@ -62,7 +62,7 @@ class Builder:
         self.vars = {n: tk.StringVar(value='' if n == 'release' else self.settings.get(n, '')) for n in PATHS}
         if self.settings.get('step_copy') is False:      # settings of an older Builder with copying switched off
             self.vars['copy_to'].set('')
-        self.flags = {n: tk.BooleanVar(value=self.settings.get(n, True)) for n in FLAGS}
+        self.flags = {n: tk.BooleanVar(value=self.settings.get(n, on)) for n, on in FLAGS.items()}
         self.extras = {n: tk.BooleanVar() for n in EXTRAS}        # what an 'extras' run adds: ticked anew each time
         self.names = {}                          # {version newer than this release: its name}
         self.revived = self.settings.get('revived', 'console')
@@ -319,6 +319,7 @@ class Builder:
         if job in ('songs', 'full'):
             ttk.Checkbutton(self.form, text=self.t('discs'), variable=self.flags['discs']).pack(anchor='w', pady=(8, 0))
         if job in ('songs', 'full', 'custom'):
+            ttk.Checkbutton(self.form, text=self.t('listed'), variable=self.flags['listed']).pack(anchor='w', pady=(6, 0))
             extras = ttk.Frame(self.form)
             extras.pack(anchor='w', pady=(6, 0))
             for key in ('movies', 'skins', 'previews'):

@@ -408,3 +408,46 @@ def test_same_song_ignores_shared_holds(tmp_path):
     assert B.same_song(a, b)
     (b / 'song.txt').write_text('name y\nS 6d 0 /holds/cn_white_start.spr\n')
     assert not B.same_song(a, b)
+
+
+LIST = Path(__file__).with_name('song-list.txt')
+
+
+def test_song_list(tmp_path):
+    f = tmp_path / 'list.txt'
+    f.write_text('\ufeff# a note\n\n17000\n 18001  # another\n#19000\n', encoding='utf-8')
+    assert B.song_list(f) == {17000, 18001}
+    for text in ('17000\nElisha\n', '# nothing\n'):
+        f.write_text(text, encoding='utf-8')
+        with unittest.TestCase().assertRaises(SystemExit):
+            B.song_list(f)
+
+
+def test_the_released_list_has_each_games_new_songs_and_no_names():
+    ids = B.song_list(LIST)
+    assert [sum(n // 1000 == v for n in ids) for v in (17, 18, 19)] == [66, 73, 74] and len(ids) == 213
+    lines = LIST.read_text(encoding='utf-8').splitlines()
+    assert all(l.lstrip('#').isdecimal() for l in lines if l.lstrip('#')[:1].isdecimal())
+
+
+def test_only_listed_songs_are_imported(tmp_path, monkeypatch):
+    here = {n: tmp_path for n in (17000, 17100, 18000, 20000)}
+    monkeypatch.setattr(B, 'find_sources', lambda root: here)
+    monkeypatch.setattr(B, 'placeholder', lambda source: False)
+    monkeypatch.setattr(B, 'song_info', lambda db, sid: {'id': sid, 'version': sid // 1000})
+    monkeypatch.setattr('arcade_songdb.load', lambda path: {})
+    class Chosen(Exception):
+        pass
+    def stop(songs, sources):
+        raise Chosen([s['id'] for s in songs])
+    monkeypatch.setattr(B, 'mobile_copies', stop)
+    listed = tmp_path / 'list.txt'
+    listed.write_text('17000\n18000\n19000\n')
+    for more, ids in (([], [17000, 17100, 18000, 20000]), (['--song-list', str(listed)], [17000, 18000]),
+                      (['--song-list', str(listed), '--ids', '18000,20000'], [18000])):
+        try:
+            B.main([str(tmp_path), str(tmp_path / 'mm'), '--db', str(tmp_path / 'db.json')] + more)
+        except Chosen as e:
+            assert e.args[0] == ids
+        else:
+            raise AssertionError('nothing chosen')
