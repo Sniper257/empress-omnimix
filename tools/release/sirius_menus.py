@@ -4,7 +4,8 @@
   py sirius_menus.py SIRIUS_FOLDER MEGAMIX
 
 Song select here: stand-ins for the player's own data1 containers 303 (the screen), 302 (score window), 0 (song wheel)
-and 461 (the 3D background: sirius_club.py); every other screen in sirius_screens.py. The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
+and 461 (the 3D background: sirius_club.py); every other screen in sirius_screens.py, mode select's 3D background in
+sirius_globe.py. The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
 texts and numbers. Lettering of our own: LEGGENDARIA. Nothing of either game ships.
 """
 import argparse
@@ -19,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
+import sirius_globe  # noqa: E402
 import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
@@ -469,13 +471,12 @@ def own_containers(megamix, numbers=CONTAINERS):
 FAILURES = ImportError, OSError, ValueError, KeyError, IndexError, StopIteration, struct.error
 
 
-def converted(label, megamix, folder, files, scripts, model, make, progress, numbers=()):
+def converted(label, megamix, folder, files, scripts, models, make, progress, numbers=()):
     """An arcade's look into MEGAMIX/folder, unless what it is made of is the same as last time. numbers: the containers
-    it changes beside song select's; make can give other files by their names. model: the 3D background's folder, or what makes it; make(originals, whether there
-    is one) gives {container: bytes}."""
-    originals = own_containers(megamix, (*CONTAINERS, *numbers))
-    models = sorted(model.iterdir()) if isinstance(model, Path) and model.is_dir() else []
-    parts = [Path(p).read_bytes() for p in (*scripts, __file__, N.__file__, sirius_club.__file__, *files, *models)]
+    it changes beside song select's; make can give other files by their names. models: {container of a 3D background: what makes its model}, song select's among them;
+    make(originals, whether that one was made) gives {container: bytes}."""
+    originals = own_containers(megamix, {*CONTAINERS, *models, *numbers})
+    parts = [Path(p).read_bytes() for p in (*scripts, __file__, N.__file__, sirius_club.__file__, *files)]
     stamp = hashlib.sha256(b''.join([*parts, *originals.values()])).hexdigest()
     out = Path(megamix) / folder
     known = (out / 'source.txt').read_text().split() if (out / 'source.txt').is_file() else []
@@ -483,12 +484,13 @@ def converted(label, megamix, folder, files, scripts, model, make, progress, num
         progress('%s menus: unchanged' % label)
         return
     try:
-        made, number, note = {}, sirius_club.CONTAINER, ''
-        try:
-            made[number] = sirius_club.container(originals[number], sirius_club.model(model) if isinstance(model, Path) else model())
-        except FAILURES as e:
-            note = ', without the 3D background (%s)' % (str(e) or type(e).__name__)
-        made.update(make(originals, bool(made)))
+        made, note = {}, ''
+        for number, model in models.items():
+            try:
+                made[number] = sirius_club.container(originals[number], model())
+            except FAILURES as e:
+                note += ', without the 3D background %d (%s)' % (number, str(e) or type(e).__name__)
+        made.update(make(originals, sirius_club.CONTAINER in made))
     except FAILURES as e:
         progress('%s menus: skipped (%s)' % (label, str(e) or type(e).__name__))
         return
@@ -500,6 +502,10 @@ def converted(label, megamix, folder, files, scripts, model, make, progress, num
         (out / name).write_bytes(data)
     (out / 'source.txt').write_text(' '.join([stamp, *names]))
     progress('%s menus: made%s' % (label, note))
+
+
+def inside(folder):
+    return sorted(folder.iterdir()) if folder.is_dir() else []
 
 
 def build(folder, megamix, progress=print):
@@ -528,8 +534,10 @@ def build(folder, megamix, progress=print):
     ssp = sounds.find(source.parent.parent)
     files = [f for name in ('mselect', *screens.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
-    converted('sirius', megamix, OUT, files, (screens.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__), source.parent / sirius_club.CLUB, make, progress,
-              screens.NUMBERS)
+    club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
+    models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
+    converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
+              (screens.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__), models, make, progress, screens.NUMBERS)
     return True
 
 

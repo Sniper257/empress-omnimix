@@ -8,16 +8,19 @@ typedef unsigned int u32;
 typedef int s32;
 typedef unsigned long long u64;
 
-#define CLUB_MAGIC 0x31424c43u          /* "CLB1" */
+#define CLUB_MAGIC 0x32424c43u          /* "CLB2" */
 #define CLUB_HEAD 64                    /* the game's own header and a frame for its objects */
 typedef struct {
     u32 magic, points, triangles, frames, span, room;   /* span: frames to a set of visible triangles; room: of the list */
     u32 at_points, at_triangles, at_colours, at_frames, at_sets, at_stamps, at_moved, at_list;
     float near_, depth;
+    u32 clear, parts, step;                             /* the GS's test as the screen is cleared; what turns on its own; frames to a set of its matrices */
 } club_t;
 typedef struct { float x, y, z; } point_t;
-typedef struct { u16 p[3], colour; } triangle_t;       /* colour: + LIFTED for a part of a pattern, in front of what it is on */
+typedef struct { u16 p[3], colour; } triangle_t;       /* colour: + PART * its part, + LIFTED for a part of a pattern, in front of what it is on */
 #define LIFTED 0x8000
+#define PART_BITS 10
+#define PARTS 32
 #define LIFT 3
 typedef struct { u32 xy, z; } moved_t;                  /* as the GS takes them; z 0: out of the view, the triangle is to be cut */
 typedef struct { float x, y, w; } corner_t;             /* x and y before they are divided by the depth, w */
@@ -113,17 +116,26 @@ static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 c
     return out;
 }
 
+/* every part's matrix, between the two that the PC made around this frame */
+static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
+{
+    u32 n=12*c->parts;
+    const float *m=(const float *)(model+c->at_frames)+n*(frame/c->step);
+    float t=(float)(s32)(frame%c->step)/(float)(s32)c->step;
+    while (n--) {*out++=m[0]+(m[12*c->parts]-m[0])*t;m++;LOOP_PAD();}
+}
+
 /* the frame's triangles as a GS list: [tag, clear, tag, triangles] */
 static void club_build(u8 *model, const club_t *c, u32 frame)
 {
     static const u64 before[]={
         0x1000000000008005ull,0xe,
-        0x30000,0x47,                                   /* TEST: any depth */
+        0,0x47,                                         /* TEST: the model's */
         6,0,(u64)1<<56|SKY,1,                           /* a sprite over the screen, as far as it goes */
         0x71006c00ull,5,0x8f009400ull,5,
     };
     u64 *list=(u64 *)(model+c->at_list),*out=list+2,*first,*end;
-    const float *m=(const float *)(model+c->at_frames)+12*frame;
+    float turned[12*PARTS];
     const point_t *points=(const point_t *)(model+c->at_points);
     const triangle_t *t=(const triangle_t *)(model+c->at_triangles);
     const u32 *colours=(const u32 *)(model+c->at_colours),words=(c->triangles+31)/32;
@@ -132,7 +144,8 @@ static void club_build(u8 *model, const club_t *c, u32 frame)
     moved_t *moved=(moved_t *)(model+c->at_moved);
     u32 i,k,count;
     for (i=0;i<sizeof before/sizeof *before;i++) {out[i]=before[i];LOOP_PAD();}
-    out+=i;
+    out[2]=c->clear;out+=i;
+    club_turn(model,c,frame,turned);
     out[0]=0x1000000000008002ull;out[1]=0xe;            /* depth again, and triangles */
     out[2]=0x50000;out[3]=0x47;out[4]=3;out[5]=0;
     first=out+6;out=first+2;
@@ -142,7 +155,11 @@ static void club_build(u8 *model, const club_t *c, u32 frame)
         const triangle_t *q=t;
         for (;bits && out<end;bits>>=1,q++) {
             const moved_t *v[3];
+            const float *m;
+            u32 colour;
             if (!(bits&1)) {LOOP_PAD();continue;}
+            m=turned+12*(q->colour>>PART_BITS&(PARTS-1));
+            colour=colours[q->colour&((1<<PART_BITS)-1)];
             for (k=0;k<3;k++) {
                 u32 p=q->p[k];
                 if (stamps[p]!=stamp) {stamps[p]=stamp;club_move(m,points+p,c,moved+p);}
@@ -151,10 +168,10 @@ static void club_build(u8 *model, const club_t *c, u32 frame)
             }
             if (v[0]->z && v[1]->z && v[2]->z) {
                 u32 lift=q->colour&LIFTED?LIFT:0;
-                out[0]=colours[q->colour&~LIFTED];
+                out[0]=colour;
                 for (k=0;k<3;k++) {out[1+k]=v[k]->xy|(u64)(v[k]->z+lift)<<32;LOOP_PAD();}
                 out+=4;
-            } else out=club_cut(m,points,q->p,colours[q->colour&~LIFTED],c,out);
+            } else out=club_cut(m,points,q->p,colour,c,out);
         }
     }
     count=(u32)(out-first-2)/4;

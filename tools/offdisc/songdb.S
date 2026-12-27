@@ -377,8 +377,8 @@ club_hook:
         j club_body
         nop
 
-        # The 3D behind mode select, its next screen and the records (0x14b0d0, 0x14b540): SIRIUS has its own sky there.
-        .macro RINGS_HOOK name, body, resume
+        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe, and none.
+        .macro SIRIUS_3D name, body, resume, instead:vararg
         GSM_BODY \body, 0x27bdffd0, 0xffbf0020, \resume
         .globl \name
 \name:
@@ -387,11 +387,18 @@ club_hook:
         li $3, 1
         bne $2, $3, \body
         nop
-        jr $ra
+        \instead
         nop
         .endm
-        RINGS_HOOK rings_hook, rings_body, 0x14b0d8
-        RINGS_HOOK rings_b_hook, rings_b_body, 0x14b548
+        SIRIUS_3D globe_hook, globe_body, 0x14b0d8, j globe_draw
+        SIRIUS_3D rings_hook, rings_body, 0x14b548, jr $ra
+globe_draw:
+        SAVE
+        jal club_draw
+        nop
+        RESTORE
+        jr $ra
+        nop
 
         # The menu of FREE: SIRIUS's club behind it. Its loading (0x16c924) and every frame (0x16c6fc).
         .globl free_load_hook

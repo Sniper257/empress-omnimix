@@ -339,7 +339,7 @@ def build(folder, megamix, progress=print):
 
     def make(originals, rings_):
         return R.remade(originals, amber, lambda c, a: song_select(c, a, rings_), score_window, wheel, R.Arcade(source))
-    M.converted('lincle', megamix, OUT, [source / f for f in FILES], (__file__, R.__file__, F.__file__), rings, make, progress)
+    M.converted('lincle', megamix, OUT, [source / f for f in FILES], (__file__, R.__file__, F.__file__), {C.CONTAINER: rings}, make, progress)
     return True
 
 

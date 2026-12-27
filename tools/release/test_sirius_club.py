@@ -85,13 +85,16 @@ class SiriusClub(unittest.TestCase):
         self.assertGreater(triangles, 2)
         self.assertAlmostEqual(struct.unpack_from('<f', made, C.HEAD + 56)[0], 1)
 
-    def test_the_runtime_draws_it(self):
+    def drawn(self, model):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            (d / 'model').write_bytes(self.model())
+            (d / 'model').write_bytes(model)
             (d / 't.c').write_text(HARNESS)
             subprocess.run(['cc', '-std=gnu11', '-O1', '-fsanitize=undefined', '-w', '-I', TOOLS / 'offdisc', d / 't.c', '-o', d / 't', '-lm'], check=True)
-            lines = subprocess.run([d / 't', d / 'model'], capture_output=True, text=True, check=True).stdout.split('\n')
+            return subprocess.run([d / 't', d / 'model'], capture_output=True, text=True, check=True).stdout.splitlines()
+
+    def test_the_runtime_draws_it(self):
+        lines = self.drawn(self.model())
         self.assertEqual(lines[0], 'none')              # EMPRESS's own model: left to the game
         for line in lines[1:6]:
             _, tag, after, count, whole, *points = line.split()
@@ -100,6 +103,20 @@ class SiriusClub(unittest.TestCase):
             for p in points:
                 x, y, z = map(int, p.split(',')[1:])
                 self.assertTrue(15999 <= x <= 49001 and 15999 <= y <= 49001 and 1 <= z <= C.DEPTH + 1 + C.LIFT, p)
+
+    def test_parts_turn_on_their_own_between_their_stored_views(self):
+        # one triangle a part, the upper one moves to the side
+        corner = np.array([(-1, -1, 9), (0, 1, 9), (1, -1, 9)], float)
+        matrices = np.stack([np.stack([C.views(np.array([(1, 0, 0, 0)], float), np.array([(x, 0, 0)], float), np.array([(1, 0, 0, 0)], float))[0]
+                                       for x in (0, n / 8)]) for n in range(33)])
+        made = C.packed(np.array([corner, corner + (0, 3, 0)]), np.full((2, 3), 90, np.uint8), np.zeros(2, bool), matrices, 8, C.NEAR, np.arange(2), 16, C.DEPTH_ONLY)
+        self.assertEqual(struct.unpack_from('<3I', made, C.HEAD + 64), (C.DEPTH_ONLY, 2, 16))
+        lines = self.drawn(made)
+        points = [line.split()[5:] for line in lines[1:]]
+        x = lambda line, n: int(line[n].split(',')[1])
+        self.assertEqual({x(p, 0) for p in points}, {x(points[0], 0)})
+        steps = {x(q, 3) - x(p, 3) for p, q in zip(points[::2], points[2::2])}
+        self.assertTrue(0 not in steps and max(steps) - min(steps) <= 1, steps)
 
     def test_a_disc_is_cut_along_its_edge(self):
         corners, uv = np.array([(0, 0, 0), (2, 0, 0), (0, 2, 0)], float), np.array([(0, 0), (1, 0), (0, 1)], float)
@@ -120,6 +137,7 @@ class SiriusClub(unittest.TestCase):
         c = (TOOLS / 'offdisc' / 'club.c').read_text(encoding='utf-8')
         number = lambda name: int(re.search(r'#define %s (\w+)' % name, c)[1].rstrip('u'), 0)
         self.assertEqual((number('CLUB_HEAD'), number('LIFTED'), number('LIFT')), (C.HEAD, C.LIFTED, C.LIFT))
+        self.assertEqual((1 << number('PART_BITS'), number('PARTS')), (C.PART, C.LIFTED // C.PART))
         self.assertEqual(struct.pack('<I', number('CLUB_MAGIC')), C.MAGIC)
 
 

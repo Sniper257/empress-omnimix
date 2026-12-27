@@ -15,7 +15,7 @@ import text_native as T
 
 CLUB, ISLAND = 'model/music_bg', 'model/resort_st'
 CONTAINER = 461
-MAGIC, HEAD = b'CLB1', 64
+MAGIC, HEAD, OWN = b'CLB2', 64, 128                     # OWN: club.c's header, after the game's
 WIDTH, HEIGHT, VIEW = 640, 480, 60                      # VIEW: degrees from top to bottom, by eye: not in the files
 NEAR, DEPTH = .2, 65000
 SPAN = 10                                               # frames to a set of visible triangles
@@ -26,7 +26,8 @@ SMALL = 2                                               # pixels: a triangle tha
 MOST = 5600                                             # triangles in the PS2's list
 ORIGIN = 1728, 1808                                     # where the game has the screen in the GS's space
 PATTERNED = 'mirror_ball', 'ventilater', 'speaker_box'  # what is cut along its picture; the parts are lifted off the black under them
-LIFTED, LIFT = 0x8000, 3                                # club.c's
+LIFTED, LIFT, PART = 0x8000, 3, 1024                    # club.c's: a triangle's colour + PART * its part
+ANY_DEPTH, DEPTH_ONLY = 0x30000, 0x32001               # how the screen is cleared: with the sky's colour, or leaving what is there
 # the speakers' picture: rings (middle, radii) and discs (middle, radius)
 RINGS = (46, 60, 18.5, 15), (46, 120, 36, 30), (45, 210, 38, 27), (132, 210, 38, 27)
 DISCS = (46, 60, 9), (46, 120, 13), (45, 210, 15.5), (120, 210, 11), (142, 210, 11)
@@ -220,20 +221,20 @@ def views(turn, place, turned):
     return np.concatenate([rows @ turns(turned).transpose(0, 2, 1), -(rows @ place[:, :, None])], 2).astype('<f4')
 
 
-def seen(points, triangles, lifted, matrices, near):
+def seen(points, triangles, lifted, parts, matrices, near):
     """How many pixels every triangle has in every frame, by a depth buffer with the GS's steps (frames, triangles)."""
     import numba
 
     @numba.njit(parallel=True, cache=False)
-    def count(points, triangles, lifted, matrices, left, top, near):
+    def count(points, triangles, lifted, parts, matrices, left, top, near):
         out = np.zeros((len(matrices), len(triangles)), np.int32)
         for f in numba.prange(len(matrices)):
-            m = matrices[f]
             depth = np.zeros((HEIGHT, WIDTH), np.int32)
             who = np.full((HEIGHT, WIDTH), -1, np.int32)
             p = np.zeros((4, 3), np.float32)
             v = np.zeros((3, 3), np.float32)
             for t in range(len(triangles)):
+                m = matrices[f, parts[t]]
                 for c in range(3):
                     q = points[triangles[t, c]]
                     for r in range(3):
@@ -276,7 +277,7 @@ def seen(points, triangles, lifted, matrices, near):
                     if who[y, x] >= 0:
                         out[f, who[y, x]] += 1
         return out
-    return count(points.astype(np.float32), triangles, lifted, matrices, *ORIGIN, near)
+    return count(points.astype(np.float32), triangles, lifted, parts, matrices, *ORIGIN, near)
 
 
 def model(folder):
@@ -289,49 +290,56 @@ def model(folder):
     return packed(corners, colours, lifted, views(*scene.camera, scene.turned), span, near)
 
 
-def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR):
-    """The model for club.c: triangles, their colours, whether lifted, the views' matrices."""
-    points, which = np.unique(corners.reshape(-1, 3).round(4), axis=0, return_inverse=True)
-    triangles = which.reshape(-1, 3).astype(np.int32)
+def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, step=1, clear=ANY_DEPTH, small=SMALL):
+    """The model for club.c: triangles, their colours, whether lifted, the views' matrices. Where parts turn on their own,
+    part says which one each triangle is of and matrices has (views, parts); the PS2 gets every step-th view."""
+    if part is None:
+        part, matrices = np.zeros(len(corners), int), matrices[:, None]
+    owned = np.column_stack([part.repeat(3), corners.reshape(-1, 3).round(4)])      # a point is moved once: one part's
+    points, which = np.unique(owned, axis=0, return_inverse=True)
+    points, triangles = points[:, 1:], which.reshape(-1, 3).astype(np.int32)
+    keys = matrices[::step]
     if len(matrices) > 1:
         matrices = matrices[:-1]                        # the last is the first again
-    counts = seen(points, triangles, lifted, matrices, near)
+    if len(matrices) % step or matrices.shape[1] > LIFTED // PART:
+        raise ValueError('the 3D background turns in an unknown way')
+    counts = seen(points, triangles, lifted, part, matrices, near)
     most = np.array([counts[at:at + span + 1].max(0) for at in range(0, len(counts), span)])
-    shown = most > np.where(lifted, 0, SMALL)
-    for row, pixels in zip(shown, most):
-        row &= pixels > np.sort(pixels)[::-1][min(MOST, len(pixels) - 1)]
+    shown = most > np.where(lifted, 0, small)
+    if shown.shape[1] > MOST:
+        shown &= most > np.sort(most, 1)[:, -1 - MOST, None]
     kept = np.flatnonzero(shown.any(0))
     kept = kept[np.argsort(shown[:, kept].argmax(0), kind='stable')]        # neighbours in time are neighbours in memory
     used, first, order = np.unique(triangles[kept].reshape(-1), return_index=True, return_inverse=True)
     rank = np.argsort(np.argsort(first))
     points, triangles = points[used[np.argsort(first)]], rank[order.reshape(-1)].reshape(-1, 3)
     palette, colour = np.unique(colours[kept], axis=0, return_inverse=True)
-    colour = colour.reshape(-1) + LIFTED * lifted[kept]
-    if len(points) > 0xffff or len(palette) > LIFTED:
+    colour = colour.reshape(-1) + PART * part[kept] + LIFTED * lifted[kept]
+    if len(points) > 0xffff or len(palette) > PART:
         raise ValueError('the 3D background has too many points')
     bits = np.packbits(shown[:, kept], axis=1, bitorder='little')
     bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
     room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
     parts = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(),
-             (np.column_stack([palette, np.full(len(palette), 128)]).astype(np.uint8)).tobytes(), matrices.tobytes(), bits.tobytes(),
+             (np.column_stack([palette, np.full(len(palette), 128)]).astype(np.uint8)).tobytes(), keys.tobytes(), bits.tobytes(),
              bytes(2 * len(points)), bytes(8 * len(points)), bytes(room)]
-    at, places, body = HEAD + 64, [], b''
+    at, places, body = HEAD + OWN, [], b''
     for part in parts:
         places.append(at + len(body))
         body += part + bytes(-len(part) % 64)
     head = MAGIC + struct.pack('<5I', len(points), len(kept), len(matrices), span, room) + struct.pack('<8I', *places) + \
-        struct.pack('<2f', near, DEPTH * near)
+        struct.pack('<2f3I', near, DEPTH * near, clear, matrices.shape[1], step)
     # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
-    return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(64, b'\0') + body
+    return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(OWN, b'\0') + body
 
 
 def container(native, made):
-    """EMPRESS's container 461 with this for its only model."""
+    """EMPRESS's container 461 or 460 with this for its only model."""
     from native_anim import encoded_chunk
     start, sheets, models = struct.unpack_from('<3H', native)
     pairs = [struct.unpack_from('<2I', native, 8 + 8 * n) for n in range(1 + sheets + models)]
     if start != 8 + 8 * len(pairs) or not models:
-        raise ValueError('unknown container %d' % CONTAINER)
+        raise ValueError('unknown container of a 3D background')
     keep, room = sum(p for _, p in pairs[:1 + sheets]), sum(r for r, _ in pairs[1 + sheets:])
     if len(made) > room:
         raise ValueError('the 3D background needs %d bytes, the game has %d' % (len(made), room))

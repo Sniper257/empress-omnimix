@@ -364,7 +364,9 @@ def build(folder, megamix, progress=print):
 
     def make(originals, island):
         return remade(originals, orange, lambda c, a: song_select(c, a, island), score_window, wheel, Arcade(source))
-    M.converted('resort anthem', megamix, OUT, [source / f for f in FILES], (__file__, F.__file__), source.parent / sirius_club.ISLAND, make, progress)
+    island = source.parent / sirius_club.ISLAND
+    M.converted('resort anthem', megamix, OUT, [*(source / f for f in FILES), *M.inside(island)], (__file__, F.__file__),
+                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress)
     return True
 
 
