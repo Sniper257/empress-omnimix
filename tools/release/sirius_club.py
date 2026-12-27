@@ -1,5 +1,5 @@
-"""The 3D club behind the SIRIUS arcade's song select (graph_data/model/music_bg) for the PS2: the model of EMPRESS's
-background container, 461, for the runtime's club.c.
+"""The 3D backgrounds of the older arcades' song selects for the PS2, SIRIUS's club (graph_data/model/music_bg) and Resort
+Anthem's island (resort_st): the model of EMPRESS's background container, 461, for the runtime's club.c.
 
 The arcade's camera goes one fixed way through a club that stands still, so what can be seen at any time is worked out
 here: about 13,000 of the 23,000 triangles are ever seen, 3,000 to 5,000 at once. A triangle gets one colour, its part of
@@ -7,17 +7,21 @@ the picture in the light; where the picture has a pattern (the mirror ball, the 
 """
 import re
 import struct
+from pathlib import Path
 
 import numpy as np
 
 import text_native as T
 
-FOLDER = 'model/music_bg'
+CLUB, ISLAND = 'model/music_bg', 'model/resort_st'
 CONTAINER = 461
 MAGIC, HEAD = b'CLB1', 64
 WIDTH, HEIGHT, VIEW = 640, 480, 60                      # VIEW: degrees from top to bottom, by eye: not in the files
 NEAR, DEPTH = .2, 65000
 SPAN = 10                                               # frames to a set of visible triangles
+ISLAND_SPAN, ISLAND_NEAR = 40, 5                        # it turns slowly, and nothing comes close
+SUN = .92                                               # the island's colours have their light in them
+SIDE, SIDES_BY_NAME = 4, {'sea': 14, 'bech': 9, 'sky': 30}  # the longest side of its triangles, for the pictures on them
 SMALL = 2                                               # pixels: a triangle that never has more in a set's time is left out
 MOST = 5600                                             # triangles in the PS2's list
 ORIGIN = 1728, 1808                                     # where the game has the screen in the GS's space
@@ -61,8 +65,9 @@ def fan(values, count):
 
 
 class Scene:
-    """The .x file: corners (triangle, corner, x y z), normals, uv, the triangles' materials, and the camera's way."""
-    def __init__(self, text):
+    """The .x file: corners (triangle, corner, x y z), normals, uv, the triangles' materials, and how camera and model turn.
+    order: the pictures' names."""
+    def __init__(self, text, order):
         part = lambda name, end, start=0: numbers(text[text.index('{', text.index(name, start)) + 1:text.index(end, text.index(name, start))])
         v = part('  Mesh ', 'MeshNormals')
         n = int(v[0])
@@ -77,12 +82,11 @@ class Scene:
         names = re.findall(r'\{ (\w+) \}', listed)
         self.corners, self.normals, self.uv = points[corners], normals[turned], uv[corners]
         self.material = numbers(listed[listed.index('{') + 1:listed.index('{ ' + names[0])]).astype(int)[2:2 + faces][owner]
-        prefix = re.match(r'(\w+?_\w+?)_', names[0])[1]
-        self.names = [m[len(prefix) + 4:] for m in names]
-        self.pictures = [int(re.search(r'"(\d+)_', text[text.index('Material %s ' % m):])[1]) - 1 for m in names]
-        keys = text[text.rindex('Animation Animation'):].split('AnimationKey')
-        turn, place = (np.array([numbers(l)[2:] for l in keys[k].split('\n') if re.match(r'\s+\d+;[34];', l)]) for k in (1, 3))
-        self.camera = turn, place
+        self.names = [re.sub(r'^[a-z]+_[a-z]+_(\d+_)?', '', m) for m in names]
+        self.pictures = [order.index(re.search(r'"(\w+)\.bmp"', text[text.index('Material %s ' % m):])[1]) for m in names]
+        keys = text[text.index('Animation Animation0'):].split('AnimationKey')
+        read = lambda k: np.array([numbers(l)[2:] for l in keys[k].split('\n') if re.match(r'\s+\d+;[34];', l)])
+        self.turned, self.camera = read(1), (read(4), read(6))
 
 
 def cells(image):
@@ -131,6 +135,34 @@ def area(corners):
     return np.linalg.norm(np.cross(corners[1] - corners[0], corners[2] - corners[0])) / 2
 
 
+def halved(scene):
+    """The island's triangles, cut in two until their pictures show."""
+    corners, uv, material = [], [], []
+    left = list(zip(scene.corners, scene.uv, scene.material))
+    while left:
+        c, q, m = left.pop()
+        sides = [np.linalg.norm(c[k] - c[(k + 1) % 3]) for k in range(3)]
+        k = int(np.argmax(sides))
+        if sides[k] <= SIDES_BY_NAME.get(scene.names[m], SIDE):
+            corners.append(c)
+            uv.append(q)
+            material.append(m)
+            continue
+        a, b, o = k, (k + 1) % 3, (k + 2) % 3
+        for x, y in ((a, o), (o, b)):
+            left.append((np.array([c[x], (c[a] + c[b]) / 2, c[y]]), np.array([q[x], (q[a] + q[b]) / 2, q[y]]), m))
+    return np.array(corners), np.array(uv), np.array(material)
+
+
+def painted(scene, pictures):
+    """(corners, colours, whether lifted) of the island's triangles, each of its picture's colour there."""
+    grid = np.array([(a, b, 7 - a - b) for a in range(8) for b in range(8 - a)]) / 7 * .9 + .1 / 3
+    corners, uv, material = halved(scene)
+    at = ((grid @ uv) * 256).astype(int) & 255
+    colours = np.array([pictures[scene.pictures[m]][a[:, 1], a[:, 0]].mean(0) for m, a in zip(material, at)]) * SUN
+    return corners, (np.rint(colours / 4) * 4).clip(0, 255).astype(np.uint8), np.zeros(len(corners), bool)
+
+
 def coloured(scene, pictures):
     """(corners, colours, whether lifted) of the club's triangles, each of one colour in the light."""
     grid = np.array([(a, b, 7 - a - b) for a in range(8) for b in range(8 - a)]) / 7 * .92 + .08 / 3
@@ -169,25 +201,31 @@ def coloured(scene, pictures):
     return np.array(corners), np.clip(np.rint(colours), 0, 255).astype(np.uint8), np.array(lifted)
 
 
-def views(turn, place):
-    """The camera's matrices: rows for x and y in 1/16 pixel of the GS's space, times the depth, and for the depth."""
-    w, x, y, z = turn[:, 0], *-turn[:, 1:4].T
-    rows = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
+def turns(keys):
+    """Matrices of the rotations w x y z."""
+    w, x, y, z = keys[:, 0], *-keys[:, 1:4].T
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
                      [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
                      [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]]).transpose(2, 0, 1)
+
+
+def views(turn, place, turned):
+    """The camera's matrices, with the model's own turning: rows for x and y in 1/16 pixel of the GS's space, times the
+    depth, and for the depth."""
+    rows = turns(turn)
     lens = HEIGHT / 2 / np.tan(np.radians(VIEW / 2))
     right, up, ahead = rows.transpose(1, 0, 2)
     rows = np.stack([16 * (lens * right + (ORIGIN[0] + WIDTH / 2) * ahead),
                      16 * (-lens * up + (ORIGIN[1] + HEIGHT / 2) * ahead), ahead], 1)
-    return np.concatenate([rows, -(rows @ place[:, :, None])], 2).astype('<f4')
+    return np.concatenate([rows @ turns(turned).transpose(0, 2, 1), -(rows @ place[:, :, None])], 2).astype('<f4')
 
 
-def seen(points, triangles, lifted, matrices):
+def seen(points, triangles, lifted, matrices, near):
     """How many pixels every triangle has in every frame, by a depth buffer with the GS's steps (frames, triangles)."""
     import numba
 
     @numba.njit(parallel=True, cache=False)
-    def count(points, triangles, lifted, matrices, left, top):
+    def count(points, triangles, lifted, matrices, left, top, near):
         out = np.zeros((len(matrices), len(triangles)), np.int32)
         for f in numba.prange(len(matrices)):
             m = matrices[f]
@@ -203,17 +241,17 @@ def seen(points, triangles, lifted, matrices):
                 n = 0
                 for c in range(3):                          # in front of the camera only
                     a, b = v[c], v[(c + 1) % 3]
-                    if a[2] > NEAR:
+                    if a[2] > near:
                         p[n] = a
                         n += 1
-                    if (a[2] > NEAR) != (b[2] > NEAR):
-                        k = (NEAR - a[2]) / (b[2] - a[2])
+                    if (a[2] > near) != (b[2] > near):
+                        k = (near - a[2]) / (b[2] - a[2])
                         p[n] = a + (b - a) * k
                         n += 1
                 for c in range(n):
                     p[c, 0] = p[c, 0] / p[c, 2] / 16 - left
                     p[c, 1] = p[c, 1] / p[c, 2] / 16 - top
-                    p[c, 2] = int(DEPTH * NEAR / p[c, 2]) + 1 + (LIFT if lifted[t] else 0)
+                    p[c, 2] = int(DEPTH * near / p[c, 2]) + 1 + (LIFT if lifted[t] else 0)
                 for c in range(1, n - 1):
                     ax, ay, az = p[0]
                     bx, by, bz = p[c]
@@ -238,20 +276,23 @@ def seen(points, triangles, lifted, matrices):
                     if who[y, x] >= 0:
                         out[f, who[y, x]] += 1
         return out
-    return count(points.astype(np.float32), triangles, lifted, matrices, *ORIGIN)
+    return count(points.astype(np.float32), triangles, lifted, matrices, *ORIGIN, near)
 
 
 def model(folder):
-    """The model for club.c, from the arcade's folder music_bg."""
-    scene = Scene(unpacked(next(folder.glob('*.xz'))).decode('latin1').replace('\r', ''))
-    corners, colours, lifted = coloured(scene, [picture(folder / ('%d.gcz' % n)) for n in range(max(scene.pictures) + 1)])
+    """The model for club.c, from the arcade's folder."""
+    island = folder.name == Path(ISLAND).name
+    span, near = (ISLAND_SPAN, ISLAND_NEAR) if island else (SPAN, NEAR)
+    order = re.findall(r'(\w+)\.bmp *=', unpacked(next(folder.glob('*.inz'))).decode('latin1'))
+    scene = Scene(unpacked(next(folder.glob('*.xz'))).decode('latin1').replace('\r', ''), order)
+    corners, colours, lifted = (painted if island else coloured)(scene, [picture(folder / ('%d.gcz' % n)) for n in range(max(scene.pictures) + 1)])
     points, which = np.unique(corners.reshape(-1, 3).round(4), axis=0, return_inverse=True)
     triangles = which.reshape(-1, 3).astype(np.int32)
-    matrices = views(*scene.camera)
+    matrices = views(*scene.camera, scene.turned)
     if len(matrices) > 1:
         matrices = matrices[:-1]                        # the last is the first again
-    counts = seen(points, triangles, lifted, matrices)
-    most = np.array([counts[at:at + SPAN + 1].max(0) for at in range(0, len(counts), SPAN)])
+    counts = seen(points, triangles, lifted, matrices, near)
+    most = np.array([counts[at:at + span + 1].max(0) for at in range(0, len(counts), span)])
     shown = most > np.where(lifted, 0, SMALL)
     for row, pixels in zip(shown, most):
         row &= pixels > np.sort(pixels)[::-1][min(MOST, len(pixels) - 1)]
@@ -274,8 +315,8 @@ def model(folder):
     for part in parts:
         places.append(at + len(body))
         body += part + bytes(-len(part) % 64)
-    head = MAGIC + struct.pack('<5I', len(points), len(kept), len(matrices), SPAN, room) + struct.pack('<8I', *places) + \
-        struct.pack('<2f', NEAR, DEPTH * NEAR)
+    head = MAGIC + struct.pack('<5I', len(points), len(kept), len(matrices), span, room) + struct.pack('<8I', *places) + \
+        struct.pack('<2f', near, DEPTH * near)
     # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
     return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(64, b'\0') + body
 

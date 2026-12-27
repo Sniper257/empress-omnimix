@@ -96,7 +96,8 @@ typedef struct {
     u32 beam_fid;                      /* +116 lane beams: their data1 container, 0 = EMPRESS's */
     u32 beam_pack;                     /* +120 ... their id (launcher.cfg beampack), 0 = EMPRESS's */
     u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, wide / whole */
-    u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS (sirius_menus.py) */
+    u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS (sirius_menus.py), 2 Resort Anthem (resort_menus.py) */
+    u32 lift_classic;                  /* +144 under a lifted judge line: 0 the lane cover, 1 black */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

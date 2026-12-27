@@ -76,14 +76,14 @@ class Arcade:
         return [r for r in self.animations[animation].records if r.kind != CALLBACK and self.named(r) in names]
 
 
-def blue(colours):
-    """EMPRESS's pinks as SIRIUS's blue; every other colour as it is."""
+def blue(colours, hue=BLUE):
+    """EMPRESS's pinks as SIRIUS's blue, or another hue; every other colour as it is."""
     import colorsys
     out = colours.copy()
     for i, (r, g, b, _) in enumerate(colours.tolist()):
         h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
         if s > .08 and PINK[0] <= h * 360 <= PINK[1]:
-            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(BLUE / 360, min(1, s * 1.15), v)]
+            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(hue / 360, min(1, s * 1.15), v)]
     return out
 
 
@@ -196,6 +196,17 @@ def still(sprite, x, y, start=0, end=LAST, blend=0, alpha=(), zoom=(), kind=SPRI
     return Record(kind, sprite, blend, start, end, pivot, [[(start, x, y, 0)], [(*z, 0) for z in zoom], list(alpha), []])
 
 
+BUTTON_SPRITES = 141, 142, 160, 161, 164, 165           # OK, EXIT and their keys
+HINT_SPRITES, HINT_ANIMATIONS, FIRST_HINT_SPRITES = (150, 151, 166), (26, 41), (154, 155)
+
+
+def button(record, place):
+    x, y, size = place
+    t = record.start
+    return still(record.what, x + (record.keys[0][0][1] - 436) * size // 100, y, t, record.end, zoom=((t, 100, 0), (t + 14, size, size)),
+                 pivot=record.pivot)
+
+
 def screen(native, arcade, old, begin):
     """EMPRESS's main animation (old) with the arcade's parts, front to back. The game's callbacks and the buttons and
     hints of EMPRESS stay: the arcade has no OK and EXIT and speaks of a VEFX button."""
@@ -208,14 +219,11 @@ def screen(native, arcade, old, begin):
         what = n.get(id(r.what)) if r.kind == SPRITE else a.get(id(r.what)) if r.kind == ANIMATION else r.what
         if r.kind == SPRITE and what == 234:
             out.append(r)
-        elif r.kind == SPRITE and what in (141, 142, 160, 161, 164, 165):       # OK, EXIT and their keys
-            t = r.start
-            x = r.keys[0][0][1]
-            out.append(still(r.what, BUTTONS[0] + (x - 436) * BUTTONS[2] // 100, BUTTONS[1], t, r.end,
-                             zoom=((t, 100, 0), (t + 14, BUTTONS[2], BUTTONS[2])), pivot=r.pivot))
-        elif r.kind == SPRITE and what in (150, 151, 166) or r.kind == ANIMATION and what in (26, 41):
+        elif r.kind == SPRITE and what in BUTTON_SPRITES:
+            out.append(button(r, BUTTONS))
+        elif r.kind == SPRITE and what in HINT_SPRITES or r.kind == ANIMATION and what in HINT_ANIMATIONS:
             out.append(r.moved(*HINT))
-        elif r.kind == SPRITE and what in (154, 155):
+        elif r.kind == SPRITE and what in FIRST_HINT_SPRITES:
             out.append(r.moved(*HINT_FIRST))
         elif r.kind == CALLBACK and 18 <= what <= 24:                           # the wheel, under the plates
             wheel.append(r)
@@ -265,13 +273,36 @@ def halved(arcade, *names):
         r.keys[1] = [(t, 2 * x, 2 * y, *rest) for t, x, y, *rest in r.keys[1] or [(0, 100, 100, 0)]]
 
 
+def own_places(native):
+    """Where EMPRESS's own hints, texts and arrows go."""
+    A = native.animations
+    native.lent = 12,                                   # the folders' titles (arcade_style.py)
+    for n in (5, 9, 10):
+        A[n].records = [r.moved(*HINT_SELECT) for r in A[n].records]
+    for n in (2, 3, 24):
+        A[n].records = [r.moved(*UP) for r in A[n].records]
+    A[ARROWS].records = [r.moved(ARROWS_LEFT, 0) for r in A[ARROWS].records]
+    A[25].records = [Record(**{**r.__dict__, 'keys': [[(t, 420, 56, 0) for t, *_ in r.keys[0]], *r.keys[1:]]})
+                     for r in A[25].records if r.kind == CALLBACK]
+
+
+def only_used(native):
+    """Without EMPRESS's art that nothing shows any more."""
+    from PIL import Image
+    for n in NESTED:                                        # only parts of what was replaced
+        native.animations[n].records = []
+    used, blank = native.used(), Image.new('RGBA', (1, 1))
+    for n, sprite in enumerate(native.sprites):
+        if n in EMPRESS_ONLY and id(sprite) not in used:
+            sprite.image, sprite.sheet = blank, None
+
+
 def song_select(native, arcade):
     """Container 303."""
     from PIL import Image
     arcade.sprites['DE_BG'].alone = True                    # soft colours over the whole screen
     halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
     A, S = native.animations, native.sprites
-    native.lent = 12,                                   # the folders' titles (arcade_style.py)
     for name in 'IN_FRAME_04', 'IN_FRAME_05':
         shorten(arcade.sprites[name], arcade.sprites[name].image.width - LINE)
     if len(S) != FIRST_NEW:
@@ -280,13 +311,7 @@ def song_select(native, arcade):
     img.paste(img.crop((126, 4, 127, 20)).resize((78, 16)), (130, 4))
     for n in (6, 7, 14, 15, 17):
         A[n].records = screen(native, arcade, A[n].records, n == 15)
-    for n in (5, 9, 10):
-        A[n].records = [r.moved(*HINT_SELECT) for r in A[n].records]
-    for n in (2, 3, 24):
-        A[n].records = [r.moved(*UP) for r in A[n].records]
-    A[ARROWS].records = [r.moved(ARROWS_LEFT, 0) for r in A[ARROWS].records]
-    A[25].records = [Record(**{**r.__dict__, 'keys': [[(t, 420, 56, 0) for t, *_ in r.keys[0]], *r.keys[1:]]})
-                     for r in A[25].records if r.kind == CALLBACK]
+    own_places(native)
     for n in (30, 31):                                      # one player, two
         A[n].records = chosen(arcade)
 
@@ -308,12 +333,7 @@ def song_select(native, arcade):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
             S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE))))
-    for n in NESTED:                                        # only parts of what was replaced
-        A[n].records = []
-    used, blank = native.used(), Image.new('RGBA', (1, 1))
-    for n in range(len(S)):
-        if n in EMPRESS_ONLY and id(S[n]) not in used:
-            S[n].image, S[n].sheet = blank, None
+    only_used(native)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = blue
 
@@ -339,7 +359,8 @@ def shaded(image, by):
 
 # After a song was chosen. The arcade's callbacks and the game's: genre, title and artist centred, then the same from the
 # left (LOOK_TEXT in select_badges.c), and the stage
-DECIDED = {91: 70, 92: 72, 93: 71, 1: 97, 2: 98, 3: 99, 27: 46}
+LOOK_TEXT = 97
+DECIDED = {91: 70, 92: 72, 93: 71, 1: LOOK_TEXT, 2: LOOK_TEXT + 1, 3: LOOK_TEXT + 2, 27: 46}
 
 
 def chosen(arcade):
@@ -357,12 +378,12 @@ def shorten(sprite, by):
     sprite.image = out
 
 
-def framed(arcade, size, title=True, width=None):
-    """The arcade's score window, drawn out to another size; width: of the window in it."""
+def framed(window, title, size, width=None):
+    """An arcade's score window, drawn out to another size, with its title; width: of the window in it."""
     from PIL import Image
     whole, size = size, (width or size[0], size[1])
-    img = Image.new('RGBA', arcade.sprites['SCO_DATA_W'].image.size)
-    img.alpha_composite(arcade.image('SCO_DATA_W'))
+    img = Image.new('RGBA', window.size)
+    img.alpha_composite(window)
     w, h = img.size
     out = Image.new('RGBA', size)
     e = 6
@@ -372,8 +393,7 @@ def framed(arcade, size, title=True, width=None):
         for y, ty, sh, dh in ys:
             out.paste(img.crop((x, y, x + sw, y + sh)).resize((dw, dh), Image.BILINEAR), (tx, ty))
     if title:
-        words = arcade.image('SCO_DATA_FONT')
-        out.alpha_composite(words, (8, 4))
+        out.alpha_composite(title, (8, 4))
     if size != whole:
         out = out.crop((0, 0, *whole))
     return out
@@ -386,7 +406,7 @@ def score_window(native, arcade):
     """Container 302: the windows; the rest keeps its colours but for the pinks. The runtime moves what stands in the
     wide one (select_badges.c)."""
     for n, title, width in ((0, True, RIGHT - 18), (1, False, None)):
-        native.sprites[n].image = framed(arcade, native.sprites[n].size, title, width)
+        native.sprites[n].image = framed(arcade.image('SCO_DATA_W'), arcade.image('SCO_DATA_FONT') if title else None, native.sprites[n].size, width)
     for n in (2, 124):
         native.sprites[n].image = bluer(native.image(n))
     for n, name in STAGES.items():
@@ -430,44 +450,58 @@ def own_containers(megamix):
     return {n: (Path(megamix) / files[DATA1 + at][1]).read_bytes() for n, at in sectors.items()}
 
 
+FAILURES = ImportError, OSError, ValueError, KeyError, IndexError, StopIteration, struct.error
+
+
+def converted(label, megamix, folder, files, scripts, model, make, progress):
+    """An arcade's song select into MEGAMIX/folder, unless what it is made of is the same as last time.
+    model: the 3D background's folder; make(originals, whether there is one) gives {container: bytes}."""
+    originals = own_containers(megamix)
+    models = sorted(model.iterdir()) if model.is_dir() else []
+    parts = [Path(p).read_bytes() for p in (*scripts, __file__, N.__file__, sirius_club.__file__, *files, *models)]
+    stamp = hashlib.sha256(b''.join([*parts, *originals.values()])).hexdigest()
+    out = Path(megamix) / folder
+    known = (out / 'source.txt').read_text().split() if (out / 'source.txt').is_file() else []
+    if known[:1] == [stamp] and all((out / name).is_file() for name in known[1:]):
+        progress('%s menus: unchanged' % label)
+        return
+    try:
+        made, number, note = {}, sirius_club.CONTAINER, ''
+        try:
+            made[number] = sirius_club.container(originals[number], sirius_club.model(model))
+        except FAILURES as e:
+            note = ', without the 3D background (%s)' % (str(e) or type(e).__name__)
+        made.update(make(originals, bool(made)))
+    except FAILURES as e:
+        progress('%s menus: skipped (%s)' % (label, str(e) or type(e).__name__))
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    for old in [out / 'source.txt', *out.glob('*.if')]:
+        old.unlink(missing_ok=True)
+    names = ['%d.if' % n for n in made]
+    for name, data in zip(names, made.values()):
+        (out / name).write_bytes(data)
+    (out / 'source.txt').write_text(' '.join([stamp, *names]))
+    progress('%s menus: made%s' % (label, note))
+
+
 def build(folder, megamix, progress=print):
     """Whether the folder is SIRIUS's."""
     source = older_graphics(folder)
     source = source / 'mselect' if source else None
     if not source or not (source / 'system.idx').is_file() or SIRIUS not in (source / 'system.idx').read_bytes():
         return False
-    originals = own_containers(megamix)
-    club = source.parent.parent / sirius_club.FOLDER
-    tools = [Path(m).read_bytes() for m in (__file__, N.__file__, sirius_club.__file__)]
-    files = [f.read_bytes() for at in (source, club) if at.is_dir() for f in sorted(at.iterdir()) if f.suffix in ('.gcz', '.idx', '.xz')]
-    stamp = hashlib.sha256(b''.join([*tools, *files, *originals.values()])).hexdigest()
-    out = Path(megamix) / OUT
-    known = (out / 'source.txt').read_text().split() if (out / 'source.txt').is_file() else []
-    if known[:1] == [stamp] and all((out / name).is_file() for name in known[1:]):
-        progress('sirius menus: unchanged')
-        return True
-    try:
+
+    def make(originals, club):
         arcade, made = Arcade(source), {}
-        try:
-            made[sirius_club.CONTAINER] = sirius_club.container(originals[sirius_club.CONTAINER], sirius_club.model(club))
-        except (ImportError, OSError, ValueError, KeyError, IndexError, StopIteration, struct.error) as e:
-            progress('sirius menus: no 3D background (%s)' % (e or type(e).__name__))
-        arcade.club = bool(made)
-        for number, make in BUILD.items():
+        arcade.club = club
+        for number, change in BUILD.items():
             container = N.Native(originals[number])
-            make(container, arcade)
+            change(container, arcade)
             made[number] = container.packed()
-    except (ValueError, KeyError, IndexError, StopIteration, struct.error) as e:
-        progress('sirius menus: skipped (%s)' % (e or type(e).__name__))
-        return True
-    out.mkdir(parents=True, exist_ok=True)
-    for old in [out / 'source.txt', *out.glob('*.if')]:
-        old.unlink(missing_ok=True)
-    names = ['%d.if' % number for number in made]
-    for name, data in zip(names, made.values()):
-        (out / name).write_bytes(data)
-    (out / 'source.txt').write_text(' '.join([stamp, *names]))
-    progress('sirius menus: made')
+        return made
+    converted('sirius', megamix, OUT, [f for f in sorted(source.iterdir()) if f.suffix in ('.gcz', '.idx')], (),
+              source.parent.parent / sirius_club.CLUB, make, progress)
     return True
 
 

@@ -10,6 +10,7 @@ try:
     import numpy as np
     import explosion_packs as X
     import native_anim as N
+    import resort_menus as R
     import sirius_menus as M
     import text_native as T
     from test_explosion_packs import frames
@@ -122,7 +123,9 @@ class SiriusMenus(unittest.TestCase):
         plates = [int(n) for n in re.search(r'plate\[7\]=\{([\d,]+)', c)[1].split(',')]
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
-        self.assertIn('#define MENU_SIRIUS "%s/"' % M.OUT, launcher)
+        folders = re.findall(r'"(\w*)"', re.search(r'MENU_DIR\[\] = \{(.+?)\}', launcher)[1])
+        self.assertEqual(['skins/menus/' + f for f in folders[1:]], [M.OUT, R.OUT])
+        self.assertIn('"skins/menus/%s/%d.if"', launcher)
         self.assertIn('cont != 0 && cont != 302 && cont != 303 && cont != CLUB', launcher)
         self.assertIn('#define CLUB %d ' % M.sirius_club.CONTAINER, launcher)
 

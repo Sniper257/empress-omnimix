@@ -119,8 +119,10 @@ static int bc_key(u32 key[2])
     bc_file("custom/catalog.txt", key, key + 1, 0);     /* optional; explosion_packs.py names packs by content */
     bc_file("music/music.txt", key, key + 1, 0);        /* optional; select_music.py names files by content */
     bc_file("previews/previews.txt", key, key + 1, 0);  /* optional; a changed bank changes the clips' sectors */
-    if (menu_look) bc_file(MENU_SIRIUS "source.txt", key, key + 1, 0);
-    char path[96];                                      /* every skin is prepared: its skin.txt carries its sprites' hash */
+    char path[96];
+    snprintf(path, sizeof path, "skins/menus/%s/source.txt", MENU_DIR[menu_look]);
+    if (menu_look) bc_file(path, key, key + 1, 0);
+                                                        /* every skin is prepared: its skin.txt carries its sprites' hash */
     for (int i = 0; i < n_nskins; i++) {
         bc_hash(key, key + 1, nskins + i, sizeof nskins[i]);
         snprintf(path, sizeof path, "skins/notes/%s/skin.txt", nskins[i].dir);

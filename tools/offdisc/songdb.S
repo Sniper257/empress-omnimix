@@ -397,7 +397,7 @@ club_hook:
         ld $5, 0x00($sp)
         ld $6, 0x08($sp)
         ld $7, 0x10($sp)
-        ld $8, 0x18($sp)
+        move $8, $2                     # its x
         ld $9, 0x20($sp)
         ld $10, 0x28($sp)
         ld $11, 0x30($sp)
@@ -416,6 +416,52 @@ club_hook:
         .endm
         ROW_HOOK row_a_hook, ROW_BACK_A, "lw $9, 0x40($sp)", "move $10, $11"
         ROW_HOOK row_b_hook, ROW_BACK_B, "move $9, $10", "li $10, 100"
+
+        # The long bars under the wheel's rows (0x1de550: wheel, x, y, opacity, ?): where the rows are.
+        .globl row_bar_hook
+row_bar_hook:
+        addiu $sp, $sp, -0x20
+        sd $6, 0x00($sp)
+        sd $7, 0x08($sp)
+        sd $8, 0x10($sp)
+        SAVE
+        jal row_x
+        nop
+        ld $4, 0xa0($sp)
+        RESTORE
+        move $5, $2
+        ld $6, 0x00($sp)
+        ld $7, 0x08($sp)
+        ld $8, 0x10($sp)
+        addiu $sp, $sp, 0x20
+        addiu $sp, $sp, -0xa0
+        j 0x1de558
+        li $2, 0x32
+
+        # The marker on the wheel's scroll bar (0x194824: jal 0x12fdd0, y in a2): on Resort Anthem's arc, 313 px, x 602 at
+        # its middle, y 239.
+        .globl scroll_marker_hook
+scroll_marker_hook:
+        lui $2, %hi(skin + 140)
+        lw $2, %lo(skin + 140)($2)
+        li $3, 2
+        bne $2, $3, 1f
+        addiu $2, $6, 11 - 239
+        mult $2, $2
+        mflo $2                         # d squared
+        li $3, 105                      # 65536 / (2 * 313)
+        mult $2, $3
+        mflo $5
+        srl $5, $5, 16
+        mult $5, $5
+        mflo $5
+        addu $2, $2, $5
+        mult $2, $3
+        mflo $2
+        srl $2, $2, 16
+        addiu $5, $2, 602 - 8
+1:      j 0x12fdd0
+        nop
 
         # Synchronize the scene cursor before native selection/input update.
         # Original prologue: addiu sp,-0x70; sd ra,0x60(sp).

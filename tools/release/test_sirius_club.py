@@ -56,23 +56,34 @@ def scene():
     the camera."""
     corners = np.array([[(-20, -20, 5), (0, 30, 5), (20, -20, 5)], [(-1, -1, 9), (0, 1, 9), (1, -1, 9)], [(-3, -1, 4), (3, -1, 4), (0, -1, -4)]], float)
     turn = np.array([(1, 0, 0, 0)] * 11 + [(0, 0, 1, 0)] * 11, float)
-    return types.SimpleNamespace(corners=corners, normals=np.tile((0, 0, -1.), (3, 3, 1)), uv=np.zeros((3, 3, 2)), material=np.arange(3),
+    return types.SimpleNamespace(corners=corners, normals=np.tile((0, 0, -1.), (3, 3, 1)), uv=np.zeros((3, 3, 2)), material=np.arange(3), turned=turn[:1].repeat(22, 0),
                                  names=['wall', 'flash', 'floor'], pictures=[0, 0, 0], camera=(turn, np.zeros((22, 3))))
 
 
 @unittest.skipUnless(importlib.util.find_spec('numba'), 'needs numba')
 class SiriusClub(unittest.TestCase):
-    def model(self):
+    def model(self, name=C.CLUB):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(C, 'unpacked', lambda _: b''), \
-                mock.patch.object(C, 'Scene', lambda _: scene()), \
+                mock.patch.object(C, 'Scene', lambda *_: scene()), \
                 mock.patch.object(C, 'picture', lambda _: np.full((256, 256, 3), 200, np.uint8)):
-            (Path(d) / 'a.xz').touch()
-            return C.model(Path(d))
+            folder = Path(d) / Path(name).name
+            folder.mkdir()
+            (folder / 'a.xz').touch()
+            (folder / 'a.inz').touch()
+            return C.model(folder)
 
     def test_only_what_can_be_seen_is_kept(self):
         made = self.model()
         self.assertEqual(made[C.HEAD:C.HEAD + 4], C.MAGIC)
         self.assertEqual(struct.unpack_from('<4I', made, C.HEAD + 4), (6, 2, 21, C.SPAN))
+
+    def test_the_island_is_cut_finer(self):
+        with mock.patch.object(C, 'ISLAND_NEAR', 1):
+            made = self.model(C.ISLAND)
+        points, triangles, frames, span = struct.unpack_from('<4I', made, C.HEAD + 4)
+        self.assertEqual((frames, span), (21, C.ISLAND_SPAN))
+        self.assertGreater(triangles, 2)
+        self.assertAlmostEqual(struct.unpack_from('<f', made, C.HEAD + 56)[0], 1)
 
     def test_the_runtime_draws_it(self):
         with tempfile.TemporaryDirectory() as d:

@@ -17,6 +17,7 @@ static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static struct {u32 menu_look;} skin;
 static s32 SCORE_PLACES[14];
 static s32 lines[2];
+static const u8 *SELECT_WHEEL;
 #define SCORE_COMBO(r,x,y,o) ((void)(r),lines[0]=(x)+(y)+(o))
 #define SCORE_MISS(r,x,y,o,always) ((void)(r),lines[1]=(x)+(y)+(o)+(always))
 static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
@@ -60,6 +61,11 @@ int main(void){
  {s32 last=355;for(s32 x=380;x>=370;x--){n=0;select_row(wheel,3,0,x,200,100,100);assert(last-drawn[0].x<=2&&drawn[0].x<=last);last=drawn[0].x;}assert(last==339);}
  n=0;select_row(wheel,3,0,380,200,100,300);assert(drawn[0].y==206-17);    /* a list opening: the middle stays */
  n=0;select_row(wheel,3,1,380,200,100,100);select_row(wheel,4,0,380,200,100,100);select_row(wheel,3,0,380,200,0,100);assert(!n);
+ /* Resort Anthem's wheel, bent; no other wheel is */
+ SELECT_WHEEL=wheel;skin.menu_look=1;assert(row_x(wheel,380,-19)==380);
+ skin.menu_look=2;for(s32 y=-40;y<=480;y++){s32 d=y-217,left=650-row_x(wheel,380,y)+380;assert((left-1)*(left-1)+d*d<=650*650&&(left+1)*(left+1)+d*d>=650*650);}
+ assert(row_x(wheel,370,217)==370);
+ n=0;{s32 at=select_row(wheel,3,0,380,413,100,100);assert(at==row_x(wheel,380,413)&&at>400&&drawn[0].x==355+at-380);n=0;}SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);
  /* titles: as they are, ASSIST CLEAR's narrower, EX- before HARD CLEAR's */

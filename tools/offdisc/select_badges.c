@@ -15,6 +15,7 @@ static u32 folder_title(s32 id)
 {
     return ((u32 *)(unsigned long)((*(u32 *)0x190ca4<<16)+(s32)*(short *)0x190ca8))[id];
 }
+#define SELECT_WHEEL (*(const u8 **)0x2ad32c)                                                /* gp - 0x78c4 */
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
 #define score_shown(song,mode,d) remod_score(song,mode,d)
 u32 spr_panel_big(s32),spr_panel_genre(s32),spr_panel_artist(s32);
@@ -153,18 +154,29 @@ s32 select_draw(u8 *params)
     return 0;
 }
 
+/* a wheel row's x: Resort Anthem's wheel is bent, a circle of LOOK_CURVE px */
+#define LOOK_BENT 2
+#define LOOK_CURVE 650
+#define LOOK_MIDDLE 217                 /* the chosen row's y */
+s32 row_x(const u8 *wheel,s32 x,s32 y)
+{
+    s32 d=I32(wheel+0x620)+y-LOOK_MIDDLE,q=d*d/16;
+    return skin.menu_look!=LOOK_BENT || wheel!=SELECT_WHEEL?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
+}
+
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves
  * as the box does: that slides from 380 to 370 on its way to the middle, where its frame reaches 6 px further, and
- * opens from `tall` % of its height */
-void select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
+ * opens from `tall` % of its height. Returns the row's x */
+s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
 {
     static const short screen[4]={0,0,640,480};
     s32 song=(s8)wheel[row];
     u32 sprite;
-    s32 slid=x>=380?0:x<=370?10:380-x;
-    if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return;
+    s32 slid=x>=380?0:x<=370?10:380-x,at=x=row_x(wheel,x,y);
+    if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
     x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?38:2+slid*6/10)-BADGE_W;
     BADGE_DRAW_AT(sprite,x,I32(wheel+0x620)+y+6+BADGE_H*(100-tall)/200,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
+    return at;
 }
 
 /* 0x190180, before the game draws one of the variable sprites after a song was chosen: it has the texts only centred.

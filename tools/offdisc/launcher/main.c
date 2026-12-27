@@ -154,8 +154,11 @@ typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
-static int menu_look, menu_looks;             /* 0 EMPRESS, 1 SIRIUS; the last one there is art for (sirius_menus.py) */
-#define MENU_SIRIUS "skins/menus/sirius/"
+static int menu_look, menu_looks = 1;         /* MENU_NAME's; a bit for each there is art for */
+static const char *const MENU_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM" };
+static const char *const MENU_DIR[] = { "", "sirius", "resort_anthem" };      /* sirius_menus.py, resort_menus.py */
+#define MENU_COUNT (int)(sizeof MENU_NAME / sizeof *MENU_NAME)
+static int lift_classic;                      /* under a lifted judge line: 0 the lane cover, 1 black */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
                                    "happy_sky", "distorted", "gold", "dj_troopers", "resort_anthem", "resort_anthem_red",
                                    "resort_anthem_blue", "resort_anthem_silver", "lincle", "lincle_silver", "lincle_purple" };
@@ -1077,7 +1080,8 @@ static void cfg_load(void)
         if (!strncmp(l, "noteh ", 6)) note_h = atoi(l + 6);
         for (i = 1; i < FRAME_COUNT; i++)
             if (!strncmp(l, "frame ", 6) && !strcmp(l + 6, FRAME_DIR[i]) && (frame_available & (1 << i))) frame_pack = i;
-        if (!strcmp(l, "menus sirius")) menu_look = menu_looks;
+        for (i = 1; i < MENU_COUNT; i++) if (!strncmp(l, "menus ", 6) && !strcmp(l + 6, MENU_DIR[i]) && (menu_looks >> i & 1)) menu_look = i;
+        if (!strcmp(l, "liftclassic 1")) lift_classic = 1;
         for (i = 0; i < n_nskins; i++) if (!strncmp(l, "noteskin ", 9) && !strcmp(l + 9, nskins[i].dir)) note_skin = i + 1;
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
@@ -1127,17 +1131,19 @@ static int cfg_save(void)
     if(note_skin)EMIT("noteskin %s\n",nskins[note_skin-1].dir);
     if(judge_skin)EMIT("judgeskin %s\n",jskins[judge_skin-1].dir);
     if(frame_pack)EMIT("frame %s\n",FRAME_DIR[frame_pack]);
-    if(menu_look)EMIT("menus sirius\n");
+    if(menu_look)EMIT("menus %s\n",MENU_DIR[menu_look]);
+    if(lift_classic)EMIT("liftclassic 1\n");
     for(int i=0;i<n_mods;i++)if(mods[i].on)EMIT("mod %s\n",mods[i].dir);
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[25+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
+        const char *owned[27+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=16+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
         owned[keys++]="allsongs";owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";owned[keys++]="beampack";owned[keys++]="customnotes1";owned[keys++]="customnotes2";
+        owned[keys++]="menus";owned[keys++]="liftclassic";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -1540,6 +1546,7 @@ static void skin_scalars_apply(skin_t *skin)
     skin->lane_tint = lane_tint();
     skin->note_zoom = note_h * 10;                                 /* the game's 6-row sprites */
     skin->note_zoom_skin = note_skin ? note_h * 60 / nskins[note_skin - 1].rows : 100;    /* same height on screen */
+    skin->lift_classic = lift_classic;
     skin->beam_dy = 256 * (10 - beam_len) / 10;    /* beams grow from their top: keep the end on the judge line */
 }
 
@@ -1718,8 +1725,9 @@ static int note_skin_build(void)
 #define RM_LO 0xd0000u
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
+#define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
-static u32 remod_fs_at, remod_gsm_at;                  /* runtime FAST/SLOW and gauge auto shift flag words */
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at;   /* runtime FAST/SLOW and gauge auto shift flag words, lift_cover */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
     { "LIFT", RM_LIFT }, { "DETAIL OPTION", RM_DETAIL }, { "R-RANDOM", RM_RRAN },
@@ -1929,6 +1937,8 @@ static int remod_apply(void)
             flags |= RM_TINT;
         } else logf_("ReMOD: sprite tint not shared (MEGAMIX lane tint and ReMOD colours may not mix)\n");
     }
+    /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
+    if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
@@ -2388,19 +2398,20 @@ static int read_charge_notes(void)
 }
 
 #include "badges.h"
-#define CLUB 461                /* song select's 3D background: only with SIRIUS's look, and only if its folder had the model */
-/* containers there are in SIRIUS's look */
-static const char *menu_file(int cont)
+#define CLUB 461                /* song select's 3D background: only with an arcade's look, and only if its folder had the model */
+/* a container in an arcade's look, if it is one of those */
+static const char *menu_file(int look, int cont)
 {
     static char path[48];
     if (cont != 0 && cont != 302 && cont != 303 && cont != CLUB) return 0;
-    snprintf(path, sizeof path, MENU_SIRIUS "%d.if", cont);
+    snprintf(path, sizeof path, "skins/menus/%s/%d.if", MENU_DIR[look], cont);
     return path;
 }
 
 static void read_menus(void)
 {
-    menu_looks = fsize(menu_file(0)) > 0 && fsize(menu_file(302)) > 0 && fsize(menu_file(303)) > 0;
+    for (int i = 1; i < MENU_COUNT; i++)
+        if (fsize(menu_file(i, 0)) > 0 && fsize(menu_file(i, 302)) > 0 && fsize(menu_file(i, 303)) > 0) menu_looks |= 1 << i;
 }
 
 /* before anything else adds to these containers */
@@ -2415,7 +2426,7 @@ static int badges_build(void)
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
-        const char *look = menu_look ? menu_file(cont[i]) : 0;
+        const char *look = menu_look ? menu_file(menu_look, cont[i]) : 0;
         if (cont[i] == CLUB && (!look || fsize(look) <= 0)) continue;
         u8 *data = look ? (u8 *)slurp(look, &len) : e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
         strcpy(err, "cannot read");
@@ -2910,6 +2921,7 @@ static int build_inner(u32 *entry)
         else if (!strncmp(l, "skin ", 5)) skin_at = strtoul(l + 5, 0, 16);
         else if (!strncmp(l, "gsm ", 4)) gsm_at = strtoul(l + 4, 0, 16);
         else if (!strncmp(l, "fast_slow ", 10)) fs_at = strtoul(l + 10, 0, 16);
+        else if (!strncmp(l, "lift_cover ", 11)) lift_cover_at = strtoul(l + 11, 0, 16);
         else if (!strncmp(l, "asset_memory ", 13)) asset_at = strtoul(l + 13, 0, 16);
         else if (!strncmp(l, "save 1 ", 7)) {char *q; save_at=strtoul(l+7,&q,16);save_diag_at=strtoul(q,0,16);catalog_abi|=4;}
         else if (!strncmp(l,"input 1 ",8)) {char *q;input_at=strtoul(l+8,&q,16);build_id_at=strtoul(q,0,16);}
@@ -4109,27 +4121,28 @@ static void preview_draw(int x0, int y0, int t)
 
 /* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / BEAM_SKIN_ROW / MUSIC_SKIN_ROW
  * (only with packs or music) cycle bomb_pack / cover_pack / beam_pack / select_music */
-#define SKIN_ROWS 12
+#define SKIN_ROWS 13
 #define FRAME_SKIN_ROW 4
 #define BOMB_SKIN_ROW 7
 #define COVER_SKIN_ROW 8
 #define BEAM_SKIN_ROW 9
 #define MUSIC_SKIN_ROW 10
 #define MENU_SKIN_ROW 11
+#define LIFT_SKIN_ROW 12
 /* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover / Keybeams without packs */
 static int skin_hidden(int k)
 {
     return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs) ||
-           (k == COVER_SKIN_ROW && !n_covers) || (k == BEAM_SKIN_ROW && !n_beams) || (k == MUSIC_SKIN_ROW && !n_musics) || (k == MENU_SKIN_ROW && !menu_looks);
+           (k == COVER_SKIN_ROW && !n_covers) || (k == BEAM_SKIN_ROW && !n_beams) || (k == MUSIC_SKIN_ROW && !n_musics) || (k == MENU_SKIN_ROW && menu_looks == 1);
 }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
     static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin, &shared_customize.ex_score,
-                                            [MENU_SKIN_ROW] = &menu_look };
+                                            [MENU_SKIN_ROW] = &menu_look, [LIFT_SKIN_ROW] = &lift_classic };
     static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN }, d[SKIN_ROWS] = { 10, 10, 0, 10 };
     *v = val[k]; *lo = l[k]; *def = d[k];
     *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX :
-          k == 4 ? FRAME_COUNT - 1 : k == 5 ? n_jskins : 1;
+          k == 4 ? FRAME_COUNT - 1 : k == 5 ? n_jskins : k == MENU_SKIN_ROW ? MENU_COUNT - 1 : 1;
 }
 
 static void draw_skin(int cur, int t)
@@ -4151,7 +4164,8 @@ static void draw_skin(int cur, int t)
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
         if (i == 6) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
-        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Song select  < %s >", menu_look ? "SIRIUS" : "EMPRESS");
+        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Song select  < %s >", MENU_NAME[menu_look]);
+        if (i == LIFT_SKIN_ROW) snprintf(b, sizeof b, "Under LIFT  < %s >", lift_classic ? "BLACK (CLASSIC)" : "LANE COVER");
         if (skin_hidden(i)) continue;
         if (i == BOMB_SKIN_ROW) {
             int n = bomb_index();
@@ -4457,13 +4471,14 @@ int main(int argc,char **argv)
                 continue;
             }
             skin_row(k, &v, &lo, &hi, &def);
+            int there = k == FRAME_SKIN_ROW ? frame_available : k == MENU_SKIN_ROW ? menu_looks : -1;
             if ((nb & PAD_LEFT) && *v > lo) {
                 (*v)--;
-                while (k == 4 && *v > lo && !(frame_available & (1 << *v))) (*v)--;
+                while (*v > lo && !(there & (1 << *v))) (*v)--;
             }
             if ((nb & (PAD_RIGHT|PAD_CROSS)) && (*v < hi || (nb&PAD_CROSS))) {
                 int next = *v + 1;
-                while (k == 4 && next <= hi && !(frame_available & (1 << next))) next++;
+                while (next <= hi && !(there & (1 << next))) next++;
                 if (next <= hi) *v = next;
                 else if(nb&PAD_CROSS)*v=lo;
             }

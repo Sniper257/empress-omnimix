@@ -149,6 +149,8 @@ def main(argv=None):
             older_frames.build(folder, megamix)
             import sirius_menus
             sirius_menus.build(folder, megamix)
+            import resort_menus
+            resort_menus.build(folder, megamix)
 
     if not a.skip_voices:
         import arcade_voices

@@ -249,7 +249,10 @@ class Txp2:
         from bemani.format.afp import AFPRenderer, TXP2File
         from bemani.format.afp.types import Color
         afp_blend.install()
-        file = TXP2File(data)
+        try:
+            file = TXP2File(data)
+        except Exception as e:              # the reader's own errors have no type
+            raise ValueError(e) from e
         self.r = AFPRenderer({}, {}, {})            # its defaults are shared by every renderer
         for shape in file.shapes:
             for part in shape.draw_params:
