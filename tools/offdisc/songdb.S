@@ -377,6 +377,47 @@ club_hook:
         j club_body
         nop
 
+        # The 3D behind mode select, its next screen and the records (0x14b0d0, 0x14b540): SIRIUS has its own sky there.
+        .macro RINGS_HOOK name, body, resume
+        GSM_BODY \body, 0x27bdffd0, 0xffbf0020, \resume
+        .globl \name
+\name:
+        lui $2, %hi(skin+140)
+        lw $2, %lo(skin+140)($2)
+        li $3, 1
+        bne $2, $3, \body
+        nop
+        jr $ra
+        nop
+        .endm
+        RINGS_HOOK rings_hook, rings_body, 0x14b0d8
+        RINGS_HOOK rings_b_hook, rings_b_body, 0x14b548
+
+        # The menu of FREE: SIRIUS's club behind it. Its loading (0x16c924) and every frame (0x16c6fc).
+        .globl free_load_hook
+free_load_hook:
+        SAVE
+        jal 0x155c40
+        nop
+        jal free_model
+        nop
+        RESTORE
+        jr $ra
+        nop
+        .globl free_frame_hook
+free_frame_hook:
+        SAVE
+        move $16, $5
+        move $17, $6
+        jal free_background
+        nop
+        move $5, $16
+        move $6, $17
+        ld $4, 0xa0($sp)
+        RESTORE
+        j 0x1559e0
+        nop
+
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
         # its opacity on the stack, the second only an opacity, in t2.
         .macro ROW_HOOK name, back, opacity, height

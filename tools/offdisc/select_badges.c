@@ -160,6 +160,7 @@ s32 select_draw(u8 *params)
 }
 
 /* a wheel row's x: Resort Anthem's wheel is bent, a circle of LOOK_CURVE px */
+#define LOOK_SIRIUS 1
 #define LOOK_BENT 2
 #define LOOK_CURVE 650
 #define LOOK_MIDDLE 217                 /* the chosen row's y */
@@ -188,6 +189,20 @@ void look_under(void)
     if (skin.menu_look<2)return;
     params[4]=params[5]=params[6]=100;params[13]=LOOK_UNDER_LAYER;
     ANIMATION_DRAW(303,LOOK_UNDER,tick++,1,params);
+}
+
+/* the menu of FREE has no 3D of its own */
+#define MODEL_LOAD ((void (*)(s32))0x14c530)
+#define FREE_MODEL 461
+#define FREE_LAYER 27
+extern u32 club_shown(s32 layer);
+void free_model(void)
+{
+    if(skin.menu_look==LOOK_SIRIUS)MODEL_LOAD(FREE_MODEL);
+}
+void free_background(void)
+{
+    if(skin.menu_look==LOOK_SIRIUS)club_shown(FREE_LAYER);
 }
 
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves

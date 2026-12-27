@@ -250,8 +250,9 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   런처도 선택한 모드를 사용합니다. CRT에서 480p를 쓰려면 수평 주파수 31 kHz를 지원하는
   디스플레이와 컴포넌트 케이블, 또는 Sync-on-Green을 지원하는 RGB 연결이 필요합니다.
 - Songs: 설치된 곡 폴더를 켜거나 끕니다.
-- Skin settings: 레인 밝기, 키 빔 길이, 노트 이미지, 노트 높이, 프레임 팩의 초기 설정과 선곡 화면 디자인
-  (Builder에 SIRIUS, Resort Anthem, Lincle 폴더를 지정했다면 선택 가능),
+- Skin settings: 레인 밝기, 키 빔 길이, 노트 이미지, 노트 높이, 프레임 팩의 초기 설정과 메뉴 디자인
+  (Builder에 SIRIUS, Resort Anthem, Lincle 폴더를 지정했다면 선택 가능. SIRIUS는 타이틀부터 결과까지
+  모든 화면과 효과음, 메뉴 음악이 바뀌고, 나머지 둘은 선곡 화면만 바뀝니다),
   LIFT 아래 표시 (레인 커버 또는 검은색 (CLASSIC)).
 - Autosave: 기존의 종료 시 저장 또는 선곡 화면으로 돌아온 뒤 저장 중에서 선택합니다.
   게임 내 AUTOSAVE도 켜야 합니다.

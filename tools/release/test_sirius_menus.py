@@ -23,8 +23,11 @@ TOOLS = Path(__file__).resolve().parents[1]
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class NativeAnimations(unittest.TestCase):
+    def data_of(self):
+        return X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])
+
     def setUp(self):
-        self.data = X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])
+        self.data = self.data_of()
 
     def test_a_container_comes_back_the_same(self):
         before, after = N.Native(self.data), N.Native(N.Native(self.data).packed())
@@ -96,7 +99,7 @@ class SiriusMenus(unittest.TestCase):
             (source / 'system.idx').write_bytes(bytes(64))
             self.assertFalse(M.build(d, d, said.append))
             (source / 'system.idx').write_bytes(bytes(64) + M.SIRIUS + bytes(64))
-            with mock.patch.object(M, 'own_containers', lambda _: dict.fromkeys(M.CONTAINERS, b'')):
+            with mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')):
                 self.assertTrue(M.build(d, d, said.append))
             self.assertTrue(len(said) == 1 and said[0].startswith('sirius menus: skipped'), said)
             self.assertFalse((d / M.OUT).exists())
@@ -126,9 +129,58 @@ class SiriusMenus(unittest.TestCase):
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         folders = re.findall(r'"(\w*)"', re.search(r'MENU_DIR\[\] = \{(.+?)\}', launcher)[1])
         self.assertEqual(['skins/menus/' + f for f in folders[1:]], [M.OUT, R.OUT, L.OUT])
-        self.assertIn('"skins/menus/%s/%d.if"', launcher)
-        self.assertIn('cont != 0 && cont != 302 && cont != 303 && cont != CLUB', launcher)
-        self.assertIn('#define CLUB %d ' % M.sirius_club.CONTAINER, launcher)
+        for kind in 'if', 'snd':
+            self.assertIn('"skins/menus/%s/%d.' + kind + '"', launcher)
+        self.assertLess(max(M.screens.NUMBERS), int(re.search(r'#define CONTAINERS (\d+)', launcher)[1]))
+        files = re.search(r'LOOK_FILES\[\] = \{(.+?)\}', launcher)[1].replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
+        self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
+        self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
+
+
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class SiriusScreens(unittest.TestCase):
+    def test_a_container_in_other_colours_keeps_its_pictures(self):
+        data = NativeAnimations.data_of(self)
+        negative = lambda colours: 255 - colours
+        old, new = T.Container(data), T.Container(N.tinted(data, negative))
+        self.assertEqual(old.meta, new.meta)
+        for n in range(1, len(old.chunks)):
+            self.assertEqual(old.chunk(n)[1024:], new.chunk(n)[1024:])
+            self.assertEqual(N.palette_of(new.chunk(n))[:, :3].tolist(), (255 - N.palette_of(old.chunk(n)))[:, :3].tolist())
+        self.assertEqual(N.tinted(data, lambda colours: colours), data)
+
+    def test_the_fast_packer_makes_the_same_bytes(self):
+        import bga_codec
+        import fast_lzss
+        rng = np.random.default_rng(2)
+        for data in b'', b'a', b'ab', bytes(9000), rng.integers(0, 3, 20000, np.uint8).tobytes(), rng.integers(0, 256, 3000, np.uint8).tobytes():
+            for limit in 8, 48:
+                self.assertEqual(fast_lzss.lzss_encode(data, limit), bga_codec.lzss_encode(data, limit))
+            self.assertEqual(T.lzss(fast_lzss.lzss_encode(data, 48), len(data)) if data else b'', data)
+
+    def test_every_mode_and_heading_has_letters(self):
+        letters = M.screens.L.LETTERS
+        for word in [w for w in M.screens.MODES if w != 'DANI'] + list(M.screens.HEADINGS.values()):
+            self.assertLessEqual(set(word), set(letters))
+            self.assertEqual(M.screens.L.mask(word, 17, 1).height, 17)
+        self.assertEqual(len(M.screens.MODES), len(M.screens.MODE_NAMES))
+        self.assertEqual(len(M.screens.MODES), len(M.screens.MODE_LABELS))
+
+    def test_rose_and_orange_turn_blue_and_bright_red_stays(self):
+        colours = np.array([(120, 20, 24, 255), (255, 0, 0, 255), (90, 90, 90, 255)], np.uint8)
+        out = M.screens.rosy(colours)
+        self.assertGreater(int(out[0, 2]), int(out[0, 0]))
+        self.assertEqual(out[1:].tolist(), colours[1:].tolist())
+        lit = M.screens.cool(np.array([(255, 160, 0, 255)], np.uint8))[0]
+        self.assertGreater(int(lit[2]), int(lit[0]))
+
+    def test_a_screen_without_its_art_is_only_recoloured(self):
+        data, said = NativeAnimations.data_of(self), []
+        def arcades(name):
+            raise FileNotFoundError(name)
+        out = M.screens.made(dict.fromkeys(M.screens.NUMBERS, data), arcades, M, said.append)
+        self.assertEqual(set(out), set(M.screens.NUMBERS))
+        self.assertEqual(len(said), len(M.screens.BUILD))
 
 
 if __name__ == '__main__':

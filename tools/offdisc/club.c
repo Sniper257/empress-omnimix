@@ -163,8 +163,8 @@ static void club_build(u8 *model, const club_t *c, u32 frame)
 }
 
 static u32 club_tick;
-/* in place of 0x14abe0, the background's drawing: whether the club was drawn */
-u32 club_draw(void)
+/* on a layer of the game's: whether the club was drawn */
+u32 club_shown(s32 layer)
 {
     u8 *model=club_model();
     const club_t *c=(const club_t *)(model+CLUB_HEAD);
@@ -174,7 +174,13 @@ u32 club_draw(void)
     if (!list[0])club_tick=0;                           /* just loaded */
     if (!(club_tick&1))club_build(model,c,club_tick/2);
     if (++club_tick>=c->frames*2)club_tick=0;
-    order=club_order(club_layer());
+    order=club_order(layer);
     list[1]=order[0];order[0]=club_address(list);
     return 1;
+}
+
+/* in place of 0x14abe0, the background's drawing */
+u32 club_draw(void)
+{
+    return club_shown(club_layer());
 }

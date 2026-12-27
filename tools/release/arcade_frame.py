@@ -297,7 +297,7 @@ def sheet(pictures):
 
 @lru_cache(8)                           # frames that differ in their lane share the other sheet
 def encoded_chunk(raw):
-    from bga_codec import lzss_encode
+    from fast_lzss import lzss_encode
     return lzss_encode(raw, 48)
 
 

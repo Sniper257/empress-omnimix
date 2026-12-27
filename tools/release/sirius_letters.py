@@ -1,0 +1,107 @@
+"""Words in the thin letters of the SIRIUS arcade's mode names, for the modes that it has no name of. The letters are
+drawn here; their colours are the arcade's own, taken row by row from one of its names."""
+from functools import lru_cache
+from math import cos, pi, sin
+
+HEIGHT, STROKE, GAP, FINE = 45, 3.5, 2.8, 6
+
+
+def arc(x, y, rx, ry, start, end):
+    """Points on an ellipse, degrees clockwise from the right."""
+    steps = [start + (end - start) * k / 24 for k in range(25)]
+    return [(x + rx * cos(a * pi / 180), y + ry * sin(a * pi / 180)) for a in steps]
+
+
+def smooth(*points):
+    """A curve through the points."""
+    p, out = [points[0], *points, points[-1]], []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        for k in range(8):
+            t = k / 8
+            out.append(tuple(.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t +
+                                   (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t ** 3) for i in (0, 1)))
+    return out + [points[-1]]
+
+
+T, B = STROKE / 2, HEIGHT - STROKE / 2                  # the middle of the top and bottom strokes
+ROUND = arc(16, 22.5, 14.5, 21, 0, 360)
+BOWL = [(T, T), (9, T), *arc(9, 13, 8.5, 11.5, -90, 90), (T, 24.5)]
+S = smooth((17.5, 11), (15, 3.8), (9.7, T), (4.2, 4), (T, 10.5), (4.2, 17), (10, 21.5), (15.6, 26), (18, 33), (15.5, 40.7), (9.7, B), (4, 40.7), (T, 33))
+LETTERS = {                                             # width, lines
+    ' ': (9, []),
+    'A': (27, [[(T, HEIGHT), (13.5, 0), (27 - T, HEIGHT)], [(5.5, 32), (21.5, 32)]]),
+    'B': (18, [[(T, 0), (T, HEIGHT)], [(T, T), (8, T), *arc(8, 11.5, 7, 10, -90, 90), (T, 21.5)], [(8, 21.5), *arc(8, 32.5, 8.5, 11, -90, 90), (T, B)]]),
+    'C': (29, [arc(16, 22.5, 14.5, 21, -42, -318)]),
+    'D': (24, [[(T, 0), (T, HEIGHT)], [(T, T), (7, T), *arc(7, 22.5, 15.5, 21, -90, 90), (T, B)]]),
+    'E': (16, [[(16, T), (T, T), (T, B), (16, B)], [(T, 22), (15, 22)]]),
+    'F': (16, [[(16, T), (T, T), (T, HEIGHT)], [(T, 22), (15, 22)]]),
+    'G': (32, [[*arc(16, 22.5, 14.5, 21, -40, -355), (30.5, 25), (17, 25)]]),
+    'I': (3, [[(T, 0), (T, HEIGHT)]]),
+    'L': (14, [[(T, 0), (T, B), (14, B)]]),
+    'M': (31, [[(T, HEIGHT), (5.5, 0), (15.5, HEIGHT - 3), (25.5, 0), (31 - T, HEIGHT)]]),
+    'N': (20, [[(T, HEIGHT), (T, 2), (20 - T, HEIGHT - 2), (20 - T, 0)]]),
+    'O': (32, [ROUND]),
+    'P': (19, [[(T, 0), (T, HEIGHT)], BOWL]),
+    'R': (19, [[(T, 0), (T, HEIGHT)], BOWL, [(9, 24.5), *arc(9, 32, 8.5, 7.5, -90, 0), (17.5, HEIGHT)]]),
+    'S': (19.5, [S]),
+    'T': (18, [[(0, T), (18, T)], [(9, T), (9, HEIGHT)]]),
+    'U': (20, [[(T, 0), (T, 30), *arc(10, 31.5, 8.5, 12, 180, 0), (20 - T, 0)]]),
+    'V': (24, [[(T, 0), (12, HEIGHT), (24 - T, 0)]]),
+    'X': (22, [[(T, 0), (22 - T, HEIGHT)], [(22 - T, 0), (T, HEIGHT)]]),
+    'Y': (22, [[(T, 0), (11, 25), (22 - T, 0)], [(11, 25), (11, HEIGHT)]]),
+    'Z': (21, [[(1, T), (18.5, T), (2, B), (21, B)]]),
+    '&': (28, [smooth((27, HEIGHT - 1), (17, 29), (8, 16), (5.8, 9.5), (8, 3.6), (12.5, T), (17, 3.6), (19, 9), (16, 15.5), (8.5, 21), (3, 26.5),
+                      (T, 33), (4, 40), (10.5, B), (17, 41.5), (22, 35), (24.5, 26))]),
+}
+CLOSER = {'TA': 9, 'AT': 9, 'RA': 2, 'LO': 2, 'IV': 1, 'VA': 10, 'AV': 10, 'LL': 0, 'LE': 0, 'RY': 1, 'FR': 1, 'OA': 3, 'AD': 1, 'ST': 0}
+
+
+@lru_cache(None)
+def mask(word, height, stroke):
+    """The word's shape."""
+    from PIL import Image, ImageDraw
+    size, x, lines = height / HEIGHT, 0., []
+    gap = GAP + 4 * (1 - size)
+    for k, c in enumerate(word):
+        wide, strokes = LETTERS[c]
+        x -= CLOSER.get(word[k - 1:k + 1], 0) if k else 0
+        lines += [[((x + px) * size * FINE, py * size * FINE) for px, py in line] for line in strokes]
+        x += wide + gap
+    out = Image.new('L', (int((x - gap) * size * FINE) + 1, int(height * FINE)))
+    draw, w = ImageDraw.Draw(out), max(1, round(STROKE * stroke * FINE * (size + .25 * (1 - size))))
+    for line in lines:
+        draw.line(line, 255, w, joint='curve')
+    return out.resize((-(-out.width // FINE), height), Image.BOX)
+
+
+def gradient(image):
+    """An arcade name's colour in the middle of its strokes in each of its rows, top to bottom."""
+    import numpy as np
+    a = np.asarray(image).astype(float)
+    rows = np.flatnonzero((a[:, :, 3] > 200).any(1))
+    out = []
+    for y in range(rows[0], rows[-1] + 1):
+        row = a[y][a[y, :, 3] > 200][:, :3]
+        out.append(tuple(int(v) for v in row[np.argsort(row.sum(1))[-max(1, len(row) // 2):]].mean(0)))
+    return out
+
+
+def written(word, colours, height=HEIGHT, stroke=1.):
+    from PIL import Image
+    shape = mask(word, height, stroke)
+    column = Image.new('RGB', (1, len(colours)))
+    column.putdata(colours)
+    out = column.resize((1, height), Image.BILINEAR).resize(shape.size).convert('RGBA')
+    out.putalpha(shape)
+    return out
+
+
+def glowing(image, colour, room, width, strength):
+    """An image with light around it, `room` larger on each side."""
+    from PIL import Image, ImageFilter
+    alpha = Image.new('L', (image.width + 2 * room, image.height + 2 * room))
+    alpha.paste(image.getchannel('A'), (room, room))
+    out = Image.new('RGBA', alpha.size, colour + (0,))
+    out.putalpha(alpha.filter(ImageFilter.GaussianBlur(width)).point(lambda v: min(255, int(v * strength))))
+    out.alpha_composite(image, (room, room))
+    return out

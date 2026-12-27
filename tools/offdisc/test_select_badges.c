@@ -14,6 +14,8 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 static struct {u32 *chart_notes,badge[5];} sdb;
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
+static s32 club_layer_shown=-1;
+u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
 static struct {u32 menu_look;} skin;
 static s32 SCORE_PLACES[14];
 static s32 lines[2];
@@ -69,6 +71,7 @@ int main(void){
  assert(row_x(wheel,370,217)==370);
  n=0;{s32 at=select_row(wheel,3,0,380,413,100,100);assert(at==row_x(wheel,380,413)&&at>400&&drawn[0].x==355+at-380);n=0;}
  assert(folder_x(380,-19,0x21b8b4)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500)==380);look_under();assert(under==1);
+ skin.menu_look=2;free_background();assert(club_layer_shown==-1);skin.menu_look=1;free_background();assert(club_layer_shown==27);
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);

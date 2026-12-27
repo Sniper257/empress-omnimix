@@ -99,9 +99,7 @@ class Native:
         import numpy as np
         w, h = self.file.sizes[n]
         raw = np.frombuffer(self.file.chunk(n + 1), np.uint8)
-        colours = raw[:1024].reshape(256, 4)[[T.swizzle(i) for i in range(256)]].copy()
-        colours[:, 3] = np.minimum(colours[:, 3].astype(int) * 255 // 128, 255)
-        return colours, raw[1024:][X.layout(w, h)].reshape(h, w)
+        return palette_of(raw), raw[1024:][X.layout(w, h)].reshape(h, w)
 
     def image(self, sprite):
         from PIL import Image
@@ -126,6 +124,12 @@ class Native:
                 elif r.kind == ANIMATION:
                     left.append(r.what)
         return found
+
+    def recoloured(self, n):
+        """A sheet with its new palette: (bytes, packed). What was packed stays, but for its beginning."""
+        _, at, count = self.file.chunks[n + 1]
+        change, packed = self.palettes.get(n), self.file.data[at:at + count]
+        return with_palette(self.file.chunk(n + 1), change), tinted_sheet(packed, change) if change else packed
 
     def packed(self):
         """The container. Sheets with a changed sprite are made anew, the others keep their bytes but for the palette."""
@@ -158,20 +162,22 @@ class Native:
             part = at if at in self.lent else others.pop(0)
             if part in self.lent and part not in kept:      # only its colours are still wanted
                 sizes.append(LEAST)
-                chunks.append(with_palette(self.file.chunk(part + 1)[:1024], self.palettes.get(part), self.sheet(part)[0]) + bytes(LEAST[0] * LEAST[1]))
+                raw = with_palette(self.file.chunk(part + 1)[:1024], self.palettes.get(part)) + bytes(LEAST[0] * LEAST[1])
+                chunks.append((raw, encoded_chunk(raw)))
             elif isinstance(part, int):
                 sizes.append(self.file.sizes[part])
-                chunks.append(with_palette(self.file.chunk(part + 1), self.palettes.get(part), self.sheet(part)[0]))
+                chunks.append(self.recoloured(part))
                 rects.update({id(s): (s.at[0], at * 1024 + s.at[1], *s.size) for s in self.sprites if not s.image and s.sheet == part})
             else:
                 size, places, group = part
                 rects.update({id(s): (x, at * 1024 + y, *s.image.size) for (x, y), s in zip(places, group)})
                 sizes.append(size)
-                chunks.append(sheet(size, places, [s.image for s in group]))
+                raw = sheet(size, places, [s.image for s in group])
+                chunks.append((raw, encoded_chunk(raw)))
         meta = self.meta(sizes, [rects[id(s)] for s in self.sprites], order)
-        encoded = [encoded_chunk(c) for c in [meta] + chunks]
-        return (struct.pack('<HH', 4 + 8 * len(encoded), len(chunks)) +
-                b''.join(struct.pack('<II', len(c), len(p)) for c, p in zip([meta] + chunks, encoded)) + b''.join(encoded))
+        chunks.insert(0, (meta, encoded_chunk(meta)))
+        return (struct.pack('<HH', 4 + 8 * len(chunks), len(chunks) - 1) +
+                b''.join(struct.pack('<II', len(raw), len(p)) for raw, p in chunks) + b''.join(p for _, p in chunks))
 
     def meta(self, sizes, rects, order):
         number = {id(s): n for n, s in enumerate(self.sprites)}
@@ -203,13 +209,86 @@ class Native:
         return meta.ljust(-(-len(meta) // 16) * 16, b'\0')
 
 
-def with_palette(raw, change, colours):
+def parts(data, until):
+    """The packed bytes' parts, literals (value,) and copies (place, length), to the first group of eight that begins `until`
+    bytes or further on: (them, the bytes read, the bytes that they make)."""
+    out, at, made = [], 0, 0
+    while made < until and at < len(data):
+        flags, at = data[at], at + 1
+        for bit in range(8):
+            if at >= len(data):
+                break
+            if flags >> bit & 1:
+                out.append((data[at],))
+                at, made = at + 1, made + 1
+            else:
+                out.append((data[at] | (data[at + 1] & 240) << 4, (data[at + 1] & 15) + 3))
+                at, made = at + 2, made + out[-1][1]
+    return out, at, made
+
+
+REACH = 1024 + 4096                                     # nothing from here on copies from the palette
+
+
+def tinted_sheet(packed, change):
+    """A packed sheet with its palette changed: only its beginning is packed anew."""
+    first, at, made = parts(packed, REACH)
+    raw = T.lzss(packed[:at], made)
+    new = with_palette(raw, change)
+    if new == raw:
+        return packed
+    first = parts(encoded_chunk(new), made)[0]
+    for k in range(len(first) - 1, -1, -1):             # the rest begins with a new group: one copy more, as a literal and a shorter one
+        if at == len(packed) or not len(first) % 8:
+            break
+        if len(first[k]) == 2 and first[k][1] > 3:
+            ring, n = first[k]
+            done = sum(p[1] if len(p) == 2 else 1 for p in first[:k])
+            first[k:k + 1] = [(new[done],), (ring + 1 & 4095, n - 1)]
+    else:
+        raise ValueError('a sheet without a copy in its beginning')
+    out = bytearray()
+    for i in range(0, len(first), 8):
+        group = first[i:i + 8]
+        out.append(sum(1 << b for b, p in enumerate(group) if len(p) == 1))
+        for p in group:
+            out += bytes(p) if len(p) == 1 else bytes((p[0] & 255, p[0] >> 4 & 240 | p[1] - 3))
+    return bytes(out) + packed[at:]
+
+
+def palette_of(raw):
+    """A sheet's colours, opacity 0..255."""
+    import numpy as np
+    colours = np.frombuffer(raw, np.uint8, 1024).reshape(256, 4)[[T.swizzle(i) for i in range(256)]].copy()
+    colours[:, 3] = np.minimum(colours[:, 3].astype(int) * 255 // 128, 255)
+    return colours
+
+
+def with_palette(raw, change):
     if not change:
         return raw
     out = bytearray(raw)
-    for i, (r, g, b, _) in enumerate(change(colours).tolist()):
+    for i, (r, g, b, _) in enumerate(change(palette_of(raw)).tolist()):
         out[4 * T.swizzle(i):4 * T.swizzle(i) + 3] = bytes((r, g, b))
     return bytes(out)
+
+
+def tinted(data, change):
+    """A container with all its sheets' colours changed."""
+    end, sheets = struct.unpack_from('<2H', data)
+    table = end - 8 * (sheets + 1)
+    if not 4 <= table <= end <= len(data):
+        raise ValueError('Invalid native chunk table')
+    head, out, at = bytearray(data[:end]), [], end
+    for n in range(sheets + 1):
+        count = struct.unpack_from('<I', data, table + 8 * n + 4)[0]
+        part = data[at:at + count]
+        at += count
+        if n:
+            part = tinted_sheet(part, change)
+        struct.pack_into('<I', head, table + 8 * n + 4, len(part))
+        out.append(part)
+    return bytes(head) + b''.join(out)
 
 
 def sheets_for(sprites):

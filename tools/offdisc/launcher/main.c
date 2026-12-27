@@ -154,7 +154,7 @@ typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
-static int menu_look, menu_looks = 1;         /* MENU_NAME's; a bit for each there is art for */
+static int menu_look, menu_looks = 1, menu_music;     /* MENU_NAME's; a bit for each there is art for, for each with its own music */
 static const char *const MENU_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM", "LINCLE" };
 static const char *const MENU_DIR[] = { "", "sirius", "resort_anthem", "lincle" };   /* *_menus.py */
 #define MENU_COUNT (int)(sizeof MENU_NAME / sizeof *MENU_NAME)
@@ -642,6 +642,7 @@ static char voice_bank[VOICE_SETS][VOICE_FILES][64];
 static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 }, JINGLE_NATIVE[3] = { 0x19e, 0x3ce, 0x1e6ff0 };
 static struct { char rel[64], name[28], decide[64]; } musics[MUSIC_MAX];
 static int n_musics;
+static u32 *W(u32 va);
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
 static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's */
@@ -678,11 +679,14 @@ static void read_voices(void)
     }
 }
 
-/* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each voice variant's banks and each
- * select music, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
-typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3]; } sound_ext_t;
+/* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each voice variant's banks, each
+ * select music and the menus' look's own, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
+static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52 };    /* sirius_sounds.py: two banks, song select, the menus, the title */
+#define LOOK_SOUNDS (int)sizeof LOOK_FILES
+typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3]; } sound_ext_t;
 static sound_ext_t *sound_ext;
 static void *tab_alloc(u32 n);
+static const char *look_sound(int i);
 
 static int sound_file(u32 ext[3], const char *rel, const char *who)
 {
@@ -692,11 +696,11 @@ static int sound_file(u32 ext[3], const char *rel, const char *who)
     return 0;
 }
 
-/* prepared build: every voice variant's banks and every select music get sectors */
+/* prepared build: every voice variant's banks, every select music and the look's sounds get sectors */
 static int sound_files(void)
 {
     sound_ext = 0;
-    if (!voices_present && !n_musics) return 0;
+    if (!voices_present && !n_musics && !menu_look) return 0;
     if (!(sound_ext = tab_alloc(sizeof *sound_ext))) return -1;
     for (int set = 0; set < VOICE_SETS; set++)
         for (int i = 0; voice_sets >> set & 1 && i < VOICE_FILES; i++)
@@ -704,6 +708,8 @@ static int sound_files(void)
     for (int i = 0; i < n_musics; i++)
         if (sound_file(sound_ext->music[i], musics[i].rel, "select music") ||
             (musics[i].decide[0] && sound_file(sound_ext->jingle[i], musics[i].decide, "select music"))) return -1;
+    for (int i = 0; i < LOOK_SOUNDS; i++)
+        if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
     return 0;
 }
 
@@ -752,6 +758,27 @@ static int music_choose(void)
         for (int w = 0; w < 3; w++)
             errs += apply_word(FILE_TABLE + JINGLE_FILE * 12 + w * 4, JINGLE_NATIVE[w], sound_ext->jingle[i][w], "select music");
     if (!errs) logf_("select music: %s%s\n", musics[i].name, jingle ? " (decide jingle)" : "");
+    return errs ? -1 : 0;
+}
+
+/* every boot, before music_choose, whose choice goes first: the files that the menus' look has sounds for. Mode select has
+ * no music of its own (1: what plays goes on); with a look's it gets the menus' (10: file 48) */
+#define MODE_MUSIC 0x15ae34u
+static int look_choose(void)
+{
+    int errs = 0, n = 0, i = music_index();
+    for (int k = 0; sound_ext && k < LOOK_SOUNDS; k++) {
+        u32 *ext = sound_ext->look[k];
+        int file = LOOK_FILES[k];
+        if (!ext[1] || (i >= 0 && (file == MUSIC_FILE ? sound_ext->music[i][1] : file == JINGLE_FILE ? sound_ext->jingle[i][1] : 0))) continue;
+        for (int w = 0; w < 3; w++) {
+            u32 at = FILE_TABLE + file * 12 + w * 4;
+            errs += apply_word(at, *W(at), ext[w], "menus");
+        }
+        if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus");
+        n++;
+    }
+    if (n) logf_("menus: %d sound files\n", n);
     return errs ? -1 : 0;
 }
 
@@ -2398,48 +2425,81 @@ static int read_charge_notes(void)
 }
 
 #include "badges.h"
-#define CLUB 461                /* song select's 3D background: only with an arcade's look, and only if its folder had the model */
-/* a container in an arcade's look, if it is one of those */
+#define CONTAINERS 463
+static u8 menu_part[CONTAINERS];                /* the containers that the chosen arcade's look has */
+static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 static const char *menu_file(int look, int cont)
 {
     static char path[48];
-    if (cont != 0 && cont != 302 && cont != 303 && cont != CLUB) return 0;
     snprintf(path, sizeof path, "skins/menus/%s/%d.if", MENU_DIR[look], cont);
     return path;
 }
 
+/* source.txt: what they were made from, then the files (*_menus.py) */
+static void menu_parts(void)
+{
+    char path[48], kind[4], *b, *p;
+    int n;
+    memset(menu_part, 0, sizeof menu_part);
+    memset(menu_sound, 0, sizeof menu_sound);
+    if (!menu_look) return;
+    snprintf(path, sizeof path, "skins/menus/%s/source.txt", MENU_DIR[menu_look]);
+    if (!(b = slurp(path, 0))) return;
+    for (p = b; (p = strchr(p, ' ')); ) {
+        if (sscanf(++p, "%d.%3[a-z]", &n, kind) != 2) continue;
+        if (!strcmp(kind, "if") && n >= 0 && n < CONTAINERS) menu_part[n] = 1;
+        for (int i = 0; !strcmp(kind, "snd") && i < LOOK_SOUNDS; i++) menu_sound[i] |= n == LOOK_FILES[i];
+    }
+    free(b);
+}
+
+static const char *look_sound(int i)
+{
+    static char path[48];
+    snprintf(path, sizeof path, "skins/menus/%s/%d.snd", MENU_DIR[menu_look], LOOK_FILES[i]);
+    return menu_look && menu_sound[i] ? path : 0;
+}
+
 static void read_menus(void)
 {
-    for (int i = 1; i < MENU_COUNT; i++)
+    char path[48];
+    for (int i = 1; i < MENU_COUNT; i++) {
         if (fsize(menu_file(i, 0)) > 0 && fsize(menu_file(i, 302)) > 0 && fsize(menu_file(i, 303)) > 0) menu_looks |= 1 << i;
+        snprintf(path, sizeof path, "skins/menus/%s/%d.snd", MENU_DIR[i], MUSIC_FILE);
+        if (fsize(path) > 0) menu_music |= 1 << i;
+    }
 }
 
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
-    static const u16 cont[] = { 0, 2, 183, 294, 302, 303, 305, 306, 312, 454, CLUB };
+    static const u16 cont[] = { 0, 2, 183, 294, 302, 303, 305, 306, 312, 454 };
     int errs = 0, len, outlen;
     u32 sec, size, at;
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
+    menu_parts();
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
-        const char *look = menu_look ? menu_file(menu_look, cont[i]) : 0;
-        if (cont[i] == CLUB && (!look || fsize(look) <= 0)) continue;
+        const char *look = menu_part[cont[i]] ? menu_file(menu_look, cont[i]) : 0;
         u8 *data = look ? (u8 *)slurp(look, &len) : e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
         strcpy(err, "cannot read");
-        if (cont[i] == CLUB) { out = data; outlen = len; }
-        else {
-            out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
-            free(data);
-        }
+        out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
+        free(data);
+        menu_part[cont[i]] = 0;
         snprintf(path, sizeof path, "d%04d_badges", cont[i]);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) {
             logf_("badges: container #%d: %s\n", cont[i], err); errs++;
         } else { ent[1] = at - DATA1_LBA; ent[2] = sec; }
         free(out);
+    }
+    for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
+        u32 *ent = (u32 *)(DATA1_TAB + n * 16);
+        if (!menu_part[n]) continue;
+        if (!(at = vfile(menu_file(menu_look, n), &sec, &size, "menus"))) { errs++; continue; }
+        ent[1] = at - DATA1_LBA; ent[2] = sec;
     }
     return errs ? -1 : 0;
 }
@@ -3417,6 +3477,7 @@ static int boot_patches(void)
     if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
     if (voice_choose()) { logf_("voices: not chosen\n"); errs++; }
     sdb->all_charts = (u32)all_songs;
+    if (look_choose()) { logf_("menus: sounds not chosen\n"); errs++; }
     if (music_choose()) { logf_("select music: not chosen\n"); errs++; }
     if (skin) { skin_choose(); cover_choose(); beam_choose(); }
     {
@@ -4164,7 +4225,7 @@ static void draw_skin(int cur, int t)
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
         if (i == 6) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
-        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Song select  < %s >", MENU_NAME[menu_look]);
+        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Menus  < %s >", MENU_NAME[menu_look]);
         if (i == LIFT_SKIN_ROW) snprintf(b, sizeof b, "Under LIFT  < %s >", lift_classic ? "BLACK (CLASSIC)" : "LANE COVER");
         if (skin_hidden(i)) continue;
         if (i == BOMB_SKIN_ROW) {
@@ -4181,7 +4242,7 @@ static void draw_skin(int cur, int t)
         }
         if (i == MUSIC_SKIN_ROW) {
             int n = music_index();
-            snprintf(b, sizeof b, "Select music  < %s >", n < 0 ? "EMPRESS" : musics[n].name);
+            snprintf(b, sizeof b, "Select music  < %s >", n < 0 ? MENU_NAME[menu_music >> menu_look & 1 ? menu_look : 0] : musics[n].name);
         }
         if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
         text(x, y, b, cur == i ? C_SEL : C_TEXT); y += step;

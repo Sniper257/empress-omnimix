@@ -233,10 +233,10 @@ static void pv_editor_rows(s32 x,s32 y,s32 w){
     s32 xx=x+4+(s32)c*cell;pv_editor_value(text,row,side);pv_centre(text,edit?(by?1:4):0,xx+2,yy+20,cell-4);
     if(edit){short box[4]={xx+2,(short)(yy+17),cell-4,19};menu_native_rect(box,by?0x602015:0x151560,80,3);}
    }
-   if(pair){short split[4]={(short)(x+w/2),(short)(yy+20),1,13};menu_native_rect(split,0x705050,90,3);}
+   if(pair){short split[4]={(short)(x+w/2),(short)(yy+20),1,13};menu_native_rect(split,menu_tint(0x603060),90,3);}
   }
-  if(hover){short band[4]={x+4,yy,w-8,40};menu_native_rect(band,0x302828,80,3);short edge[4]={x+4,yy,3,40};menu_native_rect(edge,0x603060,100,3);}
-  short rule[4]={x+4,(short)(yy+41),w-8,1};menu_native_rect(rule,0x503040,80,3);
+  if(hover){short band[4]={x+4,yy,w-8,40};menu_native_rect(band,menu_tint(0x302828),80,3);short edge[4]={x+4,yy,3,40};menu_native_rect(edge,menu_tint(0x603060),100,3);}
+  short rule[4]={x+4,(short)(yy+41),w-8,1};menu_native_rect(rule,menu_tint(0x503040),80,3);
  }
  char page[16];unsigned n=0;mm_number(page,15,&n,at/PR_PAGE+1);mm_append(page,15,&n,"/",1);mm_number(page,15,&n,(seen+PR_PAGE-1)/PR_PAGE);
  fs_text(page,0,x+w-8-(s32)n*10,y-20,100);
@@ -249,7 +249,7 @@ static void pv_editor_draw(void){
   * CS battle has small outer movies: keep the compact panel outside lanes. */
  static const short panes[6][4]={{200,60,240,280},{4,64,140,284},{330,60,270,280},{40,60,270,280},{400,60,235,280},{200,90,240,280}};
  u32 layout=fs_word(hud);if(layout>5)return;const short *r=panes[layout];s32 x=r[0],y=r[1],w=r[2];
- fs_text_sized(pv->row<=PR_COVER?"SKIN":pv->row<PR_SAVE?"SCENE":"DONE",3,x+8,y+8,100,10,0,2,0,0);
+ fs_text_sized(pv->row<=PR_COVER?"SKIN":pv->row<PR_SAVE?"SCENE":"DONE",MENU_ACCENT,x+8,y+8,100,10,0,2,0,0);
  if(pv->style>=4){fs_text_sized("P1",4,x+56,y+8,100,8,0,2,0,0);fs_text_sized("P2",1,x+76,y+8,100,8,0,2,0,0);}
  pv_editor_rows(x,y+28,w);
  u32 scheme=menu_scheme(menu.owner),pad=scheme==1||scheme==4;
@@ -258,7 +258,7 @@ static void pv_editor_draw(void){
  pv_centre(hint,pv->art.error?3:0,x+4,y+r[3]-62,w-8);
  n=0;hint[0]=0;pv_text(hint,&n,"START SAVE");pv_centre(hint,0,x+4,y+r[3]-42,w-8);
  n=0;hint[0]=0;pv_text(hint,&n,"SELECT CANCEL");pv_centre(hint,0,x+4,y+r[3]-24,w-8);
- short accent[4]={x,y,w,2};menu_native_rect(accent,0x603060,100,3);
+ short accent[4]={x,y,w,2};menu_native_rect(accent,menu_tint(0x603060),100,3);
  menu_native_rect(r,0,layout==5?70:95,3);
 }
 static void pv_editor_adopt(void){

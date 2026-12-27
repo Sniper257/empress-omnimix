@@ -85,6 +85,8 @@ static u32 arcade_frame_on;
 #include "preview_artwork.c"
 static void menu_close(u32 save){menu.saved=save;if(save){customize=menu_customize;cs_apply();}}
 #define PLAY_PREVIEW_EDITOR_TEST
+#define menu_tint(colour) (colour)
+#define MENU_ACCENT 3
 #include "play_preview_editor.c"
 
 static u32 queued[8],pending;

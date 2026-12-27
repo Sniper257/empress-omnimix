@@ -3,8 +3,8 @@
 
   py sirius_menus.py SIRIUS_FOLDER MEGAMIX
 
-Song select so far: stand-ins for the player's own data1 containers 303 (the screen), 302 (score window), 0 (song
-wheel) and 461 (the 3D background: sirius_club.py). The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
+Song select here: stand-ins for the player's own data1 containers 303 (the screen), 302 (score window), 0 (song wheel)
+and 461 (the 3D background: sirius_club.py); every other screen in sirius_screens.py. The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
 texts and numbers. Lettering of our own: LEGGENDARIA. Nothing of either game ships.
 """
 import argparse
@@ -19,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
+import sirius_screens as screens  # noqa: E402
+import sirius_sounds as sounds  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
 from arcade_voices import extents  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Record, Sprite  # noqa: E402
@@ -54,7 +56,8 @@ class Arcade:
         self.animations = {name: read(at + 36 * n) for name, n in names[count:]}
         for animation in {id(a): a for a in self.reached()}.values():
             for r in animation.records:
-                r.blend = SUBTRACT if r.blend == 18 else r.blend
+                if r.blend in (SUBTRACT, 18):           # the game subtracts by a negative opacity
+                    r.blend, r.keys[2] = SUBTRACT, [(t, 100 << 8 | -v & 255) for t, v in r.keys[2]]
 
     def reached(self):
         left, seen = list(self.animations.values()), []
@@ -87,13 +90,13 @@ def blue(colours, hue=BLUE):
     return out
 
 
-def bluer(image):
-    """An image with blue's colours."""
+def bluer(image, change=blue):
+    """An image with a change of its colours."""
     import numpy as np
     from PIL import Image
     a = np.asarray(image)
     colours, at = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True)
-    return Image.fromarray(blue(colours)[at.ravel()].reshape(a.shape))
+    return Image.fromarray(change(colours)[at.ravel()].reshape(a.shape))
 
 
 def hued(image, hue, strength=1., only=.1):
@@ -279,6 +282,11 @@ def halved(arcade, *names):
         r.keys[1] = [(t, 2 * x, 2 * y, *rest) for t, x, y, *rest in r.keys[1] or [(0, 100, 100, 0)]]
 
 
+def unlabelled(box):
+    """The arcade's box for the remaining time, for OK and EXIT."""
+    box.paste(box.crop((126, 4, 127, 20)).resize((78, 16)), (130, 4))
+
+
 def own_places(native):
     """Where EMPRESS's own hints, texts and arrows go."""
     A = native.animations
@@ -313,8 +321,7 @@ def song_select(native, arcade):
         shorten(arcade.sprites[name], arcade.sprites[name].image.width - LINE)
     if len(S) != FIRST_NEW:
         raise ValueError('unknown container 303')
-    img = arcade.sprites['TIME_REMAIN1'].image          # the box is for OK and EXIT
-    img.paste(img.crop((126, 4, 127, 20)).resize((78, 16)), (130, 4))
+    unlabelled(arcade.sprites['TIME_REMAIN1'].image)
     for n in (6, 7, 14, 15, 17):
         A[n].records = screen(native, arcade, A[n].records, n == 15)
     own_places(native)
@@ -414,8 +421,10 @@ def score_window(native, arcade):
     wide one (select_badges.c)."""
     for n, title, width in ((0, True, RIGHT - 18), (1, False, None)):
         native.sprites[n].image = framed(arcade.image('SCO_DATA_W'), arcade.image('SCO_DATA_FONT') if title else None, native.sprites[n].size, width)
-    for n in (2, 124):
+    for n in (2, 122, 124):
         native.sprites[n].image = bluer(native.image(n))
+    for n in screens.OPTIONS_ON:
+        native.sprites[n].image = bluer(native.image(n), screens.cool)
     for n, name in STAGES.items():
         native.sprites[n].image = centred(arcade.image('MU_' + name), (128, 48))
 
@@ -450,20 +459,21 @@ SIRIUS = b'\0DE_17\0'                                    # a sprite no other arc
 DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
 
 
-def own_containers(megamix):
+def own_containers(megamix, numbers=CONTAINERS):
     """{number: bytes} of the player's own."""
     exe, files = (Path(megamix) / 'EMPRESS' / 'SLPM_552.21').read_bytes(), extents(megamix)
-    sectors = {n: struct.unpack_from('<I', exe, ENTRIES - 0x100000 + 0x80 + n * 16 + 4)[0] for n in CONTAINERS}
+    sectors = {n: struct.unpack_from('<I', exe, ENTRIES - 0x100000 + 0x80 + n * 16 + 4)[0] for n in numbers}
     return {n: (Path(megamix) / files[DATA1 + at][1]).read_bytes() for n, at in sectors.items()}
 
 
 FAILURES = ImportError, OSError, ValueError, KeyError, IndexError, StopIteration, struct.error
 
 
-def converted(label, megamix, folder, files, scripts, model, make, progress):
-    """An arcade's song select into MEGAMIX/folder, unless what it is made of is the same as last time.
-    model: the 3D background's folder, or what makes it; make(originals, whether there is one) gives {container: bytes}."""
-    originals = own_containers(megamix)
+def converted(label, megamix, folder, files, scripts, model, make, progress, numbers=()):
+    """An arcade's look into MEGAMIX/folder, unless what it is made of is the same as last time. numbers: the containers
+    it changes beside song select's; make can give other files by their names. model: the 3D background's folder, or what makes it; make(originals, whether there
+    is one) gives {container: bytes}."""
+    originals = own_containers(megamix, (*CONTAINERS, *numbers))
     models = sorted(model.iterdir()) if isinstance(model, Path) and model.is_dir() else []
     parts = [Path(p).read_bytes() for p in (*scripts, __file__, N.__file__, sirius_club.__file__, *files, *models)]
     stamp = hashlib.sha256(b''.join([*parts, *originals.values()])).hexdigest()
@@ -483,9 +493,9 @@ def converted(label, megamix, folder, files, scripts, model, make, progress):
         progress('%s menus: skipped (%s)' % (label, str(e) or type(e).__name__))
         return
     out.mkdir(parents=True, exist_ok=True)
-    for old in [out / 'source.txt', *out.glob('*.if')]:
+    for old in [out / 'source.txt', *out.glob('*.if'), *out.glob('*.snd')]:
         old.unlink(missing_ok=True)
-    names = ['%d.if' % n for n in made]
+    names = [n if isinstance(n, str) else '%d.if' % n for n in made]
     for name, data in zip(names, made.values()):
         (out / name).write_bytes(data)
     (out / 'source.txt').write_text(' '.join([stamp, *names]))
@@ -495,20 +505,31 @@ def converted(label, megamix, folder, files, scripts, model, make, progress):
 def build(folder, megamix, progress=print):
     """Whether the folder is SIRIUS's."""
     source = older_graphics(folder)
-    source = source / 'mselect' if source else None
-    if not source or not (source / 'system.idx').is_file() or SIRIUS not in (source / 'system.idx').read_bytes():
+    select = source / 'mselect' if source else None
+    if not select or not (select / 'system.idx').is_file() or SIRIUS not in (select / 'system.idx').read_bytes():
         return False
 
     def make(originals, club):
-        arcade, made = Arcade(source), {}
-        arcade.club = club
+        def arcades(name):
+            arcade = Arcade(source / name)
+            arcade.club = club
+            return arcade
+        tools, made, arcade = sys.modules[__name__], {}, arcades('mselect')
         for number, change in BUILD.items():
             container = N.Native(originals[number])
             change(container, arcade)
             made[number] = container.packed()
+        made.update(screens.made(originals, arcades, tools, progress))
+        try:
+            made.update(('%d.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
+        except FAILURES as e:
+            progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
-    converted('sirius', megamix, OUT, [f for f in sorted(source.iterdir()) if f.suffix in ('.gcz', '.idx')], (),
-              source.parent.parent / sirius_club.CLUB, make, progress)
+    ssp = sounds.find(source.parent.parent)
+    files = [f for name in ('mselect', *screens.FOLDERS) if (source / name).is_dir()
+             for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
+    converted('sirius', megamix, OUT, files, (screens.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__), source.parent / sirius_club.CLUB, make, progress,
+              screens.NUMBERS)
     return True
 
 

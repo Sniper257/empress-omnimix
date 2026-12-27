@@ -208,19 +208,47 @@ def empress(megamix, file=EMPRESS_FILE):
 
 
 def jingle_bank(bank, sd9):
-    """EMPRESS's system bank with the .sd9's sound as its decide sound: as loud as EMPRESS's own, in the room its own
-    takes (the bank stays no bigger, so the game's memory holds it as before): stereo at 32 kHz, 24 kHz when that is
-    too long, cut with a short fade past what 24 kHz holds."""
-    import numpy as np
+    """EMPRESS's system bank with the .sd9's sound as its decide sound."""
+    return with_sounds(bank, {DECIDE_SLOT: sd9})
+
+
+def with_sounds(bank, sounds):
+    """A bank of EMPRESS's with other sounds, {its slot: .sd9}: each as loud as EMPRESS's own, with as many channels, in
+    the room its own takes (the bank stays no bigger, so the game's memory holds it as before): at 32 kHz, 24 kHz when that
+    is too long, cut with a short fade past what 24 kHz holds."""
     import keysound_bank as K
     parsed = K.read(bank)
-    row = parsed['slots'][DECIDE_SLOT]
-    own = parsed['samples'][row['sample']]
+    samples, table = list(parsed['samples']), bytearray(bank[:K.TABLE])
+    for slot, sd9 in sounds.items():
+        row = parsed['slots'][slot]
+        sample, ms = fitted(parsed['samples'][row['sample']], sd9)
+        at = row['sample']
+        if sum(r['sample'] == at for r in parsed['slots'].values()) > 1:
+            samples.append(sample)
+            at = len(samples) - 1
+        else:
+            samples[at] = sample
+        struct.pack_into('<iBBH', table, slot * 16 + 4, ms, table[slot * 16 + 8], table[slot * 16 + 9], at)
+    entries, body = bytearray(), bytearray()
+    for x in samples:
+        entries += struct.pack('<IIBBHI', len(body), x['bytes'], x['channels'], 0, x['rate_code'], 0)
+        body += b''.join(x['frames'])
+    head = struct.pack('<4I', len(samples), len(body), *struct.unpack_from('<2I', bank, K.TABLE + 8))
+    out = bytes(table) + head + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
+    if len(out) > len(bank):
+        raise ValueError('%s: no room in the bank' % ', '.join(Path(f).name for f in sounds.values()))
+    return out
+
+
+def fitted(own, sd9):
+    """(the .sd9 as a bank's sample in the place of its `own`, its milliseconds)."""
+    import numpy as np
+    import keysound_bank as K
     room = own['bytes']
     native = np.array([S.decode(f) for f in own['frames']], dtype=np.float64)
     data = older_sounds.read(sd9)
     rate, pcm = A.pcm(data[data.find(b'RIFF'):])
-    pcm = pcm[[0, -1]].astype(np.float64)
+    pcm = (pcm[[0, -1]] if own['channels'] == 2 else pcm.mean(0, keepdims=True)).astype(np.float64)
     pcm *= math.sqrt(float((native ** 2).mean())) / (math.sqrt(float((pcm ** 2).mean())) or 1.0)
     for to in (32000, 24000):
         out = K.resample(pcm, rate, to)
@@ -232,22 +260,7 @@ def jingle_bank(bank, sd9):
         out = out[:, :keep]
         out[:, keep - fade:] *= np.linspace(1, 0, fade)
     frames = [K.channel_frames(K.soft_limit(c).round().clip(-32768, 32767)) for c in out]
-    shared = sum(r['sample'] == row['sample'] for r in parsed['slots'].values()) > 1
-    samples = parsed['samples'] + [None] if shared else list(parsed['samples'])
-    at = len(samples) - 1 if shared else row['sample']
-    samples[at] = {'bytes': len(frames[0]), 'channels': 2, 'rate_code': K.RATE_CODES[to], 'frames': frames}
-    table = bytearray(bank[:K.TABLE])
-    struct.pack_into('<iBBH', table, DECIDE_SLOT * 16 + 4, round(out.shape[1] * 1000 / to),
-                     table[DECIDE_SLOT * 16 + 8], table[DECIDE_SLOT * 16 + 9], at)
-    entries, body = bytearray(), bytearray()
-    for x in samples:
-        entries += struct.pack('<IIBBHI', len(body), x['bytes'], x['channels'], 0, x['rate_code'], 0)
-        body += b''.join(x['frames'])
-    head = struct.pack('<4I', len(samples), len(body), *struct.unpack_from('<2I', bank, K.TABLE + 8))
-    out = bytes(table) + head + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
-    if len(out) > len(bank):
-        raise ValueError('%s: no room for the decide jingle' % Path(sd9).name)
-    return out
+    return {'bytes': len(frames[0]), 'channels': len(frames), 'rate_code': K.RATE_CODES[to], 'frames': frames}, round(out.shape[1] * 1000 / to)
 
 
 def preview(source, wav):
