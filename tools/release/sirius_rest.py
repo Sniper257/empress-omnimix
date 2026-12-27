@@ -313,12 +313,16 @@ def violet(colours):
     return out
 
 
-def printed(size, word):
-    """A heading as EMPRESS has them, for its drawing: letters to add to the screen, the shape to take away from it first."""
+PRINTED_AT = 13, 8                                      # where the game draws the top left of a heading of its own
+
+
+def printed(word):
+    """A heading for the game's drawing, as wide as it is: letters to add to the screen, the shape to take away from it first."""
     from PIL import Image
-    name = L.heading(word, size[0] - 38)
+    name = L.heading(word)
+    at = HEADING_AT[0] - PRINTED_AT[0], HEADING_AT[1] - PRINTED_AT[1] - name.height // 2
+    size = at[0] + name.width, at[1] + name.height
     letters, shape = Image.new('RGBA', size, (0, 0, 0, 255)), Image.new('RGBA', size, (0, 0, 0, 255))
-    at = 34, min(6, size[1] - name.height)
     letters.alpha_composite(name, at)
     shape.paste((255, 255, 255, 255), (at[0], at[1], at[0] + name.width, at[1] + name.height), name.getchannel('A'))
     return letters, shape
@@ -326,10 +330,12 @@ def printed(size, word):
 
 def gallery(data, parts, tools):
     """Container 199, whose last sheet the game brings: the pictures in it keep their colours."""
-    letters = printed((109, 46), 'GALLERY')
-    back = blueprint((640, 480), parts, .6)
-    return tools.N.repainted(data, tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: bar((640, 64), 'IN_FRAME1', parts, True),
-                                                11: letters[0], 12: letters[1]}, range(3))
+    from PIL import Image
+    back, top, none = blueprint((640, 480), parts, .6), bar((640, 64), 'IN_FRAME1', parts, True), Image.new('RGBA', (109, 46), (0, 0, 0, 255))
+    name = L.heading('GALLERY')                         # on the bar: the place of EMPRESS's is too narrow
+    top.alpha_composite(name, (HEADING_AT[0], HEADING_AT[1] - name.height // 2))
+    return tools.N.repainted(data, tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: top,
+                                                11: none, 12: none}, range(3))
 
 
 def entitled(native, words):
@@ -400,7 +406,7 @@ def painted(native, parts, tools, art):
         S[n].image = wiped(native.image(n), source, places, tools)
     entitled(native, dict(art.heading))
     for n, word in dict(art.printed).items():
-        S[n].image, S[n + 1].image = printed(S[n].size, word)
+        S[n].image, S[n + 1].image = printed(word)
     for n in art.none:
         S[n].image = empty(S[n].size)
 

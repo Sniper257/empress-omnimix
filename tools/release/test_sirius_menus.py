@@ -234,5 +234,17 @@ class Courses(unittest.TestCase):
         self.assertIn('expert', M.screens.FOLDERS)
 
 
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class Headings(unittest.TestCase):
+    def test_a_printed_heading_is_whole_and_clear_of_the_buttons(self):
+        import sirius_rest as rest
+        for word in rest.ART[193].printed.values():
+            name, (letters, shape) = rest.L.heading(word), rest.printed(word)
+            left, top = (h - p for h, p in zip(rest.HEADING_AT, rest.PRINTED_AT))
+            self.assertEqual(letters.size, shape.size)
+            self.assertEqual(letters.size, (left + name.width, top - name.height // 2 + name.height))
+            self.assertLess(rest.HEADING_AT[0] + name.width, 357)       # OK and EXIT's box
+
+
 if __name__ == '__main__':
     unittest.main()
