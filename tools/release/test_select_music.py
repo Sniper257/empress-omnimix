@@ -275,6 +275,33 @@ class Build(unittest.TestCase):
                 own = rms(native['samples'][1]['frames'][0])
                 self.assertAlmostEqual(rms(sample['frames'][0]) / own, 1, delta=0.35)   # as loud as EMPRESS's
 
+    def test_a_look_keeps_its_sounds_and_has_the_jingle(self):
+        import keysound_bank as K
+        with tempfile.TemporaryDirectory() as d:
+            m = megamix(Path(d, 'm'))
+            own = M.empress(m, M.SYSTEM_BANK).read_bytes()
+            short, look = Path(d, 'short.sd9'), Path(d, 'look.sd9')
+            short.write_bytes(sd9([(i * 37 % 200 - 100) * 10 for i in range(3000)], 32000))
+            look.write_bytes(sd9([(i * 53 % 200 - 100) * 10 for i in range(500)], 32000))
+            bank = M.with_sounds(own, {3: look, 4: look})
+            menus, music = m / 'skins/menus/sirius', m / 'music'
+            menus.mkdir(parents=True)
+            music.mkdir(exist_ok=True)
+            (menus / '2.snd').write_bytes(bank)
+            (music / 'j.bin').write_bytes(M.jingle_bank(own, short))
+            (music / 'music.txt').write_text('select music/a.bin A\ndecide music/a.bin music/j.bin\n')
+            for _ in range(2):                                      # again: nothing added
+                M.look_banks(m)
+            (row,) = M.read_list(m, 'decide/sirius')
+            self.assertEqual((row[1], len(M.read_list(m, 'decide')), len(list((music / 'looks').iterdir()))), ('music/a.bin', 1, 1))
+            got, looks, jingle = K.read((m / row[2]).read_bytes()), K.read(bank), K.read((music / 'j.bin').read_bytes())
+            frames = lambda b, n: b['samples'][b['slots'][n]['sample']]['frames']
+            self.assertEqual((frames(got, 3), frames(got, 4)), (frames(jingle, 3), frames(looks, 4)))
+            self.assertEqual(got['slots'][3]['ms'], jingle['slots'][3]['ms'])
+            (menus / '2.snd').unlink()                              # the look gone: its copies too
+            M.look_banks(m)
+            self.assertEqual((M.read_list(m, 'decide/sirius'), list((music / 'looks').iterdir())), ([], []))
+
     def test_a_decide_jingle_is_found_by_either_name(self):
         with tempfile.TemporaryDirectory() as d:
             for n in ('syssd_bgm_arena_bpl_season3', 'syssd_bgm_arena_decide_bpl_season3', 'syssd_bgm_season',

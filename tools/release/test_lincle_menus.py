@@ -45,7 +45,7 @@ class LincleMenus(unittest.TestCase):
 
     def test_the_runtimes_places_are_those_of_the_pictures(self):
         c = (TOOLS / 'offdisc' / 'select_badges.c').read_text(encoding='utf-8')
-        box = [tuple(map(int, p)) for p in re.findall(r'\{(-?\d+),(-?\d+)\}', re.search(r'LOOK_BOX\[.*?=(.*?);', c)[1])][4:]
+        box = [tuple(map(int, p)) for p in re.findall(r'\{(-?\d+),(-?\d+)\}', re.search(r'LOOK_BOX\[.*?=(.*?);', c)[1])][8:]
         middle = M.FIRST + M.BOX // 2, M.PANEL[1] + 31
         number, plate = box[2], box[3]
         self.assertEqual((middle[0] - number[0] + 23, middle[1] - number[1] + 13), L.AT)

@@ -640,7 +640,7 @@ static char voice_bank[VOICE_SETS][VOICE_FILES][64];
 #define MUSIC_MAX 64                              /* select_music.py LOOPS_MAX */
 #define JINGLE_FILE 2
 static const u32 MUSIC_NATIVE[3] = { 0x33c2, 0x158, 0xabf60 }, JINGLE_NATIVE[3] = { 0x19e, 0x3ce, 0x1e6ff0 };
-static struct { char rel[64], name[28], decide[64]; } musics[MUSIC_MAX];
+static struct { char rel[64], name[28], decide[MENU_COUNT][64]; } musics[MUSIC_MAX];   /* decide: its jingle's bank, on EMPRESS's own and on each look's */
 static int n_musics;
 static u32 *W(u32 va);
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
@@ -689,6 +689,8 @@ static void *tab_alloc(u32 n);
 static const char *look_sound(int i);
 static void menu_parts(void);
 
+static const char *music_jingle(int i) { const char *own = musics[i].decide[menu_look]; return own[0] ? own : musics[i].decide[0]; }
+
 static int sound_file(u32 ext[3], const char *rel, const char *who)
 {
     u32 sec, size, at = vfile(rel, &sec, &size, who);
@@ -708,7 +710,7 @@ static int sound_files(void)
             if (sound_file(sound_ext->voice[set][i], voice_bank[set][i], "voices")) return -1;
     for (int i = 0; i < n_musics; i++)
         if (sound_file(sound_ext->music[i], musics[i].rel, "select music") ||
-            (musics[i].decide[0] && sound_file(sound_ext->jingle[i], musics[i].decide, "select music"))) return -1;
+            (music_jingle(i)[0] && sound_file(sound_ext->jingle[i], music_jingle(i), "select music"))) return -1;
     for (int i = 0; i < LOOK_SOUNDS; i++)
         if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
     return 0;
@@ -731,15 +733,17 @@ static void read_musics(void)
     char *b = slurp("music/music.txt", 0), *p = b, *l;
     n_musics = 0;
     while (b && (l = line(&p))) {
-        char rel[64], jingle[64]; int at = 0;
+        char kind[24], rel[64], jingle[64]; int at = 0;
         if (n_musics < MUSIC_MAX && sscanf(l, "select %63s %n", rel, &at) == 1 && at && l[at] &&
             strlen(l + at) < sizeof musics[0].name && !strncmp(rel, "music/", 6) && !strstr(rel, "..")) {
             strcpy(musics[n_musics].rel, rel);
             strcpy(musics[n_musics].name, l + at);
-            musics[n_musics++].decide[0] = 0;
-        } else if (sscanf(l, "decide %63s %63s", rel, jingle) == 2 && !strncmp(jingle, "music/", 6) && !strstr(jingle, "..")) {
-            for (int i = 0; i < n_musics; i++)                      /* after its loop's line (select_music.py) */
-                if (!strcmp(musics[i].rel, rel)) strcpy(musics[i].decide, jingle);
+            memset(musics[n_musics++].decide, 0, sizeof musics[0].decide);
+        } else if (sscanf(l, "%23s %63s %63s", kind, rel, jingle) == 3 && !strncmp(kind, "decide", 6) && !strncmp(jingle, "music/", 6) && !strstr(jingle, "..")) {
+            int look = 0;
+            if (kind[6]) for (look = 1; look < MENU_COUNT && (kind[6] != '/' || strcmp(kind + 7, MENU_DIR[look])); look++) ;
+            for (int i = 0; look < MENU_COUNT && i < n_musics; i++)      /* after its loop's line (select_music.py) */
+                if (!strcmp(musics[i].rel, rel)) strcpy(musics[i].decide[look], jingle);
         }
     }
     free(b);
@@ -1755,7 +1759,7 @@ static int note_skin_build(void)
 #define RM_TINT_VAR 0xff000u
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at;   /* runtime FAST/SLOW and gauge auto shift flag words, lift_cover, option_lit_panel */
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at;   /* runtime FAST/SLOW and gauge auto shift flag words, lift_cover, option_lit_panel, option_box */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
     { "LIFT", RM_LIFT }, { "DETAIL OPTION", RM_DETAIL }, { "R-RANDOM", RM_RRAN },
@@ -1843,6 +1847,8 @@ static u32 *fold_table(int k)
     return at >= RES_LO ? (u32 *)W(at) : 0;
 }
 
+#include "remod_heading.h"
+
 /* With SIRIUS's look, ReMOD v0.5.3's option panel and lettering: pink as white and black, orange as yellow, what is chosen
  * as in the game's own option windows */
 static void remod_yellow(void)
@@ -1851,6 +1857,7 @@ static void remod_yellow(void)
     static const u32 words[][3] = {                     /* address, ReMOD's, ours: the frame around the chosen column */
         { 0xe1674, 0x35083e0d, 0x35088010 }, { 0xe1698, 0x3508acac, 0x3508f0a0 }, { 0xe16bc, 0x35086215, 0x3508e040 },
     };
+    if (option_box_at && *W(0x20f088) == rm_make(0x0c000000u, 0xe19e8) && remod_heading()) *W(0x20f088) = rm_make(0x0c000000u, option_box_at);
     for (int p = 0; p < 3; p++) {
         u8 *c = (u8 *)W(palettes[p]);
         for (int i = 0; i < 256; i++, c += 4) {
@@ -3008,6 +3015,7 @@ static int build_inner(u32 *entry)
         else if (!strncmp(l, "gsm ", 4)) gsm_at = strtoul(l + 4, 0, 16);
         else if (!strncmp(l, "fast_slow ", 10)) fs_at = strtoul(l + 10, 0, 16);
         else if (!strncmp(l, "lift_cover ", 11)) lift_cover_at = strtoul(l + 11, 0, 16);
+        else if (!strncmp(l, "option_box ", 11)) option_box_at = strtoul(l + 11, 0, 16);
         else if (!strncmp(l, "option_lit ", 11)) option_lit_at = strtoul(l + 11, 0, 16);
         else if (!strncmp(l, "asset_memory ", 13)) asset_at = strtoul(l + 13, 0, 16);
         else if (!strncmp(l, "save 1 ", 7)) {char *q; save_at=strtoul(l+7,&q,16);save_diag_at=strtoul(q,0,16);catalog_abi|=4;}

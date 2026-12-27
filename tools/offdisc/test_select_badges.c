@@ -28,7 +28,10 @@ static s32 style,score,missing=-1;
 #define select_dp() style
 #define score_shown(song,mode,d) score
 static u32 folder_title(s32 id){return id;}
-static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:247;}
+static s32 box_high=85,remod_drawn;
+static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:sprite==0x129004d?211:247;size[3]=box_high;}
+#define REMOD_DRAW(s,x,y,l,o,u,c,w) (remod_drawn+=(x)*1000+(y))
+#define REMOD_BOX(...) (remod_drawn=-1)
 static u32 spr_panel_genre(s32 id){return 1000+id;}
 static u32 spr_panel_big(s32 id){return 2000+id;}
 static u32 spr_panel_artist(s32 id){return 3000+id;}
@@ -101,7 +104,10 @@ int main(void){
  {s32 last=drawn[7].x;assert(last<215&&last>153);I32(state+0x2c)=0;n=0;select_draw(params);assert(last-drawn[7].x>=0&&last-drawn[7].x<16);}
  I32(state+0x38)=0;I32(state+0x62c)=2;for(s32 k=0;k<10;k++){n=0;assert(select_draw(params)==1&&n==7);}
  assert(drawn[2].sprite==(LOOK_SPRITE|57)&&drawn[2].x==153&&drawn[5].sprite==LOOK_BAR+1);
- skin.menu_look=LOOK_LINCLE;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==153);
+ skin.menu_look=3;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==153);
  I32(params)=0xd;assert(!select_draw(params));
+ {short clip[4]={0,369,640,128};                            /* ReMOD's box: the arcade's frame, ReMOD's texts over it */
+  n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+429407);
+  box_high=17;n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(!n&&remod_drawn==-1);}     /* art without it: ReMOD's own */
  puts("select badges: ok");return 0;
 }

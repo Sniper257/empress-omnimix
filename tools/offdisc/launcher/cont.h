@@ -37,4 +37,6 @@ u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, i
 u32 *cont_sprite_rgba(const u8 *data, int len, int sprite, int *w, int *h);
 /* the container's metadata chunk, decompressed (malloc'd, *mlen bytes); 0 on failure */
 u8 *cont_meta(const u8 *data, int len, int *mlen);
+/* where pixel (x, y) of an 8-bit sheet of width w is as the game stores it */
+u32 swz8(u32 x, u32 y, u32 w);
 #endif

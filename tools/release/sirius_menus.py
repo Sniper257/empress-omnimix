@@ -177,7 +177,7 @@ def panel(arcade, boxes):
             box.paste(box.crop((2, 43, 3, 56)).resize((BOX - 4, 13)), (2, 43))
             word = lettering(name, (255, 255, 255), (4, 14, 20), most=.72)
             box.alpha_composite(word, ((BOX - word.width) // 2, 42))
-        out.paste(box, (x, 0 if source is bar else 4))
+        out.paste(box, (x, 0 if source is bar else 9))
         x += PITCH
     end = bar.crop((220, BAR_LINE + 3, bar.width, bar.height))  # the blue line's
     out.paste(end, (out.width - end.width, BAR_LINE + 3))

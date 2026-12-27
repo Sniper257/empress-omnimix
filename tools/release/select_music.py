@@ -13,7 +13,8 @@ loop, TRACKS). Each becomes an EMPRESS menu stream that loops as the game's own 
 (spu_adpcm.stream), as loud as EMPRESS's select music, in MEGAMIX/music/<style folder>/<loop>-<hash>.bin;
 music/music.txt lists them as `select <file> <name>`, and a loop's decide jingle (decide_of) as `decide <loop file>
 <bank file>`: EMPRESS's system bank (file 2, always loaded) with the jingle as its sound 3, the decide sound the game
-plays when a mode or song is picked (jingle_bank). The launcher puts the chosen loop in the place of file 44, EMPRESS's
+plays when a mode or song is picked (jingle_bank). A menus' look with a system bank of its own (skins/menus/<look>/2.snd)
+has that jingle in a copy of it, `decide/<look> <loop file> <bank file>` (look_banks). The launcher puts the chosen loop in the place of file 44, EMPRESS's
 own select music, and that bank in the place of file 2; a loop without a jingle keeps EMPRESS's.
 
 The SIRIUS, Resort Anthem and Lincle arcades' loops (older_sounds.py) are offered too; they are only numbered, so none
@@ -212,6 +213,34 @@ def jingle_bank(bank, sd9):
     return with_sounds(bank, {DECIDE_SLOT: sd9})
 
 
+def with_jingle(bank, other, most):
+    """A bank with the decide sound of another one, at most `most` bytes."""
+    import keysound_bank as K
+    parsed, source = K.read(bank), K.read(other)
+    row, table, samples = source['slots'][DECIDE_SLOT], bytearray(bank[:K.TABLE]), list(parsed['samples'])
+    at = parsed['slots'][DECIDE_SLOT]['sample']
+    if sum(r['sample'] == at for r in parsed['slots'].values()) > 1:
+        at = len(samples)
+        samples.append(None)
+    samples[at] = source['samples'][row['sample']]
+    struct.pack_into('<iBBH', table, DECIDE_SLOT * 16 + 4, row['ms'], row['b8'], row['b9'], at)
+    return packed(bank, table, samples, most)
+
+
+def packed(bank, table, samples, most):
+    """`bank` with this table and these samples."""
+    import keysound_bank as K
+    entries, body = bytearray(), bytearray()
+    for x in samples:
+        entries += struct.pack('<IIBBHI', len(body), x['bytes'], x['channels'], 0, x['rate_code'], 0)
+        body += b''.join(x['frames'])
+    head = struct.pack('<4I', len(samples), len(body), *struct.unpack_from('<2I', bank, K.TABLE + 8))
+    out = bytes(table) + head + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
+    if len(out) > most:
+        raise ValueError('no room in the bank')
+    return out
+
+
 def with_sounds(bank, sounds):
     """A bank of EMPRESS's with other sounds, {its slot: .sd9}: each as loud as EMPRESS's own, with as many channels, in
     the room its own takes (the bank stays no bigger, so the game's memory holds it as before): at 32 kHz, 24 kHz when that
@@ -229,15 +258,7 @@ def with_sounds(bank, sounds):
         else:
             samples[at] = sample
         struct.pack_into('<iBBH', table, slot * 16 + 4, ms, table[slot * 16 + 8], table[slot * 16 + 9], at)
-    entries, body = bytearray(), bytearray()
-    for x in samples:
-        entries += struct.pack('<IIBBHI', len(body), x['bytes'], x['channels'], 0, x['rate_code'], 0)
-        body += b''.join(x['frames'])
-    head = struct.pack('<4I', len(samples), len(body), *struct.unpack_from('<2I', bank, K.TABLE + 8))
-    out = bytes(table) + head + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
-    if len(out) > len(bank):
-        raise ValueError('%s: no room in the bank' % ', '.join(Path(f).name for f in sounds.values()))
-    return out
+    return packed(bank, table, samples, len(bank))
 
 
 def fitted(own, sd9):
@@ -417,17 +438,40 @@ def build_version(megamix, folder, style_name, found, newest, progress):
     if not entries and not keep and not (m / 'music' / LIST).is_file():
         progress('%s: no menu music chosen' % style_name)
         return []
+    write_list(m, keep + entries + keep_decides + decides)
+    return names
+
+
+def write_list(m, entries):
     (m / 'music').mkdir(exist_ok=True)
     tmp = m / 'music' / (LIST + '.tmp')
-    tmp.write_text(''.join('%s %s %s\n' % tuple(e) for e in keep + entries + keep_decides + decides), encoding='utf-8')
+    tmp.write_text(''.join('%s %s %s\n' % tuple(e) for e in entries), encoding='utf-8')
     tmp.replace(m / 'music' / LIST)
-    return names
+
+
+def look_banks(megamix):
+    """Each jingle in the system bank of each menus' look that has one: its other sounds stay the look's."""
+    m = Path(megamix)
+    decides, made = read_list(m, 'decide'), []
+    for own in sorted((m / 'skins' / 'menus').glob('*/%d.snd' % SYSTEM_BANK)) if decides else []:
+        most = empress(m, SYSTEM_BANK).stat().st_size
+        for _, loop, jingle in decides:
+            data = with_jingle(own.read_bytes(), (m / jingle).read_bytes(), most)
+            rel = 'music/looks/%s.bin' % hashlib.sha256(data).hexdigest()[:12]
+            save(m, rel, data)
+            made.append(['decide/' + own.parent.name, loop, rel])
+    for old in (m / 'music' / 'looks').glob('*.bin'):
+        if 'music/looks/' + old.name not in {e[2] for e in made}:
+            old.unlink()
+    if (m / 'music' / LIST).is_file():
+        write_list(m, read_list(m) + decides + made)
 
 
 def build_all(megamix, contents=(), progress=print):
     """build() for each of contents and every folder in music/sources.txt, each arcade version once."""
     for folder, style_name, files, newest in merge([parts(c) for c in list(contents) + read_sources(megamix)]):
         build_version(megamix, folder, style_name, files, newest, progress)
+    look_banks(megamix)
     listed = len(read_list(megamix))
     if listed > LOOPS_MAX:
         progress('Select music: %d loops are listed but the launcher offers the first %d; choose fewer' % (listed, LOOPS_MAX))

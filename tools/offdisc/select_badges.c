@@ -5,6 +5,8 @@
 #define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
 #define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
 #define song_level ((s32 (*)(s32,s32,s32))0x1e3860)                                       /* song, dp, difficulty */
+#define REMOD_DRAW ((void (*)(const void *,s32,s32,s32,s32,s32,const short *,s32))0xe0400)  /* its sprite, x, y, layer, own, under, clip, width */
+#define REMOD_BOX ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0xe19e8)
 #define SCORE_PLACES ((s32 *)0x2613c0)  /* x, y in one player's score window: EX SCORE, MAX COMBO, PLAY COUNT, MISS COUNT,
                                            DJ LEVEL, what is missing to the next, the lamp */
 #define SCORE_COMBO ((void (*)(u8 *,s32,s32,s32))0x21dda0)
@@ -92,10 +94,9 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define OFF_SCREEN 1000
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
-/* where a box has them, from its middle back: badge, DECIDE?, level, lit plate */
-static const signed char LOOK_BOX[2][4][2]={{{33,30},{40,-23},{23,18},{29,27}},{{7,16},{18,-34},{13,-1},{45,27}}};     /* the second is Lincle's */
+/* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate */
+static const signed char LOOK_BOX[3][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}}};
 #define LOOK_SIRIUS 1
-#define LOOK_LINCLE 3
 /* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
 static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32 under)
 {
@@ -117,7 +118,7 @@ static void look_panel(const u8 *params)
 {
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
     static s32 was=-1,from,tick;
-    const signed char (*box)[2]=LOOK_BOX[skin.menu_look==LOOK_LINCLE];
+    const signed char (*box)[2]=LOOK_BOX[skin.menu_look-1];
     s32 begin=!I32(MS_STATE+0x38),slots=begin?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
     x=at*LOOK_PITCH;
@@ -220,6 +221,20 @@ void option_lit(u32 *list)
         LOOP_PAD();
         if (list[2]==0x42 && list[0]==0x48)list[0]=0x84;                    /* ALPHA: Cs*As+Cd -> (Cs-Cd)*As */
     }
+}
+
+/* the box under the option windows that ReMOD v0.5.3 draws for its own page (0x20f088), in SIRIUS's look: the arcade's frame
+ * and picture (sirius_screens.py) with ReMOD's texts (its heading as launcher/remod_heading.h letters it) */
+#define OPTION_BOX (0x1290000u+77)
+#define REMOD_ART(at) ((const void *)(unsigned long)(at))
+void option_box(u32 box,s32 x,s32 y,s32 wide,s32 high,s32 px,s32 py,s32 own,s32 under,s32 blend,const short *clip,s32 layer)
+{
+    short size[4];
+    sprite_size(OPTION_BOX,size);
+    if (size[2]!=211 || size[3]!=85) {REMOD_BOX(box,x,y,wide,high,px,py,own,under,blend,clip,layer);return;}      /* art made before it */
+    REMOD_DRAW(REMOD_ART(0xe1c40),x+67,y+2,layer-1,100,0,clip,100);
+    REMOD_DRAW(REMOD_ART(0xe1c30),x+82,y+42,layer-1,100,0,clip,100);
+    BADGE_DRAW_AT(OPTION_BOX,x,y,100,100,0,0,100,0,2,clip,layer);
 }
 
 #define LOOK_UNDER 36

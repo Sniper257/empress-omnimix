@@ -40,6 +40,9 @@ class LauncherC(unittest.TestCase):
     def test_cover_packs(self):
         self.run_test('test_cover_packs')
 
+    def test_remod_heading(self):
+        self.run_test('test_remod_heading')
+
     def test_select_music(self):
         self.run_test('test_select_music')
 

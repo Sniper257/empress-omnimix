@@ -271,7 +271,7 @@ u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, i
 }
 
 /* PSMT8 byte offset of pixel (x, y) in a sheet of width w as the game stores it (songdb.c swz) */
-static u32 swz8(u32 x, u32 y, u32 w)
+u32 swz8(u32 x, u32 y, u32 w)
 {
     u32 xr = x ^ (4 * (((y >> 1) ^ (y >> 2)) & 1));
     return (y >> 2) * 4 * w + (y & 1) * 2 * w + (x >> 4) * 32 + 4 * (xr & 7) + 2 * ((xr >> 3) & 1) + ((y & 3) >> 1);

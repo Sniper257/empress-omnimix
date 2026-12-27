@@ -400,6 +400,38 @@ globe_draw:
         jr $ra
         nop
 
+        # Song select's option windows slide to the middle of the screen, x 468 instead of 292, when only one is shown: where
+        # the game reads their x (0x2093a0 with the record's address in v1, 0x20a0b8 in v0). ReMOD puts x back
+        # to 0 as its own page comes in from the same side: then on to the other side, in front of that page.
+        .macro WINDOW_X name, record, x
+        .globl \name
+\name:
+        lui $8, 0x7b
+        lw $9, -0x6810($8)              # 0x7a97f0: which windows are shown
+        lw $10, -0x680c($8)
+        lw $12, 0x28(\record)           # 12: it has slid in
+        lw \x, 0x20(\record)
+        beqz $9, 1f
+        slti $12, $12, 12
+        bnez $10, 3f
+1:      sll $11, \x, 1
+        bnez $12, 2f
+        li $9, 618                      # 176 / 292 of 1024
+        addu \x, \x, $11
+        li $11, 468 + 3 * 292
+        b 3f
+        subu \x, $11, \x
+2:      mult \x, $9
+        mflo $11
+        sra $11, $11, 10
+        addu \x, \x, $11
+3:      jr $ra
+        .endm
+        WINDOW_X option_window_hook, $3, $3
+        nop
+        WINDOW_X option_keys_hook, $2, $17
+        addiu $17, $17, -292
+
         # What is chosen in song select's option windows: drawn by the game (or by ReMOD's panel), then turned by option_lit
         .macro OPTION_LIT name, draw
         .globl \name
