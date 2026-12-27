@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 try:
+    from PIL import Image
     import resort_menus as R
     import sirius_menus as M
 except ImportError:
@@ -38,6 +39,20 @@ class ResortMenus(unittest.TestCase):
             off = (square + (square * factor >> 16) ** 2) * factor >> 16
             self.assertLess(abs(off - (313 - (313 ** 2 - square) ** .5)), 2, y)
         self.assertEqual(left, 602)
+
+
+    def test_a_folders_bar_is_the_arcades_with_empresss_lettering(self):
+        own, bar = Image.new('RGBA', (282, 28), (0, 90, 200, 255)), Image.new('RGBA', (284, 34), (200, 0, 0, 255))
+        own.paste((255, 255, 255, 255), (16, 8, 250, 20))       # as long as they get
+        bar.paste((9, 9, 9, 255), (0, 0, 5, 34))                # its left end
+        bar.paste((0, 255, 0, 255), (20, 8, 240, 20))           # the arcade's own words
+        out = R.folder_bar(own, bar)
+        self.assertEqual([out.getpixel(p)[:3] for p in ((2, 14), (14, 14), (30, 14), (249, 9), (30, 2), (270, 14))],
+                         [(9, 9, 9), (200, 0, 0), (255,) * 3, (255,) * 3, (200, 0, 0), (200, 0, 0)])
+
+    def test_every_folder_of_the_game_gets_a_bar(self):
+        self.assertEqual(sorted(R.FOLDERS), list(range(22, 55)))
+        self.assertEqual(set(R.LAMPS) | {6, 7, 11, 12, 17, 18}, set(range(1, 20)))      # those are LEGGENDARIA's (badges.h)
 
 
 if __name__ == '__main__':

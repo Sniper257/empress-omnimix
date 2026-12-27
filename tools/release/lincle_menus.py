@@ -322,12 +322,10 @@ def score_window(native, arcade):
 
 
 def wheel(native, arcade):
-    """Container 0: the rows, the chosen one and its light, the marker on the track."""
+    """Container 0: the rows, the chosen one's light, the marker on the track."""
     from PIL import Image
     S = native.sprites
-    native.lent = 0,
-    S[21].image = arcade.image('listb').resize(S[21].size)
-    S[0].image = arcade.image('ca_waku').resize(S[0].size)
+    R.rows(native, arcade)
     S[55].image = Image.new('RGBA', S[55].size, (56, 34, 0, 255))
     marker = arcade.image('line_light', 'common.bin')
     S[64].image = marker.crop((marker.width // 2 - 9, marker.height // 2 - 11, marker.width // 2 + 8, marker.height // 2 + 11))

@@ -282,13 +282,64 @@ def score_window(native, arcade):
         native.sprites[n].image = M.framed(window, arcade.image('sco_data_font') if title else None, native.sprites[n].size, width)
 
 
-def wheel(native, arcade):
-    """Container 0: the rows, the chosen one and its light, the marker on the track."""
+# EMPRESS's folder bars, and the arcade's of that colour
+FOLDERS = {22: '5key_ascr_clear', 23: 'noscore', 24: 'b_all', 25: 'b_alphabet', 26: 'b_difficulty', 27: 'b_djlevel', 28: 'b_version',
+           29: '5key_ascr_clear', 30: 'clear', 31: 'b_alphabet', 32: 'eclear', 33: 'mybest', 34: 'mybest', 35: 'b_djlevel', 36: 'local_win',
+           37: 'b_version', 38: 'b_version', 39: 'fcombo1', 40: 'fcombo2', 41: 'fcombo3', 42: 'hclear', 43: 'eclear', 44: 'dead', 45: 'noscore',
+           46: 'nplay', 47: 'mybest', 48: 'nplay', 49: 'wvote', 50: 'wvote', 51: 'wvote', 52: 'wvote', 53: 'wvote', 54: 'hclear'}
+CAP, PLAIN = 11, 262                                    # columns: a bar's left end, and one without lettering
+
+
+def folder_bar(own, bar):
+    """The arcade's bar with EMPRESS's lettering, whose folders it has not all."""
+    import numpy as np
     from PIL import Image
+    out = bar.resize(own.size)
+    out.paste(out.crop((PLAIN, 0, PLAIN + 1, out.height)).resize((out.width - CAP, out.height)), (CAP, 0))
+    pixels = np.asarray(own.convert('RGBA')).astype(int)
+    lettering = np.abs(pixels - np.median(pixels[:, PLAIN - 16:PLAIN + 16], axis=1, keepdims=True)).max(2) > 8
+    lettering[:, :CAP] = False
+    out.paste(own, (0, 0), Image.fromarray(lettering))
+    return out
+
+
+# the clear lamps at a row's left end, whole and as the 1P and the 2P side's half. The launcher makes 6, 11 and 17 from the
+# red ones, for LEGGENDARIA
+LAMPS = {**{n: colour for n, colour in enumerate(('red', 'orange', 'blue', 'white', 'green'), 1)},
+         **{first + n: colour + side for first, side in ((8, '_1p'), (14, '_2p')) for n, colour in ((0, 'red'), (1, 'orange'), (2, 'blue'), (5, 'green'))}}
+LAMP_MIDDLE = 8, 14                                     # of the bar's slot, in a lamp's picture
+
+
+def lamp(image, size, scale):
+    """An arcade's lamp where EMPRESS's curved one was, as much lower as the bars."""
+    from PIL import Image
+    whole = Image.new('RGBA', (20, 36))
+    whole.paste(image.point(lambda v: v if v > 8 else 0))   # added to the row, so black must be; the 1P side's are cut off below
+    whole = whole.resize((20, round(36 * scale)), Image.BICUBIC)
+    out = Image.new('RGBA', size, (0, 0, 0, 255))
+    out.paste(whole, (LAMP_MIDDLE[0] - whole.width // 2, LAMP_MIDDLE[1] - whole.height // 2))
+    return out
+
+
+def rows(native, arcade):
+    """The song wheel's and the folders' bars, their clear lamps, and the frame of the chosen one."""
     S = native.sprites
-    native.lent = 0,
+    native.lent = 0,                                    # the folders' names
     S[21].image = arcade.image('listb').resize(S[21].size)
     S[0].image = arcade.image('ca_waku').resize(S[0].size)
+    recoloured, native.palettes = native.palettes, {}   # their lettering keeps its colours
+    for n, name in FOLDERS.items():
+        S[n].image = folder_bar(native.image(n), arcade.image('so_' + name))
+    native.palettes = recoloured
+    for n, name in LAMPS.items():
+        S[n].image = lamp(arcade.image('clearlump_' + name), S[n].size, S[21].size[1] / arcade.image('listb').height)
+
+
+def wheel(native, arcade):
+    """Container 0: the rows, the chosen one's light, the marker on the track."""
+    from PIL import Image
+    S = native.sprites
+    rows(native, arcade)
     S[55].image = Image.new('RGBA', S[55].size, (56, 40, 0, 255))
     S[64].image = arcade.image('mini_light', 'mselect.bin').resize((17, 22))
 

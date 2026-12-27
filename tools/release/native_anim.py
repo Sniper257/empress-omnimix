@@ -77,6 +77,9 @@ def records(data, starts, sprites):
     return read
 
 
+LEAST = 128, 64                                         # a sheet's smallest size: one page
+
+
 class Native:
     """A container's sprites and animations; sheets stay as they are until a sprite of theirs gets an image."""
     def __init__(self, data):
@@ -148,14 +151,15 @@ class Native:
                 s.image = self.image(s)
                 new.append(s)
         kept = {s.sheet for s in self.sprites if not s.image}
-        if not kept.issuperset(self.lent):
-            raise ValueError('a sheet others take their colours from has changed')
         others = [n for n in sorted(kept) if n not in self.lent] + sheets_for(new)
         chunks, sizes, rects = [], [], {}
         while others or len(sizes) <= max(self.lent, default=-1):
             at = len(sizes)
             part = at if at in self.lent else others.pop(0)
-            if isinstance(part, int):
+            if part in self.lent and part not in kept:      # only its colours are still wanted
+                sizes.append(LEAST)
+                chunks.append(with_palette(self.file.chunk(part + 1)[:1024], self.palettes.get(part), self.sheet(part)[0]) + bytes(LEAST[0] * LEAST[1]))
+            elif isinstance(part, int):
                 sizes.append(self.file.sizes[part])
                 chunks.append(with_palette(self.file.chunk(part + 1), self.palettes.get(part), self.sheet(part)[0]))
                 rects.update({id(s): (s.at[0], at * 1024 + s.at[1], *s.size) for s in self.sprites if not s.image and s.sheet == part})

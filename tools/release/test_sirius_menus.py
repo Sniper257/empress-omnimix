@@ -60,8 +60,8 @@ class NativeAnimations(unittest.TestCase):
         self.assertEqual(T.Container(native.packed()).chunk(1), raw)
         for s in native.sprites:
             s.image = native.image(s)
-        with self.assertRaises(ValueError):
-            native.packed()
+        colours = T.Container(native.packed())                          # all its pictures gone: only the colours stay
+        self.assertEqual((colours.sizes[0], colours.chunk(1)[:1024]), (N.LEAST, raw[:1024]))
 
     def test_many_colours_become_the_nearest_of_256(self):
         rng = np.random.default_rng(1)
