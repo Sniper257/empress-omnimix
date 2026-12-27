@@ -377,7 +377,7 @@ club_hook:
         j club_body
         nop
 
-        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe, and none.
+        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe.
         .macro SIRIUS_3D name, body, resume, instead:vararg
         GSM_BODY \body, 0x27bdffd0, 0xffbf0020, \resume
         .globl \name
@@ -391,7 +391,7 @@ club_hook:
         nop
         .endm
         SIRIUS_3D globe_hook, globe_body, 0x14b0d8, j globe_draw
-        SIRIUS_3D rings_hook, rings_body, 0x14b548, jr $ra
+        SIRIUS_3D rings_hook, rings_body, 0x14b548, j globe_draw
 globe_draw:
         SAVE
         jal club_draw

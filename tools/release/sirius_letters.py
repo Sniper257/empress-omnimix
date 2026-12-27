@@ -36,7 +36,10 @@ LETTERS = {                                             # width, lines
     'E': (16, [[(16, T), (T, T), (T, B), (16, B)], [(T, 22), (15, 22)]]),
     'F': (16, [[(16, T), (T, T), (T, HEIGHT)], [(T, 22), (15, 22)]]),
     'G': (32, [[*arc(16, 22.5, 14.5, 21, -40, -355), (30.5, 25), (17, 25)]]),
+    'H': (21, [[(T, 0), (T, HEIGHT)], [(21 - T, 0), (21 - T, HEIGHT)], [(T, 22), (21 - T, 22)]]),
     'I': (3, [[(T, 0), (T, HEIGHT)]]),
+    'J': (15, [[(15 - T, 0), (15 - T, 32), *arc(7.5, 32, 6, 11.5, 0, 160)]]),
+    'K': (20, [[(T, 0), (T, HEIGHT)], [(19, 0), (T, 26)], [(7, 20.5), (20 - T, HEIGHT)]]),
     'L': (14, [[(T, 0), (T, B), (14, B)]]),
     'M': (31, [[(T, HEIGHT), (5.5, 0), (15.5, HEIGHT - 3), (25.5, 0), (31 - T, HEIGHT)]]),
     'N': (20, [[(T, HEIGHT), (T, 2), (20 - T, HEIGHT - 2), (20 - T, 0)]]),
@@ -47,9 +50,12 @@ LETTERS = {                                             # width, lines
     'T': (18, [[(0, T), (18, T)], [(9, T), (9, HEIGHT)]]),
     'U': (20, [[(T, 0), (T, 30), *arc(10, 31.5, 8.5, 12, 180, 0), (20 - T, 0)]]),
     'V': (24, [[(T, 0), (12, HEIGHT), (24 - T, 0)]]),
+    'W': (34, [[(T, 0), (9.5, HEIGHT), (17, 3), (24.5, HEIGHT), (34 - T, 0)]]),
     'X': (22, [[(T, 0), (22 - T, HEIGHT)], [(22 - T, 0), (T, HEIGHT)]]),
     'Y': (22, [[(T, 0), (11, 25), (22 - T, 0)], [(11, 25), (11, HEIGHT)]]),
     'Z': (21, [[(1, T), (18.5, T), (2, B), (21, B)]]),
+    '.': (5, [[(T, HEIGHT - 3.5), (T, HEIGHT)]]),
+    '-': (13, [[(1, 24), (12, 24)]]),
     '&': (28, [smooth((27, HEIGHT - 1), (17, 29), (8, 16), (5.8, 9.5), (8, 3.6), (12.5, T), (17, 3.6), (19, 9), (16, 15.5), (8.5, 21), (3, 26.5),
                       (T, 33), (4, 40), (10.5, B), (17, 41.5), (22, 35), (24.5, 26))]),
 }
@@ -104,4 +110,22 @@ def glowing(image, colour, room, width, strength):
     out = Image.new('RGBA', alpha.size, colour + (0,))
     out.putalpha(alpha.filter(ImageFilter.GaussianBlur(width)).point(lambda v: min(255, int(v * strength))))
     out.alpha_composite(image, (room, room))
+    return out
+
+
+HEADING, WIDER, HEAVY, SHADE = 22, 1.32, 1.75, ((255, 255, 255), (214, 226, 240))     # as MODE SELECT's
+
+
+def heading(word, room=250):
+    """A screen's name as the arcade writes MODE SELECT on its frame: wide, white, on a black shape of its own."""
+    from PIL import Image, ImageFilter
+    shape = mask(word, HEADING, HEAVY)
+    shape = shape.resize((min(room, round(shape.width * WIDER)), HEADING), Image.LANCZOS)
+    alpha = Image.new('L', (shape.width + 12, HEADING + 12))
+    alpha.paste(shape, (6, 6))
+    out = Image.new('RGBA', alpha.size)
+    out.putalpha(alpha.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.1)).point(lambda v: min(255, int(v * 1.5))))
+    colours = Image.new('RGB', (1, 2))
+    colours.putdata(SHADE)
+    out.paste(colours.resize(alpha.size, Image.BILINEAR), (0, 0), alpha)
     return out

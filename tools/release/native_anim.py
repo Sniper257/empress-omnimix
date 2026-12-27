@@ -273,8 +273,8 @@ def with_palette(raw, change):
     return bytes(out)
 
 
-def tinted(data, change):
-    """A container with all its sheets' colours changed."""
+def rebuilt(data, make):
+    """A container with other packed sheets: make(its number, packed)."""
     end, sheets = struct.unpack_from('<2H', data)
     table = end - 8 * (sheets + 1)
     if not 4 <= table <= end <= len(data):
@@ -285,10 +285,45 @@ def tinted(data, change):
         part = data[at:at + count]
         at += count
         if n:
-            part = tinted_sheet(part, change)
+            part = make(n - 1, part)
         struct.pack_into('<I', head, table + 8 * n + 4, len(part))
         out.append(part)
     return bytes(head) + b''.join(out)
+
+
+def tinted(data, change):
+    """A container with all its sheets' colours changed."""
+    return rebuilt(data, lambda _, part: tinted_sheet(part, change))
+
+
+def repainted(data, change, pictures, sheets):
+    """A container that expects a sheet it does not hold (the gallery's), its own left where they are: pictures {sprite: an
+    image of its size} drawn in place, the colours of these sheets changed."""
+    import numpy as np
+    end, held = struct.unpack_from('<2H', data)
+    first = end - 8 * (held + 1)
+    meta = T.lzss(data[end:end + struct.unpack_from('<I', data, first + 4)[0]], struct.unpack_from('<I', data, first)[0])
+    rects = struct.unpack_from('<I', meta, 8)[0]
+    size = lambda n: struct.unpack_from('<2H', meta, 16 + 4 * n)
+    drawn = {}
+    for sprite, image in pictures.items():
+        x, y, w, h = struct.unpack_from('<4H', meta, rects + 8 * sprite)
+        if image.size != (w, h) or y >> 10 >= held:
+            raise ValueError('unknown sprite %d' % sprite)
+        drawn.setdefault(y >> 10, []).append(((x, y & 1023), image))
+
+    def make(n, part):
+        if n not in drawn:
+            return tinted_sheet(part, change) if n in sheets else part
+        w, h = size(n)
+        raw = np.frombuffer(T.lzss(part, 1024 + w * h), np.uint8)
+        colours = change(palette_of(raw)) if n in sheets else palette_of(raw)
+        from PIL import Image
+        whole = Image.fromarray(colours[raw[1024:][X.layout(w, h)].reshape(h, w)])
+        for at, image in drawn[n]:
+            whole.paste(image, at)
+        return encoded_chunk(sheet((w, h), [(0, 0)], [whole]))
+    return rebuilt(data, make)
 
 
 def sheets_for(sprites):

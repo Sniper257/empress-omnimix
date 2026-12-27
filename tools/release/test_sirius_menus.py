@@ -39,6 +39,16 @@ class NativeAnimations(unittest.TestCase):
                           for a in c.animations]
         self.assertEqual(told(before), told(after))
 
+    def test_a_picture_painted_in_its_place(self):
+        native = N.Native(self.data)
+        size, others = native.image(0).size, [native.image(n).tobytes() for n in range(1, len(native.sprites))]
+        plain = Image.new('RGBA', size, (250, 10, 20, 255))
+        again = N.Native(N.repainted(self.data, lambda colours: colours, {0: plain}, ()))
+        self.assertEqual(again.image(0).tobytes(), plain.tobytes())
+        self.assertEqual([again.image(n).tobytes() for n in range(1, len(again.sprites))], others)
+        with self.assertRaises(ValueError):
+            N.repainted(self.data, None, {0: Image.new('RGBA', (1, 1))}, ())
+
     def test_a_new_picture_and_a_new_sprite(self):
         native = N.Native(self.data)
         others = [native.image(n).tobytes() for n in range(1, len(native.sprites))]
@@ -163,6 +173,9 @@ class SiriusScreens(unittest.TestCase):
         for word in [w for w in M.screens.MODES if w != 'DANI'] + list(M.screens.HEADINGS.values()):
             self.assertLessEqual(set(word), set(letters))
             self.assertEqual(M.screens.L.mask(word, 17, 1).height, 17)
+        rest = M.screens.rest
+        for word in [m.heading for m in rest.MENUS.values()] + [w for a in rest.ART.values() for d in (a.button, a.name, a.heading) for w in dict(d).values() if isinstance(w, str)]:
+            self.assertLessEqual(set(word), set(letters), word)
         self.assertEqual(len(M.screens.MODES), len(M.screens.MODE_NAMES))
         self.assertEqual(len(M.screens.MODES), len(M.screens.MODE_LABELS))
 
@@ -180,13 +193,25 @@ class SiriusScreens(unittest.TestCase):
         names = M.screens.lettered(np.array([(213, 113, 0, 255), (255, 194, 86, 255), (128, 128, 128, 255)], np.uint8)).tolist()
         self.assertEqual(names, [[16, 10, 0, 255], [255, 241, 86, 255], [128, 128, 128, 255]])
 
+    def test_a_heading_fits_its_place_on_the_frame(self):
+        for word in 'RIVAL', 'ORIGINAL COURSE SETTING':
+            image = M.screens.L.heading(word)
+            self.assertLessEqual(image.width, 262)
+            self.assertEqual(image.getpixel((0, 0))[3], 0)
+
+    def test_flourishes_are_wiped_with_the_column_beside_them(self):
+        from PIL import Image
+        image = Image.new('RGBA', (20, 4), (0, 0, 90, 255))
+        image.paste((255, 255, 255, 255), (10, 0, 14, 4))
+        self.assertEqual(M.screens.rest.wiped(image, 2, [(8, 0, 20, 4)], M).getcolors(), [(80, (0, 0, 90, 255))])
+
     def test_a_screen_without_its_art_is_only_recoloured(self):
         data, said = NativeAnimations.data_of(self), []
         def arcades(name):
             raise FileNotFoundError(name)
         out = M.screens.made(dict.fromkeys(M.screens.NUMBERS, data), arcades, M, said.append)
         self.assertEqual(set(out), set(M.screens.NUMBERS))
-        self.assertEqual(len(said), len(M.screens.BUILD))
+        self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART))
 
 
 if __name__ == '__main__':

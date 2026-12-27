@@ -2,6 +2,7 @@
 from dataclasses import replace
 
 import sirius_letters as L
+import sirius_rest as rest
 from native_anim import ANIMATION, CALLBACK, SPRITE
 
 
@@ -32,7 +33,7 @@ def trimmed(native, before):
             s.image, s.sheet = blank, None
     for n, (w, h) in enumerate(native.file.sizes):          # what is left on a big empty sheet moves
         left = [s for s in native.sprites if s.sheet == n and not s.image]
-        if sum(s.size[0] * s.size[1] for s in left) * 2 < w * h:
+        if sum(s.size[0] * s.size[1] for s in left) * 2 < w * h and all(s.size[0] <= 640 for s in left):
             for s in left:
                 s.image = native.image(s)
 
@@ -318,18 +319,12 @@ def free(native, arcades, tools):
         native.palettes[n] = tools.blue
 
 
-# Everything else keeps EMPRESS's art in blue: courses, dan, HOW TO, options, classes, records, TRAINING, first setup ...
-RECOLOURED = (29, 30, 31, 32, 192, 193, 194, 195, 196, 198, 199, 294, 295, 296, 298, 304, 305, 306, 307, 309, 310, 312,
-              437, 451, 454, 455, 457)
-OPTIONS_ON = range(65, 109)                             # container 302: the options' names; those that are on are orange
+# These keep EMPRESS's art in blue: the dan courses' pictures, texts, small windows
+RECOLOURED = 31, 32, 195, 198, 298, 310, 312
 
 
-PORTRAIT = 192                                          # someone's skin is in it
-
-
-def recoloured(data, number, tools):
-    then = (lambda colours: colours) if number == PORTRAIT else rosy
-    return tools.N.tinted(data, lambda colours: then(tools.blue(colours)))
+def recoloured(data, tools):
+    return tools.N.tinted(data, lambda colours: rosy(tools.blue(colours)))
 
 
 def rosy(colours):
@@ -402,6 +397,9 @@ def settings(native, arcades, tools):
         native.palettes[n] = yellow
 
 
+OPTIONS_ON = range(65, 109)                             # container 302: the options' names
+
+
 def lettered(colours):
     """The options' names in container 302: those that are on are orange on orange; now black on yellow."""
     out = colours.copy()
@@ -413,8 +411,8 @@ def lettered(colours):
 
 
 BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
-FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select'
-NUMBERS = (*BUILD, *RECOLOURED)
+FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total'
+NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
 
 
 def made(originals, arcades, tools, progress):
@@ -427,6 +425,11 @@ def made(originals, arcades, tools, progress):
             out[number] = container.packed()
         except tools.FAILURES as e:
             progress('sirius menus: %s only recoloured (%s)' % (change.__name__.replace('_', ' '), str(e) or type(e).__name__))
-            out[number] = recoloured(originals[number], number, tools)
-    out.update((number, recoloured(originals[number], number, tools)) for number in RECOLOURED)
+            out[number] = recoloured(originals[number], tools)
+    for number, data in rest.made(originals, arcades, tools).items():
+        if isinstance(data, Exception):
+            progress('sirius menus: container %d only recoloured (%s)' % (number, str(data) or type(data).__name__))
+            data = recoloured(originals[number], tools)
+        out[number] = data
+    out.update((number, recoloured(originals[number], tools)) for number in RECOLOURED)
     return out

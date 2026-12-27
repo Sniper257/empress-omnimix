@@ -537,7 +537,7 @@ def build(folder, megamix, progress=print):
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__), models, make, progress, screens.NUMBERS)
+              (screens.__file__, screens.rest.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__), models, make, progress, screens.NUMBERS)
     return True
 
 
