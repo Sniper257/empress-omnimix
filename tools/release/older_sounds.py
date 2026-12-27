@@ -8,6 +8,10 @@ later games' files, so a loop is named as one: sys_sound.ssp/<slot>.sd9, which r
 The slots have numbers only, and the menus' loops are not told apart from the jingles beside them: loops() takes the
 stereo sounds of LONGEST_JINGLE and more that have loop points, or that are as loud at their end as elsewhere (the game
 repeats those whole).
+
+SELECTS are the song select loops with the jingle of a song's pick. SIRIUS's program sets sounds 3 and 26 to the same
+number together (0x4732b1), and each pair has one volume; the later two games' pairs follow from the jingles' keys and
+tempos, and a loop whose jingle those do not tell has none.
 """
 import struct
 from pathlib import Path
@@ -16,6 +20,9 @@ FILE = 'sys_sound.ssp'
 SLOTS = 0x48
 LONGEST_JINGLE = 5.0      # seconds
 TAIL, FADED = 0.2, 0.3   # a sound whose last TAIL seconds are under FADED of its loudness dies away: a jingle
+SELECTS = {17: {60 + n: 520 + n for n in range(5)},
+           18: {1121 + n: 1600 + n for n in range(12)},
+           19: {**{1121 + n: 1600 + n for n in range(6)}, 1131: 1608}}
 # where each game keeps the file, and its slots' first place: SIRIUS's list is short, the later two's 20000 long
 PLACES = ('data/sd_data/sys_sd', 'data/sound/sys_sd')
 
@@ -29,11 +36,13 @@ def find(folder):
     for above in ('', '*/', '*/*/'):
         for place in PLACES:
             for ssp in sorted(folder.glob(above + place + '/' + FILE)):
-                slots = table(ssp)
-                if slots:
-                    version = 19 if place == PLACES[1] else 18 if len(slots) > 5000 else 17
-                    return (*B.BUILT_IN_STYLES[version][:2], ssp)
+                if table(ssp):
+                    return (*B.BUILT_IN_STYLES[version(ssp)][:2], ssp)
     return None
+
+
+def version(ssp):
+    return 19 if ssp.parent.parent.name == 'sound' else 18 if len(table(ssp)) > 5000 else 17
 
 
 def table(ssp):
@@ -69,9 +78,22 @@ def read(sd9):
 
 
 def loops(ssp):
-    """[(track, its .sd9)] of the menu loops, numbered in the game's order."""
-    found = [Path(ssp, '%04d.sd9' % slot) for slot, at in enumerate(table(ssp)) if at]
-    return [('syssd_bgm_menu_%02d' % n, sd9) for n, sd9 in enumerate((s for s in found if is_loop(read(s))), 1)]
+    """[(track, its .sd9)] of the menu loops, the song select's first, each kind numbered in the game's order."""
+    selects = SELECTS[version(ssp)]
+    found = [slot for slot, at in enumerate(table(ssp)) if at and is_loop(read(sound(ssp, slot)))]
+    kinds = ('select', [s for s in found if s in selects]), ('menu', [s for s in found if s not in selects])
+    return [('syssd_bgm_%s_%02d' % (kind, n), sound(ssp, slot)) for kind, slots in kinds for n, slot in enumerate(slots, 1)]
+
+
+def sound(ssp, slot):
+    return Path(ssp, '%04d.sd9' % slot)
+
+
+def decide_of(sd9):
+    """The jingle of a pick over a song select loop, or None."""
+    ssp = file_of(sd9)
+    slot = SELECTS[version(ssp)].get(int(Path(sd9).stem))
+    return sound(ssp, slot) if slot and table(ssp)[slot] else None
 
 
 def is_loop(data):

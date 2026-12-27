@@ -158,6 +158,8 @@ def decide_of(sd9):
     """The loop's decide jingle beside it, or None: <loop>_decide, or _decide after its first word
     (arena_bpl_season3: arena_decide_bpl_season3); the song select loop's is SELECT_DECIDE."""
     stem, folder = Path(sd9).stem, Path(sd9).parent
+    if folder.name == older_sounds.FILE:
+        return older_sounds.decide_of(sd9)
     head, _, rest = stem[len('syssd_bgm_'):].partition('_')
     names = [SELECT_DECIDE] if stem in TRACKS else \
         [stem + DECIDE] + (['syssd_bgm_%s%s_%s' % (head, DECIDE, rest)] if rest else [])
@@ -216,7 +218,7 @@ def jingle_bank(bank, sd9):
     own = parsed['samples'][row['sample']]
     room = own['bytes']
     native = np.array([S.decode(f) for f in own['frames']], dtype=np.float64)
-    data = Path(sd9).read_bytes()
+    data = older_sounds.read(sd9)
     rate, pcm = A.pcm(data[data.find(b'RIFF'):])
     pcm = pcm[[0, -1]].astype(np.float64)
     pcm *= math.sqrt(float((native ** 2).mean())) / (math.sqrt(float((pcm ** 2).mean())) or 1.0)

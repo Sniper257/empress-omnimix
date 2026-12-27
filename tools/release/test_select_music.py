@@ -108,6 +108,19 @@ class Older(unittest.TestCase):
         self.assertEqual([(t, p.stem) for t, p in O.loops(found[2])], [('syssd_bgm_menu_01', '0040'), ('syssd_bgm_menu_02', '0042')])
         self.assertEqual(O.read(found[2] / '0042.sd9'), self.sounds[42])
 
+    def test_a_song_select_loop_comes_first_with_its_own_jingle(self):
+        jingle = adpcm(2, end=16)
+        arcade, m = older_arcade(self.d / 'JDJ', {**self.sounds, 61: adpcm(7), 521: jingle, 62: adpcm(8)}), megamix(self.d / 'm')
+        rows = M.offered(arcade)
+        self.assertEqual([(r[2], r[4]) for r in rows], [('SIRIUS select 01', True), ('SIRIUS select 02', False),
+                                                        ('SIRIUS menu 01', False), ('SIRIUS menu 02', False)])
+        self.assertEqual(O.read(M.decide_of(rows[0][3])), jingle)
+        M.write_wanted(m, {'sirius': {'syssd_bgm_select_01'}})
+        M.build_all(m, [arcade], progress=lambda *_: None)
+        (_, loop, bank), = M.read_list(m, 'decide')
+        self.assertEqual(loop, M.read_list(m)[0][1])
+        self.assertEqual((m / bank).read_bytes(), M.jingle_bank(M.empress(m, M.SYSTEM_BANK).read_bytes(), M.decide_of(rows[0][3])))
+
     def test_each_arcade_is_known_by_where_it_keeps_its_sounds(self):
         self.assertEqual(O.find(older_arcade(self.d / 'a', self.sounds, slots=20000))[0], 'resort_anthem')
         self.assertEqual(O.find(older_arcade(self.d / 'b', self.sounds, 'data/sound/sys_sd', 20000))[0], 'lincle')
