@@ -127,11 +127,11 @@ def lettering(word, colour, round_, width=1.3):
 
 
 # The difficulty panel: four boxes where the arcade has three, clear of the wheel's badges
-BOX, PITCH, FIRST = 58, 63, 62                          # a box's width, from one to the next, the first one's x
+BOX, PITCH, FIRST = 57, 62, 58                          # a box's width, from one to the next, the first one's x
 ARCADE_BOX = 64
 PANEL = 18, 247
-RIGHT = 318                                             # where what stands beside the wheel ends
-LINE = 302                                              # the information lines' length: they are shown a little larger
+RIGHT = 312                                             # where what stands beside the wheel ends
+LINE = 294                                              # the information lines' length: they are shown a little larger
 PANEL_DRAW = 96                                         # select_badges.c: the callback that draws the panel's changing parts
 LEVELS = 'BLACK', 'NORMAL', 'HYPER', 'ANOTHER'          # then LEGGENDARIA's
 FIRST_NEW = 246                                         # 303's own sprites end there: 5 x 12 levels, then the rest

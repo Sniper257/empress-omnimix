@@ -85,7 +85,7 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_SPRITE 0x12f0000u
 #define LOOK_LEVELS (LOOK_SPRITE+246)   /* 1..12 in black, then as NORMAL, HYPER, ANOTHER and LEGGENDARIA */
 #define LOOK_DECIDE (LOOK_SPRITE+30)
-#define LOOK_PITCH 63
+#define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define OFF_SCREEN 1000
 static void look_draw(const u8 *params,u32 sprite,s32 slot,s32 px,s32 py)
@@ -118,7 +118,7 @@ void score_line(u8 *record,s32 x,s32 y,s32 opacity)
 {
     if (!skin.menu_look) {SCORE_COMBO(record,x,y,opacity);return;}
     SCORE_PLACES[4]=120;SCORE_PLACES[7]=OFF_SCREEN;
-    SCORE_PLACES[8]=233;SCORE_PLACES[10]=219;SCORE_PLACES[12]=140;
+    SCORE_PLACES[8]=229;SCORE_PLACES[10]=214;SCORE_PLACES[12]=140;
     SCORE_MISS(record,x,y,opacity,2);                                                       /* 2: also without a play */
 }
 
