@@ -210,7 +210,8 @@ def compile_profile(profile, corpus, output, fallback=None):
             row=spec['fonts'][chosen[pair[0]]];step=row.get('spacing',row.get('width',1))
             delta=round((f.getlength(pair)-f.getlength(pair[0])-f.getlength(pair[1]))*step*64)
             if delta:kern[pair]=delta
-        roles[role]=dict(glyphs=glyphs,kern=kern)
+        untouched=base and not any(chosen.values())     # the base's own role, with what only other texts need too
+        roles[role]=base.roles[role]if untouched else dict(glyphs=glyphs,kern=kern)
     if missing:
         text=', '.join(f'{r}: U+{ord(c):04X} {c}' for r,c in missing[:30])
         raise ValueError('Missing font coverage: '+text)

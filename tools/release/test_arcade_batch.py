@@ -63,6 +63,9 @@ class Batch(unittest.TestCase):
             song = {'texts': {'title': 'A'}, 'levels': [1, 2], 'entry': base64.b64encode(bytes(0x700)).decode(), 'version': 30}
             first = B.source_print(song, src)
             self.assertEqual(B.source_print(song, src), first)
+            for name in ('._1001.1', '._1001.2dx', '.DS_Store'):                    # a Mac's copy of the same data
+                (src / name).write_bytes(b'mac')
+            self.assertEqual(B.source_print(song, src), first)
             (src / '1001.1').write_bytes(b'charts!')
             second = B.source_print(song, src)
             self.assertNotEqual(second, first)
@@ -234,6 +237,7 @@ def test_placeholder_folders(tmp_path):
     song.mkdir()
     for name in ('33130.1', '33130.s3p', '33130_pre.2dx'):
         (song / name).write_bytes(b'\x72\xf1' * 221)
+    (song / '._33130.1').write_bytes(b'mac')
     assert B.placeholder(song)
     (song / '33130.1').write_bytes(b'\0' * 96)
     assert not B.placeholder(song)

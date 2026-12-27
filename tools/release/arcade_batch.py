@@ -102,7 +102,7 @@ def placeholder(source):
     and _pre.2dx are the same 442 bytes): the data has no song there."""
     if not Path(source).is_dir():
         return False
-    files = [f for f in Path(source).iterdir() if f.is_file()]
+    files = [f for f in Path(source).iterdir() if f.is_file() and not f.name.startswith('.')]
     return len(files) > 1 and all(f.stat().st_size < 4096 for f in files) and len({f.read_bytes() for f in files}) == 1
 
 
@@ -138,7 +138,7 @@ def source_print(song, source):
                                  song['version']], sort_keys=True, ensure_ascii=False).encode())
     source = Path(source)
     for f in sorted(source.iterdir()) if source.is_dir() else [source]:
-        if f.is_file():
+        if f.is_file() and not f.name.startswith('.'):      # ._* and .DS_Store: left by a Mac that copied the data
             h.update(('%s %d\n' % (f.name.lower(), f.stat().st_size)).encode())
             if f.suffix.lower() == '.1':
                 h.update(f.read_bytes())
@@ -256,7 +256,9 @@ def style_atlas(out, style, texts, contents):
     import arcade_font
     import arcade_text as X
     base = open_atlas(out, style, texts, FONT_PROFILE)
-    return arcade_font.atlas(contents, base or X.ATLAS, out / 'fonts', [t['title'] for t in texts] + [t['ascii_title'] for t in texts]) or base
+    for old in (out / 'fonts').glob('wheel-*.mga'):         # without all of the genres' and artists' letters
+        old.unlink()
+    return arcade_font.atlas(contents, base or X.ATLAS, out / 'fonts' / 'wheel', [t['title'] for t in texts] + [t['ascii_title'] for t in texts]) or base
 
 
 def open_atlas(out, style, texts, profile):
