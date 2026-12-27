@@ -50,7 +50,7 @@ EE_LINKFILE = linkfile
 
 all: $(EE_BIN)
 
-main.o: menu_settings.h build_cache.h file_meta.h debug_config.h load_profile_launcher.h songdb.h cont.h gfx.h catalog.h alphabet_catalog.h coalesce_catalog.h input_probe.h hardware_boot.h profile_manager.h profile_location.h profile_format.h profile_schema.h wheel_bank.h wheel_cache.h
+main.o: menu_settings.h build_cache.h file_meta.h debug_config.h load_profile_launcher.h songdb.h cont.h gfx.h catalog.h alphabet_catalog.h coalesce_catalog.h courses.h input_probe.h hardware_boot.h profile_manager.h profile_location.h profile_format.h profile_schema.h wheel_bank.h wheel_cache.h
 ifeq ($(PORTABLE_LAUNCHER),1)
 main.o: deployment.h deployment_ui.h portable_boot.h
 portable_boot.o: deployment.h portable_boot.h usb_memory.h

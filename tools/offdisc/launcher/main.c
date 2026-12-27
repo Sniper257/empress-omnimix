@@ -2478,6 +2478,8 @@ static void menu_parts(void)
     free(b);
 }
 
+#include "courses.h"
+
 static const char *look_sound(int i)
 {
     static char path[48];
@@ -3231,6 +3233,7 @@ static int build_inner(u32 *entry)
     }
     menu_parts();                                           /* what sound_files and badges_build take from the look */
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
+    if (course_build()) { logf_("courses: build failed\n"); errs++; }
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;

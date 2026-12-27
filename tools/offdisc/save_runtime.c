@@ -85,6 +85,49 @@ static s32 ps_emit(ps_candidate *out,u32 *count,u32 capacity,const cp_record *r)
     if(out){if(*count>=capacity)return 0;out[*count].record=*r;out[*count].changed=!base || !ps_equal(r->data,base->data,28);}
     (*count)++;return 1;
 }
+#ifndef SAVE_HOST_TEST
+/* The results of a menu look's courses, as records nothing else has: 21 bytes of one at the places a record's own rules
+ * leave free (cp_record_valid). Only what is not as in a new profile. */
+static void ps_course_key(cp_record *r,s32 kind,u32 cell)
+{
+    u32 i;for(i=0;i<sizeof *r;i++){((u8 *)r)[i]=0;LOOP_PAD();}
+    ps_copy(r->id,"SIRIUS COURSE",13);r->id[13]=kind;r->id[14]=cell;r->id[15]=cell>>8;r->rules[0]=1;
+}
+static u32 ps_course_at(u32 i){return i+(i>2)+(i>9)+(i>17)*4;}
+static s32 ps_gather_courses(ps_candidate *out,u32 *count,u32 capacity)
+{
+    struct courses *c=sdb.courses;s32 kind,ok=1;u32 i,k;cp_record r;
+    if(!c || !c->ready || ps_read_packed)return 1;
+    for(kind=0;kind<2 && ok;kind++){
+        u8 *fresh=malloc_(COURSE_BYTES(kind)),*own=c->results[kind]+4;if(!fresh)return 0;
+        course_reset(kind,fresh);
+        for(i=0;i<COURSE_CELLS(kind) && ok;i++,own+=COURSE_CELL){
+            ps_course_key(&r,kind,i);
+            if(ps_equal(own,fresh+4+i*COURSE_CELL,COURSE_CELL) && !ps_find(ps_base,ps_base_n,&r))continue;
+            for(k=0;k<COURSE_CELL;k++){r.data[ps_course_at(k)]=own[k];LOOP_PAD();}
+            ok=ps_emit(out,count,capacity,&r);
+        }
+        free_(fresh);
+    }
+    return ok;
+}
+static void ps_apply_courses(const cp_record *records,u32 n)
+{
+    s32 kind;u32 i,k;cp_record key;const cp_record *r;
+    if(!sdb.courses)return;
+    course_results();
+    for(kind=0;kind<2;kind++){
+        u8 *own=sdb.courses->results[kind]+4;
+        for(i=0;i<COURSE_CELLS(kind);i++,own+=COURSE_CELL){
+            ps_course_key(&key,kind,i);if(!(r=ps_find(records,n,&key)))continue;
+            for(k=0;k<COURSE_CELL;k++){own[k]=r->data[ps_course_at(k)];LOOP_PAD();}
+        }
+    }
+}
+#else
+#define ps_gather_courses(out,count,capacity) 1
+#define ps_apply_courses(records,n) ((void)0)
+#endif
 static s32 ps_gather(ps_candidate *out,u32 *count,u32 capacity)
 {
     u32 i,k; s32 mode,diff,row;cp_record r;
@@ -117,7 +160,7 @@ static s32 ps_gather(ps_candidate *out,u32 *count,u32 capacity)
         }
         LOOP_PAD();
     }
-    free_(imported);return 1;
+    free_(imported);return ps_gather_courses(out,count,capacity);
 }
 static s32 ps_candidate_compare(const ps_candidate *a,const ps_candidate *b){return cp_record_compare(&a->record,&b->record);}
 static void ps_swap(ps_candidate *a,ps_candidate *b){ps_candidate t=*a;*a=*b;*b=t;}
@@ -221,6 +264,7 @@ static void ps_apply_imports(const cp_record *records,u32 n)
     for(k=0;k<sdb.n_new;k++)for(mode=0;mode<4;mode++)for(d=0;d<5;d++){u8 *dest;
         if(mode!=1 && (dest=slot_rec(k,mode,d)) && ps_key(&key,FIRST+k,mode,d) && (r=ps_find(records,n,&key)))cp_record_restore(dest,r->data);LOOP_PAD();}
     for(k=FIRST;k<255;k++){u16 slot=sdb.slot_of[k];if(slot!=NOSLOT && slot<sdb.n_new)slot_expand(slot,save_of(k,0,0));LOOP_PAD();}
+    ps_apply_courses(records,n);
     window_reset();pools_stale=(1u<<NPOOL)-1;
 }
 #ifdef SAVE_PROFILE

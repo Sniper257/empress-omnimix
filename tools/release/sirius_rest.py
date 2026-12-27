@@ -10,6 +10,7 @@ from native_anim import ANIMATION, CALLBACK, SPRITE
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
 OWN_NAME = 'MODE_T', 'MODE_T_BG', 'TIME_REMAIN_LINE'     # of the arcade's frame: what mode select alone has
 HEADING_AT = 48, 33                                     # the middle of the heading's height, its left end
+MODE_UP = -41                                           # SINGLE PLAY MODE: out of the way of OK and EXIT
 LABEL = 45, 21                                          # EMPRESS's 'information'
 OK_AT, HINT_AT = 43, (-46, 13)                          # where OK and EXIT come to stand; how far the hints move
 SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION')}       # drawn at half their size
@@ -66,7 +67,8 @@ class Parts:
 # are; card: what holds a course's difficulty, {number: colour}, chosen: a chart's when it is chosen; the shape for both is 36
 # or the card's before the first; heading: {number: the screen's name}, with its shape; printed: the same where the game
 # draws it; name: the big one beside the buttons and its white shape after it; player: {number: the
-# arcade's plate, how bright} and their white shapes; pills: the options' names; back: {number: (folder, picture)}
+# arcade's plate, how bright} and their white shapes; pills: the options' names; back: {number: (folder, picture)};
+# course: {number: (the arcade's picture of its name, which)}, after a small one its white shape
 @dataclass
 class Art:
     button: dict = ()
@@ -89,6 +91,7 @@ class Art:
     card: dict = ()
     printed: dict = ()
     chosen: dict = ()
+    course: dict = ()
 
 
 def players(first):
@@ -101,12 +104,19 @@ def players(first):
 GREEN = .4                                              # a button in this hue: the player's own courses
 
 
+def modes(first):
+    return {first + i: ('expert', 'COUR_' + side) for i, side in enumerate(('2P', 'DP', 'SP'))}
+
+
 def ranking(word):
     return lambda parts, tools, own: ranking_page(word, parts, own)
 
 
 BLUEPRINT, CLEAR, DARK = ('tu_total', 'LO_BG'), ('result', 'CLEARBG'), ('mode', '2_BG_BLACK')
-COURSES = 'HARDCORE STANCE', 'CRY-MAX EMPRESS', 'TECHNO BURNING', 'EURO & RAVE', 'SELECTION', 'FINE TUNE', 'EMPRESS', 'TRANCE'
+# the ten expert courses in their order (offdisc/launcher/courses.h): the names beside the buttons and those in them (white)
+COURSES_457 = {**{n: ('CO_%02d', i) for i, n in enumerate((53, 51, 58, 48, 52, 55, 50, 49, 59, 54), 1)},
+               **{n: ('IN_IR%02dX', i) for i, n in enumerate((216, 210, 226, 161, 213, 223, 207, 164, 229, 219), 1)}}
+HEARTS_455, HEARTS_457 = range(108, 112), range(232, 238)             # in the corners of EMPRESS's buttons
 GALLERY = 199
 ART = {
     196: Art(button={19: ''}, flash=(20,), light=(9,), none=(15, 16)),
@@ -118,10 +128,10 @@ ART = {
                     48: ('tu_total', 'TUB_01'), 49: ('tu_total', 'TUB_02'), 50: ('tu_total', 'TUB_03'), 51: ('tu_total', 'TUB_04')}),
     454: Art(button={28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, flash=(32,), light=(20,), none=(34, 35), own=(*range(40, 49), *range(82, 98)), lit=(25, 65, 202),
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
-    455: Art(button={29: '', 30: '', 31: '', 32: ''}, flash=(28,), light=(11,), none=(3, 8, 10, 25, 26, 27, 78, 79), back={0: BLUEPRINT},
+    455: Art(button={29: '', 30: '', 31: '', 32: ''}, flash=(28,), light=(11,), none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),
-    457: Art(button={19: '', 20: GREEN}, flash=(18,), light=(17,), none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
-             name={n: word for n, word in zip((48, 49, 50, 51, 52, 53, 54, 55, 58, 59), (*COURSES, 'GRACE', 'V.A.'))},
+    457: Art(button={19: '', 20: GREEN}, flash=(18,), light=(17,), none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
+             course=COURSES_457, taken=modes(40),
              pills=range(239, 276), lit=(), tab={34: 'ANOTHER', 36: 'HYPER', 38: 'NORMAL'}, **players(21)),
     29: Art(back={0: CLEAR}, none=(9, 16), heading={19: 'CLASS', 21: 'BEGINNER', 23: 'STANDARD', 25: 'HAZARD', 27: 'EXPERT', 29: 'FREE', 31: 'DJ LEVEL'}),
     30: Art(none=(39, 40, 41, 42, 43)),
@@ -140,8 +150,8 @@ ART = {
     306: Art(back={0: lambda parts, tools, own: panels(parts, own)}, heading={264: 'STATISTICS'}),
     309: Art(back={0: BLUEPRINT, 1: lambda parts, tools, own: logo(parts, own)}, none=(2, 3, 5, 85, 86, 87), pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
-    451: Art(top=(3,), back={0: BLUEPRINT}, name={17: 'STANDARD - DOUBLE PLAY -', 19: 'HARDCORE STANCE', 21: 'STANDARD - SINGLE PLAY -', 23: 'CRY-MAX EMPRESS',
-                                                25: 'TECHNO BURNING', 27: 'EURO & RAVE', 29: 'SELECTION'}),
+    451: Art(top=(3,), back={0: BLUEPRINT}, name={17: 'STANDARD - DOUBLE PLAY -', 21: 'STANDARD - SINGLE PLAY -'},
+             course={n: ('IN_IR%02d', i) for i, n in enumerate((33, 27, 39, 19, 29, 37, 25, 23, 41, 35), 1)}),
 }
 
 
@@ -351,6 +361,10 @@ def painted(native, parts, tools, art):
         S[n].image = fitted(name('B')(word), S[n].size, .9)
         if n + 1 not in art.name and n + 1 < len(S) and S[n + 1].size[1] == S[n].size[1]:
             S[n + 1].image = white(S[n].image)
+    for n, (picture, which) in dict(art.course).items():
+        S[n].image = parts['expert'].image(picture % which)
+        if picture.startswith('IN'):
+            S[n + 1].image = white(S[n].image)
     for n, (plate, light) in dict(art.player).items():
         image = parts['mselect'].image(plate or 'PLAYER02')
         if not plate:                                   # DOUBLE PLAY's right one has no name
@@ -420,10 +434,12 @@ def menu(native, parts, tools, look):
     title = [tools.still(name, HEADING_AT[0], HEADING_AT[1], 15, 180, pivot=(0, name.image.height // 2),
                          alpha=((15, 0), (23, 100)))]
     for n in look.main:
-        kept = []
+        kept, bar = [], None
         for r in A[n].records:
             (x, y), what = place(r), number(r)
             size = S[what].size if r.kind == SPRITE else (0, 0)
+            if bar is None and size[0] >= WIDE and size[1] < 480:
+                bar = len(kept)
             if r.kind == SPRITE and (what in look.gone or size[0] >= WIDE or y < 45 and x < 160 or size == LABEL and not look.lines or x > 600 and y < 90 and size[0] > 40) or \
                     r.kind == ANIMATION and what in look.gone_animations:
                 continue
@@ -432,10 +448,18 @@ def menu(native, parts, tools, look):
             elif not look.lines and r.kind == SPRITE and x < 160 and y < 80:
                 r = r.moved(*HINT_AT)
             kept.append(r)
-        A[n].records = [r for r in kept if r.kind == CALLBACK] + [r for r in kept if r.kind != CALLBACK] + \
-            ([] if look.lines else arcade.taken('MODE_IN', 'INFORMATION')) + title + frame + (streak(arcade, tools.still, *look.line) if look.line else [])
+        over = title + frame
+        if look.lines:                                  # a wheel below the frame, as in EMPRESS; the mode's name above OK and EXIT
+            kept = [r.moved(0, MODE_UP) if r.kind == CALLBACK and place(r)[0] == 509 and place(r)[1] < 60 else r for r in kept]
+            records = kept[:bar] + over + kept[bar:]
+        else:
+            records = [r for r in kept if r.kind == CALLBACK] + [r for r in kept if r.kind != CALLBACK] + \
+                arcade.taken('MODE_IN', 'INFORMATION') + over
+        A[n].records = records + (streak(arcade, tools.still, *look.line) if look.line else [])
     for n in look.back:
         A[n].records = sky(parts, A[n])
+    for n in look.gone_animations:                      # courses.h, courses.c: the row of a course that is not there
+        A[n].records = []
 
 
 def finished(native, before, tools, first=None):

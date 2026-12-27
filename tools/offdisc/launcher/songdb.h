@@ -228,7 +228,24 @@ typedef struct {
     u32 *chart_notes;                   /* per row, 2 bits a chart (chart_index order): 0 none, 1 CN, 2 HCN, 3 MSS */
     u32 badge[5];                       /* their sprites on song select (launcher badges.h); 4 = "EX-" for a title */
     u32 all_charts;                     /* folders show songs without the selected difficulty too (song_mixed.c) */
+    struct courses *courses;            /* the menu look's own courses (courses.c), 0 = EMPRESS's */
 } sdb_t;
+
+/* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the
+ * game's (at 0x7945c4 and 0x7945c8), which the launcher gives to all but its LOAD and SAVE. */
+#define COURSE_DAN (2 * 18 * 4)
+#define COURSE_EXPERT (10 * 5)
+#define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
+#define COURSE_CELLS(kind) ((kind) ? 1012u : 224u)
+#define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
+#define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
+struct courses {
+    u16 song[COURSE_DAN + COURSE_EXPERT];   /* EMPRESS id, or SONG_KEY + slot; NOSLOT = none: a course is all there or not at all */
+    u8 chart[COURSE_DAN];
+    u32 row[18];                        /* CLASS SELECT's row of each rank */
+    u32 ready;                          /* the results are of this profile */
+    u8 *results[2];
+};
 
 #define PREVIEW_VERSION 2
 #define SLOT_SHIFT 89                  /* song select's difficulty gems: left by one for LEGGENDARIA, and clear of the wheel's badges */

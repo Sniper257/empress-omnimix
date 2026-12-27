@@ -260,7 +260,8 @@ The main menu contains:
 - Skin settings: initial lane brightness, keybeam length, note artwork,
   note height, frame pack, score display, the menus' look (SIRIUS, Resort Anthem or
   Lincle once that arcade folder was given to the Builder: SIRIUS changes the whole game,
-  title to results, with its sounds and menu music; the other two change song select) and what
+  title to results, with its sounds and menu music, and CLASS MODE and EXPERT have its courses,
+  with their own clears; the other two change song select) and what
   is under a lifted judge line: the lane cover, or black (classic).
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.

@@ -1505,6 +1505,19 @@ gsm_rate_sample_hook:
 
         # Native callback/call boundaries: C n32 preserves only 64-bit saved
         # registers; SAVE/RESTORE retain the EE caller's complete 128-bit values.
+        # the course screens' calls (courses.c); CLASS SELECT's scene is in s2 when it opens, then in s5
+        .globl course_hook
+course_hook:
+        SAVE
+        move $5, $31
+        move $6, $18
+        move $7, $21
+        jal course_call
+        nop
+        RESTORE
+        jr $31
+        nop
+
         .macro ASSET_HOOK name, body
         .globl \name
 \name:

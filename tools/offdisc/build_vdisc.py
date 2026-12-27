@@ -346,6 +346,11 @@ for va,w0,w1,sym in ((0x1e65d0,0x27bdff70,0xffbf0070,'fhs_chart_hook'),(0x1e5b80
     assert va not in HOOKS and va+4 not in HOOKS
     HOOKS[va]=(w0,'j',sym);HOOKS[va+4]=(w1,None,None)
 
+# courses.c
+for va,target in ((0x16e85c,0x1686a0),(0x1724d4,0x168690),(0x16df50,0x131040),(0x171744,0x16fed0),(0x171894,0x16fed0)):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(target),'jal','course_hook')
+
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)

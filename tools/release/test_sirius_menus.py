@@ -220,5 +220,19 @@ class SiriusScreens(unittest.TestCase):
         self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART))
 
 
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class Courses(unittest.TestCase):
+    def test_the_names_and_empty_rows_the_launcher_and_the_runtime_count_on(self):
+        import sirius_rest as rest
+        names = rest.ART[457].course
+        for kind in ('CO_%02d', 'IN_IR%02dX'):
+            self.assertEqual(sorted(which for picture, which in names.values() if picture == kind), list(range(1, 11)))
+        self.assertEqual(len(rest.ART[451].course), 10)
+        read = lambda *path: TOOLS.joinpath('offdisc', *path).read_text(encoding='utf-8')
+        self.assertIn('#define NO_ROW %d ' % rest.MENUS[457].gone_animations[0], read('launcher', 'courses.h'))
+        self.assertIn('#define DAN_NO_ROW (455u << 16 | %d)' % rest.MENUS[455].gone_animations[0], read('courses.c'))
+        self.assertIn('expert', M.screens.FOLDERS)
+
+
 if __name__ == '__main__':
     unittest.main()

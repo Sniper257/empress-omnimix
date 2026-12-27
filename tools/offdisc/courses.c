@@ -1,0 +1,82 @@
+/* The courses of a menu look (the SIRIUS arcade's) in place of EMPRESS's. Its songs get aliases when a course screen
+ * opens, and those go into the game's own tables, so everything that plays or shows a course is as it was. A course with
+ * a song that is not installed has no row, and the cursor passes over it. */
+#define DAN_TABLE ((s32 *)0x267f60)       /* {song, chart} */
+#define DAN_ROWS ((u32 *)0x266e00)
+#define DAN_NO_ROW (455u << 16 | 25)      /* an animation without anything in it (sirius_rest.py) */
+#define EXPERT_TABLE ((s32 *)0x267a90)    /* 16 words a course: its name, {song, SP, DP} x 5 */
+#define course_side() (((s32 (*)(void))0x1d9de0)())
+
+static s32 course_there(s32 kind, s32 n)
+{
+    const u16 *song = sdb.courses->song;
+    return kind ? n > 9 || song[COURSE_DAN + n * 5] != NOSLOT : song[(course_side() * 18 + n) * 4] != NOSLOT;
+}
+
+/* the results of a player who has none */
+static void course_reset(u32 kind, u8 *to)
+{
+    ((void *(*)(void *, s32, u32))0x12af00)(to, 0, COURSE_BYTES(kind));
+    I32(to) = kind ? 0x2ab7d0 : 0x2aaff0;
+    ((void (*)(u8 *))(kind ? 0x196fd0 : 0x1694e0))(to);
+}
+
+static void course_results(void)
+{
+    struct courses *c = sdb.courses;
+    c->ready = 1;
+    course_reset(0, c->results[0]); course_reset(1, c->results[1]);
+}
+
+static void course_open(s32 kind, u8 *results, u8 *scene)
+{
+    struct courses *c = sdb.courses;
+    s32 i, n, at = kind ? COURSE_DAN : 0, all = kind ? COURSE_EXPERT : COURSE_DAN, side = course_side();
+    if (!c->ready) course_results();
+    if (!ensure_saves() || !bind_keys(c->song + at, all)) return;
+    for (i = 0; i < all; i++) {
+        s32 key = c->song[at + i], id = key == NOSLOT ? 0 : (signed char)key_alias(key);
+        if (kind) EXPERT_TABLE[i / 5 * 16 + 1 + i % 5 * 3] = id;
+        else { DAN_TABLE[i * 2] = id; DAN_TABLE[i * 2 + 1] = c->chart[i]; }
+    }
+    if (kind) {
+        for (n = ((s32 (*)(void))0x1763a0)(); !course_there(1, n); n = (n + 1) & 15) LOOP_PAD();
+        ((void (*)(s32))0x1763b0)(n);
+        return;
+    }
+    for (i = 0; i < 18; i++) DAN_ROWS[i] = course_there(0, i) ? c->row[i] : DAN_NO_ROW;
+    n = ((s32 (*)(u8 *, s32))0x16a160)(results, side);
+    if (!course_there(0, n)) for (n = 2 * side; n < 17 && !course_there(0, n); n++) LOOP_PAD();
+    ((void (*)(u8 *, s32, s32))0x16a1b0)(results, side, n);
+    I32(*(u8 **)(scene + 0x398) + 0x154) = n;
+}
+
+/* The cursor went one row up or down; the row before it is in the next word. CLASS SELECT writes that only on the way up
+ * and never reads it. */
+static void course_moved(s32 kind, u8 *state)
+{
+    s32 *row = (s32 *)(state + (kind ? 0x38 : 0x150)), *slide = (s32 *)(state + (kind ? 0xf4 : 0x148));
+    s32 step = row[0] - row[1], more = 0, n = row[0];
+    step = step == 1 || step == -15 ? 1 : -1;
+    while (!course_there(kind, n)) {
+        n += step; more += step;
+        if (kind) n &= 15;
+        else if (n < 2 * course_side() || n >= I32(state + 0xd8)) { more = -step; n = row[1]; break; }
+    }
+    row[0] = n; if (!kind) row[1] = n;
+    *slide += (kind ? 0x45 : -0x45) * more;
+}
+
+/* the game's calls at both screens (course_hook, songdb.S), told apart by where they return to */
+u8 *course_call(u8 *a, u32 back, u8 *opening, u8 *open)
+{
+    s32 kind = back > 0x170000;
+    if (back == 0x16e85c + 8 || back == 0x1724d4 + 8) {
+        a = ((u8 *(*)(void))(kind ? 0x168690 : 0x1686a0))();
+        if (sdb.courses) course_open(kind, a, opening);
+        return a;
+    }
+    if (sdb.courses) course_moved(kind, *(u8 **)(kind ? a + 0xa30 : open + 0x398));
+    ((void (*)(u8 *))(kind ? 0x16fed0 : 0x131040))(a);
+    return a;
+}
