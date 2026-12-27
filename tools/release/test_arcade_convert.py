@@ -118,34 +118,6 @@ class Chart(unittest.TestCase):
         self.assertEqual(set(r), {0, 1, 2, 3} if len(r) == 4 else set(r))
         self.assertNotIn(3, KB.fit_rates(L, int(full * 0.75)))         # short sounds stay at 44.1 kHz
 
-    def test_silent_stream_header(self):
-        import spu_adpcm as S
-        st = C.silent_stream(44100)
-        head = struct.unpack_from('<12I', st, 0)
-        self.assertEqual(head[0], S.STREAM_MAGIC)
-        self.assertEqual((head[2], head[6], head[7]), (0x800, 44100, 2))      # header size, rate (0x18), channels (0x1c)
-        self.assertEqual(head[3], len(st) - 0x800)
-        self.assertEqual(len(st) - 0x800, 16 * 2 * -(-44100 // 28))
-        self.assertEqual(S.disguise(st[0x800:0x810], S.STREAM_DELTA, reverse=True), bytes(16))
-
-    def test_long_bgm_is_cut_into_tick_aligned_pieces(self):
-        import numpy as np
-        import keysound_bank as KB
-        n = 44100 * 12 + 1000                                            # 12 s: three 300-tick pieces
-        long = np.vstack([np.arange(n) % 1000, np.arange(n) % 1000]).astype(np.int32)
-        keys = [{'pcm': (44100, long)}, {'pcm': (44100, long[:, :100])}]
-        charts = {1: [(700, 7, 0, 1), (900, 2, 1, 2), (1000, 0, 1, 0)]}
-        out, k2 = KB.split_long_bgm(charts, keys, C.tick, C.CLOCK, chunk_ticks=300)
-        pieces = [e for e in out[1] if e[1] == 7]
-        self.assertEqual([C.tick(e[0]) for e in pieces], [C.tick(700) + 300 * i for i in range(3)])
-        self.assertEqual([e[3] for e in pieces], [3, 4, 5])
-        joined = np.hstack([k2[i - 1]['pcm'][1] for i in (3, 4, 5)])
-        self.assertTrue(np.array_equal(joined, long))                   # contiguous, nothing lost or doubled
-        self.assertEqual(k2[2]['pcm'][1].shape[1], round(300 * C.CLOCK * 44100 / 1e6))
-        self.assertIn((900, 2, 1, 2), out[1])                           # player sounds untouched
-        same, _ = KB.split_long_bgm({1: [(0, 7, 0, 2)]}, keys, C.tick, C.CLOCK)
-        self.assertEqual(same, {1: [(0, 7, 0, 2)]})                      # short BGM stays one sound
-
     def test_keysound_slots_and_bgm_only(self):
         import keysound_bank as KB
         ev = [(0, 2, 1, 7), (0, 2, 3, 9), (500, 0, 1, 0), (900, 2, 1, 9), (1000, 0, 1, 0), (0, 7, 0, 5)]
@@ -253,7 +225,7 @@ class Chart(unittest.TestCase):
         at = 100 * 44100 // 1000
         self.assertEqual((left[at], left[at + 9], left[at + 10]), (1000, 1000, 0))
         self.assertEqual(left[200 * 44100 // 1000], -500)
-        self.assertEqual((left, info['keysounds_played']), (right, 2))
+        self.assertEqual((left.tolist(), info['keysounds_played']), (right.tolist(), 2))
         self.assertTrue(A)
 
 
@@ -355,12 +327,11 @@ def test_busy_load():
 def test_main_resets_native_timing(tmp_path):
     import arcade_convert as C
     C.native_timing = True
-    C.report_gain[0] = 0.5
     try:
         C.main([str(tmp_path / 'missing'), str(tmp_path / 'out')])
     except Exception:  # noqa: BLE001 - no song there; only the reset matters
         pass
-    assert C.native_timing is False and not C.report_gain
+    assert C.native_timing is False
     # the tick each 0.5 s piece of the legacy layout starts on survives the ms rounding with the arcade clock
     for k in range(0, 600):
         ms = round(k * C.PIECE_TICKS * C.CLOCK / 1000)
@@ -396,12 +367,32 @@ def test_shared_bgm_and_group_stream():
     assert chosen == [4] and len(shared) == 5
     tone = (np.sin(np.arange(4410) / 10) * 10000).astype(np.int16)
     keys = [{'pcm': (44100, np.vstack([tone, tone]))}]
-    data, seconds = C.group_stream({(0, 1)}, keys, 0.5, 100, 1.0)
+    data, seconds = C.group_stream({(0, 1)}, keys, 0.5, 1.0)
     head = struct.unpack_from('<12I', data, 0)
-    assert head[6] == 44100 and head[7] == 2 and head[10] == 100       # rate, channels, header volume
+    assert head[6] == 44100 and head[7] == 2 and head[10] == C.STREAMED_VOLUME       # rate, channels, header volume
     assert seconds == round((C.NATIVE_STREAM_LEAD + 44100) / 44100, 2)  # padded to the song's length
-    silent, _ = C.group_stream(set(), keys, 1.0, 100, 0.5)            # no shared BGM: silence, still a stream
+    silent, _ = C.group_stream(set(), keys, 1.0, 0.5)            # no shared BGM: silence, still a stream
     assert struct.unpack_from('<12I', silent, 0)[3] > 0
+
+
+def test_a_stream_is_as_loud_as_its_bank():
+    import keysound_bank as KB
+    assert abs(C.STREAMED_VOLUME * 126 * 127 * 128 / 16383 / ((KB.SLOT_VOLUME * 255 >> 8) * 127 * 11520 / 16383) - 1) < 0.03
+
+
+def test_sp_and_dp_share_a_bank_only_at_full_quality():
+    import numpy as np
+    import keysound_bank as KB
+    keys = [{'pcm': (44100, np.full((2, 28000), n, np.int16))} for n in range(1, 4)]
+    sides = [(0xe8, [0]), (0xea, [6])]
+    sounds = {0: [1, 2], 6: [2, 3]}
+    of = lambda members: sorted({v for m in members for v in sounds[m]})
+    need = KB.full_bytes([1, 2, 3], keys)
+    data = KB.build('SP', [1, 2, 3], keys)[0]
+    assert need == len(data)
+    assert C.bank_shares(sides, of, keys, need) == [sides]
+    assert C.bank_shares(sides, of, keys, need - 1) == [[sides[0]], [sides[1]]]
+    assert C.bank_shares(sides[:1], of, keys, 1) == [sides[:1]]
 
 
 def test_identical_premixed_pieces():

@@ -14,7 +14,7 @@ Record fields (0x134 bytes; launcher/main.c add_song, song_resources.c, song_win
   0x94, 0x9a  title card (data1 index)    0xac..0xbb  title sprite indices     0xbd  large-bank flag
   0xc0..0xe4  u32 chart file ids, by level index (launcher/coalesce_catalog.h): SPN d0, SPH c0,
         SPA c8, SPB d8, SPX e0, DPN d4, DPH c4, DPA cc, DPB dc, DPX e4
-  0xe8 / 0xec  u16 bank / stream file ids (0xea / 0xee 0xffff, as in every native record), more groups up to 0x107 unused
+  0xe8 / 0xec  u16 bank / stream file ids (0xea / 0xee DP's own, 0xffff = SP's), more groups up to 0x107 unused
   0x108 u16 SP notes N,H,A,B,X   0x112 u16 pairs DP notes (P1, P2) N,H,A,B,X   0x126 u16 graph targets
   (SP N,H,A, DP N,H,A; 1.4 x notes is written)
   0x38 / 0x3c (the end of the title field)  hold sprites: the handle of the last of the 37 hold sprites
@@ -140,13 +140,13 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
             total = p1 + p2
         if d < 3:
             struct.pack_into('<H', rec, 0x126 + ((i >= 5) * 3 + d) * 2, round(total * GRAPH))
-    # 0xe8 bank, 0xec stream (FUN_001e4050 / FUN_001e3f30 read +0 / +4 of the group): every native
-    # song has one bank for SP and DP and a stream; a bank at 0xec is played as a stream (noise, or a crash).
+    # 0xe8 bank, 0xec stream (FUN_001e4050 / FUN_001e3f30 read +0 / +4 of the group, +2 / +6 first in DP): native
+    # songs have one bank for SP and DP and a stream; a bank at 0xec is played as a stream (noise, or a crash).
     # Per-difficulty banks (arcade_convert DIFFICULTY_FIELDS): FUN_001e4050 picks the group by
     # difficulty (0xe8 H, 0xf0 A, 0xf8 N and B, 0x100 X: runtime patch, arcade_convert) and falls back to 0xe8 when a field is 0xffff.
     if report.get('groups') and not (converted / 'keys.bank').is_file():
-        # arcade_convert --native with per-chart keysound files, or --group-streams: a bank (+0) and a stream (+4) per
-        # group; 0xe8, every group's fallback, never left to the template's
+        # a bank and a stream per group (and side, in arcade_convert's streamed layout); 0xe8, every group's fallback,
+        # never left to the template's
         groups = dict(report['groups'])
         groups.setdefault('0xe8', groups[min(groups, key=lambda f: int(f, 16))])
         files = []
@@ -155,15 +155,8 @@ def build(converted, template, out, title, lv, version=17, sprites=None, text_fi
             if g.get('stream'):
                 files.append((g['stream'], int(field, 16) + 4))
         files = tuple(files)
-    elif any(converted.glob('keys_*.bank')):
-        files = [('keys_%s.bank' % g, f) for g, f in (('H', 0xe8), ('A', 0xf0), ('N', 0xf8), ('L', 0x100))]
-        if not (converted / 'keys_H.bank').is_file():          # 0xe8 is every group's fallback: never the template's
-            files[0] = (next(n for n, f in files if (converted / n).is_file()), 0xe8)
-        files = tuple(files) + (('stream.bin', 0xec),)
-    elif (converted / 'keys.bank').is_file():
-        files = (('keys.bank', 0xe8), ('stream.bin', 0xec))
     else:
-        files = (('SP.bank', 0xe8), ('stream.bin', 0xec))
+        files = (('keys.bank', 0xe8), ('stream.bin', 0xec))
     for name, field in files:
         if (converted / name).is_file():
             if not (out / name).is_file() or (out / name).stat().st_size != (converted / name).stat().st_size:

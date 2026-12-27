@@ -2,7 +2,7 @@
 """Convert an arcade IIDX song (.1 chart + .2dx keysounds, loose or in an .ifs) to
 EMPRESS files.
 
-  python3 arcade_convert.py <id>.ifs OUT [--stream SPA] [--hell] [--split]
+  python3 arcade_convert.py <id>.ifs OUT [--native] [--hell]
 
 HCN charts are found by themselves: an HCN Ver. song has the
 same notes as the normal song plus one type-13 event at time 0 in every chart.
@@ -10,8 +10,8 @@ same notes as the normal song plus one type-13 event at time 0 in every chart.
 Writes, per chart present (SPN/SPH/SPA/SPB/SPL, DPN/DPH/DPA/DPB/DPL):
   OUT/<chart>.bin   EMPRESS chart: encrypted chart-LZ (chart_transform 'empress'),
                     with the hold list after the terminator when the chart has holds
-  OUT/stream.bin    with --stream CHART: every keysound of that chart (BGM and
-                    notes) rendered into one EMPRESS backing stream (needs numpy)
+  OUT/*.bank        the keysounds, in EMPRESS's bank format (keysound_bank.py)
+  OUT/stream*.bin   EMPRESS backing streams (needs numpy)
   OUT/convert.json  what was converted, note/hold counts, BPM range, warnings
 
 EMPRESS chart events are (u32 tick, u8 cmd, u8 c2, u16 value), with the type
@@ -22,9 +22,6 @@ in cmd's low nibble and lane/side in its high nibble (chart_transform.normalize)
   12 measure bar: cmd = 12 | side << 4          6 end
 Ticks are 60 Hz frames: tick = ms * 1000 / 16683. Arcade note-count events
 (type 16) do not fit the 4-bit type and are dropped.
-
-Until the keysound bank format is pinned down, keysound changes are written
-as slot 0 (no sound) and the stream carries all audio.
 """
 import argparse
 import hashlib
@@ -254,11 +251,9 @@ def s3p_keys(data):
             for e, w in zip(entries, wavs)]
 
 
-def render(events, keys, rate=44100, bgm_only=False, peak=None, raw=False):
-    """Mix the keysounds the chart plays: BGM and note sounds as in autoplay, or BGM only. Needs numpy.
-
-    peak: scale as if the mix peaked here (pass the full autoplay peak for a BGM-only stream, so the
-    BGM keeps its level against the bank's note sounds)."""
+def render(events, keys, rate=44100, bgm_only=False):
+    """Mix the keysounds the chart plays: BGM and note sounds as in autoplay, or BGM only. Returns (rate,
+    the unscaled mix, info). Needs numpy."""
     import numpy as np
     current = {}
     plays = []
@@ -288,79 +283,69 @@ def render(events, keys, rate=44100, bgm_only=False, peak=None, raw=False):
         if s in cache:
             at = t * rate // 1000
             mix[:, at:at + cache[s].shape[1]] += cache[s]
-    own = int(np.abs(mix).max()) if length else 0
-    if raw:                               # the unscaled int64 mix
-        return rate, mix, {'keysounds_played': len(plays), 'peak': own}
-    peak = max(own, peak or 0)
-    if peak > 32767:                      # keep the mix's own balance; scale down instead of clipping
-        mix = mix * 32767 // peak
-    return rate, [mix[0].astype(np.int16).tolist(), mix[1].astype(np.int16).tolist()], {'keysounds_played': len(plays), 'peak': peak}
+    return rate, mix, {'keysounds_played': len(plays), 'peak': int(np.abs(mix).max()) if length else 0}
 
 
 HCN_FLAG = 13  # .1 event type: this chart's holds are HCN/HBSS
 
 
-# Banks per difficulty, as the record's bank groups are chosen (FUN_001e4050 / FUN_001e3f30; difficulty =
-# 0x205de0(), 0 N 1 H 2 A 3 B 4 X = Leggendaria as BLACK ANOTHER): 0xe8 H, 0xf0 A, 0xf8 N and B, 0x100 X. The game's
-# own B read 0x100 and X 0xe8; the runtime's patch (build_vdisc DATA, 0x1e40b8 / 0x1e40c4 and 0x1e3f98 / 0x1e3fa4)
-# moves them, so each Leggendaria chart pair has a bank of its own instead of crowding H's, and BEGINNER shares
-# NORMAL's, much of whose BGM it plays alike. An unset group falls back to 0xe8. SP and DP of one difficulty share a
-# group, so its bank holds both charts' sounds.
+# Bank groups, as the record has them (FUN_001e4050 / FUN_001e3f30; difficulty = 0x205de0(), 0 N 1 H 2 A 3 B 4 X =
+# Leggendaria as BLACK ANOTHER): 0xe8 H, 0xf0 A, 0xf8 N and B, 0x100 X. The game's own B read 0x100 and X 0xe8; the
+# runtime's patch (build_vdisc DATA, 0x1e40b8 / 0x1e40c4 and 0x1e3f98 / 0x1e3fa4) moves them, so each Leggendaria chart
+# pair has a bank of its own instead of crowding H's, and BEGINNER shares NORMAL's, much of whose BGM it plays alike. An
+# unset group falls back to 0xe8. In DP the game asks for the group's second bank and stream first (field + 2, 0x1e2c80
+# and 0x1e2be0) and takes SP's when a record has none.
 DIFFICULTY_GROUPS = {'H': (0, 6), 'A': (2, 8), 'N': (1, 7, 3, 9), 'L': (4, 10)}
 DIFFICULTY_FIELDS = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'L': 0x100}
+STREAMED_REVISION = 2       # 2: BGM in a stream each for SP and DP (before: premixed into the banks)
 PIECE_TICKS = 30
-report_gain = {}
 # Loudness each chart's autoplay mix is brought to (RMS over both channels, int16 scale), which plays level with
 # the game's own songs. Scaling to the peak alone would leave hot masters quiet.
 # The premixed BGM goes through keysound_bank.soft_limit for what still goes over full scale.
 TARGET_RMS = 4950
 
 
-def premix_bgm(charts, keys, piece_ticks=PIECE_TICKS, full=None):
-    """Each chart's BGM (type-7 events) mixed into one track and cut into piece_ticks pieces (0.5 s),
-    each a new keysound started on its tick. EMPRESS's own BGM is short sounds at a modest rate; the
-    arcade's long backing tracks and ~2,500 layered BGM events a chart lost voices on the PS2 (long
-    sounds cut, BGM silent now and then). Records the gain each chart needs in report_gain (the mix
-    and the chart's note sounds scaled alike, so the mix keeps its balance): the autoplay mix brought
-    to TARGET_RMS, its rare peaks over full scale soft-limited in the bank. full: {slot: events} to take the gain
-    from (the whole chart, when part of its BGM plays from a stream)."""
+def premix_bgm(charts, keys, full):
+    """Each chart's BGM (type-7 events) mixed into one track and cut into PIECE_TICKS pieces (0.5 s),
+    each a new keysound started on its tick, for BGM no stream carries. Returns (charts, keys, {slot: the gain it
+    needs}) (the mix and the chart's note sounds scaled alike, so the mix keeps its balance): the autoplay mix
+    brought to TARGET_RMS, its rare peaks over full scale soft-limited in the bank. full: {slot: events} to take the
+    gain from, the BGM in streams included."""
     import numpy as np
     keys = list(keys)
-    out = {}
+    out, gains = {}, {}
     for slot, events in charts.items():
-        _, mix, _ = render((full or charts)[slot], keys, raw=True)
+        _, mix, _ = render(full[slot], keys)
         rms = float(np.sqrt(np.mean(np.square(mix, dtype=np.float64)))) if mix.size else 0.0
-        gain = min(1.0, TARGET_RMS / rms) if rms else 1.0
-        report_gain[slot] = gain
+        gains[slot] = min(1.0, TARGET_RMS / rms) if rms else 1.0
         bgm = [e for e in events if e[1] == 7 and e[3]]
         rest = [e for e in events if not (e[1] == 7)]
         if not bgm:
             out[slot] = rest
             continue
-        rate, mix, _ = render(bgm, keys, bgm_only=True, raw=True)
+        rate, mix, _ = render(bgm, keys, bgm_only=True)
         pieces = []
         k = 0
         while True:
-            a = round(k * piece_ticks * CLOCK * rate / 1e6)
+            a = round(k * PIECE_TICKS * CLOCK * rate / 1e6)
             if a >= mix.shape[1]:
                 break
-            b = round((k + 1) * piece_ticks * CLOCK * rate / 1e6)
+            b = round((k + 1) * PIECE_TICKS * CLOCK * rate / 1e6)
             part = mix[:, a:b]
             if np.abs(part).max() > 0:                                       # silent pieces need no sound
                 keys.append({'pcm': (rate, part)})
-                ms = round(k * piece_ticks * CLOCK / 1000)
-                assert tick(ms) == k * piece_ticks
+                ms = round(k * PIECE_TICKS * CLOCK / 1000)
+                assert tick(ms) == k * PIECE_TICKS
                 pieces.append((ms, 7, 0, len(keys)))
             k += 1
         out[slot] = sorted(rest + pieces, key=lambda e: e[0])
-    return out, keys
+    return out, keys, gains
 
 
 def stream_charts(charts, members):
-    """The charts of a difficulty group that play its stream: the stream holds the BGM they all play alike and a chart
-    starts it with its slot-1 event, so a chart left out keeps its whole BGM premixed. Chosen to leave the fewest BGM
-    events to premix (the most charts on a tie): Leggendaria charts often share little with the others, and SP and
-    DP of a piano song, each note its own sound, share nothing at all."""
+    """The charts (of one side of a difficulty group) that play its stream: the stream holds the BGM they all play alike
+    and a chart starts it with its slot-1 event, so a chart left out keeps its whole BGM premixed. Chosen to leave the
+    fewest BGM events to premix (the most charts on a tie): BEGINNER does not always share NORMAL's."""
     import itertools
     bgm = {m: {(t, v) for t, k, p, v in charts[m] if k == 7 and v} for m in members}
     best = None
@@ -373,30 +358,20 @@ def stream_charts(charts, members):
     return list(best[1]), best[2]
 
 
-def group_stream(events, keys, gain, volume, seconds):
+def group_stream(events, keys, gain, seconds):
     """A difficulty group's stream: its shared BGM from 0 ms (the chart starts it with a slot-1 BGM event at tick 0,
-    the game's stream start), scaled as the group's bank and stream are in the native layout. At least `seconds` long:
+    the game's stream start), as loud as its bank's sounds. At least `seconds` long:
     the game reads a stream header even for a group without shared BGM."""
     import numpy as np
     import keysound_bank as KB
     import spu_adpcm as S
-    rate, mix, _ = render([(t, 7, 0, v) for t, v in sorted(events)], keys, bgm_only=True, raw=True) if events \
+    rate, mix, _ = render([(t, 7, 0, v) for t, v in sorted(events)], keys, bgm_only=True) if events \
         else (44100, np.zeros((2, 0)), None)
-    mix = KB.soft_limit(mix * gain * NATIVE_STREAM_GAIN)
+    mix = KB.soft_limit(mix * gain)
     n = max(mix.shape[1], round(seconds * rate))
     pcm = np.zeros((2, NATIVE_STREAM_LEAD + n), np.int16)
     pcm[:, NATIVE_STREAM_LEAD:NATIVE_STREAM_LEAD + mix.shape[1]] = np.clip(np.round(mix), -32768, 32767)
-    return S.stream([pcm[0].tolist(), pcm[1].tolist()], rate, volume=volume), round(pcm.shape[1] / rate, 2)
-
-
-def silent_stream(samples, rate=44100):
-    """An EMPRESS backing stream of stereo silence (zero ADPCM frames), without encoding sample by sample."""
-    import spu_adpcm as S
-    frames = -(-samples // 28)
-    head = bytearray(0x800)
-    body = bytes(16 * frames * 2)
-    struct.pack_into('<12I', head, 0, S.STREAM_MAGIC, 0, 0x800, len(body), 0, 0, rate, 2, 1, 16, 0x7f, 1)
-    return bytes(head) + S.disguise(body, S.STREAM_DELTA)
+    return S.stream([pcm[0].tolist(), pcm[1].tolist()], rate, volume=STREAMED_VOLUME), round(pcm.shape[1] / rate, 2)
 
 
 def is_hell(events):
@@ -407,6 +382,7 @@ NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
 NATIVE_REVISION = 3          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
+STREAMED_VOLUME = 54         # header volume at which a stream is as loud as a bank's sounds (keysound_bank SLOT_VOLUME)
 
 
 def keyed_sounds(charts):
@@ -605,8 +581,28 @@ def one_numbering(song, charts, keys, variants):
              for slot, ev in charts.items()}, combined)
 
 
+def write_chart(a, report, name, events, played, **more):
+    """OUT/<name>.bin and its report row. events: the arcade's; played: the same with the bank's slots."""
+    hell = a.hell or is_hell(events)
+    holds = H.from_events(events, hell=hell, time=tick, ticks_per_ms=1000 / CLOCK)
+    ply, warnings = empress_events(played, holds, keysounds=True, bgm_slots=True)
+    (a.output / (name + '.bin')).write_bytes(encrypt(ply))
+    notes = sum(1 for e in events if e[1] in (0, 1))
+    bpms = sorted({round(e[3] / e[2], 2) if e[2] else e[3] for e in events if e[1] == 4})
+    report['charts'][name] = {'notes': notes, 'holds': len(holds), 'mss_joints': len(A.mss_joints(events)), 'hcn': hell,
+                              'total': notes + len(holds), 'bpm': [bpms[0], bpms[-1]] if bpms else None,
+                              'warnings': warnings, **more}
+    if warnings:                                        # counts: in convert.json
+        print('%s: %s' % (name, '; '.join(warnings)))
+
+
+def write_report(a, report):
+    report['bank_budget'] = a.bank_budget
+    (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
+
+
 def native(a, charts, keys, sid):
-    """--split --native: the CS disc's layout (see the --native help). With per-chart keysound files
+    """--native: the CS disc's layout (see the --native help). With per-chart keysound files
     (--variants), each difficulty group (GROUP_FIELD) gets a bank of the files its charts use, one after
     another, and a stream of the backing track of the file most of them use."""
     import numpy as np
@@ -702,7 +698,7 @@ def native(a, charts, keys, sid):
                 # the backing track late).
                 start = min(t for ev in gev.values() for t, k, p, v in ev if k == 7 and v == track)
                 rate, mix, rinfo = render([(0, 7, 0, track)] + [(t - start, 7, 0, v) for t, v in sorted(mixed)],
-                                          combined, bgm_only=True, raw=True)
+                                          combined, bgm_only=True)
                 mix = np.clip(np.round(mix * NATIVE_STREAM_GAIN), -32768, 32767).astype(np.int16)
                 mix = np.hstack([np.zeros((2, NATIVE_STREAM_LEAD), np.int16), mix])
                 stream = 'stream%s.bin' % (('_%x' % field) if mixed else '' if simple else '_' + lead)
@@ -715,26 +711,14 @@ def native(a, charts, keys, sid):
         report['groups']['%#x' % field] = {'bank': bank, 'stream': stream, 'charts': [names[s] for s in slots_here]}
         for slot in slots_here:
             events, name, c = charts[slot], names[slot], codes[names[slot]]
-            hell = a.hell or is_hell(events)
-            holds = H.from_events(events, hell=hell, time=tick, ticks_per_ms=1000 / CLOCK)
             ev = [(t, k, p, index.get((c, v), 0) if v and k in (2, 3, 7) else v) for t, k, p, v in events]
             if mixed:                                   # these play from the stream
                 ev = [e for e in ev if not (e[1] == 7 and (e[0], e[3]) in mixed)]
-            ev = KB.remap(ev, {v: slots[v] for v in slots}, bgm=True)
-            ply, warnings = empress_events(ev, holds, keysounds=True, bgm_slots=True)
-            (a.output / (name + '.bin')).write_bytes(encrypt(ply))
-            notes = sum(1 for e in events if e[1] in (0, 1))
-            bpms = sorted({round(e[3] / e[2], 2) if e[2] else e[3] for e in events if e[1] == 4})
-            report['charts'][name] = {'notes': notes, 'holds': len(holds), 'mss_joints': len(A.mss_joints(events)), 'hcn': hell,
-                                      'total': notes + len(holds), 'bpm': [bpms[0], bpms[-1]] if bpms else None,
-                                      'warnings': warnings, 'keysound_file': c}
-            if warnings:                                    # counts: in convert.json
-                print('%s: %s' % (name, '; '.join(warnings)))
+            write_chart(a, report, name, events, KB.remap(ev, slots, bgm=True), keysound_file=c)
     # the single-file case keeps the earlier report fields
     if simple:
         report['stream'] = next(iter(report.get('streams', {}).values()), None)
-    report['bank_budget'] = a.bank_budget
-    (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
+    write_report(a, report)
 
 
 def bank_warning(bank, info):
@@ -743,192 +727,106 @@ def bank_warning(bank, info):
         print('%s: %s' % (bank, info['warning']))
 
 
+def bank_shares(sides, sounds_of, keys, budget):
+    """The sides (SP, DP) of a difficulty group by the bank they use: one for both where that costs no sound quality,
+    else one each."""
+    if len(sides) < 2 or not budget:
+        return [sides]
+    import keysound_bank as KB
+    both = sounds_of([m for _, members in sides for m in members])
+    fits = len(set(KB.identical(both, keys).values())) <= KB.MAX_SLOT and KB.full_bytes(both, keys) <= budget
+    return [sides] if fits else [[side] for side in sides]
+
+
+def streamed(a, charts, keys, sid):
+    """Without --native, for songs with more sounds at once than the game has voices: SP and DP of every difficulty have
+    a stream with the BGM, and a bank with the sounds of their notes (one for both where it fits). BGM a stream cannot
+    carry (BEGINNER's own, beside NORMAL) is premixed into the bank."""
+    import numpy as np
+    import keysound_bank as KB
+    charts, keys = one_numbering(a.song, charts, keys, a.variants)
+    names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
+    report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'groups_rev': GROUPS_REV, 'layout': 'split',
+              'streamed_revision': STREAMED_REVISION, 'groups': {}, 'banks': {},
+              'variants': {n: c for n, c in chart_codes(a.variants, names.values()).items() if c != '0'}}
+    whole, sides_of, streams = charts, {}, {}
+    for group, members in DIFFICULTY_GROUPS.items():
+        for dp in (0, 1):
+            side = [m for m in members if m in charts and (m >= 6) == dp]
+            if side:
+                field = DIFFICULTY_FIELDS[group] + 2 * dp
+                sides_of.setdefault(group, []).append((field, side))
+                streams[field] = stream_charts(whole, side)
+    start_with = {m: shared for members, shared in streams.values() for m in members}
+    rest = {m: [e for e in ev if not (e[1] == 7 and e[3] and (e[0], e[3]) in start_with.get(m, ()))] for m, ev in whole.items()}
+    charts, keys, gains = premix_bgm(rest, keys, whole)
+    keys = keys + [{'pcm': (44100, np.zeros((2, 28), np.int16))}]                   # slot 1: the stream's start
+    start = len(keys)
+    charts = {m: [(0, 7, 0, start)] * (m in start_with) + ev for m, ev in charts.items()}
+
+    def sounds_of(members):
+        notes = KB.player_sounds(*(charts[m] for m in members))
+        return [start] + notes + [v for v in KB.bgm_sounds(*(charts[m] for m in members)) if v not in {start, *notes}]
+    seconds = max(max(e[0] for e in ev) for ev in whole.values()) / 1000 + 2
+    slots_of, written = {}, {}
+    for group, sides in sides_of.items():
+        for users in bank_shares(sides, sounds_of, keys, a.bank_budget):
+            members = [m for _, side in users for m in side]
+            tag = group if len(users) == len(sides) else group + ('_DP' if members[0] >= 6 else '_SP')
+            gain = min(gains[m] for m in members)
+            sounds = sounds_of(members)
+            same = KB.identical(sounds, keys)                                       # one slot for sounds with the same audio
+            data, slots, info = KB.build('SP', [v for v in sounds if same[v] == v], keys, gain, a.bank_budget or None)
+            slots.update({v: slots[same[v]] for v in sounds if same[v] != v})
+            slots_of.update({m: slots for m in members})
+            bank = 'keys_%s.bank' % tag
+            (a.output / bank).write_bytes(data)
+            report['banks'][tag] = info
+            bank_warning(bank, info)
+            for field, side in users:
+                in_stream, shared = streams[field]
+                data, length = group_stream(shared, keys, gain, seconds)
+                stream = 'stream_%x.bin' % field
+                name = written.setdefault(hashlib.sha256(data).digest(), stream)
+                if name == stream:                                                  # an identical one is shared, not copied
+                    (a.output / name).write_bytes(data)
+                report['groups']['%#x' % field] = {'bank': bank, 'stream': name, 'charts': [names[m] for m in side],
+                                                   'stream_charts': [names[m] for m in in_stream],
+                                                   'shared_bgm_events': len(shared), 'seconds': length}
+    for slot, events in sorted(charts.items()):
+        write_chart(a, report, names[slot], events, KB.remap(events, slots_of[slot], bgm=True))
+    write_report(a, report)
+
+
 def main(argv=None):
     # a conversion starts from the module's first state: arcade_batch runs several in one process (native,
     # then the legacy layout for a busy song), and native timing left on broke premix_bgm's piece ticks
     global native_timing
     native_timing = False
-    report_gain.clear()
     A.pcm_clear()                                       # decoded keysounds of the last song
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('song', type=Path, help='<id>.ifs, or a folder holding <id>.1 and <id>.2dx')
     p.add_argument('output', type=Path)
-    p.add_argument('--stream', metavar='CHART', help='render the backing stream from this chart (e.g. SPA), or "common": '
-                   'the BGM every chart shares, as EMPRESS\'s own songs do (with --split: one bank of the sounds '
-                   'played by notes in any chart plus each chart\'s own extra BGM, which stays bank-triggered)')
     p.add_argument('--bank-budget', type=int, default=BANK_BUDGET,
                    help='largest bank in bytes (default %d: what the play workspace holds; sounds up to 6 s go to '
                         '32 or 24 kHz to fit. 0 = no limit' % BANK_BUDGET)
-    p.add_argument('--piece-ticks', type=int, default=None,
-                   help='length of the BGM pieces in ticks (default 30 = 0.5 s for the premixed BGM, 15 = 0.25 s with '
-                        '--one-bank; the game cuts long sounds when it runs short of voices)')
-    p.add_argument('--one-bank', dest='premix', action='store_false',
-                   help='with --split: one bank for every chart, the arcade BGM events kept and only BGM over 1 s cut '
-                        'into pieces (about a third of the space; long sounds can drop). Default: each '
-                        'chart\'s whole BGM mixed and cut into pieces, one bank per difficulty (0xe8 H, 0xf0 A, '
-                        '0xf8 N, 0x100 B), which plays best')
-    p.add_argument('--group-streams', action='store_true',
-                   help='with --split (premixed): the BGM all charts of a difficulty play alike goes to that difficulty\'s '
-                        'own stream instead of its bank; for songs whose banks are too big otherwise')
     p.add_argument('--native', action='store_true',
-                   help='with --split: EMPRESS\'s own layout, as on the CS disc: every arcade sound in one bank at full level, slot n = arcade sound n, every chart\'s '
+                   help='EMPRESS\'s own layout, as on the CS disc: every arcade sound in one bank at full level, slot n = arcade sound n, every chart\'s '
                         'events kept (BGM bank-triggered), and a stream of the backing track (the BGM sound every chart '
                         'starts, no note plays) at 0.965, its own slot pointed at the next sound\'s sample, the arcade volume '
-                        'in the stream header (--volume)')
+                        'in the stream header (--volume). Without it: each chart\'s BGM in a stream, little but the notes\' sounds in '
+                        'the banks (streamed)')
     p.add_argument('--variants', default='', help='music_data +0x684, the keysound file per chart '
                    '(10 characters, %s; 0 = <id>.2dx, c = <id>c.2dx)' % ' '.join(VARIANT_ORDER))
     p.add_argument('--volume', type=int, default=127, help='the song\'s arcade volume (music_data +0x680, 0..127); '
                    'with --native it goes to the stream header as volume * 100 / 127')
     p.add_argument('--hell', action='store_true', help='treat holds as HCN/HBSS even without the type-13 HCN event')
-    p.add_argument('--split', action='store_true',
-                   help='keysounds to one keys.bank for every chart (an EMPRESS "wp" bank; native songs have one '
-                        'bank for SP and DP). Alone: every sound, BGM included, is in the bank, and stream.bin is '
-                        'silence the length of the song (the record\'s stream field must name a real stream). With '
-                        '--stream: player sounds only in the bank, BGM in stream.bin')
     a = p.parse_args(argv)
     charts, keys, sid = load_song(a.song)
     a.output.mkdir(parents=True, exist_ok=True)
-    report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'groups_rev': GROUPS_REV}
-    banks = {}
     if a.native:
-        if not a.split or a.stream:
-            raise SystemExit('--native needs --split and no --stream')
         return native(a, charts, keys, sid)
-    charts, keys = one_numbering(a.song, charts, keys, a.variants)
-    report.update(keysounds=len(keys), variants={n: c for n, c in chart_codes(
-        a.variants, [SLOTS.get(s_, 'slot%d' % s_) for s_ in charts]).items() if c != '0'})
-    common_mode = bool(a.stream) and a.stream.lower() == 'common'
-    if common_mode and not a.split:
-        raise SystemExit('--stream common needs --split')
-    common_events = []
-    if common_mode:
-        # EMPRESS layout (one bank at 0xe8 for every chart, a stream at 0xec): the
-        # BGM events every chart has alike go to the stream; what a chart has beyond them (sounds another chart
-        # plays with notes) stays a bank-triggered BGM event of that chart.
-        full_charts = charts
-        sets = [set((e[0], e[3]) for e in ev if e[1] == 7 and e[3]) for ev in charts.values()]
-        common = set.intersection(*sets) if sets else set()
-        common_events = sorted((t, 7, 0, v) for t, v in common)
-        charts = {s: [e for e in ev if not (e[1] == 7 and e[3] and (e[0], e[3]) in common)] for s, ev in charts.items()}
-        report['common_bgm_events'] = len(common_events)
-    if a.split:
-        import keysound_bank as KB
-        gain = 1.0
-        if common_mode:                               # the loudest chart's whole mix sets the gain of both
-            peak = max(render(ev, keys)[2]['peak'] for ev in full_charts.values())
-            gain = min(1.0, 32767 / peak) if peak else 1.0
-        elif a.stream:                                # the bank gets the gain the stream gets
-            peak = render(charts[next(s for s, n in SLOTS.items() if n == a.stream.upper())], keys)[2]['peak']
-            gain = min(1.0, 32767 / peak) if peak else 1.0
-        if common_mode:
-            members = sorted(charts)
-            sounds = KB.player_sounds(*(charts[s] for s in members))
-            sounds += [v for v in KB.bgm_sounds(*(charts[s] for s in members)) if v not in set(sounds)]
-            data, slots, info = KB.build('SP', sounds, keys, gain, a.bank_budget or None)
-            (a.output / 'keys.bank').write_bytes(data)
-            banks.update({s: slots for s in members})
-            report.setdefault('banks', {})['keys'] = info
-            bank_warning('keys.bank', info)
-        elif a.stream:
-            members = sorted(charts)
-            sounds = KB.player_sounds(*(charts[s] for s in members))
-            data, slots, info = KB.build('SP', sounds, keys, gain, a.bank_budget or None)
-            (a.output / 'keys.bank').write_bytes(data)
-            banks.update({s: slots for s in members})
-            report.setdefault('banks', {})['keys'] = info
-            bank_warning('keys.bank', info)
-        elif not a.premix:
-            charts, keys = KB.split_long_bgm(charts, keys, tick, CLOCK, chunk_ticks=a.piece_ticks or 15, longest=44100)   # over 1 s
-            members = sorted(charts)
-            sounds = KB.player_sounds(*(charts[s] for s in members))
-            sounds += [v for v in KB.bgm_sounds(*(charts[s] for s in members)) if v not in set(sounds)]
-            data, slots, info = KB.build('SP', sounds, keys, gain, a.bank_budget or None)
-            (a.output / 'keys.bank').write_bytes(data)
-            banks.update({s: slots for s in members})
-            report.setdefault('banks', {})['keys'] = info
-            bank_warning('keys.bank', info)
-        else:
-            whole, shared, streamed = charts, {}, {}
-            if a.group_streams:                       # each group's shared BGM to its own stream, the rest premixed
-                for group, members in DIFFICULTY_GROUPS.items():
-                    members = [m for m in members if m in charts]
-                    streamed[group], shared[group] = stream_charts(whole, members) if members else ([], set())
-                group_of = {m: g for g, ms in DIFFICULTY_GROUPS.items() for m in ms}
-                charts = {m: [e for e in ev if not (m in streamed[group_of[m]] and e[1] == 7 and e[3]
-                                                    and (e[0], e[3]) in shared[group_of[m]])]
-                          for m, ev in charts.items()}
-            charts, keys = premix_bgm(charts, keys, a.piece_ticks or PIECE_TICKS, full=whole)
-            if a.group_streams:
-                keys = keys + [{'pcm': (44100, __import__('numpy').zeros((2, 28), 'int16'))}]   # slot 1: stream start
-                start = len(keys)
-                charts = {m: [(0, 7, 0, start)] * (m in streamed[group_of[m]]) + ev for m, ev in charts.items()}
-                volume = max(0, min(127, round(a.volume * 100 / 127)))
-                seconds = max(max(e[0] for e in ev) for ev in whole.values()) / 1000 + 2
-                report['groups'], written = {}, {}
-            for group, members in DIFFICULTY_GROUPS.items():
-                members = [m for m in members if m in charts]
-                if not members:
-                    continue
-                g = min(report_gain.pop(m) for m in members)
-                sounds = [start] if a.group_streams else []
-                sounds += KB.player_sounds(*(charts[m] for m in members))
-                sounds += [v for v in KB.bgm_sounds(*(charts[m] for m in members)) if v not in set(sounds)]
-                same = KB.identical(sounds, keys)            # one slot for sounds with the same audio
-                data, slots, info = KB.build('SP', [v for v in sounds if same[v] == v], keys, g, a.bank_budget or None)
-                slots.update({v: slots[same[v]] for v in sounds if same[v] != v})
-                (a.output / ('keys_%s.bank' % group)).write_bytes(data)
-                banks.update({m: slots for m in members})
-                report.setdefault('banks', {})[group] = info
-                if a.group_streams:
-                    stream, length = group_stream(shared[group], keys, g, volume, seconds)
-                    name = written.setdefault(hashlib.sha256(stream).digest(), 'stream_%s.bin' % group)
-                    if name == 'stream_%s.bin' % group:                   # an identical one is shared, not copied
-                        (a.output / name).write_bytes(stream)
-                    report['groups']['%#x' % DIFFICULTY_FIELDS[group]] = {
-                        'bank': 'keys_%s.bank' % group, 'stream': name,
-                        'charts': [SLOTS[m] for m in members], 'stream_charts': [SLOTS[m] for m in streamed[group]],
-                        'shared_bgm_events': len(shared[group]), 'seconds': length}
-                bank_warning('keys_%s.bank' % group, info)
-    for slot, events in sorted(charts.items()):
-        name = SLOTS.get(slot, 'slot%d' % slot)
-        hell = a.hell or is_hell(events)
-        holds = H.from_events(events, hell=hell, time=tick, ticks_per_ms=1000 / CLOCK)
-        bank_bgm = slot in banks and (not a.stream or common_mode)
-        if slot in banks:
-            events = KB.remap(events, banks[slot], bgm=bank_bgm)
-        ply, warnings = empress_events(events, holds, keysounds=slot in banks, bgm_slots=bank_bgm)
-        (a.output / (name + '.bin')).write_bytes(encrypt(ply))
-        notes = sum(1 for e in events if e[1] in (0, 1))
-        bpms = sorted({round(e[3] / e[2], 2) if e[2] else e[3] for e in events if e[1] == 4})
-        report['charts'][name] = {'notes': notes, 'holds': len(holds), 'mss_joints': len(A.mss_joints(events)), 'hcn': hell, 'total': notes + len(holds),
-                                  'bpm': [bpms[0], bpms[-1]] if bpms else None, 'warnings': warnings}
-        if warnings:
-            print('%s: %s' % (name, '; '.join(warnings)))
-    if common_mode:
-        import spu_adpcm as S
-        rate, channels, info = render(common_events, keys, bgm_only=True, peak=peak if a.split else None)
-        (a.output / 'stream.bin').write_bytes(S.stream(channels, rate))
-        report['stream'] = dict(info, chart='common', seconds=round(len(channels[0]) / rate, 2), bgm_only=True)
-    elif a.stream:
-        slot = next((s for s, n in SLOTS.items() if n == a.stream.upper()), None)
-        if slot not in charts:
-            raise SystemExit('No %s chart in this song' % a.stream)
-        import spu_adpcm as S
-        full = render(charts[slot], keys)[2]['peak'] if a.split else None
-        rate, channels, info = render(charts[slot], keys, bgm_only=a.split, peak=full)
-        (a.output / 'stream.bin').write_bytes(S.stream(channels, rate))
-        report['stream'] = dict(info, chart=a.stream.upper(), seconds=round(len(channels[0]) / rate, 2), bgm_only=a.split)
-    elif a.split and not report.get('groups'):
-        # The record's stream field (0xec) always names a stream: the game reads its header (rate at
-        # 0x18, channels at 0x1c) and divides by the channel count on the first refill. With the BGM in
-        # the bank, a stream of silence the length of the longest chart.
-        import spu_adpcm as S
-        end = max(max(tick(e[0]) for e in ev) for ev in charts.values()) + 120
-        n = (end * CLOCK // 1000000 + 1) * 44100
-        (a.output / 'stream.bin').write_bytes(silent_stream(n))
-        report['stream'] = {'seconds': round(n / 44100, 2), 'silent': True}
-    report['bank_budget'] = a.bank_budget
-    (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
+    streamed(a, charts, keys, sid)
 
 
 if __name__ == '__main__':

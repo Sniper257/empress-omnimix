@@ -29,8 +29,11 @@ class SongFolder(unittest.TestCase):
                 (conv / (name + '.bin')).write_bytes(C.encrypt(ply))
             (conv / 'keys_N.bank').write_bytes(b'wp\x03\x00')
             (conv / 'keys_A.bank').write_bytes(b'wp\x03\x00')
-            (conv / 'stream.bin').write_bytes(C.silent_stream(28))
-            (conv / 'convert.json').write_text(json.dumps({'charts': {'SPN': {'bpm': [150, 150]}, 'DPA': {'bpm': [150, 150]}}}))
+            (conv / 'stream.bin').write_bytes(b'stream')
+            (conv / 'stream_dp.bin').write_bytes(b'stream of DP')
+            groups = {'0xf0': {'bank': 'keys_A.bank', 'stream': 'stream.bin'}, '0xf2': {'bank': 'keys_A.bank', 'stream': 'stream_dp.bin'},
+                      '0xf8': {'bank': 'keys_N.bank', 'stream': 'stream.bin'}}
+            (conv / 'convert.json').write_text(json.dumps({'groups': groups, 'charts': {'SPN': {'bpm': [150, 150]}, 'DPA': {'bpm': [150, 150]}}}))
             template = bytearray(b'\xee' * 0x134)
             spr = Path(tmp) / 'spr'
             spr.mkdir()
@@ -54,6 +57,8 @@ class SongFolder(unittest.TestCase):
             self.assertIn('F f0 2 keys_A.bank', txt)
             self.assertIn('F e8 2 keys_A.bank', txt)                            # no H: 0xe8 (the fallback) still ours
             self.assertIn('F ec 2 stream.bin', txt)                             # 0xec is the stream, never a bank
+            self.assertIn('F f2 2 keys_A.bank', txt)                            # DP: the same bank, a stream of its own
+            self.assertIn('F f6 2 stream_dp.bin', txt)
             self.assertFalse(any('DP.bank' in l for l in txt))
             s_lines = [l for l in txt if l.startswith('S ')]
             self.assertEqual(len(s_lines), 74)

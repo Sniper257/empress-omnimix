@@ -301,8 +301,9 @@ def open_atlas(out, style, texts, profile):
 # (2: the legacy layout failed after a native one in the same process, native timing left on in arcade_convert)
 LEGACY_TRY = 2
 # ways of fitting a song in the bank budget tried; a song too big for all of them is tried again when this grows
-# (2: each difficulty's shared BGM in its own stream; 3: identical premixed pieces share a slot)
-FIT_REVISION = 3
+# (2: each difficulty's shared BGM in its own stream; 3: identical premixed pieces share a slot; 4: SP and DP with
+# streams and banks of their own)
+FIT_REVISION = 4
 
 
 def move_in(src, dst):
@@ -341,7 +342,7 @@ def legacy_for_load(job, made):
     """A native conversion (its convert.json) with a chart the game's keysound player cannot keep up with: more sounds
     playing at once than its voices hold for longer than job['busy_seconds'] (at job['busy_voices']), or more sounds
     started in 1 s than job['rush_starts'] for longer than job['rush_seconds'] (arcade_convert.busy_load). The song is
-    converted again with the legacy layout (each chart's BGM premixed into the bank, a voice or two for it). The
+    converted again with the legacy layout (each chart's BGM in the stream, the voices left to its notes). The
     counts come from the source if the conversion predates them. Returns (redo, {chart: busy s}, {chart: rush s})."""
     import arcade_convert as C
     level, rush = job.get('busy_voices', C.BUSY_VOICES), job.get('rush_starts', C.RUSH_STARTS)
@@ -416,12 +417,12 @@ def over_budget(convert_json, budget):
     return largest_bank(convert_json) > budget
 
 
-def legacy_without_variants(convert_json, variants):
-    """A legacy-layout conversion from before that layout took per-chart keysound files: its charts that use
-    another file (crew's SPH and DPH are different songs) played the song's own sounds."""
-    made = read_json(convert_json)
-    return bool(made and made.get('layout', 'split') == 'split' and 'variants' not in made
-                and set(variants or '0') - {'0'})
+def old_split(convert_json, previous=None):
+    """A song in the legacy layout from before its BGM went to streams (arcade_convert STREAMED_REVISION). Without its
+    convert.json, the last run's report row says so."""
+    import arcade_convert as C
+    made = read_json(convert_json) or previous or {}
+    return made.get('layout', 'split') == 'split' and bool(made) and made.get('streamed_revision', 1) < C.STREAMED_REVISION
 
 
 def old_groups(convert_json):
@@ -477,18 +478,21 @@ def convert_song(job):
            'source_print': job['source_print']}
     try:
         work = Path(job['work'])
-        layout = 'native' if job.get('empress_audio') else 'split'
+        layout, busy = 'native' if job.get('empress_audio') else 'split', None
         made = work / 'convert.json'
         if job.get('source_changed') and made.is_file():
             made.unlink()                                   # its data changed since: convert again
         unchanged = not job.get('source_changed') and ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
-                     and bool((job.get('previous') or {}).get('ok'))
+                     and bool((job.get('previous') or {}).get('ok')) and not old_split(made, job['previous'])
                      and not legendaria_missing(made, Path(job['dest']) / 'song.txt', job.get('previous')))
         if made.is_file() and read_json(made) is None:
             made.unlink()                                   # cut off by a stopped run: convert again
         if made.is_file():
             old = read_json(made)
-            if legacy_without_variants(made, job.get('variants')) or old_groups(made):
+            if old_split(made):
+                layout, busy = 'split' if old.get('legacy_for_voices') else layout, old.get('busy')
+                made.unlink()
+            elif old_groups(made):
                 made.unlink()
             elif layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
                 layout = 'split'                            # too many voices for the native layout: stays legacy
@@ -510,9 +514,9 @@ def convert_song(job):
         if made.is_file() and prev.get('too_big') and prev.get('fit') != FIT_REVISION:
             made.unlink()                                   # too big before: try the ways of fitting added since
         budget = ['--bank-budget', str(job['bank_budget'])] if job.get('bank_budget') is not None else []
-        native_args = ['--split', '--native', '--volume', str(job.get('volume', 127)),
+        native_args = ['--native', '--volume', str(job.get('volume', 127)),
                        '--variants', job.get('variants', '0' * 10)]
-        legacy_args = ['--split', '--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
+        legacy_args = ['--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
         if not made.is_file():
             unchanged = False
             if work.exists():
@@ -545,18 +549,10 @@ def convert_song(job):
         else:
             # converted with --legacy-audio: kept on it when later runs are native (legacy_for_voices)
             kept = json.loads(made.read_text(encoding='utf-8'))
+            kept.setdefault('busy', busy)
             peaks, rushed = (kept.get('busy') or {}).get('seconds'), (kept.get('busy') or {}).get('rush')
-            if not kept.get('legacy_for_voices'):
-                kept['legacy_for_voices'] = True
-                write_json(made, kept)
-        if layout == 'split' and job.get('bank_budget') and largest_bank(made) > job['bank_budget'] \
-                and not (read_json(made) or {}).get('groups'):
-            # still too big: each difficulty's shared BGM to its own stream (arcade_convert --group-streams)
-            kept = {k: v for k, v in read_json(made).items() if k in ('legacy_for_voices', 'busy', 'legacy_failed')}
-            unchanged = False
-            shutil.rmtree(work)
-            C.main([job['source'], str(work)] + legacy_args + ['--group-streams'] + budget)
-            write_json(made, {**read_json(made), **kept})
+            kept['legacy_for_voices'] = True
+            write_json(made, kept)
         if job.get('bank_budget') and largest_bank(made) > job['bank_budget']:
             raise TooBig('keysound bank of %d bytes in every layout, over the %d the PS2 loads; not installed'
                          % (largest_bank(made), job['bank_budget']))
@@ -564,7 +560,7 @@ def convert_song(job):
             failed_before = (read_json(made) or {}).get('legacy_failed')
             row.update(ok=True, unchanged=True, layout=layout, **load_row(job, peaks, rushed),
                        **({'legacy_failed': failed_before} if failed_before else {}),
-                       **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
+                       **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True, 'streamed_revision': C.STREAMED_REVISION}))
             prev = job.get('previous') or {}
             row.update(charts=prev.get('charts', []), bpm=prev.get('bpm'))
             return row
@@ -583,7 +579,7 @@ def convert_song(job):
         shutil.rmtree(scratch, ignore_errors=True)
         row.update(ok=True, charts=info['charts'], bpm=info['bpm'], layout=layout, **load_row(job, peaks, rushed),
                    **({'legacy_failed': LEGACY_TRY} if legacy_failed else {}),
-                   **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True}))
+                   **({'native_revision': C.NATIVE_REVISION} if layout == 'native' else {'legacy_for_voices': True, 'streamed_revision': C.STREAMED_REVISION}))
     except TooBig as e:
         row.update(ok=False, error=str(e), too_big=job['bank_budget'], fit=FIT_REVISION)
     except Exception as e:  # noqa: BLE001 - one song's failure must not stop the batch
@@ -604,11 +600,10 @@ def hold_sprites(megamix, given, arcade=None, out=None):
     made = out / 'hold-sprites' if out is not None else None
     if made and arcade is not None:
         import hold_sprites as H
-        from stamps import Stamps
+        from stamps import Stamps, content_print
         cn, hell = H.textures(arcade)
         if cn is not None:
-            stat = hell.stat() if hell else None
-            stamps = Stamps(made, 'hold-sprites', (H.__file__,), extra=b'%d %d' % (stat.st_size, stat.st_mtime_ns) if stat else b'')
+            stamps = Stamps(made, 'hold-sprites', (H.__file__,), extra=content_print(hell).encode() if hell else b'')
             if not (stamps.get(cn) and have(made) and have(made / 'wide')):
                 print('making the hold sprites from', cn, 'and ' + hell.name if hell else '')
                 H.build(cn, hell, made)
@@ -940,7 +935,7 @@ def main(argv=None):
                    help='EMPRESS\'s own layout, as on the CS disc (arcade_convert.py --native; the default): every arcade '
                         'sound in one bank, the backing track in the stream at the song\'s arcade volume')
     p.add_argument('--legacy-audio', dest='empress_audio', action='store_false',
-                   help='the earlier layout: one bank per difficulty, the autoplay mix of the BGM in the stream')
+                   help='the BGM in a stream for SP and DP of each difficulty, the notes\' sounds in banks')
     p.add_argument('--busy-voices', type=int, default=11,
                    help='sounds at once above which the game starts losing them (default 11: its 22 voices, two per '
                         'stereo sound)')
@@ -1075,7 +1070,7 @@ def main(argv=None):
                          and not (over_load(previous[s['id']].get('busy'), previous[s['id']].get('rush'), limits)
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget)
-                and not legacy_without_variants(out / 'work' / str(s['id']) / 'convert.json', song_variants(s['entry']))
+                and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json'))
         prev = previous.get(s['id'], {})
         if done or (prev.get('too_big') == a.bank_budget and prev.get('fit') == FIT_REVISION):

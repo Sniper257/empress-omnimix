@@ -279,17 +279,14 @@ def test_drop_too_big(tmp_path):
     assert (songs / 'sparkle_shower' / 'index.txt').read_text() == ''
 
 
-def test_legacy_without_variants(tmp_path):
+def test_old_split(tmp_path):
     import json
     import arcade_batch as B
     c = tmp_path / 'convert.json'
-    c.write_text(json.dumps({'layout': 'split', 'banks': {}}))
-    assert B.legacy_without_variants(c, '0512005340')
-    assert not B.legacy_without_variants(c, '0000000000') and not B.legacy_without_variants(c, '')
-    c.write_text(json.dumps({'layout': 'split', 'variants': {'SPH': '1'}}))
-    assert not B.legacy_without_variants(c, '0512005340')
-    c.write_text(json.dumps({'layout': 'native'}))
-    assert not B.legacy_without_variants(c, '0512005340')
+    for made, old in (({'layout': 'split'}, True), ({'layout': 'split', 'streamed_revision': 2}, False), ({'layout': 'native'}, False)):
+        c.write_text(json.dumps(made))
+        assert B.old_split(c) is old and B.old_split(tmp_path / 'missing.json', made) is old
+    assert not B.old_split(tmp_path / 'missing.json', {})                       # a new song
 
 
 def test_old_groups(tmp_path):

@@ -8,8 +8,9 @@ Layout, as EMPRESS's own banks and its play function 0x140260 in SLPM_552.21 use
   0x0010  slot entries 1..2047, 16 bytes each (play(slot | bank << 16) reads bank + slot * 16)
             +0 u8 priority (0)        +1 u8 exclusive group (0xff = none)   +2 u8 0
             +3 u8 2 (0 = empty slot)  +4 s32 length in ms                    +8 u8 1
-            +9 u8 volume (0x7f)       +0xa u16 sample index                  +0xc u8 76 (meaning unknown;
-            a few real slots have 86, slot 1 has 0)   +0xd..0xf 0
+            +9 u8 0x7f                +0xa u16 sample index                +0xc u8 volume (the discs set it by song or
+            sound, 52 to 125; All My Turn 76, slot 1 has 0)   +0xd..0xf 0
+          A sound plays at volume * 89.3 of 16383 (0x142350, 0x140da0), a stream at its header's volume * 125.
   0x8000  u32 sample count, u32 data bytes, u32 1, u32 0
   0x8010  sample entries, 16 bytes: u32 offset (from the data start), u32 bytes per channel,
             u8 channels (2), u8 0, u16 rate code, u32 0
@@ -35,7 +36,7 @@ TABLE = 0x8000
 MAX_SLOT = TABLE // 16 - 1
 RATE_CODES = {44100: 0x3e44, 32000: 0x447d, 24000: 0x4800}
 END_FRAME = bytes([0, 7]) + b'\x77' * 14
-SLOT_TAIL = 76
+SLOT_VOLUME = 76
 SILENCE = 64            # |sample| at or below this after the last loud sample is trimmed
 LONG_SAMPLES = 6 * 44100   # sounds longer than this stay at 44.1 kHz: EMPRESS's own lower-rate samples are all
                            # short, and a long sound at a lower rate crashes the game's sound code (__divdi3 by 0)
@@ -82,53 +83,6 @@ def bgm_sounds(*event_lists):
             if kind == 7 and value and value not in seen:
                 seen[value] = len(seen)
     return sorted(seen, key=seen.get)
-
-
-def split_long_bgm(charts, keys, tick, clock, chunk_ticks=60, longest=None):
-    """(charts, keys) with every BGM-only sound longer than `longest` samples at 44.1 kHz (default
-    LONG_SAMPLES) cut into chunk_ticks pieces
-    (60 ticks = 1.0 s; longer pieces leave the BGM silent now and then, and native BGM sounds are short),
-    each a new keysound started by its own type-7 event on the tick the previous piece ends. The PS2 sound
-    chip has 2 MB, so a long sound plays from the wrong place; native EMPRESS songs cut their BGM into short
-    sounds too. tick(ms) is the chart's ms -> tick rounding, clock its us per tick."""
-    lists = list(charts.values())
-    player = set(player_sounds(*lists))
-    keys = list(keys)
-    pieces = {}
-    for v in bgm_sounds(*lists):
-        if v in player or not 0 < v <= len(keys):
-            continue
-        rate, pcm = keys[v - 1]['pcm'] if 'pcm' in keys[v - 1] else stereo(keys[v - 1]['wav'])
-        if rate not in RATE_CODES:
-            pcm, rate = resample(pcm, rate, 44100), 44100
-        if pcm.shape[1] <= (LONG_SAMPLES if longest is None else longest) * rate // 44100:
-            continue
-        ids, k = [], 0
-        while True:
-            a = round(k * chunk_ticks * clock * rate / 1e6)
-            if a >= pcm.shape[1]:
-                break
-            b = round((k + 1) * chunk_ticks * clock * rate / 1e6)
-            keys.append({'pcm': (rate, pcm[:, a:b])})
-            ids.append(len(keys))
-            k += 1
-        pieces[v] = ids
-    if not pieces:
-        return charts, keys
-    out = {}
-    for slot, events in charts.items():
-        new = []
-        for t, kind, param, value in events:
-            if kind == 7 and value in pieces:
-                t0 = tick(t)
-                for k, piece in enumerate(pieces[value]):
-                    ms = round((t0 + k * chunk_ticks) * clock / 1000)
-                    assert tick(ms) == t0 + k * chunk_ticks
-                    new.append((ms, 7, param, piece))
-            else:
-                new.append((t, kind, param, value))
-        out[slot] = new
-    return out, keys
 
 
 def slot_map(sounds):
@@ -181,6 +135,17 @@ def channel_frames(samples, thorough=False):
 def adpcm_bytes(n):
     """Stored size of one stereo sound of n samples per channel."""
     return 2 * (16 + -(-max(n, 1) // 28) * 16 + 16)
+
+
+def full_bytes(sounds, keys):
+    """The size of a bank of these sounds, none at a lower rate."""
+    same = identical(sounds, keys)
+    lengths = []
+    for s in sounds:
+        if same[s] == s:
+            rate, pcm = keys[s - 1]['pcm'] if 'pcm' in keys[s - 1] else stereo(keys[s - 1]['wav'])
+            lengths.append(pcm.shape[1] if rate in RATE_CODES else round(pcm.shape[1] * 44100 / rate))
+    return TABLE + 16 + sum(16 + adpcm_bytes(n) for n in lengths)
 
 
 def fit_rates(lengths, budget, fixed=0):
@@ -258,7 +223,7 @@ def build(name, sounds, keys, gain=1.0, budget=None, aliases=None):
         entries.append(struct.pack('<IIBBHI', len(data), len(left), 2, 0, RATE_CODES[rate], 0))
         data += left + right
         ms = math.ceil(pcm.shape[1] * 1000 / rate)
-        struct.pack_into('<BBBBiBBHB3x', table, slots[s] * 16, 0, 0xff, 0, 2, ms, 1, 0x7f, index, SLOT_TAIL)
+        struct.pack_into('<BBBBiBBHB3x', table, slots[s] * 16, 0, 0xff, 0, 2, ms, 1, 0x7f, index, SLOT_VOLUME)
         rates[rate] = rates.get(rate, 0) + 1
     for a, b in aliases.items():
         row = bytearray(table[slots[b] * 16:slots[b] * 16 + 16])

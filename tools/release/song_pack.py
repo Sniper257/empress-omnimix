@@ -6,8 +6,8 @@ block; with about 12 files a song, 2,000 songs fill its 16,384 extents ("too man
 extent for all of them: its `F` lines name members, `F <field> <bytes> pack.bin#<sector>+<size>`, at 2,048-byte
 aligned offsets, and the game reads each member as a file (launcher main.c add_song; vdisc reads inside an extent).
 
-Packed: chart fields 0xc0..0xe7 and the bank of each keysound group (0xe8, 0xf0, 0xf8, 0x100). Not packed: the
-group streams (+4: 0xec, 0xf4, 0xfc, 0x104), which the streamer reads past their end (the launcher puts zero
+Packed: chart fields 0xc0..0xe7 and the banks of each keysound group (0xe8, 0xf0, 0xf8, 0x100; DP's own +2). Not packed:
+the group streams (+4 and +6), which the streamer reads past their end (the launcher puts zero
 sectors after each file), paths starting with "/" (shared between songs) and every other line.
 
   python3 song_pack.py MEGAMIX            every songs/<style>/<folder>/song.txt
@@ -25,7 +25,7 @@ PACK = 'pack.bin'
 
 
 def packable(field):
-    return 0xc0 <= field < 0xe8 or field in (0xe8, 0xf0, 0xf8, 0x100)
+    return 0xc0 <= field < 0xe8 or 0xe8 <= field < 0x108 and (field - 0xe8) % 8 < 4
 
 
 def pack_folder(folder):

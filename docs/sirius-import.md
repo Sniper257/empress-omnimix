@@ -17,8 +17,7 @@ lines in `song.txt`, see `tools/offdisc/launcher/main.c`).
 | Measure arcade→EMPRESS mappings on songs that are in both games | done: `sirius_probe.py` |
 | Arcade song archives (`.ifs`, kbinxml manifest) | done: `ifs.py` |
 | Chart conversion: arcade `.1` → encrypted EMPRESS chart with hold trailer | done: `arcade_convert.py` (tested on 23069: 6 charts) |
-| Backing stream rendered from one chart's keysounds (autoplay mix) | done: `arcade_convert.py --stream CHART` (numpy) |
-| Keysound split: player sounds → bank, BGM events → mixed stream | done: `arcade_convert.py --split` writes SP.bank / DP.bank in the real `wp\x03` layout and a BGM-only stream (`keysound_bank.py`); not yet heard in PCSX2 |
+| Keysounds → banks in the real `wp\x03` layout, BGM → bank or stream | done: `arcade_convert.py`, `keysound_bank.py` |
 | `record.bin` from `music_data.bin` (levels, BPM, genre, file fields) | waiting for probe report (entry layout) |
 | Title/genre/artist sprites, title card | will reuse `text_assets` / `font_folder` |
 | BGA (`movie/`) | later; songs work without it |
@@ -88,7 +87,7 @@ artwork. It is safe to attach to an issue.
 
 ```sh
 cd tools/release
-python3 arcade_convert.py /path/to/23069.ifs OUT --stream SPA      # --hell for HCN charts
+python3 arcade_convert.py /path/to/23069.ifs OUT      # --hell for HCN charts
 ```
 
 This gives `OUT/SPN.bin` … `OUT/DPA.bin` (EMPRESS charts), `OUT/stream.bin`
@@ -116,8 +115,8 @@ play-keysound function `0x140260`. The full layout is in the `keysound_bank.py` 
   uploads sounds as it needs them; there is no need to lower sample rates to fit.
 - `play(slot | bank << 16 | flags)`, slot 1..0x7ff: 16-byte slot entries from the start of the
   bank (the header fills slot 0): priority, exclusive group (0xff), in use (2), length in ms,
-  volume (0x7f), sample index, and a byte that is 76 for nearly every slot (86 for a few, 0 for slot 1;
-  meaning unknown).
+  0x7f, sample index, and the volume (76 for nearly every slot here, 86 for a few, 0 for slot 1; 52 to 125 in GOLD's
+  banks).
 - `0x8000`: sample count and data size; `0x8010`: 16-byte sample entries (offset, bytes per channel,
   channels = 2, rate code). Rate codes: `0x3e44` = 44.1 kHz (489 of 495), `0x447d` = 32 kHz,
   `0x4800` = 24 kHz, checked against the slot lengths.
@@ -126,12 +125,10 @@ play-keysound function `0x140260`. The full layout is in the `keysound_bank.py` 
 
 EMPRESS's own songs play the BGM from the bank too: All My Turn's SPN chart has 2,498 BGM events
 `(tick, 0x87, 0, slot)` over 286 bank sounds (slot 1 = a 3.4 s intro at tick 0), and its 37 MB file is
-not audio (probably the BGA). `arcade_convert.py --split` now does the same: every sound in the bank,
-no stream. Kailua (HCN Ver.) gives 11.9 MB banks (443 sounds), more than the 6.1 MB largest seen, so
+not audio (probably the BGA). Kailua (HCN Ver.) gives 11.9 MB banks (443 sounds), more than the 6.1 MB largest seen, so
 the record needs the launcher's large-bank workspace (record byte 0xbd; up to 0x1fff800 bytes).
-`--split --stream SPA` keeps the earlier layout: player sounds only in the bank, BGM in a stream.
 
-### `--split --native`: the CS disc's layout
+### `--native`: the CS disc's layout
 
 Checked against All My Turn's CS files (arcade 16017; bank, stream and nine charts):
 
@@ -170,20 +167,17 @@ Result for 16017: 5.70 MB bank against the CS 5.32 MB (the difference is the res
 byte-identical palettes, so all installed songs must carry the same set ("sprites use different palettes").
 `megamix.py index` (which `--install` runs) copies one set over the others: the 17 px one, the most used if several.
 
-### `--split --group-streams`: legacy layout for songs too big for the bank budget
+### Without `--native`: the BGM in streams
 
-The legacy (premixed) layout keeps each chart's BGM in its difficulty's bank; for long songs SP and DP together
-pass the 15,000,000-byte budget even at 24 kHz. With `--group-streams` the BGM every chart of a difficulty plays
-alike (same sound, same time) goes to that difficulty's own stream (`stream_<group>.bin` at bank field + 4,
-identical streams shared) and only the rest is premixed. The game starts a stream at the chart's first BGM event
-with value 1 (chart setup at 0x13ca28: type 7, value 1, its tick kept at gp-0x7b00), so slot 1 of each bank is a
-silent 28-sample sound and every chart starts with (0, 0x87, 0, 1). The stream is scaled as in the native layout
-(group gain x 0.965, header volume = arcade volume x 100 / 127). Shooting Star (33078): H bank 15.5 MB to 8.0 MB
-and A 15.5 MB to 12.6 MB, all at 44.1 kHz. A chart without the slot-1 event never starts the stream, so only some
-charts of a group may play it: the set that leaves the fewest BGM events to premix is chosen (Leggendaria charts
-share little with H; SP and DP of a piano song, every note its own sound, share nothing, so one of them streams its
-whole BGM). Premixed pieces that come out byte-identical share a slot. `arcade_batch.py` uses it for a legacy song
-still over the budget.
+For songs with more sounds at once than the game has voices, or a bank over 15,000,000 bytes. No disc song is laid out
+like this. SP and DP of each difficulty have a stream (44.1 kHz) with the BGM and a bank with the sounds their notes play;
+SP and DP share the bank where it fits at full quality, else each has its own, its longest sounds at 32 or 24 kHz.
+The game picks them by itself: `0x1e2c80` / `0x1e2be0` ask for the group's second bank (+2) and stream (+6) in DP and take
+SP's where a record has none. A stream starts at the chart's first BGM event with value 1 (chart setup at 0x13ca28), so
+slot 1 of each bank is a silent 28-sample sound and every chart starts with (0, 0x87, 0, 1). NORMAL and BEGINNER share a
+stream; when their BGM differs, the set that leaves the least out uses it and the rest is premixed into the bank in 0.5 s
+pieces. Bank and stream are brought to one loudness (`STREAMED_VOLUME`, `keysound_bank.SLOT_VOLUME`). Until
+`streamed_revision` 2 every chart's whole BGM was premixed; `arcade_batch.py` converts those songs again.
 
 `arcade_batch.py` uses this mode by default, with each song's volume (`--legacy-audio` for the earlier layout).
 In PCSX2 the converted All My Turn plays as a near-perfect match for the CS one.
@@ -216,7 +210,7 @@ and keeps its 0x58 file (probably the BGA movie) until those are converted.
 `python3 tools/release/arcade_batch.py ARCADE_DATA MEGAMIX --music music_data.bin [--versions 17-33] [--jobs 4] [--install]`
 finds every `<id>.ifs` and `<id>/<id>.1` song under ARCADE_DATA, takes each song's version from the music
 data (entry +988, u16: 0 1st style, 1 substream, 2 2nd style, ... 32 Pinky Crush) and converts it into
-`MEGAMIX/arcade-batch/songs/<style>/<folder>/` (arcade_convert --split, arcade_songfolder), one style folder
+`MEGAMIX/arcade-batch/songs/<style>/<folder>/` (arcade_convert, arcade_songfolder), one style folder
 per version (sirius, resort_anthem, ... sparkle_shower; folder art from arcade_style for versions MEGAMIX has
 no folder for). Reruns skip finished songs (`batch.json`). `--install` copies the songs into MEGAMIX, lists them in
 their styles' `index.txt` and new styles in `songs/styles.txt`, then runs `megamix.py index`.

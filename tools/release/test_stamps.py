@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from stamps import Stamps
+from stamps import Stamps, content_print
 
 
 class StampsTest(unittest.TestCase):
@@ -19,13 +19,26 @@ class StampsTest(unittest.TestCase):
             s.save()
             self.assertEqual(Stamps(d / 'out', 'x', [tool]).get(src), ['a.bin', 3])
             self.assertIsNone(Stamps(d / 'out', 'x', [tool], b'other cover').get(src))
-            os.utime(src, ns=(1, 1))
+            os.utime(src, ns=(1, 1))                                    # copied: another date, the same content
+            self.assertEqual(Stamps(d / 'out', 'x', [tool]).get(src), ['a.bin', 3])
+            src.write_bytes(b'new')
             self.assertIsNone(Stamps(d / 'out', 'x', [tool]).get(src))
             s = Stamps(d / 'out', 'x', [tool])
             s.put(src, ['b.bin', 3])
             s.save()
             tool.write_text('v2')
             self.assertIsNone(Stamps(d / 'out', 'x', [tool]).get(src))
+
+    def test_a_print_is_of_the_content_but_not_a_macs_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            song = Path(d) / '1001'
+            song.mkdir()
+            (song / '1001.1').write_bytes(bytes(300000))
+            first = content_print(song)
+            (song / '._1001.1').write_bytes(b'mac')
+            self.assertEqual(content_print(song), first)
+            (song / '1001.1').write_bytes(bytes(299999) + b'x')
+            self.assertNotEqual(content_print(song), first)
 
     def test_results_of_an_earlier_converter_with_the_same_output_are_kept(self):
         with tempfile.TemporaryDirectory() as d:
