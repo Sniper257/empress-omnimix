@@ -402,15 +402,18 @@ globe_draw:
 
         # Song select's option windows slide to the middle of the screen, x 468 instead of 292, when only one is shown: where
         # the game reads their x (0x2093a0 with the record's address in v1, 0x20a0b8 in v0). ReMOD puts x back
-        # to 0 as its own page comes in from the same side: then on to the other side, in front of that page.
+        # to 0 as its own page comes in from the same side: then on to the other side, in front of that page. EMPRESS's stay.
         .macro WINDOW_X name, record, x
         .globl \name
 \name:
+        lui $8, %hi(skin + 140)
+        lw $8, %lo(skin + 140)($8)
+        lw $12, 0x28(\record)           # 12: it has slid in
+        beqz $8, 3f
+        lw \x, 0x20(\record)
         lui $8, 0x7b
         lw $9, -0x6810($8)              # 0x7a97f0: which windows are shown
         lw $10, -0x680c($8)
-        lw $12, 0x28(\record)           # 12: it has slid in
-        lw \x, 0x20(\record)
         beqz $9, 1f
         slti $12, $12, 12
         bnez $10, 3f

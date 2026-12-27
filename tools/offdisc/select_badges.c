@@ -266,7 +266,10 @@ void free_background(void)
  * (the container's own list is empty). After the container's own animations (sirius_screens.py): the band behind it, the
  * boxes as they stand, as they turn up and down, then the names, small, middling and big. */
 #define MODE_CONTAINER 459
-#define MODES 13
+#define MODES 13                        /* the game's; GALLERY and RIVAL are not in the wheel */
+#define MODE_GALLERY 7
+#define MODE_RIVAL 11
+#define MODE_ROWS 11
 #define MODE_BAND 89
 #define MODE_BOXES 90
 #define MODE_NAMES 93
@@ -282,21 +285,33 @@ static void mode_draw(u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 t
     params[0]=x;params[1]=y;params[4]=zoom;params[5]=tall;params[6]=own;params[7]=100-own;params[8]=own<100?2:0;params[13]=layer;
     ANIMATION_DRAW(MODE_CONTAINER,animation,tick,over,params);
 }
+static s32 mode_row(s32 mode) {return mode-(mode>MODE_GALLERY)-(mode>MODE_RIVAL);}
+static s32 row_mode(s32 row) {return row+(row>=MODE_GALLERY)+(row>=MODE_RIVAL-1);}
+/* the chosen mode's row. The game has just moved by one: from a mode that is not in the wheel on to the next */
+static s32 mode_chosen(u8 *state,s32 was)
+{
+    s32 mode=(I32(state+0x24)+I32(state+0x28))%MODES;
+    if (mode==MODE_GALLERY || mode==MODE_RIVAL) {
+        s32 step=was==mode_row(mode+1)?MODES-1:1;
+        I32(state+0x24)=(I32(state+0x24)+step)%MODES;mode=(mode+step)%MODES;
+    }
+    return mode_row(mode);
+}
 void mode_wheel(const u8 *scene)
 {
     static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};
     static const u8 size[3]={57,100,143},half[3]={11,19,25};                                /* of the names: as wide as each other; half their height */
     static s32 was,left,rest;                                                               /* left: how far it still has to turn, + down */
-    const u8 *state=*(const u8 *const *)(unsigned long)(scene+0x2d4);
+    u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,far,k;
     if (skin.menu_look!=LOOK_SIRIUS || I32(scene+0x2c)!=3)return;
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
     if (open<=0)return;
     if (open>10)open=10;
-    mode=(I32(state+0x24)+I32(state+0x28))%MODES;
+    mode=mode_chosen(state,was);
     if (frame<=MODE_OPEN+1) {was=mode;left=rest=0;}
     if (was!=mode) {                                                                        /* what is left of the turn before goes on in this one */
-        left+=(mode-was+MODES)%MODES==MODES-1?-MODE_STEP:MODE_STEP;
+        left+=(mode-was+MODE_ROWS)%MODE_ROWS==MODE_ROWS-1?-MODE_STEP:MODE_STEP;
         was=mode;rest=0;
         if (left>3*MODE_STEP)left-=MODE_STEP;
         if (left<-3*MODE_STEP)left+=MODE_STEP;
@@ -314,7 +329,7 @@ void mode_wheel(const u8 *scene)
         a=place[to];b=place[from];
         own=((to>1 && to<7?100:0)*(MODE_STEP-part)+(from>1 && from<7?100:0)*part)/MODE_STEP;
         zoom=100*(size[a[2]]*(MODE_STEP-part)+size[b[2]]*part)/(MODE_STEP*size[a[2]]);
-        if (own>0)mode_draw(MODE_NAMES+a[2]*MODES+(mode+k-4+2*MODES)%MODES,0,0,(a[0]*(MODE_STEP-part)+b[0]*part)/MODE_STEP,
+        if (own>0)mode_draw(MODE_NAMES+a[2]*MODES+row_mode((mode+k-4+2*MODE_ROWS)%MODE_ROWS),0,0,(a[0]*(MODE_STEP-part)+b[0]*part)/MODE_STEP,
                             (a[1]*(MODE_STEP-part)+b[1]*part)/MODE_STEP+half[a[2]]*(10-open)/10,zoom,zoom*open/10,own,MODE_LAYER);
     }
     k=far>MODE_STEP?far/MODE_TURN:MODE_STEP/MODE_TURN;                                       /* as fast as the arcade's, faster to catch up */

@@ -74,6 +74,15 @@ int main(void){
  assert(row_x(wheel,370,217)==370);
  n=0;{s32 at=select_row(wheel,3,0,380,413,100,100);assert(at==row_x(wheel,380,413)&&at>400&&drawn[0].x==355+at-380);n=0;}
  assert(folder_x(380,-19,0x21b8b4)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500)==380);look_under();assert(under==1);
+ /* mode select's wheel: eleven of the game's modes, both ways round, wherever the game has its list */
+ for (s32 way=1;way<=12;way+=11) for (s32 at=0;at<6;at++) {
+  u8 modes[0x30]={0};s32 was,seen=0;I32(modes+0x24)=13-at;I32(modes+0x28)=at;was=mode_chosen(modes,0);assert(!was);
+  for (s32 i=0;i<11;i++) {
+   s32 row,mode;I32(modes+0x24)=(I32(modes+0x24)+way)%MODES;row=mode_chosen(modes,was);mode=(I32(modes+0x24)+at)%MODES;
+   assert(row==(was+(way==1?1:10))%11&&row_mode(row)==mode&&mode!=MODE_GALLERY&&mode!=MODE_RIVAL&&I32(modes+0x24)<MODES);was=row;seen|=1<<mode;
+  }
+  assert(!was&&seen==(0x1fff&~(1<<MODE_GALLERY|1<<MODE_RIVAL)));
+ }
  skin.menu_look=2;free_background();assert(club_layer_shown==-1);skin.menu_look=1;free_background();assert(club_layer_shown==27);
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
