@@ -211,6 +211,15 @@ class SiriusScreens(unittest.TestCase):
         image.paste((255, 255, 255, 255), (10, 0, 14, 4))
         self.assertEqual(M.screens.rest.wiped(image, 2, [(8, 0, 20, 4)], M).getcolors(), [(80, (0, 0, 90, 255))])
 
+    def test_red_pictures_stay_red_where_rose_turns_blue(self):
+        ring, rose = Image.new('RGBA', (20, 20), (90, 0, 0, 255)), Image.new('RGBA', (20, 20), (120, 20, 24, 255))
+        ring.paste((230, 0, 0, 255), (0, 0, 20, 6))
+        sprites = [N.Sprite(None, 0, (0, 0), (20, 20)), N.Sprite(None, 0, (0, 20), (20, 20))]
+        native = mock.Mock(sprites=sprites, image=lambda s: ring if s is sprites[0] else rose, palettes={}, file=mock.Mock(sizes=[(128, 64)]))
+        M.screens.without_rose(native, M.blue)
+        self.assertEqual((sprites[0].image.getpixel((9, 9)), sprites[1].image), ((90, 0, 0, 255), None))
+        self.assertGreater(native.palettes[0](np.asarray(rose)[0])[0, 2], 100)
+
     def test_letters_have_none_of_the_dark_edge_of_the_arcades(self):
         image = Image.new('RGBA', (4, 7), (0, 9, 75, 255))
         image.paste((200, 240, 255, 255), (0, 2, 4, 5))

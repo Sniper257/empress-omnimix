@@ -257,9 +257,9 @@ def mode(native, arcades, tools):
     A[MODE_DECIDED].records = [tools.Record(CALLBACK, 0, 0, r.start, r.end, NAME_AT, [[(0, 320, 240, 0)], r.keys[1], [], []])
                                if r.what is arcade.sprites['FREE_B'] else r for r in decided]
     A += turning
-    trimmed(native, before)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = tools.blue
+    trimmed(native, before)
 
 
 # GAME OVER: container 308
@@ -396,9 +396,8 @@ def free(native, arcades, tools):
     for n in FREE_START:
         A[n].records = [replace(r, start=faster(r.start), end=faster(r.end), keys=[[(faster(k[0]), *k[1:]) for k in keys] for keys in r.keys])
                         for r in arcade.animations['DECIDE_FREE'].records]
+    without_rose(native, tools.blue)
     trimmed(native, before)
-    for n in range(len(native.file.sizes)):
-        native.palettes[n] = lambda colours: rosy(tools.blue(colours))
 
 
 # These keep EMPRESS's art in blue: texts, small windows
@@ -418,6 +417,21 @@ def rosy(colours):
         if s > .06 and (h < .055 or h > .97) and (s < .6 or v < .7):
             out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(.57, s, v)]
     return out
+
+
+def without_rose(native, blue):
+    """All of a container's colours, but for the pictures that are red themselves: the O button, FAILED."""
+    import numpy as np
+    from PIL import Image
+    for s in native.sprites:
+        if s.image or s.size[0] > 60 or s.size[1] > 40:
+            continue
+        a = np.asarray(native.image(s)).copy()
+        r, g, b, opacity = (a[:, :, k] for k in range(4))
+        if ((opacity > 100) & (r > 200) & (g < 60) & (b < 60)).mean() > .08:
+            s.image = Image.fromarray(blue(a.reshape(-1, 4)).reshape(a.shape).astype(np.uint8))
+    for n in range(len(native.file.sizes)):
+        native.palettes[n] = lambda colours: rosy(blue(colours))
 
 
 # START's windows on song select (297) with the arcade's own frame, boxes, yellow bars and marks. The names stay EMPRESS's,

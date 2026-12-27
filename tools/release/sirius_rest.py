@@ -471,9 +471,8 @@ def menu(native, parts, tools, look):
 
 
 def finished(native, before, tools, first=None):
-    from sirius_screens import rosy, trimmed
-    for n in range(len(native.file.sizes)):
-        native.palettes[n] = lambda colours: rosy(tools.blue(first(colours) if first else colours))
+    from sirius_screens import trimmed, without_rose
+    without_rose(native, lambda colours: tools.blue(first(colours) if first else colours))
     trimmed(native, before)
 
 
