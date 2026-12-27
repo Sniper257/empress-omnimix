@@ -183,15 +183,32 @@ def load_keys(path, code='0'):
     return []
 
 
-def load_song(path):
+def own_charts(charts, keys, variants=''):
+    """charts without another song's left in the .1 (Saturday Night Gallop's BEGINNER, which has no level: two fifths of its
+    sounds are past the end of the song's file); a stray sound number past the end is no sound (0)."""
+    codes = chart_codes(variants, [SLOTS.get(slot, 'slot%d' % slot) for slot in charts])
+    out = {}
+    for slot, events in charts.items():
+        sounds = {v for _, k, _, v in events if v and k in (2, 3, 7)}
+        past = {v for v in sounds if v > len(keys)} if keys and codes[SLOTS.get(slot, 'slot%d' % slot)] == '0' else set()
+        if len(past) > FOREIGN * len(sounds):
+            print('%s: another song\'s chart, left out' % SLOTS.get(slot, 'slot%d' % slot))
+            continue
+        out[slot] = [(t, k, p, 0 if v in past and k in (2, 3, 7) else v) for t, k, p, v in events] if past else events
+    return out or charts
+
+
+def load_song(path, variants=''):
     """(charts {slot: events}, keysound entries, song id) from an .ifs or a folder with <id>.1/.2dx."""
     get, sid = _song_files(path)
     one = get('.1')
     if one is None:
         raise ValueError('No .1 chart in ' + str(path))
-    return A.read_charts(one), load_keys(path), sid
+    keys = load_keys(path)
+    return own_charts(A.read_charts(one), keys, variants), keys, sid
 
 
+FOREIGN = 0.1                                       # a chart with more of its sounds missing is another song's
 WMA_BATCH = 32                                      # keysounds per ffmpeg run: starting ffmpeg costs more than a decode
 
 
@@ -489,7 +506,7 @@ def voice_peaks(charts, keys_for, track_for=lambda slot: None):
 
 def native_load(source, variants=''):
     """{chart name: chart_load} for the --native layout of a song's source, without converting it."""
-    charts, keys, sid = load_song(source)
+    charts, keys, sid = load_song(source, variants)
     names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
     codes = chart_codes(variants, names.values())
     files = {'0': keys}
@@ -531,7 +548,7 @@ def busy_load(charts, keys_for, track_for=lambda slot: None, level=BUSY_VOICES, 
 
 def native_busy(source, variants='', level=BUSY_VOICES, rush=RUSH_STARTS):
     """busy_load by chart name for the --native layout of a song's source, without converting it."""
-    charts, keys, sid = load_song(source)
+    charts, keys, sid = load_song(source, variants)
     names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
     codes = chart_codes(variants, names.values())
     files = {'0': keys}
@@ -822,7 +839,7 @@ def main(argv=None):
                    'with --native the sounds and the stream play by it (song_levels.py)')
     p.add_argument('--hell', action='store_true', help='treat holds as HCN/HBSS even without the type-13 HCN event')
     a = p.parse_args(argv)
-    charts, keys, sid = load_song(a.song)
+    charts, keys, sid = load_song(a.song, a.variants)
     a.output.mkdir(parents=True, exist_ok=True)
     if a.native:
         return native(a, charts, keys, sid)

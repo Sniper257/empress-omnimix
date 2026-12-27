@@ -345,6 +345,16 @@ def test_identical_sounds_share_a_slot():
     assert KB.identical([1, 2, 3, 4], keys) == {1: 1, 2: 2, 3: 1, 4: 4}
 
 
+def test_another_songs_chart_is_left_out_and_a_stray_sound_is_silent():
+    keys = [{'wav': b'x'}] * 20
+    own = [(n, 2, 0, n) for n in range(1, 21)] + [(30, 4, 1, 150)]
+    charts = {0: own, 1: own + [(25, 7, 0, 21)], 3: own + [(n, 7, 0, n) for n in range(21, 31)]}
+    out = C.own_charts(charts, keys)
+    assert sorted(out) == [0, 1] and out[0] is own and out[1] == own + [(25, 7, 0, 0)]
+    assert C.own_charts(charts, []) == charts                                 # no sound file at all
+    assert 3 in C.own_charts(charts, keys, '1000000000')                      # its sounds are in a file of its own
+
+
 def test_one_numbering(monkeypatch):
     files = {'1': [{'wav': b'h1'}, {'wav': b'h2'}], '3': [{'wav': b'd1'}]}
     monkeypatch.setattr(C, 'load_keys', lambda song, c: files[c])
