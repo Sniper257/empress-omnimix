@@ -125,6 +125,21 @@ class OlderFrames(unittest.TestCase):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: unchanged', said)
 
+    def test_the_words_for_no_effect_stand_in_their_display(self):
+        parts = self.d / 'SIRIUSAC' / 'JDJ' / 'data' / 'graph_data' / 'sys' / 'gameparts'
+        parts.mkdir()
+        raw = b'GC\0\0' + struct.pack('>I2H2H', 120 * 40 * 4 + 24, 0, 0, 120, 40) + b'\0\0\0 ' + bytes(4) + b'\7\10\11\377' * (120 * 40)
+        (parts / '1.gcz').write_bytes(struct.pack('<I', len(raw)) + lzss_encode(raw, 8))
+        data = struct.pack('<2I', 0, 8) + struct.pack('<4H', 0, 0, 1, 1) + struct.pack('<4H', 3, 1026, 104, 12)
+        (parts / 'system.idx').write_bytes(bytes(4) + data + b'\0EF_EQ\0\0\0\0EF_OFF\0\1\0')
+        words = S.effect_off(parts.parent)
+        self.assertEqual((words.size, words.getpixel((0, 0))), ((104, 12), (9, 8, 7, 255)))
+        img = S.worded(Image.new('RGBA', (640, 480)), words, (320, 430, 52, 6))
+        self.assertEqual(img.getbbox(), (268, 424, 372, 436))
+        said = []
+        S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
+        self.assertIn('iidx_red: made', said)
+
     def test_a_frame_for_the_wide_lane_of_either_side(self):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', lambda line: None)
         for side, name in enumerate(('wide', 'wide_2p')):

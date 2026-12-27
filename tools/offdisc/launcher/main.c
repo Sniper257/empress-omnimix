@@ -2071,6 +2071,8 @@ static int frame_build(void)
         file[0] = at - DATA1_LBA;
         file[1] = sec;
     }
+    /* these have EFFECTOR OFF in the picture: the game's words for an effect go over it solid, not at 60 to 100 % */
+    if (frame_pack > FRAME_ARCADE && *W(0x1fd5fc) == 0x2463003c) *W(0x1fd5fc) = 0x24030064;
     skin->frame_pack = frame_pack;
     logf_("frame: %s%s\n", FRAME_NAME[frame_pack], mods_on("blacklane") ? ", black lane" : "");
     return 0;

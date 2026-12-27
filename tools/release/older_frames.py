@@ -46,6 +46,7 @@ CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6
 KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 / 14, by the side of the turntable
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
+EFFECT = 104, 12                            # the game's words for an effect
 # EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED: by how much a frame's own differ
 RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (464, 424, 0, 0),
                 13: (212, 424, 0, 0), 4: (498, 428, 0, 0), 5: (498, 413, 0, 0), 10: (82, 428, 0, 0), 11: (52, 413, 0, 0),
@@ -618,6 +619,24 @@ def double_container(img, calls, name, file, black=False):
     return pictured(img, first, parts, records)
 
 
+def effect_off(source):
+    """The arcade's words for no effect: EMPRESS shows nothing then, and its own words over them when there is one."""
+    if (source / 'gameparts.bin').is_file():
+        return next(t for n, t in Txp2((source / 'gameparts.bin').read_bytes()).r.textures.items() if n.endswith('_ef_off'))
+    data = (source / 'gameparts' / 'system.idx').read_bytes()[4:]
+    number = struct.unpack('<H', re.search(rb'\0EF_OFF\0(..)', data, re.S)[1])[0]
+    x, y, w, h = struct.unpack_from('<4H', data, struct.unpack_from('<I', data, 4)[0] + 8 * number)
+    return sheet((source / 'gameparts' / ('%d.gcz' % (y // 1024))).read_bytes()).crop((x, y % 1024, x + w, y % 1024 + h))
+
+
+def worded(img, words, place):
+    """The frame with these in the middle of its effector display."""
+    if words:
+        x, y, px, py = place
+        img.alpha_composite(words, (x - px + EFFECT[0] // 2 - words.width // 2, y - py + EFFECT[1] // 2 - words.height // 2))
+    return img
+
+
 def frames(source):
     """[(name, reader, its files)] of an arcade's graphics folder."""
     if (source / 'gmframe0.bin').is_file():
@@ -631,7 +650,11 @@ def build(folder, megamix, progress=print):
     if not source:
         progress('no SIRIUS, Resort Anthem or Lincle play frames in %s' % folder)
         return False
-    tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes()).digest()
+    try:
+        words = effect_off(source).convert('RGBA')
+    except (OSError, StopIteration, TypeError, ValueError, struct.error):
+        words = None
+    tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'')).digest()
     for name, reader, files in frames(source):
         out = Path(megamix) / OUT / name
         try:
@@ -644,7 +667,9 @@ def build(folder, megamix, progress=print):
             (img, calls), (two, places) = reader(data, name)
             dark = name in SIRIUS                           # its hi-speed boxes are white
             img = readable(solid(img), BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark])
+            img = worded(img, words, calls[21])
             two = readable(double(two), DOUBLE_BRIGHT.get(name, ()), [places[3]] if dark else ())
+            two = worded(two, words, places[13])
             made = {}
             for black, mark in ((False, ''), (True, '_black')):
                 made['frame%s.if' % mark] = container(img, calls, SEAMS.get(name, SEAM)[0], black)
