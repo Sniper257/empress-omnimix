@@ -1854,7 +1854,8 @@ static u32 *fold_table(int k)
 static void remod_yellow(void)
 {
     static const u32 palettes[] = { 0xe0000, 0xf5c00, 0xe4000 };                    /* the last: lettering for the game's screens */
-    static const u32 words[][3] = {                     /* address, ReMOD's, ours: the frame around the chosen column */
+    static const u32 words[][3] = {                     /* address, ReMOD's, ours: the light's pulse, the frame around the chosen column */
+        { 0xe1564, 0x24480032, 0x24080064 },
         { 0xe1674, 0x35083e0d, 0x35088010 }, { 0xe1698, 0x3508acac, 0x3508f0a0 }, { 0xe16bc, 0x35086215, 0x3508e040 },
     };
     if (option_box_at && *W(0x20f088) == rm_make(0x0c000000u, 0xe19e8) && remod_heading()) *W(0x20f088) = rm_make(0x0c000000u, option_box_at);
@@ -1868,7 +1869,7 @@ static void remod_yellow(void)
             else if (r > g + 12 && b > g + 6) c[0] = c[1] = c[2] = r > 200 ? 255 : g * 2 / 5;     /* EMPRESS's pink */
         }
     }
-    for (int i = 0; i < 3; i++) if (*W(words[i][0]) == words[i][1]) *W(words[i][0]) = words[i][2];
+    for (u32 i = 0; i < sizeof words / sizeof *words; i++) if (*W(words[i][0]) == words[i][1]) *W(words[i][0]) = words[i][2];
     if (option_lit_at && *W(0xe1574) == rm_make(0x0c000000u, 0xe0400)) *W(0xe1574) = rm_make(0x0c000000u, option_lit_at);
     if (rm_to(0xff294, 0x131270, 0) && rm_jump(*W(0xff28c))) *W(0xff294) = *W(0xff28c);      /* the second way out of the same routine */
 }
@@ -2513,6 +2514,7 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
+    if (menu_look == 1) errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");       /* what is chosen in the option window: as bright as in the arcade, without its pulse */
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);

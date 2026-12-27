@@ -152,6 +152,8 @@ def main(argv=None):
             import sirius_menus
             for menus in sirius_menus, resort_menus, lincle_menus:
                 menus.build(folder, megamix)
+        import select_music
+        select_music.look_banks(megamix)
 
     if not a.skip_voices:
         import arcade_voices

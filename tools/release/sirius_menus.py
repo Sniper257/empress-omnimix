@@ -169,6 +169,7 @@ def panel(arcade, boxes):
     x = FIRST - PANEL[0] - BAR
     out.paste(bar.crop((82, 0, 83, bar.height)).resize((out.width - 5, bar.height)), (0, 0))
     out.paste(bar.crop((247, 0, 252, bar.height)), (out.width - 5, 0))
+    out.paste(bar.crop((0, 0, 2, BAR_LINE + 3)), (0, 0))    # its left edge, which parts it from DIFF
     for name in boxes:
         source, at = (begin, {'VERY_EASY': 0, 'EASY': 80, 'HARD': 160}[name]) if name in ('VERY_EASY', 'EASY', 'HARD') else \
             (bar, {'NORMAL': 14, 'HYPER': 94, 'ANOTHER': 174}.get(name, 174))
@@ -585,7 +586,7 @@ def build(folder, megamix, progress=print):
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__), models, make, progress, screens.NUMBERS)
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__), models, make, progress, screens.NUMBERS)
     return True
 
 

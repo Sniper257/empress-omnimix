@@ -235,6 +235,23 @@ class Courses(unittest.TestCase):
 
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class KeyWindow(unittest.TestCase):
+    def test_the_runtime_counts_the_same_rows_and_pictures(self):
+        import re
+        import sirius_options as O
+        c = TOOLS.joinpath('offdisc', 'option_keys.c').read_text(encoding='utf-8')
+        first = [0]
+        for _, options in O.GROUPS:
+            first.append(first[-1] + len(options))
+        self.assertEqual([int(n) for n in re.search(r'OK_FIRST\[.*?=\{(.*?)\}', c)[1].split(',')], first)
+        number = lambda name: int(re.search(r'#define %s (\d+)' % name, c)[1])
+        self.assertEqual((number('OK_ROWS'), number('OK_HEADING'), number('OK_PITCH'), number('OK_LIGHT')), (O.ROWS, O.HEAD, O.ROW, O.LIGHT))
+        self.assertIn('#define OK_ROW (0x1290000u+%d)' % (M.screens.REMOD_BOX + 1), c)
+        for names in O.LONG, O.SHORT:
+            self.assertLessEqual({n for _, options in O.GROUPS for n, place, small in options if small is None}, set(names))
+
+
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class Headings(unittest.TestCase):
     def test_a_printed_heading_is_whole_and_clear_of_the_buttons(self):
         import sirius_rest as rest

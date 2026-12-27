@@ -88,6 +88,10 @@ class SelectBadges(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run([self.compiled(d, ['-Wno-int-to-pointer-cast', TOOLS / 'offdisc/test_select_badges.c'])], check=True)
 
+    def test_option_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([self.compiled(d, ['-Wno-int-to-pointer-cast', TOOLS / 'offdisc/test_option_keys.c'])], check=True)
+
     def test_a_replaced_sprite_is_the_new_art_and_the_others_stay(self):
         fs = frames()[:4]
         data = X.container([[(X.trimmed(fs, (20, 20)), (20, 20), 1)]])

@@ -590,6 +590,7 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_
 #include "song_window.c"
 #include "song_mixed_scene.c"
 #include "select_badges.c"
+#include "option_keys.c"
 #include "courses.c"
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the

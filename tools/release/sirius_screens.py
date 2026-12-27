@@ -2,6 +2,7 @@
 from dataclasses import replace
 
 import sirius_letters as L
+import sirius_options
 import sirius_rest as rest
 from native_anim import ANIMATION, CALLBACK, SPRITE
 
@@ -402,7 +403,7 @@ def rosy(colours):
 SETTINGS = {1: 'OP_BG', 3: 'SCG_WIND', 5: 'B_GLOW', 6: 'SCG_WAKU', 42: 'GHOST_ON_TYPE_A', 43: 'GHOST_ON_TYPE_B', 44: 'GHOST_ON_TYPE_C',
             73: 'SG_KAGE', 76: 'SCG_YAJI'}
 REMOD_BOX, REMOD_TEXT = 77, (53, 28, 199, 68)           # a sprite of our own behind EMPRESS's; the room for ReMOD's text
-FRAME, GHOST, LIT = 0, 4, (37, 38, 39, 45, 56, 57, 58, 63, 64)
+FRAME, KEYS, GHOST, LIT = 0, 2, 4, (37, 38, 39, 45, 56, 57, 58, 63, 64)
 TITLES = {74: ('OP_W1', (170, 276)), 75: ('OP_W2', (7, 125))}  # the frame's own heading, for the left window (whose frame is
 BAR, HEADING, EMPTY = 20, (12, 280), 150                # mirrored) and the right one; the bar's height, what has none, its look
 YELLOW = 255, 235, 110
@@ -466,6 +467,8 @@ def settings(native, arcades, tools):
         raise ValueError('unknown START window')
     S.append(tools.Sprite(remod_box(S[GHOST].size, arcade)))
     S[GHOST].image = ghost_box(native.image(GHOST), arcade)
+    S[KEYS].image = sirius_options.keys(arcade)
+    S += [tools.Sprite(i) for i in sirius_options.pictures(arcade)]
     bar = arcade.image('OP_GLOW_EASY').crop((10, 0, 11, 18))
     for n in LIT:
         S[n].image = bar.resize(S[n].size, Image.BILINEAR)

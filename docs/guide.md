@@ -261,7 +261,8 @@ The main menu contains:
   note height, frame pack, score display, the menus' look (SIRIUS, Resort Anthem or
   Lincle once that arcade folder was given to the Builder: SIRIUS changes the whole game,
   title to results, with its sounds and menu music, and CLASS MODE and EXPERT have its courses,
-  with their own clears; the other two change song select) and what
+  with their own clears; its option window lists what each key can choose, with LEGACY NOTE on the ASSIST key: charge notes
+  as plain notes, a play counts as with AUTO SCRATCH; the other two change song select) and what
   is under a lifted judge line: the lane cover, or black (classic).
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.

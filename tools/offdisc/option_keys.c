@@ -1,0 +1,172 @@
+/* START's key window on song select in SIRIUS's look (0x20a030; the game's and the arcade's differ in what the keys do, not in
+ * the keys): what is chosen under each key's heading, a key's list beside the window for a while after it was pressed, and
+ * LEGACY NOTE, the arcade's, as one of the ASSIST key's. Its pictures: sirius_options.py. */
+#include "../holds/holds.h"
+#ifndef OPTION_KEYS_TEST
+#define OK_WINDOWS ((u8 *)0x7a97a0)     /* +0xb S-RANDOM is there, +7 HIDDEN+ and SUDDEN+; a word per window: +0x20 x, +0x38 state, +0x50 its player + 1 */
+#define ok_mode() (((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)()))                   /* 0, 1 SINGLE, 2, 3 DOUBLE, 4, 5 two players */
+#define ok_block() (((s32 *(*)(s32,s32))0x198b30)(((s32 (*)(void))0x1686d0)(),ok_mode()))
+#define ok_easy(o,p) (((s32 (*)(s32 *,s32))0x1d8090)(o,p))                                   /* through ReMOD: 2 ASSIST EASY */
+#define ok_hard(o,p) (((s32 (*)(s32 *,s32))0x1d8050)(o,p))                                   /* 1 HARD, 2 HAZARD, 3 EX-HARD */
+#define ok_assist_native(p) (((void (*)(s32))0x20ca80)(p))
+#endif
+enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
+enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
+static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                                  /* sirius_options.py GROUPS */
+#define OK_ROWS 38
+#define OK_ROW (0x1290000u+78)                                                              /* 297: the rows, then the same yellow, the small names .. */
+#define OK_YELLOW (OK_ROW+OK_ROWS)
+#define OK_NAME (OK_YELLOW+OK_ROWS)
+#define OK_DOUBLES (OK_NAME+OK_ROWS)
+#define OK_HEAD (OK_DOUBLES+1)
+#define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
+#define OK_FRAMES 90                    /* that a list stays */
+#define OK_FADE 4
+#define OK_TOP 117
+#define OK_HEADING 14
+#define OK_PITCH 24
+#define OK_LIGHT 3                      /* a yellow row's place in a row */
+
+/* the option that player p has of a group, -1 = none */
+static s32 ok_chosen(s32 *o,s32 p,s32 group)
+{
+    const s32 *w=o+p*OK_WORDS;
+    s32 a,b;
+    switch (group) {
+    case OK_STYLE:
+        a=w[OK_RANDOM];b=!a?0:a<3?1:a<5?3:2;                                                 /* 1, 2 RANDOM(+), 3, 4 S-RANDOM(+), 5 R-RANDOM */
+        return w[OK_MIRROR]?3+b:b-1;
+    case OK_GAUGE:
+        a=ok_easy(o,p);b=ok_hard(o,p);
+        return b?b==3?3:2:a?a==2?0:1:-1;
+    case OK_ASSIST:
+        a=(w[OK_SCRATCH]?1:0)|(w[OK_5KEYS]?2:0)|(w[OK_LEGACY]?4:0);
+        {static const signed char row[8]={-1,0,1,3,2,4,5,6};return row[a];}
+    case OK_FLIPS:
+        return o[OK_BATTLE]==1 || o[OK_WORDS+OK_BATTLE]==1?1:o[OK_FLIP]?0:-1;
+    case OK_RANGE:
+        a=w[OK_HIDDEN];b=w[OK_SUDDEN];
+        if (a==3)return b?7:6;
+        return !a && !b?-1:(a==2||b==2?3:0)+(a?b?2:0:1);
+    }
+    a=w[OK_SPEED];
+    return a>0 && a<=10?a-1:-1;
+}
+
+/* whether the game has a row now: those of ReMOD's sections with them, what is still locked not */
+static s32 ok_there(s32 group,s32 row)
+{
+    if (group==OK_STYLE)return row==1 || row==5?RM_ACTIVE(RM_RRAN):row==2 || row==6?OK_WINDOWS[0xb]:1;
+    if (group==OK_GAUGE)return row==0?RM_ACTIVE(RM_ASSIST):row==3?RM_ACTIVE(RM_EXHARD):1;
+    if (group==OK_RANGE)return row>=6?RM_ACTIVE(RM_LIFT):row>=3?OK_WINDOWS[7]:1;
+    return 1;
+}
+
+static struct { s32 row[OK_GROUPS],group,left,seen; } ok_list[2];
+
+static void ok_draw(u32 sprite,s32 x,s32 y,s32 opacity,s32 layer) { BADGE_DRAW_AT(sprite,x,y,100,100,0,0,opacity,0,2,0,layer); }
+
+static void ok_draw_list(s32 group,s32 chosen,s32 x,s32 opacity,s32 layer)
+{
+    s32 y=OK_TOP+OK_HEADING,row;
+    ok_draw(OK_HEAD+group,x,OK_TOP,opacity,layer);
+    for (row=0;row<OK_FIRST[group+1]-OK_FIRST[group];row++) {
+        LOOP_PAD();
+        if (!ok_there(group,row) && row!=chosen)continue;
+        if (row==chosen)ok_draw(OK_YELLOW+OK_FIRST[group]+row,x,y+OK_LIGHT,opacity,layer-1);
+        ok_draw(OK_ROW+OK_FIRST[group]+row,x,y,opacity,layer);
+        y+=OK_PITCH;
+    }
+}
+
+/* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here */
+s32 option_keys(s32 window,s32 left,s32 layer)
+{
+    static const short at[OK_GROUPS+1][2]={{48,144},{106,144},{164,144},{77,308},{135,308},{193,308},{19,308}};       /* the last: DOUBLE */
+    u8 *s=OK_WINDOWS;
+    s32 *shown=(s32 *)(s+0x50),*o,p,i,both=shown[0] && shown[1];
+    short size[4];
+    if (skin.menu_look!=LOOK_SIRIUS || window<0 || window>1)return 0;
+    sprite_size(OK_ROW,size);
+    if (size[2]!=101 || size[3]!=OK_PITCH)return 0;                                          /* art made before it */
+    o=ok_block();p=shown[window]&1?0:1;
+    if (window)left-=5;                                                                      /* where its picture of the keys is */
+    for (i=0;i<OK_GROUPS;i++) {
+        s32 row=ok_chosen(o,p,i);
+        LOOP_PAD();
+        if (row>=0)ok_draw(OK_NAME+OK_FIRST[i]+row,left+at[i][0],at[i][1],100,layer-2);
+        if (ok_list[window].seen && ok_list[window].row[i]!=row && row>=0) {ok_list[window].group=i;ok_list[window].left=OK_FRAMES;}
+        ok_list[window].row[i]=row;
+    }
+    if (o[OK_DOUBLE]==1 || o[OK_WORDS+OK_DOUBLE]==1)ok_draw(OK_DOUBLES,left+at[i][0],at[i][1],100,layer-2);
+    if (I32(s+0x38+4*window)!=4 || I32(s+0x20+4*window)!=OK_X) {ok_list[window].seen=ok_list[window].left=0;return 1;}        /* coming, going, ReMOD's page */
+    if (!ok_list[window].seen) {ok_list[window].seen=1;ok_list[window].left=0;}
+    if (ok_list[window].left>0) {
+        s32 age=OK_FRAMES-ok_list[window].left--,opacity=age>=OK_FADE?100:(age+1)*100/(OK_FADE+1);
+        s32 group=ok_list[window].group,same=both && ok_list[!window].left>0 && ok_list[!window].group==group;
+        if (window && same && ok_mode()<4)return 1;                                          /* DOUBLE's sides change together: one list */
+        ok_draw_list(group,ok_list[window].row[group],!both?447:ok_mode()<4?270:window?321:218,opacity,layer-7);
+    }
+    return 1;
+}
+
+/* the ASSIST key (0x208068): the game's A-SCR, 5KEYS, both, none with LEGACY NOTE in the arcade's order */
+void assist_key(s32 p)
+{
+    static const u8 next[8]={1,2,4,5,3,6,7,0};                                              /* bits: A-SCR, 5KEYS, LEGACY NOTE */
+    s32 *o,*w,now,other=p?0:1;
+    short size[4];
+    sprite_size(OK_ROW,size);
+    if (skin.menu_look!=LOOK_SIRIUS || size[2]!=101) {ok_assist_native(p);return;}
+    o=ok_block();w=o+p*OK_WORDS;
+    now=next[(w[OK_SCRATCH]?1:0)|(w[OK_5KEYS]?2:0)|(w[OK_LEGACY]?4:0)];
+    {static const u8 before[4]={3,0,1,2};                                                   /* the game steps 0, A-SCR, 5KEYS, both: with all that hangs on it */
+    w[OK_SCRATCH]=before[now&3]&1;w[OK_5KEYS]=before[now&3]>>1;}
+    ok_assist_native(p);
+    w[OK_LEGACY]=now>>2;
+    if (ok_mode()<4 && ok_mode()>1)o[other*OK_WORDS+OK_LEGACY]=now>>2;
+}
+
+/* LEGACY NOTE: the held notes of the chart just loaded are plain ones. The converter gave each a note at its end and put the
+ * list of them behind the chart (holds_format.py): both go before the game counts the notes, so its totals are right. */
+static u32 legacy_used;                 /* this chart had held notes that are not held now */
+static u32 legacy_sides(void)
+{
+    s32 *o=ok_block(),style=ok_mode(),one=o[OK_LEGACY]!=0,two=o[OK_WORDS+OK_LEGACY]!=0;
+    if (skin.menu_look!=LOOK_SIRIUS)return 0;                                               /* nowhere else to see or change it */
+    if (style<2)return (style?two:one)?3:0;
+    if (style<4)return o[OK_BATTLE]==1 || o[OK_WORDS+OK_BATTLE]==1?one|two<<1:one||two?3:0;
+    return one&&two?3:0;                                                                    /* two players share the chart */
+}
+#define CHART_END 0x7fffu
+void legacy_chart(u32 *event)
+{
+    u32 sides=legacy_sides(),n,i,kept=0,first=0,*to=event,*from,*list;
+    hold_def *holds;
+    legacy_used=0;
+    if (!sides)return;
+    for (from=event,i=0;*from!=CHART_END;from+=2) {if (++i>=32768u)return;LOOP_PAD();}
+    list=from+2;
+    if (list[0]!=0x4c484d4du || (list[1]&0xffff)!=1 || !(n=list[1]>>16) || n>HOLDS_MAX)return;                       /* 'MMHL' */
+    holds=(hold_def *)(list+2);
+    for (from=event;*from!=CHART_END;from+=2) {
+        u32 lane=(from[1]&15)*8+(from[1]>>4&15),tail=0;
+        s32 at=from[0];
+        while (first<n && holds[first].end+HOLDS_TAIL_SHIFT<at && first+1<n && holds[first].start<at-0x1000)first++;       /* long over */
+        if ((from[1]&15)<2 && sides>>(from[1]&15)&1)
+            for (i=first;i<n && holds[i].start<=at;i++) {
+                LOOP_PAD();
+                if (holds[i].lane!=lane)continue;
+                if (holds[i].start==at) {tail=0;break;}                                      /* the next one's head: a multi-spin scratch */
+                if (holds_tail_tick(&holds[i],at))tail=1;
+            }
+        if (tail)continue;
+        to[0]=from[0];to[1]=from[1];to+=2;
+    }
+    to[0]=from[0];to[1]=from[1];
+    for (i=0;i<n;i++) {hold_def d=holds[i];if (!(sides>>(d.lane>>3)&1))((hold_def *)(to+4))[kept++]=d;LOOP_PAD();}
+    to[2]=0x4c484d4du;to[3]=kept<<16|1;
+    legacy_used=kept<n;
+}
+/* the game's two questions whether a play counts (0x175f30, 0x178c10), which A-SCR and 5KEYS answer with no */
+s32 legacy_counts(s32 counts) { return counts && !legacy_used; }

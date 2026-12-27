@@ -432,6 +432,52 @@ globe_draw:
         WINDOW_X option_keys_hook, $2, $17
         addiu $17, $17, -292
 
+        # The key window after its frame (0x20a60c: jal 0x1d9730, the start of the names): option_keys draws the rest up to the
+        # lights of the keys held (0x20ab0c), or the game as ever.
+        .globl option_names_hook
+option_names_hook:
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        lw $4, 0xec($sp)                # 0xdc: the window
+        move $5, $23
+        jal option_keys
+        move $6, $21
+        ld $ra, 0($sp)
+        bnez $2, 1f
+        addiu $sp, $sp, 0x10
+        j 0x1d9730
+        nop
+1:      move $17, $23
+        j 0x20ab0c
+        addiu $16, $sp, 0x150
+
+        # A chart just loaded, before the game counts its notes (0x13cdf0: jal 0x13cb50)
+        .globl legacy_chart_hook
+legacy_chart_hook:
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        jal legacy_chart
+        lw $4, -0x7b2c($gp)
+        ld $ra, 0($sp)
+        j 0x13cb50
+        addiu $sp, $sp, 0x10
+
+        .macro LEGACY_COUNTS name, asked
+        .globl \name
+\name:
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        jal \asked
+        nop
+        jal legacy_counts
+        move $4, $2
+        ld $ra, 0($sp)
+        jr $ra
+        addiu $sp, $sp, 0x10
+        .endm
+        LEGACY_COUNTS legacy_record_hook, 0x175f30
+        LEGACY_COUNTS legacy_lamp_hook, 0x178c10
+
         # What is chosen in song select's option windows: drawn by the game (or by ReMOD's panel), then turned by option_lit
         .macro OPTION_LIT name, draw
         .globl \name

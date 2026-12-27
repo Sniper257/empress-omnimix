@@ -1,0 +1,71 @@
+/* Host test of option_keys.c: the chosen rows, the ASSIST key's order, LEGACY NOTE's chart. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+typedef unsigned u32;typedef int s32;typedef unsigned char u8;
+#define LOOP_PAD()
+#define LOOK_SIRIUS 1
+#define RM_LIFT 2u
+#define RM_RRAN 8u
+#define RM_EXHARD 16u
+#define RM_ASSIST 32u
+static u32 remod;
+#define RM_ACTIVE(bit) ((remod&(bit))!=0)
+#define I32(p) (*(s32 *)(p))
+static struct {u32 menu_look;} skin={1};
+static u8 windows[0x100];
+static s32 block[28],mode,easy,hard;
+#define OPTION_KEYS_TEST
+#define OK_WINDOWS windows
+#define ok_mode() mode
+#define ok_block() block
+#define ok_easy(o,p) easy
+#define ok_hard(o,p) hard
+static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v&1;w[8]=v>>1;}
+#define ok_assist_native(p) assist_native(p)
+static void sprite_size(u32 sprite,short *size){(void)sprite;size[2]=101;size[3]=24;}
+static struct {u32 sprite;s32 x,y;} drawn[64];static s32 n;
+#define BADGE_DRAW_AT(s,x_,y_,a,b,c,d,o,q,m,r,l) (drawn[n].sprite=(s),drawn[n].x=(x_),drawn[n++].y=(y_),(void)(o),(void)(l))
+#include "option_keys.c"
+
+static u32 chart[128];
+static u32 *put(u32 *e,u32 tick,u32 side,u32 lane){e[0]=tick;e[1]=side|lane<<4;return e+2;}
+static void make(u32 count,const hold_def *holds)
+{
+    u32 *e=put(chart,10,0,1);
+    e=put(e,20,0,3);e=put(e,40,0,3);                        /* a hold on key 3, its end */
+    e=put(e,40,0,2);e=put(e,50,1,7);e=put(e,60,1,7);e=put(e,70,1,7);      /* scratches of the other side: two sections, the last's end */
+    e=put(e,80,6,0);e=put(e,0x7fff,0,0);
+    e[0]=0x4c484d4du;e[1]=count<<16|1;memcpy(e+2,holds,count*sizeof *holds);
+}
+static u32 notes(u32 *kept){u32 k=0,*e=chart;for(;*e!=0x7fff;e+=2)k+=(e[1]&15)<2;*kept=e[3]>>16;assert(e[2]==0x4c484d4du);return k;}
+
+int main(void)
+{
+    static const hold_def holds[3]={{20,40,3,0,0},{50,60,15,1,0},{60,70,15,1,0}};
+    u32 kept;s32 i;
+    assert(sizeof(hold_def)==12);
+    make(3,holds);legacy_chart(chart);assert(notes(&kept)==7&&kept==3&&!legacy_used&&legacy_counts(1));       /* off */
+    block[OK_LEGACY]=1;mode=0;
+    make(3,holds);legacy_chart(chart);assert(notes(&kept)==5&&!kept&&legacy_used&&!legacy_counts(1));
+    assert(chart[2]==20&&chart[4]==40&&chart[5]==(2<<4)&&chart[6]==50&&chart[8]==60&&chart[10]==80);
+    legacy_chart(chart);assert(notes(&kept)==5&&!legacy_used);                                              /* a chart without any */
+    mode=1;make(3,holds);legacy_chart(chart);assert(notes(&kept)==7);                                       /* player 2 has not */
+    mode=2;block[OK_BATTLE]=1;make(3,holds);legacy_chart(chart);assert(notes(&kept)==6&&kept==2);           /* BATTLE: one side */
+    block[OK_BATTLE]=0;make(3,holds);legacy_chart(chart);assert(notes(&kept)==5&&!kept);
+    skin.menu_look=0;make(3,holds);legacy_chart(chart);assert(notes(&kept)==7);skin.menu_look=1;
+
+    memset(block,0,sizeof block);mode=0;
+    {static const signed char order[8]={0,1,2,3,4,5,6,-1};for(i=0;i<8;i++){assist_key(0);assert(ok_chosen(block,0,OK_ASSIST)==order[i]);}}
+    for(i=0;i<8;i++){static const s32 values[8][2]={{0,0},{1,0},{5,0},{3,0},{0,1},{1,1},{5,1},{3,1}};block[OK_RANDOM]=values[i][0];block[OK_MIRROR]=values[i][1];assert(ok_chosen(block,0,OK_STYLE)==i-1);}
+    for(i=0;i<9;i++){static const s32 values[9][2]={{0,0},{1,0},{0,1},{1,1},{2,0},{0,2},{2,2},{3,0},{3,2}};block[OK_HIDDEN]=values[i][0];block[OK_SUDDEN]=values[i][1];assert(ok_chosen(block,0,OK_RANGE)==i-1);}
+    easy=2;assert(ok_chosen(block,0,OK_GAUGE)==0);easy=1;assert(ok_chosen(block,0,OK_GAUGE)==1);hard=1;assert(ok_chosen(block,0,OK_GAUGE)==2);hard=3;assert(ok_chosen(block,0,OK_GAUGE)==3);
+
+    memset(block,0,sizeof block);I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;               /* one player's window */
+    n=0;option_keys(1,177,10);{s32 names=n;block[OK_SPEED]=3;n=0;option_keys(1,177,10);assert(n==names+1+1+10+1&&drawn[0].sprite!=OK_ROW);}
+    assert(ok_list[1].group==OK_SPEEDS&&drawn[n-1].sprite==OK_ROW+37&&drawn[n-1].x==447&&drawn[n-1].y==117+14+9*24);
+    for(i=0;i<OK_FRAMES;i++){n=0;option_keys(1,177,10);}
+    assert(n<4);
+    I32(windows+0x24)=100;block[OK_SPEED]=4;n=0;option_keys(1,177,10);I32(windows+0x24)=OK_X;n=0;option_keys(1,177,10);assert(n<4);    /* changed elsewhere */
+    puts("option keys: ok");return 0;
+}
