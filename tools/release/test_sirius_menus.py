@@ -110,7 +110,7 @@ class SiriusMenus(unittest.TestCase):
                 (d / ('c%d' % n)).write_bytes(b'%02d' % i)
             (d / 'EMPRESS' / 'SLPM_552.21').write_bytes(exe)
             (d / 'EMPRESS' / 'base.txt').write_text('\n'.join(lines))
-            self.assertEqual(M.own_containers(d), {0: b'00', 302: b'01', 303: b'02'})
+            self.assertEqual(M.own_containers(d), {0: b'00', 302: b'01', 303: b'02', 461: b'03'})
 
     def test_the_runtime_and_the_launcher_agree(self):
         c = (TOOLS / 'offdisc' / 'select_badges.c').read_text(encoding='utf-8')
@@ -122,7 +122,8 @@ class SiriusMenus(unittest.TestCase):
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         self.assertIn('#define MENU_SIRIUS "%s/"' % M.OUT, launcher)
-        self.assertIn('cont != 0 && cont != 302 && cont != 303', launcher)
+        self.assertIn('cont != 0 && cont != 302 && cont != 303 && cont != CLUB', launcher)
+        self.assertIn('#define CLUB %d ' % M.sirius_club.CONTAINER, launcher)
 
 
 if __name__ == '__main__':

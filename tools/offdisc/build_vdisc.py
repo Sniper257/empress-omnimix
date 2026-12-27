@@ -101,7 +101,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x14cb78: (JAL(0x13bed0), 'jal', 'asset_queue_hook'),
          **{va: (JAL(0x194d30), 'jal', 'mixed_step_hook') for va in (0x18c9d4, 0x18d1e8, 0x18e2c0, 0x18ef5c)},
          0x1f631c: (JAL(0x1e3460), 'jal', 'start_bpm_hook'),
-         0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b128: (JAL(0x21dda0), 'jal', 'score_line_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b128: (JAL(0x21dda0), 'jal', 'score_line_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
          0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
@@ -518,7 +518,7 @@ def main():
     probe_id=None
     if os.environ.get('INPUT_LOG')=='1':
         h=hashlib.sha256()
-        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
+        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','club.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
             h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         h.update(('FILE_IO_LOG='+os.environ.get('FILE_IO_LOG','0')+' USB_BENCH='+os.environ.get('USB_BENCH','0')+' MMCE_BENCH='+os.environ.get('MMCE_BENCH','0')+' PORTABLE_LAUNCHER='+os.environ.get('PORTABLE_LAUNCHER','0')).encode())
         if holds:
@@ -555,7 +555,10 @@ def main():
     run(['clang'] + [('-Oz' if f=='-Os' else f) for f in CFLAGS] + defs + ['-fno-stack-protector', '-Werror=infinite-recursion', '-c', os.path.join(HERE, 'songdb.c'), '-o', o2])
     run(['clang'] + CFLAGS[:5] + defs + ['-c', os.path.join(HERE, 'songdb.S'), '-o', o3])
     run(['clang'] + CFLAGS + ['-fno-stack-protector', '-c', os.path.join(HERE, 'save_checkpoint.c'), '-o', o4])
-    profile_objects=[]
+    club=os.path.join(out,'club.o');profile_objects=[club]
+    # much arithmetic in floats, which the EE has in single precision only
+    run(['clang']+[('-O2' if f=='-Os' else f) for f in CFLAGS]+['-msingle-float','-ffp-contract=off','-fno-stack-protector','-c',os.path.join(HERE,'club.c'),'-o',club])
+    run(['llvm-objcopy','-R','.MIPS.abiflags',club])     # it passes no float to the rest, so they may differ
     for name in ('profile_format','profile_schema','profile_async','profile_transaction','profile_mc'):
         obj=os.path.join(out,name+'.o');profile_objects.append(obj)
         # The game uses the resumable API; synchronous host/import entry points

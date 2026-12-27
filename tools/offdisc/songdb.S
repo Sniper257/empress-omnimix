@@ -283,6 +283,15 @@ bb_hook:
         jr $ra
         nop
 
+        # A hooked routine from its start: the two words the hook took, then the rest
+        .macro GSM_BODY name, word0, word1, resume
+        .globl \name
+\name:
+        .word \word0, \word1
+        j \resume
+        nop
+        .endm
+
         # C call keeping the game's 128-bit s registers (the C code saves 64 bits)
         .macro CCALL name, fn
         .globl \name
@@ -335,6 +344,19 @@ select_draw_hook:
 1:
         j 0x190868
         addiu $sp, $sp, -0x40
+
+        # The 3D background's drawing (0x14abe0): SIRIUS's club, else EMPRESS's own.
+        GSM_BODY club_body, 0x27bdffd0, 0xffbf0020, 0x14abe8
+        .globl club_hook
+club_hook:
+        SAVE
+        jal club_draw
+        nop
+        RESTORE
+        beq $2, $zero, club_body
+        nop
+        jr $ra
+        nop
 
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
         # its opacity on the stack, the second only an opacity, in t2.
@@ -1137,13 +1159,6 @@ rnd_hook:
 
 # Gauge auto shift: all boundaries preserve the full EE saved-register width.
 # Native original bodies start with the two displaced, independently checked words.
-        .macro GSM_BODY name, word0, word1, resume
-        .globl \name
-\name:
-        .word \word0, \word1
-        j \resume
-        nop
-        .endm
         GSM_BODY menu_update_body, 0x27bdff90, 0xffbf0060, 0x18a238
         GSM_BODY menu_draw_body, 0x27bdff90, 0xffbf0050, 0x1896d8
         GSM_BODY gsm_init_body, 0x27bdffc0, 0xffbf0030, 0x204d58

@@ -3,8 +3,8 @@
 
   py sirius_menus.py SIRIUS_FOLDER MEGAMIX
 
-Song select so far: stand-ins for the player's own data1 containers 303 (the screen), 302 (score window) and 0 (song
-wheel). The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
+Song select so far: stand-ins for the player's own data1 containers 303 (the screen), 302 (score window), 0 (song
+wheel) and 461 (the 3D background: sirius_club.py). The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
 texts and numbers. Lettering of our own: LEGGENDARIA. Nothing of either game ships.
 """
 import argparse
@@ -17,13 +17,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import native_anim as N  # noqa: E402
+import sirius_club  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
 from arcade_voices import extents  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Record, Sprite  # noqa: E402
 from older_frames import sheet  # noqa: E402
 
 OUT = 'skins/menus/sirius'
-CONTAINERS = 0, 302, 303
+CONTAINERS = 0, 302, 303, sirius_club.CONTAINER
 SUBTRACT, NORMAL = 1, 2                                 # blends; an opacity is the sprite's % and, from bit 8, the picture's
 LAST = 180                                              # of the screen's animations
 PINK, BLUE = (275, 352), 205                            # hues, degrees
@@ -227,11 +228,11 @@ def screen(native, arcade, old, begin):
     if not panels:
         skip |= {'INFORMATION', 'IN_FRAME_04', 'IN_FRAME_05'}
     out += [r for r in arcade.animations[main].records if r.kind != CALLBACK and arcade.named(r) not in skip]
-    return out + wheel + arcade.animations['MUSIC_BEGIN_BG' if begin else 'MUSIC_BG'].records + [backdrop(native)]
+    return out + wheel + arcade.animations['MUSIC_BEGIN_BG' if begin else 'MUSIC_BG'].records + ([] if arcade.club else [backdrop(native)])
 
 
 def backdrop(native):
-    """Black over EMPRESS's picture and turning rings."""
+    """Black over EMPRESS's turning rings, where the club is missing."""
     return still(native.sprites[BLACK], 320, 240, zoom=((0, 8000, 6000),), pivot=(4, 4))
 
 
@@ -424,15 +425,22 @@ def build(folder, megamix, progress=print):
     if not source or not (source / 'system.idx').is_file() or SIRIUS not in (source / 'system.idx').read_bytes():
         return False
     originals = own_containers(megamix)
-    tools = [Path(m).read_bytes() for m in (__file__, N.__file__)]
-    files = [f.read_bytes() for f in sorted(source.iterdir()) if f.suffix in ('.gcz', '.idx')]
+    club = source.parent.parent / sirius_club.FOLDER
+    tools = [Path(m).read_bytes() for m in (__file__, N.__file__, sirius_club.__file__)]
+    files = [f.read_bytes() for at in (source, club) if at.is_dir() for f in sorted(at.iterdir()) if f.suffix in ('.gcz', '.idx', '.xz')]
     stamp = hashlib.sha256(b''.join([*tools, *files, *originals.values()])).hexdigest()
     out = Path(megamix) / OUT
-    if (out / 'source.txt').is_file() and (out / 'source.txt').read_text() == stamp and all((out / ('%d.if' % n)).is_file() for n in CONTAINERS):
+    known = (out / 'source.txt').read_text().split() if (out / 'source.txt').is_file() else []
+    if known[:1] == [stamp] and all((out / name).is_file() for name in known[1:]):
         progress('sirius menus: unchanged')
         return True
     try:
         arcade, made = Arcade(source), {}
+        try:
+            made[sirius_club.CONTAINER] = sirius_club.container(originals[sirius_club.CONTAINER], sirius_club.model(club))
+        except (ImportError, OSError, ValueError, KeyError, IndexError, StopIteration, struct.error) as e:
+            progress('sirius menus: no 3D background (%s)' % (e or type(e).__name__))
+        arcade.club = bool(made)
         for number, make in BUILD.items():
             container = N.Native(originals[number])
             make(container, arcade)
@@ -441,10 +449,12 @@ def build(folder, megamix, progress=print):
         progress('sirius menus: skipped (%s)' % (e or type(e).__name__))
         return True
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'source.txt').unlink(missing_ok=True)
-    for number, data in made.items():
-        (out / ('%d.if' % number)).write_bytes(data)
-    (out / 'source.txt').write_text(stamp)
+    for old in [out / 'source.txt', *out.glob('*.if')]:
+        old.unlink(missing_ok=True)
+    names = ['%d.if' % number for number in made]
+    for name, data in zip(names, made.values()):
+        (out / name).write_bytes(data)
+    (out / 'source.txt').write_text(' '.join([stamp, *names]))
     progress('sirius menus: made')
     return True
 

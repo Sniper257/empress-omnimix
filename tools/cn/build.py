@@ -45,6 +45,10 @@ def run(cmd):
     return r.stdout
 
 
+# add sub mul div abs mov neg cvt.w c.f c.eq c.lt c.le: the EE's in single precision (its sqrt.s is encoded otherwise)
+SINGLE = {0, 1, 2, 3, 5, 6, 7, 0x24, 0x30, 0x32, 0x34, 0x36}
+
+
 def check(code, base):
     """Reject instructions the R5900 lacks and loops hit by the EE short-loop erratum."""
     bad = []
@@ -57,12 +61,13 @@ def check(code, base):
             bad.append('%x: MIPS32 MFMC0/DI/EI unsupported on R5900' % va)
         if op == 0 and fn in (0x1c, 0x1d, 0x1e, 0x1f):
             bad.append('%x: 64-bit mult/div' % va)
-        if op in (0x11, 0x31, 0x35, 0x39, 0x3d) and op != 0x11 or (op == 0x11 and ((w >> 21) & 31) == 0x11):
-            bad.append('%x: FPU double/ldc1' % va)
+        kind = w >> 21 & 31
+        if op in (0x35, 0x3d) or op == 0x11 and (kind in (1, 5, 0x11, 0x15) or kind == 0x10 and fn not in SINGLE):
+            bad.append('%x: FPU double, or not on the EE' % va)
         if op in (0x34, 0x30, 0x38, 0x3c):  # lld/ll/sc/scd
             bad.append('%x: ll/sc' % va)
-        # branches: beq bne blez bgtz (+likely), REGIMM
-        if op in (4, 5, 6, 7, 0x14, 0x15, 0x16, 0x17) or op == 1:
+        # branches: beq bne blez bgtz (+likely), REGIMM, bc1
+        if op in (4, 5, 6, 7, 0x14, 0x15, 0x16, 0x17) or op == 1 or op == 0x11 and kind == 8:
             off = struct.unpack('<h', struct.pack('<H', w & 0xffff))[0]
             tgt = i + 1 + off
             if off < 0 and (i + 2 - tgt) <= 6:

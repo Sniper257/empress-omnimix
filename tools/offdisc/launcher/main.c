@@ -2386,11 +2386,12 @@ static int read_charge_notes(void)
 }
 
 #include "badges.h"
+#define CLUB 461                /* song select's 3D background: only with SIRIUS's look, and only if its folder had the model */
 /* containers there are in SIRIUS's look */
 static const char *menu_file(int cont)
 {
     static char path[48];
-    if (cont != 0 && cont != 302 && cont != 303) return 0;
+    if (cont != 0 && cont != 302 && cont != 303 && cont != CLUB) return 0;
     snprintf(path, sizeof path, MENU_SIRIUS "%d.if", cont);
     return path;
 }
@@ -2403,7 +2404,7 @@ static void read_menus(void)
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
-    static const u16 cont[] = { 0, 2, 183, 294, 302, 303, 305, 306, 312, 454 };
+    static const u16 cont[] = { 0, 2, 183, 294, 302, 303, 305, 306, 312, 454, CLUB };
     int errs = 0, len, outlen;
     u32 sec, size, at;
     char rel[64], path[32], err[96];
@@ -2413,10 +2414,14 @@ static int badges_build(void)
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
         const char *look = menu_look ? menu_file(cont[i]) : 0;
+        if (cont[i] == CLUB && (!look || fsize(look) <= 0)) continue;
         u8 *data = look ? (u8 *)slurp(look, &len) : e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
         strcpy(err, "cannot read");
-        out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
-        free(data);
+        if (cont[i] == CLUB) { out = data; outlen = len; }
+        else {
+            out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
+            free(data);
+        }
         snprintf(path, sizeof path, "d%04d_badges", cont[i]);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) {
             logf_("badges: container #%d: %s\n", cont[i], err); errs++;
