@@ -335,12 +335,12 @@ static void fh_small_number(u32 hundred,s32 *node)
   if(i==long_){short dot[4]={(short)x,(short)(y+6),2,1};fh_native_rect(dot,0xffa800,node[8],layer);x+=3;}
  }
 }
-static u32 fh_hud(u32 side,s32 *node,u32 single)
+static u32 fh_hud(u32 side,s32 *node)
 {
  if(!fh_floating(side))return 0;if(!fh_side_visible(side)||!fs_font_ready())return 1;
  if(node[8]<=0)return 1;
  char text[12];unsigned n=0;u32 hundred=fh_div((unsigned long long)fhs.units[side]+2000,4000);
- if(single&&skin.frame_pack>3){fh_small_number(hundred,node);return 1;}
+ if(skin.frame_pack>3){fh_small_number(hundred,node);return 1;}
  mm_append(text,11,&n,"F ",2);mm_number(text,11,&n,hundred/100);mm_append(text,11,&n,".",1);if(hundred%100<10)mm_append(text,11,&n,"0",1);mm_number(text,11,&n,hundred%100);
  /* Source HS value is16x7 at the RIGHT of the cell. Source FONT452 advances
   *10px with12px glyphs. Center the whole F/speed within the76x12 inner cell,
@@ -355,12 +355,12 @@ static u32 fh_hud(u32 side,s32 *node,u32 single)
  fh_native_rect(rect,0,100,layer);return 1;
 }
 /* score = the number of the score's callback there */
-#define FH_HUD(name,body,test,side,single,score) unsigned long long name(FS_ARGS){s32 *node=(s32 *)(unsigned long)a;if(node[0]==(score)&&ex_score_hud((side),node))return 0;if((test)&&fh_hud((side),node,(single)))return 0;return body(FS_PASS);}
-FH_HUD(fhs_hud0_call,fhs_hud0_body,node[0]==5,1,1,3)
-FH_HUD(fhs_hud1_call,fhs_hud1_body,node[0]==5,0,1,3)
-FH_HUD(fhs_hud2_call,fhs_hud2_body,node[0]==3,0,0,4)
-FH_HUD(fhs_hud3_call,fhs_hud3_body,node[0]==3,0,0,4)
-FH_HUD(fhs_hud4_call,fhs_hud4_body,node[0]==3,0,0,4)
+#define FH_HUD(name,body,test,side,score) unsigned long long name(FS_ARGS){s32 *node=(s32 *)(unsigned long)a;if(node[0]==(score)&&ex_score_hud((side),node))return 0;if((test)&&fh_hud((side),node))return 0;return body(FS_PASS);}
+FH_HUD(fhs_hud0_call,fhs_hud0_body,node[0]==5,1,3)
+FH_HUD(fhs_hud1_call,fhs_hud1_body,node[0]==5,0,3)
+FH_HUD(fhs_hud2_call,fhs_hud2_body,node[0]==3,0,4)
+FH_HUD(fhs_hud3_call,fhs_hud3_body,node[0]==3,0,4)
+FH_HUD(fhs_hud4_call,fhs_hud4_body,node[0]==3,0,4)
 unsigned long long fhs_hud5_call(FS_ARGS)
 {
  s32 *node=(s32 *)(unsigned long)a;
@@ -368,7 +368,7 @@ unsigned long long fhs_hud5_call(FS_ARGS)
  if(node[0]==100)return arcade_hud(node);
 #endif
  if((node[0]==5||node[0]==11)&&ex_score_hud(node[0]==5,node))return 0;
- if((node[0]==3||node[0]==13)&&fh_hud(node[0]==3,node,1))return 0;
+ if((node[0]==3||node[0]==13)&&fh_hud(node[0]==3,node))return 0;
  return fhs_hud5_body(FS_PASS);
 }
 

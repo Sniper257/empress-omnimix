@@ -84,7 +84,7 @@ typedef struct {
     u16 skin_first[2];                 /* +12 first note skin sprite in #109 / #146 (0xffff = none) */
     int beam_dy;                       /* +16 keybeam y shift (beam_hook): 256 * (1 - length) */
     u32 frame_pack;                    /* +20 0 original, 1 DJT, 2 8th; P1 wide SP (#69, layout 2); 3 arcade (arcade_frame.c);
-                                       * 4.. older arcades' (#67, #69, #70: SP) */
+                                       * 4.. older arcades' (#67 to #72) */
     struct {u32 tint,zoom,zoom_skin;int beam_dy;u32 beam_zoom,judge,unused,bomb_scale;} field[2]; /* +24, +56 physical fields */
     u32 note_rows;                     /* selected note-art source height */
     struct custom_art_catalog *custom_art; /* +92 catalog, immutable after launch */
@@ -100,8 +100,8 @@ typedef struct {
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
  * SCENE. Choice 0 is the game's own; a choice whose files are 0 was not prepared. Handles are container << 16 | sprite. */
-/* layouts (play object +0) an imported frame is for: P1 wide SP, or SP of either width for the older arcades' */
-#define FRAME_FITS(pack,layout) ((pack)==1||(pack)==2?(layout)==2:(pack)>3&&((layout)==0||(layout)==2||(layout)==3))
+/* layouts (play object +0) an imported frame is for: P1 wide SP; the older arcades have one for each */
+#define FRAME_FITS(pack,layout) ((pack)==1||(pack)==2?(layout)==2:(pack)>3)
 #define SKIN_ENTRIES 0x239c80u         /* data1 entries {id, offset, sectors, ?} */
 #define SKIN_JUDGE_CONT 183
 #define SKIN_JUDGE_TAB 0x281b90u       /* {handle, ?} x SKIN_JUDGE_ENTRIES */

@@ -2030,8 +2030,9 @@ static int skin_choose(void)
 }
 
 /* a pack's files, and the frame containers they stand in for (0: put in place song by song, arcade_frame.c) */
-static const struct { const char *file[4]; short cont[3]; } FRAME_FILES[] = {
-    { { "frame" }, { 69 } }, { { "wide", "full" }, { 0 } }, { { "frame", "wide", "wide_2p" }, { 67, 69, 70 } } };
+static const struct { const char *file[7]; short cont[6]; } FRAME_FILES[] = {
+    { { "frame" }, { 69 } }, { { "wide", "full" }, { 0 } }, 
+    { { "frame", "wide", "wide_2p", "double", "double_left", "double_wide" }, { 67, 69, 70, 68, 71, 72 } } };
 #define FRAME_KIND(pack) ((pack) == FRAME_ARCADE ? 1 : (pack) > FRAME_ARCADE ? 2 : 0)
 
 static const char *frame_path(int pack, const char *file, int black)
@@ -4147,7 +4148,7 @@ static void draw_skin(int cur, int t)
     text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
          "SQUARE  back to default", C_DIM); y += step;
     text(x, y, "O  back     START  play", C_DIM);
-    if (frame_pack) text(px - 15, py - ROW, frame_pack == FRAME_ARCADE ? "1P SP IN GAME" : frame_pack > FRAME_ARCADE ? "SP IN GAME" : "P1 WIDE SP IN GAME", C_DIM);
+    if (frame_pack) text(px - 15, py - ROW, frame_pack > FRAME_ARCADE ? "SP AND DP IN GAME" : "P1 WIDE SP IN GAME", C_DIM);
     if (n_covers) cover_preview(px - 84, py + 80);
     if (prev_state > 0) preview_draw(px, py, t);
     else text(px - 40, py + 140, prev_state < 0 ? "(no preview: art not found)" : "loading...", C_DIM);

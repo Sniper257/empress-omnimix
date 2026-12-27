@@ -32,6 +32,7 @@ def arcade(folder):
 
     places = {theirs: (20 + 7 * n, 330 + 4 * n) for n, (theirs, _) in enumerate(S.CALLBACKS)}
     places[111], places[211] = (212, 417), (465, 417)
+    places.update({n: (20 + n % 100, 400) for n in S.DOUBLE_CALLBACKS if n not in places and n != 401})
     shown = [(3, n, *at, None) for n, at in places.items()]
     shown += [(0, 2, 211, 416, None), (0, 2, 464, 416, None), (0, 1, 180, 350, None), (0, 0, 0, 322, [(0, 0x6400), (30, 0x64)]),
               (0, 3, 25, 0, None), (0, 3, 471, 0, None)]
@@ -49,7 +50,7 @@ def arcade(folder):
     data = bytearray(0x1b8)
     struct.pack_into('<I', data, 16, start + len(keys))
     data += b''.join(struct.pack('<4H', *r) for r in rects) + keys + end + records + end
-    for name, number in (('PANEL', 0), ('GG_SHILED1', 1), ('BOX', 2), ('LANE_L', 3), ('DOUBLE', 0), ('SINGLE', 1)):
+    for name, number in (('PANEL', 0), ('GG_SHILED1', 1), ('BOX', 2), ('LANE_L', 3), ('DOUBLE', 1), ('SINGLE', 1)):
         data += name.encode() + struct.pack('<BH', 0, number)
     (folder / 'system.idx').write_bytes(struct.pack('<I', len(data)) + data + bytes(3))
 
@@ -138,6 +139,46 @@ class OlderFrames(unittest.TestCase):
             self.assertEqual(still[2], (366 if side else 41, 0))                    # where the game's notes are
             self.assertEqual(calls[5], (465, 417) if side else (212, 417))          # the lower plates have not moved
 
+    def test_a_frame_for_each_layout_of_double_play(self):
+        S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', lambda line: None)
+        for name, most in (('double', 640 * 768), ('double_left', 640 * 832), ('double_wide', 640 * 1024 + 512 * 64)):  # the originals' sheets
+            how = S.DOUBLES[name]
+            c = T.Container((self.d / 'MEGAMIX' / S.OUT / 'iidx_red' / (name + '.if')).read_bytes())
+            self.assertLessEqual(sum(w * h for w, h in c.sizes), most, name)
+            for w, h in c.sizes:
+                self.assertEqual((w % 128, h % 64), (0, 0))
+            records = opening(c.meta)
+            calls = {r['number']: r for r in records if r['kind'] == 3}
+            self.assertEqual(sorted(calls), sorted((*range(14), 16, 17, *how.calls)), name)
+            self.assertEqual(c.sprite(how.lane)[:2], (how.width, 321))
+            self.assertEqual({c.sprite(how.keys[2] + n)[:2] for n in range(4)}, {(how.keys[1], S.KEYS[3])})
+            self.assertEqual([calls[n]['path'][-1][1] for n in how.calls], list(how.lanes))
+            for r in records:                                   # everything comes from off the screen, in time
+                if r['kind'] == 0 and not r['blend']:
+                    _, x, y = r['path'][0]
+                    w, h = c.rects[r['number']][2:]
+                    self.assertTrue(x + w <= 0 or x >= 640 or y + h <= 0 or y >= 480, (name, r['number']))
+                    self.assertLessEqual(max(r['path'][-1][0], r['start']), 26)
+
+    def test_the_movie_shows_in_the_windows_of_double_play_alone(self):
+        whole = S.double(Image.new('RGBA', F.SIZE))
+        clear = lambda img, x, y: not img.getpixel((x, y))[3]
+        self.assertTrue(all(clear(whole, x, y) for x0, y0, x1, y1 in S.PANES for x, y in ((x0, y0), (x1 - 1, y1 - 1))))
+        self.assertFalse(any(clear(whole, x, y) for x, y in ((0, 0), (320, 100), (200, 390), (75, 213))))
+        for name in (*S.SIRIUS, *S.RESORT, *S.LINCLE):
+            left, wide = S.double_left(whole, name), S.double_wide(whole, name)
+            self.assertTrue(all(clear(left, x, y) for x in (378, 500, 620) for y in (30, 213, 390)), name)
+            self.assertFalse(any(clear(left, x, y) for x in (0, 3, 100, 370, 630) for y in (30, 213, 390)), name)
+            self.assertEqual(wide.getchannel('A').getextrema()[0], 255, name)
+
+    def test_the_displays_of_double_play_keep_to_their_places(self):
+        for name in (*S.RESORT, *S.LINCLE):
+            calls = S.moved(S.RESORT_DOUBLE, name, S.DOUBLE_MOVED)
+            self.assertEqual(sorted(calls), sorted(S.DOUBLE), name)
+            for digits, step in (((10, 11, 12), 15), ((7, 8), 9), ((8, 9), 13)):
+                for a, b in zip(digits, digits[1:]):
+                    self.assertEqual((calls[b][0] - calls[a][0], calls[b][1]), (step, calls[a][1]), name)
+
     def test_the_gauge_plate_is_drawn_out_without_gaps(self):
         img = Image.new('RGBA', F.SIZE)
         img.paste((40, 60, 80, 255), (0, 322, 640, 480))
@@ -169,6 +210,13 @@ class OlderFrames(unittest.TestCase):
         img.paste((40, 60, 80, 255), (0, 322, 640, 480))
         img.paste((255, 0, 0, 255), (457, 352, 467, 370))
         self.assertEqual(S.keys(img)[3].getpixel((5, 35)), (255, 0, 0, 255))
+
+    def test_a_turned_turntable_leaves_nothing_behind(self):
+        img = Image.new('RGBA', F.SIZE, (40, 60, 80, 255))
+        for middle in (35, 605):
+            img.paste((255, 0, 0, 255), (middle - 17, 330, middle + 17, 364))
+        for picture, gone in ((S.keys(img)[1], range(0, 40)), (S.keys(img)[3], range(130, 171))):
+            self.assertFalse(any(picture.getpixel((x, 20)) == (255, 0, 0, 255) for x in gone))
 
     def test_score_and_max_combo_do_not_touch(self):
         visible = range(2, 15)                              # the rows of the game's 17 high digits that are lit

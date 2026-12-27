@@ -5,8 +5,10 @@
 
 They are made for 640x480 with the lanes, keys and displays where EMPRESS's narrow frame (data1 67) has them, so they
 take its place as they are, for either player or both; the game goes on drawing its own numbers. The art is one picture
-per frame here, as it stands once its opening is over, cut up to open as EMPRESS's frames do. frame.if is for the narrow lane, wide.if and wide_2p.if
-(data1 69 and 70) for the wide one of either side, *_black.if have empty lanes for the black lane mod.
+per frame here, as it stands once its opening is over, cut up to open as EMPRESS's frames do. frame.if is for the
+narrow lane, wide.if and wide_2p.if (data1 69 and 70) for the wide one of either side. Double play has three: double.if
+(68) for the narrow lanes, double_left.if and double_wide.if (71 and 72) for TYPE A and B of the wide ones. *_black.if
+have empty lanes for the black lane mod.
 
 SIRIUS: a folder per frame with 0.gcz, one packed sheet, and system.idx, its sprites and animations, laid out as in the
 PS2's containers. The other two: a TXP2 file per frame, drawn by the AFP renderer; its displays are marked in red.
@@ -18,6 +20,7 @@ import struct
 import sys
 from itertools import combinations
 from pathlib import Path
+from typing import Callable, NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -34,8 +37,9 @@ LANE, SIDE = (25, 0, 144, 321), 446         # 1P's lane; 2P's is the same mirror
 KEYS = 10, 323, 171, 53                     # 1P's turntable and keys as the game places sprites 12..15, 2P's 449 right
 KEYS_2P = 459
 PERCENT_SIGN = 0, 29, 8, 53                 # of 2P's gauge, in the corner of its keys' picture
-FILES = 'frame', 'wide', 'wide_2p'
-SHUTTERS = 'GG_SHILED1', 'GG_SHILED2', 'PAR_SHILED1', 'PAR_SHILED2', 'VJ_SHILED_L', 'VJ_SHILED_R'   # over the displays
+FILES = 'frame', 'wide', 'wide_2p', 'double', 'double_left', 'double_wide'
+SHUTTERS = ('GG_SHILED1', 'GG_SHILED2', 'PAR_SHILED1', 'PAR_SHILED2', 'VJ_SHILED_L', 'VJ_SHILED_R', 'VJ_SHILED_U', 'VJ_SHILED_D',
+            'DPGG_SHILED1', 'DPGG_SHILED2', 'PAR_DP_SHILED1', 'PAR_DP_SHILED2')         # over the displays
 # the arcade's callbacks -> EMPRESS's (0x201560), front to back
 CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6), (205, 7), (206, 8), (207, 9), (110, 10),
              (109, 11), (112, 12), (111, 13), (108, 14), (105, 15), (106, 16), (107, 17), (2, 18), (3, 19), (4, 20), (1, 21))
@@ -101,6 +105,47 @@ WIDE_CALLS = ({0: (1, BOX_SHIFT), 1: (2, 0), 2: (10, 0), 3: (11, 0), 4: (12, 0),
                **{n: (n + 8, BOX_SHIFT) for n in (7, 8, 9)}, **{n: (n + 8, 0) for n in range(10, 14)}},
               {0: (0, -BOX_SHIFT), 1: (2, 0), 2: (4, 0), 3: (5, 0), 4: (12, 0), 5: (3, 0), 6: (6, -PLATE_SHIFT - 2),
                **{n: (n, -BOX_SHIFT) for n in (7, 8, 9)}, **{n: (n + 8, 0) for n in range(10, 14)}})
+
+# Double play. The centred lanes of the arcades are where EMPRESS's are (68); for 71 they go left with what is around them.
+DOUBLE_LANES, DOUBLE_KEYS, DOUBLE_LEFT = (153, 343), (138, 331), 128
+WIDE_LANES, WIDE_KEYS = (60, 347), (49, 335)
+PANES = tuple((x, y, x + 117, y + 179) for x in (17, 505) for y in (28, 220))       # the windows for the movie
+PANE_BAR = 200, 228                         # rows of the bar between them
+LABEL = 264, 376                            # the gauge's lettering, and where it ends if that is in the lower plates
+LABEL_FEET = {'iidx_red': 409, 'happy_sky': 409, 'distorted': 410, 'gold': 409, 'dj_troopers': 410, 'resort_anthem_silver': 413}
+# number of a display in 68 and 71: the narrow frame's; 72's: 68's
+DOUBLE = {0: 1, 1: 2, 2: 12, 3: 3, 4: 11, 5: 10, 6: 14, 7: 15, 8: 16, 9: 17, 10: 18, 11: 19, 12: 20, 13: 21}
+DOUBLE_WIDE = {**{n: n for n in DOUBLE}, 1: 2, 2: 1, 6: 7, 7: 8, 8: 9, 9: 6}
+DOUBLE_CALLBACKS = {402: 0, 401: 0, 212: 1, 112: 2, 311: 3, 309: 4, 310: 5, 308: 6, 305: 7, 306: 8, 307: 9, 2: 10, 3: 11, 4: 12, 1: 13}
+RESORT_DOUBLE = {0: (320, 310, 32, 28), 1: (448, 449, 1, 1), 2: (192, 449, 1, 1), 3: (465, 424, 0, 0), 4: (51, 428, 0, 0),
+                 5: (503, 428, 0, 0), 6: (220, 380, 0, 0), 7: (301, 335, 0, 0), 8: (310, 335, 0, 0), 9: (323, 335, 0, 0),
+                 10: (298, 452, 0, 0), 11: (313, 452, 0, 0), 12: (328, 452, 0, 0), 13: (320, 433, 52, 6)}
+DOUBLE_BPM, DOUBLE_PERCENT = (10, 11, 12), (7, 8, 9)
+DOUBLE_RED = {4: (1, -2), 5: (58, -2), **dict.fromkeys(DOUBLE_BPM, (0, 1)), 13: (0, -1)}
+DOUBLE_GOTHIC = {1: (0, 1), 2: (0, 1), 3: (-4, -1), 4: (1, -5), 5: (-1, -5), **dict.fromkeys(DOUBLE_PERCENT, (-3, -4)),
+                 **dict.fromkeys(DOUBLE_BPM, (0, 1)), 13: (0, 1)}
+DOUBLE_SIRIUS = {5: (0, -1), **dict.fromkeys(DOUBLE_PERCENT, (0, 1))}
+DOUBLE_MOVED = {'sirius': DOUBLE_SIRIUS, 'sirius_black': DOUBLE_SIRIUS, 'happy_sky': {2: (-1, 0), 4: (-1, 0)},
+                'distorted': {2: (-1, 0), 5: (0, -1)},
+                'resort_anthem': {3: (-1, -1), 4: (0, -13), 5: (0, -13), **dict.fromkeys(DOUBLE_PERCENT, (0, -3)),
+                                  **dict.fromkeys(DOUBLE_BPM, (0, 1)), 13: (0, -2)},
+                **dict.fromkeys(('resort_anthem_red', 'resort_anthem_blue', 'resort_anthem_silver'), DOUBLE_RED),
+                'lincle': {1: (0, 2), 2: (0, 2), 4: (1, -9), 5: (-1, -9), **dict.fromkeys(DOUBLE_PERCENT, (0, -4)),
+                           **dict.fromkeys(DOUBLE_BPM, (0, 1))},
+                'lincle_silver': DOUBLE_GOTHIC, 'lincle_purple': DOUBLE_GOTHIC}
+DOUBLE_BRIGHT = {'sirius': ((300, 336, 340, 354), *mirrored((158, 446, 226, 467))),
+                 **dict.fromkeys(RESORT, ((300, 328, 340, 353),)), 'resort_anthem': ((300, 328, 340, 350),)}
+DOUBLE_BRIGHT['sirius_black'] = DOUBLE_BRIGHT['sirius']
+# where the gauge plate is drawn out for 72, (from, to, by) of the left and right half: past the lettering
+GAUGE_CUTS = {'sirius': ((305, 306, 75), (365, 366, 45), (396, 397, 30)), 'gold': ((271, 272, 75), (367, 368, 75)),
+              'dj_troopers': ((222, 268, 75), (368, 418, 75)), 'resort_anthem_red': ((258, 259, 75), (383, 384, 75)),
+              'resort_anthem_silver': ((256, 257, 75), (383, 384, 75)), 'lincle': ((240, 241, 75), (368, 369, 75)),
+              'lincle_silver': ((222, 312, 75), (328, 418, 75))}
+GAUGE_CUTS.update(sirius_black=GAUGE_CUTS['sirius'], resort_anthem_blue=GAUGE_CUTS['resort_anthem_red'],
+                  lincle_purple=GAUGE_CUTS['lincle_silver'])
+GAUGE_CUT = (240, 241, 75), (398, 399, 75)
+ORNATE = {'lincle_silver': 357, 'lincle_purple': 357}   # rows: the keys' end, where what is under them goes over the gauge
+OUTER_CUTS = {'distorted': (163, 190), 'resort_anthem_silver': (190, 191), 'lincle_silver': (140, 205), 'lincle_purple': (140, 205)}
 
 
 def sheet(data):
@@ -181,14 +226,18 @@ def settled(index, picture, name):
     return draw(index.animations[name], 0, 0, Image.new('RGBA', F.SIZE)), calls
 
 
-def moved(calls, name):
-    by = MOVED.get(name, {})
+def moved(calls, name, table=MOVED):
+    by = table.get(name, {})
     return {n: (*map(sum, zip(at, by.get(n, (0, 0)))), *at[2:]) for n, at in calls.items()}
 
 
 def sirius(files, name):
-    img, calls = settled(Index(files[1]), sheet(files[0]), 'SINGLE')
-    return img, moved({ours: calls[theirs] for theirs, ours in CALLBACKS}, name)
+    """((picture, displays) for single play, the same for double play)"""
+    index, picture = Index(files[1]), sheet(files[0])
+    single, calls = settled(index, picture, 'SINGLE')
+    double, places = settled(index, picture, 'DOUBLE')
+    return ((single, moved({ours: calls[theirs] for theirs, ours in CALLBACKS}, name)),
+            (double, moved({ours: places[theirs] for theirs, ours in DOUBLE_CALLBACKS.items() if theirs in places}, name, DOUBLE_MOVED)))
 
 
 class Txp2:
@@ -217,39 +266,46 @@ class Txp2:
 
 
 def txp2(files, name):
-    img = F.rendered(Txp2(files[0]), 'single')
-    x, y, w, h = LANE
-    for left in (x, x + SIDE):                      # some lanes stop short of the top
-        top = next(row for row in range(h) if img.getpixel((left + w // 2, row))[3] > 250)
-        for row in range(top):
-            img.paste(img.crop((left, 100, left + w, 101)), (left, row))
-    return img, moved(RESORT_CALLS, name)
+    file = Txp2(files[0])
+    single, double = F.rendered(file, 'single'), F.rendered(file, 'double')
+    _, y, w, h = LANE
+    for img, lanes in ((single, (LANE[0], LANE[0] + SIDE)), (double, DOUBLE_LANES)):
+        for left in lanes:                          # some lanes stop short of the top
+            line = lambda row: img.crop((left, row, left + w, row + 1))
+            top = next(row for row in range(h) if line(row).tobytes() == line(100).tobytes())
+            for row in range(top):
+                img.paste(line(100), (left, row))
+    return (single, moved(RESORT_CALLS, name)), (double, moved(RESORT_DOUBLE, name, DOUBLE_MOVED))
 
 
-def solid(img):
-    """Hard edges: glows stay where only black is behind them, not over the movie."""
+def solid(img, beside=(162, 478)):
+    """Hard edges: glows stay where only black is behind them, not over the movie (between these columns)."""
     import numpy as np
     from PIL import Image
     a = np.asarray(img).astype(float)
     alpha = a[:, :, 3]
     least = np.full(alpha.shape, 1)
-    least[:416, 162:478] = 128
+    least[:416, slice(*beside)] = 128
     out = np.dstack([a[:, :, :3] * alpha[:, :, None] / 255, np.where(alpha >= least, 255, 0)])
     return Image.fromarray(out.astype(np.uint8))
 
 
-def readable(img, name, calls):
-    """Dark displays for digits the game draws as light: BRIGHT and SIRIUS's hi-speed boxes, a pixel larger than the
+def readable(img, boxes, speeds):
+    """Dark displays for digits the game draws as light: boxes and those of the hi-speeds, a pixel larger than the
     floating hi-speed (20 pixels wide from x - 2 on; the game's own number has 16 from x)."""
     from PIL import Image, ImageDraw
     draw = ImageDraw.Draw(img)
-    for box in BRIGHT.get(name, ()):
+    for box in boxes:
         part = img.crop(box).convert('RGB')
         img.paste(Image.blend(part, Image.new('RGB', part.size, F.DARK), .78), box)
-    for number in (3, 13) if name in SIRIUS else ():
-        x, y = calls[number][:2]
+    for x, y, *_ in speeds:
         draw.rectangle((x - 3, y - 1, x + 18, y + 7), fill=F.DARK + (255,))
     return img
+
+
+def rimless(picture, x, x0, x1):
+    """Column x over the columns x0 to x1, where the rim of the turntable that moved would be left."""
+    picture.paste(picture.crop((x, 0, x + 1, 45)).resize((x1 - x0, 45)), (x0, 0))
 
 
 def keys(img):
@@ -260,6 +316,8 @@ def keys(img):
     one_turned, two_turned = one.copy(), two.copy()
     one_turned.paste(row(469, 624), (469 - SIDE - x, 0))
     two_turned.paste(row(16, 171), (16 + SIDE - KEYS_2P, 0))
+    rimless(one_turned, 7, 8, 13)
+    rimless(two_turned, 164, 158, 163)
     two_turned.paste(two.crop(PERCENT_SIGN), PERCENT_SIGN)
     return one, one_turned, two, two_turned
 
@@ -324,12 +382,15 @@ def container(img, calls, seam, black=False):
 
 def pictured(img, first, parts, records):
     """The container of the first sprites and a frame's parts, on the two sheets that take the least memory."""
-    def cost(chosen):
-        sheets = [p.size for p in first] + [parts[n][0][2:] for n in chosen], [box[2:] for n, (box, _) in enumerate(parts) if n not in chosen]
-        fits = [F.packed(tuple(s)) for s in sheets]
-        return sum(f[0] * f[1] for f in fits) if all(fits) else F.SIZE[0] * 2048
-
-    chosen = min((c for k in range(len(parts)) for c in combinations(range(len(parts)), k)), key=cost)
+    best, chosen = F.SIZE[0] * 2048, ()
+    for some in (c for k in range(len(parts)) for c in combinations(range(len(parts)), k)):
+        rest = tuple(box[2:] for n, (box, _) in enumerate(parts) if n not in some)
+        cost = sum(w * h for w, h in rest)              # at least; the first sheet often costs too much already
+        for sizes, least in ((tuple([p.size for p in first] + [parts[n][0][2:] for n in some]), 0), (rest, cost)):
+            fits = F.packed(sizes) if cost < best else None
+            cost = cost - least + fits[0] * fits[1] if fits else best
+        if cost < best:
+            best, chosen = cost, some
     parts = [parts[n] for n in chosen] + [p for n, p in enumerate(parts) if n not in chosen]
     pictures = [img.crop((x, y, x + w, y + h)) for (x, y, w, h), _ in parts]
     return F.container([first + pictures[:len(chosen)], pictures[len(chosen):]], records + opened(len(first), parts))
@@ -408,6 +469,155 @@ def wide_container(img, calls, name, side, black=False):
     return pictured(img, [blank, blank, lane], parts, records)
 
 
+def double(img):
+    """The double frame, black wherever no movie shows."""
+    from PIL import Image
+    img = solid(img, (0, F.SIZE[0]))
+    out = Image.new('RGBA', F.SIZE, BLACK + (255,))
+    for pane in PANES:
+        out.paste((0, 0, 0, 0), pane)
+    out.alpha_composite(img)
+    return out
+
+
+def barless(img):
+    """Without what holds the bar between the windows, for a frame with one window or none."""
+    out = img.copy()
+    top, bottom = PANE_BAR
+    for x0, x1 in (132, 140), (500, 508), (616, 624):
+        out.paste(img.crop((x0, top, x1, top + 1)).resize((x1 - x0, bottom - top)), (x0, top))
+    return out
+
+
+def double_left(img, name):
+    """The lanes and their gauge at the left, one large window at the right."""
+    from PIL import Image
+    img, seam = barless(img), SEAMS.get(name, SEAM)[0]
+    out = Image.new('RGBA', F.SIZE, BLACK + (255,))
+    window, middle, by = PANES[2][0], 563, DOUBLE_LEFT
+    side = img.crop((window, 0, F.SIZE[0], seam))
+    side.paste(side.crop((0, 150, PANES[2][2] - window, 151)).resize((PANES[2][2] - window, PANE_BAR[1] - PANE_BAR[0])), (0, PANE_BAR[0]))
+    out.paste(side.crop((0, 0, middle - window, seam)), (window - by, 0))
+    out.paste(side.crop((middle - window, 0, middle - window + 1, seam)).resize((by, seam)), (middle - by, 0))
+    out.paste(side.crop((middle - window, 0, *side.size)), (middle, 0))
+    out.paste(img.crop((PANES[0][2], 0, window + 1, seam)), (PANES[0][2] - by, 0))
+    out.alpha_composite(img.crop((0, seam, *F.SIZE)), (0, seam))
+    (x0, x1), bottom = LABEL, LABEL_FEET.get(name)
+    if bottom:
+        out.paste(img.crop((x0 - 6, seam, x0 - 5, bottom)).resize((x1 - x0, bottom - seam)), (x0, seam))
+        out.paste(img.crop((x0, seam, x1, bottom)), (x0 - by, seam))
+    return out
+
+
+def double_wide(img, name):
+    """EMPRESS's wide lanes in the middle: widened's lane and keys for the left half, mirrored for the right one."""
+    from PIL import Image, ImageDraw, ImageOps
+    seam = SEAMS.get(name, SEAM)[0]
+    out = Image.new('RGBA', F.SIZE, BLACK + (255,))
+    img = Image.alpha_composite(out, barless(img))
+    middle, there, left, top = F.SIZE[0] // 2, WIDE_LANES[0] - WIDE_LANE[0], 134, ORNATE.get(name, PLATE)
+    turntable = Image.new('L', (74, 50))
+    ImageDraw.Draw(turntable).ellipse((24, 0, 72, 48), fill=255)
+
+    def half(img):
+        out = Image.new('RGBA', (middle, seam))
+
+        def put(x0, y0, x1, y1, x, width, how=Image.BILINEAR):
+            out.paste(img.crop((x0, y0, x1, y1)).resize((width, y1 - y0), how), (x, y0))
+
+        def columns(here, y0, y1, how):
+            for (x0, a), (x1, b) in zip(here.items(), list(here.items())[1:]):
+                put(x0 + DOUBLE_LEFT, y0, x1 + DOUBLE_LEFT, y1, a + there, b - a, how)
+
+        out.paste(BLACK + (255,), (0, 0, middle, top))
+        put(left, 0, 153, 322, 41, 19)
+        columns(LANE_COLUMNS, 0, 322, Image.NEAREST)
+        put(297, 0, middle, 322, 293, 27)
+        corner = img.crop((128, 322, 183, 372)).resize((74, 50), Image.BILINEAR)
+        out.paste(corner.crop((6, 0, 74, top - 322)), (41, 322))
+        out.paste(corner, (35, 322), turntable)
+        columns({**KEY_COLUMNS, 171: 280}, 322, top, Image.BILINEAR)
+        put(299, 322, middle, BOX, 299, middle - 299)
+        return out
+
+    x0, x1 = OUTER_CUTS.get(name, (163, 164))
+    here, x = left, 44
+    for a, b, more in (x0, x1, 15), *GAUGE_CUTS.get(name, GAUGE_CUT), (F.SIZE[0] - x1, F.SIZE[0] - x0, 15), (F.SIZE[0] - left,) * 2 + (0,):
+        out.paste(img.crop((here, top, a, seam)), (x, top))
+        x += a - here
+        if more:
+            out.paste(img.crop((a, top, b, seam)).resize((b - a + more, seam - top), Image.BILINEAR), (x, top))
+            x += b - a + more
+        here = b
+    out.alpha_composite(half(img), (0, 0))
+    out.alpha_composite(ImageOps.mirror(half(ImageOps.mirror(img))), (middle, 0))
+    out.paste(img.crop((0, seam, *F.SIZE)), (0, seam))
+    return out
+
+
+class Double(NamedTuple):
+    """What tells the three double layouts apart. Displays: number here -> (number in 68, how far right it went)."""
+    draw: Callable
+    lanes: tuple
+    width: int
+    box: tuple                              # the percentage box, between the turntables' and keys' pictures
+    keys: tuple                             # their x, their width, the first one's sprite
+    lane: int                               # sprite
+    calls: tuple                            # callbacks of the lanes
+    borders: Callable                       # of the lower plates' top
+    upper: Callable
+    displays: dict
+
+
+HALVES = lambda h: ((0, 322, 320, h - 322), (320, 322, 320, h - 322))
+DOUBLES = {
+    'double': Double(lambda img, name: img, DOUBLE_LANES, 144, (299, 341), (DOUBLE_KEYS, 171, 0x10), 2, (18, 19),
+                     lambda h: ((0, 0, 138, h), (138, 0, 15, 322), (297, 0, 46, 322), (487, 0, 15, 322), (502, 0, 138, h)),
+                     lambda h: ((138, 322, 182, h - 322), (320, 322, 182, h - 322)), {n: (n, 0) for n in DOUBLE}),
+    'double_left': Double(double_left, (25, 215), 144, (171, 213), ((10, 203), 171, 0x15), 6, (18, 19),
+                          lambda h: ((0, 0, 25, 322), (169, 0, 46, 322), (359, 0, 15, 322), (374, 0, 266, h)),
+                          lambda h: ((0, 322, 374, h - 322),), {n: (n, -DOUBLE_LEFT if n in (0, 6, 7, 8, 9) else 0) for n in DOUBLE}),
+    'double_wide': Double(double_wide, WIDE_LANES, 233, (299, 341), (WIDE_KEYS, 256, 0xe), 5, (22, 23),
+                          lambda h: ((0, 0, 60, 322), (293, 0, 54, 322), (580, 0, 60, 322)), HALVES,
+                          {n: (at, -75 if at == 6 else 0) for n, at in DOUBLE_WIDE.items()})}
+
+
+def double_keys(img, how):
+    """As keys(): both halves' turntable and keys, with the turntable at either side of them. The box stays as it is."""
+    (left, right), width, _ = how.keys
+    y, h, turn = KEYS[1], KEYS[3], how.lanes[1] - how.lanes[0]
+    one, two = (img.crop((x, y, x + width, y + h)) for x in how.keys[0])
+    one_turned, two_turned = one.copy(), two.copy()
+    x = how.lanes[1] - 2
+    one_turned.paste(img.crop((x, y, x + how.width + 11, y + 45)), (x - turn - left, 0))
+    x = how.lanes[0] - 9
+    two_turned.paste(img.crop((x, y, x + how.width + 11, y + 45)), (x + turn - right, 0))
+    if width == KEYS[2]:
+        rimless(one_turned, 7, 8, 13)
+        rimless(two_turned, 164, 158, 163)
+    inner = how.box[0] - left
+    one_turned.paste(one.crop((inner, 0, width, h)), (inner, 0))
+    two_turned.paste(two.crop((0, 0, how.box[1] - right, h)), (0, 0))
+    return [one, one_turned, two, two_turned]
+
+
+def double_container(img, calls, name, file, black=False):
+    from PIL import Image
+    how, seam = DOUBLES[file], SEAMS.get(name, SEAM)[0]
+    img = how.draw(img, name)
+    _, y, _, h = LANE
+    x, at = how.lanes[0], how.keys[2]
+    first = [Image.new('RGBA', (1, 1))] * at + double_keys(img, how)
+    first[how.lane] = Image.new('RGBA', (how.width, h), BLACK + (255,)) if black else img.crop((x, y, x + how.width, y + h))
+    parts = cuts(seam - 1, how.borders(seam - 1), (), how.upper(seam - 1), ((0, 240), (400, 640), (240, 400)))
+    records = [display(n, DOUBLE[at], calls[at][0] + dx, *calls[at][1:]) for n, (at, dx) in how.displays.items()]
+    slides = [away(box)[0] for box in how.upper(seam - 1)]
+    records += [F.Record(3, n, x, KEYS[1], start=KEYS_AFTER, path=way((far, 0), SLIDE, KEYS_AFTER))
+                for n, x, far in zip((16, 17), how.keys[0], slides * 2 if len(slides) == 1 else slides)]
+    records += [part(3, n, (x, y, how.width, h), start=GROW[0][0], zoom=GROW) for n, x in zip(how.calls, how.lanes)]
+    return pictured(img, first, parts, records)
+
+
 def frames(source):
     """[(name, reader, its files)] of an arcade's graphics folder."""
     if (source / 'gmframe0.bin').is_file():
@@ -431,13 +641,17 @@ def build(folder, megamix, progress=print):
                     (out / (f + b + '.if')).is_file() for f in FILES for b in ('', '_black')):
                 progress('%s: unchanged' % name)
                 continue
-            img, calls = reader(data, name)
-            img = readable(solid(img), name, calls)
+            (img, calls), (two, places) = reader(data, name)
+            dark = name in SIRIUS                           # its hi-speed boxes are white
+            img = readable(solid(img), BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark])
+            two = readable(double(two), DOUBLE_BRIGHT.get(name, ()), [places[3]] if dark else ())
             made = {}
             for black, mark in ((False, ''), (True, '_black')):
                 made['frame%s.if' % mark] = container(img, calls, SEAMS.get(name, SEAM)[0], black)
                 for side in (0, 1):
                     made['%s%s.if' % (FILES[1 + side], mark)] = wide_container(img, calls, name, side, black)
+                for file in DOUBLES:
+                    made['%s%s.if' % (file, mark)] = double_container(two, places, name, file, black)
             made[F.STAMP] = stamp.encode()
         except Exception as e:  # noqa: BLE001 - one frame we cannot read must not stop the others
             progress('%s: skipped (%s)' % (name, e))

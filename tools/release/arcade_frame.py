@@ -282,7 +282,7 @@ def sheet(pictures):
         whole.paste(p, at[i])
     a = np.asarray(whole)
     solid = a[:, :, 3] > 127
-    seen = Image.fromarray(a[solid][:, :3].reshape(1, -1, 3)).quantize(255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    seen = Image.fromarray(a[solid][:, :3].reshape(1, -1, 3)).quantize(255, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.NONE)
     index = np.zeros((h, w), np.uint8)
     index[solid] = np.asarray(seen).reshape(-1) + 1
     palette = ([0, 0, 0] + (seen.getpalette() or [])[:765] + [0] * 768)[:768]
