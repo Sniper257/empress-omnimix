@@ -31,6 +31,7 @@ MODULES = [(0x12f7b8, 0x12f7c0, 0x2641e0)] + [(lui, lui + (8 if lui == 0x12f828 
            for i, lui in enumerate((0x12f828, 0x12f848, 0x12f868, 0x12f888, 0x12f8a8, 0x12f8c8, 0x12f8e8))]
 GAME_DIR = 'EMPRESS/'
 WORDS = {0x192a40: (0x0c04c398, 0), # RANDOM: let native title intro play instead of seeking to its final frame
+         0x1fba20: (0x1083012d, 0), # the pacemaker also when AUTO PLAY plays every side
          0x21a294: (0x28630008, 0x28630009), # parent folder close: draw final217px anchor before normal state
          0x1001d0: (0x3c04007c, 0x3c040099),     # SetupHeap(0x7c4700) -> 0x994700
          0x152dc4: (0x3c03007c, 0x3c030099),     # arena start, same
