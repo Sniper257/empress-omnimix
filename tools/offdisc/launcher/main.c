@@ -687,6 +687,7 @@ typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jin
 static sound_ext_t *sound_ext;
 static void *tab_alloc(u32 n);
 static const char *look_sound(int i);
+static void menu_parts(void);
 
 static int sound_file(u32 ext[3], const char *rel, const char *who)
 {
@@ -2503,7 +2504,6 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
-    menu_parts();
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
@@ -3229,6 +3229,7 @@ static int build_inner(u32 *entry)
         sdb->custom_n = sdb->fold_n[0];
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
+    menu_parts();                                           /* what sound_files and badges_build take from the look */
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
