@@ -1,6 +1,7 @@
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -38,6 +39,30 @@ class Banks(unittest.TestCase):
             P.write_banks(d / 'mm', clips)
             self.assertEqual((d / 'mm' / 'previews' / 'gold.bin').stat().st_mtime_ns, before)
             self.assertFalse((d / 'mm' / 'previews' / 'red.bin').exists())
+
+
+class Resuming(unittest.TestCase):
+    def test_a_run_cut_short_goes_on_where_it_was(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            sources = {n: d / ('%d.ifs' % n) for n in range(1, 4)}
+            for f in sources.values():
+                f.write_bytes(b'x' * 9)
+            asked = []
+
+            def clip(source):
+                asked.append(source.name)
+                if len(asked) == 3:
+                    raise SystemExit
+                return stream(1), None
+            songs = {'s/%d' % n: n for n in sources}
+            with mock.patch.multiple(P, safe_clip=clip, EVERY=1, arcade_songs=lambda m: songs, console_sources=lambda *a: {}), \
+                    mock.patch('arcade_batch.find_sources', lambda c: sources), mock.patch('arcade_songdb.build', lambda l: {}):
+                with self.assertRaises(SystemExit):
+                    P.build(d, d / 'm', d / 'w', lambda s: None)
+                P.build(d, d / 'm', d / 'w', lambda s: None)
+            self.assertEqual(asked, ['1.ifs', '2.ifs', '3.ifs', '3.ifs'])
+            self.assertEqual(len((d / 'm' / P.INDEX).read_text().splitlines()), 3)
 
 
 class ArcadeSongs(unittest.TestCase):

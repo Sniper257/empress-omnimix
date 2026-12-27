@@ -80,9 +80,10 @@ def safe_clip(source):
         return None, str(e)
 
 
-def run(work, items, progress=None, what=''):
+def run(work, items, progress=None, what='', each=None):
     """{item: work(item)} over a process pool (one job per CPU thread, as arcade_batch). With progress: [n/m] for the
-    Builder's bar after each item, and a line every EVERY items."""
+    Builder's bar after each item, and a line every EVERY items. With each, it gets (item, result) as they
+    come and nothing is returned: all clips at once take over a gigabyte."""
     import concurrent.futures
     import contextlib
     import arcade_batch as B
@@ -91,7 +92,10 @@ def run(work, items, progress=None, what=''):
           else contextlib.nullcontext()) as pool:
         done, out = pool.map(work, items, chunksize=4) if pool else map(work, items), {}
         for i, (item, result) in enumerate(zip(items, done), 1):
-            out[item] = result
+            if each:
+                each(item, result)
+            else:
+                out[item] = result
             if progress:
                 progress('[%d/%d]' % (i, len(items)))
                 if i % EVERY == 0 or i == len(items):
@@ -164,16 +168,20 @@ def build(contents, megamix, work, progress=print):
     todo = [sources[sid] for sid, name in kept.items() if name is None or (name and not (work / FOLDER / name).is_file())]
     if todo:
         progress('previews: converting %d clips' % len(todo))
-    made = run(safe_clip, todo, progress, 'clips converted')
-    for sid in kept:
-        if sources[sid] in made:
-            data, why = made[sources[sid]]
-            kept[sid] = '%d-%s.bin' % (sid, hashlib.sha256(data).hexdigest()[:12]) if data else ''
-            if data:
-                (work / FOLDER / kept[sid]).write_bytes(data)
-            elif why != 'no _pre.2dx':
-                progress('%s: no preview (%s)' % (sources[sid].name, why))
-        cache.put(sources[sid], kept[sid])
+    sids = {sources[sid]: sid for sid in kept}
+
+    def keep(source, result):
+        """As they come: a run cut short (a drive that went to sleep) goes on where it was."""
+        (data, why), sid = result, sids[source]
+        kept[sid] = '%d-%s.bin' % (sid, hashlib.sha256(data).hexdigest()[:12]) if data else ''
+        if data:
+            (work / FOLDER / kept[sid]).write_bytes(data)
+        elif why != 'no _pre.2dx':
+            progress('%s: no preview (%s)' % (source.name, why))
+        cache.put(source, kept[sid])
+        if not len(cache.new) % EVERY:
+            cache.save()
+    run(safe_clip, todo, progress, 'clips converted', keep)
     clips = {f: work / FOLDER / kept[sid] for f, sid in songs.items() if kept[sid]}
     missing = len(songs) - len(clips)
     cache.save()

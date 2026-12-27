@@ -172,5 +172,16 @@ def main(argv=None):
     print('done: rebuild the launcher cache before playing if you use one')
 
 
+def run(argv):
+    """main(), with plain words for a drive that is gone: a USB disk asleep or unplugged."""
+    try:
+        main(argv)
+    except OSError:
+        if not argv or Path(argv[0]).is_dir():
+            raise
+        sys.exit('The arcade folder is gone: %s. Its drive was unplugged or went to sleep. Connect it and press Start '
+                 'again: what is done is kept.' % argv[0])
+
+
 if __name__ == '__main__':
-    main()
+    run(sys.argv[1:])
