@@ -300,6 +300,7 @@ bb_hook:
         CCALL fl_open_hook, fold_lamp_open      # 0x190074 (the opened folder's lamp)
         CCALL fo_hook, fold_copy        # thunk 0x2113c0 (open folder: ctx, id, diff, songs out, diffs out = t0)
         CCALL window_random_hook, song_window_random
+        CCALL score_line_hook, score_line       # 0x22b128 (record, x, y, opacity)
 
         # MUSIC NUMBER: s2 holds the original interpolated value, s4 the
         # animation params. Keep native <=999 rendering and its interpolation.
@@ -327,7 +328,11 @@ select_draw_hook:
         nop
         ld $4, 0xa0($sp)
         RESTORE
+        beq $2, $zero, 1f
         li $3, 0x1e
+        jr $ra
+        move $2, $zero
+1:
         j 0x190868
         addiu $sp, $sp, -0x40
 

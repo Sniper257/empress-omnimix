@@ -13,7 +13,8 @@ In order:
   2. the wheel titles of songs converted in an earlier lettering (wheel_titles.py), charge note sprites into MEGAMIX/holds, note skins (notesNN.ifs) into MEGAMIX/skins/notes, judgement skins (judgeNN.ifs) into MEGAMIX/skins/judge,
      note explosions (expNN.ifs), lane covers (laneNNN.ifs) and lane beams (beamNN.ifs) into
      MEGAMIX/custom (explosion_packs.py, lane_covers.py, lane_beams.py)
-     and, with --older, the play frames of the SIRIUS, Resort Anthem and Lincle arcades into MEGAMIX/skins/frames
+     and, with --older, the play frames of the SIRIUS, Resort Anthem and Lincle arcades into MEGAMIX/skins/frames and
+     SIRIUS's song select into MEGAMIX/skins/menus
   3. folder voices for the installed style folders (arcade_voices.py) into MEGAMIX/voices
      and the arcade's song select music (select_music.py) into MEGAMIX/music
   4. background movies for the installed songs (arcade_movie.py; needs ffmpeg)
@@ -145,6 +146,8 @@ def main(argv=None):
             import older_frames
             print('== play frames')
             older_frames.build(folder, megamix)
+            import sirius_menus
+            sirius_menus.build(folder, megamix)
 
     if not a.skip_voices:
         import arcade_voices

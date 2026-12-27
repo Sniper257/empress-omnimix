@@ -161,19 +161,20 @@ class Narrator:
         return self.encoded[name, rate]
 
 
+def extents(megamix):
+    """{sector: (bytes, path)} of the player's files of the game (EMPRESS/base.txt)."""
+    lines = (Path(megamix) / 'EMPRESS' / 'base.txt').read_text(encoding='utf-8').splitlines()
+    return {int(p[1]): (int(p[3]), p[4]) for p in (line.split(None, 4) for line in lines) if len(p) == 5 and p[0] == 'E'}
+
+
 def native_banks(megamix):
     """(exe, {file id: bank bytes}) of the game's voice banks, found through its file table and base.txt."""
     megamix = Path(megamix)
     exe = (megamix / 'EMPRESS' / 'SLPM_552.21').read_bytes()
-    extents = {}
-    for line in (megamix / 'EMPRESS' / 'base.txt').read_text(encoding='utf-8').splitlines():
-        p = line.split(None, 4)
-        if len(p) == 5 and p[0] == 'E':
-            extents[int(p[1])] = (int(p[3]), p[4])
-    out = {}
+    files, out = extents(megamix), {}
     for i in BANK_IDS:
         off, sectors, size = struct.unpack_from('<3I', exe, TABLE_VA - 0x100000 + 0x80 + i * 12)
-        bytes_, rel = extents.get(LBA_BASE + off, (None, None))
+        bytes_, rel = files.get(LBA_BASE + off, (None, None))
         if bytes_ != size:
             raise ValueError('voice bank %d not found in EMPRESS/base.txt' % i)
         data = (megamix / rel).read_bytes()

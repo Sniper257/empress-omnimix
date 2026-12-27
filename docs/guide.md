@@ -258,7 +258,8 @@ The main menu contains:
   supports Sync-on-Green.
 - Songs: enable or disable installed song folders.
 - Skin settings: initial lane brightness, keybeam length, note artwork,
-  note height, frame pack and score display.
+  note height, frame pack, score display and song select's look (SIRIUS's
+  once a SIRIUS arcade folder was given to the Builder).
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START

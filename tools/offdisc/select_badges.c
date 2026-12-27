@@ -5,6 +5,8 @@
 #define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
 #define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
 #define song_level ((s32 (*)(s32,s32,s32))0x1e3860)                                       /* song, dp, difficulty */
+#define SCORE_COMBO ((void (*)(u8 *,s32,s32,s32))0x21dda0)
+#define SCORE_MISS ((void (*)(u8 *,s32,s32,s32,s32))0x21dc60)
 #define sprite_size ((void (*)(u32,short *))0x12fe80)                                        /* .., width, height */
 /* the title table's address, in the code that reads it (0x190ca4 lui, 0x190ca8 addiu: the launcher moves it) */
 static u32 folder_title(s32 id)
@@ -76,13 +78,52 @@ static void shade_gem(const u8 *params,s32 slot)
     BADGE_DRAW(0x12f0000u|gem[slot].sprite,1,copy);
 }
 
+/* The panel in SIRIUS's look: its own animations leave it to this, at the first box's middle. Sprites of container 303 as
+ * sirius_menus.py numbers them; first drawn = in front. */
+#define LOOK_SPRITE 0x12f0000u
+#define LOOK_LEVELS (LOOK_SPRITE+246)   /* 1..12 in black, then as NORMAL, HYPER, ANOTHER and LEGGENDARIA */
+#define LOOK_DECIDE (LOOK_SPRITE+30)
+#define LOOK_PITCH 70
+static void look_draw(const u8 *params,u32 sprite,s32 slot,s32 px,s32 py)
+{
+    u8 copy[64];
+    memcpy_(copy,params,sizeof copy);
+    I32(copy+8)+=slot*LOOK_PITCH;I32(copy+0x18)=px;I32(copy+0x1c)=py;I32(copy+0x38)=0;
+    BADGE_DRAW(sprite,2,copy);
+}
+
+static void look_panel(const u8 *params)
+{
+    static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
+    s32 begin=!I32(MS_STATE+0x38),slots=begin?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i;
+    if (begin)at=I32(MS_STATE+0x62c)-1;
+    for (i=0;i<slots;i++) {
+        s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
+        u32 sprite=begin || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
+        if (sprite)look_draw(params,sprite,i,36,30);
+        if (i==at)look_draw(params,LOOK_DECIDE,i,40,-23);
+        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i,23,18);
+        if (i==at)look_draw(params,LOOK_SPRITE+plate[begin?4+i:i],i,32,27);
+        LOOP_PAD();
+    }
+}
+
+/* the score window's second line: MAX COMBO, or MISS COUNT as in SIRIUS */
+void score_line(u8 *record,s32 x,s32 y,s32 opacity)
+{
+    if (skin.menu_look)SCORE_MISS(record,x,y,opacity,2);                                    /* 2: also without a play */
+    else SCORE_COMBO(record,x,y,opacity);
+}
+
 /* 0x190860, before the game draws one of song select's variable sprites: the panel's levels (0xa..0xc: A H N), gem
- * (0xd) and glow (0xe) move with the gems, and LEGGENDARIA's gem and level follow ANOTHER's */
-void select_draw(u8 *params)
+ * (0xd) and glow (0xe) move with the gems, and LEGGENDARIA's gem and level follow ANOTHER's.
+ * Returns whether nothing is left for the game to draw. */
+s32 select_draw(u8 *params)
 {
     s32 type=I32(params),i,level,song,dp;
     if (type==9 && MS_STATE)select_title(params);
-    if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return;                    /* BEGINNER: as it was */
+    if (type==0xc && MS_STATE && skin.menu_look){look_panel(params);return 1;}
+    if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return 0;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
     I32(params+0x38)=0;                                                                     /* cut to its old place */
     if (I32(MS_STATE+0x38)==2) {
@@ -90,9 +131,9 @@ void select_draw(u8 *params)
         level=I32(MS_STATE+0x62c+3*4);
         if (type==0xa && level>0 && level<13)badge_beside(params,*(u32 *)(unsigned long)(GEM_LEVELS+level*4),SLOT_STEP,0,0);
     }
-    if (type!=0xa)return;
+    if (type!=0xa)return 0;
     song=(s8)I32(MS_STATE+0x28);
-    if (song_catalog_row(song)<0)return;                                                    /* a folder, RANDOM */
+    if (song_catalog_row(song)<0)return 0;                                                  /* a folder, RANDOM */
     dp=select_dp();
     for (i=0;i<(I32(MS_STATE+0x38)==2?4:3);i++) {
         u32 sprite=chart_badge(song,dp,MIXED_DIFFS[i]);                                     /* on the gem's top left */
@@ -100,6 +141,7 @@ void select_draw(u8 *params)
         if (sprite)badge_beside(params,sprite,(i-2)*SLOT_STEP-33,-28,-1);
         LOOP_PAD();
     }
+    return 0;
 }
 
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves

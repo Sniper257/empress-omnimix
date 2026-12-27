@@ -14,6 +14,10 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 static struct {u32 *chart_notes,badge[5];} sdb;
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
+static struct {u32 menu_look;} skin;
+static s32 lines[2];
+#define SCORE_COMBO(r,x,y,o) ((void)(r),lines[0]=(x)+(y)+(o))
+#define SCORE_MISS(r,x,y,o,always) ((void)(r),lines[1]=(x)+(y)+(o)+(always))
 static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
 static s32 style,score,missing=-1;
 #define song_level(song,dp,d) ((d)==missing?0:7)
@@ -22,7 +26,7 @@ static s32 style,score,missing=-1;
 static u32 folder_title(s32 id){return id;}
 static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:247;}
 typedef struct {u32 sprite;s32 x,y,ax;} draw_t;
-static draw_t drawn[8];static s32 n;
+static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18)})
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 #undef GEM_LEVELS
@@ -60,5 +64,16 @@ int main(void){
  I32(state+0x30)=35;select_draw(params);assert(!n&&I32(params+0x10)==90);
  sdb.badge[4]=104;I32(params+0x10)=100;I32(state+0x30)=58;select_draw(params);
  assert(n==1&&drawn[0].sprite==104&&I32(params+0x10)==93&&drawn[0].x==347-244*93/100&&drawn[0].ax==EX_WIDTH);
+ /* SIRIUS's look: all of the panel from the one callback left, front to back */
+ score_line(0,1,2,3);assert(lines[0]==6&&!lines[1]);
+ skin.menu_look=1;lines[0]=0;score_line(0,1,2,3);assert(!lines[0]&&lines[1]==8);
+ sdb.chart_notes=notes;style=0;I32(state+0x28)=-9;I32(state+0x38)=2;I32(state+0x2c)=3;
+ I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=12;I32(state+0x638)=12;
+ memset(params,0,64);I32(params)=0xc;I32(params+8)=112;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==7);
+ assert(drawn[0].sprite==101&&drawn[0].x==112&&drawn[1].sprite==LOOK_LEVELS+4&&drawn[2].sprite==103&&drawn[2].x==252);
+ assert(drawn[3].sprite==LOOK_LEVELS+11&&drawn[4].sprite==LOOK_DECIDE&&drawn[4].x==322);
+ assert(drawn[5].sprite==LOOK_LEVELS+48+11&&drawn[6].sprite==LEGGENDARIA_GEM&&drawn[6].y==278&&I32(params+8)==112);
+ I32(state+0x38)=0;I32(state+0x62c)=2;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==182);
+ I32(params)=0xd;assert(!select_draw(params));
  puts("select badges: ok");return 0;
 }

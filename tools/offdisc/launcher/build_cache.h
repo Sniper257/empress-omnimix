@@ -100,7 +100,7 @@ static int bc_key(u32 key[2])
     u32 at_id = key[0];
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
-    int opts[] = {frame_pack, input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins};   /* video, autosave,
+    int opts[] = {frame_pack, menu_look, input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins};   /* video, autosave,
        word-only mods, the folder voice variant and the note / judgement skin patch at every boot (boot_patches) */
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];
@@ -119,6 +119,7 @@ static int bc_key(u32 key[2])
     bc_file("custom/catalog.txt", key, key + 1, 0);     /* optional; explosion_packs.py names packs by content */
     bc_file("music/music.txt", key, key + 1, 0);        /* optional; select_music.py names files by content */
     bc_file("previews/previews.txt", key, key + 1, 0);  /* optional; a changed bank changes the clips' sectors */
+    if (menu_look) bc_file(MENU_SIRIUS "source.txt", key, key + 1, 0);
     char path[96];                                      /* every skin is prepared: its skin.txt carries its sprites' hash */
     for (int i = 0; i < n_nskins; i++) {
         bc_hash(key, key + 1, nskins + i, sizeof nskins[i]);

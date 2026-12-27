@@ -154,6 +154,8 @@ typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
+static int menu_look, menu_looks;             /* 0 EMPRESS, 1 SIRIUS; the last one there is art for (sirius_menus.py) */
+#define MENU_SIRIUS "skins/menus/sirius/"
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
                                    "happy_sky", "distorted", "gold", "dj_troopers", "resort_anthem", "resort_anthem_red",
                                    "resort_anthem_blue", "resort_anthem_silver", "lincle", "lincle_silver", "lincle_purple" };
@@ -1075,6 +1077,7 @@ static void cfg_load(void)
         if (!strncmp(l, "noteh ", 6)) note_h = atoi(l + 6);
         for (i = 1; i < FRAME_COUNT; i++)
             if (!strncmp(l, "frame ", 6) && !strcmp(l + 6, FRAME_DIR[i]) && (frame_available & (1 << i))) frame_pack = i;
+        if (!strcmp(l, "menus sirius")) menu_look = menu_looks;
         for (i = 0; i < n_nskins; i++) if (!strncmp(l, "noteskin ", 9) && !strcmp(l + 9, nskins[i].dir)) note_skin = i + 1;
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
@@ -1124,6 +1127,7 @@ static int cfg_save(void)
     if(note_skin)EMIT("noteskin %s\n",nskins[note_skin-1].dir);
     if(judge_skin)EMIT("judgeskin %s\n",jskins[judge_skin-1].dir);
     if(frame_pack)EMIT("frame %s\n",FRAME_DIR[frame_pack]);
+    if(menu_look)EMIT("menus sirius\n");
     for(int i=0;i<n_mods;i++)if(mods[i].on)EMIT("mod %s\n",mods[i].dir);
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
@@ -2382,6 +2386,20 @@ static int read_charge_notes(void)
 }
 
 #include "badges.h"
+/* containers there are in SIRIUS's look */
+static const char *menu_file(int cont)
+{
+    static char path[48];
+    if (cont != 0 && cont != 302 && cont != 303) return 0;
+    snprintf(path, sizeof path, MENU_SIRIUS "%d.if", cont);
+    return path;
+}
+
+static void read_menus(void)
+{
+    menu_looks = fsize(menu_file(0)) > 0 && fsize(menu_file(302)) > 0 && fsize(menu_file(303)) > 0;
+}
+
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
@@ -2390,10 +2408,12 @@ static int badges_build(void)
     u32 sec, size, at;
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
+    skin->menu_look = badge_look = menu_look;
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
-        u8 *data = e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
+        const char *look = menu_look ? menu_file(cont[i]) : 0;
+        u8 *data = look ? (u8 *)slurp(look, &len) : e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
         strcpy(err, "cannot read");
         out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
         free(data);
@@ -4082,21 +4102,23 @@ static void preview_draw(int x0, int y0, int t)
 
 /* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / BEAM_SKIN_ROW / MUSIC_SKIN_ROW
  * (only with packs or music) cycle bomb_pack / cover_pack / beam_pack / select_music */
-#define SKIN_ROWS 11
+#define SKIN_ROWS 12
 #define FRAME_SKIN_ROW 4
 #define BOMB_SKIN_ROW 7
 #define COVER_SKIN_ROW 8
 #define BEAM_SKIN_ROW 9
 #define MUSIC_SKIN_ROW 10
+#define MENU_SKIN_ROW 11
 /* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover / Keybeams without packs */
 static int skin_hidden(int k)
 {
     return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs) ||
-           (k == COVER_SKIN_ROW && !n_covers) || (k == BEAM_SKIN_ROW && !n_beams) || (k == MUSIC_SKIN_ROW && !n_musics);
+           (k == COVER_SKIN_ROW && !n_covers) || (k == BEAM_SKIN_ROW && !n_beams) || (k == MUSIC_SKIN_ROW && !n_musics) || (k == MENU_SKIN_ROW && !menu_looks);
 }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
-    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin, &shared_customize.ex_score };
+    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin, &shared_customize.ex_score,
+                                            [MENU_SKIN_ROW] = &menu_look };
     static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN }, d[SKIN_ROWS] = { 10, 10, 0, 10 };
     *v = val[k]; *lo = l[k]; *def = d[k];
     *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX :
@@ -4122,6 +4144,7 @@ static void draw_skin(int cur, int t)
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
         if (i == 6) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
+        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Song select  < %s >", menu_look ? "SIRIUS" : "EMPRESS");
         if (skin_hidden(i)) continue;
         if (i == BOMB_SKIN_ROW) {
             int n = bomb_index();
@@ -4296,7 +4319,7 @@ int main(int argc,char **argv)
 #ifdef HARDWARE_BENCH
     bench_boot_note("L04 read frame packs");
 #endif
-    read_frames();
+    read_frames(); read_menus();
     for (i = 0; i < n_styles; i++) if (styles[i].n) vis_style[n_vis++] = i;
     cfg_load();
 #ifdef MMCE_BENCH

@@ -38,6 +38,11 @@ static const badge_t badge_list[] = {
     { 454, 195, 1, 0, 0, &art_stats, 0 },               /* rivals */
 };
 #define NBADGE (int)(sizeof badge_list / sizeof *badge_list)
+static int badge_look;                 /* skin_t.menu_look: SIRIUS's song select comes with its own LEGGENDARIA */
+static int badge_wanted(const badge_t *b, int cont, int sheet)
+{
+    return b->cont == cont && (cont == 303 && b->over) == sheet && !(badge_look && cont == 303 && !b->badge);
+}
 
 static u32 rgba(int r, int g, int b, u32 a) { return r | g << 8 | b << 16 | a << 24; }
 
@@ -151,7 +156,7 @@ static u8 *badge_sprites(const u8 *data, int len, int cont, int sheet, u32 *hand
     u8 *out = 0;
     memset(s, 0, sizeof s); memset(pal, 0, sizeof pal);
     for (i = 0; i < NBADGE; i++)
-        for (k = 0; badge_list[i].cont == cont && (cont == 303 && badge_list[i].over) == sheet && k < (badge_list[i].count ? badge_list[i].count : 1); k++) {
+        for (k = 0; badge_wanted(&badge_list[i], cont, sheet) && k < (badge_list[i].count ? badge_list[i].count : 1); k++) {
             u32 *px = badge_image(data, len, &badge_list[i], k, &w, &h);
             u8 *index = px ? malloc(w * h) : 0;
             if (!index) { free(px); bad = 1; break; }
@@ -163,7 +168,7 @@ static u8 *badge_sprites(const u8 *data, int len, int cont, int sheet, u32 *hand
         }
     for (i = 0; i < 256; i++) stored[i ^ (((i >> 3 ^ i >> 4) & 1) * 0x18)] = pal[i];          /* CSM1 */
     if (bad) snprintf(err, errlen, "a sprite is missing");
-    else out = sheet ? cont_replace(data, len, cont, s, n, badge_slots, outlen, err, errlen)
+    else out = sheet ? cont_replace(data, len, cont, s, n, badge_look ? 0 : badge_slots, outlen, err, errlen)
                      : cont_paint(data, len, s, n, outlen, err, errlen);
     for (i = 0; i < n; i++) {
         if (out && which[i]) handle[which[i]] = s[i].handle;
@@ -175,6 +180,7 @@ static u8 *badge_sprites(const u8 *data, int len, int cont, int sheet, u32 *hand
 /* handle[1..4] = the runtime's badges */
 static u8 *badge_container(const u8 *data, int len, int cont, u32 *handle, int *outlen, char *err, int errlen)
 {
+    if (badge_look && cont == 303) return badge_sprites(data, len, cont, 1, handle, outlen, err, errlen);
     u8 *painted = badge_sprites(data, len, cont, 0, handle, outlen, err, errlen), *out;
     if (!painted || cont != 303) return painted;
     out = badge_sprites(painted, *outlen, cont, 1, handle, outlen, err, errlen);

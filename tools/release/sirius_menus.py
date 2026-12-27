@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""EMPRESS's menus with the pictures and animations of the SIRIUS arcade -> MEGAMIX/skins/menus/sirius.
+
+  py sirius_menus.py SIRIUS_FOLDER MEGAMIX
+
+Song select so far: stand-ins for the player's own data1 containers 303 (the screen), 302 (score window) and 0 (song
+wheel). The arcade's animations run where EMPRESS's did and carry the game's callbacks, so the game goes on drawing its
+texts and numbers. Lettering of our own: LEGGENDARIA. Nothing of either game ships.
+"""
+import argparse
+import hashlib
+import re
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import native_anim as N  # noqa: E402
+from arcade_import import older_graphics  # noqa: E402
+from arcade_voices import extents  # noqa: E402
+from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Record, Sprite  # noqa: E402
+from older_frames import sheet  # noqa: E402
+
+OUT = 'skins/menus/sirius'
+CONTAINERS = 0, 302, 303
+SUBTRACT, NORMAL = 1, 2                                 # blends; an opacity is the sprite's % and, from bit 8, the picture's
+LAST = 180                                              # of the screen's animations
+PINK, BLUE = (275, 352), 205                            # hues, degrees
+
+
+class Arcade:
+    """The sprites and animations of a folder with system.idx, by name."""
+    def __init__(self, folder):
+        data = (folder / 'system.idx').read_bytes()[4:]
+        rects, at = struct.unpack_from('<I', data, 4)[0], struct.unpack_from('<I', data, 16)[0]
+        end = max(m.end() for m in re.finditer(rb'\xff\xff\xff\xff.{32}', data, re.S))
+        names = [(m[1].decode(), struct.unpack('<H', m[2])[0]) for m in re.finditer(rb'(\w+)\0(..)', data[end:], re.S)]
+        count = next((n for n in range(1, len(names)) if names[n][1] != n), len(names))
+        sheets = [sheet(f.read_bytes()) for f in sorted(folder.glob('*.gcz'), key=lambda f: int(f.stem))]
+
+        def cut(n):
+            x, y, w, h = struct.unpack_from('<4H', data, rects + 8 * n)
+            return sheets[y // 1024].crop((x, y % 1024, x + w, y % 1024 + h))
+        self.sprites = {name: Sprite(cut(n)) for n, (name, _) in enumerate(names[:count])}
+        read = N.records(data, lambda n: at + 36 * n, list(self.sprites.values()))
+        self.animations = {name: read(at + 36 * n) for name, n in names[count:]}
+        for animation in {id(a): a for a in self.reached()}.values():
+            for r in animation.records:
+                r.blend = SUBTRACT if r.blend == 18 else r.blend
+
+    def reached(self):
+        left, seen = list(self.animations.values()), []
+        while left:
+            a = left.pop()
+            if not any(a is s for s in seen):
+                seen.append(a)
+                left += [r.what for r in a.records if r.kind == ANIMATION]
+        return seen
+
+    def image(self, name):
+        return self.sprites[name].image.copy()
+
+    def named(self, record):
+        return next((n for n, s in (self.sprites if record.kind == SPRITE else self.animations).items() if s is record.what), None)
+
+    def taken(self, animation, *names):
+        """The records of an animation that show these."""
+        return [r for r in self.animations[animation].records if r.kind != CALLBACK and self.named(r) in names]
+
+
+def blue(colours):
+    """EMPRESS's pinks as SIRIUS's blue; every other colour as it is."""
+    import colorsys
+    out = colours.copy()
+    for i, (r, g, b, _) in enumerate(colours.tolist()):
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if s > .08 and PINK[0] <= h * 360 <= PINK[1]:
+            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(BLUE / 360, min(1, s * 1.15), v)]
+    return out
+
+
+def bluer(image):
+    """An image with blue's colours."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(image)
+    colours, at = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True)
+    return Image.fromarray(blue(colours)[at.ravel()].reshape(a.shape))
+
+
+def hued(image, hue, strength=1., only=.1):
+    """An image's coloured parts in another hue (0..1)."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(image.convert('RGB').convert('HSV')).copy()
+    lit = a[:, :, 1] > only * 255
+    a[:, :, 0][lit] = round(hue * 255)
+    a[:, :, 1] = np.minimum(a[:, :, 1] * strength, 255).astype(np.uint8)
+    out = Image.fromarray(a, 'HSV').convert('RGB').convert('RGBA')
+    out.putalpha(image.getchannel('A'))
+    return out
+
+
+# LEGGENDARIA, 4 x 7 letters of our own
+LETTERS = {'L': '888888f', 'E': 'f88e88f', 'G': 'f88b99f', 'N': 'f999999', 'D': 'e99999e', 'A': 'f99f999', 'R': 'f99ea99', 'I': '8888888'}
+PURPLE = .78
+GLOW = 176, 32, 255
+
+
+def lettering(word, colour, round_, width=1.3):
+    """The word with a soft edge, 3 px of room on every side."""
+    from PIL import Image, ImageFilter
+    wide = [1 if c == 'I' else 4 for c in word]
+    mask = Image.new('L', (sum(wide) + len(word) + 5, 13))
+    x = 3
+    for c, w in zip(word, wide):
+        for y, row in enumerate(LETTERS[c]):
+            for i in range(w):
+                if int(row, 16) >> 3 - i & 1:
+                    mask.putpixel((x + i, 3 + y), 255)
+        x += w + 1
+    out = Image.new('RGBA', mask.size, round_ + (0,))
+    out.putalpha(mask.filter(ImageFilter.GaussianBlur(width)).point(lambda v: min(255, int(v * 2.6))))
+    out.paste(colour + (255,), (0, 0), mask)
+    return out
+
+
+# The difficulty panel: four boxes where the arcade has three
+BOX, PITCH, FIRST = 64, 70, 80                          # a box's width, from one to the next, the first one's x
+PANEL = 18, 247
+LEVELS = 'BLACK', 'NORMAL', 'HYPER', 'ANOTHER'          # then LEGGENDARIA's
+FIRST_NEW = 246                                         # 303's own sprites end there: 5 x 12 levels, then the rest
+PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
+LEGGENDARIA, DECIDE, BLACK = 54, 30, 233
+
+
+def panel(arcade, boxes):
+    """The bar of the panel without its plates; boxes: [(where to take it from, x there)], None = ours."""
+    from PIL import Image
+    left, bar, begin = (arcade.image('DIF_BAR_' + n) for n in ('LEFT', 'RIGHT', 'RIGHT_BEGIN'))
+    out = Image.new('RGBA', (FIRST - PANEL[0] + PITCH * (len(boxes) - 1) + BOX + 9, bar.height))
+    out.paste(left.crop((0, 0, 59, left.height)), (0, 1))
+    x = FIRST - PANEL[0]
+    between = bar.crop((82, 0, 83, bar.height))
+    out.paste(between.resize((out.width - 59 - 5, bar.height)), (59, 0))
+    out.paste(bar.crop((247, 0, 252, bar.height)), (out.width - 5, 0))
+    for name in boxes:
+        source, at = (begin, {'VERY_EASY': 0, 'EASY': 80, 'HARD': 160}[name]) if name in ('VERY_EASY', 'EASY', 'HARD') else \
+            (bar, {'NORMAL': 14, 'HYPER': 94, 'ANOTHER': 174}.get(name, 174))
+        box = source.crop((at, 0, at + BOX, source.height))
+        if name == 'LEGGENDARIA':
+            box.paste(box.crop((2, 43, 3, 56)).resize((BOX - 4, 13)), (2, 43))
+            word = lettering(name, (255, 255, 255), (24, 32, 40), .8)
+            box.alpha_composite(word, ((BOX - word.width) // 2 + 1, 41))
+        out.paste(box, (x, 0 if source is bar else 4))
+        x += PITCH
+    return out
+
+
+def plate(arcade):
+    """ANOTHER's plate in purple with our lettering."""
+    out = hued(arcade.image('DIF_BAR_ANOTHER'), PURPLE, 1.1)
+    out.paste((0, 0, 0, 255), (1, 37, BOX - 1, 48))
+    word = lettering('LEGGENDARIA', (255, 255, 255), GLOW)
+    out.alpha_composite(word, ((BOX - word.width) // 2 + 1, 36))
+    return out
+
+
+def number(image):
+    """A level, in the middle of the size they share."""
+    from PIL import Image
+    out = Image.new('RGBA', (46, 26))
+    out.paste(image, ((46 - image.width) // 2, (26 - image.height) // 2))
+    return out
+
+
+def still(sprite, x, y, start=0, end=LAST, blend=0, alpha=(), zoom=(), kind=SPRITE, pivot=(0, 0)):
+    return Record(kind, sprite, blend, start, end, pivot, [[(start, x, y, 0)], [(*z, 0) for z in zoom], list(alpha), []])
+
+
+def screen(native, arcade, old, begin):
+    """EMPRESS's main animation (old) with the arcade's parts, front to back. The game's callbacks and the buttons and
+    hints of EMPRESS stay: the arcade has no OK and EXIT and speaks of a VEFX button."""
+    main = 'MUSIC_BEGIN_IN' if begin else 'MUSIC_IN'
+    n = {id(s): i for i, s in enumerate(native.sprites)}
+    a = {id(x): i for i, x in enumerate(native.animations)}
+    out, wheel = [], []
+    panels = any(r.kind == CALLBACK and r.what == 12 for r in old)
+    for r in old:
+        what = n.get(id(r.what)) if r.kind == SPRITE else a.get(id(r.what)) if r.kind == ANIMATION else r.what
+        if r.kind == SPRITE and what == 234:
+            out.append(r)
+        elif r.kind == SPRITE and what in (141, 142, 160, 161, 164, 165):       # OK, EXIT and their keys
+            t = r.start
+            x = r.keys[0][0][1]
+            out.append(still(r.what, BUTTONS[0] + (x - 436) * BUTTONS[2] // 100, BUTTONS[1], t, r.end,
+                             zoom=((t, 100, 0), (t + 14, BUTTONS[2], BUTTONS[2])), pivot=r.pivot))
+        elif r.kind == SPRITE and what in (150, 151, 166) or r.kind == ANIMATION and what in (26, 41):
+            out.append(r.moved(*HINT))
+        elif r.kind == SPRITE and what in (154, 155):
+            out.append(r.moved(*HINT_FIRST))
+        elif r.kind == CALLBACK and 18 <= what <= 24:                           # the wheel, under the plates
+            wheel.append(r)
+        elif r.kind == CALLBACK and 74 <= what <= 81 or r.kind == ANIMATION and what == 43:
+            out.append(r)
+    if panels:
+        opened = ((16, 100, 0), (30, 100, 100))
+        middle = PANEL[1] + 31
+        out.append(still(12, FIRST + BOX // 2, middle, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
+        bar = Sprite(panel(arcade, ('VERY_EASY', 'EASY', 'HARD') if begin else ('NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA')))
+        under = arcade.sprites['DIF_BAR_UNDER']
+        out.append(still(under, PANEL[0] - 1, middle + 26, 16, zoom=opened, pivot=(0, 7)))
+        out.append(still(bar, PANEL[0], middle, 16, zoom=opened, pivot=(0, 31)))
+    skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
+            'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
+    if not panels:
+        skip |= {'INFORMATION', 'IN_FRAME_04', 'IN_FRAME_05'}
+    out += [r for r in arcade.animations[main].records if r.kind != CALLBACK and arcade.named(r) not in skip]
+    return out + wheel + arcade.animations['MUSIC_BEGIN_BG' if begin else 'MUSIC_BG'].records + [backdrop(native)]
+
+
+def backdrop(native):
+    """Black over EMPRESS's picture and turning rings."""
+    return still(native.sprites[BLACK], 320, 240, zoom=((0, 8000, 6000),), pivot=(4, 4))
+
+
+BUTTONS = 480, 39, 80                                   # OK and EXIT: x, y, %
+HINT, HINT_FIRST, HINT_SELECT = (-37, 22), (-44, 22), (-37, 20)
+UP = 0, -15                                             # what EMPRESS has lower beside the wheel
+
+
+def halved(arcade, *names):
+    """Soft pictures at half their size, shown at twice the zoom: a quarter of the memory."""
+    from PIL import Image
+    small = set()
+    for name in names:
+        s = arcade.sprites[name]
+        s.image = s.image.resize((-(-s.image.width // 2), -(-s.image.height // 2)), Image.BOX)
+        small.add(id(s))
+    for r in {id(r): r for a in arcade.reached() for r in a.records if id(r.what) in small}.values():
+        r.pivot = tuple(p // 2 for p in r.pivot)
+        r.keys[1] = [(t, 2 * x, 2 * y, *rest) for t, x, y, *rest in r.keys[1] or [(0, 100, 100, 0)]]
+
+
+def song_select(native, arcade):
+    """Container 303."""
+    from PIL import Image
+    halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
+    A, S = native.animations, native.sprites
+    if len(S) != FIRST_NEW:
+        raise ValueError('unknown container 303')
+    img = arcade.sprites['TIME_REMAIN1'].image          # the box is for OK and EXIT
+    img.paste(img.crop((126, 4, 127, 20)).resize((78, 16)), (130, 4))
+    for n in (6, 7, 14, 15, 17):
+        A[n].records = screen(native, arcade, A[n].records, n == 15)
+    for n in (5, 9, 10):
+        A[n].records = [r.moved(*HINT_SELECT) for r in A[n].records]
+    for n in (2, 3, 24):
+        A[n].records = [r.moved(*UP) for r in A[n].records]
+    A[25].records = [Record(**{**r.__dict__, 'keys': [[(t, 420, 56, 0) for t, *_ in r.keys[0]], *r.keys[1:]]})
+                     for r in A[25].records if r.kind == CALLBACK]
+    for n in (30, 31):
+        A[n].records = chosen(native, arcade, A[n].records, n == 31)
+
+    for n, name in PLATES.items():
+        S[n].image = arcade.image('DIF_BAR_' + name)
+    S[LEGGENDARIA].image = plate(arcade)
+    S[DECIDE].image = arcade.image('DIF_BAR_DECIDE')
+    for n, name in ((162, 'YAJI_DOWN'), (163, 'YAJI_UP'), (185, 'BPM'), (167, 'BPM_NAMI')):
+        S[n].image = centred(arcade.image(name), S[n].size)
+    for n, name, dim in ((40, 'PLAYER01', .45), (41, 'PLAYER02', .45), (42, 'PLAYER01_DP', 1), (43, 'PLAYER02', 1),
+                         (44, 'PLAYER01', 1), (45, 'PLAYER02', 1)):
+        img = arcade.image(name)
+        if n == 43:
+            img.paste(img.crop((138, 14, 139, 30)).resize((90, 16)), (140, 14))
+        out = Image.new('RGBA', S[n].size)
+        out.paste(Image.eval(img, lambda v: v) if dim == 1 else shaded(img, dim), (2, 0))
+        S[n].image = out
+    for level in LEVELS + ('LEGGENDARIA',):
+        for k in range(1, 13):
+            img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
+            S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE))))
+    for n in NESTED:                                        # only parts of what was replaced
+        A[n].records = []
+    used, blank = native.used(), Image.new('RGBA', (1, 1))
+    for n in range(len(S)):
+        if n in EMPRESS_ONLY and id(S[n]) not in used:
+            S[n].image, S[n].sheet = blank, None
+    for n in range(len(native.file.sizes)):
+        native.palettes[n] = blue
+
+
+NESTED = 11, 35, 36
+# sprites of EMPRESS's screen that nothing but its animations showed
+EMPRESS_ONLY = {2, 3, 8, 11, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 36, 46, 47, 50, 51, 59, 60, 61, 62, 63, 64, 74, 138, 139,
+                149, 158, 244, 31, 32, 33, 34, 35}
+
+
+def centred(image, size):
+    from PIL import Image
+    out = Image.new('RGBA', size)
+    out.paste(image, ((size[0] - image.width) // 2, (size[1] - image.height) // 2))
+    return out
+
+
+def shaded(image, by):
+    from PIL import Image
+    r, g, b, a = image.split()
+    return Image.merge('RGBA', [c.point(lambda v: int(v * by)) for c in (r, g, b)] + [a])
+
+
+DECIDED = 'DE_BG', 'DE_BG_2', 'DE_BG_LINE', 'DE_TRICOLOR', 'DE_WHITE_BAR', '3D_BIG_MARK'
+DECIDED_TITLE = 'DE_TITLE', 'DE_17'                     # where two players' difficulties stand
+NIGHT, SHADE = (4, 24, 80), 72                          # colour and %, over the arcade's bright picture: the texts are white
+
+
+def chosen(native, arcade, old, two):
+    """The screen after a song was chosen: the game's texts over the arcade's picture."""
+    keep = {id(native.sprites[n]) for n in (168, 169, 170, 171, 172, 173)}
+    from PIL import Image
+    dark = still(Sprite(Image.new('RGBA', (8, 8), NIGHT + (255,))), 320, 240, blend=NORMAL, zoom=((0, 8000, 6000),), pivot=(4, 4),
+                 alpha=((0, 100 << 8), (16, 100 << 8), (30, SHADE | 100 - SHADE << 8)))
+    return ([r for r in old if r.kind == CALLBACK or r.kind == SPRITE and id(r.what) in keep] +
+            ([] if two else arcade.taken('X_DECIDE_PARTS_1PP', *DECIDED_TITLE)) + [dark] +
+            arcade.taken('X_DECIDE_PARTS_1PP', *DECIDED) + [backdrop(native)])
+
+
+def framed(arcade, size, title=True):
+    """The arcade's score window, drawn out to another size."""
+    from PIL import Image
+    img = Image.new('RGBA', arcade.sprites['SCO_DATA_W'].image.size)
+    img.alpha_composite(arcade.image('SCO_DATA_W'))
+    w, h = img.size
+    out = Image.new('RGBA', size)
+    e = 6
+    xs, ys = ((0, 0, e, e), (e, e, w - 2 * e, size[0] - 2 * e), (w - e, size[0] - e, e, e)), \
+             ((0, 0, e, e), (e, e, h - 2 * e, size[1] - 2 * e), (h - e, size[1] - e, e, e))
+    for x, tx, sw, dw in xs:
+        for y, ty, sh, dh in ys:
+            out.paste(img.crop((x, y, x + sw, y + sh)).resize((dw, dh), Image.BILINEAR), (tx, ty))
+    if title:
+        words = arcade.image('SCO_DATA_FONT')
+        out.alpha_composite(words, (8, 4))
+    return out
+
+
+def score_window(native, arcade):
+    """Container 302: the windows; the rest keeps its colours but for the pinks."""
+    for n, title in ((0, True), (1, False)):
+        native.sprites[n].image = framed(arcade, native.sprites[n].size, title)
+    for n in (2, 124):
+        native.sprites[n].image = bluer(native.image(n))
+
+
+def added(image, under):
+    """What has to be added to the picture under it for this one: the game adds the chosen row's light."""
+    from PIL import Image, ImageChops
+    out = ImageChops.subtract(image.convert('RGB'), under.convert('RGB').crop((0, 0, *image.size))).convert('RGBA')
+    out.putalpha(image.getchannel('A'))
+    return out
+
+
+def wheel(native, arcade):
+    """Container 0: the chosen row and its light, the lift of the scroll bar."""
+    S = native.sprites
+    S[0].image = arcade.image('CA_WAKU').resize(S[0].size)
+    S[55].image = added(arcade.image('LISTR'), arcade.image('LISTB'))
+    S[20].image = centred(arcade.image('Y_GAUGE2'), S[20].size)
+    S[64].image = centred(arcade.image('Y_GAUGE'), S[64].size)
+    for n in 172, 176, 177:                                  # SINGLE, DOUBLE, DJ POINT
+        S[n].image = bluer(native.image(n))
+    S[210].image = hued(native.image(210), BLUE / 360, 1.3, .02)
+
+
+BUILD = {303: song_select, 302: score_window, 0: wheel}
+
+
+SIRIUS = b'\0DE_17\0'                                    # a sprite no other arcade's song select has
+DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
+
+
+def own_containers(megamix):
+    """{number: bytes} of the player's own."""
+    exe, files = (Path(megamix) / 'EMPRESS' / 'SLPM_552.21').read_bytes(), extents(megamix)
+    sectors = {n: struct.unpack_from('<I', exe, ENTRIES - 0x100000 + 0x80 + n * 16 + 4)[0] for n in CONTAINERS}
+    return {n: (Path(megamix) / files[DATA1 + at][1]).read_bytes() for n, at in sectors.items()}
+
+
+def build(folder, megamix, progress=print):
+    """Whether the folder is SIRIUS's."""
+    source = older_graphics(folder)
+    source = source / 'mselect' if source else None
+    if not source or not (source / 'system.idx').is_file() or SIRIUS not in (source / 'system.idx').read_bytes():
+        return False
+    originals = own_containers(megamix)
+    tools = [Path(m).read_bytes() for m in (__file__, N.__file__)]
+    files = [f.read_bytes() for f in sorted(source.iterdir()) if f.suffix in ('.gcz', '.idx')]
+    stamp = hashlib.sha256(b''.join([*tools, *files, *originals.values()])).hexdigest()
+    out = Path(megamix) / OUT
+    if (out / 'source.txt').is_file() and (out / 'source.txt').read_text() == stamp and all((out / ('%d.if' % n)).is_file() for n in CONTAINERS):
+        progress('sirius menus: unchanged')
+        return True
+    try:
+        arcade, made = Arcade(source), {}
+        for number, make in BUILD.items():
+            container = N.Native(originals[number])
+            make(container, arcade)
+            made[number] = container.packed()
+    except (ValueError, KeyError, IndexError, StopIteration, struct.error) as e:
+        progress('sirius menus: skipped (%s)' % (e or type(e).__name__))
+        return True
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'source.txt').unlink(missing_ok=True)
+    for number, data in made.items():
+        (out / ('%d.if' % number)).write_bytes(data)
+    (out / 'source.txt').write_text(stamp)
+    progress('sirius menus: made')
+    return True
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('arcade', type=Path)
+    p.add_argument('megamix', type=Path)
+    a = p.parse_args(argv)
+    if not build(a.arcade, a.megamix):
+        sys.exit('no SIRIUS song select in %s' % a.arcade)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,116 @@
+import re
+import struct
+import tempfile
+import unittest
+from unittest import mock
+from pathlib import Path
+
+try:
+    from PIL import Image
+    import numpy as np
+    import explosion_packs as X
+    import native_anim as N
+    import sirius_menus as M
+    import text_native as T
+    from test_explosion_packs import frames
+except ImportError:
+    M = None
+
+TOOLS = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class NativeAnimations(unittest.TestCase):
+    def setUp(self):
+        self.data = X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])
+
+    def test_a_container_comes_back_the_same(self):
+        before, after = N.Native(self.data), N.Native(N.Native(self.data).packed())
+        self.assertEqual(len(before.sprites), len(after.sprites))
+        for n in range(len(before.sprites)):
+            self.assertEqual(before.image(n).tobytes(), after.image(n).tobytes())
+        place = {id(s): n for s in (before.sprites, after.sprites) for n, s in enumerate(s)}
+        told = lambda c: [(a.length, a.middle, [(r.kind, place[id(r.what)], r.blend, r.start, r.end, r.pivot, r.keys) for r in a.records])
+                          for a in c.animations]
+        self.assertEqual(told(before), told(after))
+
+    def test_a_new_picture_and_a_new_sprite(self):
+        native = N.Native(self.data)
+        others = [native.image(n).tobytes() for n in range(1, len(native.sprites))]
+        native.sprites[0].image = Image.new('RGBA', (30, 9), (250, 10, 20, 255))
+        added = N.Sprite(Image.new('RGBA', (5, 6), (1, 200, 3, 255)))
+        count = len(native.sprites)
+        native.animations[0].records.append(M.still(added, 100, 50, alpha=((0, 100),)))
+        again = N.Native(native.packed())
+        self.assertEqual(again.image(0).tobytes(), Image.new('RGBA', (30, 9), (250, 10, 20, 255)).tobytes())
+        self.assertEqual([again.image(n).tobytes() for n in range(1, count)], others)
+        shown = again.animations[0].records[-1]
+        self.assertEqual((shown.keys[0], shown.keys[2], again.image(shown.what).getpixel((2, 2))),
+                         ([(0, 100, 50, 0)], [(0, 100)], (1, 200, 3, 255)))
+        for w, h in T.Container(native.packed()).sizes:                         # the game uploads whole pages only
+            self.assertEqual((w % 128, h % 64), (0, 0))
+
+    def test_many_colours_become_the_nearest_of_256(self):
+        rng = np.random.default_rng(1)
+        pixels = rng.integers(0, 256, (4000, 4), np.uint8)
+        pixels[:100, 3] = 0
+        colours, index = N.quantized(pixels)
+        self.assertEqual(colours.shape, (256, 4))
+        self.assertTrue((colours[index[:100], 3] == 0).all())
+
+
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class SiriusMenus(unittest.TestCase):
+    def test_only_the_pinks_change(self):
+        colours = np.array([(255, 0, 200, 9), (200, 200, 200, 8), (0, 200, 0, 7), (255, 190, 0, 6)], np.uint8)
+        out = M.blue(colours)
+        self.assertGreater(int(out[0, 2]), int(out[0, 0]) + 100)
+        self.assertEqual((out[1:].tolist(), out[0, 3]), (colours[1:].tolist(), 9))
+
+    def test_our_lettering_fits_its_box(self):
+        self.assertEqual(set('LEGGENDARIA'), set(M.LETTERS))
+        self.assertLessEqual(M.lettering('LEGGENDARIA', (255,) * 3, M.GLOW).width, M.BOX)
+
+    def test_another_arcade_or_a_broken_file_makes_nothing(self):
+        said = []
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            source = d / 'sys' / 'mselect'
+            source.mkdir(parents=True)
+            (d / 'sys' / 'gmframe0').mkdir()
+            (d / 'sys' / 'gmframe0' / '0.gcz').write_bytes(b'')
+            self.assertFalse(M.build(d, d, said.append))
+            (source / 'system.idx').write_bytes(bytes(64))
+            self.assertFalse(M.build(d, d, said.append))
+            (source / 'system.idx').write_bytes(bytes(64) + M.SIRIUS + bytes(64))
+            with mock.patch.object(M, 'own_containers', lambda _: dict.fromkeys(M.CONTAINERS, b'')):
+                self.assertTrue(M.build(d, d, said.append))
+            self.assertTrue(len(said) == 1 and said[0].startswith('sirius menus: skipped'), said)
+            self.assertFalse((d / M.OUT).exists())
+
+    def test_own_containers_are_found_through_the_games_table(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'EMPRESS').mkdir()
+            exe, lines = bytearray(0x140000), []
+            for i, n in enumerate(M.CONTAINERS):
+                struct.pack_into('<4I', exe, M.ENTRIES - 0x100000 + 0x80 + n * 16, n, 10 * i, 1, 0)
+                lines.append('E %d 1 2 c%d' % (M.DATA1 + 10 * i, n))
+                (d / ('c%d' % n)).write_bytes(b'%02d' % i)
+            (d / 'EMPRESS' / 'SLPM_552.21').write_bytes(exe)
+            (d / 'EMPRESS' / 'base.txt').write_text('\n'.join(lines))
+            self.assertEqual(M.own_containers(d), {0: b'00', 302: b'01', 303: b'02'})
+
+    def test_the_runtime_and_the_launcher_agree(self):
+        c = (TOOLS / 'offdisc' / 'select_badges.c').read_text(encoding='utf-8')
+        number = lambda name: int(re.search(r'#define %s \(?(?:LOOK_SPRITE\+)?(\d+)' % name, c)[1])
+        self.assertEqual((number('LOOK_LEVELS'), number('LOOK_DECIDE'), number('LOOK_PITCH')), (M.FIRST_NEW, M.DECIDE, M.PITCH))
+        plates = [int(n) for n in re.search(r'plate\[7\]=\{([\d,]+)', c)[1].split(',')]
+        self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
+        launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
+        self.assertIn('#define MENU_SIRIUS "%s/"' % M.OUT, launcher)
+        self.assertIn('cont != 0 && cont != 302 && cont != 303', launcher)
+
+
+if __name__ == '__main__':
+    unittest.main()
