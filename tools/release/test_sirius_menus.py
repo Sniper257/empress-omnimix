@@ -211,13 +211,39 @@ class SiriusScreens(unittest.TestCase):
         image.paste((255, 255, 255, 255), (10, 0, 14, 4))
         self.assertEqual(M.screens.rest.wiped(image, 2, [(8, 0, 20, 4)], M).getcolors(), [(80, (0, 0, 90, 255))])
 
+    def test_letters_have_none_of_the_dark_edge_of_the_arcades(self):
+        image = Image.new('RGBA', (4, 7), (0, 9, 75, 255))
+        image.paste((200, 240, 255, 255), (0, 2, 4, 5))
+        self.assertEqual(M.screens.L.gradient(image), [(200, 240, 255)] * 3)
+
+    def test_a_box_is_see_through_between_its_lines_and_empty_outside_its_corners(self):
+        box = Image.new('RGBA', (8, 6), (0, 0, 0, 255))
+        box.paste((0, 200, 255, 255), (1, 0, 7, 1))
+        out = M.screens.glass(box, 150)
+        self.assertEqual([out.getpixel(at)[3] for at in ((0, 0), (3, 0), (0, 3), (3, 3))], [0, 255, 150, 150])
+
+    def test_a_boxs_shape_goes_and_the_box_covers_what_is_under_it(self):
+        box, shape = N.Sprite(Image.new('RGBA', (8, 8))), N.Sprite(Image.new('RGBA', (8, 8)))
+        record = lambda what, blend, value: N.Record(N.SPRITE, what, blend, 0, 9, (0, 0), [[], [], [(0, value)], []])
+        native = mock.Mock(sprites=[box, shape], animations=[N.Animation([record(shape, M.SUBTRACT, 25756), record(box, M.NORMAL, 25700)])])
+        M.see_through(native, [0], [1])
+        self.assertEqual([(r.what, r.keys[2]) for r in native.animations[0].records], [(box, [(0, 100)])])
+
+    def test_the_class_results_keep_the_boxes_for_the_numbers_and_nothing_between_them(self):
+        own = Image.new('RGBA', (640, 480), (90, 0, 0, 255))
+        own.paste((250, 250, 250, 255), (17, 110, 210, 270))
+        for stages, right in (4, (250, 250, 250)), (3, (0, 0, 75)):
+            out = M.screens.rest.class_result(own, Image.new('RGBA', (640, 480), (0, 0, 100, 255)), stages, M)
+            self.assertEqual([out.getpixel(at)[:3] for at in ((30, 120), (320, 240), (30 + 412, 120))], [(250, 250, 250), (0, 0, 75), right])
+        self.assertEqual(sorted(M.screens.rest.CLASS_RESULTS), list(range(31, 67)))
+
     def test_a_screen_without_its_art_is_only_recoloured(self):
         data, said = NativeAnimations.data_of(self), []
         def arcades(name):
             raise FileNotFoundError(name)
         out = M.screens.made(dict.fromkeys(M.screens.NUMBERS, data), arcades, M, said.append)
         self.assertEqual(set(out), set(M.screens.NUMBERS))
-        self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART))
+        self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART) + 1)
 
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')

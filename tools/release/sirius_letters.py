@@ -81,7 +81,7 @@ def mask(word, height, stroke):
 
 
 def gradient(image):
-    """An arcade name's colour in the middle of its strokes in each of its rows, top to bottom."""
+    """An arcade name's colour in the middle of its strokes in each of its rows, top to bottom, without the dark edge."""
     import numpy as np
     a = np.asarray(image).astype(float)
     rows = np.flatnonzero((a[:, :, 3] > 200).any(1))
@@ -89,7 +89,8 @@ def gradient(image):
     for y in range(rows[0], rows[-1] + 1):
         row = a[y][a[y, :, 3] > 200][:, :3]
         out.append(tuple(int(v) for v in row[np.argsort(row.sum(1))[-max(1, len(row) // 2):]].mean(0)))
-    return out
+    light = [k for k, colour in enumerate(out) if sum(colour) > 300]
+    return out[light[0]:light[-1] + 1]
 
 
 def written(word, colours, height=HEIGHT, stroke=1.):

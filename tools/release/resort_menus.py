@@ -250,6 +250,8 @@ def song_select(native, arcade, island):
     M.own_places(native, lambda image: M.bluer(image, orange))
     arrows(native)
     A[30].records = A[31].records = chosen(native, arcade)
+    for n in (12, 13):                                      # without EMPRESS's flash, zooms and fade over it
+        A[n].records = A[n].records[-1:]
 
     for n, name in PLATES.items():
         S[n].image = box(lit(arcade, name))

@@ -769,6 +769,7 @@ static int music_choose(void)
 /* every boot, before music_choose, whose choice goes first: the files that the menus' look has sounds for. Mode select has
  * no music of its own (1: what plays goes on); with a look's it gets the menus' (10: file 48) */
 #define MODE_MUSIC 0x15ae34u
+#define MENU_MUSIC 0x13d8a4u             /* the file of the records', statistics' and rivals' music: with a look's own mode select's, which then just goes on */
 static int look_choose(void)
 {
     int errs = 0, n = 0, i = music_index();
@@ -780,7 +781,7 @@ static int look_choose(void)
             u32 at = FILE_TABLE + file * 12 + w * 4;
             errs += apply_word(at, *W(at), ext[w], "menus");
         }
-        if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus");
+        if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus") + apply_word(MENU_MUSIC, 0x24120031, 0x24120030, "menus");
         n++;
     }
     if (n) logf_("menus: %d sound files\n", n);
@@ -2514,7 +2515,10 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
-    if (menu_look == 1) errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");       /* what is chosen in the option window: as bright as in the arcade, without its pulse */
+    if (menu_look == 1) {
+        errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
+        errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
+    }
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);

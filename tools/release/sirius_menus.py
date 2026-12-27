@@ -375,8 +375,9 @@ def song_select(native, arcade):
         A[n].records = screen(native, arcade, A[n].records, n == 15)
     own_places(native, bluer)
     A[ARROWS].records = [r.moved(0, ARROWS_DOWN) for r in A[ARROWS].records]
-    for n in (30, 31):                                      # one player, two
+    for n, shown in ((30, 12), (31, 13)):                   # one player, two; without EMPRESS's flash, zooms and fade over it
         A[n].records = chosen(arcade)
+        A[shown].records = A[shown].records[-1:]
 
     for n, name in PLATES.items():
         S[n].image = narrow(arcade.image('DIF_BAR_' + name))
@@ -462,6 +463,16 @@ def framed(window, title, size, width=None):
     if size != whole:
         out = out.crop((0, 0, *whole))
     return out
+
+
+def see_through(native, boxes, shapes):
+    """EMPRESS takes a box's shape from the screen and adds the box to it; ours says itself what shows through it."""
+    boxes, shapes = ({id(native.sprites[n]) for n in numbers} for numbers in (boxes, shapes))
+    for a in native.animations:
+        a.records = [r for r in a.records if not (r.blend == SUBTRACT and id(r.what) in shapes)]
+        for r in a.records:
+            if r.blend == NORMAL and id(r.what) in boxes:
+                r.keys[2] = [(t, 100 - (v & 255) << 8 | v & 255) for t, v in r.keys[2]]
 
 
 STAGES = {8: '1ST', 5: '2ND', 4: 'FINAL', 3: 'EXTRA'}

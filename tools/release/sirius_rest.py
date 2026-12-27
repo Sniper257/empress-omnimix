@@ -120,13 +120,13 @@ HEARTS_455, HEARTS_457 = range(108, 112), range(232, 238)             # in the c
 GALLERY = 199
 ART = {
     196: Art(button={19: ''}, flash=(20,), light=(9,), none=(15, 16)),
-    307: Art(button={13: 'MUSIC RECORDS', 14: '', 16: 'STATISTICS', 17: ''}, flash=(15, 18), light=(9,), none=(19, 20),
+    307: Art(button={13: 'MUSIC RECORDS', 14: '', 16: 'STATISTICS'}, flash=(15,), light=(9,), none=(17, 18, 19, 20, 38),
              name={23: 'MUSIC RECORDS', 25: 'STATISTICS'}),
     437: Art(button={28: '', 29: '', 30: '', 31: ''}, flash=(27,), light=(21,), player={22: ('PLAYER02', 1), 24: ('PLAYER01', 1)},
              player_flash=(23, 25), back={0: DARK, 1: BLUEPRINT}, none=(7, 18, 20, 26),
              taken={39: ('tu_total', 'TUB_01'), 41: ('tu_total', 'TUB_02'), 38: ('tu_total', 'TUB_03'), 40: ('tu_total', 'TUB_04'),
                     48: ('tu_total', 'TUB_01'), 49: ('tu_total', 'TUB_02'), 50: ('tu_total', 'TUB_03'), 51: ('tu_total', 'TUB_04')}),
-    454: Art(button={28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, flash=(32,), light=(20,), none=(34, 35), own=(*range(40, 49), *range(82, 98)), lit=(25, 65, 202),
+    454: Art(button={28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, flash=(32,), light=(20,), none=(34, 35, 132), own=(*range(40, 49), *range(82, 98)), lit=(25, 65, 202),
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
     455: Art(button={29: '', 30: '', 31: '', 32: ''}, flash=(28,), light=(11,), none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),
@@ -178,8 +178,9 @@ def white(image):
 def button(size, word, small, parts, tools):
     """The arcade's button, black between two blue edges, its corners 4 px inside EMPRESS's."""
     from PIL import Image
+    from sirius_screens import glass
     out = Image.new('RGBA', size)
-    out.paste(tools.framed(parts['mode'].image('MINI_WAKU1'), None, (size[0] - 8, size[1] - 10)), (4, 5))
+    out.paste(glass(tools.framed(parts['mode'].image('MINI_WAKU1'), None, (size[0] - 8, size[1] - 10))), (4, 5))
     if word == GREEN:
         return tools.hued(out, GREEN)
     if word:
@@ -361,6 +362,7 @@ def painted(native, parts, tools, art):
         S[n].image = button(S[n].size, word, name('S'), parts, tools)
     for n in art.flash:
         S[n].image = white(button(S[n].size, '', None, parts, tools))
+    tools.see_through(native, dict(art.button), art.flash)
     for n in art.light:
         S[n].image = glow(S[n].size, LIGHT)
     for n, word in dict(art.name).items():
@@ -475,6 +477,46 @@ def finished(native, before, tools, first=None):
     trimmed(native, before)
 
 
+# CLASS MODE's results: a picture for each rank, SP then DP, and one for a failed course; how many stages it lists
+CLASS_RESULTS = {**{n: ('CLEARBG', 4) for n in range(31, 49)}, 49: ('FAILEDBG', 4), **{n: ('CLEARBG', 3) for n in range(50, 66)}, 66: ('FAILEDBG', 3)}
+STAGE_BOX, STAGE_STEP, COMBO_BOX = (17, 110, 210, 137), 32, (18, 0, 210, 25)        # EMPRESS's, that the numbers go in
+STAGE_WORDS, RATE_WORDS, SECOND_PLAYER = (17, 95, 210, 109), ((24, 47, 88, 74), (186, 47, 205, 74)), 412
+
+
+def class_result(own, backdrop, stages, tools):
+    """The arcade's backdrop with what EMPRESS's picture says about the numbers, but for its characters."""
+    from PIL import Image, ImageChops, ImageFilter
+    out, combo = Image.eval(backdrop, lambda v: v * 3 // 4).convert('RGB'), STAGE_BOX[1] + STAGE_STEP * stages
+    boxes = [tuple(v + STAGE_STEP * k * (i % 2) for i, v in enumerate(STAGE_BOX)) for k in range(stages)]
+    boxes.append((COMBO_BOX[0], combo + COMBO_BOX[1], COMBO_BOX[2], combo + COMBO_BOX[3]))
+    words = STAGE_WORDS, *((left, combo + top, right, combo + bottom) for left, top, right, bottom in RATE_WORDS)
+    own = tools.bluer(own).convert('RGB')
+    for right in (0, SECOND_PLAYER)[:stages - 2]:
+        for box in boxes:
+            out.paste(own.crop(box), (box[0] + right, box[1]))
+        for box in words:
+            part = own.crop(box)
+            shape = ImageChops.lighter(ImageChops.lighter(*part.split()[:2]), part.split()[2]).point(lambda v: min(255, max(0, v - 130) * 3))
+            at = box[0] + right, box[1]
+            out.paste((0, 0, 0), at, shape.filter(ImageFilter.MaxFilter(3)))
+            out.paste(part, at, shape)
+    return out.convert('RGBA')
+
+
+def class_results(originals, parts, tools):
+    """The pictures say the same but for the characters, so one is made for each kind."""
+    known, out = {}, {}
+    for n, kind in CLASS_RESULTS.items():
+        if kind not in known:
+            native = tools.N.Native(originals[n])
+            if len(native.sprites) != 1 or native.sprites[0].size != (640, 480):
+                raise ValueError('unknown class result')
+            native.sprites[0].image = class_result(native.image(0), parts['result'].image(kind[0]), kind[1], tools)
+            known[kind] = native.packed()
+        out[n] = known[kind]
+    return out
+
+
 def made(originals, arcades, tools):
     """{container: its bytes, or what went wrong}."""
     parts, out = Parts(arcades, tools), {}
@@ -494,4 +536,8 @@ def made(originals, arcades, tools):
             out[n] = native.packed()
         except tools.FAILURES as e:
             out[n] = e
+    try:
+        out.update(class_results(originals, parts, tools))
+    except tools.FAILURES as e:
+        out.update(dict.fromkeys(CLASS_RESULTS, e))
     return out

@@ -292,6 +292,31 @@ FREE_MARK, FREE_WORDS = 35, (68, 70)                       # beside the row; OK 
 UNDERLINES = (98, 0), (203, 38), (312, 80)              # y, frame
 
 
+def glass(box, dark=150):
+    """The arcade's box, which it adds to the screen: its lines, darkened between them, nothing outside its cut corners."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(box.convert('RGBA')).copy()
+    light = a[:, :, :3].max(2).astype(int)
+    a[:, :, 3] = dark + light * (255 - dark) // 255
+    for row, line in zip(a, light > 100):
+        if line.any():
+            at = np.flatnonzero(line)
+            row[:at[0], 3] = row[at[-1] + 1:, 3] = 0
+    return Image.fromarray(a)
+
+
+def free_box(size, lit, dim, tools):
+    """In the middle of what EMPRESS's lettering is centred in, whose box has its edge on the left and below."""
+    from PIL import Image
+    box = glass(tools.shaded(tools.framed(lit, None, (size[0] - 5, size[1] * 8 // 9)), dim))
+    if dim == 1:
+        box.paste(Image.alpha_composite(box, Image.new('RGBA', box.size, LIGHT + (70,))), (0, 0), box.getchannel('A').point(lambda v: 255 * (v > 0)))
+    out = Image.new('RGBA', size)
+    out.paste(box, (5, 0))
+    return out
+
+
 def lit_keys(image):
     """EMPRESS's keyboards: the player's keys as light as ice, those that play themselves blue."""
     import numpy as np
@@ -340,14 +365,11 @@ def free(native, arcades, tools):
             a.records = [r for r in a.records if not shown(r, n + 1)]
         S[n].image = name
     for n, dim in FREE_BOXES.items():
-        lit = arcade.image('BIG_WAKU1' if dim == 1 else 'MINI_WAKU1')
-        S[n].image = tools.framed(tools.shaded(lit, dim), None, S[n].size)
-        if dim == 1:
-            glow = Image.new('RGBA', S[n].size, LIGHT + (70,))
-            S[n].image.paste(Image.alpha_composite(S[n].image, glow), (0, 0), S[n].image.getchannel('A'))
+        S[n].image = free_box(S[n].size, arcade.image('BIG_WAKU1' if dim == 1 else 'MINI_WAKU1'), dim, tools)
     for n, of in FREE_SHAPES.items():
         S[n].image = Image.new('RGBA', S[n].size, (255, 255, 255, 255))
-        S[n].image.putalpha(S[of].image.getchannel('A'))
+        S[n].image.putalpha(S[of].image.getchannel('A').point(lambda v: max(0, v - 90) * 255 // 165))      # what the game's code takes away
+    tools.see_through(native, FREE_BOXES, FREE_SHAPES)
     for n in FREE_KEYBOARDS:
         S[n].image = lit_keys(native.image(n))
     for n, strength in (85, 2), (86, 2), (FREE_MARK, 1), *((n, 1) for n in FREE_WORDS):
@@ -376,11 +398,11 @@ def free(native, arcades, tools):
                         for r in arcade.animations['DECIDE_FREE'].records]
     trimmed(native, before)
     for n in range(len(native.file.sizes)):
-        native.palettes[n] = tools.blue
+        native.palettes[n] = lambda colours: rosy(tools.blue(colours))
 
 
-# These keep EMPRESS's art in blue: the dan courses' pictures, texts, small windows
-RECOLOURED = 31, 32, 195, 198, 298, 310, 312
+# These keep EMPRESS's art in blue: texts, small windows
+RECOLOURED = 195, 198, 298, 310, 312
 
 
 def recoloured(data, tools):
@@ -491,7 +513,7 @@ def lettered(colours):
 
 BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
 FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert'
-NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
+NUMBERS = (*BUILD, *rest.ART, *rest.CLASS_RESULTS, *RECOLOURED)
 
 
 def made(originals, arcades, tools, progress):
@@ -505,9 +527,12 @@ def made(originals, arcades, tools, progress):
         except tools.FAILURES as e:
             progress('sirius menus: %s only recoloured (%s)' % (change.__name__.replace('_', ' '), str(e) or type(e).__name__))
             out[number] = recoloured(originals[number], tools)
+    said = set()
     for number, data in rest.made(originals, arcades, tools).items():
         if isinstance(data, Exception):
-            progress('sirius menus: container %d only recoloured (%s)' % (number, str(data) or type(data).__name__))
+            if id(data) not in said:                    # one reason may be many containers'
+                progress('sirius menus: container %d only recoloured (%s)' % (number, str(data) or type(data).__name__))
+            said.add(id(data))
             data = recoloured(originals[number], tools)
         out[number] = data
     out.update((number, recoloured(originals[number], tools)) for number in RECOLOURED)
