@@ -1122,7 +1122,7 @@ def main(argv=None):
     legacy = [r for r in ok if r.get('legacy_for_voices') and a.empress_audio]
     if legacy:
         worst = lambda r: max((r.get('busy') or {}).values(), default=0)
-        print('%d songs use the legacy layout (--legacy-audio, or over --busy-seconds / --rush-seconds): %s'
+        print('%d songs play more sounds at once than the PS2 has voices, so their music is streamed: %s'
               % (len(legacy), ', '.join('%s %s (%.1f s)' % (r['id'], r['title'], worst(r))
                                                        for r in sorted(legacy, key=worst, reverse=True)[:30])))
     too_big = [r for r in failed if r.get('too_big')]

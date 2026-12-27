@@ -1681,7 +1681,7 @@
   "tools/release/afp_blend.py": "3fbf0725aa405f9fd12aa57f52cf01560533a818687c119e955256977520fbaa",
   "tools/release/alphabet_catalog.json": "3d8122e2653c09a4460139a5a93015f460c2cda72906949c8c4507ae168c0da3",
   "tools/release/alphabet_catalog.py": "8c08e4b40dc443ede829b297769b25e49523cac7441c2d2e3a200ec8e8790d16",
-  "tools/release/arcade_batch.py": "46a2782b0c0095d8664a76a48c5540d45bef06e551f2835cea9c14f12ed1504e",
+  "tools/release/arcade_batch.py": "c8088ba835cd4c18d6014d20e9231cf80d2cafecf7de5cc18b02c22ef563c491",
   "tools/release/arcade_convert.py": "e7830baf71b850c4520445cd33745e0b5d0c06b364065ad55500e3968a0eae5a",
   "tools/release/arcade_data.py": "21e9886bfc129ef486b166bc19eefdfa6d4c257db1c3c589e47f782b780cac37",
   "tools/release/arcade_font.py": "ec036592243fd79614f253b62695d1edea47a7c8bda43d4f602f965a45bed50d",
