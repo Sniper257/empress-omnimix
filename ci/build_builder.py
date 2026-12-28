@@ -30,8 +30,9 @@ def build(work,output,deps,offline=False):
  (work/'holds').mkdir()      # arcade_import's hold, note and judgement skin scripts (pack_release puts them beside it)
  for n in('hold_sprites.py','note_skins.py','judge_skins.py'):shutil.copy2(ROOT/'tools/holds'/n,work/'holds'/n)
  (work/'offdisc').mkdir()    # arcade_songfolder's chart catalog, beside it too
- shutil.copy2(ROOT/'tools/offdisc/chart_catalog.py',work/'offdisc'/'chart_catalog.py')
+ for n in('chart_catalog.py','path_names.h'):shutil.copy2(ROOT/'tools/offdisc'/n,work/'offdisc'/n)
  subprocess.run([sys.executable,str(ROOT/'tools/release/build_cache_engine.py'),str(capsule),str(engine)],env=env,check=True,stdout=(work/'cache-engine.log').open('w'),stderr=subprocess.STDOUT)
+ shutil.copy2(work/'sdk/ee/disc-boot.elf',engine/'disc-boot.elf')
  shutil.copy2(ROOT/'tools/release/folder_glyphs.json',engine.parent/'folder_glyphs.json')
  output.parent.mkdir(parents=True,exist_ok=True)
  subprocess.run([sys.executable,str(engine.parent/'pack_release.py'),str(capsule),str(output),str(ROOT/'tools/release/README.txt')],check=True)

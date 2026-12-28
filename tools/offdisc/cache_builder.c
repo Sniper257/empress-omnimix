@@ -35,8 +35,40 @@ static long cache_size(const char *p){char b[600];struct stat st;const char *q=m
 #define LAUNCHER_FILE_SIZE cache_size
 #include "launcher/main.c"
 #undef fopen
+/* What an ISO is made of (release/disc_image.py): the game's memory as it is when the launcher starts it, and what the
+ * disc's own page can still change in it: words of the game's own part, as ReMOD's (below RM_HI) is put in place last. */
+static int image_value(FILE *f,const char *key,const char *label,const u32 *was,const char *mod,u32 *flag,u32 set){
+ fprintf(f,"value %s %s\n",key,label);
+ if(mod&&load_mod(mod))return -1;
+ if(flag)*flag=set;
+ for(u32 at=RM_HI;at<RES_HI;at+=4)if(*W(at)!=was[(at-RM_LO)/4])fprintf(f,"word %x %x\n",at,*W(at));
+ if(flag)fprintf(f,"word %x %x\n",(u32)flag,set);
+ memcpy((void *)RM_LO,was,RES_HI-RM_LO);return 0;
+}
+static int image_write(u32 entry){
+ u32 bytes=RES_HI-RM_LO,*was,vd_at=RES_LO;FILE *f;int bad;
+ if(!sirius_ps2||!sdb->event){fputs("The settings are not SIRIUS PS2's\n",stderr);return -1;}
+ if(video){fputs("The image's own resolution must be 480i\n",stderr);return -1;}
+ if(!remod_present()){fputs("ReMOD is missing: remod/ has no patch file\n",stderr);return -1;}
+ if(remod_apply())return -1;
+ if(skin->remod&RM_DJLEVEL){fputs("ReMOD's rank plates are in the image\n",stderr);return -1;}
+ while(*W(vd_at)!=0x4b534456u&&vd_at<RES_HI)vd_at+=4;
+ if(!(was=malloc(bytes)))return -1;
+ memcpy(was,(void *)RM_LO,bytes);
+ if(!(f=fopen("/output/image.bin","wb")))return -1;
+ bad=fwrite(was,1,bytes,f)!=bytes;bad|=fclose(f)!=0;
+ if(bad||!(f=fopen("/output/image.txt","w")))return -1;
+ fprintf(f,"image 1 %x %x\nentry %x\nvdisc %x\nspare %x %x %x\nremod %u\n",RM_LO,bytes,entry,vd_at,(u32)(asset_mem+10),asset_mem[10],asset_mem[11],skin->remod);
+ fprintf(f,"option resolution Resolution\n");
+ bad=image_value(f,"480i","480i",was,0,0,0)|image_value(f,"480p","480p",was,VIDEO_DIR[1],0,0)|image_value(f,"480p480","480p, 480 lines",was,VIDEO_DIR[2],0,0);
+ fprintf(f,"option events Event songs\n");
+ bad|=image_value(f,"earned","Earned",was,0,&sdb->event->open,0)|image_value(f,"open","All open",was,0,&sdb->event->open,1);
+ free(was);
+ return fclose(f)||bad?-1:0;
+}
 int main(int argc,char **argv){
- if(argc!=5){fputs("Expected logical game/settings paths and mounts\n",stderr);return 2;}
+ int image=argc==6&&!strcmp(argv[5],"image");
+ if(argc!=5&&!image){fputs("Expected logical game/settings paths and mounts\n",stderr);return 2;}
 #ifdef PORTABLE_LAUNCHER
  if(dl_root(dl_game,argv[1])||dl_set_config(argv[2]))
 #else
@@ -53,6 +85,7 @@ int main(int argc,char **argv){
  if(save_config_error){fprintf(stderr,"Cannot read settings: %s\n",cfg_error_status);return 2;}
  u32 entry=0;int r=build(&entry);
  if(r||!bc_saved&&!bc_hit||!sc_saved&&!sc_hit){fprintf(stderr,"CACHE BUILD FAILED: r=%d boot=%u/%u menu=%u/%u\n",r,bc_saved,bc_hit,sc_saved,sc_hit);return 1;}
+ if(image&&image_write(entry)){fputs("IMAGE FAILED\n",stderr);return 1;}
  FILE *f=fopen("/output/receipt.txt","w");if(!f)return 1;
  fprintf(f,"cache_builder 1\nboot_hit %u\nboot_saved %u\nmenu_hit %u\nmenu_saved %u\nentry %x\n",bc_hit,bc_saved,sc_hit,sc_saved,entry);if(fclose(f))return 1;
  return 0;

@@ -195,7 +195,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x135770: (0x8f878440, 'j', 'info_hook'), 0x135774: (0x3c090035, None, None),
          # saved folder getter FUN_001d85c0 (jr ra ; lw v0,0x54(a0)): hidden / none -> the first menu folder
          0x1d85c0: (0x03e00008, 'j', 'saved_hook'),
-         0x190e1c: (JAL(0x1d8580), 'jal', 'song_hook'), 0x191adc: (JAL(0x1d8580), 'jal', 'song_hook'),
+         0x190e1c: (JAL(0x1d8580), 'jal', 'song_hook'), 0x191ad8: (JAL(0x1d8580), 'jal', 'song_hook'),
          # our folders (59 CUSTOM, 60.. versions) get the RANDOM row like the game's song folders
          0x18fe2c: (0x14400002, 'jal', 'rnd_hook'), 0x18fe34: (0x24110001, None, None),
          # folder menu widget: ids copied to the relocated array (FUN_0021bf60's memcpy)

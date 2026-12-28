@@ -1,0 +1,291 @@
+/* SLPM_573.17, the first program of an ISO made by release/disc_image.py: puts the finished game in memory and starts it, showing nothing.
+ * With START held while it loads, a page for what cannot be changed in the game (its resolution, the event's songs) comes
+ * first, always in 480i; the choice is kept on the memory card. Everything the page says and does is in GAME.BIN. */
+#include <tamtypes.h>
+#include <kernel.h>
+#include <sifrpc.h>
+#include <loadfile.h>
+#include <iopcontrol.h>
+#include <libcdvd.h>
+#include <libpad.h>
+#include <libmc.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <gsKit.h>
+#include <dmaKit.h>
+#include "font.h"
+#include "disc_game.h"
+
+#define SECTOR 2048u
+#define CHUNK 256u                                      /* sectors between two looks at the controllers */
+#define TRIES 16
+#define HOLD_FRAMES 45                                  /* how long a controller may take to answer after the game is read */
+#define RGBA(r, g, b, a) GS_SETREG_RGBAQ(r, g, b, a, 0)
+
+static struct dg_header head __attribute__((aligned(64)));
+static u32 game_lba;
+static char pads[2][256] __attribute__((aligned(64)));
+static int start_held;
+static GSGLOBAL *gs;
+static GSTEXTURE font, logo, sky;
+
+static u32 pad_now(void)
+{
+    u32 held = 0;
+    for (int port = 0; port < 2; port++) {
+        struct padButtonStatus b;
+        int state = padGetState(port, 0);
+        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1) && padRead(port, 0, &b)) held |= 0xffff ^ b.btns;
+    }
+    return held;
+}
+
+static void modules(void)
+{
+    static const char *const name[] = { "rom0:SIO2MAN", "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
+    SifInitRpc(0);
+    for (u32 i = 0; i < sizeof name / sizeof *name; i++) SifLoadModule(name[i], 0, 0);
+    padInit(0);
+    for (int port = 0; port < 2; port++) padPortOpen(port, 0, pads[port]);
+    sceCdInit(SCECdINIT);
+    sceCdMmode(SCECdMmodeDvd);
+}
+
+/* sectors of GAME.BIN; a disc that cannot be read is tried again for good, as there is nothing else to do */
+static void game_read(u32 at, u32 sectors, void *to)
+{
+    static sceCdRMode mode = { TRIES, SCECdSpinNom, SCECdSecS2048, 0 };
+    u8 *out = to;
+    while (sectors) {
+        u32 n = sectors < CHUNK ? sectors : CHUNK;
+        sceCdDiskReady(0);
+        if (sceCdRead(game_lba + at, n, out, &mode) && !sceCdSync(0) && sceCdGetError() == SCECdErNO) {
+            at += n; out += n * SECTOR; sectors -= n;
+        }
+        if (pad_now() & PAD_START) start_held = 1;
+    }
+}
+
+static void *game_file(u32 at, u32 bytes)
+{
+    void *p = bytes ? memalign(128, (bytes + SECTOR - 1) & ~(SECTOR - 1)) : 0;
+    if (p) game_read(at, (bytes + SECTOR - 1) / SECTOR, p);
+    return p;
+}
+
+/* ---- the memory card: a folder of its own, as the game's save may not be there yet ---- */
+#define KEPT "/" DG_SAVE "/SETTINGS"
+static int card_wait(void) { int cmd, r = -1; mcSync(0, &cmd, &r); return r; }
+static int card_there(int port)
+{
+    int type = 0, room = 0, format = 0;
+    mcGetInfo(port, 0, &type, &room, &format);
+    return card_wait() >= -1 && type == MC_TYPE_PS2 && format;
+}
+static int card_read(int port, const char *path, void *to, int bytes)
+{
+    int fd, n = -1;
+    mcOpen(port, 0, path, O_RDONLY);
+    if ((fd = card_wait()) < 0) return -1;
+    mcRead(fd, to, bytes); n = card_wait();
+    mcClose(fd); card_wait();
+    return n;
+}
+static int card_write(int port, const char *path, const void *from, int bytes)
+{
+    int fd, n;
+    mcOpen(port, 0, path, O_WRONLY | O_CREAT | O_TRUNC);
+    if ((fd = card_wait()) < 0) return -1;
+    mcWrite(fd, from, bytes); n = card_wait();
+    mcClose(fd);
+    return card_wait() < 0 || n != bytes ? -1 : 0;
+}
+
+/* a line for each option: its name and its value's */
+static void settings_read(u32 *value)
+{
+    static char text[1024] __attribute__((aligned(64)));
+    char key[32], name[32], *p, *end;
+    int n = -1;
+    for (int port = 0; port < 2 && n < 0; port++) if (card_there(port)) n = card_read(port, KEPT, text, sizeof text - 1);
+    if (n <= 0) return;
+    text[n] = 0;
+    for (p = text; (end = strchr(p, '\n')); p = end + 1) {
+        *end = 0;
+        if (sscanf(p, "%31s %31s", key, name) != 2) continue;
+        for (u32 i = 0; i < head.options; i++)
+            for (u32 v = 0; !strcmp(key, head.option[i].key) && v < head.option[i].values; v++)
+                if (!strcmp(name, head.option[i].value[v].key)) value[i] = v;
+    }
+}
+
+static int settings_write(const u32 *value)
+{
+    static char text[1024] __attribute__((aligned(64)));
+    static mcIcon icon __attribute__((aligned(64)));
+    static const iconIVECTOR colour[4] = { { 4, 10, 32, 0 }, { 4, 10, 32, 0 }, { 14, 48, 96, 0 }, { 14, 48, 96, 0 } };
+    static const iconFVECTOR way[3] = { { .5f, .5f, .5f, 0 }, { 0, -.4f, -.1f, 0 }, { -.5f, -.5f, .5f, 0 } };
+    static const iconFVECTOR light[3] = { { .5f, .5f, .5f, 0 }, { .4f, .4f, .4f, 0 }, { .3f, .3f, .3f, 0 } }, ambient = { .5f, .5f, .5f, 0 };
+    void *shape = 0;
+    int n = 0, port = 0, bad = 1;
+    for (u32 i = 0; i < head.options; i++) n += snprintf(text + n, sizeof text - n, "%s %s\n", head.option[i].key, head.option[i].value[value[i]].key);
+    while (port < 2 && !card_there(port)) port++;
+    if (port == 2) return -1;
+    mcMkDir(port, 0, "/" DG_SAVE); card_wait();
+    memcpy(icon.head, "PS2D", 4);
+    icon.nlOffset = DG_TITLE_BREAK * 2; icon.trans = 0x60;
+    memcpy(icon.bgCol, colour, sizeof colour); memcpy(icon.lightDir, way, sizeof way); memcpy(icon.lightCol, light, sizeof light);
+    memcpy(icon.lightAmbient, ambient, sizeof ambient);
+    memcpy(icon.title, head.title, sizeof head.title);
+    strcpy((char *)icon.view, "save.ico"); strcpy((char *)icon.copy, "save.ico"); strcpy((char *)icon.del, "save.ico");
+    if ((shape = game_file(head.icon.at, head.icon.bytes)))
+        bad = card_write(port, "/" DG_SAVE "/save.ico", shape, head.icon.bytes) || card_write(port, "/" DG_SAVE "/icon.sys", &icon, sizeof icon) ||
+              card_write(port, KEPT, text, n);
+    free(shape);
+    return bad ? -1 : 0;
+}
+
+/* ---- the page ---- */
+#define TEXT RGBA(0x6c, 0x72, 0x78, 0x80)
+#define DIM RGBA(0x40, 0x54, 0x68, 0x80)
+#define LIT RGBA(0x80, 0x80, 0x80, 0x80)
+#define LINE RGBA(0x20, 0x68, 0x80, 0x80)
+#define BAR RGBA(0x0c, 0x48, 0x78, 0x58)
+#define PANE RGBA(0x02, 0x06, 0x12, 0x50)
+#define LEFT 90
+#define ROW 34
+
+static int width(const char *s) { int w = 0; for (; *s; s++) if (*s >= 32 && *s < 127) w += glyph[*s - 32][4]; return w; }
+static void text(int x, int y, const char *s, u64 colour)
+{
+    gsKit_TexManager_bind(gs, &font);
+    for (; *s; s++) {
+        const short *g = glyph[(*s >= 32 && *s < 127 ? *s : ' ') - 32];
+        if (*s != ' ') gsKit_prim_sprite_texture(gs, &font, x + g[3], y, g[0], g[1], x + g[3] + g[2], y + FONT_CELL, g[0] + g[2], g[1] + FONT_CELL, 1, colour);
+        x += g[4];
+    }
+}
+static void picture(GSTEXTURE *t, int w, int h, void *data, int filter) { t->Width = w; t->Height = h; t->PSM = GS_PSM_CT32; t->Mem = data; t->Filter = filter; }
+
+static void page_open(void)
+{
+    u8 *art = game_file(head.art.at, head.art.bytes);
+    gs = gsKit_init_global();
+    gs->PSM = GS_PSM_CT24; gs->ZBuffering = GS_SETTING_OFF; gs->PrimAlphaEnable = GS_SETTING_ON;
+    dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC, D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
+    dmaKit_chan_init(DMA_CHANNEL_GIF);
+    gs->Width = 640; gs->Height = 448; gs->Mode = GS_MODE_NTSC; gs->Interlace = GS_INTERLACED; gs->Field = GS_FIELD;
+    gsKit_init_screen(gs);
+    gsKit_mode_switch(gs, GS_ONESHOT);
+    gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
+    gsKit_set_test(gs, GS_ATEST_OFF);
+    gsKit_TexManager_init(gs);
+    picture(&font, FONT_W, FONT_H, (void *)font_px, GS_FILTER_NEAREST);
+    if (art && head.art.bytes == DG_LOGO_W * DG_LOGO_H * 4 + DG_SKY_W * DG_SKY_H * 4) {
+        picture(&logo, DG_LOGO_W, DG_LOGO_H, art, GS_FILTER_LINEAR);
+        picture(&sky, DG_SKY_W, DG_SKY_H, art + DG_LOGO_W * DG_LOGO_H * 4, GS_FILTER_LINEAR);
+    }
+}
+
+static void page_draw(u32 row, const u32 *value, const char *note)
+{
+    u32 rows = head.options + 1;
+    int y = 190;
+    gsKit_clear(gs, RGBA(0x02, 0x08, 0x18, 0x80));
+    if (sky.Mem) {
+        gsKit_TexManager_bind(gs, &sky);
+        gsKit_prim_sprite_texture(gs, &sky, 0, 0, 0, 0, gs->Width, gs->Height, sky.Width, sky.Height, 1, LIT);
+        gsKit_TexManager_bind(gs, &logo);
+        gsKit_prim_sprite_texture(gs, &logo, 190, 40, 0, 0, 450, 167, logo.Width, logo.Height, 1, LIT);
+    }
+    gsKit_prim_sprite(gs, LEFT - 20, y - 12, gs->Width - LEFT + 20, y + rows * ROW + 12, 1, PANE);
+    gsKit_prim_sprite(gs, LEFT - 20, y - 12, gs->Width - LEFT + 20, y - 10, 1, LINE);
+    gsKit_prim_sprite(gs, LEFT - 20, y + rows * ROW + 10, gs->Width - LEFT + 20, y + rows * ROW + 12, 1, LINE);
+    gsKit_prim_sprite(gs, LEFT - 20, y + row * ROW - 2, gs->Width - LEFT + 20, y + (row + 1) * ROW - 2, 1, BAR);
+    for (u32 i = 0; i < rows; i++, y += ROW) {
+        u64 colour = i == row ? LIT : TEXT;
+        if (i == head.options) { text((gs->Width - width("START GAME")) / 2, y, "START GAME", colour); continue; }
+        const char *v = head.option[i].value[value[i]].label;
+        text(LEFT, y, head.option[i].label, colour);
+        text(gs->Width - LEFT - width(v), y, v, colour);
+    }
+    text((gs->Width - width(note)) / 2, 390, note, DIM);
+    gsKit_queue_exec(gs);
+    gsKit_sync_flip(gs);
+    gsKit_TexManager_nextFrame(gs);
+}
+
+static void page(u32 *value)
+{
+    u32 row = 0, old = ~0u, was[DG_OPTIONS];
+    memcpy(was, value, sizeof was);
+    page_open();
+    for (;;) {
+        u32 held = pad_now(), press = held & ~old, rows = head.options + 1;
+        old = held;
+        if (press & PAD_UP) row = (row + rows - 1) % rows;
+        if (press & PAD_DOWN) row = (row + 1) % rows;
+        if (press & PAD_START || (row == head.options && press & (PAD_CROSS | PAD_CIRCLE))) break;
+        if (row < head.options && press & (PAD_LEFT | PAD_RIGHT | PAD_CROSS | PAD_CIRCLE)) {
+            u32 n = head.option[row].values;
+            value[row] = (value[row] + (press & PAD_LEFT ? n - 1 : 1)) % n;
+        }
+        page_draw(row, value, "Hold START while the game loads to come back here");
+    }
+    if (memcmp(was, value, sizeof was)) {
+        page_draw(row, value, "Saving. Do not remove the memory card");
+        if (settings_write(value)) for (int i = 0; i < 180; i++) page_draw(row, value, "Not saved: no memory card with room. Used this time only");
+    }
+    for (int i = 0; i < 2; i++) { gsKit_clear(gs, RGBA(0, 0, 0, 0x80)); gsKit_queue_exec(gs); gsKit_sync_flip(gs); }
+}
+
+int main(void)
+{
+    static char *game_argv[] = { "cdrom0:\\SLPM_573.17;1" };
+    u32 value[DG_OPTIONS] = { 0 }, *words;
+    void *part[DG_PARTS] = { 0 };
+    sceCdlFILE file;
+    modules();
+    while (!sceCdSearchFile(&file, "\\GAME.BIN;1")) sceCdDiskReady(0);
+    game_lba = file.lsn;
+    game_read(0, (sizeof head + SECTOR - 1) / SECTOR, &head);
+    if (head.magic != DG_MAGIC || head.version != DG_VERSION || head.options > DG_OPTIONS || head.parts > DG_PARTS) SleepThread();
+    for (u32 i = 0; i < head.options; i++) value[i] = head.option[i].chosen;
+    /* ReMOD's part is in the kernel's memory, which this program still needs: last of all */
+    for (u32 i = 0; i < head.parts; i++) {
+        const struct dg_part *p = head.part + i;
+        if (p->to >= 0x100000) game_read(p->file.at, (p->file.bytes + SECTOR - 1) / SECTOR, (void *)p->to);
+        else part[i] = game_file(p->file.at, p->file.bytes);
+    }
+    words = game_file(head.words.at, head.words.bytes);
+    for (int i = 0; i < HOLD_FRAMES && !start_held; i++) {
+        int ready = 1;
+        for (int port = 0; port < 2; port++) {
+            int state = padGetState(port, 0);
+            ready &= state == PAD_STATE_STABLE || state == PAD_STATE_DISCONN;
+        }
+        if (pad_now() & PAD_START) start_held = 1;
+        if (ready && i > 8) break;
+        usleep(16000);
+    }
+    mcInit(MC_TYPE_MC);
+    settings_read(value);
+    if (start_held) page(value);
+    for (u32 i = 0; words && i < head.options; i++) {
+        const struct dg_value *v = head.option[i].value + value[i];
+        for (u32 k = 0; k < v->n_words; k++) *(u32 *)words[(v->words + k) * 2] = words[(v->words + k) * 2 + 1];
+    }
+    for (int port = 0; port < 2; port++) padPortClose(port, 0);
+    padEnd();
+    for (u32 i = 0; i < head.parts; i++) if (part[i]) memcpy((void *)head.part[i].to, part[i], head.part[i].file.bytes);
+    FlushCache(0);
+    FlushCache(2);
+    while (!SifIopReset("", 0));
+    while (!SifIopSync());
+    SifExitRpc();
+    ExecPS2((void *)head.entry, 0, 1, game_argv);
+    return 0;
+}

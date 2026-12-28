@@ -9,7 +9,7 @@ HERE=Path(__file__).resolve().parent
 ARCADE=('arcade_import.py','arcade_batch.py','arcade_convert.py','arcade_data.py','arcade_layers.py','arcade_movie.py',
         'arcade_songdb.py','arcade_songfolder.py','arcade_style.py','arcade_text.py','afp_blend.py','bms.py','dump_record.py',
         'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','sirius-ps2.txt','song_pack.py','song-list.txt','spu_adpcm.py','stamps.py','revivals.py','previews.py',
-        'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','fast_lzss.py','resort_menus.py','lincle_menus.py','sirius_club.py','sirius_globe.py','sirius_icon.py','sirius_charts.py','sirius_play.py','sirius_setup.py','sirius_customize.py','sirius_items.py','sirius_frame_icons.py','sirius_ending.py','sirius_launcher.py','dvd_size.py','stream_rate.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
+        'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','fast_lzss.py','resort_menus.py','lincle_menus.py','sirius_club.py','sirius_globe.py','sirius_icon.py','sirius_charts.py','sirius_play.py','sirius_setup.py','sirius_customize.py','sirius_items.py','sirius_frame_icons.py','sirius_ending.py','sirius_launcher.py','dvd_size.py','disc_image.py','stream_rate.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
         'folder_recipes.json','text_sprites.json','vendor/__init__.py','licenses/bemaniutils-Unlicense.txt',
         'chart_transform.py','chart_lz.py','vendor/blowfish.py','licenses/blowfish-GPL-3.0.txt','text_raster.py',
         'text_native.py','text_assets.py','native_sprite.py','bga_codec.py','bga_quantize.py','licenses/QuantOctree.txt')
@@ -59,6 +59,7 @@ def pack(capsule,output,readme):
     # arcade_import.py and its tools, run from the same folder (tools/holds' three scripts sit beside them)
     for name in ARCADE:paths[name]=HERE/name
     for name in ('hold_sprites.py','note_skins.py','judge_skins.py'):paths[name]=HERE.parent/'holds'/name
+    paths['path_names.h']=HERE.parent/'offdisc'/'path_names.h'
     paths['chart_catalog.py']=HERE.parent/'offdisc'/'chart_catalog.py'
     for folder in ('text-fonts','vendor/bemani','licenses/text-fonts'):
         for p in sorted((HERE/folder).rglob('*')):

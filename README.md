@@ -113,6 +113,10 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
   arcade's folder, and set **Arcade songs** to it. You get SIRIUS's own songs in its folder, and in OLD VERSION the older songs that its
   CLASS MODE and expert courses need (`sirius-ps2.txt`). They all come from the arcade folder, so no other disc is needed.
   EMPRESS's own songs start switched off; the settings can bring them back.
+- **Make an ISO:** shown for a SIRIUS PS2 folder that has ReMOD. Makes one disc image, SLPM-57317 (a number no real game has), that
+  starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
+  resolution (480i, 480p, 480p with 480 lines) and whether the event songs are open; the memory card keeps the choice. It plays in
+  PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
 - **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, keybeams, song previews,
   menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
 - **Settings:** video mode, skins, lane cover, keybeams, music and song folders. The song list is only rebuilt when it has to be.

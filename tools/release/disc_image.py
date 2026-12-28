@@ -1,0 +1,440 @@
+"""An ISO of SIRIUS as a PS2 game, from the player's own folder: no launcher, ReMOD in it, for PCSX2 or a PS2 that starts copies.
+
+  py disc_image.py MEGAMIX OUTPUT.iso
+
+The cache engine gives the game's memory as the launcher would start it (offdisc/cache_builder.c `image`). Every file that
+memory names goes onto the disc, and its name there gives way to its sector (offdisc/vdisc.c); the small ones that song select
+asks for all the time stay in memory. SLPM_573.17 is a small program (offdisc/launcher/disc_boot.c) that loads GAME.BIN:
+the memory, and what the page behind START changes in it. The game's own modules are the EMPRESS disc's.
+"""
+import argparse
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SECTOR = 2048
+LIMIT = 4_700_000_000
+VOLUME, BOOT = 'SIRIUS', 'SLPM_573.17'                        # a number no real game has
+REMOD = 'remod/SLPM-55221_44111A43.pnach'
+MODULES = 'IOPRP310.IMG', 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
+STARTUP = range(0x12f790, 0x12f920)                     # where the game loads its modules: as on its own disc
+RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a time while songs are chosen
+IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
+ROOM = 32                                               # sectors at a time for what is not read whole
+SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
+MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 1, 4, 4, 4     # launcher/disc_game.h
+TITLE = 'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'
+ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
+ICON = 'skins/menus/sirius/save.ico'
+FILE_MOST = 1 << 30                                     # of the disc's data files
+# launcher.cfg as the arcade has it; what is not here has its default
+SETTINGS = '''gamepath host:
+video 0
+styleoff empress
+menus sirius_ps2
+frame sirius
+liftclassic 1
+foldervoice 3
+remodgas 0
+settings 1
+gas 0
+gas2 0
+fscounters 0
+fscounters2 0
+bpmnotice1 0
+bpmnotice2 0
+quickretry1 0
+quickretry2 0
+saveformat 2
+saveuuid %s
+'''
+
+
+class Problem(ValueError):
+    pass
+
+
+def sectors(size):
+    return -(-size // SECTOR)
+
+
+# ---- the game's memory
+
+@dataclass
+class Image:
+    memory: bytearray
+    start: int
+    entry: int
+    vdisc: int
+    spare: tuple                                        # what nothing needs, the texture reserve: (where its place and size are, its place, its size)
+    options: list = field(default_factory=list)         # [(key, label, [(key, label, [(address, word)])])]
+
+    def word(self, at, value=None):
+        if value is None:
+            return struct.unpack_from('<I', self.memory, at - self.start)[0]
+        struct.pack_into('<I', self.memory, at - self.start, value)
+
+    def put(self, at, data):
+        self.memory[at - self.start:at - self.start + len(data)] = data
+
+
+def read_image(folder):
+    """What the engine wrote: image.bin and image.txt."""
+    facts, options = {}, []
+    for line in (folder / 'image.txt').read_text(encoding='ascii').splitlines():
+        what, _, rest = line.partition(' ')
+        if what == 'option':
+            key, label = rest.split(' ', 1)
+            options.append((key, label, []))
+        elif what == 'value':
+            key, label = rest.split(' ', 1)
+            options[-1][2].append((key, label, []))
+        elif what == 'word':
+            options[-1][2][-1][2].append(tuple(int(v, 16) for v in rest.split()))
+        else:
+            facts[what] = rest.split()
+    version, start, size = facts['image']
+    memory = bytearray((folder / 'image.bin').read_bytes())
+    if version != '1' or len(memory) != int(size, 16):
+        raise Problem('Unknown game image')
+    first, end = 0x100000, int(start, 16) + len(memory)         # what is below is put in place last, over any change
+    if any(not first <= at < end or at & 3 for o in options for v in o[2] for at, _ in v[2]):
+        raise Problem('Unknown option in the game image')
+    return Image(memory, int(start, 16), int(facts['entry'][0], 16), int(facts['vdisc'][0], 16), tuple(int(v, 16) for v in facts['spare']), options)
+
+
+def path_names():
+    """offdisc/path_names.h's names, as the pack has them beside this file."""
+    import re
+    here = Path(__file__).resolve().parent
+    for p in (here / 'path_names.h', here.parent / 'offdisc' / 'path_names.h'):
+        if p.is_file():
+            return re.findall(r'"([^"]*)"', p.read_text(encoding='utf-8').split('path_names[', 1)[1])
+    raise Problem('path_names.h is missing; extract the complete tools again')
+
+
+def spelled(image, strings, offset, names):
+    """vdisc.c vd_extent_path, without the folder's prefix."""
+    def text(at):
+        end = image.memory.index(0, at - image.start)
+        return bytes(image.memory[at - image.start:end])
+    at, tail = strings + offset, []
+    byte = lambda a: image.memory[a - image.start]
+    while byte(at) in (2, 3):
+        back = byte(at + 1) & 127 | (byte(at + 2) & 127) << 7 | (byte(at + 3) & 127) << 14
+        tail.append(names[byte(at + 4) & 127].encode() if byte(at) == 3 else text(at + 4))
+        at -= back
+    if byte(at) != 1:
+        raise Problem('A file of the game has no name')
+    return (text(at + 1) + b''.join(reversed(tail))).decode('utf-8')
+
+
+def extents(image):
+    """[(address of the entry, its virtual sector, sectors, bytes, file)]"""
+    n_base, n_mod, base, mod, strings = (image.word(image.vdisc + 4 * i) for i in range(1, 6))
+    names, out = path_names(), []
+    for table, count in ((base, n_base), (mod, n_mod)):
+        for i in range(count):
+            at = table + 16 * i
+            lba, size, exact, path = (image.word(at + 4 * k) for k in range(4))
+            out.append((at, lba, size, exact, spelled(image, strings, path, names)))
+    return out
+
+
+# ---- the disc
+
+@dataclass
+class File:
+    name: str                                           # on the disc, '/' between folders
+    size: int
+    write: object                                       # (output file) -> None
+    lba: int = 0
+
+
+def tree(files):
+    """{folder: ([folders in it], [files])} of names."""
+    out = {'': ([], [])}
+    for f in files:
+        folder, _, name = f.name.rpartition('/')
+        if folder and folder not in out:
+            out[folder] = ([], [])
+            out[''][0].append(folder)
+        out[folder][1].append(f)
+    return out
+
+
+def record(name, lba, size, folder):
+    both = lambda v: struct.pack('<I', v) + struct.pack('>I', v)
+    length = 33 + len(name) + (len(name) + 1) % 2
+    when = bytes((110, 1, 1, 0, 0, 0, 0))
+    out = bytes((length, 0)) + both(lba) + both(size) + when + bytes((2 if folder else 0, 0, 0)) + struct.pack('<H', 1) + struct.pack('>H', 1)
+    return (out + bytes((len(name),)) + name).ljust(length, b'\0')
+
+
+def directory(own, parent, entries):
+    data = b''
+    for r in (record(b'\0', own, SECTOR, True), record(b'\1', parent, SECTOR, True), *(record(*e) for e in entries)):
+        data += r
+    if len(data) > SECTOR:
+        raise Problem('Too many files in a folder of the disc')
+    return data.ljust(SECTOR, b'\0')
+
+
+def layout(files, first=0):
+    """The disc's first sectors (ISO 9660, folders one deep); gives every file its sector. (bytes, sectors of the whole disc)"""
+    folders = tree(files)
+    order = [''] + sorted(f for f in folders if f)
+    at = {f: 20 + i for i, f in enumerate(order)}       # 16, 17 the volume, 18, 19 the path tables
+    end = 20 + len(order)
+    for f in files:
+        f.lba, end = end, end + sectors(f.size)
+    both = lambda v, k='I': struct.pack('<' + k, v) + struct.pack('>' + k, v)
+    text = lambda s, n: s.encode('ascii').ljust(n)
+    tables = [b''.join(bytes((max(1, len(f)), 0)) + struct.pack(e + 'IH', at[f], 1) + (f.encode() or b'\0') + b'\0' * (max(1, len(f)) % 2) for f in order) for e in '<>']
+    when = b'2010010100000000\0'
+    volume = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(VOLUME, 32) + bytes(8) + both(end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
+              both(len(tables[0])) + struct.pack('<II', 18, 0) + struct.pack('>II', 19, 0) + record(b'\0', at[''], SECTOR, True) +
+              text('', 128) + text('', 128) + text('', 128) + text('PLAYSTATION', 128) + text('', 37) * 3 + when + b'0' * 16 + b'\0' + b'0' * 16 + b'\0' + when + b'\1\0')
+    out = bytes(16 * SECTOR) + volume.ljust(SECTOR, b'\0') + (b'\xffCD001\1').ljust(SECTOR, b'\0')
+    out += b''.join(t.ljust(SECTOR, b'\0') for t in tables)
+    for f in order:
+        inside, own = folders[f]
+        entries = [(d.encode(), at[d], SECTOR, True) for d in inside] + [(x.name.rpartition('/')[2].encode() + b';1', x.lba, x.size, False) for x in own]
+        out += directory(at[f], at[''], sorted(entries))
+    return out, end
+
+
+def whole(data):
+    return lambda out: out.write(data)
+
+
+def copied(paths, progress=None):
+    """The files one after the other, each from a sector on."""
+    def write(out):
+        for i, (path, size) in enumerate(paths):
+            left = size
+            with open(path, 'rb') as f:
+                while left:
+                    block = f.read(min(left, 1 << 22))
+                    if not block:
+                        raise Problem('%s became shorter while the ISO was made' % path)
+                    out.write(block)
+                    left -= len(block)
+            out.write(bytes(-size % SECTOR))
+            if progress:
+                progress(out.tell())
+    return write
+
+
+# ---- putting the game on it
+
+def found(root, cache, name):
+    """A file of the game: the engine's own products first."""
+    made = cache / name[len('cache/'):] if name.startswith('cache/') else None
+    path = made if made and made.is_file() else root / name
+    if not path.is_file():
+        raise Problem('Missing in the game folder: ' + name)
+    return path
+
+
+def data_files(image, root, cache, progress=None):
+    """The extents' files as the disc's DATA files, in the order of their folders so that a song's are together:
+    ([File], {name: (which, sector in it)}, {name: path})"""
+    paths, placed, groups = {}, {}, [[]]
+    used = 0
+    for name in sorted({e[4] for e in extents(image)}, key=lambda n: (not n.startswith('cache/'), n)):
+        paths[name] = found(root, cache, name)
+        size = paths[name].stat().st_size
+        if used + sectors(size) > FILE_MOST // SECTOR and groups[-1]:
+            groups.append([])
+            used = 0
+        placed[name] = len(groups) - 1, used
+        groups[-1].append((paths[name], size))
+        used += sectors(size)
+    files = [File('DATA%d.BIN' % i, sum(sectors(s) for _, s in g) * SECTOR, copied(g, progress)) for i, g in enumerate(groups) if g]
+    return files, placed, paths
+
+
+def onto_disc(image, files, placed, paths):
+    """The game's list of files as sectors of the disc, and the memory it needs for that."""
+    note, at, room = image.spare
+    end = at + room
+    aligned = lambda a: (a + 63) & ~63
+    kept = {}
+    first = aligned(at)
+    at = first + ROOM * SECTOR
+    for name in sorted(n for n in placed if n.startswith(RESIDENT)):
+        data = paths[name].read_bytes()
+        kept[name] = aligned(at)
+        at = kept[name] + len(data)
+    left = (at + 127) & ~127
+    if end - left < SPARE_LEFT:
+        raise Problem('No room in the PS2\'s memory for the disc\'s tables')
+    for name, to in kept.items():
+        image.put(to, paths[name].read_bytes())
+    for entry, _, size, exact, name in extents(image):
+        which, sector = placed[name]
+        if exact > paths[name].stat().st_size or exact > size * SECTOR:
+            raise Problem('Changed since the game was put together: ' + name)
+        image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else files[which].lba + sector)
+    image.word(image.vdisc + 36, first)                 # vd.disc, vd.disc_sectors
+    image.word(image.vdisc + 40, ROOM)
+    image.word(note, left)
+    image.word(note + 4, (end - left) & ~127)
+
+
+def own_startup(image, runtime):
+    """The game's own words where it starts the PS2's modules: here they are loaded from the disc again."""
+    for line in runtime.splitlines():
+        if line.startswith('W '):
+            at, was, now = (int(v, 16) for v in line.split()[1:4])
+            if at in STARTUP:
+                if image.word(at) != now:
+                    raise Problem('Unknown start of the game')
+                image.word(at, was)
+
+
+def game_bin(image, art, icon):
+    """GAME.BIN: launcher/disc_game.h, then the memory, the changes, the page's pictures, the card's icon."""
+    out, places = bytearray(SECTOR), []
+
+    def add(data):
+        out.extend(bytes(-len(out) % SECTOR))
+        places.append((len(out) // SECTOR, len(data)))
+        out.extend(data)
+        return places[-1]
+    words, options = [], b''
+    text = lambda s, n: s.encode('ascii')[:n - 1].ljust(n, b'\0')
+    for key, label, values in image.options:
+        options += text(key, 12) + text(label, 20) + struct.pack('<II', len(values), 0)
+        for value, name, change in values:
+            options += text(value, 12) + text(name, 20) + struct.pack('<II', len(words), len(change))
+            words += change
+        options += bytes(40 * (VALUES - len(values)))
+    options += bytes(200 * (OPTIONS - len(image.options)))
+    parts = [(image.start, bytes(image.memory[:0x100000 - image.start])), (0x100000, bytes(image.memory[0x100000 - image.start:]))]
+    places_of = [(to, *add(data)) for to, data in parts]
+    change = add(b''.join(struct.pack('<II', *w) for w in words))
+    pictures, shape = add(art), add(icon)
+    head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
+    head += struct.pack('<6I', *change, *pictures, *shape)
+    head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
+    head += ''.join(TITLE).encode('shift_jis').ljust(68, b'\0') + options
+    out[:len(head)] = head
+    out.extend(bytes(-len(out) % SECTOR))
+    return bytes(out)
+
+
+def checked(root, output):
+    """What an ISO needs, before anything slow starts."""
+    from title_colours import is_sirius
+    if not (root / '.megamix' / 'installed.json').is_file():
+        raise Problem('Not a MEGAMIX folder: %s' % root)
+    if not is_sirius(root):
+        raise Problem('An ISO can be made of a SIRIUS PS2 folder only (Full install with the SIRIUS PS2 songs)')
+    if not (root / REMOD).is_file():
+        raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON) if not (root / n).is_file()]
+    if missing:
+        raise Problem('Missing in the game folder: ' + ', '.join(missing))
+    if output.is_dir() or output.suffix.lower() != '.iso':
+        raise Problem('Not the name of an ISO: %s' % output)
+    if root.resolve() in output.resolve().parents:
+        raise Problem('The ISO cannot be inside the game folder')
+    if output.exists():
+        try:
+            open(output, 'r+b').close()
+        except OSError:
+            raise Problem('%s is in use: close PCSX2 first' % output) from None
+
+
+def boot_program():
+    here = Path(__file__).resolve().parent
+    data = (here / 'cache-engine' / 'disc-boot.elf').read_bytes()
+    if data[:4] != b'\x7fELF':
+        raise Problem('Damaged disc-boot.elf; extract the complete tools again')
+    return data
+
+
+def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
+    import cache_builder
+    root, output = Path(root).absolute(), Path(output).absolute()
+    checked(root, output)
+    boot = boot or boot_program()
+    with tempfile.TemporaryDirectory(prefix='megamix-iso-', dir=temp_dir, ignore_cleanup_errors=True) as tmp:
+        folder = Path(tmp)
+        progress('Putting the game together for the disc...')
+        image = read_image(cache_builder.game_image(root, folder, SETTINGS % uuid.uuid4().hex, engine))
+        cache = folder / 'output' / 'cache'
+        own_startup(image, (root / 'launcher' / 'vdisc-portable.txt').read_text(encoding='ascii'))
+        art = (root / ART).read_bytes()
+        if art[:4] != b'MLK1' or len(art) != 4 + ART_BYTES:
+            raise Problem('Unknown picture: ' + ART)
+        total = [1]                                     # sectors of the disc, once known
+
+        def written(at):
+            now = at // SECTOR * 100 // total[0]
+            if now > written.last:
+                written.last = now
+                progress('[%d/100]' % now)
+        written.last = 0
+        data, placed, paths = data_files(image, root, cache, written)
+        game = File('GAME.BIN', len(game_bin(image, art[4:], (root / ICON).read_bytes())), None)
+        cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
+        files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(BOOT, len(boot), whole(boot)), game]
+        for m in MODULES:
+            p = root / 'EMPRESS' / 'MODULES' / m
+            files.append(File('MODULES/' + m, p.stat().st_size, copied([(p, p.stat().st_size)])))
+        files += data
+        head, end = layout(files)
+        if end * SECTOR > LIMIT:
+            raise Problem('The ISO would be %.2f GB; a DVD holds %.2f. Make the folder with "fit on a DVD"' % (end * SECTOR / 1e9, LIMIT / 1e9))
+        output.parent.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(output.parent).free
+        if end * SECTOR > free:
+            raise Problem('The ISO needs %.1f GB on %s; %.1f GB is free' % (end * SECTOR / 1e9, output.parent, free / 1e9))
+        total[0] = end
+        onto_disc(image, data, placed, paths)
+        game.write = whole(game_bin(image, art[4:], (root / ICON).read_bytes()))
+        write(output, head, files, end)
+    progress('ISO ready: %s (%.2f GB)' % (output, end * SECTOR / 1e9))
+    return output
+
+
+def write(output, head, files, end):
+    """Beside its place first, so that an ISO with the final name is a whole one."""
+    partial = output.with_name(output.name + '.part')
+    try:
+        with open(partial, 'wb') as out:
+            out.write(head)
+            for f in files:
+                if out.tell() != f.lba * SECTOR:
+                    raise Problem('The disc\'s layout is wrong at ' + f.name)
+                f.write(out)
+                out.write(bytes(-out.tell() % SECTOR))
+            if out.tell() != end * SECTOR:
+                raise Problem('The disc\'s size is wrong')
+        os.replace(partial, output)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('megamix', type=Path, help='your SIRIUS PS2 folder')
+    p.add_argument('output', type=Path, help='the ISO to make')
+    p.add_argument('--work', type=Path, help='a folder for temporary files')
+    a = p.parse_args(argv)
+    try:
+        build(a.megamix, a.output, a.work)
+    except (Problem, ValueError, OSError) as e:
+        sys.exit('ISO not made: %s' % e)
+
+
+if __name__ == '__main__':
+    main()

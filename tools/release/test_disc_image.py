@@ -1,0 +1,143 @@
+"""The ISO of SIRIUS as a PS2 game: its file system, and what its memory, its files and its first program agree on."""
+import re
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import builder_core
+import disc_image as D
+
+OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
+START, VDISC, TABLE, STRINGS, RESERVE = 0xd0000, 0x100100, 0x100200, 0x100400, 0x110000
+FILES = {'cache/records_1.bin': b'r' * 5000, 'songs/a/x/keys.bank': b'k' * 4097, 'songs/a/x/movie.mpg': b'm' * 2048}
+
+
+def game():
+    """A small game image with three files, as vdisc.c has its list."""
+    size = 0x1a0000 - START
+    image = D.Image(bytearray(size), START, 0x100008, VDISC, (0x100180, RESERVE, 0x80000), [])
+    strings, at = b'\0', []
+    for name in FILES:
+        at.append(len(strings))
+        strings += b'\1' + name.encode() + b'\0'
+    image.put(STRINGS, strings)
+    for i, (name, data) in enumerate(FILES.items()):
+        image.put(TABLE + 16 * i, struct.pack('<4I', 1000 * i, D.sectors(len(data)), len(data), at[i]))
+    image.put(VDISC, struct.pack('<6I', 0x4b534456, len(FILES), 0, TABLE, 0, STRINGS))
+    return image
+
+
+class Disc(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        for name, data in FILES.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_bytes(data)
+
+    def test_every_file_is_where_the_game_and_the_directory_say(self):
+        image = game()
+        data, placed, paths = D.data_files(image, self.root, self.root / 'none')
+        files = [D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data]
+        head, end = D.layout(files)
+        D.onto_disc(image, data, placed, paths)
+        D.write(self.root / 'x.iso', head, files, end)
+        disc = (self.root / 'x.iso').read_bytes()
+        self.assertEqual(len(disc), end * D.SECTOR)
+        for i, (name, want) in enumerate(FILES.items()):
+            path = image.word(TABLE + 16 * i + 12)
+            if name.startswith(D.RESIDENT):
+                self.assertTrue(path & D.IN_MEMORY)
+                at = (path & ~D.IN_MEMORY) - START
+                self.assertEqual(image.memory[at:at + len(want)], want)
+            else:
+                self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
+        room, sectors = image.word(VDISC + 36), image.word(VDISC + 40)
+        left, size = image.word(0x100180), image.word(0x100184)
+        self.assertEqual((room & 63, sectors), (0, D.ROOM))
+        self.assertGreaterEqual(left, room + sectors * D.SECTOR + 5000)
+        self.assertLessEqual(left + size, RESERVE + 0x80000)
+
+        volume = disc[16 * D.SECTOR:][:D.SECTOR]
+        self.assertEqual((volume[:6], volume[8:19]), (b'\1CD001', b'PLAYSTATION'))
+        self.assertEqual(struct.unpack_from('<I', volume, 80)[0], end)
+
+        def listed(lba):
+            out, folder, at = {}, disc[lba * D.SECTOR:][:D.SECTOR], 0
+            while folder[at]:
+                r = folder[at:at + folder[at]]
+                out[r[33:33 + r[32]]] = struct.unpack_from('<I', r, 2)[0], struct.unpack_from('<I', r, 10)[0]
+                at += folder[at]
+            return out
+        top = listed(struct.unpack_from('<I', volume, 156 + 2)[0])
+        self.assertEqual(disc[top[b'SYSTEM.CNF;1'][0] * D.SECTOR:][:5], b'hello')
+        self.assertEqual(disc[listed(top[b'MODULES'][0])[b'A.IRX;1'][0] * D.SECTOR:][:3], b'irx')
+
+    def test_a_changed_file_is_not_put_on_the_disc(self):
+        image = game()
+        data, placed, paths = D.data_files(image, self.root, self.root / 'none')
+        (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
+        with self.assertRaises(D.Problem):
+            D.onto_disc(image, data, placed, paths)
+
+    def test_the_first_program_reads_game_bin_as_it_is_written(self):
+        image = game()
+        image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon'))
+        (self.root / 'read.c').write_text('''#include <stdio.h>
+#include <string.h>
+#include "launcher/disc_game.h"
+int main(void){static unsigned char b[4<<20];fread(b,1,sizeof b,stdin);struct dg_header *h=(void*)b;struct dg_value *v=&h->option[0].value[1];
+unsigned *w=(unsigned*)(b+h->words.at*2048)+v->words*2;
+printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
+h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_H+DG_SKY_W*DG_SKY_H)*4,b+h->icon.at*2048);return 0;}''')
+        subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
+        with open(self.root / 'GAME.BIN', 'rb') as f:
+            said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon')
+
+    def test_an_option_never_changes_what_is_put_in_place_last(self):
+        (self.root / 'image.bin').write_bytes(bytes(0x40000))
+        lines = 'image 1 d0000 40000\nentry 100008\nvdisc 100100\nspare 1 2 3\nremod 1\noption r Resolution\nvalue p 480p\nword %x 1\n'
+        (self.root / 'image.txt').write_text(lines % 0x100000)
+        self.assertEqual(D.read_image(self.root).options, [('r', 'Resolution', [('p', '480p', [(0x100000, 1)])])])
+        for at in (0xffffc, 0x110000):
+            (self.root / 'image.txt').write_text(lines % at)
+            self.assertRaises(D.Problem, D.read_image, self.root)
+
+    def test_the_number_is_the_same_everywhere(self):
+        number = re.fullmatch(r'SLPM_(\d{3})\.(\d\d)', D.BOOT)
+        number = 'SLPM-%s%s' % number.groups()
+        read = lambda *p: OFFDISC.joinpath(*p).read_text(encoding='utf-8')
+        self.assertIn('cdrom0:\\\\%s;1' % D.BOOT, read('launcher', 'disc_boot.c'))
+        self.assertIn('"BI%sSIRIUS"' % number, read('launcher', 'main.c'))
+        self.assertIn('"BI%sOPTION"' % number, read('launcher', 'disc_game.h'))
+
+    def test_the_runtime_reads_the_disc(self):
+        exe = self.root / 'vdisc'
+        subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_vdisc_disc.c', '-o', exe], check=True)
+        subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
+
+
+class Folder(unittest.TestCase):
+    def test_the_builder_says_what_is_missing(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder = Path(t) / 'game'
+            v = dict(megamix=str(folder), image='')
+            self.assertEqual(builder_core.image_problem(v), 'x_image_sirius')
+            with mock.patch.object(builder_core, 'is_sirius', return_value=True):
+                self.assertEqual(builder_core.image_problem(v), 'x_image_remod')
+                (folder / 'remod').mkdir(parents=True)
+                (folder / 'remod' / builder_core.REMOD_NAME).touch()
+                self.assertIsNone(builder_core.image_problem(v))
+                self.assertEqual(builder_core.image_file(v), str(folder) + '.iso')
+                for wrong in (str(folder / 'x.iso'), str(Path(t) / 'x.bin')):
+                    self.assertEqual(builder_core.image_problem(dict(v, image=wrong)), 'x_image')
+
+
+if __name__ == '__main__':
+    unittest.main()

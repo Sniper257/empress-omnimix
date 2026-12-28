@@ -129,6 +129,9 @@ static int menu_skin_emit(char *out,unsigned cap){
 #endif
 static int menu_save(void)
 {
+#ifndef MOD_MENU_TEST
+    if(vd_on_disc()){cs_keep(&menu_customize);return 0;}
+#endif
     if(!menu_control.path[0])return -10;
     char *old=malloc_(MM_CFG_MAX+1),*out=malloc_(MM_CFG_MAX+1);
     u8 *scratch=malloc_(MM_CFG_MAX+MM_PENDING_HEADER+1);s32 result=-11;
@@ -363,7 +366,7 @@ static u32 menu_update(u8 *scene)
     menu.owner=side;menu.row=0;menu.page=MENU_HOME;menu.active=1;menu.release=1;menu.armed=0;menu.error=0;menu.edit=0;menu.held=0;menu.field=menu.capture=0;
     menu.nav_seen[0]=menu.nav_seen[1]=0;menu.scene=scene;menu.draft=menu_control.options;
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
-    menu_customize=customize;
+    cs_kept();menu_customize=customize;
 #endif
     if(nm_available()){nm_capture(&menu.native);lq_import(&menu.draft,&menu.native);nm_encode(&menu.draft,&menu.native);}
     return 1;

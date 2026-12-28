@@ -26,7 +26,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to')
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to', 'image')
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True}
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
@@ -200,6 +200,8 @@ class Builder:
             state = self.t('home_gone', path=v['megamix']) if v['megamix'] else self.t('home_none')
         self.ttk.Label(self.page, text=state, style='Quiet.TLabel').pack(anchor='w', pady=(0, 10))
         order = ('update', 'songs', 'extras', 'settings', 'copy', 'full') if ready else ('full', 'update', 'songs', 'extras', 'settings', 'copy')
+        if ready and TC.is_sirius(v['megamix']):
+            order = (*order[:-1], 'disc', order[-1])
         for job in order:
             self.card(job, main=job == order[0])
         self.link(self.page, self.t('j_custom') + '  \u2014  ' + self.t('d_custom'), lambda: self.show('custom')).pack(anchor='w', pady=(8, 0))
@@ -208,13 +210,13 @@ class Builder:
         """A whole row to press, by mouse or keyboard."""
         tk = self.tk
         card = tk.Frame(self.page, background=CARD, highlightthickness=1, highlightbackground=EDGE, highlightcolor=ACCENT,
-                        cursor='hand2', takefocus=1, padx=16, pady=12)
+                        cursor='hand2', takefocus=1, padx=16, pady=9)
         card.pack(fill='x', pady=4)
         words = tk.Frame(card, background=CARD)
         words.pack(side='left', fill='x', expand=True)
         parts = [card, words, tk.Label(words, text=self.t('j_' + job), font=(self.family, 13 if main else 11, 'bold'), background=CARD,
                                        foreground=ACCENT if main else INK, anchor='w'),
-                 tk.Label(words, text=self.t('d_' + job), background=CARD, foreground=QUIET, anchor='w', justify='left', wraplength=640),
+                 tk.Label(words, text=self.t('d_' + job), background=CARD, foreground=QUIET, anchor='w', justify='left', wraplength=740),
                  tk.Label(card, text='\u203a', font=(self.family, 16), background=CARD, foreground=QUIET)]
         parts[2].pack(fill='x')
         parts[3].pack(fill='x')
@@ -351,7 +353,10 @@ class Builder:
         start = chosen[-1] if chosen else self.vars[name].get() or self.vars['megamix'].get() or str(Path.home())
         start = start if Path(start).is_dir() else str(Path(start).parent)
         kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip')}
-        if name in kinds:
+        if name == 'image':
+            now = Path(image_file(self.paths()) or 'SIRIUS.iso')
+            picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])
+        elif name in kinds:
             picked = filedialog.askopenfilename(initialdir=start, title=self.t(name), filetypes=[kinds[name], ('*', '*.*')])
         else:
             picked = filedialog.askdirectory(initialdir=start, title=self.t(name))

@@ -429,12 +429,12 @@ static int save_uuid_parse(const char *s)
 }
 #define PS2_SAVE_TITLE ((char *)0x2783d0)       /* in the memory card browser: "beatmania 2DX 16 EMPRESS", full width */
 
-/* SIRIUS as a PS2 game has a save of its own on the same card, which starts empty: nothing comes over from EMPRESS's */
+/* SIRIUS as a PS2 game (SLPM-57317, a number no real game has) has a save of its own on the same card, which starts empty: nothing comes over from EMPRESS's */
 static ml_target save_target(void)
 {
     static const char empress[] = "\x82\x50\x82\x55\x81\x40\x82\x64\x82\x6c\x82\x6f\x82\x71\x82\x64\x82\x72\x82\x72",
                       sirius[] = "\x82\x50\x82\x56\x81\x40\x82\x72\x82\x68\x82\x71\x82\x68\x82\x74\x82\x72";
-    ml_target own = { ML_SCHEMA, 1, selected_profile.port, ML_OWN, { 0 }, "BISLPM-55221SIRIUS", { 0 } };
+    ml_target own = { ML_SCHEMA, 1, selected_profile.port, ML_OWN, { 0 }, "BISLPM-57317SIRIUS", { 0 } };
     char *number;
     if (!sirius_ps2) return selected_profile;
     if ((number = strstr(PS2_SAVE_TITLE, empress))) strcpy(number, sirius);

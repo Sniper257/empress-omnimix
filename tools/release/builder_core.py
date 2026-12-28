@@ -18,6 +18,7 @@ import discs
 import select_music
 from builder_text import TEXT
 import dvd_size
+from title_colours import is_sirius
 
 HERE = Path(__file__).resolve().parent
 BUILDER = 'OMNIMIX Builder.pyw'
@@ -28,7 +29,7 @@ MEGAMIX_REMOD = 'name PS2 IIDX ReMOD'          # mods/<dir>/mod.txt of ReMOD's b
 PS2_OWNED = {'launcher.cfg', 'launcher.cfg.pending', 'debug.cfg'}
 PS2_OWNED_PREFIX = ('controllers.',)
 PS2_OWNED_SUFFIX = ('.log',)
-PACKAGES = {'import': ('numpy', 'PIL', 'fontTools', 'numba'), 'extras': ('numpy', 'PIL', 'fontTools', 'numba'), 'cache': ('wasmtime',)}
+PACKAGES = {'import': ('numpy', 'PIL', 'fontTools', 'numba'), 'extras': ('numpy', 'PIL', 'fontTools', 'numba'), 'cache': ('wasmtime',), 'image': ('wasmtime',)}
 WINDOWS = os.name == 'nt'
 NO_WINDOW = 0x08000000 if WINDOWS else 0
 
@@ -391,6 +392,7 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'songs': ('discs', 'import', 'cache', 'copy'),
         'extras': ('extras', 'cache', 'copy'),
         'copy': ('copy',),
+        'disc': ('image',),
         'full': ('base', 'update', 'discs', 'remod', 'import', 'cache', 'copy'),
         'settings': ('cache', 'copy')}
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
@@ -398,11 +400,12 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'songs': ('megamix', 'contents', 'iso', 'copy_to'),
           'extras': ('megamix', 'contents', 'older', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
+          'disc': ('megamix', 'image'),
           'full': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to', 'work')}
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'remod', 'copy_to', 'work'}
+OPTIONAL = {'release', 'contents', 'older', 'remod', 'copy_to', 'work', 'image'}
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
 
@@ -503,6 +506,9 @@ def check(job, v, o, tools):
                 add(step, 'run', 'n_slow' if 'movies' in o['extras'] else '')
         elif step == 'cache':
             add(step, 'run')
+        elif step == 'image':
+            wrong = image_problem(v)
+            add(step, 'need' if wrong else 'run', wrong or 'n_image', {'path': image_file(v), 'name': REMOD_NAME}, 'image' if wrong == 'x_image' else None)
         elif step == 'copy':
             must = job in ('copy', 'custom')
             if not v['copy_to']:
@@ -528,6 +534,21 @@ def check(job, v, o, tools):
         if not older_folders(v) and not (Path(megamix) / 'skins' / 'menus' / 'sirius').is_dir():
             add('', 'warn', 'w_sirius_menus')
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
+
+
+def image_file(v):
+    """The ISO to make: beside the folder and named like it, unless chosen."""
+    return v.get('image') or (str(Path(v['megamix']).absolute()) + '.iso' if v['megamix'] else '')
+
+
+def image_problem(v):
+    """Why no ISO can be made of this folder; None when it can (disc_image.py looks closer)."""
+    megamix, image = Path(v['megamix']), image_file(v)
+    if not v['megamix'] or not is_sirius(megamix):
+        return 'x_image_sirius'
+    if not (megamix / 'remod' / REMOD_NAME).is_file():
+        return 'x_image_remod'
+    return None if image.lower().endswith('.iso') and not inside(image, megamix) else 'x_image'
 
 
 def new_versions(contents, work):
@@ -633,7 +654,8 @@ def commands(rows, v, o):
              'base': [py, tool('discs.py'), v['iso'], megamix, '--work', work, '--base-only'],
              'discs': [py, tool('discs.py'), v['iso'], megamix, '--work', work],
              'update': [py, tool('megamix.py'), 'update', v['iso'], megamix],
-             'import': imported, 'extras': extras, 'cache': cache}
+             'import': imported, 'extras': extras, 'cache': cache,
+             'image': [py, tool('disc_image.py'), megamix, image_file(v), '--work', work]}
     return {s: c for s, c in every.items() if s in running}
 
 

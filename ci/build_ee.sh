@@ -9,4 +9,9 @@ for f in main cont profile_format profile_schema; do
  $cc -D_EE -G0 -O2 -Wall $incs -c "$f.c" -o "host-$f.o"
 done
 $cc -Tlinkfile -O2 -o host-template.elf host-main.o host-cont.o host-profile_format.o host-profile_schema.o -L$PS2SDK/ee/lib -L$GSKIT/lib -Wl,-zmax-page-size=128 -lgskit -ldmakit -lpad -lmc -lpatches
+# an ISO's own first program: above the game it puts in memory
+$cc -D_EE -G0 -O2 -Wall $incs -c disc_boot.c -o disc_boot.o
+sed 's/0x00a00000/0x01800000/' linkfile > disc_linkfile
+$cc -Tdisc_linkfile -O2 -o disc-boot.elf disc_boot.o -L$PS2SDK/ee/lib -L$GSKIT/lib -Wl,-zmax-page-size=128 -lgskit -ldmakit -lpad -lmc -lcdvd -lpatches
+mips64r5900el-ps2-elf-strip disc-boot.elf
 for f in console host; do mips64r5900el-ps2-elf-nm -S $f-template.elf > $f-symbols.txt; done

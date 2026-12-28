@@ -16,7 +16,7 @@ typedef unsigned char u8;typedef unsigned short u16;typedef unsigned int u32;typ
 #define PV0(at) PV_CALL(at,u32 (*)(void))()
 #define RM_ACTIVE(bit) ((skin.remod&(bit))!=0)
 static void *native(u32 at);
-skin_t skin;
+skin_t skin;static struct event kept_event;static sdb_t sdb;static u32 on_disc;u32 vd_on_disc(void){return on_disc;}
 #include "customize_render.c"
 struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,{0}};
 static struct cs_preferences menu_customize;
@@ -204,5 +204,12 @@ int main(int argc,char **argv){
  /* every row draws inside the screen in every style */
  for(u32 s=0;s<=5;s++){hud[0]=s;open_menu(s==3?2:s,0);for(u32 i=0;i<PR_ROWS;i++)press(MENU_DOWN);shortcut=2;frame(0);frames(20,0);unload();pv_editor_adopt();}
  assert(live==0);
- puts("scene menu: ok");return 0;
+ puts("scene menu: ok");{   /* on a disc, brightness and length are kept with the event's state */
+        const struct cs_preferences was=customize;struct cs_preferences chosen=was;
+        chosen.value[0][0]=3;chosen.value[1][0]=17;chosen.value[0][1]=20;chosen.value[1][1]=-1;
+        sdb.event=&kept_event;on_disc=1;cs_kept();assert(!memcmp(&customize,&was,sizeof was));
+        cs_keep(&chosen);cs_kept();assert(!memcmp(&customize,&chosen,sizeof chosen));
+        customize=was;on_disc=0;cs_kept();assert(!memcmp(&customize,&was,sizeof was));
+    }
+    return 0;
 }

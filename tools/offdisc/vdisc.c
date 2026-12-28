@@ -32,7 +32,11 @@ typedef struct {
     const char *strings;
     u32 reads, errors;                 /* statistics (visible in a savestate) */
     u32 last_lba, last_sectors;
+    u8 *disc;                          /* made into an ISO (release/disc_image.py): an extent's path is its sector on the
+                                        * disc, or VD_RESIDENT + its address; this is room for `disc_sectors` sectors */
+    u32 disc_sectors;
 } vd_conf_t;
+#define VD_RESIDENT 0x80000000u
 
 vd_conf_t vd = { 0x4b534456 };
 #ifdef USB_BOOT_TEXT
@@ -61,6 +65,10 @@ void vd_boot_snapshot(u32 out[12]){
 #define sceLseek ((s32 (*)(s32, s32, s32))0x114578)
 #define sceRead  ((s32 (*)(s32, void *, s32))0x1147b8)
 #define vd_fio_ack() (*(volatile u32 *)0x202b0ec0)
+#define sceCdRead ((s32 (*)(u32, u32, void *, const u8 *))0x11ddb0)
+#define sceCdSync ((s32 (*)(s32))0x11d378)
+#define sceCdGetError ((s32 (*)(void))0x11e060)
+#define DelayThread ((s32 (*)(u32))0x10fcd8)
 #elif !defined(vd_fio_ack)
 #define vd_fio_ack() 0u
 #endif
@@ -481,6 +489,53 @@ static s32 payload(s32 fd, u32 off, u8 *buf, u32 n, u32 *done)
     return 0;
 }
 
+#define DISC_TRIES 8
+/* Whole sectors from the disc itself; buf as the drive's DMA wants it, on a cache line. */
+static s32 disc_sectors(u32 lba, u32 sectors, void *buf)
+{
+    static const u8 mode[4] = { 0, 1, 0, 0 };           /* the drive's own retries, at the speed the disc has, 2048 bytes */
+    for (u32 i = 0; i < DISC_TRIES; i++) {
+        if (sceCdRead(lba, sectors, buf, mode)) {
+            sceCdSync(0);
+            if (!sceCdGetError()) return 0;
+        }
+        DelayThread(4000);
+    }
+    return -1;
+}
+
+/* n bytes from byte `off` of an extent, with the disc in place of a file */
+static s32 disc_payload(const ext_t *e, u32 off, u8 *buf, u32 n, u32 *done)
+{
+    *done = 0;
+    while (*done < n) {
+        u32 at = off + *done, left = n - *done, skip = at & 2047, whole = left >> 11, got, i;
+        u8 *to = buf + *done;
+        if (e->path & VD_RESIDENT) {
+            const u8 *from = (const u8 *)(unsigned long)(e->path & ~VD_RESIDENT) + at;
+            for (i = 0; i < left; i++) { to[i] = from[i]; LOOP_PAD(); }
+            got = left;
+        } else if (!skip && whole && !((u32)(unsigned long)to & 63)) {
+            if (disc_sectors(e->path + (at >> 11), whole, to)) return -1;
+            got = whole << 11;
+        } else {
+            u32 room = vd.disc_sectors, need = (skip + left + 2047) >> 11;
+            if (need > room) need = room;
+            if (disc_sectors(e->path + (at >> 11), need, vd.disc)) return -1;
+            got = (need << 11) - skip;
+            if (got > left) got = left;
+            for (i = 0; i < got; i++) { to[i] = vd.disc[skip + i]; LOOP_PAD(); }
+        }
+        *done += got;
+    }
+    return 0;
+}
+
+static s32 extent_payload(const ext_t *e, u32 off, u8 *buf, u32 n, u32 *done)
+{
+    return vd.disc ? disc_payload(e, off, buf, n, done) : payload(open_ext(e), off, buf, n, done);
+}
+
 /* Blocking, accepted CD request. `completed` never counts a failed sector. */
 static s32 vread(u32 lba, u32 sectors, u8 *buf, u32 *completed)
 {
@@ -524,10 +579,10 @@ static s32 vread(u32 lba, u32 sectors, u8 *buf, u32 *completed)
             if (avail > want) avail = want;
             #ifdef USB_BOOT_TEXT
             VB_IO(0,3);
-            s32 fd=avail?open_ext(e):-1;VB_IO(7,fd);VB_IO(0,4);
-            if (avail && payload(fd,off,buf,avail,&got)) {
+            VB_IO(0,4);
+            if (avail && extent_payload(e,off,buf,avail,&got)) {
 #else
-            if (avail && payload(open_ext(e),off,buf,avail,&got)) {
+            if (avail && extent_payload(e,off,buf,avail,&got)) {
 #endif
                 /* Preserve complete earlier sectors, zero the unread tail,
                  * leave streaming cursor at the first incomplete sector. */
@@ -565,7 +620,7 @@ static s32 vread(u32 lba, u32 sectors, u8 *buf, u32 *completed)
 s32 vd_pread(u32 lba, u32 off, u32 n, void *buf)
 {
     const ext_t *e;
-    s32 got = 0, fd;
+    s32 got = 0;
 #ifdef LOAD_PROFILE
     unsigned long long lock_span=lp_begin();
 #endif
@@ -581,8 +636,7 @@ s32 vd_pread(u32 lba, u32 off, u32 n, void *buf)
         off += (lba - e->lba) * 2048;
         if (off < e->size) {
             u32 count=0,want=e->size-off<n?e->size-off:n;
-            fd=open_ext(e);
-            if(payload(fd,off,buf,want,&count)){
+            if(extent_payload(e,off,buf,want,&count)){
                 vd.errors++;
 #ifdef FILE_IO_LOG
                 event.error=VD_READ_ERROR;
@@ -598,6 +652,8 @@ s32 vd_pread(u32 lba, u32 off, u32 n, void *buf)
     unlock();
     return got;
 }
+
+u32 vd_on_disc(void) { return vd.disc != 0; }
 
 /* ---- libcdvd replacements (signatures as the game calls them) ---- */
 

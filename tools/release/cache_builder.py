@@ -98,7 +98,7 @@ LOG='logs/cache-build.txt'
 TROUBLE=re.compile(r'\b(not|no|cannot|bad|failed|FAILED|missing|full|invalid|Invalid|conflict|expected|exceeds|more than|above|too many|out of|other palette|overlap|duplicate|crosses|unsupported)\b')
 
 
-def _execute(wasm,root,config,out,game_path,settings_path):
+def _execute(wasm,root,config,out,game_path,settings_path,*more):
     try:
         import wasmtime as W
         from importlib.metadata import version
@@ -109,7 +109,7 @@ def _execute(wasm,root,config,out,game_path,settings_path):
     try:
         engine=W.Engine();module=W.Module.from_file(engine,str(wasm));store=W.Store(engine)
         store.set_limits(memory_size=268435456,instances=1,memories=1,tables=1,table_elements=65536)
-        wasi=W.WasiConfig();wasi.argv=['megamix-cache',game_path,settings_path,'/game/','/config/']
+        wasi=W.WasiConfig();wasi.argv=['megamix-cache',game_path,settings_path,'/game/','/config/',*more]
         wasi.preopen_dir(str(root),'/game',False);wasi.preopen_dir(str(config),'/config',False);wasi.preopen_dir(str(out),'/output',True)
         wasi.stdout_file=str(out/'engine.stdout');wasi.stderr_file=str(out/'engine.stderr');store.set_wasi(wasi)
         linker=W.Linker(engine);linker.define_wasi();linker.instantiate(store,module).exports(store)['_start'](store)
@@ -149,6 +149,18 @@ def prune(root,products):
     freed=sum(p.stat().st_size for p in old)
     for p in old:p.unlink()
     return len(old),freed
+
+
+def game_image(root,stage,settings,engine_dir=None):
+    """The game's memory as the launcher would start it with these settings, for an ISO (disc_image.py): stage/output has
+    image.bin and image.txt, and the files it names in cache/. Nothing is written in the game folder."""
+    root,stage=Path(root).absolute(),Path(stage);engine_dir=Path(engine_dir)if engine_dir else HERE/'cache-engine'
+    config=stage/'settings';config.mkdir();out=stage/'output';(out/'cache').mkdir(parents=True)
+    (config/'launcher.cfg').write_text(settings,encoding='ascii')
+    target,_,wasm,_,_,_=_preflight(root,config,engine_dir)
+    if target!='console':raise ValueError('An ISO needs a folder made by the Builder')
+    _execute(wasm,root,config,out,DEFAULT_PATHS[target],DEFAULT_PATHS[target],'image')
+    return out
 
 
 def generate(root,game_path=None,config_dir=None,settings_path=None,temp_dir=None,progress=print,engine_dir=None):

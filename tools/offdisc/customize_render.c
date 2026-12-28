@@ -13,7 +13,17 @@ static s32 cs_native_judge(void){return (signed char)CS_NATIVE(0x1686e0,u8 *(*)(
 static u32 cs_native_ghost(void){u8 *p=CS_NATIVE(0x168630,u8 *(*)(void))();return p[6]&&p[5]<3?p[5]+1:0;}
 static u32 cs_ghost(u32 side){const struct cs_preferences *p=cs_live?cs_live:&customize;s32 v=p->ghost[cs_dp()?0:side];return v<0?cs_native_ghost():(u32)v;}
 static u32 cs_ex_score(void){return (cs_live?cs_live:&customize)->ex_score;}
+/* On a disc there is no launcher.cfg to write: what the settings menu has, lane brightness and beam length, is kept with
+ * the event's in the profile (event.c, state's word 6): a bit that says so, then five for each (31: as the first side's). */
+extern u32 vd_on_disc(void);
+#define CS_KEPT ((u32 *)(sdb.event->state+4)+6)
+static void cs_keep(const struct cs_preferences *p){u32 v=1;if(!sdb.event)return;for(u32 i=0;i<4;i++){LOOP_PAD();v=v<<5|((u32)p->value[i>>1][i&1]&31);}*CS_KEPT=v;}
+static void cs_kept(void){
+ u32 v=sdb.event&&vd_on_disc()?*CS_KEPT:0;if(v>>20!=1)return;
+ for(u32 i=0;i<4;i++){LOOP_PAD();s32 n=v>>(15-i*5)&31,k=i&1;if(n==31)n=-1;if(i>1&&n<0||n>=cs_low[k]&&n<=cs_high[k])customize.value[i>>1][k]=n;}
+}
 static void cs_apply(void){
+ cs_kept();
  const struct cs_preferences *p=cs_live?cs_live:&customize;u32 dp=cs_dp(),rows=skin.note_rows?skin.note_rows:6;
  for(u32 s=0;s<2;s++){LOOP_PAD();u32 owner=dp?0:s;
   int lane=p->value[owner][0],beam=p->value[owner][1],note=p->value[owner][2],judge=p->value[owner][3];

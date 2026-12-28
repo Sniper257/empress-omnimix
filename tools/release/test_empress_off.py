@@ -35,7 +35,7 @@ class EmpressOff(unittest.TestCase):
 
     def test_a_new_game_opens_the_home_folder(self):
         words = json.loads(read('reference-words.json'))['words']
-        self.assertEqual({words['190e1c'], words['191adc']}, {'%08x' % (3 << 26 | 0x1d8580 >> 2)})
+        self.assertEqual({words['190e1c'], words['191ad8']}, {'%08x' % (3 << 26 | 0x1d8580 >> 2)})
         code = read('songdb.c')
         start = code.index('static s32 home_folder(void)')
         body = code[start:code.index('/* 0x18bcfc:', start)]
