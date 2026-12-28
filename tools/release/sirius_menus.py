@@ -19,6 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import native_anim as N  # noqa: E402
+import text_native as T  # noqa: E402
 import sirius_club  # noqa: E402
 import sirius_ending  # noqa: E402
 import sirius_launcher  # noqa: E402
@@ -29,6 +30,7 @@ import sirius_globe  # noqa: E402
 import sirius_names  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_play  # noqa: E402
+import style_logos  # noqa: E402
 import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
@@ -655,6 +657,19 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
     progress('%s menus: made%s' % (label, note))
 
 
+UNLOCKED = 'unlocked.bin'                               # song select's row for songs that were unlocked (offdisc/select_badges.c, won_row)
+ROW = 21                                                # container 0's
+GREY = 84
+TINT = tuple(round(.55 * (.85 * c + .15 * 255)) for c in screens.YELLOW)
+
+
+def tinted(sprite):
+    """The grey row in the light yellow of what is chosen in START's windows: its plain grey becomes TINT, the rest as much lighter or darker."""
+    from PIL import Image
+    wide, high, pixels = sprite
+    return Image.frombytes('RGBA', (wide, high), bytes(v for p in pixels for v in (*(min(255, p[1] * c // GREY) for c in TINT), min(p[3] * 2, 255))))
+
+
 ENDING = 'ending'                                       # sys/ending, the Japanese version's
 PLAY = 'gameparts'
 
@@ -714,6 +729,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
                 made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress))
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
+        made[UNLOCKED] = style_logos.packed([tinted(T.Container(made[0]).sprite(ROW))])
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         if there(PLAY, True):
             made[sirius_play.CONTAINER] = sirius_play.container(N.Native(originals[sirius_play.CONTAINER]), arcades(PLAY), False)
@@ -739,7 +755,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
               (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_home.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
-               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_names.__file__), models, make, progress,
+               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_names.__file__, style_logos.__file__), models, make, progress,
               (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES))
     return True
 

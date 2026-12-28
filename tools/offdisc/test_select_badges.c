@@ -11,14 +11,16 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define SLOT_SHIFT 89
 #define I32(p) (*(s32 *)(p))
 #define memcpy_ memcpy
-static struct {u32 *chart_notes,badge[5],logo;u8 *logo_of;} sdb;
+static struct {u32 *chart_notes,badge[5],logo,won_row;u8 *logo_of;} sdb;
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
 static struct {u32 menu_look,sirius_ps2;} skin;
 static const u8 *SELECT_WHEEL;
-static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
+static s32 song_catalog_row(s32 id){return id==-9||id==9?1:-1;}
+#define FIRST 1
+s32 song_won(s32 slot){return slot==0;}
 static s32 style,score,missing=-1;
 #define song_level(song,dp,d) ((d)==missing?0:7)
 #define select_dp() style
@@ -87,6 +89,7 @@ int main(void){
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);
+ sdb.won_row=50;wheel[0]=9;select_row(wheel,0,0,370,217,100,100);assert(!n&&row_bar(wheel,380,413)==row_x(wheel,380,413));assert(n==1&&drawn[0].sprite==51&&drawn[0].x==370&&drawn[0].y==217);n=0;select_row(wheel,3,0,380,200,100,100);row_bar(wheel,380,200);assert(!n);sdb.won_row=0;  /* a song that was won */
  /* titles: as they are, ASSIST CLEAR's narrower, EX- before HARD CLEAR's */
  memset(params,0,64);I32(params)=9;I32(params+8)=347;I32(params+0x10)=100;n=0;
  I32(state+0x30)=32;select_draw(params);assert(!n&&I32(params+0x10)==100&&I32(params+8)==347);

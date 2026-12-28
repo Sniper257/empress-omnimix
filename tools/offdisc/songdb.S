@@ -595,7 +595,7 @@ row_bar_hook:
         sd $7, 0x08($sp)
         sd $8, 0x10($sp)
         SAVE
-        jal row_x
+        jal row_bar
         nop
         ld $4, 0xa0($sp)
         RESTORE

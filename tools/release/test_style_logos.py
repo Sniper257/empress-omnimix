@@ -9,6 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 import explosion_packs as X
+import sirius_menus
 import style_logos as L
 import text_native as T
 from test_explosion_packs import frames
@@ -28,7 +29,7 @@ typedef struct { const char *source; u32 sid; } catalog_source_t;
 static catalog_source_t catalog[] = { { "arcade", 11040 }, { "arcade", 1004 }, { "arcade", 1000 }, { "arcade", 2000 }, { "id", 5000 }, { "arcade", 99000 } };
 static int catalog_rows[FIRST + 7], n_styles = 3, menu_look;
 static struct { char dir[48]; u8 fold; } styles[] = { { "sirius", 1 }, { "old_version", 2 }, { "zinrai", NOFOLD } };
-static struct { u32 n_new, logo; u8 *logo_of, emp_fold[FIRST], slot_fold[7]; } sdb_, *sdb = &sdb_;
+static struct { u32 n_new, logo, won_row; void *event; u8 *logo_of, emp_fold[FIRST], slot_fold[7]; } sdb_, *sdb = &sdb_;
 static void *tab_alloc(u32 n) { return calloc(n, 1); }
 static void logf_(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); }
 static char *slurp(const char *path, int *len)
@@ -52,9 +53,10 @@ int main(int n, char **v)
     if (logos_find() || sdb->logo_of) return 1;
     menu_look = 0;
     if (logos_find()) return 1;
+    sdb->event = sdb;
     out = logos_added((u8 *)slurp(v[1], &len), &len);
     f = fopen(v[2], "wb"); fwrite(out, 1, len, f); fclose(f);
-    printf("%u", sdb->logo);
+    printf("%u %u", sdb->logo, sdb->won_row);
     for (int i = 0; i < FIRST + 7; i++) if (i < 2 || i >= FIRST) printf(" %d", sdb->logo_of[i]);
     return 0;
 }
@@ -85,7 +87,8 @@ class Logos(unittest.TestCase):
         data = X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            (d / 'skins').mkdir()
+            (d / 'skins/menus/sirius').mkdir(parents=True)
+            (d / 'skins/menus/sirius' / sirius_menus.UNLOCKED).write_bytes(L.packed([sirius_menus.tinted((282, 28, [(84, 84, 84, 128)] * 282 * 28))]))
             (d / L.FILE).write_bytes(L.packed(images))
             (d / 'in').write_bytes(data)
             (d / 'main.c').write_text(MAIN)
@@ -93,7 +96,11 @@ class Logos(unittest.TestCase):
             said = subprocess.run([d / 'test', 'in', 'out'], check=True, capture_output=True, text=True, cwd=d).stdout.split()
             before, after = T.Container(data), T.Container((d / 'out').read_bytes())
         self.assertEqual(int(said[0]), 303 << 16 | len(before.rects) - 1)
-        self.assertEqual(said[1:], ['17', '18', '12', '2', '1', '3', '0', '0', '18'])
+        self.assertEqual(int(said[1]), int(said[0]) + len(images))
+        self.assertEqual(after.rects[len(before.rects) + len(images)][2:], (282, 28))
+        colour = after.sprite(len(before.rects) + len(images))[2][0]
+        self.assertEqual(tuple(colour), (*sirius_menus.TINT, 128))
+        self.assertEqual(said[2:], ['17', '18', '12', '2', '1', '3', '0', '0', '18'])
         for n, image in enumerate(images):
             got = after.sprite(len(before.rects) + n)
             self.assertEqual(after.rects[len(before.rects) + n][2:], image.size)

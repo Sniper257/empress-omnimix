@@ -1,6 +1,6 @@
 """The logos of all styles from the newest arcade's song select (data/graphic/<n>/mselect.ifs: ssm_1st ..) as skins/logos.bin, small
 enough for the line above a song's title: the launcher adds them to song select (offdisc/launcher/logos.h, which knows the style of
-each song), logo_draw in offdisc/select_badges.c draws them."""
+each song), logo_with_title in offdisc/select_badges.c draws them."""
 import io
 import struct
 import sys

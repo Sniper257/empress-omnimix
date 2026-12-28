@@ -53,6 +53,15 @@ static s32 event_locked(s32 k)
     if (i >= 0) return !(ev_kept[4] >> i & 1);
     return sdb.event && !sdb.event->open && home_locked(k);
 }
+/* one that had to be won, and was */
+s32 song_won(s32 k)
+{
+    s32 i;
+    if (!sdb.event || sdb.event->open || event_locked(k)) return 0;
+    if (event_of(k) >= 0) return 1;
+    for (i = 0; i < HOME_SONGS; i++) { if (sdb.event->home[i] == SONG_KEY + k) return 1; LOOP_PAD(); }
+    return 0;
+}
 static u32 *event_key(s32 i, s32 d, u32 *bit)
 {
     s32 n = i * 3 + d;

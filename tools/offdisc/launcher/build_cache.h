@@ -121,6 +121,7 @@ static int bc_key(u32 key[2])
     bc_file("music/music.txt", key, key + 1, 0);        /* optional; select_music.py names files by content */
     bc_file("previews/previews.txt", key, key + 1, 0);  /* optional; a changed bank changes the clips' sectors */
     bc_file(LOGO_FILE, key, key + 1, 0);
+    bc_file(WON_FILE, key, key + 1, 0);
     char path[96];
     snprintf(path, sizeof path, "skins/menus/%s/source.txt", MENU_DIR[menu_look]);
     if (menu_look) bc_file(path, key, key + 1, 0);

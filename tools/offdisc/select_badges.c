@@ -365,6 +365,31 @@ void mode_wheel(const u8 *scene)
     left+=left>0?-k:k;
 }
 
+/* A song that was won (event.c) has the row in another colour. Of one layer the game shows what it is given first over the
+ * rest, and it gives the rows' bars last: these wait until then, to be over the grey ones and under all that is on them */
+s32 song_won(s32 slot);
+static struct {short x,y,level,tall;} won_rows[24];
+static u32 won_n;
+static void won_row(const u8 *wheel,s32 song,s32 x,s32 y,s32 level,s32 tall)
+{
+    s32 row=sdb.won_row && song>=0?song_catalog_row(song):-1;
+    if (row<FIRST || won_n>=sizeof won_rows/sizeof *won_rows || !song_won(row-FIRST))return;
+    won_rows[won_n].x=x+I32(wheel+0x61c);won_rows[won_n].y=y+I32(wheel+0x620)+14*(100-tall)/100;
+    won_rows[won_n].level=level;won_rows[won_n++].tall=tall;
+}
+/* before the bars are drawn; returns a bar's x */
+s32 row_bar(const u8 *wheel,s32 x,s32 y)
+{
+    static const short screen[4]={0,0,640,480};
+    u32 i;
+    for (i=0;i<won_n;i++) {
+        BADGE_DRAW_AT(sdb.won_row+1,won_rows[i].x,won_rows[i].y,100,won_rows[i].tall,0,0,won_rows[i].level,100-won_rows[i].level,2,screen,I32(wheel+0x614));
+        LOOP_PAD();
+    }
+    won_n=0;
+    return row_x(wheel,x,y);
+}
+
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves
  * as the box does: that slides from 380 to 370 on its way to the middle, where its frame reaches 6 px further, and
  * opens from `tall` % of its height. Returns the row's x */
@@ -374,6 +399,7 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     s32 song=(s8)wheel[row];
     u32 sprite;
     s32 slid=x>=380?0:x<=370?10:380-x,at=x=row_x(wheel,x,y);
+    if (level>0 && !I32(wheel+0x5d4))won_row(wheel,song,x,y,level,tall);
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
     if (skin.sirius_ps2) {
         BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-17,I32(wheel+0x620)+y+4+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
