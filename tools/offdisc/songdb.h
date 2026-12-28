@@ -99,7 +99,7 @@ typedef struct {
     u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, wide / whole */
     u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS, 2 Resort Anthem, 3 Lincle (*_menus.py) */
     u32 lift_classic;                  /* +144 under a lifted judge line: 0 the lane cover, 1 black */
-    u32 sirius_ps2;                    /* +148 menu_look 1 as SIRIUS as a PS2 game: the arcade's difficulties, courses and demo */
+    u32 sirius_ps2;                    /* +148 menu_look 1 as SIRIUS as a PS2 game: the arcade's difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
 } skin_t;
@@ -280,6 +280,7 @@ struct party {                          /* party.c */
     u32 file[PARTY_FILES][2];           /* party_screens.c's pictures, 0 = there is no PARTY MODE */
 };
 struct event {
+    u32 rotation;                       /* PARALLEL ROTATION and the songs to win: SIRIUS PS2 only; the rest also OMNIMIX's SIRIUS menus */
     u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */
     u16 home[HOME_SONGS];
     u16 stage[3];                       /* the songs of the three stages */
@@ -294,6 +295,8 @@ struct event {
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
 };
+
+#define rotation_on() (sdb.event && sdb.event->rotation)
 
 #define PREVIEW_VERSION 2
 #define SLOT_SHIFT 89                  /* song select's difficulty gems: left by one for LEGGENDARIA, and clear of the wheel's badges */

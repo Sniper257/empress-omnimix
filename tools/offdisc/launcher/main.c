@@ -734,7 +734,7 @@ static int sound_file(u32 ext[3], const char *rel, const char *who)
     return 0;
 }
 
-#define CREDITS_SOUND 53                        /* sirius_ending.py: the staff roll's music, SIRIUS PS2's own */
+#define CREDITS_SOUND 53                        /* sirius_ending.py: the staff roll's music */
 #define CREDITS_START 0x186150u                 /* the staff roll's frame at which it begins */
 
 /* prepared build: every voice variant's banks, every select music and the look's sounds get sectors */
@@ -751,7 +751,7 @@ static int sound_files(void)
             (music_jingle(i)[0] && sound_file(sound_ext->jingle[i], music_jingle(i), "select music"))) return -1;
     for (int i = 0; i < LOOK_SOUNDS; i++)
         if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
-    if (sirius_ps2 && fsize("skins/menus/sirius/53ps2.snd") > 0 && sound_file(sound_ext->credits, "skins/menus/sirius/53ps2.snd", "credits")) return -1;
+    if (menu_look == MENU_SIRIUS && fsize("skins/menus/sirius/53ps2.snd") > 0 && sound_file(sound_ext->credits, "skins/menus/sirius/53ps2.snd", "credits")) return -1;
     return 0;
 }
 
@@ -2557,12 +2557,17 @@ static int read_charge_notes(void)
 #include "badges.h"
 #define CONTAINERS 463
 static u8 menu_part[CONTAINERS];                /* the containers that the chosen arcade's look has */
-static u8 menu_part_ps2[CONTAINERS];            /* those that SIRIUS as a PS2 game has its own of */
+static u8 menu_part_ps2[CONTAINERS];            /* those that it has a second one of (part_ps2) */
 static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
+/* the arcade's courses and credits also in OMNIMIX's SIRIUS menus, whose song select stays its own */
+static int part_ps2(int cont)
+{
+    return menu_part_ps2[cont] && (sirius_ps2 || (menu_look == MENU_SIRIUS && cont != 303 && (cont == 1 || sdb->courses)));
+}
 static const char *menu_file(int look, int cont)
 {
     static char path[48];
-    snprintf(path, sizeof path, "skins/menus/%s/%d%s.if", MENU_DIR[look], cont, sirius_ps2 && menu_part_ps2[cont] ? "ps2" : "");
+    snprintf(path, sizeof path, "skins/menus/%s/%d%s.if", MENU_DIR[look], cont, look == menu_look && part_ps2(cont) ? "ps2" : "");
     return path;
 }
 
@@ -2635,10 +2640,10 @@ static int badges_build(void)
     errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");      /* from KONAMI's straight to BEMANI's: no page of ours between them */
     skin->sirius_ps2 = sirius_ps2;
     if (sirius_ps2) errs += apply_word(0x18b4e0, 0x24020004, 0x24020003, "menus");          /* three difficulties also where LEGGENDARIA is open */
-    if (sirius_ps2) errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");  /* the DJ NAME without one entered: IIDX17 */
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
         errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
     if (menu_look == MENU_SIRIUS) {
+        errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
     }
@@ -2658,7 +2663,7 @@ static int badges_build(void)
         } else { ent[1] = at - DATA1_LBA; ent[2] = sec; }
         free(out);
     }
-    if (sdb->event && frame_letters() && fsize(menu_file(menu_look, PLAY_CONT)) > 0) {      /* the lettering without the frame's, for EMPRESS's */
+    if (sirius_ps2 && sdb->event && frame_letters() && fsize(menu_file(menu_look, PLAY_CONT)) > 0) {      /* the lettering without the frame's, for EMPRESS's */
         u32 same[5];
         u8 *data = (u8 *)slurp(menu_file(menu_look, PLAY_CONT), &len), *out = badge_container(data, len, PLAY_CONT, same, &outlen, err, sizeof err);
         free(data);
@@ -2666,7 +2671,7 @@ static int badges_build(void)
         else { sdb->event->empress[EVENT_FRAME_FILES][0] = at - DATA1_LBA; sdb->event->empress[EVENT_FRAME_FILES][1] = sec; }
         free(out);
     }
-    for (int k = 0; sdb->event && k < EVENT_FRAMES; k++) {      /* song select's again, for the extra stages (sirius_menus.py) */
+    for (int k = 0; sirius_ps2 && sdb->event && k < EVENT_FRAMES; k++) {      /* song select's again, for the extra stages (sirius_menus.py) */
         u32 same[5];
         snprintf(path, sizeof path, "skins/menus/sirius/303event%d.if", k);
         u8 *data = fsize(path) > 0 ? (u8 *)slurp(path, &len) : 0, *out;
@@ -2680,11 +2685,11 @@ static int badges_build(void)
     }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
         u32 *ent = (u32 *)(DATA1_TAB + n * 16);
-        if (!menu_part[n] && !(sirius_ps2 && menu_part_ps2[n])) continue;
+        if (!menu_part[n] && !part_ps2(n)) continue;
         if (!(at = vfile(menu_file(menu_look, n), &sec, &size, "menus"))) { errs++; continue; }
         ent[1] = at - DATA1_LBA; ent[2] = sec;
     }
-    if (sdb->event) sdb->event->credits = sirius_ps2 && menu_part_ps2[1];
+    if (sdb->event) sdb->event->credits = part_ps2(1);
     return errs ? -1 : 0;
 }
 
@@ -2778,7 +2783,7 @@ static int party_files(void)
 {
     char path[48];
     u32 sec, size, at, file[PARTY_FILES][2];
-    if (!sdb->event) return 0;
+    if (!sirius_ps2 || !sdb->event) return 0;
     for (int i = 0; i < PARTY_FILES; i++) {
         snprintf(path, sizeof path, "skins/menus/sirius/party%d.if", i);
         if (fsize(path) <= 0) { logf_("party mode: its screens are not made\n"); return 0; }
@@ -3153,6 +3158,13 @@ static const u32 TAB_SITES[][5] = {               /* table, lui va, lui word, ad
     { 0x25f140, 0x1df234, 0x3c030026, 0x1df23c, 0x2463f140 }, { 0x25f140, 0x1df414, 0x3c020026, 0x1df41c, 0x2442f140 },
     { 0x25d6f0, 0x190ca4, 0x3c020026, 0x190ca8, 0x2442d6f0 }, { 0x25d590, 0x18cfc0, 0x3c030026, 0x18cfc4, 0x2463d590 } };
 
+/* a folder's name on its bar or beside it: the style's own picture, or the arcade's (sirius_names.py) */
+static void folder_name(char *path, u32 size, const style_t *s, const char *own, const char *kind)
+{
+    snprintf(path, size, "skins/menus/sirius/%s_%s.spr", s->dir, kind);
+    if (menu_look != MENU_SIRIUS || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
+}
+
 static int folders(void)
 {
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
@@ -3180,13 +3192,13 @@ static int folders(void)
             sq_t *q = sq_new();
             if (!q) return -1;
             q->cont = 0; q->dst = &t[1][k];
-            snprintf(q->path, sizeof q->path, "songs/%s/%s", s->dir, s->label);
+            folder_name(q->path, sizeof q->path, s, s->label, "label");
         }
         if (s->caption[0]) {
             sq_t *q = sq_new();
             if (!q) return -1;
             q->cont = 303; q->dst = &t[2][k];
-            snprintf(q->path, sizeof q->path, "songs/%s/%s", s->dir, s->caption);
+            folder_name(q->path, sizeof q->path, s, s->caption, "caption");
         }
     }
     for (i = 0; !have1 && i < (u32)n_songs; i++) if (songs[i].id >= 0) { have1 = 1; seq[n++] = 1; }     /* no style of its own, but songs */

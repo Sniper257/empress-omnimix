@@ -10,7 +10,8 @@ typedef int s32;
 #include "songdb.h"
 
 static sdb_t db, *sdb = &db;
-static int *catalog_rows, sirius_ps2, songs;
+static int *catalog_rows, sirius_ps2, menu_look, save_format = 2, songs;
+#define MENU_SIRIUS 1
 static u8 menu_part[512];
 static u32 words;
 #define W(a) ((u32 *)(a))
@@ -78,8 +79,12 @@ int main(void)
     game();
     CHECK(!course_build() && !db.courses);                      /* no art for them: EMPRESS's stay */
     menu_part[455] = menu_part[457] = 1;
-    CHECK(!course_build() && !db.courses && !demo_build() && !db.demo_n && !words);         /* only for SIRIUS as a PS2 game */
-    sirius_ps2 = 1;
+    CHECK(!course_build() && !db.courses && !demo_build() && !db.demo_n && !words);         /* another look */
+    menu_look = MENU_SIRIUS; save_format = 1;
+    CHECK(!course_build() && !db.courses && !words);            /* OMNIMIX with the save that keeps none */
+    save_format = 2;
+    CHECK(!course_build() && db.courses && words == 10);
+    game(); sirius_ps2 = 1;
     CHECK(!course_build() && (c = db.courses));
     CHECK(words == 10 && c->song[0] == SONG_KEY + (course_dan[0][0][0] >> 2) && c->song[COURSE_DAN] == SONG_KEY + course_expert[0][0]);
     CHECK(c->song[72] == NOSLOT && c->song[72 + 8] != NOSLOT && c->row[17] == (455u << 16 | 17));
@@ -93,10 +98,12 @@ int main(void)
 
     catalog = calloc(songs, sizeof *catalog);
     for (i = 0; i < songs; i++) { strcpy(catalog[i].source, "arcade"); catalog[i].sid = atoi(strstr(course_songs[i], "arcade:") + 7); }
-    db.event = 0; sirius_ps2 = 0;
+    db.event = 0; menu_look = 0;
     CHECK(!event_build() && !db.event);
+    menu_look = MENU_SIRIUS; sirius_ps2 = 0;
+    CHECK(!event_build() && db.event && !db.event->rotation && db.event->song[21] == NOSLOT && db.event->home[11] == NOSLOT);
     sirius_ps2 = 1; ((u32 *)entries)[70 * 4 + 1] = 5; *W(0x18ce80) = 0x14620049;
-    CHECK(!event_build() && db.event && db.event->empress[2][0] == 5 && db.event->folder == -1 && db.event->frame[5][0][1] == 6);
+    CHECK(!event_build() && db.event->rotation && db.event->empress[2][0] == 5 && db.event->folder == -1 && db.event->frame[5][0][1] == 6);
     CHECK(db.event->home[11] == SONG_KEY + catalog_find("arcade", 17000) && db.event->home[0] == NOSLOT);
     CHECK(db.event->version[catalog_find("arcade", 1000)] == 1);
     CHECK(db.event->song[21] == SONG_KEY + catalog_find("arcade", 17041) && db.event->song[20] == NOSLOT);
@@ -114,5 +121,7 @@ int main(void)
     memset(catalog_rows, 0xff, (FIRST + songs) * sizeof(int));
     CHECK(!course_build() && (c = db.courses));
     for (i = 0; i < COURSE_DAN; i++) CHECK(c->song[i] == i % 99 && c->chart[i] == i % 5);
+    game(); sirius_ps2 = 0;
+    CHECK(!course_build() && !db.courses && !words);            /* in OMNIMIX the experts too */
     return 0;
 }

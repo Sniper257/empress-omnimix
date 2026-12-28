@@ -1,4 +1,4 @@
-/* The gallery of SIRIUS PS2: the arcade's pictures in EMPRESS's screen (release/sirius_gallery.py), 50 for her 40, each won by
+/* The gallery of the SIRIUS menus: the arcade's pictures in EMPRESS's screen (release/sirius_gallery.py), 50 for her 40, each won by
  * what it shows. A place is a callback of the screen's animation, 0 to 39 (a column downwards after the other); 40 to 44 there
  * are the numbers under them, which the launcher moves behind the new places in the game's code. Included by songdb.c. */
 #define GALLERY_LAST 30                         /* the first place of the last two columns, which the new ones repeat */
@@ -21,9 +21,10 @@ s32 gallery_open(u8 *state, s32 place)
     s32 dp = place >= GALLERY_DP, style = place - GALLERY_STYLES;
     if (!gallery_ours()) return gallery_won(state, place);
     if (place >= GALLERY_PARTY) return place < GALLERY_PLACES;                                  /* until there is a PARTY MODE to win them in */
+    if (place >= GALLERY_SP && !sdb.courses && !sdb.event->rotation) return 1;                  /* nothing there to win them with */
     if (place >= GALLERY_SP) return sdb.courses && sdb.courses->ready && sdb.courses->results[0][COURSE_GRADE + dp] > (dp ? place - GALLERY_DP + 7 : place - GALLERY_SP);
-    if (place == GALLERY_EXTRA) return ev_kept[4] >> EV_FIRST & 1;
-    if (place >= GALLERY_STYLES) return (ev_kept[4] >> style * 4 & 15) != 0;
+    if (place == GALLERY_EXTRA) return sdb.event->song[EV_FIRST] == NOSLOT || ev_kept[4] >> EV_FIRST & 1;
+    if (place >= GALLERY_STYLES) return sdb.event->song[style * 4] == NOSLOT || (ev_kept[4] >> style * 4 & 15);
     return place == GALLERY_TITLE || (place == GALLERY_STAFF ? ev_home >> HOME_STANDARD & 1 : ev_ranks >> (2 - place) & 1);
 }
 

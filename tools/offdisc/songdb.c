@@ -411,9 +411,9 @@ static s32 alpha(s32 c)
 static s32 in_vf(pool_t *p, s32 k, s32 d, s32 vf, s32 diff, s32 dp, s32 mode)
 {
     if (!(p->listed[k] >> d & 1) || vf == VF_EMPRESS) return 0;
-    if (sdb.event && (vf == VF_EVENT ? !event_lists(k, d) : event_locked(k))) return 0;
+    if (rotation_on() && (vf == VF_EVENT ? !event_lists(k, d) : event_locked(k))) return 0;
     if (!one_list(vf) && d != chart_for(p->listed[k], diff)) return 0;
-    if (vf < VF_LEVEL) return vf == (sdb.event ? VF_EVENT : -1) || sdb.slot_fold[k] == vf;
+    if (vf < VF_LEVEL) return vf == (rotation_on() ? VF_EVENT : -1) || sdb.slot_fold[k] == vf;
     if (vf == VF_ALL) return 1;
     if (vf < VF_ALPHA) return level_vf(k, d, dp) == vf;
     if (vf < VF_NOPLAY) return alpha(slot_summary(k)[SUM_TITLE]) == vf - VF_ALPHA;
@@ -1126,7 +1126,7 @@ s32 saved_song(u8 *save)
 s32 saved_folder(s32 id)
 {
     if (id == -1 && home_folder()) return skin.home_folder;
-    if (id == 0x2a) return sdb.event && !event_on() ? first_folder() : id;
+    if (id == 0x2a) return rotation_on() && !event_on() ? first_folder() : id;
     if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD) && shown(id)) return id;
     if (id == RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD)) return id;        /* ReMOD's EX-HARD CLEAR folder */
     return first_folder();

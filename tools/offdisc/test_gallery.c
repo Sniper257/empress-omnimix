@@ -35,7 +35,7 @@ int main(void)
     won[3]=1;
     assert(gallery_open(0,3)&&!gallery_open(0,4)&&gallery_new(0,3)&&!gallery_new(0,41)&&opened(3)==0x55);           /* EMPRESS's own gallery */
     place(39,440,274);assert(draws==1&&drawn[0][0]==39);place(41,0,0);assert(draws==1&&drawn[0][0]==41);
-    sdb.event=&event;for(i=0;i<GALLERY_FILES;i++){event.gallery[i][0]=100+i;event.gallery[i][1]=200+i;}
+    sdb.event=&event;event.rotation=1;for(i=0;i<GALLERY_FILES;i++){event.gallery[i][0]=100+i;event.gallery[i][1]=200+i;}
     /* a new player has the title and, until PARTY MODE is there, its scenes */
     assert(count()==11&&gallery_open(0,GALLERY_TITLE)&&gallery_open(0,40)&&gallery_open(0,49)&&!gallery_open(0,50));
     ev_ranks=4;assert(gallery_open(0,0)&&count()==12);ev_ranks=7;assert(gallery_open(0,2)&&count()==14);           /* A, AA, AAA */
@@ -50,6 +50,10 @@ int main(void)
     for(i=40;i<45;i++){place(i,9,9);assert(draws==1&&drawn[0][0]==i+10&&drawn[0][1]==9);}                          /* the numbers under them */
     assert(opened(0)==4&&opened(2)==6&&opened(11)==31&&opened(28)==48&&opened(29)==55&&opened(39)==65);
     assert(opened(3)==GALLERY_FIRST&&entry[1]==100&&entry[2]==200&&opened(10)==GALLERY_FIRST&&entry[1]==107);
+    /* OMNIMIX's SIRIUS menus: no events to win a picture in, courses only where their songs are */
+    event.rotation=0;ev_kept[4]=ev_home=ev_ranks=0;for(i=0;i<EVENT_SONGS;i++)event.song[i]=NOSLOT;
+    assert(gallery_open(0,6)&&gallery_open(0,GALLERY_EXTRA)&&!gallery_open(0,0)&&!gallery_open(0,19)&&count()==1+6+10+8+1);
+    sdb.courses=0;assert(gallery_open(0,19)&&count()==GALLERY_PLACES-4);
     assert(opened(40)==GALLERY_FIRST&&entry[1]==108&&opened(49)==GALLERY_FIRST&&entry[1]==117);
     return 0;
 }

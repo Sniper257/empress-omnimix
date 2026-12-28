@@ -163,7 +163,7 @@ int main(void)
     assert(mmap((void *)0x239000,0x3000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x239000);
     assert(mmap((void *)0x281000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x281000);
     assert(!event_locked(0)&&!event_on()&&event_message()==0&&event_song()==0x61);         /* EMPRESS's */
-    sdb.event=&event;sdb.n_new=600;event.version=versions;event.folder=event.next=-1;
+    sdb.event=&event;sdb.n_new=600;event.version=versions;event.rotation=1;event.folder=event.next=-1;
     sdb.courses=&courses;courses.ready=1;courses.results[0]=dan;courses.results[1]=expert;
     for(i=0;i<EVENT_SONGS;i++){event.song[i]=SONG_KEY+i;versions[i]=17;for(d=0;d<3;d++)summary[i][d]=8+d;}
     for(i=0;i<600;i++)for(d=0;d<3;d++)records[i][d][11]=0x90;

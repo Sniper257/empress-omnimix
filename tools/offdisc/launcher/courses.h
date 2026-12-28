@@ -221,7 +221,7 @@ static int course_results(struct courses *c)
 static int demo_build(void)
 {
     static const u16 arcade[] = { 17000, 17005, 17045, 17065, 17032, 17022, 17041, 17039, 17015, 17021, 17006, 17017, 17024, 17044, 17009, 17016 };
-    if (!sirius_ps2) return 0;
+    if (menu_look != MENU_SIRIUS) return 0;
     if (!(sdb->demo = tab_alloc(sizeof arcade))) return -1;
     for (u32 i = 0; i < sizeof arcade / sizeof *arcade; i++) {
         int at = catalog_find("arcade", arcade[i]);
@@ -239,7 +239,8 @@ static int course_build(void)
 {
     struct courses *c;
     int i, dp, ranks[2] = { 0 }, experts = 0, errors = 0;
-    if (!sirius_ps2 || !menu_part[455] || !menu_part[457]) return 0;
+    if (menu_look != MENU_SIRIUS || !menu_part[455] || !menu_part[457]) return 0;
+    if (!sirius_ps2 && save_format != 2) { logf_("courses: EMPRESS's, the old save format cannot keep results of others\n"); return 0; }
     if (!(c = tab_alloc(sizeof *c)) || !(c->results[0] = tab_alloc(COURSE_BYTES(0))) || !(c->results[1] = tab_alloc(COURSE_BYTES(1)))) return -1;
     for (dp = 0; dp < 2; dp++) {
         u16 *song = c->song + dp * 72;
@@ -262,10 +263,13 @@ static int course_build(void)
     for (i = 0; i < 18; i++) c->row[i] = *W(DAN_ROW + i * 4);
     for (i = 0; i < 10; i++) {
         u16 *song = c->song + COURSE_DAN + i * 5;
-        u32 row = EXPERT_ROW + i * 16;
         for (int j = 0; j < 5; j++) song[j] = course_song(course_expert[i][j], 0, -1);
-        if (course_whole(song, 5)) experts++;
-        else errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
+        experts += course_whole(song, 5);
+    }
+    if (!sirius_ps2 && (!experts || !ranks[0])) { logf_("courses: EMPRESS's, too few songs of SIRIUS's\n"); return 0; }
+    for (i = 0; i < 10; i++) {
+        u32 row = EXPERT_ROW + i * 16;
+        if (c->song[COURSE_DAN + i * 5] == NOSLOT) errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
     }
     if (errors || course_results(c)) return -1;
     sdb->courses = c;
@@ -341,7 +345,7 @@ static int event_build(void)
     static const u16 home[HOME_SONGS] = { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060, 31249 };
     struct event *e;
     int found = 0, own = 0, frames = 0;
-    if (!sirius_ps2) return 0;
+    if (menu_look != MENU_SIRIUS) return 0;
     if (!(e = tab_alloc(sizeof *e)) || !(e->version = tab_alloc(sdb->n_new))) return -1;
     e->folder = e->next = -1;
     for (int i = 0; i < EVENT_FRAME_FILES; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);
@@ -349,13 +353,18 @@ static int event_build(void)
         const catalog_source_t *c = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
         if (c && !strcmp(c->source, "arcade") && c->sid / 1000 < 18) e->version[k] = c->sid / 1000;
     }
+    sdb->event = e;
+    e->rotation = sirius_ps2;
+    if (!sirius_ps2) {                                  /* what the credits and the gallery ask for, no events */
+        memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home);
+        return 0;
+    }
     for (int i = 0; i < EVENT_SONGS; i++) found += (e->song[i] = event_key_of(arcade[i])) != NOSLOT;
     for (int i = 0; i < HOME_SONGS; i++) own += (e->home[i] = event_key_of(home[i])) != NOSLOT;
     for (int i = 0; i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);
     party_build(&e->party);
     if (apply_word(0x18ce80, 0x14620049, 0x10000049, "events")) return -1;     /* the extra stage's folder opens like the others: no way into EMPRESS PLACE */
-    sdb->event = e;
     logf_("events: %d of %d songs, %d of %d home version songs, %d of %d frames\n", found, EVENT_SONGS, own, HOME_SONGS, frames, EVENT_FRAMES);
     return 0;
 }

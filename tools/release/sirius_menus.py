@@ -26,6 +26,7 @@ import sirius_pictures  # noqa: E402
 import sirius_gallery  # noqa: E402
 import sirius_party  # noqa: E402
 import sirius_globe  # noqa: E402
+import sirius_names  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_play  # noqa: E402
 import sirius_screens as screens  # noqa: E402
@@ -645,7 +646,7 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
         progress('%s menus: skipped (%s)' % (label, str(e) or type(e).__name__))
         return
     out.mkdir(parents=True, exist_ok=True)
-    for old in [out / 'source.txt', *out.glob('*.if'), *out.glob('*.snd'), *out.glob('*.ico'), *out.glob('*.bin')]:
+    for old in [out / 'source.txt', *out.glob('*.if'), *out.glob('*.snd'), *out.glob('*.ico'), *out.glob('*.bin'), *out.glob('*.spr')]:
         old.unlink(missing_ok=True)
     names = [n if isinstance(n, str) else '%d.if' % n for n in made]
     for name, data in zip(names, made.values()):
@@ -659,7 +660,7 @@ PLAY = 'gameparts'
 
 
 def credits(originals, arcades, data, globe, progress):
-    """{file: bytes} for SIRIUS PS2, where the arcade's folder has them."""
+    """{file: bytes}, where the arcade's folder has them."""
     sound = Path(data) / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'
     if not arcades(ENDING, True) or not sound.is_file():
         return {}
@@ -698,6 +699,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
         made[PS2 % 303] = container.packed()
         there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
         made.update(event_selects(originals[303], N.Native(made[0]), there))
+        made.update(sirius_names.made(originals, arcades('mselect')))
         made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
         made.update(screens.made(originals, arcades, tools, progress))
         try:
@@ -737,7 +739,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
               (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
-               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__), models, make, progress,
+               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_names.__file__), models, make, progress,
               (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES))
     return True
 

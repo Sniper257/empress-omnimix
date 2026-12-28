@@ -52,6 +52,7 @@ typedef int s32;typedef unsigned u32;typedef unsigned char u8;
 static u8 ms[64], save[0x80], hidden;
 #define MS_STATE ms
 static struct {u32 home_folder;} skin;static struct {u32 event;} sdb;
+#define rotation_on() (sdb.event!=0)
 static s32 event_on(void){return 0;}
 static s32 shown(s32 id){return id!=1 && !(hidden && id>=FOLD0);}
 static s32 first_folder(void){return 0;}

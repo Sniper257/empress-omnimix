@@ -64,7 +64,7 @@ static s32 event_has(s32 i, s32 d)
     u32 bit, *keys = event_key(i, d, &bit);
     return (*keys & bit) != 0;
 }
-static s32 event_on(void) { return sdb.event && sdb.event->folder >= 0 && EV_STAGE >= 3 && ev_standard(); }
+static s32 event_on(void) { return rotation_on() && sdb.event->folder >= 0 && EV_STAGE >= 3 && ev_standard(); }
 
 /* whether chart d of slot k is in the folder of the EXTRA STAGE */
 static s32 event_lists(s32 k, s32 d)
@@ -177,7 +177,7 @@ static u32 event_code(u32 letter)
     static const char word[2][9] = { "EMPRESS", "ROTATION" };
     static u32 at[2];
     u32 i, done = 0;
-    if (!sdb.event) return 0;
+    if (!rotation_on()) return 0;
     if (letter >= 'a' && letter <= 'z') letter -= 32;
     for (i = 0; i < 2; i++) {
         at[i] = letter == (u8)word[i][at[i]] ? at[i] + 1 : letter == (u8)word[i][0];
@@ -287,6 +287,7 @@ void event_stage(u8 *scene)
     if (key < 0) key = NOSLOT;
     event_day();
     if (at < 3) { e->stage[at] = key; home_stage(at, cleared, cleared && event_rank(result) <= 1); }
+    if (!rotation_on()) return;
     if (at == 2) {
         e->folder = -1;
         if (!EV_KIND) return;
@@ -318,7 +319,7 @@ s32 event_song(void)
 }
 
 /* 0x184080: EMPRESS says something about its own event before song select; not here */
-s32 event_message(void) { return sdb.event ? 10 : EV_KIND; }
+s32 event_message(void) { return rotation_on() ? 10 : EV_KIND; }
 
 #define EFFECT_NONE (*skin_word(0x281b70))
 u32 event_scenery;                      /* song select is one of PARALLEL ROTATION's folders' (songdb.S: without the scroll bar) */
