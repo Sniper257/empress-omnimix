@@ -34,10 +34,10 @@ static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_x;
 static u32 spr_panel_genre(s32 id){return 1000+id;}
 static u32 spr_panel_big(s32 id){return 2000+id;}
 static u32 spr_panel_artist(s32 id){return 3000+id;}
-typedef struct {u32 sprite;s32 x,y,ax,own,under,zoom;} draw_t;
+typedef struct {u32 sprite;s32 x,y,ax,own,under;} draw_t;
 static draw_t drawn[16];static s32 n;
-#define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18),I32((p)+0x20),I32((p)+0x24),I32((p)+0x10)})
-#define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100,0,0,0})
+#define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18),I32((p)+0x20),I32((p)+0x24)})
+#define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 static u32 under;
 #define ANIMATION_DRAW(c,a,t,f,p) (under+=(c)==303&&(a)==36&&(f)==1&&(p)[13]==26,(void)(t))
 #undef GEM_LEVELS
@@ -122,16 +122,16 @@ int main(void){
  assert(drawn[0].sprite==LOOK_LEVELS+12+4&&drawn[0].x==154&&drawn[1].x==154+160&&drawn[7].sprite==LOOK_BAR&&drawn[8].sprite==LOOK_LEFT);
  {s32 q=select_dp();(void)q;n=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==363&&drawn[0].y==204);}
  skin.sirius_ps2=0;
- /* the logo of the song's style, whatever the look's panel: it grows, then stands */
- {static u8 of[2]={0,18};s32 last=0,most=0,k;box_high=25;sdb.logo_of=of;sdb.logo=500;
-  for(k=0;k<20;k++){n=0;select_draw(params);assert(drawn[0].sprite==518&&drawn[0].x==18+123&&drawn[0].y==152&&drawn[0].ax==123);
-   if(k<12)assert(drawn[0].zoom>last);else assert(k==12||drawn[0].zoom<=last);last=drawn[0].zoom;if(last>most)most=last;}
-  assert(most==106&&last==100);
-  I32(state+0x28)=125;n=0;select_draw(params);assert(drawn[0].sprite!=518);                   /* a folder */
-  I32(state+0x28)=-9;skin.menu_look=0;
-  memset(params,0,64);I32(params)=SONG_TITLE;I32(params+8)=TITLE_X-10;I32(params+12)=TITLE_Y-10;I32(params+0x20)=40;I32(params+0x24)=60;
-  n=0;assert(!select_draw(params)&&n==1&&drawn[0].sprite==518&&drawn[0].y==126&&drawn[0].x+247-123==286&&drawn[0].own==40&&drawn[0].under==60);     /* EMPRESS's look */
-  of[1]=0;n=0;select_draw(params);assert(!n);I32(params)=LOOK_PANEL;skin.menu_look=1;sdb.logo=0;box_high=85;}
+ /* the logo of the song's style, with its title */
+ {static u8 of[2]={0,18};box_high=25;sdb.logo_of=of;sdb.logo=500;
+  for(s32 look=0;look<2;look++){
+   skin.menu_look=look;I32(state+0x28)=-9;memset(params,0,64);
+   I32(params)=SONG_TITLE;I32(params+8)=TITLE_X-10;I32(params+12)=(look?161:176)-10;I32(params+0x20)=40;I32(params+0x24)=60;
+   n=0;assert(!select_draw(params)&&n==1&&drawn[0].sprite==518&&drawn[0].own==40&&drawn[0].under==60&&drawn[0].ax==123);
+   assert(drawn[0].y==(look?142:126)&&(look?drawn[0].x-123==8:drawn[0].x-123+247==286));
+   I32(state+0x28)=125;n=0;select_draw(params);assert(!n);                                  /* a folder */
+  }
+  I32(state+0x28)=-9;of[1]=0;n=0;select_draw(params);assert(!n);sdb.logo=0;box_high=85;}
  I32(params)=0xd;assert(!select_draw(params));
  {short clip[4]={0,369,640,128};                            /* ReMOD's box: the arcade's frame, ReMOD's texts over it */
   n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+429407);
