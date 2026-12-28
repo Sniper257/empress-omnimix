@@ -2692,35 +2692,48 @@ static int badges_build(void)
 #define ADDED 630                                   /* its first sprite after EMPRESS's */
 #define ADDED_ANIMATION 122
 enum { ADDED_EXPLOSION, ADDED_DISC, ADDED_COVERS, ADDED_COVER_ICONS = ADDED_COVERS + SIRIUS_COVERS, ADDED_FRAMES = ADDED_COVER_ICONS + SIRIUS_COVERS,
-       ADDED_FRAME_ICONS = ADDED_FRAMES + 7 };
+       ADDED_FRAME_ICONS = ADDED_FRAMES + SIRIUS_FRAME_EMPRESS };
+/* the game's table at `at` with `more` handles from `first` on before its last ones, RANDOM */
+static void customize_added(u32 *now, u32 at, u32 had, u32 random, u32 first, u32 more)
+{
+    memmove(now, W(at), had * 4);
+    memmove(now + had - random + more, now + had - random, random * 4);
+    for (u32 i = 0; i < more; i++) now[had - random + i] = HANDLE(first + i);
+}
+
 static int sirius_lists(void)
 {
-    static const struct { u32 table, lui[2], addiu[2]; u8 had, total; } list[4] = {
-        { 0x264ec0, { 0x15b7a8, 0x15b7c4 }, { 0x15b7ac, 0x15b7c8 }, 8, SIRIUS_FRAME_EMPRESS + 7 }, { 0x264ee0, { 0x15baf8 }, { 0x15bb00 }, 8, SIRIUS_FRAME_EMPRESS + 7 },
-        { 0x264f00, { 0x15b804, 0x15b820 }, { 0x15b808, 0x15b824 }, 37, SIRIUS_COVER + SIRIUS_COVERS }, { 0x264fa0, { 0x15bb10 }, { 0x15bb18 }, 37, SIRIUS_COVER + SIRIUS_COVERS } };
+    static const struct { u32 table, lui[2], addiu[2]; u16 first; } list[4] = {
+        { 0x264ec0, { 0x15b7a8, 0x15b7c4 }, { 0x15b7ac, 0x15b7c8 }, ADDED + ADDED_FRAMES }, { 0x264ee0, { 0x15baf8 }, { 0x15bb00 }, ADDED + ADDED_FRAME_ICONS },
+        { 0x264f00, { 0x15b804, 0x15b820 }, { 0x15b808, 0x15b824 }, ADDED + ADDED_COVERS }, { 0x264fa0, { 0x15bb10 }, { 0x15bb18 }, ADDED + ADDED_COVER_ICONS } };
+    static const struct { u32 table; u16 had, random, first; } one[4] = {
+        { 0x265040, SIRIUS_TURNTABLE + 1, 1, ADDED_ANIMATION + 1 }, { 0x265070, SIRIUS_TURNTABLE + 1, 1, ADDED + ADDED_DISC },
+        { 0x2650a0, SIRIUS_EXPLOSION + 2, 2, ADDED_ANIMATION }, { 0x2650d0, SIRIUS_EXPLOSION + 2, 2, ADDED + ADDED_EXPLOSION } };
     static const u32 word[][3] = {
-        { 0x268bb0, 8, SIRIUS_FRAME_EMPRESS + 7 }, { 0x268bb4, 37, SIRIUS_COVER + SIRIUS_COVERS }, { 0x268bb8, 10, SIRIUS_TURNTABLE + 1 }, { 0x268bbc, 11, SIRIUS_EXPLOSION + 1 },
-        { 0x265068, 0, HANDLE(ADDED_ANIMATION + 1) }, { 0x265098, 0, HANDLE(ADDED + ADDED_DISC) },
-        { 0x2650cc, 0, HANDLE(ADDED_ANIMATION) }, { 0x2650fc, 0, HANDLE(ADDED + ADDED_EXPLOSION) },
+        { 0x268bb0, 8, SIRIUS_FRAME_RANDOM + 1 }, { 0x268bb4, 37, SIRIUS_COVER_RANDOM + 1 }, { 0x268bb8, 10, SIRIUS_TURNTABLE_RANDOM + 1 },
+        { 0x268bbc, 11, SIRIUS_EXPLOSION_RANDOM + 2 },
+        { 0x15b5ac, 0x24060007, 0x24060000 | SIRIUS_FRAME_RANDOM }, { 0x15b5a4, 0x24060024, 0x24060000 | SIRIUS_COVER_RANDOM },     /* which one says RANDOM */
+        { 0x15b598, 0x24060009, 0x24060000 | SIRIUS_TURNTABLE_RANDOM }, { 0x15b58c, 0x24060009, 0x24060000 | SIRIUS_EXPLOSION_RANDOM },
+        { 0x15b5fc, 0x2406000a, 0x24060001 + SIRIUS_EXPLOSION_RANDOM },
         { 0x196a90, 0x27bdffc0, 0x03e00008 }, { 0x196a94, 0xffbf0030, 0x24020001 },      /* nothing is to be won: every choice is there */
         { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* ... and none is new */
     int errs = 0;
     if (!sirius_ps2 || !menu_part[CUSTOMIZE]) return 0;
     for (u32 k = 0; k < 4; k++) {
         const u32 *was = (const u32 *)W(list[k].table);
-        u32 *now = tab_alloc(list[k].total * 4), first = ADDED + (k == 0 ? ADDED_FRAMES : k == 1 ? ADDED_FRAME_ICONS : k == 2 ? ADDED_COVERS : ADDED_COVER_ICONS);
+        u32 *now = tab_alloc((k < 2 ? SIRIUS_FRAME_RANDOM + 1 : SIRIUS_COVER_RANDOM + 1) * 4);
         if (!now) return -1;
-        memcpy(now, was, list[k].had * 4);
-        for (u32 i = 0; k > 1 && i < SIRIUS_COVERS; i++) now[SIRIUS_COVER + i] = HANDLE(first + i);
-        if (k < 2) {
-            memcpy(now + SIRIUS_FRAME_EMPRESS, was, 7 * 4);
-            for (u32 i = 0; i < 7; i++) now[i] = HANDLE(first + i);
-            if (!k) now[7] = now[0];
+        if (k > 1) customize_added(now, list[k].table, SIRIUS_COVER + 1, 1, list[k].first, SIRIUS_COVERS);
+        else {
+            for (u32 i = 0; i < SIRIUS_FRAME_EMPRESS; i++) now[i] = HANDLE(list[k].first + i);
+            now[SIRIUS_FRAME_EMPRESS] = was[0]; now[SIRIUS_FRAME_EMPRESS + 1] = was[6];
+            now[SIRIUS_FRAME_RANDOM] = k ? was[7] : now[0];
         }
         for (u32 i = 0; i < 2 && list[k].lui[i]; i++)
             errs += apply_word(list[k].lui[i], 0x3c020026, 0x3c020000 | ((u32)now + 0x8000) >> 16, "customize") +
                     apply_word(list[k].addiu[i], 0x24420000 | (list[k].table & 0xffff), 0x24420000 | ((u32)now & 0xffff), "customize");
     }
+    for (u32 k = 0; k < 4; k++) customize_added((u32 *)W(one[k].table), one[k].table, one[k].had, one[k].random, one[k].first, 1);
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
     if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
     return errs ? -1 : 0;

@@ -1,17 +1,20 @@
-"""CUSTOMIZE (container 453) for SIRIUS as a PS2 game: in the arcade's look, and after EMPRESS's own choices the arcade's seven
-play frames, six new lane covers, explosion and turntable. The game's lists of them: sirius_lists in launcher/main.c."""
+"""CUSTOMIZE (container 453) for SIRIUS as a PS2 game: in the arcade's look, with the arcade's seven play frames beside
+EMPRESS's own and its pop'n one, and after EMPRESS's choices six new lane covers, an explosion and a turntable. The game's
+lists of them: sirius_lists in launcher/main.c."""
 import older_frames
+import sirius_frame_icons
 import sirius_items
 
 SCREEN = 453
 PARTS = 'gameparts', sirius_items.FOLDER
 FOLDERS = *PARTS, *('gmframe%d' % n for n in sorted(older_frames.SIRIUS.values()))
-FRAMES = 'sirius', 'sirius_black', 'iidx_red', 'happy_sky', 'distorted', 'gold', 'dj_troopers'     # as in event_frame_of (event.c)
+FRAMES = *sirius_frame_icons.LIGHTS, *sirius_frame_icons.PICTURES     # as in event_frame_of (event.c)
 FIRST = 630, 122                                        # EMPRESS's sprites and animations: ours follow, in the order of `changed`
 CHOICES = *range(12), 13, 16                            # the sheets with EMPRESS's choices, in their own colours
 FRAME, COVER = (173, 480), (144, 321)                   # the previews
 FRAME_ICON, COVER_ICON, EXPLOSION_ICON, DISC_ICON = 104, 59, 95, 114    # EMPRESS's first of each, for the border
 INSIDE = 4, 4, 50, 29                                   # of an icon
+VIEW_AT = 6, 5                                          # of the picture in a frame's icon
 DISC_AT = 67, 348                                       # on the screen, as EMPRESS's
 NAMES = 146, 161                                        # 'Default' of the music and of the voices
 BOTTOM, BOTTOM_SHOWN, STRIP = 47, 90, 168               # the lower bar's picture, how much of it is on the screen, a white line in it
@@ -37,13 +40,9 @@ def disc_icon(native, disc):
 
 
 def frame(parts, name):
-    """The upper left of a play frame, on black."""
-    from PIL import Image
+    """A play frame."""
     folder = parts[PARTS[0]].folder.parent / ('gmframe%d' % older_frames.SIRIUS[name])
-    image = older_frames.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], name)[0][0]
-    whole = Image.new('RGBA', image.size, (0, 0, 0, 255))
-    whole.alpha_composite(image.convert('RGBA'))
-    return whole
+    return older_frames.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], name)[0][0].convert('RGBA')
 
 
 def named(plate, word):
@@ -72,5 +71,6 @@ def changed(native, parts, tools):
     S += map(tools.N.Sprite, [
         framed(native, EXPLOSION_ICON, burst.records[-3].what.image.crop((2, 18, 50, 48))), disc_icon(native, discs[0].image),
         *covers, *(framed(native, COVER_ICON, c.crop((0, 120, 144, 210))) for c in covers),
-        *(f.crop((0, 0, *FRAME)) for f in frames), *(framed(native, FRAME_ICON, f.crop((170, 330, 470, 480))) for f in frames)])
+        *(Image.alpha_composite(Image.new('RGBA', FRAME, (0, 0, 0, 255)), f.crop((0, 0, *FRAME))) for f in frames),
+        *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER]) for f, name in zip(frames, FRAMES))])
     A += [burst, tools.N.Animation([tools.still(s, *DISC_AT, 2 * n, 2 * n + 2, pivot=(8, 10)) for n, s in enumerate(discs)], 2 * len(discs))]

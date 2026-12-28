@@ -531,7 +531,8 @@ NUMBERS = (*BUILD, *rest.ART, *rest.CLASS_RESULTS, *RECOLOURED)
 
 
 def made(originals, arcades, tools, progress):
-    """{container: bytes}. A screen whose arcade art is missing or unknown is EMPRESS's in blue, like the rest."""
+    """{container: bytes}. A screen whose arcade art is missing or unknown is EMPRESS's in blue, like the rest;
+    CUSTOMIZE stays hers, as the launcher counts on what is added there."""
     out = {}
     for number, change in BUILD.items():
         try:
@@ -545,8 +546,10 @@ def made(originals, arcades, tools, progress):
     for number, data in rest.made(originals, arcades, tools).items():
         if isinstance(data, Exception):
             if id(data) not in said:                    # one reason may be many containers'
-                progress('sirius menus: container %d only recoloured (%s)' % (number, str(data) or type(data).__name__))
+                progress('sirius menus: container %d %s (%s)' % (number, 'left out' if number == rest.sirius_customize.SCREEN else 'only recoloured', str(data) or type(data).__name__))
             said.add(id(data))
+            if number == rest.sirius_customize.SCREEN:
+                continue
             data = recoloured(originals[number], tools)
         out[number] = data
     out.update((number, recoloured(originals[number], tools)) for number in RECOLOURED)

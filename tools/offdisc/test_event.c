@@ -29,7 +29,7 @@ static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
-static u32 ca_random(u32 n){assert(n==14);return rolled;}
+static u32 ca_random(u32 n){assert(n==9);return rolled;}
 
 #define ENTRY(n) skin_word(SKIN_ENTRIES+(n)*16)
 /* a song's frame: the first container it is asked for, and the pack its layout goes by; then all as before */
@@ -38,7 +38,7 @@ static void frame(u32 choice,u32 file,u32 pack,u32 theme)
     u8 play[16]={0};
     chosen=choice;event_frame(play);
     assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&play[9]==theme&&play[4]==(theme==6));
-    assert(ENTRY(183)[1]==(choice>7||rolled>6&&choice==7?2006:3)&&EFFECT_NONE==(pack?77:~0u));
+    assert(ENTRY(183)[1]==((choice==9?rolled:choice)>6?2006:3)&&EFFECT_NONE==(pack?77:~0u));
     event_frame(0);assert(ENTRY(67)[1]==1&&ENTRY(183)[1]==3&&skin.frame_pack==9&&EFFECT_NONE==77);
 }
 static void frames(void)
@@ -49,8 +49,8 @@ static void frames(void)
     for(k=67;k<73;k++)ENTRY(k)[1]=k-66;
     ENTRY(183)[1]=3;EFFECT_NONE=77;skin.frame_pack=9;skin.sirius_ps2=1;event.folder=-1;
     frame(0,1,9,0);frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1000,EVENT_FRAME_PACK,0);frame(6,1040,EVENT_FRAME_PACK,0);
-    frame(8,2000,0,0);frame(14,2000,0,6);
-    rolled=0;frame(7,1,9,0);rolled=6;frame(7,1040,EVENT_FRAME_PACK,0);rolled=7;frame(7,2000,0,0);rolled=13;frame(7,2000,0,6);
+    frame(7,2000,0,0);frame(8,2000,0,6);
+    rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);
     event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
     skin.sirius_ps2=0;frame(2,1,9,0);
 }

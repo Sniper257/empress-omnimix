@@ -256,7 +256,8 @@ void event_select(u8 *scene, const void *list, s32 option)
 #endif
 
 /* The frame for a song: the style's whose folder it is, the black one for the ONE MORE EXTRA STAGE, else what CUSTOMIZE says
- * (sirius_customize.py): 0 the launcher's, SIRIUS's; 1 the black one; 2 to 6 the five styles'; 8 to 14 EMPRESS's, from EVENT_FRAMES here. */
+ * (sirius_customize.py): 0 the launcher's, SIRIUS's; 1 the black one; 2 to 6 the five styles'; 7 EMPRESS's own and 8 its pop'n one,
+ * here EVENT_FRAMES + the game's number of them. */
 static u32 cs_native_asset(u32 category), ca_random(u32 n);
 
 static s32 event_frame_of(void)
@@ -265,8 +266,8 @@ static s32 event_frame_of(void)
     if (f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
     if (!sdb.event || !skin.sirius_ps2) return -1;
     f = cs_native_asset(0);
-    if (f == 7 && (f = ca_random(14)) >= 7) f++;
-    if (f >= (s32)SIRIUS_FRAME_EMPRESS) return EVENT_FRAMES + f - SIRIUS_FRAME_EMPRESS;
+    if (f == SIRIUS_FRAME_RANDOM) f = ca_random(SIRIUS_FRAME_RANDOM);
+    if (f >= (s32)SIRIUS_FRAME_EMPRESS) return EVENT_FRAMES + (f > (s32)SIRIUS_FRAME_EMPRESS ? 6 : 0);
     return f == 1 ? 5 : f >= 2 && f < 7 ? f - 2 : -1;
 }
 

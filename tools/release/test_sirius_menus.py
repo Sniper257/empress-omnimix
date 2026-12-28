@@ -275,7 +275,7 @@ class SiriusScreens(unittest.TestCase):
         def arcades(name):
             raise FileNotFoundError(name)
         out = M.screens.made(dict.fromkeys(M.screens.NUMBERS, data), arcades, M, said.append)
-        self.assertEqual(set(out), set(M.screens.NUMBERS))
+        self.assertEqual(set(out), {*M.screens.NUMBERS} - {M.screens.rest.sirius_customize.SCREEN})
         self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART) + 1)
 
 

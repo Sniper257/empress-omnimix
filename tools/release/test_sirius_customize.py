@@ -18,7 +18,7 @@ class Customize(unittest.TestCase):
         self.assertEqual((number(launcher, 'CUSTOMIZE'), number(launcher, 'ADDED'), number(launcher, 'ADDED_ANIMATION')), (C.SCREEN, *C.FIRST))
         self.assertEqual((number(header, 'SIRIUS_ART_ID'), number(header, 'TURNTABLE_KIND'), number(header, 'SIRIUS_COVER_ID'),
                           number(header, 'SIRIUS_COVERS')), (I.PACK, I.TURN_KIND, I.COVER_PACK, len(I.COVERS)))
-        self.assertEqual(number(header, 'SIRIUS_FRAME_EMPRESS'), len(C.FRAMES) + 1)
+        self.assertEqual(number(header, 'SIRIUS_FRAME_EMPRESS'), len(C.FRAMES))
 
     def test_the_frames_are_in_the_order_of_the_runtime(self):
         self.assertEqual(set(C.FRAMES), set(older_frames.SIRIUS))

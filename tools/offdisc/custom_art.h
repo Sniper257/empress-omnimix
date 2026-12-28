@@ -11,12 +11,17 @@
 #define CUSTOM_ART_KINDS 6u
 #define SIRIUS_ART_ID 62u       /* the SIRIUS arcade's explosion (kind 1) and turntable */
 #define SIRIUS_COVER_ID 500u    /* its first new lane cover (kinds 2, 3) */
-/* CUSTOMIZE as SIRIUS PS2: what follows EMPRESS's choices, which end with RANDOM (sirius_customize.py) */
-#define SIRIUS_FRAME_EMPRESS 8u /* EMPRESS's seven; the arcade's come first, RANDOM is 7 */
-#define SIRIUS_COVER 37u
+/* CUSTOMIZE as SIRIUS PS2: the arcade's own after EMPRESS's choices, but its seven frames first; RANDOM is last
+ * (sirius_customize.py) */
+#define SIRIUS_FRAME_EMPRESS 7u  /* EMPRESS's own, then its pop'n one */
+#define SIRIUS_FRAME_RANDOM 9u
+#define SIRIUS_COVER 36u
 #define SIRIUS_COVERS 6u
-#define SIRIUS_TURNTABLE 10u
-#define SIRIUS_EXPLOSION 11u
+#define SIRIUS_COVER_RANDOM (SIRIUS_COVER + SIRIUS_COVERS)
+#define SIRIUS_TURNTABLE 9u
+#define SIRIUS_TURNTABLE_RANDOM 10u
+#define SIRIUS_EXPLOSION 9u
+#define SIRIUS_EXPLOSION_RANDOM 10u     /* and S-RANDOM */
 #define CUSTOM_BOMB_BASE 32u
 struct custom_art_pack {unsigned id,fid,frames;short x,y;char name[28];};
 struct custom_art_catalog {unsigned version,count[CUSTOM_ART_KINDS];struct custom_art_pack packs[];};
