@@ -257,6 +257,9 @@ class TitleColours(unittest.TestCase):
         with mock.patch.multiple(C, BLUE_WHEEL=0, BLUE_LARGE=0, LARGE=C.CONTAINER, LARGE_SHA=C.CONTAINER_SHA):
             C.recolour(self.root, progress=quiet)
             self.assertEqual(C.recolour(self.root, progress=quiet), 0)
+            with mock.patch.object(C, 'DRAWN', 'another'):              # a newer Builder draws the blue in another way
+                self.assertGreater(C.recolour(self.root, progress=quiet), 0)
+            self.assertGreater(C.recolour(self.root, progress=quiet), 0)
         self.assertTrue(any(max(c) - min(c) > 12 for c in self.colours(self.sprites['sirius'])[10]))
         self.assertNotEqual((song / 'large.spr').read_bytes(), title())
         for row in self.colours('songs/old_version/song_1/wheel.spr')[4:15]:
@@ -269,6 +272,13 @@ class TitleColours(unittest.TestCase):
         C.enable(self.root, False)
         C.recolour(self.root, progress=quiet)
         self.assertEqual((song / 'large.spr').read_bytes(), title())
+
+    def test_the_blue_ends_at_the_line_the_letters_stand_on(self):
+        palette = [(0, 0, 0, 0), (255, 255, 255, 128)] + [(v, v, v, 128) for v in range(2, 256)]
+        w, stops = 10, [(200,) * 3, (40,) * 3, (120,) * 3]
+        px = bytes([1] * w * 9 + ([1] + [0] * (w - 1)) * 3)                 # nine rows, then the tail of a p
+        out = C.redraw(px, w, 12, 0, palette, stops, lambda c: int(c[0]), even=True)
+        self.assertEqual([out[y * w] for y in range(12)], [200, 160, 120, 80, 40, 60, 80, 100, 120, 100, 80, 60])
 
     def test_only_the_ticked_styles_are_coloured(self):
         quiet = lambda *a: None

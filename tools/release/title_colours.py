@@ -35,7 +35,9 @@ WHEEL = 0x12a                   # the wheel titles' container: a song record's +
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 GREY_TOP, GREY_BOTTOM = (234,) * 3, (167,) * 3       # the gradient of the grey titles EMPRESS has itself
 BLUE = 'sirius'                 # the style with EMPRESS's blue (blue())
-BLUE_WHEEL, BLUE_LARGE = 0x60, 0x58     # DOMINION's title in the wheel's container and in the large titles' one
+DRAWN = 'blue 2'                        # another name when the blue is drawn in another way: installed titles are done again
+LINE = .35                              # of a title's widest row: fewer pixels are the tails of g, p and y
+BLUE_WHEEL, BLUE_LARGE = 0x60, 0x4e     # DOMINION's title in the wheel's container, Bad Maniacs's in the large titles' one
 LARGE_LINE = 'S', '12b', 'b0'   # a large title's line in song.txt
 LARGE = 'a/21/41'               # the large titles' container
 LARGE_SHA = '3ff0982c8f370388ab837280735f4e41b2e623026b78182cdca7302f365ef275'
@@ -203,16 +205,18 @@ def median_cut(colours, n):
 
 def redraw(px, w, h, clear, palette, stops, near, even=False):
     """Pixels of palette in a gradient through stops over the letters' rows; near finds a colour's entry. even: without
-    the letters' own gradient, for stops that are a whole title's rows, one a row."""
+    the letters' own gradient, for stops that are a whole title's rows; the last is at the line the letters stand on."""
     lum = [0 if i == clear else max(palette[i][:3]) for i in px]
     lit = sorted(v for v in lum if v > 96)
     peak = lit[len(lit) * 9 // 10] if lit else 255
-    rows = [y for y in range(h) if any(lum[y * w + x] > peak * (.4 if even else .6) for x in range(w))] or [0]
+    count = [sum(lum[y * w + x] > peak * (.4 if even else .6) for x in range(w)) for y in range(h)]
+    rows = [y for y in range(h) if count[y] > (max(count) * LINE if even and y > h // 2 else 0)] or [0]
     cache, out, whole = {}, bytearray(), peak
     for y in range(h):
         if even:
             peak = max(whole * .5, *lum[y * w:(y + 1) * w])
-        f = min(max((y - rows[0]) / (len(stops) - 1 if even else max(rows[-1] - rows[0], 1)), 0), 1)
+        f = max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0)
+        f = max(2 - f, 0) if f > 1 else f     # tails below the line: back through the gradient
         n = min(int(f * (len(stops) - 1)), len(stops) - 2)
         part = f * (len(stops) - 1) - n
         grad = [a + (b - a) * part for a, b in zip(stops[n], stops[n + 1])]
@@ -248,10 +252,16 @@ def grey_titles(container, raw, numbers=None):
 
 
 def blue_rows(container, number):
-    """The colours of a title's rows, from its first to its last."""
-    from text_native import style
-    gradient, first, last, _ = style(container, number)
-    return gradient[first:last + 1]
+    """The colours of a title's rows, from its first to its last: those inside its letters, not of their dark edges."""
+    w, h, px = container.sprite(number)
+    rows = []
+    for y in range(h):
+        inside = [p[:3] for p in px[y * w:(y + 1) * w] if p[3] and sum(p[:3]) > 250]
+        full = max(map(max, inside), default=0) * .75
+        inside = [p for p in inside if max(p) >= full]
+        if inside:
+            rows.append(tuple(sorted(c)[len(inside) // 2] for c in zip(*inside)))
+    return rows
 
 
 class Large:
@@ -407,7 +417,7 @@ def original(root):
 def fingerprint(root):
     """Every song folder's files (name, size, time) and the files colouring reads: unchanged means nothing to do.
     The folder listings carry the sizes and times, so no file is opened."""
-    h = hashlib.sha256()
+    h = hashlib.sha256(DRAWN.encode())
     songs = Path(root) / 'songs'
     try:
         styles = sorted(e.name for e in os.scandir(songs) if e.is_dir())
@@ -566,7 +576,7 @@ def recolour(root, progress=print, batch=64):
     grey = read_grey(root)
     blues = {BLUE} if blue(root) else set()
     chosen = {k: v for k, v in colours(root).items() if k not in grey | blues}
-    wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, 'blue'))
+    wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, DRAWN))
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
     except (OSError, ValueError):

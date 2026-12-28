@@ -64,6 +64,13 @@ static s32 ok_there(s32 group,s32 row)
 
 static struct { s32 row[OK_GROUPS],group,left,seen; } ok_list[2];
 
+/* a list comes in once and then stays as it is while its key steps through it */
+static void ok_open(s32 window,s32 group)
+{
+    ok_list[window].left=ok_list[window].left>0?OK_FRAMES-OK_FADE:OK_FRAMES;
+    ok_list[window].group=group;
+}
+
 static void ok_draw(u32 sprite,s32 x,s32 y,s32 opacity,s32 layer) { BADGE_DRAW_AT(sprite,x,y,100,100,0,0,opacity,0,2,0,layer); }
 
 static void ok_draw_list(s32 group,s32 chosen,s32 x,s32 opacity,s32 layer)
@@ -95,7 +102,7 @@ s32 option_keys(s32 window,s32 left,s32 layer)
         s32 row=ok_chosen(o,p,i);
         LOOP_PAD();
         if (row>=0)ok_draw(OK_NAME+OK_FIRST[i]+row,left+at[i][0],at[i][1],100,layer-2);
-        if (ok_list[window].seen && ok_list[window].row[i]!=row && row>=0) {ok_list[window].group=i;ok_list[window].left=OK_FRAMES;}
+        if (ok_list[window].seen && ok_list[window].row[i]!=row && (row>=0 || (ok_list[window].left>0 && ok_list[window].group==i)))ok_open(window,i);
         ok_list[window].row[i]=row;
     }
     if (o[OK_DOUBLE]==1 || o[OK_WORDS+OK_DOUBLE]==1)ok_draw(OK_DOUBLES,left+at[i][0],at[i][1],100,layer-2);

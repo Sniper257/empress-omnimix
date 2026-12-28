@@ -64,6 +64,9 @@ int main(void)
     memset(block,0,sizeof block);I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;               /* one player's window */
     n=0;option_keys(1,177,10);{s32 names=n;block[OK_SPEED]=3;n=0;option_keys(1,177,10);assert(n==names+1+1+10+1&&drawn[0].sprite!=OK_ROW);}
     assert(ok_list[1].group==OK_SPEEDS&&drawn[n-1].sprite==OK_ROW+37&&drawn[n-1].x==447&&drawn[n-1].y==117+14+9*24);
+    for(i=0;i<OK_FADE;i++) {n=0;option_keys(1,177,10);}
+    for(i=4;i<7;i++) {block[OK_SPEED]=i;n=0;option_keys(1,177,10);assert(ok_list[1].left<OK_FRAMES-OK_FADE);}      /* stepping on: not faded in again */
+    block[OK_SPEED]=0;n=0;option_keys(1,177,10);assert(ok_list[1].left>OK_FRAMES/2);                              /* also to off */
     for(i=0;i<OK_FRAMES;i++){n=0;option_keys(1,177,10);}
     assert(n<4);
     I32(windows+0x24)=100;block[OK_SPEED]=4;n=0;option_keys(1,177,10);I32(windows+0x24)=OK_X;n=0;option_keys(1,177,10);assert(n<4);    /* changed elsewhere */

@@ -308,7 +308,7 @@ static s32 mode_chosen(u8 *state,s32 was)
 }
 void mode_wheel(const u8 *scene)
 {
-    static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};
+    static const short place[9][3]={{237,-58,0},{337,22,0},{412,97,0},{422,147,1},{352,223,2},{422,311,1},{412,377,0},{352,442,0},{252,522,0}};     /* in the middle of the boxes */
     static const u8 size[3]={57,100,143},half[3]={11,19,25};                                /* of the names: as wide as each other; half their height */
     static s32 was,left,rest;                                                               /* left: how far it still has to turn, + down */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
