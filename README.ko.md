@@ -103,6 +103,8 @@ py -m pip install -r requirements-arcade.txt
   가정용 신곡 12곡과 PARALLEL ROTATION 곡은 플레이해서 해금합니다. 코드로도 열 수 있습니다. 선곡 화면에서
   단어의 각 글자로 시작하는 곡에 차례로 맞추고 SELECT를 누르세요. EMPRESS는 가정용 신곡, ROTATION은 이벤트 곡을 엽니다.
   GALLERY에는 SIRIUS 그림 50장이 있고, 그림 내용에 맞는 조건으로 열립니다. **SIRIUS 갤러리 48번에 넣을 내 그림**으로 48번에 원하는 PNG를 넣을 수 있습니다.
+  **PARTY MODE에 넣을 내 캐릭터 그림**에서는 이벤트 4 이야기에 쓸 `iroha.png`(228 x 434)와 `lilina.png`(160 x 442)가 든 폴더를 고를 수 있습니다. 표정마다 다른 그림은
+  `iroha_` 또는 `lilina_` 뒤에 `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya`(이로하), `nani`(리리나)를 붙인 이름으로 넣습니다.
 - **ISO 만들기:** ReMOD를 넣은 SIRIUS PS2 폴더에서 표시됩니다. 디스크 한 장짜리 ISO(실제 게임에 없는 번호 SLPM-57317)를 만들며,
   런처 없이 바로 게임이 시작됩니다. ReMOD, SIRIUS 프레임, 기존 LIFT가 들어 있습니다. 불러오는 동안 START를 누르고 있으면 해상도
   (480i, 480p, 480라인 480p)와 해금곡 개방을 고르고 USB 컨트롤러를 설정할 수 있습니다(처음에는 PS2 패드로). 모두 메모리 카드에 남습니다. PCSX2와 복사 디스크를 실행할 수 있는 PS2

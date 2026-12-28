@@ -26,7 +26,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'picture', 'work', 'remod', 'copy_to', 'image')
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image')
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True}
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),

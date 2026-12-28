@@ -41,6 +41,28 @@ class Party(unittest.TestCase):
         left, right = arcade.animation.records
         self.assertEqual((left.what.image.size, left.pivot, right.what.image.size, right.pivot), ((450, 20), (400, 10), (450, 20), (-50, 10)))
 
+    def test_sprites_of_the_players_own(self):
+        from PIL import Image
+        red, green = (255, 0, 0, 255), (0, 255, 0, 255)
+        with tempfile.TemporaryDirectory() as t:
+            folder = Path(t)
+            Image.new('RGBA', (20, 40), red).save(folder / 'Iroha.PNG')
+            Image.new('RGBA', (10, 10), green).save(folder / 'iroha_uwa.png')
+            Image.new('RGBA', (10, 10)).save(folder / 'irohaa.png')
+            (folder / 'lilina.png').write_text('no picture')
+            *own, unknown = P.own_sprites(folder)
+            self.assertEqual(unknown, ['irohaa.png', 'lilina.png'])
+
+            class Arcade:
+                sprites = {name: N.Sprite(Image.new('RGBA', (20, 200), (9, 9, 9, 255))) for name in ('CHARA_IROHA_KIHON', 'CHARA_IROHA_UWA', 'CHARA_LILINA_UWA', 'CHARA_YUZ')}
+            P.portraits(Arcade, own)
+        image = {name: s.image for name, s in Arcade.sprites.items()}
+        self.assertEqual([(i.getpixel((10, 199)), i.getpixel((10, 100))) for i in (image['CHARA_IROHA_KIHON'], image['CHARA_IROHA_UWA'])],
+                         [(red, (0, 0, 0, 0)), (green, (0, 0, 0, 0))])         # whole, on the lower edge
+        self.assertEqual([image['CHARA_LILINA_UWA'].getpixel((10, y))[3] for y in (0, 199)], [255, 0])
+        self.assertEqual(image['CHARA_YUZ'].getpixel((10, 199))[3], 255)
+        self.assertEqual(P.own_sprites(None), ({}, {}, []))
+
     def test_sheets_are_filled(self):
         from PIL import Image
         sprites = [N.Sprite(Image.new('RGBA', size)) for size in ((280, 438), (280, 438), (280, 438), (60, 400), (60, 400))]

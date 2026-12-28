@@ -621,7 +621,7 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
     it changes beside song select's; make can give other files by their names. models: {container of a 3D background: what makes its model}, song select's among them;
     make(originals, whether that one was made) gives {container: bytes}."""
     originals = own_containers(megamix, {*CONTAINERS, *models, *numbers})
-    parts = [Path(p).read_bytes() for p in (*scripts, __file__, N.__file__, sirius_club.__file__, *files)]
+    parts = [part for p in map(Path, (*scripts, __file__, N.__file__, sirius_club.__file__, *files)) for part in (p.name.encode(), p.read_bytes())]
     stamp = hashlib.sha256(b''.join([*parts, *originals.values()])).hexdigest()
     out = Path(megamix) / folder
     known = (out / 'source.txt').read_text().split() if (out / 'source.txt').is_file() else []
@@ -670,8 +670,8 @@ def inside(folder):
     return sorted(folder.iterdir()) if folder.is_dir() else []
 
 
-def build(folder, megamix, progress=print, picture=None):
-    """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py)."""
+def build(folder, megamix, progress=print, picture=None, sprites=None):
+    """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py)."""
     source = older_graphics(folder)
     select = source / 'mselect' if source else None
     if not select or not (select / 'system.idx').is_file() or SIRIUS not in (select / 'system.idx').read_bytes():
@@ -704,7 +704,7 @@ def build(folder, megamix, progress=print, picture=None):
             progress('sirius menus: EMPRESS\'s pictures for results or the gallery (%s)' % (str(e) or type(e).__name__))
         if all(there(name, True) for name in sirius_party.FOLDERS):
             try:
-                made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools))
+                made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress))
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
         made[SAVE_ICON] = sirius_icon.icon(arcade)
@@ -722,6 +722,7 @@ def build(folder, megamix, progress=print, picture=None):
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
     files += [picture] if picture and Path(picture).is_file() else []
+    files += [f for part in sirius_party.own_sprites(sprites)[:2] for _, f in sorted(part.items())]
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],

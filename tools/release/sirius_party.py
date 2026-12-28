@@ -23,9 +23,46 @@ NOT_HERE = 'TIME_REMAIN_LINE', 'TIME_REMAIN1', 'TIME_REMAIN2', 'BUTTON', 'B_STAR
 CARD = 901                                              # callback: PLAYER 01
 
 
-def portraits(arcade):
+def own_sprites(folder):
+    """({character: file}, {sprite: file}) of the player's own PNGs: iroha.png for all of her expressions, iroha_kihon.png for
+    that one; then the files that are of no use, by their names or as pictures."""
+    from PIL import Image
+    whole, single, unknown = {}, {}, []
+    for file in sorted(folder.iterdir()) if folder and folder.is_dir() else ():
+        name = 'CHARA_' + file.stem.upper()
+        if file.suffix.lower() != '.png':
+            continue
+        try:
+            with Image.open(file) as image:
+                image.load()
+        except OSError:
+            unknown.append(file.name)
+            continue
+        if name + '_' in PORTRAITS:
+            whole[name + '_'] = file
+        elif name.startswith(tuple(PORTRAITS)):
+            single[name] = file
+        else:
+            unknown.append(file.name)
+    return whole, single, unknown
+
+
+def fitted(path, size):
+    """A picture of the player's in a sprite's size: as it is, or as large as it fits, standing on the lower edge."""
+    from PIL import Image, ImageOps
+    with Image.open(path) as image:
+        image = ImageOps.exif_transpose(image).convert('RGBA')
+    return image if image.size == size else ImageOps.pad(image, size, Image.Resampling.LANCZOS, (0, 0, 0, 0), (.5, 1))
+
+
+def portraits(arcade, own=({}, {})):
     from PIL import Image, ImageChops
+    whole, single = own
     for name, sprite in arcade.sprites.items():
+        file = single.get(name) or next((f for start, f in whole.items() if name.startswith(start)), None)
+        if file:
+            sprite.image = fitted(file, sprite.image.size)
+            continue
         for start, (top, rows) in PORTRAITS.items():
             if name.startswith(start):
                 image = sprite.image.convert('RGBA')
@@ -117,7 +154,7 @@ def result(arcade, mould, tools):
     return container(arcade, mould, tools, RESULT_SPRITES, [*screens, *ranks, arcade.animations['LIFELEVEL_CLEAR']])
 
 
-def story(arcade, mould, tools, steps, silent):
+def story(arcade, mould, tools, steps, silent, own=({}, {})):
     """Animations: the steps, each held at its end, then the sign that asks to go on."""
     names = ['TEXT_%03d' % n for n in range(1, steps + 1)]
     if [name for name in arcade.animations if name.startswith('TEXT_') and name != 'TEXT_SKIP'] != names:
@@ -126,7 +163,7 @@ def story(arcade, mould, tools, steps, silent):
         raise ValueError('unknown story')
     held, N = {}, tools.N
     split(arcade, tools)
-    portraits(arcade)
+    portraits(arcade, own)
 
     def hold(animation):
         if id(animation) not in held:
@@ -138,8 +175,11 @@ def story(arcade, mould, tools, steps, silent):
     return container(arcade, mould, tools, (), [hold(arcade.animations[name]) for name in names] + [arcade.animations['TEXT_SKIP']])
 
 
-def made(mould, arcades, tools):
-    """{file: bytes}"""
+def made(mould, arcades, tools, folder=None, progress=print):
+    """{file: bytes}; folder: the player's own pictures (own_sprites)."""
+    *own, unknown = own_sprites(folder)
+    if unknown:
+        progress('party mode: not used, by its name or as it is no picture: ' + ', '.join(unknown))
     out = [menu(arcades(MENU), mould, tools), result(arcades(RESULT), mould, tools)]
-    out += [story(arcades(folder), mould, tools, steps, SILENT.get(n, ())) for n, (folder, steps) in enumerate(zip(FOLDERS[2:], STEPS))]
+    out += [story(arcades(folder), mould, tools, steps, SILENT.get(n, ()), own) for n, (folder, steps) in enumerate(zip(FOLDERS[2:], STEPS))]
     return {FILE % n: data for n, data in enumerate(out)}
