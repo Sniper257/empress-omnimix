@@ -28,6 +28,7 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #endif
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
+enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_CANCEL,LOOKS_ROWS};
 #define MENU_HOME (skin.sirius_ps2?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
@@ -204,7 +205,7 @@ static u32 menu_hidden(u32 page,u32 row){
  if(page!=MENU_PLAYER)return 0;
  return row==5?RM_ACTIVE(RM_LIFT):row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);
 }
-static u32 menu_rows(void){return menu.page==MENU_LOOKS?4:menu.page==MENU_FHS?3:menu.page==MENU_GAME?5:menu.page==MENU_PLAYER?7:menu.page==MENU_PATTERN?11:menu.page==MENU_ROOT?7+MENU_PREVIEW_ROW:6;}
+static u32 menu_rows(void){return menu.page==MENU_LOOKS?LOOKS_ROWS:menu.page==MENU_FHS?3:menu.page==MENU_GAME?5:menu.page==MENU_PLAYER?7:menu.page==MENU_PATTERN?11:menu.page==MENU_ROOT?7+MENU_PREVIEW_ROW:6;}
 static void menu_back(void){
  if(menu.page==MENU_FHS){menu.page=MENU_PLAYER;menu.row=3;}
  else if(menu.page==MENU_PATTERN){menu.page=MENU_LANE;menu.row=3;menu.capture=0;}
@@ -216,7 +217,7 @@ static void menu_pattern_open(void){u32 m=menu.draft.lane[menu.owner];if(m!=LQ_E
 static void menu_change(int delta){
  menu.error=0;
  if(menu.page==MENU_LOOKS){
-  if(menu.row<2){s32 *v=&menu_customize.value[menu.owner][menu.row];*v+=delta;if(*v<cs_low[menu.row])*v=cs_low[menu.row];if(*v>cs_high[menu.row])*v=cs_high[menu.row];}
+  if(menu.row<LOOKS_USB){s32 *v=&menu_customize.value[menu.owner][menu.row];*v+=delta;if(*v<cs_low[menu.row])*v=cs_low[menu.row];if(*v>cs_high[menu.row])*v=cs_high[menu.row];}
   return;
  }
  if(menu.page==MENU_FHS){u32 *flags=&menu.draft.fhs[menu.owner];if(menu.row==0)*flags^=FH_MASTER;else if(menu.row==1&&(*flags&FH_MASTER))*flags^=FH_LOCK;return;}
@@ -335,7 +336,7 @@ static u32 menu_update(u8 *scene)
             if(press&MENU_RIGHT)menu_change(1);
             if(press&MENU_OK){
                 if(menu.page==MENU_PATTERN)menu_pattern_accept();
-                else if(menu.page==MENU_LOOKS){if(menu.row<2)menu.edit=1;else menu_close(menu.row==2);}
+                else if(menu.page==MENU_LOOKS){if(menu.row<LOOKS_USB)menu.edit=1;else if(menu.row==LOOKS_USB)lb_open(menu.owner);else menu_close(menu.row==LOOKS_SAVE);}
                 else if(menu.page){
                  if(menu.row+1==menu_rows())menu_back();
                  else if(menu.page==MENU_PLAYER&&menu.row==3){menu.page=MENU_FHS;menu.row=0;}
@@ -422,8 +423,8 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  u32 pink=0,pattern=0;
 
         if(menu.page==MENU_LOOKS){
-         if(i<2){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
-         else menu_line(line,i==2?"SAVE AND EXIT":"CANCEL","");
+         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
+         else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":i==LOOKS_SAVE?"SAVE AND EXIT":"CANCEL","");
         }
         else if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_GAME){if(i==0){menu_line(line,"REGUL SPEED: ",menu.native.regul?"ON":"OFF");pink=1;}else if(i==1){const char *v[3]={"OFF","HYPER","ANOTHER"};menu_line(line,"GAMBOL TIMING: ",v[menu.native.gambol]);}else if(i==2)menu_line(line,"HAZARD: ",menu.native.hard[s]==2?"ON":menu.native.hard[s]==1?"OFF":"SELECT HARD FIRST");else if(i==3)menu_line(line,"QUICK RETRY: ",menu.draft.quick_retry[s]?"ON":"OFF");else menu_line(line,"BACK","");}
@@ -443,7 +444,7 @@ static void menu_center(const char *text,u32 colour,s32 x,s32 y,s32 width){
 }
 static u32 menu_paired(u32 row){
  if(fs_dp()||nm_style()<4)return 0;
- return menu.page==MENU_LOOKS?row<2:menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
+ return menu.page==MENU_LOOKS?row<LOOKS_USB:menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
 }
 /* the window's colours, and its text: purple and pink, or black, white and yellow with an arcade's menus */
 enum {MENU_EDGE,MENU_LINE,MENU_RULE,MENU_BAND,MENU_EDIT,MENU_PANEL};
@@ -454,6 +455,29 @@ static __attribute__((noinline)) u32 menu_ink(u32 part)
 }
 #define MENU_HEADING (skin.menu_look?0:3)
 #define MENU_ACCENT (skin.menu_look?5:3)
+/* The lane as brightness and beam length leave it: notes come down as a staircase and each lights its beam. */
+static void menu_lane_preview(void)
+{
+ enum {X=374,Y=128,H=212,STEP=12,CYCLE=96,LIT=18,SLICES=12,NATIVE_LANE=321,NATIVE_BEAM=256};
+ static const u8 width[8]={40,22,18,22,18,22,18,22},ground[3]={0x18,0x14,0x0c};
+ static const u32 note[3]={0x3030e0,0xe0e0e0,0xe07030},beam[3]={0x4040ff,0xffd0a0,0xff6030};
+ static u32 tick;
+ const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;s32 x=X;
+ s32 v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];if(v<0)v=p->value[0][LOOKS_LANE];if(n<0)n=p->value[0][LOOKS_BEAM];
+ n=n*H*NATIVE_BEAM/NATIVE_LANE/10;if(n>H)n=H;
+ short line[4]={X,Y+H,182,3};menu_native_rect(line,0x2020ff,100,3);
+ for(u32 i=0;i<8;i++){LOOP_PAD();
+  u32 c=owner?(i+1)&7:i,kind=!c?0:c&1?1:2,age=(now+CYCLE-c*STEP)%CYCLE,shade=ground[kind]*v/10;
+  short key[4]={x+1,Y+H-5-(short)((CYCLE-age)%CYCLE*(H-5)/CYCLE),width[c]-2,5};menu_native_rect(key,note[kind],100,3);
+  for(u32 k=0;age<LIT&&k<SLICES;k++){LOOP_PAD();
+   s32 low=n*(s32)k/SLICES,high=n*(s32)(k+1)/SLICES;short part[4]={x+1,Y+H-high,width[c]-2,high-low};
+   if(high>low)menu_native_rect(part,beam[kind],80*(SLICES-k)*(LIT-age)/(SLICES*LIT),3);
+  }
+  short ground_rect[4]={x+1,Y,width[c]-1,H};menu_native_rect(ground_rect,shade*0x10101,100,3);
+  x+=width[c];
+ }
+ short edge[4]={X-2,Y-2,186,H+7};menu_native_rect(edge,menu_ink(MENU_LINE),100,3);
+}
 static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
@@ -464,27 +488,28 @@ static void menu_draw(u8 *scene)
  menu_center(titles[menu.page],MENU_HEADING,80,76,480);
  if(!fs_dp()&&nm_style()>=4){fs_text("P1",4,190,99,100);fs_text("P2",1,430,99,100);menu_center("2 PLAYER",0,240,99,160);}
  else menu_center(fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1",MENU_HEADING,80,99,480);
+ s32 wide=460;if(menu.page==MENU_LOOKS){wide=268;menu_lane_preview();}
  u32 first=menu.row/6*6,last=first+6;if(last>menu_rows())last=menu_rows();
  for(u32 i=first,k=0;i<last;i++){LOOP_PAD();if(menu_hidden(menu.page,i))continue;char line[80],label[80];u32 pink,pattern;menu_row_text(i,menu.owner,line,&pink,&pattern);
   s32 y=128+(s32)(k++)*39;u32 hover=i==menu.row,paired=menu_paired(i);char *value=0;
   u32 len=mm_length(line),cut=len;for(u32 j=0;j<len;j++){LOOP_PAD();if(line[j]==':'){cut=j;value=line+j+1;while(*value==' '){LOOP_PAD();value++;}break;}}
   mm_copy(label,line,cut);label[cut]=0;
   if(value){
-   menu_center(label,pink?MENU_ACCENT:0,90,y,460);
+   menu_center(label,pink?MENU_ACCENT:0,90,y,wide);
    for(u32 side=0;side<(paired?2:1);side++){LOOP_PAD();char other[80];u32 unused,pat;
     u32 owner=paired?side:menu.owner;menu_row_text(i,owner,other,&unused,&pat);char *v=other;
     for(u32 j=0;other[j];j++){LOOP_PAD();if(other[j]==':'){v=other+j+1;while(*v==' '){LOOP_PAD();v++;}break;}}
-    s32 xx=paired?90+(s32)side*235:90,ww=paired?225:460;
+    s32 xx=paired?90+(s32)side*(wide/2+5):90,ww=paired?(wide-10)/2:wide;
     menu_center(v,unused?MENU_ACCENT:pat?((menu.draft.lane[owner]==LQ_COLOUR?menu.seq[i]:(menu.seq[i]&1))?1:0):hover&&menu.edit&&owner==menu.owner?0:paired?(side?1:4):0,xx,y+17,ww-8);
     if(hover&&menu.edit&&(!paired||owner==menu.owner)){short cell[4]={xx,(short)(y+14),ww-8,19};menu_native_rect(cell,paired?(side?0x602015:0x151560):menu_ink(MENU_EDIT),85,3);}
    }
-   if(paired){short split[4]={319,(short)(y+17),1,12};menu_native_rect(split,menu_ink(MENU_LINE),100,3);}
+   if(paired){short split[4]={89+wide/2,(short)(y+17),1,12};menu_native_rect(split,menu_ink(MENU_LINE),100,3);}
   }else{
    if(pattern){line[8]=0;menu_center(line,0,180,y+9,120);char glyph[2]={menu.draft.lane[menu.owner]==LQ_COLOUR?(menu.seq[i]?'B':'W'):'1'+menu.seq[i],0};fs_text(glyph,(menu.draft.lane[menu.owner]==LQ_COLOUR?menu.seq[i]:(menu.seq[i]&1))?1:0,340,y+9,100);}
-   else menu_center(line,pink?MENU_ACCENT:0,90,y+9,460);
+   else menu_center(line,pink?MENU_ACCENT:0,90,y+9,wide);
   }
-  if(hover){short band[4]={82,(short)(y-3),476,35};menu_native_rect(band,menu_ink(MENU_BAND),90,3);short edge[4]={82,(short)(y-3),3,35};menu_native_rect(edge,menu_ink(MENU_EDGE),100,3);}
-  short rule[4]={82,(short)(y+33),476,1};menu_native_rect(rule,menu_ink(MENU_RULE),70,3);
+  if(hover){short band[4]={82,(short)(y-3),wide+16,35};menu_native_rect(band,menu_ink(MENU_BAND),90,3);short edge[4]={82,(short)(y-3),3,35};menu_native_rect(edge,menu_ink(MENU_EDGE),100,3);}
+  short rule[4]={82,(short)(y+33),wide+16,1};menu_native_rect(rule,menu_ink(MENU_RULE),70,3);
  }
  u32 scheme=menu_scheme(menu.owner),pad=scheme==1||scheme==4;
  menu_center(pad?(menu.edit?"D-PAD VALUE   O DONE":"D-PAD MOVE   O EDIT   SQUARE BACK"):menu.edit?(scheme==3?"1/2 VALUE   5 DONE":"1/2 VALUE   6 DONE"):(scheme==3?"1/2 MOVE   5 SELECT":"1/2 MOVE   6 SELECT"),0,80,380,480);

@@ -4661,6 +4661,18 @@ void msp_boot_progress(const char *name,int id,int result)
 #endif
 
 #ifdef USB_HID
+static GSTEXTURE *mui_picture(unsigned type)
+{
+    static GSTEXTURE art[3];
+    static int loaded[3];
+    if (!loaded[type]) {
+        int len;
+        u8 *data = d1_load(309, &len);
+        loaded[type] = sprite_tex(art + type, data, len, type == MK_DUALSHOCK ? 24 : type == MK_5KEY ? 22 : 23, GS_FILTER_LINEAR) ? -1 : 1;
+        free(data);
+    }
+    return loaded[type] > 0 ? art + type : 0;
+}
 #include "usb_input_ui.h"
 #endif
 #include "profile_manager.h"

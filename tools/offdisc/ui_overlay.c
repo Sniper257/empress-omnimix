@@ -2,6 +2,7 @@
  * Entry/exit occur only while native SELECT actions are held. No relocation,
  * heap carveout, IOP reset or background loader. Exact build CRC is resident. */
 extern s32 vd_ui_read(const char *,void *,u32);
+extern u32 vd_on_disc(void);
 #ifndef UI_OVERLAY_TEST
 #define ui_flush(kind) (((void (*)(u32))0x10eee0)(kind))
 #endif
@@ -43,8 +44,8 @@ static __attribute__((noinline,minsize)) int ui_load(u32 kind){
     u32 bytes=ui_specs[kind-1].bytes,crc=ui_specs[kind-1].crc;
     if(!bytes||bytes>sizeof spr_buf)return 0;
     spr_read_bytes=0;spr_forget_result();ui_active=kind;
-    s32 got=vd_ui_read(path,spr_buf,sizeof spr_buf);
-    if(got!=(s32)bytes||mm_crc(spr_buf,bytes)!=crc){ui_release();return 0;}
+    s32 got=vd_ui_read(path,spr_buf,vd_on_disc()?(bytes+2047)&~2047u:sizeof spr_buf);
+    if((vd_on_disc()?got<(s32)bytes:got!=(s32)bytes)||mm_crc(spr_buf,bytes)!=crc){ui_release();return 0;}
     /* Native syscall FlushCache: data writeback, then instruction invalidate.
      * Neither operation can occur while another overlay call is active. */
     ui_flush(0);ui_flush(2);

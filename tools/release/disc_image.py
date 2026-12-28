@@ -27,10 +27,15 @@ RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a tim
 IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 1, 4, 4, 4     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 2, 4, 4, 4     # launcher/disc_game.h
 TITLE = 'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'
 ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
 ICON = 'skins/menus/sirius/save.ico'
+BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
+PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
+USB_ABI = 2                                             # usb_hid/native.h
+# With USB drivers of ours the console's part is started before the game, which must not start it again
+USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}
 FILE_MOST = 1 << 30                                     # of the disc's data files
 # launcher.cfg as the arcade has it; what is not here has its default
 SETTINGS = '''gamepath host:
@@ -260,7 +265,7 @@ def data_files(image, root, cache, progress=None):
     return files, placed, paths
 
 
-def onto_disc(image, files, placed, paths):
+def onto_disc(image, files, placed, paths, bind):
     """The game's list of files as sectors of the disc, and the memory it needs for that."""
     note, at, room = image.spare
     end = at + room
@@ -284,8 +289,29 @@ def onto_disc(image, files, placed, paths):
         image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else files[which].lba + sector)
     image.word(image.vdisc + 36, first)                 # vd.disc, vd.disc_sectors
     image.word(image.vdisc + 40, ROOM)
+    image.word(image.vdisc + 44, bind)
     image.word(note, left)
     image.word(note + 4, (end - left) & ~127)
+
+
+def pad_pictures(container):
+    """[(width, height, pixels with the GS's opacity)] of the controllers, as launcher/usb_input_ui.h numbers them."""
+    import numpy as np
+    from native_anim import Native
+    native, out = Native(container), []
+    for sprite in PADS[1]:
+        pixels = np.asarray(native.image(sprite)).copy()
+        pixels[..., 3] = (pixels[..., 3].astype(int) + 1) // 2
+        out.append((pixels.shape[1], pixels.shape[0], pixels.tobytes()))
+    return out
+
+
+def usb_places(image, runtime):
+    """Where the runtime has its USB controllers' settings and frames."""
+    abi, config, frames = next(line.split()[1:4] for line in runtime.splitlines() if line.startswith('usb_hid '))
+    if int(abi) != USB_ABI or image.word(int(config, 16)) != USB_ABI or any(image.word(at) == new for at, new in USB_WORDS.items()):
+        raise Problem('Unknown USB part of the runtime')
+    return int(config, 16), int(frames, 16)
 
 
 def own_startup(image, runtime):
@@ -299,7 +325,7 @@ def own_startup(image, runtime):
                 image.word(at, was)
 
 
-def game_bin(image, art, icon):
+def game_bin(image, art, icon, pads=(), usb=(0, 0)):
     """GAME.BIN: launcher/disc_game.h, then the memory, the changes, the page's pictures, the card's icon."""
     out, places = bytearray(SECTOR), []
 
@@ -321,8 +347,14 @@ def game_bin(image, art, icon):
     places_of = [(to, *add(data)) for to, data in parts]
     change = add(b''.join(struct.pack('<II', *w) for w in words))
     pictures, shape = add(art), add(icon)
+    sizes, pixels = b'', b''
+    for w, h, rgba in pads or [(0, 0, b'')] * 3:
+        sizes += struct.pack('<3I', w, h, len(pixels))
+        pixels += rgba + bytes(-len(rgba) % 128)
+    pads = add(pixels)
+    usb = *usb, add(b''.join(struct.pack('<II', *w) for w in USB_WORDS.items()))[0], len(USB_WORDS)
     head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
-    head += struct.pack('<6I', *change, *pictures, *shape)
+    head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<4I', *usb)
     head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
     head += ''.join(TITLE).encode('shift_jis').ljust(68, b'\0') + options
     out[:len(head)] = head
@@ -339,7 +371,7 @@ def checked(root, output):
         raise Problem('An ISO can be made of a SIRIUS PS2 folder only (Full install with the SIRIUS PS2 songs)')
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
-    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON) if not (root / n).is_file()]
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON, BIND, PADS[0]) if not (root / n).is_file()]
     if missing:
         raise Problem('Missing in the game folder: ' + ', '.join(missing))
     if output.is_dir() or output.suffix.lower() != '.iso':
@@ -371,7 +403,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         progress('Putting the game together for the disc...')
         image = read_image(cache_builder.game_image(root, folder, SETTINGS % uuid.uuid4().hex, engine))
         cache = folder / 'output' / 'cache'
-        own_startup(image, (root / 'launcher' / 'vdisc-portable.txt').read_text(encoding='ascii'))
+        runtime = (root / 'launcher' / 'vdisc-portable.txt').read_text(encoding='ascii')
+        own_startup(image, runtime)
+        usb = usb_places(image, runtime)
         art = (root / ART).read_bytes()
         if art[:4] != b'MLK1' or len(art) != 4 + ART_BYTES:
             raise Problem('Unknown picture: ' + ART)
@@ -384,13 +418,15 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 progress('[%d/100]' % now)
         written.last = 0
         data, placed, paths = data_files(image, root, cache, written)
-        game = File('GAME.BIN', len(game_bin(image, art[4:], (root / ICON).read_bytes())), None)
+        extras = art[4:], (root / ICON).read_bytes(), pad_pictures((root / PADS[0]).read_bytes()), usb
+        game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
         files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(BOOT, len(boot), whole(boot)), game]
         for m in MODULES:
             p = root / 'EMPRESS' / 'MODULES' / m
             files.append(File('MODULES/' + m, p.stat().st_size, copied([(p, p.stat().st_size)])))
-        files += data
+        bind = File('BIND.BIN', (root / BIND).stat().st_size, whole((root / BIND).read_bytes()))
+        files += [bind, *data]
         head, end = layout(files)
         if end * SECTOR > LIMIT:
             raise Problem('The ISO would be %.2f GB; a DVD holds %.2f. Make the folder with "fit on a DVD"' % (end * SECTOR / 1e9, LIMIT / 1e9))
@@ -399,8 +435,8 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         if end * SECTOR > free:
             raise Problem('The ISO needs %.1f GB on %s; %.1f GB is free' % (end * SECTOR / 1e9, output.parent, free / 1e9))
         total[0] = end
-        onto_disc(image, data, placed, paths)
-        game.write = whole(game_bin(image, art[4:], (root / ICON).read_bytes()))
+        onto_disc(image, data, placed, paths, bind.lba)
+        game.write = whole(game_bin(image, *extras))
         write(output, head, files, end)
     progress('ISO ready: %s (%.2f GB)' % (output, end * SECTOR / 1e9))
     return output

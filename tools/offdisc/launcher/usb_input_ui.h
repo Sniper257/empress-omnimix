@@ -1,4 +1,5 @@
-/* Included after renderer helpers; all input is event-driven at launcher vsync. */
+/* Included after renderer helpers and mui_picture(type), the controller's sprite of data1 309 or 0; all input is
+ * event-driven at launcher vsync. */
 #include "usb_hid/capture.h"
 static unsigned mui_kind,mui_capture_target;
 static int mui_device=-1,mui_player_slot=0,mui_cursor=0,mui_screen=0,mui_capture=0,mui_warn=0,mui_warn_choice=0;
@@ -9,7 +10,12 @@ static mh_values mui_base;
 static mui_player mui_backup;
 static char mui_notice[128];
 static int mui_cancel,mui_axis_mode;
-static int mui_fetch(int operation,mu_reply *out){mu_request r={0};r.slot=mui_device;r.generation=mui_generation;return mui_call(operation,&r,out);}
+/* MU_BUSY: a report came in while the service read the last one, which a fast controller does all the time: asked again */
+static int mui_fetch(int operation,mu_reply *out){
+    int result;
+    for(int i=0;i<20;i++){mu_request r={0};r.slot=mui_device;r.generation=mui_generation;if((result=mui_call(operation,&r,out))!=MU_BUSY)break;usleep(300);}
+    return result;
+}
 static void mui_enter(void){mui_screen=0;mui_cursor=0;mui_notice[0]=0;mui_refresh=0;mui_kind=mui_players[mui_player_slot].profile.type;mui_list(mui_devices);}
 static int mui_commit(void){
     mui_player draft=mui_players[mui_player_slot];
@@ -29,7 +35,7 @@ static void mui_capture_poll(unsigned physical){
     static unsigned old_physical;unsigned fresh=physical&~old_physical;old_physical=physical;
     if(fresh&PAD_DOWN)mui_cancel=1;
     if(mui_cancel&&(fresh&PAD_CROSS)){mui_capture=0;mui_cancel=0;return;}
-    mu_reply r;if(mui_fetch(MU_VALUES,&r)){mui_capture=0;snprintf(mui_notice,sizeof mui_notice,"Device disconnected; binding cancelled");return;}
+    mu_reply r;int result=mui_fetch(MU_VALUES,&r);if(result==MU_BUSY)return;if(result){mui_capture=0;snprintf(mui_notice,sizeof mui_notice,"Device disconnected; binding cancelled");return;}
     mh_values *v=&r.data.values;
     if(mui_capture==1){
         if(physical||!mu_capture_released(&mui_model,v))return;
@@ -48,7 +54,7 @@ static void mui_binding_text(char *out,unsigned n,const mk_binding *b){
     const char *kind=b->kind==MK_BUTTON?"Button":b->kind==MK_HAT?"Hat":b->kind==MK_LOW?"Axis -":b->kind==MK_HIGH?"Axis +":b->kind==MK_MOTION_NEG?"Motion -":"Motion +";
     snprintf(out,n,"%s %u (report %u)",kind,f->usage,mui_model.reports[f->report].id);
 }
-static void mui_draw_art(int selected); /* native EMPRESS art below */
+static void mui_draw_art(int selected);
 static void mui_draw(void){
     char line[160];frame_begin();int y=28;
     text_c(y,"USB CONTROLLER",C_HEAD);y+=ROW+8;
@@ -148,9 +154,8 @@ static int mui_ui(unsigned nb,unsigned physical){
     mui_draw();return 0;
 }
 static void mui_draw_art(int selected){
-    static GSTEXTURE art[3];static int loaded[3];unsigned type=mui_players[mui_player_slot].profile.type;GSTEXTURE *pic=art+type;
-    if(!loaded[type]){int len;u8 *data=d1_load(309,&len);loaded[type]=sprite_tex(pic,data,len,type==MK_DUALSHOCK?24:type==MK_5KEY?22:23,GS_FILTER_LINEAR)?-1:1;free(data);}
-    if(loaded[type]<0){text(24,140,"EMPRESS controller art missing",C_DIM);return;}
+    unsigned type=mui_players[mui_player_slot].profile.type;GSTEXTURE *pic=mui_picture(type);
+    if(!pic){text(24,140,"EMPRESS controller art missing",C_DIM);return;}
     float x=24,y=138,w=gs->Width/2-48,scale=w/pic->Width,h=pic->Height*scale;
     gsKit_TexManager_bind(gs,pic);
     gsKit_prim_sprite_texture(gs,pic,x,y,0,0,x+w,y+h,pic->Width,pic->Height,2,WHITE);

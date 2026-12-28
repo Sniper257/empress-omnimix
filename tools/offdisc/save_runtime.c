@@ -351,10 +351,33 @@ static int ps_mc_start(int op,int port,const char *path,int fd,void *data,u32 n,
     }
     return r==-200?1:r;
 }
+static int ps_mc_poll(int *result);
+static s32 ps_mc_wait(s32 started)
+{
+    int result=-1,r;
+    if(started)return -1;
+    while(!(r=ps_mc_poll(&result)))((s32 (*)(u32))0x10fcd8)(2000);
+    return r<0?-1:result;
+}
 static int ps_mc_poll(int *result)
 {
     s32 r=((s32 (*)(s32,s32 *,s32 *))0x11f2a8)(1,0,result);
     return r==1?1:r==0?0:-1;
+}
+/* A small file on the memory card, at once: only from the settings menu, where no save is under way. Its bytes, or < 0. */
+s32 save_card_file(const char *path,void *data,u32 n,u32 write)
+{
+    s32 result=-1;
+    if(ps_state()||ps_probe||ps_mc_init()<0)return -1;
+    for(s32 port=0;port<2&&result<0;port++){
+        LOOP_PAD();
+        s32 fd=ps_mc_wait(ps_mc_start(CP_OPEN,port,path,0,0,0,write?0x203:1)),closed;
+        if(fd<0)continue;
+        result=ps_mc_wait(ps_mc_start(write?CP_WRITE:CP_READ,port,0,fd,data,n,0));
+        closed=ps_mc_wait(ps_mc_start(CP_CLOSE,port,0,fd,0,0,0));
+        if(closed<0)result=closed;
+    }
+    ps_mc_quit();return result;
 }
 static void *ps_allocate(u32 bytes){return malloc_(bytes);}
 static const cp_ops ps_ops={ps_mc_start,ps_mc_poll,ps_allocate,free_};

@@ -5,6 +5,7 @@
 #define MU_VERSION 2u
 #define MU_RPC_BYTES(type) ((sizeof(type) + 63u) & ~63u)
 #define MU_DEVICES 4
+#define MU_BUSY (-2)                       /* a reply's status: ask again */
 #define MU_LIST 1
 #define MU_MODEL 2
 #define MU_VALUES 3

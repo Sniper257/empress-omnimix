@@ -385,7 +385,7 @@ static void *rpc(int operation, void *data, int bytes) {
       device *d = devices + r->slot;
       if (d->running && d->configured && d->info.generation == r->generation) {
         unsigned changing=d->changing;
-        if(operation==MU_VALUES && (changing&1)){reply.status=-2;return &reply;}
+        if(operation==MU_VALUES && (changing&1)){reply.status=MU_BUSY;return &reply;}
         __asm__ volatile("" ::: "memory");
         if (operation == MU_MODEL)
           reply.data.model = d->model;
@@ -394,7 +394,7 @@ static void *rpc(int operation, void *data, int bytes) {
         __asm__ volatile("" ::: "memory");
         if(d->running && d->configured && d->info.generation==r->generation &&
             (operation==MU_MODEL || d->changing==changing))reply.status=0;
-        else reply.status=-2;
+        else reply.status=MU_BUSY;
       }
     }
   } else if (operation == MU_DISABLE && r->player < 2) {
@@ -486,7 +486,7 @@ static void *rpc(int operation, void *data, int bytes) {
         destination=r->ee_target;
       }
       CpuResumeIntr(state);
-      reply.status = busy ? -2 : 0;
+      reply.status = busy ? MU_BUSY : 0;
     }
   }
   return &reply;

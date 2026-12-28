@@ -2,7 +2,7 @@
 #ifndef DISC_GAME_H
 #define DISC_GAME_H
 #define DG_MAGIC 0x44373153u            /* "S17D" */
-#define DG_VERSION 1u
+#define DG_VERSION 2u
 #define DG_PARTS 4
 #define DG_OPTIONS 4
 #define DG_VALUES 4
@@ -16,13 +16,17 @@ struct dg_file { unsigned at, bytes; };                                     /* s
 struct dg_part { unsigned to; struct dg_file file; };                       /* the game's memory */
 struct dg_value { char key[12], label[20]; unsigned words, n_words; };      /* pairs of address and word */
 struct dg_option { char key[12], label[20]; unsigned values, chosen; struct dg_value value[DG_VALUES]; };
+struct dg_picture { unsigned w, h, at; };                                   /* bytes into `pads` */
+struct dg_usb { unsigned config, frames, words, n_words; };                 /* the runtime's (native.h), and what the game needs with it */
 struct dg_header {
     unsigned magic, version, entry, parts, options;
-    struct dg_file words, art, icon;
+    struct dg_file words, art, icon, pads;
+    struct dg_picture pad[3];                                               /* the controllers: MK_7KEY, MK_DUALSHOCK, MK_5KEY */
+    struct dg_usb usb;
     struct dg_part part[DG_PARTS];
     unsigned char title[68];                                                /* Shift-JIS, for the memory card's screen */
     struct dg_option option[DG_OPTIONS];
-    unsigned char rest[2048 - 5 * 4 - 3 * 8 - DG_PARTS * 12 - 68 - DG_OPTIONS * (40 + DG_VALUES * 40)];
+    unsigned char rest[2048 - 5 * 4 - 4 * 8 - 3 * 12 - 16 - DG_PARTS * 12 - 68 - DG_OPTIONS * (40 + DG_VALUES * 40)];
 };
 _Static_assert(sizeof(struct dg_header) == 2048, "one sector");
 #endif

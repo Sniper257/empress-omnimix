@@ -66,7 +66,7 @@ int mui_target(unsigned address) {
   r.ee_target = address;
   for (unsigned i = 0; i < 200; i++) {
     int result = mui_call(MU_TARGET, &r, 0);
-    if (result != -2)
+    if (result != MU_BUSY)
       return result;
     usleep(1000);
   }
@@ -209,6 +209,31 @@ unsigned mui_buttons(void) {
 /* Two small CRC-protected generations: interrupted saves retain the preceding
  * complete profile. Independent of native game saves and debug.cfg. */
 typedef mu_saved saved;
+#ifdef DISC_BOOT                                /* an ISO keeps them on the memory card (disc_boot.c) */
+extern int mui_store_read(const char *path, void *to, int cap);
+extern int mui_store_write(const char *path, const void *from, int bytes);
+#else
+static int mui_store_read(const char *path, void *to, int cap) {
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return -1;
+  int ok = !fseek(f, 0, SEEK_END);
+  long n = ok ? ftell(f) : -1;
+  ok = ok && n >= 0 && n <= cap && !fseek(f, 0, SEEK_SET);
+  if (ok && n)
+    ok = fread(to, 1, n, f) == (unsigned long)n;
+  if (fclose(f))
+    ok = 0;
+  return ok ? (int)n : -1;
+}
+static int mui_store_write(const char *path, const void *from, int bytes) {
+  FILE *f = fopen(path, "wb");
+  if (!f)
+    return -1;
+  int bad = fwrite(from, 1, bytes, f) != (unsigned)bytes;
+  return fclose(f) || bad ? -1 : 0;
+}
+#endif
 static unsigned crc32(const void *data, unsigned n) {
   const unsigned char *p = data;
   unsigned c = ~0u;
@@ -222,15 +247,9 @@ static unsigned crc32(const void *data, unsigned n) {
 static int read_save(const char *root, unsigned slot, saved *out) {
   char path[192];
   snprintf(path, sizeof path, "%scontrollers.%u", root, slot);
-  FILE *f = fopen(path, "rb");
-  if (!f)
-    return -1;
-  saved raw;int ok=!fseek(f,0,SEEK_END);long n=ok?ftell(f):-1;
-  ok=ok&&n>=0&&n<=sizeof raw&&!fseek(f,0,SEEK_SET);
-  if(ok&&n)ok=fread(&raw,1,n,f)==(unsigned)n;
-  if(fclose(f))ok=0;
-  if(!ok||mu_saved_decode(out,&raw,n))return -1;
-  return 0;
+  saved raw;
+  int n = mui_store_read(path, &raw, sizeof raw);
+  return n < 0 || mu_saved_decode(out, &raw, n) ? -1 : 0;
 }
 void mui_load(const char *root) {
   saved a, b, *s = 0;
@@ -257,14 +276,8 @@ int mui_save(const char *root) {
   s.crc = crc32(&s, sizeof s - 4);
   char path[192];
   snprintf(path, sizeof path, "%scontrollers.%u", root, s.generation & 1);
-  FILE *f = fopen(path, "wb");
-  if (!f)
-    return -1;
-  int failed = fwrite(&s, 1, sizeof s, f) != sizeof s;
-  if (fclose(f))
-    failed = 1;
   saved check;
-  if (failed || read_save(root, s.generation & 1, &check) ||
+  if (mui_store_write(path, &s, sizeof s) || read_save(root, s.generation & 1, &check) ||
       memcmp(&s, &check, sizeof s))
     return -1;
   save_generation = s.generation;

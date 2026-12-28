@@ -35,6 +35,7 @@ typedef struct {
     u8 *disc;                          /* made into an ISO (release/disc_image.py): an extent's path is its sector on the
                                         * disc, or VD_RESIDENT + its address; this is room for `disc_sectors` sectors */
     u32 disc_sectors;
+    u32 disc_bind;                     /* sector of the USB buttons' screen (ui_overlay.c) */
 } vd_conf_t;
 #define VD_RESIDENT 0x80000000u
 
@@ -736,7 +737,10 @@ static int vd_cfg_write(void *ctx,const char *path,const void *data,unsigned n)
 /* Explicit modal Exit only; callers ensure SELECT, no pending asset queue.
  * Ordinary vdisc readers retain this same lock. No extra PLAY work. */
 s32 vd_ui_read(const char *path,void *out,u32 cap)
-{lock();s32 r=vd_cfg_read(0,path,out,cap);unlock();return r;}
+{
+    if(vd.disc)return disc_sectors(vd.disc_bind,cap>>11,out)?-1:(s32)cap;
+    lock();s32 r=vd_cfg_read(0,path,out,cap);unlock();return r;
+}
 s32 vd_config_load(const char *path,char *out,u8 *scratch)
 {
     struct mm_cfg_io io={0,vd_cfg_read,vd_cfg_write};lock();
@@ -756,14 +760,25 @@ static int vd_controller_read(void *ctx,const char *path,void *out,unsigned cap)
     if(sceClose(fd))return -103;
     return vd_cfg_read(ctx,path,out,cap);
 }
+/* On a disc they are on the memory card, in the folder the page behind START made there (launcher/disc_boot.c) */
+#define CARD_FOLDER "/BISLPM-57317OPTION/"
+extern s32 save_card_file(const char *path,void *data,u32 n,u32 write);
+static int vd_card_read(void *ctx,const char *path,void *out,unsigned cap){(void)ctx;s32 n=save_card_file(path,out,cap,0);return n<0?0:n;}
+static int vd_card_write(void *ctx,const char *path,const void *data,unsigned n){(void)ctx;return save_card_file(path,(void *)data,n,1)==(s32)n?0:-1;}
+static struct mu_store_io vd_controller_io(const char **root)
+{
+    struct mu_store_io io={0,vd_controller_read,vd_cfg_write};
+    if(vd.disc){io.read=vd_card_read;io.write=vd_card_write;*root=CARD_FOLDER;}
+    return io;
+}
 s32 vd_controller_load(const char *root,mu_saved *out)
 {
-    struct mu_store_io io={0,vd_controller_read,vd_cfg_write};lock();
+    struct mu_store_io io=vd_controller_io(&root);lock();
     s32 r=mu_store_load(&io,root,out);unlock();return r;
 }
 s32 vd_controller_save(const char *root,const mu_saved *old,const mu_saved_player *player,u32 side)
 {
-    struct mu_store_io io={0,vd_controller_read,vd_cfg_write};lock();
+    struct mu_store_io io=vd_controller_io(&root);lock();
     s32 r=mu_store_save(&io,root,old,player,side);unlock();return r;
 }
 #endif

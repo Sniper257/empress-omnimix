@@ -44,7 +44,7 @@ class Disc(unittest.TestCase):
         data, placed, paths = D.data_files(image, self.root, self.root / 'none')
         files = [D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data]
         head, end = D.layout(files)
-        D.onto_disc(image, data, placed, paths)
+        D.onto_disc(image, data, placed, paths, 77)
         D.write(self.root / 'x.iso', head, files, end)
         disc = (self.root / 'x.iso').read_bytes()
         self.assertEqual(len(disc), end * D.SECTOR)
@@ -58,7 +58,7 @@ class Disc(unittest.TestCase):
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
         room, sectors = image.word(VDISC + 36), image.word(VDISC + 40)
         left, size = image.word(0x100180), image.word(0x100184)
-        self.assertEqual((room & 63, sectors), (0, D.ROOM))
+        self.assertEqual((room & 63, sectors, image.word(VDISC + 44)), (0, D.ROOM, 77))
         self.assertGreaterEqual(left, room + sectors * D.SECTOR + 5000)
         self.assertLessEqual(left + size, RESERVE + 0x80000)
 
@@ -82,23 +82,24 @@ class Disc(unittest.TestCase):
         data, placed, paths = D.data_files(image, self.root, self.root / 'none')
         (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
         with self.assertRaises(D.Problem):
-            D.onto_disc(image, data, placed, paths)
+            D.onto_disc(image, data, placed, paths, 77)
 
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
         image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
-        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon'))
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')], (0x800000, 0x800100)))
         (self.root / 'read.c').write_text('''#include <stdio.h>
 #include <string.h>
 #include "launcher/disc_game.h"
 int main(void){static unsigned char b[4<<20];fread(b,1,sizeof b,stdin);struct dg_header *h=(void*)b;struct dg_value *v=&h->option[0].value[1];
 unsigned *w=(unsigned*)(b+h->words.at*2048)+v->words*2;
-printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
-h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_H+DG_SKY_W*DG_SKY_H)*4,b+h->icon.at*2048);return 0;}''')
+printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s %u %u %.4s %x %x %u %x",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
+h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_H+DG_SKY_W*DG_SKY_H)*4,b+h->icon.at*2048,h->pad[0].w,h->pad[0].h,b+h->pads.at*2048+h->pad[2].at,
+h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048));return 0;}''')
         subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
         with open(self.root / 'GAME.BIN', 'rb') as f:
             said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon')
+        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 800000 800100 2 12f7bc')
 
     def test_an_option_never_changes_what_is_put_in_place_last(self):
         (self.root / 'image.bin').write_bytes(bytes(0x40000))
@@ -116,6 +117,7 @@ h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_
         self.assertIn('cdrom0:\\\\%s;1' % D.BOOT, read('launcher', 'disc_boot.c'))
         self.assertIn('"BI%sSIRIUS"' % number, read('launcher', 'main.c'))
         self.assertIn('"BI%sOPTION"' % number, read('launcher', 'disc_game.h'))
+        self.assertIn('"/BI%sOPTION/"' % number, read('vdisc.c'))
 
     def test_the_runtime_reads_the_disc(self):
         exe = self.root / 'vdisc'

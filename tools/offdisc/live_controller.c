@@ -42,10 +42,11 @@ static __attribute__((noinline,minsize)) void lb_nav_transition(void){
     if(lb_nav_state!=panel){lb_nav_state=panel;lb_nav_armed=lb_nav_repeat=lb->edges=0;lb_nav_held=~0u;}
 }
 static __attribute__((noinline,minsize)) void lb_error(const char *message){lb->state=lb->applied?LB_SAVE_ERROR:LB_ERROR;lb->cursor=lb->applied?1:0;lb->message=message;}
+static void lb_home(void){menu.page=MENU_HOME;menu.row=MENU_HOME==MENU_LOOKS?LOOKS_USB:4;menu.release=1;}
 static __attribute__((noinline,minsize)) void lb_back(void){
     if(lb){u32 blocked=lb->pending;LOOP_PAD();blocked|=lb->applied;if(blocked)return;}
     if(lb){void *p=lb->allocation;lb=0;free_(p);}
-    menu.page=MENU_ROOT;menu.row=4;menu.release=1;
+    lb_home();
 }
 static __attribute__((noinline,minsize)) void lb_request(u32 operation){
     if(lb->pending)return;
@@ -76,7 +77,7 @@ static __attribute__((noinline,minsize)) void lb_open(u32 player){
     menu.page=MENU_BIND;menu.row=0;menu.release=1;
     unsigned n=mm_length(menu_control.path),end=0;for(unsigned i=0;i<n;i++)if(menu_control.path[i]=='/'||menu_control.path[i]=='\\')end=i+1;
     if(!end||end>=sizeof lb->root){lb_error("CONTROLLER SAVE PATH UNAVAILABLE");return;}mm_copy(lb->root,menu_control.path,end);lb->root[end]=0;
-    if(!usb_input_config.owned[player]||!usb_input_config.gate_token){lb_error("ENABLE THIS USB PLAYER IN THE LAUNCHER");return;}
+    if(!usb_input_config.owned[player]||!usb_input_config.gate_token){lb_error(vd_on_disc()?"HOLD START WHILE LOADING TO ADD IT":"ENABLE THIS USB PLAYER IN THE LAUNCHER");return;}
     if(vd_controller_load(lb->root,&lb->saved)){lb_error("COULD NOT READ CONTROLLER FILES - RETRY");return;}
     lb->state=LB_BIND;lb->pending=1;lb->operation=0;
     if(lb_bind(lb->client)<0){lb->pending=0;lb_error("USB SERVICE BIND FAILED - BACK TO RETRY");}
@@ -114,7 +115,7 @@ static __attribute__((noinline,minsize)) void lb_completed(void){
     mu_reply *r=&lb->reply.data;
     if(r->version!=MU_VERSION){lb_error("USB SERVICE VERSION MISMATCH");return;}
     if(r->status){
-        if(lb->operation==MU_VALUES&&r->status==-2)return;
+        if(lb->operation==MU_VALUES&&r->status==MU_BUSY)return;
         if(lb->operation==MU_LIVE_REPLACE&&r->status==-4)lb->applied=lb->state==LB_RESTORE?2:0;
         if(lb->applied){lb->state=LB_SAVE_ERROR;lb->cursor=1;lb->message="RECONNECT USB THEN RESTORE OLD BINDINGS";return;}
         lb_error("RECONNECT ORIGINAL USB / PS2 PAD: BACK");return;
@@ -173,7 +174,7 @@ static __attribute__((noinline,minsize)) void lb_completed(void){
     }
 }
 static __attribute__((noinline,minsize)) void lb_update(void){
-    if(!lb){menu.page=MENU_ROOT;return;}
+    if(!lb){lb_home();return;}
     u32 shortcut=menu_shortcut();
     /* START/SELECT remain ordinary bindable inputs during raw capture. */
     if(shortcut&&lb->state!=LB_CAPTURE)lb->quit=shortcut;
