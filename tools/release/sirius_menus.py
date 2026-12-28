@@ -22,6 +22,7 @@ import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
 import sirius_ending  # noqa: E402
 import sirius_launcher  # noqa: E402
+import sirius_pictures  # noqa: E402
 import sirius_globe  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_play  # noqa: E402
@@ -39,24 +40,30 @@ LAST = 180                                              # of the screen's animat
 PINK, BLUE = (275, 352), 205                            # hues, degrees
 
 
+def cutter(folder, data, rects):
+    """A function from a sprite's number to its image; its rectangles are in system.idx from `rects` on."""
+    from PIL import Image
+    sheets = [sheet(f.read_bytes()) for f in sorted(folder.glob('*.gcz'), key=lambda f: int(f.stem))]
+
+    def cut(n):
+        x, y, w, h = struct.unpack_from('<4H', data, rects + 8 * n)
+        out = Image.new('RGBA', (w, h))
+        for k in range(y // 1024, (y + h - 1) // 1024 + 1):             # some run on into the next sheet
+            part = sheets[k].crop((x, max(0, y - 1024 * k), x + w, min(sheets[k].height, y + h - 1024 * k)))
+            out.paste(part, (0, max(0, 1024 * k - y)))
+        return out
+    return cut
+
+
 class Arcade:
     """The sprites and animations of a folder with system.idx, by name."""
     def __init__(self, folder):
-        from PIL import Image
         self.folder, data = folder, (folder / 'system.idx').read_bytes()[4:]
         rects, at = struct.unpack_from('<I', data, 4)[0], struct.unpack_from('<I', data, 16)[0]
         end = max(m.end() for m in re.finditer(rb'\xff\xff\xff\xff.{32}', data, re.S))
         names = [(m[1].decode(), struct.unpack('<H', m[2])[0]) for m in re.finditer(rb'(\w+)\0(..)', data[end:], re.S)]
         count = next((n for n in range(1, len(names)) if names[n][1] != n), len(names))
-        sheets = [sheet(f.read_bytes()) for f in sorted(folder.glob('*.gcz'), key=lambda f: int(f.stem))]
-
-        def cut(n):
-            x, y, w, h = struct.unpack_from('<4H', data, rects + 8 * n)
-            out = Image.new('RGBA', (w, h))
-            for k in range(y // 1024, (y + h - 1) // 1024 + 1):     # some run on into the next sheet
-                part = sheets[k].crop((x, max(0, y - 1024 * k), x + w, min(sheets[k].height, y + h - 1024 * k)))
-                out.paste(part, (0, max(0, 1024 * k - y)))
-            return out
+        cut = cutter(folder, data, rects)
         self.sprites = {name: Sprite(cut(n)) for n, (name, _) in enumerate(names[:count])}
         read = N.records(data, lambda n: at + 36 * n, list(self.sprites.values()))
         self.animations = {name: read(at + 36 * n) for name, n in names[count:]}
@@ -686,6 +693,10 @@ def build(folder, megamix, progress=print):
         made.update(event_selects(originals[303], N.Native(made[0]), there))
         made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
         made.update(screens.made(originals, arcades, tools, progress))
+        try:
+            made.update(sirius_pictures.made(originals, source, tools))
+        except FAILURES as e:
+            progress('sirius menus: EMPRESS\'s result pictures (%s)' % (str(e) or type(e).__name__))
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         if there(PLAY, True):
             made[sirius_play.CONTAINER] = sirius_play.container(N.Native(originals[sirius_play.CONTAINER]), arcades(PLAY), False)
@@ -697,15 +708,15 @@ def build(folder, megamix, progress=print):
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
     ssp = sounds.find(source.parent.parent)
-    files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS) if (source / name).is_dir()
+    files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS, *sirius_pictures.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
               (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
-               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__), models, make, progress,
-              (*screens.NUMBERS, sirius_ending.CONTAINER, sirius_play.CONTAINER))
+               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__), models, make, progress,
+              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER))
     return True
 
 

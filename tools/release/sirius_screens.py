@@ -527,7 +527,7 @@ def lettered(colours):
 
 BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
 FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert', rest.sirius_setup.FOLDER, rest.sirius_setup.FRAME, *(f for f in rest.sirius_customize.FOLDERS if f not in ('gameparts', rest.sirius_setup.FRAME))
-NUMBERS = (*BUILD, *rest.ART, *rest.CLASS_RESULTS, *RECOLOURED)
+NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
 
 
 def made(originals, arcades, tools, progress):

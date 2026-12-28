@@ -262,13 +262,25 @@ class SiriusScreens(unittest.TestCase):
         M.see_through(native, [0], [1])
         self.assertEqual([(r.what, r.keys[2]) for r in native.animations[0].records], [(box, [(0, 100)])])
 
-    def test_the_class_results_keep_the_boxes_for_the_numbers_and_nothing_between_them(self):
-        own = Image.new('RGBA', (640, 480), (90, 0, 0, 255))
-        own.paste((250, 250, 250, 255), (17, 110, 210, 270))
-        for stages, right in (4, (250, 250, 250)), (3, (0, 0, 75)):
-            out = M.screens.rest.class_result(own, Image.new('RGBA', (640, 480), (0, 0, 100, 255)), stages, M)
-            self.assertEqual([out.getpixel(at)[:3] for at in ((30, 120), (320, 240), (30 + 412, 120))], [(250, 250, 250), (0, 0, 75), right])
-        self.assertEqual(sorted(M.screens.rest.CLASS_RESULTS), list(range(31, 67)))
+    def test_every_result_has_the_arcades_picture(self):
+        P = M.sirius_pictures
+        self.assertEqual(sorted(P.CLASS), list(range(31, 67)))
+        self.assertEqual({n: P.CLASS[n] for n in (31, 37, 38, 39, 48, 50, 54, 55, 65)}, {
+            31: 'SP1KYU', 37: 'SP7KYU', 38: 'SPSYODAN', 39: 'SP2DAN', 48: 'SP11DAN', 50: 'DP1KYU', 54: 'DP5KYU', 55: 'DPSYODAN', 65: 'DP11DAN'})
+        self.assertFalse(set(P.CHARACTERS) & {9, *range(18, 23)})
+        self.assertLessEqual(set(P.RESULT_ORDER), set(P.RESULTS.values()))
+
+    def test_a_picture_is_found_by_its_number_not_its_place(self):
+        with tempfile.TemporaryDirectory() as d:
+            header = struct.pack('<6I', 0, 0x20000, 24, 0, 0, 0)
+            rects = struct.pack('<8H', 0, 0, 640, 480, 0, 481, 640, 480)
+            Path(d, 'system.idx').write_bytes(header[:8] + struct.pack('<I', 20) + header[12:] + rects + b'SP5KYU\0\1\0SP6KYU\0\0\0')
+            sheet = Image.new('RGBA', (640, 961), (255, 0, 0, 255))
+            sheet.paste((0, 0, 255, 255), (0, 481, 640, 961))
+            Path(d, '0.gcz').write_bytes(b'')
+            with mock.patch.object(M, 'sheet', return_value=sheet):
+                found = M.sirius_pictures.pictures(Path(d), M)
+        self.assertEqual({n: i.getpixel((9, 9))[:3] for n, i in found.items()}, {'SP5KYU': (0, 0, 255), 'SP6KYU': (255, 0, 0)})
 
     def test_a_screen_without_its_art_is_only_recoloured(self):
         data, said = NativeAnimations.data_of(self), []
@@ -276,7 +288,7 @@ class SiriusScreens(unittest.TestCase):
             raise FileNotFoundError(name)
         out = M.screens.made(dict.fromkeys(M.screens.NUMBERS, data), arcades, M, said.append)
         self.assertEqual(set(out), {*M.screens.NUMBERS} - {M.screens.rest.sirius_customize.SCREEN})
-        self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART) + 1)
+        self.assertEqual(len(said), len(M.screens.BUILD) + len(M.screens.rest.ART))
 
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')

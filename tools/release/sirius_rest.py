@@ -477,46 +477,6 @@ def finished(native, before, tools, first=None, kept=()):
     trimmed(native, before)
 
 
-# CLASS MODE's results: a picture for each rank, SP then DP, and one for a failed course; how many stages it lists
-CLASS_RESULTS = {**{n: ('CLEARBG', 4) for n in range(31, 49)}, 49: ('FAILEDBG', 4), **{n: ('CLEARBG', 3) for n in range(50, 66)}, 66: ('FAILEDBG', 3)}
-STAGE_BOX, STAGE_STEP, COMBO_BOX = (17, 110, 210, 137), 32, (18, 0, 210, 25)        # EMPRESS's, that the numbers go in
-STAGE_WORDS, RATE_WORDS, SECOND_PLAYER = (17, 95, 210, 109), ((24, 47, 88, 74), (186, 47, 205, 74)), 412
-
-
-def class_result(own, backdrop, stages, tools):
-    """The arcade's backdrop with what EMPRESS's picture says about the numbers, but for its characters."""
-    from PIL import Image, ImageChops, ImageFilter
-    out, combo = Image.eval(backdrop, lambda v: v * 3 // 4).convert('RGB'), STAGE_BOX[1] + STAGE_STEP * stages
-    boxes = [tuple(v + STAGE_STEP * k * (i % 2) for i, v in enumerate(STAGE_BOX)) for k in range(stages)]
-    boxes.append((COMBO_BOX[0], combo + COMBO_BOX[1], COMBO_BOX[2], combo + COMBO_BOX[3]))
-    words = STAGE_WORDS, *((left, combo + top, right, combo + bottom) for left, top, right, bottom in RATE_WORDS)
-    own = tools.bluer(own).convert('RGB')
-    for right in (0, SECOND_PLAYER)[:stages - 2]:
-        for box in boxes:
-            out.paste(own.crop(box), (box[0] + right, box[1]))
-        for box in words:
-            part = own.crop(box)
-            shape = ImageChops.lighter(ImageChops.lighter(*part.split()[:2]), part.split()[2]).point(lambda v: min(255, max(0, v - 130) * 3))
-            at = box[0] + right, box[1]
-            out.paste((0, 0, 0), at, shape.filter(ImageFilter.MaxFilter(3)))
-            out.paste(part, at, shape)
-    return out.convert('RGBA')
-
-
-def class_results(originals, parts, tools):
-    """The pictures say the same but for the characters, so one is made for each kind."""
-    known, out = {}, {}
-    for n, kind in CLASS_RESULTS.items():
-        if kind not in known:
-            native = tools.N.Native(originals[n])
-            if len(native.sprites) != 1 or native.sprites[0].size != (640, 480):
-                raise ValueError('unknown class result')
-            native.sprites[0].image = class_result(native.image(0), parts['result'].image(kind[0]), kind[1], tools)
-            known[kind] = native.packed()
-        out[n] = known[kind]
-    return out
-
-
 def made(originals, arcades, tools):
     """{container: its bytes, or what went wrong}; those with courses also for SIRIUS as a PS2 game."""
     parts, out = Parts(arcades, tools), {}
@@ -540,8 +500,4 @@ def made(originals, arcades, tools):
             out[tools.PS2 % n if ps2 else n] = native.packed()
         except tools.FAILURES as e:
             out.setdefault(n, e)
-    try:
-        out.update(class_results(originals, parts, tools))
-    except tools.FAILURES as e:
-        out.update(dict.fromkeys(CLASS_RESULTS, e))
     return out
