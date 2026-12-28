@@ -2,8 +2,8 @@
 numbers, hints and lists, and its tubes and steel bars in the size of EMPRESS's rows."""
 from dataclasses import replace
 
-from native_anim import ANIMATION, CALLBACK, SPRITE
-from sirius_traces import cleared, white_of
+from native_anim import CALLBACK, SPRITE
+from sirius_traces import RANKS, cleared, joined, lettering, white_of
 
 OFFICIAL, USER, FLASH, GLOW = 19, 20, 18, 17            # sprites of COURSE SELECT
 LABEL, OWN_LABEL, BLANK = (52, 41, 205, 52), (117, 41, 192, 52), 50     # on a tube: its second line, USER COURSE in it, a column without
@@ -12,9 +12,15 @@ NAMES = {0: (-4, 3), 1: (6, -2)}                        # how far the name goes:
 BARS = {28: 'LISTA', 29: 'LISTB', 30: 'LISTC', 31: 'LISTD'}
 BAR_FLASH, BAR_GLOW, SPREAD = 27, 21, 136
 CHOSEN_COURSE, LAST, BAND_END = (47, 49, 50), 180, 170  # animations; the arcade's band ends before EMPRESS's screen
-STAYS = {87: (-220, 132), 88: (-220, 132), 12: (181, 219)}     # callbacks: the difficulty and the play style, how far they go
+MIDDLE_STYLE = 181, 219                                 # from EMPRESS's corner to the arcade's place for the play style
+CHOSEN_CLASS, CLASS_NAME, CLASS_STYLE, CLASS_TITLE, MIRRORED = 38, 37, 16, 65, 17950
+STAYS = {87: (-220, 132), 88: (-220, 132), 12: MIDDLE_STYLE}     # callbacks: the difficulty and the play style, how far they go
 LEVELS = {111: 'LA_ANOTHER', 113: 'LA_NORMAL', 115: 'LA_HYPER'}
-NAME_FROM, NAME_DOWN = 187, 38
+NAME_FROM, BAND_NAME, BAND_OPEN = 187, 225, 45
+TUBES, TUBE_FLASH, TUBE_GLOW = {29: 'PANEL_IR1', 30: 'LR_O', 31: 'USER_P1', 32: 'AJR_G'}, 28, 11     # CLASS SELECT: blue, green, red, gold
+TUBE_WIDTH, INSIDE, CLASSES = 242, (52, 8, 205, 52), 21
+BIG, MARKS = 26, {80: ('BLU_FU', 'BLU_GO', 'BLU_KAKU'), 81: ('KI_GO', 'KI_KAKU')}      # failed, passed
+KANJI = {83: 'DAN1', 84: 'DAN10', **{83 + n: 'DAN%d' % n for n in range(2, 10)}, 93: 'DAN', 94: 'DEN', 95: 'KAI', 96: 'KYU', 97: 'DANSYO'}
 BEHIND = {'X_NANAME_LINE', 'EX_MEMORI', 'X_BORDER', 'BORDER_EN', 'IN_FRAME_TUTO1', 'IN_FRAME_TUTO2', 'IN_FRAME_B1', 'IN_FRAME_B2', 'BG'}
 COURSES, TUTORIALS, DECIDED = 14, 5, 8                  # animations: the screens, the one after a tutorial is chosen
 PLATES, METER = range(34, 40), 15                       # EMPRESS's difficulties, for which the arcade has drums
@@ -65,6 +71,18 @@ def one_sky(art, parts):
                 r.what = parts['title'].sprites['BG_STAR']
 
 
+def plain_tube(image):
+    """A tube without anything written on it."""
+    cleared(image, INSIDE, BLANK)
+    return narrowed(image, TUBE_WIDTH)
+
+
+def tube_light(art, size, width):
+    light = art.image('EX_ICON_SEL02')
+    light.alpha_composite(art.image('EX_ICON_SEL01'), (8, 8))
+    return placed(narrowed(light, light.width - art.image('PANEL_IR1').width + width), size, (0, 0))
+
+
 def framed(image, size):
     """A box of light in another size, its corners as they are."""
     from PIL import Image
@@ -91,19 +109,28 @@ def drums(arcade):
     return out
 
 
+def band(art):
+    return [replace(r, end=LAST) if r.end >= BAND_END else r for r in art.animations['EXPERT_DECIDE'].records
+            if r.kind != CALLBACK and not (art.named(r) == 'FLASH' and r.start)]
+
+
+def on_band(art, a, places, named):
+    """What EMPRESS shows of this on the band, from the frame at which the arcade does: `places`, how far each callback goes, and
+    the name (`named`), of which hers flew in from several sides."""
+    still = [r for r in a.records if r.end == LAST]
+    name = next(r for r in still if named(r) and not (r.keys[2] and r.keys[2][-1][1] == MIRRORED))
+    own = [replace(name.moved(0, BAND_NAME - name.keys[0][-1][2]), start=BAND_OPEN)]
+    if name.kind == CALLBACK:
+        glow = next(r for r in art.animations['EXPERT_DECIDE'].records if r.kind == CALLBACK and r.end < LAST)
+        own.insert(0, replace(glow, what=name.what, pivot=name.pivot))
+    return own + [replace(r.moved(*places[r.what]), start=BAND_OPEN) for r in still if r.kind == CALLBACK and r.what in places] + band(art)
+
+
 def decided(native, art):
     """A course is chosen: the arcade's band with the difficulty, the course and the play style in it. No list of options."""
-    marks = {id(r.what) for n in CHOSEN_COURSE for r in native.animations[n].records if r.kind == ANIMATION}
-    screen = [replace(r, end=LAST) if r.end >= BAND_END else r for r in art.animations['EXPERT_DECIDE'].records
-              if r.kind != CALLBACK and not (art.named(r) == 'FLASH' and r.start)]
     for n in CHOSEN_COURSE:
-        own = []
-        for r in native.animations[n].records:
-            if r.kind == CALLBACK and r.what in STAYS:
-                own.append(r.moved(*STAYS[r.what]))
-            elif r.keys[0][-1][2] == NAME_FROM and (r.kind == CALLBACK or id(r.what) in marks):       # not its mirror image below
-                own.append(r.moved(0, NAME_DOWN))
-        native.animations[n].records = own + screen
+        a = native.animations[n]
+        a.records = on_band(art, a, STAYS, lambda r: r.keys[0][-1][2] == NAME_FROM and r.kind != SPRITE)
 
 
 def courses(native, parts, tools):
@@ -131,9 +158,40 @@ def courses(native, parts, tools):
     for n in CHOSEN:
         S[n].image = framed(parts['tutorial'].image('CA_WAKU'), S[n].size)
     S[CHOSEN[0] - 1].image = white_of(S[CHOSEN[0]].image)
-    light = art.image('EX_ICON_SEL02')
-    light.alpha_composite(art.image('EX_ICON_SEL01'), (8, 8))
-    S[GLOW].image = placed(narrowed(light, light.width - 16), glow, (0, 0))
+    S[GLOW].image = tube_light(art, glow, size[0])
+
+
+def classes(native, parts, tools):
+    """CLASS SELECT, whose folder (dan_e) cannot be read: the course screen, its tubes and the class result's lettering."""
+    S, art, result = native.sprites, parts['expert'], parts['d_result']
+    tools.see_through(native, TUBES, (TUBE_FLASH,))
+    one_sky(art, parts)
+    for n, name in TUBES.items():
+        S[n].image = plain_tube(art.image(name))
+    S[TUBE_FLASH].image = white_of(S[min(TUBES)].image)
+    S[TUBE_GLOW].image = tube_light(art, S[TUBE_GLOW].size, S[min(TUBES)].image.width)
+    wide = {id(S[n]) for n in (*TUBES, TUBE_FLASH)}
+    for a in native.animations:
+        a.records = [replace(r, pivot=tuple(p // 2 for p in S[min(TUBES)].image.size)) if id(r.what) in wide else r for r in a.records]
+    for n, (name, shape) in RANKS.items():              # the big ones of a class that is chosen, in the class result's order
+        S[n + BIG].image, S[shape + BIG].image = lettering(result.image(name), S[n + BIG].size)
+    for n, names in MARKS.items():
+        mark = joined([result.image(name) for name in names])
+        width, height = S[n].size
+        k = min(width / mark.width, height / mark.height)
+        mark = mark.resize((round(mark.width * k), round(mark.height * k)))
+        S[n].image = placed(mark, S[n].size, ((width - mark.width) // 2, (height - mark.height) // 2))
+    for n, name in KANJI.items():
+        letter = result.image(name)
+        letter = letter.crop(letter.getchannel('A').point(lambda v: 255 if v > 9 else 0).getbbox())
+        width, height = S[n].size
+        k = min(width / letter.width, height / letter.height, 1)
+        letter = letter.resize((round(letter.width * k), round(letter.height * k)))
+        S[n].image = placed(letter, S[n].size, ((width - letter.width) // 2, (height - letter.height) // 2))
+    chosen, name = native.animations[CHOSEN_CLASS], native.animations[CLASS_NAME]
+    chosen.records = on_band(art, chosen, {CLASS_STYLE: MIDDLE_STYLE}, lambda r: r.what is name)
+    S[CLASS_TITLE].image, S[CLASS_TITLE + 1].image = lettering(result.image('DANI'), S[CLASS_TITLE].size)
+    native.animations[CLASSES].records += [r for r in behind(art, 'EXPERT_IN') if art.named(r) != 'EX_MEMORI']
 
 
 def tutorials(native, parts, tools):

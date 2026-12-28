@@ -102,7 +102,7 @@ RANKS = {9: ('DAN', 30), 10: ('DAN1', 13), 11: ('DAN10', 12), **{10 + 2 * n: ('D
 
 # The screens: the class's name and the rank stand in one line before a flare, where EMPRESS had two lines and flourishes
 CLASS_SCREENS, CLASS_TITLE = {4: 'DAN_RESULT_SP', 5: 'DAN_RESULT_DP'}, (*range(39, 46), 96)
-LABELS = {48: 'PLAYER01', 46: 'PLAYER02'}               # their white shapes after them
+LABELS, WIDER = {48: 'PLAYER01', 46: 'PLAYER02'}, 12    # their white shapes after them; the arcade's second one is wider
 RANK_AT = {0: (109, -27), 2: (109, -27), 1: (114, -27), 3: (114, -27)}
 
 
@@ -125,12 +125,16 @@ def class_result(native, parts, tools):
     for n, (name, shape) in RANKS.items():
         S[n].image, S[shape].image = lettering(art.image(name), S[n].size)
     for n, name in LABELS.items():
-        label = Image.new('RGBA', S[n].size)
+        width, height = S[n].size
+        more = WIDER if name == 'PLAYER02' else 0
+        label = Image.new('RGBA', (width + more, height))
         for picture, y in (name, 8), ('PLAY_CLRE', 19):
             picture = art.image(picture)
             picture = picture.crop(picture.convert('L').getbbox())
             label.paste(picture, (1 if name == 'PLAYER01' else label.width - picture.width, y))
         S[n].image, S[n + 1].image = label, white_of(label)
+        for a in native.animations:
+            a.records = [replace(r, pivot=(r.pivot[0] + more, r.pivot[1])) if r.what is S[n] or r.what is S[n + 1] else r for r in a.records]
     hers = {id(S[n]) for n in CLASS_TITLE}
     for n, name in CLASS_SCREENS.items():
         a, arcade = native.animations[n], art.animations[name]

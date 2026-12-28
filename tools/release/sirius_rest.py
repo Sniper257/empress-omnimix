@@ -46,13 +46,13 @@ MENUS = {
     307: Menu((3, 11), (0,), 'STATISTICS', gone=(27, 46, 47), gone_animations=(1,)),
     437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=None, title=('tutorial', 'TUTORIAL_T'), list=(7, 8, 9, 10)),
     454: Menu((10, 14), (2,), 'RIVAL', gone=(57, 200, 201), gone_animations=(7, 34)),
-    455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=(150, 234), lines=True),
+    455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=None, lines=True),
     457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE')),
     304: Menu((5, 6), (), 'EMPRESS PLACE', gone=(61, 62, 63, 64, 66), gone_animations=(12,), line=None, lines=True),
 }
 
 
-ROWS = {437: sirius_rows.tutorials, 457: sirius_rows.courses}
+ROWS = {437: sirius_rows.tutorials, 455: sirius_rows.classes, 457: sirius_rows.courses}
 BACKS = {193: (3,), 294: (0,)}                           # animations that are a backdrop alone
 
 
@@ -142,7 +142,7 @@ ART = {
                     48: ('tu_total', 'TUB_01'), 49: ('tu_total', 'TUB_02'), 50: ('tu_total', 'TUB_03'), 51: ('tu_total', 'TUB_04')}),
     454: Art(button={28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, flash=(32,), light=(20,), none=(34, 35, 132), own=(*range(40, 49), *range(82, 98)), lit=(25, 65, 202),
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
-    455: Art(button={29: '', 30: '', 31: '', 32: ''}, flash=(28,), light=(11,), none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
+    455: Art(none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),
     457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
              course=COURSES_457, taken=modes(40),
