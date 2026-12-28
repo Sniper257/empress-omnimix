@@ -27,6 +27,7 @@ static s32 ev_today(s32 *t){memcpy(t,today,sizeof today);return 0;}
 #define ev_options(side) options[side]
 #define ev_hard(player) hard
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
+static s32 resource_points(const u8 *r){return ((r[8]|r[9]<<8)&0x3fff)*(r[15]>>5==6?150:100);}
 static skin_t skin;static u32 chosen,rolled;
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
@@ -181,7 +182,7 @@ int main(void)
     records[30][0][15]=0;style(11,9);assert(event.folder==EV_OPENING);records[30][0][15]=4<<5;
     style(12,9);assert(event.folder==EV_OPENING);                                           /* 2000 DJ POINTS */
     for(i=0;i<500;i++){u8 *r=records[90+i%100][i%3];r[8]=2000&255;r[9]=2000>>8;r[11]=0;r[15]=6<<5;}
-    assert(event_points()>=2000);style(12,9);assert(event.folder==EV_HAPPY);
+    assert(event_points()==3000);style(12,9);assert(event.folder==EV_HAPPY);
     style(13,9);assert(event.folder==EV_OPENING&&ev_kept[5]>>24==1);
     for(i=1;i<10;i++){today[2]=i;event_day();event_day();}
     style(13,9);assert(event.folder==EV_DISTORTED&&ev_kept[5]>>24==10);

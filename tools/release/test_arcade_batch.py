@@ -444,26 +444,13 @@ def test_the_sirius_ps2_list_has_every_course_song_and_sirius_as_in_the_other_li
     assert len(course) == 144 and course <= ids and ids - sirius == course - sirius
 
 
-def test_older_songs_have_folders_of_their_own(monkeypatch):
+def test_older_songs_share_one_folder(monkeypatch):
     monkeypatch.setattr(B, 'STYLES', dict(B.BUILT_IN_STYLES))
-    songs = [{'id': n, 'version': v} for n, v in ((17000, 17), (1000, 0), (16001, 16), (11015, 11), (15001, 15))]
-    assert B.older_songs(songs[:1]) == [] and list(B.STYLES)[0] == B.FIRST_STYLE
-    assert B.older_songs(songs) == songs[1:]
-    assert [B.style_of(s['version'])[0] for s in songs] == ['sirius', 'old_version', 'old_version', 'ac_red', 'ac_dj_troopers']
-    assert list(B.STYLES)[:7] == [10, 11, 12, 13, 14, 15, 17]
-    assert set(B.OLDER_VOICES) == set(B.OLDER)
-
-
-def test_an_installed_song_moves_to_its_new_folder_with_its_movie(tmp_path):
-    old = tmp_path / 'old_version' / 'aa'
-    old.mkdir(parents=True)
-    (old / 'song.txt').write_text('arcade 11040\n')
-    (old / 'movie.mpg').write_bytes(b'm')
-    (old.parent / 'index.txt').write_text('aa\nother\n')
-    (old.parent / 'style.txt').write_text('version 10\n')
-    B.drop_duplicates(tmp_path, [{'id': 11040, 'style': 'ac_red', 'folder': 'aa'}])
-    assert (tmp_path / 'ac_red/aa/movie.mpg').is_file() and not old.exists()
-    assert (old.parent / 'index.txt').read_text() == 'other\n'
+    songs = [{'id': 1000, 'version': 0}, {'id': 16001, 'version': 16}, {'id': 17000, 'version': 17}]
+    assert [s['id'] for s in B.older_songs(songs[2:])] == [] and list(B.STYLES)[0] == B.FIRST_STYLE
+    assert [s['id'] for s in B.older_songs(songs)] == [1000, 16001]
+    assert [B.style_of(s['version'])[0] for s in songs] == ['old_version', 'old_version', 'sirius']
+    assert list(B.STYLES)[:2] == [16, 17]
 
 
 def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch):

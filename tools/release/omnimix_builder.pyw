@@ -822,7 +822,7 @@ class Builder:
         """Song title colours of the styles found (dir, name): a tick to colour it, a sample title, a picker, the default back."""
         tk, ttk = self.tk, self.ttk
         from tkinter import colorchooser
-        names = {d: TC.NAMES.get(d.removeprefix('ac_'), n) for d, n in found}
+        names = {d: TC.NAMES.get(d, n) for d, n in found}
         chosen = TC.colours(megamix, names)
         base, grey = TC.defaults(names), TC.read_grey(megamix)
         on = {s: tk.BooleanVar(value=s not in grey) for s in names}

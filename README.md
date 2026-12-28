@@ -110,7 +110,7 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
   name its song folder. **Arcade songs** says which: every song, only the new ones of SIRIUS, Resort Anthem and Lincle
   (the numbers in `song-list.txt` beside the Builder), or the ones below. Songs imported earlier stay.
 - **SIRIUS as a PS2 game:** in **Full install**, choose a new folder, your EMPRESS ISO, your arcade `contents` folder and the SIRIUS
-  arcade's folder, and set **Arcade songs** to it. You get SIRIUS's own songs in its folder, and the older songs, in folders for IIDX RED to DJ TROOPERS and OLD VERSION, that its
+  arcade's folder, and set **Arcade songs** to it. You get SIRIUS's own songs in its folder, and in OLD VERSION the older songs that its
   CLASS MODE and expert courses need (`sirius-ps2.txt`). They all come from the arcade folder, so no other disc is needed.
   EMPRESS's own songs start switched off; the settings can bring them back.
   Twelve home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song

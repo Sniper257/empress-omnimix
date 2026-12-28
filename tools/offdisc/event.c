@@ -89,15 +89,17 @@ static s32 event_played(s32 version, s32 songs)
     }
     return n;
 }
-static s32 event_points(void)
+static s32 event_points(void)                                   /* as song select shows them: of each song its best chart */
 {
-    static const u8 lamp[8] = { 0, 0, 0, 0, 10, 20, 30, 30 }, grade[3] = { 20, 15, 10 };
     s32 k, d, sum = 0, mode = course_side() ? 2 : 0;
-    for (k = 0; k < (s32)sdb.n_new; k++) for (d = 0; d < 3; d++) {
-        const u8 *r = slot_save(k, mode, d);
-        s32 l = r[15] >> 5, g = r[11] >> 4;
-        sum += ((r[8] | r[9] << 8) & 0x3fff) * (100 + lamp[l] + (l == 5 && r[27] >> 7 ? 5 : 0) + (g < 3 ? grade[g] : 0));
-        LOOP_PAD();
+    for (k = 0; k < (s32)sdb.n_new; k++) {
+        s32 best = 0;
+        for (d = 0; d < 3; d++) {
+            s32 points = resource_points(slot_save(k, mode, d));
+            if (points > best) best = points;
+            LOOP_PAD();
+        }
+        sum += best;
     }
     return sum / 10000;
 }

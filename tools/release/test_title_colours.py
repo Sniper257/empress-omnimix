@@ -358,8 +358,6 @@ class TitleColours(unittest.TestCase):
                  '8th_style', '9th_style', '10th_style', 'red', 'happy_sky', 'distorted', 'gold', 'dj_troopers', 'empress',
                  'beatmania_usa'}
         self.assertEqual(set(C.COLOURS), styles | discs | {'old_version'})
-        self.assertEqual(C.LEFT_GREY, {s for s, _, _ in arcade_batch.OLDER.values()})
-        self.assertEqual(C.defaults(['ac_red']), {'ac_red': C.COLOURS['red']})
         self.assertEqual(len(set(C.COLOURS.values())), len(C.COLOURS))
         self.assertLessEqual(len(C.COLOURS) * C.SHADES, 160)
 

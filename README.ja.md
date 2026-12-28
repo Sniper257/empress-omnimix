@@ -80,7 +80,7 @@ py -m pip install -r requirements-arcade.txt
   **AC の楽曲**では、すべて、SIRIUS・Resort Anthem・Lincle の新曲だけ (ビルダーと同じ場所の `song-list.txt` にある番号)、または次の項目を
   選べます。前に取り込んだ楽曲は残ります。
 - **PS2 版 SIRIUS 風:** **フルインストール**で新しいフォルダー、EMPRESS の ISO、アーケードの `contents` フォルダー、SIRIUS の AC フォルダーを選び、
-  **AC の楽曲**でこれを選びます。SIRIUS のフォルダーにはその新曲、IIDX RED から DJ TROOPERS までの各フォルダーと OLD VERSION には段位認定とエキスパートのコースに必要な旧曲が入ります
+  **AC の楽曲**でこれを選びます。SIRIUS のフォルダーにはその新曲、OLD VERSION には段位認定とエキスパートのコースに必要な旧曲が入ります
   (`sirius-ps2.txt`)。すべて AC のフォルダーから取り込むので、ほかのディスクは不要です。EMPRESS の楽曲は最初はオフで、設定で戻せます。
   家庭用の新曲 12 曲と PARALLEL ROTATION の楽曲は、プレーして解禁します。コードでも開放できます。選曲画面で、
   単語の各文字で始まる曲に順番に合わせて SELECT を押してください。EMPRESS で家庭用の新曲、ROTATION でイベント曲が開放されます。

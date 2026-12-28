@@ -98,7 +98,7 @@ py -m pip install -r requirements-arcade.txt
   **아케이드 곡**에서 모든 곡, SIRIUS·Resort Anthem·Lincle의 신곡만(빌더 옆 `song-list.txt`의 번호), 또는 다음 항목을 고를 수 있습니다.
   전에 가져온 곡은 남습니다.
 - **PS2판 SIRIUS처럼:** **전체 설치**에서 새 폴더, EMPRESS ISO, 아케이드 `contents` 폴더, SIRIUS 아케이드 폴더를 고르고 **아케이드 곡**에서
-  이것을 선택합니다. SIRIUS 폴더에는 신곡이, IIDX RED부터 DJ TROOPERS까지의 폴더와 OLD VERSION에는 단위 인정과 엑스퍼트 코스에 필요한 옛 곡이 들어갑니다(`sirius-ps2.txt`).
+  이것을 선택합니다. SIRIUS 폴더에는 신곡이, OLD VERSION에는 단위 인정과 엑스퍼트 코스에 필요한 옛 곡이 들어갑니다(`sirius-ps2.txt`).
   모두 아케이드 폴더에서 가져오므로 다른 디스크는 필요 없습니다. EMPRESS 곡은 처음에는 꺼져 있고, 설정에서 다시 켤 수 있습니다.
   가정용 신곡 12곡과 PARALLEL ROTATION 곡은 플레이해서 해금합니다. 코드로도 열 수 있습니다. 선곡 화면에서
   단어의 각 글자로 시작하는 곡에 차례로 맞추고 SELECT를 누르세요. EMPRESS는 가정용 신곡, ROTATION은 이벤트 곡을 엽니다.

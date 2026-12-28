@@ -125,6 +125,7 @@ static pool_t *pool_live(u8 *ctx)
     return p;
 }
 
+static s32 resource_points(const u8 *sv);                /* song_resources.c */
 static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_lists(s32 k, s32 d);          /* event.c */
 /* the virtual folder our counts and lists answer for, -1 = the game's alone */
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)

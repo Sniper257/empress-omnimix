@@ -70,7 +70,7 @@
 17064
 17065
 
-# 100 songs from before SIRIUS (IIDX RED to DJ TROOPERS in folders of their own, the rest in OLD VERSION), those of its CLASS MODE and expert courses. A course with a song missing is hidden.
+# OLD VERSION: 100 songs from before SIRIUS, those of its CLASS MODE and expert courses. A course with a song missing is hidden.
 1000
 1001
 1006
