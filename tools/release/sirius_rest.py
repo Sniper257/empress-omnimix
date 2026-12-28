@@ -19,6 +19,7 @@ MODE_UP = -41                                           # SINGLE PLAY MODE: out 
 LABEL = 45, 21                                          # EMPRESS's 'information'
 OK_AT, HINT_AT = 43, (-46, 13)                          # where OK and EXIT come to stand; how far the hints move
 SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION'),                                 # drawn at half their size
+        'expert': ('BG', 'BORDER_EN'), 'tutorial': ('BG', 'BORDER_EN', 'DE_BG'),
         'howto': ('GOLI_CHARA_B', 'HOWTO_RING', 'BLUEBALL', *('EXP_%02d' % n for n in range(9)), *('EXP_17_LO_%s%02d' % (key, n) for key, many in (
             ('AO', 13), ('SIRO', 13), ('SCR_', 13), ('AO_PUSH', 12), ('SIRO_PUSH', 12), ('SCR_PUSH', 12)) for n in range(many)))}
 WIDE = 600                                              # px: a bar of EMPRESS's frame
@@ -36,16 +37,17 @@ class Menu:
     gone_animations: tuple = ()
     line: tuple = (181, 222)
     lines: bool = False                                 # three lines of hints, two of them drawn apart: they stay
+    title: tuple = ()                                   # the arcade's own picture of the name
     list: tuple = ()                                    # callbacks of rows that run under the frame
 
 
 MENUS = {
     196: Menu((3,), (0,), 'SAVE & LOAD', gone_animations=(1,)),
     307: Menu((3, 11), (0,), 'STATISTICS', gone=(27, 46, 47), gone_animations=(1,)),
-    437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=(169, 200), list=(7, 8, 9, 10)),
+    437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=None, title=('tutorial', 'TUTORIAL_T'), list=(7, 8, 9, 10)),
     454: Menu((10, 14), (2,), 'RIVAL', gone=(57, 200, 201), gone_animations=(7, 34)),
     455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=(150, 234), lines=True),
-    457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True),
+    457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE')),
     304: Menu((5, 6), (), 'EMPRESS PLACE', gone=(61, 62, 63, 64, 66), gone_animations=(12,), line=None, lines=True),
 }
 
@@ -415,7 +417,7 @@ def menu(native, parts, tools, look):
     from sirius_screens import streak
     arcade, number, A, S = parts['mode'], number_of(native), native.animations, native.sprites
     frame = [r for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK and arcade.named(r) not in OWN_NAME]
-    name = tools.N.Sprite(L.heading(look.heading))
+    name = tools.N.Sprite(parts[look.title[0]].image(look.title[1]) if look.title else L.heading(look.heading))
     title = [tools.still(name, HEADING_AT[0], HEADING_AT[1], 15, 180, pivot=(0, name.image.height // 2),
                          alpha=((15, 0), (23, 100)))]
     for n in look.main:

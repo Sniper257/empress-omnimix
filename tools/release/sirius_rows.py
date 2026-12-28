@@ -1,5 +1,5 @@
-"""The rows of COURSE SELECT and TUTORIAL SELECT in the SIRIUS look: the arcade's tubes (sys/expert) and steel bars (sys/tutorial),
-in the size of EMPRESS's rows."""
+"""COURSE SELECT and TUTORIAL SELECT in the SIRIUS look: the arcade's own screens (sys/expert, sys/tutorial) behind EMPRESS's
+numbers, hints and lists, and its tubes and steel bars in the size of EMPRESS's rows."""
 from sirius_traces import cleared
 
 OFFICIAL, USER, FLASH, GLOW = 19, 20, 18, 17            # sprites of COURSE SELECT
@@ -8,6 +8,12 @@ TUBE_TOP, CUTS, MIDDLE = 3, (90, 160), 121              # where a tube is made n
 NAMES = {0: (-4, 3), 1: (6, -2)}                        # how far the name goes: an official course's, alone on its tube; the player's own
 BARS = {28: 'LISTA', 29: 'LISTB', 30: 'LISTC', 31: 'LISTD'}
 BAR_FLASH, BAR_GLOW, SPREAD = 27, 21, 136
+BEHIND = {'X_NANAME_LINE', 'EX_MEMORI', 'X_BORDER', 'BORDER_EN', 'IN_FRAME_TUTO1', 'IN_FRAME_TUTO2', 'IN_FRAME_B1', 'IN_FRAME_B2', 'BG'}
+COURSES, TUTORIALS, DECIDED = 14, 5, 8                  # animations: the screens, the one after a tutorial is chosen
+PLATES, METER = range(34, 40), 15                       # EMPRESS's difficulties, for which the arcade has drums
+DRUMS = ((124, 0), (227, 6), (640, 12))                 # the arcade's columns: where each ends, how far EMPRESS's is from it
+CHOSEN = 5, 6, 7                                        # the light around the chosen difficulty; its white shape is before them
+GAUGE, BOX = (3, 4), 6                                  # TUTORIAL SELECT: the scroll bar, behind the explanation
 
 
 def white(image):
@@ -52,6 +58,32 @@ def tube(art, name, size, own=False):
     return placed(image, size, (0, TUBE_TOP))
 
 
+def framed(image, size):
+    """A box of light in another size, its corners as they are."""
+    from PIL import Image
+    def across(picture, long):
+        half, middle = min(picture.width, long) // 2, picture.width // 2
+        out = Image.new('RGBA', (long, picture.height))
+        out.paste(picture.crop((middle, 0, middle + 1, picture.height)).resize((long, picture.height)), (0, 0))
+        out.paste(picture.crop((0, 0, half, picture.height)), (0, 0))
+        out.paste(picture.crop((picture.width - half, 0, picture.width, picture.height)), (long - half, 0))
+        return out
+    turned = across(image, size[0]).transpose(Image.Transpose.ROTATE_90)
+    return across(turned, size[1]).transpose(Image.Transpose.ROTATE_270)
+
+
+def behind(arcade, name):
+    return [r for r in arcade.animations[name].records if arcade.named(r) in BEHIND]
+
+
+def drums(arcade):
+    out = []
+    for r in arcade.animations['EXPERT_IN'].records:
+        if (arcade.named(r) or '').startswith('EX_') and arcade.named(r) not in ('EX_FRAME', 'EX_MEMORI'):
+            out.append(r.moved(next(far for end, far in DRUMS if r.keys[0][-1][1] < end), 0))
+    return out
+
+
 def courses(native, parts, tools):
     S, art = native.sprites, parts['expert']
     tools.see_through(native, (OFFICIAL, USER), (FLASH,))
@@ -63,6 +95,14 @@ def courses(native, parts, tools):
             a.records = [r if r.kind == tools.SPRITE else r.moved(*NAMES[which]) for r in a.records]
     S[OFFICIAL].image, S[USER].image = tube(art, 'PANEL_IR1', size), tube(art, 'USER_P1', size, True)
     S[FLASH].image = white(S[OFFICIAL].image)
+    hers = {id(S[n]) for n in PLATES} | {id(a) for a in native.animations if any(r.what is S[METER] for r in a.records)}
+    screen = native.animations[COURSES]
+    first = max(n for n, r in enumerate(screen.records) if id(r.what) in hers) + 1
+    kept = lambda records: [r for r in records if id(r.what) not in hers]
+    screen.records = kept(screen.records[:first]) + drums(art) + kept(screen.records[first:]) + behind(art, 'EXPERT_IN')
+    for n in CHOSEN:
+        S[n].image = framed(parts['tutorial'].image('CA_WAKU'), S[n].size)
+    S[CHOSEN[0] - 1].image = white(S[CHOSEN[0]].image)
     light = art.image('EX_ICON_SEL02')
     light.alpha_composite(art.image('EX_ICON_SEL01'), (8, 8))
     S[GLOW].image = placed(narrowed(light, light.width - 16), glow, (0, 0))
@@ -76,4 +116,13 @@ def tutorials(native, parts, tools):
         bar = spread(art.image(name), width - 8, SPREAD)
         S[n].image = placed(bar.crop((0, 1, bar.width, 1 + height)), S[n].size, (4, 0))
     S[BAR_FLASH].image = white(S[min(BARS)].image)
+    S[BOX].image = art.image('TU_BG')
+    hers = {id(S[n]) for n in GAUGE}
+    screen = native.animations[TUTORIALS]
+    gauge = next(r for r in art.animations['TUTORIAL_IN'].records if art.named(r) == 'X_M_GAUGE')
+    lines = [r for r in art.animations['TUTORIAL_IN'].records if (art.named(r) or '').startswith('LINE_TITLE')]
+    screen.records = [gauge] + [r for r in screen.records if id(r.what) not in hers] + lines + behind(art, 'TUTORIAL_IN')
+    decided = native.animations[DECIDED]
+    decided.records = [r for r in decided.records if r.kind == tools.CALLBACK] + \
+        [r for r in art.animations['TUTORIAL_DECIDE'].records if art.named(r) == 'X_DECIDE_PARTS']
     S[BAR_GLOW].image = placed(spread(art.image('CA_WAKU'), width + 6, SPREAD), S[BAR_GLOW].size, (3, -2))
