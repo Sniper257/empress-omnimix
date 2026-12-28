@@ -1,6 +1,6 @@
 /* Native artwork only. Ordinary PLAY resolves choices during construction;
  * the preview may explicitly change resident effect families without I/O. */
-static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2],*custom_turn;u32 pick[3];} ca;
+static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2],*custom_turn;u32 pick[3];u8 native[2];} ca;
 u32 ca_particle_scale=100;
 /* the chosen lane beams for beam_hook (songdb.S): {animation, width %} of turntable, white key, blue key; 0 = the game's */
 u32 beam_art[3][2];
@@ -29,6 +29,14 @@ static void ca_pick(void){
  if(v==SIRIUS_COVER_RANDOM){v=ca_random(SIRIUS_COVER_RANDOM);if(v==2||v==10||v==15)v=0;}
  ca.pick[2]=v;
 }
+/* S-RANDOM's burst for one hit, where the arcade's own is loaded: it is one of ten then. ca.native = the lanes, a bit each,
+ * whose burst is the game's. */
+static s32 ca_burst(u32 side,u32 lane){
+ u32 v=ca_random(SIRIUS_EXPLOSION+1);
+ ca.native[side]=(ca.native[side]&~(1u<<lane))|(v<SIRIUS_EXPLOSION)<<lane;
+ return v<SIRIUS_EXPLOSION?v:0;
+}
+static const struct custom_art_pack *ca_custom_burst(u32 side,u32 lane){return ca.native[side]>>lane&1?0:ca.custom_bomb[side];}
 /* An owner's turntable (0), explosion (1) or lane cover (2), -1 for what the game's CUSTOMIZE says or the arcade's turntable. */
 static s32 ca_choice(u32 owner,u32 kind){
  if(!skin.sirius_ps2)return ca_prefs()->art[owner][kind];
@@ -79,9 +87,9 @@ ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
  /* the held notes' light, for songs with hold sprites only */
  hold_art=hd_last(109)||hd_last(146)?cs_pack(0,HOLD_ART_ID):0;if(hold_art&&!ca_custom_queue(hold_art->fid))hold_art=0;
 #endif
- for(u32 s=0;s<2;s++){LOOP_PAD();ca.custom_bomb[s]=0;
+ for(u32 s=0;s<2;s++){LOOP_PAD();ca.custom_bomb[s]=0;ca.native[s]=0;
   if(style<2&&s!=style)continue;u32 owner=dp?0:s;
-  const struct custom_art_pack *bomb=cs_pack(1,ca_choice(owner,1)-CUSTOM_BOMB_BASE);
+  const struct custom_art_pack *bomb=cs_pack(1,skin.sirius_ps2&&ca.pick[1]>=SIRIUS_EXPLOSION?SIRIUS_ART_ID:ca_choice(owner,1)-CUSTOM_BOMB_BASE);
   if(bomb&&ca_custom_queue(bomb->fid))ca.custom_bomb[s]=bomb;
  }
 }
@@ -105,7 +113,9 @@ unsigned long long ca_bomb_init_call(FS_ARGS){
 unsigned long long ca_bomb_hit_call(FS_ARGS){
  if(a>1)return ca_bomb_hit_body(FS_PASS);
  u8 *cfg=CS_NATIVE(0x1686c0,u8 *(*)(void))();u8 before=cfg[0x50+3*0x4d];
- s32 v=ca.bomb[(u32)a];if(v>=0){
+ s32 v=ca.bomb[(u32)a];if(v==10&&b<8&&skin.sirius_ps2&&ca.custom_bomb[(u32)a])v=ca_burst(a,b);
+ const struct custom_art_pack *custom=b<8?ca_custom_burst(a,b):0;
+ if(v>=0){
   cfg[0x50+3*0x4d]=v==10?10:0;
   /* Apply a fixed family at the next hit, preserving existing bursts/timers.
    * Native PER HIT chooses its own new type inside the original producer. */
@@ -113,7 +123,7 @@ unsigned long long ca_bomb_hit_call(FS_ARGS){
  }
  /* A custom pack's sheet has no particle art where the native particles read theirs (they stamped pieces of it
   * around the hit): scale 0 spawns them with no size and no travel. */
- u32 scale=ca_particle_scale;ca_particle_scale=ca.custom_bomb[(u32)a]?0:skin.field[(u32)a].bomb_scale;
+ u32 scale=ca_particle_scale;ca_particle_scale=custom?0:skin.field[(u32)a].bomb_scale;
 #ifdef PLAY_LIFT
  u32 old_lift=lift_particle_y;lift_particle_y=lift_pixels((u32)a)+(u32)remod_lift((u32)a); /* ReMOD leaves these at the lane's bottom */
 #endif
@@ -122,14 +132,14 @@ unsigned long long ca_bomb_hit_call(FS_ARGS){
  lift_particle_y=old_lift;
 #endif
  ca_particle_scale=scale;cfg[0x50+3*0x4d]=before;
- if(b<8&&ca.custom_bomb[(u32)a])*(u32 *)(*(u8 **)0x2ad5e8+0x10+(u32)a*32+(u32)b*4)=ca.custom_bomb[(u32)a]->frames;
+ if(custom)*(u32 *)(*(u8 **)0x2ad5e8+0x10+(u32)a*32+(u32)b*4)=custom->frames;
  return r;
 }
 /* Called only from1FF298, with its actual outer/inner field/lane registers.
  * Return handle+native tick in v0; the full128 adapter preserves all fifteen
  * native draw arguments, including clip rectangle, alpha, blend and layer. */
 unsigned long long ca_bomb_map(u32 side,u32 lane,u32 handle,u32 frame){
- const struct custom_art_pack *p=ca.custom_bomb[side];if(p){
+ const struct custom_art_pack *p=ca_custom_burst(side,lane);if(p){
   handle=p->fid<<16;frame=p->frames-*(u32 *)(*(u8 **)0x2ad5e8+0x10+side*32+lane*4);
  }return ((unsigned long long)frame<<32)|handle;
 }
