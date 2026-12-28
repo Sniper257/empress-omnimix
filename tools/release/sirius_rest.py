@@ -42,17 +42,21 @@ class Menu:
 
 
 MENUS = {
-    196: Menu((3,), (0,), 'SAVE & LOAD', gone_animations=(1,)),
-    307: Menu((3, 11), (0,), 'STATISTICS', gone=(27, 46, 47), gone_animations=(1,)),
+    196: Menu((3,), (), 'SAVE & LOAD', gone_animations=(0, 1), line=None),
+    307: Menu((3, 11), (), 'STATISTICS', gone=(27, 46, 47), gone_animations=(0, 1), line=None),
     437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=None, title=('tutorial', 'TUTORIAL_T'), list=(7, 8, 9, 10)),
-    454: Menu((10, 14), (2,), 'RIVAL', gone=(57, 200, 201), gone_animations=(7, 34)),
+    454: Menu((10, 14), (), 'RIVAL', gone=(57, 200, 201), gone_animations=(2, 7, 34), line=None),
     455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=None, lines=True),
     457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE')),
     304: Menu((5, 6), (), 'EMPRESS PLACE', gone=(61, 62, 63, 64, 66), gone_animations=(12,), line=None, lines=True),
 }
 
 
-ROWS = {437: sirius_rows.tutorials, 455: sirius_rows.classes, 457: sirius_rows.courses}
+ROWS = {196: sirius_rows.buttons({19: ''}, 20, 9, (3,), range(1, 9), {39: 'AUTO SAVE', 41: 'LOAD', 43: 'SAVE', 46: 'EXIT'}, (4,)),
+        307: sirius_rows.buttons({13: 'MUSIC RECORDS', 14: '', 16: 'STATISTICS'}, 15, 9, (3, 11), range(1, 5), {34: 'MUSIC RECORDS', 36: 'STATISTICS'}),
+        437: sirius_rows.tutorials, 454: sirius_rows.buttons({28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, 32, 20, (10, 14), (1, 2),
+                                 {123: 'EDIT ARCADE RIVAL LIST', 126: 'EDIT RIVAL LIST', 128: 'RENAME'}),
+        455: sirius_rows.classes, 457: sirius_rows.courses}
 BACKS = {193: (3,), 294: (0,)}                           # animations that are a backdrop alone
 
 
@@ -133,14 +137,14 @@ EMPRESS_COURSES = 'FINE TUNE', 'EURO & RAVE', 'GRACE', 'HARDCORE STANCE', 'SELEC
 HEARTS_455, HEARTS_457 = range(108, 112), range(232, 238)             # in the corners of EMPRESS's buttons
 GALLERY, HOW_TO_PLAY, SETUP = 199, 192, 309
 ART = {
-    196: Art(button={19: ''}, flash=(20,), light=(9,), none=(15, 16)),
-    307: Art(button={13: 'MUSIC RECORDS', 14: '', 16: 'STATISTICS'}, flash=(15,), light=(9,), none=(17, 18, 19, 20, 38),
+    196: Art(none=(15, 16, 27)),
+    307: Art(none=(17, 18, 19, 20, 38),
              name={23: 'MUSIC RECORDS', 25: 'STATISTICS'}),
     437: Art(player={22: ('PLAYER02', 1), 24: ('PLAYER01', 1)},
              player_flash=(23, 25), back={0: DARK, 1: BLUEPRINT}, none=(7, 18, 20, 26),
              taken={39: ('tu_total', 'TUB_01'), 41: ('tu_total', 'TUB_02'), 38: ('tu_total', 'TUB_03'), 40: ('tu_total', 'TUB_04'),
                     48: ('tu_total', 'TUB_01'), 49: ('tu_total', 'TUB_02'), 50: ('tu_total', 'TUB_03'), 51: ('tu_total', 'TUB_04')}),
-    454: Art(button={28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, flash=(32,), light=(20,), none=(34, 35, 132), own=(*range(40, 49), *range(82, 98)), lit=(25, 65, 202),
+    454: Art(none=(34, 35, 132), own=(*range(40, 49), *range(82, 98)), lit=(25, 65, 202),
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
     455: Art(none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),

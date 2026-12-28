@@ -9,6 +9,7 @@
 #define ok_easy(o,p) (((s32 (*)(s32 *,s32))0x1d8090)(o,p))                                   /* through ReMOD: 2 ASSIST EASY */
 #define ok_hard(o,p) (((s32 (*)(s32 *,s32))0x1d8050)(o,p))                                   /* 1 HARD, 2 HAZARD, 3 EX-HARD */
 #define ok_assist_native(p) (((void (*)(s32))0x20ca80)(p))
+#define ok_class_native() (((void (*)(void))0x207010)())
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
 enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
@@ -132,6 +133,16 @@ void assist_key(s32 p)
     ok_assist_native(p);
     w[OK_LEGACY]=now>>2;
     if (ok_mode()<4 && ok_mode()>1)o[other*OK_WORDS+OK_LEGACY]=now>>2;
+}
+
+/* CLASS SELECT opens the window (0x20b278): the game takes back all but speed, HIDDEN and SUDDEN and locks their keys, as the
+ * arcade, whose list has LEGACY NOTE too (bm2dx.exe 0x419300). For EXPERT neither takes anything back. */
+void class_options(void)
+{
+    s32 *o;
+    ok_class_native();
+    o=ok_block();
+    o[OK_LEGACY]=o[OK_WORDS+OK_LEGACY]=0;
 }
 
 /* LEGACY NOTE: the held notes of the chart just loaded are plain ones. The converter gave each a note at its end and put the

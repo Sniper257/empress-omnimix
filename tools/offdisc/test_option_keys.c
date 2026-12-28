@@ -23,6 +23,8 @@ static s32 block[28],mode,easy,hard;
 #define ok_hard(o,p) hard
 static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v&1;w[8]=v>>1;}
 #define ok_assist_native(p) assist_native(p)
+static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4&&i%14!=9)block[i]=0;}     /* 0x207010 */
+#define ok_class_native() class_native()
 static void sprite_size(u32 sprite,short *size){(void)sprite;size[2]=101;size[3]=24;}
 static struct {u32 sprite;s32 x,y;} drawn[64];static s32 n;
 #define BADGE_DRAW_AT(s,x_,y_,a,b,c,d,o,q,m,r,l) (drawn[n].sprite=(s),drawn[n].x=(x_),drawn[n++].y=(y_),(void)(o),(void)(l))
@@ -55,6 +57,9 @@ int main(void)
     block[OK_BATTLE]=0;make(3,holds);legacy_chart(chart);assert(notes(&kept)==5&&!kept);
     skin.menu_look=0;make(3,holds);legacy_chart(chart);assert(notes(&kept)==7);skin.menu_look=1;
 
+    for(i=0;i<28;i++)block[i]=1;
+    class_options();                                                                                        /* a class: speed, HIDDEN, SUDDEN */
+    for(i=0;i<28;i++)assert(block[i]==(i%14==0||i%14==3||i%14==4));
     memset(block,0,sizeof block);mode=0;block[OK_LEGACY]=1;
     {   /* a backspin scratch's end sounds by itself, a multi-spin one's joint and a key's end do not */
         static const hold_def spins[4]={{20,40,3,0,0},{20,50,7,1,0},{60,70,7,1,0},{70,80,7,1,0}};

@@ -2,12 +2,13 @@
 numbers, hints and lists, and its tubes and steel bars in the size of EMPRESS's rows."""
 from dataclasses import replace
 
-from native_anim import CALLBACK, SPRITE
+from native_anim import ANIMATION, CALLBACK, SPRITE
 from sirius_traces import RANKS, cleared, joined, lettering, white_of
 
 OFFICIAL, USER, FLASH, GLOW = 19, 20, 18, 17            # sprites of COURSE SELECT
 LABEL, OWN_LABEL, BLANK = (52, 41, 205, 52), (117, 41, 192, 52), 50     # on a tube: its second line, USER COURSE in it, a column without
 TUBE_TOP, CUTS, MIDDLE = 3, (90, 160), 121              # where a tube is made narrower, beside its light; the light then
+ROOM, WORD = (28, 10), 144                              # from a callback's place to the button; the longest name
 NAMES = {0: (-4, 3), 1: (6, -2)}                        # how far the name goes: an official course's, alone on its tube; the player's own
 BARS = {28: 'LISTA', 29: 'LISTB', 30: 'LISTC', 31: 'LISTD'}
 BAR_FLASH, BAR_GLOW, SPREAD = 27, 21, 136
@@ -18,7 +19,8 @@ STAYS = {87: (-220, 132), 88: (-220, 132), 12: MIDDLE_STYLE}     # callbacks: th
 LEVELS = {111: 'LA_ANOTHER', 113: 'LA_NORMAL', 115: 'LA_HYPER'}
 NAME_FROM, BAND_NAME, BAND_OPEN = 187, 225, 45
 TUBES, TUBE_FLASH, TUBE_GLOW = {29: 'PANEL_IR1', 30: 'LR_O', 31: 'USER_P1', 32: 'AJR_G'}, 28, 11     # CLASS SELECT: blue, green, red, gold
-TUBE_WIDTH, INSIDE, CLASSES = 242, (52, 8, 205, 52), 21
+TUBE_WIDTH, TUBE_MIDDLE, INSIDE, CLASSES = 242, 114, (52, 8, 205, 52), 21
+PINS = TUBE_WIDTH // 2 - TUBE_MIDDLE
 BIG, MARKS = 26, {80: ('BLU_FU', 'BLU_GO', 'BLU_KAKU'), 81: ('KI_GO', 'KI_KAKU')}      # failed, passed
 KANJI = {83: 'DAN1', 84: 'DAN10', **{83 + n: 'DAN%d' % n for n in range(2, 10)}, 93: 'DAN', 94: 'DEN', 95: 'KAI', 96: 'KYU', 97: 'DANSYO'}
 BEHIND = {'X_NANAME_LINE', 'EX_MEMORI', 'X_BORDER', 'BORDER_EN', 'IN_FRAME_TUTO1', 'IN_FRAME_TUTO2', 'IN_FRAME_B1', 'IN_FRAME_B2', 'BG'}
@@ -97,6 +99,76 @@ def framed(image, size):
     return across(turned, size[1]).transpose(Image.Transpose.ROTATE_270)
 
 
+def recentred(native, images, tubes=()):
+    """Pictures of another size, the middle where EMPRESS's has it; a tube's is that of its body, without the pins."""
+    moved = {}
+    for n, image in images.items():
+        s = native.sprites[n]
+        across, down = ((new - old) // 2 for new, old in zip(image.size, s.size))
+        moved[id(s)] = across - PINS * (n in tubes), down
+        s.image = image
+    for a in native.animations:
+        a.records = [replace(r, pivot=(r.pivot[0] + moved[id(r.what)][0], r.pivot[1] + moved[id(r.what)][1])) if id(r.what) in moved else r for r in a.records]
+
+
+def in_the_middle(native, plates, names):
+    """Names drawn apart from their tube, in the middle of its body."""
+    plates, names = ({id(native.sprites[n]) for n in numbers} for numbers in (plates, names))
+    for a in native.animations:
+        tube = next((r for r in a.records if id(r.what) in plates), None)
+        if not tube:
+            continue
+        top, bottom = tube.what.image.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
+        x, y = (at - pivot for at, pivot in zip(tube.keys[0][-1][1:3], tube.pivot))
+        for n, r in enumerate(a.records):
+            if id(r.what) in names:
+                width, height = r.what.image.size
+                at = r.keys[0][-1][1:3]
+                a.records[n] = replace(r, pivot=(width // 2, height // 2)).moved(x + TUBE_MIDDLE - at[0], y + (top + bottom) // 2 - at[1])
+
+
+def buttons(plates, flash, light, screens, rows, words=(), beside=()):
+    """A small menu that the arcade does not have, as its course screen: tubes for buttons ({number: its name}); `words`,
+    names drawn apart, each with its white shape after it. `rows`: the callbacks that draw them, `beside`: an animation next to them, out
+    of the way of the pins."""
+    def change(native, parts, tools):
+        from sirius_screens import mode_name
+        import sirius_letters as L
+        art = parts['expert']
+        colours = L.gradient(parts['mode'].image('STANDARD_B'))
+        tools.see_through(native, plates, (flash,))
+        one_sky(art, parts)
+        images = {}
+        def lettered(word):
+            name = mode_name(parts['mode'], word, 'S', colours)
+            name = name.crop(name.getbbox())
+            return name.resize((WORD, name.height)) if name.width > WORD else name
+        for n, word in plates.items():
+            images[n] = plain_tube(art.image('PANEL_IR1'))
+            if word:
+                name = lettered(word)
+                top, bottom = images[n].getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
+                images[n].alpha_composite(name, (TUBE_MIDDLE - name.width // 2, (top + bottom - name.height) // 2))
+        images[flash] = white_of(plain_tube(art.image('PANEL_IR1')))
+        images[light] = tube_light(art, (TUBE_WIDTH + 18, 74), TUBE_WIDTH)
+        for n, word in dict(words).items():
+            images[n] = lettered(word)
+            images[n + 1] = white_of(images[n])
+        recentred(native, images, (*plates, flash, light))
+        in_the_middle(native, plates, [n + white for n in dict(words) for white in (0, 1)])
+        drawn = {id(native.sprites[n]) for n in (*plates, light)}
+        parts_of = {id(r.what) for a in native.animations for r in a.records if r.kind == ANIMATION}
+        for a in native.animations:                     # the game shows nothing outside a callback's window
+            if id(a) not in parts_of and any(id(r.what) in drawn for r in a.records):
+                a.records, a.middle = [r.moved(*ROOM) for r in a.records], (a.middle[0] + ROOM[0], a.middle[1] + ROOM[1])
+        for n in beside:
+            native.animations[n].records = [r.moved(ROOM[0], 0) for r in native.animations[n].records]
+        for page in (native.animations[n] for n in screens):
+            page.records = [r if r.kind != CALLBACK else r.moved(-ROOM[0], -ROOM[1]) if r.what in rows else r
+                            for r in page.records] + [r for r in behind(art, 'EXPERT_IN') if art.named(r) != 'EX_MEMORI']
+    return change
+
+
 def behind(arcade, name):
     return [r for r in arcade.animations[name].records if arcade.named(r) in BEHIND]
 
@@ -166,13 +238,10 @@ def classes(native, parts, tools):
     S, art, result = native.sprites, parts['expert'], parts['d_result']
     tools.see_through(native, TUBES, (TUBE_FLASH,))
     one_sky(art, parts)
-    for n, name in TUBES.items():
-        S[n].image = plain_tube(art.image(name))
-    S[TUBE_FLASH].image = white_of(S[min(TUBES)].image)
-    S[TUBE_GLOW].image = tube_light(art, S[TUBE_GLOW].size, S[min(TUBES)].image.width)
-    wide = {id(S[n]) for n in (*TUBES, TUBE_FLASH)}
-    for a in native.animations:
-        a.records = [replace(r, pivot=tuple(p // 2 for p in S[min(TUBES)].image.size)) if id(r.what) in wide else r for r in a.records]
+    images = {n: plain_tube(art.image(name)) for n, name in TUBES.items()}
+    images[TUBE_FLASH] = white_of(images[min(TUBES)])
+    images[TUBE_GLOW] = tube_light(art, S[TUBE_GLOW].size, TUBE_WIDTH)
+    recentred(native, images, images)
     for n, (name, shape) in RANKS.items():              # the big ones of a class that is chosen, in the class result's order
         S[n + BIG].image, S[shape + BIG].image = lettering(result.image(name), S[n + BIG].size)
     for n, names in MARKS.items():
