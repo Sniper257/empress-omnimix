@@ -256,11 +256,13 @@ struct courses {
 
 /* event.c: the songs and frames of PARALLEL ROTATION and of the event before it */
 #define EVENT_SONGS 23                  /* four a folder: IIDX RED, HAPPY SKY, DistorteD, GOLD, DJ TROOPERS, the fourth secret; the last; the first event's two */
+#define HOME_SONGS 12                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
 #define EVENT_FRAME_PACK 4              /* a skin.frame_pack that stands for any of the older arcades' */
 struct event {
     u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */
+    u16 home[HOME_SONGS];
     u16 stage[3];                       /* the songs of the three stages */
     u8 *version;                        /* per slot: the arcade it is from, 1..17; 0 = unknown */
     u32 open;                           /* launcher.cfg `eventsongs open`: all songs are in the folders from the start */

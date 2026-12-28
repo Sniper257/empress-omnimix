@@ -36,6 +36,7 @@ static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which) { file[0][1] 
 static int catalog_find(const char *source, int sid)
 {
     char last[24];
+    if (sid == 31249) sid = 17000;                              /* a home version song that is installed */
     snprintf(last, sizeof last, "%s:%d", source, sid);
     for (int i = 0; i < SONGS; i++) {
         const char *p = strrchr(course_songs[i], ' ');
@@ -96,7 +97,8 @@ int main(void)
     CHECK(!event_build() && !db.event);
     sirius_ps2 = 1; ((u32 *)entries)[70 * 4 + 1] = 5;
     CHECK(!event_build() && db.event && db.event->empress[2][0] == 5 && db.event->folder == -1 && db.event->frame[5][0][1] == 6);
-    CHECK(db.event->version[catalog_find("arcade", 17000)] == 17 && db.event->version[catalog_find("arcade", 1000)] == 1);
+    CHECK(db.event->home[11] == SONG_KEY + catalog_find("arcade", 17000) && db.event->home[0] == NOSLOT);
+    CHECK(db.event->version[catalog_find("arcade", 1000)] == 1);
     CHECK(db.event->song[21] == SONG_KEY + catalog_find("arcade", 17041) && db.event->song[20] == NOSLOT);
     for (i = 0; i < 20; i += 4) CHECK(db.event->song[i] == NOSLOT);         /* not all of a folder's songs are in the courses */
 

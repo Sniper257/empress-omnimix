@@ -8,10 +8,11 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define EVENT_TEST
 #define LOOP_PAD()
 #define ALBUM 40                                        /* slots 0..22 the event's songs; 23.. older ones; 30.. SIRIUS's */
+static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed);
 static sdb_t sdb;static struct event event;static struct courses courses;
 static u8 versions[600],records[600][5][28],summary[600][SUMMARY_BYTES],expert[COURSE_BYTES(1)];
 static s32 side_dp,second_only,standard=1,hard,today[3]={26,12,27},game_kind,legacy_used,options[2][14],judged_as[32];
-static u32 pools_stale;
+static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define course_side() side_dp
 #define alias_key(song) (song)
 #define slot_summary(k) summary[k]
@@ -55,6 +56,44 @@ static void frames(void)
     skin.sirius_ps2=0;frame(2,1,9,0);
 }
 
+static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}
+/* the home version songs in slots 500..511, on a new save */
+static void home(void)
+{
+    s32 i,k;
+    memset(records,0,sizeof records);memset(expert,0,sizeof expert);memset(event.state,0,sizeof event.state);memset(versions,0,sizeof versions);
+    memset(summary,0,sizeof summary);side_dp=second_only=hard=0;
+    for(i=0;i<HOME_SONGS;i++)event.home[i]=SONG_KEY+500+i;
+    for(i=0;i<100;i++)versions[100+i]=17,versions[200+i]=5;
+    home_check();assert(!ev_home&&event_locked(500)&&event_locked(511)&&!event_locked(499));
+    event.open=1;assert(!event_locked(500));event.open=0;
+    #define WON(n) (ev_home>>(n)&1)
+    for(i=0;i<9;i++)done(100+i,1,4,5);
+    done(130,0,2,5);done(131,0,1,5);home_check();assert(!ev_home);                          /* ASSIST and FAILED are no clear */
+    done(109,2,3,5);home_check();assert(WON(HOME_TEN)&&!WON(HOME_THIRTY));
+    for(i=9;i<30;i++)done(100+i,0,5,5);home_check();assert(WON(HOME_THIRTY)&&!WON(HOME_OLDER));
+    for(i=0;i<20;i++)done(200+i,2,4,1);home_check();assert(WON(HOME_OLDER)&&!WON(HOME_AA));  /* AA counts on SIRIUS's */
+    for(i=0;i<10;i++)done(140+i,1,1,1);home_check();assert(WON(HOME_AA)&&!WON(HOME_COMBO)&&!WON(HOME_AAA));
+    summary[201][SUM_LEVELS+2]=9;done(201,2,4,0);home_check();assert(!WON(HOME_AAA));
+    summary[201][SUM_LEVELS+2]=10;home_check();assert(WON(HOME_AAA));
+    done(202,1,6,3);home_check();assert(WON(HOME_COMBO)&&!WON(HOME_DAN));
+    dan[COURSE_GRADE]=7;home_check();assert(!WON(HOME_DAN));dan[COURSE_GRADE+1]=8;home_check();assert(WON(HOME_DAN)&&!WON(HOME_FIFTH));
+    dan[COURSE_GRADE]=12;home_check();assert(WON(HOME_FIFTH)&&!WON(HOME_EXPERT));
+    ((short *)(expert+0x4ec4))[3]=1;home_check();assert(WON(HOME_EXPERT)&&!WON(HOME_EVENT));
+    ev_kept[4]=1u<<EV_FIRST;home_check();assert(!WON(HOME_EVENT));
+    /* one step to go: AA all through does not give the last one yet, nor does it after a worse stage */
+    for(i=0;i<3;i++)play(i,300,1,20,0);assert(WON(HOME_STANDARD)&&!WON(HOME_LAST));
+    ev_kept[4]=1;home_check();assert(WON(HOME_EVENT)&&!WON(HOME_LAST));
+    for(i=0;i<3;i++)play(i,300,1,i==1?80:20,0);assert(!WON(HOME_LAST));
+    for(i=0;i<3;i++)play(i,300,1,20,i==2);assert(!WON(HOME_LAST));
+    for(i=0;i<3;i++)play(i,300,1,20,0);assert(ev_home==HOME_ALL&&!event_locked(511));
+    /* codes */
+    ev_home=0;ev_kept[4]=0;pools_stale=0;
+    assert(!event_code(0171757)&&!pools_stale&&event_code(055501717573)==1&&ev_home==HOME_ALL&&pools_stale&&!ev_kept[4]);
+    assert(event_code(01112131415)==2);for(k=0;k<EVENT_SONGS;k++)assert(!event_locked(k));
+    sdb.event=0;assert(!event_code(01717573));home_check();sdb.event=&event;
+}
+
 static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed)
 {
     EV_STAGE=stage;EV_SONG=SONG_KEY+slot;EV_CHART=d;game_kind=stage==2&&!failed;
@@ -73,7 +112,7 @@ int main(void)
     assert(mmap((void *)0x281000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x281000);
     assert(!event_locked(0)&&!event_on()&&event_message()==0&&event_song()==0x61);         /* EMPRESS's */
     sdb.event=&event;sdb.n_new=600;event.version=versions;event.folder=event.next=-1;
-    sdb.courses=&courses;courses.ready=1;courses.results[1]=expert;
+    sdb.courses=&courses;courses.ready=1;courses.results[0]=dan;courses.results[1]=expert;
     for(i=0;i<EVENT_SONGS;i++){event.song[i]=SONG_KEY+i;versions[i]=17;for(d=0;d<3;d++)summary[i][d]=8+d;}
     for(i=0;i<600;i++)for(d=0;d<3;d++)records[i][d][11]=0x90;
     for(i=0;i<EVENT_SONGS;i++)assert(event_locked(i));
@@ -128,5 +167,6 @@ int main(void)
     play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* everything as in EMPRESS again */
     frames();
+    home();
     return 0;
 }

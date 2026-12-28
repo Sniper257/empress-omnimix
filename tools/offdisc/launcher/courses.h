@@ -275,12 +275,19 @@ static int course_build(void)
 
 /* the SIRIUS arcade's events (runtime: event.c), songs in struct event's order */
 static const u8 EMPRESS_FRAME[EVENT_FRAME_FILES] = { 67, 69, 70, 68, 71, 72 };       /* as event_frame has them (event.c) */
+static u16 event_key_of(int sid)
+{
+    int at = catalog_find("arcade", sid);
+    for (u32 k = 0; at >= 0 && k < sdb->n_new; k++) if (catalog_rows[FIRST + k] == at) return SONG_KEY + k;
+    return NOSLOT;
+}
 static int event_build(void)
 {
     static const u16 arcade[EVENT_SONGS] = { 17048, 17055, 17056, 17017, 17047, 17057, 17058, 17009, 17050, 17059, 17060, 17006,
                                              17049, 17061, 17062, 17044, 17040, 17063, 17064, 17024, 17016, 17041, 17022 };
+    static const u16 home[HOME_SONGS] = { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060, 31249 };
     struct event *e;
-    int found = 0, frames = 0;
+    int found = 0, own = 0, frames = 0;
     if (!sirius_ps2) return 0;
     if (!(e = tab_alloc(sizeof *e)) || !(e->version = tab_alloc(sdb->n_new))) return -1;
     e->folder = e->next = -1;
@@ -289,14 +296,11 @@ static int event_build(void)
         const catalog_source_t *c = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
         if (c && !strcmp(c->source, "arcade") && c->sid / 1000 < 18) e->version[k] = c->sid / 1000;
     }
-    for (int i = 0; i < EVENT_SONGS; i++) {
-        int at = catalog_find("arcade", arcade[i]);
-        e->song[i] = NOSLOT;
-        for (u32 k = 0; at >= 0 && k < sdb->n_new; k++) if (catalog_rows[FIRST + k] == at) { e->song[i] = SONG_KEY + k; found++; break; }
-    }
+    for (int i = 0; i < EVENT_SONGS; i++) found += (e->song[i] = event_key_of(arcade[i])) != NOSLOT;
+    for (int i = 0; i < HOME_SONGS; i++) own += (e->home[i] = event_key_of(home[i])) != NOSLOT;
     for (int i = 0; i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);
     sdb->event = e;
-    logf_("events: %d of %d songs, %d of %d frames\n", found, EVENT_SONGS, frames, EVENT_FRAMES);
+    logf_("events: %d of %d songs, %d of %d home version songs, %d of %d frames\n", found, EVENT_SONGS, own, HOME_SONGS, frames, EVENT_FRAMES);
     return 0;
 }

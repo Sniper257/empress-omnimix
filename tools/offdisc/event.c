@@ -28,7 +28,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                      
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs */
 
 static s32 event_of(s32 k)
 {
@@ -36,10 +36,21 @@ static s32 event_of(s32 k)
     for (i = 0; i < EVENT_SONGS; i++) { if (sdb.event->song[i] == SONG_KEY + k) return i; LOOP_PAD(); }
     return -1;
 }
+/* The home version songs: each has a condition of its own, in the way of EMPRESS's */
+enum { HOME_STANDARD, HOME_EXPERT, HOME_TEN, HOME_THIRTY, HOME_OLDER, HOME_DAN, HOME_FIFTH, HOME_AA, HOME_COMBO, HOME_EVENT, HOME_AAA, HOME_LAST };
+#define HOME_ALL ((1u << HOME_SONGS) - 1)
+#define ev_home ev_kept[7]
+static s32 home_locked(s32 k)
+{
+    s32 i;
+    for (i = 0; i < HOME_SONGS; i++) { if (sdb.event->home[i] == SONG_KEY + k) return !(ev_home >> i & 1); LOOP_PAD(); }
+    return 0;
+}
 static s32 event_locked(s32 k)
 {
     s32 i = sdb.event && !sdb.event->open ? event_of(k) : -1;
-    return i >= 0 && !(ev_kept[4] >> i & 1);
+    if (i >= 0) return !(ev_kept[4] >> i & 1);
+    return sdb.event && !sdb.event->open && home_locked(k);
 }
 static u32 *event_key(s32 i, s32 d, u32 *bit)
 {
@@ -108,6 +119,65 @@ static void event_day(void)
     now = (u32)(t[0] << 9 | t[1] << 5 | t[2]) & 0xffffff;
     if (now == (ev_kept[5] & 0xffffff)) return;
     ev_kept[5] = (days < 255 ? days + 1 : days) << 24 | now;
+}
+
+/* What a player has done by now, SP and DP together; the last song's condition is event_stage's */
+static void home_check(void)
+{
+    s32 k, d, mode, own = 0, older = 0, aa = 0, grade = 0;
+    u32 won = 0, had;
+    if (!sdb.event) return;
+    had = ev_home;
+    for (k = 0; k < (s32)sdb.n_new; k++) {
+        s32 of = sdb.event->version[k], cleared = 0;
+        for (mode = 0; mode < 3; mode += 2) for (d = 0; d < 3; d++) {
+            const u8 *r = slot_save(k, mode, d);
+            s32 lamp = r[15] >> 5, rank = r[11] >> 4;
+            LOOP_PAD();
+            if (!lamp) continue;
+            cleared |= lamp >= 3;
+            aa += of == 17 && rank <= 1;
+            if (lamp >= 6) won |= 1u << HOME_COMBO;
+            if (!rank && slot_summary(k)[SUM_LEVELS + (mode ? 5 : 0) + d] >= 10) won |= 1u << HOME_AAA;
+        }
+        own += cleared && of == 17;
+        older += cleared && of && of < 17;
+    }
+    if (sdb.courses && sdb.courses->ready) for (d = 0; d < 2; d++) if (sdb.courses->results[0][COURSE_GRADE + d] > grade) grade = sdb.courses->results[0][COURSE_GRADE + d];
+    if (own >= 10) won |= 1u << HOME_TEN;
+    if (own >= 30) won |= 1u << HOME_THIRTY;
+    if (older >= 20) won |= 1u << HOME_OLDER;
+    if (grade >= 8) won |= 1u << HOME_DAN;                      /* 1 to 7 are the kyu */
+    if (grade >= 12) won |= 1u << HOME_FIFTH;
+    if (aa >= 10) won |= 1u << HOME_AA;
+    if (event_experts()) won |= 1u << HOME_EXPERT;
+    if (ev_kept[4] & ((1u << EV_FIRST) - 1)) won |= 1u << HOME_EVENT;
+    ev_home |= won;
+    if (ev_home != had) pools_stale = (1u << NPOOL) - 1;
+}
+/* A stage of STANDARD: the first home version song is for a game that was cleared, the last for one with AA all through,
+ * once the others are there. */
+static void home_stage(s32 stage, s32 cleared, s32 aa)
+{
+    static s32 all;
+    if (!stage) all = 1;
+    all &= aa;
+    if (stage != 2 || !cleared) return;
+    ev_home |= 1u << HOME_STANDARD;
+    home_check();
+    if (all && (ev_home | 1u << HOME_LAST) == HOME_ALL) ev_home |= 1u << HOME_LAST;
+}
+
+/* Codes (mod_menu.c), a key an octal digit, the last one lowest: 1 opens the home version songs, 2 the event's; 0: not one. */
+#define CODE_KEYS 10
+static u32 event_code(u32 keys)
+{
+    u32 code = (keys & 07777777) == 01717573 ? 1 : keys == 01112131415 ? 2 : 0;
+    if (!sdb.event || !code) return 0;
+    if (code == 1) ev_home |= HOME_ALL;
+    else ev_kept[4] |= (1u << EVENT_SONGS) - 1;
+    pools_stale = (1u << NPOOL) - 1;
+    return code;
 }
 
 static s32 event_folder(void)
@@ -203,7 +273,7 @@ void event_stage(u8 *scene)
     second = ev_second(); result = ev_result(second); cleared = !result[EV_FAILED];
     if (key < 0) key = NOSLOT;
     event_day();
-    if (at < 3) e->stage[at] = key;
+    if (at < 3) { e->stage[at] = key; home_stage(at, cleared, cleared && event_rank(result) <= 1); }
     if (at == 2) {
         e->folder = -1;
         if (!EV_KIND) return;
@@ -246,6 +316,7 @@ void event_select(u8 *scene, const void *list, s32 option)
     static u32 own[2];
     struct event *e = sdb.event;
     u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
+    home_check();
     s32 extra = e && EV_STAGE == 3 && ev_standard(), k = !extra ? -1 : (u32)e->folder <= EV_TROOPERS ? e->folder : EVENT_FRAMES - 1;
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
     if (k >= 0 && !e->select[k][1]) k = -1;

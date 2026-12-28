@@ -4056,7 +4056,7 @@ static void draw_main(int cur)
         row(y,cur==VOICE_ROW,b,C_TEXT); y+=step;
     }
     if(sirius_ps2){
-        snprintf(b,sizeof b,"Event songs: < %s >",event_open?"in the folders":"to be won");
+        snprintf(b,sizeof b,"Unlockable songs: < %s >",event_open?"all open":"to be won");
         row(y,cur==EVENT_ROW,b,C_TEXT); y+=step;
     }
 #ifdef USB_HID
@@ -4078,7 +4078,7 @@ static void draw_main(int cur)
            cur==ALL_SONGS_ROW?(all_songs?"A song without the difficulty shows its next lower chart":"As in EMPRESS"):
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
-           cur==EVENT_ROW?(event_open?"PARALLEL ROTATION's songs without winning them":"Win them on STANDARD's EXTRA STAGE"):
+           cur==EVENT_ROW?(event_open?"The home version and event songs without winning them":"Win the home version and event songs by playing"):
            "START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }

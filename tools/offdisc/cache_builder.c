@@ -61,7 +61,7 @@ static int image_write(u32 entry){
  fprintf(f,"image 1 %x %x\nentry %x\nvdisc %x\nspare %x %x %x\nremod %u\n",RM_LO,bytes,entry,vd_at,(u32)(asset_mem+10),asset_mem[10],asset_mem[11],skin->remod);
  fprintf(f,"option resolution Resolution\n");
  bad=image_value(f,"480i","480i",was,0,0,0)|image_value(f,"480p","480p",was,VIDEO_DIR[1],0,0)|image_value(f,"480p480","480p, 480 lines",was,VIDEO_DIR[2],0,0);
- fprintf(f,"option events Event songs\n");
+ fprintf(f,"option events Unlockable songs\n");
  bad|=image_value(f,"earned","Earned",was,0,&sdb->event->open,0)|image_value(f,"open","All open",was,0,&sdb->event->open,1);
  free(was);
  return fclose(f)||bad?-1:0;
