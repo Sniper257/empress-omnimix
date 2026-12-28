@@ -84,6 +84,47 @@ static void shade_gem(const u8 *params,s32 slot)
     BADGE_DRAW(0x12f0000u|gem[slot].sprite,1,copy);
 }
 
+/* the logo of the style a song is from (launcher/logos.h): its sprite, 0 = none, and what to draw it with, from a side of it */
+static u32 logo_ready(u8 *copy,const u8 *params,s32 song,s32 right,s32 x)
+{
+    s32 row=sdb.logo?song_catalog_row(song):-1,logo=row<0?0:sdb.logo_of[row];
+    short size[4];
+    if (!logo)return 0;
+    sprite_size(sdb.logo+logo,size);
+    memcpy_(copy,params,64);
+    I32(copy+0x18)=size[2]/2;I32(copy+0x1c)=size[3]/2;I32(copy+0x38)=0;
+    I32(copy+8)=x+(right?size[2]/2-size[2]:size[2]/2);
+    return sdb.logo+logo;
+}
+
+/* in EMPRESS's look over the genre, their right ends in line. It comes with the title, whose params these are: from the same
+ * side, with its flashes */
+#define SONG_TITLE 0x2a
+#define TITLE_X (346-INFO_SHIFT)
+#define TITLE_Y 176
+static void logo_with_title(const u8 *params)
+{
+    u8 copy[64];
+    u32 sprite=logo_ready(copy,params,(s8)I32(MS_STATE+0x28),1,296+I32(params+8)-TITLE_X);
+    I32(copy+12)=136+I32(params+12)-TITLE_Y;
+    if (sprite)BADGE_DRAW(sprite,2,copy);
+}
+
+/* in SIRIUS's beside the genre, growing as in the newest arcade */
+#define LOGO_GROWS 12                   /* frames to a little more than its size, then back to that */
+static void logo_grows(const u8 *params,s32 song)
+{
+    static s32 was=-1,tick;
+    u8 copy[64];
+    u32 sprite=logo_ready(copy,params,song,0,18);
+    if (was!=song)was=song,tick=0;
+    if (!sprite)return;
+    I32(copy+12)=152;
+    I32(copy+0x10)=I32(copy+0x14)=tick<LOGO_GROWS?(tick+1)*106/LOGO_GROWS:tick<LOGO_GROWS+3?104-(tick-LOGO_GROWS)*2:100;
+    if (tick<LOGO_GROWS+3)tick++;
+    BADGE_DRAW(sprite,2,copy);
+}
+
 /* The panel in SIRIUS's look: its own animations leave it to this, at the first box's middle. Sprites of container 303 as
  * sirius_menus.py numbers them; first drawn = in front. */
 #define LOOK_SPRITE 0x12f0000u
@@ -124,6 +165,7 @@ static void look_panel(const u8 *params)
     const signed char (*box)[2]=LOOK_BOX[arcade?3:skin.menu_look-1],(*end)[2]=ends[arcade];
     s32 begin=!I32(MS_STATE+0x38),slots=begin || arcade?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
+    if (skin.menu_look==LOOK_SIRIUS)logo_grows(params,song);
     x=at*pitch;
     for (i=0;i<slots;i++) {
         s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
@@ -179,6 +221,7 @@ s32 select_draw(u8 *params)
     s32 type=I32(params),i,level,song,dp;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
+    if (type==SONG_TITLE && MS_STATE && !skin.menu_look)logo_with_title(params);
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return 0;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
     I32(params+0x38)=0;                                                                     /* cut to its old place */

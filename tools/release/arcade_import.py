@@ -79,7 +79,7 @@ def need_packages(*modules):
 
 
 def titles_and_holds(contents, megamix, work):
-    """What every installation needs of the skins: its songs' titles and the charge notes."""
+    """What every installation needs of the skins: its songs' titles, the styles' logos and the charge notes."""
     lists = music_lists(contents)
     if lists:
         import arcade_songdb
@@ -87,6 +87,9 @@ def titles_and_holds(contents, megamix, work):
         print('== song titles')
         wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists))
     import arcade_batch
+    import style_logos
+    print('== the styles\' logos')
+    style_logos.build(contents, megamix)
     print('== charge notes')
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 

@@ -1,0 +1,60 @@
+"""The logos of all styles from the newest arcade's song select (data/graphic/<n>/mselect.ifs: ssm_1st ..) as skins/logos.bin, small
+enough for the line above a song's title: the launcher adds them to song select (offdisc/launcher/logos.h, which knows the style of
+each song), logo_draw in offdisc/select_badges.c draws them."""
+import io
+import struct
+import sys
+from pathlib import Path
+
+NAMES = '1st', 'sub', '2nd', '3rd', *('%dth' % n for n in range(4, 21)), '21st', '22nd', '23rd', *('%dth' % n for n in range(24, 35))
+SIZE = 100, 25
+FILE = 'skins/logos.bin'                                # 'LOGO', how many; 256 colours as the game stores them; w, h of each; their pixels
+FAINT = 90                                              # less opaque than that is the glow around them
+
+
+def source(contents):
+    """The arcade's file, or None."""
+    return next((f for f in sorted(Path(contents).glob('data/graphic/*/mselect.ifs')) if f.is_file()), None) if contents else None
+
+
+def fitted(image):
+    from PIL import Image
+    image = image.convert('RGBA')
+    image = image.crop(image.getchannel('A').point(lambda v: 255 * (v > FAINT)).getbbox())
+    by = min(SIZE[0] / image.width, SIZE[1] / image.height)
+    return image.resize((max(1, round(image.width * by)), max(1, round(image.height * by))), Image.LANCZOS)
+
+
+def pictures(path):
+    """One for each of NAMES, a clear pixel for what the file does not have."""
+    from PIL import Image
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'vendor'))
+    from bemani.format.ifs import IFS
+    file = IFS(Path(path).read_bytes(), decode_textures=True)
+    textures = ['tex/ssm_%s.png' % name for name in NAMES]
+    if not any(t in file.filenames for t in textures):
+        raise ValueError('no logos in it')
+    return [fitted(Image.open(io.BytesIO(file.read_file(t)))) if t in file.filenames else Image.new('RGBA', (1, 1)) for t in textures]
+
+
+def packed(images):
+    import native_anim
+    import numpy as np
+    import text_native
+    colours, index = native_anim.quantized(np.concatenate([np.asarray(i.convert('RGBA')).reshape(-1, 4) for i in images]))
+    colours = colours.astype(int)
+    colours[:, 3] = (colours[:, 3] * 128 + 127) // 255
+    stored = np.empty((256, 4), np.uint8)
+    stored[[text_native.swizzle(i) for i in range(256)]] = colours
+    return b''.join([b'LOGO', struct.pack('<I', len(images)), stored.tobytes(), *(struct.pack('<2H', *i.size) for i in images), index.astype(np.uint8).tobytes()])
+
+
+def build(contents, megamix, progress=print):
+    import megamix as M
+    found = source(contents)
+    try:
+        if not found:
+            raise ValueError('no data/graphic/*/mselect.ifs')
+        M.write_atomic(Path(megamix) / FILE, packed(pictures(found)))
+    except (ImportError, OSError, ValueError, KeyError, struct.error) as e:
+        progress('left out: %s' % (str(e) or type(e).__name__))

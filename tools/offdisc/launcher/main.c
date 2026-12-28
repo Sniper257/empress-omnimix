@@ -2593,6 +2593,7 @@ static void menu_parts(void)
 }
 
 #include "courses.h"
+#include "logos.h"
 
 static const char *look_sound(int i)
 {
@@ -2656,6 +2657,7 @@ static int badges_build(void)
         strcpy(err, "cannot read");
         out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
         free(data);
+        if (cont[i] == 303) out = logos_added(out, &outlen);
         menu_part[cont[i]] = menu_part_ps2[cont[i]] = 0;
         snprintf(path, sizeof path, "d%04d_badges", cont[i]);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) {
@@ -2676,7 +2678,7 @@ static int badges_build(void)
         snprintf(path, sizeof path, "skins/menus/sirius/303event%d.if", k);
         u8 *data = fsize(path) > 0 ? (u8 *)slurp(path, &len) : 0, *out;
         if (!data) continue;
-        out = badge_container(data, len, 303, same, &outlen, err, sizeof err);
+        out = logos_added(badge_container(data, len, 303, same, &outlen, err, sizeof err), &outlen);
         free(data);
         snprintf(path, sizeof path, "d0303_event%d", k);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("events: song select %d: %s\n", k, err); errs++; }
@@ -3529,7 +3531,7 @@ static int build_inner(u32 *entry)
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
     menu_parts();                                           /* what sound_files and badges_build take from the look */
-    if (course_build() || demo_build() || event_build()) { logf_("courses: build failed\n"); errs++; }
+    if (course_build() || demo_build() || event_build() || logos_find()) { logf_("courses: build failed\n"); errs++; }
     catalog_free();
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
     if (read_previews()) errs++;

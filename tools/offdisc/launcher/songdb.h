@@ -236,6 +236,8 @@ typedef struct {
     u32 demo_n;
     u16 *demo;                          /* SIRIUS's songs for the title screen's demo, in their order: SONG_KEY + slot (title_demo.c) */
     struct event *event;                /* SIRIUS's, for STANDARD (event.c), 0 = EMPRESS's */
+    u32 logo;                           /* song select's sprite before the styles' logos (launcher/logos.h), 0 = none */
+    u8 *logo_of;                        /* per row (EMPRESS id, or FIRST + slot): the number of its logo, 0 = none */
 } sdb_t;
 
 /* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the
