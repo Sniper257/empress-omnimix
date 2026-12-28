@@ -237,6 +237,23 @@ s32 event_song(void)
 /* 0x184080: EMPRESS says something about its own event before song select; not here */
 s32 event_message(void) { return sdb.event ? 10 : EV_KIND; }
 
+u32 event_scenery;                      /* song select is one of PARALLEL ROTATION's folders' (songdb.S: without the scroll bar) */
+/* 0x18b400, song select asks for its containers: the arcade's screens for the EXTRA STAGE */
+#ifndef EVENT_TEST
+void event_select(u8 *scene, const void *list, s32 option)
+{
+    static u32 own[2];
+    struct event *e = sdb.event;
+    u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
+    s32 extra = e && EV_STAGE == 3 && ev_standard(), k = !extra ? -1 : (u32)e->folder <= EV_TROOPERS ? e->folder : EVENT_FRAMES - 1;
+    if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
+    if (k >= 0 && !e->select[k][1]) k = -1;
+    entry[1] = k < 0 ? own[0] : e->select[k][0]; entry[2] = k < 0 ? own[1] : e->select[k][1];
+    event_scenery = (u32)k <= EV_TROOPERS;
+    ((void (*)(u8 *, const void *, s32))0x155b80)(scene, list, option);
+}
+#endif
+
 /* The frame of the style whose folder it is, and the black one for the ONE MORE EXTRA STAGE, in place of the chosen one
  * for that song. Before the game asks for the containers of a frame; put: whether to put one in or take it back. */
 #ifndef EVENT_TEST

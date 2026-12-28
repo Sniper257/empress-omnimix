@@ -309,7 +309,7 @@ def screen(native, arcade, old, begin, ps2=False):
         x, y = ARCADE_PANEL if ps2 else (FIRST + BOX // 2, PANEL[1] + 31)
         out.append(still(PANEL_DRAW, x, y, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
     skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
-            'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
+            'SETSUMEI1A', 'SETSUMEI1_BG', 'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
     if not panels:
         skip |= {'INFORMATION', 'IN_FRAME_04', 'IN_FRAME_05'}
     for r in arcade.animations[main].records:
@@ -531,6 +531,62 @@ def wheel(native, arcade):
 
 BUILD = {303: song_select, 302: score_window, 0: wheel}
 
+# Song select on the EXTRA STAGE (event.c): PARALLEL ROTATION's five folders, then without one of them
+EVENT = '303event%d.if'
+EVENT_VERSIONS = 11, 12, 13, 14, 15
+EVENT_TITLE, EVENT_BAR = 103, 54                        # sprites: an open folder's name, its row in the list
+PLAIN_BAR = 47                                          # of container 0
+EVENT_FRAME, EVENT_PLACE = 5000, 5001                   # the arcade's callbacks for a style's pictures
+
+
+def borrowed(arcade, other, name, pictures):
+    """Another folder's animation, with this one's sprites where it has them; pictures: for callbacks."""
+    def own(sprite):
+        name = names[id(sprite)]
+        if name not in arcade.sprites or arcade.sprites[name].size != sprite.size:
+            arcade.sprites[name] = sprite
+        return arcade.sprites[name]
+    names, seen = {id(s): n for n, s in other.sprites.items()}, {}
+
+    def taken(animation):
+        if id(animation) not in seen:
+            seen[id(animation)] = out = replace(animation, records=[])
+            for r in animation.records:
+                if r.kind == CALLBACK and r.what in pictures:
+                    r = replace(r, kind=SPRITE, what=other.sprites[pictures[r.what]])
+                out.records.append(r if r.kind == CALLBACK else replace(r, what=own(r.what) if r.kind == SPRITE else taken(r.what)))
+        return seen[id(animation)]
+    animation = taken(other.animations[name])
+    for a in seen.values():
+        arcade.animations.setdefault('%s %d' % (name, id(a)), a)
+    return animation
+
+
+def event_select(original, bars, arcade, boss, version):
+    """SIRIUS PS2's song select on the EXTRA STAGE, all of the arcade's; version: of the folder's style, or None."""
+    if version:
+        place = 'BG_VER%d' % version
+        pictures = {EVENT_FRAME: 'IN_FRAME1_VER%d' % version, EVENT_PLACE: place}
+        ways = borrowed(arcade, boss, 'BOSS_IN', pictures), borrowed(arcade, boss, 'BOSS_BG', pictures)
+        title, bar = boss.image('SS_BOSS'), boss.image('SO_BOSS%d' % (version - 10))
+        halved(arcade, place)
+    else:
+        ways = arcade.animations['EXTRA_IN'], arcade.animations['EXTRA_BG']
+        title, name = arcade.image('MU_EXTRA'), screens.L.written('EXTRA STAGE', screens.L.gradient(arcade.image('SO_17TH')))
+        bar = bars.image(PLAIN_BAR)
+        bar.alpha_composite(name, (14, (bar.height - name.height) // 2))
+    arcade.animations['MUSIC_IN'], arcade.animations['MUSIC_BG'] = ways
+    native = N.Native(original)
+    song_select(native, arcade, True)
+    native.sprites[EVENT_TITLE].image, native.sprites[EVENT_BAR].image = title, bar
+    return native.packed()
+
+
+def event_selects(original, bars, arcades):
+    """{file: bytes}: one for each of the styles' folders, and one for an EXTRA STAGE without them."""
+    versions = (*EVENT_VERSIONS, None) if arcades('boss', True) else (None,)
+    return {EVENT % (EVENT_VERSIONS.index(v) if v else len(EVENT_VERSIONS)): event_select(original, bars, arcades('mselect'), v and arcades('boss'), v) for v in versions}
+
 
 SIRIUS = b'\0DE_17\0'                                    # a sprite no other arcade's song select has
 DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
@@ -605,6 +661,8 @@ def build(folder, megamix, progress=print):
             container = N.Native(originals[number])
             BUILD[number](container, arcade, True)
             made[PS2 % number] = container.packed()
+        there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
+        made.update(event_selects(originals[303], N.Native(made[0]), there))
         made.update(screens.made(originals, arcades, tools, progress))
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         try:
@@ -613,7 +671,7 @@ def build(folder, megamix, progress=print):
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
     ssp = sounds.find(source.parent.parent)
-    files = [f for name in ('mselect', *screens.FOLDERS) if (source / name).is_dir()
+    files = [f for name in ('mselect', 'boss', *screens.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}

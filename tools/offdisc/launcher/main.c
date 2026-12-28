@@ -2553,6 +2553,8 @@ static void read_menus(void)
     if (menu_looks >> MENU_SIRIUS & 1 && fsize("skins/menus/sirius/303ps2.if") > 0) menu_looks |= 1 << MENU_PS2;
 }
 
+#define EVENT_BAR 54                            /* sirius_menus.py: the row of an extra stage's own folder, in its 303 */
+
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
@@ -2581,6 +2583,18 @@ static int badges_build(void)
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) {
             logf_("badges: container #%d: %s\n", cont[i], err); errs++;
         } else { ent[1] = at - DATA1_LBA; ent[2] = sec; }
+        free(out);
+    }
+    for (int k = 0; sdb->event && k < EVENT_FRAMES; k++) {      /* song select's again, for the extra stages (sirius_menus.py) */
+        u32 same[5];
+        snprintf(path, sizeof path, "skins/menus/sirius/303event%d.if", k);
+        u8 *data = fsize(path) > 0 ? (u8 *)slurp(path, &len) : 0, *out;
+        if (!data) continue;
+        out = badge_container(data, len, 303, same, &outlen, err, sizeof err);
+        free(data);
+        snprintf(path, sizeof path, "d0303_event%d", k);
+        if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("events: song select %d: %s\n", k, err); errs++; }
+        else { sdb->event->select[k][0] = at - DATA1_LBA; sdb->event->select[k][1] = sec; }
         free(out);
     }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
@@ -2968,6 +2982,7 @@ static int folders(void)
     }
     /* menu order: ALL, then the styles' folders in styles.txt order, then the game's LEVEL.. folders;
        OLD VERSION (2) is left out (the runtime also hides it), and EMPRESS (1) when it is switched off */
+    if (sirius_ps2 && sdb->event) t[0][0x2a] = 303u << 16 | EVENT_BAR;
     seq[n++] = 0;
     for (i = 0; i < (u32)n_styles; i++) {
         style_t *s = &styles[i];

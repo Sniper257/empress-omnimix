@@ -636,6 +636,13 @@ row_bar_hook:
         # its middle, y 239.
         .globl scroll_marker_hook
 scroll_marker_hook:
+        lui $2, %hi(event_scenery)      # PARALLEL ROTATION has no scroll bar
+        lw $2, %lo(event_scenery)($2)
+        beq $2, $zero, 2f
+        nop
+        jr $ra
+        nop
+2:
         lui $2, %hi(skin + 140)
         lw $2, %lo(skin + 140)($2)
         li $3, 2
@@ -1636,6 +1643,7 @@ event_song_hook:
         .endm
         ASSET_HOOK event_stage_hook, event_stage
         ASSET_HOOK event_message_hook, event_message
+        ASSET_HOOK event_select_hook, event_select
 
         # Native sceOpen zero-ACK exit. The rejected operation still owns s3;
         # native's semaphore/result epilogue has not used the descriptor again.
