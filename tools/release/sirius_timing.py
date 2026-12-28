@@ -13,7 +13,7 @@ ROWS = {'FAST': 'GOOD', 'SLOW': 'BAD'}                  # beside which
 
 def strokes(image, box):
     """The shape of an arcade word's letters, without what is behind them."""
-    from PIL import Image, ImageChops
+    from PIL import ImageChops
     part = image.crop(box)
     r, g, b = part.convert('RGB').split()
     light = ImageChops.darker(r, ImageChops.darker(g, b)).point(lambda v: max(0, min(255, (v - 100) * 255 // 150)))
@@ -44,7 +44,6 @@ def word(text, shapes):
 
 def plate(image, shape, second):
     """An arcade plate with this word for its own; second: the right player's, whose words stand at the other end."""
-    from PIL import Image, ImageChops
     left, top, right, bottom = WORD
     box, plain = ((image.width - right, top, image.width - left, bottom), image.width - PLAIN) if second else (WORD, PLAIN)
     out = spread(cleared(image.copy(), box, plain), WIDTH, image.width // 2)

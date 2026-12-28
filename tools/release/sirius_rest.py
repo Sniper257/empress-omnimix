@@ -10,7 +10,7 @@ import sirius_rows
 import sirius_setup
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE
-from sirius_rows import white
+from sirius_traces import white_of
 
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
 OWN_NAME = 'MODE_T', 'MODE_T_BG', 'TIME_REMAIN_LINE'     # of the arcade's frame: what mode select alone has
@@ -19,7 +19,7 @@ MODE_UP = -41                                           # SINGLE PLAY MODE: out 
 LABEL = 45, 21                                          # EMPRESS's 'information'
 OK_AT, HINT_AT = 43, (-46, 13)                          # where OK and EXIT come to stand; how far the hints move
 SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION'),                                 # drawn at half their size
-        'expert': ('BG', 'BORDER_EN'), 'tutorial': ('BG', 'BORDER_EN', 'DE_BG'),
+        'expert': ('BG', 'BORDER_EN', 'MSELE_IN_BG1', 'MSELE_IN_BG2', 'BG_HALF03', *('3D_BIG_MARK%02d' % n for n in range(30))), 'tutorial': ('BG', 'BORDER_EN', 'DE_BG'),
         'howto': ('GOLI_CHARA_B', 'HOWTO_RING', 'BLUEBALL', *('EXP_%02d' % n for n in range(9)), *('EXP_17_LO_%s%02d' % (key, n) for key, many in (
             ('AO', 13), ('SIRO', 13), ('SCR_', 13), ('AO_PUSH', 12), ('SIRO_PUSH', 12), ('SCR_PUSH', 12)) for n in range(many)))}
 WIDE = 600                                              # px: a bar of EMPRESS's frame
@@ -338,7 +338,7 @@ def painted(native, parts, tools, art, ps2=False):
     for n, word in dict(art.button).items():
         S[n].image = button(S[n].size, word, name('S'), parts, tools)
     for n in art.flash:
-        S[n].image = white(button(S[n].size, '', None, parts, tools))
+        S[n].image = white_of(button(S[n].size, '', None, parts, tools))
     tools.see_through(native, dict(art.button), art.flash)
     for n in art.light:
         S[n].image = glow(S[n].size, LIGHT)
@@ -347,23 +347,23 @@ def painted(native, parts, tools, art, ps2=False):
     for n, word in names.items():
         S[n].image = fitted(name('B')(word), S[n].size, .9)
         if n + 1 not in names and n + 1 < len(S) and S[n + 1].size[1] == S[n].size[1]:
-            S[n + 1].image = white(S[n].image)
+            S[n + 1].image = white_of(S[n].image)
     for n, (picture, which) in courses.items() if ps2 else ():
         S[n].image = parts['expert'].image(picture % which)
         if picture.startswith('IN'):
-            S[n + 1].image = white(S[n].image)
+            S[n + 1].image = white_of(S[n].image)
     for n, (plate, light) in dict(art.player).items():
         image = parts['mselect'].image(plate or 'PLAYER02')
         if not plate:                                   # DOUBLE PLAY's right one has no name
             image.paste(image.crop((138, 14, 139, 30)).resize((90, 16)), (140, 14))
         S[n].image = fitted(tools.shaded(image, light), S[n].size)
     for n in art.player_flash:
-        S[n].image = white(fitted(parts['mselect'].image('PLAYER01'), S[n].size))
+        S[n].image = white_of(fitted(parts['mselect'].image('PLAYER01'), S[n].size))
     for n in art.pills:
         S[n].image = tools.bluer(native.image(n), lettered)
     for n, word in dict(art.tab).items():
         S[n].image = fitted(tools.narrow(parts['mselect'].image('DIF_BAR_' + word)), S[n].size)
-        S[n + 1].image = white(S[n].image)
+        S[n + 1].image = white_of(S[n].image)
     for n, (folder, picture) in dict(art.taken).items():
         S[n].image = fitted(parts[folder].image(picture), S[n].size)
     for n, what in dict(art.back).items():
@@ -377,10 +377,10 @@ def painted(native, parts, tools, art, ps2=False):
         S[n].image = tools.bluer(native.image(n), yellow)
     for n, colour in dict(art.card).items():
         S[n].image = card(S[n].size, colour)
-        S[min(art.card) - 1].image = white(S[n].image)
+        S[min(art.card) - 1].image = white_of(S[n].image)
     for n, word in dict(art.chosen).items():
         S[n].image = chosen(S[n].size, word, parts, tools)
-        S[36].image = white(S[n].image)
+        S[36].image = white_of(S[n].image)
     for n in art.own:
         S[n].image = native.image(n)
     for n, (source, *places) in dict(art.wiped).items():

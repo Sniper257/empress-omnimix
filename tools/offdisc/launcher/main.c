@@ -2632,6 +2632,7 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
+    errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");      /* from KONAMI's straight to BEMANI's: no page of ours between them */
     skin->sirius_ps2 = sirius_ps2;
     if (sirius_ps2) errs += apply_word(0x18b4e0, 0x24020004, 0x24020003, "menus");          /* three difficulties also where LEGGENDARIA is open */
     if (sirius_ps2) errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");  /* the DJ NAME without one entered: IIDX17 */

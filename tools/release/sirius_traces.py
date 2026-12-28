@@ -21,6 +21,14 @@ def centred(image, size):
     return fitted(image, size)
 
 
+def white_of(image):
+    """An image's shape, for the flash over it."""
+    from PIL import Image
+    out = Image.new('RGBA', image.size, (255, 255, 255, 0))
+    out.putalpha(image.getchannel('A'))
+    return out
+
+
 def lettering(image, size):
     """A picture as the game wants it: first its white shape is taken from the screen, then the picture on black added."""
     from PIL import Image
@@ -72,6 +80,10 @@ def stars(native, parts):
         long = max(sky, key=lambda r: r.end - r.start, default=None)
         own = drifting(parts, min(r.start for r in sky), long.start, long.end) if sky else []
         a.records = a.records[:at] + own + [r for r in a.records[at:] if not any(r is h for h in hers)]
+    shown = {id(r.what) for a in native.animations for r in a.records if r.kind == ANIMATION}
+    for a in native.animations:
+        if id(a) in rolling and id(a) not in shown:
+            a.records = []
 
 
 def without(*animations):
@@ -88,6 +100,12 @@ RANKS = {9: ('DAN', 30), 10: ('DAN1', 13), 11: ('DAN10', 12), **{10 + 2 * n: ('D
          31: ('DANSYO', 32), 33: ('DEN', 34), 35: ('KAI', 36), 37: ('KYU', 38), 44: ('DANI', 45)}
 
 
+# The screens: the class's name and the rank stand in one line before a flare, where EMPRESS had two lines and flourishes
+CLASS_SCREENS, CLASS_TITLE = {4: 'DAN_RESULT_SP', 5: 'DAN_RESULT_DP'}, (*range(39, 46), 96)
+LABELS = {48: 'PLAYER01', 46: 'PLAYER02'}               # their white shapes after them
+RANK_AT = {0: (109, -27), 2: (109, -27), 1: (114, -27), 3: (114, -27)}
+
+
 def joined(images):
     from PIL import Image
     out, x = Image.new('RGBA', (sum(i.width for i in images), max(i.height for i in images))), 0
@@ -98,6 +116,7 @@ def joined(images):
 
 
 def class_result(native, parts, tools):
+    from PIL import Image
     S, art = native.sprites, parts['d_result']
     for n, name in SIGNS.items():
         S[n].image = lettering(art.image(name), S[n].size)[0]
@@ -105,6 +124,21 @@ def class_result(native, parts, tools):
         S[n].image = lettering(joined([art.image(name) for name in names]), S[n].size)[1]
     for n, (name, shape) in RANKS.items():
         S[n].image, S[shape].image = lettering(art.image(name), S[n].size)
+    for n, name in LABELS.items():
+        label = Image.new('RGBA', S[n].size)
+        for picture, y in (name, 8), ('PLAY_CLRE', 19):
+            picture = art.image(picture)
+            picture = picture.crop(picture.convert('L').getbbox())
+            label.paste(picture, (1 if name == 'PLAYER01' else label.width - picture.width, y))
+        S[n].image, S[n + 1].image = label, white_of(label)
+    hers = {id(S[n]) for n in CLASS_TITLE}
+    for n, name in CLASS_SCREENS.items():
+        a, arcade = native.animations[n], art.animations[name]
+        title = [r for r in arcade.records if art.named(r) == 'DANI']
+        flare = [r for r in arcade.records if (art.named(r) or '').startswith('BLUE_CRACK')]
+        kept = [r.moved(*RANK_AT[r.what]) if r.kind == tools.CALLBACK and r.what in RANK_AT else r for r in a.records if id(r.what) not in hers]
+        rank = [k for k, r in enumerate(kept) if r.kind == tools.CALLBACK and r.what in RANK_AT][-1] + 1
+        a.records = kept[:rank] + title + flare + kept[rank:]
 
 
 # Course ranking (451): the arcade's own, whose bar says SIRIUS TOP5 PLAYERS, PLAY STYLE and DIFFICULTY
@@ -321,11 +355,8 @@ def words_on(back, words):
     return out
 
 
-def white(image, soft=1):
-    """The white letters of a page: what is brighter than her backdrop in every colour, with the letters' `soft` edges."""
-    from PIL import ImageChops
-    r, g, b = image.convert('RGB').split()
-    return ImageChops.darker(r, ImageChops.darker(g, b)).point(lambda v: max(0, min(255, (v - 236) * 255 // soft + 255)))
+def white(image):
+    return image.convert('RGB').split()[0].point(lambda v: 255 if v > 236 else 0)
 
 
 def warning(back):

@@ -50,12 +50,6 @@ class Traces(unittest.TestCase):
         self.assertEqual(out.getchannel('A').getbbox(), (left, top, right, foot))
         self.assertEqual({c for _, c in out.getcolors()}, {(0, 0, 0, 0), (90, 170, 255, 255)})
 
-    def test_the_white_letters_of_a_page_are_kept_without_its_backdrop(self):
-        page = Image.new('RGB', (4, 1), (70, 120, 187))
-        page.putpixel((1, 0), (252, 252, 252))
-        page.putpixel((2, 0), (255, 180, 180))
-        self.assertEqual([*T.white(page, 50).tobytes()], [0, 255, 0, 0])
-
     def test_the_stage_s_sign_has_no_name_on_it(self):
         def image(name):
             out = Image.new('RGB', (298, 67), (30, 30, 30))

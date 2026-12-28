@@ -530,18 +530,7 @@ def lettered(colours):
     return out
 
 
-NOTICE = 4                                              # of 311, beside the makers' logos: MEGAMIX's page as the game starts
-
-
-def notice(native, arcades, tools):
-    page = lambda: rest.blueprint((640, 480), rest.Parts(arcades, tools), .7)
-    words = sirius_traces.white(native.image(NOTICE), 50)
-    for box in (0, 352, 640, 386), (0, 446, 640, 480):     # EMPRESS's crest between the lines
-        words.paste(0, box)
-    native.sprites[NOTICE].image = sirius_traces.words_on(page, words)
-
-
-BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 311: notice, 459: mode}  # container: what changes it
+BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
 FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert', rest.sirius_setup.FOLDER, rest.sirius_setup.FRAME, *(f for f in rest.sirius_customize.FOLDERS if f not in ('gameparts', rest.sirius_setup.FRAME)), *(f for f in sirius_traces.FOLDERS if f not in ('gameover', 'boss')), 'tutorial'
 NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
 
