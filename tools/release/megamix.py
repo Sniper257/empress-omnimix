@@ -30,6 +30,7 @@ import folder_presentation
 from audio_transform import convert as convert_audio,assemble_bank
 import bank_fix
 from bank_fix import fixed as fixed_bank,FIXED as FIXED_BANKS
+import dvd_size
 import title_colours
 import title_fixes
 import start_bpm
@@ -153,10 +154,13 @@ def check_files(root, files, resolve=None):
     title_colours.load(root);title_fixes.load(root)
     record = Path(root) / PACK_MOVIES
     _pack_movies.clear()
+    gone = dvd_size.dropped(root)
     if record.is_file():
         _pack_movies.update(json.loads(record.read_text(encoding='utf-8')))
     failures = []
     for name, row in sorted(files.items()):
+        if name in gone and not (Path(root)/name).exists():
+            continue
         try:
             path = resolve(name) if resolve is not None else path_in(root, name)
             if hash_file(path) not in accepted(name, row):   # a redrawn title or edited song.txt has another size
@@ -400,7 +404,7 @@ def local_songs(root, state):
 
 
 def activate_indexes(root, state):
-    local=local_songs(root,state);hidden=revived_hidden(root)
+    local=local_songs(root,state);hidden=revived_hidden(root)|dvd_size.hidden(root,state)
     generated = indexes(state,hidden,edits_token(root))
     if local:
         styles=generated['songs/styles.txt'].splitlines()
@@ -699,6 +703,8 @@ def _install(pack, root, progress, manifest, resolve):
     transaction={'source':key,'content_id':manifest['content_id']}
     if journal.exists() and json.loads(journal.read_text(encoding='utf-8'))!=transaction:
         raise ValueError('Finish the previous interrupted pack install first')
+    if dvd_size.enabled(root):
+        raise ValueError('This folder was made to fit on a DVD, without the EMPRESS disc\'s songs; packs need a new folder')
     # Refuse existing unrelated payloads before writing anything.
     title_colours.load(root);title_fixes.load(root)
     missing=0

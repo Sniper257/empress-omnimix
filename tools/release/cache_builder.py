@@ -77,13 +77,15 @@ def _preflight(root,config,engine_dir):
         for n,row in package['files'].items():
             if n in owned and owned[n]!=row:raise ValueError('Conflicting installed source file: '+n)
             owned[n]=row
-    parents={}
+    parents={};gone=dvd_size.dropped(root)
     for n,row in owned.items():
         if n in M.MUTABLE or n in M.DYNAMIC or n in state['generated']:continue
         parent,_,leaf=n.rpartition('/')
         if parent not in parents:parents[parent]=M.path_in(root,parent)if parent else root
         try:st=(parents[parent]/leaf).lstat()
-        except FileNotFoundError:raise ValueError('Missing installed source file: '+n)from None
+        except FileNotFoundError:
+            if n in gone:continue
+            raise ValueError('Missing installed source file: '+n)from None
         if stat.S_ISLNK(st.st_mode):raise ValueError('Symlink in installed source file: '+n)
         if not stat.S_ISREG(st.st_mode)or st.st_size!=row['bytes']and M.check_files(root,{n:row}):raise ValueError('Incomplete installed source file: '+n)
     observed.update({'.megamix/installed.json':_record(state_path),'megamix-package.json':_record(M.path_in(root,'megamix-package.json'))})

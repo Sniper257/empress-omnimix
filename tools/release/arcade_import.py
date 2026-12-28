@@ -92,6 +92,7 @@ def main(argv=None):
     p.add_argument('--older', type=Path, action='append', default=[], metavar='FOLDER',
                    help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its play frames (older_frames.py) and "
                         "menu music (older_sounds.py); repeatable")
+    p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     if a.only:
@@ -117,6 +118,11 @@ def main(argv=None):
         music = [] if '--db' in batch_args else [x for f in lists for x in ('--music', str(f))]
         print('== songs (%s)' % ', '.join(str(f.relative_to(contents)) for f in lists) if music else '== songs')
         arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args)
+
+    import dvd_size
+    if a.fit_dvd or dvd_size.enabled(megamix):
+        print('== DVD size')
+        dvd_size.drop(megamix)
 
     if not a.skip_skins:
         lists = music_lists(contents)

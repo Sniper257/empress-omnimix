@@ -31,6 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
+import dvd_size  # noqa: E402
 
 MOVIE_FIELD = 0x58
 MOVIE_START = 0x60                          # record s16: the frame (60 a second, 0 = the chart's start) the movie starts
@@ -43,10 +44,13 @@ LAYERS = 'movie.layers'               # beside a layered movie: the layer revisi
 LAYER_REVISION = 5                    # raised when drawing layers improves: older layered movies are drawn again
 DRAWN_REVISION = 5                    # ... unless they drew and the changes since only fix clips that failed
 NAME_AT, NAME_LEN = 0x690, 0x20
+CLIPS = 1.15                    # what layer clips add to their genre movie, whose source is what is sampled
+SYSTEM_BYTES = 1.02             # the program stream's own
+SPARE = .98                     # of the room left: a movie can come out a little over its rate
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
-ENCODE = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2300k',
-          '-bufsize', '1835k', '-qmin', '1', '-mbd', 'rd', '-trellis', '1', '-g', '18', '-bf', '2',
-          '-f', 'svcd', '-packetsize', '16384']
+RATE = 2_300_000                # bits a second; less where everything has to fit on a DVD (dvd_size.py)
+VIDEO = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-mbd', 'rd', '-trellis', '1', '-g', '18', '-bf', '2']
+SYSTEM = ['-f', 'svcd', '-packetsize', '16384']
 FIT = 'scale=%d:-2:flags=lanczos,setsar=1,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black' % (SIZE, SIZE, SIZE)
 
 
@@ -113,24 +117,78 @@ def song_seconds(source):
     return end / 1000
 
 
+def encoder(rate):
+    return VIDEO + ['-b:v', str(rate), '-maxrate', str(RATE), '-bufsize', '1835k', '-qmin', '1'] + SYSTEM
+
+
+def sample(job):
+    """[seconds, bits at each of dvd_size.QUALITIES] of a job's movie, from one second in ten of its source."""
+    import tempfile
+    info = subprocess.run(['ffmpeg', '-nostdin', '-i', str(job['src'])], capture_output=True).stderr.decode('utf-8', 'replace')
+    found = re.search(r'Duration: (\d+):(\d+):([\d.]+)', info)
+    if not found:
+        raise ValueError('%s: no length found' % job['src'].name)
+    length = int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3])
+    seconds = job['seconds'] or max(length - job.get('cut', 0) / 60, 1)
+    with tempfile.TemporaryDirectory() as folder:
+        outs = [Path(folder) / ('%d.mpg' % q) for q in dvd_size.QUALITIES]
+        cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', str(job['src'])]
+        for q, out in zip(dvd_size.QUALITIES, outs):
+            cmd += ['-vf', "select='lt(mod(t,10),1)',setpts=N/FRAME_RATE/TB," + FIT] + VIDEO + ['-q:v', str(q), '-f', 'mpeg2video', str(out)]
+        subprocess.run(cmd, check=True, timeout=1800)
+        taken = length // 10 + min(length % 10, 1)
+        clips = CLIPS if job['kind'] == 'layered' else 1
+        return [round(seconds, 2), [round(out.stat().st_size * 8 / taken * seconds * SYSTEM_BYTES * clips) for out in outs]]
+
+
+def fit(megamix, jobs, n):
+    """Give each job the rate with which all movies look alike and the folder fits on a DVD. Returns the movies that
+    have to be made (again)."""
+    record = dvd_size.load(megamix)
+    name = lambda job: job['dst'].relative_to(megamix).as_posix()
+    source = lambda job: '%s %d %s' % (job['src'].name, job['src'].stat().st_size, job['seconds'])
+    samples = {name(j): record.get('samples', {}).get(name(j)) for j in jobs}
+    due = [j for j in jobs if not samples[name(j)] or samples[name(j)][0] != source(j)]
+    if due:
+        print('%d movies measured for the DVD' % len(due), flush=True)
+        with ProcessPoolExecutor(n) as pool:
+            for job, found in zip(due, pool.map(sample, [{k: v for k, v in j.items() if k != 'users'} for j in due])):
+                samples[name(job)] = [source(job), *found]
+    others = dvd_size.size(megamix, [j['dst'] for j in jobs]) + max(0, dvd_size.CACHE - dvd_size.size(megamix / 'cache'))
+    made, there = record.get('movies', {}), [j['dst'] for j in jobs if j['dst'].is_file()]
+    if set(made) == set(samples) and len(there) == len(jobs) and others + sum(p.stat().st_size for p in there) <= dvd_size.LIMIT:
+        rates = made
+    else:
+        rates = dvd_size.share({k: s[2] for k, s in samples.items()}, {k: s[1] for k, s in samples.items()},
+                               (dvd_size.LIMIT - others) * SPARE, RATE)
+    for job in jobs:
+        job['rate'] = round(rates[name(job)])
+    again = {j['dst'] for j in jobs if abs(made.get(name(j), 0) / j['rate'] - 1) > .03}
+    record.update(samples=samples, movies={name(j): j['rate'] for j in jobs if j['dst'] not in again})
+    dvd_size.save(megamix, record)
+    print('movies: %.1f GB for the DVD, %.1f Mbit/s on average' % (sum(rates[k] * s[1] for k, s in samples.items()) / 8e9,
+          sum(rates[k] * s[1] for k, s in samples.items()) / max(1, sum(s[1] for s in samples.values())) / 1e6), flush=True)
+    return again
+
+
 def finish(tmp, dst):
     with open(tmp, 'ab') as f:                  # the program end code after the last pack, as in EMPRESS's movies
         f.write(b'\x00\x00\x01\xb9')
     os.replace(tmp, dst)
 
 
-def encode(src, dst, seconds=None, cut=0):
+def encode(src, dst, seconds=None, cut=0, rate=RATE):
     """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given, or leaves out
     its first `cut` frames (60 a second)."""
     tmp = dst.with_name(dst.name + '.tmp')
     cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y'] + (['-stream_loop', '-1'] if seconds else []) \
         + (['-ss', '%.4f' % (cut / 60)] if cut else []) + ['-i', str(src)]
-    cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT] + ENCODE + [str(tmp)]
+    cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT] + encoder(rate) + [str(tmp)]
     subprocess.run(cmd, check=True, timeout=1800)
     finish(tmp, dst)
 
 
-def encode_layered(src, dst, seconds, ifs, entry, one, sid):
+def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
     """The genre movie with the song's layer clips over it (arcade_layers), looped up to `seconds`; `one` is the
     song's arcade .1. The clips follow the song, which the movie may not start with."""
     import tempfile
@@ -162,7 +220,7 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid):
                                 'pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,setsar=1' % (w, h, w, h),
                                 '-r', str(L.FPS), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
         enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', FIT] + ENCODE + [str(tmp)],
+                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', FIT] + encoder(rate) + [str(tmp)],
                                stdin=subprocess.PIPE)
         k, size = 0, w * h * 3
         try:
@@ -209,21 +267,22 @@ def layers_due(path):
 
 def run(job):
     """One job (a process of its own: drawing clips is Python work): (dst, error or None)."""
+    rate = job.get('rate', RATE)
     try:
         if job['kind'] == 'layered':
             stamp = job['dst'].with_name(LAYERS)
             job['dst'].with_name('movie.retry').unlink(missing_ok=True)
             try:
                 note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['entry'], job['one'],
-                                      job['sid'])
+                                      job['sid'], rate)
                 stamp.write_text('revision %d\n%s' % (LAYER_REVISION, note + '\n' if note else ''), encoding='utf-8')
                 return job['dst'], note
             except Exception as e:  # noqa: BLE001 - the genre movie alone until drawing layers improves
-                encode(job['src'], job['dst'], job['seconds'])
+                encode(job['src'], job['dst'], job['seconds'], rate=rate)
                 stamp.write_text('revision %d\n%s: %s\n' % (LAYER_REVISION, type(e).__name__, e), encoding='utf-8')
                 return job['dst'], 'layer clips failed (%s: %s); the movie plays without them' % (type(e).__name__, e)
         else:
-            encode(job['src'], job['dst'], job['seconds'], job.get('cut', 0))
+            encode(job['src'], job['dst'], job['seconds'], job.get('cut', 0), rate)
         return job['dst'], None
     except Exception as e:  # noqa: BLE001 - reported, the song keeps the movie it had
         return job['dst'], 'failed (%s: %s)' % (type(e).__name__, e)
@@ -373,17 +432,19 @@ def main(argv=None):
         seconds = max((song_seconds(sources[sid]) for sid, _ in users if sid in sources), default=180) + 2
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
-    todo = [j for j in jobs if a.redo or not j['dst'].is_file()
+    n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
+    fitted = dvd_size.enabled(megamix) and not a.ids
+    again = fit(megamix, jobs, n) if fitted else set()
+    todo = [j for j in jobs if a.redo or not j['dst'].is_file() or j['dst'] in again
             or 'cut' in j and starts.get(place(j['dst'].parent), [0, 0])[1] != j['cut']
             or j['kind'] == 'layered' and (a.redo_layers or layers_due(j['dst'].with_name(LAYERS)))]
-    n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
     print('%d songs: %d own movies, %d with layer clips, %d shared movies; %d to encode (%d at once)%s'
           % (len(songs), count('own'), count('layered'), count('shared'), len(todo), n,
              ', %d without a movie' % len(missing) if missing else ''))
     # clip drawing is parallel inside each job too (afp_blend): its threads shared out, not all of them per job
     os.environ.setdefault('NUMBA_NUM_THREADS', str(max(1, (os.cpu_count() or 2) // n)))
-    done, failed = 0, set()
+    done, failed, rates = 0, set(), {j['dst']: j.get('rate') for j in todo}
     with ProcessPoolExecutor(n) as pool:
         pending = [pool.submit(run, {k: v for k, v in j.items() if k != 'users'}) for j in todo]
         for future in as_completed(pending):
@@ -391,6 +452,10 @@ def main(argv=None):
             done += 1
             if err and err.startswith('failed'):
                 failed.add(dst)
+            elif fitted:
+                record = dvd_size.load(megamix)
+                record['movies'][dst.relative_to(megamix).as_posix()] = rates[dst]
+                dvd_size.save(megamix, record)
             print('[%d/%d] %s%s' % (done, len(todo), dst.relative_to(megamix), ': ' + err if err else ''),
                   flush=True)
     for job in jobs:

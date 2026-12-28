@@ -27,7 +27,7 @@ except ImportError:
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to')
-FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True}
+FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True}
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
          'running': ('\u25b8', ACCENT), 'done': ('\u2713', '#2e7d32'), 'failed': ('\u2717', '#c62828')}
@@ -321,6 +321,7 @@ class Builder:
             ttk.Checkbutton(self.form, text=self.t('discs'), variable=self.flags['discs']).pack(anchor='w', pady=(8, 0))
         if job in ('songs', 'full', 'custom'):
             self.choice('songs', SONG_LISTS, 62)
+            ttk.Checkbutton(self.form, text=self.t('dvd'), variable=self.flags['dvd']).pack(anchor='w', padx=(16, 0), pady=(4, 0))
             extras = ttk.Frame(self.form)
             extras.pack(anchor='w', pady=(6, 0))
             for key in ('movies', 'skins', 'previews'):
@@ -607,6 +608,9 @@ class Builder:
                 if step == 'release':
                     result = 'restart'
                     break
+            dvd = dvd_state(self.paths()['megamix']) if result == 'done' and 'cache' in steps else None
+            if dvd:
+                self.emit(self.t(dvd[0], **dvd[1]))
             self.logfile = None
         self.events.put(('end', result))
 
@@ -1054,8 +1058,9 @@ class Builder:
         return (Path(megamix) / 'remod' / REMOD_NAME).is_file() or bool(self.vars['remod'].get())
 
     def sirius_settings(self):
+        others = other_styles(self.paths()['megamix'])
         for folder in filter(None, self.option_folders()):
-            write_options(folder, sirius_options)
+            write_options(folder, lambda text: sirius_options(text, others))
         self.emit(self.t('o_sirius'))
 
     def store_options(self, o):

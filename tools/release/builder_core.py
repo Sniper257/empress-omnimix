@@ -17,6 +17,7 @@ import arcade_import
 import discs
 import select_music
 from builder_text import TEXT
+import dvd_size
 from title_colours import is_sirius  # noqa: F401
 
 HERE = Path(__file__).resolve().parent
@@ -247,11 +248,20 @@ def apply_options(text, o):
 BAR = re.compile(r'\[(\d+)/(\d+)\]')          # a line that only moves the progress bar
 
 
-def sirius_options(text):
-    """launcher.cfg for SIRIUS as a PS2 game: its menus and play frame, EMPRESS's own songs switched off."""
-    new = ['styleoff empress', 'menus sirius_ps2', 'frame sirius']
+def sirius_options(text, others=()):
+    """launcher.cfg for SIRIUS as a PS2 game: its menus and play frame, EMPRESS's own songs switched off, in its folder and in
+    the others."""
+    new = ['styleoff empress', *('styleoff ' + s for s in others), 'menus sirius_ps2', 'frame sirius']
     lines = [x for x in text.splitlines() if x not in new and not x.startswith(('menus ', 'frame '))]
     return '\n'.join(lines + new) + '\n'
+
+
+def dvd_state(megamix):
+    """(text, values) for a folder that was made for a DVD, None for others."""
+    if not dvd_size.enabled(megamix):
+        return None
+    size = dvd_size.size(megamix)
+    return 'dvd_fits' if size <= dvd_size.LIMIT else 'dvd_over', {'size': '%.2f' % (size / 1e9), 'limit': '%.1f' % (dvd_size.LIMIT / 1e9)}
 
 
 def other_styles(megamix):
@@ -596,6 +606,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
+    imported += ['--fit-dvd'] if o['songs'] == 'sirius' and o.get('dvd') else []
     imported += ['--song-list', tool(SONG_LISTS[o['songs']])] if SONG_LISTS[o['songs']] else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()
