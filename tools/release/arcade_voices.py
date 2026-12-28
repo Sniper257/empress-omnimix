@@ -16,8 +16,8 @@ This writes up to four variants of each navigator's bank to MEGAMIX/voices, whic
   0 EMPRESS   the game's own voices, and the current narrator's for styles newer than EMPRESS
   1, 2        the current or the previous narrator for every folder it has a voice for: styles, levels, alphabet,
               DJ levels, clear lamps, favourites, rival, no score (the game's own stay for the rest)
-  3 SIRIUS    the SIRIUS arcade's narrator (--older), always used by SIRIUS PS2: its sys_voice.2dx. The names it never
-              says (FAVORITE, OLD VERSION, later styles, ..) are folder_calls.2dx, a synthetic voice (ci/folder_calls.py)
+  3 SIRIUS    the SIRIUS arcade's narrator (--older), always used by SIRIUS PS2: its sys_voice.2dx. OLD VERSION has its ALL
+              VERSION, which sounds nearly the same; folders it never names (FAVORITE, later styles, ..) are silent
 Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
 loudness of EMPRESS's own, at 32 to 20 kHz (most of EMPRESS's own are at 24): the best that
 leaves room for them all, every ADPCM shift tried.
@@ -65,7 +65,8 @@ FOLDERS = {0: 'allver', 1: 'empress', **{3 + k: 'lv%d' % (k + 1) for k in range(
            30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy', 36: 'failed',
            37: 'favorite', 38: 'favorite', 39: 'rival', 40: 'rival', 41: 'noscore'}
 
-SIRIUS_FOLDERS = {2: 'oldver', 42: 'event'}    # two more it has a voice for: OLD VERSION, PARALLEL ROTATION
+SILENT = ''                                    # the name of a voice that is none
+SIRIUS_FOLDERS = {2: 'allver', 37: SILENT, 38: SILENT, 42: SILENT}     # OLD VERSION, FAVORITE, PARALLEL ROTATION
 ADDED = ('exhard',)                            # folders EMPRESS has no voice for
 
 # sys_voice.2dx in its order; BEMANI, all of the alphabet, all levels, WEEKLY VOTE, MY BEST and LOCAL WIN have no folder here
@@ -73,9 +74,6 @@ SIRIUS_CALLS = ('2dx1', '2dxss', '2dx2', '2dx3', '2dx4', '2dx5', '2dx6', '2dx7',
                 'dist', 'gold', 'troopers', 'empress', 'sirius', *('lv%d' % n for n in range(1, 13)),
                 'aaa', 'aa', 'a', 'b', 'c', 'd', 'e', 'f', 'a2d', 'e2h', 'i2l', 'm2p', 'q2t', 'u2z', 'others',
                 '', '', '', 'allver', 'full', 'hard', 'easy', 'clear', 'failed', 'rival', '', 'noplay', 'noscore', 'aeasy', '', '')
-OTHER_CALLS = ('favorite', 'oldver', 'custom', 'exhard', 'event', 'resort', 'lincle', 'tricoro', 'spada', 'pendual', 'copula',
-               'sinobuz', 'cannon_ballers', 'rootage', 'heroic_verse', 'bistrover', 'casthour', 'resident', 'epolis',
-               'pinky_crush', 'sparkle_shower', 'zinrai')      # folder_calls.2dx
 
 
 def rate_code(rate):
@@ -108,7 +106,6 @@ def calls(path, names):
         if magic != b'2DX9':
             raise ValueError('%s holds no plain sounds' % path)
         out[name] = data[at + header:at + header + size]
-    out.pop('', None)
     return out
 
 
@@ -120,7 +117,7 @@ def sirius_calls(older):
         path = found and found[2].with_name('sys_voice.2dx')
         if path and older_sounds.version(found[2]) == 17 and path.is_file():
             try:
-                return {**calls(HERE / 'folder_calls.2dx', OTHER_CALLS), **calls(path, SIRIUS_CALLS)}
+                return {**calls(path, SIRIUS_CALLS), SILENT: None}
             except (ValueError, struct.error) as e:
                 print("SIRIUS's folder voices left out: %s" % e)
     return {}
@@ -185,6 +182,8 @@ class Narrator:
 
     def samples(self, name, rate):
         import numpy as np
+        if name == SILENT:
+            return np.zeros(112, np.int16)
         if (name, rate) not in self.pcm:
             if name not in self.source:
                 self.source[name] = voice_pcm(self.paths[name], self.tail_db)
@@ -345,8 +344,9 @@ def build(contents, megamix, older=(), progress=print):
     lines, written, done = [], set(), {}
     variants = [(0, NARRATORS[0], False)] + [(1 + k, n, True) for k, n in enumerate(NARRATORS) if found[n]]
     for variant, narrator, replacing in variants:
-        # an added voice keeps its slot in every variant: the other narrator's when this one has none
-        append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) for name in added]
+        # an added voice keeps its slot in every variant: the other narrator's when this one has none, SIRIUS's silent
+        append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) if narrator != 'sirius' or
+                  name in narrators[narrator] else (narrator, SILENT) for name in added]
         replace = {s: (narrator, name) for s, name in sorted(own[narrator].items()) if replacing and name in narrators[narrator]}
         try:
             chosen, rates = fit(banks, replace, append, size_of)

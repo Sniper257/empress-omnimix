@@ -655,7 +655,8 @@ static void read_styles_inner(void)
 #define VOICE_FILE0 39
 #define VOICE_FILES 4
 #define VOICE_SETS 4
-#define VOICE_SIRIUS 3                            /* always SIRIUS PS2's */
+#define VOICE_SIRIUS 3                            /* always SIRIUS PS2's; silent for the folders it never names, as */
+#define VOICE_SILENT 69                           /* ... FAVORITE's */
 #define FILE_TABLE 0x23c2f0u
 #define FILE_LBA0 0x1c7b1u                        /* files 0..0x37 count their sectors from here */
 static const u32 VOICE_NATIVE[VOICE_FILES][3] = {  /* sectors from FILE_LBA0, sectors, bytes */
@@ -1987,7 +1988,7 @@ static int remod_apply(void)
         }
         for (i = 0; i < 4; i++) {                       /* its bar, label, caption and voice: HARD CLEAR's (32) */
             u32 *t = fold_table(i);
-            if (t) t[RM_EXH_FOLDER] = !i ? 0x2a : i == 3 && exhard_voice ? (u32)exhard_voice : t[32];
+            if (t) t[RM_EXH_FOLDER] = !i ? 0x2a : i == 3 && exhard_voice ? (u32)exhard_voice : i == 3 && voice_fixed() ? VOICE_SILENT : t[32];
         }
         logf_("ReMOD: EX-HARD CLEAR folder as id %d (%d words changed)\n", RM_EXH_FOLDER, moved);
     }
@@ -3060,7 +3061,7 @@ static int folders(void)
         seq[n++] = FOLD0 + s->fold;
         k = FOLD0 + s->fold;
         t[0][k] = s->bar ? (u32)s->bar : 0x1c;               /* VERSION bar */
-        t[3][k] = s->voice ? (u32)s->voice : s->avoice ? (u32)s->avoice : t[3][1];  /* else the EMPRESS folder's */
+        t[3][k] = s->voice ? (u32)s->voice : s->avoice ? (u32)s->avoice : voice_fixed() ? VOICE_SILENT : t[3][1];  /* else the EMPRESS folder's */
         t[2][k] = t[2][1];                                    /* caption: EMPRESS's until replaced */
         if (s->label[0]) {
             sq_t *q = sq_new();

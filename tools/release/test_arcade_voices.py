@@ -137,15 +137,8 @@ class Voices(unittest.TestCase):
         self.assertTrue(all(2 <= n < 8 for n in done.values()))
         self.assertEqual(len(self.banks()[1]), 2)
 
-    def test_sirius_narrator_with_the_calls_it_lacks(self):
+    def test_sirius_narrator_is_silent_where_it_has_no_call(self):
         self.assertEqual(len(V.SIRIUS_CALLS), 61)
-        extra = V.calls(V.HERE / 'folder_calls.2dx', V.OTHER_CALLS)
-        self.assertEqual(sorted(extra), sorted(V.OTHER_CALLS))
-        for sound in extra.values():
-            rate, pcm = V.voice_pcm(sound, V.TAIL_DB['sirius'])
-            self.assertTrue(.5 < len(pcm) / rate < 3)
-        needed = set(V.FOLDERS.values()) | set(V.SIRIUS_FOLDERS.values()) | {V.arcade_name(s) for s in V.OLD.values()}
-        self.assertEqual(needed - set(extra) - set(V.SIRIUS_CALLS), set())
         folder = Path(self.tmp.name) / 'JDJ' / 'data' / 'sd_data' / 'sys_sd'
         folder.mkdir(parents=True)
         (folder / 'sys_sound.ssp').write_bytes(struct.pack('<16sI', b'sys_sound.ssp', 0x4c) + bytes(56))
@@ -159,10 +152,15 @@ class Voices(unittest.TestCase):
                            b''.join(struct.pack('<4s2I12x', b'2DX9', 24, len(s)) + s for s in sounds))
         done = V.build(self.contents, self.megamix, [folder.parents[2]], progress=lambda *_: None)
         self.assertEqual(sorted(done), [0, 1, 2, 3])
-        slots, native = self.banks()[0][3, 39]['slots'], K.read((self.megamix / 'a/00/00').read_bytes())
-        self.assertEqual(sorted(slots), list(range(1, 65)))
-        for slot in (1, 3, 59):                                    # ALL VERSION, OLD VERSION, PARALLEL ROTATION
-            self.assertNotEqual(decoded(self.banks()[0][3, 39], slot)[0]['bytes'], decoded(native, slot)[0]['bytes'])
+        slots = self.banks()[0][3, 39]['slots']
+        self.assertEqual(sorted(slots), list(range(1, 64)))
+        bank = self.banks()[0][3, 39]
+        self.assertEqual(slots[1]['sample'], slots[3]['sample'])   # OLD VERSION says ALL VERSION
+        for slot in (1, 62):                                       # SIRIUS
+            self.assertGreater(np.abs(decoded(bank, slot)[1]).max(), 1000)
+        for slot in (54, 55, 59, 63):                              # FAVORITE, PARALLEL ROTATION, RESORT ANTHEM
+            self.assertFalse(decoded(bank, slot)[1].any())
+        self.assertTrue(decoded(self.banks()[0][1, 39], 63)[1].any())
         voices.write_bytes(b'%iO0' + bytes(400))                   # not a file it can read: the others still come
         self.assertEqual(sorted(V.build(self.contents, self.megamix, [folder.parents[2]], progress=lambda *_: None)), [0, 1, 2])
 
