@@ -159,14 +159,15 @@ def find_sources(root):
 
 
 def song_list(path):
-    """The song ids of a list file (song-list.txt, sirius-ps2.txt): one a line, notes after a #."""
-    ids = set()
+    """{song id: the version whose folder it goes into, None for its own} of a list file (song-list.txt, sirius-ps2.txt):
+    a line is `id` or `id > version`, notes after a #."""
+    ids = {}
     for n, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
-        number = line.partition('#')[0].strip()
-        if number and not number.isdecimal():
-            raise SystemExit('%s, line %d: %r is not a song number' % (path, n, number))
+        number, moved, version = (x.strip() for x in line.partition('#')[0].partition('>'))
+        if number and not number.isdecimal() or moved and not (number and version.isdecimal()):
+            raise SystemExit('%s, line %d: %r is not a song number' % (path, n, line.strip()))
         if number:
-            ids.add(int(number))
+            ids[int(number)] = int(version) if moved else None
     if not ids:
         raise SystemExit('%s lists no songs' % path)
     return ids
@@ -1013,11 +1014,12 @@ def main(argv=None):
     named = name_styles(a.style_name, (read_json(report_path) or {}).get('style_names') if report_path.is_file() else None)
     versions = parse_styles(','.join(a.style)) if a.style else None
     ids = {int(x) for x in a.ids.split(',')} if a.ids else None
+    listed = {}
     if a.song_list:
         listed = song_list(a.song_list)
-        print('only the %d songs of %s; %s' % (len(listed), a.song_list, 'not in this data: ' + ', '.join(map(str, sorted(listed - set(sources))))
-                                               if listed - set(sources) else 'all are in this data'))
-        ids = listed if ids is None else ids & listed
+        print('only the %d songs of %s; %s' % (len(listed), a.song_list, 'not in this data: ' + ', '.join(map(str, sorted(set(listed) - set(sources))))
+                                               if set(listed) - set(sources) else 'all are in this data'))
+        ids = set(listed) if ids is None else ids & set(listed)
     songs = []
     unknown, empty = [], []
     for sid in sorted(sources):
@@ -1036,6 +1038,8 @@ def main(argv=None):
     songs = [s for s in songs if s['id'] not in copies]
     if a.limit:
         songs = songs[:a.limit]
+    for s in songs:
+        s['version'] = listed.get(s['id']) or s['version']
     older = older_songs(songs)
     if not songs:
         sys.exit('no songs of %s found in %s (%d song sources seen)'

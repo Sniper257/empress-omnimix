@@ -1,5 +1,6 @@
 # The songs of "SIRIUS as a PS2 game" in the Builder, or: arcade_import.py ... --song-list sirius-ps2.txt
 # One arcade song number a line; what follows a # is a note. Put a # in front of a number to leave that song out.
+# > 17 after a number: the song goes into the folder of version 17, SIRIUS.
 
 # SIRIUS: 66 songs, its new ones (as in song-list.txt)
 17000
@@ -170,3 +171,17 @@
 16034
 16035
 16045
+
+# SIRIUS's home version songs: 12, from later versions and INFINITAS, as omnimix has them
+21265 > 17
+27203 > 17
+28210 > 17
+29068 > 17
+29217 > 17
+30017 > 17
+31103 > 17
+31233 > 17
+31249 > 17
+31257 > 17
+31259 > 17
+33060 > 17

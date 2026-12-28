@@ -3,6 +3,7 @@ import re
 import struct
 import json, shutil, unittest
 from pathlib import Path
+import pytest
 import arcade_batch as B
 import megamix as M
 import test_release as TR
@@ -417,7 +418,7 @@ LIST = Path(__file__).with_name('song-list.txt')
 def test_song_list(tmp_path):
     f = tmp_path / 'list.txt'
     f.write_text('\ufeff# a note\n\n17000\n 18001  # another\n#19000\n', encoding='utf-8')
-    assert B.song_list(f) == {17000, 18001}
+    assert B.song_list(f) == {17000: None, 18001: None}
     for text in ('17000\nElisha\n', '# nothing\n'):
         f.write_text(text, encoding='utf-8')
         with unittest.TestCase().assertRaises(SystemExit):
@@ -433,6 +434,9 @@ def test_the_released_list_has_each_games_new_songs_and_no_names():
 
 def test_the_sirius_ps2_list_has_every_course_song_and_sirius_as_in_the_other_list():
     ids = B.song_list(LIST.with_name('sirius-ps2.txt'))
+    home = {n for n, version in ids.items() if version}
+    assert len(home) == 12 and {ids[n] for n in home} == {B.FIRST_STYLE} and min(home) >= 18000
+    ids = set(ids) - home
     sirius = {n for n in ids if n // 1000 == B.FIRST_STYLE}
     assert sirius == {n for n in B.song_list(LIST) if n // 1000 == B.FIRST_STYLE}
     header = (LIST.parents[1] / 'offdisc/launcher/courses.h').read_text(encoding='utf-8')
@@ -449,6 +453,23 @@ def test_older_songs_share_one_folder(monkeypatch):
     assert list(B.STYLES)[:2] == [16, 17]
 
 
+def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, 'find_sources', lambda root: {n: tmp_path for n in (17000, 31249)})
+    monkeypatch.setattr(B, 'placeholder', lambda source: False)
+    monkeypatch.setattr(B, 'song_info', lambda db, sid: {'id': sid, 'version': sid // 1000})
+    monkeypatch.setattr(B, 'mobile_copies', lambda songs, sources: set())
+    monkeypatch.setattr('arcade_songdb.load', lambda path: {})
+    seen = []
+    monkeypatch.setattr(B, 'older_songs', lambda songs: seen.extend(s['version'] for s in songs) or songs.clear())
+    (tmp_path / 'list.txt').write_text('17000\n31249 > 17\n')
+    with pytest.raises(SystemExit):
+        B.main([str(tmp_path), str(tmp_path / 'mm'), '--db', str(tmp_path / 'db.json'), '--song-list', str(tmp_path / 'list.txt')])
+    assert seen == [17, 17]
+    (tmp_path / 'list.txt').write_text('31249 > x\n')
+    with pytest.raises(SystemExit):
+        B.song_list(tmp_path / 'list.txt')
+
+
 def test_only_listed_songs_are_imported(tmp_path, monkeypatch):
     here = {n: tmp_path for n in (4000, 17000, 17100, 18000, 20000)}
     monkeypatch.setattr(B, 'find_sources', lambda root: here)
@@ -463,7 +484,7 @@ def test_only_listed_songs_are_imported(tmp_path, monkeypatch):
     listed = tmp_path / 'list.txt'
     listed.write_text('17000\n18000\n19000\n')
     older = tmp_path / 'older.txt'
-    older.write_text('4000\n17000\n')
+    older.write_text('4000\n17000 > 17  # as it is\n')
     for more, ids in (([], [17000, 17100, 18000, 20000]), (['--song-list', str(listed)], [17000, 18000]),
                       (['--song-list', str(older)], [4000, 17000]), (['--song-list', str(listed), '--ids', '18000,20000'], [18000])):
         try:
