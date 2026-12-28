@@ -106,6 +106,53 @@ static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed)
 }
 static void style(s32 version,s32 level){s32 i;for(i=0;i<3;i++){versions[23+i]=version;summary[23+i][1]=level;play(i,23+i,1,100,0);}EV_STAGE=3;}
 
+/* PARTY MODE in slots 400..: event e's song i is slot 400 + i, its extra ones 450 and 451 */
+static void party_play(s32 great,s32 failed)
+{
+    struct party *p=&event.party;
+    judged_as[EV_NOTES]=1000;judged_as[EV_FAILED]=failed;judged_as[EV_JUDGED]=1000-great;judged_as[EV_JUDGED+1]=great;
+    judged_as[EV_JUDGED+2]=judged_as[EV_JUDGED+3]=0;judged_as[EV_JUDGED+4]=1;           /* no full combo */
+    if(p->stage<PARTY_STAGES)p->fans[p->stage]=party_song_fans(judged_as,0);
+}
+static s32 party_run(s32 e,s32 story,s32 failed)                                         /* to the screen after the result */
+{
+    s32 i,at;
+    party_start(e,story);at=party_next(PARTY_SELECT);
+    if(at==PARTY_BEFORE)at=party_next(at);
+    for(i=0;i<PARTY_STAGES;i++){assert(at==PARTY_LIST);at=party_next(at);assert(at==PARTY_PLAY);party_play(100,failed);at=party_next(at);assert(at==PARTY_STAGE);at=party_next(at);}
+    assert(at==PARTY_RESULT);return party_next(at);
+}
+static void party(void)
+{
+    struct party *p=&event.party;s32 e,i,n;
+    ev_party=0;legacy_used=hard=0;memset(options,0,sizeof options);
+    for(e=0;e<PARTY_EVENTS;e++)for(i=0;i<PARTY_SONGS;i++){p->song[e][i].key=i<11+e?SONG_KEY+400+i:NOSLOT;p->song[e][i].chart=e<3?3:0;}
+    for(i=0;i<2;i++)p->extra[i]=(struct party_song){SONG_KEY+450+i,0,0};
+    assert(!party_open());party_start(0,0);assert(p->story&&party_next(PARTY_SELECT)==PARTY_BEFORE);
+    assert(party_lists(400,3)&&!party_lists(400,0)&&!party_lists(411,3)&&!party_lists(450,0));
+    /* 900 PGREAT, 100 GREAT: 1900 points */
+    party_play(100,1);assert(p->fans[0]==1900);party_play(100,0);assert(p->fans[0]==2090);
+    hard=1;party_play(100,0);assert(p->fans[0]==2280);hard=0;
+    options[0][7]=1;party_play(100,0);assert(p->fans[0]==1900);
+    judged_as[EV_JUDGED+4]=0;assert(party_song_fans(judged_as,0)==2470);                    /* FULL COMBO */
+    options[0][7]=2;assert(party_song_fans(judged_as,0)==1900);options[0][7]=0;legacy_used=1;assert(party_song_fans(judged_as,0)==1900);legacy_used=0;
+    /* failing does not end an event, and brings fans */
+    assert(party_run(0,0,1)==PARTY_AFTER&&party_fans()==5700&&party_won(0)&&party_open()==1);
+    assert(party_next(PARTY_AFTER)==PARTY_END);
+    assert(party_run(0,0,0)==PARTY_END&&party_fans()==5700+3*209&&!p->story);               /* won before: a tenth, without the story */
+    assert(party_run(0,1,0)==PARTY_AFTER&&!p->won&&party_next(PARTY_AFTER)==PARTY_END);
+    assert(party_run(1,0,0)==PARTY_AFTER&&party_open()==2);
+    for(n=0;party_run(2,0,0)==PARTY_END;n++)assert(!party_won(2)&&party_open()==2);
+    assert(n==2&&party_next(PARTY_AFTER)==PARTY_EXTRA&&party_next(PARTY_EXTRA)==PARTY_STAGE&&party_next(PARTY_STAGE)==PARTY_END);
+    assert(party_lists(450,0)&&!party_lists(451,0)&&!party_lists(450,3));
+    i=party_fans();assert(party_run(2,1,0)==PARTY_AFTER&&party_next(PARTY_AFTER)==PARTY_END&&party_fans()==i+3*209);    /* one more song only once */
+    for(e=3;e<5;e++)while(party_run(e,0,0)!=PARTY_AFTER)assert(party_open()==e);
+    p->extra[1].key=NOSLOT;while(party_run(5,0,0)!=PARTY_AFTER);
+    assert(party_fans()==PARTY_MOST&&party_open()==5&&party_next(PARTY_AFTER)==PARTY_END);  /* its song is not installed */
+    for(e=0;e<6;e++)assert(party_won(e)&&party_played(e));
+    party_run(5,0,0);assert(party_fans()==PARTY_MOST&&ev_party>>30==0);
+}
+
 int main(void)
 {
     s32 i,d,f;
@@ -171,5 +218,6 @@ int main(void)
     style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* everything as in EMPRESS again */
     frames();
     home();
+    party();
     return 0;
 }

@@ -28,7 +28,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                      
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs; [8] ranks had, bit 0 AAA .. 2 A */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs; [8] ranks had, bit 0 AAA .. 2 A; [9] party.c's */
 
 static s32 event_of(s32 k)
 {
@@ -232,6 +232,8 @@ static s32 event_fair(s32 second, s32 as_written)
     }
     return 1;
 }
+#include "party.c"
+
 /* whether a song played on the EXTRA STAGE gives its key: harder charts ask for less */
 static s32 event_earned(s32 k, s32 i, s32 d, const s32 *result, s32 second)
 {

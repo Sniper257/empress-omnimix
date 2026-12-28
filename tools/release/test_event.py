@@ -30,6 +30,18 @@ class Event(unittest.TestCase):
         self.assertEqual(len(songs), 23)
         self.assertLessEqual(songs, listed)
 
+    def test_party_modes_songs(self):
+        """The 4.7 GB list has every song that stands for one of the arcade's, once in an event."""
+        table = re.search(r'party_songs\[PARTY_EVENTS\]\[PARTY_SONGS\]\[4\] = \{\n(.+?)\n\};', read('launcher', 'courses.h'), re.S)[1]
+        events = [[tuple(map(int, song)) for song in re.findall(r'\{(\d+), (\d), (\d+), (\d)\}', event)] for event in re.split(r'\},\n    \{', table)]
+        listed = {int(n) for n in re.findall(r'^\d+', (Path(__file__).parent / 'sirius-ps2.txt').read_text(), re.M)}
+        self.assertEqual([len(event) for event in events], [10, 20, 30, 20, 30, 40])
+        for event in events:
+            played = [other or own for own, _, other, _ in event]
+            self.assertLessEqual(set(played), listed)
+            self.assertEqual(len(set(played)), len(played))
+            self.assertFalse([own for own, _, other, _ in event if other and own in listed])
+
     def test_its_frames_are_the_arcades(self):
         launcher = read('launcher', 'main.c')
         names = re.search(r'dir\[EVENT_FRAMES\] = \{([^}]+)\}', launcher)[1]

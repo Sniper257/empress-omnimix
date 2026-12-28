@@ -267,6 +267,15 @@ struct courses {
 #define GALLERY_CHARACTERS 4
 #define GALLERY_SP_RANKS 31
 #define GALLERY_DP_DANS 55
+#define PARTY_EVENTS 6
+#define PARTY_SONGS 40                  /* most in an event's list */
+#define PARTY_STAGES 3
+struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT = none */
+struct party {                          /* party.c */
+    struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];
+    int event, stage, story, won;       /* the story is told; the event was won just now */
+    u32 fans[PARTY_STAGES];             /* that each song brought */
+};
 struct event {
     u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */
     u16 home[HOME_SONGS];
@@ -278,6 +287,7 @@ struct event {
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
     u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
     u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
+    struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
 };
