@@ -17,6 +17,7 @@ import arcade_import
 import discs
 import select_music
 from builder_text import TEXT
+from title_colours import is_sirius  # noqa: F401
 
 HERE = Path(__file__).resolve().parent
 BUILDER = 'OMNIMIX Builder.pyw'
@@ -251,10 +252,6 @@ def sirius_options(text):
     new = ['styleoff empress', 'menus sirius_ps2', 'frame sirius']
     lines = [x for x in text.splitlines() if x not in new and not x.startswith(('menus ', 'frame '))]
     return '\n'.join(lines + new) + '\n'
-
-
-def is_sirius(megamix):
-    return (Path(megamix) / 'songs' / 'old_version' / 'index.txt').is_file()
 
 
 def other_styles(megamix):

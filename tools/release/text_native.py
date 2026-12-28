@@ -103,13 +103,16 @@ def style(target,number):
     return gradient,rows[0],rows[-1],h
 
 
-def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1.0,rows=None,condensed=None):
-    """rows: a taller sprite than the reference, for letters that reach below the line (the game draws it from its top)."""
+def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1.0,rows=None,condensed=None,even=False):
+    """rows: a taller sprite than the reference, for letters that reach below the line (the game draws it from its top), no taller than its
+    letters need if it is even: those stand on whole pixels."""
     from text_raster import fitted
     grad,top,bottom,h=style(target,reference)
     if rows:grad,h=grad[:bottom+1]+[grad[bottom]]*(rows-bottom-1),rows
     sheet=target.rects[reference][1]>>10
-    m=fitted(atlas,text,role,top,bottom,h,max_width,bold,xscale,condensed)
+    m=fitted(atlas,text,role,top,bottom,h,max_width,bold,xscale,condensed,even)
+    if even:
+        box=m.bbox();h=max(target.rects[reference][3],box[3]+1 if box else 0);m=m.crop((0,0,m.w,h))
     core=Mask(m.w,h,bytes(255 if v>38 else 0 for v in m.p));ring=core.dilate()
     pixels=[]
     for y in range(h):

@@ -7,6 +7,7 @@ import json
 import zlib
 from pathlib import Path
 
+LINES_NEAR = 16                   # of a capital's 192: how far a letter's edge may be from a line it stands on
 MAX_PIXELS = 16 * 1024 * 1024
 MAX_TEXT = 512
 MAX_ATLAS = 256 * 1024 * 1024      # unpacked: 131 MB with every arcade title at once, a style needs about 40
@@ -84,11 +85,13 @@ class Mask:
         return out
 
     def dilate(self, radius=1):
-        out=Mask(self.w,self.h)
+        pad=bytes(radius);near=range(2*radius+1)
+        rows=[bytes(self.w)]*radius
         for y in range(self.h):
-            for x in range(self.w):
-                out.p[y*self.w+x]=max(self.p[sy*self.w+sx] for sy in range(max(0,y-radius),min(self.h,y+radius+1)) for sx in range(max(0,x-radius),min(self.w,x+radius+1)))
-        return out
+            row=pad+bytes(self.p[y*self.w:(y+1)*self.w])+pad
+            rows.append(bytes(map(max,*(row[k:k+self.w]for k in near)))if any(row)else bytes(self.w))
+        rows+=[bytes(self.w)]*radius
+        return Mask(self.w,self.h,b''.join(bytes(map(max,*rows[y:y+2*radius+1]))for y in range(self.h)))
 
 
 class Atlas:
@@ -98,7 +101,7 @@ class Atlas:
         self.info=json.loads(inflate(data[4:],MAX_ATLAS))
         if self.info.get('format')!=1 or self.info.get('cap')!=192:
             raise ValueError('Unsupported font atlas')
-        self.roles=self.info['roles'];self.cache={};self.scaled={}
+        self.roles=self.info['roles'];self.cache={};self.scaled={};self.lined={}
 
     @classmethod
     def load(cls,path):return cls(Path(path).read_bytes())
@@ -113,7 +116,26 @@ class Atlas:
             self.cache[key]=(g,Mask(w,h,raw))
         return self.cache[key]
 
-    def coverage(self,text,role,cap,top,height,bold=0,pad=16):
+    def even(self,role,ch,scale,grid):
+        """A Latin letter's rows with its top and bottom on whole output pixels, round ones as high as flat ones, and
+        where they go: (glyph, rows of its mask, first row, height), at 4x."""
+        key=role,ch,scale,grid
+        if key not in self.lined:
+            g,m=self.glyph(role,ch)
+            box=Mask(m.w,m.h,bytes(255 if v>127 else 0 for v in m.p)).bbox() or m.bbox()
+            if box is None:self.lined[key]=g,m,0,1,0
+            else:
+                lines=[0,192]
+                if 'x' in self.roles[role]['glyphs'] and ch!='x':
+                    lines.append(self.even(role,'x',scale,grid)[4])
+                edges=[]
+                for v in(box[1]+g['offset'][1],box[3]+g['offset'][1]):
+                    line=min(lines,key=lambda n:abs(n-v));edges.append(line if abs(line-v)<=LINES_NEAR else v)
+                first,last=(round(v*scale/grid)*grid for v in edges)
+                self.lined[key]=g,m.crop((0,box[1],m.w,box[3])),first,max(grid,last-first),edges[0]
+        return self.lined[key]
+
+    def coverage(self,text,role,cap,top,height,bold=0,pad=16,even=0):
         if not isinstance(text,str) or len(text)>MAX_TEXT or any(ord(ch)<32 for ch in text):
             raise ValueError('Text must be a single printable line of at most512 characters')
         if not 1<=cap<=256 or not 0<=bold<=4:raise ValueError('Invalid cap height/stroke')
@@ -121,18 +143,20 @@ class Atlas:
         for ch in text:
             g,m=self.glyph(role,ch)
             if previous:cursor+=r.get('kern',{}).get(previous+ch,0)*scale/64
-            placed.append((g,m,cursor));cursor+=g['advance']*scale/64;previous=ch
+            placed.append((g,m,cursor,ch));cursor+=g['advance']*scale/64;previous=ch
         width=max(1,round(cursor+pad+bold))
-        for g,m,x in placed:width=max(width,round(x+(g['offset'][0]+m.w)*scale)+pad+bold)
+        for g,m,x,_ in placed:width=max(width,round(x+(g['offset'][0]+m.w)*scale)+pad+bold)
         canvas=Mask(width,height)
-        for g,m,x in placed:
+        for g,m,x,ch in placed:
             # Glyph masks are immutable while compositing; reuse exact scaled bytes.
+            line=even and self.even(role,ch,scale,even) if ch<'\u0250' else None
+            if line:_,m,first,high,_=line
             key=(id(m),cap,bold)
             if key not in self.scaled:
-                rendered=m.resize(max(1,round(m.w*scale)),max(1,round(m.h*scale)))
+                rendered=m.resize(max(1,round(m.w*scale)),high if line else max(1,round(m.h*scale)))
                 self.scaled[key]=rendered.dilate(bold) if bold else rendered
             m=self.scaled[key]
-            canvas.paste(m,round(x+g['offset'][0]*scale),round(top+g['offset'][1]*scale))
+            canvas.paste(m,round(x+g['offset'][0]*scale),top+first if line else round(top+g['offset'][1]*scale))
         return canvas
 
 
@@ -143,13 +167,14 @@ def split_title(text):
     return text[:cut].strip(),text[cut:].strip()
 
 
-def fitted(atlas,text,role,top,bottom,height,width,bold=0,xscale=1.0,condensed=None):
+def fitted(atlas,text,role,top,bottom,height,width,bold=0,xscale=1.0,condensed=None,even=False):
     """Supersample4x; fit actual ink to protect descenders, accents and outline. condensed: the scale of a text too wide
-    for the slot."""
+    for the slot. even: Latin letters stand on whole pixels."""
     if not 3<=width<=640 or not 3<=height<=384 or not 0<=top<=bottom<height:
         raise ValueError('Invalid text slot')
     cap=bottom-top+1
-    im=atlas.coverage(text,role,cap*4-2*bold,top*4+bold,(height+cap*2)*4,bold)
+    grow=0 if even else bold
+    im=atlas.coverage(text,role,cap*4-2*grow,top*4+grow,(height+cap*2)*4,bold,even=4*even)
     box=im.bbox()
     if box is None:return Mask(1,height)
     # Keep one full output pixel free for the outline at every edge.

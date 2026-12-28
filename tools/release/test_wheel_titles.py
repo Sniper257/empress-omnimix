@@ -28,9 +28,10 @@ class WheelTitles(unittest.TestCase):
                 song = base / 'songs' / name
                 song.mkdir(parents=True)
                 (song / 'song.txt').write_text(lines)
-                (song / 'wheel.spr').write_bytes(b'old')
-        size = W.X.SPRITES['wheel'][0]
-        for target, value in (('X.base_containers', lambda root: {size: b'c'}), ('X.sprite', lambda a, name, text, *rest: text.encode())):
+                for sprite in ('wheel.spr', 'title.spr')[:1 if name == 'new/two' else 2]:
+                    (song / sprite).write_bytes(b'old')
+        sizes = {W.X.SPRITES[n][0]: b'c' for n in W.SPRITES}
+        for target, value in (('X.base_containers', lambda root: sizes), ('X.sprite', lambda a, name, text, *rest: (text if name == 'wheel' else 'large ' + text).encode())):
             p = mock.patch('wheel_titles.' + target, value)
             p.start()
             self.addCleanup(p.stop)
@@ -46,6 +47,9 @@ class WheelTitles(unittest.TestCase):
         for base in (self.root, self.work):
             got = {n: (base / 'songs' / n / 'wheel.spr').read_bytes() for n in ('new/one', 'new/two', 'new/gone', 'gold/disc')}
             self.assertEqual(got, {'new/one': b'Title', 'new/two': b'ASCII', 'new/gone': b'old', 'gold/disc': b'old'})
+            self.assertEqual((base / 'songs/new/one/title.spr').read_bytes(), b'large Title')
+            self.assertFalse((base / 'songs/new/two/title.spr').exists())
+            self.assertEqual((base / 'songs/new/gone/title.spr').read_bytes(), b'old')
         self.assertEqual(self.run_it(), 0)
         self.songs['songs']['30001']['title'] = 'Other'
         self.assertEqual(self.run_it(), 1)

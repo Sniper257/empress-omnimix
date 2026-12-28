@@ -123,7 +123,7 @@ def main(argv=None):
         if lists:
             import arcade_songdb
             import wheel_titles
-            print('== song wheel titles')
+            print('== song titles')
             wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists))
         import judge_skins
         import note_skins

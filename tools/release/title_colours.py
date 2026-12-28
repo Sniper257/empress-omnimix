@@ -10,7 +10,9 @@ While the option is off, or their style is left grey, EMPRESS's pink and cyan ti
 .megamix/title-colours.json records each (original, coloured) SHA256 pair, which accepted() honours. Originals are kept
 under .megamix/title-colours/ (the container's for the tools that need its palette, arcade_text and deferred_text),
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
-.megamix/title-colours-styles.json holds the colours chosen in its editor and the styles left grey (redrawn from the originals on a change)."""
+.megamix/title-colours-styles.json holds the colours chosen in its editor and the styles left grey (redrawn from the originals on a change).
+Where the songs are those of SIRIUS as a PS2 game, SIRIUS's have the blue of the two SIRIUS songs EMPRESS has itself, also
+the large titles of song select, and OLD VERSION's are left grey."""
 import hashlib
 import json
 import os
@@ -32,13 +34,19 @@ EXE, EXE_TABLE, SONG_RECORD = 'EMPRESS/SLPM_552.21', 0x178bf0, 0x134    # sirius
 WHEEL = 0x12a                   # the wheel titles' container: a song record's +0xb8 is WHEEL << 16 | its sprite
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 GREY_TOP, GREY_BOTTOM = (234,) * 3, (167,) * 3       # the gradient of the grey titles EMPRESS has itself
+BLUE = 'sirius'                 # the style with EMPRESS's blue (blue())
+BLUE_WHEEL, BLUE_LARGE = 0x60, 0x58     # DOMINION's title in the wheel's container and in the large titles' one
+LARGE_LINE = 'S', '12b', 'b0'   # a large title's line in song.txt
+LARGE = 'a/21/41'               # the large titles' container
+LARGE_SHA = '3ff0982c8f370388ab837280735f4e41b2e623026b78182cdca7302f365ef275'
+LEFT_GREY = 'old_version'       # grey unless the editor gave it a colour
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
 COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
     '1st_style': 0x2f9bff, 'substream': 0xc4c4e0, '2nd_style': 0x2ee6ff, '3rd_style': 0xe8476e,
     '4th_style': 0xff3a2e, '5th_style': 0x9cc4e8, '6th_style': 0xb896ff, '7th_style': 0xc8d4f0,
     '8th_style': 0xff8a1f, '9th_style': 0x3fd0e0, '10th_style': 0x3d66ff, 'red': 0xd81e3a, 'happy_sky': 0x8fd8ff,
-    'distorted': 0xe3dc28, 'gold': 0xffd700, 'dj_troopers': 0xb0b84a, 'empress': 0xf58ad6, 'beatmania_usa': 0x5577ff,
+    'distorted': 0xe3dc28, 'gold': 0xffd700, 'dj_troopers': 0xb0b84a, 'empress': 0xf58ad6, 'old_version': 0xa8b8d0, 'beatmania_usa': 0x5577ff,
     'sirius': 0x5cd2ff, 'resort_anthem': 0x2fe0c0, 'lincle': 0xffd43b, 'tricoro': 0xff5a4a, 'spada': 0xe0284a,
     'pendual': 0xf07aa8, 'copula': 0xd8f03c, 'sinobuz': 0xd4af37, 'cannon_ballers': 0x34c759, 'rootage': 0xe07b39,
     'heroic_verse': 0xa970ff, 'bistrover': 0xff9500, 'casthour': 0x1fb5c9, 'resident': 0x5ce1e6, 'epolis': 0xf2ff3d,
@@ -51,7 +59,7 @@ NAMES = {   # style folder: name, in the editor's order
     '4th_style': '4th style', '5th_style': '5th style', '6th_style': '6th style', '7th_style': '7th style',
     '8th_style': '8th style', '9th_style': '9th style', '10th_style': '10th style', 'red': 'IIDX RED',
     'happy_sky': 'HAPPY SKY', 'distorted': 'DistorteD', 'gold': 'GOLD', 'dj_troopers': 'DJ TROOPERS',
-    'empress': 'EMPRESS', 'beatmania_usa': 'beatmania (US)', 'sirius': 'SIRIUS', 'resort_anthem': 'Resort Anthem',
+    'empress': 'EMPRESS', 'old_version': 'OLD VERSION', 'beatmania_usa': 'beatmania (US)', 'sirius': 'SIRIUS', 'resort_anthem': 'Resort Anthem',
     'lincle': 'Lincle', 'tricoro': 'tricoro', 'spada': 'SPADA', 'pendual': 'PENDUAL', 'copula': 'copula',
     'sinobuz': 'SINOBUZ', 'cannon_ballers': 'CANNON BALLERS', 'rootage': 'Rootage', 'heroic_verse': 'HEROIC VERSE',
     'bistrover': 'BISTROVER', 'casthour': 'CastHour', 'resident': 'RESIDENT', 'epolis': 'EPOLIS',
@@ -100,7 +108,18 @@ def read_editor(root):
 def read_grey(root):
     """The style folders whose titles the editor leaves grey."""
     grey = read_editor(root).get(GREY)
-    return {s for s in grey if isinstance(s, str)} if isinstance(grey, list) else set()
+    out = {s for s in grey if isinstance(s, str)} if isinstance(grey, list) else set()
+    return out | {LEFT_GREY} if is_sirius(root) and LEFT_GREY not in read_chosen(root) else out
+
+
+def is_sirius(root):
+    """Whether its songs are those of SIRIUS as a PS2 game."""
+    return (Path(root) / 'songs' / LEFT_GREY / 'index.txt').is_file()
+
+
+def blue(root):
+    """Whether SIRIUS's titles get EMPRESS's own blue."""
+    return is_sirius(root) and BLUE not in read_chosen(root) and BLUE not in read_grey(root)
 
 
 def read_chosen(root):
@@ -126,9 +145,11 @@ def choose(root, chosen, grey=()):
     (with the choices for styles not shown now, for when they come back)."""
     base = defaults(chosen)
     keep = {k: v for k, v in read_chosen(root).items() if k not in chosen}
-    keep.update({k: v for k, v in chosen.items() if v != base[k]})
+    keep.update({k: v for k, v in chosen.items() if v != base[k] or k == LEFT_GREY and k not in grey and is_sirius(root)})
+    if LEFT_GREY in grey:
+        keep.pop(LEFT_GREY, None)
     out = {k: '#%06x' % v for k, v in sorted(keep.items())}
-    grey = sorted((read_grey(root) - set(chosen)) | (set(grey) & set(chosen)))
+    grey = sorted(((read_grey(root) - set(chosen)) | (set(grey) & set(chosen))) - {LEFT_GREY})
     if grey:
         out[GREY] = grey
     path = Path(root) / CHOSEN
@@ -180,16 +201,21 @@ def median_cut(colours, n):
     return [tuple(round(sum(c[k] * w for c, w in b) / sum(w for _, w in b)) for k in range(3)) for b in boxes]
 
 
-def redraw(px, w, h, clear, palette, top, bottom, near):
-    """Pixels of palette in a gradient from top to bottom over the letters' rows; near finds a colour's entry."""
+def redraw(px, w, h, clear, palette, stops, near, even=False):
+    """Pixels of palette in a gradient through stops over the letters' rows; near finds a colour's entry. even: without
+    the letters' own gradient, for stops that are a whole title's rows, one a row."""
     lum = [0 if i == clear else max(palette[i][:3]) for i in px]
     lit = sorted(v for v in lum if v > 96)
     peak = lit[len(lit) * 9 // 10] if lit else 255
-    rows = [y for y in range(h) if any(lum[y * w + x] > peak * .6 for x in range(w))] or [0]
-    cache, out = {}, bytearray()
+    rows = [y for y in range(h) if any(lum[y * w + x] > peak * (.4 if even else .6) for x in range(w))] or [0]
+    cache, out, whole = {}, bytearray(), peak
     for y in range(h):
-        f = min(max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0), 1)
-        grad = [top[k] + (bottom[k] - top[k]) * f for k in range(3)]
+        if even:
+            peak = max(whole * .5, *lum[y * w:(y + 1) * w])
+        f = min(max((y - rows[0]) / (len(stops) - 1 if even else max(rows[-1] - rows[0], 1)), 0), 1)
+        n = min(int(f * (len(stops) - 1)), len(stops) - 2)
+        part = f * (len(stops) - 1) - n
+        grad = [a + (b - a) * part for a, b in zip(stops[n], stops[n + 1])]
         for x in range(w):
             i = px[y * w + x]
             if i != clear and (y, i) not in cache:
@@ -217,8 +243,33 @@ def grey_titles(container, raw, numbers=None):
         px = bytes(raw[a] for a in at)
         bright = [old[i] for i in px if i != clear and max(old[i][:3]) > 150]
         if sum(max(p[:3]) - min(p[:3]) for p in bright) > 12 * len(bright):
-            for a, v in zip(at, redraw(px, w, h, clear, old, GREY_TOP, GREY_BOTTOM, near)):
+            for a, v in zip(at, redraw(px, w, h, clear, old, (GREY_TOP, GREY_BOTTOM), near)):
                 raw[a] = v
+
+
+def blue_rows(container, number):
+    """The colours of a title's rows, from its first to its last."""
+    from text_native import style
+    gradient, first, last, _ = style(container, number)
+    return gradient[first:last + 1]
+
+
+class Large:
+    """Large titles in EMPRESS's blue, which their sheet's palette holds beside the grey."""
+    def __init__(self, data):
+        from text_native import Container
+        container = Container(data)
+        self.sheet = container.rects[BLUE_LARGE][1] >> 10
+        self.palette = container.palette(self.sheet)
+        self.stops = blue_rows(container, BLUE_LARGE)
+        solid = [i for i, p in enumerate(self.palette) if p[3]]
+        self.near = lambda c: min(solid, key=lambda i: (sum((self.palette[i][k] - c[k]) ** 2 for k in range(3)), i))
+
+    def sprite(self, data):
+        w, h, sheet, clear, _ = struct.unpack_from('<HHHBB', data, 4)
+        if data[:4] != b'SPR1' or sheet != self.sheet or len(data) != 12 + w * h:
+            raise ValueError('Not a large title')
+        return data[:12] + redraw(data[12:], w, h, clear, self.palette, self.stops, self.near, even=True)
 
 
 def repacked(original, container, raw):
@@ -244,7 +295,7 @@ def grey_container(original):
 
 class Plan:
     """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
-    def __init__(self, original, colours=COLOURS, natives=None, grey=()):
+    def __init__(self, original, colours=COLOURS, natives=None, grey=(), blue=()):
         if 255 - 3 * len(colours) < NATIVE_MIN:
             raise ValueError('Too many styles for one wheel palette')
         self.n = shades_per(len(colours))
@@ -281,6 +332,8 @@ class Plan:
         self.old = old
         self.lut = [self.clear if i == self.clear else self.near(p[:3], free[:len(native)]) for i, p in enumerate(old)]
         self.black = free[0]
+        self.native = free[:len(native)]
+        self.blue = dict.fromkeys(blue, blue_rows(self.container, BLUE_WHEEL) if blue else None)
         self.natives = {k: v for k, v in (natives or {}).items() if v in self.style and k < len(self.container.rects)}
         self.grey = [k for k, v in (natives or {}).items() if v in grey and k < len(self.container.rects)]
 
@@ -315,11 +368,12 @@ class Plan:
 
     def paint(self, px, w, h, clear, style):
         """Pixels of the original palette in style's gradient (or only remapped, for a style without one)."""
+        if style in self.blue:
+            return redraw(px, w, h, clear, self.old, self.blue[style], lambda c: self.near(c, self.native), even=True)
         entries = self.style.get(style)
         if entries is None:
             return bytes(self.lut[i] for i in px)
-        top, bottom, *_ = shades(self.colours[style], self.n)
-        return redraw(px, w, h, clear, self.old, top, bottom, lambda c: self.near(c, entries + [self.black]))
+        return redraw(px, w, h, clear, self.old, shades(self.colours[style], self.n)[:2], lambda c: self.near(c, entries + [self.black]))
 
 
 _record = {}
@@ -374,15 +428,24 @@ def fingerprint(root):
     return h.hexdigest()
 
 
-def wheel_sprites(root):
-    """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line)."""
+def wheel_sprites(root, wanted=('S', '12a', 'b8')):
+    """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line), or of those another line names."""
     out = []
     for song in sorted(Path(root).glob('songs/*/*/song.txt')):
         for line in song.read_text(encoding='utf-8', errors='replace').splitlines():
             f = line.split()
-            if len(f) == 4 and f[:3] == ['S', '12a', 'b8'] and '/' not in f[3] and '\\' not in f[3]:
+            if len(f) == 4 and f[:3] == [*wanted] and '/' not in f[3] and '\\' not in f[3]:
                 out.append(((song.parent / f[3]).relative_to(root).as_posix(), song.parent.parent.name))
     return out
+
+
+def large_titles(root):
+    """What draws the large titles, None without EMPRESS's container of them."""
+    for path in (Path(root) / LARGE, Path(root) / 'EMPRESS' / LARGE):
+        data = path.read_bytes() if path.is_file() else b''
+        if sha(data) == LARGE_SHA:
+            return Large(data)
+    return None
 
 
 def native_titles(root):
@@ -501,8 +564,9 @@ def recolour(root, progress=print, batch=64):
     if not enabled(root):
         return all_grey(root, progress)
     grey = read_grey(root)
-    chosen = {k: v for k, v in colours(root).items() if k not in grey}
-    wanted = {k: '#%06x' % v for k, v in chosen.items()}
+    blues = {BLUE} if blue(root) else set()
+    chosen = {k: v for k, v in colours(root).items() if k not in grey | blues}
+    wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, 'blue'))
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
     except (OSError, ValueError):
@@ -518,7 +582,8 @@ def recolour(root, progress=print, batch=64):
         return 0
     try:
         natives = native_titles(root)
-        plan = Plan(data, chosen, {k: v for k, v in natives.items() if v != 'empress' or v in grey}, grey)
+        plan = Plan(data, chosen, {k: v for k, v in natives.items() if v != 'empress' or v in grey}, grey, blues)
+        large = large_titles(root) if blues else None
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
@@ -534,10 +599,12 @@ def recolour(root, progress=print, batch=64):
     coloured = plan.container_bytes(data)          # new colours, or EMPRESS songs filed under another style
     if sha(coloured) != now:
         jobs.append((CONTAINER, CONTAINER_SHA, coloured))
-    sprites = wheel_sprites(root)
+    sprites = [(name, style, plan.sprite) for name, style in wheel_sprites(root)]
+    if large:
+        sprites += [(name, style, lambda data, _: large.sprite(data)) for name, style in wheel_sprites(root, LARGE_LINE) if style in blues]
     done = 0
     for at in range(0, len(sprites) or 1, batch):
-        for name, style in sprites[at:at + batch]:
+        for name, style, draw in sprites[at:at + batch]:
             try:
                 before = (root / name).read_bytes()
             except OSError:
@@ -545,7 +612,7 @@ def recolour(root, progress=print, batch=64):
             digest = sha(before)
             if record.get(name, [None, None])[1] != digest:
                 try:
-                    jobs.append((name, digest, plan.sprite(before, style)))
+                    jobs.append((name, digest, draw(before, style)))
                 except ValueError:
                     pass
         if jobs:

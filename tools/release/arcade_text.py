@@ -43,10 +43,11 @@ ATLAS = HERE / 'text-fonts' / 'arcade-v2.mga'
 # draws its titles in two widths, the second .85 of the first, for every one that would be wider than its widest (248)
 SPRITES = {
     'wheel': (139264, 'wheel', 76, 250, 0, 1.0, 21, .85),
-    'title': (505856, 'large_title', 84, 266, 1, 1.2, None, None),
+    'title': (505856, 'large_title', 84, 266, 1, 1.2, 46, None),
     'genre': (96256, 'genre_artist', 22, 218, 1, 1.0, None, None),
     'artist': (86016, 'genre_artist', 81, 262, 1, 1.0, None, None),
 }
+EVEN = 'wheel', 'title'      # their letters stand on whole pixels, as EMPRESS's own
 LINES = {'wheel': ('12a', 'b8'), 'title': ('12b', 'b0'), 'genre': ('12c', 'ac'), 'artist': ('12d', 'b4')}
 
 
@@ -113,7 +114,7 @@ def sprite(a, name, text, containers):
     size, role, reference, *settings = SPRITES[name]
     if size not in containers:
         return None
-    return T.render_sprite(a, text, role, opened(containers[size]), reference, *settings)
+    return T.render_sprite(a, text, role, opened(containers[size]), reference, *settings, even=name in EVEN)
 
 
 def render(texts, containers=None, a=None):

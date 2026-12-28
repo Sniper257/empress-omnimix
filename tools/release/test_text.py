@@ -26,6 +26,11 @@ class TextTests(unittest.TestCase):
  def test_long_text(self):
   m=fitted(self.a,'W'*200,'wheel',2,17,21,180,0,.81);self.assertLessEqual(m.w,180);self.assertTrue(m.bbox())
  def test_missing_is_error(self):
+  for role,top,bottom,bold in(('wheel',2,15,0),('large_title',1,34,1)):     # round letters as high as flat ones, tails below
+   for text in('HOSE','lobes','gypsy'):
+    m=fitted(self.a,text,role,top,bottom,bottom+12,250,bold,1.0,even=True);rows=[max(m.p[y*m.w:(y+1)*m.w])for y in range(m.h)]
+    self.assertGreater(rows[bottom],170);self.assertEqual(bool(rows[bottom+1]),text=='gypsy')
+    if text!='gypsy':self.assertGreater(rows[top],170);self.assertFalse(rows[top-1])
   with self.assertRaisesRegex(ValueError,'U\\+1F984'):self.a.coverage('🦄','wheel',32,0,80)
  def test_corrupt_atlas(self):
   for data in (b'MGA1bad',(FONT).read_bytes()+b'tail',b'MGA1'+zlib.compress(b'{}')):

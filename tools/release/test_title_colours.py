@@ -241,6 +241,35 @@ class TitleColours(unittest.TestCase):
         C.recolour(self.root, progress=lambda *a: None)
         self.assertIn(C.shades(C.COLOURS['distorted'])[0], self.colours(self.sprites['distorted'])[4])
 
+    def test_sirius_as_a_ps2_game(self):
+        """SIRIUS's titles in a title of EMPRESS's own colours, also the large ones; the older songs' grey."""
+        quiet = lambda *a: None
+        folder = self.root / 'songs' / 'old_version' / 'song_1'
+        folder.mkdir(parents=True)
+        (folder / 'wheel.spr').write_bytes(title())
+        (folder / 'song.txt').write_text('S 12a b8 wheel.spr\n')
+        self.assertFalse(C.blue(self.root))
+        (folder.parent / 'index.txt').write_text('song_1\n')
+        self.assertTrue(C.blue(self.root))
+        song = self.root / Path(self.sprites['sirius']).parent
+        (song / 'large.spr').write_bytes(title())
+        (song / 'song.txt').write_text((song / 'song.txt').read_text() + '\nS 12b b0 large.spr\n')
+        with mock.patch.multiple(C, BLUE_WHEEL=0, BLUE_LARGE=0, LARGE=C.CONTAINER, LARGE_SHA=C.CONTAINER_SHA):
+            C.recolour(self.root, progress=quiet)
+            self.assertEqual(C.recolour(self.root, progress=quiet), 0)
+        self.assertTrue(any(max(c) - min(c) > 12 for c in self.colours(self.sprites['sirius'])[10]))
+        self.assertNotEqual((song / 'large.spr').read_bytes(), title())
+        for row in self.colours('songs/old_version/song_1/wheel.spr')[4:15]:
+            self.assertTrue(all(max(c) - min(c) <= 12 for c in row), row)
+        every = C.colours(self.root)
+        C.choose(self.root, every)                                  # OLD VERSION ticked in the editor, then not
+        self.assertEqual(C.read_grey(self.root), set())
+        C.choose(self.root, every, ['old_version'])
+        self.assertEqual(C.read_grey(self.root), {'old_version'})
+        C.enable(self.root, False)
+        C.recolour(self.root, progress=quiet)
+        self.assertEqual((song / 'large.spr').read_bytes(), title())
+
     def test_only_the_ticked_styles_are_coloured(self):
         quiet = lambda *a: None
         self.empress_song_filed_under('gold')
@@ -318,7 +347,7 @@ class TitleColours(unittest.TestCase):
         discs = {'1st_style', 'substream', '2nd_style', '3rd_style', '4th_style', '5th_style', '6th_style', '7th_style',
                  '8th_style', '9th_style', '10th_style', 'red', 'happy_sky', 'distorted', 'gold', 'dj_troopers', 'empress',
                  'beatmania_usa'}
-        self.assertEqual(set(C.COLOURS), styles | discs)
+        self.assertEqual(set(C.COLOURS), styles | discs | {'old_version'})
         self.assertEqual(len(set(C.COLOURS.values())), len(C.COLOURS))
         self.assertLessEqual(len(C.COLOURS) * C.SHADES, 160)
 
