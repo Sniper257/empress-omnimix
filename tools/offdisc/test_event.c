@@ -112,7 +112,7 @@ static void party_play(s32 great,s32 failed)
     struct party *p=&event.party;
     judged_as[EV_NOTES]=1000;judged_as[EV_FAILED]=failed;judged_as[EV_JUDGED]=1000-great;judged_as[EV_JUDGED+1]=great;
     judged_as[EV_JUDGED+2]=judged_as[EV_JUDGED+3]=0;judged_as[EV_JUDGED+4]=1;           /* no full combo */
-    if(p->stage<PARTY_STAGES)p->fans[p->stage]=party_song_fans(judged_as,0);
+    party_stage(judged_as,0);
 }
 static s32 party_run(s32 e,s32 story,s32 failed)                                         /* to the screen after the result */
 {
@@ -131,7 +131,7 @@ static void party(void)
     assert(!party_open());party_start(0,0);assert(p->story&&party_next(PARTY_SELECT)==PARTY_BEFORE);
     assert(party_lists(400,3)&&!party_lists(400,0)&&!party_lists(411,3)&&!party_lists(450,0));
     /* 900 PGREAT, 100 GREAT: 1900 points */
-    party_play(100,1);assert(p->fans[0]==1900);party_play(100,0);assert(p->fans[0]==2090);
+    party_play(100,1);assert(p->fans[0]==1900&&p->most==2000);party_play(100,0);assert(p->fans[0]==2090);
     hard=1;party_play(100,0);assert(p->fans[0]==2280);hard=0;
     options[0][7]=1;party_play(100,0);assert(p->fans[0]==1900);
     judged_as[EV_JUDGED+4]=0;assert(party_song_fans(judged_as,0)==2470);                    /* FULL COMBO */

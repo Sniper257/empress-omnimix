@@ -2771,6 +2771,22 @@ static int gallery_places(void)
     return errs ? -1 : 0;
 }
 
+/* PARTY MODE's screens (sirius_party.py, runtime: party_screens.c), all or none */
+static int party_files(void)
+{
+    char path[48];
+    u32 sec, size, at, file[PARTY_FILES][2];
+    if (!sdb->event) return 0;
+    for (int i = 0; i < PARTY_FILES; i++) {
+        snprintf(path, sizeof path, "skins/menus/sirius/party%d.if", i);
+        if (fsize(path) <= 0) { logf_("party mode: its screens are not made\n"); return 0; }
+        if (!(at = vfile(path, &sec, &size, "party mode"))) return -1;
+        file[i][0] = at - DATA1_LBA; file[i][1] = sec;
+    }
+    memcpy(sdb->event->party.file, file, sizeof file);
+    return 0;
+}
+
 /* the icon of SIRIUS PS2's own save (sirius_icon.py), in place of EMPRESS's, which the program holds */
 static int save_icon(void)
 {
@@ -3505,7 +3521,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || save_icon()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || party_files() || save_icon()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

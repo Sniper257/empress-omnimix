@@ -270,11 +270,14 @@ struct courses {
 #define PARTY_EVENTS 6
 #define PARTY_SONGS 40                  /* most in an event's list */
 #define PARTY_STAGES 3
+#define PARTY_FILES (2 + 2 * PARTY_EVENTS)
 struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT = none */
 struct party {                          /* party.c */
     struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];
     int event, stage, story, won;       /* the story is told; the event was won just now */
     u32 fans[PARTY_STAGES];             /* that each song brought */
+    u32 most, before;                   /* that they could have brought; that the player had */
+    u32 file[PARTY_FILES][2];           /* party_screens.c's pictures, 0 = there is no PARTY MODE */
 };
 struct event {
     u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */

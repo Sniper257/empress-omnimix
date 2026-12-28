@@ -1643,6 +1643,8 @@ event_song_hook:
         ASSET_HOOK event_stage_hook, event_stage
         ASSET_HOOK event_message_hook, event_message
         ASSET_HOOK event_select_hook, event_select
+        ASSET_HOOK party_begin_hook, party_scene_begin
+        ASSET_HOOK party_run_hook, party_scene_run
         ASSET_HOOK credits_step_hook, credits_step
         ASSET_HOOK credits_begin_hook, credits_sky_begin
         ASSET_HOOK credits_sky_hook, credits_sky

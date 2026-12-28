@@ -42,7 +42,16 @@ static void party_start(s32 event, s32 story)
     struct party *p = &sdb.event->party;
     p->event = event; p->stage = 0; p->won = 0;
     p->story = story || !party_played(event);
-    p->fans[0] = p->fans[1] = p->fans[2] = 0;
+    p->fans[0] = p->fans[1] = p->fans[2] = p->most = 0;
+}
+
+/* a song was played; the extra one brings nothing */
+static void party_stage(const s32 *result, s32 second)
+{
+    struct party *p = &sdb.event->party;
+    if (p->stage >= PARTY_STAGES) return;
+    p->fans[p->stage] = party_song_fans(result, second);
+    p->most += 2 * result[EV_NOTES] / (party_won(p->event) ? 10 : 1);
 }
 
 /* The event's end: what it brought is kept. */
@@ -50,6 +59,7 @@ static void party_finish(void)
 {
     struct party *p = &sdb.event->party;
     u32 fans = party_fans() + p->fans[0] + p->fans[1] + p->fans[2];
+    p->before = party_fans();
     if (fans > PARTY_MOST) fans = PARTY_MOST;
     p->won = !party_won(p->event) && fans >= party_needs[p->event];
     ev_party = (ev_party & ~0x3ffffu) | fans | 1u << (24 + p->event) | (u32)p->won << (18 + p->event);

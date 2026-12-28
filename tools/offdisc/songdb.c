@@ -1209,6 +1209,7 @@ static u32 fh_wait_field(void);
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"
+#include "party_screens.c"
 #include "quick_retry.c"
 #include "ranking.c"
 #include "song_resources.c"
