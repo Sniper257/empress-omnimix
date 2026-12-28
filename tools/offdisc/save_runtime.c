@@ -94,13 +94,20 @@ static void ps_course_key(cp_record *r,s32 kind,u32 cell)
     ps_copy(r->id,"SIRIUS COURSE",13);r->id[13]=kind;r->id[14]=cell;r->id[15]=cell>>8;r->rules[0]=1;
 }
 static u32 ps_course_at(u32 i){return i+(i>2)+(i>9)+(i>17)*4;}
+/* CLASS MODE's, EXPERT's, then what the player has of the event */
+static u8 *ps_course_kept(s32 kind)
+{
+    if(kind==2)return sdb.event?sdb.event->state:0;
+    return sdb.courses && sdb.courses->ready?sdb.courses->results[kind]:0;
+}
 static s32 ps_gather_courses(ps_candidate *out,u32 *count,u32 capacity)
 {
-    struct courses *c=sdb.courses;s32 kind,ok=1;u32 i,k;cp_record r;
-    if(!c || !c->ready || ps_read_packed)return 1;
-    for(kind=0;kind<2 && ok;kind++){
-        u8 *fresh=malloc_(COURSE_BYTES(kind)),*own=c->results[kind]+4;if(!fresh)return 0;
-        course_reset(kind,fresh);
+    s32 kind,ok=1;u32 i,k;cp_record r;
+    if(ps_read_packed)return 1;
+    for(kind=0;kind<3 && ok;kind++){
+        u8 *own=ps_course_kept(kind),*fresh;if(!own)continue;
+        fresh=malloc_(COURSE_BYTES(kind));if(!fresh)return 0;
+        course_reset(kind,fresh);own+=4;
         for(i=0;i<COURSE_CELLS(kind) && ok;i++,own+=COURSE_CELL){
             ps_course_key(&r,kind,i);
             if(ps_equal(own,fresh+4+i*COURSE_CELL,COURSE_CELL) && !ps_find(ps_base,ps_base_n,&r))continue;
@@ -114,10 +121,10 @@ static s32 ps_gather_courses(ps_candidate *out,u32 *count,u32 capacity)
 static void ps_apply_courses(const cp_record *records,u32 n)
 {
     s32 kind;u32 i,k;cp_record key;const cp_record *r;
-    if(!sdb.courses)return;
-    course_results();
-    for(kind=0;kind<2;kind++){
-        u8 *own=sdb.courses->results[kind]+4;
+    if(sdb.courses)course_results();
+    if(sdb.event)course_reset(2,sdb.event->state);
+    for(kind=0;kind<3;kind++){
+        u8 *own=ps_course_kept(kind);if(!own)continue;own+=4;
         for(i=0;i<COURSE_CELLS(kind);i++,own+=COURSE_CELL){
             ps_course_key(&key,kind,i);if(!(r=ps_find(records,n,&key)))continue;
             for(k=0;k<COURSE_CELL;k++){own[k]=r->data[ps_course_at(k)];LOOP_PAD();}

@@ -136,6 +136,7 @@ static int remod_gas = 1; /* launcher.cfg `remodgas 0`: gauge auto shift with Re
 static int bomb_pack;    /* launcher.cfg `bombpack N`: custom explosion pack N for both players, 0 = the in-game setting */
 static int beam_pack;    /* launcher.cfg `beampack N`: custom lane beams N for both players, 0 = EMPRESS's */
 static int cover_pack;   /* launcher.cfg `coverpack N`: custom lane cover N for both players, 0 = the in-game setting */
+static int event_open; /* launcher.cfg `eventsongs open`: SIRIUS PS2's event songs are in its folders from the start */
 static int folder_voice; /* launcher.cfg `foldervoice N`: the voices/ variant (0 EMPRESS, 1 and 2 arcade narrators) */
 static char select_music[28]; /* launcher.cfg `selectmusic <name>`: song select music from music/music.txt, "" = EMPRESS's */
 static int save_format=1,save_config_error;
@@ -1105,6 +1106,7 @@ static void cfg_load(void)
         if (!strncmp(l, "autoboot ", 9)) autoboot = atoi(l + 9) == 1;
         if (!strncmp(l, "allsongs ", 9)) all_songs = atoi(l + 9) != 0;
         if (!strncmp(l, "remodgas ", 9)) remod_gas = atoi(l + 9) == 1;
+        if (!strcmp(l, "eventsongs open")) event_open = 1;
         if (!strncmp(l, "foldervoice ", 12)) folder_voice = atoi(l + 12);
         if (!strncmp(l, "selectmusic ", 12)) snprintf(select_music, sizeof select_music, "%s", l + 12);
         if (!strncmp(l, "bombpack ", 9)) bomb_pack = atoi(l + 9);
@@ -1172,6 +1174,7 @@ static int cfg_save(void)
     if(autoboot)EMIT("autoboot 1\n");
     if(!all_songs)EMIT("allsongs 0\n");
     if(!remod_gas)EMIT("remodgas 0\n");
+    if(event_open)EMIT("eventsongs open\n");
     if(folder_voice)EMIT("foldervoice %d\n",folder_voice);
     if(music_index()>=0)EMIT("selectmusic %s\n",select_music);
     if(bomb_pack)EMIT("bombpack %d\n",bomb_pack);
@@ -1193,13 +1196,13 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[27+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
+        const char *owned[28+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=16+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
         owned[keys++]="allsongs";owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";owned[keys++]="beampack";owned[keys++]="customnotes1";owned[keys++]="customnotes2";
-        owned[keys++]="menus";owned[keys++]="liftclassic";
+        owned[keys++]="menus";owned[keys++]="liftclassic";owned[keys++]="eventsongs";
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
         for(int i=0;i<n_styles;i++){snprintf(dynamic[d],80,"styleoff %s",styles[i].dir);owned[keys++]=dynamic[d++];}
@@ -2149,6 +2152,21 @@ static void read_frames(void)
         while (*file && fsize(frame_path(i, *file, 0)) > 0 && fsize(frame_path(i, *file, 1)) > 0) file++;
         if (!*file) frame_available |= 1 << i;
     }
+}
+
+/* the frame of an event's folder (songdb.h struct event), if it was converted */
+static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which)
+{
+    static const char *const dir[EVENT_FRAMES] = { "iidx_red", "happy_sky", "distorted", "gold", "dj_troopers", "sirius_black" };
+    int pack = 0, k;
+    u32 sec, size, at;
+    while (pack < FRAME_COUNT && (!FRAME_DIR[pack] || strcmp(FRAME_DIR[pack], dir[which]))) pack++;
+    if (pack == FRAME_COUNT || !(frame_available & (1 << pack))) return 0;
+    for (k = 0; k < EVENT_FRAME_FILES; k++) {
+        if (!(at = vfile(frame_path(pack, FRAME_FILES[2].file[k], mods_on("blacklane")), &sec, &size, "event frame"))) { file[0][1] = 0; return 0; }
+        file[k][0] = at - DATA1_LBA; file[k][1] = sec;
+    }
+    return 1;
 }
 
 static int frame_build(void)
@@ -3303,7 +3321,7 @@ static int build_inner(u32 *entry)
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
     menu_parts();                                           /* what sound_files and badges_build take from the look */
-    if (course_build() || demo_build()) { logf_("courses: build failed\n"); errs++; }
+    if (course_build() || demo_build() || event_build()) { logf_("courses: build failed\n"); errs++; }
     catalog_free();
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
     if (read_previews()) errs++;
@@ -3578,6 +3596,7 @@ static int boot_patches(void)
     if (video && load_mod(VIDEO_DIR[video])) { logf_("%s: video mode failed\n", VIDEO_DIR[video]); errs++; }
     if (voice_choose()) { logf_("voices: not chosen\n"); errs++; }
     sdb->all_charts = (u32)all_songs;
+    if (sdb->event) sdb->event->open = (u32)event_open;
     if (look_choose()) { logf_("menus: sounds not chosen\n"); errs++; }
     if (music_choose()) { logf_("select music: not chosen\n"); errs++; }
     if (skin) { skin_choose(); cover_choose(); beam_choose(); }
@@ -3781,13 +3800,14 @@ static int vis_style[MAXSTYLE], n_vis;
 #define ALL_SONGS_ROW 5
 #define REMOD_GAS_ROW 6         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
 #define VOICE_ROW 7             /* only with arcade folder voices imported */
-#define USB_ROW 8
+#define USB_ROW 9
+#define EVENT_ROW 8             /* only for SIRIUS as a PS2 game */
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 9
+#define MAIN_BASE_ROWS 10
 #else
-#define MAIN_BASE_ROWS 8
+#define MAIN_BASE_ROWS 9
 #endif
-static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present); }
+static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present) || (r == EVENT_ROW && !sirius_ps2); }
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
 #define DL_LOCATION_ROW MAIN_BASE_ROWS
@@ -3839,6 +3859,10 @@ static void draw_main(int cur)
         snprintf(b,sizeof b,"Folder voices: < %s >",VOICE_NAMES[voice_set()]);
         row(y,cur==VOICE_ROW,b,C_TEXT); y+=step;
     }
+    if(sirius_ps2){
+        snprintf(b,sizeof b,"Event songs: < %s >",event_open?"in the folders":"to be won");
+        row(y,cur==EVENT_ROW,b,C_TEXT); y+=step;
+    }
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
 #endif
@@ -3858,6 +3882,7 @@ static void draw_main(int cur)
            cur==ALL_SONGS_ROW?(all_songs?"A song without the difficulty shows its next lower chart":"As in EMPRESS"):
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
+           cur==EVENT_ROW?(event_open?"PARALLEL ROTATION's songs without winning them":"Win them on STANDARD's EXTRA STAGE"):
            "START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
@@ -4584,6 +4609,7 @@ int main(int argc,char **argv)
             if(cur==AUTOBOOT_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))autoboot^=1;
             if(cur==ALL_SONGS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))all_songs^=1;
             if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
+            if(cur==EVENT_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))event_open^=1;
             if(cur==VOICE_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS))){
                 int d=(nb & PAD_LEFT)?VOICE_SETS-1:1;
                 folder_voice=voice_set();

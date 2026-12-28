@@ -1,0 +1,261 @@
+/* SIRIUS's events for STANDARD of SIRIUS PS2, by the arcade's rules (its program of 2009-12-21). PARALLEL ROTATION: three
+ * stages of songs from one older style, and what that style asks for, open its folder on the EXTRA STAGE; a song played well
+ * there gives its key; the keys of a folder's three songs open its secret one; the five secret ones' keys open the ONE MORE
+ * EXTRA STAGE, and are used up by it. Without a folder, the first event's extra song until it is won. Where the arcade looks
+ * at the arcades visited and at every older style, this counts days and older songs. Included by songdb.c. */
+enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
+enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                                      /* event.song after the folders' four each */
+#define EV_PLAYS 60
+#define EV_POINTS 2000
+#define EV_DAYS 10
+#define EV_EXPERTS 15
+#define EV_OLDER 50
+#define EV_KIND (*(s32 *)0x794710)      /* of the stage to come: 1 extra, 3 extra with a folder of its own, 10 one more with a song given */
+#define EV_GOES_ON (*(u8 *)0x79471c)
+#define EV_STAGE (*(s32 *)0x2ad264)     /* 2 final, 3 extra, 4 one more */
+#define EV_SONG (*(s32 *)0x2ad258)
+#define EV_CHART (*(s32 *)0x2ad260)
+#ifndef EVENT_TEST
+#define ev_game_stage(scene) ((void (*)(u8 *))0x173520)(scene)
+#define ev_standard() (((s32 (*)(u8 *))0x1d8520)(((u8 *(*)(void))0x168600)()) == 1)
+#define ev_second() (((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)()) == 1)               /* 2P plays alone */
+#define ev_result(player) ((const s32 *)(((u8 *(*)(u8 *, s32))0x1e1f70)(((u8 *(*)(void))0x168680)(), player)))
+#define ev_today(out) ((s32 (*)(s32 *))0x1d79a0)(out)                                           /* year, month, day; 0 = read */
+#define ev_options(side) (((u8 *(*)(u8 *, s32))0x198b30)(((u8 *(*)(void))0x1686d0)(), ((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)())) + (side) * 0x38)
+#define ev_hard(player) ((s32 (*)(s32))0x205b10)(player)
+#endif
+/* of a result: notes, failed, PGREAT .. POOR */
+#define EV_NOTES 2
+#define EV_FAILED 22
+#define EV_JUDGED 7
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one */
+
+static s32 event_of(s32 k)
+{
+    s32 i;
+    for (i = 0; i < EVENT_SONGS; i++) { if (sdb.event->song[i] == SONG_KEY + k) return i; LOOP_PAD(); }
+    return -1;
+}
+static s32 event_locked(s32 k)
+{
+    s32 i = sdb.event && !sdb.event->open ? event_of(k) : -1;
+    return i >= 0 && !(ev_kept[4] >> i & 1);
+}
+static u32 *event_key(s32 i, s32 d, u32 *bit)
+{
+    s32 n = i * 3 + d;
+    *bit = 1u << (n & 31);
+    return ev_kept + (course_side() ? 2 : 0) + (n >> 5);
+}
+static s32 event_has(s32 i, s32 d)
+{
+    u32 bit, *keys = event_key(i, d, &bit);
+    return (*keys & bit) != 0;
+}
+static s32 event_on(void) { return sdb.event && sdb.event->folder >= 0 && EV_STAGE >= 3 && ev_standard(); }
+
+/* whether chart d of slot k is in the folder of the EXTRA STAGE */
+static s32 event_lists(s32 k, s32 d)
+{
+    s32 i, f, first;
+    if (!event_on() || d > 2 || (i = event_of(k)) < 0) return 0;
+    f = sdb.event->folder;
+    if (f > EV_TROOPERS) return f == EV_OPENING && i == EV_FIRST;
+    first = f * 4;
+    return i >= first && i < first + 3 ? 1 : i == first + 3 && event_has(first, d) && event_has(first + 1, d) && event_has(first + 2, d);
+}
+
+/* what the player has of a style's songs (0: all older ones): charts, or songs, played; DJ POINTS of everything */
+static s32 event_played(s32 version, s32 songs)
+{
+    s32 k, d, n = 0, mode = course_side() ? 2 : 0;
+    for (k = 0; k < (s32)sdb.n_new; k++) {
+        s32 of = sdb.event->version[k], played = 0;
+        if (version ? of != version : !of || of > 16) { LOOP_PAD(); continue; }
+        for (d = 0; d < 3; d++) { played += slot_save(k, mode, d)[15] >> 5 != 0; LOOP_PAD(); }
+        n += songs ? played != 0 : played;
+    }
+    return n;
+}
+static s32 event_points(void)
+{
+    static const u8 lamp[8] = { 0, 0, 0, 0, 10, 20, 30, 30 }, grade[3] = { 20, 15, 10 };
+    s32 k, d, sum = 0, mode = course_side() ? 2 : 0;
+    for (k = 0; k < (s32)sdb.n_new; k++) for (d = 0; d < 3; d++) {
+        const u8 *r = slot_save(k, mode, d);
+        s32 l = r[15] >> 5, g = r[11] >> 4;
+        sum += ((r[8] | r[9] << 8) & 0x3fff) * (100 + lamp[l] + (l == 5 && r[27] >> 7 ? 5 : 0) + (g < 3 ? grade[g] : 0));
+        LOOP_PAD();
+    }
+    return sum / 10000;
+}
+static s32 event_experts(void)
+{
+    s32 n = 0, i, j;
+    if (!sdb.courses || !sdb.courses->ready) return 0;
+    for (i = 0; i < 16 * 3; i++) {                              /* a course's judgements by difficulty; none: not played */
+        const short *judged = (const short *)(sdb.courses->results[1] + 0x4ec4 + (course_side() ? 480 : 0) + i * 10);
+        for (j = 0; j < 5; j++) { if (judged[j]) { n++; break; } LOOP_PAD(); }
+        LOOP_PAD();
+    }
+    return n;
+}
+static void event_day(void)
+{
+    s32 t[3];
+    u32 now, days = ev_kept[5] >> 24;
+    if (ev_today(t)) return;
+    now = (u32)(t[0] << 9 | t[1] << 5 | t[2]) & 0xffffff;
+    if (now == (ev_kept[5] & 0xffffff)) return;
+    ev_kept[5] = (days < 255 ? days + 1 : days) << 24 | now;
+}
+
+static s32 event_folder(void)
+{
+    s32 i, f, version = 0;
+    for (i = 0; i < 3; i++) {
+        s32 key = sdb.event->stage[i], of = key >= SONG_KEY && key != NOSLOT ? sdb.event->version[key - SONG_KEY] : 0;
+        if (i && of != version) return -1;
+        version = of;
+        LOOP_PAD();
+    }
+    f = version - 11;
+    if (f < EV_RED || f > EV_TROOPERS || sdb.event->song[f * 4] == NOSLOT) return -1;
+    if (f == EV_RED) i = event_played(17, 0) >= EV_PLAYS;
+    else if (f == EV_HAPPY) i = event_points() >= EV_POINTS;
+    else if (f == EV_DISTORTED) i = (s32)(ev_kept[5] >> 24) >= EV_DAYS;
+    else if (f == EV_GOLD) i = event_experts() >= EV_EXPERTS;
+    else i = event_played(0, 1) >= EV_OLDER;
+    return i ? f : -1;
+}
+
+/* a result: 0 = AAA */
+static s32 event_rank(const s32 *result)
+{
+    s32 notes = result[EV_NOTES], n = notes ? 8 - (result[EV_JUDGED] * 2 + result[EV_JUDGED + 1]) * 9 / (2 * notes) : 7;
+    return n < 0 ? 0 : n > 7 ? 7 : n;
+}
+static s32 event_combo(const s32 *result)
+{
+    return result[EV_JUDGED] + result[EV_JUDGED + 1] + result[EV_JUDGED + 2] == result[EV_NOTES] && !result[EV_JUDGED + 3] && !result[EV_JUDGED + 4];
+}
+/* with the player's own hands; arranged: with the notes as they are written too */
+static s32 event_fair(s32 second, s32 as_written)
+{
+    s32 side, last = course_side() ? 1 : second;
+    if (legacy_used) return 0;
+    for (side = course_side() ? 0 : second; side <= last; side++) {
+        const s32 *o = (const s32 *)ev_options(side);           /* +4 RANDOM, +8 MIRROR, +0x1c ASSIST, +0x20 5KEYS */
+        if (o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
+        LOOP_PAD();
+    }
+    return 1;
+}
+/* whether a song played on the EXTRA STAGE gives its key: harder charts ask for less */
+static s32 event_earned(s32 k, s32 i, s32 d, const s32 *result, s32 second)
+{
+    s32 rank = 2 - d, hard = 1, combo = 0, written = 1, level;
+    if (i % 4 == 3) rank = d;                                   /* a secret song: AAA, AA, A */
+    else {
+        level = slot_summary(k)[SUM_LEVELS + (course_side() ? 5 : 0) + d];
+        level += 2 * (2 - d) + (course_side() ? 1 : 0);
+        rank = level >= 11 ? 2 : level >= 9 ? 1 : 0;
+        hard = rank == 1; combo = rank == 0; written = rank < 2 || d != 2;
+    }
+    return event_rank(result) <= rank && (!hard || ev_hard(second)) && (!combo || event_combo(result)) && event_fair(second, written);
+}
+
+/* the arcade's condition for an EXTRA STAGE; the game itself gives one for any cleared final stage */
+static s32 event_extra(s32 key, s32 d, const s32 *result)
+{
+    s32 level = key >= SONG_KEY && key != NOSLOT ? slot_summary(key - SONG_KEY)[SUM_LEVELS + (course_side() ? 5 : 0) + d] : 0, dp = course_side() != 0;
+    return level >= 8 - dp || (level >= 5 - dp && event_combo(result)) || result[EV_JUDGED] + result[EV_JUDGED + 1] == result[EV_NOTES];
+}
+
+static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
+{
+    struct event *e = sdb.event;
+    s32 k = key - SONG_KEY, i = key >= SONG_KEY && key != NOSLOT ? event_of(k) : -1, n;
+    u32 bit, *keys;
+    if (i < 0 || d > 2 || !event_lists(k, d)) return -1;
+    if (i == EV_FIRST) {
+        ev_kept[4] |= 1u << i;
+        return d == 2 && !event_rank(result) && ev_hard(second) && event_fair(second, 1) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;
+    }
+    if (event_earned(k, i, d, result, second)) {
+        keys = event_key(i, d, &bit); *keys |= bit;
+        ev_kept[4] |= 1u << i;
+    }
+    for (n = 0; n < 5; n++) { if (!event_has(n * 4 + 3, d)) return -1; LOOP_PAD(); }
+    if (e->song[EV_LAST] == NOSLOT) return -1;
+    for (n = 0; n < 5; n++) { keys = event_key(n * 4 + 3, d, &bit); *keys &= ~bit; LOOP_PAD(); }
+    return EV_LAST;
+}
+
+/* 0x172c54, a stage of STANDARD was played: the game says what comes next, then this */
+void event_stage(u8 *scene)
+{
+    struct event *e = sdb.event;
+    s32 at = EV_STAGE, d = EV_CHART, key = alias_key(EV_SONG), second, cleared;
+    const s32 *result;
+    ev_game_stage(scene);
+    if (!e) return;
+    second = ev_second(); result = ev_result(second); cleared = !result[EV_FAILED];
+    if (key < 0) key = NOSLOT;
+    event_day();
+    if (at < 3) e->stage[at] = key;
+    if (at == 2) {
+        e->folder = -1;
+        if (!EV_KIND) return;
+        if (event_extra(key, d, result)) {
+            e->folder = event_folder();
+            if (e->folder < 0 && e->song[EV_FIRST] != NOSLOT && !(ev_kept[4] >> EV_FIRST & 1)) e->folder = EV_OPENING;
+        }
+        EV_KIND = e->folder < 0 ? 1 : 3;
+    } else if (at == 3) {
+        e->next = e->folder < 0 || !cleared ? -1 : event_next(key, d, result, second);
+        e->folder = e->next < 0 ? -1 : EV_MORE;
+        EV_KIND = e->next < 0 ? 0 : 10;
+        EV_GOES_ON = e->next >= 0;
+    } else if (at == 4) {
+        if (cleared && e->folder == EV_MORE) ev_kept[4] |= 1u << e->next;
+        e->folder = -1;
+    }
+    pools_stale = (1u << NPOOL) - 1;
+}
+
+/* 0x173248: the song of the ONE MORE EXTRA STAGE; the game has one of EMPRESS's there */
+s32 event_song(void)
+{
+    s32 key = sdb.event && sdb.event->next >= 0 ? sdb.event->song[sdb.event->next] : 0x61;
+    u16 keys[1];
+    if (key < SONG_KEY) return key;
+    keys[0] = key;
+    return ensure_saves() && bind_keys(keys, 1) ? (signed char)key_alias(key) : 0x61;
+}
+
+/* 0x184080: EMPRESS says something about its own event before song select; not here */
+s32 event_message(void) { return sdb.event ? 10 : EV_KIND; }
+
+/* The frame of the style whose folder it is, and the black one for the ONE MORE EXTRA STAGE, in place of the chosen one
+ * for that song. Before the game asks for the containers of a frame; put: whether to put one in or take it back. */
+#ifndef EVENT_TEST
+static void event_frame(s32 put)
+{
+    static const u8 container[EVENT_FRAME_FILES] = { 67, 69, 70, 68, 71, 72 };
+    static u32 own[EVENT_FRAME_FILES][2], pack, changed;
+    s32 i, f = put && event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
+    if (put && (f < 0 || f > 5 || !sdb.event->frame[f][0][1] || (EV_STAGE == 4 && sdb.event->next != EV_LAST))) return;
+    if (!put && !changed) return;
+    for (i = 0; i < EVENT_FRAME_FILES; i++) {
+        u32 *entry = skin_word(SKIN_ENTRIES + container[i] * 16);
+        const u32 *file = put ? sdb.event->frame[f][i] : own[i];
+        if (put) { own[i][0] = entry[1]; own[i][1] = entry[2]; }
+        entry[1] = file[0]; entry[2] = file[1];
+        LOOP_PAD();
+    }
+    if (put) pack = skin.frame_pack;
+    skin.frame_pack = put ? EVENT_FRAME_PACK : pack;
+    changed = put;
+}
+#endif

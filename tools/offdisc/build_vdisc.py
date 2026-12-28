@@ -354,6 +354,12 @@ for va in (0x1a2a00,0x1a2bc0):                                                  
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1a2c10),'jal','demo_hook')
 
+# event.c
+for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x184080,JAL(0x1745f0),'jal','event_message_hook'),
+                      (0x173248,0x24030061,'j','event_song_hook'),(0x17324c,0x1000fee8,None,None)):
+    assert va not in HOOKS
+    HOOKS[va]=(w,kind,sym)
+
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)

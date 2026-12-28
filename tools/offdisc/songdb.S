@@ -1612,6 +1612,18 @@ demo_hook:
         jr $31
         nop
 
+        # STANDARD's song for a ONE MORE EXTRA STAGE (event.c), for 0x173248 and 0x17324c
+        .globl event_song_hook
+event_song_hook:
+        SAVE
+        jal event_song
+        nop
+        RESTORE
+        lui $3, 0x2b
+        sw $2, -0x2da8($3)              # 0x2ad258
+        j 0x172df0
+        li $2, 0x20                     # it is played at once
+
         .macro ASSET_HOOK name, body
         .globl \name
 \name:
@@ -1622,6 +1634,8 @@ demo_hook:
         jr $31
         nop
         .endm
+        ASSET_HOOK event_stage_hook, event_stage
+        ASSET_HOOK event_message_hook, event_message
 
         # Native sceOpen zero-ACK exit. The rejected operation still owns s3;
         # native's semaphore/result epilogue has not used the descriptor again.

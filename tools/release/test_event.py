@@ -1,0 +1,42 @@
+"""SIRIUS PS2's extra stages: PARALLEL ROTATION and the event before it (event.c)."""
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
+read = lambda *p: OFFDISC.joinpath(*p).read_text(encoding='utf-8')
+
+
+class Event(unittest.TestCase):
+    def test_rules(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'event'
+            subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_event.c', '-o', exe], check=True)
+            subprocess.run([exe], check=True)
+
+    def test_the_game_asks_at_these_places(self):
+        words = json.loads(read('reference-words.json'))['words']
+        self.assertEqual(words['172c54'], '%08x' % (3 << 26 | 0x173520 >> 2))
+        self.assertEqual(words['184080'], '%08x' % (3 << 26 | 0x1745f0 >> 2))
+        self.assertEqual((words['173248'], words['17324c']), ('24030061', '1000fee8'))
+
+    def test_its_songs_are_in_the_song_list(self):
+        songs = re.search(r'arcade\[EVENT_SONGS\] = \{([^}]+)\}', read('launcher', 'courses.h'))[1]
+        songs = {int(n) for n in songs.split(',')}
+        listed = {int(n) for n in re.findall(r'^\d+', (Path(__file__).parent / 'sirius-ps2.txt').read_text(), re.M)}
+        self.assertEqual(len(songs), 23)
+        self.assertLessEqual(songs, listed)
+
+    def test_its_frames_are_the_arcades(self):
+        launcher = read('launcher', 'main.c')
+        names = re.search(r'dir\[EVENT_FRAMES\] = \{([^}]+)\}', launcher)[1]
+        every = re.search(r'FRAME_DIR\[\] = \{(.+?)\}', launcher, re.S)[1]
+        for name in re.findall(r'"(\w+)"', names):
+            self.assertIn('"%s"' % name, every)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -33,6 +33,7 @@
  * all difficulties), A-Z groups (ids 15..21, per difficulty), NO PLAY (id 30, one list), DJ LEVEL AAA..F (ids 22..29)
  * and the clear lamps FULL COMBO, HARD, CLEAR, EASY, ASSIST, NO CLEAR (ids 31..36) and ReMOD's EX-HARD (one list) */
 #define VF_LEVEL NFOLD
+#define VF_EVENT (NFOLD - 1)            /* with struct event: its folder on the EXTRA STAGE, the game's 0x2a; no style's then */
 #define VF_ALPHA (VF_LEVEL + 12)
 #define VF_NOPLAY (VF_ALPHA + 7)
 #define VF_ALL (VF_NOPLAY + 1)
@@ -232,6 +233,7 @@ typedef struct {
     struct courses *courses;            /* SIRIUS's own (courses.c), 0 = EMPRESS's */
     u32 demo_n;
     u16 *demo;                          /* SIRIUS's songs for the title screen's demo, in their order: SONG_KEY + slot (title_demo.c) */
+    struct event *event;                /* SIRIUS's, for STANDARD (event.c), 0 = EMPRESS's */
 } sdb_t;
 
 /* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the
@@ -239,7 +241,7 @@ typedef struct {
 #define COURSE_DAN (2 * 18 * 4)
 #define COURSE_EXPERT (10 * 5)
 #define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
-#define COURSE_CELLS(kind) ((kind) ? 1012u : 224u)
+#define COURSE_CELLS(kind) ((kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2: struct event's */
 #define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
 #define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
 struct courses {
@@ -248,6 +250,21 @@ struct courses {
     u32 row[18];                        /* CLASS SELECT's row of each rank */
     u32 ready;                          /* the results are of this profile */
     u8 *results[2];
+};
+
+/* event.c: the songs and frames of PARALLEL ROTATION and of the event before it */
+#define EVENT_SONGS 23                  /* four a folder: IIDX RED, HAPPY SKY, DistorteD, GOLD, DJ TROOPERS, the fourth secret; the last; the first event's two */
+#define EVENT_FRAMES 6                  /* those five, and the last song's */
+#define EVENT_FRAME_FILES 6
+#define EVENT_FRAME_PACK 4              /* a skin.frame_pack that stands for any of the older arcades' */
+struct event {
+    u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */
+    u16 stage[3];                       /* the songs of the three stages */
+    u8 *version;                        /* per slot: the arcade it is from, 1..17; 0 = unknown */
+    u32 open;                           /* launcher.cfg `eventsongs open`: all songs are in the folders from the start */
+    u32 frame[EVENT_FRAMES][EVENT_FRAME_FILES][2];  /* {offset, sectors} as in SKIN_ENTRIES, 0 = not there */
+    int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
+    u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
 };
 
 #define PREVIEW_VERSION 2

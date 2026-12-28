@@ -24,6 +24,9 @@ static int apply_word(u32 at, u32 old, u32 new, const char *who)
     return 0;
 }
 static int catalog_find(const char *source, int sid);
+typedef struct { char source[16]; u32 sid; } catalog_source_t;
+static catalog_source_t *catalog;
+static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which) { file[0][1] = which + 1; return 1; }
 #include "courses.h"
 
 #define SONGS ((int)(sizeof course_songs / sizeof *course_songs))
@@ -84,6 +87,16 @@ int main(void)
     CHECK(!demo_build() && db.demo_n > 0 && db.demo_n <= 16 && *W(0x1a2bc8) == 0x1025);
     for (i = 0; i < (int)db.demo_n; i++) CHECK(db.demo[i] >= SONG_KEY && db.demo[i] < SONG_KEY + songs);
     CHECK(db.demo[0] == SONG_KEY + catalog_find("arcade", 17000));
+
+    catalog = calloc(songs, sizeof *catalog);
+    for (i = 0; i < songs; i++) { strcpy(catalog[i].source, "arcade"); catalog[i].sid = atoi(strstr(course_songs[i], "arcade:") + 7); }
+    db.event = 0; sirius_ps2 = 0;
+    CHECK(!event_build() && !db.event);
+    sirius_ps2 = 1;
+    CHECK(!event_build() && db.event && db.event->folder == -1 && db.event->frame[5][0][1] == 6);
+    CHECK(db.event->version[catalog_find("arcade", 17000)] == 17 && db.event->version[catalog_find("arcade", 1000)] == 1);
+    CHECK(db.event->song[21] == SONG_KEY + catalog_find("arcade", 17041) && db.event->song[20] == NOSLOT);
+    for (i = 0; i < 20; i += 4) CHECK(db.event->song[i] == NOSLOT);         /* not all of a folder's songs are in the courses */
 
     game();                                                     /* the ninth expert course without its first song, a rank without a chart */
     catalog_rows[FIRST + course_expert[8][0]] = -1;

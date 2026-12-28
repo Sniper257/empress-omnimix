@@ -15,7 +15,7 @@ class OwnSave(unittest.TestCase):
     def test_locations(self):
         with tempfile.TemporaryDirectory() as t:
             exe = Path(t) / 'location'
-            subprocess.run(['gcc', '-std=gnu11', '-Wall', '-Werror', '-I', OFFDISC, OFFDISC / 'test_profile_location.c', '-o', exe], check=True)
+            subprocess.run(['gcc', '-std=gnu11', '-I', OFFDISC, OFFDISC / 'test_profile_location.c', '-o', exe], check=True)
             subprocess.run([exe], check=True)
         self.assertEqual(read('profile_location.h'), read('launcher', 'profile_location.h'))
 

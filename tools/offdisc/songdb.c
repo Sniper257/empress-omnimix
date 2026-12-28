@@ -125,7 +125,7 @@ static pool_t *pool_live(u8 *ctx)
     return p;
 }
 
-static s32 vf_of(s32 id);
+static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_lists(s32 k, s32 d);          /* event.c */
 /* the virtual folder our counts and lists answer for, -1 = the game's alone */
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 {
@@ -138,6 +138,7 @@ static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 static s32 vf_of(s32 id)
 {
     if (id == 0) return VF_ALL;
+    if (id == 0x2a && event_on()) return VF_EVENT;
     if (id == 1 && sdb.all_charts) return VF_EMPRESS;
     if ((u32)(id - FOLD0) < NFOLD) return id - FOLD0;
     if (id >= 3 && id <= 14) return VF_LEVEL + id - 3;
@@ -410,8 +411,9 @@ static s32 alpha(s32 c)
 static s32 in_vf(pool_t *p, s32 k, s32 d, s32 vf, s32 diff, s32 dp, s32 mode)
 {
     if (!(p->listed[k] >> d & 1) || vf == VF_EMPRESS) return 0;
+    if (sdb.event && (vf == VF_EVENT ? !event_lists(k, d) : event_locked(k))) return 0;
     if (!one_list(vf) && d != chart_for(p->listed[k], diff)) return 0;
-    if (vf < VF_LEVEL) return sdb.slot_fold[k] == vf;
+    if (vf < VF_LEVEL) return vf == (sdb.event ? VF_EVENT : -1) || sdb.slot_fold[k] == vf;
     if (vf == VF_ALL) return 1;
     if (vf < VF_ALPHA) return level_vf(k, d, dp) == vf;
     if (vf < VF_NOPLAY) return alpha(slot_summary(k)[SUM_TITLE]) == vf - VF_ALPHA;
@@ -490,14 +492,15 @@ void fold_build(u8 *ctx)
         for (d = 0; d < 5; d++) { LOOP_PAD();
             if (bits >> d & 1) {
                 u32 lm = lamp_mask(PROBE, d, mode);
-                s32 own[3] = { sdb.slot_fold[k], VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]), VF_ALL };
+                s32 own[4] = { sdb.slot_fold[k], VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]), VF_ALL, event_lists(k, d) ? VF_EVENT : NVF };
                 const u8 *save = slot_save(k, mode, d);
                 s32 single[3] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save) };
-                for (i = 0; i < 3; i++) { if (single[i] >= 0) fold_chart(p, single[i], 0, 0, lm); LOOP_PAD(); }
+                if (event_locked(k)) own[0] = own[1] = own[2] = single[0] = single[1] = single[2] = NVF;
+                for (i = 0; i < 3; i++) { if (single[i] >= 0 && single[i] < NVF) fold_chart(p, single[i], 0, 0, lm); LOOP_PAD(); }
                 for (i = 0; i < 5; i++) {               /* the folder difficulties this chart is shown for */
                     s32 j;
                     if (chart_for(bits, i) == d)
-                        for (j = 0; j < 3; j++) {
+                        for (j = 0; j < 4; j++) {
                             if (own[j] < NVF) fold_chart(p, own[j], i, d, lm);
                             LOOP_PAD();
                         }
@@ -529,7 +532,7 @@ void fold_beginner(u8 *ctx)
     pools_beginner |= bit;
     window_reset();
     for (k = 0; k < (s32)sdb.n_new; k++) {
-        p->listed[k] = (!sdb.var_main || sdb.var_main[k] == NOSLOT) && slot_summary(k)[SUM_LEVELS + 3] ? 1 << 3 : 0;
+        p->listed[k] = (!sdb.var_main || sdb.var_main[k] == NOSLOT) && !event_locked(k) && slot_summary(k)[SUM_LEVELS + 3] ? 1 << 3 : 0;
         n += p->listed[k] != 0;
         LOOP_PAD();
     }
@@ -593,6 +596,7 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_
 #include "option_keys.c"
 #include "courses.c"
 #include "title_demo.c"
+#include "event.c"
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
  * workspace sits at the top of the heap, lands just below it and keeps the freed workspace from joining
@@ -713,8 +717,10 @@ void frame_select(u8 *play)
 {
     cs_apply();
 #ifndef HOST_TEST
+    event_frame(0);
     ca_frame(play);
     arcade_frame_select(play);
+    event_frame(1);
 #endif
     if (FRAME_FITS(skin.frame_pack, I32(play))) {
         play[9] = 0;
@@ -1106,7 +1112,7 @@ static s32 first_folder(void)
 /* FUN_001d85c0 (saved folder; 0 / -1 when none): a folder in the menu */
 s32 saved_folder(s32 id)
 {
-    if (id == 0x2a) return id;
+    if (id == 0x2a) return sdb.event && !event_on() ? first_folder() : id;
     if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD) && shown(id)) return id;
     if (id == RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD)) return id;        /* ReMOD's EX-HARD CLEAR folder */
     return first_folder();
