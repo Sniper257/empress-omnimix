@@ -3716,15 +3716,25 @@ static int build(u32 *entry){if(!lpl_enabled)return build_profile_body(entry);un
 #ifndef HOST_TEST
 /* ---- screen ---- */
 static GSGLOBAL *gs;
-static GSTEXTURE t_logo, t_font;
+static GSTEXTURE t_logo, t_font, t_sky;
 static int gfx_video=-1;
 #define RGBA(r, g, b, a) GS_SETREG_RGBAQ(r, g, b, a, 0)
 #define WHITE RGBA(0x80, 0x80, 0x80, 0x80)
-#define C_TEXT RGBA(0x78, 0x78, 0x78, 0x80)
-#define C_DIM RGBA(0x50, 0x48, 0x58, 0x80)
-#define C_HEAD RGBA(0x80, 0x50, 0x70, 0x80)
-#define C_SEL RGBA(0x80, 0x80, 0x80, 0x80)
-#define C_ON RGBA(0x80, 0x30, 0x60, 0x80)
+/* the launcher's colours: EMPRESS's, and SIRIUS's for SIRIUS as a PS2 game; bar: the chosen row; done: the progress bar's corners */
+static const struct theme { u64 back, text, dim, head, sel, on, bar, edge, frame, track, done[4], light; } themes[2] = {
+    { RGBA(0x08, 0x02, 0x0c, 0x80), RGBA(0x78, 0x78, 0x78, 0x80), RGBA(0x50, 0x48, 0x58, 0x80), RGBA(0x80, 0x50, 0x70, 0x80), RGBA(0x80, 0x80, 0x80, 0x80),
+      RGBA(0x80, 0x30, 0x60, 0x80), RGBA(0x70, 0x10, 0x48, 0x50), RGBA(0x30, 0x10, 0x28, 0x80), RGBA(0x50, 0x28, 0x48, 0x80), RGBA(0x14, 0x04, 0x10, 0x80),
+      { RGBA(0x60, 0x08, 0x3c, 0x80), RGBA(0x80, 0x38, 0x68, 0x80), RGBA(0x48, 0x04, 0x2c, 0x80), RGBA(0x70, 0x28, 0x58, 0x80) }, RGBA(0x80, 0x68, 0x7c, 0x80) },
+    { RGBA(0x02, 0x08, 0x18, 0x80), RGBA(0x6c, 0x72, 0x78, 0x80), RGBA(0x40, 0x54, 0x68, 0x80), RGBA(0x40, 0x70, 0x80, 0x80), RGBA(0x80, 0x80, 0x80, 0x80),
+      RGBA(0x20, 0x68, 0x80, 0x80), RGBA(0x0c, 0x48, 0x78, 0x58), RGBA(0x10, 0x28, 0x48, 0x80), RGBA(0x28, 0x50, 0x70, 0x80), RGBA(0x04, 0x0c, 0x1c, 0x80),
+      { RGBA(0x08, 0x2c, 0x68, 0x80), RGBA(0x30, 0x70, 0x80, 0x80), RGBA(0x04, 0x1c, 0x50, 0x80), RGBA(0x18, 0x50, 0x78, 0x80) }, RGBA(0x70, 0x7c, 0x80, 0x80) },
+};
+static const struct theme *theme = themes;
+#define C_TEXT theme->text
+#define C_DIM theme->dim
+#define C_HEAD theme->head
+#define C_SEL theme->sel
+#define C_ON theme->on
 
 static void gfx_apply_video(void)
 {
@@ -3793,9 +3803,46 @@ static void text_c(int y,const char *s,u64 col)
     text_fit((gs->Width-w)/2,y,s,col,w);
 }
 
+/* SIRIUS's title logo and star map (release/sirius_launcher.py), once its menus are chosen; without them, EMPRESS's */
+#define SKY_W 320
+#define SKY_H 240
+static u32 *sirius_logo;
+static void theme_choose(void)
+{
+    static int chosen;
+    int len, logo_n = LOGO_W * LOGO_H * 4, sky_n = SKY_W * SKY_H * 4;
+    if (chosen == sirius_ps2) return;
+    chosen = sirius_ps2;
+    if (sirius_ps2 && !sirius_logo) {
+        char *b = slurp("skins/menus/sirius/launcher.bin", &len);
+        if (b && len == 4 + logo_n + sky_n && !memcmp(b, "MLK1", 4) && (sirius_logo = memalign(128, logo_n)) && (t_sky.Mem = memalign(128, sky_n))) {
+            memcpy(sirius_logo, b + 4, logo_n);
+            memcpy(t_sky.Mem, b + 4 + logo_n, sky_n);
+            t_sky.Width = SKY_W; t_sky.Height = SKY_H; t_sky.PSM = GS_PSM_CT32; t_sky.Filter = GS_FILTER_LINEAR;
+        }
+        free(b);
+    }
+    theme = &themes[sirius_ps2 && t_sky.Mem];
+    gsKit_TexManager_invalidate(gs, &t_logo);
+    t_logo.Mem = theme == themes ? (u32 *)logo_px : sirius_logo;
+}
+
 static void frame_begin(void)
 {
-    gsKit_clear(gs, GS_SETREG_RGBAQ(0x08, 0x02, 0x0c, 0x80, 0));
+    theme_choose();
+    gsKit_clear(gs, theme->back);
+    if (theme == themes) return;
+    gsKit_TexManager_bind(gs, &t_sky);
+    gsKit_prim_sprite_texture(gs, &t_sky, 0, 0, 0, 0, gs->Width, gs->Height, SKY_W, SKY_H, 1, WHITE);
+}
+
+/* SIRIUS's: a dark pane behind the rows, with a light line above and below */
+static void pane(int x, int y, int w, int h)
+{
+    if (theme == themes) return;
+    gsKit_prim_sprite(gs, x, y, x + w, y + h, 1, RGBA(0x02, 0x06, 0x12, 0x50));
+    gsKit_prim_sprite(gs, x, y, x + w, y + 2, 1, theme->on);
+    gsKit_prim_sprite(gs, x, y + h - 2, x + w, y + h, 1, theme->on);
 }
 
 static void frame_end(void)
@@ -3811,7 +3858,7 @@ static int draw_logo(int y, int w)
 {
     int h = w * LOGO_H / LOGO_W, x = (gs->Width - w) / 2;
     gsKit_TexManager_bind(gs, &t_logo);
-    gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);    /* additive: opaque black sheet, like the game */
+    if (theme == themes) gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);    /* additive: opaque black sheet, like the game */
     gsKit_prim_sprite_texture(gs, &t_logo, x, y, 0, 0, x + w, y + h, LOGO_W, LOGO_H, 1, WHITE);
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     return y + h;
@@ -3825,7 +3872,7 @@ static int draw_logo(int y, int w)
 static void row_at(int xc,int y,int sel,const char *s,u64 col)
 {
     int w=text_w(s)+24;if(w>gs->Width-48)w=gs->Width-48;
-    if(sel)gsKit_prim_sprite(gs,xc-w/2,y+3,xc+w/2,y+ROW+1,1,RGBA(0x70,0x10,0x48,0x50));
+    if(sel)gsKit_prim_sprite(gs,xc-w/2,y+3,xc+w/2,y+ROW+1,1,theme->bar);
     text_fit(xc-(w-24)/2,y,s,sel?C_SEL:col,w-24);
 }
 
@@ -3877,6 +3924,9 @@ static void draw_main(int cur)
     y=MENU_SAFE+(safe-total)/2;
     if(y<MENU_SAFE/2)y=MENU_SAFE/2;
     y = draw_logo(y, logo_w) + 12;
+    int rows = 0;
+    for (i = 0; i < MAIN_ROWS; i++) rows += !row_hidden(i);
+    pane(72, y - 5, gs->Width - 144, rows * step + 6);
     snprintf(b, sizeof b, "Video:  < %s >", VIDEO[video]);
     row(y, cur == 0, b, C_TEXT); y += step;
     for (i = on = 0; i < n_vis; i++) on += styles[vis_style[i]].on;
@@ -3937,7 +3987,7 @@ static void draw_main(int cur)
 static void cell(int x, int w, int y, int sel, int on, const char *name)
 {
     const char *tag = on ? "ON" : "off";
-    if (sel) gsKit_prim_sprite(gs, x, y + 3, x + w, y + ROW + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
+    if (sel) gsKit_prim_sprite(gs, x, y + 3, x + w, y + ROW + 1, 1, theme->bar);
     text(x + 10, y, tag, on ? C_ON : C_DIM);
     text_fit(x + 10 + text_w("off") + 14,y,name,sel?C_SEL:on?C_TEXT:C_DIM,w-text_w("off")-34);
 }
@@ -3958,6 +4008,7 @@ static void draw_sub(int sub,int cur)
     frame_begin();
     snprintf(b,sizeof b,per>visible?"%s  (%d-%d / %d rows)":"%s",sub==1?"MODS":"SONGS",top+1,top+visible,per);
     text_c(y,b,C_HEAD);y+=ROW+12;
+    pane(x0-8,y-6,cols*cw+16,(visible?visible:1)*ROW+14);
     for(int i=0;i<n;i++){
         int c=i/per,r=i%per;if(r<top || r>=top+visible)continue;
         int yy=y+(r-top)*ROW;
@@ -4254,7 +4305,7 @@ static void cover_preview(int x, int y)
         cover_for = cover_pack;
     }
     text(x - 4, y - ROW - 2, "COVER", C_DIM);
-    gsKit_prim_sprite(gs, x - 2, y - 2, x + 74, y + 163, 1, RGBA(0x30, 0x10, 0x28, 0x80));
+    gsKit_prim_sprite(gs, x - 2, y - 2, x + 74, y + 163, 1, theme->edge);
     if (!cover_ok) { text(x + 2, y + 70, k < 0 ? "in-game" : "missing", C_DIM); return; }
     gsKit_TexManager_bind(gs, &t_cover);
     gsKit_prim_sprite_texture(gs, &t_cover, x, y, 0, 0, x + 72, y + 160.5f, t_cover.Width, t_cover.Height, 2, WHITE);
@@ -4293,7 +4344,7 @@ static void preview_draw(int x0, int y0, int t)
     static int held_old;
     int i, held = 0;
     u32 c = lane_tint() & 0xff;
-    gsKit_prim_sprite(gs, x0 - 6, y0 - 6, x0 + 150, y0 + 333, 1, RGBA(0x30, 0x10, 0x28, 0x80));    /* frame */
+    gsKit_prim_sprite(gs, x0 - 6, y0 - 6, x0 + 150, y0 + 333, 1, theme->edge);    /* frame */
     gsKit_prim_sprite(gs, x0 - 4, y0 - 4, x0 + 148, y0 + 331, 1, RGBA(0x00, 0x00, 0x00, 0x80));
     gsKit_TexManager_bind(gs, &t_lane);
     gsKit_prim_sprite_texture(gs, &t_lane, x0, y0, 0, 0, x0 + t_lane.Width, y0 + t_lane.Height,
@@ -4410,10 +4461,10 @@ static void draw_skin(int cur, int t)
             int n = music_index();
             snprintf(b, sizeof b, "Select music  < %s >", n < 0 ? MENU_NAME[menu_music >> menu_look & 1 ? menu_look : 0] : musics[n].name);
         }
-        if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
+        if (cur == i) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, theme->bar);
         text(x, y, b, cur == i ? C_SEL : C_TEXT); y += step;
     }
-    if (cur == SKIN_ROWS) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, RGBA(0x70, 0x10, 0x48, 0x50));
+    if (cur == SKIN_ROWS) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, theme->bar);
     text(x, y, "Exit", cur == SKIN_ROWS ? C_SEL : C_TEXT); y += step;
     text(x, y, "LEFT / RIGHT  change", C_DIM); y += step;
     text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
@@ -4449,14 +4500,13 @@ static void progress(int pct, const char *what)
     y = draw_logo(y, logo) + 16;
     text_c(y, "building the song list", C_TEXT); y += ROW + 12;
     x = (gs->Width - bw) / 2;
-    gsKit_prim_sprite(gs, x - 2, y - 2, x + bw + 2, y + bh + 2, 1, RGBA(0x50, 0x28, 0x48, 0x80));     /* frame */
-    gsKit_prim_sprite(gs, x, y, x + bw, y + bh, 1, RGBA(0x14, 0x04, 0x10, 0x80));                     /* track */
+    gsKit_prim_sprite(gs, x - 2, y - 2, x + bw + 2, y + bh + 2, 1, theme->frame);     /* frame */
+    gsKit_prim_sprite(gs, x, y, x + bw, y + bh, 1, theme->track);                     /* track */
     fw = bw * pct / 100;
     if (fw > 0) {
         gsKit_prim_quad_gouraud(gs, x, y, x + fw, y, x, y + bh, x + fw, y + bh, 1,
-                                RGBA(0x60, 0x08, 0x3c, 0x80), RGBA(0x80, 0x38, 0x68, 0x80),
-                                RGBA(0x48, 0x04, 0x2c, 0x80), RGBA(0x70, 0x28, 0x58, 0x80));
-        gsKit_prim_sprite(gs, x, y, x + fw, y + 2, 1, RGBA(0x80, 0x68, 0x7c, 0x80));                  /* top edge */
+                                theme->done[0], theme->done[1], theme->done[2], theme->done[3]);
+        gsKit_prim_sprite(gs, x, y, x + fw, y + 2, 1, theme->light);                  /* top edge */
     }
     y += bh + 12;
     snprintf(b, sizeof b, "%d%%   %s", pct, what);

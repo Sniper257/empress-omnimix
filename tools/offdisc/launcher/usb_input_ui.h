@@ -86,7 +86,7 @@ static void mui_draw(void){
             else if(mui_screen==2)snprintf(line,sizeof line,"Return to editor");
             else snprintf(line,sizeof line,"%s",i==(int)count?"Unbind a control >":i==(int)count+1?"Save and exit":i==(int)count+2?"Discard and exit":mui_axis_mode?"Scratch axes: stick":"Scratch axes: rotation");
             int x=gs->Width/2+12;
-            if(mui_cursor==i)gsKit_prim_sprite(gs,x-6,y+3,gs->Width-20,y+ROW+1,1,RGBA(0x70,0x10,0x48,0x50));
+            if(mui_cursor==i)gsKit_prim_sprite(gs,x-6,y+3,gs->Width-20,y+ROW+1,1,theme->bar);
             text_fit(x,y,line,mui_cursor==i?C_SEL:C_TEXT,gs->Width/2-32);y+=ROW;
         }
         if(mui_capture)text(24,gs->Height-96,mui_cancel?"> Cancel binding: press gamepad X":"Gamepad DOWN: select Cancel binding",C_DIM);
@@ -161,7 +161,7 @@ static void mui_draw_art(int selected){
     static const int five[11][4]={{25,88,10,18},{31,70,10,16},{37,88,10,18},{43,70,10,16},{49,88,10,18},{0,0,0,0},{0,0,0,0},{17,53,12,7},{6,53,10,7},{67,55,64,64},{67,55,64,64}};
     static const int ds[14][4]={{78,44,14,14},{78,73,14,14},{64,58,14,14},{93,58,14,14},{177,40,14,14},{177,74,14,14},{160,57,14,14},{194,57,14,14},{68,11,33,9},{68,3,33,8},{169,11,33,9},{169,3,33,8},{138,58,12,10},{118,58,12,10}};
     if(selected>=0&&selected<(int)(type==MK_DUALSHOCK?14:11)){const int *r=type==MK_DUALSHOCK?ds[selected]:type==MK_5KEY?five[selected]:region[selected];float l=x+r[0]*scale,t=y+r[1]*scale,rr=l+r[2]*scale,b=t+r[3]*scale;
-        gsKit_prim_sprite(gs,l,t,rr,b,3,RGBA(0x30,0x10,0x30,0x45));
+        gsKit_prim_sprite(gs,l,t,rr,b,3,RGBA(0x20,0x20,0x40,0x45));
         gsKit_prim_line(gs,l,t,rr,t,4,C_SEL);gsKit_prim_line(gs,l,b,rr,b,4,C_SEL);gsKit_prim_line(gs,l,t,l,b,4,C_SEL);gsKit_prim_line(gs,rr,t,rr,b,4,C_SEL);
         text_fit(24,(int)(y+h+12),mk_control_name(type,selected),C_SEL,(int)w);
     }
