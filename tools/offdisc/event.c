@@ -28,7 +28,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                      
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs; [8] ranks had, bit 0 AAA .. 2 A */
 
 static s32 event_of(s32 k)
 {
@@ -40,6 +40,7 @@ static s32 event_of(s32 k)
 enum { HOME_STANDARD, HOME_EXPERT, HOME_TEN, HOME_THIRTY, HOME_OLDER, HOME_DAN, HOME_FIFTH, HOME_AA, HOME_COMBO, HOME_EVENT, HOME_AAA, HOME_LAST };
 #define HOME_ALL ((1u << HOME_SONGS) - 1)
 #define ev_home ev_kept[7]
+#define ev_ranks ev_kept[8]
 static s32 home_locked(s32 k)
 {
     s32 i;
@@ -137,6 +138,7 @@ static void home_check(void)
             if (!lamp) continue;
             cleared |= lamp >= 3;
             aa += of == 17 && rank <= 1;
+            if (rank < 3) ev_ranks |= 1u << rank;
             if (lamp >= 6) won |= 1u << HOME_COMBO;
             if (!rank && slot_summary(k)[SUM_LEVELS + (mode ? 5 : 0) + d] >= 10) won |= 1u << HOME_AAA;
         }

@@ -1635,6 +1635,11 @@ event_song_hook:
         jr $31
         nop
         .endm
+        ASSET_HOOK gallery_open_hook, gallery_open
+        ASSET_HOOK gallery_new_hook, gallery_new
+        ASSET_HOOK gallery_place_hook, gallery_place
+        ASSET_HOOK gallery_list_hook, gallery_list
+        ASSET_HOOK gallery_load_hook, gallery_load
         ASSET_HOOK event_stage_hook, event_stage
         ASSET_HOOK event_message_hook, event_message
         ASSET_HOOK event_select_hook, event_select

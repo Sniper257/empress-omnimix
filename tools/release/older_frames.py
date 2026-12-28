@@ -25,7 +25,7 @@ from typing import Callable, NamedTuple
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_frame as F  # noqa: E402
-import text_native as T  # noqa: E402
+from fast_lzss import lzss  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
 
 SIRIUS = {'sirius': 0, 'sirius_black': 6, 'iidx_red': 1, 'happy_sky': 2, 'distorted': 3, 'gold': 4, 'dj_troopers': 5}
@@ -156,7 +156,7 @@ def sheet(data):
     """The picture of a .gcz: LZSS over a header and 32-bit B G R A."""
     import numpy as np
     from PIL import Image
-    raw = T.lzss(data[4:], struct.unpack_from('<I', data)[0])
+    raw = lzss(data[4:], struct.unpack_from('<I', data)[0])
     if raw[:2] != b'GC':
         raise ValueError('not a GCZ picture')
     w, h = struct.unpack_from('>2H', raw, 12)

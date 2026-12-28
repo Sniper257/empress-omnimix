@@ -355,6 +355,12 @@ for va in (0x1a2a00,0x1a2bc0):                                                  
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1a2c10),'jal','demo_hook')
 
+# gallery.c
+for va,target,sym in ((0x18803c,0x195e00,'open'),(0x18852c,0x195e00,'open'),(0x188cd8,0x195e00,'open'),(0x187e98,0x195e00,'open'),
+                      (0x1880f8,0x195d00,'new'),(0x189490,0x195d00,'new'),(0x187850,0x12fba0,'list'),(0x187b50,0x12fba0,'list'),(0x189530,0x136190,'load')):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(target),'jal','gallery_%s_hook'%sym)
+
 # event.c, credits.c
 for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x184080,JAL(0x1745f0),'jal','event_message_hook'),
                       (0x18b400,JAL(0x155b80),'jal','event_select_hook'),

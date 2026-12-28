@@ -115,6 +115,7 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
   EMPRESS's own songs start switched off; the settings can bring them back.
   Twelve home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, press key 7 (L2 or R2 on a pad)
   in the settings menu of song select: 1 7 1 7 5 7 3 for the home version songs, 1 1 1 2 1 3 1 4 1 5 for the event's.
+  GALLERY has 50 of SIRIUS's own pictures, won by what they show. **Your own SIRIUS gallery picture** puts a PNG of yours in place 48.
 - **Make an ISO:** shown for a SIRIUS PS2 folder that has ReMOD. Makes one disc image, SLPM-57317 (a number no real game has), that
   starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
   resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB

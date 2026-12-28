@@ -1,0 +1,55 @@
+/* Host test of gallery.c: what wins a picture, what is drawn for a callback, which picture is opened. */
+#include <assert.h>
+#include <string.h>
+typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned short u16;typedef signed char s8;
+#include "songdb.h"
+#define LOOP_PAD()
+#define I32(p) (*(s32 *)(p))
+#define GALLERY_TEST
+enum { EV_FIRST = 21, HOME_STANDARD = 0 };
+static u32 ev_kept[10];
+#define ev_home ev_kept[7]
+#define ev_ranks ev_kept[8]
+static u8 won[64],screen[64],view[64],grades[COURSE_GRADE+2];
+#define GALLERY_SCREEN screen
+#define GALLERY_VIEW view
+static s32 drawn[4][3],draws,asked;
+static u32 entries[GALLERY_FIRST*4+4];
+static sdb_t sdb;static struct event event;static struct courses courses;
+#undef SKIN_ENTRIES
+#define SKIN_ENTRIES 0
+#define skin_word(at) (entries+(at)/4)
+static s32 gallery_native(s32 *node){drawn[draws][0]=node[0];drawn[draws][1]=node[2];drawn[draws++][2]=node[3];node[8]=0;return 0;}
+#define gallery_won(state,place) ((void)(state),won[place])
+#define gallery_unseen(state,place) ((void)(state),(void)(place),1)
+#define gallery_ask(container) (asked=(container))
+void gallery_place_hook(void){}
+#include "gallery.c"
+static void place(s32 id,s32 x,s32 y){s32 node[GALLERY_NODE]={id,0,x,y};draws=0;gallery_place(node);}
+static s32 opened(s32 at){I32(screen+4)=at;gallery_load(0x55);assert(!gallery_ours()||I32(view+0xc)==asked<<16);return asked;}
+static s32 count(void){s32 n=0,i;for(i=0;i<GALLERY_PLACES;i++)n+=gallery_open(0,i)!=0;return n;}
+int main(void)
+{
+    u32 *entry=skin_word(SKIN_ENTRIES+GALLERY_FIRST*16);
+    s32 i;
+    won[3]=1;
+    assert(gallery_open(0,3)&&!gallery_open(0,4)&&gallery_new(0,3)&&!gallery_new(0,41)&&opened(3)==0x55);           /* EMPRESS's own gallery */
+    place(39,440,274);assert(draws==1&&drawn[0][0]==39);place(41,0,0);assert(draws==1&&drawn[0][0]==41);
+    sdb.event=&event;for(i=0;i<GALLERY_FILES;i++){event.gallery[i][0]=100+i;event.gallery[i][1]=200+i;}
+    /* a new player has the title and, until PARTY MODE is there, its scenes */
+    assert(count()==11&&gallery_open(0,GALLERY_TITLE)&&gallery_open(0,40)&&gallery_open(0,49)&&!gallery_open(0,50));
+    ev_ranks=4;assert(gallery_open(0,0)&&count()==12);ev_ranks=7;assert(gallery_open(0,2)&&count()==14);           /* A, AA, AAA */
+    ev_home=1;assert(gallery_open(0,GALLERY_STAFF)&&count()==15);
+    ev_kept[4]=1u<<5;assert(gallery_open(0,6)&&count()==16);ev_kept[4]|=1u<<EV_FIRST;assert(gallery_open(0,GALLERY_EXTRA)&&count()==17);
+    sdb.courses=&courses;courses.results[0]=grades;grades[COURSE_GRADE]=8;grades[COURSE_GRADE+1]=18;assert(count()==17);
+    courses.ready=1;assert(count()==17+8+11&&gallery_open(0,18)&&!gallery_open(0,19)&&gallery_open(0,39));          /* 1st dan SP; every DP dan */
+    grades[COURSE_GRADE+1]=7;assert(!gallery_open(0,29));grades[COURSE_GRADE+1]=8;assert(gallery_open(0,29)&&!gallery_open(0,30));
+    place(29,320,274);assert(draws==1);
+    place(30,380,82);assert(draws==2&&drawn[0][0]==40&&drawn[0][1]==500&&drawn[0][2]==82&&drawn[1][0]==30&&drawn[1][1]==380);
+    place(39,440,274);assert(draws==2&&drawn[0][0]==49&&drawn[0][1]==560&&drawn[0][2]==274);
+    for(i=40;i<45;i++){place(i,9,9);assert(draws==1&&drawn[0][0]==i+10&&drawn[0][1]==9);}                          /* the numbers under them */
+    assert(opened(0)==4&&opened(2)==6&&opened(11)==31&&opened(28)==48&&opened(29)==55&&opened(39)==65);
+    assert(opened(3)==GALLERY_FIRST&&entry[1]==100&&entry[2]==200&&opened(10)==GALLERY_FIRST&&entry[1]==107);
+    assert(opened(40)==GALLERY_FIRST&&entry[1]==108&&opened(49)==GALLERY_FIRST&&entry[1]==117);
+    return 0;
+}

@@ -148,7 +148,7 @@ class SiriusClub(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<4H', out), (40, 2, 1, 7))
         self.assertEqual(struct.unpack_from('<6I', out, 8), (4, 4, 9, 5, 9, 6))
         self.assertEqual(out[40:55], b'meta11111222222')
-        self.assertEqual(C.T.lzss(out[55:], 1000), bytes(1000))
+        self.assertEqual(C.lzss(out[55:], 1000), bytes(1000))
         with self.assertRaises(ValueError):
             C.container(native, bytes(1101))
 

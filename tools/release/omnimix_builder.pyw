@@ -26,7 +26,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'work', 'remod', 'copy_to', 'image')
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'picture', 'work', 'remod', 'copy_to', 'image')
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True}
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
@@ -352,7 +352,7 @@ class Builder:
         chosen = older_folders(self.paths()) if name == 'older' else []
         start = chosen[-1] if chosen else self.vars[name].get() or self.vars['megamix'].get() or str(Path.home())
         start = start if Path(start).is_dir() else str(Path(start).parent)
-        kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip')}
+        kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png')}
         if name == 'image':
             now = Path(image_file(self.paths()) or 'SIRIUS.iso')
             picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])

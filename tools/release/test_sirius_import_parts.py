@@ -26,7 +26,7 @@ class Parts(unittest.TestCase):
         modules = {}
         for name, call in PARTS.items():
             made = mock.Mock()
-            getattr(made, call).side_effect = lambda *a, name=name: ran.append((name, Path(a[0]).name if name in ('older_frames', 'sirius_items', 'sirius_menus') else '')) or Path(str(a[0])).name == 'sirius'
+            getattr(made, call).side_effect = lambda *a, name=name, **_: ran.append((name, Path(a[0]).name if name in ('older_frames', 'sirius_items', 'sirius_menus') else '')) or Path(str(a[0])).name == 'sirius'
             modules[name] = made
         music = mock.Mock()
         music.build_all.side_effect = lambda *a: ran.append(('music', ''))

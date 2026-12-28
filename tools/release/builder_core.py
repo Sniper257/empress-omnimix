@@ -398,14 +398,14 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
           'songs': ('megamix', 'contents', 'iso', 'copy_to'),
-          'extras': ('megamix', 'contents', 'older', 'copy_to'),
+          'extras': ('megamix', 'contents', 'older', 'picture', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
           'disc': ('megamix', 'image'),
-          'full': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to'),
+          'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
           'settings': ('megamix', 'copy_to'),
-          'custom': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to', 'work')}
+          'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work', 'image'}
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
 
@@ -600,6 +600,7 @@ def warnings(v, running):
                 seen.add(drive)
                 out.append(Row('', 'warn', 'w_space', {'free': '%.0f' % free, 'drive': drive}))
     if {'import', 'extras'} & set(running):
+        out += [Row('', 'warn', 'w_picture', {'path': v['picture']})] if v.get('picture') and not Path(v['picture']).is_file() else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
     if 'copy' in running:
         fs, _ = drive_info(v['copy_to'])
@@ -644,6 +645,9 @@ def commands(rows, v, o):
     for folder in older_folders(v):
         for line in (imported, extras):
             line += ['--older', folder]
+    if v.get('picture'):
+        for line in (imported, extras):
+            line += ['--gallery-picture', v['picture']]
     cache = [py, tool('megamix.py'), 'cache', megamix]
     running = {r.step for r in rows if r.state == 'run'}
     if 'copy' in running and (copy_target(v['copy_to'], megamix) / 'launcher.cfg').is_file():

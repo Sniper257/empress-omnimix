@@ -23,6 +23,7 @@ import sirius_club  # noqa: E402
 import sirius_ending  # noqa: E402
 import sirius_launcher  # noqa: E402
 import sirius_pictures  # noqa: E402
+import sirius_gallery  # noqa: E402
 import sirius_globe  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_play  # noqa: E402
@@ -668,8 +669,8 @@ def inside(folder):
     return sorted(folder.iterdir()) if folder.is_dir() else []
 
 
-def build(folder, megamix, progress=print):
-    """Whether the folder is SIRIUS's."""
+def build(folder, megamix, progress=print, picture=None):
+    """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py)."""
     source = older_graphics(folder)
     select = source / 'mselect' if source else None
     if not select or not (select / 'system.idx').is_file() or SIRIUS not in (select / 'system.idx').read_bytes():
@@ -694,9 +695,12 @@ def build(folder, megamix, progress=print):
         made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
         made.update(screens.made(originals, arcades, tools, progress))
         try:
-            made.update(sirius_pictures.made(originals, source, tools))
+            results = sirius_pictures.every(source, tools)
+            made.update(sirius_pictures.made(originals, results, tools))
+            if all(there(name, True) for name in sirius_gallery.FOLDERS):
+                made.update(sirius_gallery.made(made[sirius_gallery.CONTAINER], originals[sirius_gallery.MOULD], arcades, results, tools, picture))
         except FAILURES as e:
-            progress('sirius menus: EMPRESS\'s result pictures (%s)' % (str(e) or type(e).__name__))
+            progress('sirius menus: EMPRESS\'s pictures for results or the gallery (%s)' % (str(e) or type(e).__name__))
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         if there(PLAY, True):
             made[sirius_play.CONTAINER] = sirius_play.container(N.Native(originals[sirius_play.CONTAINER]), arcades(PLAY), False)
@@ -708,14 +712,15 @@ def build(folder, megamix, progress=print):
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
     ssp = sounds.find(source.parent.parent)
-    files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS, *sirius_pictures.FOLDERS) if (source / name).is_dir()
+    files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS, *sirius_pictures.FOLDERS, *sirius_gallery.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
+    files += [picture] if picture and Path(picture).is_file() else []
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
               (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
-               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__), models, make, progress,
+               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__), models, make, progress,
               (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER))
     return True
 

@@ -11,6 +11,7 @@ from functools import lru_cache
 import explosion_packs as X
 import text_native as T
 from arcade_frame import encoded_chunk, packed
+from fast_lzss import lzss
 
 SPRITE, ANIMATION, CALLBACK = 0, 2, 3
 SHEET = 640, 512
@@ -234,7 +235,7 @@ REACH = 1024 + 4096                                     # nothing from here on c
 def tinted_sheet(packed, change):
     """A packed sheet with its palette changed: only its beginning is packed anew."""
     first, at, made = parts(packed, REACH)
-    raw = T.lzss(packed[:at], made)
+    raw = lzss(packed[:at], made)
     new = with_palette(raw, change)
     if new == raw:
         return packed
@@ -303,7 +304,7 @@ def repainted(data, change, pictures, sheets):
     import numpy as np
     end, held = struct.unpack_from('<2H', data)
     first = end - 8 * (held + 1)
-    meta = T.lzss(data[end:end + struct.unpack_from('<I', data, first + 4)[0]], struct.unpack_from('<I', data, first)[0])
+    meta = lzss(data[end:end + struct.unpack_from('<I', data, first + 4)[0]], struct.unpack_from('<I', data, first)[0])
     rects = struct.unpack_from('<I', meta, 8)[0]
     size = lambda n: struct.unpack_from('<2H', meta, 16 + 4 * n)
     drawn = {}
@@ -317,7 +318,7 @@ def repainted(data, change, pictures, sheets):
         if n not in drawn:
             return tinted_sheet(part, change) if n in sheets else part
         w, h = size(n)
-        raw = np.frombuffer(T.lzss(part, 1024 + w * h), np.uint8)
+        raw = np.frombuffer(lzss(part, 1024 + w * h), np.uint8)
         colours = change(palette_of(raw)) if n in sheets else palette_of(raw)
         from PIL import Image
         whole = Image.fromarray(colours[raw[1024:][X.layout(w, h)].reshape(h, w)])
@@ -325,6 +326,43 @@ def repainted(data, change, pictures, sheets):
             whole.paste(image, at)
         return encoded_chunk(sheet((w, h), [(0, 0)], [whole]))
     return rebuilt(data, make)
+
+
+def extended(data, number, drawn, more):
+    """A container with one of its sheets painted anew: drawn {sprite on it: image, None = cleared}, and sprites after its own,
+    more [((x, y), image)] in a free part of it."""
+    import numpy as np
+    from PIL import Image
+    end, held = struct.unpack_from('<2H', data)
+    table, at, chunks = end - 8 * (held + 1), end, []
+    for n in range(held + 1):
+        whole, packed = struct.unpack_from('<2I', data, table + 8 * n)
+        chunks.append([whole, data[at:at + packed]])
+        at += packed
+    meta = bytearray(lzss(chunks[0][1], chunks[0][0]))
+    count, rects = struct.unpack_from('<HI', meta, 6)
+    known = [struct.unpack_from('<4H', meta, rects + 8 * n) for n in range(count)]
+    w, h = struct.unpack_from('<2H', meta, 16 + 4 * number)
+    raw = np.frombuffer(lzss(chunks[number + 1][1], 1024 + w * h), np.uint8)
+    painted = Image.fromarray(palette_of(raw)[raw[1024:][X.layout(w, h)].reshape(h, w)])
+    for sprite, image in drawn.items():
+        x, y, a, b = known[sprite]
+        if y >> 10 != number or image and image.size != (a, b):
+            raise ValueError('unknown sprite %d' % sprite)
+        painted.paste(image or (0, 0, 0, 0), (x, y & 1023, x + a, (y & 1023) + b))
+    for (x, y), image in more:
+        x1, y1 = x + image.width, y + image.height
+        if x1 > w or y1 > h or any(s >> 10 == number and x < r + a and r < x1 and y < (s & 1023) + b and (s & 1023) < y1 for r, s, a, b in known):
+            raise ValueError('no room for a sprite on sheet %d' % number)
+        painted.paste(image, (x, y))
+        known.append((x, y + 1024 * number, *image.size))
+    chunks[number + 1][1] = encoded_chunk(sheet((w, h), [(0, 0)], [painted]))
+    meta += bytes(-len(meta) % 16)
+    struct.pack_into('<HI', meta, 6, len(known), len(meta))
+    meta += b''.join(struct.pack('<4H', *r) for r in known)
+    meta += bytes(-len(meta) % 16)
+    chunks[0] = [len(meta), encoded_chunk(bytes(meta))]
+    return data[:table] + b''.join(struct.pack('<2I', whole, len(part)) for whole, part in chunks) + b''.join(part for _, part in chunks)
 
 
 def sheets_for(sprites):

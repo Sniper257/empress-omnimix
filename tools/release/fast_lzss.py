@@ -1,8 +1,10 @@
-"""bga_codec.lzss_encode compiled: the same bytes, some hundred times as fast. Plain Python where numba is missing."""
+"""bga_codec.lzss_encode and text_native.lzss compiled: the same bytes, some hundred times as fast. Plain Python where numba
+is missing."""
 import bga_codec
+import text_native
 
 BITS = 16                                               # of the table of three bytes' last places
-_compiled = None
+_compiled = _decoder = None
 
 
 def _compile():
@@ -64,3 +66,47 @@ def lzss_encode(data, chain_limit=2048):
         except ImportError:
             _compiled = bga_codec.lzss_encode
     return _compiled(bytes(data), chain_limit) if data else b''
+
+
+def _compile_decoder():
+    import numpy as np
+    from numba import njit
+
+    @njit(cache=False)
+    def decode(data, size):
+        out, ring = np.empty(size, np.uint8), np.zeros(4096, np.uint8)
+        n, at, made, pos = len(data), 0, 0, 0xfee
+        while made < size:
+            if at >= n:
+                return out[:0]
+            flags, at = data[at], at + 1
+            for bit in range(8):
+                if made == size:
+                    break
+                if flags >> bit & 1:
+                    if at >= n:
+                        return out[:0]
+                    out[made] = ring[pos] = data[at]
+                    at, made, pos = at + 1, made + 1, pos + 1 & 4095
+                else:
+                    if at + 2 > n:
+                        return out[:0]
+                    start, count = int(data[at]) | (int(data[at + 1]) & 240) << 4, (int(data[at + 1]) & 15) + 3
+                    at += 2
+                    if made + count > size:
+                        return out[:0]
+                    for k in range(count):
+                        out[made] = ring[pos] = ring[start + k & 4095]
+                        made, pos = made + 1, pos + 1 & 4095
+        return out
+    return lambda data, size: decode(np.frombuffer(data, np.uint8), size).tobytes()
+
+
+def lzss(data, size):
+    global _decoder
+    if _decoder is None:
+        try:
+            _decoder = _compile_decoder()
+        except ImportError:
+            _decoder = text_native.lzss
+    return data and 0 < size <= 1 << 24 and _decoder(bytes(data), size) or text_native.lzss(data, size)     # which says what is wrong

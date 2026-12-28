@@ -2739,6 +2739,38 @@ static int sirius_lists(void)
     return errs ? -1 : 0;
 }
 
+/* SIRIUS's pictures in the gallery (sirius_gallery.py, gallery.c), 50 for its 40: their list, the numbers under them, and
+ * none that has a second version or several pages, as some of EMPRESS's have */
+static int gallery_places(void)
+{
+    static const u32 word[][3] = {
+        { 0x18801c, 0x2a410028, 0x2a410032 }, { 0x1884fc, 0x24030028, 0x24030032 }, { 0x188510, 0x24420028, 0x24420032 },
+        { 0x188ca8, 0x24030028, 0x24030032 }, { 0x188cbc, 0x24420028, 0x24420032 }, { 0x187ecc, 0x2a220028, 0x2a220032 }, { 0x187edc, 0x24020028, 0x24020032 },
+        { 0x1882e4, 0x2402002c, 0x24020036 }, { 0x1882f0, 0x2402002b, 0x24020035 }, { 0x1882fc, 0x2402002a, 0x24020034 },
+        { 0x188308, 0x24020029, 0x24020033 }, { 0x188314, 0x24020028, 0x24020032 }, { 0x1883b4, 0x8c5788c0, 0x8c5788c4 } };   /* of 50 */
+    static const u32 second[][2] = {
+        { 0x187198, 0x2a01000d }, { 0x187604, 0x2a01000d }, { 0x187a1c, 0x2a01000d }, { 0x187a88, 0x2861000d }, { 0x1880b8, 0x2a41000d }, { 0x18873c, 0x2a01000d },
+        { 0x1887a8, 0x2841000d }, { 0x1888f8, 0x2a01000d }, { 0x1889a4, 0x2841000d }, { 0x188ef8, 0x2a01000d } };
+    static const u32 pages[][2] = {
+        { 0x187214, 0x28810028 }, { 0x18731c, 0x28610028 }, { 0x187464, 0x28810028 }, { 0x188a48, 0x28610028 }, { 0x188f30, 0x28610028 }, { 0x18954c, 0x28810028 } };
+    char path[48];
+    u32 sec, size, at, *small;
+    int errs = 0;
+    if (!sdb->event || fsize("skins/menus/sirius/gallery0.if") <= 0) return 0;
+    if (!(small = tab_alloc(GALLERY_PLACES * 4))) return -1;
+    for (u32 i = 0; i < GALLERY_PLACES; i++) small[i] = 199u << 16 | (i < GALLERY_OWN ? 13 + i : 105 + i - GALLERY_OWN);     /* sprites */
+    for (u32 i = 0; i < GALLERY_FILES; i++) {
+        snprintf(path, sizeof path, "skins/menus/sirius/gallery%d.if", (int)i);
+        if (!(at = vfile(path, &sec, &size, "gallery"))) return -1;
+        sdb->event->gallery[i][0] = at - DATA1_LBA; sdb->event->gallery[i][1] = sec;
+    }
+    errs += apply_word(0x18808c, 0x3c030027, 0x3c030000 | ((u32)small + 0x8000) >> 16, "gallery") + apply_word(0x188094, 0x24638770, 0x24630000 | ((u32)small & 0xffff), "gallery");
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "gallery");
+    for (u32 i = 0; i < sizeof second / sizeof *second; i++) errs += apply_word(second[i][0], second[i][1], second[i][1] & 0xffff0000, "gallery");
+    for (u32 i = 0; i < sizeof pages / sizeof *pages; i++) errs += apply_word(pages[i][0], pages[i][1], pages[i][1] & 0xffff0000, "gallery");
+    return errs ? -1 : 0;
+}
+
 /* the icon of SIRIUS PS2's own save (sirius_icon.py), in place of EMPRESS's, which the program holds */
 static int save_icon(void)
 {
@@ -3473,7 +3505,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || save_icon()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || save_icon()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

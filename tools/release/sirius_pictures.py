@@ -29,12 +29,14 @@ def pictures(folder, tools):
     return {name: Image.alpha_composite(Image.new('RGBA', SIZE, (0, 0, 0, 255)), cut(n)) for name, n in names if cut(n).size == SIZE}
 
 
-def made(originals, source, tools):
-    """{container: its bytes}, those whose picture the arcade's folder has."""
-    there, out, known = {}, {}, {}
-    for name in FOLDERS:
-        if (source / name / 'system.idx').is_file():
-            there.update(pictures(source / name, tools))
+def every(source, tools):
+    """The pictures of all the folders that are there."""
+    return {name: image for folder in FOLDERS if (source / folder / 'system.idx').is_file() for name, image in pictures(source / folder, tools).items()}
+
+
+def made(originals, there, tools):
+    """{container: its bytes}, those whose picture is there."""
+    out, known = {}, {}
     wanted = {**{n: RESULT_ORDER[i % len(RESULT_ORDER)] for i, n in enumerate(CHARACTERS)}, **CLASS}
     for number, name in wanted.items():
         if name not in there:

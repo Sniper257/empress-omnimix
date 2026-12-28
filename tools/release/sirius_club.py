@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-import text_native as T
+from fast_lzss import lzss
 
 CLUB, ISLAND = 'model/music_bg', 'model/resort_st'
 CONTAINER = 461
@@ -41,7 +41,7 @@ LIGHTS = ((.42, .53, -.74), .38), ((-.65, .22, .72), .26)
 
 def unpacked(path):
     data = path.read_bytes()
-    return T.lzss(data[4:], struct.unpack_from('<I', data)[0])
+    return lzss(data[4:], struct.unpack_from('<I', data)[0])
 
 
 def picture(path):

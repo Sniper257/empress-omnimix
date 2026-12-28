@@ -275,10 +275,9 @@ void free_background(void)
  * (the container's own list is empty). After the container's own animations (sirius_screens.py): the band behind it, the
  * boxes as they stand, as they turn up and down, then the names, small, middling and big. */
 #define MODE_CONTAINER 459
-#define MODES 13                        /* the game's; SIRIUS PS2's wheel is without GALLERY and RIVAL */
-#define MODE_GALLERY 7
+#define MODES 13                        /* the game's; SIRIUS PS2's wheel is without RIVAL */
 #define MODE_RIVAL 11
-#define MODE_ROWS (skin.sirius_ps2?MODES-2:MODES)
+#define MODE_ROWS (skin.sirius_ps2?MODES-1:MODES)
 #define MODE_BAND 89
 #define MODE_BOXES 90
 #define MODE_NAMES 93
@@ -294,13 +293,13 @@ static void mode_draw(u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 t
     params[0]=x;params[1]=y;params[4]=zoom;params[5]=tall;params[6]=own;params[7]=100-own;params[8]=own<100?2:0;params[13]=layer;
     ANIMATION_DRAW(MODE_CONTAINER,animation,tick,over,params);
 }
-static s32 mode_row(s32 mode) {return !skin.sirius_ps2?mode:mode-(mode>MODE_GALLERY)-(mode>MODE_RIVAL);}
-static s32 row_mode(s32 row) {return !skin.sirius_ps2?row:row+(row>=MODE_GALLERY)+(row>=MODE_RIVAL-1);}
+static s32 mode_row(s32 mode) {return !skin.sirius_ps2?mode:mode-(mode>MODE_RIVAL);}
+static s32 row_mode(s32 row) {return !skin.sirius_ps2?row:row+(row>=MODE_RIVAL);}
 /* the chosen mode's row. The game has just moved by one: from a mode that is not in the wheel on to the next */
 static s32 mode_chosen(u8 *state,s32 was)
 {
     s32 mode=(I32(state+0x24)+I32(state+0x28))%MODES;
-    if (skin.sirius_ps2 && (mode==MODE_GALLERY || mode==MODE_RIVAL)) {
+    if (skin.sirius_ps2 && mode==MODE_RIVAL) {
         s32 step=was==mode_row(mode+1)?MODES-1:1;
         I32(state+0x24)=(I32(state+0x24)+step)%MODES;mode=(mode+step)%MODES;
     }
