@@ -419,18 +419,18 @@ def rosy(colours):
     return out
 
 
-def without_rose(native, blue):
-    """All of a container's colours, but for the pictures that are red themselves: the O button, FAILED."""
+def without_rose(native, blue, kept=()):
+    """All of a container's colours, but for the pictures that are red themselves (the O button, FAILED) and the sheets to keep."""
     import numpy as np
     from PIL import Image
     for s in native.sprites:
-        if s.image or s.size[0] > 60 or s.size[1] > 40:
+        if s.image or s.sheet in kept or s.size[0] > 60 or s.size[1] > 40:
             continue
         a = np.asarray(native.image(s)).copy()
         r, g, b, opacity = (a[:, :, k] for k in range(4))
         if ((opacity > 100) & (r > 200) & (g < 60) & (b < 60)).mean() > .08:
             s.image = Image.fromarray(blue(a.reshape(-1, 4)).reshape(a.shape).astype(np.uint8))
-    for n in range(len(native.file.sizes)):
+    for n in {*range(len(native.file.sizes))} - {*kept}:
         native.palettes[n] = lambda colours: rosy(blue(colours))
 
 
@@ -526,7 +526,7 @@ def lettered(colours):
 
 
 BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
-FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert', rest.sirius_setup.FOLDER, rest.sirius_setup.FRAME
+FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert', rest.sirius_setup.FOLDER, rest.sirius_setup.FRAME, *(f for f in rest.sirius_customize.FOLDERS if f not in ('gameparts', rest.sirius_setup.FRAME))
 NUMBERS = (*BUILD, *rest.ART, *rest.CLASS_RESULTS, *RECOLOURED)
 
 

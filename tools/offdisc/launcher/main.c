@@ -2655,6 +2655,14 @@ static int badges_build(void)
         } else { ent[1] = at - DATA1_LBA; ent[2] = sec; }
         free(out);
     }
+    if (sdb->event && frame_letters() && fsize(menu_file(menu_look, PLAY_CONT)) > 0) {      /* the lettering without the frame's, for EMPRESS's */
+        u32 same[5];
+        u8 *data = (u8 *)slurp(menu_file(menu_look, PLAY_CONT), &len), *out = badge_container(data, len, PLAY_CONT, same, &outlen, err, sizeof err);
+        free(data);
+        if (!out || cache_publish(rel, sizeof rel, "d0183_empress", out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("lettering for EMPRESS's frame: %s\n", err); errs++; }
+        else { sdb->event->empress[EVENT_FRAME_FILES][0] = at - DATA1_LBA; sdb->event->empress[EVENT_FRAME_FILES][1] = sec; }
+        free(out);
+    }
     for (int k = 0; sdb->event && k < EVENT_FRAMES; k++) {      /* song select's again, for the extra stages (sirius_menus.py) */
         u32 same[5];
         snprintf(path, sizeof path, "skins/menus/sirius/303event%d.if", k);
@@ -2674,6 +2682,47 @@ static int badges_build(void)
         ent[1] = at - DATA1_LBA; ent[2] = sec;
     }
     if (sdb->event) sdb->event->credits = sirius_ps2 && menu_part_ps2[1];
+    return errs ? -1 : 0;
+}
+
+/* CUSTOMIZE's lists for SIRIUS PS2 (sirius_customize.py): the handles of what is in container 453. The game's tables have
+ * room for one more turntable and explosion; those of frames and lane covers are made anew. */
+#define CUSTOMIZE 453
+#define HANDLE(n) (CUSTOMIZE << 16 | (n))
+#define ADDED 630                                   /* its first sprite after EMPRESS's */
+#define ADDED_ANIMATION 122
+enum { ADDED_EXPLOSION, ADDED_DISC, ADDED_COVERS, ADDED_COVER_ICONS = ADDED_COVERS + SIRIUS_COVERS, ADDED_FRAMES = ADDED_COVER_ICONS + SIRIUS_COVERS,
+       ADDED_FRAME_ICONS = ADDED_FRAMES + 7 };
+static int sirius_lists(void)
+{
+    static const struct { u32 table, lui[2], addiu[2]; u8 had, total; } list[4] = {
+        { 0x264ec0, { 0x15b7a8, 0x15b7c4 }, { 0x15b7ac, 0x15b7c8 }, 8, SIRIUS_FRAME_EMPRESS + 7 }, { 0x264ee0, { 0x15baf8 }, { 0x15bb00 }, 8, SIRIUS_FRAME_EMPRESS + 7 },
+        { 0x264f00, { 0x15b804, 0x15b820 }, { 0x15b808, 0x15b824 }, 37, SIRIUS_COVER + SIRIUS_COVERS }, { 0x264fa0, { 0x15bb10 }, { 0x15bb18 }, 37, SIRIUS_COVER + SIRIUS_COVERS } };
+    static const u32 word[][3] = {
+        { 0x268bb0, 8, SIRIUS_FRAME_EMPRESS + 7 }, { 0x268bb4, 37, SIRIUS_COVER + SIRIUS_COVERS }, { 0x268bb8, 10, SIRIUS_TURNTABLE + 1 }, { 0x268bbc, 11, SIRIUS_EXPLOSION + 1 },
+        { 0x265068, 0, HANDLE(ADDED_ANIMATION + 1) }, { 0x265098, 0, HANDLE(ADDED + ADDED_DISC) },
+        { 0x2650cc, 0, HANDLE(ADDED_ANIMATION) }, { 0x2650fc, 0, HANDLE(ADDED + ADDED_EXPLOSION) },
+        { 0x196a90, 0x27bdffc0, 0x03e00008 }, { 0x196a94, 0xffbf0030, 0x24020001 },      /* nothing is to be won: every choice is there */
+        { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* ... and none is new */
+    int errs = 0;
+    if (!sirius_ps2 || !menu_part[CUSTOMIZE]) return 0;
+    for (u32 k = 0; k < 4; k++) {
+        const u32 *was = (const u32 *)W(list[k].table);
+        u32 *now = tab_alloc(list[k].total * 4), first = ADDED + (k == 0 ? ADDED_FRAMES : k == 1 ? ADDED_FRAME_ICONS : k == 2 ? ADDED_COVERS : ADDED_COVER_ICONS);
+        if (!now) return -1;
+        memcpy(now, was, list[k].had * 4);
+        for (u32 i = 0; k > 1 && i < SIRIUS_COVERS; i++) now[SIRIUS_COVER + i] = HANDLE(first + i);
+        if (k < 2) {
+            memcpy(now + SIRIUS_FRAME_EMPRESS, was, 7 * 4);
+            for (u32 i = 0; i < 7; i++) now[i] = HANDLE(first + i);
+            if (!k) now[7] = now[0];
+        }
+        for (u32 i = 0; i < 2 && list[k].lui[i]; i++)
+            errs += apply_word(list[k].lui[i], 0x3c020026, 0x3c020000 | ((u32)now + 0x8000) >> 16, "customize") +
+                    apply_word(list[k].addiu[i], 0x24420000 | (list[k].table & 0xffff), 0x24420000 | ((u32)now & 0xffff), "customize");
+    }
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
+    if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
     return errs ? -1 : 0;
 }
 
@@ -3411,7 +3460,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (badges_build() || save_icon()) errs++;
+    if (sirius_lists() || badges_build() || save_icon()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

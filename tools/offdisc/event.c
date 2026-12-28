@@ -237,6 +237,7 @@ s32 event_song(void)
 /* 0x184080: EMPRESS says something about its own event before song select; not here */
 s32 event_message(void) { return sdb.event ? 10 : EV_KIND; }
 
+#define EFFECT_NONE (*skin_word(0x281b70))
 u32 event_scenery;                      /* song select is one of PARALLEL ROTATION's folders' (songdb.S: without the scroll bar) */
 /* 0x18b400, song select asks for its containers: the arcade's screens for the EXTRA STAGE */
 #ifndef EVENT_TEST
@@ -254,25 +255,40 @@ void event_select(u8 *scene, const void *list, s32 option)
 }
 #endif
 
-/* The frame of the style whose folder it is, and the black one for the ONE MORE EXTRA STAGE, in place of the chosen one
- * for that song. Before the game asks for the containers of a frame; put: whether to put one in or take it back. */
-#ifndef EVENT_TEST
-static void event_frame(s32 put)
+/* The frame for a song: the style's whose folder it is, the black one for the ONE MORE EXTRA STAGE, else what CUSTOMIZE says
+ * (sirius_customize.py): 0 the launcher's, SIRIUS's; 1 the black one; 2 to 6 the five styles'; 8 to 14 EMPRESS's, from EVENT_FRAMES here. */
+static u32 cs_native_asset(u32 category), ca_random(u32 n);
+
+static s32 event_frame_of(void)
 {
-    static const u8 container[EVENT_FRAME_FILES] = { 67, 69, 70, 68, 71, 72 };
-    static u32 own[EVENT_FRAME_FILES][2], pack, changed;
-    s32 i, f = put && event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
-    if (put && (f < 0 || f > 5 || !sdb.event->frame[f][0][1] || (EV_STAGE == 4 && sdb.event->next != EV_LAST))) return;
-    if (!put && !changed) return;
-    for (i = 0; i < EVENT_FRAME_FILES; i++) {
+    s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
+    if (f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
+    if (!sdb.event || !skin.sirius_ps2) return -1;
+    f = cs_native_asset(0);
+    if (f == 7 && (f = ca_random(14)) >= 7) f++;
+    if (f >= (s32)SIRIUS_FRAME_EMPRESS) return EVENT_FRAMES + f - SIRIUS_FRAME_EMPRESS;
+    return f == 1 ? 5 : f >= 2 && f < 7 ? f - 2 : -1;
+}
+
+/* Before the game asks for the containers of a frame; put: the play object to put one in for, 0 to take it back. */
+static void event_frame(u8 *put)
+{
+    static const u8 container[EVENT_FRAME_FILES + 1] = { 67, 69, 70, 68, 71, 72, 183 };
+    static u32 own[EVENT_FRAME_FILES + 1][2], effect, pack, changed;
+    s32 i, n, empress, f = put ? event_frame_of() : -1;
+    u32 (*file)[2] = !put ? own : f < 0 ? 0 : f >= EVENT_FRAMES ? sdb.event->empress : sdb.event->frame[f];
+    if (put ? !file || !file[0][1] : !changed) return;
+    empress = f >= EVENT_FRAMES;
+    n = put ? EVENT_FRAME_FILES + (empress && file[EVENT_FRAME_FILES][1]) : (s32)changed;
+    for (i = 0; i < n; i++) {
         u32 *entry = skin_word(SKIN_ENTRIES + container[i] * 16);
-        const u32 *file = put ? sdb.event->frame[f][i] : own[i];
         if (put) { own[i][0] = entry[1]; own[i][1] = entry[2]; }
-        entry[1] = file[0]; entry[2] = file[1];
+        entry[1] = file[i][0]; entry[2] = file[i][1];
         LOOP_PAD();
     }
-    if (put) pack = skin.frame_pack;
-    skin.frame_pack = put ? EVENT_FRAME_PACK : pack;
-    changed = put;
+    if (put) { pack = skin.frame_pack; effect = EFFECT_NONE; }
+    if (empress) { put[9] = f - EVENT_FRAMES; put[4] = put[9] == 6; }
+    skin.frame_pack = !put ? pack : empress ? 0 : EVENT_FRAME_PACK;
+    EFFECT_NONE = empress ? ~0u : effect;      /* no EFFECTOR OFF there */
+    changed = put ? n : 0;
 }
-#endif

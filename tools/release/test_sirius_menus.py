@@ -32,9 +32,10 @@ class Setup(unittest.TestCase):
         self.assertEqual(out[2:].tolist(), colours[2:].tolist())
 
     def test_the_arcades_folders_are_read_and_watched(self):
+        import sirius_customize
         import sirius_screens
         import sirius_setup
-        self.assertTrue({sirius_setup.FOLDER, sirius_setup.FRAME} <= set(sirius_screens.FOLDERS))
+        self.assertTrue({sirius_setup.FOLDER, sirius_setup.FRAME, *sirius_customize.FOLDERS} <= {*sirius_screens.FOLDERS, M.PLAY})
         self.assertIn("'sirius_setup.py'", (TOOLS / 'release' / 'pack_release.py').read_text(encoding='utf-8'))
 
 
@@ -167,7 +168,7 @@ class SiriusMenus(unittest.TestCase):
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)\}', launcher)[1].replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
         build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
-                                                    'if (sound_files())', 'if (badges_build() || save_icon())')]
+                                                    'if (sound_files())', 'if (sirius_lists() || badges_build() || save_icon())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens

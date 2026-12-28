@@ -1,0 +1,76 @@
+"""CUSTOMIZE (container 453) for SIRIUS as a PS2 game: in the arcade's look, and after EMPRESS's own choices the arcade's seven
+play frames, six new lane covers, explosion and turntable. The game's lists of them: sirius_lists in launcher/main.c."""
+import older_frames
+import sirius_items
+
+SCREEN = 453
+PARTS = 'gameparts', sirius_items.FOLDER
+FOLDERS = *PARTS, *('gmframe%d' % n for n in sorted(older_frames.SIRIUS.values()))
+FRAMES = 'sirius', 'sirius_black', 'iidx_red', 'happy_sky', 'distorted', 'gold', 'dj_troopers'     # as in event_frame_of (event.c)
+FIRST = 630, 122                                        # EMPRESS's sprites and animations: ours follow, in the order of `changed`
+CHOICES = *range(12), 13, 16                            # the sheets with EMPRESS's choices, in their own colours
+FRAME, COVER = (173, 480), (144, 321)                   # the previews
+FRAME_ICON, COVER_ICON, EXPLOSION_ICON, DISC_ICON = 104, 59, 95, 114    # EMPRESS's first of each, for the border
+INSIDE = 4, 4, 50, 29                                   # of an icon
+DISC_AT = 67, 348                                       # on the screen, as EMPRESS's
+NAMES = 146, 161                                        # 'Default' of the music and of the voices
+BOTTOM, BOTTOM_SHOWN, STRIP = 47, 90, 168               # the lower bar's picture, how much of it is on the screen, a white line in it
+
+
+def framed(native, icon, image):
+    """An icon with another picture in EMPRESS's border."""
+    from PIL import Image
+    out, size = native.image(icon), (INSIDE[2] - INSIDE[0], INSIDE[3] - INSIDE[1])
+    zoom = max(size[0] / image.width, size[1] / image.height)
+    image = image.convert('RGB').resize((round(image.width * zoom), round(image.height * zoom)), Image.LANCZOS)
+    left, top = (image.width - size[0]) // 2, (image.height - size[1]) // 2
+    out.paste(image.crop((left, top, left + size[0], top + size[1])), INSIDE[:2])
+    return out
+
+
+def disc_icon(native, disc):
+    from PIL import Image
+    out, disc = native.image(DISC_ICON), disc.resize((21, 21), Image.LANCZOS)
+    out.paste((0, 0, 0), INSIDE)
+    out.paste(disc.convert('RGB'), (16, 6), disc.getchannel('A'))
+    return out
+
+
+def frame(parts, name):
+    """The upper left of a play frame, on black."""
+    from PIL import Image
+    folder = parts[PARTS[0]].folder.parent / ('gmframe%d' % older_frames.SIRIUS[name])
+    image = older_frames.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], name)[0][0]
+    whole = Image.new('RGBA', image.size, (0, 0, 0, 255))
+    whole.alpha_composite(image.convert('RGBA'))
+    return whole
+
+
+def named(plate, word):
+    """A plate that says SIRIUS: the white of the arcade's word, as its letters have a black edge."""
+    word = word.crop(word.getbbox())
+    plate.paste(plate.getpixel((100, 12)), (5, 5, 109, 20))
+    plate.paste((0, 0, 0), (8, 12 - word.height // 2), word.convert('L'))
+    return plate
+
+
+def changed(native, parts, tools):
+    from PIL import Image
+    S, A = native.sprites, native.animations
+    if (len(S), len(A)) != FIRST:
+        raise ValueError('unknown container %d' % SCREEN)
+    low, S[BOTTOM].image = S[BOTTOM].image, Image.new('RGBA', S[BOTTOM].size)
+    bar = low.crop(low.getbbox())
+    S[BOTTOM].image.paste(bar, (0, BOTTOM_SHOWN - bar.height))
+    S[STRIP].image = Image.new('RGBA', S[STRIP].size)
+    for n in NAMES:
+        S[n].image = named(native.image(n), parts['mselect'].image('SO_17TH'))
+    items = parts[PARTS[1]]
+    burst, discs = items.animations[sirius_items.EXPLOSION], [tools.N.Sprite(i) for i in sirius_items.discs(items, sirius_items.NARROW)]
+    covers = [parts[PARTS[0]].image(sirius_items.COVER % n).convert('RGB').resize(COVER, Image.LANCZOS).convert('RGBA') for n in sirius_items.COVERS]
+    frames = [frame(parts, name) for name in FRAMES]
+    S += map(tools.N.Sprite, [
+        framed(native, EXPLOSION_ICON, burst.records[-3].what.image.crop((2, 18, 50, 48))), disc_icon(native, discs[0].image),
+        *covers, *(framed(native, COVER_ICON, c.crop((0, 120, 144, 210))) for c in covers),
+        *(f.crop((0, 0, *FRAME)) for f in frames), *(framed(native, FRAME_ICON, f.crop((170, 330, 470, 480))) for f in frames)])
+    A += [burst, tools.N.Animation([tools.still(s, *DISC_AT, 2 * n, 2 * n + 2, pivot=(8, 10)) for n, s in enumerate(discs)], 2 * len(discs))]

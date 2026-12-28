@@ -94,11 +94,13 @@ def titles_and_holds(contents, megamix, work):
 def sirius_look(older, megamix):
     """SIRIUS as a PS2 game: SIRIUS's own menus and play frames, and no other skins."""
     import older_frames
+    import sirius_items
     import sirius_menus
     print('== SIRIUS\'s menus and play frames')
     for folder in older:
         if sirius_menus.build(folder, megamix):
             older_frames.build(folder, megamix)
+            sirius_items.build(folder, megamix)
 
 
 def every_skin(contents, older, megamix):

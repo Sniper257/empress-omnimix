@@ -267,6 +267,7 @@ struct event {
     u32 frame[EVENT_FRAMES][EVENT_FRAME_FILES][2];  /* {offset, sectors} as in SKIN_ENTRIES, 0 = not there */
     u32 select[EVENT_FRAMES][2];        /* song select's container 303 for its folders, and for an extra stage without one */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
+    u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
 };

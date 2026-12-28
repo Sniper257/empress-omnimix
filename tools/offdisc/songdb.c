@@ -721,7 +721,7 @@ void frame_select(u8 *play)
     event_frame(0);
     ca_frame(play);
     arcade_frame_select(play);
-    event_frame(1);
+    event_frame(play);
 #endif
     if (FRAME_FITS(skin.frame_pack, I32(play))) {
         play[9] = 0;

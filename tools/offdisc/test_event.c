@@ -4,6 +4,7 @@
 #include <sys/mman.h>
 typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned short u16;typedef signed char s8;
 #include "songdb.h"
+#include "custom_art.h"
 #define EVENT_TEST
 #define LOOP_PAD()
 #define ALBUM 40                                        /* slots 0..22 the event's songs; 23.. older ones; 30.. SIRIUS's */
@@ -25,7 +26,34 @@ static s32 ev_today(s32 *t){memcpy(t,today,sizeof today);return 0;}
 #define ev_options(side) options[side]
 #define ev_hard(player) hard
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
+static skin_t skin;static u32 chosen,rolled;
 #include "event.c"
+static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
+static u32 ca_random(u32 n){assert(n==14);return rolled;}
+
+#define ENTRY(n) skin_word(SKIN_ENTRIES+(n)*16)
+/* a song's frame: the first container it is asked for, and the pack its layout goes by; then all as before */
+static void frame(u32 choice,u32 file,u32 pack,u32 theme)
+{
+    u8 play[16]={0};
+    chosen=choice;event_frame(play);
+    assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&play[9]==theme&&play[4]==(theme==6));
+    assert(ENTRY(183)[1]==(choice>7||rolled>6&&choice==7?2006:3)&&EFFECT_NONE==(pack?77:~0u));
+    event_frame(0);assert(ENTRY(67)[1]==1&&ENTRY(183)[1]==3&&skin.frame_pack==9&&EFFECT_NONE==77);
+}
+static void frames(void)
+{
+    s32 i,k;
+    for(i=0;i<EVENT_FRAMES;i++)for(k=0;k<EVENT_FRAME_FILES;k++)event.frame[i][k][0]=1000+i*10+k,event.frame[i][k][1]=1;
+    for(k=0;k<=EVENT_FRAME_FILES;k++)event.empress[k][0]=2000+k,event.empress[k][1]=1;
+    for(k=67;k<73;k++)ENTRY(k)[1]=k-66;
+    ENTRY(183)[1]=3;EFFECT_NONE=77;skin.frame_pack=9;skin.sirius_ps2=1;event.folder=-1;
+    frame(0,1,9,0);frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1000,EVENT_FRAME_PACK,0);frame(6,1040,EVENT_FRAME_PACK,0);
+    frame(8,2000,0,0);frame(14,2000,0,6);
+    rolled=0;frame(7,1,9,0);rolled=6;frame(7,1040,EVENT_FRAME_PACK,0);rolled=7;frame(7,2000,0,0);rolled=13;frame(7,2000,0,6);
+    event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
+    skin.sirius_ps2=0;frame(2,1,9,0);
+}
 
 static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed)
 {
@@ -41,6 +69,8 @@ int main(void)
     s32 i,d,f;
     assert(mmap((void *)0x2ad000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x2ad000);
     assert(mmap((void *)0x794000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x794000);
+    assert(mmap((void *)0x239000,0x3000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x239000);
+    assert(mmap((void *)0x281000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x281000);
     assert(!event_locked(0)&&!event_on()&&event_message()==0&&event_song()==0x61);         /* EMPRESS's */
     sdb.event=&event;sdb.n_new=600;event.version=versions;event.folder=event.next=-1;
     sdb.courses=&courses;courses.ready=1;courses.results[1]=expert;
@@ -97,5 +127,6 @@ int main(void)
     ev_kept[4]=0;style(3,9);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10);
     play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* everything as in EMPRESS again */
+    frames();
     return 0;
 }

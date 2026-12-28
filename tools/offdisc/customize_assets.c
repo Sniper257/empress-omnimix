@@ -1,6 +1,6 @@
 /* Native artwork only. Ordinary PLAY resolves choices during construction;
  * the preview may explicitly change resident effect families without I/O. */
-static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2];} ca;
+static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2],*custom_turn;} ca;
 u32 ca_particle_scale=100;
 /* the chosen lane beams for beam_hook (songdb.S): {animation, width %} of turntable, white key, blue key; 0 = the game's */
 u32 beam_art[3][2];
@@ -21,11 +21,17 @@ static __attribute__((always_inline)) inline u32 ca_cover_resolve(u32 v){
  for(u32 retry=0;retry<11;retry++){u32 r=ca_random(36);if(r!=2&&r!=10&&r!=15)return r;LOOP_PAD();}
  return 0;
 }
-static void ca_frame(u8 *play){const struct cs_preferences *p=ca_prefs();if(p->frame>=0){u32 v=p->frame;if(v==7){v=ca_random(7);if(v==6)v=0;}play[9]=v;play[4]=v==6;}}
+/* An owner's turntable (0), explosion (1) or lane cover (2), -1 for what the game's CUSTOMIZE says. SIRIUS PS2 has that
+ * screen only, with the arcade's own after the game's choices. */
+static s32 ca_choice(u32 owner,u32 kind){
+ if(!skin.sirius_ps2)return ca_prefs()->art[owner][kind];
+ return kind==1&&cs_native_asset(3)==SIRIUS_EXPLOSION?(s32)(CUSTOM_BOMB_BASE+SIRIUS_ART_ID):-1;
+}
+static void ca_frame(u8 *play){const struct cs_preferences *p=ca_prefs();if(skin.sirius_ps2)play[9]=play[4]=0;else if(p->frame>=0){u32 v=p->frame;if(v==7){v=ca_random(7);if(v==6)v=0;}play[9]=v;play[4]=v==6;}}
 static void ca_prepare(u8 *play){
- const struct cs_preferences *p=ca_prefs();u32 dp=cs_dp();ca.filter=2;
+ u32 dp=cs_dp();ca.filter=2;if(play[12]>=SIRIUS_COVER)play[12]=0;
  for(u32 side=0;side<2;side++){LOOP_PAD();if(dp&&side){ca.turn[1]=ca.turn[0];ca.bomb[1]=ca.bomb[0];ca.cover[1]=ca.cover[0];continue;}u32 owner=dp?0:side;
-  s32 t=p->art[owner][0],b=p->art[owner][1],c=p->art[owner][2];
+  s32 t=ca_choice(owner,0),b=ca_choice(owner,1),c=ca_choice(owner,2);
   ca.turn[side]=t==9?(s32)ca_random(9):t;ca.bomb[side]=b==9?(s32)ca_random(9):b;
   /* Native constructor already resolved its fallback RANDOM cover. Preserve it
    * exactly when no explicit owner override exists. DP shares one resolution. */
@@ -51,9 +57,13 @@ static int ca_custom_queue(u32 id){
  if(n>=16)return 0;CS_NATIVE(0x136190,void (*)(u32))(id);return 1;
 }
 static void ca_custom_load(u8 *hud){
- const struct cs_preferences *p=ca_prefs();u32 style=cs_style(),dp=cs_dp();
+ u32 style=cs_style(),dp=cs_dp(),chosen=skin.sirius_ps2?cs_native_asset(1):0;
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
- u32 cover=skin.cover_fid[hud[5]?0:1];ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
+ u32 cover=skin.cover_fid[hud[5]?0:1];
+ const struct custom_art_pack *added=chosen>=SIRIUS_COVER?cs_pack(hud[5]?3:2,SIRIUS_COVER_ID+chosen-SIRIUS_COVER):0;if(added)cover=added->fid;
+ ca.custom_turn=skin.sirius_ps2&&cs_native_asset(2)==SIRIUS_TURNTABLE?cs_pack(TURNTABLE_KIND,SIRIUS_ART_ID):0;
+ if(ca.custom_turn&&!ca_custom_queue(ca.custom_turn->fid))ca.custom_turn=0;
+ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
 ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
 #ifdef HOLDS
  /* the held notes' light, for songs with hold sprites only */
@@ -61,7 +71,7 @@ ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
 #endif
  for(u32 s=0;s<2;s++){LOOP_PAD();ca.custom_bomb[s]=0;
   if(style<2&&s!=style)continue;u32 owner=dp?0:s;
-  const struct custom_art_pack *bomb=cs_pack(1,p->art[owner][1]-CUSTOM_BOMB_BASE);
+  const struct custom_art_pack *bomb=cs_pack(1,ca_choice(owner,1)-CUSTOM_BOMB_BASE);
   if(bomb&&ca_custom_queue(bomb->fid))ca.custom_bomb[s]=bomb;
  }
 }
@@ -117,7 +127,8 @@ unsigned long long ca_bomb_map(u32 side,u32 lane,u32 handle,u32 frame){
  * sprite family changes at the native1FB650 per-field131410 call. */
 unsigned long long ca_turn_call(FS_ARGS){
  u32 side=(u32)c;if(cs_style()==1)side=1;u8 *hud=*(u8 **)0x2ad5e8;
- if(side<2&&ca.turn[cs_dp()?0:side]>=0){u32 t=ca.turn[cs_dp()?0:side];u32 base=*(u32 *)(unsigned long)(0x281d30+t*8+hud[5]*4);
+ if(ca.custom_turn)b=(ca.custom_turn->fid<<16|(hud[5]?0:48))+((u32)b-*(u32 *)(hud+0x234));
+ else if(side<2&&ca.turn[cs_dp()?0:side]>=0){u32 t=ca.turn[cs_dp()?0:side];u32 base=*(u32 *)(unsigned long)(0x281d30+t*8+hud[5]*4);
   if(hud[8]&&hud[5])base=*(u32 *)(unsigned long)(0x281d80+t*4);
   b=base+((u32)b-*(u32 *)(hud+0x234));
  }

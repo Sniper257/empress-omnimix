@@ -4,6 +4,7 @@ whose parts stand in the same places, a backdrop with stars, buttons of a few ki
 picture of which container is of which kind."""
 from dataclasses import dataclass, replace
 
+import sirius_customize
 import sirius_letters as L
 import sirius_setup
 from native_anim import ANIMATION, CALLBACK, SPRITE
@@ -94,6 +95,7 @@ class Art:
     printed: dict = ()
     chosen: dict = ()
     course: dict = ()
+    kept: tuple = ()                                    # sheets whose colours stay
 
 
 def players(first):
@@ -153,6 +155,8 @@ ART = {
     306: Art(back={0: lambda parts, tools, own: panels(parts, own)}, heading={264: 'STATISTICS'}),
     SETUP: Art(pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
+    sirius_customize.SCREEN: Art(back={2: BLUEPRINT}, top=(48,), bottom=(47,), heading={56: 'CUSTOMIZE'}, lit=(49, 50, 51, 112, 113, 158, 159),
+                                kept=sirius_customize.CHOICES),
     451: Art(top=(3,), back={0: BLUEPRINT}, name={17: 'STANDARD - DOUBLE PLAY -', 21: 'STANDARD - SINGLE PLAY -'},
              course={n: ('IN_IR%02d', i) for i, n in enumerate((33, 27, 39, 19, 29, 37, 25, 23, 41, 35), 1)}),
 }
@@ -467,9 +471,9 @@ def menu(native, parts, tools, look):
         A[n].records = []
 
 
-def finished(native, before, tools, first=None):
+def finished(native, before, tools, first=None, kept=()):
     from sirius_screens import trimmed, without_rose
-    without_rose(native, lambda colours: tools.blue(first(colours) if first else colours))
+    without_rose(native, lambda colours: tools.blue(first(colours) if first else colours), kept)
     trimmed(native, before)
 
 
@@ -530,7 +534,9 @@ def made(originals, arcades, tools):
             painted(native, parts, tools, art, ps2)
             if n == SETUP:
                 sirius_setup.changed(native, parts, tools)
-            finished(native, before, tools, violet if n == 304 else None)
+            if n == sirius_customize.SCREEN:
+                sirius_customize.changed(native, parts, tools)
+            finished(native, before, tools, violet if n == 304 else None, art.kept)
             out[tools.PS2 % n if ps2 else n] = native.packed()
         except tools.FAILURES as e:
             out.setdefault(n, e)
