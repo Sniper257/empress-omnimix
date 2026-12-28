@@ -244,7 +244,7 @@ def packed(bank, table, samples, most):
 def with_sounds(bank, sounds):
     """A bank of EMPRESS's with other sounds, {its slot: .sd9}: each as loud as EMPRESS's own, with as many channels, in
     the room its own takes (the bank stays no bigger, so the game's memory holds it as before): at 32 kHz, 24 kHz when that
-    is too long, cut with a short fade past what 24 kHz holds."""
+    is too long, cut with a short fade past what 24 kHz holds. One that repeats is whole, at 32 kHz, whatever its own takes."""
     import keysound_bank as K
     parsed = K.read(bank)
     samples, table = list(parsed['samples']), bytearray(bank[:K.TABLE])
@@ -271,6 +271,9 @@ def fitted(own, sd9):
     rate, pcm = A.pcm(data[data.find(b'RIFF'):])
     pcm = (pcm[[0, -1]] if own['channels'] == 2 else pcm.mean(0, keepdims=True)).astype(np.float64)
     pcm *= math.sqrt(float((native ** 2).mean())) / (math.sqrt(float((pcm ** 2).mean())) or 1.0)
+    if own['frames'][0][-15] == S.FLAG_REPEAT | S.FLAG_END:
+        frames = [K.looped_frames(K.soft_limit(c).round().clip(-32768, 32767)) for c in around(pcm, rate, 32000)]
+        return {'bytes': len(frames[0]), 'channels': len(frames), 'rate_code': K.RATE_CODES[32000], 'frames': frames}, 0
     for to in (32000, 24000):
         out = K.resample(pcm, rate, to)
         if 32 + -(-out.shape[1] // 28) * 16 <= room:
@@ -282,6 +285,14 @@ def fitted(own, sd9):
         out[:, keep - fade:] *= np.linspace(1, 0, fade)
     frames = [K.channel_frames(K.soft_limit(c).round().clip(-32768, 32767)) for c in out]
     return {'bytes': len(frames[0]), 'channels': len(frames), 'rate_code': K.RATE_CODES[to], 'frames': frames}, round(out.shape[1] * 1000 / to)
+
+
+def around(pcm, rate, to):
+    """A repeating sound at another rate in whole ADPCM frames, its end leading into its start."""
+    import numpy as np
+    count, length = round(pcm.shape[1] * to / rate / 28) * 28, pcm.shape[1]
+    spectrum = np.fft.rfft(pcm)[:, :count // 2]
+    return np.fft.irfft(spectrum, count) * (count / length)
 
 
 def preview(source, wav):

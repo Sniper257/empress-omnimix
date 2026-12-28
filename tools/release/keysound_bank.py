@@ -130,6 +130,21 @@ def channel_frames(samples, thorough=False):
     return bytes(16) + bytes(S.encode([int(v) for v in samples], S.FLAG_END, thorough=thorough)) + END_FRAME
 
 
+def looped_frames(samples):
+    """Zero frame + ADPCM that repeats for ever (whole frames of samples). Its first frame needs nothing of what came
+    before, so the join is as clean as the sound itself."""
+    import numpy as np
+    samples = [int(v) for v in samples]
+    peak = max(map(abs, samples[:28]))
+    shift = max(0, 12 - next(k for k in range(13) if k == 12 or peak <= 7 << k))
+    _, nibbles, *state = S._try(samples[:28], 0, shift, 0, 0)
+    out = bytearray(16) + bytes([shift, 0]) + bytes(nibbles[i] | nibbles[i + 1] << 4 for i in range(0, 28, 2))
+    out += S.encode(np.asarray(samples[28:], np.int64), 0, tuple(state))
+    out[17::16] = bytes([S.FLAG_REPEAT]) * (len(out) // 16 - 1)
+    out[17], out[-15] = S.FLAG_REPEAT | S.FLAG_START, S.FLAG_REPEAT | S.FLAG_END
+    return bytes(out)
+
+
 def adpcm_bytes(n):
     """Stored size of one stereo sound of n samples per channel."""
     return 2 * (16 + -(-max(n, 1) // 28) * 16 + 16)

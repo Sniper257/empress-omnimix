@@ -275,6 +275,32 @@ class Build(unittest.TestCase):
                 own = rms(native['samples'][1]['frames'][0])
                 self.assertAlmostEqual(rms(sample['frames'][0]) / own, 1, delta=0.35)   # as loud as EMPRESS's
 
+    def test_a_loop_is_whole_and_repeats(self):
+        import keysound_bank as K
+        import numpy as np
+        bank = bytearray(system_bank(decide_bytes=8000))
+        frames = K.read(bytes(bank))['samples'][0]['frames']
+        body = len(bank) - sum(2 * n for n in (800, 8000, 1600))
+        for side in range(len(frames)):                         # sample 0 repeats
+            bank[body + 800 * (side + 1) - 15] = S.FLAG_REPEAT | S.FLAG_END
+        wave_ = [round(6000 * np.sin(i * 2 * np.pi * 40 / 8820)) for i in range(8820)]
+        with tempfile.TemporaryDirectory() as d:
+            loop, short = Path(d, 'loop.sd9'), Path(d, 'short.sd9')
+            loop.write_bytes(sd9(wave_))
+            short.write_bytes(sd9([(i * 37 % 200 - 100) * 10 for i in range(500)], 32000))
+            got = K.read(M.with_sounds(bytes(bank), {1: loop, 3: short}))
+        row = got['slots'][1]
+        sample = got['samples'][row['sample']]
+        flags = [f[1::16] for f in sample['frames']]
+        count = round(8820 * 32000 / 44100 / 28)
+        self.assertEqual((row['ms'], sample['rate'], len(flags)), (0, 32000, 2))
+        self.assertEqual(flags[0], bytes((0, 6)) + b'\2' * (count - 2) + b'\3')
+        body = sample['frames'][0][16:]
+        twice = S.decode(body * 2)
+        self.assertEqual(list(twice[:len(twice) // 2]), list(twice[len(twice) // 2:]))
+        steps = np.abs(np.diff(np.asarray(twice, float)))
+        self.assertLess(steps[len(twice) // 2 - 1], steps.max() * 1.05)
+
     def test_a_look_keeps_its_sounds_and_has_the_jingle(self):
         import keysound_bank as K
         with tempfile.TemporaryDirectory() as d:
