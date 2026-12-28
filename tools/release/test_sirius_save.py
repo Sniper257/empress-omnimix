@@ -36,6 +36,19 @@ class OwnSave(unittest.TestCase):
         self.assertEqual(managed.count('return 2;'), 1)
         self.assertIn('action==ML_IMPORT){pc_job_free();return 2;}', managed)
 
+    def test_a_new_save_starts_with_remod_s_options_off(self):
+        """The game clears one of an option record's last four bytes; ReMOD keeps floating hi-speed, its display and the
+        offset that adjusts itself in the others."""
+        launcher = read('launcher', 'main.c')
+        remod = launcher[launcher.index('static int remod_apply(void)'):].split('\n}\n')[0]
+        self.assertIn('if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;', remod)
+        self.assertIn('#define RM_NEW_SAVE 0x1d8258u', launcher)
+
+    def test_its_settings_menu_has_the_two_looks_only(self):
+        menu = read('mod_menu.c')
+        self.assertIn('#define MENU_HOME (skin.sirius_ps2?MENU_LOOKS:MENU_ROOT)', menu)
+        self.assertIn('menu.page=MENU_HOME;menu.active=1;', menu)
+
 
 if __name__ == '__main__':
     unittest.main()

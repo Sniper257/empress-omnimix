@@ -1806,6 +1806,8 @@ static int note_skin_build(void)
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
+/* it keeps its options in four bytes of the player's of which the game clears one in a new save: sb -> sw */
+#define RM_NEW_SAVE 0x1d8258u
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
@@ -2054,6 +2056,7 @@ static int remod_apply(void)
     }
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
+    if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
     if (menu_look == MENU_SIRIUS) remod_yellow();
     if (frame_letters()) remod_speed();
     if (skin) skin->remod = RM_ON | flags;
