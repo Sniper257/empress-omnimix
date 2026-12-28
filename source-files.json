@@ -1748,7 +1748,7 @@
   "tools/release/chart_transform.py": "d8939f522d8f9b0f68bc10aa3b848a0d2e198109d1f336e0145880a03ba4bbc7",
   "tools/release/coverage_match.py": "71b69b42a1e1670bb39d6ce7aacd07f8a0649238a35ae366bde0a5d24a49b36f",
   "tools/release/deferred_text.py": "ee85032f7132069a8413a9683d54ed088d167ee59996b4924b99e1fa09536966",
-  "tools/release/disc_image.py": "b6457d574aaa2bd0a25614b29482ac4c66ff9c40e03747fa0369427c6b21c3f0",
+  "tools/release/disc_image.py": "c851941bf69236d1cea1db402fa72cd5f70b44cab68ed21789f3a490d72cb821",
   "tools/release/discs.py": "d3f8efe36d931687ae1eaa2a280b60b73bf8f84cdb3643aee0ba6b8c3312f6e6",
   "tools/release/dump_record.py": "6191666fe7033418abffe9dbd83736e22c54036c33bea9b0fff1cae2b6d03a8a",
   "tools/release/dvd_size.py": "2156af5e98083435e6ba2e768cb56f3ade4c6e6a5fc8db430b099b8d9ad33941",

@@ -368,7 +368,7 @@ def checked(root, output):
     if not (root / '.megamix' / 'installed.json').is_file():
         raise Problem('Not a MEGAMIX folder: %s' % root)
     if not is_sirius(root):
-        raise Problem('An ISO can be made of a SIRIUS PS2 folder only (the Builder's SIRIUS CS tab makes one)')
+        raise Problem("An ISO can be made of a SIRIUS PS2 folder only (the Builder's SIRIUS CS tab makes one)")
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
     missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON, BIND, PADS[0]) if not (root / n).is_file()]
