@@ -137,6 +137,10 @@ class Extras(unittest.TestCase):
         self.assertEqual([r.values['n'] for r in self.rows if r.text == 'w_sirius_mixed'], [1])
         self.assertEqual(B.sirius_options('video 1\n'), 'video 1\nstyleoff empress\nmenus sirius_ps2\nframe sirius\n')
         self.assertEqual(B.sirius_options('styleoff empress\nmenus lincle\nframe gold\n'), 'styleoff empress\nmenus sirius_ps2\nframe sirius\n')
+        self.assertTrue(B.sirius_first(self.d))                                 # also after an import that stopped
+        (self.d / '.megamix').mkdir(exist_ok=True)
+        (self.d / B.SIRIUS_SET).write_text('1\n')
+        self.assertFalse(B.sirius_first(self.d))
 
     def test_every_command_is_one_its_tool_takes(self):
         """The import runs its parts, and no others, for the command of each job."""

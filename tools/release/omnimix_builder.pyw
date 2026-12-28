@@ -564,7 +564,7 @@ class Builder:
         out = [(r.step, own.get(r.step) or cmds[r.step]) for r in rows if r.state == 'run']
         if any(s == 'copy' for s, _ in out) and self.pending_options:
             out.insert(next(i for i, (s, _) in enumerate(out) if s in ('cache', 'copy')), (None, lambda: self.settle(copy_target(v['copy_to'], megamix))))
-        if o['songs'] == 'sirius' and 'import' in cmds and not is_sirius(megamix):      # the first time: later choices stay
+        if o['songs'] == 'sirius' and 'import' in cmds and sirius_first(megamix):
             out.insert(next(i for i, (s, _) in enumerate(out) if s == 'import') + 1, (None, self.sirius_settings))
         off = megamix_remod_off(megamix)
         if off:
@@ -1058,9 +1058,11 @@ class Builder:
         return (Path(megamix) / 'remod' / REMOD_NAME).is_file() or bool(self.vars['remod'].get())
 
     def sirius_settings(self):
-        others = other_styles(self.paths()['megamix'])
+        megamix = self.paths()['megamix']
+        others = other_styles(megamix)
         for folder in filter(None, self.option_folders()):
             write_options(folder, lambda text: sirius_options(text, others))
+        (Path(megamix) / SIRIUS_SET).write_text('1\n')
         self.emit(self.t('o_sirius'))
 
     def store_options(self, o):

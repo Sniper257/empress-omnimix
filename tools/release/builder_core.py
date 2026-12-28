@@ -18,7 +18,6 @@ import discs
 import select_music
 from builder_text import TEXT
 import dvd_size
-from title_colours import is_sirius  # noqa: F401
 
 HERE = Path(__file__).resolve().parent
 BUILDER = 'OMNIMIX Builder.pyw'
@@ -254,6 +253,13 @@ def sirius_options(text, others=()):
     new = ['styleoff empress', *('styleoff ' + s for s in others), 'menus sirius_ps2', 'frame sirius']
     lines = [x for x in text.splitlines() if x not in new and not x.startswith(('menus ', 'frame '))]
     return '\n'.join(lines + new) + '\n'
+
+
+SIRIUS_SET = '.megamix/sirius-settings'      # there once sirius_options was applied: later choices stay
+
+
+def sirius_first(megamix):
+    return not (Path(megamix) / SIRIUS_SET).is_file()
 
 
 def dvd_state(megamix):
