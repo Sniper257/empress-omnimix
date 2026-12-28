@@ -55,6 +55,18 @@ int main(void)
     block[OK_BATTLE]=0;make(3,holds);legacy_chart(chart);assert(notes(&kept)==5&&!kept);
     skin.menu_look=0;make(3,holds);legacy_chart(chart);assert(notes(&kept)==7);skin.menu_look=1;
 
+    memset(block,0,sizeof block);mode=0;block[OK_LEGACY]=1;
+    {   /* a backspin scratch's end sounds by itself, a multi-spin one's joint and a key's end do not */
+        static const hold_def spins[4]={{20,40,3,0,0},{20,50,7,1,0},{60,70,7,1,0},{70,80,7,1,0}};
+        u32 *e=put(chart,10,2,7),i;e[-1]|=5<<16;
+        e=put(e,20,0,3);e=put(e,20,0,7);e=put(e,30,2,7);e[-1]|=9<<16;e=put(e,40,0,3);e=put(e,50,0,7);
+        e=put(e,60,0,7);e=put(e,70,0,7);e=put(e,71,0,7);e=put(e,80,0,7);e=put(e,90,6,0);e=put(e,0x7fff,0,0);
+        e[0]=0x4c484d4du;e[1]=4<<16|1;memcpy(e+2,spins,sizeof spins);
+        legacy_chart(chart);
+        static const u32 left[10][2]={{10,0x50072},{20,0x30},{20,0x70},{30,0x90072},{50,0x90087},{60,0x70},{70,0x70},{80,0x90087},{90,6},{0x7fff,0}};
+        for(i=0;i<10;i++)assert(chart[i*2]==left[i][0]&&chart[i*2+1]==left[i][1]);
+        assert(legacy_used);
+    }
     memset(block,0,sizeof block);mode=0;
     {static const signed char order[8]={0,1,2,3,4,5,6,-1};for(i=0;i<8;i++){assist_key(0);assert(ok_chosen(block,0,OK_ASSIST)==order[i]);}}
     for(i=0;i<8;i++){static const s32 values[8][2]={{0,0},{1,0},{5,0},{3,0},{0,1},{1,1},{5,1},{3,1}};block[OK_RANDOM]=values[i][0];block[OK_MIRROR]=values[i][1];assert(ok_chosen(block,0,OK_STYLE)==i-1);}

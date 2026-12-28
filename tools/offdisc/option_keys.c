@@ -135,7 +135,8 @@ void assist_key(s32 p)
 }
 
 /* LEGACY NOTE: the held notes of the chart just loaded are plain ones. The converter gave each a note at its end and put the
- * list of them behind the chart (holds_format.py): both go before the game counts the notes, so its totals are right. */
+ * list of them behind the chart (holds_format.py): both go before the game counts the notes, so its totals are right.
+ * A backspin scratch's end has a sound of its own, which then plays by itself, as in the arcade (bm2dx.exe 0x42ac38, 0x42c770). */
 static u32 legacy_used;                 /* this chart had held notes that are not held now */
 static u32 legacy_sides(void)
 {
@@ -146,9 +147,16 @@ static u32 legacy_sides(void)
     return one&&two?3:0;                                                                    /* two players share the chart */
 }
 #define CHART_END 0x7fffu
+#define TURNTABLE 7u
+#define MUSIC_EVENT 0x87u               /* a sound of the bank, as all of the music in the game's own songs */
+static s32 legacy_joint(const hold_def *holds,u32 n,const hold_def *hold)                   /* a multi-spin scratch goes on: the next one's head sounds */
+{
+    for (u32 i=0;i<n;i++) {if (holds[i].lane==hold->lane && holds[i].start==hold->end)return 1;LOOP_PAD();}
+    return 0;
+}
 void legacy_chart(u32 *event)
 {
-    u32 sides=legacy_sides(),n,i,kept=0,first=0,*to=event,*from,*list;
+    u32 sides=legacy_sides(),n,i,kept=0,first=0,sound[2]={0,0},*to=event,*from,*list;
     hold_def *holds;
     legacy_used=0;
     if (!sides)return;
@@ -157,18 +165,19 @@ void legacy_chart(u32 *event)
     if (list[0]!=0x4c484d4du || (list[1]&0xffff)!=1 || !(n=list[1]>>16) || n>HOLDS_MAX)return;                       /* 'MMHL' */
     holds=(hold_def *)(list+2);
     for (from=event;*from!=CHART_END;from+=2) {
-        u32 lane=(from[1]&15)*8+(from[1]>>4&15),tail=0;
+        u32 kind=from[1]&15,lane=(from[1]&15)*8+(from[1]>>4&15),tail=0;
         s32 at=from[0];
+        if ((kind==2 || kind==3) && (from[1]>>4&15)==TURNTABLE)sound[kind-2]=from[1]>>16;
         while (first<n && holds[first].end+HOLDS_TAIL_SHIFT<at && first+1<n && holds[first].start<at-0x1000)first++;       /* long over */
-        if ((from[1]&15)<2 && sides>>(from[1]&15)&1)
+        if (kind<2 && sides>>kind&1)
             for (i=first;i<n && holds[i].start<=at;i++) {
                 LOOP_PAD();
                 if (holds[i].lane!=lane)continue;
                 if (holds[i].start==at) {tail=0;break;}                                      /* the next one's head: a multi-spin scratch */
-                if (holds_tail_tick(&holds[i],at))tail=1;
+                if (holds_tail_tick(&holds[i],at))tail=(lane&7)==TURNTABLE && sound[kind] && !legacy_joint(holds,n,&holds[i])?2:1;
             }
-        if (tail)continue;
-        to[0]=from[0];to[1]=from[1];to+=2;
+        if (tail==1)continue;
+        to[0]=from[0];to[1]=tail?MUSIC_EVENT|sound[kind]<<16:from[1];to+=2;
     }
     to[0]=from[0];to[1]=from[1];
     for (i=0;i<n;i++) {hold_def d=holds[i];if (!(sides>>(d.lane>>3)&1))((hold_def *)(to+4))[kept++]=d;LOOP_PAD();}
