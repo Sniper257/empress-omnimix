@@ -27,7 +27,7 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #define MENU_PREVIEW_ROW 0
 #endif
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
-enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS,MENU_CODE};
+enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
 enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_CANCEL,LOOKS_ROWS};
 #define MENU_HOME (skin.sirius_ps2?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
@@ -255,20 +255,12 @@ static void menu_capture_step(void){
  menu.seq[menu.cap_count++]=v;menu.error=0;if(menu.cap_count==7){menu.capture=0;menu.row=8;menu.release=1;}
 }
 #ifndef MOD_MENU_TEST
-/* Codes (event.c), behind key 7 or an L2 / R2 button in SIRIUS PS2's settings: every key is only a digit there. START goes back. */
-#define CODE_OPENS(s) ((fs_keys(s)&127)==64||(menu_raw(s)&3))
-static struct {u32 keys,count,held,said;} code;
-static void menu_code_open(void){code.keys=code.count=code.said=0;code.held=127;menu.page=MENU_CODE;menu.release=1;}
+/* Codes (event.c) in the way of EMPRESS's own commands: SELECT on songs whose first letters spell a word. It counts when it is
+ * let go, and not together with START. */
 static void menu_code_step(void){
- u32 held=fs_keys(menu.owner)&127,old=code.held,key=0;if(fs_dp())held|=fs_keys(1)&127;
- code.held=held;
- if(menu_shortcut()){menu.page=MENU_LOOKS;menu.row=0;menu.release=1;return;}
- if(old||!held||held&(held-1))return;
- while(!(held&(1u<<key))){LOOP_PAD();key++;}
- if(code.said||code.count==CODE_KEYS)code.keys=code.count=code.said=0;
- code.keys=(code.keys<<3|(key+1))&0x3fffffff;code.count++;
- if((code.said=event_code(code.keys)))((void (*)(u32))0x140260)(0x1000d);
- else if(code.count==CODE_KEYS)code.said=3;
+ static u32 was;u32 held=(menu_raw(0)|menu_raw(1))&0x900,over=was==0x100&&!held;s32 song=I32(MS_STATE+0x28);u8 one[2];
+ was=was&&held?was|held:held;
+ if(over&&song>=0&&song<124&&event_code(*row_title(alias_key(song),one)))((void (*)(u32))0x140260)(0x1000d);
 }
 #endif
 #if defined(__mips__) && (defined(USB_HID) || defined(PLAY_PREVIEW))
@@ -329,10 +321,6 @@ static u32 menu_update(u8 *scene)
     if(menu.active){
         if(menu.release){menu_shortcut();if(!menu_release_keys()){menu.release=0;if(menu.active==2)menu.active=0;}return 1;}
         if(menu.page==MENU_BIND){lb_update();return 1;}
-#ifndef MOD_MENU_TEST
-        if(menu.page==MENU_CODE){menu_code_step();return 1;}
-        if(menu.page==MENU_LOOKS&&!menu.edit&&CODE_OPENS(menu.owner)){menu_code_open();return 1;}
-#endif
         u32 shortcut=menu_shortcut();if(shortcut){
             if(shortcut==1&&menu.page==MENU_PATTERN){u32 row=menu.row;menu.row=8;menu_pattern_accept();if(menu.page==MENU_PATTERN){menu.row=row;return 1;}}
             menu.capture=0;menu_close(shortcut==1);return 1;
@@ -378,6 +366,9 @@ static u32 menu_update(u8 *scene)
         }
         return 1;
     }
+#ifndef MOD_MENU_TEST
+    menu_code_step();
+#endif
     u32 logical[2]={fs_keys(0)&127,fs_keys(1)&127};
     if(!logical[0]&&!logical[1])menu.armed=1;
     if(!menu.armed || !fs_font_ready())return 0;
@@ -499,28 +490,16 @@ static void menu_lane_preview(void)
  }
  short edge[4]={X-2,Y-2,186,H+7};menu_native_rect(edge,menu_ink(MENU_LINE),100,3);
 }
-#ifndef MOD_MENU_TEST
-static void menu_code_draw(void){
- static const char *const said[]={"PRESS KEYS 1 TO 7","THE HOME VERSION SONGS ARE OPEN","THE EXTRA STAGE SONGS ARE OPEN","NOTHING HAPPENED"};
- char text[CODE_KEYS*2+1];u32 n=0;
- for(u32 i=0;i<CODE_KEYS;i++){LOOP_PAD();text[n++]=i<code.count?'0'+(code.keys>>(code.count-1-i)*3&7):'-';text[n++]=' ';}
- text[n-1]=0;menu_center(text,MENU_ACCENT,80,220,480);
- menu_center(said[code.said],0,80,270,480);menu_center("START BACK",0,80,406,480);
-}
-#endif
 static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
  if(menu.active!=1||menu.scene!=scene||!menu_eligible(scene)||!fs_font_ready())return;
  short shade[4]={0,0,640,480};menu_native_rect(shade,0,70,3);
  if(menu.page==MENU_BIND){lb_draw();return;}
- const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER","","SETTINGS","ENTER CODE"};
+ const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER","","SETTINGS"};
  menu_center(titles[menu.page],MENU_HEADING,80,76,480);
  if(!fs_dp()&&nm_style()>=4){fs_text("P1",4,190,99,100);fs_text("P2",1,430,99,100);menu_center("2 PLAYER",0,240,99,160);}
  else menu_center(fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1",MENU_HEADING,80,99,480);
-#ifndef MOD_MENU_TEST
- if(menu.page==MENU_CODE){menu_code_draw();short whole[4]={72,64,496,386};menu_native_rect(whole,menu_ink(MENU_PANEL),90,3);return;}
-#endif
  s32 wide=460;if(menu.page==MENU_LOOKS){wide=268;menu_lane_preview();}
  u32 first=menu.row/6*6,last=first+6;if(last>menu_rows())last=menu_rows();
  for(u32 i=first,k=0;i<last;i++){LOOP_PAD();if(menu_hidden(menu.page,i))continue;char line[80],label[80];u32 pink,pattern;menu_row_text(i,menu.owner,line,&pink,&pattern);

@@ -58,6 +58,7 @@ static void frames(void)
 
 static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}
 /* the home version songs in slots 500..511, on a new save */
+static u32 spelt(const char *word){u32 last=0;while(*word)last=event_code(*word++);return last;}
 static void home(void)
 {
     s32 i,k;
@@ -89,9 +90,11 @@ static void home(void)
     for(i=0;i<3;i++)play(i,300,1,20,0);assert(ev_home==HOME_ALL&&!event_locked(511));
     /* codes */
     ev_home=0;ev_kept[4]=0;pools_stale=0;
-    assert(!event_code(0171757)&&!pools_stale&&event_code(055501717573)==1&&ev_home==HOME_ALL&&pools_stale&&!ev_kept[4]);
-    assert(event_code(01112131415)==2);for(k=0;k<EVENT_SONGS;k++)assert(!event_locked(k));
-    sdb.event=0;assert(!event_code(01717573));home_check();sdb.event=&event;
+    assert(!spelt("EMPRES")&&!spelt("EMPRESZ")&&!spelt("MPRESS")&&!pools_stale&&!ev_home);
+    assert(spelt("EEMpRESS")==1&&ev_home==HOME_ALL&&pools_stale&&!ev_kept[4]);
+    assert(spelt("XROTATION")==2);for(k=0;k<EVENT_SONGS;k++)assert(!event_locked(k));
+    assert(!spelt("EMPRES")&&spelt("S")==1);
+    sdb.event=0;assert(!spelt("EMPRESS"));home_check();sdb.event=&event;
 }
 
 static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed)

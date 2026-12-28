@@ -170,16 +170,25 @@ static void home_stage(s32 stage, s32 cleared, s32 aa)
     if (all && (ev_home | 1u << HOME_LAST) == HOME_ALL) ev_home |= 1u << HOME_LAST;
 }
 
-/* Codes (mod_menu.c), a key an octal digit, the last one lowest: 1 opens the home version songs, 2 the event's; 0: not one. */
-#define CODE_KEYS 10
-static u32 event_code(u32 keys)
+/* Codes (mod_menu.c), a letter at a time: EMPRESS opens the home version songs, ROTATION the event's. Whether this one ended
+ * a code. */
+static u32 event_code(u32 letter)
 {
-    u32 code = (keys & 07777777) == 01717573 ? 1 : keys == 01112131415 ? 2 : 0;
-    if (!sdb.event || !code) return 0;
-    if (code == 1) ev_home |= HOME_ALL;
-    else ev_kept[4] |= (1u << EVENT_SONGS) - 1;
-    pools_stale = (1u << NPOOL) - 1;
-    return code;
+    static const char word[2][9] = { "EMPRESS", "ROTATION" };
+    static u32 at[2];
+    u32 i, done = 0;
+    if (!sdb.event) return 0;
+    if (letter >= 'a' && letter <= 'z') letter -= 32;
+    for (i = 0; i < 2; i++) {
+        at[i] = letter == (u8)word[i][at[i]] ? at[i] + 1 : letter == (u8)word[i][0];
+        LOOP_PAD();
+        if (word[i][at[i]]) continue;
+        at[i] = 0; done = i + 1;
+    }
+    if (done == 1) ev_home |= HOME_ALL;
+    if (done == 2) ev_kept[4] |= (1u << EVENT_SONGS) - 1;
+    if (done) pools_stale = (1u << NPOOL) - 1;
+    return done;
 }
 
 static s32 event_folder(void)
