@@ -6,8 +6,11 @@ from dataclasses import dataclass, replace
 
 import sirius_customize
 import sirius_letters as L
+import sirius_rows
 import sirius_setup
+import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE
+from sirius_rows import white
 
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
 OWN_NAME = 'MODE_T', 'MODE_T_BG', 'TIME_REMAIN_LINE'     # of the arcade's frame: what mode select alone has
@@ -15,7 +18,9 @@ HEADING_AT = 48, 33                                     # the middle of the head
 MODE_UP = -41                                           # SINGLE PLAY MODE: out of the way of OK and EXIT
 LABEL = 45, 21                                          # EMPRESS's 'information'
 OK_AT, HINT_AT = 43, (-46, 13)                          # where OK and EXIT come to stand; how far the hints move
-SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION')}       # drawn at half their size
+SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION'),                                 # drawn at half their size
+        'howto': ('GOLI_CHARA_B', 'HOWTO_RING', 'BLUEBALL', *('EXP_%02d' % n for n in range(9)), *('EXP_17_LO_%s%02d' % (key, n) for key, many in (
+            ('AO', 13), ('SIRO', 13), ('SCR_', 13), ('AO_PUSH', 12), ('SIRO_PUSH', 12), ('SCR_PUSH', 12)) for n in range(many)))}
 WIDE = 600                                              # px: a bar of EMPRESS's frame
 
 
@@ -31,12 +36,13 @@ class Menu:
     gone_animations: tuple = ()
     line: tuple = (181, 222)
     lines: bool = False                                 # three lines of hints, two of them drawn apart: they stay
+    list: tuple = ()                                    # callbacks of rows that run under the frame
 
 
 MENUS = {
     196: Menu((3,), (0,), 'SAVE & LOAD', gone_animations=(1,)),
     307: Menu((3, 11), (0,), 'STATISTICS', gone=(27, 46, 47), gone_animations=(1,)),
-    437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=(169, 200)),
+    437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=(169, 200), list=(7, 8, 9, 10)),
     454: Menu((10, 14), (2,), 'RIVAL', gone=(57, 200, 201), gone_animations=(7, 34)),
     455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=(150, 234), lines=True),
     457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True),
@@ -44,6 +50,7 @@ MENUS = {
 }
 
 
+ROWS = {437: sirius_rows.tutorials, 457: sirius_rows.courses}
 BACKS = {193: (3,), 294: (0,)}                           # animations that are a backdrop alone
 
 
@@ -122,12 +129,12 @@ COURSES_457 = {**{n: ('CO_%02d', i) for i, n in enumerate((53, 51, 58, 48, 52, 5
                **{n: ('IN_IR%02dX', i) for i, n in enumerate((216, 210, 226, 161, 213, 223, 207, 164, 229, 219), 1)}}
 EMPRESS_COURSES = 'FINE TUNE', 'EURO & RAVE', 'GRACE', 'HARDCORE STANCE', 'SELECTION', 'TRANCE', 'TECHNO BURNING', 'CRY-MAX EMPRESS', 'V.A.', 'EMPRESS'
 HEARTS_455, HEARTS_457 = range(108, 112), range(232, 238)             # in the corners of EMPRESS's buttons
-GALLERY, SETUP = 199, 309
+GALLERY, HOW_TO_PLAY, SETUP = 199, 192, 309
 ART = {
     196: Art(button={19: ''}, flash=(20,), light=(9,), none=(15, 16)),
     307: Art(button={13: 'MUSIC RECORDS', 14: '', 16: 'STATISTICS'}, flash=(15,), light=(9,), none=(17, 18, 19, 20, 38),
              name={23: 'MUSIC RECORDS', 25: 'STATISTICS'}),
-    437: Art(button={28: '', 29: '', 30: '', 31: ''}, flash=(27,), light=(21,), player={22: ('PLAYER02', 1), 24: ('PLAYER01', 1)},
+    437: Art(player={22: ('PLAYER02', 1), 24: ('PLAYER01', 1)},
              player_flash=(23, 25), back={0: DARK, 1: BLUEPRINT}, none=(7, 18, 20, 26),
              taken={39: ('tu_total', 'TUB_01'), 41: ('tu_total', 'TUB_02'), 38: ('tu_total', 'TUB_03'), 40: ('tu_total', 'TUB_04'),
                     48: ('tu_total', 'TUB_01'), 49: ('tu_total', 'TUB_02'), 50: ('tu_total', 'TUB_03'), 51: ('tu_total', 'TUB_04')}),
@@ -135,13 +142,13 @@ ART = {
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
     455: Art(button={29: '', 30: '', 31: '', 32: ''}, flash=(28,), light=(11,), none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),
-    457: Art(button={19: '', 20: GREEN}, flash=(18,), light=(17,), none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
+    457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
              course=COURSES_457, taken=modes(40),
              pills=range(239, 276), lit=(), tab={34: 'ANOTHER', 36: 'HYPER', 38: 'NORMAL'}, **players(21)),
     29: Art(back={0: CLEAR}, none=(9, 16), heading={19: 'CLASS', 21: 'BEGINNER', 23: 'STANDARD', 25: 'HAZARD', 27: 'EXPERT', 29: 'FREE', 31: 'DJ LEVEL'}),
     30: Art(none=(39, 40, 41, 42, 43)),
     GALLERY: Art(),
-    192: Art(back={0: lambda parts, tools, own: portrait(parts, own), 59: lambda parts, tools, own: portrait(parts, own)}, lit=(30,)),
+    HOW_TO_PLAY: Art(),
     193: Art(top=(42,), bottom=(74,), printed={84: 'VIBRATION SETTINGS', 86: 'CONTROLLER SETUP', 88: 'DISPLAY SETTINGS', 90: 'MOVIE SETTINGS',
              92: 'EXTRA SETTINGS', 94: 'SOUND SETTINGS', 96: 'GAME LEVEL', 98: 'OPTIONS'}, lit=(45, *range(101, 107), *range(169, 248), 304), none=(112,)),
     194: Art(back={n: ranking('CLASS RANKING' if n < 2 else 'INTERNET RANKING') for n in range(8)}),
@@ -152,7 +159,7 @@ ART = {
              none=(22, 31, 39, 50, 61, 62, 63, 64, 66, 70, 71), chosen={35: 'ANOTHER', 37: 'HYPER', 38: 'NORMAL'}, wiped={128: (4, (0, 0, 263, 26), (377, 0, 640, 26))}, pills=range(130, 167), player={**players(41)['player'], 47: ('PLAYER02', 1), 48: ('PLAYER01', 1)},
              player_flash=(46, 49)),
     305: Art(top=(22,), heading={26: 'MUSIC RECORDS'}, back={0: BLUEPRINT}, light=(19,), none=(16,)),
-    306: Art(back={0: lambda parts, tools, own: panels(parts, own)}, heading={264: 'STATISTICS'}),
+    306: Art(back={0: lambda parts, tools, own: sirius_traces.panels(framed_page(parts, ' ', .7))}, heading={264: 'STATISTICS'}),
     SETUP: Art(pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
     sirius_customize.SCREEN: Art(back={2: BLUEPRINT}, top=(48,), bottom=(47,), heading={56: 'CUSTOMIZE'}, lit=(49, 50, 51, 112, 113, 158, 159),
@@ -171,14 +178,6 @@ def fitted(image, size, zoom=1.):
         image = image.resize((max(1, round(image.width * zoom)), max(1, round(image.height * zoom))), Image.LANCZOS)
     out = Image.new('RGBA', size)
     out.paste(image, ((size[0] - image.width) // 2, (size[1] - image.height) // 2))
-    return out
-
-
-def white(image):
-    """An image's shape, for the flash over it."""
-    from PIL import Image
-    out = Image.new('RGBA', image.size, (255, 255, 255, 0))
-    out.putalpha(image.getchannel('A'))
     return out
 
 
@@ -263,36 +262,13 @@ def framed_page(parts, word, light=1.):
 
 def ranking_page(word, parts, own):
     """The pages with a password for the ranking of the time: EMPRESS's line at the bottom stays."""
-    from PIL import Image
     out = framed_page(parts, word, .55)
     robot = parts['tu_total'].image('LO_CHARA')
     robot.putalpha(robot.getchannel('A').point(lambda v: v * 3 // 5))
     out.alpha_composite(robot.crop((0, 0, 640, 374)), (0, 56))
-    line = own.crop((150, 440, 490, 470)).convert('L').point(lambda v: 255 - v)
+    line = own.crop((150, 425, 490, 450)).convert('L').point(lambda v: 255 - v)
     out.paste((255, 255, 255), (150, 402), line)
     return out
-
-
-def portrait(parts, own):
-    """HOW TO PLAY's pictures: the arcade's robot before its blueprint."""
-    from PIL import Image
-    robot = parts['tu_total'].image('LO_CHARA').crop((90, 0, 640, 480))
-    robot = robot.resize((robot.width * own.width // 430, robot.height * own.width // 430), Image.LANCZOS)
-    out = blueprint(own.size, parts, .8)
-    out.alpha_composite(robot.crop((0, 0, own.width, min(robot.height, own.height))), (0, max(0, min(own.height - robot.height, own.height // 4))))
-    return out
-
-
-def panels(parts, own):
-    """Statistics: EMPRESS's panels are drawn into its backdrop: where it is darker than around them, the arcade's gets dark."""
-    from PIL import Image, ImageFilter
-    grey = own.convert('L')
-    around = grey.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(14))
-    import numpy as np
-    dark = np.clip(np.asarray(grey, float) / np.maximum(np.asarray(around, float), 1), .3, 1)[:, :, None]
-    page = np.asarray(framed_page(parts, ' ', .7).convert('RGB'), float)
-    dark[:58] = dark[428:] = 1
-    return Image.fromarray((page * dark).astype(np.uint8)).convert('RGBA')
 
 
 def wiped(image, source, places, tools):
@@ -462,8 +438,11 @@ def menu(native, parts, tools, look):
             kept = [r.moved(0, MODE_UP) if r.kind == CALLBACK and place(r)[0] == 509 and place(r)[1] < 60 else r for r in kept]
             records = kept[:bar] + over + kept[bar:]
         else:
-            records = [r for r in kept if r.kind == CALLBACK] + [r for r in kept if r.kind != CALLBACK] + \
-                arcade.taken('MODE_IN', 'INFORMATION') + over
+            rows = [r for r in kept if r.kind == CALLBACK and r.what in look.list]
+            first = next((k for k, r in enumerate(kept) if r in rows), len(kept))
+            shown = lambda part: [r for r in part if r.kind != CALLBACK]
+            records = [r for r in kept if r.kind == CALLBACK and r not in rows] + shown(kept[:first]) + \
+                arcade.taken('MODE_IN', 'INFORMATION') + over + rows + shown(kept[first:])
         A[n].records = records + (streak(arcade, tools.still, *look.line) if look.line else [])
     for n in look.back:
         A[n].records = sky(parts, A[n])
@@ -482,8 +461,8 @@ def made(originals, arcades, tools):
     parts, out = Parts(arcades, tools), {}
     for n, art, ps2 in [(n, art, False) for n, art in ART.items()] + [(n, art, True) for n, art in ART.items() if art.course]:
         try:
-            if n == GALLERY:
-                out[n] = gallery(originals[n], parts, tools)
+            if n in (GALLERY, HOW_TO_PLAY):
+                out[n] = (gallery if n == GALLERY else sirius_traces.how_to_play)(originals[n], parts, tools)
                 continue
             native = tools.N.Native(originals[n])
             before = native.used()
@@ -492,6 +471,10 @@ def made(originals, arcades, tools):
             for a in BACKS.get(n, ()):
                 native.animations[a].records = sky(parts, native.animations[a])
             painted(native, parts, tools, art, ps2)
+            sirius_traces.stars(native, parts)
+            sirius_traces.changed(n, native, parts, tools)
+            if n in ROWS:
+                ROWS[n](native, parts, tools)
             if n == SETUP:
                 sirius_setup.changed(native, parts, tools)
             if n == sirius_customize.SCREEN:

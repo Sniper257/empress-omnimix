@@ -95,7 +95,7 @@ int main(void)
     for (i = 0; i < songs; i++) { strcpy(catalog[i].source, "arcade"); catalog[i].sid = atoi(strstr(course_songs[i], "arcade:") + 7); }
     db.event = 0; sirius_ps2 = 0;
     CHECK(!event_build() && !db.event);
-    sirius_ps2 = 1; ((u32 *)entries)[70 * 4 + 1] = 5;
+    sirius_ps2 = 1; ((u32 *)entries)[70 * 4 + 1] = 5; *W(0x18ce80) = 0x14620049;
     CHECK(!event_build() && db.event && db.event->empress[2][0] == 5 && db.event->folder == -1 && db.event->frame[5][0][1] == 6);
     CHECK(db.event->home[11] == SONG_KEY + catalog_find("arcade", 17000) && db.event->home[0] == NOSLOT);
     CHECK(db.event->version[catalog_find("arcade", 1000)] == 1);

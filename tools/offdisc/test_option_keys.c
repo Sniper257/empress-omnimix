@@ -45,9 +45,9 @@ int main(void)
     static const hold_def holds[3]={{20,40,3,0,0},{50,60,15,1,0},{60,70,15,1,0}};
     u32 kept;s32 i;
     assert(sizeof(hold_def)==12);
-    make(3,holds);legacy_chart(chart);assert(notes(&kept)==7&&kept==3&&!legacy_used&&legacy_counts(1));       /* off */
+    make(3,holds);legacy_chart(chart);assert(notes(&kept)==7&&kept==3&&!legacy_used&&legacy_counts(1)&&!legacy_assist(0)&&legacy_assist(1));       /* off */
     block[OK_LEGACY]=1;mode=0;
-    make(3,holds);legacy_chart(chart);assert(notes(&kept)==5&&!kept&&legacy_used&&!legacy_counts(1));
+    make(3,holds);legacy_chart(chart);assert(notes(&kept)==5&&!kept&&legacy_used&&!legacy_counts(1)&&legacy_assist(0));
     assert(chart[2]==20&&chart[4]==40&&chart[5]==(2<<4)&&chart[6]==50&&chart[8]==60&&chart[10]==80);
     legacy_chart(chart);assert(notes(&kept)==5&&!legacy_used);                                              /* a chart without any */
     mode=1;make(3,holds);legacy_chart(chart);assert(notes(&kept)==7);                                       /* player 2 has not */

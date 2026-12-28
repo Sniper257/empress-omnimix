@@ -49,6 +49,8 @@ static void frames(void)
     for(k=0;k<=EVENT_FRAME_FILES;k++)event.empress[k][0]=2000+k,event.empress[k][1]=1;
     for(k=67;k<73;k++)ENTRY(k)[1]=k-66;
     ENTRY(183)[1]=3;EFFECT_NONE=77;skin.frame_pack=9;skin.sirius_ps2=1;event.folder=-1;
+    ev_kept[4]=0;frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1,9,0);frame(6,1,9,0);frame(7,2000,0,0);             /* a style's: with a song of its folder */
+    ev_kept[4]=1<<2;frame(2,1000,EVENT_FRAME_PACK,0);frame(3,1,9,0);event.open=1;frame(3,1010,EVENT_FRAME_PACK,0);event.open=0;ev_kept[4]=0x11111;
     frame(0,1,9,0);frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1000,EVENT_FRAME_PACK,0);frame(6,1040,EVENT_FRAME_PACK,0);
     frame(7,2000,0,0);frame(8,2000,0,6);
     rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);

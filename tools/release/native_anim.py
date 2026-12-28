@@ -298,11 +298,12 @@ def tinted(data, change):
     return rebuilt(data, lambda _, part: tinted_sheet(part, change))
 
 
-def repainted(data, change, pictures, sheets):
+def repainted(data, change, pictures, sheets=None):
     """A container that expects a sheet it does not hold (the gallery's), its own left where they are: pictures {sprite: an
-    image of its size} drawn in place, the colours of these sheets changed."""
+    image of its size, or a function that makes it of the one there} drawn in place, the colours of these sheets (or all) changed."""
     import numpy as np
     end, held = struct.unpack_from('<2H', data)
+    sheets = range(held) if sheets is None else sheets
     first = end - 8 * (held + 1)
     meta = lzss(data[end:end + struct.unpack_from('<I', data, first + 4)[0]], struct.unpack_from('<I', data, first)[0])
     rects = struct.unpack_from('<I', meta, 8)[0]
@@ -310,9 +311,9 @@ def repainted(data, change, pictures, sheets):
     drawn = {}
     for sprite, image in pictures.items():
         x, y, w, h = struct.unpack_from('<4H', meta, rects + 8 * sprite)
-        if image.size != (w, h) or y >> 10 >= held:
+        if not callable(image) and image.size != (w, h) or y >> 10 >= held:
             raise ValueError('unknown sprite %d' % sprite)
-        drawn.setdefault(y >> 10, []).append(((x, y & 1023), image))
+        drawn.setdefault(y >> 10, []).append(((x, y & 1023, x + w, (y & 1023) + h), image))
 
     def make(n, part):
         if n not in drawn:
@@ -323,7 +324,7 @@ def repainted(data, change, pictures, sheets):
         from PIL import Image
         whole = Image.fromarray(colours[raw[1024:][X.layout(w, h)].reshape(h, w)])
         for at, image in drawn[n]:
-            whole.paste(image, at)
+            whole.paste(image(whole.crop(at)) if callable(image) else image, at[:2])
         return encoded_chunk(sheet((w, h), [(0, 0)], [whole]))
     return rebuilt(data, make)
 

@@ -56,3 +56,40 @@ def container(native, arcade, framed):
     for n, picture in pictures.items():
         native.sprites[n].image, native.sprites[n].sheet = picture, None    # on a sheet of their own: the judgements keep theirs
     return native.packed()
+
+
+# What else play shows, in the containers of the notes for narrow and wide lanes: {container: (how many sprites, the stage's sign,
+# FULL COMBO's light, STAGE FAILED's animation)}
+NOTES = {109: (617, 122, 5, 23), 146: (618, 123, 6, 20)}
+STAGES = '1ST', '2ND', '3RD', '4TH', 'FINAL', 'EXTRA'
+SOFT = 'BG_MISS_1', 'STAGE_FAILED_BLUE', 'STAGE_FAILED_GLOW_1'
+
+
+def sign(arcade):
+    """The arcade's sign without the stage's name, which the game writes on it itself: what its six have in common."""
+    from PIL import ImageChops
+    signs = [arcade.image('S_' + name).convert('RGB') for name in STAGES]
+    out = signs[0]
+    for other in signs[1:]:
+        out = ImageChops.darker(out, other)
+    return out.point(lambda v: v if v < 110 else 40).convert('RGBA')
+
+
+def signs(number, native, arcade, tools):
+    """The stage's sign, FULL COMBO and STAGE FAILED."""
+    from PIL import Image
+    count, at, light, failed = NOTES[number]
+    S = native.sprites
+    if len(S) != count:
+        raise ValueError('unknown container %d' % number)
+    before = native.used()
+    tools.halved(arcade, *SOFT)
+    S[at].image = tools.centred(sign(arcade), S[at].size)
+    S[light].image = arcade.image('LIGHT_ORANGE').resize(S[light].size, Image.LANCZOS)
+    for a in native.animations:                         # the arcade has the seven lights alone, at the same places; EMPRESS more behind them
+        if any(r.what is S[light] for r in a.records):
+            a.records = [r for r in a.records if r.what is S[light]]
+    animation, own = native.animations[failed], arcade.animations['MISS']
+    animation.records, animation.length = own.records, own.length
+    tools.screens.trimmed(native, before)
+    return native.packed()

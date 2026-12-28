@@ -4,6 +4,7 @@ from dataclasses import replace
 import sirius_letters as L
 import sirius_options
 import sirius_rest as rest
+import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE
 
 
@@ -47,6 +48,7 @@ RESULT = ('1P_AA 1P_AAA 1P_ABCDEF 1P_LOCAL_WIN - 2P_AA 2P_AAA 2P_ABCDEF 2P_LOCAL
           'X_WAKU2 X_WAKU3 X_WAKU4').split()
 RESULT_CALLBACKS = {1: 0, 31: 1, 2: 8, 32: 9, 3: 10, 4: 11, 7: 12, 8: 13, 6: 14, 11: 15, 12: 16, 13: 17, 21: 18, 22: 19, 23: 20}
 PICTURE, ARCADE_PICTURE = 21, 5                         # the callback that shows a clear picture
+RIVAL_CREST = 48, 20, 164, 146                          # EMPRESS's, over its rows
 RIVAL_WINDOW = 13                                       # eight rows where the arcade has four
 
 
@@ -73,7 +75,7 @@ def result(native, arcades, tools):
             else:
                 records.append(replace(r, what=RESULT_CALLBACKS[r.what]))
         animation.records = records
-    native.sprites[RIVAL_WINDOW].image = tools.bluer(native.image(RIVAL_WINDOW))
+    native.sprites[RIVAL_WINDOW].image = tools.bluer(sirius_traces.cleared(native.image(RIVAL_WINDOW), RIVAL_CREST, 12))
     trimmed(native, before)
 
 
@@ -101,6 +103,7 @@ def title(native, arcades, tools):
     for numbers, name in (LOGO_IN, 'LOGO_IN'), (LOGO, 'TITLE_TAIKI'), (LOGIN, 'LOGIN'):
         for n in numbers:
             A[n].records = list(without_coins(name, A[n].length))
+    sirius_traces.without(*sirius_traces.GONE[3])(native, None, tools)
     A[TITLE_BACK].records, A[TITLE_BACK].length = arcade.animations['TITLE_BG'].records, arcade.animations['TITLE_BG'].length
     native.sprites[PRESS_START].image = tools.centred(arcade.image('START'), native.sprites[PRESS_START].size)
     trimmed(native, before)
@@ -201,7 +204,6 @@ def wheel(arcade, tools, colours):
 
 # Mode select: container 459
 def mode(native, arcades, tools):
-    from PIL import Image
     arcade = arcades('mode')
     S, A, still = native.sprites, native.animations, tools.still
     if len(A) != MODE_ANIMATIONS or len(S) != MODE_SPRITES:
@@ -221,7 +223,7 @@ def mode(native, arcades, tools):
                 a.records = [still(big, *NAME_AT, end=a.length, pivot=(big.image.width // 2, big.image.height // 2))]
             elif any(shown(r, label, label + 1, *TABS) for r in a.records):
                 a.records = []
-    for n in (*MODE_LIST, *MODE_BIG):
+    for n in (*MODE_LIST, *MODE_BIG, *sirius_traces.GONE[459]):
         A[n].records = []
     A[MODE_TEXT].records = [r.moved(-11, 20) for r in A[MODE_TEXT].records]
     A[MODE_ARROWS].records = [r.moved(248, 32) for r in arcade.animations['YAJI_LOOP'].records] + [
@@ -401,11 +403,12 @@ def free(native, arcades, tools):
 
 
 # These keep EMPRESS's art in blue: texts, small windows
-RECOLOURED = 195, 198, 298, 310, 312
+RECOLOURED = 195, 198, 298, 310, 312, 438, 447
 
 
-def recoloured(data, tools):
-    return tools.N.tinted(data, lambda colours: rosy(tools.blue(colours)))
+def recoloured(data, tools, pictures=()):
+    colours = lambda c: rosy(tools.blue(c))
+    return tools.N.repainted(data, colours, pictures) if pictures else tools.N.tinted(data, colours)
 
 
 def rosy(colours):
@@ -525,8 +528,19 @@ def lettered(colours):
     return out
 
 
-BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 459: mode}  # container: what changes it
-FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert', rest.sirius_setup.FOLDER, rest.sirius_setup.FRAME, *(f for f in rest.sirius_customize.FOLDERS if f not in ('gameparts', rest.sirius_setup.FRAME))
+NOTICE = 4                                              # of 311, beside the makers' logos: MEGAMIX's page as the game starts
+
+
+def notice(native, arcades, tools):
+    page = lambda: rest.blueprint((640, 480), rest.Parts(arcades, tools), .7)
+    words = sirius_traces.white(native.image(NOTICE), 50)
+    for box in (0, 352, 640, 386), (0, 446, 640, 480):     # EMPRESS's crest between the lines
+        words.paste(0, box)
+    native.sprites[NOTICE].image = sirius_traces.words_on(page, words)
+
+
+BUILD = {2: result, 3: title, 197: free, 297: settings, 308: game_over, 311: notice, 459: mode}  # container: what changes it
+FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expert', rest.sirius_setup.FOLDER, rest.sirius_setup.FRAME, *(f for f in rest.sirius_customize.FOLDERS if f not in ('gameparts', rest.sirius_setup.FRAME)), *(f for f in sirius_traces.FOLDERS if f not in ('gameover', 'boss')), 'tutorial'
 NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
 
 
@@ -552,5 +566,11 @@ def made(originals, arcades, tools, progress):
                 continue
             data = recoloured(originals[number], tools)
         out[number] = data
-    out.update((number, recoloured(originals[number], tools)) for number in RECOLOURED)
+    page = lambda: rest.blueprint((640, 480), rest.Parts(arcades, tools), .7)
+    stars = lambda size: arcades('title').image('BG_STAR').crop((0, 0, *size))
+    for number in RECOLOURED:
+        try:
+            out[number] = recoloured(originals[number], tools, sirius_traces.painted(number, page, stars))
+        except tools.FAILURES:
+            out[number] = recoloured(originals[number], tools)
     return out

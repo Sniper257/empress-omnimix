@@ -32,7 +32,7 @@ import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
 from arcade_voices import extents  # noqa: E402
-from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Record, Sprite  # noqa: E402
+from native_anim import ANIMATION, CALLBACK, SPRITE, Record, Sprite  # noqa: E402
 from older_frames import sheet  # noqa: E402
 
 OUT = 'skins/menus/sirius'
@@ -176,7 +176,7 @@ LAUNCHER = 'launcher.bin'                               # logo and background of
 SAVE_ICON = 'save.ico'                                  # of its save file on the memory card
 PS2 = '%dps2.if'                                        # a container's other version, for that
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
-LEGGENDARIA, DECIDE, BLACK = 54, 30, 233
+LEGGENDARIA, DECIDE, BLACK, RIVALS = 54, 30, 233, 21
 
 
 def panel(arcade, boxes):
@@ -382,8 +382,9 @@ def only_used(native):
     for n in NESTED:                                        # only parts of what was replaced
         native.animations[n].records = []
     used, blank = native.used(), Image.new('RGBA', (1, 1))
+    place = set() if native.animations[PLACE[0]].records else PLACE_ONLY
     for n, sprite in enumerate(native.sprites):
-        if n in EMPRESS_ONLY and id(sprite) not in used:
+        if n in EMPRESS_ONLY | place and id(sprite) not in used:
             sprite.image, sprite.sheet = blank, None
 
 
@@ -409,7 +410,7 @@ def song_select(native, arcade, ps2=False):
     for n, name in PLATES.items():
         S[n].image = arcade.image('DIF_BAR_' + name) if ps2 else narrow(arcade.image('DIF_BAR_' + name))
     S[LEGGENDARIA].image = Image.new('RGBA', (1, 1)) if ps2 else plate(arcade)
-    S[DECIDE].image = arcade.image('DIF_BAR_DECIDE')
+    S[DECIDE].image, S[RIVALS].image = arcade.image('DIF_BAR_DECIDE'), arcade.image('RIVAL_WINDOW')
     for n, name in ((162, 'YAJI_DOWN'), (163, 'YAJI_UP'), (185, 'BPM'), (167, 'BPM_NAMI')):
         S[n].image = centred(arcade.image(name), S[n].size)
     for n, name, dim in ((40, 'PLAYER01', .45), (41, 'PLAYER02', .45), (42, 'PLAYER01_DP', 1), (43, 'PLAYER02', 1),
@@ -424,6 +425,8 @@ def song_select(native, arcade, ps2=False):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
             S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE)) if level in LEVELS or not ps2 else Image.new('RGBA', (1, 1))))
+    for n in PLACE if ps2 else ():
+        A[n].records = []
     S += [Sprite(image) for image in (arcade_parts if ps2 else panel_parts)(arcade)]
     only_used(native)
     for n in range(len(native.file.sizes)):
@@ -431,8 +434,10 @@ def song_select(native, arcade, ps2=False):
 
 
 NESTED = 11, 35, 36
+PLACE = 1, 8                                            # the question before EMPRESS PLACE, its door: not in SIRIUS PS2
 UNDER = 36                                              # select_badges.c: free for what moves under the menu
 # sprites of EMPRESS's screen that nothing but its animations showed
+PLACE_ONLY = {1, 9, 10, 19, 124, 125, 127, 134, 140, 143}
 EMPRESS_ONLY = {2, 3, 8, 11, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 36, 46, 47, 50, 51, 59, 60, 61, 62, 63, 64, 74, 138, 139,
                 149, 158, 244, 31, 32, 33, 34, 35}
 
@@ -522,7 +527,7 @@ def score_window(native, arcade):
 
 def added(image, under):
     """What has to be added to the picture under it for this one: the game adds the chosen row's light."""
-    from PIL import Image, ImageChops
+    from PIL import ImageChops
     out = ImageChops.subtract(image.convert('RGB'), under.convert('RGB').crop((0, 0, *image.size))).convert('RGBA')
     out.putalpha(image.getchannel('A'))
     return out
@@ -710,6 +715,11 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         if there(PLAY, True):
             made[sirius_play.CONTAINER] = sirius_play.container(N.Native(originals[sirius_play.CONTAINER]), arcades(PLAY), False)
+            for number in sirius_play.NOTES:
+                try:
+                    made[number] = sirius_play.signs(number, N.Native(originals[number]), arcades(PLAY), tools)
+                except FAILURES as e:
+                    progress('sirius menus: EMPRESS\'s stage signs (%s)' % (str(e) or type(e).__name__))
         if there('title', True):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
         try:
@@ -726,9 +736,9 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
                screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__), models, make, progress,
-              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER))
+              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES))
     return True
 
 

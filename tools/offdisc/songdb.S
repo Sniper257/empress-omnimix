@@ -481,6 +481,19 @@ legacy_chart_hook:
         LEGACY_COUNTS legacy_record_hook, 0x175f30
         LEGACY_COUNTS legacy_lamp_hook, 0x178c10
 
+        # `Was a side ($4) helped?`, which the game asks for a song's lamp and record: ASSIST CLEAR at most, no score
+        .globl legacy_assist_hook
+legacy_assist_hook:
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        jal 0x205880
+        nop
+        jal legacy_assist
+        move $4, $2
+        ld $ra, 0($sp)
+        jr $ra
+        addiu $sp, $sp, 0x10
+
         # What is chosen in song select's option windows: drawn by the game (or by ReMOD's panel), then turned by option_lit
         .macro OPTION_LIT name, draw
         .globl \name
@@ -1637,10 +1650,26 @@ event_song_hook:
         .endm
         ASSET_HOOK gallery_open_hook, gallery_open
         ASSET_HOOK gallery_new_hook, gallery_new
+        ASSET_HOOK customize_open_hook, customize_open
         ASSET_HOOK gallery_place_hook, gallery_place
         ASSET_HOOK gallery_list_hook, gallery_list
         ASSET_HOOK gallery_load_hook, gallery_load
         ASSET_HOOK event_stage_hook, event_stage
+
+        # A side's FULL COMBO, letters and lights ($17 = the side): on the lifted judgement line, two layers nearer
+        # than the game's 11 and 13, so that both are in front of the lane covers' 12
+        .globl full_combo_hook
+full_combo_hook:
+        SAVE
+        move $16,$7
+        jal full_combo_lift
+        move $5,$17
+        addiu $2,$16,-2
+        RESTORE
+        li $5,1                         # one step on, shown: both calls' own
+        li $6,1
+        j 0x130b30
+        move $7,$2
         ASSET_HOOK event_message_hook, event_message
         ASSET_HOOK event_select_hook, event_select
         ASSET_HOOK party_begin_hook, party_scene_begin

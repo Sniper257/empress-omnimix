@@ -344,16 +344,33 @@ void event_select(u8 *scene, const void *list, s32 option)
  * here EVENT_FRAMES + the game's number of them. */
 static u32 cs_native_asset(u32 category), ca_random(u32 n);
 
+/* whether one of its choices was won: a style's frame opens with a song of its folder, as the gallery's picture does */
+static s32 frame_won(s32 n)
+{
+    return !sdb.event || sdb.event->open || n < 2 || n >= (s32)SIRIUS_FRAME_EMPRESS || (ev_kept[4] >> (n - 2) * 4 & 15);
+}
+
 static s32 event_frame_of(void)
 {
     s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
     if (f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
     if (!sdb.event || !skin.sirius_ps2) return -1;
     f = cs_native_asset(0);
-    if (f == SIRIUS_FRAME_RANDOM) f = ca_random(SIRIUS_FRAME_RANDOM);
+    if (f == SIRIUS_FRAME_RANDOM) do { f = ca_random(SIRIUS_FRAME_RANDOM); LOOP_PAD(); } while (!frame_won(f));
+    if (!frame_won(f)) f = 0;
     if (f >= (s32)SIRIUS_FRAME_EMPRESS) return EVENT_FRAMES + (f > (s32)SIRIUS_FRAME_EMPRESS ? 6 : 0);
     return f == 1 ? 5 : f >= 2 && f < 7 ? f - 2 : -1;
 }
+
+#ifndef EVENT_TEST
+/* 0x196a90: whether CUSTOMIZE offers a choice (kind 0: the frames) */
+s32 customize_open(u8 *state, s32 kind, s32 n)
+{
+    if (skin.sirius_ps2) return kind || frame_won(n);
+    ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
+    return state[4 + kind * 0x4d + n];
+}
+#endif
 
 /* Before the game asks for the containers of a frame; put: the play object to put one in for, 0 to take it back. */
 static void event_frame(u8 *put)

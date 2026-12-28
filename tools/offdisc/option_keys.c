@@ -186,3 +186,5 @@ void legacy_chart(u32 *event)
 }
 /* the game's two questions whether a play counts (0x175f30, 0x178c10), which A-SCR and 5KEYS answer with no */
 s32 legacy_counts(s32 counts) { return counts && !legacy_used; }
+/* the same for a song: its lamp (0x19f560) and its record (0x19fea0) */
+s32 legacy_assist(s32 assist) { return assist || legacy_used; }

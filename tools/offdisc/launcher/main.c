@@ -2715,8 +2715,7 @@ static int sirius_lists(void)
         { 0x15b5ac, 0x24060007, 0x24060000 | SIRIUS_FRAME_RANDOM }, { 0x15b5a4, 0x24060024, 0x24060000 | SIRIUS_COVER_RANDOM },     /* which one says RANDOM */
         { 0x15b598, 0x24060009, 0x24060000 | SIRIUS_TURNTABLE_RANDOM }, { 0x15b58c, 0x24060009, 0x24060000 | SIRIUS_EXPLOSION_RANDOM },
         { 0x15b5fc, 0x2406000a, 0x24060001 + SIRIUS_EXPLOSION_RANDOM },
-        { 0x196a90, 0x27bdffc0, 0x03e00008 }, { 0x196a94, 0xffbf0030, 0x24020001 },      /* nothing is to be won: every choice is there */
-        { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* ... and none is new */
+        { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* none is new; which are won: customize_open in event.c */
     int errs = 0;
     if (!sirius_ps2 || !menu_part[CUSTOMIZE]) return 0;
     for (u32 k = 0; k < 4; k++) {

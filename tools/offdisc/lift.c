@@ -9,6 +9,7 @@ static u32 lift_route_mask;
 static u32 lift_on(u32 side){return side<2&&!RM_ACTIVE(RM_LIFT)&&fs_word(0x2ad5e8)&&(fh_active_mask()&(1u<<side))&&menu_control.options.lift[fs_dp()?0:side];}
 static u32 lift_pixels(u32 side){if(!lift_on(side))return 0;u32 n=menu_control.options.lift_height[fs_dp()?0:side];return n>265?265:n;}
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=lift_pixels(s);}}
+void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
 static void lift_prepare(void){lift_route_mask=0;lift_sync();}
 extern unsigned long long lift_hidden_body(FS_ARGS);
 unsigned long long lift_hidden_call(FS_ARGS){return lift_on((u32)a)?0:lift_hidden_body(FS_PASS);}

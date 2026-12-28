@@ -106,7 +106,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          **{va: (JAL(0x1df230), 'jal', 'folder_opening_hook') for va in (0x21a7c4, 0x21ac64)},
          **{va: (JAL(0x1e0050), 'jal', 'folder_lamp_hook') for va in (0x21b038, 0x21b4f0, 0x21b57c, 0x21b650, 0x21b6dc, 0x21b8ac)},
          **{va: (JAL(0x1df550), 'jal', 'folder_lamp_opening_hook') for va in (0x21a78c, 0x21ac24)},
-         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x2093a0: (0x8c630020, 'jal', 'option_window_hook'), 0x20a0b8: (0x8c420020, 'jal', 'option_keys_hook'), 0x20a60c: (JAL(0x1d9730), 'jal', 'option_names_hook'), 0x208064: (JAL(0x20ca80), 'jal', 'assist_key'), 0x13cdf0: (JAL(0x13cb50), 'jal', 'legacy_chart_hook'), 0x174ce4: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x1797dc: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x179614: (JAL(0x178c10), 'jal', 'legacy_lamp_hook'), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x15abbc: (JAL(0x1559e0), 'jal', 'mode_frame_hook'), 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b1cc: (JAL(0x21c710), 'jal', 'score_lamp_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x2093a0: (0x8c630020, 'jal', 'option_window_hook'), 0x20a0b8: (0x8c420020, 'jal', 'option_keys_hook'), 0x20a60c: (JAL(0x1d9730), 'jal', 'option_names_hook'), 0x208064: (JAL(0x20ca80), 'jal', 'assist_key'), 0x13cdf0: (JAL(0x13cb50), 'jal', 'legacy_chart_hook'), 0x174ce4: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x1797dc: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x179614: (JAL(0x178c10), 'jal', 'legacy_lamp_hook'), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x15abbc: (JAL(0x1559e0), 'jal', 'mode_frame_hook'), 0x196a90: (0x27bdffc0, 'j', 'customize_open_hook'), 0x196a94: (0xffbf0030, None, None), 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b1cc: (JAL(0x21c710), 'jal', 'score_lamp_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
          0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
@@ -361,9 +361,14 @@ for va,target,sym in ((0x18803c,0x195e00,'open'),(0x18852c,0x195e00,'open'),(0x1
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal','gallery_%s_hook'%sym)
 
+for va in (0x19f710, 0x19f728, 0x19f750, 0x19f768, 0x19f780, 0x19f82c, 0x19ff90, 0x19ffa0, 0x19ffd8):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(0x205880),'jal','legacy_assist_hook')
+
 # event.c, credits.c
 for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x184080,JAL(0x1745f0),'jal','event_message_hook'),
                       (0x18b400,JAL(0x155b80),'jal','event_select_hook'),
+                      (0x1fefe0,JAL(0x130b30),'jal','full_combo_hook'),(0x1feffc,JAL(0x130b30),'jal','full_combo_hook'),
                       (0x173248,0x24030061,'j','event_song_hook'),(0x17324c,0x1000fee8,None,None),
                       (0x1860f8,JAL(0x14af10),'jal','credits_begin_hook'),(0x186174,JAL(0x186460),'jal','credits_step_hook'),
                       (0x186258,JAL(0x14ae40),'jal','credits_sky_hook')):

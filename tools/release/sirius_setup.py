@@ -4,6 +4,7 @@ boxes and region names are the same in both; the backdrop, the lights and the fl
 from dataclasses import replace
 
 import older_frames
+from native_anim import CALLBACK
 
 FOLDER, FRAME = 'name', 'gmframe0'
 BACKDROPS = 0, 1
@@ -13,6 +14,7 @@ NOTE = 0, 132, 210
 HINT = {220: 'TURN_DE'}
 WIDE, STANDARD = 19, 20                                 # the previews of the two ways to play
 FLIGHT, SIGNS = 37, (0, *range(82, 88))                 # into the game; EMPRESS's butterfly and turning letters in it
+SPARKLE, DRIFTING = 52, (11, 16, 17)                    # her stars, each drawn by the game; what is only a backdrop, 180 frames long
 SOFT = 'BG_HALF01', 'BG_HALF02', 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK'
 
 
@@ -72,4 +74,7 @@ def changed(native, parts, tools):
     A = native.animations
     for n in SIGNS:
         A[n].records = []
+    S[SPARKLE].image = Image.new('RGBA', S[SPARKLE].size)
+    for n in DRIFTING:                                  # the arcade's soft lights before its backdrop, where EMPRESS has stars
+        A[n].records[-1:-1] = [r for r in arcade.animations['X_BG'].records if r.kind != CALLBACK]
     A[FLIGHT].records = [replace(r, end=min(r.end, A[FLIGHT].length)) for r in arcade.animations['GAME_START'].records]

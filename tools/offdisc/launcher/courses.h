@@ -354,6 +354,7 @@ static int event_build(void)
     for (int i = 0; i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);
     party_build(&e->party);
+    if (apply_word(0x18ce80, 0x14620049, 0x10000049, "events")) return -1;     /* the extra stage's folder opens like the others: no way into EMPRESS PLACE */
     sdb->event = e;
     logf_("events: %d of %d songs, %d of %d home version songs, %d of %d frames\n", found, EVENT_SONGS, own, HOME_SONGS, frames, EVENT_FRAMES);
     return 0;
