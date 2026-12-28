@@ -5,6 +5,7 @@ picture of which container is of which kind."""
 from dataclasses import dataclass, replace
 
 import sirius_letters as L
+import sirius_setup
 from native_anim import ANIMATION, CALLBACK, SPRITE
 
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
@@ -119,7 +120,7 @@ COURSES_457 = {**{n: ('CO_%02d', i) for i, n in enumerate((53, 51, 58, 48, 52, 5
                **{n: ('IN_IR%02dX', i) for i, n in enumerate((216, 210, 226, 161, 213, 223, 207, 164, 229, 219), 1)}}
 EMPRESS_COURSES = 'FINE TUNE', 'EURO & RAVE', 'GRACE', 'HARDCORE STANCE', 'SELECTION', 'TRANCE', 'TECHNO BURNING', 'CRY-MAX EMPRESS', 'V.A.', 'EMPRESS'
 HEARTS_455, HEARTS_457 = range(108, 112), range(232, 238)             # in the corners of EMPRESS's buttons
-GALLERY = 199
+GALLERY, SETUP = 199, 309
 ART = {
     196: Art(button={19: ''}, flash=(20,), light=(9,), none=(15, 16)),
     307: Art(button={13: 'MUSIC RECORDS', 14: '', 16: 'STATISTICS'}, flash=(15,), light=(9,), none=(17, 18, 19, 20, 38),
@@ -150,7 +151,7 @@ ART = {
              player_flash=(46, 49)),
     305: Art(top=(22,), heading={26: 'MUSIC RECORDS'}, back={0: BLUEPRINT}, light=(19,), none=(16,)),
     306: Art(back={0: lambda parts, tools, own: panels(parts, own)}, heading={264: 'STATISTICS'}),
-    309: Art(back={0: BLUEPRINT, 1: lambda parts, tools, own: logo(parts, own)}, none=(2, 3, 5, 85, 86, 87), pills=range(95, 108),
+    SETUP: Art(pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
     451: Art(top=(3,), back={0: BLUEPRINT}, name={17: 'STANDARD - DOUBLE PLAY -', 21: 'STANDARD - SINGLE PLAY -'},
              course={n: ('IN_IR%02d', i) for i, n in enumerate((33, 27, 39, 19, 29, 37, 25, 23, 41, 35), 1)}),
@@ -288,14 +289,6 @@ def panels(parts, own):
     page = np.asarray(framed_page(parts, ' ', .7).convert('RGB'), float)
     dark[:58] = dark[428:] = 1
     return Image.fromarray((page * dark).astype(np.uint8)).convert('RGBA')
-
-
-def logo(parts, own):
-    """The first picture after the start."""
-    out = blueprint(own.size, parts, .45)
-    title = parts['title'].image('TITLE1')
-    out.alpha_composite(title, ((out.width - title.width) // 2, (out.height - title.height) // 2))
-    return out
 
 
 def wiped(image, source, places, tools):
@@ -535,6 +528,8 @@ def made(originals, arcades, tools):
             for a in BACKS.get(n, ()):
                 native.animations[a].records = sky(parts, native.animations[a])
             painted(native, parts, tools, art, ps2)
+            if n == SETUP:
+                sirius_setup.changed(native, parts, tools)
             finished(native, before, tools, violet if n == 304 else None)
             out[tools.PS2 % n if ps2 else n] = native.packed()
         except tools.FAILURES as e:

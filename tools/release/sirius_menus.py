@@ -43,7 +43,7 @@ class Arcade:
     """The sprites and animations of a folder with system.idx, by name."""
     def __init__(self, folder):
         from PIL import Image
-        data = (folder / 'system.idx').read_bytes()[4:]
+        self.folder, data = folder, (folder / 'system.idx').read_bytes()[4:]
         rects, at = struct.unpack_from('<I', data, 4)[0], struct.unpack_from('<I', data, 16)[0]
         end = max(m.end() for m in re.finditer(rb'\xff\xff\xff\xff.{32}', data, re.S))
         names = [(m[1].decode(), struct.unpack('<H', m[2])[0]) for m in re.finditer(rb'(\w+)\0(..)', data[end:], re.S)]
@@ -703,7 +703,7 @@ def build(folder, megamix, progress=print):
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, sirius_ending.__file__, sirius_launcher.__file__), models, make, progress,
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, sirius_ending.__file__, sirius_launcher.__file__), models, make, progress,
               (*screens.NUMBERS, sirius_ending.CONTAINER, sirius_play.CONTAINER))
     return True
 

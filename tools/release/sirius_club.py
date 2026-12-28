@@ -18,6 +18,7 @@ CONTAINER = 461
 MAGIC, HEAD, OWN = b'CLB2', 64, 128                     # OWN: club.c's header, after the game's
 WIDTH, HEIGHT, VIEW = 640, 480, 60                      # VIEW: degrees from top to bottom, by eye: not in the files
 NEAR, DEPTH = .2, 65000
+TURNING, CLOSE = b'CLB3', .25                          # a model whose parts turn on their own; degrees a rotation may be off
 SPAN = 10                                               # frames to a set of visible triangles
 ISLAND_SPAN, ISLAND_NEAR = 40, 5                        # it turns slowly, and nothing comes close
 SUN = .92                                               # the island's colours have their light in them
@@ -290,15 +291,46 @@ def model(folder):
     return packed(corners, colours, lifted, views(*scene.camera, scene.turned), span, near)
 
 
+def between(keys, step):
+    """Rotations on the shortest way between every step-th."""
+    n = np.arange(len(keys) - 1)
+    a, b, t = keys[n // step * step], keys[n // step * step + step], (n % step / step)[:, None]
+    q = a + (b - a) * t
+    return np.append(q / np.linalg.norm(q, axis=1, keepdims=True), keys[-1:], 0)
+
+
+def turning(camera, rotations, step):
+    """(every view's matrices of the parts, what the PS2 makes them of): the camera's matrix every step-th view, and as few of
+    each part's rotations as stay within CLOSE of all of them."""
+    kept, keys = b'', []
+    for q in rotations:
+        q = q / np.linalg.norm(q, axis=1, keepdims=True)
+        q *= np.cumprod(np.append(1, np.where((q[1:] * q[:-1]).sum(1) < 0, -1, 1)))[:, None]
+        for every in (8, 4, 2, 1):
+            if (len(q) - 1) % every:
+                continue
+            away = np.degrees(2 * np.arccos(np.abs((between(q, every) * q).sum(1)).clip(0, 1)))
+            if away.max() < CLOSE:
+                break
+        keys.append((q, every, len(kept)))
+        kept += np.rint(q[::every] * 32767).astype('<i2').tobytes()
+    ways = camera[::step].astype('<f4').tobytes()
+    at = 8 * len(keys) + len(ways)
+    matrices = np.stack([np.concatenate([camera[:, :, :3] @ turns(q).transpose(0, 2, 1), camera[:, :, 3:]], 2) for q, *_ in keys], 1)
+    return matrices.astype('<f4'), b''.join(struct.pack('<2I', at + place, every) for _, every, place in keys) + ways + kept
+
+
 def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, step=1, clear=ANY_DEPTH, small=SMALL, opacity=1.):
     """The model for club.c: triangles, their colours, whether lifted, the views' matrices. Where parts turn on their own,
-    part says which one each triangle is of and matrices has (views, parts); the PS2 gets every step-th view."""
+    part says which one each triangle is of and matrices is (the camera's, every part's rotations)."""
     if part is None:
         part, matrices = np.zeros(len(corners), int), matrices[:, None]
+        magic, ways = MAGIC, matrices.tobytes()
+    else:
+        magic, (matrices, ways) = TURNING, turning(*matrices, step)
     owned = np.column_stack([part.repeat(3), corners.reshape(-1, 3).round(4)])      # a point is moved once: one part's
     points, which = np.unique(owned, axis=0, return_inverse=True)
     points, triangles = points[:, 1:], which.reshape(-1, 3).astype(np.int32)
-    keys = matrices[::step]
     if len(matrices) > 1:
         matrices = matrices[:-1]                        # the last is the first again
     if len(matrices) % step or matrices.shape[1] > LIFTED // PART:
@@ -321,13 +353,13 @@ def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, 
     bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
     room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
     parts = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(),
-             (np.column_stack([palette, np.full(len(palette), round(128 * opacity))]).astype(np.uint8)).tobytes(), keys.tobytes(), bits.tobytes(),
+             (np.column_stack([palette, np.full(len(palette), round(128 * opacity))]).astype(np.uint8)).tobytes(), ways, bits.tobytes(),
              bytes(2 * len(points)), bytes(8 * len(points)), bytes(room)]
     at, places, body = HEAD + OWN, [], b''
     for part in parts:
         places.append(at + len(body))
         body += part + bytes(-len(part) % 64)
-    head = MAGIC + struct.pack('<5I', len(points), len(kept), len(matrices), span, room) + struct.pack('<8I', *places) + \
+    head = magic + struct.pack('<5I', len(points), len(kept), len(matrices), span, room) + struct.pack('<8I', *places) + \
         struct.pack('<2f3I', near, DEPTH * near, clear, matrices.shape[1], step)
     # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
     return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(OWN, b'\0') + body

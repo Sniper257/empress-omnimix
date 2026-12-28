@@ -22,6 +22,23 @@ TOOLS = Path(__file__).resolve().parents[1]
 
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class Setup(unittest.TestCase):
+    def test_a_warnings_orange_turns_blue_and_the_rest_stays(self):
+        import sirius_setup
+        colours = np.array([(255, 80, 0, 255), (128, 40, 0, 255), (255, 255, 255, 255), (0, 0, 0, 255), (90, 90, 90, 40)], np.uint8)
+        out = sirius_setup.note(colours)
+        self.assertEqual(out[0].tolist(), [*sirius_setup.NOTE, 255])
+        self.assertTrue(out[1, 2] > out[1, 1] > out[1, 0])
+        self.assertEqual(out[2:].tolist(), colours[2:].tolist())
+
+    def test_the_arcades_folders_are_read_and_watched(self):
+        import sirius_screens
+        import sirius_setup
+        self.assertTrue({sirius_setup.FOLDER, sirius_setup.FRAME} <= set(sirius_screens.FOLDERS))
+        self.assertIn("'sirius_setup.py'", (TOOLS / 'release' / 'pack_release.py').read_text(encoding='utf-8'))
+
+
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class NativeAnimations(unittest.TestCase):
     def data_of(self):
         return X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])

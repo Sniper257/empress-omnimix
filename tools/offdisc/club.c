@@ -9,13 +9,15 @@ typedef int s32;
 typedef unsigned long long u64;
 
 #define CLUB_MAGIC 0x32424c43u          /* "CLB2" */
+#define CLUB_TURNING 0x33424c43u        /* "CLB3": its parts turn on their own */
 #define CLUB_HEAD 64                    /* the game's own header and a frame for its objects */
 typedef struct {
     u32 magic, points, triangles, frames, span, room;   /* span: frames to a set of visible triangles; room: of the list */
     u32 at_points, at_triangles, at_colours, at_frames, at_sets, at_stamps, at_moved, at_list;
     float near_, depth;
-    u32 clear, parts, step;                             /* the GS's test as the screen is cleared; what turns on its own; frames to a set of its matrices */
+    u32 clear, parts, step;                             /* the GS's test as the screen is cleared; what turns on its own; frames to a matrix */
 } club_t;
+typedef struct { u32 at, step; } turning_t;             /* at_frames of a CLB3: one a part, its rotations w x y z / 32767 every step frames; then the camera's matrices */
 typedef struct { float x, y, z; } point_t;
 typedef struct { u16 p[3], colour; } triangle_t;       /* colour: + PART * its part, + LIFTED for a part of a pattern, in front of what it is on */
 #define LIFTED 0x8000
@@ -117,13 +119,39 @@ static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 c
     return out;
 }
 
-/* every part's matrix, between the two that the PC made around this frame */
+static float club_part(u32 frame, u32 step) {return (float)(s32)(frame%step)/(float)(s32)step;}
+
+/* every part's matrix: the camera's with the part's rotation in it. Both are between two that the PC kept, the rotation on the
+ * shortest way and at its full size: matrices between two would shrink what turns fast. */
 static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
 {
-    u32 n=12*c->parts;
-    const float *m=(const float *)(model+c->at_frames)+n*(frame/c->step);
-    float t=(float)(s32)(frame%c->step)/(float)(s32)c->step;
-    while (n--) {*out++=m[0]+(m[12*c->parts]-m[0])*t;m++;LOOP_PAD();}
+    const u8 *base=model+c->at_frames;
+    const turning_t *turning=(const turning_t *)base;
+    const float *m;
+    float camera[12],t=club_part(frame,c->step);
+    u32 i,j,n;
+    if (c->magic!=CLUB_TURNING) {
+        m=(const float *)base+12*c->parts*(frame/c->step);
+        for (n=12*c->parts;n--;) {*out++=*m++;LOOP_PAD();}
+        return;
+    }
+    m=(const float *)(turning+c->parts)+12*(frame/c->step);
+    for (i=0;i<12;i++) {camera[i]=m[i]+(m[12+i]-m[i])*t;LOOP_PAD();}
+    for (n=0;n<c->parts;n++,turning++,out+=12) {
+        const short *key=(const short *)(base+turning->at)+4*(frame/turning->step);
+        float q[4],r[9],size=0.f,w,x,y,z;
+        t=club_part(frame,turning->step);
+        for (i=0;i<4;i++) {q[i]=(float)(s32)key[i]+((float)(s32)key[4+i]-(float)(s32)key[i])*t;size+=q[i]*q[i];LOOP_PAD();}
+        size=2.f/size;w=q[0]*size;x=q[1]*size;y=q[2]*size;z=q[3]*size;
+        r[0]=1.f-y*q[2]-z*q[3];r[1]=x*q[2]-z*q[0];r[2]=x*q[3]+y*q[0];
+        r[3]=x*q[2]+z*q[0];r[4]=1.f-x*q[1]-z*q[3];r[5]=y*q[3]-w*q[1];
+        r[6]=x*q[3]-y*q[0];r[7]=y*q[3]+w*q[1];r[8]=1.f-x*q[1]-y*q[2];
+        for (i=0;i<12;i+=4) {
+            for (j=0;j<3;j++) {out[i+j]=camera[i]*r[3*j]+camera[i+1]*r[3*j+1]+camera[i+2]*r[3*j+2];LOOP_PAD();}
+            out[i+3]=camera[i+3];
+            LOOP_PAD();
+        }
+    }
 }
 
 /* the frame's triangles as a GS list: [tag, clear, tag, triangles] */
@@ -187,7 +215,7 @@ u32 club_shown(s32 layer)
     u8 *model=club_model();
     const club_t *c=(const club_t *)(model+CLUB_HEAD);
     u32 *order,*list;
-    if (!model || !club_unpacked() || c->magic!=CLUB_MAGIC)return 0;
+    if (!model || !club_unpacked() || (c->magic!=CLUB_MAGIC && c->magic!=CLUB_TURNING))return 0;
     list=(u32 *)(model+c->at_list);
     if (!list[0])club_tick=0;                           /* just loaded */
     if (!(club_tick&1))club_build(model,c,club_tick/2);

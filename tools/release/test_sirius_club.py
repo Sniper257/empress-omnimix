@@ -108,19 +108,34 @@ class SiriusClub(unittest.TestCase):
                 x, y, z = map(int, p.split(',')[1:])
                 self.assertTrue(15999 <= x <= 49001 and 15999 <= y <= 49001 and 1 <= z <= C.DEPTH + 1 + C.LIFT, p)
 
-    def test_parts_turn_on_their_own_between_their_stored_views(self):
-        # one triangle a part, the upper one moves to the side
+    def test_parts_turn_on_their_own_at_their_full_size(self):
+        # two triangles in front of the camera: one stands, the other turns by 12 degrees a view
         corner = np.array([(-1, -1, 9), (0, 1, 9), (1, -1, 9)], float)
-        matrices = np.stack([np.stack([C.views(np.array([(1, 0, 0, 0)], float), np.array([(x, 0, 0)], float), np.array([(1, 0, 0, 0)], float))[0]
-                                       for x in (0, n / 8)]) for n in range(33)])
-        made = C.packed(np.array([corner, corner + (0, 3, 0)]), np.full((2, 3), 90, np.uint8), np.zeros(2, bool), matrices, 8, C.NEAR, np.arange(2), 16, C.DEPTH_ONLY)
+        n = np.arange(33)
+        half = np.radians(6 * n)
+        still, fast = np.tile([(1., 0, 0, 0)], (33, 1)), np.column_stack([np.cos(half), 0 * n, .6 * np.sin(half), .8 * np.sin(half)])
+        way = C.views(still, np.zeros((33, 3)), still)
+        made = C.packed(np.array([corner, corner]), np.full((2, 3), 90, np.uint8), np.zeros(2, bool), (way, (still, fast)), 8, C.NEAR, np.arange(2), 16, C.DEPTH_ONLY)
+        self.assertEqual(made[C.HEAD:C.HEAD + 4], C.TURNING)
         self.assertEqual(struct.unpack_from('<3I', made, C.HEAD + 64), (C.DEPTH_ONLY, 2, 16))
-        lines = self.drawn(made)
-        points = [line.split()[5:] for line in lines[1:]]
-        x = lambda line, n: int(line[n].split(',')[1])
-        self.assertEqual({x(p, 0) for p in points}, {x(points[0], 0)})
-        steps = {x(q, 3) - x(p, 3) for p, q in zip(points[::2], points[2::2])}
-        self.assertTrue(0 not in steps and max(steps) - min(steps) <= 1, steps)
+        points = [[tuple(int(v) for v in p.split(',')[1:3]) for p in line.split()[5:]] for line in self.drawn(made)[1:]]
+        exact = C.turning(way, (still, fast), 16)[0]
+        for tick, p in enumerate(points):                          # a picture for two frames; right to a pixel (16)
+            p = {tuple(sorted(p[:3])), tuple(sorted(p[3:]))}
+            for m in exact[tick // 2]:
+                x, y, w = m[:, :3] @ corner.T + m[:, 3:]
+                there = sorted(zip(x / w, y / w))
+                self.assertTrue(any(np.allclose(t, there, atol=16) for t in p), (tick, p, there))
+
+    def test_rotations_keep_as_few_views_as_they_need(self):
+        n = np.arange(601)
+        even, jump = np.radians(3 * n), np.radians(np.where(n > 300, 150, 0))
+        keys = [np.column_stack([np.cos(a / 2), 0 * n, np.sin(a / 2), 0 * n]) for a in (even, jump)]
+        way = C.views(np.tile([(1., 0, 0, 0)], (601, 1)), np.zeros((601, 3)), np.array([(1., 0, 0, 0)]))
+        matrices, kept = C.turning(way, keys, 8)
+        self.assertEqual(matrices.shape, (601, 2, 3, 4))
+        self.assertEqual([struct.unpack_from('<I', kept, 4 + 8 * k)[0] for k in range(2)], [8, 1])
+        self.assertEqual(len(kept), 16 + 76 * 48 + (76 + 601) * 8)
 
     def test_a_disc_is_cut_along_its_edge(self):
         corners, uv = np.array([(0, 0, 0), (2, 0, 0), (0, 2, 0)], float), np.array([(0, 0), (1, 0), (0, 1)], float)

@@ -11,7 +11,7 @@ import sirius_club as C
 FOLDER, CONTAINER = 'model/mode_bg', 460
 CAMERA = 'Camera_1'                                     # its other one stands still
 RATE = 2                                                # of its 60 views a second the PS2 shows every second one
-SPAN, STEP, SMALL = 10, 8, 5                             # views to a set of visible triangles, to a set of matrices; pixels
+SPAN, STEP, SMALL = 10, 8, 5                             # views to a set of visible triangles, to a matrix of the camera; pixels
 PLAIN = 44                                              # how far a triangle's colours may be apart
 ROUND = '02_disks'                                      # the picture whose colours go outwards
 SHADES = 8                                              # steps of the colours
@@ -98,14 +98,14 @@ def model(folder):
     parts, pictures = meshes(text)
     images = {name: C.picture(folder / ('%d.gcz' % order.index(name))) for name in set(pictures)}
     moves = movements(text)
-    corners, colours, part, matrices = [], [], [], []
+    corners, colours, part, rotations = [], [], [], []
     for n, (name, c, uv, material) in enumerate(parts):
         for m in np.unique(material):
             made = painted(c[material == m], uv[material == m], images[pictures[m]], pictures[m] == ROUND)
             corners.append(made[0])
             colours.append(made[1])
             part.append(np.full(len(made[0]), n))
-        matrices.append(C.views(*moves[CAMERA], moves[name][0]))
-    corners = np.concatenate(corners)
-    return C.packed(corners, np.concatenate(colours), np.zeros(len(corners), bool), np.stack(matrices, 1)[::RATE], SPAN, C.NEAR,
+        rotations.append(moves[name][0][::RATE])
+    corners, camera = np.concatenate(corners), C.views(*(m[::RATE] for m in moves[CAMERA]), np.array([(1., 0, 0, 0)]))
+    return C.packed(corners, np.concatenate(colours), np.zeros(len(corners), bool), (camera, rotations), SPAN, C.NEAR,
                     np.concatenate(part), STEP, C.DEPTH_ONLY, SMALL, OPACITY)
