@@ -2,6 +2,7 @@
 from dataclasses import replace
 
 import sirius_letters as L
+import sirius_home
 import sirius_options
 import sirius_rest as rest
 import sirius_timing
@@ -401,6 +402,7 @@ def free(native, arcades, tools):
         A[n].records = [replace(r, start=faster(r.start), end=faster(r.end), keys=[[(faster(k[0]), *k[1:]) for k in keys] for keys in r.keys])
                         for r in arcade.animations['DECIDE_FREE'].records]
     without_rose(native, tools.blue)
+    sirius_home.free_window(native, select, tools)
     trimmed(native, before)
 
 

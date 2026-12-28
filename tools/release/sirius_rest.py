@@ -5,6 +5,7 @@ picture of which container is of which kind."""
 from dataclasses import dataclass, replace
 
 import sirius_customize
+import sirius_home
 import sirius_letters as L
 import sirius_rows
 import sirius_setup
@@ -164,8 +165,8 @@ ART = {
     304: Art(tab={55: 'ANOTHER', 57: 'HYPER', 59: 'NORMAL'}, back={0: DARK, 1: BLUEPRINT, 2: CLEAR, 3: CLEAR, 4: CLEAR},
              none=(22, 31, 39, 50, 61, 62, 63, 64, 66, 70, 71), chosen={35: 'ANOTHER', 37: 'HYPER', 38: 'NORMAL'}, wiped={128: (4, (0, 0, 263, 26), (377, 0, 640, 26))}, pills=range(130, 167), player={**players(41)['player'], 47: ('PLAYER02', 1), 48: ('PLAYER01', 1)},
              player_flash=(46, 49)),
-    305: Art(top=(22,), heading={26: 'MUSIC RECORDS'}, back={0: BLUEPRINT}, light=(19,), none=(16,)),
-    306: Art(back={0: lambda parts, tools, own: sirius_traces.panels(framed_page(parts, ' ', .7))}, heading={264: 'STATISTICS'}),
+    305: Art(top=(22,), heading={26: 'MUSIC RECORDS'}, back={0: ('hiscore', 'SCO_BG')}, light=(19,), none=(16,)),
+    306: Art(back={0: lambda parts, tools, own: sirius_home.panels(framed_page(parts, ' ', .7), parts, sirius_traces.PANELS, sirius_traces.ROW)}, heading={264: 'STATISTICS'}),
     SETUP: Art(pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
     sirius_customize.SCREEN: Art(back={2: BLUEPRINT}, top=(48,), bottom=(47,), heading={56: 'CUSTOMIZE'}, lit=(49, 50, 51, 112, 113, 158, 159),
@@ -485,6 +486,8 @@ def made(originals, arcades, tools):
                 sirius_setup.changed(native, parts, tools)
             if n == sirius_customize.SCREEN:
                 sirius_customize.changed(native, parts, tools)
+            if n in sirius_home.CHANGES:
+                sirius_home.CHANGES[n](native, parts, tools)
             finished(native, before, tools, violet if n == 304 else None, art.kept)
             out[tools.PS2 % n if ps2 else n] = native.packed()
         except tools.FAILURES as e:
