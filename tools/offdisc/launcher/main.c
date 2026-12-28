@@ -1808,6 +1808,7 @@ static int note_skin_build(void)
 #define RM_LO 0xd0000u
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
+#define RM_TIMING_PANEL 0x17eb18u                       /* the result screen: jal 0x1d95b0, its TIMING STATUS */
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 /* it keeps its options in four bytes of the player's of which the game clears one in a new save: sb -> sw */
 #define RM_NEW_SAVE 0x1d8258u
@@ -1995,6 +1996,7 @@ static int remod_apply(void)
     for (i = 0; i < n; i++) {
         u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
         if (at < RM_HI || at >= 0x2000000u || (at & 3)) continue;
+        if (at == RM_TIMING_PANEL && menu_look == MENU_SIRIUS) continue;     /* its numbers are on plates of the look (fast_slow.c) */
         if (pw[i].sec == RM_EXHARD && (at == 0x19190c || at == 0x192eb8 ||
                                        at == 0x210d70 || at == 0x2113b0 || at == 0x2113c0))
             continue;                                   /* the runtime answers for its folder (songdb.c vf_of) */

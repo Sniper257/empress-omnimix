@@ -4,6 +4,7 @@ from dataclasses import replace
 import sirius_letters as L
 import sirius_options
 import sirius_rest as rest
+import sirius_timing
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE
 
@@ -61,6 +62,7 @@ def result(native, arcades, tools):
         raise ValueError('unknown container 2')
     tools.halved(arcade, *SOFT)
     before = native.used()
+    sirius_timing.plates(arcade, tools)
     shared(native, arcade)
     for animation, name in zip(native.animations, RESULT):
         if name == '-':

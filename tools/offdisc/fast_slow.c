@@ -56,6 +56,7 @@ static u32 fs_ghost_setting(void){u32 p=fs_settings();if(!fs_ghost_enabled(p))re
 #endif
 u32 fast_slow_enabled;
 static struct {u32 fast,slow,stamp,shown,late;} fs_side[2];
+static u32 fs_fresh=1; /* the counts are of the play before, which its result shows: they go with the next one's first judgement */
 /* TYPE survives the per-song counter reset, matching the supplied mod. */
 static u32 fs_type[2];
 static u32 fs_pair_drawn;
@@ -118,9 +119,9 @@ static u32 fs_shown(u32 side){return fs_side[side].shown&&(u32)(fs_frame()-fs_si
 static void fs_reset(void)
 {
     for(u32 s=0;s<2;s++){
-        fs_side[s].fast=fs_side[s].slow=fs_side[s].stamp=0;
-        fs_side[s].shown=fs_side[s].late=0;LOOP_PAD();
+        fs_side[s].stamp=fs_side[s].shown=fs_side[s].late=0;LOOP_PAD();
     }
+    fs_fresh=1;
 }
 /* One owner for retry/options/start/abort/result-end, including the original
  * 205200 prologue. GAS restores its temporary gauge before native reset. */
@@ -153,7 +154,9 @@ static u32 fs_band(u32 event,s32 delta,u32 timed)
 static void fs_record(u32 event,u32 lane,u32 side,s32 delta,u32 timed)
 {
     u32 p=fs_phase();
-    if(!fast_slow_enabled || p<5 || p>=8 || side>1 || (fs_auto()&(1u<<side)))return;
+    if(p<5 || p>=8 || side>1)return;
+    if(fs_fresh){for(u32 s=0;s<2;s++){fs_side[s].fast=fs_side[s].slow=0;LOOP_PAD();}fs_fresh=0;}
+    if(fs_auto()&(1u<<side))return;
     /* DP uses one native score/result; battle keeps each player independent. */
     u32 owner=fs_dp()?0:side;
     (void)lane;
@@ -232,7 +235,7 @@ unsigned long long fs_input(FS_ARGS)
 }
 static void fs_counter(u32 side,s32 x,s32 y,s32 dx,s32 dy)
 {
-    char line[8];u32 values[2]={fs_side[side].fast,fs_side[side].slow};
+    char line[8];u32 values[2]={fs_fresh?0:fs_side[side].fast,fs_fresh?0:fs_side[side].slow};
 #if !defined(FAST_SLOW_TEST) || defined(FS_PREVIEW_TEST)
     if(PLAY_PREVIEW_ACTIVE()){values[0]=12;values[1]=8;}
 #endif
@@ -385,6 +388,21 @@ unsigned long long fs_counts_battle(FS_ARGS,unsigned long long ninth,unsigned lo
     }
     return r;
 }
+/* SIRIUS's result screen: the numbers on its FAST and SLOW plates (release/sirius_timing.py), as those beside them. ReMOD's
+ * counts with its DETAIL OPTION, whose own panel the launcher leaves out: a pair per side, both of them the player's in DP */
+#define FS_DIGITS (2u<<16|117)
+static void fs_result_plates(u32 side)
+{
+    const u32 *remod=(const u32 *)0xf9710;
+    for(u32 k=0;k<2;k++){
+        u32 v=RM_ACTIVE(RM_DETAIL)?fs_dp()?remod[k]+remod[2+k]:remod[side*2+k]:fs_side[side].fast*!k+fs_side[side].slow*k,lit=1;
+        if(v>9999)v=9999;
+        for(u32 j=0;j<4;j++){                               /* from the last digit; what is before the number stays dark */
+            fs_native_glyph(FS_DIGITS+v%10,(side?376:296)-(s32)j*17,347+(s32)k*23,100,100,0,0,lit?100:30,lit?0:70,2,0,18);
+            v/=10;lit=v!=0;LOOP_PAD();
+        }
+    }
+}
 unsigned long long fs_result(FS_ARGS)
 {
     unsigned long long r=fs_result_body(FS_PASS);
@@ -392,10 +410,10 @@ unsigned long long fs_result(FS_ARGS)
      * exactly the branch which calls the five judgement-number renderer.
      * Keep the counters behind the native dimmer/continue panel (states2..5).
      * Suppress only the leaving-result fade/black states6/7 and scene exit. */
-    if(!fast_slow_enabled || !fs_counters_enabled || (u32)b>1 || !fs_counts_on((u32)b) || !a)return r;
     u32 result=fs_word(0x2ad310),side=(u32)b;
-    if(!result || fs_word((u32)a+0x2c)!=3 || fs_word(result+0x13c4)>5 ||
-       (s32)fs_word(result+0x88+side*4)<=0 || !fs_result_font_ready())return r;
+    if(!a || side>1 || !result || fs_word((u32)a+0x2c)!=3 || fs_word(result+0x13c4)>5 || (s32)fs_word(result+0x88+side*4)<=0)return r;
+    if(skin.menu_look==LOOK_SIRIUS){fs_result_plates(side);return r;}
+    if(!fast_slow_enabled || !fs_counters_enabled || !fs_counts_on(side) || !fs_result_font_ready())return r;
     fs_counter(side,106+(s32)side*360,443,70,0);
     return r;
 }
