@@ -164,6 +164,10 @@ def main(argv=None):
             sys.exit('no music_data.bin under %s/data/info: give --db arcade-songs.json' % contents)
         music = [] if '--db' in batch_args else [x for f in lists for x in ('--music', str(f))]
         print('== songs (%s)' % ', '.join(str(f.relative_to(contents)) for f in lists) if music else '== songs')
+        if any(str(x).endswith('sirius-ps2.txt') for x in batch_args):
+            import sirius_charts
+            sounds = sirius_charts.folder(a.older)
+            batch_args += ['--charts-of', str(sounds)] if sounds else []
         arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args)
 
     import dvd_size

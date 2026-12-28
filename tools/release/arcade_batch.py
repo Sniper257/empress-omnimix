@@ -962,6 +962,7 @@ def main(argv=None):
     p.add_argument('--install', action='store_true', help='copy the results into MEGAMIX and run megamix.py index '
                    '(songs converted in this run, and any MEGAMIX does not have yet)')
     p.add_argument('--reinstall', action='store_true', help='with --install: copy every converted song again')
+    p.add_argument('--charts-of', type=Path, help="sd_data of the SIRIUS arcade: songs get the charts they had there (sirius_charts.py)")
     p.add_argument('--revived', choices=('console', 'arcade'), default='console',
                    help='console songs a later arcade version revived (revivals.py): keep the console versions (the '
                         'default; the arcade ones are left out) or the arcade ones (the console ones leave the lists)')
@@ -1038,6 +1039,9 @@ def main(argv=None):
     songs = [s for s in songs if s['id'] not in copies]
     if a.limit:
         songs = songs[:a.limit]
+    if a.charts_of:
+        import sirius_charts
+        sirius_charts.restored(songs, sources, db, a.charts_of)
     for s in songs:
         s['version'] = listed.get(s['id']) or s['version']
     older = older_songs(songs)

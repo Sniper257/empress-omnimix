@@ -60,6 +60,9 @@ static int profile_prompt;
 static struct cs_preferences shared_customize=CS_INITIALIZER;
 static struct mm_options shared_options=MM_OPTIONS_INITIALIZER;
 static struct mm_control *remod_ctl;                    /* runtime MOD MENU settings (its menu does not open with ReMOD) */
+/* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
+ * shift flag words, lift_cover, option_lit_panel, option_box */
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
 #define RES_HI 0x994700u                          /* 1,856 KB (docs/omnimix-capacity.md) */
@@ -1078,6 +1081,9 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"customize ",10)){unsigned abi;char tail;if(cs_seen++||sscanf(l+10,"%u %x %u %c",&abi,&cs_at,&cs_bytes,&tail)!=3||abi!=CS_VERSION){free(meta);return -1;}}
         if(!strncmp(l,"gsm ",4))gas=strtoul(l+4,0,16);
         if(!strncmp(l,"fast_slow ",10))fs=strtoul(l+10,0,16);
+        if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
+        if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
+        if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
     }
     free(meta);
     if(!seen || length<(int)sizeof(struct mm_control) || length>(int)(RES_HI-RES_LO) || save_config_error || bytes!=sizeof(struct mm_control) || (at&3) || at<RES_LO || at>RES_LO+(u32)length-bytes || (gas&3) || gas<RES_LO || gas>RES_LO+(u32)length-4 || (fs&3) || fs<RES_LO || fs>RES_LO+(u32)length-4)return -1;
@@ -1091,7 +1097,8 @@ static int shared_settings_bind(void)
     if(bomb_index()>=0)for(int s=0;s<2;s++)((struct cs_preferences *)(unsigned long)cs_at)->art[s][1]=CUSTOM_BOMB_BASE+bomb_pack;
     if((skin_at&3)||skin_at<RES_LO||skin_at>RES_LO+(u32)length-sizeof(skin_t))return -1;
     skin=(skin_t *)(unsigned long)skin_at;skin_scalars_apply(skin);
-    *(u32 *)(unsigned long)gas=mm_any_gas(&shared_options);*(u32 *)(unsigned long)fs=1;return 0;
+    *(u32 *)(unsigned long)gas=mm_any_gas(&shared_options);*(u32 *)(unsigned long)fs=1;
+    remod_gsm_at=gas;remod_fs_at=fs;return 0;
 }
 static void cfg_load(void)
 {
@@ -1800,7 +1807,6 @@ static int note_skin_build(void)
 #define RM_TINT_VAR 0xff000u
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at;   /* runtime FAST/SLOW and gauge auto shift flag words, lift_cover, option_lit_panel, option_box */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
     { "LIFT", RM_LIFT }, { "DETAIL OPTION", RM_DETAIL }, { "R-RANDOM", RM_RRAN },
@@ -3165,9 +3171,6 @@ static int build_inner(u32 *entry)
         else if (!strncmp(l, "skin ", 5)) skin_at = strtoul(l + 5, 0, 16);
         else if (!strncmp(l, "gsm ", 4)) gsm_at = strtoul(l + 4, 0, 16);
         else if (!strncmp(l, "fast_slow ", 10)) fs_at = strtoul(l + 10, 0, 16);
-        else if (!strncmp(l, "lift_cover ", 11)) lift_cover_at = strtoul(l + 11, 0, 16);
-        else if (!strncmp(l, "option_box ", 11)) option_box_at = strtoul(l + 11, 0, 16);
-        else if (!strncmp(l, "option_lit ", 11)) option_lit_at = strtoul(l + 11, 0, 16);
         else if (!strncmp(l, "asset_memory ", 13)) asset_at = strtoul(l + 13, 0, 16);
         else if (!strncmp(l, "save 1 ", 7)) {char *q; save_at=strtoul(l+7,&q,16);save_diag_at=strtoul(q,0,16);catalog_abi|=4;}
         else if (!strncmp(l,"input 1 ",8)) {char *q;input_at=strtoul(l+8,&q,16);build_id_at=strtoul(q,0,16);}
@@ -3273,7 +3276,6 @@ static int build_inner(u32 *entry)
     if (skin_apply(skin_at)) { logf_("skin: settings not applied\n"); errs++; }
     if (gsm_at >= RES_LO && gsm_at + 4 <= RES_LO + (u32)vlen) {
         *W(gsm_at) = mm_any_gas(&shared_options);
-        remod_gsm_at = gsm_at;
         logf_("Gauge auto shift: %s (FREE only)\n", *W(gsm_at) ? "ON" : "off");
     } else if (mods_on("gauge_shift")) {
         logf_("runtime has no gauge auto shift flag\n"); errs++;
@@ -3281,7 +3283,6 @@ static int build_inner(u32 *entry)
 
     if (fs_at >= RES_LO && !(fs_at & 3) && fs_at + 4 <= RES_LO + (u32)vlen) {
         *W(fs_at) = 1;
-        remod_fs_at = fs_at;
         logf_("FAST/SLOW: %s\n", *W(fs_at) ? "ON" : "off");
     } else if (mods_on("fast_slow")) {
         logf_("runtime has no FAST/SLOW flag\n"); errs++;
