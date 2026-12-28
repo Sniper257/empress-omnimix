@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE))
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
 import sirius_globe  # noqa: E402
+import sirius_icon  # noqa: E402
 import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
@@ -160,6 +161,7 @@ FIRST_NEW = 246                                         # 303's own sprites end 
 # the arcade's own panel, for SIRIUS as a PS2 game: three boxes, 80 px apart (select_badges.c); its mark for charge notes
 ARCADE_PANEL = 154, 278                                 # the first box's middle
 ARCADE_RIGHT = 360
+SAVE_ICON = 'save.ico'                                  # of its save file on the memory card
 PS2 = '%dps2.if'                                        # a container's other version, for that
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
 LEGGENDARIA, DECIDE, BLACK = 54, 30, 233
@@ -568,7 +570,7 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
         progress('%s menus: skipped (%s)' % (label, str(e) or type(e).__name__))
         return
     out.mkdir(parents=True, exist_ok=True)
-    for old in [out / 'source.txt', *out.glob('*.if'), *out.glob('*.snd')]:
+    for old in [out / 'source.txt', *out.glob('*.if'), *out.glob('*.snd'), *out.glob('*.ico')]:
         old.unlink(missing_ok=True)
     names = [n if isinstance(n, str) else '%d.if' % n for n in made]
     for name, data in zip(names, made.values()):
@@ -604,6 +606,7 @@ def build(folder, megamix, progress=print):
             BUILD[number](container, arcade, True)
             made[PS2 % number] = container.packed()
         made.update(screens.made(originals, arcades, tools, progress))
+        made[SAVE_ICON] = sirius_icon.icon(arcade)
         try:
             made.update(('%d.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
         except FAILURES as e:
@@ -615,7 +618,7 @@ def build(folder, megamix, progress=print):
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__), models, make, progress, screens.NUMBERS)
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__), models, make, progress, screens.NUMBERS)
     return True
 
 

@@ -418,6 +418,21 @@ static int save_uuid_parse(const char *s)
     for(unsigned i=0;i<16;i++)any|=id[i];if(!any)return -1;
     memcpy(save_create_uuid,id,16);return 0;
 }
+#define PS2_SAVE_TITLE ((char *)0x2783d0)       /* in the memory card browser: "beatmania 2DX 16 EMPRESS", full width */
+
+/* SIRIUS as a PS2 game has a save of its own on the same card, which starts empty: nothing comes over from EMPRESS's */
+static ml_target save_target(void)
+{
+    static const char empress[] = "\x82\x50\x82\x55\x81\x40\x82\x64\x82\x6c\x82\x6f\x82\x71\x82\x64\x82\x72\x82\x72",
+                      sirius[] = "\x82\x50\x82\x56\x81\x40\x82\x72\x82\x68\x82\x71\x82\x68\x82\x74\x82\x72";
+    ml_target own = { ML_SCHEMA, 1, selected_profile.port, ML_OWN, { 0 }, "BISLPM-55221SIRIUS", { 0 } };
+    char *number;
+    if (!sirius_ps2) return selected_profile;
+    if ((number = strstr(PS2_SAVE_TITLE, empress))) strcpy(number, sirius);
+    memcpy(own.uuid, save_create_uuid, sizeof own.uuid);
+    return own;
+}
+
 /* Player state is never part of a prepared image. Resolve the selected runtime
  * anew and apply only this startup policy after BOTH cold and cached builds. */
 static int save_profile_bind(void)
@@ -449,23 +464,24 @@ static int save_profile_bind(void)
         probe->samples=lpl_cal_samples;probe->bus_hz=(u32)lpl_hz();
 #endif
     }else if(debug_enabled && save_profile_enabled){logf_("Save profiler needs matching diagnostic runtime\n");return -1;}
-    if(!seen)return save_format==1?0:-1;
+    if(!seen)return save_format==1 && !sirius_ps2?0:-1;
     if((at&3) || at<RES_LO || at>RES_LO+(u32)bytes-24 || *(u32 *)(unsigned long)at!=2)return -1;
     unsigned any=0;for(unsigned i=0;i<16;i++)any|=save_create_uuid[i];
-    if(save_format==2 && (save_config_error || !any)){logf_("Compact saves require a nonzero saveuuid in launcher.cfg\n");return -1;}
-    u32 *q=(u32 *)(unsigned long)at;q[1]=save_format;memcpy(q+2,save_create_uuid,16);
-    if(!ml_valid(&selected_profile) || (selected_profile.managed && (save_format!=2 || !loc_seen)))return -1;
+    if((save_format==2 || sirius_ps2) && (save_config_error || !any)){logf_("Compact saves require a nonzero saveuuid in launcher.cfg\n");return -1;}
+    ml_target target=save_target();int format=sirius_ps2?2:save_format;
+    u32 *q=(u32 *)(unsigned long)at;q[1]=format;memcpy(q+2,save_create_uuid,16);
+    if(!ml_valid(&target) || (target.managed && (format!=2 || !loc_seen)))return -1;
     if(loc_seen){
         if((loc_at&3) || loc_at<RES_LO || bytes<(int)loc_bytes || loc_at>RES_LO+(u32)bytes-loc_bytes || *(u32 *)(unsigned long)loc_at!=ML_SCHEMA)return -1;
-        memcpy((void *)(unsigned long)loc_at,&selected_profile,sizeof selected_profile);
+        memcpy((void *)(unsigned long)loc_at,&target,sizeof target);
     }
-    if(selected_profile.managed){
+    if(target.managed){
         /* These native strings are in the clean executable, never in a cached
          * selected profile. Keep the original format and maximum19B basename. */
         if(strcmp((char *)0x26a5b0,"BISLPM-55221BM2DX16"))return -1;
-        memset((void *)0x26a5b0,0,20);strcpy((char *)0x26a5b0,selected_profile.directory);
+        memset((void *)0x26a5b0,0,20);strcpy((char *)0x26a5b0,target.directory);
     }
-    logf_("Save format: %s\n",save_format==2?"compact A/B (legacy read-only import)":"legacy checkpoint v1");return 0;
+    logf_("Save: %s, %s\n",target.managed?target.directory:"EMPRESS's",format==2?"compact A/B (legacy read-only import)":"legacy checkpoint v1");return 0;
 }
 #include "save_profile_launcher.h"
 
@@ -2558,6 +2574,19 @@ static int badges_build(void)
     return errs ? -1 : 0;
 }
 
+/* the icon of SIRIUS PS2's own save (sirius_icon.py), in place of EMPRESS's, which the program holds */
+static int save_icon(void)
+{
+    int len, errs;
+    char *file = sirius_ps2 ? slurp("skins/menus/sirius/save.ico", &len) : 0;
+    u32 at = file && len <= 0xffff ? ((u32)tab_alloc(len + 48) + 63) & ~63u : 0;       /* the card's driver wants it aligned */
+    if (at < RES_LO) { free(file); return 0; }
+    memcpy((void *)at, file, len); free(file);
+    errs = apply_word(0x1d7984, 0x3402dabc, 0x34020000 | len, "save icon") | apply_word(0x1d7990, 0x3c020027, 0x3c020000 | (at + 0x8000) >> 16, "save icon") |
+           apply_word(0x1d7998, 0x2442a900, 0x24420000 | (at & 0xffff), "save icon");
+    return errs ? -1 : 0;
+}
+
 static int read_previews(void)
 {
     char *b = slurp("previews/previews.txt", 0), *p = b, *l, key[112], rel[80];
@@ -3280,7 +3309,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (badges_build()) errs++;
+    if (badges_build() || save_icon()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

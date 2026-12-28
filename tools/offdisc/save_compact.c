@@ -180,7 +180,7 @@ static s32 pc_start(s32 flags)
 {
     pc_job_t *j=pc_job;
     return mp_tx_begin(j->transaction,&j->storage,pc_paths,
-           flags?j->input.uuid:save_location.managed?save_location.uuid:0,flags,flags?&j->input:0,flags?&j->source:0,
+           flags?j->input.uuid:save_location.managed && save_location.action!=ML_OWN?save_location.uuid:0,flags,flags?&j->input:0,flags?&j->source:0,
            !flags && j->loading?&j->visitor:0,j->work);
 }
 static void pc_diagnostics(void)
@@ -242,7 +242,7 @@ static s32 pc_load(void)
              * Leave native freshly initialized objects alone; a later LOAD
              * must report missing data rather than retaining unsaved progress
              * and pretending that it was read from a card. */
-            if(save_location.action==ML_CREATE && !pc_new_load_used && !pc_selected){
+            if((save_location.action==ML_CREATE || save_location.action==ML_OWN) && !pc_new_load_used && !pc_selected){
                 pc_new_load_used=1;pc_job_free();save_diag.phase=save_diag.error=0;ps_reset_native_io(0);return 1;
             }
             return pc_finish(MP_MISSING);
@@ -270,7 +270,7 @@ static s32 pc_write(void)
     }
     if(!mp_tx_step(j->transaction))return 0;r=mp_tx_error(j->transaction);
     if((j->phase==0 || (j->phase==1 && !j->created)) && mp_tx_absent(j->transaction)){
-        if(save_location.managed && save_location.action!=ML_CREATE && save_location.action!=ML_IMPORT)return pc_finish(MP_MISSING);
+        if(save_location.managed && save_location.action!=ML_CREATE && save_location.action!=ML_IMPORT && save_location.action!=ML_OWN)return pc_finish(MP_MISSING);
         j->created=1;j->phase=1;r=pc_start(MP_TX_SAVE|MP_TX_CREATE);return r?pc_finish(r):0;
     }
     if(j->phase==0){if(!r){save_diag.detail=2;r=MP_CONFLICT;}return pc_finish(r==MP_MISSING?MP_CORRUPT:r);}

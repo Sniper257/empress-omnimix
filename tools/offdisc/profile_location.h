@@ -7,6 +7,7 @@
 #define ML_OPEN 1u
 #define ML_CREATE 2u
 #define ML_IMPORT 3u
+#define ML_OWN 4u               /* another game's own: opened if it is there, else made; whichever UUID it has */
 #define ML_DIRECTORY 20u
 #ifndef __ASSEMBLER__
 #if defined(__mips__)
@@ -34,7 +35,7 @@ static int ml_valid(const ml_target *t)
     unsigned any=0,n=0;
     if(t->schema!=ML_SCHEMA || t->managed>1 || t->port>1)return 0;
     if(!t->managed)return 1;
-    if(t->action!=ML_OPEN && t->action!=ML_CREATE && t->action!=ML_IMPORT)return 0;
+    if(t->action!=ML_OPEN && t->action!=ML_CREATE && t->action!=ML_IMPORT && t->action!=ML_OWN)return 0;
     for(unsigned i=0;i<16;i++){any|=t->uuid[i];ML_PAD();}
     if(!any || t->reserved[0] || t->reserved[1] || t->reserved[2] || t->reserved[3])return 0;
     for(;n<ML_DIRECTORY && t->directory[n];n++){
