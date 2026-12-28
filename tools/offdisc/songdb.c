@@ -1219,6 +1219,7 @@ static int pve_asset_queue(u32 *);
 #define ASSET_PREVIEW_QUEUE(q) pve_asset_queue(q)
 #endif
 #include "asset_memory.c"
+#include "popup.c"
 #ifdef PREP_WATCH
 #include "prep_watch.c"
 #endif

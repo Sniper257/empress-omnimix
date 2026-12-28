@@ -92,7 +92,8 @@ def painted(corners, uv, image, outward):
     return np.array(out), (np.rint(np.array(colours) * DIM / SHADES) * SHADES).clip(0, 255).astype(np.uint8)
 
 
-def model(folder):
+def gathered(folder):
+    """The triangles, their colours, the part each is of, the parts' rotations and the camera, a view each."""
     order = re.findall(r'(\w+)\.bmp *=', C.unpacked(next(folder.glob('*.inz'))).decode('latin1'))
     text = C.unpacked(next(folder.glob('*.xz'))).decode('latin1').replace('\r', '')
     parts, pictures = meshes(text)
@@ -106,6 +107,26 @@ def model(folder):
             colours.append(made[1])
             part.append(np.full(len(made[0]), n))
         rotations.append(moves[name][0][::RATE])
-    corners, camera = np.concatenate(corners), C.views(*(m[::RATE] for m in moves[CAMERA]), np.array([(1., 0, 0, 0)]))
-    return C.packed(corners, np.concatenate(colours), np.zeros(len(corners), bool), (camera, rotations), SPAN, C.NEAR,
-                    np.concatenate(part), STEP, C.DEPTH_ONLY, SMALL, OPACITY)
+    return np.concatenate(corners), np.concatenate(colours), np.concatenate(part), rotations, C.views(*(m[::RATE] for m in moves[CAMERA]), np.array([(1., 0, 0, 0)]))
+
+
+def picture(folder, view=0):
+    """The globe as it stands in a view, light on black."""
+    from PIL import Image, ImageDraw
+    corners, colours, part, rotations, camera = gathered(folder)
+    turned = np.stack([C.turns(r[view:view + 1])[0] for r in rotations])[part]
+    points = np.einsum('nij,nkj->nki', turned, corners) @ camera[view][:, :3].T + camera[view][:, 3]
+    depth = points[..., 2]
+    shown = np.flatnonzero((depth > C.NEAR).all(1))
+    places = (points[..., :2] / depth[..., None] / 16 - C.ORIGIN) * 2
+    out = Image.new('RGB', (C.WIDTH * 2, C.HEIGHT * 2))
+    draw = ImageDraw.Draw(out)
+    for n in shown[np.argsort(-depth[shown].mean(1))]:
+        draw.polygon([tuple(p) for p in places[n]], fill=tuple(int(v) for v in colours[n]))
+    return out.resize((C.WIDTH, C.HEIGHT), Image.LANCZOS)
+
+
+def model(folder):
+    corners, colours, part, rotations, camera = gathered(folder)
+    return C.packed(corners, colours, np.zeros(len(corners), bool), (camera, rotations), SPAN, C.NEAR,
+                    part, STEP, C.DEPTH_ONLY, SMALL, OPACITY)

@@ -90,11 +90,11 @@ static void home(void)
     ev_kept[4]=1;home_check();assert(WON(HOME_EVENT)&&!WON(HOME_LAST));
     for(i=0;i<3;i++)play(i,300,1,i==1?80:20,0);assert(!WON(HOME_LAST));
     for(i=0;i<3;i++)play(i,300,1,20,i==2);assert(!WON(HOME_LAST));
-    for(i=0;i<3;i++)play(i,300,1,20,0);assert(ev_home==HOME_ALL&&!event_locked(511));
+    for(i=0;i<3;i++)play(i,300,1,20,0);assert((ev_home&HOME_ALL)==HOME_ALL&&!event_locked(511));
     /* codes */
     ev_home=0;ev_kept[4]=0;pools_stale=0;
     assert(!spelt("EMPRES")&&!spelt("EMPRESZ")&&!spelt("MPRESS")&&!pools_stale&&!ev_home);
-    assert(spelt("EEMpRESS")==1&&ev_home==HOME_ALL&&pools_stale&&!ev_kept[4]);
+    assert(spelt("EEMpRESS")==1&&(ev_home&HOME_ALL)==HOME_ALL&&pools_stale&&!ev_kept[4]);
     assert(spelt("XROTATION")==2);for(k=0;k<EVENT_SONGS;k++)assert(!event_locked(k));
     assert(!spelt("EMPRES")&&spelt("S")==1);
     sdb.event=0;assert(!spelt("EMPRESS"));home_check();sdb.event=&event;

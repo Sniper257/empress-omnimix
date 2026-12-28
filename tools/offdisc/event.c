@@ -28,7 +28,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                      
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs; [8] ranks had, bit 0 AAA .. 2 A; [9] party.c's */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] days << 24 | the last one; [6] customize_render.c's; [7] home version songs, from bit 12 those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 8 the songs it has shown; [9] party.c's */
 
 static s32 event_of(s32 k)
 {
@@ -39,6 +39,7 @@ static s32 event_of(s32 k)
 /* The home version songs: each has a condition of its own, in the way of EMPRESS's */
 enum { HOME_STANDARD, HOME_EXPERT, HOME_TEN, HOME_THIRTY, HOME_OLDER, HOME_DAN, HOME_FIFTH, HOME_AA, HOME_COMBO, HOME_EVENT, HOME_AAA, HOME_LAST };
 #define HOME_ALL ((1u << HOME_SONGS) - 1)
+#define EVENT_ALL ((1u << EVENT_SONGS) - 1)
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
 static s32 home_locked(s32 k)
@@ -178,7 +179,7 @@ static void home_stage(s32 stage, s32 cleared, s32 aa)
     if (stage != 2 || !cleared) return;
     ev_home |= 1u << HOME_STANDARD;
     home_check();
-    if (all && (ev_home | 1u << HOME_LAST) == HOME_ALL) ev_home |= 1u << HOME_LAST;
+    if (all && ((ev_home | 1u << HOME_LAST) & HOME_ALL) == HOME_ALL) ev_home |= 1u << HOME_LAST;
 }
 
 /* Codes (mod_menu.c), a letter at a time: EMPRESS opens the home version songs, ROTATION the event's. Whether this one ended
@@ -196,8 +197,8 @@ static u32 event_code(u32 letter)
         if (word[i][at[i]]) continue;
         at[i] = 0; done = i + 1;
     }
-    if (done == 1) ev_home |= HOME_ALL;
-    if (done == 2) ev_kept[4] |= (1u << EVENT_SONGS) - 1;
+    if (done == 1) ev_home |= HOME_ALL | HOME_ALL << HOME_SONGS;                                    /* and nothing more about them */
+    if (done == 2) { ev_kept[4] |= EVENT_ALL; ev_ranks |= EVENT_ALL << 8; }
     if (done) pools_stale = (1u << NPOOL) - 1;
     return done;
 }

@@ -2796,6 +2796,21 @@ static int party_files(void)
     return 0;
 }
 
+/* what SIRIUS PS2 shows when something was won (sirius_popups.py, popup.c) */
+static int popup_files(void)
+{
+    char path[48];
+    u32 sec, size, at;
+    if (!sirius_ps2 || !sdb->event) return 0;
+    for (int i = 0; i < POPUPS; i++) {
+        snprintf(path, sizeof path, "skins/popups/popup%d.if", i);
+        if (fsize(path) <= 0) continue;
+        if (!(at = vfile(path, &sec, &size, "popups"))) return -1;
+        sdb->event->popup[i][0] = at - DATA1_LBA; sdb->event->popup[i][1] = sec;
+    }
+    return 0;
+}
+
 /* the icon of SIRIUS PS2's own save (sirius_icon.py), in place of EMPRESS's, which the program holds */
 static int save_icon(void)
 {
@@ -3537,7 +3552,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || party_files() || save_icon()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || party_files() || popup_files() || save_icon()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

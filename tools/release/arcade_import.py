@@ -106,11 +106,13 @@ def sirius_look(older, megamix, picture=None, sprites=None):
     import older_frames
     import sirius_items
     import sirius_menus
+    import sirius_popups
     print('== SIRIUS\'s menus and play frames')
     for folder in older:
         if sirius_menus.build(folder, megamix, picture=picture, sprites=sprites):
             older_frames.build(folder, megamix)
             sirius_items.build(folder, megamix)
+            sirius_popups.build(folder, megamix)
 
 
 def every_skin(contents, older, megamix, picture=None, sprites=None):

@@ -262,6 +262,10 @@ struct courses {
 #define HOME_SONGS 12                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
+#define POPUPS (HOME_SONGS + EVENT_SONGS + 5)
+#define RESULT_SCENE 0x2ab500           /* popup.c: the scenes whose end waits, by their method tables: a stage's results, the game's and a class's */
+#define TOTAL_SCENE 0x2ab470
+#define CLASS_SCENE 0x2aac00
 #define EVENT_FRAME_PACK 4              /* a skin.frame_pack that stands for any of the older arcades' */
 #define GALLERY_PLACES 50               /* of SIRIUS PS2's gallery (gallery.c) */
 #define GALLERY_OWN 40                  /* of EMPRESS's */
@@ -293,6 +297,7 @@ struct event {
     u32 select[EVENT_FRAMES][2];        /* song select's container 303 for its folders, and for an extra stage without one */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
     u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
+    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames; 0 = nothing */
     u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */

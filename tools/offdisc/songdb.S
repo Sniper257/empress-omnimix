@@ -1656,6 +1656,24 @@ event_song_hook:
         ASSET_HOOK gallery_load_hook, gallery_load
         ASSET_HOOK event_stage_hook, event_stage
 
+        ASSET_HOOK popup_frame_hook, popup_frame
+
+        # 0x1558f0(scene): the scene ends, unless popup.c has something to show first
+        .globl popup_hook
+popup_hook:
+        addiu $sp, $sp, -0x20
+        sd $31, 0x10($sp)
+        sd $4, 0x00($sp)
+        jal popup_hold
+        nop
+        ld $4, 0x00($sp)
+        beqz $2, 1f
+        ld $31, 0x10($sp)
+        jr $31
+        addiu $sp, $sp, 0x20
+1:      j 0x1558f8
+        nop
+
         # A side's FULL COMBO, letters and lights ($17 = the side): on the lifted judgement line, two layers nearer
         # than the game's 11 and 13, so that both are in front of the lane covers' 12
         .globl full_combo_hook
