@@ -280,8 +280,7 @@ def score_window(native, arcade):
     """Container 302."""
     window = arcade.image('sco_data_w')
     window.putalpha(window.getchannel('A').point(lambda v: min(255, v * 5 // 4)))
-    for n, title, width in ((0, True, M.RIGHT - 18), (1, False, None)):
-        native.sprites[n].image = M.framed(window, arcade.image('sco_data_font') if title else None, native.sprites[n].size, width)
+    M.score_windows(native, window, *(arcade.image(n) for n in ('sco_data_font', 'dj_level', 'sco_data_djlv')))
 
 
 # EMPRESS's folder bars, and the arcade's of that colour

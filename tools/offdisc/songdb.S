@@ -309,7 +309,7 @@ bb_hook:
         CCALL fl_open_hook, fold_lamp_open      # 0x190074 (the opened folder's lamp)
         CCALL fo_hook, fold_copy        # thunk 0x2113c0 (open folder: ctx, id, diff, songs out, diffs out = t0)
         CCALL window_random_hook, song_window_random
-        CCALL score_line_hook, score_line       # 0x22b128 (record, x, y, opacity)
+        CCALL score_lamp_hook, score_lamp       # 0x22b1cc (record, x, y, opacity)
 
         # MUSIC NUMBER: s2 holds the original interpolated value, s4 the
         # animation params. Keep native <=999 rendering and its interpolation.
@@ -1644,6 +1644,9 @@ event_song_hook:
         ASSET_HOOK event_stage_hook, event_stage
         ASSET_HOOK event_message_hook, event_message
         ASSET_HOOK event_select_hook, event_select
+        ASSET_HOOK credits_step_hook, credits_step
+        ASSET_HOOK credits_begin_hook, credits_sky_begin
+        ASSET_HOOK credits_sky_hook, credits_sky
 
         # Native sceOpen zero-ACK exit. The rejected operation still owns s3;
         # native's semaphore/result epilogue has not used the descriptor again.

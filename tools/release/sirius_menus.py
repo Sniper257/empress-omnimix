@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
+import sirius_ending  # noqa: E402
 import sirius_globe  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_screens as screens  # noqa: E402
@@ -160,7 +161,6 @@ LEVELS = 'BLACK', 'NORMAL', 'HYPER', 'ANOTHER'          # then LEGGENDARIA's
 FIRST_NEW = 246                                         # 303's own sprites end there: 5 x 12 levels, then the rest
 # the arcade's own panel, for SIRIUS as a PS2 game: three boxes, 80 px apart (select_badges.c); its mark for charge notes
 ARCADE_PANEL = 154, 278                                 # the first box's middle
-ARCADE_RIGHT = 360
 SAVE_ICON = 'save.ico'                                  # of its save file on the memory card
 PS2 = '%dps2.if'                                        # a container's other version, for that
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
@@ -459,25 +459,29 @@ def shorten(sprite, by):
     sprite.image = out
 
 
-def framed(window, title, size, width=None):
-    """An arcade's score window, drawn out to another size, with its title; width: of the window in it."""
+def framed(window, size):
+    """An arcade's score window, drawn out to another size."""
     from PIL import Image
-    whole, size = size, (width or size[0], size[1])
-    img = Image.new('RGBA', window.size)
-    img.alpha_composite(window)
-    w, h = img.size
+    w, h = window.size
     out = Image.new('RGBA', size)
     e = 6
     xs, ys = ((0, 0, e, e), (e, e, w - 2 * e, size[0] - 2 * e), (w - e, size[0] - e, e, e)), \
              ((0, 0, e, e), (e, e, h - 2 * e, size[1] - 2 * e), (h - e, size[1] - e, e, e))
     for x, tx, sw, dw in xs:
         for y, ty, sh, dh in ys:
-            out.paste(img.crop((x, y, x + sw, y + sh)).resize((dw, dh), Image.BILINEAR), (tx, ty))
-    if title:
-        out.alpha_composite(title, (8, 4))
-    if size != whole:
-        out = out.crop((0, 0, *whole))
+            out.paste(window.crop((x, y, x + sw, y + sh)).resize((dw, dh), Image.BILINEAR), (tx, ty))
     return out
+
+
+def score_windows(native, window, title, level, gauge):
+    """Container 302's: song select's with what never changes in it, the other one drawn out (launcher/main.c, SCORE_WINDOW)."""
+    from PIL import Image
+    S = native.sprites
+    S[1].image = framed(window, S[1].size)
+    out = Image.new('RGBA', S[0].size)
+    for image, at in ((window, (0, 0)), (title, (7, 3)), (level, (137, 3)), (gauge, (8, 56))):
+        out.alpha_composite(image, at)
+    S[0].image = out
 
 
 def see_through(native, boxes, shapes):
@@ -493,11 +497,9 @@ def see_through(native, boxes, shapes):
 STAGES = {8: '1ST', 5: '2ND', 4: 'FINAL', 3: 'EXTRA'}
 
 
-def score_window(native, arcade, ps2=False):
-    """Container 302: the windows; the rest keeps its colours but for the pinks. The runtime moves what stands in the
-    wide one (select_badges.c)."""
-    for n, title, width in ((0, True, (ARCADE_RIGHT if ps2 else RIGHT) - 18), (1, False, None)):
-        native.sprites[n].image = framed(arcade.image('SCO_DATA_W'), arcade.image('SCO_DATA_FONT') if title else None, native.sprites[n].size, width)
+def score_window(native, arcade):
+    """Container 302: the windows; the rest keeps its colours but for the pinks."""
+    score_windows(native, *(arcade.image(n) for n in ('SCO_DATA_W', 'SCO_DATA_FONT', 'DJ_LEVEL', 'SCO_DATA_DJLV')))
     for n in (2, 122, 124):
         native.sprites[n].image = bluer(native.image(n))
     for n in screens.OPTIONS_ON:
@@ -635,6 +637,22 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
     progress('%s menus: made%s' % (label, note))
 
 
+ENDING = 'ending'                                       # sys/ending, the Japanese version's
+
+
+def credits(originals, arcades, data, globe, progress):
+    """{file: bytes} for SIRIUS PS2, where the arcade's folder has them."""
+    sound = Path(data) / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'
+    if not arcades(ENDING, True) or not sound.is_file():
+        return {}
+    try:
+        return {PS2 % sirius_ending.CONTAINER: sirius_ending.container(N.Native(originals[sirius_ending.CONTAINER]), arcades(ENDING), halved, globe),
+                '%dps2.snd' % sirius_ending.SOUND: sirius_ending.music(sound)}
+    except FAILURES as e:
+        progress('sirius menus: EMPRESS\'s credits (%s)' % (str(e) or type(e).__name__))
+        return {}
+
+
 def inside(folder):
     return sorted(folder.iterdir()) if folder.is_dir() else []
 
@@ -657,12 +675,12 @@ def build(folder, megamix, progress=print):
             change(container, arcade)
             made[number] = container.packed()
         arcade = arcades('mselect')
-        for number in 303, 302:
-            container = N.Native(originals[number])
-            BUILD[number](container, arcade, True)
-            made[PS2 % number] = container.packed()
+        container = N.Native(originals[303])
+        song_select(container, arcade, True)
+        made[PS2 % 303] = container.packed()
         there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
         made.update(event_selects(originals[303], N.Native(made[0]), there))
+        made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
         made.update(screens.made(originals, arcades, tools, progress))
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         try:
@@ -671,12 +689,14 @@ def build(folder, megamix, progress=print):
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
     ssp = sounds.find(source.parent.parent)
-    files = [f for name in ('mselect', 'boss', *screens.FOLDERS) if (source / name).is_dir()
+    files = [f for name in ('mselect', 'boss', ENDING, *screens.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
+    files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__), models, make, progress, screens.NUMBERS)
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_ending.__file__), models, make, progress,
+              (*screens.NUMBERS, sirius_ending.CONTAINER))
     return True
 
 

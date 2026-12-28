@@ -706,8 +706,9 @@ static void read_voices(void)
  * select music and the menus' look's own, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
 static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52 };    /* sirius_sounds.py: two banks, song select, the menus, the title */
 #define LOOK_SOUNDS (int)sizeof LOOK_FILES
-typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3]; } sound_ext_t;
+typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3]; } sound_ext_t;
 static sound_ext_t *sound_ext;
+static sdb_t *sdb;
 static void *tab_alloc(u32 n);
 static const char *look_sound(int i);
 static void menu_parts(void);
@@ -721,6 +722,9 @@ static int sound_file(u32 ext[3], const char *rel, const char *who)
     ext[0] = at - FILE_LBA0; ext[1] = sec; ext[2] = size;
     return 0;
 }
+
+#define CREDITS_SOUND 53                        /* sirius_ending.py: the staff roll's music, SIRIUS PS2's own */
+#define CREDITS_START 0x186150u                 /* the staff roll's frame at which it begins */
 
 /* prepared build: every voice variant's banks, every select music and the look's sounds get sectors */
 static int sound_files(void)
@@ -736,6 +740,7 @@ static int sound_files(void)
             (music_jingle(i)[0] && sound_file(sound_ext->jingle[i], music_jingle(i), "select music"))) return -1;
     for (int i = 0; i < LOOK_SOUNDS; i++)
         if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
+    if (sirius_ps2 && fsize("skins/menus/sirius/53ps2.snd") > 0 && sound_file(sound_ext->credits, "skins/menus/sirius/53ps2.snd", "credits")) return -1;
     return 0;
 }
 
@@ -806,6 +811,10 @@ static int look_choose(void)
         }
         if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus") + apply_word(MENU_MUSIC, 0x24120031, 0x24120030, "menus");
         n++;
+    }
+    if (sdb->event && sdb->event->credits && sound_ext && sound_ext->credits[1]) {
+        for (int w = 0; w < 3; w++) { u32 at = FILE_TABLE + CREDITS_SOUND * 12 + w * 4; errs += apply_word(at, *W(at), sound_ext->credits[w], "credits"); }
+        errs += apply_word(CREDITS_START, 0x2402004a, 0x24020001, "credits");
     }
     if (n) logf_("menus: %d sound files\n", n);
     return errs ? -1 : 0;
@@ -2191,7 +2200,6 @@ static int frame_build(void)
 }
 
 /* ---- added songs ---- */
-static sdb_t *sdb;
 static u32 *asset_mem; /* runtime count, per-row trim pointer, diagnostics */
 static u32 vcur = VBASE;
 static int n_fid, n_card, n_sq, cap_fid, cap_card, cap_sq;
@@ -2555,6 +2563,20 @@ static void read_menus(void)
 
 #define EVENT_BAR 54                            /* sirius_menus.py: the row of an extra stage's own folder, in its 303 */
 
+/* song select's score window as in the arcades: MISS COUNT for MAX COMBO, no PLAY COUNT; its bar's frame is in the
+ * window's picture (sirius_menus.py) */
+static const u32 SCORE_WINDOW[][3] = {
+    { 0x22b6e8, 0x24120012, 0x24120009 }, { 0x22b700, 0x26f5014b, 0x26f50154 },     /* x, y */
+    { 0x22b128, 0x0c087768, 0 }, { 0x22b198, 0x0c0876d0, 0 }, { 0x21c4b0, 0x0c04bf74, 0 },  /* MAX COMBO, PLAY COUNT, the frame */
+    { 0x22b158, 0x0000402d, 0x24080002 },                                           /* MISS COUNT also without a play */
+    { 0x2613c0, 10, 14 }, { 0x2613c4, 16, 13 },                                     /* in it: EX SCORE */
+    { 0x2613d8, 10, 14 }, { 0x2613dc, 46, 27 },                                     /* MISS COUNT */
+    { 0x2613e0, 277, 163 }, { 0x2613e4, 16, 13 },                                   /* DJ LEVEL */
+    { 0x2613e8, 263, 139 }, { 0x2613ec, 46, 43 },                                   /* what is missing to the next */
+    { 0x2613f0, 161, 14 }, { 0x2613f4, 31, 43 },                                    /* the lamp */
+    { 0x261400, -20, -18 }, { 0x261404, 44, 45 },                                   /* the bar */
+};
+
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
@@ -2566,6 +2588,8 @@ static int badges_build(void)
     skin->menu_look = badge_look = menu_look;
     skin->sirius_ps2 = sirius_ps2;
     if (sirius_ps2) errs += apply_word(0x18b4e0, 0x24020004, 0x24020003, "menus");          /* three difficulties also where LEGGENDARIA is open */
+    for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
+        errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
     if (menu_look == MENU_SIRIUS) {
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
@@ -2578,7 +2602,7 @@ static int badges_build(void)
         strcpy(err, "cannot read");
         out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;
         free(data);
-        menu_part[cont[i]] = 0;
+        menu_part[cont[i]] = menu_part_ps2[cont[i]] = 0;
         snprintf(path, sizeof path, "d%04d_badges", cont[i]);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) {
             logf_("badges: container #%d: %s\n", cont[i], err); errs++;
@@ -2599,10 +2623,11 @@ static int badges_build(void)
     }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
         u32 *ent = (u32 *)(DATA1_TAB + n * 16);
-        if (!menu_part[n]) continue;
+        if (!menu_part[n] && !(sirius_ps2 && menu_part_ps2[n])) continue;
         if (!(at = vfile(menu_file(menu_look, n), &sec, &size, "menus"))) { errs++; continue; }
         ent[1] = at - DATA1_LBA; ent[2] = sec;
     }
+    if (sdb->event) sdb->event->credits = sirius_ps2 && menu_part_ps2[1];
     return errs ? -1 : 0;
 }
 

@@ -7,10 +7,9 @@
 #define song_level ((s32 (*)(s32,s32,s32))0x1e3860)                                       /* song, dp, difficulty */
 #define REMOD_DRAW ((void (*)(const void *,s32,s32,s32,s32,s32,const short *,s32))0xe0400)  /* its sprite, x, y, layer, own, under, clip, width */
 #define REMOD_BOX ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0xe19e8)
-#define SCORE_PLACES ((s32 *)0x2613c0)  /* x, y in one player's score window: EX SCORE, MAX COMBO, PLAY COUNT, MISS COUNT,
-                                           DJ LEVEL, what is missing to the next, the lamp */
-#define SCORE_COMBO ((void (*)(u8 *,s32,s32,s32))0x21dda0)
-#define SCORE_MISS ((void (*)(u8 *,s32,s32,s32,s32))0x21dc60)
+#define SCORE_LAMP ((void (*)(u8 *,s32,s32,s32))0x21c710)
+#define score_lamp_of ((s32 (*)(s32))0x19ce90)
+#define LAMP_SPRITES ((const u32 *)0x25f900)
 #define sprite_size ((void (*)(u32,short *))0x12fe80)                                        /* .., width, height */
 /* the title table's address, in the code that reads it (0x190ca4 lui, 0x190ca8 addiu: the launcher moves it) */
 static u32 folder_title(s32 id)
@@ -92,7 +91,6 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_DECIDE (LOOK_SPRITE+30)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
-#define OFF_SCREEN 1000
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 /* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
  * SIRIUS's arcade, whose panel has no badges */
@@ -157,14 +155,20 @@ static void look_panel(const u8 *params)
     tick=tick<LOOK_PULSE*2-1?tick+1:LOOK_PULSE;
 }
 
-/* the score window's second line: MAX COMBO, or MISS COUNT as in SIRIUS, whose window is narrower: what the game draws
- * after this line goes to its new places, its own MISS COUNT off the screen */
-void score_line(u8 *record,s32 x,s32 y,s32 opacity)
+/* the score window's lamp: at the left in the arcades, where the game puts its right end at LAMP_WIDTH */
+#define RANDOM_ROW 124                  /* a wheel row that is no song: this and above */
+#define LAMP_WIDTH 87
+#define PERFECT 7
+#define PERFECT_SPRITE 0xa6
+void score_lamp(u8 *record,s32 x,s32 y,s32 opacity)
 {
-    if (!skin.menu_look) {SCORE_COMBO(record,x,y,opacity);return;}
-    SCORE_PLACES[4]=120;SCORE_PLACES[7]=OFF_SCREEN;
-    SCORE_PLACES[8]=229;SCORE_PLACES[10]=214;SCORE_PLACES[12]=140;
-    SCORE_MISS(record,x,y,opacity,2);                                                       /* 2: also without a play */
+    if (skin.menu_look && I32(record)<RANDOM_ROW) {
+        short size[4];                                                                      /* .., .., width, height */
+        s32 lamp=score_lamp_of(I32(record+12));
+        sprite_size(lamp==PERFECT?PERFECT_SPRITE:LAMP_SPRITES[lamp],size);
+        x+=size[2]-LAMP_WIDTH;
+    }
+    SCORE_LAMP(record,x,y,opacity);
 }
 
 /* 0x190860, before the game draws one of song select's variable sprites: the panel's levels (0xa..0xc: A H N), gem

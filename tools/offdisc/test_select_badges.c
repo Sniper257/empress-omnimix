@@ -17,11 +17,7 @@ static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
 static struct {u32 menu_look,sirius_ps2;} skin;
-static s32 SCORE_PLACES[14];
-static s32 lines[2];
 static const u8 *SELECT_WHEEL;
-#define SCORE_COMBO(r,x,y,o) ((void)(r),lines[0]=(x)+(y)+(o))
-#define SCORE_MISS(r,x,y,o,always) ((void)(r),lines[1]=(x)+(y)+(o)+(always))
 static s32 song_catalog_row(s32 id){return id==-9?1:-1;}
 static s32 style,score,missing=-1;
 #define song_level(song,dp,d) ((d)==missing?0:7)
@@ -30,6 +26,9 @@ static s32 style,score,missing=-1;
 static u32 folder_title(s32 id){return id;}
 static s32 box_high=85,remod_drawn;
 static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:sprite==0x129004d?211:247;size[3]=box_high;}
+static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_x;
+#define SCORE_LAMP(r,x,y,o) (lamp_x=(x)+(y)-(o))
+#define score_lamp_of(save) ((void)(save),lamp_kind)
 #define REMOD_DRAW(s,x,y,l,o,u,c,w) (remod_drawn+=(x)*1000+(y))
 #define REMOD_BOX(...) (remod_drawn=-1)
 static u32 spr_panel_genre(s32 id){return 1000+id;}
@@ -94,12 +93,14 @@ int main(void){
  I32(state+0x30)=35;select_draw(params);assert(!n&&I32(params+0x10)==90);
  sdb.badge[4]=104;I32(params+0x10)=100;I32(state+0x30)=58;select_draw(params);
  assert(n==1&&drawn[0].sprite==104&&I32(params+0x10)==93&&drawn[0].x==347-244*93/100&&drawn[0].ax==EX_WIDTH);
+ /* the score window's lamp: right as the game has it, left as in the arcades */
+ {u8 record[16]={0};lamp_kind=3;LAMP_SPRITES[3]=0x129004d;score_lamp(record,20,5,5);assert(lamp_x==20);
+  skin.menu_look=1;score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH);I32(record)=RANDOM_ROW;score_lamp(record,20,5,5);assert(lamp_x==20);skin.menu_look=0;}
  /* SIRIUS's look: all of the panel from the one callback left, front to back */
- score_line(0,1,2,3);assert(lines[0]==6&&!lines[1]&&!SCORE_PLACES[7]);
  I32(state+0x28)=7;
  for (s32 k=0;k<3;k++) {memset(params,0,64);I32(params)=LOOK_TEXT+k;I32(params+8)=69;I32(params+0x18)=34;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==1000*(k+1)+7&&drawn[0].x==69&&!drawn[0].ax);}
  I32(params)=72;n=0;assert(!decide_draw(params)&&!n);                   /* the game's own, centred */
- skin.menu_look=1;lines[0]=0;score_line(0,1,2,3);assert(!lines[0]&&lines[1]==8&&SCORE_PLACES[7]==OFF_SCREEN);
+ skin.menu_look=1;
  sdb.chart_notes=notes;style=0;I32(state+0x28)=-9;I32(state+0x38)=2;I32(state+0x2c)=3;
  I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=12;I32(state+0x638)=12;
  memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=91;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==12);

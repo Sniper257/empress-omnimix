@@ -597,6 +597,7 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_
 #include "courses.c"
 #include "title_demo.c"
 #include "event.c"
+#include "credits.c"
 
 /* Large-bank growth (asset_memory.c asset_grow): the row table, allocated by music select while the
  * workspace sits at the top of the heap, lands just below it and keeps the freed workspace from joining
