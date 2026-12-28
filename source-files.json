@@ -1869,7 +1869,7 @@
   "tools/release/test_lane_beams.py": "f46513aa4fa838fd792d1986d068a617556b3cde497192785a377ae9e423eddd",
   "tools/release/test_launcher_c.py": "4db4297f048789983181496cfb37b0d770e38a7eb406484132af1c51b7bbc53f",
   "tools/release/test_lincle_menus.py": "8faef3fd17decb22e8301ad42853fb972a2b483437118737604279572fd2f1a4",
-  "tools/release/test_older_frames.py": "462fea2b937f856461f6bd04a6154e7ac2381f7dbb7d96084713c49637db520b",
+  "tools/release/test_older_frames.py": "b8781ab11ae991eb8aeba524f06105f05805e7c8d46513b3d88de4e5c85bbe5a",
   "tools/release/test_omnimix_builder.py": "f8e6e8675d5eff18b94510c84db4fd61a87d6fd42b8745fd93b2ae1a48497fd6",
   "tools/release/test_previews.py": "d998d71bbc5707ab0e23f8abb3b7e2cea4fc91c37cfd74cf6a94bb36ded9fe45",
   "tools/release/test_project_notices.py": "9b13c2fa776508a720c66a340c1e8a2ad443d1ce40da50a159e81a357a6567ab",

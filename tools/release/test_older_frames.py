@@ -234,6 +234,7 @@ class OlderFrames(unittest.TestCase):
     def test_the_far_border_goes_on_down_to_the_plates(self):
         img = Image.new('RGBA', F.SIZE)
         img.paste((40, 60, 80, 255), (615, 0, 640, 480))
+        img.paste((40, 60, 80, 255), (0, 322, 640, 480))
         img.paste((255, 0, 0, 255), (615, 295, 640, 322))                       # the joint to 2P's plates
         for name in S.SIRIUS:
             wide = S.widened(img, name)
