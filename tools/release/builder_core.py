@@ -247,9 +247,9 @@ BAR = re.compile(r'\[(\d+)/(\d+)\]')          # a line that only moves the progr
 
 
 def sirius_options(text):
-    """launcher.cfg for SIRIUS as a PS2 game: its menus, EMPRESS's own songs switched off."""
-    new = ['styleoff empress', 'menus sirius_ps2']
-    lines = [x for x in text.splitlines() if x not in new and not x.startswith('menus ')]
+    """launcher.cfg for SIRIUS as a PS2 game: its menus and play frame, EMPRESS's own songs switched off."""
+    new = ['styleoff empress', 'menus sirius_ps2', 'frame sirius']
+    lines = [x for x in text.splitlines() if x not in new and not x.startswith(('menus ', 'frame '))]
     return '\n'.join(lines + new) + '\n'
 
 
