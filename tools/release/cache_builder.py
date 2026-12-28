@@ -92,6 +92,10 @@ def _preflight(root,config,engine_dir):
     return target,spec,wasm,observed,config_bytes,token.decode()
 
 
+LOG='logs/cache-build.txt'
+TROUBLE=re.compile(r'\b(not|no|cannot|bad|failed|FAILED|missing|full|invalid|Invalid|conflict|expected|exceeds|more than|above|too many|out of|other palette|overlap|duplicate|crosses|unsupported)\b')
+
+
 def _execute(wasm,root,config,out,game_path,settings_path):
     try:
         import wasmtime as W
@@ -111,11 +115,13 @@ def _execute(wasm,root,config,out,game_path,settings_path):
     finally:
         # Windows keeps the preopened folders and log files locked while the store lives
         engine=module=store=wasi=linker=None;gc.collect()
-    log=out/'engine.stderr';text=log.read_text(errors='replace', encoding='utf-8')[-4096:].strip()if log.exists()else''
+    log=out/'engine.stderr';lines=log.read_text(errors='replace', encoding='utf-8').splitlines()if log.exists()else[]
     why=out/'cache'/'last_boot.txt'
-    if why.exists():text=(text+'\n'+why.read_text(errors='replace', encoding='utf-8').strip()).strip()
+    if why.exists():lines+=why.read_text(errors='replace', encoding='utf-8').splitlines()
     if failure is not None or not (out/'receipt.txt').is_file():
-        raise ValueError('Offline cache build failed; existing files preserved. '+(text or failure or 'no receipt'))
+        kept=Path(root)/LOG;kept.parent.mkdir(exist_ok=True);kept.write_text('\n'.join([*lines,failure or''])+'\n',encoding='utf-8')
+        text='\n'.join([*[l for l in lines if TROUBLE.search(l)][-25:],'The whole log: '+str(kept)])
+        raise ValueError('Offline cache build failed; existing files preserved. '+(failure or'')+'\n'+text)
     receipt={}
     for line in (out/'receipt.txt').read_text(encoding='utf-8').splitlines():
         k,v=line.split();receipt[k]=int(v,16 if k=='entry'else 10)

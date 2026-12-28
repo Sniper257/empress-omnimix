@@ -215,6 +215,9 @@ static void logf_(const char *fmt, ...)
         n=strlen(log_);
     }
     strncat(log_,msg,sizeof log_-n-1);
+#ifdef CACHE_BUILDER
+    fputs(msg, stderr);
+#endif
     if (log_live && log_stream) fputs(msg, log_stream);
 }
 

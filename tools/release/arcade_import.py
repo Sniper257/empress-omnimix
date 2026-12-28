@@ -78,6 +78,53 @@ def need_packages(*modules):
                  '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
 
 
+def titles_and_holds(contents, megamix, work):
+    """What every installation needs of the skins: its songs' titles and the charge notes."""
+    lists = music_lists(contents)
+    if lists:
+        import arcade_songdb
+        import wheel_titles
+        print('== song titles')
+        wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists))
+    import arcade_batch
+    print('== charge notes')
+    arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
+
+
+def sirius_look(older, megamix):
+    """SIRIUS as a PS2 game: SIRIUS's own menus and play frames, and no other skins."""
+    import older_frames
+    import sirius_menus
+    print('== SIRIUS\'s menus and play frames')
+    for folder in older:
+        if sirius_menus.build(folder, megamix):
+            older_frames.build(folder, megamix)
+
+
+def every_skin(contents, older, megamix):
+    import explosion_packs
+    import judge_skins
+    import lane_beams
+    import lane_covers
+    import lincle_menus
+    import note_skins
+    import older_frames
+    import resort_menus
+    import sirius_menus
+    print('== note skins')
+    note_skins.main([str(megamix / 'skins' / 'notes'), str(contents)])
+    print('== judgement skins')
+    judge_skins.main([str(megamix / 'skins' / 'judge'), str(contents)])
+    for name, part in ('note explosions', explosion_packs), ('lane covers', lane_covers), ('lane beams', lane_beams):
+        print('== ' + name)
+        part.build(contents, megamix)
+    for folder in older:
+        print('== play frames')
+        older_frames.build(folder, megamix)
+        for menus in sirius_menus, resort_menus, lincle_menus:
+            menus.build(folder, megamix)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
@@ -120,44 +167,18 @@ def main(argv=None):
         arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args)
 
     import dvd_size
+    from title_colours import is_sirius
     if a.fit_dvd or dvd_size.enabled(megamix):
         print('== DVD size')
         dvd_size.drop(megamix)
 
-    if not a.skip_skins:
-        lists = music_lists(contents)
-        if lists:
-            import arcade_songdb
-            import wheel_titles
-            print('== song titles')
-            wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists))
-        import judge_skins
-        import note_skins
-        print('== note skins')
-        note_skins.main([str(megamix / 'skins' / 'notes'), str(contents)])
-        print('== judgement skins')
-        judge_skins.main([str(megamix / 'skins' / 'judge'), str(contents)])
-        import arcade_batch
-        print('== charge notes')
-        arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
-        import explosion_packs
-        print('== note explosions')
-        explosion_packs.build(contents, megamix)
-        import lane_covers
-        print('== lane covers')
-        lane_covers.build(contents, megamix)
-        import lane_beams
-        print('== lane beams')
-        lane_beams.build(contents, megamix)
-        for folder in a.older:
-            import older_frames
-            print('== play frames')
-            older_frames.build(folder, megamix)
-            import lincle_menus
-            import resort_menus
-            import sirius_menus
-            for menus in sirius_menus, resort_menus, lincle_menus:
-                menus.build(folder, megamix)
+    sirius = is_sirius(megamix)
+    if not a.skip_skins or sirius and not a.only:
+        titles_and_holds(contents, megamix, work)
+        if sirius:
+            sirius_look(a.older, megamix)
+        else:
+            every_skin(contents, a.older, megamix)
         import select_music
         select_music.look_banks(megamix)
 
@@ -166,7 +187,7 @@ def main(argv=None):
         print('== folder voices')
         arcade_voices.build(contents, megamix)
 
-    if not a.skip_music:
+    if not a.skip_music and not sirius:                      # its look has SIRIUS's own
         import select_music
         print('== song select music')
         select_music.build_all(megamix, [contents] + a.older)

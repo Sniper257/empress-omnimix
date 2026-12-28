@@ -1,6 +1,7 @@
 /* Portable offline launcher builder. Compiled to32-bit WASI; game instructions
  * are data only. Filesystem inputs are read-only; only /output is writable. */
 #define HOST_TEST
+#define CACHE_BUILDER                 /* what the launcher logs goes to stderr, always */
 #include <stdio.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -46,12 +47,12 @@ int main(int argc,char **argv){
  strcpy(dl_game,"host:");strcpy(dl_config,"host:");
 #endif
  game_mount=argv[3];config_mount=argv[4];
- debug_load();
+ debug_load();launcher_debug=1;
  if(debug_enabled||prep_watch_enabled){fputs("Set debug0 and prepprobe0 before building an offline cache\n",stderr);return 2;}
  read_mods();read_styles();read_voices();read_musics();read_note_skins();read_judge_skins();read_frames();read_menus();cfg_load();
  if(save_config_error){fprintf(stderr,"Cannot read settings: %s\n",cfg_error_status);return 2;}
  u32 entry=0;int r=build(&entry);
- if(r||!bc_saved&&!bc_hit||!sc_saved&&!sc_hit){fprintf(stderr,"CACHE BUILD FAILED: r=%d boot=%u/%u menu=%u/%u\n%s",r,bc_saved,bc_hit,sc_saved,sc_hit,log_);return 1;}
+ if(r||!bc_saved&&!bc_hit||!sc_saved&&!sc_hit){fprintf(stderr,"CACHE BUILD FAILED: r=%d boot=%u/%u menu=%u/%u\n",r,bc_saved,bc_hit,sc_saved,sc_hit);return 1;}
  FILE *f=fopen("/output/receipt.txt","w");if(!f)return 1;
  fprintf(f,"cache_builder 1\nboot_hit %u\nboot_saved %u\nmenu_hit %u\nmenu_saved %u\nentry %x\n",bc_hit,bc_saved,sc_hit,sc_saved,entry);if(fclose(f))return 1;
  return 0;
