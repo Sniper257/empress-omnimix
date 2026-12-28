@@ -739,7 +739,7 @@ class Builder:
             pick(main, 'remodgas', 'gas', [(1, self.t('on')), (0, self.t('off'))], current['remodgas'])
         if choices['voices']:
             pick(main, 'foldervoice', 'voices', [(0, self.t('voices_empress'))] +
-                 [(n, self.t('voices_arcade_%d' % n)) for n in (1, 2)], current['foldervoice'])
+                 [(n, self.t('voices_arcade_%d' % n)) for n in (1, 2, 3)], current['foldervoice'])
             if winsound:
                 ttk.Button(main, text=self.t('voices_listen'), command=lambda: self.voices_window(megamix, win)).grid(
                     row=int(boxes['foldervoice'][0].grid_info()['row']), column=2, sticky='w')

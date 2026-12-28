@@ -1089,6 +1089,7 @@ u32 spr_panel_artist(s32 id) {return panel_spr(id,3,0xb4);}
 
 #define vis_orig ((s32 (*)(u8 *, s32, s32, s32))0x1d8e30)        /* FUN_001d8e30(save, id, mode, x) */
 /* MS_STATE: music-select state; +0x30 current folder. */
+#define ROW_FOLDER 125                                          /* an open folder's first row, its bar, among the songs */
 
 static s32 empress_on(void)
 {
@@ -1110,9 +1111,20 @@ static s32 first_folder(void)
     return id == 0xff ? 1 : id;
 }
 
+static s32 home_folder(void) { return skin.home_folder && shown(skin.home_folder); }
+
+/* FUN_001d8580 (saved song; -1 before a game's first, which leaves the folders closed) at song select's two calls: the
+ * home folder's own bar, so that folder is open. Not in BEGINNER, whose one list has no folder. */
+s32 saved_song(u8 *save)
+{
+    s32 song = I32(save + 0x68);
+    return song == -1 && home_folder() && I32(MS_STATE + 0x38) ? ROW_FOLDER : song;
+}
+
 /* FUN_001d85c0 (saved folder; 0 / -1 when none): a folder in the menu */
 s32 saved_folder(s32 id)
 {
+    if (id == -1 && home_folder()) return skin.home_folder;
     if (id == 0x2a) return sdb.event && !event_on() ? first_folder() : id;
     if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD) && shown(id)) return id;
     if (id == RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD)) return id;        /* ReMOD's EX-HARD CLEAR folder */

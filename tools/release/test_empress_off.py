@@ -1,5 +1,7 @@
 """EMPRESS's own songs switched off: what the game would take from them comes from the added songs."""
 import json
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,6 +26,49 @@ class EmpressOff(unittest.TestCase):
         self.assertLess(build.index('ext_line('), build.index('if (!on) continue;'))
         self.assertIn('if (s->on) seq[n++] = 1;', main)
         self.assertIn('id == 1 && !empress_on()', read('songdb.c'))
+
+    def test_without_a_song_the_folder_does_not_come_back(self):
+        # a DVD folder's styles.txt has no EMPRESS: its row was then added as if it had only been left out of the list
+        main = read('launcher/main.c')
+        self.assertNotIn('if (!have1) seq[n++] = 1;', main)
+        self.assertIn('if (songs[i].id >= 0) { have1 = 1; seq[n++] = 1; }', main)
+
+    def test_a_new_game_opens_the_home_folder(self):
+        words = json.loads(read('reference-words.json'))['words']
+        self.assertEqual({words['190e1c'], words['191adc']}, {'%08x' % (3 << 26 | 0x1d8580 >> 2)})
+        code = read('songdb.c')
+        start = code.index('static s32 home_folder(void)')
+        body = code[start:code.index('/* 0x18bcfc:', start)]
+        source = '''#include <assert.h>
+#include <string.h>
+typedef int s32;typedef unsigned u32;typedef unsigned char u8;
+#define I32(p) (*(s32 *)(p))
+#define FOLD0 59
+#define NFOLD 35
+#define ROW_FOLDER 125
+#define RM_EXH_FOLDER 58
+#define RM_EXHARD 0
+#define RM_ACTIVE(x) 0
+static u8 ms[64], save[0x80], hidden;
+#define MS_STATE ms
+static struct {u32 home_folder;} skin;static struct {u32 event;} sdb;
+static s32 event_on(void){return 0;}
+static s32 shown(s32 id){return id!=1 && !(hidden && id>=FOLD0);}
+static s32 first_folder(void){return 0;}
+''' + body + '''
+int main(void){
+ I32(save+0x68)=-1;I32(ms+0x38)=1;
+ assert(saved_song(save)==-1&&saved_folder(-1)==0);                     /* other menus: closed, as the game has it */
+ skin.home_folder=60;
+ assert(saved_song(save)==ROW_FOLDER&&saved_folder(-1)==60);
+ I32(ms+0x38)=0;assert(saved_song(save)==-1);I32(ms+0x38)=1;            /* BEGINNER */
+ I32(save+0x68)=42;assert(saved_song(save)==42&&saved_folder(61)==61);  /* later in the game: where it was */
+ I32(save+0x68)=-1;hidden=1;assert(saved_song(save)==-1&&saved_folder(-1)==0);
+ return 0;}'''
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 't.c').write_text(source)
+            subprocess.run(['cc', '-Wall', '-Werror', '-Wno-int-to-pointer-cast', '-o', d + '/t', d + '/t.c'], check=True)
+            subprocess.run([d + '/t'], check=True)
 
 
 if __name__ == '__main__':

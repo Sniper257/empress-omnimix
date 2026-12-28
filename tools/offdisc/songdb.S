@@ -1329,6 +1329,7 @@ saved_hook:
         RESTORE
         jr $ra
         nop
+        CCALL song_hook, saved_song     # 0x190e1c, 0x191adc: the song a game's song select starts at
         CCALL var_hook, variant_song    # 0x1f5f18 (NO CRIME check's song getter): added songs' variants
         CCALL spr_hook_w, spr_wheel     # FUN_001e3410..: song -> title sprite handles (added songs: loaded on demand)
         CCALL spr_hook_b, spr_big

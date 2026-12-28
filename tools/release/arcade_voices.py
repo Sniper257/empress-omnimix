@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Arcade folder voices for the music select: "SIRIUS!", "LEVEL 12!", "FULL COMBO!".
 
-  py arcade_voices.py CONTENTS MEGAMIX
+  py arcade_voices.py CONTENTS MEGAMIX [--older SIRIUS]
 
 EMPRESS says a folder's name when it opens: folder voice n plays sound n of the music-select bank, which the game
 builds from three files at boot (SLPM_552.21 file table 0x23c2f0: files 1 and 3, then the voice bank of the
@@ -12,10 +12,12 @@ loads at +0x4a9000 of the sound work area (0x13a630; the game stops otherwise), 
 
 The arcade has two narrators (CONTENTS/data/sound/system/0 and 1, syssd_category_voice_<name>.sd9): the current
 version's and the previous one's, in whichever folder goes with the newest song list (arcade_import.system_folders).
-This writes three variants of each navigator's bank to MEGAMIX/voices, which the launcher's "Folder voices" picks:
+This writes up to four variants of each navigator's bank to MEGAMIX/voices, which the launcher's "Folder voices" picks:
   0 EMPRESS   the game's own voices, and the current narrator's for styles newer than EMPRESS
   1, 2        the current or the previous narrator for every folder it has a voice for: styles, levels, alphabet,
               DJ levels, clear lamps, favourites, rival, no score (the game's own stay for the rest)
+  3 SIRIUS    the SIRIUS arcade's narrator (--older), always used by SIRIUS PS2: its sys_voice.2dx. The names it never
+              says (FAVORITE, OLD VERSION, later styles, ..) are folder_calls.2dx, a synthetic voice (ci/folder_calls.py)
 Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
 loudness of EMPRESS's own, at 32 to 20 kHz (most of EMPRESS's own are at 24): the best that
 leaves room for them all, every ADPCM shift tried.
@@ -46,10 +48,10 @@ SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the w
 RATES = (32000, 24000, 22050, 20000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
-TAIL_DB = {'0': 36, '1': 27}                   # an echo tail is cut this far below the voice's peak (the previous's
+TAIL_DB = {'0': 36, '1': 27, 'sirius': 30}     # an echo tail is cut this far below the voice's peak (the previous's
                                                # long echoes shorter, so all its voices fit in stereo)...
 FADE = 0.03                                    # ...and faded out over this many seconds
-NARRATORS = ('0', '1')                         # the current narrator, the previous one
+NARRATORS = ('0', '1', 'sirius')               # the current narrator, the previous one, the SIRIUS arcade's
 OLD = {'2dx1': '1st_style', '2dxss': 'substream', '2dx2': '2nd_style', '2dx3': '3rd_style', '2dx4': '4th_style',
        '2dx5': '5th_style', '2dx6': '6th_style', '2dx7': '7th_style', '2dx8': '8th_style', '2dx9': '9th_style',
        '2dx10': '10th_style', '2dxred': 'red', 'happy': 'happy_sky', 'dist': 'distorted', 'gold': 'gold',
@@ -63,7 +65,17 @@ FOLDERS = {0: 'allver', 1: 'empress', **{3 + k: 'lv%d' % (k + 1) for k in range(
            30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy', 36: 'failed',
            37: 'favorite', 38: 'favorite', 39: 'rival', 40: 'rival', 41: 'noscore'}
 
+SIRIUS_FOLDERS = {2: 'oldver', 42: 'event'}    # two more it has a voice for: OLD VERSION, PARALLEL ROTATION
 ADDED = ('exhard',)                            # folders EMPRESS has no voice for
+
+# sys_voice.2dx in its order; BEMANI, all of the alphabet, all levels, WEEKLY VOTE, MY BEST and LOCAL WIN have no folder here
+SIRIUS_CALLS = ('2dx1', '2dxss', '2dx2', '2dx3', '2dx4', '2dx5', '2dx6', '2dx7', '2dx8', '2dx9', '2dx10', '2dxred', 'happy',
+                'dist', 'gold', 'troopers', 'empress', 'sirius', *('lv%d' % n for n in range(1, 13)),
+                'aaa', 'aa', 'a', 'b', 'c', 'd', 'e', 'f', 'a2d', 'e2h', 'i2l', 'm2p', 'q2t', 'u2z', 'others',
+                '', '', '', 'allver', 'full', 'hard', 'easy', 'clear', 'failed', 'rival', '', 'noplay', 'noscore', 'aeasy', '', '')
+OTHER_CALLS = ('favorite', 'oldver', 'custom', 'exhard', 'event', 'resort', 'lincle', 'tricoro', 'spada', 'pendual', 'copula',
+               'sinobuz', 'cannon_ballers', 'rootage', 'heroic_verse', 'bistrover', 'casthour', 'resident', 'epolis',
+               'pinky_crush', 'sparkle_shower', 'zinrai')      # folder_calls.2dx
 
 
 def rate_code(rate):
@@ -82,6 +94,36 @@ def sources(contents):
     folders = arcade_import.system_folders(contents)
     return {n: {f.stem[len('syssd_category_voice_'):]: f for f in sorted(folder.glob('syssd_category_voice_*.sd9'))}
                 if folder else {} for n, folder in zip(NARRATORS, folders + [None] * len(NARRATORS))}
+
+
+def calls(path, names):
+    """{name: sound file} of a .2dx whose sounds are these."""
+    data = Path(path).read_bytes()
+    count = struct.unpack_from('<I', data, 0x14)[0]
+    if count != len(names) or len(data) < 0x48 + 4 * count:
+        raise ValueError('%s is not the expected file' % path)
+    out = {}
+    for name, at in zip(names, struct.unpack_from('<%dI' % count, data, 0x48)):
+        magic, header, size = struct.unpack_from('<4s2I', data, at)
+        if magic != b'2DX9':
+            raise ValueError('%s holds no plain sounds' % path)
+        out[name] = data[at + header:at + header + size]
+    out.pop('', None)
+    return out
+
+
+def sirius_calls(older):
+    """The SIRIUS arcade's narrator from the first folder given that has it, {} without one."""
+    import older_sounds
+    for folder in older:
+        found = older_sounds.find(folder)
+        path = found and found[2].with_name('sys_voice.2dx')
+        if path and older_sounds.version(found[2]) == 17 and path.is_file():
+            try:
+                return {**calls(HERE / 'folder_calls.2dx', OTHER_CALLS), **calls(path, SIRIUS_CALLS)}
+            except (ValueError, struct.error) as e:
+                print("SIRIUS's folder voices left out: %s" % e)
+    return {}
 
 
 def version(contents):
@@ -103,21 +145,21 @@ def catalogue(contents):
     styles = [arcade_name(folder) for _, (folder, _, _) in sorted(B.STYLES.items(), reverse=True)]
     known = list(dict.fromkeys(styles + list(FOLDERS.values())))
     order = [n for n in known if n in have] + sorted(have - set(known))
-    return [(n, [found[k].get(n) for k in NARRATORS]) for n in order]
+    return [(n, [found[k].get(n) for k in NARRATORS[:2]]) for n in order]
 
 
-def voice_pcm(sd9, tail_db):
-    """(rate, mono float samples): silence and echo tail trimmed, at EMPRESS's loudness."""
+def voice_pcm(sound, tail_db):
+    """(rate, mono float samples) of a sound file or its bytes: silence and echo tail trimmed, at EMPRESS's loudness."""
     import numpy as np
-    data = Path(sd9).read_bytes()
+    data, sound = (sound, 'a voice') if isinstance(sound, bytes) else (Path(sound).read_bytes(), sound)
     at = data.find(b'RIFF')
     if at < 0:
-        raise ValueError('%s holds no WAV' % sd9)
+        raise ValueError('%s holds no WAV' % sound)
     rate, a = A.pcm(data[at:])
     mono = a.astype(np.float64).mean(0)
     loud = np.nonzero(np.abs(mono) > QUIET)[0]
     if not len(loud):
-        raise ValueError('%s is silent' % sd9)
+        raise ValueError('%s is silent' % sound)
     mono = mono[loud[0]:loud[-1] + 1].copy()
     win = max(1, rate // 100)
     env = np.sqrt(np.add.reduceat(mono ** 2, np.arange(0, len(mono), win)) / win)
@@ -183,11 +225,12 @@ def native_banks(megamix):
     return exe, out
 
 
-def native_slots(exe):
-    """{bank slot: arcade voice name} of the game's own folders and styles."""
+def native_slots(exe, more=()):
+    """{bank slot: arcade voice name} of the game's own folders and styles, with those of more."""
     table = struct.unpack_from('<60I', exe, FOLDER_VOICES_VA - 0x100000 + 0x80)
     slots = {table[k] - FIRST_SOUND: name for k, name in FOLDERS.items()}
     slots.update({v - FIRST_SOUND: arcade_name(s) for s, v in F.VOICES.items()})
+    slots.update({table[k] - FIRST_SOUND: name for k, name in dict(more).items()})
     return slots
 
 
@@ -276,16 +319,16 @@ def installed_styles(megamix):
     return [l.strip() for l in path.read_text(encoding='utf-8').splitlines() if l.strip() and not l.startswith('#')]
 
 
-def build(contents, megamix, progress=print):
+def build(contents, megamix, older=(), progress=print):
     """{variant: voices replaced or added}; the variants' banks and voices.txt go to MEGAMIX/voices."""
     megamix = Path(megamix)
-    found = sources(contents)
+    found = {**sources(contents), 'sirius': sirius_calls(older)}
     if not any(found.values()):
         progress('no folder voices under %s/data/sound/system' % contents)
         return {}
     narrators = {n: Narrator(found[n], TAIL_DB[n]) for n in NARRATORS}
     exe, banks = native_banks(megamix)
-    own = native_slots(exe)
+    own = {n: native_slots(exe, SIRIUS_FOLDERS if n == 'sirius' else ()) for n in NARRATORS}
     newer = [s for s in installed_styles(megamix)
              if s not in OLD.values() and any(arcade_name(s) in v for v in narrators.values())]
     first = 1 + max(last_slot(b) for b in banks.values())
@@ -304,7 +347,7 @@ def build(contents, megamix, progress=print):
     for variant, narrator, replacing in variants:
         # an added voice keeps its slot in every variant: the other narrator's when this one has none
         append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) for name in added]
-        replace = {s: (narrator, name) for s, name in sorted(own.items()) if replacing and name in narrators[narrator]}
+        replace = {s: (narrator, name) for s, name in sorted(own[narrator].items()) if replacing and name in narrators[narrator]}
         try:
             chosen, rates = fit(banks, replace, append, size_of)
         except ValueError as e:
@@ -341,8 +384,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
+    p.add_argument('--older', type=Path, action='append', default=[], help="the SIRIUS arcade's folder, for its narrator")
     a = p.parse_args(argv)
-    build(a.contents, a.megamix)
+    build(a.contents, a.megamix, a.older)
 
 
 if __name__ == '__main__':

@@ -191,7 +191,7 @@ def main(argv=None):
     if not a.skip_voices:
         import arcade_voices
         print('== folder voices')
-        arcade_voices.build(contents, megamix)
+        arcade_voices.build(contents, megamix, a.older)
 
     if not a.skip_music and not sirius:                      # its look has SIRIUS's own
         import select_music

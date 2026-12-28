@@ -140,7 +140,7 @@ static int bomb_pack;    /* launcher.cfg `bombpack N`: custom explosion pack N f
 static int beam_pack;    /* launcher.cfg `beampack N`: custom lane beams N for both players, 0 = EMPRESS's */
 static int cover_pack;   /* launcher.cfg `coverpack N`: custom lane cover N for both players, 0 = the in-game setting */
 static int event_open; /* launcher.cfg `eventsongs open`: SIRIUS PS2's event songs are in its folders from the start */
-static int folder_voice; /* launcher.cfg `foldervoice N`: the voices/ variant (0 EMPRESS, 1 and 2 arcade narrators) */
+static int folder_voice; /* launcher.cfg `foldervoice N`: the voices/ variant (0 EMPRESS, 1 and 2 arcade narrators, 3 SIRIUS's) */
 static char select_music[28]; /* launcher.cfg `selectmusic <name>`: song select music from music/music.txt, "" = EMPRESS's */
 static int save_format=1,save_config_error;
 static u8 save_create_uuid[16];
@@ -649,17 +649,18 @@ static void read_styles_inner(void)
     free(b);
 }
 
-/* voices/voices.txt (arcade_voices.py): the navigators' voice banks (files 39..42) in up to three variants (0 the
- * game's own voices, 1 and 2 an arcade narrator's), all with the newer styles' voices added in the same slots, and
+/* voices/voices.txt (arcade_voices.py): the navigators' voice banks (files 39..42) in up to four variants (0 the
+ * game's own voices, 1 and 2 an arcade narrator's, 3 SIRIUS's), all with the newer styles' voices added in the same slots, and
  * those styles' voices. The picked variant's banks take fresh sectors and the game's file table points there. */
 #define VOICE_FILE0 39
 #define VOICE_FILES 4
-#define VOICE_SETS 3
+#define VOICE_SETS 4
+#define VOICE_SIRIUS 3                            /* always SIRIUS PS2's */
 #define FILE_TABLE 0x23c2f0u
 #define FILE_LBA0 0x1c7b1u                        /* files 0..0x37 count their sectors from here */
 static const u32 VOICE_NATIVE[VOICE_FILES][3] = {  /* sectors from FILE_LBA0, sectors, bytes */
     { 0x2441, 0x3ad, 0x1d6060 }, { 0x27ee, 0x3bb, 0x1dd4d0 }, { 0x2ba9, 0x371, 0x1b8520 }, { 0x2f1a, 0x3c2, 0x1e0ad0 } };
-static const char *const VOICE_NAMES[VOICE_SETS] = { "EMPRESS", "ARCADE 1", "ARCADE 2" };
+static const char *const VOICE_NAMES[VOICE_SETS] = { "EMPRESS", "ARCADE 1", "ARCADE 2", "SIRIUS" };
 static char voice_bank[VOICE_SETS][VOICE_FILES][64];
 
 /* music/music.txt (select_music.py): `select <file> <name>`, the arcade menu loops picked, and `decide <file>
@@ -680,7 +681,8 @@ static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD
 static int voice_sets;                            /* bit n: variant n has all its banks */
 #define voices_present (voice_sets & 1)
 
-static int voice_set(void) { return folder_voice >= 0 && folder_voice < VOICE_SETS && (voice_sets >> folder_voice & 1) ? folder_voice : 0; }
+static int voice_fixed(void) { return sirius_ps2 && voice_sets >> VOICE_SIRIUS & 1; }
+static int voice_set(void) { return voice_fixed() ? VOICE_SIRIUS : folder_voice >= 0 && folder_voice < VOICE_SETS && (voice_sets >> folder_voice & 1) ? folder_voice : 0; }
 
 static void read_voices(void)
 {
@@ -3073,7 +3075,10 @@ static int folders(void)
             snprintf(q->path, sizeof q->path, "songs/%s/%s", s->dir, s->caption);
         }
     }
-    if (!have1) seq[n++] = 1;
+    for (i = 0; !have1 && i < (u32)n_songs; i++) if (songs[i].id >= 0) { have1 = 1; seq[n++] = 1; }     /* no style of its own, but songs */
+    skin->home_folder = 0;
+    for (i = 0; sirius_ps2 && i < (u32)n_styles; i++)
+        if (!strcmp(styles[i].dir, "sirius") && styles[i].fold != NOFOLD && sdb->fold_n[styles[i].fold]) skin->home_folder = FOLD0 + styles[i].fold;
     for (i = 3; i < 0x2c; i++) seq[n++] = i;
     memset(sdb->next, 0xff, sizeof sdb->next);
     for (i = 0; i + 1 < n; i++) sdb->next[seq[i]] = seq[i + 1];
@@ -3931,7 +3936,7 @@ static int vis_style[MAXSTYLE], n_vis;
 #else
 #define MAIN_BASE_ROWS 9
 #endif
-static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && !voices_present) || (r == EVENT_ROW && !sirius_ps2); }
+static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && (!voices_present || voice_fixed())) || (r == EVENT_ROW && !sirius_ps2); }
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
 #define DL_LOCATION_ROW MAIN_BASE_ROWS
