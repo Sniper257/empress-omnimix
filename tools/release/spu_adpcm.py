@@ -37,6 +37,11 @@ def decode(data, state=(0, 0)):
     if len(data) % 16:
         raise ValueError('ADPCM data is not whole frames')
     s1, s2 = state
+    if _njit is not None:
+        out, bad = _decode_compiled(_np.frombuffer(data, _np.uint8), s1, s2)
+        if bad >= 0:
+            raise ValueError('Invalid ADPCM frame header at %d' % bad)
+        return out.tolist()
     out = []
     for at in range(0, len(data), 16):
         head = data[at]
@@ -70,6 +75,28 @@ def _try(block, f, shift, s1, s2):
 
 
 if _njit is not None:
+    @_njit(cache=True, nogil=True)
+    def _decode_compiled(data, s1, s2):                       # decode() above; with the place of a bad frame, or -1
+        f0s = _np.array((0, 60, 115, 98, 122), _np.int64)
+        f1s = _np.array((0, 0, -52, -55, -60), _np.int64)
+        out = _np.zeros(data.shape[0] // 16 * 28, _np.int64)
+        n = 0
+        for at in range(0, data.shape[0], 16):
+            f, shift = data[at] >> 4, data[at] & 15
+            if f > 4 or shift > 12:
+                return out, at
+            for i in range(28):
+                byte = data[at + 2 + i // 2]
+                nib = _np.int64(byte >> 4 if i & 1 else byte & 15)
+                if nib & 8:
+                    nib -= 16
+                v = ((nib << 12) >> shift) + ((s1 * f0s[f] + s2 * f1s[f] + 32) >> 6)
+                v = -32768 if v < -32768 else 32767 if v > 32767 else v
+                out[n] = v
+                n += 1
+                s2, s1 = s1, v
+        return out, -1
+
     @_njit(cache=True, nogil=True)
     def _encode_compiled(x, end_flags, s1, s2, thorough):     # encode() below, step for step
         f0s = _np.array((0, 60, 115, 98, 122), _np.int64)

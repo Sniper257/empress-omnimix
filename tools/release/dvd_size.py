@@ -1,8 +1,8 @@
 """SIRIUS as a PS2 game on one DVD: without the EMPRESS disc's own songs, its movies as good as the space allows.
 
 The songs of the EMPRESS disc (in its folder and in older versions') leave the lists, and what only they use is deleted.
-.megamix/dvd.json holds {"dropped": files that are missing on purpose, "movies": {movie: bits a second}, "samples":
-{movie: what its movie takes at QUALITIES}}. The other songs, the game's own files and the preview's stay.
+.megamix/dvd.json holds {"dropped": files that are missing on purpose, "movies": {movie: bits a second}, "plan": PLAN they
+were made with, "samples": {movie: what its movie takes at QUALITIES}}. The other songs, the game's own files and the preview's stay.
 """
 import json
 import math
@@ -16,7 +16,8 @@ from title_colours import is_sirius
 RECORD = '.megamix/dvd.json'
 LIMIT = 4_700_000_000
 SECTOR = 2048
-CACHE = 200_000_000                     # what the launcher's cache takes, made last
+CACHE = 60_000_000                     # what the launcher's cache takes, made last
+PLAN = 2                                # raised when the room is shared out in another way: the movies are made again
 QUALITIES = 2, 5, 12, 31                # MPEG-2 quantisers a movie is sampled with
 ASSET = re.compile(r'\ba/[0-9a-f]{2}/[0-9a-f]{2}\b')
 
@@ -57,6 +58,12 @@ def assets(path):
     return set(ASSET.findall(path.read_text(encoding='utf-8', errors='replace')))
 
 
+def twice(files):
+    """The disc's large files as files of their own: the game reads its copies in a/."""
+    kept = {row['sha256'] for name, row in files.items() if name.startswith('a/')}
+    return {name for name, row in files.items() if re.fullmatch(r'EMPRESS/\w+\.DAT', name) and row['sha256'] in kept}
+
+
 def drop(root, progress=print):
     """Take the EMPRESS disc's songs out. Returns the bytes freed."""
     import megamix as M
@@ -74,8 +81,12 @@ def drop(root, progress=print):
         spare = theirs - set().union(*map(assets, kept))
         own = tuple('songs/%s/%s/' % s for s in songs)
         gone = {n for n in state['packages']['id']['files'] if n in spare or n.startswith(own)}
-        save(root, dict(record, dropped=sorted(gone | set(record.get('dropped', ())))))     # first: a stopped run goes on
+        record = dict(record, dropped=sorted(gone | set(record.get('dropped', ()))))
+        save(root, record)                                                  # first: a stopped run goes on
         M.reindex(root, lambda *a: None)
+    spare = twice(state['packages']['id']['files']) - set(record['dropped'])
+    if spare:
+        save(root, dict(record, dropped=sorted(spare | set(record['dropped']))))
     freed = 0
     for name in load(root)['dropped']:
         path = root / name
@@ -85,7 +96,7 @@ def drop(root, progress=print):
     for folder in folders:
         shutil.rmtree(folder, ignore_errors=True)
     if freed:
-        progress('DVD size: the EMPRESS disc\'s %d songs left out, %.1f GB less' % (len(songs), freed / 1e9))
+        progress('DVD size: without the EMPRESS disc\'s %d songs and files that are there twice, %.1f GB less' % (len(songs), freed / 1e9))
     return freed
 
 

@@ -175,6 +175,8 @@ def main(argv=None):
     if a.fit_dvd or dvd_size.enabled(megamix):
         print('== DVD size')
         dvd_size.drop(megamix)
+        import stream_rate
+        stream_rate.lower_all(megamix)
 
     sirius = is_sirius(megamix)
     if not a.skip_skins or sirius and not a.only:

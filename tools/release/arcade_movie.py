@@ -118,7 +118,18 @@ def song_seconds(source):
 
 
 def encoder(rate):
-    return VIDEO + ['-b:v', str(rate), '-maxrate', str(RATE), '-bufsize', '1835k', '-qmin', '1'] + SYSTEM
+    return VIDEO + ['-b:v', str(rate), '-maxrate', str(RATE), '-bufsize', '1835k', '-qmin', '1']
+
+
+def squeeze(source, rate, out):
+    """ffmpeg's `source` arguments -> a movie at rate; below the usual one in two passes, which look better."""
+    import tempfile
+    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y', *source, *encoder(rate)]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        passes = [['-pass', str(n), '-passlogfile', str(Path(work) / 'pass')] for n in (1, 2)] if rate < RATE else [[]]
+        for one in passes:
+            last = one is passes[-1]
+            subprocess.run(cmd + one + (SYSTEM + [str(out)] if last else ['-f', 'null', '-']), check=True, timeout=1800)
 
 
 def sample(job):
@@ -145,6 +156,8 @@ def fit(megamix, jobs, n):
     """Give each job the rate with which all movies look alike and the folder fits on a DVD. Returns the movies that
     have to be made (again)."""
     record = dvd_size.load(megamix)
+    if record.get('plan') != dvd_size.PLAN:
+        record.update(plan=dvd_size.PLAN, movies={})
     name = lambda job: job['dst'].relative_to(megamix).as_posix()
     source = lambda job: '%s %d %s' % (job['src'].name, job['src'].stat().st_size, job['seconds'])
     samples = {name(j): record.get('samples', {}).get(name(j)) for j in jobs}
@@ -181,10 +194,8 @@ def encode(src, dst, seconds=None, cut=0, rate=RATE):
     """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given, or leaves out
     its first `cut` frames (60 a second)."""
     tmp = dst.with_name(dst.name + '.tmp')
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y'] + (['-stream_loop', '-1'] if seconds else []) \
-        + (['-ss', '%.4f' % (cut / 60)] if cut else []) + ['-i', str(src)]
-    cmd += (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT] + encoder(rate) + [str(tmp)]
-    subprocess.run(cmd, check=True, timeout=1800)
+    source = (['-stream_loop', '-1'] if seconds else []) + (['-ss', '%.4f' % (cut / 60)] if cut else []) + ['-i', str(src)]
+    squeeze(source + (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT], rate, tmp)
     finish(tmp, dst)
 
 
@@ -203,7 +214,7 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
     lead = movie_delay(entry) * 1000 / 60
     plan = [(ms - lead, c) for ms, c in L.schedule(lengths, clips, timed, *L.play_of(one), sid, seconds * 1000 + lead)]
     if not plan:
-        encode(src, dst, seconds)
+        encode(src, dst, seconds, rate=rate)
         return None
     tmp = dst.with_name(dst.name + '.tmp')
     size4 = w * h * 4
@@ -219,8 +230,9 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
                                 '-vf', 'scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,'
                                 'pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,setsar=1' % (w, h, w, h),
                                 '-r', str(L.FPS), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+        drawn = Path(work) / 'drawn.mkv'
         enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', FIT] + encoder(rate) + [str(tmp)],
+                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', FIT + ',format=yuv420p', '-c:v', 'ffv1', str(drawn)],
                                stdin=subprocess.PIPE)
         k, size = 0, w * h * 3
         try:
@@ -247,6 +259,7 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
             dec.stdout.close()
             if enc.wait(timeout=600) or dec.wait(timeout=60):
                 raise subprocess.CalledProcessError(enc.returncode or dec.returncode, 'ffmpeg')
+        squeeze(['-i', str(drawn)], rate, tmp)
     finish(tmp, dst)
     return ('%d placements bemaniutils does not fully read, which may draw slightly off' % len(odd)) if odd else None
 

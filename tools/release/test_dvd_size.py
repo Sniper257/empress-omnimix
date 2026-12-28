@@ -26,8 +26,10 @@ class DvdSize(unittest.TestCase):
             self.put(name, b'x' * 5000)
         self.put('EMPRESS/base.txt', b'E 9 1 9 a/00/04\n')
         self.put('launcher/preview/movie.txt', b'a/00/05\n')
+        self.put('EMPRESS/ROMRS.DAT', b'x' * 5000)
         files = {n: dict(bytes=5000, sha256=M.hash_file(self.root / n)) for n in (A, KEPT, SHARED, GAME, SHOWN)}
         files.update({'songs/%s/song.txt' % n: dict(bytes=1, sha256=M.hash_file(self.root / 'songs' / n / 'song.txt')) for n in ('empress/id_1', 'red/id_2')})
+        files['EMPRESS/ROMRS.DAT'] = files[GAME]
         self.files = files
         self.state = {'packages': {'id': {'files': files, 'songs': [dict(style='empress', dir='id_1'), dict(style='red', dir='id_2')]}}}
         self.put('.megamix/installed.json', json.dumps(self.state).encode())
@@ -43,7 +45,7 @@ class DvdSize(unittest.TestCase):
 
     def test_only_what_no_one_else_needs_goes(self):
         self.assertEqual(D.hidden(self.root, self.state), frozenset())
-        self.assertEqual(self.drop(), (5000 + 48 + 32, True))
+        self.assertEqual(self.drop(), (5000 + 5000 + 48 + 32, True))
         there = {n for n in self.files if (self.root / n).is_file()}
         self.assertEqual(there, {KEPT, SHARED, GAME, SHOWN})
         self.assertFalse((self.root / 'songs/red/id_2').exists())
@@ -52,6 +54,14 @@ class DvdSize(unittest.TestCase):
         (self.root / KEPT).unlink()
         self.assertEqual(len(M.check_files(self.root, self.files)), 1)          # only the listed ones may be missing
         self.assertEqual(self.drop(), (0, False))
+
+    def test_a_folder_made_before_loses_what_is_there_twice(self):
+        D.save(self.root, dict(dropped=[A]))
+        for name in ('empress/id_1', 'red/id_2'):
+            (self.root / 'songs' / name / 'song.txt').unlink()
+        self.assertEqual(self.drop()[0], 10000)
+        self.assertEqual(D.dropped(self.root), {A, 'EMPRESS/ROMRS.DAT'})
+        self.assertTrue((self.root / GAME).is_file() and (self.root / 'EMPRESS/base.txt').is_file())
 
     def test_a_stopped_run_goes_on(self):
         with mock.patch.object(Path, 'unlink', side_effect=OSError), self.assertRaises(OSError):
@@ -107,6 +117,10 @@ class DvdSize(unittest.TestCase):
                 self.put('songs/old_version/one/movie.mpg', b'm' * 40_000_000)
                 self.assertEqual(V.fit(self.root, jobs, 1), {j['dst'] for j in jobs})
                 self.assertLess(jobs[0]['rate'], V.RATE)
+            (self.root / 'songs/old_version/one/movie.mpg').write_bytes(b'm')
+            D.save(self.root, dict(record, plan=1))                                # made when the room was shared in another way
+            self.assertEqual(V.fit(self.root, jobs, 1), {j['dst'] for j in jobs})
+            self.assertEqual(D.load(self.root)['plan'], D.PLAN)
 
 
 if __name__ == '__main__':
