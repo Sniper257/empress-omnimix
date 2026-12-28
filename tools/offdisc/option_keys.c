@@ -110,7 +110,7 @@ s32 option_keys(s32 window,s32 left,s32 layer)
     return 1;
 }
 
-/* the ASSIST key (0x208068): the game's A-SCR, 5KEYS, both, none with LEGACY NOTE in the arcade's order */
+/* the ASSIST key (0x208064): the game's A-SCR, 5KEYS, both, none with LEGACY NOTE in the arcade's order */
 void assist_key(s32 p)
 {
     static const u8 next[8]={1,2,4,5,3,6,7,0};                                              /* bits: A-SCR, 5KEYS, LEGACY NOTE */

@@ -201,8 +201,13 @@ static char log_disk_buffer[4096];                 /* launcher-only; no allocati
 
 static void logf_(const char *fmt, ...)
 {
-    if(!launcher_debug)return;
     va_list ap;
+#ifdef CACHE_BUILDER
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+#endif
+    if(!launcher_debug)return;
     char msg[512];
     size_t n = strlen(log_);
     va_start(ap, fmt);
@@ -215,9 +220,6 @@ static void logf_(const char *fmt, ...)
         n=strlen(log_);
     }
     strncat(log_,msg,sizeof log_-n-1);
-#ifdef CACHE_BUILDER
-    fputs(msg, stderr);
-#endif
     if (log_live && log_stream) fputs(msg, log_stream);
 }
 

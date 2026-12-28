@@ -78,6 +78,7 @@ def records(data, starts, sprites):
 
 
 LEAST = 128, 64                                         # a sheet's smallest size: one page
+SPARE = 8                                               # room for the sheets that the launcher adds (cont.c)
 
 
 class Native:
@@ -181,7 +182,7 @@ class Native:
 
     def meta(self, sizes, rects, order):
         number = {id(s): n for n, s in enumerate(self.sprites)}
-        rects_at = -(-(16 + 4 * len(sizes)) // 16) * 16
+        rects_at = -(-(16 + 4 * (len(sizes) + SPARE)) // 16) * 16
         at = rects_at + 8 * len(rects)
         starts = {}
         for a in order:

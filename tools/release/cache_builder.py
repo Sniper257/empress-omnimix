@@ -7,6 +7,8 @@ Wasmtime is imported only by this optional command, not ISO generation/install.
 from pathlib import Path
 import gc,hashlib,json,os,re,stat,tempfile
 
+import dvd_size
+
 HERE=Path(__file__).resolve().parent
 # The engine wants some PS2 path; the cache works from any (build_cache.h bc_folder), except one made with input capture on.
 DEFAULT_PATHS={'console':'mass:/MEGAMIX/','host':'host:'}

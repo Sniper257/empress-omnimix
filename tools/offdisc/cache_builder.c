@@ -47,7 +47,7 @@ int main(int argc,char **argv){
  strcpy(dl_game,"host:");strcpy(dl_config,"host:");
 #endif
  game_mount=argv[3];config_mount=argv[4];
- debug_load();launcher_debug=1;
+ debug_load();
  if(debug_enabled||prep_watch_enabled){fputs("Set debug0 and prepprobe0 before building an offline cache\n",stderr);return 2;}
  read_mods();read_styles();read_voices();read_musics();read_note_skins();read_judge_skins();read_frames();read_menus();cfg_load();
  if(save_config_error){fprintf(stderr,"Cannot read settings: %s\n",cfg_error_status);return 2;}

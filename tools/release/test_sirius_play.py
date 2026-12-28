@@ -37,6 +37,13 @@ class Letters(unittest.TestCase):
             self.assertEqual({*range(91, 98), *range(118, 129)} <= shown, framed)       # light on a dark box, plates over words
             self.assertEqual(len(native.sprites), P.SPRITES + framed)
 
+    def test_a_made_container_has_room_for_the_sheets_that_the_launcher_adds(self):
+        for sheets in range(1, 28):
+            native = types.SimpleNamespace(sprites=[])
+            meta = N.Native.meta(native, [(128, 64)] * sheets, [], [])
+            rects = int.from_bytes(meta[8:12], 'little')
+            self.assertGreaterEqual((rects - 16) // 4 - sheets, N.SPARE, sheets)
+
     def test_another_container_is_refused(self):
         with self.assertRaises(ValueError):
             P.container(types.SimpleNamespace(sprites=[]), None, True)
