@@ -2,6 +2,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import arcade_import
 import builder_core
@@ -140,6 +141,16 @@ class OlderFrames(unittest.TestCase):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: made', said)
 
+    def test_the_arcades_letters_come_with_its_frame(self):
+        said = []
+        with mock.patch.object(S, 'lettering', return_value=b'letters'), mock.patch.object(S, 'readable', side_effect=AssertionError):
+            for _ in range(2):
+                S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
+        self.assertEqual((self.d / 'MEGAMIX' / S.OUT / 'iidx_red' / S.LETTERS).read_bytes(), b'letters')
+        self.assertIn('iidx_red: unchanged', said)
+        S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)            # without them: EMPRESS's, on dark displays
+        self.assertFalse((self.d / 'MEGAMIX' / S.OUT / 'iidx_red' / S.LETTERS).exists())
+
     def test_a_frame_for_the_wide_lane_of_either_side(self):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', lambda line: None)
         for side, name in enumerate(('wide', 'wide_2p')):
@@ -219,6 +230,23 @@ class OlderFrames(unittest.TestCase):
         wide = S.widened(img, 'iidx_red')
         for y in (0, 200, 340):
             self.assertEqual({wide.getpixel((x, y)) for x in range(603, 624)}, {(40, 60, 80, 255)}, y)
+
+    def test_the_far_border_goes_on_down_to_the_plates(self):
+        img = Image.new('RGBA', F.SIZE)
+        img.paste((40, 60, 80, 255), (615, 0, 640, 480))
+        img.paste((255, 0, 0, 255), (615, 295, 640, 322))                       # the joint to 2P's plates
+        for name in S.SIRIUS:
+            wide = S.widened(img, name)
+            self.assertEqual({wide.getpixel((610, y)) for y in range(S.SEAMS.get(name, S.SEAM)[0] - 1)}, {(40, 60, 80, 255)}, name)
+
+    def test_the_marker_is_as_wide_as_a_bar_and_over_the_fortieth(self):
+        img = Image.new('RGBA', F.SIZE, (190, 200, 200, 255))
+        img.paste((60, 6, 6, 255), (180, 381, 240, 395))
+        img.paste((0, 60, 50, 255), (10, 381, 180, 395))
+        img.paste((203, 0, 0, 255), (179, 375, 182, 378))
+        wide = S.widened(img, 'sirius')
+        self.assertEqual([x for x in range(270, 380) if wide.getpixel((x, 376))[0] == 203], [*range(308, 313)])
+        self.assertEqual([wide.getpixel((x, 385))[0] for x in (306, 307)], [0, 60])
 
     def test_two_players_percent_sign_stays_beside_a_turned_turntable(self):
         img = Image.new('RGBA', F.SIZE)

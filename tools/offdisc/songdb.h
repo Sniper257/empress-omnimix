@@ -100,6 +100,7 @@ typedef struct {
     u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS, 2 Resort Anthem, 3 Lincle (*_menus.py) */
     u32 lift_classic;                  /* +144 under a lifted judge line: 0 the lane cover, 1 black */
     u32 sirius_ps2;                    /* +148 menu_look 1 as SIRIUS as a PS2 game: the arcade's difficulties, courses and demo */
+    u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

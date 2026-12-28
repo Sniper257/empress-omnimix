@@ -182,7 +182,7 @@ def button(size, word, small, parts, tools):
     from PIL import Image
     from sirius_screens import glass
     out = Image.new('RGBA', size)
-    out.paste(glass(tools.framed(parts['mode'].image('MINI_WAKU1'), None, (size[0] - 8, size[1] - 10))), (4, 5))
+    out.paste(glass(tools.framed(parts['mode'].image('MINI_WAKU1'), (size[0] - 8, size[1] - 10))), (4, 5))
     if word == GREEN:
         return tools.hued(out, GREEN)
     if word:

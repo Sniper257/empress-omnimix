@@ -1913,6 +1913,15 @@ static void remod_yellow(void)
     if (rm_to(0xff294, 0x131270, 0) && rm_jump(*W(0xff28c))) *W(0xff294) = *W(0xff28c);      /* the second way out of the same routine */
 }
 
+static const char *frame_letters(void);
+
+/* ReMOD's floating hi-speed as black as the arcade's own: its digits have a colour of their own in this palette */
+static void remod_speed(void)
+{
+    u32 *colour = W(0xefc00);
+    for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] &= 0xff000000u;
+}
+
 static int remod_apply(void)
 {
     int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
@@ -2038,6 +2047,7 @@ static int remod_apply(void)
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
     if (menu_look == MENU_SIRIUS) remod_yellow();
+    if (frame_letters()) remod_speed();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
@@ -2155,6 +2165,18 @@ static const char *frame_path(int pack, const char *file, int black)
     return path;
 }
 
+/* the SIRIUS arcade's letters that came with its frame (sirius_play.py): EFFECTOR OFF is one more sprite there, not in
+ * the frame's picture, and the hi-speeds are black */
+#define PLAY_CONT 183
+#define PLAY_NO_EFFECT 129
+#define PLAY_EFFECTS 0x281b70u                         /* the handles by effect, none first */
+#define SPEED_ORANGE 0xffa800u
+static const char *frame_letters(void)
+{
+    const char *path = frame_pack > FRAME_ARCADE ? frame_path(frame_pack, "letters", 0) : 0;
+    return path && fsize(path) > 0 ? path : 0;
+}
+
 static void read_frames(void)
 {
     frame_available = 1;                            /* original frame is always available */
@@ -2183,7 +2205,7 @@ static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which)
 
 static int frame_build(void)
 {
-    int kind = FRAME_KIND(frame_pack);
+    int kind = FRAME_KIND(frame_pack), errs = 0;
     if (!frame_pack) return 0;
     if (frame_pack < 0 || frame_pack >= FRAME_COUNT || !(frame_available & (1 << frame_pack))) {
         logf_("frame: selected pack missing\n"); return -1;
@@ -2198,8 +2220,13 @@ static int frame_build(void)
     /* these have EFFECTOR OFF in the picture: the game's words for an effect go over it solid, not at 60 to 100 % */
     if (frame_pack > FRAME_ARCADE && *W(0x1fd5fc) == 0x2463003c) *W(0x1fd5fc) = 0x24030064;
     skin->frame_pack = frame_pack;
+    skin->speed_colour = SPEED_ORANGE;
+    if (frame_letters()) {
+        errs = apply_word(0x1fd588, 0x5200003d, 0, "frame") | apply_word(PLAY_EFFECTS, 0xffffffff, PLAY_CONT << 16 | PLAY_NO_EFFECT, "frame");
+        skin->speed_colour = 0;
+    }
     logf_("frame: %s%s\n", FRAME_NAME[frame_pack], mods_on("blacklane") ? ", black lane" : "");
-    return 0;
+    return errs ? -1 : 0;
 }
 
 /* ---- added songs ---- */
@@ -2600,7 +2627,8 @@ static int badges_build(void)
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
-        const char *look = menu_part[cont[i]] ? menu_file(menu_look, cont[i]) : 0;
+        const char *look = menu_part[cont[i]] ? menu_file(menu_look, cont[i]) : 0, *own = cont[i] == PLAY_CONT ? frame_letters() : 0;
+        if (own) look = own;
         u8 *data = look ? (u8 *)slurp(look, &len) : e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
         strcpy(err, "cannot read");
         out = data ? badge_container(data, len, cont[i], sdb->badge, &outlen, err, sizeof err) : 0;

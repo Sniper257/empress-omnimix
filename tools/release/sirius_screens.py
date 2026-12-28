@@ -309,7 +309,7 @@ def glass(box, dark=150):
 def free_box(size, lit, dim, tools):
     """In the middle of what EMPRESS's lettering is centred in, whose box has its edge on the left and below."""
     from PIL import Image
-    box = glass(tools.shaded(tools.framed(lit, None, (size[0] - 5, size[1] * 8 // 9)), dim))
+    box = glass(tools.shaded(tools.framed(lit, (size[0] - 5, size[1] * 8 // 9)), dim))
     if dim == 1:
         box.paste(Image.alpha_composite(box, Image.new('RGBA', box.size, LIGHT + (70,))), (0, 0), box.getchannel('A').point(lambda v: 255 * (v > 0)))
     out = Image.new('RGBA', size)

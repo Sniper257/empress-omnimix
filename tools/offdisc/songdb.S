@@ -1043,8 +1043,8 @@ eighth_turntable_hook:
 1:      j 0x1fb650
         nop
 
-        # Its place (object, x, y; $16 = the layout, $17 = the side, $18 = the play object): the older arcades' wide frames
-        # (older_frames.py) have the turntable five pixels nearer to the keys; in double play three at the left, one at the right.
+        # Its place (object, x, y; $16 = the layout): the older arcades' wide frames
+        # (older_frames.py) have the turntable three pixels nearer to the keys; in double play it is where EMPRESS's is.
         .globl older_disc_hook
 older_disc_hook:
         lui $2, %hi(skin + 20)
@@ -1054,18 +1054,11 @@ older_disc_hook:
         addiu $3, $16, -2
         beq $3, $zero, 8f
         li $2, 1
-        beq $3, $2, 7f
-        li $2, 3
         bne $3, $2, 9f
-        addu $3, $18, $17
-        lbu $3, 6($3)
-        beq $3, $zero, 9f
-        addiu $5, $5, 1
+        nop
         b 9f
-        addiu $5, $5, 2
-7:      b 9f
-        addiu $5, $5, -5
-8:      addiu $5, $5, 5
+        addiu $5, $5, -3
+8:      addiu $5, $5, 3
 9:      j 0x131390
         nop
 

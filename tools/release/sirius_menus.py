@@ -24,6 +24,7 @@ import sirius_ending  # noqa: E402
 import sirius_launcher  # noqa: E402
 import sirius_globe  # noqa: E402
 import sirius_icon  # noqa: E402
+import sirius_play  # noqa: E402
 import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
@@ -640,6 +641,7 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
 
 
 ENDING = 'ending'                                       # sys/ending, the Japanese version's
+PLAY = 'gameparts'
 
 
 def credits(originals, arcades, data, globe, progress):
@@ -685,6 +687,8 @@ def build(folder, megamix, progress=print):
         made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
         made.update(screens.made(originals, arcades, tools, progress))
         made[SAVE_ICON] = sirius_icon.icon(arcade)
+        if there(PLAY, True):
+            made[sirius_play.CONTAINER] = sirius_play.container(N.Native(originals[sirius_play.CONTAINER]), arcades(PLAY), False)
         if there('title', True):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
         try:
@@ -693,14 +697,14 @@ def build(folder, megamix, progress=print):
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
     ssp = sounds.find(source.parent.parent)
-    files = [f for name in ('mselect', 'boss', ENDING, *screens.FOLDERS) if (source / name).is_dir()
+    files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
     models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_ending.__file__, sirius_launcher.__file__), models, make, progress,
-              (*screens.NUMBERS, sirius_ending.CONTAINER))
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, sirius_ending.__file__, sirius_launcher.__file__), models, make, progress,
+              (*screens.NUMBERS, sirius_ending.CONTAINER, sirius_play.CONTAINER))
     return True
 
 

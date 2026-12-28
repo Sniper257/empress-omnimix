@@ -329,10 +329,10 @@ static void fh_small_number(u32 hundred,s32 *node)
   for(u32 k=0;k<7;k++){
    LOOP_PAD();
    if(!(on&(1u<<k)))continue;
-   short rect[4]={(short)(x+part[k][0]),(short)(y+part[k][1]),part[k][2],part[k][3]};fh_native_rect(rect,0xffa800,node[8],layer);
+   short rect[4]={(short)(x+part[k][0]),(short)(y+part[k][1]),part[k][2],part[k][3]};fh_native_rect(rect,skin.speed_colour,node[8],layer);
   }
   x+=6;
-  if(i==long_){short dot[4]={(short)x,(short)(y+6),2,1};fh_native_rect(dot,0xffa800,node[8],layer);x+=3;}
+  if(i==long_){short dot[4]={(short)x,(short)(y+6),2,1};fh_native_rect(dot,skin.speed_colour,node[8],layer);x+=3;}
  }
 }
 static u32 fh_hud(u32 side,s32 *node)

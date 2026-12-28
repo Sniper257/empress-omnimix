@@ -46,6 +46,7 @@ CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6
 KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 / 14, by the side of the turntable
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
 FIRST_FREE = 16
+LETTERS = 'letters.if'                      # the SIRIUS arcade's in place of container 183
 EFFECT = 104, 12                            # the game's words for an effect
 # EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED: by how much a frame's own differ
 RESORT_CALLS = {0: (443, 336, 46, 30), 1: (197, 336, 46, 30), 2: (448, 449, 1, 1), 12: (192, 449, 1, 1), 3: (464, 424, 0, 0),
@@ -101,6 +102,8 @@ SEAMS = {'sirius': (396, 163, 190), 'sirius_black': (396, 163, 190), 'distorted'
 SEAM = 405, 150, 190
 GAP, TRIM = (238, 402), 490                 # over the BPM display, filled with the top of 2P's score plate from x 490 on
 FAR_EDGE = (615, 618), (622, 640)           # 2P's border without the slot of its progress bar, beside the movie
+FAR_JOINT, FAR_MIRROR = 290, 80             # below: what is above, there and back, for the joint to 2P's plates
+MARKED, MARKER_ROW, CELL = ('sirius', 'sirius_black'), 376, 7       # frames with a red marker over the gauge's bar 40, a wide lane's bar
 # the wide frames' callbacks: the narrow one's display and how far right it went; 2P's
 WIDE_CALLS = ({0: (1, BOX_SHIFT), 1: (2, 0), 2: (10, 0), 3: (11, 0), 4: (12, 0), 5: (13, 0), 6: (14, PLATE_SHIFT),
                **{n: (n + 8, BOX_SHIFT) for n in (7, 8, 9)}, **{n: (n + 8, 0) for n in range(10, 14)}},
@@ -400,7 +403,21 @@ def pictured(img, first, parts, records):
     return F.container([first + pictures[:len(chosen)], pictures[len(chosen):]], records + opened(len(first), parts))
 
 
-def widened(img, name):
+def marked(img, name, bar):
+    """The marker as wide as a bar of the wide gauge and over it: x of the bar. The red part of the trough begins there."""
+    if name not in MARKED:
+        return
+    px = img.load()
+    red = lambda x, y: px[x, y][0] > 120 and px[x, y][1] < 60
+    at = [x for x in range(bar - CELL, bar + 2 * CELL) if red(x, MARKER_ROW)]
+    for y in range(PLATE, SEAMS[name][0] - 1) if len(at) > 1 else ():
+        mark, beside = px[at[1], y] if red(at[1], y) else None, px[at[-1] + 2, y]
+        if mark or y > MARKER_ROW:
+            for x in range(min(bar, at[0]), max(bar + CELL, at[-1] + 1)):
+                px[x, y] = mark if mark and bar < x < bar + CELL - 1 else beside
+
+
+def widened(img, name, bar=307):
     """1P's wide frame out of the narrow one."""
     from PIL import Image, ImageDraw
     seam, first, second = SEAMS.get(name, SEAM)
@@ -422,7 +439,10 @@ def widened(img, name):
     x = 603
     for x0, x1 in FAR_EDGE:
         put(x0, 0, x1, 322, x)
-        out.paste(img.crop((x0, 200, x1, 200 + seam - 322)), (x, 322))
+        for y in range(FAR_JOINT, seam):
+            back = (y - FAR_JOINT) % (2 * FAR_MIRROR)
+            row = FAR_JOINT - 1 - min(back, 2 * FAR_MIRROR - 1 - back)
+            out.paste(img.crop((x0, row, x1, row + 1)), (x, y))
         x += x1 - x0
     columns(LANE_COLUMNS, 0, 322)
     put(0, PLATE, first, seam, PLATE_SHIFT)
@@ -432,12 +452,13 @@ def widened(img, name):
         put(second - 1, BOX, second, seam, second + GAUGE_SHIFT - 30, 30)
     put(second or first, BOX, 240, seam, (second or first) + GAUGE_SHIFT)
     put(226, PLATE, 240, BOX, 226 + GAUGE_SHIFT)
-    put(0, 322, 55, PLATE, 16, 74)                          # evenly, which leaves the turntable round, its middle at x 64
+    put(0, 322, 55, PLATE, 16, 74)                          # evenly, which leaves the turntable round, its middle at x 63
     turntable = Image.new('L', (74, 50))                    # (older_disc_hook, songdb.S) and down over the plate
     ImageDraw.Draw(turntable).ellipse((24, 0, 72, 48), fill=255)
     out.paste(img.crop((0, 322, 55, 372)).resize((74, 50), Image.BILINEAR), (16, 322), turntable)
     columns(KEY_COLUMNS, 322, PLATE)
     put(171, 322, 240, BOX, 171 + BOX_SHIFT)
+    marked(out, name, bar)
     px = out.load()
     half = (GAP[1] - GAP[0]) // 2
     for n, x in enumerate(range(*GAP)):
@@ -455,7 +476,7 @@ def widened(img, name):
 def wide_container(img, calls, name, side, black=False):
     from PIL import Image, ImageOps
     if side:                                                # drawn mirrored, so that its lettering is not
-        img = ImageOps.mirror(widened(ImageOps.mirror(img), name))
+        img = ImageOps.mirror(widened(ImageOps.mirror(img), name, 306))
     else:
         img = widened(img, name)
     seam = SEAMS.get(name, SEAM)[0]
@@ -556,6 +577,7 @@ def double_wide(img, name):
     out.alpha_composite(half(img), (0, 0))
     out.alpha_composite(ImageOps.mirror(half(ImageOps.mirror(img))), (middle, 0))
     out.paste(img.crop((0, seam, *F.SIZE)), (0, seam))
+    marked(out, name, 418)
     return out
 
 
@@ -648,6 +670,20 @@ def frames(source):
     return [(name, sirius, [source / ('gmframe%d' % n) / f for f in ('0.gcz', 'system.idx')]) for name, n in SIRIUS.items()]
 
 
+def lettering(source, megamix):
+    """The SIRIUS arcade's own letters for its frames, None without them or EMPRESS's container."""
+    if not (source / 'gameparts' / 'system.idx').is_file():
+        return None
+    import native_anim
+    import sirius_menus
+    import sirius_play
+    try:
+        own = sirius_menus.own_containers(megamix, (sirius_play.CONTAINER,))[sirius_play.CONTAINER]
+        return sirius_play.container(native_anim.Native(own), sirius_menus.Arcade(source / 'gameparts'), True)
+    except sirius_menus.FAILURES:
+        return None
+
+
 def build(folder, megamix, progress=print):
     source = older_graphics(folder)
     if not source:
@@ -657,23 +693,25 @@ def build(folder, megamix, progress=print):
         words = effect_off(source).convert('RGBA')
     except (OSError, StopIteration, TypeError, ValueError, struct.error):
         words = None
-    tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'')).digest()
+    letters = lettering(source, megamix)
+    tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'') + (letters or b'')).digest()
+    files_of = [f + b + '.if' for f in FILES for b in ('', '_black')] + [LETTERS] * bool(letters)
     for name, reader, files in frames(source):
         out = Path(megamix) / OUT / name
         try:
             data = [f.read_bytes() for f in files]
             stamp = hashlib.sha256(tools + b''.join(data)).hexdigest()
-            if (out / F.STAMP).is_file() and (out / F.STAMP).read_text() == stamp and all(
-                    (out / (f + b + '.if')).is_file() for f in FILES for b in ('', '_black')):
+            if (out / F.STAMP).is_file() and (out / F.STAMP).read_text() == stamp and all((out / f).is_file() for f in files_of):
                 progress('%s: unchanged' % name)
                 continue
             (img, calls), (two, places) = reader(data, name)
-            dark = name in SIRIUS                           # its hi-speed boxes are white
-            img = readable(solid(img), BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark])
-            img = worded(img, words, calls[21])
-            two = readable(double(two), DOUBLE_BRIGHT.get(name, ()), [places[3]] if dark else ())
-            two = worded(two, words, places[13])
-            made = {}
+            img, two, made = solid(img), double(two), {}
+            if letters:
+                made[LETTERS] = letters
+            else:
+                dark = name in SIRIUS                       # its hi-speed boxes are white
+                img = worded(readable(img, BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark]), words, calls[21])
+                two = worded(readable(two, DOUBLE_BRIGHT.get(name, ()), [places[3]] if dark else ()), words, places[13])
             for black, mark in ((False, ''), (True, '_black')):
                 made['frame%s.if' % mark] = container(img, calls, SEAMS.get(name, SEAM)[0], black)
                 for side in (0, 1):
@@ -685,6 +723,7 @@ def build(folder, megamix, progress=print):
             progress('%s: skipped (%s)' % (name, e))
             continue
         out.mkdir(parents=True, exist_ok=True)
+        (out / LETTERS).unlink(missing_ok=True)
         for file, content in made.items():
             tmp = out / (file + '.tmp')
             tmp.write_bytes(content)
