@@ -252,8 +252,9 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
 - Songs: 설치된 곡 폴더를 켜거나 끕니다.
 - Skin settings: 레인 밝기, 키 빔 길이, 노트 이미지, 노트 높이, 프레임 팩의 초기 설정과 메뉴 디자인
   (Builder에 SIRIUS, Resort Anthem, Lincle 폴더를 지정했다면 선택 가능. SIRIUS는 타이틀부터 결과까지
-  모든 화면과 효과음, 메뉴 음악이 바뀌고 단위인정과 EXPERT도 SIRIUS 코스가 되며 클리어 기록은
-  EMPRESS와 따로 저장됩니다. 옵션 창에는 각 건반으로 고를 수 있는 항목의 목록이 나오고 ASSIST에
+  모든 화면과 효과음, 메뉴 음악이 바뀝니다. SIRIUS PS2는 PS2판 SIRIUS처럼 아케이드의 난이도 표시를 쓰고
+  LEGGENDARIA와 ReMOD 랭크 표시가 없으며, 타이틀 데모와 단위인정, EXPERT도 SIRIUS 것이 됩니다(클리어 기록은
+  EMPRESS와 따로 저장). 옵션 창에는 각 건반으로 고를 수 있는 항목의 목록이 나오고 ASSIST에
   LEGACY NOTE(차지 노트를 일반 노트로 바꿈. 기록 처리는 AUTO SCRATCH와 같음)가 추가됩니다. 나머지 둘은 선곡 화면만 바뀝니다),
   LIFT 아래 표시 (레인 커버 또는 검은색 (CLASSIC)).
 - Autosave: 기존의 종료 시 저장 또는 선곡 화면으로 돌아온 뒤 저장 중에서 선택합니다.

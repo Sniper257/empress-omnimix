@@ -154,10 +154,19 @@ typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]
 static jskin_t jskins[32];
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
-static int menu_look, menu_looks = 1, menu_music;     /* MENU_NAME's; a bit for each there is art for, for each with its own music */
-static const char *const MENU_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM", "LINCLE" };
-static const char *const MENU_DIR[] = { "", "sirius", "resort_anthem", "lincle" };   /* *_menus.py */
+/* the choice of menus (MENU_NAME's), its look, and whether that is SIRIUS as a PS2 game: SIRIUS's look with the arcade's
+ * difficulties, courses and title demo; a bit for each choice there is art for, for each look with its own music */
+static int menu_choice, menu_look, sirius_ps2, menu_looks = 1, menu_music;
+static const char *const MENU_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM", "LINCLE", "SIRIUS PS2" };
+static const char *const MENU_DIR[] = { "", "sirius", "resort_anthem", "lincle", "sirius_ps2" };   /* *_menus.py */
 #define MENU_COUNT (int)(sizeof MENU_NAME / sizeof *MENU_NAME)
+#define MENU_SIRIUS 1
+#define MENU_PS2 (MENU_COUNT - 1)
+static void menu_chosen(void)
+{
+    sirius_ps2 = menu_choice == MENU_PS2;
+    menu_look = sirius_ps2 ? MENU_SIRIUS : menu_choice;
+}
 static int lift_classic;                      /* under a lifted judge line: 0 the lane cover, 1 black */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
                                    "happy_sky", "distorted", "gold", "dj_troopers", "resort_anthem", "resort_anthem_red",
@@ -1110,7 +1119,7 @@ static void cfg_load(void)
         if (!strncmp(l, "noteh ", 6)) note_h = atoi(l + 6);
         for (i = 1; i < FRAME_COUNT; i++)
             if (!strncmp(l, "frame ", 6) && !strcmp(l + 6, FRAME_DIR[i]) && (frame_available & (1 << i))) frame_pack = i;
-        for (i = 1; i < MENU_COUNT; i++) if (!strncmp(l, "menus ", 6) && !strcmp(l + 6, MENU_DIR[i]) && (menu_looks >> i & 1)) menu_look = i;
+        for (i = 1; i < MENU_COUNT; i++) if (!strncmp(l, "menus ", 6) && !strcmp(l + 6, MENU_DIR[i]) && (menu_looks >> i & 1)) menu_choice = i;
         if (!strcmp(l, "liftclassic 1")) lift_classic = 1;
         for (i = 0; i < n_nskins; i++) if (!strncmp(l, "noteskin ", 9) && !strcmp(l + 9, nskins[i].dir)) note_skin = i + 1;
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
@@ -1123,6 +1132,7 @@ static void cfg_load(void)
     if (lane_b < 0 || lane_b > SKIN_LANE_MAX) lane_b = 10;
     if (beam_len < SKIN_BEAM_MIN || beam_len > SKIN_BEAM_MAX) beam_len = 10;
     if (note_h < SKIN_NOTE_MIN || note_h > SKIN_NOTE_MAX) note_h = 10;
+    menu_chosen();
 }
 
 static int cfg_emit(char *out,unsigned *n,const char *fmt,...)
@@ -1161,7 +1171,7 @@ static int cfg_save(void)
     if(note_skin)EMIT("noteskin %s\n",nskins[note_skin-1].dir);
     if(judge_skin)EMIT("judgeskin %s\n",jskins[judge_skin-1].dir);
     if(frame_pack)EMIT("frame %s\n",FRAME_DIR[frame_pack]);
-    if(menu_look)EMIT("menus %s\n",MENU_DIR[menu_look]);
+    if(menu_choice)EMIT("menus %s\n",MENU_DIR[menu_choice]);
     if(lift_classic)EMIT("liftclassic 1\n");
     for(int i=0;i<n_mods;i++)if(mods[i].on)EMIT("mod %s\n",mods[i].dir);
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
@@ -1895,7 +1905,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec; }
+            if (!strncmp(r, ",word,", 6) && !(sirius_ps2 && sec == RM_DJLEVEL))      /* its rank badges stand where that has the arcade's panel */ { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
@@ -1996,7 +2006,7 @@ static int remod_apply(void)
     }
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
-    if (menu_look == 1) remod_yellow();
+    if (menu_look == MENU_SIRIUS) remod_yellow();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
@@ -2459,11 +2469,12 @@ static int read_charge_notes(void)
 #include "badges.h"
 #define CONTAINERS 463
 static u8 menu_part[CONTAINERS];                /* the containers that the chosen arcade's look has */
+static u8 menu_part_ps2[CONTAINERS];            /* those that SIRIUS as a PS2 game has its own of */
 static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 static const char *menu_file(int look, int cont)
 {
     static char path[48];
-    snprintf(path, sizeof path, "skins/menus/%s/%d.if", MENU_DIR[look], cont);
+    snprintf(path, sizeof path, "skins/menus/%s/%d%s.if", MENU_DIR[look], cont, sirius_ps2 && menu_part_ps2[cont] ? "ps2" : "");
     return path;
 }
 
@@ -2471,14 +2482,17 @@ static const char *menu_file(int look, int cont)
 static void menu_parts(void)
 {
     char path[48], kind[4], *b, *p;
-    int n;
+    int n, end;
     memset(menu_part, 0, sizeof menu_part);
+    memset(menu_part_ps2, 0, sizeof menu_part_ps2);
     memset(menu_sound, 0, sizeof menu_sound);
     if (!menu_look) return;
     snprintf(path, sizeof path, "skins/menus/%s/source.txt", MENU_DIR[menu_look]);
     if (!(b = slurp(path, 0))) return;
     for (p = b; (p = strchr(p, ' ')); ) {
-        if (sscanf(++p, "%d.%3[a-z]", &n, kind) != 2) continue;
+        end = 0;
+        if (sscanf(++p, "%dps2.if%n", &n, &end) == 1 && end && n >= 0 && n < CONTAINERS) { menu_part_ps2[n] = 1; continue; }
+        if (sscanf(p, "%d.%3[a-z]", &n, kind) != 2) continue;
         if (!strcmp(kind, "if") && n >= 0 && n < CONTAINERS) menu_part[n] = 1;
         for (int i = 0; !strcmp(kind, "snd") && i < LOOK_SOUNDS; i++) menu_sound[i] |= n == LOOK_FILES[i];
     }
@@ -2502,6 +2516,7 @@ static void read_menus(void)
         snprintf(path, sizeof path, "skins/menus/%s/%d.snd", MENU_DIR[i], MUSIC_FILE);
         if (fsize(path) > 0) menu_music |= 1 << i;
     }
+    if (menu_looks >> MENU_SIRIUS & 1 && fsize("skins/menus/sirius/303ps2.if") > 0) menu_looks |= 1 << MENU_PS2;
 }
 
 /* before anything else adds to these containers */
@@ -2513,7 +2528,9 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
-    if (menu_look == 1) {
+    skin->sirius_ps2 = sirius_ps2;
+    if (sirius_ps2) errs += apply_word(0x18b4e0, 0x24020004, 0x24020003, "menus");          /* three difficulties also where LEGGENDARIA is open */
+    if (menu_look == MENU_SIRIUS) {
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
     }
@@ -2745,6 +2762,7 @@ static int add_song(const song_t *sg, int fold)
     }
     if (identity<0) {logf_("%s: source missing from identity catalog\n",sg->dir);errs++;}
     catalog_rows[FIRST+k]=identity;
+    for(int i=4;sirius_ps2&&i<10;i+=5){rec[0x4a+i]=0;put(rec,0xc0+i*4,4,0);}        /* no LEGGENDARIA there */
     if(rec[0xbd] && max_bank) {
         /* The native big preset reservesD08000 even for a bank only a few
          * sectors beyond708000. Size from ALL SP/DP/difficulty WVB references;
@@ -3256,8 +3274,9 @@ static int build_inner(u32 *entry)
         logf_("songs: %d EMPRESS, %d added, %d custom\n", n_emp, sdb->n_new, sdb->custom_n);
     }
     menu_parts();                                           /* what sound_files and badges_build take from the look */
+    if (course_build() || demo_build()) { logf_("courses: build failed\n"); errs++; }
+    catalog_free();
     if (sound_files()) { logf_("voices, select music: files not added\n"); errs++; }
-    if (course_build()) { logf_("courses: build failed\n"); errs++; }
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
@@ -4252,7 +4271,7 @@ static int skin_hidden(int k)
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
     static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin, &shared_customize.ex_score,
-                                            [MENU_SKIN_ROW] = &menu_look, [LIFT_SKIN_ROW] = &lift_classic };
+                                            [MENU_SKIN_ROW] = &menu_choice, [LIFT_SKIN_ROW] = &lift_classic };
     static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN }, d[SKIN_ROWS] = { 10, 10, 0, 10 };
     *v = val[k]; *lo = l[k]; *def = d[k];
     *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX :
@@ -4278,7 +4297,7 @@ static void draw_skin(int cur, int t)
         if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
         if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
         if (i == 6) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
-        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Menus  < %s >", MENU_NAME[menu_look]);
+        if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Menus  < %s >", MENU_NAME[menu_choice]);
         if (i == LIFT_SKIN_ROW) snprintf(b, sizeof b, "Under LIFT  < %s >", lift_classic ? "BLACK (CLASSIC)" : "LANE COVER");
         if (skin_hidden(i)) continue;
         if (i == BOMB_SKIN_ROW) {
@@ -4597,6 +4616,7 @@ int main(int argc,char **argv)
                 else if(nb&PAD_CROSS)*v=lo;
             }
             if (nb & PAD_SQUARE) *v = def;
+            menu_chosen();
             draw_skin(k, tick++);
         } else {
             rows = sub_n(sub);

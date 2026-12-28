@@ -135,8 +135,8 @@ class Extras(unittest.TestCase):
         (songs / 'styles.txt').write_text('sirius\nempress\ngold\nred\n')
         self.plan('songs', o=o)
         self.assertEqual([r.values['n'] for r in self.rows if r.text == 'w_sirius_mixed'], [1])
-        self.assertEqual(B.sirius_options('video 1\n'), 'video 1\nstyleoff empress\nmenus sirius\n')
-        self.assertEqual(B.sirius_options('styleoff empress\nmenus lincle\n'), 'styleoff empress\nmenus lincle\n')
+        self.assertEqual(B.sirius_options('video 1\n'), 'video 1\nstyleoff empress\nmenus sirius_ps2\n')
+        self.assertEqual(B.sirius_options('styleoff empress\nmenus lincle\n'), 'styleoff empress\nmenus sirius_ps2\n')
 
     def test_every_command_is_one_its_tool_takes(self):
         """The import runs its parts, and no others, for the command of each job."""

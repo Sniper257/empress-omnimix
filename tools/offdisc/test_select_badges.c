@@ -16,7 +16,7 @@ static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
-static struct {u32 menu_look;} skin;
+static struct {u32 menu_look,sirius_ps2;} skin;
 static s32 SCORE_PLACES[14];
 static s32 lines[2];
 static const u8 *SELECT_WHEEL;
@@ -114,6 +114,12 @@ int main(void){
  I32(state+0x38)=0;I32(state+0x62c)=2;for(s32 k=0;k<10;k++){n=0;assert(select_draw(params)==1&&n==7);}
  assert(drawn[2].sprite==(LOOK_SPRITE|57)&&drawn[2].x==153&&drawn[5].sprite==LOOK_BAR+1);
  skin.menu_look=3;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==153);
+ /* SIRIUS as a PS2 game: the arcade's three boxes where it has them, no badges in them, its own mark beside a row */
+ skin.menu_look=1;skin.sirius_ps2=1;I32(state+0x62c)=5;I32(state+0x38)=2;I32(state+0x2c)=0;I32(params+8)=154;I32(params+12)=278;
+ for(s32 k=0;k<20;k++){n=0;assert(select_draw(params)==1&&n==9);}
+ assert(drawn[0].sprite==LOOK_LEVELS+12+4&&drawn[0].x==154&&drawn[1].x==154+160&&drawn[7].sprite==LOOK_BAR&&drawn[8].sprite==LOOK_LEFT);
+ {s32 q=select_dp();(void)q;n=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==363&&drawn[0].y==204);}
+ skin.sirius_ps2=0;
  I32(params)=0xd;assert(!select_draw(params));
  {short clip[4]={0,369,640,128};                            /* ReMOD's box: the arcade's frame, ReMOD's texts over it */
   n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+429407);

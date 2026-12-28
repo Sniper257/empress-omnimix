@@ -15,7 +15,7 @@ class EmpressOff(unittest.TestCase):
         words = json.loads(read('reference-words.json'))['words']
         self.assertEqual({words['1a2a00'], words['1a2bc0']}, {'%08x' % (3 << 26 | 0x1a2c10 >> 2)})
         self.assertIn("for va in (0x1a2a00,0x1a2bc0):", read('build_vdisc.py'))
-        self.assertIn('CCALL demo_hook, title_demo', read('songdb.S'))
+        self.assertIn('jal title_demo', read('songdb.S'))
 
     def test_the_folder_can_be_switched_off_and_its_files_stay_mapped(self):
         main = read('launcher/main.c')

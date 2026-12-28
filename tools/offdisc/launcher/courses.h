@@ -1,4 +1,4 @@
-/* The SIRIUS arcade's courses: its first ten expert courses (the PS2 has EMPRESS's first ten) and the ranks of CLASS
+/* The SIRIUS arcade's courses, for SIRIUS as a PS2 game: its first ten expert courses (the PS2 has EMPRESS's first ten) and the ranks of CLASS
  * MODE. A song is written as where it can come from, best first: `source:number` as in the catalog. */
 static const char *const course_songs[] = {
     "arcade:17045",
@@ -217,12 +217,29 @@ static int course_results(struct courses *c)
 #define EXPERT_ROW 0x266fb0u
 #define NO_ROW 31                       /* of container 457, empty (sirius_rest.py) */
 
-/* the SIRIUS arcade's courses for its menus (runtime: courses.c) */
+/* the songs of the SIRIUS arcade's title screen, in its order (runtime: title_demo.c) */
+static int demo_build(void)
+{
+    static const u16 arcade[] = { 17000, 17005, 17045, 17065, 17032, 17022, 17041, 17039, 17015, 17021, 17006, 17017, 17024, 17044, 17009, 17016 };
+    if (!sirius_ps2) return 0;
+    if (!(sdb->demo = tab_alloc(sizeof arcade))) return -1;
+    for (u32 i = 0; i < sizeof arcade / sizeof *arcade; i++) {
+        int at = catalog_find("arcade", arcade[i]);
+        for (u32 k = 0; at >= 0 && k < sdb->n_new; k++) {
+            const u16 *chart = sdb->chart_index + (FIRST + k) * 10;
+            if (catalog_rows[FIRST + k] == at && chart[1] != NOSLOT && chart[6] != NOSLOT) sdb->demo[sdb->demo_n++] = SONG_KEY + k;
+        }
+    }
+    logf_("title demo: %d of SIRIUS's %d songs\n", (int)sdb->demo_n, (int)(sizeof arcade / sizeof *arcade));
+    return sdb->demo_n ? apply_word(0x1a2bc8, 0x0c075ea8, 0x00001025, "title demo") : 0;       /* the first of the list first, not any */
+}
+
+/* the SIRIUS arcade's courses (runtime: courses.c) */
 static int course_build(void)
 {
     struct courses *c;
     int i, dp, ranks[2] = { 0 }, experts = 0, errors = 0;
-    if (menu_look != 1 || !menu_part[455] || !menu_part[457]) return 0;
+    if (!sirius_ps2 || !menu_part[455] || !menu_part[457]) return 0;
     if (!(c = tab_alloc(sizeof *c)) || !(c->results[0] = tab_alloc(COURSE_BYTES(0))) || !(c->results[1] = tab_alloc(COURSE_BYTES(1)))) return -1;
     for (dp = 0; dp < 2; dp++) {
         u16 *song = c->song + dp * 72;

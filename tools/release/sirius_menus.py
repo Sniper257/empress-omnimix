@@ -157,6 +157,10 @@ LINE = 294                                              # the information lines'
 PANEL_DRAW = 96                                         # select_badges.c: the callback that draws the panel's changing parts
 LEVELS = 'BLACK', 'NORMAL', 'HYPER', 'ANOTHER'          # then LEGGENDARIA's
 FIRST_NEW = 246                                         # 303's own sprites end there: 5 x 12 levels, then the rest
+# the arcade's own panel, for SIRIUS as a PS2 game: three boxes, 80 px apart (select_badges.c); its mark for charge notes
+ARCADE_PANEL = 154, 278                                 # the first box's middle
+ARCADE_RIGHT = 360
+PS2 = '%dps2.if'                                        # a container's other version, for that
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
 LEGGENDARIA, DECIDE, BLACK = 54, 30, 233
 
@@ -217,6 +221,15 @@ def panel_parts(arcade):
     lit = [arcade.image('DIF_%s_BG' % n) for n in ('NORMAL', 'HYPER')] + [another, hued(another, PURPLE)] + [arcade.image('DIF_BAR_EASY_BG')] * 3
     return [panel(arcade, ('NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA')), panel(arcade, ('VERY_EASY', 'EASY', 'HARD')), panel_left(arcade),
             arcade.image('DIF_BAR_UNDER'), *map(narrow, lit)]
+
+
+def arcade_parts(arcade):
+    """The same of the arcade's own panel, and after them the mark for charge notes."""
+    from PIL import Image
+    begin, blank = arcade.image('DIF_BAR_RIGHT'), Image.new('RGBA', (1, 1))
+    begin.paste(arcade.image('DIF_BAR_RIGHT_BEGIN'), (14, 9))
+    return [arcade.image('DIF_BAR_RIGHT'), begin, arcade.image('DIF_BAR_LEFT'), arcade.image('DIF_BAR_UNDER'),
+            *(arcade.image('DIF_%s_BG' % n) for n in ('NORMAL', 'HYPER', 'ANOTHER')), blank, *[arcade.image('DIF_BAR_EASY_BG')] * 3, arcade.image('LIST_CN')]
 
 
 def number(image):
@@ -285,14 +298,14 @@ def kept(native, old, buttons, hint, hint_first):
     return out, wheel, panels
 
 
-def screen(native, arcade, old, begin):
+def screen(native, arcade, old, begin, ps2=False):
     """EMPRESS's main animation (old) with the arcade's parts, front to back."""
     main = 'MUSIC_BEGIN_IN' if begin else 'MUSIC_IN'
     out, wheel, panels = kept(native, old, BUTTONS, HINT, HINT_FIRST)
     if panels:
         opened = ((16, 100, 0), (30, 100, 100))
-        middle = PANEL[1] + 31
-        out.append(still(PANEL_DRAW, FIRST + BOX // 2, middle, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
+        x, y = ARCADE_PANEL if ps2 else (FIRST + BOX // 2, PANEL[1] + 31)
+        out.append(still(PANEL_DRAW, x, y, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
     skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
             'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
     if not panels:
@@ -360,19 +373,19 @@ def only_used(native):
             sprite.image, sprite.sheet = blank, None
 
 
-def song_select(native, arcade):
-    """Container 303."""
+def song_select(native, arcade, ps2=False):
+    """Container 303; ps2: with the arcade's own difficulty panel, without LEGGENDARIA."""
     from PIL import Image
     arcade.sprites['DE_BG'].alone = True                    # soft colours over the whole screen
     halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
     A, S = native.animations, native.sprites
-    for name in 'IN_FRAME_04', 'IN_FRAME_05':
+    for name in () if ps2 else ('IN_FRAME_04', 'IN_FRAME_05'):
         shorten(arcade.sprites[name], arcade.sprites[name].image.width - LINE)
     if len(S) != FIRST_NEW:
         raise ValueError('unknown container 303')
     unlabelled(arcade.sprites['TIME_REMAIN1'].image)
     for n in (6, 7, 14, 15, 17):
-        A[n].records = screen(native, arcade, A[n].records, n == 15)
+        A[n].records = screen(native, arcade, A[n].records, n == 15, ps2)
     own_places(native, bluer)
     A[ARROWS].records = [r.moved(0, ARROWS_DOWN) for r in A[ARROWS].records]
     for n, shown in ((30, 12), (31, 13)):                   # one player, two; without EMPRESS's flash, zooms and fade over it
@@ -380,8 +393,8 @@ def song_select(native, arcade):
         A[shown].records = A[shown].records[-1:]
 
     for n, name in PLATES.items():
-        S[n].image = narrow(arcade.image('DIF_BAR_' + name))
-    S[LEGGENDARIA].image = plate(arcade)
+        S[n].image = arcade.image('DIF_BAR_' + name) if ps2 else narrow(arcade.image('DIF_BAR_' + name))
+    S[LEGGENDARIA].image = Image.new('RGBA', (1, 1)) if ps2 else plate(arcade)
     S[DECIDE].image = arcade.image('DIF_BAR_DECIDE')
     for n, name in ((162, 'YAJI_DOWN'), (163, 'YAJI_UP'), (185, 'BPM'), (167, 'BPM_NAMI')):
         S[n].image = centred(arcade.image(name), S[n].size)
@@ -396,8 +409,8 @@ def song_select(native, arcade):
     for level in LEVELS + ('LEGGENDARIA',):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
-            S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE))))
-    S += [Sprite(image) for image in panel_parts(arcade)]
+            S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE)) if level in LEVELS or not ps2 else Image.new('RGBA', (1, 1))))
+    S += [Sprite(image) for image in (arcade_parts if ps2 else panel_parts)(arcade)]
     only_used(native)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = blue
@@ -478,10 +491,10 @@ def see_through(native, boxes, shapes):
 STAGES = {8: '1ST', 5: '2ND', 4: 'FINAL', 3: 'EXTRA'}
 
 
-def score_window(native, arcade):
+def score_window(native, arcade, ps2=False):
     """Container 302: the windows; the rest keeps its colours but for the pinks. The runtime moves what stands in the
     wide one (select_badges.c)."""
-    for n, title, width in ((0, True, RIGHT - 18), (1, False, None)):
+    for n, title, width in ((0, True, (ARCADE_RIGHT if ps2 else RIGHT) - 18), (1, False, None)):
         native.sprites[n].image = framed(arcade.image('SCO_DATA_W'), arcade.image('SCO_DATA_FONT') if title else None, native.sprites[n].size, width)
     for n in (2, 122, 124):
         native.sprites[n].image = bluer(native.image(n))
@@ -585,6 +598,11 @@ def build(folder, megamix, progress=print):
             container = N.Native(originals[number])
             change(container, arcade)
             made[number] = container.packed()
+        arcade = arcades('mselect')
+        for number in 303, 302:
+            container = N.Native(originals[number])
+            BUILD[number](container, arcade, True)
+            made[PS2 % number] = container.packed()
         made.update(screens.made(originals, arcades, tools, progress))
         try:
             made.update(('%d.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())

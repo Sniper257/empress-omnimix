@@ -94,8 +94,9 @@ static void shade_gem(const u8 *params,s32 slot)
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define OFF_SCREEN 1000
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
-/* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate */
-static const signed char LOOK_BOX[3][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}}};
+/* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
+ * SIRIUS's arcade, whose panel has no badges */
+static const signed char LOOK_BOX[4][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}},{{0,0},{38,-25},{23,17},{32,27}}};
 #define LOOK_SIRIUS 1
 /* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
 static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32 under)
@@ -112,21 +113,25 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 #define LOOK_LEFT (LOOK_BAR+2)
 #define LOOK_UNDER_LEFT (LOOK_BAR+3)
 #define LOOK_COLOUR (LOOK_BAR+4)
+#define LOOK_CN (LOOK_BAR+11)           /* the arcade's mark for charge notes, beside a wheel row */
+#define ARCADE_PITCH 80
 #define LOOK_SLIDE 8                    /* frames from one difficulty to the next, in which the left end jumps out and back */
 #define LOOK_PULSE 30
 static void look_panel(const u8 *params)
 {
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
+    static const signed char ends[2][3][2]={{{74,-25},{31,31},{68,31}},{{105,-25},{46,31},{104,31}}};       /* the strip under it, the bar, its left end */
     static s32 was=-1,from,tick;
-    const signed char (*box)[2]=LOOK_BOX[skin.menu_look-1];
-    s32 begin=!I32(MS_STATE+0x38),slots=begin?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
+    s32 arcade=skin.sirius_ps2!=0,pitch=arcade?ARCADE_PITCH:LOOK_PITCH;
+    const signed char (*box)[2]=LOOK_BOX[arcade?3:skin.menu_look-1],(*end)[2]=ends[arcade];
+    s32 begin=!I32(MS_STATE+0x38),slots=begin || arcade?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
-    x=at*LOOK_PITCH;
+    x=at*pitch;
     for (i=0;i<slots;i++) {
         s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
-        u32 sprite=begin || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
-        if (sprite)look_draw(params,sprite,i*LOOK_PITCH,box[0][0],box[0][1],100,0);
-        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i*LOOK_PITCH,box[2][0],box[2][1],100,0);
+        u32 sprite=begin || arcade || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
+        if (sprite)look_draw(params,sprite,i*pitch,box[0][0],box[0][1],100,0);
+        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i*pitch,box[2][0],box[2][1],100,0);
         LOOP_PAD();
     }
     if (at<0 || at>=slots)return;
@@ -136,7 +141,7 @@ static void look_panel(const u8 *params)
         look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],100,0);
         return;
     }
-    if (was!=at) {from=was<0?x:from+(was*LOOK_PITCH-from)*(tick<LOOK_SLIDE?tick:LOOK_SLIDE)/LOOK_SLIDE;was=at;tick=0;}
+    if (was!=at) {from=was<0?x:from+(was*pitch-from)*(tick<LOOK_SLIDE?tick:LOOK_SLIDE)/LOOK_SLIDE;was=at;tick=0;}
     {
         s32 slid=tick<LOOK_SLIDE?tick:LOOK_SLIDE,out=slid<LOOK_SLIDE/2?slid:LOOK_SLIDE-slid,phase=tick%LOOK_PULSE,light;
         light=phase<LOOK_PULSE/2?LOOK_PULSE/2-phase:phase-LOOK_PULSE/2;                      /* 15..0..15 */
@@ -144,10 +149,10 @@ static void look_panel(const u8 *params)
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],1+light*49/15,100);
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
         look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],1+light*99/15,100);
-        look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1],30,70);
-        look_draw(params,LOOK_UNDER_LEFT,out*11/4,74,-25,100,0);
-        look_draw(params,LOOK_BAR+begin,0,31,31,100,0);
-        look_draw(params,LOOK_LEFT,-out*18/4,68,31,100,0);
+        look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1]-(arcade && lit>1),30,70);
+        look_draw(params,LOOK_UNDER_LEFT,out*11/4,end[0][0],end[0][1],100,0);
+        look_draw(params,LOOK_BAR+begin,0,end[1][0],end[1][1],100,0);
+        look_draw(params,LOOK_LEFT,-out*18/4,end[2][0],end[2][1],100,0);
     }
     tick=tick<LOOK_PULSE*2-1?tick+1:LOOK_PULSE;
 }
@@ -347,6 +352,10 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     u32 sprite;
     s32 slid=x>=380?0:x<=370?10:380-x,at=x=row_x(wheel,x,y);
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
+    if (skin.sirius_ps2) {
+        BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-17,I32(wheel+0x620)+y+4+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
+        return at;
+    }
     x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?38:2+slid*6/10)-BADGE_W;
     BADGE_DRAW_AT(sprite,x,I32(wheel+0x620)+y+6+BADGE_H*(100-tall)/200,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
     return at;

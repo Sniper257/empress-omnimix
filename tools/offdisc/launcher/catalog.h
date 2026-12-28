@@ -86,12 +86,19 @@ static int catalog_line(const char *l, int own)
     return errors;
 }
 
+/* after the last one that looks for songs in it (courses.h) */
+static void catalog_free(void)
+{
+    free(catalog);catalog=0;catalog_n=catalog_cap=0;
+    free(catalog_rows);catalog_rows=0;
+}
+
 static int catalog_load(int n_add)
 {
     char *b=slurp("catalog/charts.txt",0),*p=b,*l;
     int version=0,errors=0;
-    free(catalog);catalog=0;catalog_n=catalog_cap=0;catalog_merge_n=0;catalog_skip=0;
-    free(catalog_rows);catalog_rows=malloc((FIRST+n_add)*sizeof(int));
+    catalog_free();catalog_merge_n=0;catalog_skip=0;
+    catalog_rows=malloc((FIRST+n_add)*sizeof(int));
     if (!b || !catalog_rows) {free(b);logf_("missing catalog/charts.txt or out of memory\n");return -1;}
     memset(catalog_rows,0xff,(FIRST+n_add)*sizeof(int));
     while ((l=line(&p))) {
@@ -241,7 +248,5 @@ static int catalog_finish(void)
     logf_("catalog: %d source charts, %d identities, %d equivalent difficulties hidden\n",raw,count,hidden);
 done:
     free(hash);free(best);free(best_ch);free(groups);
-    free(catalog);catalog=0;catalog_n=catalog_cap=0;
-    free(catalog_rows);catalog_rows=0;
     return errors?-1:0;
 }

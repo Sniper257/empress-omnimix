@@ -260,8 +260,9 @@ The main menu contains:
 - Skin settings: initial lane brightness, keybeam length, note artwork,
   note height, frame pack, score display, the menus' look (SIRIUS, Resort Anthem or
   Lincle once that arcade folder was given to the Builder: SIRIUS changes the whole game,
-  title to results, with its sounds and menu music, and CLASS MODE and EXPERT have its courses,
-  with their own clears; its option window lists what each key can choose, with LEGACY NOTE on the ASSIST key: charge notes
+  title to results, with its sounds and menu music. SIRIUS PS2 is that as a PS2 game would have been:
+  the arcade's difficulty panel, no LEGGENDARIA and no ReMOD rank badges, its songs in the title
+  screen's demo, and its courses in CLASS MODE and EXPERT, with their own clears. SIRIUS's option window lists what each key can choose, with LEGACY NOTE on the ASSIST key: charge notes
   as plain notes, a play counts as with AUTO SCRATCH; the other two change song select) and what
   is under a lifted judge line: the lane cover, or black (classic).
 - Autosave: keep the native save-on-exit behavior, or save after returning

@@ -138,14 +138,17 @@ class SiriusMenus(unittest.TestCase):
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         folders = re.findall(r'"(\w*)"', re.search(r'MENU_DIR\[\] = \{(.+?)\}', launcher)[1])
-        self.assertEqual(['skins/menus/' + f for f in folders[1:]], [M.OUT, R.OUT, L.OUT])
-        for kind in 'if', 'snd':
-            self.assertIn('"skins/menus/%s/%d.' + kind + '"', launcher)
+        self.assertEqual(['skins/menus/' + f for f in folders[1:4]], [M.OUT, R.OUT, L.OUT])
+        for file in '%d%s.if', '%d.snd':
+            self.assertIn('"skins/menus/%s/' + file + '"', launcher)
+        self.assertIn('"%s/%s"' % (M.OUT, M.PS2 % 303), launcher)
+        self.assertEqual(M.PS2, '%dps2.if')
         self.assertLess(max(M.screens.NUMBERS), int(re.search(r'#define CONTAINERS (\d+)', launcher)[1]))
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)\}', launcher)[1].replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
-        build = [launcher.index(step) for step in ('\n    menu_parts();', 'if (sound_files())', 'if (badges_build())')]
-        self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art')
+        build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
+                                                    'if (sound_files())', 'if (badges_build())')]
+        self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens
         self.assertEqual([number(n) for n in ('MODES', 'MODE_BAND', 'MODE_BOXES', 'MODE_NAMES')], [len(S.WHEEL), S.MODE_ANIMATIONS, S.MODE_ANIMATIONS + 1, S.MODE_ANIMATIONS + 4])

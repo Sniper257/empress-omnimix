@@ -100,7 +100,7 @@ static int bc_key(u32 key[2])
     u32 at_id = key[0];
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
-    int opts[] = {frame_pack, menu_look, input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins};   /* video, autosave,
+    int opts[] = {frame_pack, menu_choice, input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins};   /* video, autosave,
        word-only mods, the folder voice variant and the note / judgement skin patch at every boot (boot_patches) */
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];

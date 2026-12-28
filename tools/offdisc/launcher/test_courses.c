@@ -10,7 +10,7 @@ typedef int s32;
 #include "songdb.h"
 
 static sdb_t db, *sdb = &db;
-static int *catalog_rows, menu_look = 1, songs;
+static int *catalog_rows, sirius_ps2, songs;
 static u8 menu_part[512];
 static u32 words;
 #define W(a) ((u32 *)(a))
@@ -49,7 +49,8 @@ static void game(void)
     for (int i = 0; i < 18; i++) *W(DAN_ROW + i * 4) = 455u << 16 | i;
     for (int i = 0; i < 10; i++) *W(EXPERT_ROW + i * 16) = 457u << 16 | (100 + i);
     for (int i = 0; i < 144; i++) { *W(DAN_SONGS + i * 8) = i % 99; *W(DAN_SONGS + i * 8 + 4) = i % 5; }
-    db.courses = 0; words = 0;
+    *W(0x1a2bc8) = 0x0c075ea8;
+    db.courses = 0; db.demo = 0; db.demo_n = 0; words = 0;
 }
 
 int main(void)
@@ -71,12 +72,18 @@ int main(void)
     game();
     CHECK(!course_build() && !db.courses);                      /* no art for them: EMPRESS's stay */
     menu_part[455] = menu_part[457] = 1;
+    CHECK(!course_build() && !db.courses && !demo_build() && !db.demo_n && !words);         /* only for SIRIUS as a PS2 game */
+    sirius_ps2 = 1;
     CHECK(!course_build() && (c = db.courses));
     CHECK(words == 10 && c->song[0] == SONG_KEY + (course_dan[0][0][0] >> 2) && c->song[COURSE_DAN] == SONG_KEY + course_expert[0][0]);
     CHECK(c->song[72] == NOSLOT && c->song[72 + 8] != NOSLOT && c->row[17] == (455u << 16 | 17));
     for (i = 0; i < 18; i++) for (j = 0; j < 4; j++) CHECK(c->song[i * 4 + j] != NOSLOT && c->chart[i * 4 + j] == (course_dan[0][i][j] & 3));
     CHECK(((*W(0x1686a0) << 16) + (short)*W(0x1686a8)) == (u32)&c->results[0]);
     CHECK(((*W(0x1e1cc0) << 16) + (short)*W(0x1e1ccc)) == (u32)c->results[0] + COURSE_GRADE);
+
+    CHECK(!demo_build() && db.demo_n > 0 && db.demo_n <= 16 && *W(0x1a2bc8) == 0x1025);
+    for (i = 0; i < (int)db.demo_n; i++) CHECK(db.demo[i] >= SONG_KEY && db.demo[i] < SONG_KEY + songs);
+    CHECK(db.demo[0] == SONG_KEY + catalog_find("arcade", 17000));
 
     game();                                                     /* the ninth expert course without its first song, a rank without a chart */
     catalog_rows[FIRST + course_expert[8][0]] = -1;

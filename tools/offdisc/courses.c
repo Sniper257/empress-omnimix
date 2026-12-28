@@ -1,4 +1,4 @@
-/* The courses of a menu look (the SIRIUS arcade's) in place of EMPRESS's. Its songs get aliases when a course screen
+/* The SIRIUS arcade's courses (SIRIUS as a PS2 game) in place of EMPRESS's. Its songs get aliases when a course screen
  * opens, and those go into the game's own tables, so everything that plays or shows a course is as it was. A course with
  * a song that is not installed has no row, and the cursor passes over it. */
 #define DAN_TABLE ((s32 *)0x267f60)       /* {song, chart} */

@@ -98,6 +98,7 @@ typedef struct {
     u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, wide / whole */
     u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS, 2 Resort Anthem, 3 Lincle (*_menus.py) */
     u32 lift_classic;                  /* +144 under a lifted judge line: 0 the lane cover, 1 black */
+    u32 sirius_ps2;                    /* +148 menu_look 1 as SIRIUS as a PS2 game: the arcade's difficulties, courses and demo */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
@@ -228,7 +229,9 @@ typedef struct {
     u32 *chart_notes;                   /* per row, 2 bits a chart (chart_index order): 0 none, 1 CN, 2 HCN, 3 MSS */
     u32 badge[5];                       /* their sprites on song select (launcher badges.h); 4 = "EX-" for a title */
     u32 all_charts;                     /* folders show songs without the selected difficulty too (song_mixed.c) */
-    struct courses *courses;            /* the menu look's own courses (courses.c), 0 = EMPRESS's */
+    struct courses *courses;            /* SIRIUS's own (courses.c), 0 = EMPRESS's */
+    u32 demo_n;
+    u16 *demo;                          /* SIRIUS's songs for the title screen's demo, in their order: SONG_KEY + slot (title_demo.c) */
 } sdb_t;
 
 /* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the

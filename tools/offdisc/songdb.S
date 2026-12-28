@@ -1600,7 +1600,17 @@ course_hook:
         nop
 
         # the title screen's demo list (title_demo.c), jal sites of FUN_001a2c10
-        CCALL demo_hook, title_demo
+        .globl demo_hook
+demo_hook:
+        SAVE
+        lui $5, 0x1a
+        ori $5, $5, 0x2b00
+        sltu $5, $5, $31                # from 0x1a2bc0: it opens
+        jal title_demo
+        nop
+        RESTORE
+        jr $31
+        nop
 
         .macro ASSET_HOOK name, body
         .globl \name

@@ -68,7 +68,8 @@ class Parts:
 # or the card's before the first; heading: {number: the screen's name}, with its shape; printed: the same where the game
 # draws it; name: the big one beside the buttons and its white shape after it; player: {number: the
 # arcade's plate, how bright} and their white shapes; pills: the options' names; back: {number: (folder, picture)};
-# course: {number: (the arcade's picture of its name, which)}, after a small one its white shape
+# course: {number: (the arcade's picture of its name, which)}, after a small one its white shape: only for SIRIUS as a PS2 game,
+# which has the arcade's courses; else EMPRESS's name in the arcade's letters
 @dataclass
 class Art:
     button: dict = ()
@@ -116,6 +117,7 @@ BLUEPRINT, CLEAR, DARK = ('tu_total', 'LO_BG'), ('result', 'CLEARBG'), ('mode', 
 # the ten expert courses in their order (offdisc/launcher/courses.h): the names beside the buttons and those in them (white)
 COURSES_457 = {**{n: ('CO_%02d', i) for i, n in enumerate((53, 51, 58, 48, 52, 55, 50, 49, 59, 54), 1)},
                **{n: ('IN_IR%02dX', i) for i, n in enumerate((216, 210, 226, 161, 213, 223, 207, 164, 229, 219), 1)}}
+EMPRESS_COURSES = 'FINE TUNE', 'EURO & RAVE', 'GRACE', 'HARDCORE STANCE', 'SELECTION', 'TRANCE', 'TECHNO BURNING', 'CRY-MAX EMPRESS', 'V.A.', 'EMPRESS'
 HEARTS_455, HEARTS_457 = range(108, 112), range(232, 238)             # in the corners of EMPRESS's buttons
 GALLERY = 199
 ART = {
@@ -352,7 +354,7 @@ def entitled(native, words):
                 r.keys[0] = [(t, HEADING_AT[0] + min(0, x - place(r)[0]), HEADING_AT[1], z) for t, x, _, z in r.keys[0]]
 
 
-def painted(native, parts, tools, art):
+def painted(native, parts, tools, art, ps2=False):
     """The pictures of a container by their kinds."""
     from sirius_screens import LIGHT, lettered, mode_name, yellow
     S, mode = native.sprites, parts['mode']
@@ -365,11 +367,13 @@ def painted(native, parts, tools, art):
     tools.see_through(native, dict(art.button), art.flash)
     for n in art.light:
         S[n].image = glow(S[n].size, LIGHT)
-    for n, word in dict(art.name).items():
+    courses = dict(art.course)
+    names = {**dict(art.name), **({} if ps2 else {n: EMPRESS_COURSES[i - 1] for n, (picture, i) in courses.items() if not picture.endswith('X')})}
+    for n, word in names.items():
         S[n].image = fitted(name('B')(word), S[n].size, .9)
-        if n + 1 not in art.name and n + 1 < len(S) and S[n + 1].size[1] == S[n].size[1]:
+        if n + 1 not in names and n + 1 < len(S) and S[n + 1].size[1] == S[n].size[1]:
             S[n + 1].image = white(S[n].image)
-    for n, (picture, which) in dict(art.course).items():
+    for n, (picture, which) in courses.items() if ps2 else ():
         S[n].image = parts['expert'].image(picture % which)
         if picture.startswith('IN'):
             S[n + 1].image = white(S[n].image)
@@ -517,9 +521,9 @@ def class_results(originals, parts, tools):
 
 
 def made(originals, arcades, tools):
-    """{container: its bytes, or what went wrong}."""
+    """{container: its bytes, or what went wrong}; those with courses also for SIRIUS as a PS2 game."""
     parts, out = Parts(arcades, tools), {}
-    for n, art in ART.items():
+    for n, art, ps2 in [(n, art, False) for n, art in ART.items()] + [(n, art, True) for n, art in ART.items() if art.course]:
         try:
             if n == GALLERY:
                 out[n] = gallery(originals[n], parts, tools)
@@ -530,11 +534,11 @@ def made(originals, arcades, tools):
                 menu(native, parts, tools, MENUS[n])
             for a in BACKS.get(n, ()):
                 native.animations[a].records = sky(parts, native.animations[a])
-            painted(native, parts, tools, art)
+            painted(native, parts, tools, art, ps2)
             finished(native, before, tools, violet if n == 304 else None)
-            out[n] = native.packed()
+            out[tools.PS2 % n if ps2 else n] = native.packed()
         except tools.FAILURES as e:
-            out[n] = e
+            out.setdefault(n, e)
     try:
         out.update(class_results(originals, parts, tools))
     except tools.FAILURES as e:
