@@ -74,8 +74,15 @@ BUILT_IN_STYLES = {
 }
 STYLES = dict(BUILT_IN_STYLES)  # this run's: the built-in ones plus name_styles()
 FIRST_STYLE = min(BUILT_IN_STYLES)   # earlier styles come with the MEGAMIX build's own discs
-OLDER = FIRST_STYLE - 1, ('old_version', 'OLD VERSION', 'OLD VERSION')     # the one folder of older songs that a --song-list names
-OLDER_VOICE = 18            # the game's own voice for its OLD VERSION folder
+OLDER = {                    # the older songs a --song-list names: PARALLEL ROTATION's styles have folders (not the discs' own), the rest one
+    10: ('old_version', 'OLD VERSION', 'OLD VERSION'),
+    11: ('ac_red', 'IIDX RED', 'IIDX RED'),
+    12: ('ac_happy_sky', 'HAPPY SKY', 'HAPPY SKY'),
+    13: ('ac_distorted', 'DISTORTED', 'DistorteD'),
+    14: ('ac_gold', 'GOLD', 'GOLD'),
+    15: ('ac_dj_troopers', 'DJ TROOPERS', 'DJ TROOPERS'),
+}
+OLDER_VOICES = {10: 18, 11: 30, 12: 31, 13: 32, 14: 33, 15: 34}        # the game's own voices for these folders
 STYLE_SLOTS = 44            # launcher songdb.h NFOLD - 1: style folders besides CUSTOM
 TEMPLATE_SONG = 2           # All My Turn: the record template (dump_record.py)
 
@@ -174,12 +181,12 @@ def song_list(path):
 
 
 def older_songs(songs):
-    """The songs from before FIRST_STYLE go into one folder together, which counts as a style of this run."""
+    """The songs from before FIRST_STYLE go into OLDER's folders, which count as styles of this run."""
     old = [s for s in songs if s['version'] < FIRST_STYLE]
     for s in old:
-        s['version'] = OLDER[0]
+        s['version'] = s['version'] if s['version'] in OLDER else min(OLDER)
     if old:
-        styles = dict([OLDER])
+        styles = dict(OLDER)
         styles.update(STYLES)
         STYLES.clear()
         STYLES.update(styles)
@@ -713,7 +720,7 @@ def arcade_id(folder):
 def name_folders(songs, previous, megamix, out):
     """Give each song its folder name: its title, made unique in its style beside folders of other songs. A folder
     holding one of these songs never blocks a name, so every run names alike. A converted copy under an earlier
-    name is renamed, not converted again; --install then replaces the installed copy under the old name."""
+    name or style is moved, not converted again; --install then replaces the installed copy under the old name."""
     this = {s['id'] for s in songs}
     used, moves = {}, []
     for s in songs:
@@ -723,10 +730,10 @@ def name_folders(songs, previous, megamix, out):
             used[style] = {f.name for f in (d.iterdir() if d.is_dir() else []) if f.is_dir() and arcade_id(f) not in this}
         s['folder'] = slug(s['ascii'], used[style])
         old = previous.get(s['id'])
-        if old and old['style'] == style and old['folder'] != s['folder']:
-            if (out / 'songs' / style / old['folder']).is_dir():
-                moves.append((out / 'songs' / style / old['folder'], out / 'songs' / style / s['folder']))
-            old['folder'] = s['folder']
+        if old and (old['style'], old['folder']) != (style, s['folder']):
+            if (out / 'songs' / old['style'] / old['folder']).is_dir():
+                moves.append((out / 'songs' / old['style'] / old['folder'], out / 'songs' / style / s['folder']))
+            old.update(style=style, folder=s['folder'])
     parked = []
     for src, dst in moves:                           # in two steps: two songs may swap names
         park = src.with_name('.renaming-' + dst.name)
@@ -737,6 +744,7 @@ def name_folders(songs, previous, megamix, out):
     for park, dst in parked:
         if dst.exists():
             shutil.rmtree(dst)                       # left by no song of this run
+        dst.parent.mkdir(parents=True, exist_ok=True)
         park.rename(dst)
     if moves:
         print('renamed %d converted song folders' % len(moves))
@@ -747,7 +755,7 @@ def drop_duplicates(songs, done, drop=None):
     one identity stop the launcher's build ("duplicate installed source identity"), and a renamed song leaves its old
     copy (moved to the new name when free). Songs of `drop` ({id: why}) go entirely."""
     drop = drop or {}
-    keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
+    keep = {r['id']: (r['style'], r['folder']) for r in done}
     arcade = {s.casefold() for s, _, _ in STYLES.values()}
     for style_dir in (songs.iterdir() if songs.is_dir() else []):
         if not style_dir.is_dir() or not (style_dir.name.casefold() in arcade or arcade_style(style_dir)):
@@ -759,11 +767,16 @@ def drop_duplicates(songs, done, drop=None):
                 shutil.rmtree(folder)
                 gone.append(folder.name)
                 print('removed %s/%s: song %s %s' % (style_dir.name, folder.name, sid, drop[sid]))
-            elif sid in keep and keep[sid] != (style_dir.name.casefold(), folder.name):
-                to = style_dir / keep[sid][1]
-                if keep[sid][0] == style_dir.name.casefold() and not to.exists():
-                    folder.rename(to)                # renamed: the copy and its movie stay, nothing to copy again
-                    renamed[folder.name] = to.name
+            elif sid in keep and (keep[sid][0].casefold(), keep[sid][1]) != (style_dir.name.casefold(), folder.name):
+                here = keep[sid][0].casefold() == style_dir.name.casefold()
+                to = (style_dir if here else songs / keep[sid][0]) / keep[sid][1]
+                if not to.exists():
+                    to.parent.mkdir(exist_ok=True)
+                    folder.rename(to)                # the copy and its movie stay, nothing to copy again
+                    if here:
+                        renamed[folder.name] = to.name
+                    else:
+                        gone.append(folder.name)
                     continue
                 gone.append(folder.name)
                 shutil.rmtree(folder)
@@ -953,7 +966,7 @@ def main(argv=None):
     p.add_argument('--ids', help='only these song ids, comma separated')
     p.add_argument('--song-list', type=Path, metavar='FILE', help='only the songs of this text file, one id a line '
                    '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle; sirius-ps2.txt: SIRIUS as a PS2 game); '
-                   'the older songs it names go into an OLD VERSION folder')
+                   'the older songs it names go into folders of their own (IIDX RED to DJ TROOPERS, OLD VERSION)')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
     p.add_argument('--jobs', type=int, default=0,
                    help='songs converted in parallel (default: from this PC, one per CPU thread while each has %.2f GB '
@@ -1099,7 +1112,7 @@ def main(argv=None):
         members = [s for s in songs if s['style'] == style]
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
             S.write_style(out, style, caption, label, caption, [], containers, version=v,
-                          voice=OLDER_VOICE if v == OLDER[0] else None)
+                          voice=OLDER_VOICES.get(v))
         texts = [s['texts'] for s in members]
         atlases[style] = style_atlas(out, style, texts, a.arcade)
     import arcade_convert as C

@@ -12,7 +12,7 @@ under .megamix/title-colours/ (the container's for the tools that need its palet
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
 .megamix/title-colours-styles.json holds the colours chosen in its editor and the styles left grey (redrawn from the originals on a change).
 Where the songs are those of SIRIUS as a PS2 game, SIRIUS's have the blue of the two SIRIUS songs EMPRESS has itself, also
-the large titles of song select, and OLD VERSION's are left grey."""
+the large titles of song select, and the older songs' are left grey."""
 import hashlib
 import json
 import os
@@ -41,7 +41,8 @@ BLUE_WHEEL, BLUE_LARGE = 0x60, 0x4e     # DOMINION's title in the wheel's contai
 LARGE_LINE = 'S', '12b', 'b0'   # a large title's line in song.txt
 LARGE = 'a/21/41'               # the large titles' container
 LARGE_SHA = '3ff0982c8f370388ab837280735f4e41b2e623026b78182cdca7302f365ef275'
-LEFT_GREY = 'old_version'       # grey unless the editor gave it a colour
+OLD_VERSION = 'old_version'
+LEFT_GREY = {OLD_VERSION, 'ac_red', 'ac_happy_sky', 'ac_distorted', 'ac_gold', 'ac_dj_troopers'}     # arcade_batch.OLDER: grey unless the editor gave them a colour
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
 COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
@@ -71,8 +72,8 @@ NAMES = {   # style folder: name, in the editor's order
 
 def order(style):
     """Sort key: the styles named here in their order, then the others by their number (iidx_35) or name."""
-    if style in NAMES:
-        return (0, list(NAMES).index(style), '')
+    if style.removeprefix('ac_') in NAMES:
+        return (0, list(NAMES).index(style.removeprefix('ac_')), style)
     digits = ''.join(c for c in style if c.isdigit())
     return (1, int(digits) if digits else 9999, style)
 
@@ -95,7 +96,7 @@ def defaults(styles):
     """{style: default colour} for styles, in order(): the table's, then auto() ones for the others."""
     out = {}
     for style in sorted(styles, key=order):
-        out[style] = COLOURS.get(style) or auto(list(COLOURS.values()) + list(out.values()))
+        out[style] = COLOURS.get(style.removeprefix('ac_')) or auto(list(COLOURS.values()) + list(out.values()))
     return out
 
 
@@ -111,12 +112,12 @@ def read_grey(root):
     """The style folders whose titles the editor leaves grey."""
     grey = read_editor(root).get(GREY)
     out = {s for s in grey if isinstance(s, str)} if isinstance(grey, list) else set()
-    return out | {LEFT_GREY} if is_sirius(root) and LEFT_GREY not in read_chosen(root) else out
+    return out | LEFT_GREY - set(read_chosen(root)) if is_sirius(root) else out
 
 
 def is_sirius(root):
     """Whether its songs are those of SIRIUS as a PS2 game."""
-    return (Path(root) / 'songs' / LEFT_GREY / 'index.txt').is_file()
+    return (Path(root) / 'songs' / OLD_VERSION / 'index.txt').is_file()
 
 
 def blue(root):
@@ -147,11 +148,11 @@ def choose(root, chosen, grey=()):
     (with the choices for styles not shown now, for when they come back)."""
     base = defaults(chosen)
     keep = {k: v for k, v in read_chosen(root).items() if k not in chosen}
-    keep.update({k: v for k, v in chosen.items() if v != base[k] or k == LEFT_GREY and k not in grey and is_sirius(root)})
-    if LEFT_GREY in grey:
-        keep.pop(LEFT_GREY, None)
+    keep.update({k: v for k, v in chosen.items() if v != base[k] or k in LEFT_GREY and k not in grey and is_sirius(root)})
+    for style in LEFT_GREY & set(grey):
+        keep.pop(style, None)
     out = {k: '#%06x' % v for k, v in sorted(keep.items())}
-    grey = sorted(((read_grey(root) - set(chosen)) | (set(grey) & set(chosen))) - {LEFT_GREY})
+    grey = sorted(((read_grey(root) - set(chosen)) | (set(grey) & set(chosen))) - LEFT_GREY)
     if grey:
         out[GREY] = grey
     path = Path(root) / CHOSEN

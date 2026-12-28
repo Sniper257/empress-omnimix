@@ -136,7 +136,7 @@ def named(folder, listing, info):
 
 
 SONG_LISTS = {'all': None, 'three': 'song-list.txt', 'sirius': 'sirius-ps2.txt'}     # the arcade songs an import takes
-SIRIUS_STYLES = {'sirius', 'old_version', 'empress', 'custom'}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
+SIRIUS_STYLES = {'sirius', *(s for s, _, _ in arcade_batch.OLDER.values()), 'empress', 'custom'}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
 
 
 def preview_folder(contents):
