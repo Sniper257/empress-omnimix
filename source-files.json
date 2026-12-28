@@ -1844,7 +1844,7 @@
   "tools/release/test_arcade_songfolder.py": "09346d0dba36065f45b734bb3442535268ea350c27b8a7c4287e77d9eabf5d5e",
   "tools/release/test_arcade_style.py": "d7fdd26d4d9ab94e48d9ebf5a12e6b61c2ddb2674d77f359affcb21da883fae3",
   "tools/release/test_arcade_text.py": "8fa724ed804877b1defe1a79e1a497646ce8f4bb00f83e902bf70ac84d015187",
-  "tools/release/test_arcade_voices.py": "d024c06bde0c72744d844cff1abe58a10a11950c1d998ef3df8c89c8914aa4c1",
+  "tools/release/test_arcade_voices.py": "bb0b9819bb0ebdb443a19a838a95fa3f17c57df120ddeb3cfa48f33c2b2a6226",
   "tools/release/test_audio_transform.py": "abd342aaec509f920235f27c003e85303098f8db0ebe200cc3be36eec565095f",
   "tools/release/test_bank_fix.py": "66b0549dbc145644280be3904dc1b3c6635e691bb23aa0e99900039e21de9f01",
   "tools/release/test_bga_catalog.py": "1a341c3df4079a4291ea5cdb3f00202a97b6c87d4432e279bb1f16b73533e55e",

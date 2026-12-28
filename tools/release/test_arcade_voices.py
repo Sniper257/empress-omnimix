@@ -159,7 +159,7 @@ class Voices(unittest.TestCase):
         for slot in (1, 62):                                       # SIRIUS
             self.assertGreater(np.abs(decoded(bank, slot)[1]).max(), 1000)
         for slot in (54, 55, 59, 63):                              # FAVORITE, PARALLEL ROTATION, RESORT ANTHEM
-            self.assertFalse(decoded(bank, slot)[1].any())
+            self.assertFalse(decoded(bank, slot)[1][:-28].any())       # all but the frame that ends a sound
         self.assertTrue(decoded(self.banks()[0][1, 39], 63)[1].any())
         voices.write_bytes(b'%iO0' + bytes(400))                   # not a file it can read: the others still come
         self.assertEqual(sorted(V.build(self.contents, self.megamix, [folder.parents[2]], progress=lambda *_: None)), [0, 1, 2])
