@@ -1,4 +1,4 @@
-# The songs of "SIRIUS as a PS2 game" in the Builder, or: arcade_import.py ... --song-list sirius-ps2.txt
+# The songs of the Builder's SIRIUS CS, or: arcade_import.py ... --song-list sirius-ps2.txt
 # One arcade song number a line; what follows a # is a note. Put a # in front of a number to leave that song out.
 # > 17 after a number: the song goes into the folder of version 17, SIRIUS.
 

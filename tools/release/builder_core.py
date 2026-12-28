@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 import arcade_batch
 import arcade_import
+from arcade_import import sirius_graphics
 import discs
 import select_music
 from builder_text import TEXT
@@ -136,6 +137,7 @@ def named(folder, listing, info):
 
 
 SONG_LISTS = {'all': None, 'three': 'song-list.txt', 'sirius': 'sirius-ps2.txt'}     # the arcade songs an import takes
+LISTS = 'all', 'three'                          # those the OMNIMIX tab offers
 SIRIUS_STYLES = {'sirius', 'old_version', 'empress', 'custom'}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
 
 
@@ -248,10 +250,9 @@ def apply_options(text, o):
 BAR = re.compile(r'\[(\d+)/(\d+)\]')          # a line that only moves the progress bar
 
 
-def sirius_options(text, others=()):
-    """launcher.cfg for SIRIUS as a PS2 game: its menus and play frame, EMPRESS's own songs switched off, in its folder and in
-    the others."""
-    new = ['styleoff empress', *('styleoff ' + s for s in others), 'menus sirius_ps2', 'frame sirius']
+def sirius_options(text):
+    """launcher.cfg for SIRIUS as a PS2 game: its menus and play frame, EMPRESS's own songs switched off."""
+    new = ['styleoff empress', 'menus sirius_ps2', 'frame sirius']
     lines = [x for x in text.splitlines() if x not in new and not x.startswith(('menus ', 'frame '))]
     return '\n'.join(lines + new) + '\n'
 
@@ -278,6 +279,10 @@ def other_styles(megamix):
         return [d for d in listed if d not in SIRIUS_STYLES and (Path(megamix) / 'songs' / d / 'index.txt').read_text(encoding='utf-8').strip()]
     except OSError:
         return []
+
+
+def sirius_alone(megamix):
+    return is_sirius(megamix) and not other_styles(megamix)
 
 
 def write_options(folder, change):
@@ -392,20 +397,24 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'songs': ('discs', 'import', 'cache', 'copy'),
         'extras': ('extras', 'cache', 'copy'),
         'copy': ('copy',),
-        'disc': ('image',),
         'full': ('base', 'update', 'discs', 'remod', 'import', 'cache', 'copy'),
+        'sirius': ('release', 'base', 'update', 'remod', 'import', 'cache', 'image', 'copy'),
         'settings': ('cache', 'copy')}
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
           'songs': ('megamix', 'contents', 'iso', 'copy_to'),
-          'extras': ('megamix', 'contents', 'older', 'picture', 'sprites', 'copy_to'),
+          'extras': ('megamix', 'contents', 'older', 'picture', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
-          'disc': ('megamix', 'image'),
-          'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'sprites', 'remod', 'copy_to'),
+          'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
+          'sirius': ('megamix', 'iso', 'contents', 'older', 'remod'),
           'settings': ('megamix', 'copy_to'),
-          'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'sprites', 'remod', 'copy_to', 'work')}
+          'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
+MORE = {'sirius': ('image', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
+NEW = 'full', 'sirius'                          # jobs that can make their folder
+SIRIUS_OWN = {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'}     # the SIRIUS CS tab's own files for these
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
 OPTIONAL = {'release', 'contents', 'older', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
+REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), ('sirius', 'contents'), ('sirius', 'older'), ('sirius', 'remod')}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
 
@@ -438,24 +447,29 @@ def check(job, v, o, tools):
     """The plan: a Row for each step of the job. v: the chosen paths ('' = none); o: movies, skins, previews, discs, revived,
     steps (Advanced); tools: missing Python packages, ffmpeg and winget, or None while they are looked up."""
     steps = tuple(s for s in CUSTOM if s in o['steps']) if job == 'custom' else JOBS[job]
-    megamix, ready = v['megamix'], is_megamix(v['megamix'])
+    megamix, ready, sirius = v['megamix'], is_megamix(v['megamix']), o['songs'] == 'sirius'
     rows, add = [], lambda *a, **k: rows.append(Row(*a, **k))
     if not steps:
         return [Row('', 'need', 'x_nothing')]
     if not megamix:
-        add('', 'need', 'x_megamix', {}, 'megamix')
-    elif not ready and job != 'full':
+        add('', 'need', 'x_sirius_folder' if sirius else 'x_megamix', {}, 'megamix')
+    elif not ready and job not in NEW:
         add('', 'need', 'x_not_megamix', {'path': megamix}, 'megamix')
+    elif sirius and other_styles(megamix):
+        add('', 'need', 'x_sirius_mixed', {'path': megamix}, 'megamix')
+    elif not sirius and sirius_alone(megamix):
+        add('', 'need', 'x_is_sirius', {'path': megamix}, 'megamix')
     iso = bool(v['iso']) and Path(v['iso']).is_file()
     needs_iso = {'update', 'base'} & set(steps) or 'discs' in steps and (o['discs'] or job == 'custom')
     if needs_iso and not iso:
         add('', 'need', 'x_iso', {}, 'iso')
     names = disc_names(v['iso'], megamix) if 'discs' in steps and iso else []
-    sirius = o['songs'] == 'sirius' and 'import' in steps
-    want_discs = (o['discs'] or job == 'custom') and not sirius
+    want_discs = o['discs'] or job == 'custom'
     contents = bool(v['contents'])
-    if not contents and (job == 'songs' and not (want_discs and names) or job == 'full' and sirius):
+    if job == 'songs' and not contents and not (want_discs and names):
         add('', 'need', 'x_songs', {}, 'contents')
+    if job == 'sirius' and not any(sirius_graphics(p) for p in older_folders(v)):
+        add('', 'need', 'x_sirius_arcade', {}, 'older')
     for step in steps:
         if step == 'release':
             if not v['release']:
@@ -472,11 +486,11 @@ def check(job, v, o, tools):
             else:
                 add(step, 'run')
         elif step == 'update':
-            if job != 'full' or ready:              # a folder made now has this release already
+            if job not in NEW or ready:              # a folder made now has this release already
                 add(step, 'run')
         elif step == 'discs':
             if not want_discs:
-                add(step, 'skip', 'n_discs_sirius' if sirius else 'n_discs_off')
+                add(step, 'skip', 'n_discs_off')
             elif names:
                 add(step, 'run', 'n_discs', {'names': ', '.join(names)})
             else:
@@ -490,7 +504,8 @@ def check(job, v, o, tools):
                 add(step, 'need' if job == 'custom' and not have else 'skip', 'n_have_remod' if have else 'n_no_remod', {}, 'remod')
         elif step == 'import':
             if not contents:
-                add(step, 'need' if job == 'custom' else 'skip', 'x_contents' if job == 'custom' else 'n_no_contents', {}, 'contents')
+                must = job in ('custom', 'sirius')
+                add(step, 'need' if must else 'skip', 'x_contents' if must else 'n_no_contents', {}, 'contents')
             elif (Path(v['contents']) / 'data').is_dir():
                 add(step, 'run', 'n_slow')
             elif job == 'update' and not Path(v['contents']).is_dir():
@@ -508,7 +523,10 @@ def check(job, v, o, tools):
             add(step, 'run')
         elif step == 'image':
             wrong = image_problem(v)
-            add(step, 'need' if wrong else 'run', wrong or 'n_image', {'path': image_file(v), 'name': REMOD_NAME}, 'image' if wrong == 'x_image' else None)
+            if not o['disc']:
+                add(step, 'skip', 'n_discs_off')
+            else:
+                add(step, 'need' if wrong else 'run', wrong or 'n_image', {'path': image_file(v)}, 'image' if wrong == 'x_image' else 'remod')
         elif step == 'copy':
             must = job in ('copy', 'custom')
             if not v['copy_to']:
@@ -526,13 +544,7 @@ def check(job, v, o, tools):
         wrong = style_name_problem(v, new_versions(v['contents'], work_folder(v)))
         if wrong:
             add('', 'need', 'x_style_name', {'name': wrong})
-    rows += warnings(v, running) if megamix else []
-    if sirius and 'import' in running and megamix:
-        others = other_styles(megamix)
-        if others:
-            add('', 'warn', 'w_sirius_mixed', {'path': megamix, 'n': len(others)})
-        if not older_folders(v) and not (Path(megamix) / 'skins' / 'menus' / 'sirius').is_dir():
-            add('', 'warn', 'w_sirius_menus')
+    rows += warnings(v, running, 20 if sirius else 40) if megamix else []
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
 
 
@@ -542,11 +554,9 @@ def image_file(v):
 
 
 def image_problem(v):
-    """Why no ISO can be made of this folder; None when it can (disc_image.py looks closer)."""
+    """Why no ISO can be made of this folder once it is ready; None when it can (disc_image.py looks closer)."""
     megamix, image = Path(v['megamix']), image_file(v)
-    if not v['megamix'] or not is_sirius(megamix):
-        return 'x_image_sirius'
-    if not (megamix / 'remod' / REMOD_NAME).is_file():
+    if not v['remod'] and not (megamix / 'remod' / REMOD_NAME).is_file():
         return 'x_image_remod'
     return None if image.lower().endswith('.iso') and not inside(image, megamix) else 'x_image'
 
@@ -591,12 +601,12 @@ def older_folders(v):
     return [p.strip().strip('"') for p in v.get('older', '').split(';') if p.strip()]
 
 
-def warnings(v, running):
+def warnings(v, running, room=40):
     out, seen = [], set()
     if 'import' in running:
         for p in (v['megamix'], work_folder(v)):
             drive, free = Path(p).absolute().anchor or p, free_gb(p)
-            if free < 40 and drive not in seen:
+            if free < room and drive not in seen:
                 seen.add(drive)
                 out.append(Row('', 'warn', 'w_space', {'free': '%.0f' % free, 'drive': drive}))
     if {'import', 'extras'} & set(running):

@@ -126,7 +126,7 @@ class SiriusMenus(unittest.TestCase):
             self.assertFalse(M.build(d, d, said.append))
             (source / 'system.idx').write_bytes(bytes(64))
             self.assertFalse(M.build(d, d, said.append))
-            (source / 'system.idx').write_bytes(bytes(64) + M.SIRIUS + bytes(64))
+            (source / 'system.idx').write_bytes(bytes(64) + b'\0DE_17\0' + bytes(64))
             with mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')):
                 self.assertTrue(M.build(d, d, said.append))
             self.assertTrue(len(said) == 1 and said[0].startswith('sirius menus: skipped'), said)

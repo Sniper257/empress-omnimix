@@ -95,20 +95,8 @@ py -m pip install -r requirements-arcade.txt
   폴더와 ReMOD zip을 고르세요. EMPRESS ISO와 같은 곳에 있는 지원 PS2 디스크는 자동으로 찾습니다.
 - **업데이트:** 다운로드 폴더의 새 `omnimix.zip`을 스스로 찾아 빌더, MEGAMIX 폴더 순서로 업데이트합니다.
 - **곡 추가:** 더 최신 아케이드 게임이나 PS2 디스크에서 가져옵니다. 이 릴리스가 모르는 최신 게임이면 곡 폴더 이름을 정할 수 있습니다.
-  **아케이드 곡**에서 모든 곡, SIRIUS·Resort Anthem·Lincle의 신곡만(빌더 옆 `song-list.txt`의 번호), 또는 다음 항목을 고를 수 있습니다.
+  **아케이드 곡**에서 모든 곡, SIRIUS·Resort Anthem·Lincle의 신곡만(빌더 옆 `song-list.txt`의 번호) 고를 수 있습니다.
   전에 가져온 곡은 남습니다.
-- **PS2판 SIRIUS처럼:** **전체 설치**에서 새 폴더, EMPRESS ISO, 아케이드 `contents` 폴더, SIRIUS 아케이드 폴더를 고르고 **아케이드 곡**에서
-  이것을 선택합니다. SIRIUS 폴더에는 신곡이, OLD VERSION에는 단위 인정과 엑스퍼트 코스에 필요한 옛 곡이 들어갑니다(`sirius-ps2.txt`).
-  모두 아케이드 폴더에서 가져오므로 다른 디스크는 필요 없습니다. EMPRESS 곡은 처음에는 꺼져 있고, 설정에서 다시 켤 수 있습니다.
-  가정용 신곡 12곡과 PARALLEL ROTATION 곡은 플레이해서 해금합니다. 코드로도 열 수 있습니다. 선곡 화면에서
-  단어의 각 글자로 시작하는 곡에 차례로 맞추고 SELECT를 누르세요. EMPRESS는 가정용 신곡, ROTATION은 이벤트 곡을 엽니다.
-  GALLERY에는 SIRIUS 그림 50장이 있고, 그림 내용에 맞는 조건으로 열립니다. **SIRIUS 갤러리 48번에 넣을 내 그림**으로 48번에 원하는 PNG를 넣을 수 있습니다.
-  **PARTY MODE에 넣을 내 캐릭터 그림**에서는 이벤트 4 이야기에 쓸 `iroha.png`(228 x 434)와 `lilina.png`(160 x 442)가 든 폴더를 고를 수 있습니다. 표정마다 다른 그림은
-  `iroha_` 또는 `lilina_` 뒤에 `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya`(이로하), `nani`(리리나)를 붙인 이름으로 넣습니다.
-- **ISO 만들기:** ReMOD를 넣은 SIRIUS PS2 폴더에서 표시됩니다. 디스크 한 장짜리 ISO(실제 게임에 없는 번호 SLPM-57317)를 만들며,
-  런처 없이 바로 게임이 시작됩니다. ReMOD, SIRIUS 프레임, 기존 LIFT가 들어 있습니다. 불러오는 동안 START를 누르고 있으면 해상도
-  (480i, 480p, 480라인 480p)와 해금곡 개방을 고르고 USB 컨트롤러를 설정할 수 있습니다(처음에는 PS2 패드로). 모두 메모리 카드에 남습니다. PCSX2와 복사 디스크를 실행할 수 있는 PS2
-  (FreeDVDBoot, MechaPwn, 모드칩)에서 플레이할 수 있습니다. 가지고 있는 게임의 데이터가 들어 있으니 배포하지 마세요.
 - **BGA, 스킨, 미리듣기 추가:** 이미 있는 곡에 배경 무비, 노트 스킨, 판정 스킨, 폭발, 레인 커버, 선곡 미리듣기, 메뉴 BGM, 폴더 음성을
   추가합니다. 체크한 것만 추가하고 나머지는 그대로 둡니다.
 - **설정:** 영상 모드, 스킨, 레인 커버, BGM, 곡 폴더. 곡 목록은 필요할 때만 다시 만듭니다.
@@ -116,6 +104,24 @@ py -m pip install -r requirements-arcade.txt
 - **고급:** 실행할 단계를 직접 고릅니다.
 
 **시작**을 누르기 전에 진행할 내용과 부족한 것이 표시됩니다. 언제든 중지할 수 있고, 다음 시작에서 이어집니다.
+
+### SIRIUS CS
+
+빌더의 두 번째 탭은 MEGAMIX 폴더와 별도로 SIRIUS를 독립된 PS2 게임으로 만듭니다. 전용 새 폴더, EMPRESS ISO, 아케이드 `contents` 폴더,
+SIRIUS 아케이드 폴더, ReMOD zip을 고르고 **시작**을 누르면 ISO 완성까지 한 번에 진행합니다. 나중에 다시 **시작**을 누르면 업데이트합니다.
+폴더는 USB나 MMCE에서도 쓸 수 있습니다. 전에 만든 SIRIUS PS2 폴더는 자동으로 이 탭으로 옮겨집니다.
+
+- **곡:** SIRIUS 폴더에는 신곡이, OLD VERSION에는 단위 인정과 엑스퍼트 코스에 필요한 옛 곡이 들어갑니다(`sirius-ps2.txt`).
+  모두 아케이드 폴더에서 가져오므로 다른 디스크는 필요 없습니다. EMPRESS 곡은 처음에는 꺼져 있고, 설정에서 다시 켤 수 있습니다.
+- **해금:** 가정용 신곡 12곡과 PARALLEL ROTATION 곡은 플레이해서 해금합니다. 코드로도 열 수 있습니다. 선곡 화면에서
+  단어의 각 글자로 시작하는 곡에 차례로 맞추고 SELECT를 누르세요. EMPRESS는 가정용 신곡, ROTATION은 이벤트 곡을 엽니다.
+- **그림:** GALLERY에는 SIRIUS 그림 50장이 있고, 그림 내용에 맞는 조건으로 열립니다. **SIRIUS 갤러리 48번에 넣을 내 그림**으로 48번에 원하는 PNG를 넣을 수 있습니다.
+  **PARTY MODE에 넣을 내 캐릭터 그림**에서는 이벤트 4 이야기에 쓸 `iroha.png`(228 x 434)와 `lilina.png`(160 x 442)가 든 폴더를 고를 수 있습니다. 표정마다 다른 그림은
+  `iroha_` 또는 `lilina_` 뒤에 `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya`(이로하), `nani`(리리나)를 붙인 이름으로 넣습니다.
+- **ISO:** 디스크 한 장짜리 ISO(실제 게임에 없는 번호 SLPM-57317)를 만들며,
+  런처 없이 바로 게임이 시작됩니다. ReMOD, SIRIUS 프레임, 기존 LIFT가 들어 있습니다. 불러오는 동안 START를 누르고 있으면 해상도
+  (480i, 480p, 480라인 480p)와 해금곡 개방을 고르고 USB 컨트롤러를 설정할 수 있습니다(처음에는 PS2 패드로). 모두 메모리 카드에 남습니다. PCSX2와 복사 디스크를 실행할 수 있는 PS2
+  (FreeDVDBoot, MechaPwn, 모드칩)에서 플레이할 수 있습니다. 가지고 있는 게임의 데이터가 들어 있으니 배포하지 마세요.
 
 ## 2. MEGAMIX를 OMNIMIX로 업데이트
 

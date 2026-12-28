@@ -70,6 +70,13 @@ def older_graphics(folder):
     return None
 
 
+def sirius_graphics(folder):
+    """older_graphics of a SIRIUS arcade's folder, None for others: DE_17 is a picture no other's song select has."""
+    source = older_graphics(folder)
+    select = source / 'mselect' / 'system.idx' if source else None
+    return source if select and select.is_file() and b'\0DE_17\0' in select.read_bytes() else None
+
+
 def need_packages(*modules):
     import importlib.util
     missing = [m for m in modules if importlib.util.find_spec(m) is None]

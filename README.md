@@ -100,29 +100,16 @@ To update OMNIMIX later, use **Update** in the Builder, or extract the new relea
 ## The easy way: OMNIMIX Builder
 
 `OMNIMIX Builder.pyw` in that folder does everything on this page in one window. Double-click it. It only needs Python:
-it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job:
+it installs the packages it uses itself, and ffmpeg too on Windows. It has two tabs: **OMNIMIX** for everything below, and
+**SIRIUS CS** (further down). Choose a job:
 
 - **Full install:** from your ISOs to a playable folder in one go. Choose a new folder, your EMPRESS ISO and, if you have them,
   your arcade `contents` folder and ReMOD's zip. Your other supported PS2 discs are found beside the EMPRESS ISO.
 - **Update:** a new `omnimix.zip` in your Downloads folder is found by itself. The Builder updates itself first, then your
   MEGAMIX folder.
 - **Add songs:** from a newer arcade game, or from more PS2 discs. If the game is newer than this release knows, you can
-  name its song folder. **Arcade songs** says which: every song, only the new ones of SIRIUS, Resort Anthem and Lincle
-  (the numbers in `song-list.txt` beside the Builder), or the ones below. Songs imported earlier stay.
-- **SIRIUS as a PS2 game:** in **Full install**, choose a new folder, your EMPRESS ISO, your arcade `contents` folder and the SIRIUS
-  arcade's folder, and set **Arcade songs** to it. You get SIRIUS's own songs in its folder, and in OLD VERSION the older songs that its
-  CLASS MODE and expert courses need (`sirius-ps2.txt`). They all come from the arcade folder, so no other disc is needed.
-  EMPRESS's own songs start switched off; the settings can bring them back.
-  Twelve home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song
-  select: press SELECT on a song that begins with each letter in turn. EMPRESS opens the home version songs, ROTATION the event's.
-  GALLERY has 50 of SIRIUS's own pictures, won by what they show. **Your own SIRIUS gallery picture** puts a PNG of yours in place 48.
-  **Your own PARTY MODE sprites** takes a folder with `iroha.png` (228 x 434) and `lilina.png` (160 x 442) for event 4's story, or one for each
-  expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).
-- **Make an ISO:** shown for a SIRIUS PS2 folder that has ReMOD. Makes one disc image, SLPM-57317 (a number no real game has), that
-  starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
-  resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB
-  controllers (with a PS2 pad the first time); the memory card keeps it all. It plays in
-  PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
+  name its song folder. **Arcade songs** says which: every song, or only the new ones of SIRIUS, Resort Anthem and Lincle
+  (the numbers in `song-list.txt` beside the Builder). Songs imported earlier stay.
 - **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, keybeams, song previews,
   menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
 - **Settings:** video mode, skins, lane cover, keybeams, music and song folders. The song list is only rebuilt when it has to be.
@@ -132,6 +119,26 @@ it installs the packages it uses itself, and ffmpeg too on Windows. Choose a job
 
 Each page lists what will happen and what is still missing before you press **Start**. You can stop at any time, and the
 next Start carries on.
+
+### SIRIUS CS
+
+The Builder's second tab makes SIRIUS a PS2 game of its own, apart from your MEGAMIX folder. Choose a new folder for it, your EMPRESS ISO,
+your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and press **Start**: it goes all the way to a finished ISO. Press
+**Start** again later to update it. The folder also works on USB or MMCE storage. A SIRIUS PS2 folder you made earlier moves to this tab by itself.
+
+- **Songs:** SIRIUS's own songs in its folder, and in OLD VERSION the older songs that its
+  CLASS MODE and expert courses need (`sirius-ps2.txt`). They all come from the arcade folder, so no other disc is needed.
+  EMPRESS's own songs start switched off; the settings can bring them back.
+- **Unlocks:** twelve home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song
+  select: press SELECT on a song that begins with each letter in turn. EMPRESS opens the home version songs, ROTATION the event's.
+- **Pictures:** GALLERY has 50 of SIRIUS's own pictures, won by what they show. **Your own SIRIUS gallery picture** puts a PNG of yours in place 48.
+  **Your own PARTY MODE sprites** takes a folder with `iroha.png` (228 x 434) and `lilina.png` (160 x 442) for event 4's story, or one for each
+  expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).
+- **The ISO:** one disc image, SLPM-57317 (a number no real game has), that
+  starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
+  resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB
+  controllers (with a PS2 pad the first time); the memory card keeps it all. It plays in
+  PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
 
 ## 2. Update your MEGAMIX to OMNIMIX
 

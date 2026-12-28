@@ -5,7 +5,6 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import builder_core
 import disc_image as D
@@ -129,16 +128,15 @@ class Folder(unittest.TestCase):
     def test_the_builder_says_what_is_missing(self):
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t) / 'game'
-            v = dict(megamix=str(folder), image='')
-            self.assertEqual(builder_core.image_problem(v), 'x_image_sirius')
-            with mock.patch.object(builder_core, 'is_sirius', return_value=True):
-                self.assertEqual(builder_core.image_problem(v), 'x_image_remod')
-                (folder / 'remod').mkdir(parents=True)
-                (folder / 'remod' / builder_core.REMOD_NAME).touch()
-                self.assertIsNone(builder_core.image_problem(v))
-                self.assertEqual(builder_core.image_file(v), str(folder) + '.iso')
-                for wrong in (str(folder / 'x.iso'), str(Path(t) / 'x.bin')):
-                    self.assertEqual(builder_core.image_problem(dict(v, image=wrong)), 'x_image')
+            v = dict(megamix=str(folder), image='', remod='')
+            self.assertEqual(builder_core.image_problem(v), 'x_image_remod')
+            self.assertIsNone(builder_core.image_problem(dict(v, remod='chosen.zip')))
+            (folder / 'remod').mkdir(parents=True)
+            (folder / 'remod' / builder_core.REMOD_NAME).touch()
+            self.assertIsNone(builder_core.image_problem(v))
+            self.assertEqual(builder_core.image_file(v), str(folder) + '.iso')
+            for wrong in (str(folder / 'x.iso'), str(Path(t) / 'x.bin')):
+                self.assertEqual(builder_core.image_problem(dict(v, image=wrong)), 'x_image')
 
 
 if __name__ == '__main__':

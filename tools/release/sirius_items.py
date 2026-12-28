@@ -80,7 +80,7 @@ def covers(arcade, megamix):
 def build(folder, megamix, progress=print):
     """The packs' lines beside those of others in the catalogue."""
     import sirius_menus as M
-    source = M.older_graphics(folder)
+    source = M.sirius_graphics(folder)
     if not source or not (source / FOLDER / 'system.idx').is_file():
         return
     arcade, out, lines = M.Arcade(source / FOLDER), Path(megamix) / X.COMPILED, []

@@ -33,7 +33,7 @@ import sirius_play  # noqa: E402
 import style_logos  # noqa: E402
 import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
-from arcade_import import older_graphics  # noqa: E402
+from arcade_import import sirius_graphics  # noqa: E402
 from arcade_voices import extents  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Record, Sprite  # noqa: E402
 from older_frames import sheet  # noqa: E402
@@ -610,7 +610,6 @@ def event_selects(original, bars, arcades):
     return {EVENT % (EVENT_VERSIONS.index(v) if v else len(EVENT_VERSIONS)): event_select(original, bars, arcades('mselect'), v and arcades('boss'), v) for v in versions}
 
 
-SIRIUS = b'\0DE_17\0'                                    # a sprite no other arcade's song select has
 DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
 
 
@@ -701,9 +700,8 @@ def inside(folder):
 
 def build(folder, megamix, progress=print, picture=None, sprites=None):
     """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py)."""
-    source = older_graphics(folder)
-    select = source / 'mselect' if source else None
-    if not select or not (select / 'system.idx').is_file() or SIRIUS not in (select / 'system.idx').read_bytes():
+    source = sirius_graphics(folder)
+    if not source:
         return False
 
     def make(originals, club):

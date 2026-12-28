@@ -123,18 +123,48 @@ class Extras(unittest.TestCase):
                 line = self.command('songs', songs=choice)['import']
                 self.assertTrue(Path(line[line.index('--song-list') + 1]).is_file())
 
-    def test_sirius_as_a_ps2_game(self):
-        new, o = str(self.d / 'pc' / 'NEW'), dict(songs='sirius')
-        self.assertEqual({k: self.plan('full', megamix=new, o=o)[k] for k in ('base', 'discs', 'import')}, dict(base='run', discs='skip', **{'import': 'run'}))
-        self.assertEqual(self.plan('full', megamix=new, o=o, contents='')['contents'], 'need')
-        self.assertIn('w_sirius_menus', self.plan('full', megamix=new, o=o))
-        songs = self.megamix / 'songs'
+    def arcade(self):
+        select = self.d / 'IIDX17' / 'data' / 'graph_data' / 'sys' / 'mselect'
+        select.mkdir(parents=True)
+        (select.parent / 'gmframe0.bin').write_bytes(b'')
+        (select / 'system.idx').write_bytes(b'\0DE_17\0')
+        return str(self.d / 'IIDX17')
+
+    def test_sirius_cs_from_nothing_to_an_iso(self):
+        new, o, zipped = str(self.d / 'pc' / 'NEW'), dict(songs='sirius', disc=True), self.d / B.REMOD_NAME
+        zipped.write_text('')
+        chosen = dict(megamix=new, older=self.arcade(), remod=str(zipped), o=o)
+        self.assertEqual(self.plan('sirius', **chosen), dict(release='skip', base='run', remod='run', **{'import': 'run'}, cache='run', image='run', copy='skip'))
+        self.assertEqual(self.rows[-2].values['path'], new + '.iso')
+        self.assertEqual(self.plan('sirius', **dict(chosen, contents=''))['import'], 'need')
+        self.assertEqual(self.plan('sirius', **dict(chosen, older=''))['older'], 'need')
+        self.assertEqual(self.plan('sirius', **dict(chosen, older=str(self.d / 'arcade')))['older'], 'need')
+        self.assertEqual(self.plan('sirius', **dict(chosen, remod=''))['image'], 'need')
+        self.assertEqual(self.plan('sirius', **dict(chosen, remod='', o=dict(o, disc=False)))['image'], 'skip')
+        self.assertEqual(self.plan('sirius', **dict(chosen, image=str(Path(new) / 'a.iso')))['image'], 'need')
+        self.assertEqual(self.plan('sirius', **dict(chosen, megamix=''))['megamix'], 'need')
+        for job in ('full', 'update', 'songs', 'custom'):
+            self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
+        self.assertIn('sprites', B.MORE['sirius'])
+
+    def test_the_two_tabs_folders_stay_apart(self):
+        songs, o = self.megamix / 'songs', dict(songs='sirius', disc=False)
         for style in ('empress', 'sirius', 'red', 'gold'):
             (songs / style).mkdir(parents=True)
             (songs / style / 'index.txt').write_text('' if style == 'gold' else 'a_song\n')
         (songs / 'styles.txt').write_text('sirius\nempress\ngold\nred\n')
-        self.plan('songs', o=o)
-        self.assertEqual([r.values['n'] for r in self.rows if r.text == 'w_sirius_mixed'], [1])
+        self.assertEqual(self.plan('sirius', older=self.arcade(), o=o)['megamix'], 'need')
+        (songs / 'red' / 'index.txt').write_text('')
+        self.assertNotIn('megamix', self.plan('sirius', older=str(self.d / 'IIDX17'), o=o))
+        (songs / 'old_version').mkdir()
+        (songs / 'old_version' / 'index.txt').write_text('a_song\n')
+        self.assertEqual(self.plan('update')['megamix'], 'need')
+        (songs / 'red' / 'index.txt').write_text('a_song\n')                    # OMNIMIX with OLD VERSION beside its styles
+        self.assertNotIn('megamix', self.plan('update'))
+        (songs / 'red' / 'index.txt').write_text('')
+        self.assertNotIn('megamix', self.plan('sirius', older=str(self.d / 'IIDX17'), o=o))
+
+    def test_sirius_settings_once(self):
         self.assertEqual(B.sirius_options('video 1\n'), 'video 1\nstyleoff empress\nmenus sirius_ps2\nframe sirius\n')
         self.assertEqual(B.sirius_options('styleoff empress\nmenus lincle\nframe gold\n'), 'styleoff empress\nmenus sirius_ps2\nframe sirius\n')
         self.assertTrue(B.sirius_first(self.d))                                 # also after an import that stopped
