@@ -88,7 +88,7 @@ class Logos(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / 'skins/menus/sirius').mkdir(parents=True)
-            (d / 'skins/menus/sirius' / sirius_menus.UNLOCKED).write_bytes(L.packed([sirius_menus.tinted((282, 28, [(84, 84, 84, 128)] * 282 * 28))]))
+            (d / 'skins/menus/sirius' / sirius_menus.UNLOCKED).write_bytes(L.packed([sirius_menus.glowing((282, 28, [(84, 84, 84, 128)] * 282 * 28))]))
             (d / L.FILE).write_bytes(L.packed(images))
             (d / 'in').write_bytes(data)
             (d / 'main.c').write_text(MAIN)
@@ -98,8 +98,9 @@ class Logos(unittest.TestCase):
         self.assertEqual(int(said[0]), 303 << 16 | len(before.rects) - 1)
         self.assertEqual(int(said[1]), int(said[0]) + len(images))
         self.assertEqual(after.rects[len(before.rects) + len(images)][2:], (282, 28))
-        colour = after.sprite(len(before.rects) + len(images))[2][0]
-        self.assertEqual(tuple(colour), (*sirius_menus.TINT, 128))
+        row = after.sprite(len(before.rects) + len(images))[2]
+        self.assertTrue(row[282 + 100][3] > row[282 * 5 + 100][3] > row[282 * 13 + 100][3] == 0)
+        self.assertTrue(all(abs(a - b) < 6 for a, b in zip(row[282 + 100], sirius_menus.ROW_LIGHT)))
         self.assertEqual(said[2:], ['17', '18', '12', '2', '1', '3', '0', '0', '18'])
         for n, image in enumerate(images):
             got = after.sprite(len(before.rects) + n)

@@ -365,8 +365,8 @@ void mode_wheel(const u8 *scene)
     left+=left>0?-k:k;
 }
 
-/* A song that was won (event.c) has the row in another colour. Of one layer the game shows what it is given first over the
- * rest, and it gives the rows' bars last: these wait until then, to be over the grey ones and under all that is on them */
+/* A song that was won (event.c) has a light in its row, which pulses as the chosen row's does. Of one layer the game shows what it is given first over the
+ * rest, and it gives the rows' bars last: the light waits until then, to be over the grey ones and under all that is on them */
 s32 song_won(s32 slot);
 static struct {short x,y,level,tall;} won_rows[24];
 static u32 won_n;
@@ -377,13 +377,22 @@ static void won_row(const u8 *wheel,s32 song,s32 x,s32 y,s32 level,s32 tall)
     won_rows[won_n].x=x+I32(wheel+0x61c);won_rows[won_n].y=y+I32(wheel+0x620)+14*(100-tall)/100;
     won_rows[won_n].level=level;won_rows[won_n++].tall=tall;
 }
+/* The game's 10 + |sin(t / 24)| * 80 (0x1dc2c8), but never out: 35 to 100 */
+static s32 row_pulse(u32 t)
+{
+    s32 at=t*2387/1000%180;                                                                /* degrees */
+    at*=180-at;
+    return 35+65*4*at/(40500-at);
+}
 /* before the bars are drawn; returns a bar's x */
 s32 row_bar(const u8 *wheel,s32 x,s32 y)
 {
     static const short screen[4]={0,0,640,480};
+    s32 pulse=row_pulse(I32(wheel+0xe08));
     u32 i;
     for (i=0;i<won_n;i++) {
-        BADGE_DRAW_AT(sdb.won_row+1,won_rows[i].x,won_rows[i].y,100,won_rows[i].tall,0,0,won_rows[i].level,100-won_rows[i].level,2,screen,I32(wheel+0x614));
+        s32 level=won_rows[i].level*pulse/100;
+        BADGE_DRAW_AT(sdb.won_row+1,won_rows[i].x,won_rows[i].y,100,won_rows[i].tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
         LOOP_PAD();
     }
     won_n=0;

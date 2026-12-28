@@ -657,17 +657,25 @@ def converted(label, megamix, folder, files, scripts, models, make, progress, nu
     progress('%s menus: made%s' % (label, note))
 
 
-UNLOCKED = 'unlocked.bin'                               # song select's row for songs that were unlocked (offdisc/select_badges.c, won_row)
+UNLOCKED = 'unlocked.bin'                               # the light in song select's row for songs that were unlocked (offdisc/select_badges.c, won_row)
 ROW = 21                                                # container 0's
-GREY = 84
-TINT = tuple(round(.55 * (.85 * c + .15 * 255)) for c in screens.YELLOW)
+ROW_LIGHT = 53, 218, 255                                    # the blue of a row's bracket
+ROW_REACH, ROW_GLOW = 9, .85                                    # how far in it goes, how strong it is at the edge
 
 
-def tinted(sprite):
-    """The grey row in the light yellow of what is chosen in START's windows: its plain grey becomes TINT, the rest as much lighter or darker."""
+def glowing(sprite):
+    """Light from the edges of the grey row inwards, for over it; its black lines stay dark."""
     from PIL import Image
     wide, high, pixels = sprite
-    return Image.frombytes('RGBA', (wide, high), bytes(v for p in pixels for v in (*(min(255, p[1] * c // GREY) for c in TINT), min(p[3] * 2, 255))))
+    out = Image.new('RGBA', (wide, high))
+    for y in range(high):
+        row = pixels[y * wide:(y + 1) * wide]
+        left = next((x for x, p in enumerate(row) if p[3]), wide)
+        for x in range(left, wide):
+            edge = max(0, min(y - 1, high - 2 - y, x - left - 1))
+            share = ROW_GLOW * max(0, 1 - edge / ROW_REACH) ** 1.6 * min(1, row[x][1] / 70)
+            out.putpixel((x, y), (*ROW_LIGHT, round(255 * share)))
+    return out
 
 
 ENDING = 'ending'                                       # sys/ending, the Japanese version's
@@ -729,7 +737,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
                 made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress))
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
-        made[UNLOCKED] = style_logos.packed([tinted(T.Container(made[0]).sprite(ROW))])
+        made[UNLOCKED] = style_logos.packed([glowing(T.Container(made[0]).sprite(ROW))])
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         if there(PLAY, True):
             made[sirius_play.CONTAINER] = sirius_play.container(N.Native(originals[sirius_play.CONTAINER]), arcades(PLAY), False)

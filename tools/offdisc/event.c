@@ -6,7 +6,7 @@
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                                      /* event.song after the folders' four each */
 #define EV_PLAYS 60
-#define EV_POINTS 2000
+#define EV_POINTS 1000
 #define EV_DAYS 10
 #define EV_EXPERTS 15
 #define EV_OLDER 50

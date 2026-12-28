@@ -5,7 +5,7 @@ static const char *const LOGO_STYLES[] = { "1st_style", "substream", "2nd_style"
     "resort_anthem", "lincle", "tricoro", "spada", "pendual", "copula", "sinobuz", "cannon_ballers", "rootage", "heroic_verse",
     "bistrover", "casthour", "resident", "epolis", "pinky_crush", "sparkle_shower", "zinrai" };
 #define LOGO_FILE "skins/logos.bin"
-#define WON_FILE "skins/menus/sirius/unlocked.bin"     /* the row of a song that was won (tools/release/sirius_menus.py) */
+#define WON_FILE "skins/menus/sirius/unlocked.bin"     /* the light in the row of a song that was won (tools/release/sirius_menus.py) */
 #define LOGO_EMPRESS 17
 #define LOGO_COUNT (sizeof LOGO_STYLES / sizeof *LOGO_STYLES)
 

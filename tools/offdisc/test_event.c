@@ -180,7 +180,7 @@ int main(void)
     for(i=0;i<60;i++)records[30+i/3][i%3][15]=4<<5,versions[30+i/3]=17;
     style(11,9);assert(event.folder==EV_RED&&event_lists(0,2)&&event_lists(2,0)&&!event_lists(3,2)&&!event_lists(4,2));
     records[30][0][15]=0;style(11,9);assert(event.folder==EV_OPENING);records[30][0][15]=4<<5;
-    style(12,9);assert(event.folder==EV_OPENING);                                           /* 2000 DJ POINTS */
+    style(12,9);assert(event.folder==EV_OPENING);                                           /* 1000 DJ POINTS */
     for(i=0;i<500;i++){u8 *r=records[90+i%100][i%3];r[8]=2000&255;r[9]=2000>>8;r[11]=0;r[15]=6<<5;}
     assert(event_points()==3000);style(12,9);assert(event.folder==EV_HAPPY);
     style(13,9);assert(event.folder==EV_OPENING&&ev_kept[5]>>24==1);
