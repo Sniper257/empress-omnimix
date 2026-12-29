@@ -297,7 +297,7 @@ void event_stage(u8 *scene)
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;
     } else if (at == 4) {
-        if (cleared && e->folder == EV_MORE) ev_kept[4] |= 1u << e->next;
+        if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;
     }
     pools_stale = (1u << NPOOL) - 1;
