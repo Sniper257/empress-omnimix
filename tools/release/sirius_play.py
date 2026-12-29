@@ -6,9 +6,11 @@ WORDS = {67: 'M_ANO', 69: 'M_BEGIN', 70: 'M_NORMAL', 71: 'M_TUTORIAL', 72: 'ST_E
          76: 'ST_DEMO', 77: 'ST_2ND', 78: 'ST_3RD', 79: 'ST_4TH', 80: 'ST_1ST',
          **{first + n: name % n for first, name in ((SCORE, 'SCO%d'), (PERCENT, 'PAR%02d'), (BPM, 'BPM%02d')) for n in range(10)}}
 VERSION = 74                                                # 2DX16
+BLACK = 68                                                  # the black ANOTHER; in Omnimix the launcher paints LEGGENDARIA over it (badges.h)
 EFFECTS = {91: 'EF_ECHO1', 92: 'EF_ECHO2', 93: 'EF_ECHO3'}
 PLATES = range(94, 98)                                      # SURROUND 1 to 3 and TRAINING, which the arcade does not have
 GLOW = 0, 131, 255
+EDGE, DARK = (255, 40, 80), (48, 0, 10)                     # of the black ANOTHER's letters
 SPRITES = 129                                               # EMPRESS's; EFFECTOR OFF follows them (launcher/main.c PLAY_NO_EFFECT)
 
 
@@ -29,6 +31,16 @@ def version(arcade):
     return out
 
 
+def black(image):
+    """ANOTHER's word for the black ANOTHER: its letters dark, a red edge around them."""
+    from PIL import Image, ImageFilter
+    letters = image.getchannel('R').point(lambda v: 255 * (v > 150))
+    out = Image.new('RGBA', image.size, EDGE + (0,))
+    out.putalpha(letters.filter(ImageFilter.MaxFilter(3)))
+    out.paste(DARK + (255,), (0, 0), letters)
+    return out
+
+
 def unplated(image):
     """EMPRESS's dark letters on a light plate as the arcade's: white ones that glow."""
     from PIL import Image, ImageFilter
@@ -46,7 +58,7 @@ def container(native, arcade, framed):
     if len(native.sprites) != SPRITES:
         raise ValueError('unknown container %d' % CONTAINER)
     pictures = {n: arcade.image(name) for n, name in WORDS.items()}
-    pictures[VERSION] = version(arcade)
+    pictures[VERSION], pictures[BLACK] = version(arcade), black(arcade.image('M_ANO'))
     if framed:
         pictures.update({SPEED + n: arcade.image('HS_%02d' % (5 * n + 5)) for n in range(10)})
         pictures[SPEED + 10] = arcade.image('HS_OFF')

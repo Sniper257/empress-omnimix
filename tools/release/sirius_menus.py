@@ -682,7 +682,6 @@ def event_select(original, bars, arcade, boss, version):
 
 def note_information(native, arcade, boss):
     """NOTE INFORMATION beside the difficulties, and what it says with the song's texts; no arrows: the gems turn instead."""
-    old = {id(s) for s in native.sprites}
     parts = borrowed(arcade, boss, 'DIF_IN', {}).records, borrowed(arcade, boss, 'DIF_ROOP', {}).records
     name = {id(s): n for n, s in arcade.sprites.items()}
     come, stay = ([r for r in p if r.kind == SPRITE and name[id(r.what)] in NOTE_PLATE] for p in parts)

@@ -176,7 +176,7 @@ def container(sheets):
     animations are numbered through all sheets, those of one inner list share its sheet and palette."""
     from bga_codec import lzss_encode
     clips = [clip for group in sheets for clip in group]
-    rects, records, images = [], [], []
+    rects, images = [], []
     for n, group in enumerate(sheets):
         sw, sh, at, raw = sheet([c for crops, _, _ in group for c in crops])
         images.append((sw, sh, raw))

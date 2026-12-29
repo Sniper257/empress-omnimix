@@ -30,8 +30,11 @@ class Letters(unittest.TestCase):
         for framed in (False, True):
             native, colours = self.made(framed)
             shown = {n for n, s in enumerate(native.sprites) if s.image}
-            self.assertFalse(shown & {*range(47), 68})                          # 68: LEGGENDARIA's (badges.h)
-            self.assertTrue({*range(47, 68), *range(69, 91)} <= shown)
+            self.assertFalse(shown & {*range(47)})
+            self.assertTrue({*range(47, 91)} <= shown)
+            black = native.sprites[P.BLACK].image                               # ANOTHER's word, dark in a red edge: the size the launcher paints over
+            self.assertEqual(black.size, native.sprites[67].image.size)
+            self.assertLessEqual({c for _, c in black.getcolors()}, {P.EDGE + (255,), P.EDGE + (0,), P.DARK + (255,)})
             self.assertEqual(native.sprites[50].image.getpixel((0, 0)), colours['SCO3'])
             self.assertEqual(native.sprites[P.VERSION].image.size, (55, 14))
             self.assertEqual({*range(91, 98), *range(118, 129)} <= shown, framed)       # light on a dark box, plates over words

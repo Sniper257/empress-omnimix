@@ -135,8 +135,11 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   ImgBurn, not the ISO: it says where the second layer begins.
 - **Unlocks:** twelve home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song
   select: press SELECT on a song that begins with each letter in turn. EMPRESS opens the home version songs and PARTY MODE's, ROTATION the
-  event's. To try the conditions out: TEST makes one song, course or day enough for all of them, and a hundredth of PARTY MODE's fans, until
+  event's. To try the conditions out: TEST makes one song or course enough for all of them, and a hundredth of PARTY MODE's fans, until
   the PS2 is started again; RELOCK takes back all that was won, but no scores (what they are enough for is won again after the next song).
+- **Black ANOTHER:** a fourth chart for some songs (23 on the ordinary DVD, 56 on the dual-layer one), in FREE on a page of its own after
+  ANOTHER. A song's opens when its ANOTHER is cleared, and the page appears with the first. Most are in the arcade folder; thirteen are
+  only on the home discs, so keep the DJ TROOPERS and PREMIUM BEST ISOs beside the EMPRESS one if you have them.
 - **PARTY MODE:** the arcade's six events with their stories, after BEGINNER in the main menu, for one player on either side. Three songs
   bring fans, and enough of them win the event and open the next. The arcade's songs that are not installed have others in their place.
   The last event opens a song for all modes, each one pictures in GALLERY. The songs are played on the arcade's stage, with its gauge

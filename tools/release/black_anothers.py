@@ -44,7 +44,7 @@ class Disc:
         with zipfile.ZipFile(bundle) as z:
             recipes = next(d['recipes'] for d in json.loads(z.read('release.json'))['discs'] if d['source'] == source)
             recipe = json.loads(z.read(recipes.get('append') or recipes['console']))
-        self.iso, self.made, self.files = Path(iso), recipe['files'], recipe['package']['files']
+        self.iso, self.source, self.made, self.files = Path(iso), source, recipe['files'], recipe['package']['files']
 
     def read(self, name):
         from chart_transform import convert
@@ -75,13 +75,14 @@ def add(folder, number, disc):
             notes = F.ply_counts(parts[len(names)][2])
             struct.pack_into('<HH' if play else '<H', record, NOTE_FIELDS[play], *(notes if play else [sum(notes)]))
             names.append(('SPX', 'DPX')[play])
-    (folder / PACK).write_bytes(pack)
-    (folder / MUSIC).write_bytes(disc.read(music))
-    (folder / 'record.bin').write_bytes(record)
+    sounds = disc.read(music)
     text = (folder / 'song.txt').read_text(encoding='utf-8').splitlines()
     at = text.index('arcade %d' % number)
     said = ['catalog ' + l for l in F.catalog_lines(folder.name, names, number).splitlines() if l.startswith('C ')]
+    (folder / MUSIC).write_bytes(sounds)
+    (folder / 'record.bin').write_bytes(record)
     (folder / 'song.txt').write_text('\n'.join(text[:at] + said + text[at:] + lines + ['F %x 2 %s' % (MUSIC_FIELD, MUSIC)]) + '\n', encoding='utf-8')
+    (folder / PACK).write_bytes(pack)                   # last: with it the song has its black ANOTHER (from_discs)
 
 
 def from_discs(songs, iso, progress=print):
@@ -90,20 +91,25 @@ def from_discs(songs, iso, progress=print):
     wanted = {n: folder for n, folder in songs.items() if n in DISC and not (folder / PACK).is_file()}
     if not wanted:
         return set()
-    images = {source: path for source, (_, path) in discs.beside(iso, discs.supported()).items()}
-    done, missing = set(), {}
+    try:
+        known = discs.supported()
+    except (OSError, KeyError, ValueError) as e:
+        progress('black ANOTHERs from your discs left out: %s' % e)
+        return set()
+    images = {source: path for source, (_, path) in discs.beside(iso, known).items()}
+    done, missing, disc = set(), {}, None
     for source in sorted({DISC[n][0] for n in wanted}):
         numbers = sorted(n for n in wanted if DISC[n][0] == source)
         if source not in images:
             missing[source] = len(numbers)
             continue
-        disc = Disc(images[source], source)
         for number in numbers:
             try:
+                disc = disc if disc and disc.source == source else Disc(images[source], source)
                 add(wanted[number], number, disc)
                 done.add(number)
-            except (OSError, ValueError, KeyError) as e:
+            except (OSError, ValueError, KeyError, StopIteration) as e:
                 progress('black ANOTHER of %d left out: %s' % (number, e))
-    names = {source: name for source, name, _ in discs.supported()}
+    names = {source: name for source, name, _ in known}
     progress('black ANOTHERs from your discs: %d' % len(done) + ''.join('; %d more with %s beside the EMPRESS ISO' % (n, names[source]) for source, n in missing.items()))
     return done
