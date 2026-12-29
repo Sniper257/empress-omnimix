@@ -16,6 +16,7 @@ class Warning(unittest.TestCase):
     def test_letters_come_without_what_is_behind_them(self):
         down = np.linspace(20, 140, 480)[:, None, None] * np.array([1.5, .5, .9])
         image = Image.fromarray(np.broadcast_to(down, (480, 640, 3)).clip(0, 255).astype(np.uint8))
+        image = W.scanned(image).convert('RGB')
         draw = ImageDraw.Draw(image)
         for left, top, right, bottom in W.LINES:
             draw.rectangle((left + 20, top + 8, left + 60, top + 10), fill='white')
@@ -26,6 +27,9 @@ class Warning(unittest.TestCase):
             self.assertGreater(found[top + 9, left + 40], 250)
             self.assertLess(found[bottom - 4, left + 40], 10)
         self.assertEqual((found[130, 300], found[20, 30]), (0, 0))
+        for left, top, right, bottom in W.LINES:            # nor scan lines beside a letter
+            self.assertEqual(found[top:bottom, left + 63:left + 75].max(), 0)
+            self.assertEqual(found[top:bottom, left + 6:left + 17].max(), 0)
 
     def test_another_file_has_no_page(self):
         with tempfile.TemporaryDirectory() as folder:

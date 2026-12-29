@@ -6,7 +6,9 @@ from pathlib import Path
 CONTAINER, PAGE = 311, 4                                # the logos; the page among its pictures
 SECTOR, SECTORS = 134588 + 34441, 149                   # of the container on the disc
 LINES = (250, 112, 392, 142), (220, 204, 428, 242), (156, 264, 488, 302), (196, 324, 452, 360)       # its four lines of lettering
-AROUND, SURE, LEAST = 31, .3, 3                         # px: what a letter is told from; a stroke's opacity and its size, which a glint has not
+BESIDE = 120                                            # px at each side without text
+THIN = LINES[0], (214, 328, 224, 339), (372, 328, 382, 339), (437, 344, 448, 359), (225, 270, 236, 283)     # its thinnest strokes: WARNING, ゜, ゛ of だ and べ, 。
+AROUND, SURE, FAINT, LEAST = 31, .62, .3, 3             # px: what a letter is told from; a stroke's opacity, a mark's; its size, which a glint has not
 BACK, DIM = ('tu_total', 'LO_BG'), (.42, .60, .80)      # the arcade's celestial map, darker for the white letters
 SCAN = 1, .88, 1, 1.12                                  # how bright each row of four is
 SHADE, SHADE_AT, SHADE_SOFT = (0, 8, 30), (2, 2), 1.4
@@ -35,24 +37,32 @@ def lettering(image):
     from PIL import Image, ImageFilter
     dark = Image.fromarray(np.asarray(image.convert('RGB')).min(2))
     behind = dark.filter(ImageFilter.MedianFilter(AROUND)).filter(ImageFilter.GaussianBlur(3))
-    light, base = np.asarray(dark, float), np.asarray(behind, float)
+    light = np.asarray(dark, float)
+    base = np.asarray(behind, float) * scan_of(light)
     share = np.clip((light - base - 6) / np.maximum(1, 232 - base), 0, 1)
     out = np.zeros_like(share)
-    for left, top, right, bottom in LINES:
-        part = share[top:bottom, left:right]
-        out[top:bottom, left:right] = np.where(strokes(part), part, 0)
+    for boxes, sure in (LINES[1:], SURE), (THIN, FAINT):
+        for left, top, right, bottom in boxes:
+            part = share[top:bottom, left:right]
+            out[top:bottom, left:right] = np.maximum(out[top:bottom, left:right], np.where(strokes(part, sure), part, 0))
     return Image.fromarray((out * 255).round().astype(np.uint8))
 
 
-def strokes(share):
-    """The places that hang together with a sure part of a letter."""
+def scan_of(light):
+    """How bright each row's scan line makes it, told beside the text: else the bright ones next to a letter count as a part of it."""
+    import numpy as np
+    rows = np.median(np.hstack([light[:, :BESIDE], light[:, -BESIDE:]]), 1) + 1
+    period = len(SCAN)
+    even = np.convolve(np.pad(rows, period, 'edge'), np.array([.5, *[1] * (period - 1), .5]) / period, 'same')[period:-period]
+    return (rows / even)[:, None]
+
+
+def strokes(share, sure):
+    """The sure parts of letters with the soft edge around them."""
     import numpy as np
     around = lambda what: np.lib.stride_tricks.sliding_window_view(np.pad(what, 1), (3, 3))
-    sure = share > SURE
-    grown = sure & (around(sure).sum((2, 3)) >= LEAST)
-    for _ in range(4):
-        grown = around(grown).any((2, 3)) & (share > .06)
-    return grown
+    core = share > sure
+    return around(core & (around(core).sum((2, 3)) >= LEAST)).any((2, 3)) & (share > .06)
 
 
 def scanned(image):
