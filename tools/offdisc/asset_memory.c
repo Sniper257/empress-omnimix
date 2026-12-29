@@ -785,40 +785,44 @@ static struct {
     /* Graphics-only staging, already used by the input-log build. Keep the
      * quiet resident no larger after adding exact sheet sharing/early HUD.
      * This does not change native audio/movie read windows or LZ's4KiB ring. */
+    u8 before[64];                      /* what is left of the last window goes here, in front of the next */
 #ifdef PREVIEW_TRACE
     u8 input[6144];
 #else
     u8 input[10240];
 #endif
+    u8 after[64];                       /* a damaged chunk may read on into this */
     u8 ring[4096];
-    u32 lba,offset,left,pos,end;
-    int error;
-} asset_reader;
+    u32 lba,offset,left;
+} __attribute__((aligned(64))) asset_reader;
+#define ASSET_RING sizeof asset_reader.ring
+#define ASSET_GROUP 17                  /* most bytes that eight steps take: their flags and two each */
 
-static u32 asset_byte(void)
+/* the next window, after the bytes in..end of this one; 0: it cannot be read */
+static const u8 *asset_fill(const u8 *in,const u8 **end)
 {
-    u32 n;
-    if(asset_reader.error)return 0;
-    if(asset_reader.pos==asset_reader.end) {
-        n=asset_reader.left;
-        if(n>sizeof asset_reader.input)n=sizeof asset_reader.input;
-        if(!n || vd_pread(asset_reader.lba,asset_reader.offset,n,asset_reader.input)!=(s32)n) {
-            asset_reader.error=1;return 0;
-        }
-        asset_reader.offset+=n;asset_reader.left-=n;
-        asset_reader.pos=0;asset_reader.end=n;
-    }
-    return asset_reader.input[asset_reader.pos++];
+    u32 n=asset_reader.left,rest=(u32)(*end-in);
+    u8 *to=asset_reader.input-rest;
+    if(n>sizeof asset_reader.input)n=sizeof asset_reader.input;
+    for(u32 i=0;i<rest;i++){to[i]=in[i];LOOP_PAD();}
+    if(vd_pread(asset_reader.lba,asset_reader.offset,n,asset_reader.input)!=(s32)n)return 0;
+    asset_reader.offset+=n;asset_reader.left-=n;*end=asset_reader.input+n;
+    return to;
 }
 
-static void asset_stream_put(u8 *out,u32 at,u8 v)
+/* n decoded bytes from `from`: those at `at`.. of the output that are kept */
+static void asset_stream_put(u8 *out,u32 at,const u8 *from,u32 n,u32 keep)
 {
+    if(at>=keep)return;
+    if(n>keep-at)n=keep-at;
 #ifdef ASSET_SPLIT_TEXTURE
-    if(asset_split.owner && out==asset_split.first && at>=asset_split.cut){
-        asset_split.second[at-asset_split.cut]=v;return;
+    if(asset_split.owner && out==asset_split.first && at+n>asset_split.cut){
+        u32 first=at<asset_split.cut?asset_split.cut-at:0;
+        memcpy_(asset_split.second+at+first-asset_split.cut,from+first,n-first);
+        n=first;
     }
 #endif
-    out[at]=v;
+    if(n)memcpy_(out+at,from,n);
 }
 
 /* Same zero-initialised 4 KiB LZ ring as 1361e0. Decode every original byte;
@@ -828,29 +832,41 @@ static void asset_stream_put(u8 *out,u32 at,u8 v)
 #endif
 static int asset_stream_chunk(u32 lba,u32 off,u32 packed,u8 *out,u32 raw,u32 keep)
 {
-    u32 i,k=0,w=0xfee,flags=0,n,a,v;
+    u8 *ring=asset_reader.ring;
+    const u8 *in=asset_reader.input,*end=in;
+    u32 i,k=0,put=0,w=0xfee,flags,n,a,from=w;       /* k: decoded, of which ring[from..w) is not put yet */
     asset_reader.lba=lba;asset_reader.offset=off;asset_reader.left=packed;
-    asset_reader.pos=asset_reader.end=0;asset_reader.error=0;
-    for(i=0;i<4096;i++){asset_reader.ring[i]=0;LOOP_PAD();}
+    for(i=0;i<ASSET_RING/4;i++){((u32 *)ring)[i]=0;LOOP_PAD();}
+#define ASSET_PUT(to) do{asset_stream_put(out,put,ring+from,(to)-from,keep);put+=(to)-from;from=0;}while(0)
     while(k<raw) {
-        flags>>=1;
-        if(!(flags&256))flags=asset_byte()|0xff00;
-        if(flags&1) {
-            v=asset_byte();
-            if(k<keep)asset_stream_put(out,k,(u8)v);
-            k++;asset_reader.ring[w]=(u8)v;w=(w+1)&4095;
-        } else {
-            a=asset_byte();v=asset_byte();a|=(v&240)<<4;n=(v&15)+3;
-            if(n>raw-k)return 0;
-            for(i=0;i<n;i++) {
-                v=asset_reader.ring[(a+i)&4095];
-                if(k<keep)asset_stream_put(out,k,(u8)v);
-                k++;asset_reader.ring[w]=(u8)v;w=(w+1)&4095;LOOP_PAD();
+        if(end-in<ASSET_GROUP && asset_reader.left && !(in=asset_fill(in,&end)))return 0;
+        flags=*in++;
+        for(i=0;i<8 && k<raw;i++,flags>>=1) {
+            if(flags&1) {
+                ring[w++]=*in++;k++;
+                if(w==ASSET_RING){ASSET_PUT(w);w=0;}
+                LOOP_PAD();continue;
             }
+            a=in[0]|(in[1]&240)<<4;n=(in[1]&15)+3;in+=2;
+            if(n>raw-k)return 0;
+            k+=n;
+            if(w+n<ASSET_RING && a+n<=ASSET_RING) {
+                u8 *to=ring+w;const u8 *was=ring+a;
+                w+=n;to[0]=was[0];to[1]=was[1];to[2]=was[2];
+                for(n-=3;n>=3;n-=3){to+=3;was+=3;to[0]=was[0];to[1]=was[1];to[2]=was[2];LOOP_PAD();}
+                if(n)to[3]=was[3];
+                if(n>1)to[4]=was[4];
+            } else do {
+                ring[w++]=ring[a];a=(a+1)&(ASSET_RING-1);
+                if(w==ASSET_RING){ASSET_PUT(w);w=0;}
+                LOOP_PAD();
+            } while(--n);
         }
-        if(asset_reader.error)return 0;
+        if(in>end)return 0;
         LOOP_PAD();
     }
+    ASSET_PUT(w);
+#undef ASSET_PUT
     return 1;
 }
 

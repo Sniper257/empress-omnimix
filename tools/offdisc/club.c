@@ -1,7 +1,8 @@
 /* SIRIUS's 3D club behind song select, in place of EMPRESS's rings. The player's PC makes the model (sirius_club.py); it
  * comes in the only model of the background's container (461), so in the space the game gives its own. The camera's way is
  * fixed, so the PC also says which triangles can be seen when; here they are moved, coloured flat and handed to the GS,
- * whose depth buffer the game leaves cleared for its own 3D. One picture for two frames, 30 a second as in the arcade. */
+ * whose depth buffer the game leaves cleared for its own 3D. One picture for two frames, 30 a second as in the arcade: its
+ * points are moved in the frame before it is due, its list is written in the one that shows it. */
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
@@ -24,7 +25,8 @@ typedef struct { u16 p[3], colour; } triangle_t;       /* colour: + PART * its p
 #define PART_BITS 10
 #define PARTS 32
 #define LIFT 3
-typedef struct { u32 xy, z; } moved_t;                  /* as the GS takes them; z 0: out of the view, the triangle is to be cut */
+typedef struct { u32 xy, z; } moved_t;                  /* as the GS takes them, z less than 1 << DEPTH_BITS; 0: out of the view, the triangle is to be cut. Over it the stamp of the frame it was moved for */
+#define DEPTH_BITS 16
 typedef struct { float x, y, w; } corner_t;             /* x and y before they are divided by the depth, w */
 
 #ifndef CLUB_TEST
@@ -46,6 +48,14 @@ static inline s32 club_sign(float f)                    /* below 0, 0 or above; 
     __asm__("mfc1 %0,%1":"=r"(i):"f"(f));
     return i;
 }
+static inline u32 club_lowest(u32 bits)                 /* the number of the lowest bit that is set */
+{
+    register u32 below __asm__("$2")=(bits&-bits)-1,zeros __asm__("$3");
+    __asm__(".word 0x70401804":"=r"(zeros):"r"(below));                 /* plzcw $3,$2: the zeros in front, less one */
+    return 31-zeros;
+}
+#else
+#define club_lowest(bits) ((u32)__builtin_ctz(bits))
 #endif
 #define BELOW(a,b) (club_sign((a)-(b))<0)
 #define LEFT 16000.f                    /* 1/16 pixel: what is cut off; the GS's space ends at 65535 */
@@ -61,18 +71,20 @@ static inline void club_corner(const float *m, const point_t *p, corner_t *out)
     out->w=m[8]*p->x+m[9]*p->y+m[10]*p->z+m[11];
 }
 
-static void club_move(const float *m, const point_t *p, const club_t *c, moved_t *out)
+/* a point as `stamp`'s frame shows it, if it is not there yet; m: a copy of its part's matrix */
+static inline void club_move(const float *m, const point_t *p, const club_t *c, u32 stamp, moved_t *out)
 {
     corner_t at;
+    if (out->z>>DEPTH_BITS==stamp)return;
     club_corner(m,p,&at);
     float x=at.x,y=at.y,w=at.w;
-    out->z=0;
+    out->z=stamp<<DEPTH_BITS;
     if (!BELOW(c->near_,w))return;
     float i=1.f/w;
     x*=i;y*=i;
     if (!BELOW(LEFT,x) || !BELOW(x,RIGHT) || !BELOW(TOP,y) || !BELOW(y,BOTTOM))return;
     out->xy=(u32)club_int(x)|(u32)club_int(y)<<16;
-    out->z=(u32)club_int(c->depth*i)+1;
+    out->z|=(u32)club_int(c->depth*i)+1;
 }
 
 /* how far inside a side of the view: in front, left, right, top, bottom */
@@ -154,8 +166,52 @@ static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
     }
 }
 
-/* the frame's triangles as a GS list: [tag, clear, tag, triangles] */
-static void club_build(u8 *model, const club_t *c, u32 frame)
+/* what a frame shows of the model: its triangles, a bit each, and its points as they will be seen */
+typedef struct {
+    float turned[12*PARTS];
+    const point_t *points;
+    const triangle_t *triangles;
+    const u32 *set;
+    moved_t *moved;
+    u32 words, stamp;
+} view_t;
+static void club_view(u8 *model, const club_t *c, u32 frame, view_t *v)
+{
+    v->points=(const point_t *)(model+c->at_points);
+    v->triangles=(const triangle_t *)(model+c->at_triangles);
+    v->words=(c->triangles+31)/32;
+    v->set=(const u32 *)(model+c->at_sets)+v->words*(frame/c->span);
+    v->moved=(moved_t *)(model+c->at_moved);
+    v->stamp=frame+1;
+    club_turn(model,c,frame,v->turned);
+}
+#define PART_OF(t) ((t)->colour>>PART_BITS&(PARTS-1))
+
+/* moves all that a frame shows */
+static void club_points(const club_t *c, const view_t *v)
+{
+    const triangle_t *t=v->triangles;
+    moved_t *moved=v->moved;
+    u32 i,k,bits,part=PARTS;
+    float m[12];
+    for (i=0;i<v->words;i++,t+=32) {
+        for (bits=v->set[i];bits;bits&=bits-1) {
+            const triangle_t *q=t+club_lowest(bits);
+            if (part!=PART_OF(q)) {
+                part=PART_OF(q);
+                for (k=0;k<12;k++) {m[k]=v->turned[12*part+k];LOOP_PAD();}
+            }
+            club_move(m,v->points+q->p[0],c,v->stamp,moved+q->p[0]);
+            club_move(m,v->points+q->p[1],c,v->stamp,moved+q->p[1]);
+            club_move(m,v->points+q->p[2],c,v->stamp,moved+q->p[2]);
+            LOOP_PAD();
+        }
+        LOOP_PAD();
+    }
+}
+
+/* the frame's triangles, their points moved, as a GS list: [tag, clear, tag, triangles] */
+static void club_build(u8 *model, const club_t *c, const view_t *v)
 {
     static const u64 before[]={
         0x1000000000008005ull,0xe,
@@ -164,44 +220,31 @@ static void club_build(u8 *model, const club_t *c, u32 frame)
         0x71006c00ull,5,0x8f009400ull,5,
     };
     u64 *list=(u64 *)(model+c->at_list),*out=list+2,*first,*end;
-    float turned[12*PARTS];
-    const point_t *points=(const point_t *)(model+c->at_points);
-    const triangle_t *t=(const triangle_t *)(model+c->at_triangles);
-    const u32 *colours=(const u32 *)(model+c->at_colours),words=(c->triangles+31)/32;
-    const u32 *set=(const u32 *)(model+c->at_sets)+words*(frame/c->span);
-    u16 *stamps=(u16 *)(model+c->at_stamps),stamp=(u16)(frame+1);
-    moved_t *moved=(moved_t *)(model+c->at_moved);
-    u32 i,k,count;
+    const triangle_t *t=v->triangles;
+    const moved_t *moved=v->moved;
+    const u32 *colours=(const u32 *)(model+c->at_colours),seen=(1u<<DEPTH_BITS)-1;
+    u32 i,bits,count;
     for (i=0;i<sizeof before/sizeof *before;i++) {out[i]=before[i];LOOP_PAD();}
     out[2]=c->clear;out+=i;
-    club_turn(model,c,frame,turned);
     out[0]=0x1000000000008003ull;out[1]=0xe;            /* depth again, and triangles, as opaque as their colours say */
     out[2]=0x50000;out[3]=0x47;out[4]=0x44;out[5]=0x42;out[6]=0x43;out[7]=0;
     first=out+8;out=first+2;
     end=(u64 *)(model+c->at_list+c->room)-4*8;
-    for (i=0;i<words && out<end;i++,t+=32) {
-        u32 bits=set[i];
-        const triangle_t *q=t;
-        for (;bits && out<end;bits>>=1,q++) {
-            const moved_t *v[3];
-            const float *m;
-            u32 colour;
-            if (!(bits&1)) {LOOP_PAD();continue;}
-            m=turned+12*(q->colour>>PART_BITS&(PARTS-1));
-            colour=colours[q->colour&((1<<PART_BITS)-1)];
-            for (k=0;k<3;k++) {
-                u32 p=q->p[k];
-                if (stamps[p]!=stamp) {stamps[p]=stamp;club_move(m,points+p,c,moved+p);}
-                v[k]=moved+p;
-                LOOP_PAD();
-            }
-            if (v[0]->z && v[1]->z && v[2]->z) {
-                u32 lift=q->colour&LIFTED?LIFT:0;
+    for (i=0;i<v->words && out<end;i++,t+=32) {
+        for (bits=v->set[i];bits && out<end;bits&=bits-1) {
+            const triangle_t *q=t+club_lowest(bits);
+            const moved_t *a=moved+q->p[0],*b=moved+q->p[1],*d=moved+q->p[2];
+            u32 colour=colours[q->colour&((1<<PART_BITS)-1)],lift=q->colour&LIFTED?LIFT:0,za=a->z&seen,zb=b->z&seen,zd=d->z&seen;
+            if (za && zb && zd) {
                 out[0]=colour;
-                for (k=0;k<3;k++) {out[1+k]=v[k]->xy|(u64)(v[k]->z+lift)<<32;LOOP_PAD();}
+                out[1]=a->xy|(u64)(za+lift)<<32;
+                out[2]=b->xy|(u64)(zb+lift)<<32;
+                out[3]=d->xy|(u64)(zd+lift)<<32;
                 out+=4;
-            } else out=club_cut(m,points,q->p,colour,c,out);
+            } else out=club_cut(v->turned+12*PART_OF(q),v->points,q->p,colour,c,out);
+            LOOP_PAD();
         }
+        LOOP_PAD();
     }
     count=(u32)(out-first-2)/4;
     first[0]=0x4400000000008000ull|count;first[1]=0x5551;                       /* REGLIST: RGBAQ, XYZ2 three times */
@@ -214,11 +257,15 @@ u32 club_shown(s32 layer)
 {
     u8 *model=club_model();
     const club_t *c=(const club_t *)(model+CLUB_HEAD);
-    u32 *order,*list;
+    u32 *order,*list,first;
+    view_t view;
     if (!model || !club_unpacked() || (c->magic!=CLUB_MAGIC && c->magic!=CLUB_TURNING))return 0;
     list=(u32 *)(model+c->at_list);
-    if (!list[0])club_tick=0;                           /* just loaded */
-    if (!(club_tick&1))club_build(model,c,club_tick/2);
+    first=!list[0];
+    if (first)club_tick=0;                              /* just loaded */
+    club_view(model,c,(club_tick+1)/2%c->frames,&view);
+    if (first || club_tick&1)club_points(c,&view);
+    if (!(club_tick&1))club_build(model,c,&view);
     if (++club_tick>=c->frames*2)club_tick=0;
     order=club_order(layer);
     list[1]=order[0];order[0]=club_address(list);
