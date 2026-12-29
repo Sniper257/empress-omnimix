@@ -1,4 +1,4 @@
-"""The titles of the installed arcade songs, on the song wheel and large, drawn again when their font has changed.
+"""The titles, genres and artists of the installed arcade songs, drawn again when their lettering has changed.
 
 A song converted by an earlier release keeps its title pictures; here they are drawn from the arcade's song list by the
 number in its song.txt ("arcade N"), in MEGAMIX and in the work folder's copy, which a later import compares. The next
@@ -14,9 +14,8 @@ import text_raster as R
 
 HERE = Path(__file__).resolve().parent
 RECORD = '.megamix/wheel-titles.json'   # {song folder: what its titles were drawn from}
-SPRITES = 'wheel', 'title'
+SPRITES = 'wheel', 'title', 'genre', 'artist'
 DRAWING = 'text_raster.py', 'text_native.py'
-ALIKE = {'5c00fc203d24'}                # fingerprints of earlier ones that draw the same pixels
 
 
 def arcade_number(song):
@@ -54,7 +53,7 @@ def redraw(contents, megamix, work, songs, progress=print, made=()):
         name = song.parent.relative_to(megamix).as_posix()
         key = '%s %s' % (font, info['title'])
         before = drawn.get(name, '')
-        if before[12:] == key[12:] and before[:12] in {key[:12], *ALIKE} or number in made:
+        if before == key or number in made:
             kept[name] = key
         else:
             todo.setdefault(song.parent.parent.name, []).append((name, key, info))
@@ -65,10 +64,12 @@ def redraw(contents, megamix, work, songs, progress=print, made=()):
         atlas = R.Atlas.load(path) if path else X.atlas()
         for name, key, info in members:
             for sprite in names:
-                title = info['texts']['title']
-                if X.missing_glyphs(atlas, title, X.SPRITES[sprite][1]):
-                    title = info['texts']['ascii_title']
-                data = X.sprite(atlas, sprite, title, containers)
+                text = info['texts'][sprite if sprite in info['texts'] else 'title']
+                if X.missing_glyphs(atlas, text, X.SPRITES[sprite][1]):
+                    if sprite in info['texts']:
+                        continue                            # a letter only its first import had: as it was
+                    text = info['texts']['ascii_title']
+                data = X.sprite(atlas, sprite, text, containers)
                 for path in (folder / name / (sprite + '.spr') for folder in (megamix, work)):
                     if path.is_file():
                         tmp = path.with_suffix('.tmp')

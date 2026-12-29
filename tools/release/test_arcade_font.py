@@ -72,6 +72,16 @@ class ArcadeFont(unittest.TestCase):
         self.assertEqual({c for c in set(''.join(self.titles)) if wheel[c].startswith('symbols')}, {'\u00d8', '\u2661'})
         self.assertTrue(all(v.startswith('open') for v in atlas.info['roles']['card_artist']['glyphs'].values()))
 
+    def test_large_japanese_titles_take_the_arcades_gothic_when_it_is_there(self):
+        large = lambda: self.glyphs()[0].info['roles']['large_title']['glyphs']
+        self.assertTrue(all(v.startswith('open') for v in large().values()))
+        before = F.identity(self.root)
+        faces = TTCollection()
+        faces.fonts = [font(LETTERS + '\u6f22') for _ in range(3)]
+        faces.save(self.root / 'data/font' / F.GOTHIC['file'])
+        self.assertNotEqual(F.identity(self.root), before)
+        self.assertEqual({c: v.split(':')[0] for c, v in large().items() if c in '\u7131\u30cfA'}, {'\u7131': 'gothic', '\u30cf': 'gothic', 'A': 'open'})
+
     def test_built_characters_have_their_size_and_place(self):
         atlas, wheel = self.glyphs()
         box = lambda c: atlas.info['glyphs'][wheel[c]]

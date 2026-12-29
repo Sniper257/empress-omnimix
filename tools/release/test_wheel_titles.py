@@ -60,17 +60,6 @@ class WheelTitles(unittest.TestCase):
         self.songs['songs']['30001']['title'] = 'Other'
         self.assertEqual(self.run_it(), 1)
 
-    def test_an_earlier_drawing_of_the_same_pixels_stays(self):
-        self.run_it()
-        record = self.root / W.RECORD
-        drawn = {n: 'earlier12345' + key[12:] for n, key in json.loads(record.read_text()).items()}
-        record.write_text(json.dumps(drawn))
-        with mock.patch.object(W, 'ALIKE', {'earlier12345'}):
-            self.assertEqual(self.run_it(), 0)
-        self.assertNotIn('earlier12345', record.read_text())
-        record.write_text(json.dumps(drawn))
-        self.assertEqual(self.run_it(), 2)
-
     def test_a_new_lettering_draws_all_again(self):
         self.run_it()
         profile = self.work / 'profile.json'

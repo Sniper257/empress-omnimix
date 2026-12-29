@@ -42,6 +42,7 @@ class TextTests(unittest.TestCase):
   p=[(0,0,0,0),(10,10,10,128),(20,20,20,128)]+[(255,0,255,128)]*253
   data=map_pixels(2,1,[(15,15,15,255),(1,2,3,0)],p,0)
   self.assertEqual(data[12:],bytes((1,0)))
+  self.assertEqual(map_pixels(1,1,[(12,12,12,255)],p,0,only={p[2]})[12:],bytes((2,)))   # a title's own colours, not the nearest of the sheet
  def test_bad_native(self):
   for b in (b'',b'\x14\0\x01\0'+bytes(16)):
    with self.assertRaises(ValueError):Container(b)

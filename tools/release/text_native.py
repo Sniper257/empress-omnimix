@@ -71,10 +71,11 @@ class Container:
         return w,h,[pal[raw[1024+offset(xx,yy,sw)]] for yy in range(y,y+h) for xx in range(x,x+w)]
 
 
-def map_pixels(w,h,pixels,palette,sheet,grey=False):
+def map_pixels(w,h,pixels,palette,sheet,grey=False,only=None):
+    """only: the colours to draw with (a sprite's own: the nearest of a whole sheet's can be another title's hue)."""
     if len(pixels)!=w*h or not 0<w<=640 or not 0<h<=48 or not 0<=sheet<48:raise ValueError('Text exceeds EMPRESS runtime slot')
     clear=next((i for i,p in enumerate(palette) if p[3]==0),None)
-    opaque=[i for i,p in enumerate(palette) if p[3]>=128]
+    opaque=[i for i,p in enumerate(palette) if p[3]>=128 and (only is None or p in only)]
     if clear is None or not opaque:raise ValueError('Palette lacks clear/opaque entries')
     cache={};out=bytearray()
     for r,g,b,a in pixels:
@@ -122,7 +123,7 @@ def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1
             i=y*m.w+x
             if core.p[i]:pixels.append((*[int(c*min(m.p[i]*1.25/255,1)) for c in grad[y]],255))
             else:pixels.append((0,0,0,255 if ring.p[i] else 0))
-    return map_pixels(m.w,h,pixels,target.palette(sheet),sheet)
+    return map_pixels(m.w,h,pixels,target.palette(sheet),sheet,only=set(target.sprite(reference)[2]))
 
 
 def card_metadata():
