@@ -179,10 +179,16 @@ class OlderFrames(unittest.TestCase):
                 edge = [next(x for x in range(60) if im.getpixel((639 - x, y)) == PANEL) for im in (img, wide)]
                 self.assertEqual(edge[1], edge[0] + S.INSET, y)
 
+    def test_sirius_opens_as_in_its_arcade(self):
+        there = {t: (x, y) for t, x, y in S.way((-238, 0), S.SIRIUS_WAY.lower, S.SIRIUS_WAY.sunk[0])}
+        self.assertEqual([there[t] for t in (12, 17, 20, 23, 31, 35)], [(-238, -5), (-36, -5), (-16, -5), (0, -5), (0, -5), (0, 0)])
+        self.assertEqual({n: S.EMPRESS.shown.keys() for n in S.OPENINGS}, {n: o.shown.keys() for n, o in S.OPENINGS.items()})
+        self.assertEqual(S.way((-240, 0), S.LATER)[0], (10, -240, 0))
+
     def test_nothing_shows_between_the_lanes_and_the_keys(self):
         """The game's lanes end at row 320, the keys began at 322: the movie flickered in the row between."""
         for upper in [((0, 322, 402, 73),), *(S.DOUBLES[n].upper(395) for n in S.DOUBLES)]:
-            for (x, y, w, h), raised in zip(upper, (box for box, how in S.cuts(395, (), (), upper, ()))):
+            for (x, y, w, h), raised in zip(upper, (box for box, how in S.cuts(395, (), (), upper, (), S.EMPRESS))):
                 self.assertEqual(raised, (x, S.LANE[3], w, h + 1))
 
     def test_the_wide_lanes_edge_ends_with_the_keys(self):

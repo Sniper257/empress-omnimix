@@ -16,6 +16,7 @@ FILE = 'gallery%d.if'
 CONTAINER, MOULD = 199, 31                              # the gallery's; one that is only a picture of the whole screen
 SHEET, THUMB, ROW = 3, (58, 45), 270                    # of its small pictures, and where they leave a row free
 SMALL, UNUSED = 13, range(55, 69)                       # its first small one; those that are second versions in EMPRESS's
+CELLS = 53, 54                                          # what the screen itself has on that sheet: the edges of a cell
 VERSIONS = range(11, 16)
 RANKS = *range(31, 49), *range(55, 66)                  # the containers of SP's ranks and DP's dans
 BACKGROUND = 'LIFE_DECIDE_BG'
@@ -97,6 +98,6 @@ def made(gallery, mould, arcades, results, tools, picture=None):
             sprite.image = image
         out[FILE % n] = native.packed()
     small = [image.convert('RGB').resize(THUMB, Image.Resampling.LANCZOS).convert('RGBA') for image in places]
-    room = UNUSED.start - 2 - SMALL                     # two that the screen itself uses follow
-    drawn_there = {**{SMALL + n: image for n, image in enumerate(small[:room])}, **dict.fromkeys(UNUSED)}
+    room = UNUSED.start - len(CELLS) - SMALL
+    drawn_there = {**{SMALL + n: image for n, image in enumerate(small[:room])}, **dict.fromkeys(CELLS, tools.bluer), **dict.fromkeys(UNUSED)}
     return {CONTAINER: tools.N.extended(gallery, SHEET, drawn_there, [((THUMB[0] * n, ROW), image) for n, image in enumerate(small[room:])]), **out}

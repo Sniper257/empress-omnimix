@@ -451,7 +451,7 @@ def song_select(native, arcade, ps2=False, party=False):
         texts(native, arcade)
     A[ARROWS].records, A[ARROWS].length = arcade.animations['YAJI_LOOP'].records, arcade.animations['YAJI_LOOP'].length
     for n, shown in ((30, 12), (31, 13)):                   # one player, two; without EMPRESS's flash, zooms and fade over it
-        A[n].records = chosen(arcade)
+        A[n].records = chosen(arcade, n == 31)
         A[shown].records = A[shown].records[-1:]
 
     for n, name in PLATES.items():
@@ -505,12 +505,16 @@ def shaded(image, by):
 # After a song was chosen. The arcade's callbacks and the game's: genre, title and artist centred, then the same from the
 # left (LOOK_TEXT in select_badges.c), and the stage
 LOOK_TEXT = 97
-DECIDED = {91: 70, 92: 72, 93: 71, 1: LOOK_TEXT, 2: LOOK_TEXT + 1, 3: LOOK_TEXT + 2, 27: 46}
+STAGE = 27
+DECIDED = {91: 70, 92: 72, 93: 71, 1: LOOK_TEXT, 2: LOOK_TEXT + 1, 3: LOOK_TEXT + 2, STAGE: 46}
 
 
-def chosen(arcade):
-    """The screen after a song was chosen, as in the arcade."""
-    return [replace(r, what=DECIDED[r.what]) if r.kind == CALLBACK else r for r in arcade.animations['MUSIC_DECIDE'].records]
+def chosen(arcade, two=False):
+    """The screen after a song was chosen, as in the arcade; two: with two players the stage stands elsewhere."""
+    records = arcade.animations['MUSIC_DECIDE'].records
+    if two:
+        records = [r for r in records if r.kind == CALLBACK and r.what != STAGE] + arcade.animations['MUSIC_DECIDE_2PP'].records
+    return [replace(r, what=DECIDED[r.what]) if r.kind == CALLBACK else r for r in records]
 
 
 def shorten(sprite, by):
@@ -644,7 +648,8 @@ def event_select(original, bars, arcade, boss, version):
         place = 'BG_VER%d' % version
         pictures = {EVENT_FRAME: 'IN_FRAME1_VER%d' % version, EVENT_PLACE: place}
         ways = borrowed(arcade, boss, 'BOSS_IN', pictures), borrowed(arcade, boss, 'BOSS_BG', pictures)
-        arcade.animations['MUSIC_DECIDE'] = borrowed(arcade, boss, 'MUSIC_DECIDE', pictures)
+        for name in 'MUSIC_DECIDE', 'MUSIC_DECIDE_2PP':
+            arcade.animations[name] = borrowed(arcade, boss, name, pictures)
         title, bar = boss.image('SS_BOSS'), boss.image('SO_BOSS%d' % (version - 10))
         halved(arcade, place)
     else:
@@ -664,7 +669,7 @@ def gate_select(original, arcade, boss, version):
     """The ordinary one with PARALLEL ROTATION's row, its question and its gate, in the places of EMPRESS PLACE's."""
     native = N.Native(original)
     song_select(native, arcade, True)
-    halved(boss, 'PR_WHITE_BG', 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', 'IN_FRAME_GRADATION')
+    halved(boss, 'PR_WHITE_BG', 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', 'IN_FRAME_GRADATION', '2_BG_BLACK', 'ATTENTION_BG', 'BLUERING')
     for n, name, change in (PLACE[0], 'BOSS_ATTENTION', {951: 1, 952: 0}), (PLACE[1], 'GATE_OPEN', {}):
         way = borrowed(boss, boss, name, {GATE_LOGO: 'VER_LOGO%d' % version})
         native.animations[n].records = [replace(r, what=change[r.what]) if r.kind == CALLBACK else r for r in way.records]

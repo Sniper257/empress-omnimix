@@ -65,15 +65,40 @@ MOVED = {'sirius': SIRIUS_MOVED, 'sirius_black': SIRIUS_MOVED, 'iidx_red': {2: (
          'lincle_silver': {**GOTHIC_MOVED, 4: (0, 0), 10: (-1, 0), 11: (-1, 0)}, 'lincle_purple': GOTHIC_MOVED}
 
 
-# The opening, at the times of EMPRESS's: the borders drop in, the lower plates come from the sides and from below, those
-# with the keys after them, then the lane grows out of the keys and the displays light up.
-SLIDE = (0, 1), (8, .172), (10, .086), (14, .029), (16, 0)          # frame, how much of the way is left
-DROP = (0, 1), (4, .408), (10, .114), (14, 0)
-KEYS_AFTER = 10
-GROW = (26, 100, 0), (30, 100, 37), (32, 100, 64), (34, 100, 80), (36, 100, 92), (38, 100, 98), (40, 100, 100)
-FLASH = (30, 0x643e), (40, 0x6400)          # added to the picture (high byte), as bright as the low byte says
-SHOWN = {n: at for at, numbers in {30: (5, 6, 7, 10, 11, 14, 15), 32: (0, 1, 2, 3, 8, 12, 13, 16, 18), 34: (4, 9, 17, 19),
-                                   36: (20,), 38: (21,)}.items() for n in numbers}
+class Opening(NamedTuple):
+    """How a frame comes in. What slides: (frame, how much of the way is left), then px up (frame, px); opacities: the high byte is
+    how much stays of what is there."""
+    lower: tuple                            # the lower plates, from the sides
+    middle: tuple                           # and the one between them, from below; none: as the lower ones
+    border: tuple                           # from above
+    upper: tuple                            # the plates with the gauge and the keys
+    keys: tuple                             # the keys themselves
+    grow: tuple                             # the lane out of the keys
+    flash: tuple                            # on what is there
+    shown: dict                             # the displays: narrow's number -> frame
+    fades: tuple = ()                       # opacities of the middle and the upper ones
+    sunk: tuple = ()                        # of the lower and the upper ones: px up
+
+
+def times(groups):
+    return {n: at for at, numbers in groups.items() for n in numbers}
+
+
+# EMPRESS's times: the borders drop in, the lower plates come from the sides and from below, those with the keys after them, then
+# the lane grows out of the keys and the displays light up.
+SLIDE = (0, 1), (8, .172), (10, .086), (14, .029), (16, 0)
+LATER = tuple((10 + t, left) for t, left in SLIDE)
+EMPRESS = Opening(SLIDE, SLIDE, ((0, 1), (4, .408), (10, .114), (14, 0)), LATER, LATER,
+                  ((26, 100, 0), (30, 100, 37), (32, 100, 64), (34, 100, 80), (36, 100, 92), (38, 100, 98), (40, 100, 100)),
+                  ((30, 0x643e), (40, 0x6400)),
+                  times({30: (5, 6, 7, 10, 11, 14, 15), 32: (0, 1, 2, 3, 8, 12, 13, 16, 18), 34: (4, 9, 17, 19), 36: (20,), 38: (21,)}))
+# SIRIUS's own (SINGLE of its gmframe0 and 6): the plate with BPM and those with the gauge come out of the dark
+THERE = (0, 0),
+SIRIUS_WAY = Opening(((0, 1), (12, 1), (17, .151), (20, .067), (23, 0)), THERE, ((0, 1), (23, 1), (34, 0)), ((14, 0),), ((5, 0),), ((26, 100, 0), (40, 100, 100)),
+                     ((48, 0x6401), (49, 0x6463), (50, 0x6400), (51, 0x6401), (52, 0x6463), (55, 0x6400)),
+                     times({30: (6, 14), 32: (2, 3, 12, 13, 18), 33: (0, 1), 34: (19,), 36: (20,), 37: (5, 11), 39: (21,), 40: (4, 7, 8, 9, 10, 15, 16, 17)}),
+                     (((0, 0x6301), (29, 100)), ((14, 0x6301), (18, 0x6301), (31, 0x163))), (((31, 5), (35, 0)), ((31, 16), (40, 0))))
+OPENINGS = {'sirius': SIRIUS_WAY, 'sirius_black': SIRIUS_WAY}
 UNFADED, GLOWS = (6, 14), (0, 1)            # the gauges; what glows over the percentage
 
 
@@ -341,17 +366,25 @@ def away(box):
     return (F.SIZE[0] - x, 0) if x >= F.SIZE[0] // 2 or x + w == F.SIZE[0] else (0, F.SIZE[1] - y)
 
 
-def way(far, ease, after=0):
-    return tuple((after + t, round(far[0] * left), round(far[1] * left)) for t, left in ease)
+def way(far, ease, up=()):
+    """(frame, px beside, px below) of something that comes from `far`; up: how much higher it stands until then."""
+    at = lambda points, t: next((v0 + (v1 - v0) * (t - t0) / (t1 - t0) for (t0, v0), (t1, v1) in zip(points, points[1:]) if t0 <= t < t1), points[0][1] if t < points[0][0] else points[-1][1])
+    return tuple((t, round(far[0] * at(ease, t)), round(far[1] * at(ease, t)) - (round(at(up, t)) if up else 0)) for t in sorted({t for t, *_ in (*ease, *up)}))
 
 
-def cuts(seam, borders, edges, upper, lower):
+def cuts(seam, borders, edges, upper, lower, come):
     """[(box, how it comes)]: a frame but for its lanes. seam = the row of the lower plates' top."""
     down = lambda x0, x1: (x0, seam, x1 - x0, F.SIZE[1] - seam)
-    out = [(box, dict(path=way((0, -box[1] - box[3]), DROP))) for box in borders]
-    out += [((x, *LANE[1:2], 2, LANE[3] + 1), dict(start=GROW[0][0], zoom=GROW)) for x in edges]
-    out += [((x, y - 1, w, h + 1), dict(path=way(away((x, y, w, h)), SLIDE, KEYS_AFTER), start=KEYS_AFTER)) for x, y, w, h in upper]
-    return out + [(box, dict(path=way(away(box), SLIDE))) for box in (down(*x) for x in lower)]
+    middle, above = come.fades or ((), ())
+    sunk, risen = come.sunk or ((), ())
+    start = come.upper[0][0]
+    out = [(box, dict(path=way((0, -box[1] - box[3]), come.border))) for box in borders]
+    out += [((x, *LANE[1:2], 2, LANE[3] + 1), dict(start=come.grow[0][0], zoom=come.grow)) for x in edges]
+    out += [((x, y - 1, w, h + 1), dict(path=way(away((x, y, w, h)), come.upper, risen), start=start, alpha=above)) for x, y, w, h in upper]
+    for box in (down(*x) for x in lower):
+        far = away(box)
+        out.append((box, dict(path=way(far, come.middle), alpha=middle) if not far[0] else dict(path=way(far, come.lower, sunk))))
+    return out
 
 
 def footed(img, *lanes):
@@ -368,23 +401,23 @@ def part(kind, number, box, blend=0, start=0, zoom=(), **way):
     return F.Record(kind, number, x, y + foot, blend, 0, foot, start, zoom=zoom, **way)
 
 
-def opened(first, parts):
+def opened(first, parts, come):
     """The records of a frame's parts, the first one sprite number first; those that slide flash when they are there."""
     sliding = [(n, box) for n, (box, how) in enumerate(parts) if 'zoom' not in how]
-    flash = [F.Record(0, first + n, *box[:2], 2, start=FLASH[0][0], end=FLASH[-1][0], alpha=FLASH) for n, box in sliding]
-    return flash + [part(0, first + n, box, **how) for n, (box, how) in enumerate(parts)]
+    flash = [F.Record(0, first + n, *box[:2], 2, start=come.flash[0][0], end=come.flash[-1][0], alpha=come.flash) for n, box in sliding]
+    return flash + [part(0, first + n, box, 2 if how.get('alpha') else 0, **how) for n, (box, how) in enumerate(parts)]
 
 
-def display(number, narrow, x, y, px, py):
+def display(come, number, narrow, x, y, px, py):
     """The record of a number callback; narrow = what the narrow frame calls it."""
-    start = SHOWN[narrow]
+    start = come.shown[narrow]
     if narrow in UNFADED:
         return F.Record(3, number, x, y, 0, px, py, start)
     alpha = (start, 0x6400), (start + 6, 0x6464 if narrow in GLOWS else 100)
     return F.Record(3, number, x, y, 2, px, py, start, alpha=alpha)
 
 
-def container(img, calls, seam, black=False):
+def container(img, calls, seam, black=False, come=EMPRESS):
     from PIL import Image
     x, y, w, h = LANE
     lane = Image.new('RGBA', (w, h), BLACK + (255,)) if black else img.crop((x, y, x + w, y + h))
@@ -392,15 +425,15 @@ def container(img, calls, seam, black=False):
     first = [blank] * 3 + [lane] + [blank] * 8 + list(keys(img))
     img = footed(img, (x, w), (x + SIDE, w))
     parts = cuts(seam - 1, ((0, 0, 25, 322), (615, 0, 25, 322)), (169, 469),
-                 ((0, 322, 240, seam - 323), (400, 322, 240, seam - 323)), ((0, 240), (400, 640), (240, 400)))
-    records = [display(n, n, *calls[n]) for _, n in CALLBACKS]
-    records += [F.Record(3, n, x, KEYS[1], start=KEYS_AFTER, path=way((-240 if x < F.SIZE[0] // 2 else 240, 0), SLIDE, KEYS_AFTER))
+                 ((0, 322, 240, seam - 323), (400, 322, 240, seam - 323)), ((0, 240), (400, 640), (240, 400)), come)
+    records = [display(come, n, n, *calls[n]) for _, n in CALLBACKS]
+    records += [F.Record(3, n, x, KEYS[1], start=come.keys[0][0], path=way((-240 if x < F.SIZE[0] // 2 else 240, 0), come.keys))
                 for n, x in KEY_CALLBACKS]
-    records += [part(3, n, (x, *LANE[1:]), start=GROW[0][0], zoom=GROW) for n, x in LANE_CALLBACKS]
-    return pictured(img, first, parts, records)
+    records += [part(3, n, (x, *LANE[1:]), start=come.grow[0][0], zoom=come.grow) for n, x in LANE_CALLBACKS]
+    return pictured(img, first, parts, records, come)
 
 
-def pictured(img, first, parts, records):
+def pictured(img, first, parts, records, come):
     """The container of the first sprites and a frame's parts, on the two sheets that take the least memory."""
     best, chosen = F.SIZE[0] * 2048, ()
     for some in (c for k in range(len(parts)) for c in combinations(range(len(parts)), k)):
@@ -413,7 +446,7 @@ def pictured(img, first, parts, records):
             best, chosen = cost, some
     parts = [parts[n] for n in chosen] + [p for n, p in enumerate(parts) if n not in chosen]
     pictures = [img.crop((x, y, x + w, y + h)) for (x, y, w, h), _ in parts]
-    return F.container([first + pictures[:len(chosen)], pictures[len(chosen):]], records + opened(len(first), parts))
+    return F.container([first + pictures[:len(chosen)], pictures[len(chosen):]], records + opened(len(first), parts, come))
 
 
 def marked(img, name, bar):
@@ -508,6 +541,7 @@ def widened(img, name, bar=307):
 
 
 def wide_container(img, calls, name, side, black=False):
+    come = OPENINGS.get(name, EMPRESS)
     from PIL import Image, ImageOps
     if side:                                                # drawn mirrored, so that its lettering is not
         img = ImageOps.mirror(widened(ImageOps.mirror(img), name, 306))
@@ -515,7 +549,7 @@ def wide_container(img, calls, name, side, black=False):
         img = widened(img, name)
     seam = SEAMS.get(name, SEAM)[0]
     parts = cuts(seam - 1, ((0, 0, 41, 322), (603, 0, 25, seam - 1)), (274,), ((0, 322, 402, seam - 323),),
-                 ((0, 240), (400, 640), (240, 400)))
+                 ((0, 240), (400, 640), (240, 400)), come)
     turned = lambda box: (F.SIZE[0] - box[0] - box[2], *box[1:]) if side else box
     if side:
         parts = [(turned(box), {**how, 'path': tuple((t, -dx, dy) for t, dx, dy in how['path'])} if 'path' in how else how)
@@ -525,11 +559,11 @@ def wide_container(img, calls, name, side, black=False):
     records = []
     for n, (narrow, dx) in WIDE_CALLS[side].items():
         x_there, *place = calls[narrow]
-        records.append(display(n, narrow, x_there + dx + (narrow in LOWER) * (INSET if x_there < F.SIZE[0] // 2 else -INSET), *place))
-    records.append(part(0, 2, (x, y, w, h), start=GROW[0][0], zoom=GROW))
+        records.append(display(come, n, narrow, x_there + dx + (narrow in LOWER) * (INSET if x_there < F.SIZE[0] // 2 else -INSET), *place))
+    records.append(part(0, 2, (x, y, w, h), start=come.grow[0][0], zoom=come.grow))
     img = footed(img, (x, w))
     blank = Image.new('RGBA', (1, 1))                       # its lane is sprite 2
-    return pictured(img, [blank, blank, lane], parts, records)
+    return pictured(img, [blank, blank, lane], parts, records, come)
 
 
 def double(img):
@@ -666,6 +700,7 @@ def double_keys(img, how):
 
 
 def double_container(img, calls, name, file, black=False):
+    come = OPENINGS.get(name, EMPRESS)
     from PIL import Image
     how, seam = DOUBLES[file], SEAMS.get(name, SEAM)[0]
     img = how.draw(img, name)
@@ -674,13 +709,13 @@ def double_container(img, calls, name, file, black=False):
     first = [Image.new('RGBA', (1, 1))] * at + double_keys(img, how)
     first[how.lane] = Image.new('RGBA', (how.width, h), BLACK + (255,)) if black else img.crop((x, y, x + how.width, y + h))
     img = footed(img, *((x, how.width) for x in how.lanes))
-    parts = cuts(seam - 1, how.borders(seam - 1), (), how.upper(seam - 1), ((0, 240), (400, 640), (240, 400)))
-    records = [display(n, DOUBLE[at], calls[at][0] + dx, *calls[at][1:]) for n, (at, dx) in how.displays.items()]
+    parts = cuts(seam - 1, how.borders(seam - 1), (), how.upper(seam - 1), ((0, 240), (400, 640), (240, 400)), come)
+    records = [display(come, n, DOUBLE[at], calls[at][0] + dx, *calls[at][1:]) for n, (at, dx) in how.displays.items()]
     slides = [away(box)[0] for box in how.upper(seam - 1)]
-    records += [F.Record(3, n, x, KEYS[1], start=KEYS_AFTER, path=way((far, 0), SLIDE, KEYS_AFTER))
+    records += [F.Record(3, n, x, KEYS[1], start=come.keys[0][0], path=way((far, 0), come.keys))
                 for n, x, far in zip((16, 17), how.keys[0], slides * 2 if len(slides) == 1 else slides)]
-    records += [part(3, n, (x, y, how.width, h), start=GROW[0][0], zoom=GROW) for n, x in zip(how.calls, how.lanes)]
-    return pictured(img, first, parts, records)
+    records += [part(3, n, (x, y, how.width, h), start=come.grow[0][0], zoom=come.grow) for n, x in zip(how.calls, how.lanes)]
+    return pictured(img, first, parts, records, come)
 
 
 def effect_off(source):
@@ -752,7 +787,7 @@ def build(folder, megamix, progress=print):
                 img = worded(readable(img, BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark]), words, calls[21])
                 two = worded(readable(two, DOUBLE_BRIGHT.get(name, ()), [places[3]] if dark else ()), words, places[13])
             for black, mark in ((False, ''), (True, '_black')):
-                made['frame%s.if' % mark] = container(img, calls, SEAMS.get(name, SEAM)[0], black)
+                made['frame%s.if' % mark] = container(img, calls, SEAMS.get(name, SEAM)[0], black, OPENINGS.get(name, EMPRESS))
                 for side in (0, 1):
                     made['%s%s.if' % (FILES[1 + side], mark)] = wide_container(img, calls, name, side, black)
                 for file in DOUBLES:

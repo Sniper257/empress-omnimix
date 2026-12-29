@@ -93,9 +93,8 @@ def without(*animations):
     return change
 
 
-# Class results (30): passed and failed, the ranks. {ours: (the arcade's, where the white shape is)}
-SIGNS = {2: 'KI_GO', 3: 'KI_KAKU', 4: 'BLU_FU', 5: 'BLU_GO', 6: 'BLU_KAKU'}
-FLASHES = {7: ('BLU_FU', 'BLU_GO', 'BLU_KAKU'), 8: ('KI_GO', 'KI_KAKU')}
+# Class results (30): failed and passed; the ranks, {ours: (the arcade's, where the white shape is)}
+SIGNS = '1P_FUGOKAKU', '1P_GOKAKU', '2P_FUGOKAKU', '2P_GOKAKU'    # animations 0 to 3
 RANKS = {9: ('DAN', 30), 10: ('DAN1', 13), 11: ('DAN10', 12), **{10 + 2 * n: ('DAN%d' % n, 11 + 2 * n) for n in range(2, 10)},
          31: ('DANSYO', 32), 33: ('DEN', 34), 35: ('KAI', 36), 37: ('KYU', 38), 44: ('DANI', 45)}
 
@@ -129,10 +128,8 @@ def total_result(native, parts, tools):
 def class_result(native, parts, tools):
     from PIL import Image
     S, art = native.sprites, parts['d_result']
-    for n, name in SIGNS.items():
-        S[n].image = lettering(art.image(name), S[n].size)[0]
-    for n, names in FLASHES.items():
-        S[n].image = lettering(joined([art.image(name) for name in names]), S[n].size)[1]
+    for n, name in enumerate(SIGNS):
+        native.animations[n].records = art.animations[name].records
     for n, (name, shape) in RANKS.items():
         S[n].image, S[shape].image = lettering(art.image(name), S[n].size)
     for n, name in LABELS.items():

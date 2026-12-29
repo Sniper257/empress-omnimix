@@ -334,7 +334,7 @@ def repainted(data, change, pictures, sheets=None):
 
 
 def extended(data, number, drawn, more):
-    """A container with one of its sheets painted anew: drawn {sprite on it: image, None = cleared}, and sprites after its own,
+    """A container with one of its sheets painted anew: drawn {sprite on it: image, None = cleared, or what makes one of it}, and sprites after its own,
     more [((x, y), image)] in a free part of it."""
     import numpy as np
     from PIL import Image
@@ -352,9 +352,12 @@ def extended(data, number, drawn, more):
     painted = Image.fromarray(palette_of(raw)[raw[1024:][X.layout(w, h)].reshape(h, w)])
     for sprite, image in drawn.items():
         x, y, a, b = known[sprite]
+        box = x, y & 1023, x + a, (y & 1023) + b
+        if callable(image):
+            image = image(painted.crop(box))
         if y >> 10 != number or image and image.size != (a, b):
             raise ValueError('unknown sprite %d' % sprite)
-        painted.paste(image or (0, 0, 0, 0), (x, y & 1023, x + a, (y & 1023) + b))
+        painted.paste(image or (0, 0, 0, 0), box)
     for (x, y), image in more:
         x1, y1 = x + image.width, y + image.height
         if x1 > w or y1 > h or any(s >> 10 == number and x < r + a and r < x1 and y < (s & 1023) + b and (s & 1023) < y1 for r, s, a, b in known):
