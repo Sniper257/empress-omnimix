@@ -45,7 +45,7 @@ ATLAS = HERE / 'text-fonts' / 'arcade-v2.mga'
 # its genres and artists .93 of ours, PROGRESSIVE 113 px)
 SPRITES = {
     'wheel': (139264, 'wheel', 76, 250, 0, 1.0, 21, .85),
-    'title': (505856, 'large_title', 84, 266, 0, 1.0, 46, None),
+    'title': (505856, 'large_title', 84, 261, 0, 1.0, 46, None),
     'genre': (96256, 'genre_artist', 22, 218, 1, .93, None, None),
     'artist': (86016, 'genre_artist', 81, 262, 1, .93, None, None),
 }

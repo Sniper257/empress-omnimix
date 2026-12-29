@@ -84,5 +84,5 @@ def redraw(contents, megamix, work, songs, progress=print, made=()):
         tmp = record.with_suffix('.tmp')
         tmp.write_text(json.dumps(kept, ensure_ascii=False, indent=0, sort_keys=True), encoding='utf-8')
         tmp.replace(record)
-    progress('song titles: %d drawn in the new lettering' % count if count else 'song titles: unchanged')
+    progress('song titles: %s (%s)' % ('%d drawn in the new lettering' % count if count else 'unchanged', arcade_font.described(contents)))
     return count

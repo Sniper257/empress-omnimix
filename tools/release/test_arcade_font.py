@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import arcade_font as F
@@ -45,6 +46,9 @@ def font(chars, empty=''):
 @unittest.skipIf(FontBuilder is None, 'fonttools is not installed')
 class ArcadeFont(unittest.TestCase):
     def setUp(self):
+        own = mock.patch.object(F, 'impact', lambda: None)       # whatever this computer has
+        own.start()
+        self.addCleanup(own.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -81,6 +85,17 @@ class ArcadeFont(unittest.TestCase):
         faces.save(self.root / 'data/font' / F.GOTHIC['file'])
         self.assertNotEqual(F.identity(self.root), before)
         self.assertEqual({c: v.split(':')[0] for c, v in large().items() if c in '\u7131\u30cfA'}, {'\u7131': 'gothic', '\u30cf': 'gothic', 'A': 'open'})
+
+    def test_large_latin_titles_take_this_computers_impact_even_without_the_arcades_fonts(self):
+        font(LETTERS).save(self.root / 'impact.ttf')
+        (self.root / 'data/font' / F.FONT).unlink()
+        self.assertIsNone(F.atlas(self.root, self.root / 'open.mga', self.root / 'out', self.titles))
+        with mock.patch.object(F, 'impact', lambda: self.root / 'impact.ttf'):
+            roles = Atlas.load(F.atlas(self.root, self.root / 'open.mga', self.root / 'out', self.titles)).info['roles']
+            self.assertTrue(F.identity(self.root))
+        self.assertEqual({roles['large_title']['glyphs'][c].split(':')[0] for c in 'AH\u7131'}, {'impact', 'open'})
+        self.assertTrue(roles['large_title']['glyphs']['A'].startswith('impact'))
+        self.assertTrue(all(v.startswith('open') for v in roles['wheel']['glyphs'].values()))
 
     def test_built_characters_have_their_size_and_place(self):
         atlas, wheel = self.glyphs()
