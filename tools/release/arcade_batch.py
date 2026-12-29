@@ -1094,7 +1094,7 @@ def main(argv=None):
         sirius_charts.restored(songs, sources, db, a.charts_of, out / 'sirius-charts')
     if a.black_anothers:
         import black_anothers
-        black_anothers.in_arcade(songs, sources, out / 'sirius-charts')
+        black_anothers.in_arcade(songs)
     for s in songs:
         s['version'] = listed.get(s['id']) or s['version']
     older = older_songs(songs, a.style_folders)

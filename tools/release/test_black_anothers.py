@@ -1,6 +1,5 @@
 import hashlib
 import json
-import struct
 import tempfile
 import unittest
 import zipfile
@@ -9,17 +8,11 @@ from pathlib import Path
 try:
     import numpy  # noqa: F401
     import arcade_convert as C
-    import arcade_data as A
     import black_anothers as B
-    import kiraku
 except ImportError:
     B = None
 
 HERE = Path(__file__).resolve().parent
-
-
-def chart(*events, end=30000):
-    return b''.join(struct.pack('<iBbh', *e) for e in (*events, (end, 6, 0, 0), (0x7fffffff, 0, 0, 0)))
 
 
 @unittest.skipIf(B is None, 'numpy is not installed')
@@ -29,29 +22,10 @@ class BlackAnothers(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.d = Path(folder.name)
 
-    def test_sounds_of_the_music_go_onto_free_keys(self):
-        given = [(0, 16, 0, 1), (0, 7, 0, 1), (200, 0, 6, 0), (500, 2, 0, 5), (1000, 0, 0, 0), (1000, 7, 0, 9), (2000, 7, 0, 9), (2100, 7, 0, 9), (3000, 0, 7, 0)]
-        made = list(struct.iter_unpack('<iBbh', kiraku.harder(chart(*given))))
-        notes = [e for e in made if e[1] == 0]
-        self.assertGreater(len(notes), 3)
-        self.assertIn((1000, 0, 0, 0), notes)
-        self.assertEqual(sum(e[1] == 7 for e in made), 4 - (len(notes) - 3))                    # nothing sounds twice, nothing is lost
-        self.assertEqual(made[0], (0, 16, 0, 1 + len(notes) - 3))
-        self.assertEqual(made[-1], (30000, 6, 0, 0))
-        self.assertEqual([e[0] for e in made[1:]], sorted(e[0] for e in made[1:]))
-        with self.assertRaises(ValueError):
-            kiraku.harder(b'\0' * 7 + b'\1')
-
-    def test_a_made_one_is_added_to_the_song(self):
-        folder = self.d / '17016'
-        folder.mkdir()
-        data = chart((0, 7, 0, 1), (1000, 7, 0, 9))
-        (folder / '17016.1').write_bytes(bytes(16) + struct.pack('<II', 96, len(data)) + bytes(72) + data)
-        songs, sources = [{'id': 17016, 'title': 'A SONG', 'levels': {'SPA': 12, 'SPX': 0}}], {17016: folder}
-        B.in_arcade(songs, sources, self.d / 'made', lambda *a: None)
-        self.assertEqual(songs[0]['levels'], {'SPA': 12, 'SPX': 12})
-        self.assertEqual([slot for slot, _, _ in A.chart_directory(C._song_files(sources[17016])[0]('.1'))], [2, B.SINGLE])
-        self.assertEqual(set(A.read_charts(C._song_files(sources[17016])[0]('.1'))), {2, B.SINGLE})
+    def test_an_unlisted_one_gets_its_level(self):
+        songs = [{'id': 14012, 'levels': {'SPA': 9, 'SPX': 0}}, {'id': 17016, 'levels': {'SPA': 12, 'SPX': 0}}]
+        B.in_arcade(songs)
+        self.assertEqual([s['levels']['SPX'] for s in songs], [10, 0])
 
     def test_every_disc_file_is_one_the_builder_can_make(self):
         recipes = HERE.parents[1] / 'release-inputs' / 'recipes'

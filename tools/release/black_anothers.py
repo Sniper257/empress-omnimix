@@ -1,6 +1,5 @@
 """SIRIUS PS2's black ANOTHERs: a song's fourth chart. Most are in the arcade's data, as LEGGENDARIA: where a black ANOTHER of the
-home versions is there too, the notes are the same. Those that no arcade had come from the player's own discs, with their sounds;
-one is made from its ANOTHER (kiraku.py)."""
+home versions is there too, the notes are the same. Those that no arcade had come from the player's own discs, with their sounds."""
 import hashlib
 import json
 import struct
@@ -8,8 +7,6 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SINGLE, DOUBLE = 4, 10                                  # the slots of a .1 file
-MADE = {17016: 12}                                      # song: its level
 UNLISTED = {14012: 10}                                  # charts of the arcade's data that its list has no level for: single play's, the home version's
 # of a disc's: levels, charts (single and double play), then the keys' sounds and the music, by the names megamix.py gives its files
 DISC = {
@@ -31,26 +28,13 @@ PACK, MUSIC = 'black.bin', 'black_music.bin'            # in the song's folder: 
 CHART_FIELDS, KEYS_FIELD, MUSIC_FIELD = (0xe0, 0xe4), 0x100, 0x104      # of a record (arcade_songfolder.py)
 LEVEL_FIELDS, NOTE_FIELDS = (0x4e, 0x53), (0x110, 0x122)
 SECTOR = 2048
-OVER = struct.pack('<iI', 0x7fffffff, 0)                # what ends a chart of the arcade's
 
 
-def in_arcade(songs, sources, folder, progress=print):
-    """Levels for the arcade's unlisted ones, and the made ones among each song's charts; songs, sources: as arcade_batch.py has them."""
-    import arcade_convert as C
-    import arcade_data as A
-    from kiraku import harder
-    from sirius_charts import with_charts
+def in_arcade(songs):
+    """Levels for the arcade's unlisted ones; songs: as arcade_batch.py has them."""
     for song in songs:
-        number = song['id']
-        if number in UNLISTED:
-            song['levels'] = dict(song['levels'], SPX=UNLISTED[number])
-        if number in MADE and not song['levels']['SPX']:
-            data = C._song_files(sources[number])[0]('.1')
-            another = next((data[at:at + size] for slot, at, size in A.chart_directory(data) if C.SLOTS.get(slot) == 'SPA'), None)
-            if another:
-                sources[number] = with_charts(sources[number], number, {SINGLE: harder(another) + OVER}, folder)
-                song['levels'] = dict(song['levels'], SPX=MADE[number])
-                progress('black ANOTHER made from ANOTHER: %d %s' % (number, song['title']))
+        if song['id'] in UNLISTED:
+            song['levels'] = dict(song['levels'], SPX=UNLISTED[song['id']])
 
 
 class Disc:
