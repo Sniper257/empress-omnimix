@@ -109,6 +109,10 @@ volatile hu32 holds_ddbg[12] = {0x52444448u};
 static hs32 hd_ppt[2];
 static hu32 hd_clip[2], hd_cont[2];
 
+/* first hold that may still have a note on screen: the game keeps one up to 60 ticks after its time */
+#define HD_NOTE_STAYS 120
+static hu32 hd_shown;
+
 /* a new chart: forget where notes were */
 static void hd_reset(void)
 {
@@ -116,18 +120,20 @@ static void hd_reset(void)
     for (i = 0; i < HOLDS_LANES; i++) { hd_x[i] = -1; LOOP_PAD(); }
     for (i = 0; i < HOLDS_MAX; i++) { hd_head_at[i] = hd_tail_at[i] = -100; hd_head_frame[i] = 0; hd_poor[i] = 0; LOOP_PAD(); }
     hd_cont[0] = hd_cont[1] = 0;
-    hd_from = 0;
+    hd_from = hd_shown = 0;
 }
 
-/* hold index whose head (tail = 0) or tail (tail = 1) is this note, or -1 */
+/* hold index whose head (tail = 0) or tail (tail = 1) is this note, or -1: only of holds that can have a note left, up
+ * to those that start by the note's time (they are in the order of their starts) */
 static hs32 hd_find(const hu8 *note, hu32 lane, hs32 t, int *tail)
 {
     hu32 i;
-    for (i = 0; i < chart_n; i++) {
+    while (hd_shown < hd_from && chart_defs[hd_shown].end + HD_NOTE_STAYS < hd_now) { hd_shown++; LOOP_PAD(); }
+    for (i = hd_shown; i < chart_n && chart_defs[i].start <= t; i++) {
         if (chart_defs[i].lane == lane && chart_defs[i].start == t) { *tail = 0; return (hs32)i; }
         LOOP_PAD();
     }
-    for (i = 0; i < chart_n; i++) {
+    for (i = hd_shown; i < chart_n && chart_defs[i].start <= t; i++) {
         if (chart_defs[i].lane == lane && holds_tail_tick(&chart_defs[i], t) && (!tail_note[i] || tail_note[i] == note)) { *tail = 1; return (hs32)i; }
         LOOP_PAD();
     }

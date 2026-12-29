@@ -514,6 +514,30 @@ int main(void)
             CHECK(holds_note_hook(after, 109u << 16 | 601, 30, 100, 0, 0) == 0 && ndraw == 0);    /* the game draws it */
         }
     }
+    /* late in a chart of many holds a note is still found by its own: head and tail, one the game keeps after its time,
+     * and a hold that began long before the others */
+    {
+        static hold_def many[300];
+        static hu8 n[0x20] __attribute__((aligned(4)));
+        hu32 i;
+        long long tt;
+        many[0] = (hold_def){50, 9000, 3, HOLD_CN, 0};
+        for (i = 1; i < 300; i++) many[i] = (hold_def){(hs32)(30 * i + 30), (hs32)(30 * i + 50), i % 3, HOLD_CN, 0};
+        holds_set_chart(many, 300);
+        *(hu32 *)(record + 0x38) = 109u << 16 | 536u;
+        keys[0] = 0;
+        for (tt = 0; tt < 7550; tt++) holds_frame_hook(tt);
+        for (i = 240; i < 260; i++) {
+            make_note(n, 0, i % 3, (short)many[i].start);
+            CHECK(holds_note_hook(n, 109u << 16 | 601, 30, 100, 0, 0) == 1);
+            make_note(n, 0, i % 3, (short)many[i].end);
+            CHECK(holds_note_hook(n, 109u << 16 | 601, 30, 100, 0, 0) == 1);
+            make_note(n, 0, i % 3, (short)(many[i].start + 10));
+            CHECK(holds_note_hook(n, 109u << 16 | 601, 30, 100, 0, 0) == 0);
+        }
+        make_note(n, 0, 3, 9000);
+        CHECK(holds_note_hook(n, 109u << 16 | 601, 30, 100, 0, 0) == 1);
+    }
     if (failures) { printf("%d failures\n", failures); return 1; }
     printf("holds_empress: all tests passed\n");
     return 0;
