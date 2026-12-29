@@ -80,6 +80,19 @@ static void *game_file(u32 at, u32 bytes)
     return p;
 }
 
+/* On a disc with two layers the console's driver counts the second one with 16 sectors more: the runtime is told from where on. The
+ * disc says it, as a burning program may have put the change elsewhere. Open PS2 Loader counts on as the ISO does and shows that by 16 less. */
+static void second_layer(void)
+{
+    static u8 toc[4096] __attribute__((aligned(64)));
+    u32 first;
+    for (int i = 0; i < TRIES && !sceCdGetToc(toc); i++) { sceCdSync(0); sceCdDiskReady(0); }
+    sceCdSync(0);
+    if (!(toc[14] & 0x60)) return;
+    first = (toc[21] << 16 | toc[22] << 8 | toc[23]) + 1 - 0x30000;
+    if (!head.layer.first || first != head.layer.first - 16) *(u32 *)head.layer.at = first;
+}
+
 /* ---- the memory card: a folder of its own, as the game's save may not be there yet ---- */
 #define SETTINGS_ROOT "/" DG_SAVE "/"
 #define KEPT SETTINGS_ROOT "SETTINGS"
@@ -352,6 +365,7 @@ int main(void)
         if (p->to >= 0x100000) game_read(p->file.at, (p->file.bytes + SECTOR - 1) / SECTOR, (void *)p->to);
         else part[i] = game_file(p->file.at, p->file.bytes);
     }
+    second_layer();
     words = game_file(head.words.at, head.words.bytes);
     usb_words = game_file(head.usb.words, head.usb.n_words * 8);
     for (int i = 0; i < HOLD_FRAMES && !start_held; i++) {

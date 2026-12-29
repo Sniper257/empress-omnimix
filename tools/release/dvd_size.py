@@ -14,7 +14,7 @@ from pathlib import Path
 from title_colours import is_sirius
 
 RECORD = '.megamix/dvd.json'
-LIMIT, DUAL_LAYER = 4_700_000_000, 8_540_000_000        # bytes on a DVD
+LIMIT, DUAL_LAYER = 4_700_000_000, 8_500_000_000        # bytes on a DVD; with two layers some room is lost, as no song may lie on both
 SECTOR = 2048
 CACHE = 60_000_000                     # what the launcher's cache takes, made last
 PLAN = 2                                # raised when the room is shared out in another way: the movies are made again

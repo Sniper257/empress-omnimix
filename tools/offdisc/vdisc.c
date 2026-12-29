@@ -36,6 +36,7 @@ typedef struct {
                                         * disc, or VD_RESIDENT + its address; this is room for `disc_sectors` sectors */
     u32 disc_sectors;
     u32 disc_bind;                     /* sector of the USB buttons' screen (ui_overlay.c) */
+    u32 disc_layer;                    /* the first sector of a second layer, or ~0; disc_boot.c knows it from the disc */
 } vd_conf_t;
 #define VD_RESIDENT 0x80000000u
 
@@ -497,10 +498,12 @@ static s32 payload(s32 fd, u32 off, u8 *buf, u32 n, u32 *done)
 }
 
 #define DISC_TRIES 8
+#define DISC_LAYER_HEAD 16              /* the console's driver counts the second layer with 16 sectors before it that are not on the disc */
 /* Whole sectors from the disc itself; buf as the drive's DMA wants it, on a cache line. */
 static s32 disc_sectors(u32 lba, u32 sectors, void *buf)
 {
     static const u8 mode[4] = { 0, 1, 0, 0 };           /* the drive's own retries, at the speed the disc has, 2048 bytes */
+    if (lba >= vd.disc_layer) lba += DISC_LAYER_HEAD;
     for (u32 i = 0; i < DISC_TRIES; i++) {
         if (sceCdRead(lba, sectors, buf, mode)) {
             sceCdSync(0);

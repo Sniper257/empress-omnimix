@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import builder_core
 import disc_image as D
@@ -30,6 +31,16 @@ def game(files=tuple((1000 * i, name) for i, name in enumerate(FILES))):
     return image
 
 
+def listed(disc, lba):
+    out, folder, at = {}, disc[lba * D.SECTOR:][:D.SECTOR], 0
+    while folder[at]:
+        r = folder[at:at + folder[at]]
+        if r[32] > 1:
+            out[r[33:33 + r[32]]] = struct.unpack_from('<I', r, 2)[0], struct.unpack_from('<I', r, 10)[0]
+        at += folder[at]
+    return out
+
+
 class Disc(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -41,12 +52,13 @@ class Disc(unittest.TestCase):
 
     def test_every_file_is_where_the_game_and_the_directory_say(self):
         image = game()
-        data, placed, paths = D.data_files(image, self.root, self.root / 'none')
-        files = [D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data]
-        head, end = D.layout(files)
-        D.onto_disc(image, data, placed, paths, 77)
-        D.write(self.root / 'x.iso', head, files, end)
+        (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none')
+        layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data], second)
+        end = layers[-1].end
+        D.onto_disc(image, placed, paths, 77)
+        D.write(self.root / 'x.iso', layers)
         disc = (self.root / 'x.iso').read_bytes()
+        self.assertEqual((second, len(layers), image.word(VDISC + D.LAYER_WORD)), ([], 1, 0xffffffff))
         self.assertEqual(len(disc), end * D.SECTOR)
         for i, (name, want) in enumerate(FILES.items()):
             path = image.word(TABLE + 16 * i + 12)
@@ -66,16 +78,12 @@ class Disc(unittest.TestCase):
         self.assertEqual((volume[:6], volume[8:19]), (b'\1CD001', b'PLAYSTATION'))
         self.assertEqual(struct.unpack_from('<I', volume, 80)[0], end)
 
-        def listed(lba):
-            out, folder, at = {}, disc[lba * D.SECTOR:][:D.SECTOR], 0
-            while folder[at]:
-                r = folder[at:at + folder[at]]
-                out[r[33:33 + r[32]]] = struct.unpack_from('<I', r, 2)[0], struct.unpack_from('<I', r, 10)[0]
-                at += folder[at]
-            return out
-        top = listed(struct.unpack_from('<I', volume, 156 + 2)[0])
+        top = listed(disc, struct.unpack_from('<I', volume, 156 + 2)[0])
+        paths = disc[257 * D.SECTOR:][:D.SECTOR]                # where the console looks, whatever the volume says
+        self.assertEqual((struct.unpack_from('<I', volume, 140)[0], paths[8:10], struct.unpack_from('<I', paths, 2)[0]), (257, b'\0\0', D.FOLDERS))
+        self.assertEqual((paths[10], paths[18:25], struct.unpack_from('<I', paths, 12)[0]), (7, b'MODULES', top[b'MODULES'][0]))
         self.assertEqual(disc[top[b'SYSTEM.CNF;1'][0] * D.SECTOR:][:5], b'hello')
-        self.assertEqual(disc[listed(top[b'MODULES'][0])[b'A.IRX;1'][0] * D.SECTOR:][:3], b'irx')
+        self.assertEqual(disc[listed(disc, top[b'MODULES'][0])[b'A.IRX;1'][0] * D.SECTOR:][:3], b'irx')
 
     def test_files_are_in_the_order_they_are_read(self):
         """Start and sounds, containers by number, the rest of the menus, then song after song with the shared movies halfway."""
@@ -88,31 +96,86 @@ class Disc(unittest.TestCase):
         image = game(files[1:] + files[:1])
         for i in range(D.CONTAINER_COUNT):
             image.word(D.CONTAINERS + 16 * i + 4, 10 * i)
-        self.assertEqual(D.reading_order(image), want)
+        start, menus, groups = D.reading_order(image, self.root)
+        self.assertEqual([start, menus, *groups], [want[:2], [*want[2:6], 'movies/02ho.mpg', *want[6:8]], want[8:12], want[13:]])
+        for song in 'a/x', 'b/y':                       # both play it: one group
+            (self.root / 'songs' / song).mkdir(parents=True, exist_ok=True)
+            (self.root / 'songs' / song / 'song.txt').write_text('F 58 4 /movies/02ho.mpg\nF 6c 4 movie.mpg\n')
+        self.assertEqual(D.reading_order(image, self.root)[1:], (want[2:8], [want[8:]]))
+
+    def test_a_song_is_on_one_layer_and_the_menus_are_in_the_middle(self):
+        size = lambda name: int(name.split('_')[1])
+        groups = [['s%d_%d' % (i, 10 + i % 3)] for i in range(40)]
+        with mock.patch.multiple(D, SINGLE=300, LAYER=280, FAST=(100, 150)):
+            here, later = D.split(['start_9'], ['menu_20', 'play_5'], groups, size, 6)
+            total, at = lambda names: sum(map(size, names)), here.index('menu_20')
+            self.assertEqual(sorted(here + later), sorted(['start_9', 'menu_20', 'play_5', *(g[0] for g in groups)]))
+            self.assertEqual((here[0], here[at + 1]), ('start_9', 'play_5'))
+            self.assertTrue(150 - 12 < 6 + total(here[:at + 2]) <= 150)
+            self.assertTrue(total(later) <= 6 + total(here) < total(later) + 2 * 12)
+            here, later = D.split(['start_9'], ['menu_20'], groups[:20], size, 6)
+            self.assertEqual((later, 100 - 12 < 6 + total(here[:here.index('menu_20') + 1]) <= 100), ([], True))
+
+    def test_two_layers(self):
+        """Each layer is a volume of its own as on pressed discs; the first ends with a whole block; the game's sectors are the ISO's."""
+        image = game()
+        with mock.patch.multiple(D, SINGLE=1, split=lambda start, menus, groups, *_: (start + menus, sum(groups, []))):
+            (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none')
+            layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), *one], two)
+        D.onto_disc(image, placed, paths, 77)
+        D.write(self.root / 'x.iso', layers)
+        D.burning_note(self.root / 'x.iso', layers)
+        disc, change = (self.root / 'x.iso').read_bytes(), layers[1].start
+        self.assertEqual((change % 16, len(disc)), (0, layers[1].end * D.SECTOR))
+        self.assertGreaterEqual(change, layers[1].end - change)
+        self.assertEqual((self.root / 'x.dvd').read_bytes(), b'LayerBreak=%d\r\nx.iso\r\n' % change)
+        first, second = disc[16 * D.SECTOR:], disc[change * D.SECTOR:]
+        self.assertEqual((first[:6], second[:6], struct.unpack_from('<I', first, 80)[0]), (b'\1CD001', b'\1CD001', change))
+        base = change - 16                              # what the second volume counts from
+        self.assertEqual(disc[(base + 257) * D.SECTOR + 2:][:4], struct.pack('<I', D.FOLDERS))
+        (name, (at, size)), = listed(disc[base * D.SECTOR:], struct.unpack_from('<I', second, 156 + 2)[0]).items()
+        self.assertEqual((name, base + at, size), (b'DATA1.BIN;1', two[0].lba, two[0].size))
+        for i, (name, want) in enumerate(FILES.items()):
+            path = image.word(TABLE + 16 * i + 12)
+            if not name.startswith(D.RESIDENT):
+                self.assertGreater(path, change)
+                self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
+        D.burning_note(self.root / 'x.iso', layers[:1])
+        self.assertFalse((self.root / 'x.dvd').exists())
+        with mock.patch.object(D, 'LAYER', change - 1), self.assertRaises(D.Problem):
+            D.layers(layers[0].files, two)
+
+    def test_the_drivers_take_a_burned_second_layer(self):
+        words = [w for w, _, _ in D.BURNED]
+        was = b'before' + words[0] + b'between' + words[1] + b'after'
+        now = D.for_burned(was)
+        self.assertEqual([i for i in range(len(was)) if was[i] != now[i]], [6 + 8, 6 + 20 + 7 + 4])
+        for wrong in (was + words[0], was[:40]):
+            self.assertRaises(D.Problem, D.for_burned, wrong)
 
     def test_a_changed_file_is_not_put_on_the_disc(self):
         image = game()
-        data, placed, paths = D.data_files(image, self.root, self.root / 'none')
+        _, placed, paths = D.data_files(image, self.root, self.root / 'none')
         (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
         with self.assertRaises(D.Problem):
-            D.onto_disc(image, data, placed, paths, 77)
+            D.onto_disc(image, placed, paths, 77)
 
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
         image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
-        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')], (0x800000, 0x800100)))
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')], (0x800000, 0x800100), 4096))
         (self.root / 'read.c').write_text('''#include <stdio.h>
 #include <string.h>
 #include "launcher/disc_game.h"
 int main(void){static unsigned char b[4<<20];fread(b,1,sizeof b,stdin);struct dg_header *h=(void*)b;struct dg_value *v=&h->option[0].value[1];
 unsigned *w=(unsigned*)(b+h->words.at*2048)+v->words*2;
-printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s %u %u %.4s %x %x %u %x",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
+printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s %u %u %.4s %x %x %u %x %x %u",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
 h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_H+DG_SKY_W*DG_SKY_H)*4,b+h->icon.at*2048,h->pad[0].w,h->pad[0].h,b+h->pads.at*2048+h->pad[2].at,
-h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048));return 0;}''')
+h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->layer.at,h->layer.first);return 0;}''')
         subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
         with open(self.root / 'GAME.BIN', 'rb') as f:
             said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 800000 800100 2 12f7bc')
+        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 800000 800100 2 12f7bc %x 4096' % (VDISC + D.LAYER_WORD))
 
     def test_an_option_never_changes_what_is_put_in_place_last(self):
         (self.root / 'image.bin').write_bytes(bytes(0x40000))

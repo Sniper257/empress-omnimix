@@ -24,13 +24,15 @@ import dvd_size
 SECTOR = 2048
 VOLUME, BOOT = 'SIRIUS', 'SLPM_573.17'                        # a number no real game has
 REMOD = 'remod/SLPM-55221_44111A43.pnach'
-MODULES = 'IOPRP310.IMG', 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
+DRIVERS = 'IOPRP310.IMG'
+MODULES = DRIVERS, 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
 STARTUP = range(0x12f790, 0x12f920)                     # where the game loads its modules: as on its own disc
 RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a time while songs are chosen
 IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
+LAYER_WORD = 48                                         # vdisc.c vd.disc_layer
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 2, 4, 4, 4     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 3, 4, 4, 4     # launcher/disc_game.h
 TITLE = 'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'
 ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
 ICON = 'skins/menus/sirius/save.ico'
@@ -43,6 +45,14 @@ CONTAINERS, FIRST_CONTAINER, CONTAINER_COUNT = 0x239c80, 134588, 463     # the g
 ADDED = 0x400000                                        # launcher/main.c VBASE: from here on what its disc has not
 NUMBERED = re.compile(r'(?:cache/d|skins/menus/[^/]+/)(\d+)[^/]*\.(?:bin|if)')     # a container's stand-in
 FILE_MOST = 1 << 30                                     # of the disc's data files
+SINGLE, LAYER = 2_295_104, 2_085_856                    # sectors of a DVD with one layer; of each layer of one with two, whichever kind
+FAST = 0x128000, 0x165000                               # as far out as older consoles read at full speed, with one layer and with two (cdvdman)
+BLOCK = 16                                              # sectors that a DVD has as one; a layer ends with a whole one
+VOLUME_AT, PATHS, FOLDERS = 16, (257, 259), 261         # a DVD's file system; the console looks for the paths at 257, whatever the volume says
+# cdvdman and cdvdfsv compare each sector's number with the one asked for. Pressed discs count the second layer up again, burned
+# ones count it from the outside in, which they do not know: the numbers of a burned disc's second layer are not compared.
+BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x14820015),
+          (bytes.fromhex('01000224 04006214 00000000 8800828c 00000000 21800202'), 4, 0x14620006))
 # launcher.cfg as the arcade has it; what is not here has its default
 SETTINGS = '''gamepath host:
 video 0
@@ -195,28 +205,53 @@ def directory(own, parent, entries):
     return data.ljust(SECTOR, b'\0')
 
 
-def layout(files, first=0):
-    """The disc's first sectors (ISO 9660, folders one deep); gives every file its sector. (bytes, sectors of the whole disc)"""
+def layout(files, start=0, sectors_in=None):
+    """A volume's first sectors (ISO 9660, folders one deep), counted from `start`; gives every file its sector on the disc.
+    (bytes, the sector after its last file). sectors_in: how long it says it is."""
     folders = tree(files)
     order = [''] + sorted(f for f in folders if f)
-    at = {f: 20 + i for i, f in enumerate(order)}       # 16, 17 the volume, 18, 19 the path tables
-    end = 20 + len(order)
+    at = {f: FOLDERS + i for i, f in enumerate(order)}
+    end = FOLDERS + len(order)
     for f in files:
-        f.lba, end = end, end + sectors(f.size)
+        f.lba, end = start + end, end + sectors(f.size)
     both = lambda v, k='I': struct.pack('<' + k, v) + struct.pack('>' + k, v)
     text = lambda s, n: s.encode('ascii').ljust(n)
     tables = [b''.join(bytes((max(1, len(f)), 0)) + struct.pack(e + 'IH', at[f], 1) + (f.encode() or b'\0') + b'\0' * (max(1, len(f)) % 2) for f in order) for e in '<>']
     when = b'2010010100000000\0'
-    volume = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(VOLUME, 32) + bytes(8) + both(end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
-              both(len(tables[0])) + struct.pack('<II', 18, 0) + struct.pack('>II', 19, 0) + record(b'\0', at[''], SECTOR, True) +
+    volume = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(VOLUME, 32) + bytes(8) + both(sectors_in or end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
+              both(len(tables[0])) + struct.pack('<II', PATHS[0], 0) + struct.pack('>II', PATHS[1], 0) + record(b'\0', at[''], SECTOR, True) +
               text('', 128) + text('', 128) + text('', 128) + text('PLAYSTATION', 128) + text('', 37) * 3 + when + b'0' * 16 + b'\0' + b'0' * 16 + b'\0' + when + b'\1\0')
-    out = bytes(16 * SECTOR) + volume.ljust(SECTOR, b'\0') + (b'\xffCD001\1').ljust(SECTOR, b'\0')
-    out += b''.join(t.ljust(SECTOR, b'\0') for t in tables)
+    out = bytearray(FOLDERS * SECTOR)
+    for where, data in ((VOLUME_AT, volume), (VOLUME_AT + 1, b'\xffCD001\1'), *zip(PATHS, tables)):
+        out[where * SECTOR:where * SECTOR + len(data)] = data
     for f in order:
         inside, own = folders[f]
-        entries = [(d.encode(), at[d], SECTOR, True) for d in inside] + [(x.name.rpartition('/')[2].encode() + b';1', x.lba, x.size, False) for x in own]
+        entries = [(d.encode(), at[d], SECTOR, True) for d in inside] + [(x.name.rpartition('/')[2].encode() + b';1', x.lba - start, x.size, False) for x in own]
         out += directory(at[f], at[''], sorted(entries))
-    return out, end
+    return bytes(out), start + end
+
+
+@dataclass
+class Layer:
+    files: list
+    start: int = 0
+    head: bytes = b''
+    end: int = 0
+
+
+def layers(first, second):
+    """The volumes of a disc with one layer or two, each layer with its own as the console and PCSX2 expect it: [Layer]. The
+    first one is never the shorter one and ends with a whole block; the second one's first 16 sectors are not on the disc."""
+    if not second:
+        head, end = layout(first)
+        return [Layer(first, 0, head, end)]
+    end = max(layout(first)[1], layout(second)[1] - VOLUME_AT)
+    change = -(-end // BLOCK) * BLOCK
+    if change > LAYER:
+        raise Problem('The songs do not fit on the two layers of a DVD')
+    out = [Layer(first, 0, *layout(first, 0, change)), Layer(second, change, *layout(second, change - VOLUME_AT))]
+    out[1].head = out[1].head[VOLUME_AT * SECTOR:]
+    return out
 
 
 def whole(data):
@@ -252,18 +287,40 @@ def found(root, cache, name):
     return path
 
 
-def reading_order(image):
-    """The extents' files as they are read, like on EMPRESS's own disc: its start and sounds, the containers by number, what else
-    the menus and PLAY load, then the songs in their folders' order: keys, title card, music and movie side by side. The movies that
-    songs share are halfway, so that none of their songs is far away."""
+def shared_movies(root, song):
+    """The movies in movies/ that a song's folder plays."""
+    try:
+        text = (root / song / 'song.txt').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return []
+    return sorted(set(re.findall(r'(?m)^F .*\s/(movies/\S+)\s*$', text)))
+
+
+def reading_order(image, root):
+    """The extents' files as they are read, like on EMPRESS's own disc: (its start and sounds, then the containers by number and
+    what else the menus and PLAY load, then groups of songs in their folders' order). A song is keys, title card, music and movie
+    side by side. Songs that share a movie are one group with the movie halfway, so that it is near all of them and on their layer."""
     first = {}
     for _, lba, _, _, name in extents(image):
         first[name] = min(lba, first.get(name, lba))
     numbers = [(image.word(CONTAINERS + 16 * i + 4) + FIRST_CONTAINER, i) for i in range(CONTAINER_COUNT)]
     numbers = sorted(n for n in numbers if n[0] < ADDED)
-    keys = sorted(lba for name, lba in first.items() if name.startswith('songs/') and name.endswith('/pack.bin'))
-    songs = [lba for name, lba in first.items() if name.startswith('songs/')]
-    middle = keys[len(keys) // 2] if keys else 0
+    songs = {}
+    for name in first:
+        folder = name.rpartition('/')[0]
+        if name.startswith('songs/') and folder.count('/') == 2:
+            songs.setdefault(folder, []).append(name)
+    by_folder = sorted(songs, key=lambda f: min(first[n] for n in songs[f]))
+    users = {}
+    for f in by_folder:
+        for movie in shared_movies(root, f):
+            if movie in first:
+                users.setdefault(movie, []).append(f)
+    group = {f: {f} for f in by_folder}
+    for folders in users.values():
+        one = set().union(*(group[f] for f in folders))
+        for f in one:
+            group[f] = one
 
     def place(name):
         lba, stand_in = first[name], NUMBERED.fullmatch(name)
@@ -273,33 +330,71 @@ def reading_order(image):
             return 0, lba
         if lba < ADDED:
             return 1, numbers[bisect.bisect(numbers, (lba, CONTAINER_COUNT)) - 1][1] if numbers else 0, 0, lba
-        if name.startswith('movies/'):
-            return 3, middle, -1, lba
-        if name.endswith('/card.if'):
-            return 3, first.get(name[:-len('card.if')] + 'pack.bin', lba), 1
-        return (3, lba, 0) if songs and min(songs) <= lba <= max(songs) else (2, lba)
-    return sorted(first, key=place)
+        return 2, lba
+
+    def of_song(name):
+        end = name.rpartition('/')[2]
+        return end != 'pack.bin', end != 'card.if', first[name]
+    in_groups = {n for names in songs.values() for n in names} | set(users)
+    rest = sorted((n for n in first if n not in in_groups), key=place)
+    groups, seen = [], set()
+    for f in by_folder:
+        if f in seen:
+            continue
+        folders = [x for x in by_folder if x in group[f]]
+        seen.update(folders)
+        at = {x: i for i, x in enumerate(folders)}
+        parts = [(i, sorted(songs[x], key=of_song)) for x, i in at.items()]
+        parts += [(sum(at[u] for u in who) / len(who) + .25, [movie]) for movie, who in sorted(users.items()) if who[0] in at]
+        groups.append([n for _, names in sorted(parts) for n in names])
+    return [n for n in rest if place(n)[0] == 0], [n for n in rest if place(n)[0]], groups
 
 
-def data_files(image, root, cache, progress=None):
+def split(start, menus, groups, size, used):
+    """([names on the first layer], [names on the second]); used: sectors before them, size: a name's sectors.
+    What is read after each song, the menus and PLAY, lies in the middle where the disc is read faster than inside and no song is far
+    away. The first layer has the first folders and at least half of all; a group of songs is never on both."""
+    room = lambda names: sum(map(size, names))
+    used += room(start)
+    shared, sizes = room(menus), [room(g) for g in groups]
+    total = used + shared + sum(sizes)
+    dual = total > SINGLE
+    half, fast = (total + 1) // 2 if dual else total, FAST[dual]
+    here, later, place, full = [], [], None, used + shared
+    for g, sectors_of in zip(groups, sizes):
+        if dual and (full >= half or full + sectors_of > LAYER - BLOCK):
+            later += g
+            continue
+        if place is None and full + sectors_of > fast:
+            place = len(here)
+        here += g
+        full += sectors_of
+    place = len(here) if place is None else place
+    return start + here[:place] + menus + here[place:], later
+
+
+def data_files(image, root, cache, used=0, progress=None):
     """The extents' files as the disc's DATA files, one after the other as they are read:
-    ([File], {name: (which, sector in it)}, {name: path})"""
-    paths, placed, groups = {}, {}, [[]]
-    used = 0
-    for name in reading_order(image):
-        paths[name] = found(root, cache, name)
-        size = paths[name].stat().st_size
-        if used + sectors(size) > FILE_MOST // SECTOR and groups[-1]:
-            groups.append([])
-            used = 0
-        placed[name] = len(groups) - 1, used
-        groups[-1].append((paths[name], size))
-        used += sectors(size)
-    files = [File('DATA%d.BIN' % i, sum(sectors(s) for _, s in g) * SECTOR, copied(g, progress)) for i, g in enumerate(groups) if g]
+    ([[File] of each layer], {name: (its File, sector in it)}, {name: path})"""
+    start, menus, groups = reading_order(image, root)
+    paths = {name: found(root, cache, name) for name in (*start, *menus, *(n for g in groups for n in g))}
+    size = {name: path.stat().st_size for name, path in paths.items()}
+    placed, files, number = {}, ([], []), 0
+    for names, out in zip(split(start, menus, groups, lambda n: sectors(size[n]), used), files):
+        at, inside = FILE_MOST, []
+        for name in names:
+            if at + sectors(size[name]) > FILE_MOST // SECTOR:
+                inside, at = [], 0
+                out.append(File('DATA%d.BIN' % number, 0, copied(inside, progress)))
+                number += 1
+            placed[name] = out[-1], at
+            inside.append((paths[name], size[name]))
+            at += sectors(size[name])
+            out[-1].size = at * SECTOR
     return files, placed, paths
 
 
-def onto_disc(image, files, placed, paths, bind):
+def onto_disc(image, placed, paths, bind):
     """The game's list of files as sectors of the disc, and the memory it needs for that."""
     note, at, room = image.spare
     end = at + room
@@ -317,13 +412,14 @@ def onto_disc(image, files, placed, paths, bind):
     for name, to in kept.items():
         image.put(to, paths[name].read_bytes())
     for entry, _, size, exact, name in extents(image):
-        which, sector = placed[name]
+        file, sector = placed[name]
         if exact > paths[name].stat().st_size or exact > size * SECTOR:
             raise Problem('Changed since the game was put together: ' + name)
-        image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else files[which].lba + sector)
+        image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
     image.word(image.vdisc + 36, first)                 # vd.disc, vd.disc_sectors
     image.word(image.vdisc + 40, ROOM)
     image.word(image.vdisc + 44, bind)
+    image.word(image.vdisc + LAYER_WORD, 0xffffffff)
     image.word(note, left)
     image.word(note + 4, (end - left) & ~127)
 
@@ -359,7 +455,17 @@ def own_startup(image, runtime):
                 image.word(at, was)
 
 
-def game_bin(image, art, icon, pads=(), usb=(0, 0)):
+def for_burned(drivers):
+    """The disc drivers, that also take a burned disc's second layer."""
+    out = bytearray(drivers)
+    for words, at, now in BURNED:
+        if drivers.count(words) != 1:
+            raise Problem('Unknown disc driver in the EMPRESS folder: ' + DRIVERS)
+        struct.pack_into('<I', out, drivers.index(words) + at, now)
+    return bytes(out)
+
+
+def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
     """GAME.BIN: launcher/disc_game.h, then the memory, the changes, the page's pictures, the card's icon."""
     out, places = bytearray(SECTOR), []
 
@@ -388,7 +494,7 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0)):
     pads = add(pixels)
     usb = *usb, add(b''.join(struct.pack('<II', *w) for w in USB_WORDS.items()))[0], len(USB_WORDS)
     head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
-    head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<4I', *usb)
+    head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
     head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
     head += ''.join(TITLE).encode('shift_jis').ljust(68, b'\0') + options
     out[:len(head)] = head
@@ -451,48 +557,63 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        data, placed, paths = data_files(image, root, cache, written)
         extras = art[4:], (root / ICON).read_bytes(), pad_pictures((root / PADS[0]).read_bytes()), usb
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
-        files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(BOOT, len(boot), whole(boot)), game]
-        for m in MODULES:
-            p = root / 'EMPRESS' / 'MODULES' / m
-            files.append(File('MODULES/' + m, p.stat().st_size, copied([(p, p.stat().st_size)])))
-        bind = File('BIND.BIN', (root / BIND).stat().st_size, whole((root / BIND).read_bytes()))
-        files += [bind, *data]
-        head, end = layout(files)
+        modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}
+        modules[DRIVERS] = for_burned(modules[DRIVERS])
+        bind = (root / BIND).read_bytes()
+        bind = File('BIND.BIN', len(bind), whole(bind))
+        files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(BOOT, len(boot), whole(boot)), game,
+                 *(File('MODULES/' + m, len(data), whole(data)) for m, data in modules.items()), bind]
+        (first, second), placed, paths = data_files(image, root, cache, layout(files)[1], written)
+        disc = layers(files + first, second)
+        end = disc[-1].end
         most = dvd_size.limit(root) if dvd_size.enabled(root) else dvd_size.DUAL_LAYER
-        if end * SECTOR > most:
+        if sum(layer.end - layer.start for layer in disc) * SECTOR > most:
             raise Problem('The ISO would be %.2f GB; the DVD holds %.2f. Make the folder with "fit on a DVD"' % (end * SECTOR / 1e9, most / 1e9))
         output.parent.mkdir(parents=True, exist_ok=True)
         free = shutil.disk_usage(output.parent).free
         if end * SECTOR > free:
             raise Problem('The ISO needs %.1f GB on %s; %.1f GB is free' % (end * SECTOR / 1e9, output.parent, free / 1e9))
         total[0] = end
-        onto_disc(image, data, placed, paths, bind.lba)
-        game.write = whole(game_bin(image, *extras))
-        write(output, head, files, end)
+        onto_disc(image, placed, paths, bind.lba)
+        game.write = whole(game_bin(image, *extras, disc[1].start if second else 0))
+        write(output, disc)
+        burning_note(output, disc)
+    if second:
+        progress('To burn it on a dual-layer DVD, open %s in ImgBurn' % output.with_suffix('.dvd').name)
     progress('ISO ready: %s (%.2f GB)' % (output, end * SECTOR / 1e9))
     return output
 
 
-def write(output, head, files, end):
+def write(output, disc):
     """Beside its place first, so that an ISO with the final name is a whole one."""
     partial = output.with_name(output.name + '.part')
     try:
         with open(partial, 'wb') as out:
-            out.write(head)
-            for f in files:
-                if out.tell() != f.lba * SECTOR:
-                    raise Problem('The disc\'s layout is wrong at ' + f.name)
-                f.write(out)
-                out.write(bytes(-out.tell() % SECTOR))
-            if out.tell() != end * SECTOR:
-                raise Problem('The disc\'s size is wrong')
+            for layer in disc:
+                out.write(bytes(layer.start * SECTOR - out.tell()))
+                out.write(layer.head)
+                for f in layer.files:
+                    if out.tell() != f.lba * SECTOR:
+                        raise Problem('The disc\'s layout is wrong at ' + f.name)
+                    f.write(out)
+                    out.write(bytes(-out.tell() % SECTOR))
+                if out.tell() != layer.end * SECTOR:
+                    raise Problem('The disc\'s size is wrong')
         os.replace(partial, output)
     finally:
         partial.unlink(missing_ok=True)
+
+
+def burning_note(output, disc):
+    """NAME.dvd beside NAME.iso: opened in ImgBurn instead of the ISO, it burns that with the layers' change in its place."""
+    note = output.with_suffix('.dvd')
+    if len(disc) > 1:
+        note.write_text('LayerBreak=%d\r\n%s\r\n' % (disc[1].start, output.name), encoding='utf-8', newline='')
+    elif note.is_file() and note.read_bytes()[:11] == b'LayerBreak=':
+        note.unlink()
 
 
 def main(argv=None):

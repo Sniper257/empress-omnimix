@@ -24,7 +24,7 @@ int main(void)
     for(i=0;i<sizeof disc;i++)disc[i]=i*7+(i>>11);
     for(i=0;i<sizeof kept;i++)kept[i]=i*3;
     base[2].path=VD_RESIDENT|(unsigned)(unsigned long)kept;
-    vd.n_base=3;vd.base=base;vd.disc=room;vd.disc_sectors=4;
+    vd.n_base=3;vd.base=base;vd.disc=room;vd.disc_sectors=4;vd.disc_layer=~0u;
     memset(to,1,sizeof to);assert(!vread(100,4,to,&done)&&done==4);                 /* a file's end, zeros, the next file */
     assert(!memcmp(to,disc+10*2048,5000)&&!memcmp(to+3*2048,disc+20*2048,2048));
     for(i=5000;i<3*2048;i++)assert(!to[i]);
@@ -34,6 +34,9 @@ int main(void)
     }
     assert(vd_pread(100,4990,100,to)==10&&!to[10]&&!to[99]);
     reads=0;assert(vd_pread(200,100,2900,to)==2900&&!memcmp(to,kept+100,2900)&&!vread(200,2,to,&done)&&!memcmp(to,kept,3000)&&!to[3000]&&!reads);
+    memmove(disc+36*2048,disc+20*2048,28*2048);vd.disc_layer=20;                      /* the second layer, as the driver counts it */
+    assert(!vread(103,28,to,&done)&&!memcmp(to,disc+36*2048,28*2048)&&vd_pread(103,700,5000,to)==5000&&!memcmp(to,disc+36*2048+700,5000));
+    assert(!vread(100,2,to,&done)&&!memcmp(to,disc+10*2048,4096));vd.disc_layer=~0u;
     fail=3;waited=0;assert(!vread(100,1,to,&done)&&waited==3&&!vd_error());           /* a scratch: again */
     fail=99;assert(vread(103,2,to,&done)&&!done&&vd_error()==VD_READ_ERROR);
     return 0;
