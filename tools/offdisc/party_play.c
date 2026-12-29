@@ -11,6 +11,8 @@ enum { REACT_FAILED = 5, REACT_CLEAR, REACT_FULL_COMBO, REACT_WAIT };          /
 #define play_side() (((u32 (*)(void))0x202eb0)() == 2)
 #define play_gauge(side) (((s32 (*)(s32))0x204cf0)(side))
 #define play_hard(side) hard_option(side)
+#define play_gauge_of(side) ((s32 *)(0x7a3420 + (side) * 0x40))         /* +8 its kind (0 NORMAL, 1 EASY, 2 HARD), +0x14 what a judgement does */
+#define gauge_rate(gauge, k, notes) ((void (*)(s32 *, s32, long long))0x22fa20)(gauge, k, notes)
 #define play_judged(side, n) (((s32 (*)(s32, s32))0x204e20)(side, n))
 #define play_full_combo(side) (I32(*(u8 **)0x2ad5e8 + 0x240) >> (side) & 1)
 #define play_phase() (*(s32 *)0x2ad534)                 /* 5: the song is going on */
@@ -28,6 +30,22 @@ static s32 play_loaded(u32 id)
     return 0;
 }
 #endif
+/* The arcade's gauge in PARTY MODE: what NORMAL's gains 1.3 times and loses 0.7 times, with EASY and HARD too; those only say how
+ * it begins and ends. It is not made easier for charts of over 350 notes, as NORMAL's is. After the game has set it up. */
+#define PLAY_EVEN 350
+void party_gauge(s32 notes0, s32 notes1)
+{
+    s32 side, k;
+    for (side = 0; side < 2; side++) {
+        s32 *gauge = play_gauge_of(side), kind = gauge[2], notes = side ? notes1 : notes0;
+        if (!notes || (u32)kind > 2) continue;
+        if (notes > PLAY_EVEN) notes += 2 * (notes - PLAY_EVEN);        /* the game takes a third of what is over */
+        gauge[2] = 0;
+        for (k = 0; k < 5; k++) { gauge_rate(gauge, k, notes); gauge[5 + k] = gauge[5 + k] * (k < 3 ? 13 : 7) / 10; LOOP_PAD(); }
+        gauge[2] = kind;
+    }
+}
+
 enum { PLAY_ONCE, PLAY_ROUND, PLAY_HOLD = 0x10 };               /* how an animation goes on after its end */
 static struct { s32 on, side, reaction, at, tick, seen[5]; } party_play;
 

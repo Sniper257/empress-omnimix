@@ -11,7 +11,7 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed);
 static sdb_t sdb;static struct event event;static struct courses courses;
 static u8 versions[600],records[600][5][28],summary[600][SUMMARY_BYTES],expert[COURSE_BYTES(1)];
-static s32 side_dp,second_only,standard=1,hard,easy,gauge,today[3]={26,12,27},game_kind,legacy_used,options[2][14],judged_as[32];
+static s32 side_dp,second_only,standard=1,hard,gauge,game_kind,legacy_used,options[2][14],judged_as[32];
 static s32 party_there(void){return event.party.file[0][1]!=0;}
 static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define course_side() side_dp
@@ -24,13 +24,10 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ev_standard() standard
 #define ev_second() second_only
 #define ev_result(player) ((void)(player),(const s32 *)judged_as)
-static s32 ev_today(s32 *t){memcpy(t,today,sizeof today);return 0;}
 #define ev_options(side) options[side]
 #define ev_hard(player) hard
-#define ev_easy(player) easy
 #define ev_gauge(player) gauge
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
-static s32 resource_points(const u8 *r){return ((r[8]|r[9]<<8)&0x3fff)*(r[15]>>5==6?150:100);}
 static skin_t skin;static u32 chosen,rolled;
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
@@ -138,7 +135,7 @@ static void party(void)
     assert(!party_open());party_start(0,0);assert(p->story&&party_next(PARTY_SELECT)==PARTY_BEFORE);
     assert(party_chart(400)==3&&party_chart(411)<0&&party_chart(450)<0);
     /* 900 PGREAT, 100 GREAT: 1900 points */
-    party_play(100,1);assert(p->fans[0]==1900&&p->most==2000);party_play(100,0);assert(p->fans[0]==2090);
+    party_play(100,1);assert(p->fans[0]==1900&&p->notes==1000);party_play(100,0);assert(p->fans[0]==2090);
     hard=1;party_play(100,0);assert(p->fans[0]==2280);hard=0;
     options[0][7]=1;party_play(100,0);assert(p->fans[0]==1900);
     judged_as[EV_JUDGED+4]=0;assert(party_song_fans(judged_as,0)==2470);                    /* FULL COMBO */
@@ -150,7 +147,8 @@ static void party(void)
     assert(party_run(0,1,0)==PARTY_AFTER&&!p->won&&party_next(PARTY_AFTER)==PARTY_END);
     assert(party_run(1,0,0)==PARTY_AFTER&&party_open()==2);
     for(n=0;party_run(2,0,0)==PARTY_END;n++)assert(!party_won(2)&&party_open()==2);
-    assert(n==2&&party_next(PARTY_AFTER)==PARTY_EXTRA&&party_next(PARTY_EXTRA)==PARTY_STAGE&&party_next(PARTY_STAGE)==PARTY_END);
+    assert(n==2&&party_next(PARTY_AFTER)==PARTY_EXTRA&&party_next(PARTY_EXTRA)==PARTY_STAGE);
+    i=party_fans();n=p->notes;party_play(100,0);assert(p->fans[3]==2090&&party_fans()==i+2090&&p->notes==n&&party_next(PARTY_STAGE)==PARTY_END);   /* in full, and the player's */
     assert(!party_chart(450)&&party_chart(451)<0);
     i=party_fans();assert(party_run(2,1,0)==PARTY_AFTER&&party_next(PARTY_AFTER)==PARTY_END&&party_fans()==i+3*209);    /* one more song only once */
     for(e=3;e<5;e++)while(party_run(e,0,0)!=PARTY_AFTER)assert(party_open()==e);
@@ -182,58 +180,48 @@ int main(void)
     for(i=0;i<EVENT_SONGS;i++)assert(event_locked(i));
     assert(!event_locked(23));event.open=1;assert(!event_locked(0));event.open=0;
 
-    style(11,9);assert(EV_KIND==1&&event.folder<0);                                         /* nothing asked for is there yet, and no AA */
-    stages(11,9,10);assert(EV_KIND==3&&event.folder==EV_OPENING);                           /* the first event's: 27 levels */
+    style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* no AA */
+    stages(3,9,10);assert(EV_KIND==3&&event.folder==EV_OPENING);                            /* the first event's: 27 levels */
     EV_STAGE=3;assert(event_on()&&event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2)&&!event_lists(0,1));standard=0;assert(!event_on());standard=1;
-    stages(11,11,10);assert(event_lists(EV_FIRST,2));stages(11,8,10);assert(event_lists(EV_FIRST,0)&&!event_lists(EV_FIRST,1));
-    options[0][1]=1;stages(11,11,10);assert(EV_KIND==1&&event.folder<0);options[0][1]=0;    /* RANDOM */
+    stages(3,11,10);assert(event_lists(EV_FIRST,2));stages(3,8,10);assert(event_lists(EV_FIRST,0)&&!event_lists(EV_FIRST,1));
+    options[0][1]=1;stages(3,11,10);assert(EV_KIND==1&&event.folder<0);options[0][1]=0;     /* RANDOM */
     judged_as[EV_JUDGED+4]=0;play(2,25,1,100,0);summary[25][1]=7;EV_STAGE=2;judged_as[EV_JUDGED+1]=99;event_stage(0);assert(EV_KIND==1);   /* level 7 with a full gauge */
     event.folder=9;gauge=98;EV_STAGE=2;game_kind=1;event_stage(0);assert(event.folder<0);gauge=0;
-    style(11,4);assert(EV_KIND==1);judged_as[0]=0;                                             /* every note GREAT or better is enough */
+    style(3,4);assert(EV_KIND==1);judged_as[0]=0;                                              /* every note GREAT or better is enough */
     play(2,25,1,100,0);judged_as[0]=0;EV_STAGE=2;judged_as[EV_JUDGED]=0;judged_as[EV_JUDGED+1]=99;judged_as[EV_JUDGED+4]=1;event_stage(0);assert(EV_KIND==1&&event.folder<0);
     play(2,25,1,100,1);assert(EV_KIND==0&&event.folder<0);
 
-    for(i=0;i<60;i++)records[30+i/3][i%3][15]=4<<5,versions[30+i/3]=17;
-    style(11,9);assert(event.folder==EV_RED&&event_lists(0,2)&&event_lists(2,0)&&!event_lists(3,2)&&!event_lists(4,2));
-    records[30][0][15]=0;style(11,9);assert(event.folder<0);records[30][0][15]=4<<5;
-    style(12,9);assert(event.folder<0);                                           /* 1000 DJ POINTS */
-    for(i=0;i<500;i++){u8 *r=records[90+i%100][i%3];r[8]=2000&255;r[9]=2000>>8;r[11]=0;r[15]=6<<5;}
-    assert(event_points()==3000);style(12,9);assert(event.folder==EV_HAPPY);
-    style(13,9);assert(event.folder<0&&ev_kept[5]>>24==1);
-    for(i=1;i<10;i++){today[2]=i;event_day();event_day();}
-    style(13,9);assert(event.folder==EV_DISTORTED&&ev_kept[5]>>24==10);
-    style(14,9);assert(event.folder<0);
-    for(i=0;i<15;i++)((short *)(expert+0x4ec4))[i*5+i%5]=7;
-    style(14,9);assert(event.folder==EV_GOLD);side_dp=1;assert(!event_experts());side_dp=0;
-    style(15,9);assert(event.folder<0);
-    for(i=0;i<50;i++){versions[200+i]=1+i%16;records[200+i][0][15]=1<<5;}
-    style(15,9);assert(event.folder==EV_TROOPERS);
+    /* a style's folder: AA three times, ten levels together */
+    for(f=0;f<5;f++){stages(11+f,4,10);assert(event.folder==f&&EV_KIND==3&&event_lists(f*4,2)&&event_lists(f*4+2,0)&&!event_lists(f*4+3,2)&&!event_lists((f*4+4)%20,2));}
+    stages(11,3,10);assert(event.folder<0&&EV_KIND==1);side_dp=1;for(i=0;i<3;i++)summary[23+i][6]=3;stages(11,3,10);assert(event.folder==EV_RED);side_dp=0;    /* DP: one more each */
+    style(11,9);assert(event.folder<0);stages(11,9,10);versions[24]=12;play(0,23,1,10,0);play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder!=EV_RED);
+    stages(11,9,10);play(0,23,1,100,0);versions[24]=11;play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder<0);          /* one without AA */
+    options[0][1]=1;stages(11,9,10);assert(event.folder==EV_RED);options[0][1]=0;options[0][7]=2;stages(11,9,10);assert(event.folder<0);options[0][7]=0;       /* RANDOM is fair here, ASSIST is not */
 
-    /* keys: harder charts ask for less */
-    memset(ev_kept,0,16);style(11,9);
-    play(3,0,2,100,0);assert(!event_has(0,2)&&EV_KIND==0&&event.folder<0);                  /* level 10 ANOTHER: AA with HARD */
-    hard=easy=1;style(11,9);play(3,0,2,0,0);assert(!event_has(0,2));easy=0;                   /* and not with EASY */
-    style(11,9);play(3,0,2,0,0);assert(event_has(0,2)&&!event_has(0,1)&&!event_locked(0)&&event_locked(1));
-    summary[1][2]=12;hard=0;options[0][1]=1;style(11,9);play(3,1,2,60,0);assert(event_has(1,2));          /* from 11 on: A, RANDOM allowed */
-    summary[2][2]=12;options[0][7]=1;style(11,9);play(3,2,2,60,0);assert(!event_has(2,2));options[0][7]=0;  /* never with ASSIST */
-    legacy_used=1;style(11,9);play(3,2,2,60,0);assert(!event_has(2,2));legacy_used=0;
-    style(11,9);play(3,2,2,60,1);assert(!event_has(2,2));
-    style(11,9);play(3,2,2,60,0);assert(event_has(2,2));options[0][1]=0;
-    style(11,9);EV_STAGE=3;assert(event_lists(3,2)&&!event_lists(3,1));                     /* three keys: the secret song, at that difficulty */
-    hard=1;play(3,3,2,60,0);assert(event_has(3,2)&&EV_KIND==0);
+    /* keys: a clear is enough */
+#define folder(v) stages(v,9,10)
+    folder(11);play(3,0,2,100,1);assert(!event_has(0,2)&&EV_KIND==0&&event.folder<0);
+    folder(11);play(3,0,2,100,0);assert(event_has(0,2)&&!event_has(0,1)&&!event_locked(0)&&event_locked(1));
+    options[0][7]=2;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));options[0][7]=0;
+    legacy_used=1;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));legacy_used=0;
+    folder(11);play(3,1,0,100,0);folder(11);play(3,2,1,100,0);assert(event_has(1,0)&&event_has(2,1));
+    folder(11);EV_STAGE=3;assert(!event_lists(3,2));                                        /* the last one without an A */
+    play(3,2,1,60,0);folder(11);EV_STAGE=3;assert(event_lists(3,0)&&event_lists(3,2)&&!event_lists(7,2));
+    play(3,3,0,100,0);assert(event_has(3,0)&&EV_KIND==0&&!event_locked(3));
 
-    for(f=1;f<5;f++){u32 bit,*keys=event_key(f*4+3,2,&bit);if(f<4)*keys|=bit;}
-    style(15,9);EV_STAGE=3;assert(!event_lists(19,2));
-    for(i=16;i<19;i++){u32 bit,*keys=event_key(i,2,&bit);*keys|=bit;}
-    play(3,19,2,60,0);assert(EV_KIND==10&&EV_GOES_ON==1&&event.next==EV_LAST&&event.folder==EV_MORE);
-    for(f=0;f<5;f++)assert(!event_has(f*4+3,2));                                            /* used up; the songs stay won */
+    ev_kept[4]|=1u<<7|1u<<11|1u<<15|7u<<16;folder(15);EV_STAGE=3;assert(!event_lists(19,2));
+    play(3,16,2,10,0);assert(EV_KIND==0);folder(15);
+    play(3,19,2,100,0);assert(EV_KIND==10&&EV_GOES_ON==1&&event.next==EV_LAST&&event.folder==EV_MORE);
     assert(!event_locked(19)&&event_locked(EV_LAST)&&event_song()==(s8)(EV_LAST+104)&&event_message()==10);
     play(4,EV_LAST,2,60,1);assert(event_locked(EV_LAST)&&event.folder<0);
-    event.folder=EV_MORE;play(4,EV_LAST,2,60,0);assert(!event_locked(EV_LAST));
+    folder(11);play(3,0,2,10,0);assert(EV_KIND==0);folder(11);play(3,3,1,100,0);assert(event.next==EV_LAST);
+    play(4,EV_LAST,2,60,0);assert(!event_locked(EV_LAST));
+    ev_test=1;ev_kept[4]=ev_ranks=0;style(12,1);assert(event.folder==EV_HAPPY);play(3,5,0,100,0);style(12,1);EV_STAGE=3;assert(event_lists(7,1));
+    play(3,7,0,100,0);assert(event.next==EV_LAST);ev_test=0;
 
     versions[23]=3;stages(3,11,10);assert(event.folder==EV_OPENING);
     play(3,EV_FIRST,2,60,0);assert(!event_locked(EV_FIRST)&&EV_KIND==0);                    /* won, but no AAA */
-    ev_kept[4]=0;stages(3,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10);
+    hard=1;ev_kept[4]=0;stages(3,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10);
     play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     stages(3,11,10);assert(EV_KIND==1&&event.folder<0);                                     /* everything as in EMPRESS again */
     frames();

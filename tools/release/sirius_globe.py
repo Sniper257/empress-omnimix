@@ -10,7 +10,6 @@ import sirius_club as C
 
 FOLDER, CONTAINER = 'model/mode_bg', 460
 CAMERA = 'Camera_1'                                     # its other one stands still
-RATE = 2                                                # of its 60 views a second the PS2 shows every second one
 SPAN, STEP, SMALL = 10, 8, 5                             # views to a set of visible triangles, to a matrix of the camera; pixels
 PLAIN = 44                                              # how far a triangle's colours may be apart
 ROUND = '02_disks'                                      # the picture whose colours go outwards
@@ -106,8 +105,8 @@ def gathered(folder):
             corners.append(made[0])
             colours.append(made[1])
             part.append(np.full(len(made[0]), n))
-        rotations.append(moves[name][0][::RATE])
-    return np.concatenate(corners), np.concatenate(colours), np.concatenate(part), rotations, C.views(*(m[::RATE] for m in moves[CAMERA]), np.array([(1., 0, 0, 0)]))
+        rotations.append(moves[name][0][::C.RATE])
+    return np.concatenate(corners), np.concatenate(colours), np.concatenate(part), rotations, C.views(*(m[::C.RATE] for m in moves[CAMERA]), np.array([(1., 0, 0, 0)]), C.WIDE)
 
 
 def picture(folder, view=0):

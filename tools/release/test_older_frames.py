@@ -67,9 +67,9 @@ def opening(meta):
 
     at, records = struct.unpack_from('<I', meta, struct.unpack_from('<4H2I', meta)[5])[0], []
     while struct.unpack_from('<H', meta, at)[0] != 0xffff:
-        kind, number, blend, _, start, _, _, px, py, path, zoom, alpha, _ = struct.unpack_from('<6HI2h4I', meta, at)
+        kind, number, blend, _, start, _, _, px, py, path, zoom, alpha, turn = struct.unpack_from('<6HI2h4I', meta, at)
         records.append(dict(kind=kind, number=number, blend=blend, start=start, pivot=(px, py), path=keys(path, 4),
-                            zoom=keys(zoom, 4), alpha=keys(alpha, 2)))
+                            zoom=keys(zoom, 4), alpha=keys(alpha, 2), turn=keys(turn, 2)))
         at += 36
     return records
 
@@ -118,11 +118,11 @@ class OlderFrames(unittest.TestCase):
         self.assertEqual(pixel(470, 420), (*F.DARK, 128))
         self.assertEqual(sorted(r['number'] for r in records if r['kind'] == 3), [*range(22), 24, 25, 30, 31])
         sizes = {number: c.sprite(number)[:2] for number in still}
-        for number, r in still.items():                                         # everything comes from off the screen or grows
+        for number, r in still.items():                                         # everything comes from off the screen, later from behind another or by growing
             _, x, y = r['path'][0]
             w, h = sizes[number]
-            self.assertTrue(r['zoom'] or x + w <= 0 or x >= 640 or y + h <= 0 or y >= 480, number)
-            self.assertLessEqual(max(r['path'][-1][0], r['start']), 26)         # there before the turntable's emblem is
+            self.assertTrue(r['zoom'] or r['turn'] or r['start'] or x + w <= 0 or x >= 640 or y + h <= 0 or y >= 480, number)
+            self.assertLessEqual(max(r['path'][-1][0], r['start']), S.EMBLEM)   # there before the turntable's emblem is
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', said.append)
         self.assertIn('iidx_red: unchanged', said)
 
@@ -185,6 +185,25 @@ class OlderFrames(unittest.TestCase):
         self.assertEqual({n: S.EMPRESS.shown.keys() for n in S.OPENINGS}, {n: o.shown.keys() for n, o in S.OPENINGS.items()})
         self.assertEqual(S.way((-240, 0), S.LATER)[0], (10, -240, 0))
 
+    def test_a_style_opens_as_in_its_arcade(self):
+        """Every part ends where it belongs, upright; either side the other way round; the whole frame is there once."""
+        import numpy as np
+        for name, come in S.MOVES.items():
+            seam = S.SEAMS.get(name, S.SEAM)[0] - 1
+            halves = [S.side_parts(come, seam, 25, 54, 171, 240, right) for right in (False, True)]
+            for (_, (box, how)), (_, (there, back)) in zip(*halves):
+                self.assertEqual((there, back), (S.other(box), S.opposite(box, how)), name)
+            layouts = [S.single_parts(come, seam, (169, 469), *halves[0], *halves[1]), *(S.double_parts(come, how, seam) for how in S.DOUBLES.values())]
+            for parts in layouts:
+                covered = np.zeros((480, 640), int)
+                for (x, y, w, h), how in parts:
+                    self.assertEqual(how['path'][-1][1:] if 'path' in how else (0, 0), (0, 0), name)
+                    self.assertEqual(how['turn'][-1][1] if 'turn' in how else 0, 0, name)
+                    covered[y:y + h, x:x + w] += 1
+                self.assertTrue((covered[seam:] == 1).all(), name)
+                self.assertLessEqual(np.delete(covered, S.LANE[3], 0).max(), 1, name)      # the row where the lanes end is in both
+            self.assertLess(max(how.get('flash', 0) + 2 for parts in layouts for _, how in parts), S.F.LENGTH)
+
     def test_nothing_shows_between_the_lanes_and_the_keys(self):
         """The game's lanes end at row 320, the keys began at 322: the movie flickered in the row between."""
         for upper in [((0, 322, 402, 73),), *(S.DOUBLES[n].upper(395) for n in S.DOUBLES)]:
@@ -208,12 +227,12 @@ class OlderFrames(unittest.TestCase):
             self.assertEqual(c.sprite(how.lane)[:2], (how.width, 321))
             self.assertEqual({c.sprite(how.keys[2] + n)[:2] for n in range(4)}, {(how.keys[1], S.KEYS[3])})
             self.assertEqual([calls[n]['path'][-1][1] for n in how.calls], list(how.lanes))
-            for r in records:                                   # everything comes from off the screen, in time
+            for r in records:                                   # everything comes from off the screen or later from behind another, in time
                 if r['kind'] == 0 and not r['blend']:
                     _, x, y = r['path'][0]
                     w, h = c.rects[r['number']][2:]
-                    self.assertTrue(x + w <= 0 or x >= 640 or y + h <= 0 or y >= 480, (name, r['number']))
-                    self.assertLessEqual(max(r['path'][-1][0], r['start']), 26)
+                    self.assertTrue(r['start'] or x + w <= 0 or x >= 640 or y + h <= 0 or y >= 480, (name, r['number']))
+                    self.assertLessEqual(max(r['path'][-1][0], r['start']), S.EMBLEM)
 
     def test_the_movie_shows_in_the_windows_of_double_play_alone(self):
         whole = S.double(Image.new('RGBA', F.SIZE))

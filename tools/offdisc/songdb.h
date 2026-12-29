@@ -262,6 +262,7 @@ struct courses {
 #define HOME_SONGS 12                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
+#define EVENT_SCENE 461
 #define POPUPS (HOME_SONGS + EVENT_SONGS + 6)
 #define RESULT_SCENE 0x2ab500           /* popup.c: the scenes whose end waits, by their method tables: a stage's results, the game's and a class's */
 #define TOTAL_SCENE 0x2ab470
@@ -284,8 +285,8 @@ struct party {                          /* party.c */
     struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];
     int event, stage, story, won;       /* the story is told; the event was won just now */
     int played[PARTY_STAGES];           /* its songs, SONG_KEY + slot */
-    u32 fans[PARTY_STAGES];             /* that each song brought */
-    u32 most, before;                   /* that they could have brought; that the player had */
+    u32 fans[PARTY_STAGES + 1];         /* that each song brought, the extra one last */
+    u32 notes, before;                  /* of the three songs; the fans that the player had */
     u32 file[PARTY_FILES][2];           /* party_screens.c's pictures, 0 = there is no PARTY MODE */
     u32 select[PARTY_EVENTS][2];        /* song select's container 303 for each event */
     u32 result[2];                      /* party_flow.c: a song's result, container 2's in SKIN_ENTRIES */
@@ -302,6 +303,7 @@ struct event {
     u32 frame[EVENT_FRAMES][EVENT_FRAME_FILES][2];  /* {offset, sectors} as in SKIN_ENTRIES, 0 = not there */
     u32 select[EVENT_FRAMES][2];        /* song select's container 303 inside its folders, and for the first event */
     u32 gate[EVENT_FRAMES - 1][2];      /* and for an extra stage with one of them in the list */
+    u32 scene[2];                       /* the 3D background there (container EVENT_SCENE) */
     u32 music[EVENT_FRAMES + 1][3];     /* the lists' music in those of `select`, and COURSE SELECT's: as in the game's table of sounds; 0 = its own */
     u32 decide[EVENT_FRAMES];           /* the sound of a chosen song in them */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
@@ -320,7 +322,6 @@ struct event {
 #define MENU_FILE 48                    /* the menus'; a screen that loads with this number has it */
 #define FLOW_LIST 0x13                  /* STANDARD's scene of song select */
 #define hard_option(player) (*(s32 *)(0x7a32c0 + (player) * 0x2c) != 0)      /* of the song played: HARD, HAZARD, ReMOD's EX-HARD */
-#define easy_option(player) (*(s32 *)(0x7a32bc + (player) * 0x2c) != 0)
 
 #define PREVIEW_VERSION 2
 #define SLOT_SHIFT 89                  /* song select's difficulty gems: left by one for LEGGENDARIA, and clear of the wheel's badges */

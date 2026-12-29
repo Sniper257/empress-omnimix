@@ -67,7 +67,7 @@ int main(int argc,char **argv)
     if(argc>4){
         s32 screen=atoi(argv[1]),frame=atoi(argv[4]);
         p->event=atoi(argv[2]);kept[9]=atoi(argv[3]);for(i=0;i<p->event;i++)kept[9]|=1u<<(18+i);
-        if(screen==PARTY_RESULT){p->fans[0]=1850;p->fans[1]=2210;p->fans[2]=1420;p->most=6200;party_finish();}
+        if(screen==PARTY_RESULT){p->fans[0]=1850;p->fans[1]=2210;p->fans[2]=1420;p->notes=3100;party_finish();}
         open_(screen);
         for(i=0;i<=frame;i++){s32 k;pressing=0;for(k=5;k<argc;k++)if(atoi(argv[k])==i)pressing=atoi(strchr(argv[k],':')+1);frames(1);}
         for(i=0;i<(s32)n;i++)printf("%u %u %u %d %d %d %d %d\n",drawn[i].what,drawn[i].tick,drawn[i].over,drawn[i].x,drawn[i].y,drawn[i].own,drawn[i].under,drawn[i].layer);
@@ -90,7 +90,7 @@ int main(int argc,char **argv)
     p->event=1;open_(PARTY_AFTER);frames(PARTY_SILENCE);assert(!scene.at&&!has(27,0));frames(2);assert(scene.at==1);frames(400);assert(scene.at==1&&has(27,0));   /* nobody speaks: by itself */
     p->event=5;open_(PARTY_AFTER);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100+13);frames(20);press(PARTY_SKIP);assert(going);
     /* the result counts, a key ends that */
-    kept[9]=500;party_start(0,0);p->fans[0]=1000;p->fans[1]=200;p->fans[2]=30;p->most=1500;party_finish();assert(p->won&&p->before==500);
+    kept[9]=500;party_start(0,0);p->fans[0]=1000;p->fans[1]=200;p->fans[2]=30;p->notes=750;party_finish();assert(p->won&&p->before==500);
     sounds=0;open_(PARTY_RESULT);assert(fetched==PARTY_WINS&&sounds==1);frames(PARTY_READY);assert(!number(229,574)&&number(276,574)==500&&number(322,574)==700&&!small(138));
     frames(PARTY_COUNT+1);assert(number(229,574)==1230&&small(138)==1000&&small(198)==30&&number(276,574)==500&&has(PARTY_RANK+1,0)&&!has(PARTY_WON,0));
     frames(PARTY_PAUSE+PARTY_COUNT);assert(!number(229,574)&&number(276,574)==1730&&!number(322,574)&&has(PARTY_BARS+3,1)&&has(PARTY_WON,0)&&!going);

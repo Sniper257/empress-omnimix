@@ -76,7 +76,7 @@ void party_total(void *number, s32 value, s32 x, s32 y)
     s32 at;
     if (party_on() && p->result[1]) {
         at = party_way.shown++ - FLOW_COUNTS;
-        value = p->stage < PARTY_STAGES ? p->fans[p->stage] * (at < 0 ? 0 : at < FLOW_COUNT ? at : FLOW_COUNT) / FLOW_COUNT : 0;
+        value = p->fans[p->stage] * (at < 0 ? 0 : at < FLOW_COUNT ? at : FLOW_COUNT) / FLOW_COUNT;
     }
     number_put(number, value, x, y);
 }

@@ -156,7 +156,7 @@ static s32 party_tell(struct party_scene *s, u32 input, s32 after)
 static s32 party_rank(void)
 {
     const struct party *p = &sdb.event->party;
-    u32 brought = p->fans[0] + p->fans[1] + p->fans[2], most = p->most;
+    u32 brought = p->fans[0] + p->fans[1] + p->fans[2], most = 2 * party_part(p->notes);
     s32 rank = most ? 8 - (s32)(brought * 9 / most) : 7;
     return rank < 0 ? 0 : rank > 7 ? 7 : rank;
 }

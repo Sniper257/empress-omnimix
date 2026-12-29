@@ -31,6 +31,7 @@ import sirius_party  # noqa: E402
 import sirius_warning  # noqa: E402
 import sirius_party_play  # noqa: E402
 import sirius_globe  # noqa: E402
+import sirius_rotation  # noqa: E402
 import sirius_names  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_play  # noqa: E402
@@ -45,6 +46,7 @@ from older_frames import sheet  # noqa: E402
 OUT = 'skins/menus/sirius'
 CONTAINERS = 0, 302, 303, sirius_club.CONTAINER
 SUBTRACT, NORMAL = 1, 2                                 # blends; an opacity is the sprite's % and, from bit 8, the picture's
+MAINS = 6, 7, 14, 15, 17                                # the screen itself
 LAST = 180                                              # of the screen's animations
 PINK, BLUE = (275, 352), 205                            # hues, degrees
 
@@ -444,7 +446,7 @@ def song_select(native, arcade, ps2=False, party=False):
     if len(S) != FIRST_NEW:
         raise ValueError('unknown container 303')
     unlabelled(arcade.sprites['TIME_REMAIN1'].image)
-    for n in (6, 7, 14, 15, 17):
+    for n in MAINS:
         A[n].records = screen(native, arcade, A[n].records, n == 15, ps2, party)
     own_places(native, bluer)
     if ps2:
@@ -608,6 +610,8 @@ BUILD = {303: song_select, 302: score_window, 0: wheel}
 # Song select on the EXTRA STAGE (event.c): PARALLEL ROTATION's five folders, then without one of them
 EVENT, GATE = '303event%d.if', '303gate%d.if'
 EVENT_VERSIONS = 11, 12, 13, 14, 15
+NOTES = 'REMIX', 'CS_SONG_CONV', 'CHARGE_NOTE', 'BOSS'     # LOOK_NOTES there: NOTE INFORMATION's
+NOTE_LINES = {7001: 250, 7002: 251}                     # the arcade's callbacks for them, and ours
 KEYS = 'KEY_N', 'KEY_H', 'KEY_A'                         # LOOK_KEYS in select_badges.c: after the difficulty panel's
 EVENT_TITLE, EVENT_BAR = 103, 54                        # sprites: an open folder's name, its row in the list
 PLAIN_BAR = 47                                          # of container 0
@@ -661,8 +665,32 @@ def event_select(original, bars, arcade, boss, version):
     native = N.Native(original)
     song_select(native, arcade, True)
     native.sprites[EVENT_TITLE].image, native.sprites[EVENT_BAR].image = title, bar
-    native.sprites += [Sprite(boss.image(name)) for name in KEYS] if version else []
+    if version:
+        note_information(native, arcade, boss)
+        native.sprites += [Sprite(boss.image(name)) for name in (*KEYS, *('SONG_INFO_' + n for n in NOTES))]
     return native.packed()
+
+
+def note_information(native, arcade, boss):
+    """NOTE INFORMATION beside the difficulties, and what it says with the song's texts; no arrows: the gems turn instead."""
+    old = {id(s) for s in native.sprites}
+    parts = borrowed(arcade, boss, 'DIF_IN', {}).records, borrowed(arcade, boss, 'DIF_ROOP', {}).records
+    name = {id(s): n for n, s in arcade.sprites.items()}
+    come, stay = ([r for r in p if r.kind == SPRITE and name[id(r.what)] in NOTE_PLATE] for p in parts)
+    plates = [replace(r, end=60) for r in come]
+    for at in range(60, 180, 60):
+        plates += [replace(r, start=at, end=at + 60, keys=[[(t + at, *v) for t, *v in k] for k in r.keys]) for r in stay]
+    for n in MAINS:
+        records = native.animations[n].records
+        first = next((k for k, r in enumerate(records) if r.kind == CALLBACK and r.what == PANEL_DRAW), None)
+        if first is not None:
+            records[first:first] = plates
+    texts = native.animations[next(n for n, name in TEXTS.items() if name == 'SOUND_INFO')]
+    texts.records = [replace(r, what=NOTE_LINES[r.what]) for r in boss.animations['NOTE_INFO'].records] + texts.records
+    native.animations[ARROWS].records = []
+
+
+NOTE_PLATE = 'CYLINDER_GLOW', 'SONG_INFO_CYLINDER', 'CYLINDER_PLUG', 'LINE_W'
 
 
 def gate_select(original, arcade, boss, version):
@@ -834,7 +862,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         return False
     warning = sirius_warning.page(disc) if disc else None
     party, play = (all((source / name / 'system.idx').is_file() for name in part.FOLDERS) for part in (sirius_party, sirius_party_play))
-    at = counted(progress, 2 + len(BUILD) + 1 + len(EVENT_VERSIONS) + 1 + 1 + screens.PARTS + 2 + (sirius_party.PARTS + len(sirius_party.EVENTS)) * party + sirius_party_play.PARTS * (party and play) + 2)
+    at = counted(progress, 2 + len(BUILD) + 1 + len(EVENT_VERSIONS) + 1 + 1 + screens.PARTS + 2 + (sirius_party.PARTS + len(sirius_party.EVENTS)) * party + sirius_party_play.PARTS * (party and play) + 2 + (source.parent / sirius_rotation.FOLDER).is_dir())
 
     def make(originals, club):
         def arcades(name):
@@ -854,6 +882,12 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         made[PS2 % 303] = container.packed()
         there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
         made.update(event_selects(originals[303], N.Native(made[0]), there, at))
+        if gems.is_dir():
+            at('PARALLEL ROTATION: 3D background')
+            try:
+                made[sirius_rotation.FILE] = sirius_rotation.container(originals[sirius_club.CONTAINER], gems)
+            except FAILURES as e:
+                progress('sirius menus: PARALLEL ROTATION without its 3D background (%s)' % (str(e) or type(e).__name__))
         made.update(sirius_names.made(originals, arcades('mselect')))
         if warning:
             made[PS2 % sirius_warning.CONTAINER] = sirius_warning.container(originals[sirius_warning.CONTAINER], arcades, warning)
@@ -908,14 +942,14 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
     files += [picture] if picture and Path(picture).is_file() else []
     files += [f for part in sirius_party.own_sprites(sprites)[:2] for _, f in sorted(part.items())]
-    club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
+    club, globe, gems = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER, source.parent / sirius_rotation.FOLDER
 
     def model(name, part, there):
         at('3D background: ' + name)
         return part.model(there)
     models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
-    converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_home.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
+    converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe), *inside(gems)],
+              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_rotation.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_home.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
                screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_warning.__file__, sirius_party_play.__file__, sirius_names.__file__, style_logos.__file__), models, make, progress,
               (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
     return True

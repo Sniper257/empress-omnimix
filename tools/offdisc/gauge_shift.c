@@ -81,6 +81,7 @@ void gsm_reset(void)
 void gsm_init(s32 n0,s32 n1)
 {
     s32 s,k,j,notes,kind,exh;
+    if (party_on()) { party_gauge(n0,n1); return; }
     if (!gauge_shift_enabled || gsm_mode()!=4) return;
     for (s=0;s<2;s++) {
         kind=gsm_native(s)[2]; notes=s ? n1:n0;

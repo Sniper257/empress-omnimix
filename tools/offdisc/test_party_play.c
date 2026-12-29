@@ -17,6 +17,9 @@ s32 party_on(void){return in_party;}
 #define play_side() on_side
 #define play_gauge(s) (assert((s)==on_side),shown_gauge)
 #define play_hard(s) with_hard
+static s32 gauges[2][16];
+#define play_gauge_of(s) gauges[s]
+static void gauge_rate(s32 *g,s32 k,s32 notes){assert(!g[2]);g[5+k]=k<3?100000/(notes<350?notes:350+(notes-350)/3):100*k;}
 #define play_judged(s,n) count[n]
 #define play_full_combo(s) full
 #define play_phase() phase
@@ -38,6 +41,9 @@ static s32 node[16]={100,0,26,375};
 static s32 frames(s32 n){while(n--){lights=reds=0;drawn[1]=-1;node[0]=100;party_play_hud(node);node[0]=101;party_play_hud(node);time_now++;}assert(container==67);return drawn[1]-1;}
 int main(void)
 {
+    gauges[0][2]=2;gauges[1][2]=5;gauges[1][5]=9;party_gauge(500,500);                         /* HARD as NORMAL, by all the notes; EX HARD its own */
+    assert(gauges[0][2]==2&&gauges[0][5]==260&&gauges[0][7]==260&&gauges[0][8]==210&&gauges[0][9]==280&&gauges[1][5]==9);
+    gauges[1][2]=1;party_gauge(0,200);assert(gauges[1][5]==650&&gauges[0][5]==260&&gauges[1][2]==1);
     u8 play[0x100]={0};u32 *frame=skin_word(67*16),*stage=skin_word(GALLERY_FIRST*16);struct party *p=&event.party;s32 i,far[2]={26+17*19,596-17*19};
     node[15]=28;sdb.event=&event;frame[1]=1;frame[2]=2;
     for(i=0;i<2;i++)p->frame[i][0]=10+i,p->frame[i][1]=5;

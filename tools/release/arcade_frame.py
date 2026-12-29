@@ -315,7 +315,7 @@ def encoded_chunk(raw):
 
 class Record(NamedTuple):
     """One line of an animation: a sprite (kind 0) or a callback (3), its pivot at x, y from frame start on. Keys: path =
-    (frame, dx, dy) from there, zoom = (frame, x %, y %), alpha = (frame, value), 100 = solid; between keys it moves evenly."""
+    (frame, dx, dy) from there, zoom = (frame, x %, y %), alpha = (frame, value), 100 = solid, turn = (frame, degrees); between keys it moves evenly."""
     kind: int
     number: int
     x: int
@@ -328,13 +328,15 @@ class Record(NamedTuple):
     path: tuple = ((0, 0, 0),)
     zoom: tuple = ()
     alpha: tuple = ()
+    turn: tuple = ()
 
     def keys(self):
         """Its key lists, packed."""
         path = [struct.pack('<4h', t, self.x + dx, self.y + dy, 0) for t, dx, dy in self.path]
         zoom = [struct.pack('<4h', *key, 0) for key in self.zoom]
         alpha = [struct.pack('<2H', *key) for key in self.alpha]
-        return [b''.join(keys) + struct.pack('<2h', -1, 0) if keys else b'' for keys in (path, zoom, alpha)]
+        turn = [struct.pack('<2h', *key) for key in self.turn]
+        return [b''.join(keys) + struct.pack('<2h', -1, 0) if keys else b'' for keys in (path, zoom, alpha, turn)]
 
 
 def container(groups, records):
@@ -351,7 +353,7 @@ def container(groups, records):
         for packed_keys in r.keys():
             at.append(keys_at + len(keys) if packed_keys else 0)
             keys += packed_keys
-        lines += struct.pack('<6HI2h4I', r.kind, r.number, r.blend, 100, r.start, r.end, 0, r.px, r.py, *at, 0)
+        lines += struct.pack('<6HI2h4I', r.kind, r.number, r.blend, 100, r.start, r.end, 0, r.px, r.py, *at)
     centre = SIZE[0] // 2, SIZE[1] // 2
     end = [struct.pack('<6HI2h4I', 0xffff, 0xffff, 0, 0xffff, 0, LENGTH, 0, *at, 0, 0, 0, 0) for at in (centre, (0, 0))]
     meta = struct.pack('<4H2I', 0, len(sheets), 7, len(rects), rects_at, keys_at + len(keys))

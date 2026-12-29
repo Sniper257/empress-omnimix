@@ -114,6 +114,7 @@ static u8 pools_stale;
  * BEGINNER chart (SP difficulty 3), and opens it whatever folder is asked for */
 static u8 pools_beginner;
 s32 party_on(void);                     /* party_flow.c: the one list is an event's */
+void party_gauge(s32 notes0, s32 notes1);        /* party_play.c */
 s32 party_play_on(void), party_play_hud(const s32 *node);       /* party_play.c */
 void party_layers(s32 *view);
 static s32 party_chart(s32 k);          /* the chart it has of a slot, -1 = none */
@@ -131,7 +132,6 @@ static pool_t *pool_live(u8 *ctx)
     return p;
 }
 
-static s32 resource_points(const u8 *sv);                /* song_resources.c */
 static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_lists(s32 k, s32 d);          /* event.c */
 /* the virtual folder our counts and lists answer for, -1 = the game's alone */
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)

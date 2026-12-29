@@ -11,12 +11,14 @@ typedef unsigned long long u64;
 
 #define CLUB_MAGIC 0x32424c43u          /* "CLB2" */
 #define CLUB_TURNING 0x33424c43u        /* "CLB3": its parts turn on their own */
+#define CLUB_ROTATION 0x34424c43u       /* "CLB4": PARALLEL ROTATION's (sirius_rotation.py): its last parts are the songs' gems */
 #define CLUB_HEAD 64                    /* the game's own header and a frame for its objects */
 typedef struct {
     u32 magic, points, triangles, frames, span, room;   /* span: frames to a set of visible triangles; room: of the list */
     u32 at_points, at_triangles, at_colours, at_frames, at_sets, at_stamps, at_moved, at_list;
     float near_, depth;
     u32 clear, parts, step;                             /* the GS's test as the screen is cleared; what turns on its own; frames to a matrix */
+    u32 solid, at_faces;                                /* CLB4: 32 triangles each that are not see-through, the first ones; the gems' faces */
 } club_t;
 typedef struct { u32 at, step; } turning_t;             /* at_frames of a CLB3: one a part, its rotations w x y z / 32767 every step frames; then the camera's matrices */
 typedef struct { float x, y, z; } point_t;
@@ -63,6 +65,49 @@ static inline u32 club_lowest(u32 bits)                 /* the number of the low
 #define TOP 16000.f
 #define BOTTOM 49000.f
 #define SKY 0x140a02u                   /* beyond the walls */
+
+/* PARALLEL ROTATION: three gems on a ring, one a song, and a red one over them for the secret song. Every way is the arcade's:
+ * 1 the red one stays out of sight, 2 it comes; 3 the ring turns on to the next song, 4 back; 5 up to the secret song, 6 down */
+enum { GEMS = 4, RED = 3, WAIT = 1, COME, NEXT, BACK, UP, DOWN };
+#define TURN 0x10000                    /* once round */
+#define THIRD (TURN/3.f)
+#define TILTS 8                         /* the camera's matrices, from low to high */
+typedef struct { float wave[257]; point_t middle; float around; point_t normal[20]; float grey[20]; } gems_t;   /* a sine; the ring; a gem's faces, those of the three and the red one's in the palette first */
+static struct { u32 way, at, spin; float turn, up, high; point_t place[GEMS]; u32 angle[GEMS]; } rotation;
+void rotation_go(u32 way) { rotation.way=way;rotation.at=0; }
+u32 rotation_busy(void) { return rotation.way>COME; }
+static float club_sine(const gems_t *g, u32 angle)
+{
+    const float *w=g->wave+(angle>>8&255);
+    return w[0]+(w[1]-w[0])*(float)(s32)(angle&255)*(1.f/256);
+}
+#define club_cosine(g,angle) club_sine(g,(angle)+TURN/4)
+/* two frames of the game on */
+static void rotation_step(const gems_t *g)
+{
+    u32 n=rotation.at+1,last=rotation.way<NEXT?50:15,i;
+    float sine=club_sine(g,(n<last?n:last)*(TURN/4)/15);
+    if (rotation.way==WAIT)rotation.high=1.f;
+    else if (rotation.way==COME)rotation.high=.2f*club_cosine(g,(n<last?n:last)*(TURN*3/4)/50);
+    else if (rotation.way==NEXT)rotation.turn=THIRD*sine;
+    else if (rotation.way==BACK)rotation.turn=-THIRD*sine;
+    else if (rotation.way==UP)rotation.up=sine*TILTS;
+    else if (rotation.way==DOWN)rotation.up=club_cosine(g,(n<last?n:last)*(TURN/4)/15)*TILTS;
+    if (rotation.way && (n>=last || rotation.way==WAIT)) {
+        if (rotation.way==UP || rotation.way==DOWN)rotation.up=rotation.way==UP?TILTS:0.f;
+        else if (rotation.way>COME)rotation.turn=0.f;                                   /* the gems are alike */
+        rotation.way=0;
+    }
+    rotation.at+=2;rotation.spin+=2;
+    for (i=0;i<GEMS;i++) {
+        u32 angle=(u32)club_int(rotation.turn+(float)(s32)i*THIRD+TURN*2.f);
+        rotation.place[i]=g->middle;
+        if (i==RED)rotation.place[i].y+=.48f+rotation.high;
+        else {rotation.place[i].x+=g->around*club_cosine(g,angle);rotation.place[i].z+=g->around*club_sine(g,angle);}
+        rotation.angle[i]=rotation.spin*(i==RED?334:3338)>>4;                           /* 1/500 and 1/50 a frame */
+        LOOP_PAD();
+    }
+}
 
 static inline void club_corner(const float *m, const point_t *p, corner_t *out)
 {
@@ -133,6 +178,36 @@ static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 c
 
 static float club_part(u32 frame, u32 step) {return (float)(s32)(frame%step)/(float)(s32)step;}
 
+static void club_gems(const gems_t *g, const float *camera, float *out)
+{
+    u32 n,i;
+    for (n=0;n<GEMS;n++) {
+        const point_t *p=rotation.place+n;
+        float cosine=club_cosine(g,rotation.angle[n]),sine=club_sine(g,rotation.angle[n]);
+        for (i=0;i<12;i+=4,out+=4) {
+            const float *m=camera+i;
+            out[0]=m[0]*cosine-m[2]*sine;out[1]=m[1];out[2]=m[0]*sine+m[2]*cosine;
+            out[3]=m[3]+m[0]*p->x+m[1]*p->y+m[2]*p->z;
+            LOOP_PAD();
+        }
+    }
+}
+/* the light on the gems' faces, from the right, above and in front, as their colours */
+static void club_light(const gems_t *g, u32 *colours)
+{
+    u32 n,i;
+    for (n=0;n<GEMS;n+=RED) {
+        float cosine=club_cosine(g,rotation.angle[n]),sine=club_sine(g,rotation.angle[n]);
+        for (i=0;i<20;i++) {
+            const point_t *p=g->normal+i;
+            float light=(p->x*(cosine+sine)+p->y+p->z*(sine-cosine))*g->grey[i];        /* turned, to (1, 1, -1) */
+            u32 grey=BELOW(0.f,light)?(u32)club_int(light):0;
+            *colours++=grey*0x10101|0x80000000;
+            LOOP_PAD();
+        }
+    }
+}
+
 /* every part's matrix: the camera's with the part's rotation in it. Both are between two that the PC kept, the rotation on the
  * shortest way and at its full size: matrices between two would shrink what turns fast. */
 static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
@@ -142,12 +217,16 @@ static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
     const float *m;
     float camera[12],t=club_part(frame,c->step);
     u32 i,j,n;
-    if (c->magic!=CLUB_TURNING) {
+    if (c->magic==CLUB_MAGIC) {
         m=(const float *)base+12*c->parts*(frame/c->step);
         for (n=12*c->parts;n--;) {*out++=*m++;LOOP_PAD();}
         return;
     }
-    m=(const float *)(turning+c->parts)+12*(frame/c->step);
+    if (c->magic==CLUB_ROTATION) {
+        u32 tilt=(u32)club_int(rotation.up);
+        if (tilt>TILTS-1)tilt=TILTS-1;
+        m=(const float *)(turning+c->parts)+12*tilt;t=rotation.up-(float)(s32)tilt;
+    } else m=(const float *)(turning+c->parts)+12*(frame/c->step);
     for (i=0;i<12;i++) {camera[i]=m[i]+(m[12+i]-m[i])*t;LOOP_PAD();}
     for (n=0;n<c->parts;n++,turning++,out+=12) {
         const short *key=(const short *)(base+turning->at)+4*(frame/turning->step);
@@ -164,6 +243,7 @@ static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
             LOOP_PAD();
         }
     }
+    if (c->magic==CLUB_ROTATION)club_gems((const gems_t *)(model+c->at_faces),camera,out-12*GEMS);
 }
 
 /* what a frame shows of the model: its triangles, a bit each, and its points as they will be seen */
@@ -210,6 +290,10 @@ static void club_points(const club_t *c, const view_t *v)
     }
 }
 
+static void club_closed(u64 *first, const u64 *out)
+{
+    first[0]=0x4400000000008000ull|(u32)(out-first-2)/4;first[1]=0x5551;        /* REGLIST: RGBAQ, XYZ2 three times */
+}
 /* the frame's triangles, their points moved, as a GS list: [tag, clear, tag, triangles] */
 static void club_build(u8 *model, const club_t *c, const view_t *v)
 {
@@ -223,7 +307,7 @@ static void club_build(u8 *model, const club_t *c, const view_t *v)
     const triangle_t *t=v->triangles;
     const moved_t *moved=v->moved;
     const u32 *colours=(const u32 *)(model+c->at_colours),seen=(1u<<DEPTH_BITS)-1;
-    u32 i,bits,count;
+    u32 i,bits;
     for (i=0;i<sizeof before/sizeof *before;i++) {out[i]=before[i];LOOP_PAD();}
     out[2]=c->clear;out+=i;
     out[0]=0x1000000000008003ull;out[1]=0xe;            /* depth again, and triangles, as opaque as their colours say */
@@ -231,6 +315,11 @@ static void club_build(u8 *model, const club_t *c, const view_t *v)
     first=out+8;out=first+2;
     end=(u64 *)(model+c->at_list+c->room)-4*8;
     for (i=0;i<v->words && out<end;i++,t+=32) {
+        if (c->solid && i==c->solid) {                  /* from here on light, added to what is there */
+            club_closed(first,out);
+            out[0]=0x1000000000008001ull;out[1]=0xe;out[2]=0x48;out[3]=0x42;
+            first=out+4;out=first+2;
+        }
         for (bits=v->set[i];bits && out<end;bits&=bits-1) {
             const triangle_t *q=t+club_lowest(bits);
             const moved_t *a=moved+q->p[0],*b=moved+q->p[1],*d=moved+q->p[2];
@@ -246,8 +335,7 @@ static void club_build(u8 *model, const club_t *c, const view_t *v)
         }
         LOOP_PAD();
     }
-    count=(u32)(out-first-2)/4;
-    first[0]=0x4400000000008000ull|count;first[1]=0x5551;                       /* REGLIST: RGBAQ, XYZ2 three times */
+    club_closed(first,out);
     ((u32 *)list)[0]=0x20000000|(u32)(out-list-2)/2;                            /* a NEXT tag in the game's drawing order */
 }
 
@@ -259,10 +347,16 @@ u32 club_shown(s32 layer)
     const club_t *c=(const club_t *)(model+CLUB_HEAD);
     u32 *order,*list,first;
     view_t view;
-    if (!model || !club_unpacked() || (c->magic!=CLUB_MAGIC && c->magic!=CLUB_TURNING))return 0;
+    if (!model || !club_unpacked() || (c->magic!=CLUB_MAGIC && c->magic!=CLUB_TURNING && c->magic!=CLUB_ROTATION))return 0;
     list=(u32 *)(model+c->at_list);
     first=!list[0];
     if (first)club_tick=0;                              /* just loaded */
+    if (c->magic==CLUB_ROTATION && (first || club_tick&1)) {
+        const gems_t *g=(const gems_t *)(model+c->at_faces);
+        if (first) {rotation.spin=0;rotation.turn=rotation.up=0.f;}
+        rotation_step(g);
+        club_light(g,(u32 *)(model+c->at_colours));
+    }
     club_view(model,c,(club_tick+1)/2%c->frames,&view);
     if (first || club_tick&1)club_points(c,&view);
     if (!(club_tick&1))club_build(model,c,&view);

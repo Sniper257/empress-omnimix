@@ -16,7 +16,9 @@ from fast_lzss import lzss
 CLUB, ISLAND = 'model/music_bg', 'model/resort_st'
 CONTAINER = 461
 MAGIC, HEAD, OWN = b'CLB2', 64, 128                     # OWN: club.c's header, after the game's
-WIDTH, HEIGHT, VIEW = 640, 480, 60                      # VIEW: degrees from top to bottom, by eye: not in the files
+WIDTH, HEIGHT, VIEW = 640, 480, 60                      # VIEW: degrees from top to bottom
+WIDE = .75                                              # SIRIUS's 3D is for a 16:9 screen, 640 pixels wide like the rest
+RATE = 2                                                # of its 60 views a second the PS2 shows every second one
 NEAR, DEPTH = .2, 65000
 TURNING, CLOSE = b'CLB3', .25                          # a model whose parts turn on their own; degrees a rotation may be off
 SPAN = 10                                               # frames to a set of visible triangles
@@ -211,13 +213,13 @@ def turns(keys):
                      [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]]).transpose(2, 0, 1)
 
 
-def views(turn, place, turned):
+def views(turn, place, turned, wide=1.):
     """The camera's matrices, with the model's own turning: rows for x and y in 1/16 pixel of the GS's space, times the
-    depth, and for the depth."""
+    depth, and for the depth. wide: what the picture's shape does to its width."""
     rows = turns(turn)
     lens = HEIGHT / 2 / np.tan(np.radians(VIEW / 2))
     right, up, ahead = rows.transpose(1, 0, 2)
-    rows = np.stack([16 * (lens * right + (ORIGIN[0] + WIDTH / 2) * ahead),
+    rows = np.stack([16 * (lens * wide * right + (ORIGIN[0] + WIDTH / 2) * ahead),
                      16 * (-lens * up + (ORIGIN[1] + HEIGHT / 2) * ahead), ahead], 1)
     return np.concatenate([rows @ turns(turned).transpose(0, 2, 1), -(rows @ place[:, :, None])], 2).astype('<f4')
 
@@ -235,7 +237,9 @@ def model(folder):
     order = re.findall(r'(\w+)\.bmp *=', unpacked(next(folder.glob('*.inz'))).decode('latin1'))
     scene = Scene(unpacked(next(folder.glob('*.xz'))).decode('latin1').replace('\r', ''), order)
     corners, colours, lifted = (painted if island else coloured)(scene, [picture(folder / ('%d.gcz' % n)) for n in range(max(scene.pictures) + 1)])
-    return packed(corners, colours, lifted, views(*scene.camera, scene.turned), span, near)
+    turn, place = scene.camera
+    matrices = views(turn, place, scene.turned) if island else views(turn[::RATE], place[::RATE], scene.turned[::RATE], WIDE)
+    return packed(corners, colours, lifted, matrices, span, near)
 
 
 def between(keys, step):
@@ -246,9 +250,9 @@ def between(keys, step):
     return np.append(q / np.linalg.norm(q, axis=1, keepdims=True), keys[-1:], 0)
 
 
-def turning(camera, rotations, step):
-    """(every view's matrices of the parts, what the PS2 makes them of): the camera's matrix every step-th view, and as few of
-    each part's rotations as stay within CLOSE of all of them."""
+def turning(rotations, ways):
+    """What the PS2 makes the parts' matrices of: the camera's, and as few of each part's rotations as stay within CLOSE of all
+    of them; and the rotations, on the shortest way."""
     kept, keys = b'', []
     for q in rotations:
         q = q / np.linalg.norm(q, axis=1, keepdims=True)
@@ -261,10 +265,40 @@ def turning(camera, rotations, step):
                 break
         keys.append((q, every, len(kept)))
         kept += np.rint(q[::every] * 32767).astype('<i2').tobytes()
-    ways = camera[::step].astype('<f4').tobytes()
+    ways = ways.astype('<f4').tobytes()
     at = 8 * len(keys) + len(ways)
-    matrices = np.stack([np.concatenate([camera[:, :, :3] @ turns(q).transpose(0, 2, 1), camera[:, :, 3:]], 2) for q, *_ in keys], 1)
-    return matrices.astype('<f4'), b''.join(struct.pack('<2I', at + place, every) for _, every, place in keys) + ways + kept
+    return b''.join(struct.pack('<2I', at + place, every) for _, every, place in keys) + ways + kept, [q for q, *_ in keys]
+
+
+def turned(camera, rotations):
+    """Every view's matrices of the parts."""
+    return np.stack([np.concatenate([camera[:, :, :3] @ turns(q).transpose(0, 2, 1), camera[:, :, 3:]], 2) for q in rotations], 1).astype('<f4')
+
+
+def together(points):
+    """A point is moved once: (the different ones, the triangles' numbers of them), and in the order in which they come."""
+    points, first, order = np.unique(points, axis=0, return_index=True, return_inverse=True)
+    rank = np.argsort(np.argsort(first))
+    return points[np.argsort(first)], rank[order.reshape(-1)].reshape(-1, 3)
+
+
+def written(magic, points, triangles, palette, colour, shown, ways, frames, span, near, clear, parts, step, solid=0, more=b''):
+    """The model for club.c. shown: which triangles, for every span frames; solid, more: CLB4's."""
+    if len(points) > 0xffff or len(palette) > PART:
+        raise ValueError('the 3D background has too many points')
+    bits = np.packbits(shown, axis=1, bitorder='little')
+    bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
+    room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
+    data = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(), palette.astype(np.uint8).tobytes(),
+            ways, bits.tobytes(), bytes(2 * len(points)), bytes(8 * len(points)), bytes(room), more]
+    at, places, body = HEAD + OWN, [], b''
+    for part in data:
+        places.append(at + len(body))
+        body += part + bytes(-len(part) % 64)
+    head = magic + struct.pack('<5I', len(points), len(triangles), frames, span, room) + struct.pack('<8I', *places[:8]) + \
+        struct.pack('<2f5I', near, DEPTH * near, clear, parts, step, solid, places[8])
+    # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
+    return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(OWN, b'\0') + body
 
 
 def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, step=1, clear=ANY_DEPTH, small=SMALL, opacity=1.):
@@ -274,7 +308,9 @@ def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, 
         part, matrices = np.zeros(len(corners), int), matrices[:, None]
         magic, ways = MAGIC, matrices.tobytes()
     else:
-        magic, (matrices, ways) = TURNING, turning(*matrices, step)
+        camera, rotations = matrices
+        ways, rotations = turning(rotations, camera[::step])
+        magic, matrices = TURNING, turned(camera, rotations)
     owned = np.column_stack([part.repeat(3), corners.reshape(-1, 3).round(4)])      # a point is moved once: one part's
     points, which = np.unique(owned, axis=0, return_inverse=True)
     points, triangles = points[:, 1:], which.reshape(-1, 3).astype(np.int32)
@@ -289,27 +325,11 @@ def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, 
         shown &= most > np.sort(most, 1)[:, -1 - MOST, None]
     kept = np.flatnonzero(shown.any(0))
     kept = kept[np.argsort(shown[:, kept].argmax(0), kind='stable')]        # neighbours in time are neighbours in memory
-    used, first, order = np.unique(triangles[kept].reshape(-1), return_index=True, return_inverse=True)
-    rank = np.argsort(np.argsort(first))
-    points, triangles = points[used[np.argsort(first)]], rank[order.reshape(-1)].reshape(-1, 3)
+    points, triangles = together(owned.reshape(-1, 3, 4)[kept].reshape(-1, 4))
     palette, colour = np.unique(colours[kept], axis=0, return_inverse=True)
     colour = colour.reshape(-1) + PART * part[kept] + LIFTED * lifted[kept]
-    if len(points) > 0xffff or len(palette) > PART:
-        raise ValueError('the 3D background has too many points')
-    bits = np.packbits(shown[:, kept], axis=1, bitorder='little')
-    bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
-    room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
-    parts = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(),
-             (np.column_stack([palette, np.full(len(palette), round(128 * opacity))]).astype(np.uint8)).tobytes(), ways, bits.tobytes(),
-             bytes(2 * len(points)), bytes(8 * len(points)), bytes(room)]
-    at, places, body = HEAD + OWN, [], b''
-    for part in parts:
-        places.append(at + len(body))
-        body += part + bytes(-len(part) % 64)
-    head = magic + struct.pack('<5I', len(points), len(kept), len(matrices), span, room) + struct.pack('<8I', *places) + \
-        struct.pack('<2f3I', near, DEPTH * near, clear, matrices.shape[1], step)
-    # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
-    return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(OWN, b'\0') + body
+    return written(magic, points[:, 1:], triangles, np.column_stack([palette, np.full(len(palette), round(128 * opacity))]), colour, shown[:, kept],
+                   ways, len(matrices), span, near, clear, matrices.shape[1], step)
 
 
 def container(native, made):

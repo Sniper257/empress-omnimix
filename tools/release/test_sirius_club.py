@@ -79,7 +79,7 @@ class SiriusClub(unittest.TestCase):
     def test_only_what_can_be_seen_is_kept(self):
         made = self.model()
         self.assertEqual(made[C.HEAD:C.HEAD + 4], C.MAGIC)
-        self.assertEqual(struct.unpack_from('<4I', made, C.HEAD + 4), (6, 2, 21, C.SPAN))
+        self.assertEqual(struct.unpack_from('<4I', made, C.HEAD + 4), (6, 2, 10, C.SPAN))
 
     def test_the_island_is_cut_finer(self):
         with mock.patch.object(C, 'ISLAND_NEAR', 1):
@@ -119,7 +119,7 @@ class SiriusClub(unittest.TestCase):
         self.assertEqual(made[C.HEAD:C.HEAD + 4], C.TURNING)
         self.assertEqual(struct.unpack_from('<3I', made, C.HEAD + 64), (C.DEPTH_ONLY, 2, 16))
         points = [[tuple(int(v) for v in p.split(',')[1:3]) for p in line.split()[5:]] for line in self.drawn(made)[1:]]
-        exact = C.turning(way, (still, fast), 16)[0]
+        exact = C.turned(way, C.turning((still, fast), way[::16])[1])
         for tick, p in enumerate(points):                          # a picture for two frames; right to a pixel (16)
             p = {tuple(sorted(p[:3])), tuple(sorted(p[3:]))}
             for m in exact[tick // 2]:
@@ -132,8 +132,8 @@ class SiriusClub(unittest.TestCase):
         even, jump = np.radians(3 * n), np.radians(np.where(n > 300, 150, 0))
         keys = [np.column_stack([np.cos(a / 2), 0 * n, np.sin(a / 2), 0 * n]) for a in (even, jump)]
         way = C.views(np.tile([(1., 0, 0, 0)], (601, 1)), np.zeros((601, 3)), np.array([(1., 0, 0, 0)]))
-        matrices, kept = C.turning(way, keys, 8)
-        self.assertEqual(matrices.shape, (601, 2, 3, 4))
+        kept, turns = C.turning(keys, way[::8])
+        self.assertEqual(C.turned(way, turns).shape, (601, 2, 3, 4))
         self.assertEqual([struct.unpack_from('<I', kept, 4 + 8 * k)[0] for k in range(2)], [8, 1])
         self.assertEqual(len(kept), 16 + 76 * 48 + (76 + 601) * 8)
 

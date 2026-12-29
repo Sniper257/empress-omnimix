@@ -116,6 +116,7 @@ static s32 logo_with_title(u8 *params)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define LOOK_OWN 256                    /* + a callback of the game's: that one, where ReMOD does not find it (sirius_menus.py TEXTS) */
+#define LOOK_NOTE 250                   /* and the two lines of NOTE INFORMATION */
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 /* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
  * SIRIUS's arcade, whose panel has no badges */
@@ -138,6 +139,7 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 #define LOOK_COLOUR (LOOK_BAR+4)
 #define LOOK_CN (LOOK_BAR+11)           /* the arcade's mark for charge notes, beside a wheel row */
 #define LOOK_KEYS (LOOK_BAR+12)         /* PARALLEL ROTATION's, NORMAL's to ANOTHER's */
+#define LOOK_NOTES (LOOK_KEYS+3)        /* what NOTE INFORMATION says there */
 #define ARCADE_PITCH 80
 #define LOOK_SLIDE 8                    /* frames from one difficulty to the next, in which the left end jumps out and back */
 #define LOOK_PULSE 30
@@ -164,6 +166,8 @@ static void look_fans(const u8 *params)
 /* the keys that were won, on their difficulties (the arcade's KEY) */
 extern u32 event_inside;
 static s32 event_key_won(s32 k,s32 d);
+static s32 event_note(s32 k,s32 line);
+static void event_scene(s32 inside);
 static void look_keys(const u8 *params,s32 song)
 {
     static u32 tick;
@@ -254,6 +258,11 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
+    if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
+        s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);
+        if (note>=0)BADGE_DRAW(LOOK_NOTES+note,2,params);
+        return 1;
+    }
     if (type==SONG_TITLE && MS_STATE)return logo_with_title(params);
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return 0;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
@@ -280,11 +289,10 @@ s32 select_draw(u8 *params)
 #define LOOK_BENT 2
 #define LOOK_CURVE 650
 #define LOOK_MIDDLE 217                 /* the chosen row's y */
-#define LOOK_ALONE 14                   /* and how far from it another begins */
 static s32 bent(s32 x,s32 y)
 {
     s32 d=y-LOOK_MIDDLE,q=d*d/16;
-    if (event_inside && (d>LOOK_ALONE || d<-LOOK_ALONE))return x+640;                       /* one song at a time there */
+    if (event_inside)return x+640;                                                          /* gems stand for the songs there */
     return skin.menu_look!=LOOK_BENT?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
 }
 s32 row_x(const u8 *wheel,s32 x,s32 y)
@@ -342,7 +350,9 @@ void look_under(void)
 extern u32 club_shown(s32 layer);
 void free_model(void)
 {
-    if(skin.menu_look==LOOK_SIRIUS)MODEL_LOAD(FREE_MODEL);
+    if(skin.menu_look!=LOOK_SIRIUS)return;
+    event_scene(0);
+    MODEL_LOAD(FREE_MODEL);
 }
 void free_background(void)
 {

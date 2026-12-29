@@ -2704,6 +2704,10 @@ static int badges_build(void)
         else { to[0] = at - DATA1_LBA; to[1] = sec; }
         free(out);
     }
+    if (sirius_ps2 && sdb->event && fsize("skins/menus/sirius/461event.if") > 0) {
+        if ((at = vfile("skins/menus/sirius/461event.if", &sec, &size, "menus"))) { sdb->event->scene[0] = at - DATA1_LBA; sdb->event->scene[1] = sec; }
+        else errs++;
+    }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
         u32 *ent = (u32 *)(DATA1_TAB + n * 16);
         if (!menu_part[n] && !part_ps2(n)) continue;
