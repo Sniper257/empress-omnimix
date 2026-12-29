@@ -144,8 +144,8 @@ class Extras(unittest.TestCase):
         self.assertEqual(self.plan('sirius', **dict(chosen, image=str(Path(new) / 'a.iso')))['image'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, megamix=''))['megamix'], 'need')
         for job in ('full', 'update', 'songs', 'custom'):
-            self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
-        self.assertIn('sprites', B.MORE['sirius'])
+            self.assertFalse({'image', 'sprites', 'backdrop'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
+        self.assertLessEqual({'sprites', 'backdrop'}, {*B.MORE['sirius']})
 
     def test_the_two_tabs_folders_stay_apart(self):
         songs, o = self.megamix / 'songs', dict(songs='sirius', disc=False)

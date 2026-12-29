@@ -140,6 +140,7 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
 - **Pictures:** GALLERY has 50 of SIRIUS's own pictures, won by what they show. **Your own SIRIUS gallery picture** puts a PNG of yours in place 48.
   **Your own PARTY MODE sprites** takes a folder with `iroha.png` (228 x 434) and `lilina.png` (160 x 442) for event 4's story, or one for each
   expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).
+  **Your own background for PARTY MODE's unlock picture** (640 x 480 is best) stands behind the characters when the last event opens its song.
 - **The ISO:** one disc image, SLPM-57317 (a number no real game has), that
   starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
   resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB
