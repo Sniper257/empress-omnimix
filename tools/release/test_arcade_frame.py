@@ -46,6 +46,18 @@ class ArcadeFrame(unittest.TestCase):
         for a, b in zip(want, got):
             np.testing.assert_array_equal(a.reshape(b.shape), b)
 
+    def test_an_animation_that_is_there_twice_has_lines_of_its_own_each_time(self):
+        """The game turns the places in them into addresses, once for every number that has them."""
+        import native_anim as N
+        native = N.Native(self.container()[2])
+        native.animations = native.animations[:1] * 3
+        meta = T.Container(native.packed()).meta
+        count, table = struct.unpack_from('<H', meta, 4)[0], struct.unpack_from('<I', meta, 12)[0]
+        starts = struct.unpack_from('<%dI' % count, meta, table)
+        size = 36 * len(native.animations[0].records)
+        self.assertEqual((count, len(set(starts))), (3, 3))
+        self.assertEqual({meta[at:at + size] for at in starts}, {meta[starts[0]:starts[0] + size]})
+
     def test_the_game_reads_back_every_picture(self):
         first, panel, data = self.container()
         c = T.Container(data)

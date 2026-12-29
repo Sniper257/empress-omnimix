@@ -186,9 +186,9 @@ class Native:
         number = {id(s): n for n, s in enumerate(self.sprites)}
         rects_at = -(-(16 + 4 * (len(sizes) + SPARE)) // 16) * 16
         at = rects_at + 8 * len(rects)
-        starts = {}
+        starts = []                                     # each its own, also of one that is there twice: the game changes its lines as it loads them
         for a in order:
-            starts[id(a)] = at
+            starts.append(at)
             at += 36 * (len(a.records) + 1)
         lines, keys, seen = b'', bytearray(), {}
         which = {id(a): n for n, a in enumerate(order)}
@@ -208,7 +208,7 @@ class Native:
         meta = struct.pack('<4H2I', 0, len(sizes), len(order), len(rects), rects_at, table)
         meta = (meta + b''.join(struct.pack('<2H', *s) for s in sizes)).ljust(rects_at, b'\0')
         meta += b''.join(struct.pack('<4H', *r) for r in rects) + lines + bytes(keys)
-        meta = meta.ljust(table, b'\0') + b''.join(struct.pack('<I', starts[id(a)]) for a in order)
+        meta = meta.ljust(table, b'\0') + struct.pack('<%dI' % len(starts), *starts)
         return meta.ljust(-(-len(meta) // 16) * 16, b'\0')
 
 
