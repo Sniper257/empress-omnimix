@@ -89,7 +89,7 @@ def result(native, arcades, tools, party=False):
 
 
 # Title: container 3's logo coming in and staying, for both discs and at both heights; the change to the next screen
-LOGO_IN, LOGO, LOGIN, TITLE_BACK = (3, 4, 5, 6), (8, 9, 10, 11), (1, 2), 7
+LOGO_IN, LOGO, LOGIN, TITLE_BACKS = (3, 4, 5, 6), (8, 9, 10, 11), (1, 2), (7, 18)       # 18: her pink sky
 PRESS_START, PRESS_START_ANIMATION = 56, 12
 
 
@@ -113,7 +113,8 @@ def title(native, arcades, tools):
         for n in numbers:
             A[n].records = list(without_coins(name, A[n].length))
     sirius_traces.without(*sirius_traces.GONE[3])(native, None, tools)
-    A[TITLE_BACK].records, A[TITLE_BACK].length = arcade.animations['TITLE_BG'].records, arcade.animations['TITLE_BG'].length
+    for n in TITLE_BACKS:
+        A[n].records, A[n].length = arcade.animations['TITLE_BG'].records, arcade.animations['TITLE_BG'].length
     native.sprites[PRESS_START].image = tools.centred(arcade.image('START'), native.sprites[PRESS_START].size)
     trimmed(native, before)
 

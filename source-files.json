@@ -1852,7 +1852,7 @@
   "tools/release/sirius_rest.py": "e9f50b9e2ccbe56b27635a9643db58d210252baa3ace85f84399a7a5932cde66",
   "tools/release/sirius_rotation.py": "d4eb16827fdd3cc971072d248550fa01160c3993d0cab3a97bb9df06f845b9d3",
   "tools/release/sirius_rows.py": "0870280b4ceb7316e3bb35838e723e70a3796227b112504c5e730f8f2d9e2869",
-  "tools/release/sirius_screens.py": "d88e4659c548b883af822682409a8083b7da8cb33e6f6fa0cb90493b4ae0dfb2",
+  "tools/release/sirius_screens.py": "17a584f8f309783a4005a0c80233c95b504202122b5c373f38dc2d3f81d96996",
   "tools/release/sirius_setup.py": "8b2fa130716392b40c348abc3218551975075db22d5a875cb38241643f921f8c",
   "tools/release/sirius_sounds.py": "b4671fa62cf72fe8fe0d1a136639506185533d03f96896130f77ae5f17582b9c",
   "tools/release/sirius_timing.py": "ec36776d61a993d5f7c7fa1054f41298478afecbf9b8389f54b3181bc142b3f2",
