@@ -19,7 +19,7 @@ SIZE = 640, 480
 # in the order of launcher/courses.h: the home version's songs, those of the events, the frames
 HOME = {31233: ('life', 'LIFE_MUSIC_BG_5'), 31259: ('life', 'LIFE_MUSIC_BG_4'), 29217: ('life', 'LIFE_MUSIC_BG_3'), 27203: ('hiscore', 'ALL_BG02'),
         30017: ('expert', 'BG'), 21265: ('result', 'FAILEDBG'), 29068: ('tutorial', 'DE_BG'), 28210: ('life', 'LIFE_MUSIC_BG_6'),
-        31257: ('life', 'LIFE_MUSIC_BG_1'), 31103: ('tu_total', 'LO_BG'), 33060: ('life', 'LIFE_MUSIC_BG_2'), 31249: ('result', 'CLEARBG')}
+        31257: ('life', 'LIFE_MUSIC_BG_1'), 31103: ('tu_total', 'LO_BG'), 33060: ('life', 'LIFE_MUSIC_BG_2')}
 GLOBE = 27203, 30017                                    # plain ones: the star globe before them
 GLOBE_VIEWS = 0, 90
 STYLES = ('IIDX RED', 'iidx_red'), ('HAPPY SKY', 'happy_sky'), ('DISTORTED', 'distorted'), ('GOLD', 'gold'), ('DJ TROOPERS', 'dj_troopers')

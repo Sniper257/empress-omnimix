@@ -25,7 +25,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                      
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] unused; [6] customize_render.c's; [7] home version songs, from bit 12 those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays; [6] customize_render.c's; [7] home version songs, then those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
 
 static s32 event_of(s32 k)
 {
@@ -34,7 +34,7 @@ static s32 event_of(s32 k)
     return -1;
 }
 /* The home version songs: each is won by something of its own that fits it, in the way of EMPRESS's (launcher/courses.h has them in this order) */
-enum { HOME_PARTY, HOME_FAST, HOME_RANDOM, HOME_EARLY, HOME_RIPPLES, HOME_MORE, HOME_TEMPO, HOME_SIRIUS, HOME_COURSES, HOME_DROP, HOME_COMBO, HOME_LAST };
+enum { HOME_PARTY, HOME_FAST, HOME_RANDOM, HOME_EARLY, HOME_RIPPLES, HOME_MORE, HOME_TEMPO, HOME_SIRIUS, HOME_COURSES, HOME_DROP, HOME_COMBO };
 #define HOME_ALL ((1u << HOME_SONGS) - 1)
 #define EVENT_ALL ((1u << EVENT_SONGS) - 1)
 #define ev_home ev_kept[7]
@@ -278,22 +278,15 @@ static void home_play(void)
     key = alias_key(EV_SONG);
     if (result[EV_JUDGED + 3] + result[EV_JUDGED + 4] == 1 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= ev_need(7)) home_won(1u << HOME_DROP);
 }
-/* A stage of STANDARD: 100sec. Kitchen Battle!! for a game with a NORMAL, a HYPER and an ANOTHER chart cleared; Programmed Universe, once the
- * others are there, for a game with the list's songs of its series cleared */
-static void home_stage(s32 stage, s32 key, s32 d, s32 cleared)
+/* A stage of STANDARD: 100sec. Kitchen Battle!! for a game with a NORMAL, a HYPER and an ANOTHER chart cleared */
+static void home_stage(s32 stage, s32 d, s32 cleared)
 {
-    static u32 charts, series;
-    u32 all = 0, i;
-    if (!stage) charts = series = 0;
-    for (i = 0; i < PROGRAMMED; i++) {
-        if (sdb.event->programmed[i] != NOSLOT) { all |= 1u << i; if (cleared && key == sdb.event->programmed[i]) series |= 1u << i; }
-        LOOP_PAD();
-    }
+    static u32 charts;
+    if (!stage) charts = 0;
     if (cleared && d < 3) charts |= 1u << d;
     if (stage == 2 && cleared) ev_plays |= PLAYS_STANDARD;
     if (charts == 7 || (ev_test && charts)) home_won(1u << HOME_COURSES);
     home_check();
-    if (all && (series == all || (ev_test && series)) && ((ev_home | 1u << HOME_LAST) & HOME_ALL) == HOME_ALL) home_won(1u << HOME_LAST);
 }
 
 /* 0x172c54, a stage of STANDARD was played: the game says what comes next, then this */
@@ -307,7 +300,7 @@ void event_stage(u8 *scene)
     second = ev_second(); result = ev_result(second); cleared = !result[EV_FAILED];
     if (key < 0) key = NOSLOT;
     level = event_level(key, d);
-    home_stage(at, key, d, cleared && event_fair(second, 0));
+    home_stage(at, d, cleared && event_fair(second, 0));
     if (at < 3) {
         s32 aa = cleared && event_rank(result) <= 1 && event_fair(second, 0);
         e->stage[at] = key;

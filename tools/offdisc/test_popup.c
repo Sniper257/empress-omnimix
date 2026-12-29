@@ -75,7 +75,7 @@ int main(void)
     kind=elsewhere;ev_home|=2;assert(!end());kind=table;                      /* another scene */
     event.open=1;assert(!end());event.open=0;
     event.popup[1][1]=0;assert(!end()&&ev_home>>(HOME_SONGS+1)&1);                          /* no picture of it */
-    ev_home=HOME_ALL|3<<HOME_SONGS|1<<(5+HOME_SONGS);assert(end()==9&&shown[0]==2&&shown[8]==11&&!end());
+    ev_home=HOME_ALL|3<<HOME_SONGS|1<<(5+HOME_SONGS);assert(end()==8&&shown[0]==2&&shown[7]==10&&!end());
     ev_home=1|1<<3;room=1000;assert(!end()&&ended);room=0x200000;assert(end()==2&&shown[0]==0&&shown[1]==3);     /* no room: the scene ends, they wait */
     sdb.event=0;assert(!popup_hold((u8 *)scene));
     return 0;

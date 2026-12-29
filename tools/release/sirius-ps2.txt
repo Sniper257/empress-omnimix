@@ -172,7 +172,7 @@
 16035
 16045
 
-# SIRIUS's home version songs: 12, from later versions and INFINITAS, as omnimix has them
+# SIRIUS's home version songs: 11, from later versions and INFINITAS, as omnimix has them
 21265 > 17
 27203 > 17
 28210 > 17
@@ -181,7 +181,6 @@
 30017 > 17
 31103 > 17
 31233 > 17
-31249 > 17
 31257 > 17
 31259 > 17
 33060 > 17

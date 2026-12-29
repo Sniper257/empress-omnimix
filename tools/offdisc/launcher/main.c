@@ -2664,6 +2664,13 @@ static int badges_build(void)
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
         errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
         errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
+        errs += apply_word(0x20da10, 0x10400002, 0x10000002, "menus");                      /* DOUBLE: the STYLE key changes its own half only (the arcade's STYLE-L, STYLE-R) */
+        {   /* the logos' pages: 30 frames in, 180 there, 30 out, as in the arcade (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
+            static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
+                                            { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
+                                            { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };
+            for (u32 i = 0; i < sizeof logos / sizeof *logos; i++) errs += apply_word(logos[i][0], logos[i][1], logos[i][2], "logos");
+        }
     }
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);

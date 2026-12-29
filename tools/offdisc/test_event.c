@@ -60,7 +60,7 @@ static void frames(void)
 }
 
 static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}
-/* the home version songs in slots 500..511, on a new save */
+/* the home version songs in slots 500..510, on a new save */
 static u32 spelt(const char *word){u32 last=0;while(*word)last=event_code(*word++);return last;}
 static void home(void)
 {
@@ -69,7 +69,7 @@ static void home(void)
     memset(summary,0,sizeof summary);side_dp=second_only=hard=0;
     for(i=0;i<HOME_SONGS;i++)event.home[i]=SONG_KEY+500+i;
     for(i=0;i<100;i++)versions[100+i]=17,versions[200+i]=5;
-    home_check();assert(!ev_home&&event_locked(500)&&event_locked(511)&&!event_locked(499));
+    home_check();assert(!ev_home&&event_locked(500)&&event_locked(510)&&!event_locked(499));
     event.open=1;assert(!event_locked(500));event.open=0;
     #define WON(n) (ev_home>>(n)&1)
     #define BPM(slot,a,b) (((short *)(summary[slot]+SUM_BPM))[0]=(a),((short *)(summary[slot]+SUM_BPM))[1]=(b))
@@ -96,13 +96,9 @@ static void home(void)
     assert(!WON(HOME_PARTY));for(i=0;i<3;i++)play(i,300,1,20,0);assert(WON(HOME_PARTY)&&!WON(HOME_COURSES));
     options[0][8]=1;for(i=0;i<3;i++)play(i,300,i,20,0);assert(!WON(HOME_COURSES));options[0][8]=0;
     for(i=0;i<3;i++)play(i,300,2-i,20,0);assert(WON(HOME_COURSES)&&!WON(HOME_MORE));
-    /* 3y3s for a ONE MORE EXTRA STAGE reached; Programmed Universe last, for the Programmed songs of the list in one game */
-    event.programmed[0]=SONG_KEY+310;event.programmed[1]=SONG_KEY+311;
-    play(0,310,1,20,0);play(1,311,1,20,0);assert(!WON(HOME_LAST));
+    /* 3y3s for a ONE MORE EXTRA STAGE reached */
     stages(3,11,10);assert(event.folder==EV_OPENING);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&WON(HOME_MORE));play(4,EV_BONUS,2,0,1);
-    play(0,310,1,20,0);play(0,311,1,20,0);assert(!WON(HOME_LAST));play(1,310,1,20,1);assert(!WON(HOME_LAST));
-    play(2,310,1,20,0);assert((ev_home&HOME_ALL)==HOME_ALL&&!event_locked(511));
-    event.programmed[0]=NOSLOT;ev_home&=~(1u<<HOME_LAST);play(0,311,1,20,0);assert(WON(HOME_LAST));                                  /* the one that is in the list */
+    assert((ev_home&HOME_ALL)==HOME_ALL&&!event_locked(510));
     /* codes */
     ev_home=0;ev_kept[4]=0;pools_stale=0;
     assert(!spelt("EMPRES")&&!spelt("EMPRESZ")&&!spelt("MPRESS")&&!pools_stale&&!ev_home);

@@ -21,6 +21,7 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_NAME (OK_YELLOW+OK_ROWS)
 #define OK_DOUBLES (OK_NAME+OK_ROWS)
 #define OK_HEAD (OK_DOUBLES+1)
+#define OK_SIDE (OK_HEAD+OK_GROUPS)     /* STYLE-L, STYLE-R: DOUBLE's halves have a STYLE each, as in the arcade */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_FRAMES 90                    /* that a list stays */
 #define OK_FADE 4
@@ -108,13 +109,16 @@ s32 option_keys(s32 window,s32 left,s32 layer)
         ok_list[window].row[i]=row;
     }
     if (o[OK_DOUBLE]==1 || o[OK_WORDS+OK_DOUBLE]==1)ok_draw(OK_DOUBLES,left+at[i][0],at[i][1],100,layer-2);
+    sprite_size(OK_SIDE,size);
+    if (ok_mode()>1 && ok_mode()<4 && size[2]==55)ok_draw(OK_SIDE+p,left+at[OK_STYLE][0]+1,at[OK_STYLE][1]-15,100,layer-2);
     if (I32(s+0x38+4*window)!=4 || I32(s+0x20+4*window)!=OK_X) {ok_list[window].seen=ok_list[window].left=0;return 1;}        /* coming, going, ReMOD's page */
     if (!ok_list[window].seen) {ok_list[window].seen=1;ok_list[window].left=0;}
     if (ok_list[window].left>0) {
         s32 age=OK_FRAMES-ok_list[window].left--,opacity=age>=OK_FADE?100:(age+1)*100/(OK_FADE+1);
-        s32 group=ok_list[window].group,same=both && ok_list[!window].left>0 && ok_list[!window].group==group;
-        if (window && same && ok_mode()<4)return 1;                                          /* DOUBLE's sides change together: one list */
-        ok_draw_list(group,ok_list[window].row[group],!both?447:ok_mode()<4?270:window?321:218,opacity,layer-7);
+        s32 group=ok_list[window].group,row=ok_list[window].row[group],other=both && ok_list[!window].left>0;
+        s32 same=other && ok_list[!window].group==group && ok_list[!window].row[group]==row;
+        if (window && same && ok_mode()<4)return 1;                                          /* DOUBLE's sides change together but for STYLE: one list */
+        ok_draw_list(group,row,!both?447:ok_mode()<4 && (!other || same)?270:window?321:218,opacity,layer-7);
     }
     return 1;
 }

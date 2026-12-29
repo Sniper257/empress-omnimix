@@ -27,6 +27,7 @@ SHORT = {'R_RAN': [('RANDOM', 6, 12), ('S_RANDOM', 10, 52)], 'R_RAN_MIR': [('RAN
          'A_EASY': [('SCRATCH', 11, 24), ('EASY', 15, 43)], 'EX_HARD': [('EASY', 15, 21), 'X', ('SCRATCH', 19, 23), ('HARD', 15, 46)],
          'DOUBLE': [('SUDDEN', 22, 29), ('RANDOM', 33, 42), ('SUDDEN', 14, 22), ('BATTLE', 10, 17), ('BATTLE', 38, 43), ('BATTLE', 43, 49)]}
 NAME = 30, 210, 83, 230                                 # the room for what is chosen under the first white key
+SIDES = (2, 58), 32, 55, 13                             # DOUBLE's two headings of STYLE in the arcade's picture of its keys: lefts, top, size
 KEYS = 28, 17, 254, 242                                 # the arcade's picture of the keys where EMPRESS has its own
 
 
@@ -80,7 +81,7 @@ def white(letters, row):
 
 
 def pictures(arcade):
-    """[the rows white on black, the same yellow, the small names yellow, DOUBLE's, the headings], the groups in order."""
+    """[the rows white on black, the same yellow, the small names yellow, DOUBLE's, the headings, STYLE-L and STYLE-R], the groups in order."""
     long, short = (lambda n: arcade.image('OP_GLOW_' + n)), (lambda n: arcade.image('OP_MAIN_' + n))
     plain, small = long('EASY'), short('EASY')
     lists = {name: arcade.image('OP_WINDOW_' + name) for name, _ in GROUPS}
@@ -96,7 +97,8 @@ def pictures(arcade):
             rows.append(cut('BATTLE', 0) if name == 'BATTLE' else cut(group, place) if place is not None else
                         white(lettering(long(name), plain) if letters is None else letters, empty))
             names.append(short(little) if little else yellow(word(SHORT[name], short, small, ARMS[1]), small))
-    return rows + glows + names + [yellow(double(arcade), small)] + [lists[name].crop((0, 0, lists[name].width, HEAD)) for name, _ in GROUPS]
+    sides = [arcade.image('OP_CW_DP1').crop((left, SIDES[1], left + SIDES[2], SIDES[1] + SIDES[3])) for left in SIDES[0]]
+    return rows + glows + names + [yellow(double(arcade), small)] + [lists[name].crop((0, 0, lists[name].width, HEAD)) for name, _ in GROUPS] + sides
 
 
 def double(arcade):
