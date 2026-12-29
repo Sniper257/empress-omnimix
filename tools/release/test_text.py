@@ -38,6 +38,12 @@ class TextTests(unittest.TestCase):
  def test_bounds(self):
   for args in ((-1,1),(65537,2),(8192,2048+1)):
    with self.assertRaises(ValueError):Mask(*args)
+ def test_a_stem_goes_onto_whole_pixels(self):
+  from text_raster import Atlas
+  atlas=Atlas.__new__(Atlas);atlas.scaled={}
+  stem=Mask(4,3,b'\xff'*12)                             # one output pixel wide at 4x
+  self.assertEqual([atlas.sharpest(stem,left,4) for left in (8,9,10,11)],[0,-1,2,1])
+  self.assertEqual(atlas.sharpest(Mask(8,1,b'\xff'*8),5,4),-1)
  def test_palette_tie_and_clear(self):
   p=[(0,0,0,0),(10,10,10,128),(20,20,20,128)]+[(255,0,255,128)]*253
   data=map_pixels(2,1,[(15,15,15,255),(1,2,3,0)],p,0)

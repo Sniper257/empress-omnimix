@@ -98,7 +98,7 @@ def style(target,number):
     w,h,pixels=target.sprite(number);rows=[];gradient=[]
     for y in range(h):
         fill=[p for p in pixels[y*w:(y+1)*w] if p[3] and sum(p[:3])>330]
-        if fill:rows.append(y);gradient.append(tuple(sum(p[k] for p in fill)/len(fill) for k in range(3)))
+        if fill:rows.append(y);gradient.append(max(fill,key=sum)[:3])       # a letter's own colour, not that of its softened edge
         else:gradient.append(None)
     if not rows:raise ValueError('Reference sprite has no text fill')
     for y in range(h):
@@ -116,12 +116,13 @@ def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1
     m=fitted(atlas,text,role,top,bottom,h,max_width,bold,xscale,condensed,even)
     if even:
         box=m.bbox();h=max(target.rects[reference][3],box[3]+1 if box else 0);m=m.crop((0,0,m.w,h))
-    core=Mask(m.w,h,bytes(255 if v>38 else 0 for v in m.p));ring=core.dilate()
+    least,gain,solid=(12,1,96) if even else (38,1.25,38)  # even: every share of a pixel shows and the edge goes round what is solid, as on EMPRESS's own titles
+    core=Mask(m.w,h,bytes(255 if v>least else 0 for v in m.p));ring=Mask(m.w,h,bytes(255 if v>solid else 0 for v in m.p)).dilate()
     pixels=[]
     for y in range(h):
         for x in range(m.w):
             i=y*m.w+x
-            if core.p[i]:pixels.append((*[int(c*min(m.p[i]*1.25/255,1)) for c in grad[y]],255))
+            if core.p[i]:pixels.append((*[int(c*min(m.p[i]*gain/255,1)) for c in grad[y]],255))
             else:pixels.append((0,0,0,255 if ring.p[i] else 0))
     return map_pixels(m.w,h,pixels,target.palette(sheet),sheet,only=set(target.sprite(reference)[2]))
 

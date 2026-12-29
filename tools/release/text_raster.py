@@ -167,8 +167,22 @@ class Atlas:
                 rendered=m.resize(max(1,round(m.w*scale)),high if line else max(1,round(m.h*scale)))
                 self.scaled[key]=rendered.dilate(bold) if bold else rendered
             m=self.scaled[key]
-            canvas.paste(m,round(x+g['offset'][0]*scale),top+first if line else round(top+g['offset'][1]*scale))
+            left=round(x+g['offset'][0]*scale)
+            canvas.paste(m,left+self.sharpest(m,left,even) if line else left,top+first if line else round(top+g['offset'][1]*scale))
         return canvas
+
+    def sharpest(self,m,left,grid):
+        """How far to move a letter (less than half an output pixel) so that its stems fall on whole pixels as far as they can:
+        where the columns of the output would hold the most ink unshared, as a hinted font's do."""
+        key=id(m),left%grid,grid
+        if key not in self.scaled:
+            columns=[sum(m.p[x::m.w]) for x in range(m.w)]
+            def ink(shift):
+                bins={}
+                for x,v in enumerate(columns):bins[(left+shift+x)//grid]=bins.get((left+shift+x)//grid,0)+v
+                return sum(v*v for v in bins.values())
+            self.scaled[key]=max(range(-(grid//2)+1,grid//2+1),key=lambda shift:(ink(shift),-abs(shift)))
+        return self.scaled[key]
 
 
 def split_title(text):
@@ -188,6 +202,7 @@ def fitted(atlas,text,role,top,bottom,height,width,bold=0,xscale=1.0,condensed=N
     im=atlas.coverage(text,role,cap*4-2*grow,top*4+grow,(height+cap*2)*4,bold,even=4*even)
     box=im.bbox()
     if box is None:return Mask(1,height)
+    if even:box=(box[0]-box[0]%4,*box[1:])               # the letters keep their places on the pixels
     # Keep one full output pixel free for the outline at every edge.
     ink=im.crop(box)
     fit_h=min(ink.h,(height-2)*4)
