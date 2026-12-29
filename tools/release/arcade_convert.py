@@ -150,20 +150,26 @@ def encrypt(ply):
     return crypt(lz_encode_opt(ply), 'empress')
 
 
-def _song_files(path):
-    """(get(name suffix) -> bytes or None, song id) for an .ifs or a folder with <id>.1/.2dx."""
+def song_files(path):
+    """({name: bytes}, song id) of an .ifs or a folder with <id>.1/.2dx."""
     path = Path(path)
     if path.is_file() and path.suffix.lower() == '.ifs':
         import ifs
         files = ifs.read(path.read_bytes())
         one = next((k.rsplit('/', 1)[-1] for k in files if k.lower().endswith('.1')), None)
-        sid = one[:-2] if one else path.stem                 # the song id the files inside are named by
-        def get(suffix):
-            want = (sid + suffix).lower()
-            return next((v for k, v in files.items() if k.lower().rsplit('/', 1)[-1] == want), None)
-        return get, sid
-    sid = path.name
-    return (lambda suffix: (path / (sid + suffix)).read_bytes() if (path / (sid + suffix)).is_file() else None), sid
+        return files, one[:-2] if one else path.stem         # the song id the files inside are named by
+    return {f.name: f.read_bytes() for f in path.iterdir() if f.is_file() and not f.name.startswith('.')}, path.name
+
+
+def _song_files(path):
+    """(get(name suffix) -> bytes or None, song id) of a song's .ifs or folder."""
+    path = Path(path)
+    if path.is_dir():
+        sid = path.name
+        return (lambda suffix: (path / (sid + suffix)).read_bytes() if (path / (sid + suffix)).is_file() else None), sid
+    files, sid = song_files(path)
+    names = {k.lower().rsplit('/', 1)[-1]: v for k, v in files.items()}
+    return (lambda suffix: names.get((sid + suffix).lower())), sid
 
 
 def load_keys(path, code='0'):

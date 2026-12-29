@@ -2,6 +2,7 @@
 enough for the line above a song's title: the launcher adds them to song select (offdisc/launcher/logos.h, which knows the style of
 each song), logo_with_title in offdisc/select_badges.c draws them."""
 import io
+import os
 import struct
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ FAINT = 90                                              # less opaque than that 
 
 def source(contents):
     """The arcade's file, or None."""
-    return next((f for f in sorted(Path(contents).glob('data/graphic/*/mselect.ifs')) if f.is_file()), None) if contents else None
+    return max((f for f in Path(contents).glob('data/graphic/*/mselect.ifs') if f.is_file()), key=lambda f: f.parent.name, default=None) if contents else None     # 1's has more styles than 0's
 
 
 def fitted(image):
@@ -31,7 +32,7 @@ def pictures(path):
     sys.path.insert(0, str(Path(__file__).resolve().parent / 'vendor'))
     from bemani.format.ifs import IFS
     file = IFS(Path(path).read_bytes(), decode_textures=True)
-    textures = ['tex/ssm_%s.png' % name for name in NAMES]
+    textures = [os.path.join('tex', 'ssm_%s.png' % name) for name in NAMES]     # as the reader joins them
     if not any(t in file.filenames for t in textures):
         raise ValueError('no logos in it')
     return [fitted(Image.open(io.BytesIO(file.read_file(t)))) if t in file.filenames else Image.new('RGBA', (1, 1)) for t in textures]

@@ -10,12 +10,13 @@ except ImportError:
     S = None
 
 
-def charts(**slots):
-    """A .1 file: {slot: what its chart holds}."""
+def charts(late=0, **slots):
+    """A .1 file: {slot: the lane of its one note}, everything some ms later."""
     table, body = bytearray(96), b''
-    for name, value in slots.items():
-        struct.pack_into('<II', table, int(name[1:]) * 8, 96 + len(body), 8)
-        body += struct.pack('<Q', value)
+    for name, lane in slots.items():
+        chart = b''.join(struct.pack('<iBBh', *e) for e in ((0, 2, lane, 1), (1000 + late, 0, lane, 0), (0x7fffffff, 0, 0, 0)))
+        struct.pack_into('<II', table, int(name[1:]) * 8, 96 + len(body), len(chart))
+        body += chart
     return bytes(table) + body
 
 
@@ -42,7 +43,7 @@ class Charts(unittest.TestCase):
     def restored(self, *numbers):
         import arcade_batch as B
         songs = [B.song_info(self.db, n) for n in numbers]
-        S.restored(songs, self.sources, self.db, self.d / 'sd_data', self.said.append)
+        S.restored(songs, self.sources, self.db, self.d / 'sd_data', self.d / 'made', self.said.append)
         return songs
 
     def test_the_older_version_stands_in_under_the_songs_own_name(self):
@@ -55,19 +56,34 @@ class Charts(unittest.TestCase):
         self.assertEqual((song['id'], song['title'], song['entry']), (17042, 'A SONG', 'A SONG (AC SIR)'))
         self.assertEqual(song['levels'], dict(SPN=4, SPH=7, SPA=9, SPX=0))
         self.assertEqual(self.sources[17042].name, '17542')
-        self.assertIn('1 songs in the version of the time: 17042 A SONG', self.said[0])
+        self.assertIn('older versions taken: 17042 A SONG', self.said[0])
 
-    def test_what_is_as_it_was_or_newer_than_sirius_stays(self):
+    def test_a_chart_that_changed_is_the_arcades_with_the_sounds_of_today(self):
+        import arcade_convert as C
+        import arcade_data as A
+        self.arcade(12054, charts(s0=1, s1=2))
+        self.song(12054, 'CHANGED', charts(s0=6, s1=2, s4=5), SPN=7, SPH=10)
+        (self.sources[12054] / '12054.2dx').write_bytes(b'sounds')
+        song, = self.restored(12054)
+        self.assertEqual(song['levels']['SPH'], 10)
+        self.assertIn('charts taken from the arcade: 12054 CHANGED (SPH)', self.said[0])
+        self.assertNotEqual(self.sources[12054], self.d / 'omnimix' / '12054')
+        get, number = C._song_files(self.sources[12054])
+        self.assertEqual((get('.2dx'), number), (b'sounds', '12054'))
+        self.assertEqual(A.read_charts(get('.1')), A.read_charts(charts(s0=1, s1=2, s4=5)))
+
+    def test_the_same_notes_and_songs_newer_than_sirius_stay(self):
         self.arcade(17000, charts(s0=1))
         self.song(17000, 'SAME', charts(s0=1, s4=5), SPX=12)
         self.song(17500, 'SAME (CS 17)', charts(s0=1), SPH=3)
+        self.arcade(13055, charts(s0=1))
+        self.song(13055, 'TIMED BETTER', charts(late=-25, s0=1))
         self.song(21265, 'NEWER', charts(s0=1))
-        self.arcade(12002, charts(s0=1, s1=2))
-        self.song(12002, 'CHANGED', charts(s0=1, s1=3))
         before = dict(self.sources)
-        self.restored(17000, 21265, 12002)
+        self.restored(17000, 13055, 21265)
         self.assertEqual(self.sources, before)
-        self.assertIn('12002 CHANGED (1 of 2 charts)', self.said[1])
+        self.assertEqual(len(self.said), 1)
+        self.assertIn('1 more songs have the same notes', self.said[0])
 
     def test_the_sirius_arcade_is_found_among_the_older_ones(self):
         self.assertIsNone(S.folder([]))

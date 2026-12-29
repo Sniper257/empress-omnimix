@@ -73,6 +73,23 @@ class Logos(unittest.TestCase):
         self.assertEqual(len(L.NAMES), len(styles))
         self.assertIn('"%s"' % L.FILE, (LAUNCHER / 'logos.h').read_text())
 
+    def test_found_under_the_names_of_windows_too(self):
+        import io
+        import ntpath
+        import posixpath
+        import sys
+        import types
+        from unittest import mock
+        png = io.BytesIO()
+        Image.new('RGBA', (40, 20), (255, 0, 0, 255)).save(png, 'png')
+        for paths in ntpath, posixpath:
+            name = paths.join('tex', 'ssm_17th.png')
+            reader = types.SimpleNamespace(IFS=lambda data, decode_textures: types.SimpleNamespace(filenames=[name], read_file=lambda n: png.getvalue()))
+            with tempfile.NamedTemporaryFile() as f, mock.patch.dict(sys.modules, {'bemani.format.ifs': reader}), mock.patch.object(L.os, 'path', paths):
+                sizes = [i.size for i in L.pictures(f.name)]
+            self.assertEqual(sizes[L.NAMES.index('17th')], (50, 25))
+            self.assertEqual(sizes[0], (1, 1))
+
     def test_fitted_without_the_glow(self):
         image = Image.new('RGBA', (220, 110))
         image.paste((255, 0, 0, 40), (10, 10, 210, 100))

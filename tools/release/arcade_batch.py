@@ -1041,7 +1041,7 @@ def main(argv=None):
         songs = songs[:a.limit]
     if a.charts_of:
         import sirius_charts
-        sirius_charts.restored(songs, sources, db, a.charts_of)
+        sirius_charts.restored(songs, sources, db, a.charts_of, out / 'sirius-charts')
     for s in songs:
         s['version'] = listed.get(s['id']) or s['version']
     older = older_songs(songs)
