@@ -25,10 +25,11 @@ struct party_scene {
 #define party_load ((void (*)(void *, const s32 *, s32))0x155b80)
 #define party_come ((void (*)(void *))0x155960)
 #define party_go ((void (*)(void *))0x1558f0)
-#define party_end ((void (*)(void *, s32))0x151520)
+#define party_end ((void (*)(void *, s32))0x151200)            /* back to the flow, with an answer */
 #define party_run ((void (*)(void *, u32, u32))0x1559e0)
 #define party_sound ((void (*)(u32))0x140260)
 #define PARTY_PLAIN ((const u32 *)0x2aa980)
+#define PARTY_NOTHING 0x155b20
 #endif
 #define PARTY_MOVES 0x10001
 #define PARTY_DECIDES 0x1000d
@@ -75,7 +76,7 @@ static u32 party_input(void)
     return pressed;
 }
 
-static u32 party_left(s32 event, u32 fans) { return fans < party_needs[event] ? party_needs[event] - fans : 0; }
+static u32 party_left(s32 event, u32 fans) { return fans < party_needs(event) ? party_needs(event) - fans : 0; }
 
 static s32 party_choose(struct party_scene *s, u32 input)
 {
@@ -149,7 +150,7 @@ static s32 party_tally(struct party_scene *s, u32 input)
         party_number(in, 574, 229, 100, own, 10);
         party_number(now, 574, 276, 100, own, 10);
         party_number(party_left(p->event, now), 574, 322, 100, own, 10);
-        bars = now >= party_needs[p->event] ? 24 : now * 24 / party_needs[p->event];
+        bars = now >= party_needs(p->event) ? 24 : now * 24 / party_needs(p->event);
         for (i = 0; i < (s32)bars; i++) { party_sprite(PARTY_BARS + i / 6, 93 + 19 * i, 369, own, 100 - own, 10); LOOP_PAD(); }
     }
     if (t >= PARTY_READY + PARTY_COUNT) party_draw(PARTY_RANK + party_rank(), t - PARTY_READY - PARTY_COUNT < 266 ? t - PARTY_READY - PARTY_COUNT : 30, 0, 9);
@@ -180,13 +181,13 @@ void party_scene_run(struct party_scene *s, u32 a, u32 b)
         done = s->screen == PARTY_SELECT ? party_choose(s, input) : s->screen == PARTY_RESULT ? party_tally(s, input) : party_tell(s, input, s->screen == PARTY_AFTER);
         s->tick++;
         if (done) party_go(s);
-    } else if (phase == 5) party_end(s, 0);
+    } else if (phase == 5) party_end(s, s->screen == PARTY_SELECT && sdb.event->party.event < 0 ? 0x7fffffff : 0);
     party_run(s, a, b);
 }
 
 #ifndef PARTY_TEST
 extern void party_begin_hook(void), party_run_hook(void);
-static struct party_scene *party_scene(s32 screen)
+struct party_scene *party_scene(s32 screen)
 {
     static u32 table[40];
     struct party_scene *s = party_new(sizeof *s);
@@ -195,6 +196,7 @@ static struct party_scene *party_scene(s32 screen)
     party_base(s);
     for (i = 0; i < 40; i++) { table[i] = PARTY_PLAIN[i]; LOOP_PAD(); }
     table[15] = (u32)(unsigned long)party_begin_hook; table[17] = (u32)(unsigned long)party_run_hook;
+    table[18] = PARTY_NOTHING;                                  /* it has no drawing of its own there */
     *(u32 *)s->game = (u32)(unsigned long)table;
     for (i = 0x2c; i < 0x44; i += 4) { I32(s->game + i) = 0; LOOP_PAD(); }
     s->screen = screen;

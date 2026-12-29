@@ -2673,16 +2673,17 @@ static int badges_build(void)
         else { sdb->event->empress[EVENT_FRAME_FILES][0] = at - DATA1_LBA; sdb->event->empress[EVENT_FRAME_FILES][1] = sec; }
         free(out);
     }
-    for (int k = 0; sirius_ps2 && sdb->event && k < EVENT_FRAMES; k++) {      /* song select's again, for the extra stages (sirius_menus.py) */
-        u32 same[5];
-        snprintf(path, sizeof path, "skins/menus/sirius/303event%d.if", k);
+    for (int n = 0; sirius_ps2 && sdb->event && n < EVENT_FRAMES + PARTY_EVENTS; n++) {      /* song select's again, for the extra stages and PARTY MODE (sirius_menus.py) */
+        int party = n >= EVENT_FRAMES, k = party ? n - EVENT_FRAMES : n;
+        u32 same[5], *to = party ? sdb->event->party.select[k] : sdb->event->select[k];
+        snprintf(path, sizeof path, party ? "skins/menus/sirius/303party%d.if" : "skins/menus/sirius/303event%d.if", k);
         u8 *data = fsize(path) > 0 ? (u8 *)slurp(path, &len) : 0, *out;
         if (!data) continue;
         out = logos_added(badge_container(data, len, 303, same, &outlen, err, sizeof err), &outlen);
         free(data);
-        snprintf(path, sizeof path, "d0303_event%d", k);
-        if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("events: song select %d: %s\n", k, err); errs++; }
-        else { sdb->event->select[k][0] = at - DATA1_LBA; sdb->event->select[k][1] = sec; }
+        snprintf(path, sizeof path, party ? "d0303_party%d" : "d0303_event%d", k);
+        if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("events: song select %d: %s\n", n, err); errs++; }
+        else { to[0] = at - DATA1_LBA; to[1] = sec; }
         free(out);
     }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */

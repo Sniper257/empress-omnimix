@@ -236,7 +236,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     if (!window_storage(p->cnt[vf][one_list(vf)?0:d])) {I32(ctx+0x1fb84)=0;return;}
     if (beginner || one_list(vf)) {
         l=beginner?ctx+1000:game_list(ctx,vf,d);
-        for (i=0;l && i<I32(l+4);i++) {
+        for (i=0;l && i<I32(l+4) && !party_on();i++) {
             if (l[0x1f8+i]<FIRST && n<window.capacity) {window.rows[n].key=l[0x1f8+i];window.rows[n].diff=l[9+i];n++;}
             LOOP_PAD();
         }
@@ -249,7 +249,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     }
     for (k=0;k<(s32)sdb.n_new;k++) {
         if (beginner) {
-            if (n<window.capacity && p->listed[k]) {window.rows[n].key=SONG_KEY+k;window.rows[n].diff=3;n++;}
+            if (n<window.capacity && p->listed[k]) {window.rows[n].key=SONG_KEY+k;window.rows[n].diff=party_on()?party_chart(k):3;n++;}
             continue;
         }
         for (e=0;e<5;e++) {
@@ -278,7 +278,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
             if (window.rows[i].key==keep) {
                 /* the kept song where the wheel's first tick centres it (song_window_tick), the view wrapping round
                  * the folder: no jump while the song select comes in (the cursor showed another song for a second) */
-                s32 h=d==3?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+h)/2-h),n);break;
+                s32 h=beginner?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+h)/2-h),n);break;
             }
             LOOP_PAD();
         }
@@ -299,7 +299,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         }
     }
     /* Native callers own the one/two special rows preceding these outputs. */
-    window.header=d==3?0:n>1?2:1;window.songs=songs-window.header;
+    window.header=beginner?0:n>1?2:1;window.songs=songs-window.header;
     window.diffs=diffs-window.header;window.view+=window.header;
     window.initial=1;window.active=1;
     I32(ctx+0x1fb84)=window.view-window.header;

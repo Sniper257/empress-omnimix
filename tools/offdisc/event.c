@@ -42,6 +42,10 @@ enum { HOME_STANDARD, HOME_EXPERT, HOME_TEN, HOME_THIRTY, HOME_OLDER, HOME_DAN, 
 #define EVENT_ALL ((1u << EVENT_SONGS) - 1)
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
+/* the code TEST: until the game is started anew, one is enough of all that is counted, and any way of playing */
+static u32 ev_test;
+#define ev_need(n) (ev_test ? 1 : (n))
+static s32 party_song(s32 k), party_song_won(void);          /* party.c */
 static s32 home_locked(s32 k)
 {
     s32 i;
@@ -52,14 +56,14 @@ static s32 event_locked(s32 k)
 {
     s32 i = sdb.event && !sdb.event->open ? event_of(k) : -1;
     if (i >= 0) return !(ev_kept[4] >> i & 1);
-    return sdb.event && !sdb.event->open && home_locked(k);
+    return sdb.event && !sdb.event->open && (home_locked(k) || (party_song(k) && !party_song_won()));
 }
 /* one that had to be won, and was */
 s32 song_won(s32 k)
 {
     s32 i;
     if (!sdb.event || sdb.event->open || event_locked(k)) return 0;
-    if (event_of(k) >= 0) return 1;
+    if (event_of(k) >= 0 || party_song(k)) return 1;
     for (i = 0; i < HOME_SONGS; i++) { if (sdb.event->home[i] == SONG_KEY + k) return 1; LOOP_PAD(); }
     return 0;
 }
@@ -84,7 +88,7 @@ static s32 event_lists(s32 k, s32 d)
     f = sdb.event->folder;
     if (f > EV_TROOPERS) return f == EV_OPENING && i == EV_FIRST;
     first = f * 4;
-    return i >= first && i < first + 3 ? 1 : i == first + 3 && event_has(first, d) && event_has(first + 1, d) && event_has(first + 2, d);
+    return i >= first && i < first + 3 ? 1 : i == first + 3 && (ev_test ? event_has(first, d) || event_has(first + 1, d) || event_has(first + 2, d) : event_has(first, d) && event_has(first + 1, d) && event_has(first + 2, d));
 }
 
 /* what the player has of a style's songs (0: all older ones): charts, or songs, played; DJ POINTS of everything */
@@ -152,18 +156,18 @@ static void home_check(void)
             aa += of == 17 && rank <= 1;
             if (rank < 3) ev_ranks |= 1u << rank;
             if (lamp >= 6) won |= 1u << HOME_COMBO;
-            if (!rank && slot_summary(k)[SUM_LEVELS + (mode ? 5 : 0) + d] >= 10) won |= 1u << HOME_AAA;
+            if (!rank && slot_summary(k)[SUM_LEVELS + (mode ? 5 : 0) + d] >= ev_need(10)) won |= 1u << HOME_AAA;
         }
         own += cleared && of == 17;
         older += cleared && of && of < 17;
     }
     if (sdb.courses && sdb.courses->ready) for (d = 0; d < 2; d++) if (sdb.courses->results[0][COURSE_GRADE + d] > grade) grade = sdb.courses->results[0][COURSE_GRADE + d];
-    if (own >= 10) won |= 1u << HOME_TEN;
-    if (own >= 30) won |= 1u << HOME_THIRTY;
-    if (older >= 20) won |= 1u << HOME_OLDER;
-    if (grade >= 8) won |= 1u << HOME_DAN;                      /* 1 to 7 are the kyu */
-    if (grade >= 12) won |= 1u << HOME_FIFTH;
-    if (aa >= 10) won |= 1u << HOME_AA;
+    if (own >= ev_need(10)) won |= 1u << HOME_TEN;
+    if (own >= ev_need(30)) won |= 1u << HOME_THIRTY;
+    if (older >= ev_need(20)) won |= 1u << HOME_OLDER;
+    if (grade >= ev_need(8)) won |= 1u << HOME_DAN;                      /* 1 to 7 are the kyu */
+    if (grade >= ev_need(12)) won |= 1u << HOME_FIFTH;
+    if (aa >= ev_need(10)) won |= 1u << HOME_AA;
     if (event_experts()) won |= 1u << HOME_EXPERT;
     if (ev_kept[4] & ((1u << EV_FIRST) - 1)) won |= 1u << HOME_EVENT;
     ev_home |= won;
@@ -179,26 +183,32 @@ static void home_stage(s32 stage, s32 cleared, s32 aa)
     if (stage != 2 || !cleared) return;
     ev_home |= 1u << HOME_STANDARD;
     home_check();
-    if (all && ((ev_home | 1u << HOME_LAST) & HOME_ALL) == HOME_ALL) ev_home |= 1u << HOME_LAST;
+    if ((all || ev_test) && ((ev_home | 1u << HOME_LAST) & HOME_ALL) == HOME_ALL) ev_home |= 1u << HOME_LAST;
 }
 
-/* Codes (mod_menu.c), a letter at a time: EMPRESS opens the home version songs, ROTATION the event's. Whether this one ended
- * a code. */
+/* Codes (mod_menu.c), a letter at a time: EMPRESS opens the home version songs and PARTY MODE's, ROTATION the event's; TEST makes everything easy
+ * to win, RELOCK takes back all that was won, but not the scores. Whether this one ended a code. */
 static u32 event_code(u32 letter)
 {
-    static const char word[2][9] = { "EMPRESS", "ROTATION" };
-    static u32 at[2];
+    static const char word[4][9] = { "EMPRESS", "ROTATION", "TEST", "RELOCK" };
+    static u32 at[4];
     u32 i, done = 0;
     if (!rotation_on()) return 0;
     if (letter >= 'a' && letter <= 'z') letter -= 32;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 4; i++) {
         at[i] = letter == (u8)word[i][at[i]] ? at[i] + 1 : letter == (u8)word[i][0];
         LOOP_PAD();
         if (word[i][at[i]]) continue;
         at[i] = 0; done = i + 1;
     }
-    if (done == 1) ev_home |= HOME_ALL | HOME_ALL << HOME_SONGS;                                    /* and nothing more about them */
+    if (done == 1) { ev_home |= HOME_ALL | HOME_ALL << HOME_SONGS; ev_kept[9] |= 3u << 30; }          /* and nothing more about them; PARTY MODE's song too */
     if (done == 2) { ev_kept[4] |= EVENT_ALL; ev_ranks |= EVENT_ALL << 8; }
+    if (done == 3) ev_test = 1;
+    if (done == 4) {
+        u32 scene = ev_kept[6];                                 /* CUSTOMIZE's */
+        for (i = 0; i < 10; i++) { ev_kept[i] = 0; LOOP_PAD(); }
+        ev_kept[6] = scene;
+    }
     if (done) pools_stale = (1u << NPOOL) - 1;
     return done;
 }
@@ -214,11 +224,11 @@ static s32 event_folder(void)
     }
     f = version - 11;
     if (f < EV_RED || f > EV_TROOPERS || sdb.event->song[f * 4] == NOSLOT) return -1;
-    if (f == EV_RED) i = event_played(17, 0) >= EV_PLAYS;
-    else if (f == EV_HAPPY) i = event_points() >= EV_POINTS;
-    else if (f == EV_DISTORTED) i = (s32)(ev_kept[5] >> 24) >= EV_DAYS;
-    else if (f == EV_GOLD) i = event_experts() >= EV_EXPERTS;
-    else i = event_played(0, 1) >= EV_OLDER;
+    if (f == EV_RED) i = event_played(17, 0) >= ev_need(EV_PLAYS);
+    else if (f == EV_HAPPY) i = event_points() >= ev_need(EV_POINTS);
+    else if (f == EV_DISTORTED) i = (s32)(ev_kept[5] >> 24) >= ev_need(EV_DAYS);
+    else if (f == EV_GOLD) i = event_experts() >= ev_need(EV_EXPERTS);
+    else i = event_played(0, 1) >= ev_need(EV_OLDER);
     return i ? f : -1;
 }
 
@@ -250,6 +260,7 @@ static s32 event_fair(s32 second, s32 as_written)
 static s32 event_earned(s32 k, s32 i, s32 d, const s32 *result, s32 second)
 {
     s32 rank = 2 - d, hard = 1, combo = 0, written = 1, level;
+    if (ev_test) return 1;
     if (i % 4 == 3) rank = d;                                   /* a secret song: AAA, AA, A */
     else {
         level = slot_summary(k)[SUM_LEVELS + (course_side() ? 5 : 0) + d];
@@ -264,7 +275,7 @@ static s32 event_earned(s32 k, s32 i, s32 d, const s32 *result, s32 second)
 static s32 event_extra(s32 key, s32 d, const s32 *result)
 {
     s32 level = key >= SONG_KEY && key != NOSLOT ? slot_summary(key - SONG_KEY)[SUM_LEVELS + (course_side() ? 5 : 0) + d] : 0, dp = course_side() != 0;
-    return level >= 8 - dp || (level >= 5 - dp && event_combo(result)) || result[EV_JUDGED] + result[EV_JUDGED + 1] == result[EV_NOTES];
+    return ev_test || level >= 8 - dp || (level >= 5 - dp && event_combo(result)) || result[EV_JUDGED] + result[EV_JUDGED + 1] == result[EV_NOTES];
 }
 
 static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
@@ -275,13 +286,14 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     if (i < 0 || d > 2 || !event_lists(k, d)) return -1;
     if (i == EV_FIRST) {
         ev_kept[4] |= 1u << i;
-        return d == 2 && !event_rank(result) && ev_hard(second) && event_fair(second, 1) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;
+        return (ev_test || (d == 2 && !event_rank(result) && ev_hard(second) && event_fair(second, 1))) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;
     }
     if (event_earned(k, i, d, result, second)) {
         keys = event_key(i, d, &bit); *keys |= bit;
         ev_kept[4] |= 1u << i;
     }
-    for (n = 0; n < 5; n++) { if (!event_has(n * 4 + 3, d)) return -1; LOOP_PAD(); }
+    if (ev_test && i % 4 != 3) return -1;
+    for (n = 0; n < 5 && !ev_test; n++) { if (!event_has(n * 4 + 3, d)) return -1; LOOP_PAD(); }
     if (e->song[EV_LAST] == NOSLOT) return -1;
     for (n = 0; n < 5; n++) { keys = event_key(n * 4 + 3, d, &bit); *keys &= ~bit; LOOP_PAD(); }
     return EV_LAST;
@@ -341,13 +353,15 @@ void event_select(u8 *scene, const void *list, s32 option)
 {
     static u32 own[2];
     struct event *e = sdb.event;
+    const u32 *file;
     u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
     home_check();
     s32 extra = e && EV_STAGE == 3 && ev_standard(), k = !extra ? -1 : (u32)e->folder <= EV_TROOPERS ? e->folder : EVENT_FRAMES - 1;
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
-    if (k >= 0 && !e->select[k][1]) k = -1;
-    entry[1] = k < 0 ? own[0] : e->select[k][0]; entry[2] = k < 0 ? own[1] : e->select[k][1];
-    event_scenery = (u32)k <= EV_TROOPERS;
+    file = party_on() ? e->party.select[e->party.event] : k >= 0 ? e->select[k] : own;
+    if (!file[1]) file = own;
+    entry[1] = file[0]; entry[2] = file[1];
+    event_scenery = file != own && (u32)k <= EV_TROOPERS;
     ((void (*)(u8 *, const void *, s32))0x155b80)(scene, list, option);
 }
 #endif

@@ -134,8 +134,24 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 #define ARCADE_PITCH 80
 #define LOOK_SLIDE 8                    /* frames from one difficulty to the next, in which the left end jumps out and back */
 #define LOOK_PULSE 30
+/* in PARTY MODE there is none: the fans that the event still needs and those that the player has, in the arcade's window */
+#define LOOK_FANS (LOOK_LEVELS+48)
+u32 party_shown(u32 had);
+static void look_fans(const u8 *params)
+{
+    static const short screen[4]={0,0,640,480};
+    u32 had,value;
+    s32 x;
+    if (I32(params+0x14)<100)return;
+    for (had=0;had<2;had++) {
+        value=party_shown(had);x=344;
+        do {x-=17;BADGE_DRAW_AT(LOOK_FANS+value%10,x,had?333:281,100,100,0,0,100,0,2,screen,I32(params+0x34));value/=10;LOOP_PAD();} while (value);
+        LOOP_PAD();
+    }
+}
 static void look_panel(const u8 *params)
 {
+    if (party_on()) {look_fans(params);return;}
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
     static const signed char ends[2][3][2]={{{74,-25},{31,31},{68,31}},{{105,-25},{46,31},{104,31}}};       /* the strip under it, the bar, its left end */
     static s32 was=-1,from,tick;
@@ -297,10 +313,15 @@ void free_background(void)
 #define MODE_CONTAINER 459
 #define MODES 13                        /* the game's; SIRIUS PS2's wheel is without RIVAL */
 #define MODE_RIVAL 11
-#define MODE_ROWS (skin.sirius_ps2?MODES-1:MODES)
+#define MODE_BEGINNER 3
+#define MODE_PARTY MODES                /* SIRIUS PS2's own, after BEGINNER; to the game it is BEGINNER with other words and another flow */
+#define MODE_NAMED (MODES+1)
+#define MODE_ROWS (skin.sirius_ps2?MODES-1+party_there():MODES)
 #define MODE_BAND 89
 #define MODE_BOXES 90
 #define MODE_NAMES 93
+#define MODE_PARTY_NAME (MODE_NAMES+3*MODE_NAMED)
+#define MODE_PARTY_TEXT 241
 #define MODE_LAYER 9                    /* the names; under the screen's frame (8) */
 #define MODE_TURN 15                    /* frames to the next mode */
 #define MODE_STEP 60                    /* the way there */
@@ -313,17 +334,51 @@ static void mode_draw(u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 t
     params[0]=x;params[1]=y;params[4]=zoom;params[5]=tall;params[6]=own;params[7]=100-own;params[8]=own<100?2:0;params[13]=layer;
     ANIMATION_DRAW(MODE_CONTAINER,animation,tick,over,params);
 }
-static s32 mode_row(s32 mode) {return !skin.sirius_ps2?mode:mode-(mode>MODE_RIVAL);}
-static s32 row_mode(s32 row) {return !skin.sirius_ps2?row:row+(row>=MODE_RIVAL);}
-/* the chosen mode's row. The game has just moved by one: from a mode that is not in the wheel on to the next */
+static s32 mode_party;                  /* it is the chosen one */
+static s32 party_there(void) {return skin.sirius_ps2 && sdb.event && sdb.event->party.file[0][1]!=0;}
+static s32 mode_row(s32 mode)
+{
+    if (!skin.sirius_ps2)return mode;
+    return mode==MODE_PARTY?MODE_BEGINNER+1:mode-(mode>MODE_RIVAL)+(mode>MODE_BEGINNER && party_there());
+}
+static s32 row_mode(s32 row)
+{
+    if (!skin.sirius_ps2)return row;
+    if (row>MODE_BEGINNER && party_there()) {if (row==MODE_BEGINNER+1)return MODE_PARTY;row--;}
+    return row+(row>=MODE_RIVAL);
+}
+static s32 mode_moved(u8 *state,s32 step)
+{
+    I32(state+0x24)=(I32(state+0x24)+step+MODES)%MODES;
+    return (I32(state+0x24)+I32(state+0x28))%MODES;
+}
+/* the chosen mode's row. The game has just moved by one: from a mode that is not in the wheel on to the next, and to
+ * PARTY MODE and from it without the game */
 static s32 mode_chosen(u8 *state,s32 was)
 {
-    s32 mode=(I32(state+0x24)+I32(state+0x28))%MODES;
-    if (skin.sirius_ps2 && mode==MODE_RIVAL) {
-        s32 step=was==mode_row(mode+1)?MODES-1:1;
-        I32(state+0x24)=(I32(state+0x24)+step)%MODES;mode=(mode+step)%MODES;
-    }
-    return mode_row(mode);
+    s32 mode=mode_moved(state,0),party=mode_party;
+    if (!skin.sirius_ps2)return mode;
+    if (mode==MODE_RIVAL)mode=mode_moved(state,was==mode_row(mode+1)?-1:1);
+    if (!party_there())mode_party=0;
+    else if (party) {
+        mode_party=mode==MODE_BEGINNER;
+        if (mode==MODE_BEGINNER-1)mode=mode_moved(state,1);
+    } else if (was==mode_row(MODE_BEGINNER) && mode==MODE_BEGINNER+1) {mode=mode_moved(state,-1);mode_party=1;}
+    else mode_party=mode==MODE_BEGINNER && was==mode_row(MODE_BEGINNER+1);
+    return mode_row(mode_party?MODE_PARTY:mode);
+}
+/* What the game has of the chosen mode: the animation of its name, the sprite of what it says about it, the flow */
+#ifndef MODE_GAME
+#define MODE_GAME ((u32 *)(0x25c3e0+MODE_BEGINNER*32))
+#define MODE_FLOW ((u32 *)(0x264d70+MODE_BEGINNER*4))
+#endif
+static void mode_words(void)
+{
+    static u32 own[3];
+    if (!own[2]) {own[0]=MODE_GAME[2];own[1]=MODE_GAME[7];own[2]=MODE_FLOW[0];}
+    MODE_GAME[2]=mode_party?MODE_CONTAINER<<16|MODE_PARTY_NAME:own[0];
+    MODE_GAME[7]=mode_party?MODE_CONTAINER<<16|MODE_PARTY_TEXT:own[1];
+    MODE_FLOW[0]=mode_party?0x2d:own[2];
 }
 void mode_wheel(const u8 *scene)
 {
@@ -336,7 +391,7 @@ void mode_wheel(const u8 *scene)
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
     if (open<=0)return;
     if (open>10)open=10;
-    mode=mode_chosen(state,was);rows=MODE_ROWS;
+    mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
     if (frame<=MODE_OPEN+1) {was=mode;left=rest=0;}
     if (was!=mode) {                                                                        /* what is left of the turn before goes on in this one */
         left+=(mode-was+rows)%rows==rows-1?-MODE_STEP:MODE_STEP;
@@ -357,7 +412,7 @@ void mode_wheel(const u8 *scene)
         a=place[to];b=place[from];
         own=((to>1 && to<7?100:0)*(MODE_STEP-part)+(from>1 && from<7?100:0)*part)/MODE_STEP;
         zoom=100*(size[a[2]]*(MODE_STEP-part)+size[b[2]]*part)/(MODE_STEP*size[a[2]]);
-        if (own>0)mode_draw(MODE_NAMES+a[2]*MODES+row_mode((mode+k-4+2*rows)%rows),0,0,(a[0]*(MODE_STEP-part)+b[0]*part)/MODE_STEP,
+        if (own>0)mode_draw(MODE_NAMES+a[2]*MODE_NAMED+row_mode((mode+k-4+2*rows)%rows),0,0,(a[0]*(MODE_STEP-part)+b[0]*part)/MODE_STEP,
                             (a[1]*(MODE_STEP-part)+b[1]*part)/MODE_STEP+half[a[2]]*(10-open)/10,zoom,zoom*open/10,own,MODE_LAYER);
     }
     k=far>MODE_STEP?far/MODE_TURN:MODE_STEP/MODE_TURN;                                       /* as fast as the arcade's, faster to catch up */

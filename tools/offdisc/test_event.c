@@ -12,6 +12,7 @@ static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed);
 static sdb_t sdb;static struct event event;static struct courses courses;
 static u8 versions[600],records[600][5][28],summary[600][SUMMARY_BYTES],expert[COURSE_BYTES(1)];
 static s32 side_dp,second_only,standard=1,hard,today[3]={26,12,27},game_kind,legacy_used,options[2][14],judged_as[32];
+static s32 party_there(void){return event.party.file[0][1]!=0;}
 static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define course_side() side_dp
 #define alias_key(song) (song)
@@ -132,7 +133,7 @@ static void party(void)
     for(e=0;e<PARTY_EVENTS;e++)for(i=0;i<PARTY_SONGS;i++){p->song[e][i].key=i<11+e?SONG_KEY+400+i:NOSLOT;p->song[e][i].chart=e<3?3:0;}
     for(i=0;i<2;i++)p->extra[i]=(struct party_song){SONG_KEY+450+i,0,0};
     assert(!party_open());party_start(0,0);assert(p->story&&party_next(PARTY_SELECT)==PARTY_BEFORE);
-    assert(party_lists(400,3)&&!party_lists(400,0)&&!party_lists(411,3)&&!party_lists(450,0));
+    assert(party_chart(400)==3&&party_chart(411)<0&&party_chart(450)<0);
     /* 900 PGREAT, 100 GREAT: 1900 points */
     party_play(100,1);assert(p->fans[0]==1900&&p->most==2000);party_play(100,0);assert(p->fans[0]==2090);
     hard=1;party_play(100,0);assert(p->fans[0]==2280);hard=0;
@@ -147,13 +148,20 @@ static void party(void)
     assert(party_run(1,0,0)==PARTY_AFTER&&party_open()==2);
     for(n=0;party_run(2,0,0)==PARTY_END;n++)assert(!party_won(2)&&party_open()==2);
     assert(n==2&&party_next(PARTY_AFTER)==PARTY_EXTRA&&party_next(PARTY_EXTRA)==PARTY_STAGE&&party_next(PARTY_STAGE)==PARTY_END);
-    assert(party_lists(450,0)&&!party_lists(451,0)&&!party_lists(450,3));
+    assert(!party_chart(450)&&party_chart(451)<0);
     i=party_fans();assert(party_run(2,1,0)==PARTY_AFTER&&party_next(PARTY_AFTER)==PARTY_END&&party_fans()==i+3*209);    /* one more song only once */
     for(e=3;e<5;e++)while(party_run(e,0,0)!=PARTY_AFTER)assert(party_open()==e);
     p->extra[1].key=NOSLOT;while(party_run(5,0,0)!=PARTY_AFTER);
     assert(party_fans()==PARTY_MOST&&party_open()==5&&party_next(PARTY_AFTER)==PARTY_END);  /* its song is not installed */
     for(e=0;e<6;e++)assert(party_won(e)&&party_played(e));
     party_run(5,0,0);assert(party_fans()==PARTY_MOST&&ev_party>>30==0);
+    /* its song is in the folders once the last event is won */
+    p->extra[1].key=SONG_KEY+451;assert(!event_locked(451)&&!song_won(451));event.party.file[0][1]=1;assert(!event_locked(451)&&!event_locked(450));
+    ev_party&=~(1u<<23);assert(event_locked(451)&&!song_won(451)&&party_chart(451)<0);event.open=1;assert(!event_locked(451));event.open=0;
+    ev_party|=PARTY_OPENED;assert(!event_locked(451)&&song_won(451)&&party_chart(451)<0);event.party.file[0][1]=0;
+    /* TEST: a hundredth, and one of everything; RELOCK takes back what was won */
+    ev_test=1;assert(party_needs(0)==12&&ev_need(60)==1);ev_test=0;assert(party_needs(0)==1200);
+    ev_kept[6]=77;ev_kept[4]=5;assert(spelt("TEST")==3&&ev_test&&spelt("RELOCK")==4&&!ev_party&&!ev_kept[4]&&ev_kept[6]==77);ev_test=0;
 }
 
 int main(void)

@@ -112,6 +112,9 @@ static u8 pools_stale;
 /* pools of BEGINNER contexts (ctx +0x2072c = 0): the game builds one list there, FUN_00213250, of the songs with a
  * BEGINNER chart (SP difficulty 3), and opens it whatever folder is asked for */
 static u8 pools_beginner;
+s32 party_on(void);                     /* party_flow.c: the one list is an event's */
+static s32 party_chart(s32 k);          /* the chart it has of a slot, -1 = none */
+static void party_select_step(u8 *scene);
 void fold_build(u8 *ctx);
 void fold_beginner(u8 *ctx);
 static pool_t *pool_live(u8 *ctx)
@@ -533,7 +536,8 @@ void fold_beginner(u8 *ctx)
     pools_beginner |= bit;
     window_reset();
     for (k = 0; k < (s32)sdb.n_new; k++) {
-        p->listed[k] = (!sdb.var_main || sdb.var_main[k] == NOSLOT) && !event_locked(k) && slot_summary(k)[SUM_LEVELS + 3] ? 1 << 3 : 0;
+        d = party_on() ? party_chart(k) : (!sdb.var_main || sdb.var_main[k] == NOSLOT) && !event_locked(k) && slot_summary(k)[SUM_LEVELS + 3] ? 3 : -1;
+        p->listed[k] = d < 0 ? 0 : 1 << d;
         n += p->listed[k] != 0;
         LOOP_PAD();
     }
@@ -546,6 +550,7 @@ static s32 dix(s32 diff) { return (u32)diff < 5 ? mixed_pick(diff) : 0; }
 /* the EMPRESS songs in a virtual folder of the game's (LEVEL and up) */
 static s32 game_count(u8 *ctx, s32 vf, s32 id, s32 diff)
 {
+    if (party_on()) return 0;
     if (vf >= VF_GRADE) { u8 *l = game_list(ctx, vf, 0); return l ? I32(l + 4) : 0; }
     return sdb.all_charts && !one_list(vf) && diff != 3 ? game_songs(ctx, vf, dix(diff)) : g_count(ctx, id, diff);
 }
@@ -1211,6 +1216,7 @@ static u32 fh_wait_field(void);
 static void qr_select_clear(void);
 #include "mod_menu.c"
 #include "party_screens.c"
+#include "party_flow.c"
 #include "quick_retry.c"
 #include "ranking.c"
 #include "song_resources.c"

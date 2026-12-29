@@ -18,9 +18,10 @@ enum { GALLERY_RESULTS, GALLERY_TITLE = 3, GALLERY_STAFF, GALLERY_STYLES, GALLER
 /* 0x195e00 where the gallery asks whether a place's picture was won */
 s32 gallery_open(u8 *state, s32 place)
 {
+    static const u8 scene[GALLERY_PLACES - GALLERY_OWN] = { 0, 1, 2, 2, 2, 3, 3, 3, 4, 5 };      /* the event that each of the last is from (sirius_gallery.py, SCENES) */
     s32 dp = place >= GALLERY_DP, style = place - GALLERY_STYLES;
     if (!gallery_ours()) return gallery_won(state, place);
-    if (place >= GALLERY_PARTY) return place < GALLERY_PLACES;                                  /* until there is a PARTY MODE to win them in */
+    if (place >= GALLERY_PARTY) return place < GALLERY_PLACES && (!sdb.event->party.file[0][1] || party_won(scene[place - GALLERY_PARTY]));     /* open where there is no PARTY MODE */
     if (place >= GALLERY_SP && !sdb.courses && !sdb.event->rotation) return 1;                  /* nothing there to win them with */
     if (place >= GALLERY_SP) return sdb.courses && sdb.courses->ready && sdb.courses->results[0][COURSE_GRADE + dp] > (dp ? place - GALLERY_DP + 7 : place - GALLERY_SP);
     if (place == GALLERY_EXTRA) return sdb.event->song[EV_FIRST] == NOSLOT || ev_kept[4] >> EV_FIRST & 1;

@@ -25,6 +25,9 @@ GLOBE_VIEWS = 0, 90
 STYLES = ('IIDX RED', 'iidx_red'), ('HAPPY SKY', 'happy_sky'), ('DISTORTED', 'distorted'), ('GOLD', 'gold'), ('DJ TROOPERS', 'dj_troopers')
 EVENTS = 17048, 17055, 17056, 17017, 17047, 17057, 17058, 17009, 17050, 17059, 17060, 17006, 17049, 17061, 17062, 17044, 17040, 17063, 17064, 17024, 17016, 17041, 17022
 LATE = {17016: 'ONE MORE EXTRA STAGE', 17041: 'EXTRA STAGE', 17022: 'EXTRA STAGE'}
+# What winning PARTY MODE's last event opens, after the frames: its stage with the two who sing it and others from the story, from the back
+PARTY, PARTY_FOLDER = 17001, 'life_end_ev6'
+PARTY_CAST = ('CHARA_SAYA_1', 20, 60), ('CHARA_SHILOW_NIKKA', 420, 60), ('CHARA_ERIKA_WARAI_RYOME', 300, 40), ('CHARA_CELICA_OWARAI', 130, 40)
 TOP, SMALL = 322, 13                                    # of the words; the height of the small ones
 CONTAINERS = {'title': 'title', 'artist': 'artist'}
 
@@ -111,6 +114,9 @@ def pictures(source, folders, containers):
         back.paste(shown, (130, 28))
         plain = [(255, 255, 255)] * L.HEIGHT
         yield len(HOME) + len(EVENTS) + k, announced(back, [(small('NEW PLAY FRAME'), 10), (L.written(style, plain, 28).convert('RGBA'), 9), (small('CUSTOMIZE'), 12)])
+    if PARTY in folders:
+        arcade = M.Arcade(source / PARTY_FOLDER)
+        yield len(HOME) + len(EVENTS) + len(STYLES), song(sirius_gallery.drawn([(arcade.image('LIFE_DECIDE_BG'), 0, 0), *((arcade.image(name), x, y) for name, x, y in PARTY_CAST)]), 'PARTY MODE', PARTY)
 
 
 def build(folder, megamix, progress=print):
@@ -118,12 +124,12 @@ def build(folder, megamix, progress=print):
     if not source or not title_colours.is_sirius(megamix):
         return
     try:
-        folders = songs(megamix, {*HOME, *EVENTS})
+        folders = songs(megamix, {*HOME, *EVENTS, PARTY})
         containers = arcade_text.base_containers(megamix)
         containers = {k: T.Container(containers[arcade_text.SPRITES[name][0]]) for k, name in CONTAINERS.items()}
         mould = M.own_containers(megamix, [sirius_gallery.MOULD])[sirius_gallery.MOULD]
         made = [Path(p) for p in (__file__, N.__file__, L.__file__, sirius_globe.__file__)]
-        made += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + [f for name in ('mselect', 'boss', 'life') for f in M.inside(source / name)]
+        made += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + [f for name in ('mselect', 'boss', 'life', PARTY_FOLDER) for f in M.inside(source / name)]
         stamp = hashlib.sha256(b''.join([repr(sorted(folders)).encode(), *(p.read_bytes() for p in made)])).hexdigest()
         out = megamix / OUT
         known = out / 'source.txt'

@@ -1657,6 +1657,63 @@ event_song_hook:
         ASSET_HOOK event_stage_hook, event_stage
 
         ASSET_HOOK popup_frame_hook, popup_frame
+        ASSET_HOOK party_begin_flow_hook, party_flow_begin
+        ASSET_HOOK party_first_hook, party_flow_first
+        GSM_BODY party_standard_body, 0x27bdffd0, 0xffbf0020, 0x173378
+
+        # one of PARTY MODE's screens is made
+        .macro PARTY_MAKE n
+        .globl party_make\n\()_hook
+party_make\n\()_hook:
+        SAVE
+        jal party_scene
+        li $4, \n
+        RESTORE
+        jr $31
+        nop
+        .endm
+        PARTY_MAKE 0
+        PARTY_MAKE 1
+        PARTY_MAKE 5
+        PARTY_MAKE 6
+
+        # 0x173340(flow, a1, answer): STANDARD's frame, after PARTY MODE has said where it goes
+        .globl party_next_hook
+party_next_hook:
+        SAVE
+        move $16, $4
+        move $17, $5
+        jal party_flow_next
+        move $5, $6
+        move $4, $16
+        move $5, $17
+        move $6, $2
+        RESTORE
+        j 0x172980
+        nop
+
+        .globl party_kind_hook
+party_kind_hook:
+        SAVE
+        jal party_kind
+        nop
+        move $4, $2
+        RESTORE
+        j 0x1f5840
+        nop
+
+        # 0x151954(manager, scenes)
+        .globl party_scenes_hook
+party_scenes_hook:
+        SAVE
+        move $16, $4
+        jal party_scenes
+        move $4, $5
+        move $4, $16
+        move $5, $2
+        RESTORE
+        j 0x14f2e0
+        nop
 
         # 0x1558f0(scene): the scene ends, unless popup.c has something to show first
         .globl popup_hook

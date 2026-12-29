@@ -11,7 +11,14 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define SLOT_SHIFT 89
 #define I32(p) (*(s32 *)(p))
 #define memcpy_ memcpy
-static struct {u32 *chart_notes,badge[5],logo,won_row;u8 *logo_of;} sdb;
+static struct event {struct {u32 file[1][2],fans[2];} party;} event;
+static struct {u32 *chart_notes,badge[5],logo,won_row;u8 *logo_of;struct event *event;} sdb;
+static s32 in_party;
+s32 party_on(void){return in_party;}
+u32 party_shown(u32 had){return event.party.fans[had];}
+static u32 mode_game[8]={0,0,1,3,4,5,6,7},mode_flow[1]={0x33};
+#define MODE_GAME mode_game
+#define MODE_FLOW mode_flow
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
@@ -84,6 +91,19 @@ int main(void){
   }
   assert(!was&&seen==(0x1fff&~(ps2?1<<MODE_RIVAL:0)));
  }
+ /* .. and with PARTY MODE after BEGINNER, which is a mode of ours in the game's BEGINNER */
+ sdb.event=&event;event.party.file[0][1]=1;
+ for (s32 way=1;way<=12;way+=11) for (s32 at=0;at<6;at++) {
+  u8 modes[0x30]={0};s32 was=0;I32(modes+0x24)=13-at;I32(modes+0x28)=at;assert(MODE_ROWS==13);
+  for (s32 i=0;i<26;i++) {
+   s32 row;I32(modes+0x24)=(I32(modes+0x24)+way)%MODES;row=mode_chosen(modes,was);mode_words();
+   assert(row==(was+(way==1?1:12))%13&&mode_party==(row==4)&&row_mode(row)==(row==4?MODE_PARTY:(I32(modes+0x24)+at)%MODES)&&mode_row(row_mode(row))==row);
+   assert(mode_flow[0]==(row==4?0x2du:0x33u)&&mode_game[7]==(row==4?0x1cb00f1u:7u)&&mode_game[2]==(row==4?(459u<<16|MODE_PARTY_NAME):1u));was=row;
+  }
+  assert(!was);
+ }
+ in_party=1;event.party.fans[0]=0;event.party.fans[1]=1200;memset(params,0,64);n=0;look_fans(params);assert(!n);I32(params+0x14)=100;look_fans(params);
+ assert(n==5&&drawn[0].sprite==LOOK_FANS&&drawn[0].y==281&&drawn[4].sprite==LOOK_FANS+1&&drawn[4].x==344-4*17&&drawn[4].y==333);n=0;in_party=0;
  skin.sirius_ps2=0;
  skin.menu_look=2;free_background();assert(club_layer_shown==-1);skin.menu_look=1;free_background();assert(club_layer_shown==27);
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;

@@ -324,7 +324,7 @@ def screen(native, arcade, old, begin, ps2=False):
         x, y = ARCADE_PANEL if ps2 else (FIRST + BOX // 2, PANEL[1] + 31)
         out.append(still(PANEL_DRAW, x, y, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
     skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
-            'SETSUMEI1A', 'SETSUMEI1_BG', 'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
+            'SETSUMEI1A', 'SETSUMEI1_BG', 'LIFE_MU_TEX', 'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
     if not panels:
         skip |= {'INFORMATION', 'IN_FRAME_04', 'IN_FRAME_05'}
     for r in arcade.animations[main].records:
@@ -575,7 +575,8 @@ def borrowed(arcade, other, name, pictures):
             seen[id(animation)] = out = replace(animation, records=[])
             for r in animation.records:
                 if r.kind == CALLBACK and r.what in pictures:
-                    r = replace(r, kind=SPRITE, what=other.sprites[pictures[r.what]])
+                    picture = pictures[r.what]
+                    r = replace(r, kind=SPRITE, what=other.sprites[picture]) if picture in other.sprites else replace(r, kind=ANIMATION, what=other.animations[picture])
                 out.records.append(r if r.kind == CALLBACK else replace(r, what=own(r.what) if r.kind == SPRITE else taken(r.what)))
         return seen[id(animation)]
     animation = taken(other.animations[name])
@@ -608,6 +609,32 @@ def event_selects(original, bars, arcades):
     """{file: bytes}: one for each of the styles' folders, and one for an EXTRA STAGE without them."""
     versions = (*EVENT_VERSIONS, None) if arcades('boss', True) else (None,)
     return {EVENT % (EVENT_VERSIONS.index(v) if v else len(EVENT_VERSIONS)): event_select(original, bars, arcades('mselect'), v and arcades('boss'), v) for v in versions}
+
+
+# Song select of PARTY MODE, one for each event: its background, the character who asks for songs, and what the player has of
+# fans, whose digits select_badges.c puts in
+PARTY_EVENT = '303party%d.if'
+PARTY_CHARACTER, PARTY_TITLE = 132, 231
+LEVEL_BLANK = FIRST_NEW + 48                            # LEGGENDARIA's levels, which SIRIUS PS2 has not
+LOOK_BAR = FIRST_NEW + 60
+
+
+def party_select(original, arcade, life, event):
+    from PIL import Image
+    pictures = {PARTY_CHARACTER: 'LIFE_MU_CHARA_%d' % event, PARTY_TITLE: 'LIFE_EV_%d_TITLE' % event}
+    for part, own in ('IN', 'LIFE_MUSIC_IN'), ('BG', 'LIFE_MUSIC_BG_%d' % event):
+        arcade.animations['MUSIC_' + part] = arcade.animations['MUSIC_BEGIN_' + part] = borrowed(arcade, life, own, pictures)
+    native = N.Native(original)
+    song_select(native, arcade, True)
+    for sprite in native.sprites[LOOK_BAR:LOOK_BAR + 11]:   # the difficulty panel's
+        sprite.image = Image.new('RGBA', (1, 1))
+    for n, digit in enumerate(sirius_party.DIGITS, LEVEL_BLANK):
+        native.sprites[n].image = life.image(digit)
+    return native.packed()
+
+
+def party_selects(original, arcades):
+    return {PARTY_EVENT % (event - 1): party_select(original, arcades('mselect'), arcades(sirius_party.MENU), event) for event in sirius_party.EVENTS}
 
 
 DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
@@ -733,6 +760,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
         if all(there(name, True) for name in sirius_party.FOLDERS):
             try:
                 made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress))
+                made.update(party_selects(originals[303], arcades))
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
         made[UNLOCKED] = style_logos.packed([glowing(T.Container(made[0]).sprite(ROW))])

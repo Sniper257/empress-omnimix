@@ -10,6 +10,7 @@ enum { EV_FIRST = 21, HOME_STANDARD = 0 };
 static u32 ev_kept[10];
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
+#define party_won(event) (ev_kept[9] >> (18 + (event)) & 1)
 static u8 won[64],screen[64],view[64],grades[COURSE_GRADE+2];
 #define GALLERY_SCREEN screen
 #define GALLERY_VIEW view
@@ -38,6 +39,8 @@ int main(void)
     sdb.event=&event;event.rotation=1;for(i=0;i<GALLERY_FILES;i++){event.gallery[i][0]=100+i;event.gallery[i][1]=200+i;}
     /* a new player has the title and, until PARTY MODE is there, its scenes */
     assert(count()==11&&gallery_open(0,GALLERY_TITLE)&&gallery_open(0,40)&&gallery_open(0,49)&&!gallery_open(0,50));
+    event.party.file[0][1]=1;assert(count()==1);ev_kept[9]=1u<<20|1u<<23;assert(count()==5&&gallery_open(0,42)&&gallery_open(0,44)&&!gallery_open(0,45)&&gallery_open(0,49));     /* events 3 and 6 */
+    event.party.file[0][1]=0;
     ev_ranks=4;assert(gallery_open(0,0)&&count()==12);ev_ranks=7;assert(gallery_open(0,2)&&count()==14);           /* A, AA, AAA */
     ev_home=1;assert(gallery_open(0,GALLERY_STAFF)&&count()==15);
     ev_kept[4]=1u<<5;assert(gallery_open(0,6)&&count()==16);ev_kept[4]|=1u<<EV_FIRST;assert(gallery_open(0,GALLERY_EXTRA)&&count()==17);

@@ -3,13 +3,23 @@
  * is won when they reach its number. The story is told before an event and after it is won. Events 3 and 6 go on from there
  * with one more song, the first time. Included by event.c. */
 #define PARTY_MOST 192000
-static const u32 party_needs[PARTY_EVENTS] = { 1200, 6000, 26000, 46000, 95000, PARTY_MOST };
+static u32 party_needs(s32 event)
+{
+    static const u32 needs[PARTY_EVENTS] = { 1200, 6000, 26000, 46000, 95000, PARTY_MOST };
+    return needs[event] / (ev_test ? 100 : 1);
+}
 enum { PARTY_SELECT, PARTY_BEFORE, PARTY_LIST, PARTY_PLAY, PARTY_STAGE, PARTY_RESULT, PARTY_AFTER, PARTY_EXTRA, PARTY_END };
-#define ev_party ev_kept[9]             /* fans; from bit 18 the events won, from bit 24 those played */
+#define ev_party ev_kept[9]             /* fans; from bit 18 the events won, from bit 24 those played; then its song */
 #define party_fans() (ev_party & 0x3ffff)
 #define party_won(event) (ev_party >> (18 + (event)) & 1)
 #define party_played(event) (ev_party >> (24 + (event)) & 1)
+#define PARTY_OPENED (1u << 30)         /* its song, by a code */
+#define PARTY_TOLD (1u << 31)           /* popup.c has shown it */
 #define party_extra(event) ((event) == 2 ? 0 : (event) == PARTY_EVENTS - 1 ? 1 : -1)    /* its one more song */
+
+/* The last event's extra song: once that is won it is in all folders, as on the arcade */
+static s32 party_song(s32 k) { return party_there() && sdb.event->party.extra[1].key == SONG_KEY + k; }
+static s32 party_song_won(void) { return party_won(PARTY_EVENTS - 1) || ev_party & PARTY_OPENED; }
 
 /* the last event that can be chosen: the one after the highest that was won */
 static s32 party_open(void)
@@ -19,13 +29,14 @@ static s32 party_open(void)
     return i;
 }
 
-/* whether chart d of slot k is in the event's list; its extra song is too, once the event was won */
-static s32 party_lists(s32 k, s32 d)
+/* the chart of slot k in the event's list, -1 = it is not there; its extra song is too, once the event was won */
+static s32 party_chart(s32 k)
 {
     const struct party *p = &sdb.event->party;
     s32 i, extra = party_extra(p->event);
-    for (i = 0; i < PARTY_SONGS; i++) { if (p->song[p->event][i].key == SONG_KEY + k && p->song[p->event][i].chart == d) return 1; LOOP_PAD(); }
-    return extra >= 0 && party_won(p->event) && p->extra[extra].key == SONG_KEY + k && p->extra[extra].chart == d;
+    for (i = 0; i < p->stage && i < PARTY_STAGES; i++) { if (p->played[i] == SONG_KEY + k) return -1; LOOP_PAD(); }         /* once is enough */
+    for (i = 0; i < PARTY_SONGS; i++) { if (p->song[p->event][i].key == SONG_KEY + k) return p->song[p->event][i].chart; LOOP_PAD(); }
+    return extra >= 0 && party_won(p->event) && p->extra[extra].key == SONG_KEY + k ? p->extra[extra].chart : -1;
 }
 
 /* the fans of a song; the clear lamp adds to them, except one with ASSIST or EASY */
@@ -61,7 +72,7 @@ static void party_finish(void)
     u32 fans = party_fans() + p->fans[0] + p->fans[1] + p->fans[2];
     p->before = party_fans();
     if (fans > PARTY_MOST) fans = PARTY_MOST;
-    p->won = !party_won(p->event) && fans >= party_needs[p->event];
+    p->won = !party_won(p->event) && fans >= party_needs(p->event);
     ev_party = (ev_party & ~0x3ffffu) | fans | 1u << (24 + p->event) | (u32)p->won << (18 + p->event);
 }
 

@@ -24,6 +24,8 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define MENU_RIGHT 32u
 static sdb_t sdb;static struct event event;static s32 no_options[14],legacy_used;static u32 kept[16];
 #define ev_kept kept
+static u32 ev_test;
+#define party_there() 1
 #include "party.c"
 static u32 pressing;static s32 ended=-1,going,loaded,show,sounds;
 static struct {u32 what,tick,over;s32 x,y,own,under,layer;} drawn[200];static u32 n;
@@ -74,7 +76,7 @@ int main(int argc,char **argv)
     open_(PARTY_SELECT);frames(PARTY_READY);press(PARTY_LEFT);press(PARTY_LEFT);press(PARTY_OK);assert(!p->story);
     open_(PARTY_SELECT);frames(PARTY_READY);press(PARTY_LEFT);press(PARTY_LEFT);press(PARTY_SKIP);assert(p->event==0&&p->story);
     open_(PARTY_SELECT);frames(PARTY_READY);press(PARTY_BACK);assert(going&&p->event<0);
-    I32(scene.game+0x2c)=5;frames(1);assert(ended==0);
+    I32(scene.game+0x2c)=5;frames(1);assert(ended==0x7fffffff);
     /* the story: a key shows the whole text, the next one goes on; START leaves it */
     p->event=0;open_(PARTY_BEFORE);frames(10);assert(!scene.at&&!has(13,0));press(PARTY_OK);assert(!scene.at&&has(13,0));
     for(i=1;i<13;i++){press(PARTY_OK);assert(scene.at==i&&!going);press(PARTY_OK);}

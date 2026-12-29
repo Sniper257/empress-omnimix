@@ -32,7 +32,8 @@ static struct { s32 on, tick, leaving, frame; u32 method[SCENE_METHODS], own; } 
 static void popup_tell(s32 i)
 {
     popup.frame = -1;
-    if (i < HOME_SONGS) ev_home |= 1u << (HOME_SONGS + i);
+    if (i == POPUPS - 1) ev_party |= PARTY_TOLD;
+    else if (i < HOME_SONGS) ev_home |= 1u << (HOME_SONGS + i);
     else if ((i -= HOME_SONGS) < EVENT_SONGS) {
         if (i < EV_LAST && !(popup_told_event >> (i & ~3) & 15)) popup.frame = i / 4;
         ev_ranks |= 1u << (8 + i);
@@ -48,7 +49,7 @@ static s32 popup_next(void)
         if (i < HOME_SONGS ? home >> i & 1 : songs >> (i - HOME_SONGS) & 1) return i;
         LOOP_PAD();
     }
-    return -1;
+    return party_there() && party_song_won() && !(ev_party & PARTY_TOLD) ? POPUPS - 1 : -1;
 }
 /* .. whose picture is there */
 static s32 popup_there(void)

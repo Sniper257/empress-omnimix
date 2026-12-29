@@ -262,7 +262,7 @@ struct courses {
 #define HOME_SONGS 12                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
-#define POPUPS (HOME_SONGS + EVENT_SONGS + 5)
+#define POPUPS (HOME_SONGS + EVENT_SONGS + 6)
 #define RESULT_SCENE 0x2ab500           /* popup.c: the scenes whose end waits, by their method tables: a stage's results, the game's and a class's */
 #define TOTAL_SCENE 0x2ab470
 #define CLASS_SCENE 0x2aac00
@@ -282,9 +282,11 @@ struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT =
 struct party {                          /* party.c */
     struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];
     int event, stage, story, won;       /* the story is told; the event was won just now */
+    int played[PARTY_STAGES];           /* its songs, SONG_KEY + slot */
     u32 fans[PARTY_STAGES];             /* that each song brought */
     u32 most, before;                   /* that they could have brought; that the player had */
     u32 file[PARTY_FILES][2];           /* party_screens.c's pictures, 0 = there is no PARTY MODE */
+    u32 select[PARTY_EVENTS][2];        /* song select's container 303 for each event */
 };
 struct event {
     u32 rotation;                       /* PARALLEL ROTATION and the songs to win: SIRIUS PS2 only; the rest also OMNIMIX's SIRIUS menus */
@@ -297,7 +299,7 @@ struct event {
     u32 select[EVENT_FRAMES][2];        /* song select's container 303 for its folders, and for an extra stage without one */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
     u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
-    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames; 0 = nothing */
+    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song; 0 = nothing */
     u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */

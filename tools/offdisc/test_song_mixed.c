@@ -33,6 +33,8 @@ static s32 mixed_native_step(u8 *s,s32 song){(void)song;native++;I32(s+0x54)=(I3
 static s32 mixed_unlocked(s32 s,s32 d){(void)s;(void)d;return 1;}
 static u8 summary[16];
 static const u8 *slot_summary(s32 k){(void)k;return summary;}
+#define party_on() 0
+#define party_select_step(scene) ((void)(scene))
 #include "song_lists.c"
 #include "song_mixed.c"
 #include "song_mixed_scene.c"

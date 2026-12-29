@@ -24,6 +24,7 @@ static s32 mixed_window(u8 *scene)
 void mixed_update(u8 *scene)
 {
     s32 state, at, d;
+    if (party_on()) { party_select_step(scene); return; }
     if (!mixed_on()) return;
     state = I32(MS_STATE + 0x3c); at = I32(MS_STATE + 8); d = mixed_now(scene);
     if (state == 1) {

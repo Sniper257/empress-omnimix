@@ -18,6 +18,7 @@ class Popups(unittest.TestCase):
         for name, mine in ('arcade[EVENT_SONGS]', P.EVENTS), ('home[HOME_SONGS]', tuple(P.HOME)):
             self.assertEqual(tuple(map(int, re.findall(r'\d+', text[text.index('= {', text.index('u16 ' + name)):].split('}')[0]))), mine)
         self.assertEqual(len(P.STYLES), 5)
+        self.assertIn('p->extra[1] = party_song(%d,' % P.PARTY, text)
 
     def test_songs_are_found_by_their_arcade_number(self):
         with tempfile.TemporaryDirectory() as d:

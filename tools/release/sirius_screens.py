@@ -116,9 +116,10 @@ def title(native, arcades, tools):
 MODES = 'BEGINNER CUSTOMIZE DANI EXPERT FREE GALLERY OPTIONS RIVAL SAVE&LOAD STANDARD STATISTICS TRAINING TUTORIAL'.split()
 MODE_NAMES = 39, 30, 49, 70, 54, 44, 41, 51, 27, 68, 33, 36, 47      # each mode's name in EMPRESS's colours
 MODE_LABELS = 164, 160, 153, 174, 178, 172, 166, 176, 156, 158, 162, 168, 170   # on its button; the next one is lit
-WHEEL = 'STANDARD EXPERT DANI BEGINNER TUTORIAL FREE TRAINING GALLERY STATISTICS OPTIONS CUSTOMIZE RIVAL SAVE&LOAD'.split()  # the game's order
+WHEEL = 'STANDARD EXPERT DANI BEGINNER TUTORIAL FREE TRAINING GALLERY STATISTICS OPTIONS CUSTOMIZE RIVAL SAVE&LOAD PARTY'.split()  # the game's order, then ours
 MODE_SPRITES, MODE_ANIMATIONS = 241, 89                 # EMPRESS's; then what the runtime draws (select_badges.c, mode_wheel)
 MODE_MAIN, MODE_BACK, MODE_DECIDED, MODE_TEXT, MODE_ARROWS, NAME_AT = 24, 2, 5, 23, 88, (143, 40)
+MODE_PARTY = 'CO_PARTY'                                # what the arcade says about it: the first sprite of ours
 MODE_LIST = 33, 36, 37, 38                              # EMPRESS's list: its frame, its places
 MODE_BIG = 25, *range(6, 19)                            # the name beside it, the light behind that
 TABS = 113, 114                                         # its small buttons below
@@ -189,6 +190,10 @@ def backdrop(tools):
             tools.still(silver, 0, 0, 0, LONG, zoom=((0, 400, 200),))]
 
 
+def middle(name, tools, end=120):
+    return tools.still(name, *NAME_AT, end=end, pivot=(name.image.width // 2, name.image.height // 2))
+
+
 def wheel(arcade, tools, colours):
     """The arcade's wheel as mode_wheel draws it: the bar behind and the rulers, the boxes as they stand and turn, the names."""
     N = tools.N
@@ -202,6 +207,7 @@ def wheel(arcade, tools, colours):
     out += [N.Animation(of(name), arcade.animations[name].length) for name in ('MODE_WAIT', 'MODE_UP', 'MODE_DOWN')]
     names = {(size, word): N.Sprite(wheel_name(mode_name(arcade, word, size, colours), size)) for size in SIZES for word in WHEEL}
     out += [N.Animation([tools.still(names[size, word], 0, 0)], 180) for size in SIZES for word in WHEEL]
+    out.append(N.Animation([middle(names['B', 'PARTY'], tools)], 120))
     return out, names
 
 
@@ -212,6 +218,7 @@ def mode(native, arcades, tools):
     if len(A) != MODE_ANIMATIONS or len(S) != MODE_SPRITES:
         raise ValueError('unknown container 459')
     before = native.used()
+    S.append(arcade.sprites[MODE_PARTY])
     number = {id(s): n for n, s in enumerate(S)}
     shown = lambda r, *names: r.kind == SPRITE and number.get(id(r.what)) in names
     tools.halved(arcade, *STREAK, 'BG_DECISION', 'BLUEBALL')
@@ -223,7 +230,7 @@ def mode(native, arcades, tools):
         big = names['B', word]
         for a in A:
             if any(shown(r, name) for r in a.records):
-                a.records = [still(big, *NAME_AT, end=a.length, pivot=(big.image.width // 2, big.image.height // 2))]
+                a.records = [middle(big, tools, a.length)]
             elif any(shown(r, label, label + 1, *TABS) for r in a.records):
                 a.records = []
     for n in (*MODE_LIST, *MODE_BIG, *sirius_traces.GONE[459]):

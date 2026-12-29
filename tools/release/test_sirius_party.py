@@ -20,6 +20,12 @@ class Party(unittest.TestCase):
             subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_party_screens.c', '-o', exe], check=True)
             subprocess.run([exe], check=True)
 
+    def test_the_way_through_it(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'flow'
+            subprocess.run(['gcc', '-m32', '-no-pie', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_party_flow.c', '-o', exe], check=True)
+            subprocess.run([exe], check=True)
+
     def test_both_know_the_same_stories(self):
         self.assertEqual(numbers(re.search(r'steps\[2\]\[PARTY_EVENTS\] = ([^;]+);', SCREENS)[1]), P.STEPS)
         silent = numbers(re.search(r'silent\[\]\[2\] = ([^;]+);', SCREENS)[1])
