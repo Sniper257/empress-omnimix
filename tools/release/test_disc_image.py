@@ -14,18 +14,19 @@ START, VDISC, TABLE, STRINGS, RESERVE = 0xd0000, 0x100100, 0x100200, 0x100400, 0
 FILES = {'cache/records_1.bin': b'r' * 5000, 'songs/a/x/keys.bank': b'k' * 4097, 'songs/a/x/movie.mpg': b'm' * 2048}
 
 
-def game():
-    """A small game image with three files, as vdisc.c has its list."""
-    size = 0x1a0000 - START
+def game(files=tuple((1000 * i, name) for i, name in enumerate(FILES))):
+    """A small game image with files at their virtual sectors, as vdisc.c has its list."""
+    size = D.CONTAINERS + 16 * D.CONTAINER_COUNT - START
     image = D.Image(bytearray(size), START, 0x100008, VDISC, (0x100180, RESERVE, 0x80000), [])
     strings, at = b'\0', []
-    for name in FILES:
+    for _, name in files:
         at.append(len(strings))
         strings += b'\1' + name.encode() + b'\0'
     image.put(STRINGS, strings)
-    for i, (name, data) in enumerate(FILES.items()):
-        image.put(TABLE + 16 * i, struct.pack('<4I', 1000 * i, D.sectors(len(data)), len(data), at[i]))
-    image.put(VDISC, struct.pack('<6I', 0x4b534456, len(FILES), 0, TABLE, 0, STRINGS))
+    for i, (lba, name) in enumerate(files):
+        data = FILES.get(name, b'')
+        image.put(TABLE + 16 * i, struct.pack('<4I', lba, D.sectors(len(data)), len(data), at[i]))
+    image.put(VDISC, struct.pack('<6I', 0x4b534456, len(files), 0, TABLE, 0, STRINGS))
     return image
 
 
@@ -75,6 +76,19 @@ class Disc(unittest.TestCase):
         top = listed(struct.unpack_from('<I', volume, 156 + 2)[0])
         self.assertEqual(disc[top[b'SYSTEM.CNF;1'][0] * D.SECTOR:][:5], b'hello')
         self.assertEqual(disc[listed(top[b'MODULES'][0])[b'A.IRX;1'][0] * D.SECTOR:][:3], b'irx')
+
+    def test_files_are_in_the_order_they_are_read(self):
+        """Start and sounds, containers by number, the rest of the menus, then song after song with the shared movies halfway."""
+        want = ['a/00/01', 'a/00/02', 'cache/d0002_x_1.bin', 'skins/menus/sirius/3.if', 'a/00/03', 'skins/menus/sirius/303event0.if', 'voices/0.bin', 'skins/popups/popup1.if',
+                'songs/a/x/pack.bin', 'songs/a/x/card.if', 'songs/a/x/stream.bin', 'songs/a/x/movie.mpg', 'movies/02ho.mpg', 'songs/b/y/pack.bin', 'songs/b/y/card.if', 'songs/b/y/stream.bin']
+        disc, added = D.FIRST_CONTAINER, D.ADDED
+        at = dict(zip(want, (285, 900, added + 900, added + 800, disc + 40, added + 700, added + 600, added + 650,
+                             added, added + 20, added + 10, added + 30, added + 40, added + 50, added + 70, added + 60)))
+        files = sorted((lba, name) for name, lba in at.items())
+        image = game(files[1:] + files[:1])
+        for i in range(D.CONTAINER_COUNT):
+            image.word(D.CONTAINERS + 16 * i + 4, 10 * i)
+        self.assertEqual(D.reading_order(image), want)
 
     def test_a_changed_file_is_not_put_on_the_disc(self):
         image = game()

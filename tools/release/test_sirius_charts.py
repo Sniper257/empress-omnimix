@@ -69,6 +69,17 @@ class Charts(unittest.TestCase):
         self.assertEqual(self.sources, before)
         self.assertIn('12002 CHANGED (1 of 2 charts)', self.said[1])
 
+    def test_the_sirius_arcade_is_found_among_the_older_ones(self):
+        self.assertIsNone(S.folder([]))
+        for name, mark in ('other', b'\0'), ('sirius', b'\0DE_17\0'):
+            graphics = self.d / name / 'data' / 'graph_data' / 'sys'
+            for part, data in ('gmframe0/0.gcz', b''), ('mselect/system.idx', mark):
+                (graphics / part).parent.mkdir(parents=True)
+                (graphics / part).write_bytes(data)
+            (self.d / name / 'data' / 'sd_data').mkdir()
+        self.assertEqual(S.folder([self.d / 'other', self.d / 'sirius']), self.d / 'sirius' / 'data' / 'sd_data')
+        self.assertIsNone(S.folder([self.d / 'other']))
+
 
 if __name__ == '__main__':
     unittest.main()

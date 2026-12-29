@@ -8,7 +8,9 @@ asks for all the time stay in memory. SLPM_573.17 is a small program (offdisc/la
 the memory, and what the page behind START changes in it. The game's own modules are the EMPRESS disc's.
 """
 import argparse
+import bisect
 import os
+import re
 import shutil
 import struct
 import sys
@@ -36,6 +38,9 @@ PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS,
 USB_ABI = 2                                             # usb_hid/native.h
 # With USB drivers of ours the console's part is started before the game, which must not start it again
 USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}
+CONTAINERS, FIRST_CONTAINER, CONTAINER_COUNT = 0x239c80, 134588, 463     # the game's {id, sector, sectors, ?}; where its disc has them
+ADDED = 0x400000                                        # launcher/main.c VBASE: from here on what its disc has not
+NUMBERED = re.compile(r'(?:cache/d|skins/menus/[^/]+/)(\d+)[^/]*\.(?:bin|if)')     # a container's stand-in
 FILE_MOST = 1 << 30                                     # of the disc's data files
 # launcher.cfg as the arcade has it; what is not here has its default
 SETTINGS = '''gamepath host:
@@ -115,7 +120,6 @@ def read_image(folder):
 
 def path_names():
     """offdisc/path_names.h's names, as the pack has them beside this file."""
-    import re
     here = Path(__file__).resolve().parent
     for p in (here / 'path_names.h', here.parent / 'offdisc' / 'path_names.h'):
         if p.is_file():
@@ -247,12 +251,41 @@ def found(root, cache, name):
     return path
 
 
+def reading_order(image):
+    """The extents' files as they are read, like on EMPRESS's own disc: its start and sounds, the containers by number, what else
+    the menus and PLAY load, then the songs in their folders' order: keys, title card, music and movie side by side. The movies that
+    songs share are halfway, so that none of their songs is far away."""
+    first = {}
+    for _, lba, _, _, name in extents(image):
+        first[name] = min(lba, first.get(name, lba))
+    numbers = [(image.word(CONTAINERS + 16 * i + 4) + FIRST_CONTAINER, i) for i in range(CONTAINER_COUNT)]
+    numbers = sorted(n for n in numbers if n[0] < ADDED)
+    keys = sorted(lba for name, lba in first.items() if name.startswith('songs/') and name.endswith('/pack.bin'))
+    songs = [lba for name, lba in first.items() if name.startswith('songs/')]
+    middle = keys[len(keys) // 2] if keys else 0
+
+    def place(name):
+        lba, stand_in = first[name], NUMBERED.fullmatch(name)
+        if stand_in:
+            return 1, int(stand_in[1]), 1, lba
+        if lba < FIRST_CONTAINER:
+            return 0, lba
+        if lba < ADDED:
+            return 1, numbers[bisect.bisect(numbers, (lba, CONTAINER_COUNT)) - 1][1] if numbers else 0, 0, lba
+        if name.startswith('movies/'):
+            return 3, middle, -1, lba
+        if name.endswith('/card.if'):
+            return 3, first.get(name[:-len('card.if')] + 'pack.bin', lba), 1
+        return (3, lba, 0) if songs and min(songs) <= lba <= max(songs) else (2, lba)
+    return sorted(first, key=place)
+
+
 def data_files(image, root, cache, progress=None):
-    """The extents' files as the disc's DATA files, in the order of their folders so that a song's are together:
+    """The extents' files as the disc's DATA files, one after the other as they are read:
     ([File], {name: (which, sector in it)}, {name: path})"""
     paths, placed, groups = {}, {}, [[]]
     used = 0
-    for name in sorted({e[4] for e in extents(image)}, key=lambda n: (not n.startswith('cache/'), n)):
+    for name in reading_order(image):
         paths[name] = found(root, cache, name)
         size = paths[name].stat().st_size
         if used + sectors(size) > FILE_MOST // SECTOR and groups[-1]:

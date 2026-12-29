@@ -8,12 +8,10 @@ OLDER = 500
 
 def folder(older):
     """sd_data of the SIRIUS arcade among the chosen older arcade folders, None without it."""
-    from arcade_import import older_graphics
-    from sirius_menus import SIRIUS
+    from arcade_import import sirius_graphics
     for chosen in older:
-        graphics = older_graphics(chosen)
-        index = graphics / 'mselect' / 'system.idx' if graphics else None
-        if index and index.is_file() and SIRIUS in index.read_bytes() and (graphics.parent.parent / 'sd_data').is_dir():
+        graphics = sirius_graphics(chosen)
+        if graphics and (graphics.parent.parent / 'sd_data').is_dir():
             return graphics.parent.parent / 'sd_data'
     return None
 
