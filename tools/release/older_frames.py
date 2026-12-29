@@ -95,12 +95,16 @@ LANE_COLUMNS = {25: 41, 55: 90, 73: 118, 87: 142, 105: 170, 119: 194, 137: 222, 
 KEY_COLUMNS = {55: 90, 71: 114, 87: 141, 103: 166, 119: 193, 135: 218, 151: 245, 167: 270, 171: 276}     # to the end of the lane's edge
 PLATE, BOX = 367, 374                       # rows: the gauge plate's top, the percentage box's end
 PLATE_SHIFT, BOX_SHIFT, GAUGE_SHIFT = 11, 104, 161
+INSET = 16                                  # how far in the frame's outside edge stands: the border, the keys' plate, the gauge's and the lower ones alike
+KEY_CAP, GAUGE_CAP = (15, 55, 90), (12, 23, 34)         # what goes in as it is; the rest up to there, and where that ends
+INSIDE = {'lincle': 266, 'lincle_silver': 264, 'lincle_purple': 264}    # the lower plates' halves come nearer by columns of the empty
+LOWER = 2, 3, 4, 5, 10, 11, 12, 13          # window over BPM, in front of the lettering there; their displays
 # rows of the lower plates' top, columns to draw out: by 120 and 30, or by all at the first
 SEAMS = {'sirius': (396, 163, 190), 'sirius_black': (396, 163, 190), 'distorted': (404, 150, 190), 'resort_anthem': (403, 140, 190),
          'resort_anthem_red': (409, 140, 190), 'resort_anthem_blue': (409, 140, 190), 'resort_anthem_silver': (409, 128, None),
          'lincle': (402, 140, 190), 'lincle_silver': (405, 140, 190), 'lincle_purple': (403, 140, 190)}
 SEAM = 405, 150, 190
-GAP, TRIM = (238, 402), 490                 # over the BPM display, filled with the top of 2P's score plate from x 490 on
+GAP, TRIM = (238, 402), 474                 # over the BPM display, filled with the top of 2P's score plate from x 474 on
 FAR_EDGE = (615, 618), (622, 640)           # 2P's border without the slot of its progress bar, beside the movie
 FAR_JOINT, FAR_MIRROR = 290, 80             # below: what is above, there and back, for the joint to 2P's plates
 MARKED, MARKER_ROW, CELL = ('sirius', 'sirius_black'), 376, 7       # frames with a red marker over the gauge's bar 40, a wide lane's bar
@@ -426,11 +430,25 @@ def marked(img, name, bar):
                 px[x, y] = mark if mark and bar < x < bar + CELL - 1 else beside
 
 
+def inset(img, name):
+    """The narrow frame's lower plates, either half nearer to the middle by INSET columns, those whose ends are the most alike."""
+    import numpy as np
+    seam = SEAMS.get(name, SEAM)[0]
+    a = np.asarray(img)[seam:].astype(int)
+    out = img.copy()
+    at = min(range(246, INSIDE.get(name, 285) - INSET), key=lambda x: sum(np.abs(b[:, x - 1:x + 1] - b[:, x + INSET - 1:x + INSET + 1]).sum() for b in (a, a[:, ::-1])))
+    for x, there in (0, 0), (F.SIZE[0] - 1, F.SIZE[0] - INSET):         # what goes on to the screen's end: smoke, a glow
+        out.paste(img.crop((x, seam, x + 1, F.SIZE[1])).resize((INSET, F.SIZE[1] - seam)), (there, seam))
+    out.paste(img.crop((0, seam, at, F.SIZE[1])), (INSET, seam))
+    out.paste(img.crop((F.SIZE[0] - at, seam, *F.SIZE)), (F.SIZE[0] - at - INSET, seam))
+    return out
+
+
 def widened(img, name, bar=307):
     """1P's wide frame out of the narrow one."""
     from PIL import Image, ImageDraw
     seam, first, second = SEAMS.get(name, SEAM)
-    out = Image.new('RGBA', F.SIZE)
+    img, out = inset(img, name), Image.new('RGBA', F.SIZE)
 
     def put(x0, y0, x1, y1, x, width=None):
         piece = img.crop((x0, y0, x1, y1))
@@ -442,8 +460,14 @@ def widened(img, name, bar=307):
         for (x0, a), (x1, b) in zip(there.items(), list(there.items())[1:]):
             put(x0, y0, x1, y1, a, b - a)
 
+    def cap(how, y0, y1):
+        kept, last, there = how
+        out.paste((0, 0, 0, 0), (0, y0, there, y1))
+        put(0, y0, kept, y1, INSET)
+        put(kept, y0, last, y1, INSET + kept, there - INSET - kept)
+
     put(0, seam, *F.SIZE, 0)
-    put(0, 0, 25, 322, 16)
+    put(0, 0, 25, 322, INSET)
     put(169, 0, 171, 322, 274)
     x = 603
     for x0, x1 in FAR_EDGE:
@@ -455,16 +479,17 @@ def widened(img, name, bar=307):
         x += x1 - x0
     columns(LANE_COLUMNS, 0, 322)
     put(0, PLATE, first, seam, PLATE_SHIFT)
+    cap(GAUGE_CAP, PLATE, seam)
     put(first - 1, PLATE, first, seam, PLATE_SHIFT + first, GAUGE_SHIFT + 229 - PLATE_SHIFT - first)
     if second:
         put(first, BOX, second, seam, first + GAUGE_SHIFT - 30)
         put(second - 1, BOX, second, seam, second + GAUGE_SHIFT - 30, 30)
     put(second or first, BOX, 240, seam, (second or first) + GAUGE_SHIFT)
     put(226, PLATE, 240, BOX, 226 + GAUGE_SHIFT)
-    put(0, 322, 55, PLATE, 16, 74)                          # evenly, which leaves the turntable round, its middle at x 63
-    turntable = Image.new('L', (74, 50))                    # (older_disc_hook, songdb.S) and down over the plate
+    cap(KEY_CAP, 322, PLATE)
+    turntable = Image.new('L', (74, 50))                    # drawn out evenly, which leaves it round, its middle at x 63
     ImageDraw.Draw(turntable).ellipse((24, 0, 72, 48), fill=255)
-    out.paste(img.crop((0, 322, 55, 372)).resize((74, 50), Image.BILINEAR), (16, 322), turntable)
+    out.paste(img.crop((0, 322, 55, 372)).resize((74, 50), Image.BILINEAR), (16, 322), turntable)   # (older_disc_hook, songdb.S), down over the plate
     put(171, 322, 240, BOX, 171 + BOX_SHIFT)
     columns(KEY_COLUMNS, 322, PLATE)
     marked(out, name, bar)
@@ -497,7 +522,10 @@ def wide_container(img, calls, name, side, black=False):
                  for box, how in parts]
     x, y, w, h = turned(WIDE_LANE)
     lane = Image.new('RGBA', (w, h), BLACK + (255,)) if black else img.crop((x, y, x + w, y + h))
-    records = [display(n, narrow, calls[narrow][0] + dx, *calls[narrow][1:]) for n, (narrow, dx) in WIDE_CALLS[side].items()]
+    records = []
+    for n, (narrow, dx) in WIDE_CALLS[side].items():
+        x_there, *place = calls[narrow]
+        records.append(display(n, narrow, x_there + dx + (narrow in LOWER) * (INSET if x_there < F.SIZE[0] // 2 else -INSET), *place))
     records.append(part(0, 2, (x, y, w, h), start=GROW[0][0], zoom=GROW))
     img = footed(img, (x, w))
     blank = Image.new('RGBA', (1, 1))                       # its lane is sprite 2

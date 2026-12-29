@@ -684,6 +684,15 @@ def party_selects(original, arcades, at):
     return out
 
 
+def evened(files):
+    """SIRIUS CS's song selects with as many sprites each: what the launcher adds has one number in all of them."""
+    made = {name: N.Native(data) for name, data in files.items()}
+    most = max(len(native.sprites) for native in made.values())
+    for native in made.values():
+        native.sprites += [replace(native.sprites[0], size=(1, 1)) for _ in range(most - len(native.sprites))]
+    return {name: native.packed() for name, native in made.items()}
+
+
 DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
 
 
@@ -835,6 +844,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
                     made.update(sirius_party_play.made(originals[sirius_party_play.PLACE], arcades, tools, at))
                 except FAILURES as e:
                     progress('sirius menus: EMPRESS\'s play screen in PARTY MODE (%s)' % (str(e) or type(e).__name__))
+        made.update(evened({name: data for name, data in made.items() if str(name).startswith('303') and name != 303}))
         at('play screen and START page')
         made[UNLOCKED] = style_logos.packed([glowing(T.Container(made[0]).sprite(ROW))])
         made[SAVE_ICON] = sirius_icon.icon(arcade)

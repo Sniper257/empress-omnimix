@@ -17,14 +17,15 @@ enum { PARTY_RANK = PARTY_EVENTS, PARTY_WON = PARTY_RANK + 8 };                 
 #define PARTY_READY 60                  /* the screens have come in; from here they go round */
 #define PARTY_TEXT 90                   /* a step's text is all there */
 #define PARTY_SILENCE 60                /* a step without one goes on */
-#define PARTY_START 0x800
 enum { PARTY_LEFT = 1, PARTY_RIGHT = 2, PARTY_OK = 4, PARTY_BACK = 8, PARTY_SKIP = 16 };
 struct party_scene {
     u8 game[0x44];                      /* +0x2c what it does: 0 loading, 1 loaded, 2 coming, 3 there, 4 going, 5 gone; +0x34 frames of that */
     s32 screen, tick, at, was, moved;   /* at: the event, or the story's step */
 };
 #ifndef PARTY_TEST
-#define party_input_raw(side) menu_raw(side)
+#define party_starts ((s32 (*)(s32))0x13ad80)
+#define party_says_ok ((s32 (*)(s32))0x13ae10)
+#define party_goes_back ((s32 (*)(s32))0x13add0)
 #define party_new ((struct party_scene *(*)(u32))0x1003f0)
 #define party_base ((void (*)(void *))0x151740)
 #define party_load ((void (*)(void *, const s32 *, s32))0x155b80)
@@ -83,19 +84,14 @@ static void party_number(u32 value, s32 digits, u32 font, s32 x, s32 y, s32 own,
 static s32 party_frame(s32 tick, s32 length) { return tick < length ? tick : PARTY_READY + (tick - PARTY_READY) % (length - PARTY_READY); }
 static s32 party_fade(s32 tick, s32 from, s32 frames) { return tick <= from ? 0 : tick >= from + frames ? 100 : (tick - from) * 100 / frames; }
 
+/* what was pressed since the last frame, on either side: the game's own answers, which know every kind of controller */
 static u32 party_input(void)
 {
     static u32 held;
     u32 side, now = 0, pressed;
     for (side = 0; side < 2; side++) {
-        u32 scheme = menu_scheme(side), keys = fs_keys(side), raw = party_input_raw(side);
-        if (raw & PARTY_START) now |= PARTY_SKIP;
-        if (pad_ccw(side)) now |= PARTY_LEFT;
-        if (pad_cw(side)) now |= PARTY_RIGHT;
-        if (scheme == 1 || scheme == 3 || scheme == 4) {
-            u32 to = menu_navigation(side);
-            now |= (to & (MENU_LEFT | MENU_UP) ? PARTY_LEFT : 0) | (to & (MENU_RIGHT | MENU_DOWN) ? PARTY_RIGHT : 0) | (to & MENU_OK ? PARTY_OK : 0) | (to & MENU_BACK ? PARTY_BACK : 0);
-        } else now |= (keys & 0x55 ? PARTY_OK : 0) | (keys & 0x2a ? PARTY_BACK : 0);           /* white keys, black keys */
+        now |= (party_starts(side) ? PARTY_SKIP : 0) | (pad_ccw(side) ? PARTY_LEFT : 0) | (pad_cw(side) ? PARTY_RIGHT : 0) |
+               (party_says_ok(side) ? PARTY_OK : 0) | (party_goes_back(side) ? PARTY_BACK : 0);
         LOOP_PAD();
     }
     pressed = now & ~held; held = now;

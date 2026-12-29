@@ -32,10 +32,9 @@ static struct {u32 what,tick,over;s32 x,y,own,under,layer;} drawn[200];static u3
 static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 o,const s32 *p){assert(c==GALLERY_FIRST&&(s32)t>=0&&p[4]==100);drawn[n].what=a;drawn[n].tick=t;drawn[n].over=o;drawn[n].own=-1;drawn[n++].layer=p[13];}
 static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 under,s32 m,const short *r,s32 l)
 {assert(s>>16==GALLERY_FIRST&&a==b&&(a==100||a==80)&&!c&&!d&&m==2&&r[2]==640);drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
-#define menu_scheme(side) 0
-#define menu_navigation(side) 0u
-#define fs_keys(side) ((side)?0u:((pressing&PARTY_OK?1u:0)|(pressing&PARTY_BACK?2u:0)))
-#define party_input_raw(side) ((pressing&PARTY_SKIP)?PARTY_START:0)
+#define party_starts(side) (!(side)&&(pressing&PARTY_SKIP))
+#define party_says_ok(side) (!(side)&&(pressing&PARTY_OK))
+#define party_goes_back(side) ((side)&&(pressing&PARTY_BACK))
 #define pad_ccw(side) (pressing&PARTY_LEFT)
 #define pad_cw(side) (pressing&PARTY_RIGHT)
 static u32 sound_files[64][3],heard;static s32 quiet,hushed,fetched;

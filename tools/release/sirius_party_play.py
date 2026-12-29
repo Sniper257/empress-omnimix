@@ -170,12 +170,14 @@ class Cutter:
                 if image.getbbox():
                     poses.append(self.record(image, start, end))
         first = next((n for n, r in enumerate(records) if self.still(r) and r not in always), len(records))
-        front, back = ([s for r in part if not self.still(r) for s in self.moving(r)] for part in (records[:first], records[first:]))
+        last = max((n for n, r in enumerate(records) if any(r is a for a in always)), default=len(records))      # she stands behind the booth and moves
+        front, back, under = ([s for r in part if not self.still(r) for s in self.moving(r)]
+                              for part in (records[:min(first, last)], records[min(first, last):last], records[last:]))
         ground = self.record(behind, 0, length)
-        for r in (ground, *poses, *back, *front):       # what is shown together comes together, so on the same sheets
+        for r in (ground, *under, *poses, *back, *front):       # what is shown together comes together, so on the same sheets
             for s in (q.what for q in r.what.records) if r.kind == N.ANIMATION else [r.what]:
                 self.order.setdefault(id(s), s)
-        return N.Animation([*front, *poses, *back, ground], length, old.middle)
+        return N.Animation([*front, *poses, *back, ground, *under], length, old.middle)
 
 
 def container(native, sprites, animations, sizes, back):
@@ -207,24 +209,26 @@ def frame(arcade, native, N, side, black):
     keys, turned = keys_of(arcade, side)
     fixed[12 + 2 * side], fixed[13 + 2 * side] = N.Sprite(keys), N.Sprite(turned)
 
-    def kept(animation):
+    r = replace(next(r for r in single.records if r.kind != N.CALLBACK and arcade.named(r) == LANE_NAMES[side]), what=N.Sprite(lane))
+    own = [[(t, LANES[side], 0, 0) for t, *_ in r.keys[0]], *r.keys[1:]]
+    lanes = [r, replace(r, kind=N.CALLBACK, what=LANE_CALLBACK[side], pivot=(0, 0), keys=own, loop=0)]
+    def kept(records):
         out = []
-        for r in animation.records:
+        for r in records:
             name = None if r.kind == N.CALLBACK else arcade.named(r)
             if r.kind == N.CALLBACK:
                 if r.what in CALLBACKS[side]:
                     r = replace(r, what=CALLBACKS[side][r.what])
                     out.append(replace(r.moved(-r.pivot[0], -r.pivot[1]), pivot=(0, 0)) if r.what == OURS else r)
-            elif name in KEY_NAMES or name in LANE_NAMES and (animation is not single or name != LANE_NAMES[side]):
-                continue
-            elif name == LANE_NAMES[side]:
-                r = replace(r, what=N.Sprite(lane))
-                own = [[(t, LANES[side], 0, 0) for t, *_ in r.keys[0]], *r.keys[1:]]
-                out += [r, replace(r, kind=N.CALLBACK, what=LANE_CALLBACK[side], pivot=(0, 0), keys=own, loop=0)]
-            else:
-                out.append(replace(r, what=N.Animation(kept(r.what), r.what.length, r.what.middle)) if r.kind == N.ANIMATION else r)
+            elif r.kind == N.ANIMATION and name not in KEY_NAMES:
+                # the lane stands among its parts: over the black at the screen's sides, which would hide the box of the song's place
+                at = next(n for n, part in enumerate(r.what.records) if part.kind != N.CALLBACK and arcade.named(part) in LANE_NAMES)
+                before, behind = (replace(r, what=N.Animation(parts, r.what.length, r.what.middle)) for parts in (r.what.records[:at], r.what.records[at + 1:]))
+                out += [before, *lanes, behind]
+            elif name not in KEY_NAMES and name not in LANE_NAMES:
+                out.append(r)
         return out
-    records = kept(single)
+    records = kept(single.records)
     records.insert(0, N.Record(N.CALLBACK, KEY_CALLBACK[side], 0, 5, single.length, (0, 0), [[(5, KEYS[side], KEYS_ROW, 0)], [(5, 100, 100, 0)], [], []]))
     records.append(N.Record(N.CALLBACK, BEHIND, 0, 0, single.length, (0, 0), [[(0, 0, 0, 0)], [(0, 100, 100, 0)], [], []]))
     return container(native, fixed, [N.Animation(records, single.length, single.middle)], WHOLE, SHEETS)

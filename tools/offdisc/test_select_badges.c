@@ -48,6 +48,7 @@ static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18),I32((p)+0x20),I32((p)+0x24)})
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 static u32 under;
+static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
 #define ANIMATION_DRAW(c,a,t,f,p) (under+=(c)==303&&(a)==36&&(f)==1&&(p)[13]==26,(void)(t))
 #undef GEM_LEVELS
 #include "select_badges.c"
@@ -129,8 +130,10 @@ int main(void){
  memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=91;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==12);
  assert(drawn[0].sprite==101&&drawn[0].x==91&&drawn[1].sprite==LOOK_LEVELS+4&&drawn[2].sprite==103&&drawn[2].x==215);
  assert(drawn[3].sprite==LOOK_LEVELS+11&&drawn[4].sprite==LOOK_LEVELS+48+11&&drawn[5].sprite==LOOK_DECIDE&&drawn[5].x==277&&drawn[5].under==100);
- assert(drawn[7].sprite==LEGGENDARIA_GEM&&drawn[7].y==278&&drawn[7].own==100&&drawn[7].under==100&&I32(params+8)==91);
- assert(drawn[8].sprite==LOOK_COLOUR+3&&drawn[8].own==30&&drawn[8].under==70&&drawn[9].sprite==LOOK_UNDER_LEFT&&drawn[10].sprite==LOOK_BAR&&drawn[11].sprite==LOOK_LEFT&&drawn[11].x==91);
+ assert(drawn[7].sprite==LEGGENDARIA_GEM&&drawn[7].y==278&&drawn[7].own==0&&drawn[7].under==100&&I32(params+8)==91);
+ assert(drawn[8].sprite==LOOK_COLOUR+3&&drawn[8].own==0&&drawn[8].under==100&&drawn[9].sprite==LOOK_UNDER_LEFT&&drawn[10].sprite==LOOK_BAR&&drawn[11].sprite==LOOK_LEFT&&drawn[11].x==91);
+ for(s32 k=0;k<15;k++){n=0;select_draw(params);}                       /* all of it is light that is added, brightest after 15 frames */
+ assert(drawn[7].own==100&&drawn[8].own==30&&drawn[8].under==100);
  /* to another difficulty: its colours at once, their place in 8 frames, meanwhile the left end out and back; then a second one on the way */
  I32(state+0x2c)=2;
  {s32 last=277,most=0;for(s32 k=0;k<40;k++){n=0;select_draw(params);assert(n==12&&drawn[7].sprite==(LOOK_SPRITE|53)&&drawn[7].x<=last&&drawn[7].x==drawn[6].x);last=drawn[7].x;if(91-drawn[11].x>most)most=91-drawn[11].x;if(k==LOOK_SLIDE)assert(last==215);if(k>=LOOK_SLIDE)assert(drawn[11].x==91);}assert(most==18);}
@@ -150,9 +153,9 @@ int main(void){
   for(s32 look=0;look<2;look++){
    skin.menu_look=look;I32(state+0x28)=-9;memset(params,0,64);
    I32(params)=SONG_TITLE;I32(params+8)=TITLE_X-10;I32(params+12)=(look?161:176)-10;I32(params+0x20)=40;I32(params+0x24)=60;
-   n=0;assert(!select_draw(params)&&n==1&&drawn[0].sprite==518&&drawn[0].own==40&&drawn[0].under==60&&drawn[0].ax==123);
-   assert(drawn[0].y==(look?142:126)&&(look?drawn[0].x-123==8:drawn[0].x-123+247==286));
-   I32(state+0x28)=125;n=0;select_draw(params);assert(!n);                                  /* a folder */
+   n=0;assert(select_draw(params)==1&&n==2&&drawn[0].sprite==1&&drawn[1].sprite==518&&drawn[1].own==40&&drawn[1].under==60&&drawn[1].ax==123);     /* behind it */
+   assert(drawn[1].y==(look?142:126)&&(look?drawn[1].x-123==8:drawn[1].x-123+247==286));
+   I32(state+0x28)=125;n=0;assert(!select_draw(params)&&!n);                                 /* a folder */
   }
   I32(state+0x28)=-9;of[1]=0;n=0;select_draw(params);assert(!n);sdb.logo=0;box_high=85;}
  I32(params)=0xd;assert(!select_draw(params));

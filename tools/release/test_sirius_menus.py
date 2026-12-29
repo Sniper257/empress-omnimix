@@ -335,5 +335,22 @@ class Headings(unittest.TestCase):
             self.assertLess(rest.HEADING_AT[0] + name.width, 357)       # OK and EXIT's box
 
 
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class Evened(unittest.TestCase):
+    def test_what_the_launcher_adds_has_one_number_in_all_song_selects(self):
+        def file(count):
+            native = N.Native(NativeAnimations.data_of(None))
+            native.animations = []
+            native.sprites = [N.Sprite(Image.new('RGBA', (20, 10), (n * 9, 80, 120, 255))) for n in range(count)]
+            return native.packed()
+        files = {'a': file(3), 'b': file(7)}
+        out = {name: N.Native(data) for name, data in M.evened(files).items()}
+        self.assertEqual([len(n.sprites) for n in out.values()], [7, 7])
+        for name, data in files.items():
+            was = N.Native(data)
+            for n in range(len(was.sprites)):
+                self.assertEqual(out[name].image(n).tobytes(), was.image(n).tobytes())
+
+
 if __name__ == '__main__':
     unittest.main()

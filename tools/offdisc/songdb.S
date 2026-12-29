@@ -330,6 +330,7 @@ song_count_hook:
         mult $3, $18
 
         # Song select's variable sprites (0x190860; its second word runs as the jump's delay slot).
+        GSM_BODY select_draw_body, 0x27bdffc0, 0x2403001e, 0x190868
         .globl select_draw_hook
 select_draw_hook:
         SAVE
@@ -344,6 +345,22 @@ select_draw_hook:
 1:
         j 0x190868
         addiu $sp, $sp, -0x40
+
+        # CUSTOMIZE's lane covers, 0x15b490: what stands in a place ($16) of the list's second page (callbacks 232 to 311); from
+        # choice 40 on it is the third page, as the game has two
+        .globl cover_page_hook
+cover_page_hook:
+        addiu $1, $4, -232
+        sltiu $1, $1, 80
+        beq $1, $zero, 1f
+        lw $1, 0xd4($19)
+        lw $1, 0x78($1)
+        slti $1, $1, 40
+        bne $1, $zero, 1f
+        nop
+        addiu $16, $16, 20
+1:      j 0x15b498
+        lui $3, 0x26
 
         # The variable sprites after a song was chosen (0x190180).
         GSM_BODY decide_draw_body, 0x27bdff80, 0xffbf0060, 0x190188

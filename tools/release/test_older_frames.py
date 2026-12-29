@@ -163,7 +163,21 @@ class OlderFrames(unittest.TestCase):
                              for r in opening(c.meta) if r['kind'] == kind} for kind in (3, 0))
             self.assertEqual(sorted(calls), list(range(14)))
             self.assertEqual(still[2], (366 if side else 41, 0))                    # where the game's notes are
-            self.assertEqual(calls[5], (465, 417) if side else (212, 417))          # the lower plates have not moved
+            self.assertEqual(calls[5], (465 - 16, 417) if side else (212 + 16, 417))        # the lower plates' halves are nearer to the middle
+
+    def test_the_wide_frames_outside_edge_is_the_narrow_ones(self):
+        """The border, the keys' plate, the gauge's and the lower ones: each as far from the next as there, all of them 16 px further in."""
+        img = Image.new('RGBA', S.F.SIZE, S.BLACK + (255,))
+        for left, top, bottom in (5, 0, 322), (8, 322, 367), (2, 367, 405), (10, 405, 460):
+            img.paste(PANEL, (left, top, 640 - left, bottom))
+        for name in ('iidx_red', 'gold'):
+            wide = S.widened(img, name)
+            for y in (100, 300, 330, 360, 370, 400, 410, 450):
+                edge = [next(x for x in range(60) if im.getpixel((x, y)) == PANEL) for im in (img, wide)]
+                self.assertEqual(edge[1], edge[0] + S.INSET, y)
+            for y in (100, 410, 450):
+                edge = [next(x for x in range(60) if im.getpixel((639 - x, y)) == PANEL) for im in (img, wide)]
+                self.assertEqual(edge[1], edge[0] + S.INSET, y)
 
     def test_nothing_shows_between_the_lanes_and_the_keys(self):
         """The game's lanes end at row 320, the keys began at 322: the movie flickered in the row between."""
@@ -221,7 +235,7 @@ class OlderFrames(unittest.TestCase):
             wide = S.widened(img, name)
             seam = S.SEAMS.get(name, S.SEAM)[0]
             for y in (S.PLATE + 2, S.BOX, seam - 2):
-                self.assertTrue(all(wide.getpixel((x, y))[3] for x in range(S.PLATE_SHIFT, 401)), (name, y))
+                self.assertTrue(all(wide.getpixel((x, y))[3] for x in range(S.INSET, 401)), (name, y))
             self.assertTrue(all(wide.getpixel((x, 340))[3] for x in range(16, 344)), name)
 
     def test_the_gap_over_the_bpm_display_is_filled(self):

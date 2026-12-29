@@ -78,6 +78,13 @@ class PartyPlay(unittest.TestCase):
             self.assertEqual(seen(new, tick).tobytes(), seen(old, tick).tobytes())
         self.assertEqual([(r.start, r.end) for r in new.records], [(0, 8), (8, 20), (0, 20)])         # the ground is one record
 
+    def test_who_stands_behind_the_booth_stays_there(self):
+        booth, dancer = N.Sprite(picture(P.WINDOW, GREY, (0, 150, *P.WINDOW))), record(picture((60, 90), RED), 0, 20, (40, 100))
+        dancer.keys[0].append((20, 44, 100, 0))         # she moves
+        new = P.Cutter(N, P.WINDOW).animation(N.Animation([record(booth, 0, 20), dancer], 20))
+        self.assertEqual(seen(new, 0).getpixel((60, 170)), GREY)
+        self.assertEqual(seen(new, 0).getpixel((60, 120)), RED)
+
     def test_glows(self):
         glow, fade = N.Sprite(picture((200, 100), GREEN)), [(0, 100 << 8 | 80), (9, 100 << 8 | 30)]
         cutter = P.Cutter(N, P.WINDOW)

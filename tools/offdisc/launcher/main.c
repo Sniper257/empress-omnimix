@@ -2684,7 +2684,8 @@ static int badges_build(void)
         else { sdb->event->empress[EVENT_FRAME_FILES][0] = at - DATA1_LBA; sdb->event->empress[EVENT_FRAME_FILES][1] = sec; }
         free(out);
     }
-    for (int n = 0; sirius_ps2 && sdb->event && n < EVENT_FRAMES + PARTY_EVENTS; n++) {      /* song select's again, for the extra stages and PARTY MODE (sirius_menus.py) */
+    const u32 logo = sdb->logo, won_row = sdb->won_row;
+    for (int n = 0; sirius_ps2 && sdb->event && n < EVENT_FRAMES + PARTY_EVENTS; n++) {      /* song select's again, for the extra stages and PARTY MODE, all with as many pictures (sirius_menus.py) */
         int party = n >= EVENT_FRAMES, k = party ? n - EVENT_FRAMES : n;
         u32 same[5], *to = party ? sdb->event->party.select[k] : sdb->event->select[k];
         snprintf(path, sizeof path, party ? "skins/menus/sirius/303party%d.if" : "skins/menus/sirius/303event%d.if", k);
@@ -2692,6 +2693,7 @@ static int badges_build(void)
         if (!data) continue;
         out = logos_added(badge_container(data, len, 303, same, &outlen, err, sizeof err), &outlen);
         free(data);
+        if (sdb->logo != logo || sdb->won_row != won_row) { logf_("events: song select %d was made by an older version: run the menus step again\n", n); sdb->logo = logo; sdb->won_row = won_row; }
         snprintf(path, sizeof path, party ? "d0303_party%d" : "d0303_event%d", k);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("events: song select %d: %s\n", n, err); errs++; }
         else { to[0] = at - DATA1_LBA; to[1] = sec; }
@@ -2789,6 +2791,22 @@ static int gallery_places(void)
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "gallery");
     for (u32 i = 0; i < sizeof second / sizeof *second; i++) errs += apply_word(second[i][0], second[i][1], second[i][1] & 0xffff0000, "gallery");
     for (u32 i = 0; i < sizeof pages / sizeof *pages; i++) errs += apply_word(pages[i][0], pages[i][1], pages[i][1] & 0xffff0000, "gallery");
+    return errs ? -1 : 0;
+}
+
+/* TUTORIAL's lessons, the records after the songs', all have one film of EMPRESS's behind them: one of SIRIUS's own that came
+ * with the songs, if there is any */
+static int tutorial_film(void)
+{
+    static const char *const film[] = { "movies/17ho.mpg", "movies/17te.mpg", "movies/bo17g.mpg", "movies/bo17h.mpg", "movies/bo17r.mpg", "movies/bo17d.mpg", "movies/bo17t.mpg" };
+    u32 i = 0, sec, size, at;
+    int errs = 0;
+    while (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film && fsize(film[i]) <= 0) i++;
+    if (menu_look != MENU_SIRIUS || i == sizeof film / sizeof *film) return 0;
+    if (grow((void **)&fids, &cap_fid, n_fid, 12) || !(at = vfile(film[i], &sec, &size, "tutorial"))) return -1;
+    fids[n_fid * 3] = at - C_LBA; fids[n_fid * 3 + 1] = sec; fids[n_fid * 3 + 2] = size;
+    for (i = 100; i < 104; i++) errs += apply_word(0x278b70 + i * 0x134 + 0x58, 791, FID0 + n_fid, "tutorial");
+    n_fid++;
     return errs ? -1 : 0;
 }
 
@@ -3589,7 +3607,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || party_files() || popup_files() || save_icon()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

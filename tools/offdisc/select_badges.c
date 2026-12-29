@@ -3,6 +3,7 @@
  * NORMAL and HYPER gems' new places are the launcher's (launcher/badges.h). */
 #ifndef SELECT_BADGES_TEST
 #define BADGE_DRAW ((void (*)(u32,s32,u8 *))0x12f9b0)                                       /* sprite, blend, params */
+extern void select_draw_body(u8 *);                                                         /* 0x190860 itself */
 #define BADGE_DRAW_AT ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0x12fdd0)
 #define song_level ((s32 (*)(s32,s32,s32))0x1e3860)                                       /* song, dp, difficulty */
 #define REMOD_DRAW ((void (*)(const void *,s32,s32,s32,s32,s32,const short *,s32))0xe0400)  /* its sprite, x, y, layer, own, under, clip, width */
@@ -85,23 +86,26 @@ static void shade_gem(const u8 *params,s32 slot)
 }
 
 /* the logo of the style a song is from (launcher/logos.h): in EMPRESS's look over the genre, their right ends in line, in
- * SIRIUS's at the left beside it. It comes with the title, whose params these are: from the same side, with its flashes */
+ * SIRIUS's at the left beside it. It comes with the title, whose params these are: from the same side, with its flashes, and
+ * behind it: the game shows what it is given first over the rest. Returns whether the title was drawn */
 #define SONG_TITLE 0x2a
 #define TITLE_X (skin.sirius_ps2?346:346-INFO_SHIFT)
-static void logo_with_title(const u8 *params)
+static s32 logo_with_title(u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
-    if (party_on())return;                                                                  /* the arcade's has its own places and no logo */
+    if (party_on())return 0;                                                                /* the arcade's has its own places and no logo */
     s32 look=skin.menu_look!=0,row=sdb.logo?song_catalog_row((s8)I32(MS_STATE+0x28)):-1,logo=row<0?0:sdb.logo_of[row];
     short size[4];
     u8 copy[64];
-    if (!logo)return;
+    if (!logo)return 0;
+    select_draw_body(params);
     sprite_size(sdb.logo+logo,size);
     memcpy_(copy,params,sizeof copy);
     I32(copy+8)+=place[look][0]-TITLE_X+size[2]/2-(look?0:size[2]);
     I32(copy+12)+=place[look][1]-place[look][2];
     I32(copy+0x18)=size[2]/2;I32(copy+0x1c)=size[3]/2;I32(copy+0x38)=0;
     BADGE_DRAW(sdb.logo+logo,2,copy);
+    return 1;
 }
 
 /* The panel in SIRIUS's look: its own animations leave it to this, at the first box's middle. Sprites of container 303 as
@@ -184,12 +188,12 @@ static void look_panel(const u8 *params)
     if (was!=at) {from=was<0?x:from+(was*pitch-from)*(tick<LOOK_SLIDE?tick:LOOK_SLIDE)/LOOK_SLIDE;was=at;tick=0;}
     {
         s32 slid=tick<LOOK_SLIDE?tick:LOOK_SLIDE,out=slid<LOOK_SLIDE/2?slid:LOOK_SLIDE-slid,phase=tick%LOOK_PULSE,light;
-        light=phase<LOOK_PULSE/2?LOOK_PULSE/2-phase:phase-LOOK_PULSE/2;                      /* 15..0..15 */
+        light=1+(phase<LOOK_PULSE/2?phase:LOOK_PULSE-phase)*99/(LOOK_PULSE/2);                /* DIF_ROOP's: 1..100..1 */
         x=from+(x-from)*slid/LOOK_SLIDE;
-        look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],1+light*49/15,100);
+        look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],light/2,100);
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
-        look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],1+light*99/15,100);
-        look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1]-(arcade && lit>1),30,70);
+        look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],light*light/100,100);        /* it pulses itself and in a pulsing place; all of it is added */
+        look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1]-(arcade && lit>1),30*light/100,100);
         look_draw(params,LOOK_UNDER_LEFT,out*11/4,end[0][0],end[0][1],100,0);
         look_draw(params,LOOK_BAR+begin,0,end[1][0],end[1][1],100,0);
         look_draw(params,LOOK_LEFT,-out*18/4,end[2][0],end[2][1],100,0);
@@ -222,7 +226,7 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
-    if (type==SONG_TITLE && MS_STATE)logo_with_title(params);
+    if (type==SONG_TITLE && MS_STATE)return logo_with_title(params);
     if (type<0xa || type>0xe || !MS_STATE || !I32(MS_STATE+0x38))return 0;                    /* BEGINNER: as it was */
     I32(params+8)-=SLOT_SHIFT;
     I32(params+0x38)=0;                                                                     /* cut to its old place */
@@ -390,7 +394,7 @@ static void mode_words(void)
 }
 void mode_wheel(const u8 *scene)
 {
-    static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP */
+    static const short place[9][3]={{237,-58,0},{337,22,0},{412,97,0},{422,147,1},{352,223,2},{422,311,1},{412,377,0},{352,442,0},{252,522,0}};     /* in the middle of the boxes, as the user wants them; the arcade's own places are up to 8 px off */
     static const u8 size[3]={57,100,143},half[3]={11,19,25};                                /* of the names: as wide as each other; half their height */
     static s32 was,left,rest;                                                               /* left: how far it still has to turn, + down */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
