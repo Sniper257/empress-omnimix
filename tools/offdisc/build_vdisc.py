@@ -83,7 +83,7 @@ NOP = 0
 J = lambda t: 2 << 26 | t >> 2
 JAL = lambda t: 3 << 26 | t >> 2
 # song database hooks (songdb.S): va -> (orig word, kind, symbol) with kind 'j' / 'jal' / None (= NOP)
-HOOKS = {0x151954: (JAL(0x14f2e0), 'jal', 'party_scenes_hook'), 0x1a1b40: (0x0807d610, 'j', 'party_kind_hook'), 0x1a1b44: (0x24040001, None, None),
+HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0x202678, 0x2029ec)}, 0x17e73c: (JAL(0x210c10), 'jal', 'party_total_hook'), 0x151954: (JAL(0x14f2e0), 'jal', 'party_scenes_hook'), 0x1a1b40: (0x0807d610, 'j', 'party_kind_hook'), 0x1a1b44: (0x24040001, None, None),
          0x1fa5ac: (JAL(0x16a470), 'jal', 'party_lane_hook'), 0x1f9f78: (JAL(0x131cd0), 'jal', 'party_movie_hook'), 0x173320: (0x03e00008, 'j', 'party_first_hook'), 0x173324: (0x24020013, None, None), 0x173340: (0x0805ca60, 'j', 'party_next_hook'),
          0x173370: (0x27bdffd0, 'j', 'party_begin_flow_hook'), 0x173374: (0xffbf0020, None, None),
          0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, None, None),

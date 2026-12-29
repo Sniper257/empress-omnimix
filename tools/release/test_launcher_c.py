@@ -58,6 +58,13 @@ class LauncherC(unittest.TestCase):
     def test_catalog_lines(self):
         self.run_test('test_catalog_lines')
 
+    def test_only_leggendaria_is_taken_out(self):
+        """Levels and charts of a record have different orders: charts are H A by SP DP, then N (d0, d4), B, L (e0, e4)."""
+        import re
+        text = (LAUNCHER / 'main.c').read_text(encoding='utf-8')
+        line = next(l for l in text.splitlines() if 'no LEGGENDARIA there' in l)
+        self.assertEqual(re.findall(r'put\(rec,(0x\w+),4,0\)', line), ['0xe0', '0xe4'])
+        self.assertIn('rec[0x4e]=rec[0x53]=0', line)
 
     def test_what_remod_needs_is_read_at_every_boot(self):
         """build_inner is skipped with a prepared cache; what it reads of the runtime's addresses is gone then."""

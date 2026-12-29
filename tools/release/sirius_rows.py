@@ -6,8 +6,12 @@ from native_anim import ANIMATION, CALLBACK, SPRITE
 from sirius_traces import RANKS, cleared, joined, lettering, white_of
 
 OFFICIAL, USER, FLASH, GLOW = 19, 20, 18, 17            # sprites of COURSE SELECT
-LABEL, OWN_LABEL, BLANK = (52, 41, 205, 52), (117, 41, 192, 52), 50     # on a tube: its second line, USER COURSE in it, a column without
-TUBE_TOP, CUTS, MIDDLE = 3, (90, 160), 121              # where a tube is made narrower, beside its light; the light then
+OWN_LABEL = 117, 41, 192, 52                            # USER COURSE on a tube
+PANEL, CATEGORY = 'PANEL_IR1', 'CATE_USER'              # what a tube's glass is taken from
+GLASS, LINE, SHORT = (52, 9, 202, 52), 40, (74, 181)    # its place; from which row on it is CATEGORY's; that one's word
+FADES = 12                                              # px: how fast a tube's own light does
+BETWEEN = 54, 200                                       # a tube's glass, between the lights at its ends
+TUBE_TOP, MIDDLE, LIGHT_AT = 3, 121, 2                  # a tube's middle without its pins; its light's is this far from half its width
 ROOM, WORD = (28, 10), 144                              # from a callback's place to the button; the longest name
 NAMES = {0: (-4, 3), 1: (6, -2)}                        # how far the name goes: an official course's, alone on its tube; the player's own
 BARS = {28: 'LISTA', 29: 'LISTB', 30: 'LISTC', 31: 'LISTD'}
@@ -19,14 +23,17 @@ STAYS = {87: (-220, 132), 88: (-220, 132), 12: MIDDLE_STYLE}     # callbacks: th
 LEVELS = {111: 'LA_ANOTHER', 113: 'LA_NORMAL', 115: 'LA_HYPER'}
 NAME_FROM, BAND_NAME, BAND_OPEN = 187, 225, 45
 TUBES, TUBE_FLASH, TUBE_GLOW = {29: 'PANEL_IR1', 30: 'LR_O', 31: 'USER_P1', 32: 'AJR_G'}, 28, 11     # CLASS SELECT: blue, green, red, gold
-TUBE_WIDTH, TUBE_MIDDLE, INSIDE, CLASSES = 242, 114, (52, 8, 205, 52), 21
+TUBE_WIDTH, TUBE_MIDDLE, CLASSES = 242, 114, 21
 PINS = TUBE_WIDTH // 2 - TUBE_MIDDLE
 BIG, MARKS = 26, {80: ('BLU_FU', 'BLU_GO', 'BLU_KAKU'), 81: ('KI_GO', 'KI_KAKU')}      # failed, passed
 KANJI = {83: 'DAN1', 84: 'DAN10', **{83 + n: 'DAN%d' % n for n in range(2, 10)}, 93: 'DAN', 94: 'DEN', 95: 'KAI', 96: 'KYU', 97: 'DANSYO'}
 BEHIND = {'X_NANAME_LINE', 'EX_MEMORI', 'X_BORDER', 'BORDER_EN', 'IN_FRAME_TUTO1', 'IN_FRAME_TUTO2', 'IN_FRAME_B1', 'IN_FRAME_B2', 'BG'}
 COURSES, TUTORIALS, DECIDED = 14, 5, 8                  # animations: the screens, the one after a tutorial is chosen
 PLATES, METER = range(34, 40), 15                       # EMPRESS's difficulties, for which the arcade has drums
-DRUMS = ((124, 0), (227, 6), (640, 12))                 # the arcade's columns: where each ends, how far EMPRESS's is from it
+STAGES, STAGES_AT = 69, ((124, 0), (227, -6), (640, -12))   # the names of a course's stages, on each of the drums
+WINDOW = 17                                             # behind the songs of a course
+TO_ARCADE = {**{n: (-13, 7) for n in range(23, 27)}, **{n: (-5, 7) for n in range(27, 31)}, **{n: (-1, 7) for n in range(31, 35)},
+             20: (-13, -4), 21: (-6, -4), 22: (0, -4), 19: (7, -18)}    # callbacks: the levels, the difficulties, the songs, how far to the arcade's places
 CHOSEN = 5, 6, 7                                        # the light around the chosen difficulty; its white shape is before them
 GAUGE, BOX = (3, 4), 6                                  # TUTORIAL SELECT: the scroll bar, behind the explanation
 
@@ -43,11 +50,6 @@ def spread(image, width, at):
     return out
 
 
-def narrowed(image, width):
-    half = (image.width - width) // 2
-    return spread(spread(image, image.width - half, CUTS[1]), width, CUTS[0])
-
-
 def placed(image, size, at):
     from PIL import Image
     out = Image.new('RGBA', size)
@@ -55,13 +57,49 @@ def placed(image, size, at):
     return out
 
 
-def tube(art, name, size, own=False):
+def glass(art, name):
+    """One of the arcade's tubes without its lettering. They are all of one shape: the upper part has none on PANEL, the line
+    below that is short on CATEGORY, over which each row goes on from one side to the other."""
+    import numpy as np
+    from PIL import Image
+    left, top, right, bottom = GLASS
+    plate = np.asarray(art.image(PANEL).convert('RGB')).copy()
+    line = np.asarray(art.image(CATEGORY).convert('RGB')).astype(float)
+    start, end = SHORT
+    sides = [line[:, x:x + 4].mean(1) for x in (start - 4, end)]
+    share = np.linspace(0, 1, end - start)[None, :, None]
+    line[:, start:end] = sides[0][:, None] * (1 - share) + sides[1][:, None] * share
+    plate[LINE:bottom] = line[LINE:bottom].round()
     image = art.image(name)
-    label = image.crop(OWN_LABEL)
-    cleared(image, LABEL, BLANK)
-    image = narrowed(image, size[0])
+    own, plate = np.asarray(image.convert('RGB')).astype(float)[top:bottom], plate[top:bottom, left:right].astype(float)
+    away = np.exp(-np.arange(right - left) / FADES)[None, :, None]
+    lit = [own[:, x:x + 2].mean(1) - plate[:, at] for x, at in ((left - 2, 0), (right, -1))]     # its own light goes on into it
+    plate += lit[0][:, None] * away + lit[1][:, None] * away[:, ::-1]
+    image.paste(Image.fromarray(plate.round().clip(0, 255).astype(np.uint8)), (left, top))
+    return image
+
+
+def across(image, width):
+    """In another width, its ends as they are."""
+    from PIL import Image
+    start, end = BETWEEN
+    out = Image.new('RGBA', (width, image.height))
+    out.paste(image.crop((0, 0, start, image.height)), (0, 0))
+    rest = image.width - end
+    out.paste(image.crop((start, 0, end, image.height)).resize((width - start - rest, image.height), Image.LANCZOS), (start, 0))
+    out.paste(image.crop((end, 0, image.width, image.height)), (width - rest, 0))
+    return out
+
+
+def tube(art, name, size, own=False):
+    from PIL import ImageChops
+    clean = glass(art, name)
+    image = across(clean, size[0])
     if own:
-        image.paste(label, (MIDDLE - label.width // 2, LABEL[1]))
+        at = MIDDLE - (OWN_LABEL[2] - OWN_LABEL[0]) // 2, OWN_LABEL[1]
+        line = ImageChops.subtract(art.image(name).crop(OWN_LABEL).convert('RGB'), clean.crop(OWN_LABEL).convert('RGB'))
+        place = (*at, at[0] + line.width, at[1] + line.height)
+        image.paste(ImageChops.add(image.crop(place).convert('RGB'), line), at)
     return placed(image, size, (0, TUBE_TOP))
 
 
@@ -73,16 +111,17 @@ def one_sky(art, parts):
                 r.what = parts['title'].sprites['BG_STAR']
 
 
-def plain_tube(image):
-    """A tube without anything written on it."""
-    cleared(image, INSIDE, BLANK)
-    return narrowed(image, TUBE_WIDTH)
-
-
 def tube_light(art, size, width):
+    """Around a tube of this width: the left half of the arcade's, both ways. The right end of hers is open, as her rows go on
+    past the edge of the screen."""
+    from PIL import ImageOps
     light = art.image('EX_ICON_SEL02')
     light.alpha_composite(art.image('EX_ICON_SEL01'), (8, 8))
-    return placed(narrowed(light, light.width - art.image('PANEL_IR1').width + width), size, (0, 0))
+    middle = LIGHT_AT + width // 2
+    half = light.crop((0, 0, middle, light.height))
+    out = placed(half, size, (0, 0))
+    out.paste(ImageOps.mirror(half), (middle, 0))
+    return out
 
 
 def framed(image, size):
@@ -144,12 +183,12 @@ def buttons(plates, flash, light, screens, rows, words=(), beside=()):
             name = name.crop(name.getbbox())
             return name.resize((WORD, name.height)) if name.width > WORD else name
         for n, word in plates.items():
-            images[n] = plain_tube(art.image('PANEL_IR1'))
+            images[n] = across(glass(art, 'PANEL_IR1'), TUBE_WIDTH)
             if word:
                 name = lettered(word)
                 top, bottom = images[n].getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
                 images[n].alpha_composite(name, (TUBE_MIDDLE - name.width // 2, (top + bottom - name.height) // 2))
-        images[flash] = white_of(plain_tube(art.image('PANEL_IR1')))
+        images[flash] = white_of(across(glass(art, 'PANEL_IR1'), TUBE_WIDTH))
         images[light] = tube_light(art, (TUBE_WIDTH + 18, 74), TUBE_WIDTH)
         for n, word in dict(words).items():
             images[n] = lettered(word)
@@ -174,11 +213,8 @@ def behind(arcade, name):
 
 
 def drums(arcade):
-    out = []
-    for r in arcade.animations['EXPERT_IN'].records:
-        if (arcade.named(r) or '').startswith('EX_') and arcade.named(r) not in ('EX_FRAME', 'EX_MEMORI'):
-            out.append(r.moved(next(far for end, far in DRUMS if r.keys[0][-1][1] < end), 0))
-    return out
+    return [r for r in arcade.animations['EXPERT_IN'].records
+            if (arcade.named(r) or '').startswith('EX_') and arcade.named(r) not in ('EX_FRAME', 'EX_MEMORI')]
 
 
 def band(art):
@@ -221,6 +257,10 @@ def courses(native, parts, tools):
     first = max(n for n, r in enumerate(screen.records) if id(r.what) in hers) + 1
     kept = lambda records: [r for r in records if id(r.what) not in hers]
     screen.records = kept(screen.records[:first]) + drums(art) + kept(screen.records[first:]) + behind(art, 'EXPERT_IN')
+    stages = native.animations[STAGES]
+    screen.records = [r.moved(next(far for end, far in STAGES_AT if r.keys[0][-1][1] < end), 0) if r.what is stages else r for r in screen.records]
+    screen.records = [r.moved(*TO_ARCADE[r.what]) if r.kind == CALLBACK and r.what in TO_ARCADE else r.moved(*TO_ARCADE[19]) if r.what is S[WINDOW] else r
+                      for r in screen.records]
     decided(native, art)
     one_sky(art, parts)
     for n, name in LEVELS.items():
@@ -238,7 +278,7 @@ def classes(native, parts, tools):
     S, art, result = native.sprites, parts['expert'], parts['d_result']
     tools.see_through(native, TUBES, (TUBE_FLASH,))
     one_sky(art, parts)
-    images = {n: plain_tube(art.image(name)) for n, name in TUBES.items()}
+    images = {n: across(glass(art, name), TUBE_WIDTH) for n, name in TUBES.items()}
     images[TUBE_FLASH] = white_of(images[min(TUBES)])
     images[TUBE_GLOW] = tube_light(art, S[TUBE_GLOW].size, TUBE_WIDTH)
     recentred(native, images, images)

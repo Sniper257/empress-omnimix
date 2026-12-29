@@ -17,7 +17,7 @@ SHEETS = 32                                             # what the game has room
 
 DIGITS = tuple('LIFE_FAN_SCO%d' % n for n in range(10))
 MENU_SPRITES = *DIGITS, 'EV_ICON_CLOSE', 'EV_ICON_GLOW', 'IFE_EV_NUMBER_CURSOR'
-RESULT_SPRITES = *DIGITS, *('LEVEL_TRAN_' + colour for colour in ('BLUE', 'GREEN', 'YELLOW', 'RED'))
+RESULT_SPRITES = *DIGITS, *('LEVEL_TRAN_' + colour for colour in ('BLUE', 'GREEN', 'YELLOW', 'RED')), *('SCO%d' % n for n in range(10))
 RANKS = 'AAA', 'AA', 'A', 'B', 'C', 'D', 'E', 'F'
 NOT_HERE = 'TIME_REMAIN_LINE', 'TIME_REMAIN1', 'TIME_REMAIN2', 'BUTTON', 'B_START', 'B_START_BG', 'B_VEFX_BG', 'X_START_FLASH'       # a time limit; START for options
 CARD = 901                                              # callback: PLAYER 01
@@ -143,7 +143,7 @@ def menu(arcade, mould, tools):
     frame = 'LIFE_EV_SELECT_FRAME_B'
     screens = [filled(arcade, tools, 'LIFE_EVENT_IN', {
         130: 'LIFE_EV_CHARA_%d' % n, 231: 'LIFE_EV_%d_TITLE' % n, 232: 'LIFE_EV_NAME_SETUMEI_%d' % n, 127: 'LIFE_FAN_WINDOW_EV_%d' % n,
-        149: frame, 150: frame, CARD: 'PLAYER01'}, ('X_LIFE_FAN_WINDOW',)) for n in EVENTS]
+        150: frame, CARD: 'PLAYER01'}, ('X_LIFE_FAN_WINDOW',)) for n in EVENTS]
     return container(arcade, mould, tools, MENU_SPRITES, [arcade.animations['LIFE_EVENT_BG'], *screens])
 
 

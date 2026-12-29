@@ -103,7 +103,7 @@ int main(void){
   assert(!was);
  }
  in_party=1;event.party.fans[0]=0;event.party.fans[1]=1200;memset(params,0,64);n=0;look_fans(params);assert(!n);I32(params+0x14)=100;look_fans(params);
- assert(n==5&&drawn[0].sprite==LOOK_FANS&&drawn[0].y==281&&drawn[4].sprite==LOOK_FANS+1&&drawn[4].x==344-4*17&&drawn[4].y==333);n=0;in_party=0;
+ assert(n==13&&drawn[5].sprite==LOOK_FANS&&drawn[5].x==344-6*17&&drawn[5].y==281&&drawn[9].sprite==LOOK_FANS+1&&drawn[9].x==344-4*17&&drawn[9].y==333);n=0;in_party=0;
  skin.sirius_ps2=0;
  skin.menu_look=2;free_background();assert(club_layer_shown==-1);skin.menu_look=1;free_background();assert(club_layer_shown==27);
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;

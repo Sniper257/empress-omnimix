@@ -175,20 +175,25 @@ static unsigned long long ca_cover_draw(u32 top,FS_ARGS){
  }
  *(u32 *)(hud+0x228)=saved;hud[13]=flag;ca.filter=2;return r;
 }
-unsigned long long ca_cover_top_call(FS_ARGS){return ca_cover_draw(1,FS_PASS);}
-/* The judge line pass, where ReMOD's LIFT draws the cover handle under the lane: a custom cover there too. */
+static void hid_draw_begin(void),hid_draw_end(void),hid_mask(void);
+static u32 hid_masked;
+unsigned long long ca_cover_top_call(FS_ARGS){hid_draw_begin();unsigned long long r=ca_cover_draw(1,FS_PASS);hid_draw_end();return r;}
+/* The judge line pass, where ReMOD's LIFT draws the cover handle under the lane: a custom cover there too.
+ * ReMOD's own HID+ numbers belong to the game's one height: hidden.c draws them for SUD+ with HID+. */
 unsigned long long ca_lift_call(FS_ARGS){
- if(!ca.custom_cover)return CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);
+ hid_mask();
+ if(!ca.custom_cover){unsigned long long r=CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);hid_masked=0;return r;}
  u8 *hud=*(u8 **)0x2ad5e8;u32 saved=*(u32 *)(hud+0x228);u8 flag=hud[13];*(u32 *)(hud+0x228)=ca.custom_cover<<16;hud[13]=0;
  unsigned long long r=CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);
- *(u32 *)(hud+0x228)=saved;hud[13]=flag;return r;
+ *(u32 *)(hud+0x228)=saved;hud[13]=flag;hid_masked=0;return r;
 }
-unsigned long long ca_cover_bottom_call(FS_ARGS){return ca_cover_draw(0,FS_PASS);}
+unsigned long long ca_cover_bottom_call(FS_ARGS){hid_mask();unsigned long long r=ca_cover_draw(0,FS_PASS);hid_masked=0;return r;}
 
 /* Apply native system options BEFORE1FA3E0, so the whole geometry/BGA and
  * dependent native option readers agree. Battle retains its forced layout.
- * Preview snapshots/restores these globals separately from per-style options. */
+ * Preview snapshots/restores these globals separately from per-style options.
+ * SIRIUS as a PS2 game has no such rows: what the player chose on the game's own screens holds. */
 void frame_geometry(u8 *play){
- const struct cs_preferences *p=ca_prefs();if(cs_style()<4){u8 *sys=cs_system();if(p->layout>=0)*(u32 *)(sys+0x84)=p->layout;if(p->dp_type>=0)*(u32 *)(sys+0x88)=p->dp_type;}
+ const struct cs_preferences *p=ca_prefs();if(!skin.sirius_ps2&&cs_style()<4){u8 *sys=cs_system();if(p->layout>=0)*(u32 *)(sys+0x84)=p->layout;if(p->dp_type>=0)*(u32 *)(sys+0x88)=p->dp_type;}
  CS_NATIVE(0x1fa3e0,void (*)(u8 *))(play);
 }

@@ -1,11 +1,12 @@
-"""The spinning S of the SIRIUS arcade's song select as the PS2 icon of SIRIUS PS2's save file: the arcade has 30 pictures of
-it, so its outline comes from the one that faces it, its depth and the axis it turns on from the one seen edge-on."""
+"""The S of the SIRIUS arcade's song select as the PS2 icon of SIRIUS PS2's save file, upright and still (the PS2's browser cannot
+turn only the one that is chosen): the arcade has 30 pictures of it turning, so its outline comes from the one that faces it, its
+depth from the one seen edge-on."""
 import struct
 
 import numpy as np
 
 FRONT, EDGE = '3D_BIG_MARK00', '3D_BIG_MARK07'          # facing it; a quarter turn on
-SHAPES, STEP = 8, 24                                    # the turn's poses and the frames between two of them
+FRAMES = 60                                             # of its one pose
 UNIT, TALL, MIDDLE = 4096, 4.4, -2.4                    # the PS2's; the S's height and where its middle is, up being minus
 LINE, CORNER = 24, 2.2                                  # the outline's opacity from which it is a line; px: how far a corner stands out
 TEXTURE, STRIP = 128, 16                                # the last rows: the sides' picture
@@ -85,11 +86,10 @@ def triangles(shape):
 
 
 def solid(front, edge):
-    """(corners, uv, normals, axis) of its triangles, in pixels around its middle; x right, y down, z away."""
+    """(corners, uv, normals) of its triangles, in pixels around its middle; x right, y down, z away."""
     shapes = [corners(p) for p in outlines(filled(front))]
     side = np.argwhere(np.asarray(edge)[:, :, 3] > LINE)[:, ::-1].astype(float)
-    values, ways = np.linalg.eigh(np.cov((side - side.mean(0)).T))
-    axis = np.append(ways[:, 1], 0)
+    _, ways = np.linalg.eigh(np.cov((side - side.mean(0)).T))
     across = (side - side.mean(0)) @ ways[:, 0]
     deep = np.percentile(np.abs(across), 90) * 1.1
     middle = (np.vstack(shapes).min(0) + np.vstack(shapes).max(0)) / 2
@@ -113,7 +113,7 @@ def solid(front, edge):
                 points.append(quad[n])
                 uv.append(place[n])
                 normals.append(normal)
-    return np.array(points), np.array(uv, float), np.array(normals), axis, (low, scale)
+    return np.array(points), np.array(uv, float), np.array(normals), (low, scale)
 
 
 def picture(front, place):
@@ -131,27 +131,18 @@ def picture(front, place):
     return out.clip(0, 255).astype(np.uint8)
 
 
-def turned(points, axis, angle):
-    cos, sin = np.cos(angle), np.sin(angle)
-    return points * cos + np.cross(axis, points) * sin + np.outer(points @ axis, axis) * (1 - cos)
-
-
 def icon(arcade):
     """The .ico file from the arcade's song select (sirius_menus.Arcade)."""
     front, edge = arcade.image(FRONT), arcade.image(EDGE)
-    points, uv, normals, axis, place = solid(front, edge)
+    points, uv, normals, place = solid(front, edge)
     scale = TALL / np.ptp(points[:, 1])
-    poses = [turned(points, axis, 2 * np.pi * k / SHAPES) * scale + (0, MIDDLE, 0) for k in range(SHAPES)]
-    body = struct.pack('<4Ii', 0x10000, SHAPES, 7, 0x3f800000, len(points))
+    points = points * scale + (0, MIDDLE, 0)
+    body = struct.pack('<4Ii', 0x10000, 1, 7, 0x3f800000, len(points))
     fixed = lambda v: struct.pack('<4h', *np.rint(np.asarray(v) * UNIT).astype(int), 0)
     for n in range(len(points)):
-        body += b''.join(fixed(pose[n]) for pose in poses) + fixed(normals[n])
+        body += fixed(points[n]) + fixed(normals[n])
         body += struct.pack('<2h4B', *np.rint(uv[n] / TEXTURE * UNIT).astype(int), 128, 128, 128, 255)
-    frames = SHAPES * STEP
-    body += struct.pack('<IIfII', 1, frames, 1, 0, SHAPES)
-    for k in range(SHAPES):                                 # each pose is all there at its time and gone at its neighbours'
-        keys = [(0, 1), (STEP, 0), (frames - STEP, 0), (frames, 1)] if not k else [(k * STEP + s * STEP, 1 - abs(s)) for s in (-1, 0, 1)]
-        body += struct.pack('<2I', k, len(keys)) + b''.join(struct.pack('<2f', *key) for key in keys)
+    body += struct.pack('<IIfII', 1, FRAMES, 1, 0, 1) + struct.pack('<2I4f', 0, 2, 0, 1, FRAMES, 1)
     p = picture(front, place).astype('<u2') >> 3
     body += (p[:, :, 0] | p[:, :, 1] << 5 | p[:, :, 2] << 10 | 0x8000).astype('<u2').tobytes()
     if len(body) > MOST:

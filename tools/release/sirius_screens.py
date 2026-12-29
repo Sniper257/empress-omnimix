@@ -54,11 +54,17 @@ RIVAL_CREST = 48, 20, 164, 146                          # EMPRESS's, over its ro
 RIVAL_WINDOW = 13                                       # eight rows where the arcade has four
 
 
+PARTY_RESULT = {'%s%s' % (state, theirs): '%s%s' % (state, own) for state in ('', 'FAILED_') for theirs, own in (('1P_FAN', '1P_TOTAL'), ('2P_FAN', '2P_TOTAL'))}
+PARTY_RESULT.update({'CLEAR_STAGE_EV': 'CLEAR_STAGE', 'FAILED_STAGE_EV': 'FAILED_STAGE'})
 SOFT = 'STAR_LINE_BLUE', 'STAR_LINE_RED', *('DE_S_MARK%02d' % n for n in range(30))
 
 
-def result(native, arcades, tools):
+def result(native, arcades, tools, party=False):
+    """party: PARTY MODE's, which says EVENT RESULT and has the song's fans for the total score."""
     arcade = arcades('result')
+    if party:
+        for theirs, own in PARTY_RESULT.items():
+            arcade.sprites[own].image = arcade.image(theirs)
     if len(native.animations) != len(RESULT):
         raise ValueError('unknown container 2')
     tools.halved(arcade, *SOFT)
@@ -236,9 +242,12 @@ def mode(native, arcades, tools):
     for n in (*MODE_LIST, *MODE_BIG, *sirius_traces.GONE[459]):
         A[n].records = []
     A[MODE_TEXT].records = [r.moved(-11, 20) for r in A[MODE_TEXT].records]
-    A[MODE_ARROWS].records = [r.moved(248, 32) for r in arcade.animations['YAJI_LOOP'].records] + [
-        still(arcade.sprites['TURNTABLE'], 546, y, 5, 45, blend=2, alpha=((5, 100 << 8), (12, 100), (35, 100), (45, 100 << 8))) for y in (193, 271)]
-    A[MODE_ARROWS].length = arcade.animations['YAJI_LOOP'].length
+    loop = arcade.animations['YAJI_LOOP']               # twice, and in the first of the two the signs, which the arcade draws from its program:
+    arrows = [r.moved(248, 32) for r in loop.records]   # where and how long, from a recording of the machine; added to what is there
+    later = [replace(r, start=r.start + loop.length, end=r.end + loop.length, keys=[[(k[0] + loop.length, *k[1:]) for k in keys] for keys in r.keys]) for r in arrows]
+    A[MODE_ARROWS].records = arrows + later + [still(arcade.sprites['TURNTABLE'], 543, y, 0, 56, blend=tools.NORMAL, alpha=(
+        (0, 100 << 8), (15, 100 << 8 | 50), (40, 100 << 8 | 50), (56, 100 << 8))) for y in (205, 280)]
+    A[MODE_ARROWS].length = 2 * loop.length
 
     for n, lettered in BUTTONS[2].items():
         image = native.image(S[n]).convert('RGBA')

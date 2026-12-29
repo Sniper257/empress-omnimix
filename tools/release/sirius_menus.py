@@ -293,9 +293,9 @@ def keypad(image):
     return out
 
 
-def kept(native, old, buttons, hint, hint_first):
+def kept(native, old, buttons, hint=None, hint_first=None):
     """What stays of EMPRESS's main animation: (its buttons, hints and callbacks, the wheel's, whether it has the difficulties).
-    The arcades have no OK and EXIT and speak of a VEFX button."""
+    The arcades have no OK and EXIT and speak of a VEFX button; without places for the hints they go."""
     n = {id(s): i for i, s in enumerate(native.sprites)}
     a = {id(x): i for i, x in enumerate(native.animations)}
     out, wheel = [], []
@@ -307,9 +307,9 @@ def kept(native, old, buttons, hint, hint_first):
         elif r.kind == SPRITE and what in BUTTON_SPRITES:
             out.append(button(r, buttons))
         elif r.kind == SPRITE and what in HINT_SPRITES or r.kind == ANIMATION and what in HINT_ANIMATIONS:
-            out.append(r.moved(*hint))
+            out += [r.moved(*hint)] if hint else []
         elif r.kind == SPRITE and what in FIRST_HINT_SPRITES:
-            out.append(r.moved(*hint_first))
+            out += [r.moved(*hint_first)] if hint_first else []
         elif r.kind == CALLBACK and 18 <= what <= 24:                           # the wheel, under the plates
             wheel.append(r)
         elif r.kind == CALLBACK and 74 <= what <= 81 or r.kind == ANIMATION and what == 43:
@@ -317,22 +317,24 @@ def kept(native, old, buttons, hint, hint_first):
     return out, wheel, panels
 
 
-def screen(native, arcade, old, begin, ps2=False):
+def screen(native, arcade, old, begin, ps2=False, party=False):
     """EMPRESS's main animation (old) with the arcade's parts, front to back."""
     main = 'MUSIC_BEGIN_IN' if begin else 'MUSIC_IN'
-    out, wheel, panels = kept(native, old, BUTTONS, HINT, HINT_FIRST)
+    out, wheel, panels = kept(native, old, BUTTONS, *(() if party else (HINT, HINT_FIRST)))
     if panels:
         opened = ((16, 100, 0), (30, 100, 100))
         x, y = ARCADE_PANEL if ps2 else (FIRST + BOX // 2, PANEL[1] + 31)
         out.append(still(PANEL_DRAW, x, y, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
     skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
             'SETSUMEI1A', 'SETSUMEI1_BG', 'LIFE_MU_TEX', 'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
+    if party:
+        skip -= OWN_HINTS
     if not panels:
         skip |= {'INFORMATION', 'IN_FRAME_04', 'IN_FRAME_05'}
     for r in arcade.animations[main].records:
         name = arcade.named(r) if r.kind != CALLBACK else None
         if name and name not in skip:
-            out.append(r.moved(*TRACK) if name in ('M_GAUGE', 'X_M_GAUGE') else r)
+            out.append(r)
     return out + wheel + arcade.animations['MUSIC_BEGIN_BG' if begin else 'MUSIC_BG'].records + ([] if arcade.club else [backdrop(native)])
 
 
@@ -343,9 +345,9 @@ def backdrop(native):
 
 BUTTONS = 480, 39, 80                                   # OK and EXIT: x, y, %
 HINT, HINT_FIRST, HINT_SELECT = (-37, 22), (-44, 22), (-37, 20)
+OWN_HINTS = {'B_START', 'B_START_BG', 'BUTTON', 'LIFE_MU_TEX', 'X_START_FLASH'}       # PARTY MODE's, all true here too
 UP = 0, -15                                             # what EMPRESS has lower beside the wheel
-TRACK = 1, -5                                           # the scroll bar: to where the game moves its marker
-ARROWS, ARROWS_DOWN = 49, 22                            # beside the wheel, over its badges: to the arcade's height
+ARROWS = 49                                             # beside the wheel, over its badges
 
 
 def halved(arcade, *names):
@@ -381,6 +383,31 @@ def own_places(native, recolour):
                      for r in A[25].records if r.kind == CALLBACK]
 
 
+# The song's or folder's texts beside the wheel: the arcade's animation for each of the game's, and the game's callbacks for
+# the arcade's, under numbers of our own (LOOK_OWN in select_badges.c), as ReMOD moves the game's to the left
+TEXTS = {2: 'BPM', 3: 'BPM2', 4: 'CATEGORY_CHANGE', 16: 'MUSIC_NUMBER', 24: 'SOUND_INFO'}
+LOOK_OWN = 256
+TEXT_CALLS = {LOOK_OWN + own: number for own, number in ((2, 40), (3, 41), (4, 42), (5, 43), (6, 44), (7, 45), (8, 109), (9, 110),
+              (25, 46), (26, 47), (27, 48), (28, 49), (42, 102), (43, 101), (44, 103))}
+FOLDER_PICTURE = 41                                     # the game's alone, in SOUND_INFO's place
+
+
+def texts(native, arcade):
+    """All where the arcade has them."""
+    own, done = {number: n for n, number in TEXT_CALLS.items()}, {}
+
+    def taken(animation):
+        if id(animation) not in done:
+            done[id(animation)] = out = replace(animation, records=[])
+            out.records += [replace(r, what=own[r.what]) if r.kind == CALLBACK else replace(r, what=taken(r.what)) if r.kind == ANIMATION else r
+                            for r in animation.records]
+        return done[id(animation)]
+    for n, name in TEXTS.items():
+        old, new = native.animations[n], taken(arcade.animations[name])
+        old.records = [r for r in old.records if r.kind == CALLBACK and r.what == FOLDER_PICTURE] + new.records
+        old.length, old.middle = new.length, new.middle
+
+
 def only_used(native):
     """Without EMPRESS's art that nothing shows any more."""
     from PIL import Image
@@ -393,7 +420,7 @@ def only_used(native):
             sprite.image, sprite.sheet = blank, None
 
 
-def song_select(native, arcade, ps2=False):
+def song_select(native, arcade, ps2=False, party=False):
     """Container 303; ps2: with the arcade's own difficulty panel, without LEGGENDARIA."""
     from PIL import Image
     arcade.sprites['DE_BG'].alone = True                    # soft colours over the whole screen
@@ -405,9 +432,11 @@ def song_select(native, arcade, ps2=False):
         raise ValueError('unknown container 303')
     unlabelled(arcade.sprites['TIME_REMAIN1'].image)
     for n in (6, 7, 14, 15, 17):
-        A[n].records = screen(native, arcade, A[n].records, n == 15, ps2)
+        A[n].records = screen(native, arcade, A[n].records, n == 15, ps2, party)
     own_places(native, bluer)
-    A[ARROWS].records = [r.moved(0, ARROWS_DOWN) for r in A[ARROWS].records]
+    if ps2:
+        texts(native, arcade)
+    A[ARROWS].records, A[ARROWS].length = arcade.animations['YAJI_LOOP'].records, arcade.animations['YAJI_LOOP'].length
     for n, shown in ((30, 12), (31, 13)):                   # one player, two; without EMPRESS's flash, zooms and fade over it
         A[n].records = chosen(arcade)
         A[shown].records = A[shown].records[-1:]
@@ -416,7 +445,7 @@ def song_select(native, arcade, ps2=False):
         S[n].image = arcade.image('DIF_BAR_' + name) if ps2 else narrow(arcade.image('DIF_BAR_' + name))
     S[LEGGENDARIA].image = Image.new('RGBA', (1, 1)) if ps2 else plate(arcade)
     S[DECIDE].image, S[RIVALS].image = arcade.image('DIF_BAR_DECIDE'), arcade.image('RIVAL_WINDOW')
-    for n, name in ((162, 'YAJI_DOWN'), (163, 'YAJI_UP'), (185, 'BPM'), (167, 'BPM_NAMI')):
+    for n, name in ((185, 'BPM'), (167, 'BPM_NAMI')):
         S[n].image = centred(arcade.image(name), S[n].size)
     for n, name, dim in ((40, 'PLAYER01', .45), (41, 'PLAYER02', .45), (42, 'PLAYER01_DP', 1), (43, 'PLAYER02', 1),
                          (44, 'PLAYER01', 1), (45, 'PLAYER02', 1)):
@@ -538,6 +567,10 @@ def added(image, under):
     return out
 
 
+# a row's level: BEGINNER's are signs in the arcade, digits on the PS2
+WHEEL_LEVELS = {'BEG1': 125, 'BEG2': 126, 'BEG3': 127}
+
+
 def wheel(native, arcade):
     """Container 0: the chosen row and its light, the lift of the scroll bar."""
     from PIL import Image
@@ -545,9 +578,9 @@ def wheel(native, arcade):
     native.lent = 0,                                    # the folders' names
     S[0].image = arcade.image('CA_WAKU').resize(S[0].size)
     S[55].image = added(arcade.image('LISTR'), arcade.image('LISTB'))
-    S[20].image = centred(arcade.image('Y_GAUGE2'), S[20].size)
-    marker = arcade.image('Y_GAUGE')                        # as wide as its channel is uneven
-    S[64].image = marker.resize((marker.width + 1, marker.height), Image.BILINEAR)
+    S[20].image, S[64].image = arcade.image('Y_GAUGE2'), arcade.image('Y_GAUGE')            # where: launcher/main.c, SCROLL_BAR
+    for level, digit in WHEEL_LEVELS.items():
+        S[digit].image = arcade.image('LIST_' + level)
     for n in 172, 176, 177:                                  # SINGLE, DOUBLE, DJ POINT
         S[n].image = bluer(native.image(n))
     S[210].image = hued(native.image(210), BLUE / 360, 1.3, .02)
@@ -620,6 +653,7 @@ def event_selects(original, bars, arcades, at):
 # Song select of PARTY MODE, one for each event: its background, the character who asks for songs, and what the player has of
 # fans, whose digits select_badges.c puts in
 PARTY_EVENT = '303party%d.if'
+PARTY_RESULT = '2party.if'                              # a song's result
 PARTY_CHARACTER, PARTY_TITLE = 132, 231
 LEVEL_BLANK = FIRST_NEW + 48                            # LEGGENDARIA's levels, which SIRIUS PS2 has not
 LOOK_BAR = FIRST_NEW + 60
@@ -630,8 +664,10 @@ def party_select(original, arcade, life, event):
     pictures = {PARTY_CHARACTER: 'LIFE_MU_CHARA_%d' % event, PARTY_TITLE: 'LIFE_EV_%d_TITLE' % event}
     for part, own in ('IN', 'LIFE_MUSIC_IN'), ('BG', 'LIFE_MUSIC_BG_%d' % event):
         arcade.animations['MUSIC_' + part] = arcade.animations['MUSIC_BEGIN_' + part] = borrowed(arcade, life, own, pictures)
+    for name in TEXTS.values():
+        arcade.animations[name] = borrowed(arcade, life, name, {})
     native = N.Native(original)
-    song_select(native, arcade, True)
+    song_select(native, arcade, True, True)
     for sprite in native.sprites[LOOK_BAR:LOOK_BAR + 11]:   # the difficulty panel's
         sprite.image = Image.new('RGBA', (1, 1))
     for n, digit in enumerate(sirius_party.DIGITS, LEVEL_BLANK):
@@ -784,6 +820,9 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
             try:
                 made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress, at))
                 made.update(party_selects(originals[303], arcades, at))
+                container = N.Native(originals[2])
+                screens.result(container, arcades, tools, True)
+                made[PARTY_RESULT] = container.packed()
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
             if play:
@@ -805,7 +844,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
         at('sounds')
         try:
-            made.update(('%d.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
+            made.update(('%s.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
         except FAILURES as e:
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made

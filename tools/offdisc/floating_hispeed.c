@@ -71,7 +71,9 @@ static u32 fh_opening_bpm(void){
  return bpm;
 }
 static u32 fh_bpm_for(u32 side){return fh_regul(side)?150:fhs.start_bpm&&fs_phase()<5?fhs.start_bpm:fh_bpm();}
-static u32 fh_distance(u32 side){u32 cover=FH_VISIBLE(side)?(u32)FH_COVER(side):0;if(cover>320)cover=320;if(FH_VISIBLE(side)&&fh_hidden(side))cover=fh_sudden(side)?cover*2:320-cover;if(cover>=320)return 0;u32 wn=fh_div(fh_mul(cover,1000),320);
+static u32 hid_pair(u32 side),hid_height(u32 side);
+static void hid_cover(void),hid_restore(void);
+static u32 fh_distance(u32 side){u32 cover=FH_VISIBLE(side)?(u32)FH_COVER(side):0;if(cover>320)cover=320;if(hid_pair(side))cover+=hid_height(side);else if(FH_VISIBLE(side)&&fh_hidden(side))cover=320-cover;if(cover>=320)return 0;u32 wn=fh_div(fh_mul(cover,1000),320);
 #ifdef PLAY_LIFT
  wn+=fh_div(fh_mul(lift_pixels(side),1000),320);
 #endif
@@ -153,6 +155,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
  fhs.scope=fhs.paired=0;fhs.phase=0;fhs.start_bpm=0;fhs.need_start=1;fhs.loading_wait=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
  unsigned long long r=fhs_restore_body(FS_PASS);
+ hid_restore();
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s))continue;u32 p=fh_profile(s);if(menu_control.options.cover[p]<=320)FH_COVER(s)=menu_control.options.cover[p];else fh_store(&menu_control.options.cover[p],FH_COVER(s));
   /* Visibility is initialized by the native caller AFTER restore. The cover
    * wrapper applies the separate preference on its first actual UI update. */
@@ -196,7 +199,7 @@ unsigned long long fhs_commit_call(FS_ARGS){
 #ifdef PLAY_LIFT
 if(a<2&&(lift_route_mask&(1u<<(u32)a)))return 0;
 #endif
-if(!fh_enabled((u32)a))return fhs_commit_body(FS_PASS);fh_capture((u32)a);return 0;}
+if(!fh_enabled((u32)a)){u32 masked=hid_masked;hid_masked=0;unsigned long long r=fhs_commit_body(FS_PASS);hid_masked=masked;return r;}fh_capture((u32)a);return 0;}
 unsigned long long fhs_ab_call(FS_ARGS){return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
 unsigned long long fhs_ab_set_call(FS_ARGS){return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
 unsigned long long fhs_index_call(FS_ARGS){return fhs.scope && fh_floating((u32)a)?5:fhs_index_body(FS_PASS);}
@@ -237,7 +240,9 @@ unsigned long long fhs_cover_call(FS_ARGS)
  }
  if(fs_dp()&&lift_route_mask&&fh_links(1))lift_route_mask=3;
 #endif
+ hid_cover();
  unsigned long long r=fhs_cover_body(FS_PASS);
+ hid_masked=0;
 #ifdef PLAY_LIFT
  s32 delta[2]={0,0};
  for(u32 s=0;s<2;s++){LOOP_PAD();if(route[s]){

@@ -225,7 +225,7 @@ def frame(arcade, native, N, side, black):
                 out.append(replace(r, what=N.Animation(kept(r.what), r.what.length, r.what.middle)) if r.kind == N.ANIMATION else r)
         return out
     records = kept(single)
-    records.append(N.Record(N.CALLBACK, KEY_CALLBACK[side], 0, 5, single.length, (0, 0), [[(5, KEYS[side], KEYS_ROW, 0)], [(5, 100, 100, 0)], [], []]))
+    records.insert(0, N.Record(N.CALLBACK, KEY_CALLBACK[side], 0, 5, single.length, (0, 0), [[(5, KEYS[side], KEYS_ROW, 0)], [(5, 100, 100, 0)], [], []]))
     records.append(N.Record(N.CALLBACK, BEHIND, 0, 0, single.length, (0, 0), [[(0, 0, 0, 0)], [(0, 100, 100, 0)], [], []]))
     return container(native, fixed, [N.Animation(records, single.length, single.middle)], WHOLE, SHEETS)
 

@@ -423,7 +423,12 @@ def menu(native, parts, tools, look):
     arcade, number, A, S = parts['mode'], number_of(native), native.animations, native.sprites
     frame = [r for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK and arcade.named(r) not in OWN_NAME]
     name = tools.N.Sprite(parts[look.title[0]].image(look.title[1]) if look.title else L.heading(look.heading))
-    title = [tools.still(name, HEADING_AT[0], HEADING_AT[1], 15, 180, pivot=(0, name.image.height // 2),
+    at, pivot = HEADING_AT, (0, name.image.height // 2)
+    if look.title:
+        own = parts[look.title[0]]
+        shown = next(r for a in own.animations.values() for r in a.records if r.what is own.sprites[look.title[1]])
+        at, pivot = place(shown), shown.pivot
+    title = [tools.still(name, *at, 15, 180, pivot=pivot,
                          alpha=((15, 0), (23, 100)))]
     for n in look.main:
         kept, bar = [], None

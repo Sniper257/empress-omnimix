@@ -41,20 +41,11 @@ class SaveIcon(unittest.TestCase):
     def test_file(self):
         data = I.icon(Turning())
         magic, shapes, kind, one, corners = struct.unpack_from('<5I', data)
-        self.assertEqual((magic, shapes, kind, one), (0x10000, I.SHAPES, 7, 0x3f800000))
+        self.assertEqual((magic, shapes, kind, one), (0x10000, 1, 7, 0x3f800000))
         self.assertEqual(corners % 3, 0)
-        at = 20 + corners * (8 * shapes + 16)
-        tag, frames, speed, _, poses = struct.unpack_from('<IIfII', data, at)
-        self.assertEqual((tag, frames, speed, poses), (1, I.SHAPES * I.STEP, 1, I.SHAPES))
-        at += 20
-        weight = np.zeros(frames + 1)
-        for k in range(poses):
-            shape, keys = struct.unpack_from('<2I', data, at)
-            curve = np.array(struct.unpack_from('<%df' % (2 * keys), data, at + 8)).reshape(-1, 2)
-            self.assertEqual(shape, k)
-            weight += np.interp(np.arange(frames + 1), *curve.T)
-            at += 8 + 8 * keys
-        np.testing.assert_allclose(weight, 1)               # a pose fades as the next one comes
+        at = 20 + corners * 24
+        self.assertEqual(struct.unpack_from('<IIfII2I4f', data, at), (1, I.FRAMES, 1, 0, 1, 0, 2, 0, 1, I.FRAMES, 1))      # it stands still
+        at += 44
         self.assertEqual(len(data) - at, 2 * I.TEXTURE ** 2)
         self.assertLessEqual(len(data), I.MOST)
 

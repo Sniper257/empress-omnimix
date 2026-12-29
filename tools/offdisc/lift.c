@@ -12,7 +12,8 @@ static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=lift_pixel
 void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
 static void lift_prepare(void){lift_route_mask=0;lift_sync();}
 extern unsigned long long lift_hidden_body(FS_ARGS);
-unsigned long long lift_hidden_call(FS_ARGS){return lift_on((u32)a)?0:lift_hidden_body(FS_PASS);}
+static u32 hid_masked;                  /* hidden.c: players whose HID+ the game must not see now */
+unsigned long long lift_hidden_call(FS_ARGS){return lift_on((u32)a)||((u32)a<2&&hid_masked&(1u<<(u32)a))?0:lift_hidden_body(FS_PASS);}
 /* ReMOD's draw of the lane cover under its lifted line, from the launcher's remod_apply: cut to the clip */
 s32 lift_cover(u32 sprite,s32 x,s32 y,s32 zoom_x,s32 zoom_y,s32 px,s32 py,s32 seen,s32 under,s32 blend,const short *clip,s32 layer)
 {

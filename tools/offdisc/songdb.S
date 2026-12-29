@@ -1661,6 +1661,8 @@ event_song_hook:
         ASSET_HOOK party_first_hook, party_flow_first
         ASSET_HOOK party_lane_hook, party_lane
         ASSET_HOOK party_movie_hook, party_movie
+        ASSET_HOOK party_sign_hook, party_sign
+        ASSET_HOOK party_total_hook, party_total
         GSM_BODY party_standard_body, 0x27bdffd0, 0xffbf0020, 0x173378
 
         # one of PARTY MODE's screens is made

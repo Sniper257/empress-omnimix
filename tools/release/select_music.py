@@ -261,6 +261,17 @@ def with_sounds(bank, sounds):
     return packed(bank, table, samples, len(bank))
 
 
+def with_another(bank, slot, like, sd9, most):
+    """A bank with the .sd9's sound in an empty slot, as loud as slot `like`'s and no longer, at most `most` bytes."""
+    import keysound_bank as K
+    parsed, table = K.read(bank), bytearray(bank[:K.TABLE])
+    samples, row = list(parsed['samples']), parsed['slots'][like]
+    sample, ms = fitted(samples[row['sample']], sd9)
+    table[slot * 16:slot * 16 + 16] = table[like * 16:like * 16 + 16]
+    struct.pack_into('<iBBH', table, slot * 16 + 4, ms, row['b8'], row['b9'], len(samples))
+    return packed(bank, table, [*samples, sample], most)
+
+
 def fitted(own, sd9):
     """(the .sd9 as a bank's sample in the place of its `own`, its milliseconds)."""
     import numpy as np

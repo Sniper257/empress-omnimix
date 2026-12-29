@@ -165,6 +165,15 @@ class OlderFrames(unittest.TestCase):
             self.assertEqual(still[2], (366 if side else 41, 0))                    # where the game's notes are
             self.assertEqual(calls[5], (465, 417) if side else (212, 417))          # the lower plates have not moved
 
+    def test_nothing_shows_between_the_lanes_and_the_keys(self):
+        """The game's lanes end at row 320, the keys began at 322: the movie flickered in the row between."""
+        for upper in [((0, 322, 402, 73),), *(S.DOUBLES[n].upper(395) for n in S.DOUBLES)]:
+            for (x, y, w, h), raised in zip(upper, (box for box, how in S.cuts(395, (), (), upper, ()))):
+                self.assertEqual(raised, (x, S.LANE[3], w, h + 1))
+
+    def test_the_wide_lanes_edge_ends_with_the_keys(self):
+        self.assertEqual(S.KEY_COLUMNS[171], S.LANE_COLUMNS[169] + 2)
+
     def test_a_frame_for_each_layout_of_double_play(self):
         S.build(self.d / 'SIRIUSAC', self.d / 'MEGAMIX', lambda line: None)
         for name, most in (('double', 640 * 768), ('double_left', 640 * 832), ('double_wide', 640 * 1024 + 512 * 64)):  # the originals' sheets

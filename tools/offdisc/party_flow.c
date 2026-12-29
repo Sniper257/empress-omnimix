@@ -16,8 +16,14 @@ extern s32 party_standard_body(u8 *flow, u32 arg);
 #define flow_side() ((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)())
 #define flow_play_as(side) ((void (*)(u8 *, s32))0x1959b0)(((u8 *(*)(void))0x1686f0)(), side)
 #define flow_song (*(s32 *)0x2ad38c)    /* that BEGINNER's song select has chosen */
+#define play_kind() ((s32 (*)(void))0x1f5830)()
+#define number_put ((void (*)(void *, s32, s32, s32))0x210c10)
 #endif
-static struct { s32 on, screen, side; } party_way;
+#define PARTY_LIST_MUSIC 44             /* the file of song select's */
+#define FLOW_RESULT 2                   /* the container of a song's result */
+#define FLOW_COUNTS 120                 /* the frame of a result at which its last number begins to count, and how long it does */
+#define FLOW_COUNT 160
+static struct { s32 on, screen, side, shown; } party_way;
 s32 party_on(void) { return party_way.on; }
 
 /* what song select shows of the fans: that the event still needs, that the player has */
@@ -54,8 +60,44 @@ s32 party_flow_begin(u8 *flow, u32 arg)
     return done;
 }
 
+/* song select has the menus' music in PARTY MODE, as in the arcade */
+static void party_list_music(s32 on)
+{
+    static u32 own[3];
+    static s32 other;
+    u32 *file = PARTY_SOUND_FILES[PARTY_LIST_MUSIC], i;
+    if (on == other || !sdb.event->party.music[0][1]) return;
+    for (i = 0; i < 3; i++) { if (on) own[i] = file[i]; file[i] = on ? PARTY_SOUND_FILES[PARTY_MENU_MUSIC][i] : own[i]; LOOP_PAD(); }
+    other = on;
+}
+
+/* and a song's result shows its fans, not the total score */
+static void party_result_art(s32 on)
+{
+    static u32 own[2];
+    static s32 other;
+    u32 *entry = skin_word(SKIN_ENTRIES + FLOW_RESULT * 16), *party = sdb.event->party.result, i;
+    if (on == other || !party[1]) return;
+    for (i = 0; i < 2; i++) { if (on) own[i] = entry[1 + i]; entry[1 + i] = on ? party[i] : own[i]; LOOP_PAD(); }
+    other = on;
+}
+/* 0x17e73c: the total score of a song's result, or its fans, which count up last */
+void party_total(void *number, s32 value, s32 x, s32 y)
+{
+    const struct party *p = &sdb.event->party;
+    s32 at;
+    if (party_on() && p->result[1]) {
+        at = party_way.shown++ - FLOW_COUNTS;
+        value = p->stage < PARTY_STAGES ? p->fans[p->stage] * (at < 0 ? 0 : at < FLOW_COUNT ? at : FLOW_COUNT) / FLOW_COUNT : 0;
+    }
+    number_put(number, value, x, y);
+}
+
 static s32 party_scene_of(s32 screen)
 {
+    party_list_music(screen == PARTY_LIST);
+    party_result_art(screen == PARTY_STAGE);
+    party_way.shown = 0;
     party_way.screen = screen;
     if (screen == PARTY_LIST) flow_difficulty(3);               /* with another it puts rows of its own before the songs */
     return screen == PARTY_LIST ? FLOW_LIST : screen == PARTY_STAGE ? FLOW_STAGE : screen == PARTY_PLAY || screen == PARTY_EXTRA ? FLOW_PLAY : FLOW_PARTY + screen;
@@ -121,3 +163,6 @@ const u32 *party_scenes(const u32 *game)
     table[(FLOW_SCENES + 4) * 3] = FLOW_LEAVE;
     return table;
 }
+
+/* 0x2025ec, 0x202678 and 0x2029ec: what the sign and the frame of a song go by; a BEGINNER chart has a stage here too */
+s32 party_sign(void) { return party_on() ? 1 : play_kind(); }

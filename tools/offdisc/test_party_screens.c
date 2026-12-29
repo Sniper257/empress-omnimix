@@ -38,7 +38,12 @@ static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 
 #define party_input_raw(side) ((pressing&PARTY_SKIP)?PARTY_START:0)
 #define pad_ccw(side) (pressing&PARTY_LEFT)
 #define pad_cw(side) (pressing&PARTY_RIGHT)
-#define party_load(s,list,o) ((void)(s),loaded=(list)[0]==GALLERY_FIRST&&(list)[1]==-1)
+static u32 sound_files[64][3],heard;static s32 quiet,hushed,fetched;
+#define PARTY_SOUND_FILES sound_files
+#define party_quiet() (quiet++)
+#define party_hush(id) (hushed=(id))
+#define party_fetch(id) (fetched=(id))
+#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&(list)[1]==-1?(o):0)
 #define party_come(s) (I32((s)->game+0x2c)=2)
 #define party_go(s) ((void)(s),going=1)
 #define party_end(s,to) ((void)(s),ended=(to))
@@ -52,6 +57,7 @@ static void frames(s32 count){while(count--){n=0;party_scene_run(&scene,0,0);}}
 static void press(u32 key){pressing=key;frames(1);pressing=0;frames(1);}
 static s32 has(u32 what,s32 sprite){u32 i;for(i=0;i<n;i++)if(drawn[i].what==what&&(drawn[i].own>=0)==sprite)return 1;return 0;}
 static u32 number(s32 y,s32 end){u32 i,v=0,at=1;for(i=0;i<n;i++)if(drawn[i].own>=0&&drawn[i].what<10&&drawn[i].y==y&&drawn[i].x<end&&drawn[i].x>=end-17*7)v+=drawn[i].what*at,at*=10;return v;}
+static u32 small(s32 y){u32 i,v=0,at=1;for(i=0;i<n;i++)if(drawn[i].own>=0&&drawn[i].what>=PARTY_SMALL&&drawn[i].what<PARTY_SMALL+10&&drawn[i].y==y)v+=(drawn[i].what-PARTY_SMALL)*at,at*=10;return v;}
 
 int main(int argc,char **argv)
 {
@@ -85,8 +91,13 @@ int main(int argc,char **argv)
     p->event=5;open_(PARTY_AFTER);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100+13);frames(20);press(PARTY_SKIP);assert(going);
     /* the result counts, a key ends that */
     kept[9]=500;party_start(0,0);p->fans[0]=1000;p->fans[1]=200;p->fans[2]=30;p->most=1500;party_finish();assert(p->won&&p->before==500);
-    open_(PARTY_RESULT);frames(PARTY_READY);assert(number(229,574)==0&&number(276,574)==500&&number(322,574)==700&&number(133,580)==1000&&number(193,580)==30);
-    frames(PARTY_COUNT+1);assert(number(229,574)==1230&&number(276,574)==500);frames(PARTY_COUNT);assert(number(276,574)==1730&&number(322,574)==0&&has(PARTY_BARS+3,1));
-    open_(PARTY_RESULT);frames(PARTY_READY);press(PARTY_OK);assert(!going&&number(276,574)==1730);frames(1);assert(has(PARTY_WON,0)&&has(PARTY_RANK+1,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);press(PARTY_OK);assert(going);
+    sounds=0;open_(PARTY_RESULT);assert(fetched==PARTY_WINS&&sounds==1);frames(PARTY_READY);assert(!number(229,574)&&number(276,574)==500&&number(322,574)==700&&!small(138));
+    frames(PARTY_COUNT+1);assert(number(229,574)==1230&&small(138)==1000&&small(198)==30&&number(276,574)==500&&has(PARTY_RANK+1,0)&&!has(PARTY_WON,0));
+    frames(PARTY_PAUSE+PARTY_COUNT);assert(!number(229,574)&&number(276,574)==1730&&!number(322,574)&&has(PARTY_BARS+3,1)&&has(PARTY_WON,0)&&!going);
+    /* a key ends each of the counts; leaving, its sounds stop */
+    open_(PARTY_RESULT);frames(PARTY_READY);press(PARTY_OK);assert(!going&&number(229,574)==1230&&number(276,574)==500);press(PARTY_OK);assert(number(276,574)==500);
+    frames(PARTY_PAUSE);press(PARTY_OK);assert(number(276,574)==1730&&has(PARTY_WON,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);quiet=0;press(PARTY_OK);assert(going&&quiet&&hushed==PARTY_BEHIND);
+    /* the arcade's music goes in the way of the menus', whose file stays theirs; without it none */
+    assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;PARTY_SOUND_FILES[PARTY_MENU_MUSIC][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&PARTY_SOUND_FILES[PARTY_MENU_MUSIC][0]==5);
     return 0;
 }

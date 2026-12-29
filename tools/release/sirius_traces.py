@@ -103,7 +103,8 @@ RANKS = {9: ('DAN', 30), 10: ('DAN1', 13), 11: ('DAN10', 12), **{10 + 2 * n: ('D
 # The screens: the class's name and the rank stand in one line before a flare, where EMPRESS had two lines and flourishes
 CLASS_SCREENS, CLASS_TITLE = {4: 'DAN_RESULT_SP', 5: 'DAN_RESULT_DP'}, (*range(39, 46), 96)
 LABELS, WIDER = {48: 'PLAYER01', 46: 'PLAYER02'}, 12    # their white shapes after them; the arcade's second one is wider
-RANK_AT = {0: (109, -27), 2: (109, -27), 1: (114, -27), 3: (114, -27)}
+TOTAL_NAMES, TOTAL_AT, TOTAL_PIVOT = (2, 3), (-19, 21), (126, 0)     # total result (29)
+RANK_AT = {0: (109, -28), 2: (109, -28), 1: (114, -28), 3: (114, -28)}
 
 
 def joined(images):
@@ -113,6 +114,12 @@ def joined(images):
         out.paste(i, (x, 0))
         x += i.width
     return out
+
+
+def total_result(native, parts, tools):
+    """Its name, which the game draws, stands where the arcade's does."""
+    for a in native.animations:
+        a.records = [replace(r, pivot=TOTAL_PIVOT).moved(*TOTAL_AT) if r.kind == tools.CALLBACK and r.what in TOTAL_NAMES else r for r in a.records]
 
 
 def class_result(native, parts, tools):
@@ -277,7 +284,13 @@ def training(native, parts, tools):
 
 
 def cabinet(native, parts, tools):
-    native.sprites[26].image = centred(parts['card'].image('KYOTAI'), native.sprites[26].size)
+    """The arcade's, as large as there and where its card screen has it."""
+    machine, card = native.sprites[26], parts['card']
+    place = next(r for r in card.animations['CARD_BG'].records if card.named(r) == 'KYOTAI')
+    _, x, y, _ = place.keys[0][0]
+    machine.image, machine.alone = card.image('KYOTAI'), True
+    for r in (r for a in native.animations for r in a.records if r.what is machine):
+        r.pivot, r.keys[0] = place.pivot, [(t, x, y, z) for t, _, _, z in r.keys[0]]
 
 
 GONE = {3: (15, 21), 459: (0, 81)}                      # animations of hers: the turning heart, the name on the title, the winged button
@@ -289,7 +302,7 @@ def records(native, parts, tools):
     A[1].records = [r for r in A[1].records if r.what is back]
 
 
-CHANGES = {30: (class_result,), 193: (options,), 196: (lights(27),), 294: (training,), 296: (corners(296),), 305: (records,),
+CHANGES = {29: (total_result,), 30: (class_result,), 193: (options,), 196: (lights(27),), 294: (training,), 296: (corners(296),), 305: (records,),
            309: (cabinet,), 437: (lights(52), corners(437)), 451: (ranking,), 454: (lights(79),)}
 
 

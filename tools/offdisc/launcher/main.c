@@ -2629,6 +2629,13 @@ static const u32 SCORE_WINDOW[][3] = {
     { 0x261400, -20, -18 }, { 0x261404, 44, 45 },                                   /* the bar */
 };
 
+/* the marker on SIRIUS's scroll bar and the lights at its ends: the arcade's x and y */
+static const u32 SCROLL_BAR[][3] = {
+    { 0x1947d0, 0x24050267, 0x24050266 }, { 0x194810, 0x2446007b, 0x2446007f },
+    { 0x1948a0, 0x24050262, 0x24050264 }, { 0x1948a8, 0x24060061, 0x2406006c },
+    { 0x1948e0, 0x2405025d, 0x24050264 }, { 0x1948e8, 0x2406015e, 0x24060168 },
+};
+
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
@@ -2644,6 +2651,8 @@ static int badges_build(void)
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
         errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
     if (menu_look == MENU_SIRIUS) {
+        for (u32 i = 0; i < sizeof SCROLL_BAR / sizeof *SCROLL_BAR; i++)
+            errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
         errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
@@ -2811,6 +2820,14 @@ static int party_files(void)
         file[i][0] = at - DATA1_LBA; file[i][1] = sec;
     }
     memcpy(sdb->event->party.file, file, sizeof file);
+    if (fsize("skins/menus/sirius/2party.if") > 0) {
+        if (!(at = vfile("skins/menus/sirius/2party.if", &sec, &size, "party mode"))) return -1;
+        sdb->event->party.result[0] = at - DATA1_LBA; sdb->event->party.result[1] = sec;
+    }
+    for (int i = 0; i < PARTY_MUSIC; i++) {
+        snprintf(path, sizeof path, "skins/menus/sirius/party%d.snd", i);
+        if (fsize(path) > 0 && sound_file(sdb->event->party.music[i], path, "party mode")) return -1;
+    }
     return party_play_files(&sdb->event->party);
 }
 
@@ -3046,7 +3063,7 @@ static int add_song(const song_t *sg, int fold)
     }
     if (identity<0) {logf_("%s: source missing from identity catalog\n",sg->dir);errs++;}
     catalog_rows[FIRST+k]=identity;
-    for(int i=4;sirius_ps2&&i<10;i+=5){rec[0x4a+i]=0;put(rec,0xc0+i*4,4,0);}        /* no LEGGENDARIA there */
+    if(sirius_ps2){rec[0x4e]=rec[0x53]=0;put(rec,0xe0,4,0);put(rec,0xe4,4,0);}       /* no LEGGENDARIA there: levels, charts (NORMAL is d0) */
     if(rec[0xbd] && max_bank) {
         /* The native big preset reservesD08000 even for a bank only a few
          * sectors beyond708000. Size from ALL SP/DP/difficulty WVB references;

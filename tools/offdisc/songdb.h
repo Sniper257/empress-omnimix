@@ -278,6 +278,7 @@ struct courses {
 #define PARTY_SONGS 40                  /* most in an event's list */
 #define PARTY_STAGES 3
 #define PARTY_FILES (2 + 2 * PARTY_EVENTS)
+#define PARTY_MUSIC 7                   /* the choice, the stories' five, the result */
 struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT = none */
 struct party {                          /* party.c */
     struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];
@@ -287,6 +288,8 @@ struct party {                          /* party.c */
     u32 most, before;                   /* that they could have brought; that the player had */
     u32 file[PARTY_FILES][2];           /* party_screens.c's pictures, 0 = there is no PARTY MODE */
     u32 select[PARTY_EVENTS][2];        /* song select's container 303 for each event */
+    u32 result[2];                      /* party_flow.c: a song's result, container 2's in SKIN_ENTRIES */
+    u32 music[PARTY_MUSIC][3];          /* party_screens.c: as in the game's table of sounds; 0 = the menus' */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
 struct event {

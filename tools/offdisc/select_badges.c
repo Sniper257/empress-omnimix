@@ -29,7 +29,7 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
 }
 #endif
 #define SLOT_STEP 75                    /* from one gem to the next */
-#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges */
+#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in SIRIUS PS2, where they are at the arcade's places */
 #define BADGE_W 23
 #define BADGE_H 17
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
@@ -87,10 +87,11 @@ static void shade_gem(const u8 *params,s32 slot)
 /* the logo of the style a song is from (launcher/logos.h): in EMPRESS's look over the genre, their right ends in line, in
  * SIRIUS's at the left beside it. It comes with the title, whose params these are: from the same side, with its flashes */
 #define SONG_TITLE 0x2a
-#define TITLE_X (346-INFO_SHIFT)
+#define TITLE_X (skin.sirius_ps2?346:346-INFO_SHIFT)
 static void logo_with_title(const u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
+    if (party_on())return;                                                                  /* the arcade's has its own places and no logo */
     s32 look=skin.menu_look!=0,row=sdb.logo?song_catalog_row((s8)I32(MS_STATE+0x28)):-1,logo=row<0?0:sdb.logo_of[row];
     short size[4];
     u8 copy[64];
@@ -110,6 +111,7 @@ static void logo_with_title(const u8 *params)
 #define LOOK_DECIDE (LOOK_SPRITE+30)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
+#define LOOK_OWN 256                    /* + a callback of the game's: that one, where ReMOD does not find it (sirius_menus.py TEXTS) */
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 /* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
  * SIRIUS's arcade, whose panel has no badges */
@@ -140,12 +142,17 @@ u32 party_shown(u32 had);
 static void look_fans(const u8 *params)
 {
     static const short screen[4]={0,0,640,480};
-    u32 had,value;
-    s32 x;
+    u32 had,value,shown;
+    s32 x,digits;
     if (I32(params+0x14)<100)return;
     for (had=0;had<2;had++) {
-        value=party_shown(had);x=344;
-        do {x-=17;BADGE_DRAW_AT(LOOK_FANS+value%10,x,had?333:281,100,100,0,0,100,0,2,screen,I32(params+0x34));value/=10;LOOP_PAD();} while (value);
+        value=party_shown(had);x=344;shown=100;
+        for (digits=6+had;digits;digits--) {                                                /* the zeros in front at half of it */
+            x-=17;
+            BADGE_DRAW_AT(LOOK_FANS+value%10,x,had?333:281,100,100,0,0,shown,100-shown,2,screen,I32(params+0x34));
+            value/=10;if (!value)shown=50;
+            LOOP_PAD();
+        }
         LOOP_PAD();
     }
 }
@@ -212,6 +219,7 @@ void score_lamp(u8 *record,s32 x,s32 y,s32 opacity)
 s32 select_draw(u8 *params)
 {
     s32 type=I32(params),i,level,song,dp;
+    if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
     if (type==SONG_TITLE && MS_STATE)logo_with_title(params);
@@ -382,7 +390,7 @@ static void mode_words(void)
 }
 void mode_wheel(const u8 *scene)
 {
-    static const short place[9][3]={{237,-58,0},{337,22,0},{412,97,0},{422,147,1},{352,223,2},{422,311,1},{412,377,0},{352,442,0},{252,522,0}};     /* in the middle of the boxes */
+    static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP */
     static const u8 size[3]={57,100,143},half[3]={11,19,25};                                /* of the names: as wide as each other; half their height */
     static s32 was,left,rest;                                                               /* left: how far it still has to turn, + down */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
@@ -493,6 +501,7 @@ static void select_layout(u8 *scene)
 {
     static const u8 info[]={2,3,4,0x10,0x18};
     u32 at,i;
+    if (skin.sirius_ps2)return;
     for (at=0x9c;at<0xc0;at+=4) {
         u8 *part=*(u8 **)(scene+at);
         if (!part || (*(u32 *)part>>16)!=0x12f)continue;

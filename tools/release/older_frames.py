@@ -92,7 +92,7 @@ BRIGHT = {'sirius': mirrored((174, 353, 211, 372), (50, 412, 153, 428), (80, 428
 # drawn out at columns without lettering. {column here: column there}
 WIDE_LANE = 41, 0, 233, 321
 LANE_COLUMNS = {25: 41, 55: 90, 73: 118, 87: 142, 105: 170, 119: 194, 137: 222, 151: 246, 169: 274}
-KEY_COLUMNS = {55: 90, 71: 114, 87: 141, 103: 166, 119: 193, 135: 218, 151: 245, 167: 270, 171: 275}
+KEY_COLUMNS = {55: 90, 71: 114, 87: 141, 103: 166, 119: 193, 135: 218, 151: 245, 167: 270, 171: 276}     # to the end of the lane's edge
 PLATE, BOX = 367, 374                       # rows: the gauge plate's top, the percentage box's end
 PLATE_SHIFT, BOX_SHIFT, GAUGE_SHIFT = 11, 104, 161
 # rows of the lower plates' top, columns to draw out: by 120 and 30, or by all at the first
@@ -346,8 +346,16 @@ def cuts(seam, borders, edges, upper, lower):
     down = lambda x0, x1: (x0, seam, x1 - x0, F.SIZE[1] - seam)
     out = [(box, dict(path=way((0, -box[1] - box[3]), DROP))) for box in borders]
     out += [((x, *LANE[1:2], 2, LANE[3] + 1), dict(start=GROW[0][0], zoom=GROW)) for x in edges]
-    out += [(box, dict(path=way(away(box), SLIDE, KEYS_AFTER), start=KEYS_AFTER)) for box in upper]
+    out += [((x, y - 1, w, h + 1), dict(path=way(away((x, y, w, h)), SLIDE, KEYS_AFTER), start=KEYS_AFTER)) for x, y, w, h in upper]
     return out + [(box, dict(path=way(away(box), SLIDE))) for box in (down(*x) for x in lower)]
+
+
+def footed(img, *lanes):
+    """Black under the lanes: the game's end a row over the keys, where the movie would show. lanes = (x, width)."""
+    img = img.copy()
+    for x, width in lanes:
+        img.paste(BLACK + (255,), (x, LANE[3], x + width, LANE[3] + 1))
+    return img
 
 
 def part(kind, number, box, blend=0, start=0, zoom=(), **way):
@@ -378,6 +386,7 @@ def container(img, calls, seam, black=False):
     lane = Image.new('RGBA', (w, h), BLACK + (255,)) if black else img.crop((x, y, x + w, y + h))
     blank = Image.new('RGBA', (1, 1))
     first = [blank] * 3 + [lane] + [blank] * 8 + list(keys(img))
+    img = footed(img, (x, w), (x + SIDE, w))
     parts = cuts(seam - 1, ((0, 0, 25, 322), (615, 0, 25, 322)), (169, 469),
                  ((0, 322, 240, seam - 323), (400, 322, 240, seam - 323)), ((0, 240), (400, 640), (240, 400)))
     records = [display(n, n, *calls[n]) for _, n in CALLBACKS]
@@ -456,8 +465,8 @@ def widened(img, name, bar=307):
     turntable = Image.new('L', (74, 50))                    # (older_disc_hook, songdb.S) and down over the plate
     ImageDraw.Draw(turntable).ellipse((24, 0, 72, 48), fill=255)
     out.paste(img.crop((0, 322, 55, 372)).resize((74, 50), Image.BILINEAR), (16, 322), turntable)
-    columns(KEY_COLUMNS, 322, PLATE)
     put(171, 322, 240, BOX, 171 + BOX_SHIFT)
+    columns(KEY_COLUMNS, 322, PLATE)
     marked(out, name, bar)
     px = out.load()
     half = (GAP[1] - GAP[0]) // 2
@@ -490,6 +499,7 @@ def wide_container(img, calls, name, side, black=False):
     lane = Image.new('RGBA', (w, h), BLACK + (255,)) if black else img.crop((x, y, x + w, y + h))
     records = [display(n, narrow, calls[narrow][0] + dx, *calls[narrow][1:]) for n, (narrow, dx) in WIDE_CALLS[side].items()]
     records.append(part(0, 2, (x, y, w, h), start=GROW[0][0], zoom=GROW))
+    img = footed(img, (x, w))
     blank = Image.new('RGBA', (1, 1))                       # its lane is sprite 2
     return pictured(img, [blank, blank, lane], parts, records)
 
@@ -635,6 +645,7 @@ def double_container(img, calls, name, file, black=False):
     x, at = how.lanes[0], how.keys[2]
     first = [Image.new('RGBA', (1, 1))] * at + double_keys(img, how)
     first[how.lane] = Image.new('RGBA', (how.width, h), BLACK + (255,)) if black else img.crop((x, y, x + how.width, y + h))
+    img = footed(img, *((x, how.width) for x in how.lanes))
     parts = cuts(seam - 1, how.borders(seam - 1), (), how.upper(seam - 1), ((0, 240), (400, 640), (240, 400)))
     records = [display(n, DOUBLE[at], calls[at][0] + dx, *calls[at][1:]) for n, (at, dx) in how.displays.items()]
     slides = [away(box)[0] for box in how.upper(seam - 1)]

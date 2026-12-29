@@ -241,8 +241,9 @@ static s32 pc_load(void)
             /* New Profile is explicit for this fresh launcher session only.
              * Leave native freshly initialized objects alone; a later LOAD
              * must report missing data rather than retaining unsaved progress
-             * and pretending that it was read from a card. */
-            if((save_location.action==ML_CREATE || save_location.action==ML_OWN) && !pc_new_load_used && !pc_selected){
+             * and pretending that it was read from a card. ML_OWN without a save
+             * is just missing: the game starts without a word then. */
+            if(save_location.action==ML_CREATE && !pc_new_load_used && !pc_selected){
                 pc_new_load_used=1;pc_job_free();save_diag.phase=save_diag.error=0;ps_reset_native_io(0);return 1;
             }
             return pc_finish(MP_MISSING);

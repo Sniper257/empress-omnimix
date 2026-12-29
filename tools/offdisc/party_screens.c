@@ -5,10 +5,15 @@
 #define PARTY_CONTAINER GALLERY_FIRST
 #define PARTY_SPRITE(n) (PARTY_CONTAINER << 16 | (n))
 enum { PARTY_FILE_MENU, PARTY_FILE_RESULT, PARTY_FILE_BEFORE, PARTY_FILE_AFTER = PARTY_FILE_BEFORE + PARTY_EVENTS };
-enum { PARTY_CLOSED = 10, PARTY_GLOW, PARTY_CURSOR, PARTY_BARS = 10 };                      /* sprites after the ten digits, of the choice and of the result */
+enum { PARTY_CLOSED = 10, PARTY_GLOW, PARTY_CURSOR, PARTY_BARS = 10, PARTY_SMALL = 14 };    /* sprites after the ten digits, of the choice and of the result (small: ten more digits) */
 enum { PARTY_RANK = PARTY_EVENTS, PARTY_WON = PARTY_RANK + 8 };                             /* the result's animations after each event's */
 #define PARTY_TURN 8                    /* frames of the cursor from one event to the next */
+#define PARTY_CURSOR_IN 50              /* the frame at which it comes */
+#define PARTY_GLOWS 30                  /* frames from one glow of it to the next */
+#define PARTY_ZEROS 50                  /* % of a number's zeros in front */
 #define PARTY_COUNT 160                 /* and in which the result counts */
+#define PARTY_PAUSE 60                  /* between the two */
+#define PARTY_OVER (PARTY_READY + PARTY_COUNT * 2 + PARTY_PAUSE)
 #define PARTY_READY 60                  /* the screens have come in; from here they go round */
 #define PARTY_TEXT 90                   /* a step's text is all there */
 #define PARTY_SILENCE 60                /* a step without one goes on */
@@ -30,9 +35,23 @@ struct party_scene {
 #define party_sound ((void (*)(u32))0x140260)
 #define PARTY_PLAIN ((const u32 *)0x2aa980)
 #define PARTY_NOTHING 0x155b20
+#define party_quiet() ((void (*)(void))0x13dcf0)()
+#define party_fetch ((void (*)(s32))0x1455b0)                  /* a sound of the first bank, which the game gets when a screen wants it */
+#define party_hush(id) ((void (*)(u32, u32))0x1401c0)(id, 6)   /* a sound that goes round, faded out */
+#define PARTY_SOUND_FILES ((u32 (*)[3])0x23c2f0)
 #endif
-#define PARTY_MOVES 0x10001
-#define PARTY_DECIDES 0x1000d
+#define PARTY_MENU_MUSIC 48                                    /* the menus' file; a screen that loads with this number has it */
+#define PARTY_WITH_MUSIC 10
+#define PARTY_WITH_NONE 0x2e
+/* the arcade's sounds 31, 24 and 58 in its scenes (release/sirius_sounds.py): the event that is chosen, OK, a page; on its
+ * result 23, 25 and 59: numbers that count, how well it went, the event was won. 22 goes round behind the result's music */
+#define PARTY_MOVES 0x10009
+#define PARTY_DECIDES 0x10004
+#define PARTY_PAGE 0x10016
+#define PARTY_TICKS 0x10003
+#define PARTY_RANKED 0x10005
+#define PARTY_BEHIND 0x10002
+#define PARTY_WINS 17
 
 static void party_draw(u32 animation, s32 tick, u32 over, s32 layer)
 {
@@ -48,10 +67,17 @@ static void party_sized(u32 sprite, s32 x, s32 y, s32 zoom, s32 own, s32 under, 
     BADGE_DRAW_AT(PARTY_SPRITE(sprite), x, y, zoom, zoom, 0, 0, own, under, 2, screen, layer);
 }
 #define party_sprite(sprite, x, y, own, under, layer) party_sized(sprite, x, y, 100, own, under, layer)
-/* the arcade's digits, 17 apart at their size, the last one ending at x */
-static void party_number(u32 value, s32 x, s32 y, s32 zoom, s32 own, s32 layer)
+/* the arcade's digits, 17 apart, the last one ending at x; before the value's first the zeros are at dim % */
+static void party_number(u32 value, s32 digits, u32 font, s32 x, s32 y, s32 own, s32 dim, s32 layer)
 {
-    do { x -= (17 * zoom + 50) / 100; party_sized(value % 10, x, y, zoom, own, 100 - own, layer); value /= 10; LOOP_PAD(); } while (value);
+    s32 shown = own;
+    while (digits--) {
+        x -= 17;
+        if (shown) party_sprite(font + value % 10, x, y, shown, 100 - shown, layer);
+        value /= 10;
+        if (!value) shown = own * dim / 100;
+        LOOP_PAD();
+    }
 }
 /* a screen's frame: once through its coming, then round and round */
 static s32 party_frame(s32 tick, s32 length) { return tick < length ? tick : PARTY_READY + (tick - PARTY_READY) % (length - PARTY_READY); }
@@ -81,23 +107,29 @@ static u32 party_left(s32 event, u32 fans) { return fans < party_needs(event) ? 
 static s32 party_choose(struct party_scene *s, u32 input)
 {
     s32 i, open = party_open(), t = s->tick, slid = t - s->moved < PARTY_TURN ? t - s->moved : PARTY_TURN;
-    s32 cursor = 358 + s->was * 48 + (s->at - s->was) * 48 * slid / PARTY_TURN, own = party_fade(t, 58, 2);
+    s32 cursor = s->was * 48 + (s->at - s->was) * 48 * slid / PARTY_TURN, own = party_fade(t, 58, 2);
     if (t >= PARTY_READY) {
         i = s->at + (input & PARTY_RIGHT ? 1 : 0) - (input & PARTY_LEFT ? 1 : 0);
         if (i >= 0 && i <= open && i != s->at) { s->was = s->at; s->at = i; s->moved = t; party_sound(PARTY_MOVES); }
     }
     party_draw(0, party_frame(t, 180), 0, 14);
     party_draw(1 + s->at, party_frame(t, 180), 0, 12);
-    if (!own) return 0;
-    party_number(party_left(s->at, party_fans()), 440, 175, 100, own, 10);
-    party_number(party_fans(), 440, 227, 100, own, 10);
-    for (i = open + 1; i < PARTY_EVENTS; i++) { party_sprite(PARTY_CLOSED, 333 + i * 48, 286, own, 100 - own, 10); LOOP_PAD(); }
-    i = t % 60 < 30 ? t % 60 : 60 - t % 60;
-    party_sprite(PARTY_GLOW, cursor - 60, 250, own * (40 + i) / 100, 100, 10);
-    party_sprite(PARTY_CURSOR, cursor - 28, 275, own, 100 - own, 9);
+    if (t < PARTY_CURSOR_IN) return 0;
+    if (own) {
+        party_number(party_left(s->at, party_fans()), 6, 0, 440, 175, own, PARTY_ZEROS, 10);
+        party_number(party_fans(), 7, 0, 440, 227, own, PARTY_ZEROS, 10);
+    }
+    for (i = open + 1; t >= PARTY_CURSOR_IN + 5 && i < PARTY_EVENTS; i++) { party_sprite(PARTY_CLOSED, 309 + i * 48, 286, 100, 0, 10); LOOP_PAD(); }
+    if (t < PARTY_READY) cursor += t < PARTY_READY - 2 ? 421 - (t - PARTY_CURSOR_IN) * 429 / 8 : (t - PARTY_READY) * 4;       /* from the right, a little too far, and back */
+    i = (party_frame(t, 180) + PARTY_GLOWS * 2 - 80) % PARTY_GLOWS;
+    i = i < 10 ? i : i < 20 ? 20 - i : 0;
+    if (i) party_sprite(PARTY_GLOW, cursor + 274, 250, 5 * i, 100, 10);
+    party_sprite(PARTY_GLOW, cursor + 274, 250, 100, 100, 10);
+    party_sprite(PARTY_CURSOR, cursor + 306, 275, 100, 0, 9);
     if (t < PARTY_READY || !(input & (PARTY_OK | PARTY_SKIP | PARTY_BACK))) return 0;
     if (input & PARTY_BACK) sdb.event->party.event = -1;
     else party_start(s->at, (input & PARTY_SKIP) != 0);                                      /* START: with the story once more */
+    party_quiet();
     party_sound(PARTY_DECIDES);
     return 1;
 }
@@ -117,9 +149,10 @@ static s32 party_tell(struct party_scene *s, u32 input, s32 after)
     if (silent) input = (input & PARTY_SKIP) | (t >= PARTY_SILENCE ? PARTY_OK : 0);
     if (input & PARTY_OK) {
         if (t < PARTY_TEXT && !silent) { s->moved = s->tick - PARTY_TEXT; t = PARTY_TEXT; }             /* the whole text at once, then the next */
-        else if (s->at < count - 1) { s->at++; s->moved = s->tick; t = 0; party_sound(PARTY_MOVES); }
+        else if (s->at < count - 1) { s->at++; s->moved = s->tick; t = 0; party_sound(PARTY_PAGE); }
         else input |= PARTY_SKIP;
     }
+    if (input & PARTY_SKIP) { party_quiet(); party_sound(PARTY_DECIDES); }
     party_draw(s->at, t, 0, 12);
     if (t >= PARTY_TEXT && !silent) party_draw(count, t, 1, 10);
     return (input & PARTY_SKIP) != 0;
@@ -134,32 +167,58 @@ static s32 party_rank(void)
     return rank < 0 ? 0 : rank > 7 ? 7 : rank;
 }
 
+/* The arcade's result: the songs' fans and their sum count up, how well it went comes with a sound, and after a second the
+ * sum goes over into the player's; a button ends what is counting. at: how many of its two sounds were there */
 static s32 party_tally(struct party_scene *s, u32 input)
 {
     const struct party *p = &sdb.event->party;
-    s32 i, t = s->tick, own = party_fade(t, 54, 6), done;
-    u32 brought = p->fans[0] + p->fans[1] + p->fans[2], in, now, bars;
-    if (input && t < PARTY_READY + PARTY_COUNT * 2) { s->tick = t = PARTY_READY + PARTY_COUNT * 2; input = 0; }        /* all of it at once */
-    in = t < PARTY_READY ? 0 : t < PARTY_READY + PARTY_COUNT ? brought * (t - PARTY_READY) / PARTY_COUNT : brought;     /* the songs' together */
-    done = t - PARTY_READY - PARTY_COUNT;
-    now = p->before + (done <= 0 ? 0 : done < PARTY_COUNT ? brought * done / PARTY_COUNT : brought);                    /* then into the player's */
+    s32 brought = p->fans[0] + p->fans[1] + p->fans[2], now, bars;
+    s32 i, t = s->tick, first, second, rank, over;
+    if (input && t >= PARTY_READY) {
+        if (t < PARTY_READY + PARTY_COUNT) { s->tick = t = PARTY_READY + PARTY_COUNT; input = 0; }
+        else if (t >= PARTY_READY + PARTY_COUNT + PARTY_PAUSE && t < PARTY_OVER) { s->tick = t = PARTY_OVER; input = 0; }
+    }
+    first = t < PARTY_READY ? 0 : t - PARTY_READY < PARTY_COUNT ? t - PARTY_READY : PARTY_COUNT;
+    rank = t - PARTY_READY - PARTY_COUNT;
+    second = rank < PARTY_PAUSE ? 0 : rank - PARTY_PAUSE < PARTY_COUNT ? rank - PARTY_PAUSE : PARTY_COUNT;
+    over = t - PARTY_OVER;
+    if (brought && s->tick & 1 && ((first && first < PARTY_COUNT) || (second && second < PARTY_COUNT))) party_sound(PARTY_TICKS);
+    if (rank >= 0 && !s->at) { s->at = 1; party_sound(PARTY_RANKED); }
+    if (over >= 0 && s->at == 1) { s->at = 2; if (p->won) party_sound(PARTY_WINS); }
+    now = p->before + brought * second / PARTY_COUNT;
     if (now > PARTY_MOST) now = PARTY_MOST;
     party_draw(p->event, party_frame(t, 300), 0, 14);
-    if (own) {
-        for (i = 0; i < PARTY_STAGES; i++) { party_number(p->fans[i], 580, 133 + 30 * i, 80, own, 10); LOOP_PAD(); }
-        party_number(in, 574, 229, 100, own, 10);
-        party_number(now, 574, 276, 100, own, 10);
-        party_number(party_left(p->event, now), 574, 322, 100, own, 10);
-        bars = now >= party_needs(p->event) ? 24 : now * 24 / party_needs(p->event);
-        for (i = 0; i < (s32)bars; i++) { party_sprite(PARTY_BARS + i / 6, 93 + 19 * i, 369, own, 100 - own, 10); LOOP_PAD(); }
+    i = party_fade(t, 54, 6);
+    if (i) {
+        for (rank = 0; rank < PARTY_STAGES; rank++) { party_number(p->fans[rank] * first / PARTY_COUNT, 5, PARTY_SMALL, 582, 138 + 30 * rank, i, 0, 10); LOOP_PAD(); }
+        party_number(second ? brought - brought * second / PARTY_COUNT : brought * first / PARTY_COUNT, 6, 0, 574, 229, i, 0, 10);
+        party_number(now, 8, 0, 574, 276, i, 0, 10);
+        party_number(party_left(p->event, now), 8, 0, 574, 322, i, 0, 10);
+        bars = (p->before + brought) * 24 / party_needs(p->event);
+        if (bars > 24) bars = 24;
+        bars = bars * second / PARTY_COUNT;
+        for (rank = 0; rank < bars; rank++) { party_sprite(PARTY_BARS + rank / 6, 93 + 19 * rank, 369, i, 100 - i, 10); LOOP_PAD(); }
     }
-    if (t >= PARTY_READY + PARTY_COUNT) party_draw(PARTY_RANK + party_rank(), t - PARTY_READY - PARTY_COUNT < 266 ? t - PARTY_READY - PARTY_COUNT : 30, 0, 9);
-    if (p->won && done >= PARTY_COUNT) party_draw(PARTY_WON, party_frame(done - PARTY_COUNT, 300), 0, 6);
-    return input && done >= PARTY_COUNT + (p->won ? PARTY_READY : 0);
+    rank = t - PARTY_READY - PARTY_COUNT;
+    if (rank >= 0) party_draw(PARTY_RANK + party_rank(), rank < 266 ? rank : 30, 0, 9);
+    if (p->won && over >= 0) party_draw(PARTY_WON, party_frame(over, 300), 0, 6);
+    return input && over >= (p->won ? PARTY_READY : 0);
+}
+
+/* the arcade's music for a screen goes the way of the menus' */
+static void party_load_with(struct party_scene *s, const s32 *list, u32 music)
+{
+    const u32 *own = sdb.event->party.music[music];
+    u32 *file = PARTY_SOUND_FILES[PARTY_MENU_MUSIC], was[3], i;
+    if (!own[1]) { party_load(s, list, PARTY_WITH_NONE); return; }
+    for (i = 0; i < 3; i++) { was[i] = file[i]; file[i] = own[i]; LOOP_PAD(); }
+    party_load(s, list, PARTY_WITH_MUSIC);
+    for (i = 0; i < 3; i++) { file[i] = was[i]; LOOP_PAD(); }
 }
 
 s32 party_scene_begin(struct party_scene *s)
 {
+    static const u8 stories[PARTY_EVENTS] = { 0, 1, 0, 2, 3, 4 };
     const s32 list[2] = { PARTY_CONTAINER, -1 };
     const struct party *p = &sdb.event->party;
     s32 file = s->screen == PARTY_SELECT ? PARTY_FILE_MENU : s->screen == PARTY_RESULT ? PARTY_FILE_RESULT : (s->screen == PARTY_BEFORE ? PARTY_FILE_BEFORE : PARTY_FILE_AFTER) + p->event;
@@ -167,19 +226,23 @@ s32 party_scene_begin(struct party_scene *s)
     entry[1] = p->file[file][0]; entry[2] = p->file[file][1];
     s->at = s->was = s->screen == PARTY_SELECT ? party_open() : 0;
     s->tick = 0; s->moved = -PARTY_TURN * (s->screen == PARTY_SELECT);
-    party_load(s, list, 0x2e);
+    party_load_with(s, list, s->screen == PARTY_SELECT ? 0 : s->screen == PARTY_RESULT ? PARTY_MUSIC - 1 : 1 + stories[p->event]);
     return 1;
 }
 
 void party_scene_run(struct party_scene *s, u32 a, u32 b)
 {
     s32 phase = I32(s->game + 0x2c), done;
-    if (phase == 1) { party_input(); party_come(s); }
+    if (phase == 1) {
+        party_input(); party_come(s);
+        if (s->screen == PARTY_RESULT) { party_fetch(PARTY_WINS); party_sound(PARTY_BEHIND); }
+    }
     else if (phase >= 2 && phase <= 4) {
         u32 input = party_input();
         if (phase != 3) input = 0;
         done = s->screen == PARTY_SELECT ? party_choose(s, input) : s->screen == PARTY_RESULT ? party_tally(s, input) : party_tell(s, input, s->screen == PARTY_AFTER);
         s->tick++;
+        if (done && s->screen == PARTY_RESULT) { party_quiet(); party_hush(PARTY_BEHIND); }
         if (done) party_go(s);
     } else if (phase == 5) party_end(s, s->screen == PARTY_SELECT && sdb.event->party.event < 0 ? 0x7fffffff : 0);
     party_run(s, a, b);

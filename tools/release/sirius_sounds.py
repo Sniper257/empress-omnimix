@@ -14,11 +14,15 @@ import older_sounds
 import select_music
 
 PER_SOUND = 20                                          # slots
+VOLUMES = {1: {22: 90}}                                 # of slots without one; as the arcade's to its cursor (31), slot 9 here
 BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 46, 19: 37,       # file: {EMPRESS's sound: the arcade's}; GAME OVER, cursors, back (short, falling)
-             16: 32, 18: 32, 17: 43, 20: 46, 24: 47},   # by length and tone: a value's change, a submenu, song select's
+             16: 32, 18: 32, 17: 43, 20: 46, 24: 47,    # by length and tone: a value's change, a submenu, song select's
+             22: 58},                                   # nothing in EMPRESS's: a page of PARTY MODE's stories (party_screens.c)
          2: {1: 4, 2: 5,                                # the menus' two loops, picked by ear by the project's owner
              3: 26, 4: 28,                              # a song's pick and the mode's; the start from FREE's menu
              5: 42, 6: 52, 7: 53, 11: 25, 12: 33, 13: 0, 14: 44}}   # by length and tone: jingles, the menus' four short ones
+JINGLES = {2: {17: (59, 7)}}                            # {file: {a slot EMPRESS has empty: (the arcade's, the slot it is as loud and long as)}}: an event of PARTY MODE was won
+PARTY = (13, 15, 16, 17, 18, 19, 20)                    # PARTY MODE's music, from the arcade's program: the choice of an event, its stories', the result
 MUSIC = {44: 3, 48: 2, 52: 6}                           # file: loop. Song select, the menus, the title
 FILES = (*BANKS, *MUSIC)
 
@@ -29,9 +33,19 @@ def find(data):
 
 
 def made(ssp, megamix):
-    """{file: bytes}."""
+    """{file, or partyN for PARTY MODE's music: bytes}."""
     sound = lambda n: older_sounds.sound(ssp, n * PER_SOUND)
     out = {file: select_music.with_sounds(select_music.empress(megamix, file).read_bytes(), {a: sound(b) for a, b in slots.items()})
            for file, slots in BANKS.items()}
+    for file, slots in JINGLES.items():
+        most = len(select_music.empress(megamix, file).read_bytes())
+        for slot, (n, like) in slots.items():
+            out[file] = select_music.with_another(out[file], slot, like, sound(n), most)
+    for file, volumes in VOLUMES.items():
+        bank = bytearray(out[file])
+        for slot, volume in volumes.items():
+            bank[slot * 16 + 12] = volume                   # keysound_bank.py: a row's bytes
+        out[file] = bytes(bank)
     out.update((file, select_music.stream(sound(n))) for file, n in MUSIC.items())
+    out.update(('party%d' % i, select_music.stream(sound(n))) for i, n in enumerate(PARTY))
     return out
