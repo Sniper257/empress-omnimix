@@ -4,7 +4,9 @@ A container has sheets of 256 colours, sprites (rectangles on them) and animatio
 sprite, another animation or a callback of the game's, with key lists for its place, zoom, opacity and turn. The arcade's
 system.idx (SIRIUS and its time) holds the same records.
 """
+import os
 import struct
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -175,8 +177,9 @@ class Native:
                 size, places, group = part
                 rects.update({id(s): (x, at * 1024 + y, *s.image.size) for (x, y), s in zip(places, group)})
                 sizes.append(size)
-                raw = sheet(size, places, [s.image for s in group])
-                chunks.append((raw, encoded_chunk(raw)))
+                chunks.append((size, places, [s.image for s in group]))
+        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:       # most of it is NumPy's and compiled code: each on a CPU of its own
+            chunks = list(pool.map(lambda c: c if len(c) == 2 else packed_sheet(*c), chunks))
         meta = self.meta(sizes, [rects[id(s)] for s in self.sprites], order)
         chunks.insert(0, (meta, encoded_chunk(meta)))
         return (struct.pack('<HH', 4 + 8 * len(chunks), len(chunks) - 1) +
@@ -388,6 +391,9 @@ def distinct_colours(pixels, **more):
     return numbers.astype('>u4').view(np.uint8).reshape(-1, 4), *rest
 
 
+NEAR = 512                                              # pixels compared with the colours at a time
+
+
 def quantized(pixels, count=256):
     """(colours, index of each pixel) for RGBA pixels: k-means over the distinct ones, by how often they occur."""
     import numpy as np
@@ -403,9 +409,15 @@ def quantized(pixels, count=256):
     label[distinct[:, 3] == 0] = 0
     centres = np.zeros((count, 4), np.float32)
 
+    doubled, found, room = 2 * points, np.empty(len(points), np.intp), np.empty((NEAR, count), np.float32)
+
     def nearest():
         square = (centres ** 2).sum(1)
-        return np.concatenate([(square - 2 * part @ centres.T).argmin(1) for part in np.array_split(points, len(points) // 8192 + 1)])
+        for at in range(0, len(points), NEAR):          # what fits in the processor's cache
+            part, out = doubled[at:at + NEAR], found[at:at + NEAR]
+            far = np.matmul(part, centres.T, out=room[:len(part)])
+            np.subtract(square, far, out=far).argmin(1, out=out)
+        return found.copy()
 
     for turn in range(7):
         if turn:
@@ -424,6 +436,11 @@ def quantized(pixels, count=256):
     alpha = np.maximum(centres[:, 3:], 1)
     colours = np.concatenate([centres[:, :3] * 255 / alpha, centres[:, 3:]], axis=1)
     return np.clip(np.rint(colours), 0, 255).astype(np.uint8), label[back]
+
+
+def packed_sheet(size, places, images):
+    raw = sheet(size, places, images)
+    return raw, encoded_chunk(raw)
 
 
 def sheet(size, places, images):

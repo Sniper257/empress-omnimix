@@ -1,7 +1,9 @@
 """What takes longest in plain Python, compiled: the same results, some hundred times as fast. The modules these are for have
 them in plain Python as well, for where numba is missing: this cannot be imported there."""
 import numpy as np
-from numba import njit
+from numba import njit, prange
+
+LAST = 16                                               # bits of lzss_encode's table of three bytes' last places
 
 
 @njit(cache=True, nogil=True)
@@ -137,3 +139,140 @@ def chart_steps(data):
         count += 1
         i += how[i, 1]
     return out[:count]
+
+
+@njit(cache=True, nogil=True)
+def lzss_encode(data, limit):
+    """bga_codec.lzss_plain."""
+    n = len(data)
+    last, before = np.full(1 << LAST, -1, np.int32), np.full(n, -1, np.int32)
+    length, place = np.zeros(n, np.int32), np.zeros(n, np.int32)
+    for i in range(n - 2):
+        key = ((np.int64(data[i]) * 65599 + data[i + 1]) * 65599 + data[i + 2]) & 0xffffffff
+        key = (key ^ key >> 16) & (1 << LAST) - 1
+        j, left = last[key], limit
+        while j >= 0 and i - j <= 4095 and left:
+            if data[j] == data[i] and data[j + 1] == data[i + 1] and data[j + 2] == data[i + 2]:
+                left -= 1
+                k = length[i]
+                if k and (i + k >= n or data[j + k] != data[i + k]):        # no longer than the best so far
+                    j = before[j]
+                    continue
+                k = 3
+                while k < 18 and i + k < n and data[j + k] == data[i + k]:
+                    k += 1
+                if k > length[i]:
+                    length[i], place[i] = k, j
+                    if k == 18:
+                        break
+            j = before[j]
+        before[i], last[key] = last[key], i
+    cost, step = np.zeros(n + 1, np.int64), np.ones(n + 1, np.int32)
+    for i in range(n - 1, -1, -1):
+        cost[i] = cost[i + 1] + 9
+        for k in range(3, length[i] + 1):
+            if cost[i + k] + 17 < cost[i]:
+                cost[i], step[i] = cost[i + k] + 17, k
+    out = np.empty(n + n // 8 + 2, np.uint8)
+    i = at = flags = bit = 0
+    while i < n:
+        if not bit:
+            flags, at = at, at + 1
+            out[flags] = 0
+        if step[i] == 1:
+            out[flags] |= 1 << bit
+            out[at] = data[i]
+            at += 1
+        else:
+            ring = 0xfee + place[i] & 0xfff
+            out[at], out[at + 1] = ring & 0xff, ring >> 4 & 0xf0 | step[i] - 3
+            at += 2
+        bit = bit + 1 & 7
+        i += step[i]
+    return out[:at]
+
+
+@njit(cache=True, nogil=True)
+def lzss(data, size):
+    """text_native.lzss; empty when there is something wrong."""
+    out, ring = np.empty(size, np.uint8), np.zeros(4096, np.uint8)
+    n, at, made, pos = len(data), 0, 0, 0xfee
+    while made < size:
+        if at >= n:
+            return out[:0]
+        flags, at = data[at], at + 1
+        for bit in range(8):
+            if made == size:
+                break
+            if flags >> bit & 1:
+                if at >= n:
+                    return out[:0]
+                out[made] = ring[pos] = data[at]
+                at, made, pos = at + 1, made + 1, pos + 1 & 4095
+            else:
+                if at + 2 > n:
+                    return out[:0]
+                start, count = int(data[at]) | (int(data[at + 1]) & 240) << 4, (int(data[at + 1]) & 15) + 3
+                at += 2
+                if made + count > size:
+                    return out[:0]
+                for k in range(count):
+                    out[made] = ring[pos] = ring[start + k & 4095]
+                    made, pos = made + 1, pos + 1 & 4095
+    return out
+
+
+@njit(cache=True, nogil=True, parallel=True)
+def seen(points, triangles, lifted, parts, matrices, size, origin, near, steps):
+    """sirius_club.seen. steps: of the depth, and of what is lifted."""
+    (width, height), (left, top), (depths, lift) = size, origin, steps
+    out = np.zeros((len(matrices), len(triangles)), np.int32)
+    for f in prange(len(matrices)):
+        depth = np.zeros((height, width), np.int32)
+        who = np.full((height, width), -1, np.int32)
+        p = np.zeros((4, 3), np.float32)
+        v = np.zeros((3, 3), np.float32)
+        for t in range(len(triangles)):
+            m = matrices[f, parts[t]]
+            for c in range(3):
+                q = points[triangles[t, c]]
+                for r in range(3):
+                    v[c, r] = m[r, 0] * q[0] + m[r, 1] * q[1] + m[r, 2] * q[2] + m[r, 3]
+            n = 0
+            for c in range(3):                          # in front of the camera only
+                a, b = v[c], v[(c + 1) % 3]
+                if a[2] > near:
+                    p[n] = a
+                    n += 1
+                if (a[2] > near) != (b[2] > near):
+                    k = (near - a[2]) / (b[2] - a[2])
+                    p[n] = a + (b - a) * k
+                    n += 1
+            for c in range(n):
+                p[c, 0] = p[c, 0] / p[c, 2] / 16 - left
+                p[c, 1] = p[c, 1] / p[c, 2] / 16 - top
+                p[c, 2] = int(depths * near / p[c, 2]) + 1 + (lift if lifted[t] else 0)
+            for c in range(1, n - 1):
+                ax, ay, az = p[0]
+                bx, by, bz = p[c]
+                cx, cy, cz = p[c + 1]
+                area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+                if abs(area) < 1e-6:
+                    continue
+                x0, x1 = max(0, int(min(ax, bx, cx))), min(width - 1, int(max(ax, bx, cx)) + 1)
+                y0, y1 = max(0, int(min(ay, by, cy))), min(height - 1, int(max(ay, by, cy)) + 1)
+                for y in range(y0, y1 + 1):
+                    for x in range(x0, x1 + 1):
+                        u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area
+                        w = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area
+                        if u < 0 or w < 0 or u + w > 1:
+                            continue
+                        z = int(u * az + w * bz + (1 - u - w) * cz)
+                        if z >= depth[y, x]:
+                            depth[y, x] = z
+                            who[y, x] = t
+        for y in range(height):
+            for x in range(width):
+                if who[y, x] >= 0:
+                    out[f, who[y, x]] += 1
+    return out

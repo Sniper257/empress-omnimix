@@ -15,6 +15,7 @@ import re
 import struct
 import sys
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,10 +49,15 @@ LAST = 180                                              # of the screen's animat
 PINK, BLUE = (275, 352), 205                            # hues, degrees
 
 
+@lru_cache(32)                                          # folders are read again and again
+def gcz(path):
+    return sheet(path.read_bytes())
+
+
 def cutter(folder, data, rects):
     """A function from a sprite's number to its image; its rectangles are in system.idx from `rects` on."""
     from PIL import Image
-    sheets = [sheet(f.read_bytes()) for f in sorted(folder.glob('*.gcz'), key=lambda f: int(f.stem))]
+    sheets = [gcz(f) for f in sorted(folder.glob('*.gcz'), key=lambda f: int(f.stem))]
 
     def cut(n):
         x, y, w, h = struct.unpack_from('<4H', data, rects + 8 * n)

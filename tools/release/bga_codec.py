@@ -1,5 +1,14 @@
-"""Native PS2 LZSS encoder, unchanged optimal parser from tools/lanetex.py."""
+"""Native PS2 LZSS encoder, unchanged optimal parser from tools/lanetex.py; compiled where numba is there: the same bytes,
+some hundred times as fast."""
+from arcade_data import compiled
+
+
 def lzss_encode(data, chain_limit=2048):
+    fast = compiled()
+    return fast.lzss_encode(fast.np.frombuffer(bytes(data), 'u1'), chain_limit).tobytes() if fast and data else lzss_plain(data, chain_limit)
+
+
+def lzss_plain(data, chain_limit=2048):
     """Optimal-parse LZSS matching decode_lzss (ring buffer 0x1000 starting at 0xfee, len 3..18)."""
     n = len(data)
     # longest match at every position, searching back up to 4095 bytes

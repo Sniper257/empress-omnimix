@@ -15,6 +15,7 @@ try:
 except ImportError:
     G = None
 import fast_lzss
+from bga_codec import lzss_encode
 import text_native
 
 OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
@@ -30,7 +31,7 @@ class Rules(unittest.TestCase):
 
     def test_the_compiled_decoder_is_the_plain_one(self):
         for data in (b'a', b'abcabcabcabcabc', bytes(range(256)) * 20, b'\0' * 5000):
-            packed = fast_lzss.lzss_encode(data)
+            packed = lzss_encode(data)
             self.assertEqual(fast_lzss.lzss(packed, len(data)), data)
             self.assertEqual(text_native.lzss(packed, len(data)), data)
         for wrong in (b'', b'\xff', b'\0\1'):

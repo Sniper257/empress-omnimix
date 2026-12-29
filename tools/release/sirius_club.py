@@ -224,61 +224,8 @@ def views(turn, place, turned):
 
 def seen(points, triangles, lifted, parts, matrices, near):
     """How many pixels every triangle has in every frame, by a depth buffer with the GS's steps (frames, triangles)."""
-    import numba
-
-    @numba.njit(parallel=True, cache=False)
-    def count(points, triangles, lifted, parts, matrices, left, top, near):
-        out = np.zeros((len(matrices), len(triangles)), np.int32)
-        for f in numba.prange(len(matrices)):
-            depth = np.zeros((HEIGHT, WIDTH), np.int32)
-            who = np.full((HEIGHT, WIDTH), -1, np.int32)
-            p = np.zeros((4, 3), np.float32)
-            v = np.zeros((3, 3), np.float32)
-            for t in range(len(triangles)):
-                m = matrices[f, parts[t]]
-                for c in range(3):
-                    q = points[triangles[t, c]]
-                    for r in range(3):
-                        v[c, r] = m[r, 0] * q[0] + m[r, 1] * q[1] + m[r, 2] * q[2] + m[r, 3]
-                n = 0
-                for c in range(3):                          # in front of the camera only
-                    a, b = v[c], v[(c + 1) % 3]
-                    if a[2] > near:
-                        p[n] = a
-                        n += 1
-                    if (a[2] > near) != (b[2] > near):
-                        k = (near - a[2]) / (b[2] - a[2])
-                        p[n] = a + (b - a) * k
-                        n += 1
-                for c in range(n):
-                    p[c, 0] = p[c, 0] / p[c, 2] / 16 - left
-                    p[c, 1] = p[c, 1] / p[c, 2] / 16 - top
-                    p[c, 2] = int(DEPTH * near / p[c, 2]) + 1 + (LIFT if lifted[t] else 0)
-                for c in range(1, n - 1):
-                    ax, ay, az = p[0]
-                    bx, by, bz = p[c]
-                    cx, cy, cz = p[c + 1]
-                    area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-                    if abs(area) < 1e-6:
-                        continue
-                    x0, x1 = max(0, int(min(ax, bx, cx))), min(WIDTH - 1, int(max(ax, bx, cx)) + 1)
-                    y0, y1 = max(0, int(min(ay, by, cy))), min(HEIGHT - 1, int(max(ay, by, cy)) + 1)
-                    for y in range(y0, y1 + 1):
-                        for x in range(x0, x1 + 1):
-                            u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area
-                            w = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area
-                            if u < 0 or w < 0 or u + w > 1:
-                                continue
-                            z = int(u * az + w * bz + (1 - u - w) * cz)
-                            if z >= depth[y, x]:
-                                depth[y, x] = z
-                                who[y, x] = t
-            for y in range(HEIGHT):
-                for x in range(WIDTH):
-                    if who[y, x] >= 0:
-                        out[f, who[y, x]] += 1
-        return out
-    return count(points.astype(np.float32), triangles, lifted, parts, matrices, *ORIGIN, near)
+    import compiled
+    return compiled.seen(points.astype(np.float32), triangles, lifted, parts, matrices, (WIDTH, HEIGHT), ORIGIN, near, (DEPTH, LIFT))
 
 
 def model(folder):

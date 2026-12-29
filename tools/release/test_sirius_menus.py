@@ -192,12 +192,11 @@ class SiriusScreens(unittest.TestCase):
 
     def test_the_fast_packer_makes_the_same_bytes(self):
         import bga_codec
-        import fast_lzss
         rng = np.random.default_rng(2)
         for data in b'', b'a', b'ab', bytes(9000), rng.integers(0, 3, 20000, np.uint8).tobytes(), rng.integers(0, 256, 3000, np.uint8).tobytes():
             for limit in 8, 48:
-                self.assertEqual(fast_lzss.lzss_encode(data, limit), bga_codec.lzss_encode(data, limit))
-            self.assertEqual(T.lzss(fast_lzss.lzss_encode(data, 48), len(data)) if data else b'', data)
+                self.assertEqual(bga_codec.lzss_encode(data, limit), bga_codec.lzss_plain(data, limit))
+            self.assertEqual(T.lzss(bga_codec.lzss_encode(data, 48), len(data)) if data else b'', data)
 
     def test_every_mode_and_heading_has_letters(self):
         letters = M.screens.L.LETTERS
