@@ -90,6 +90,7 @@ static void home(void)
     ev_kept[4]=1;home_check();assert(WON(HOME_EVENT)&&!WON(HOME_LAST));
     for(i=0;i<3;i++)play(i,300,1,i==1?80:20,0);assert(!WON(HOME_LAST));
     for(i=0;i<3;i++)play(i,300,1,20,i==2);assert(!WON(HOME_LAST));
+    options[0][8]=1;for(i=0;i<3;i++)play(i,300,1,20,0);assert(!WON(HOME_LAST));options[0][8]=0;                                    /* 5KEYS is no AA */
     for(i=0;i<3;i++)play(i,300,1,20,0);assert((ev_home&HOME_ALL)==HOME_ALL&&!event_locked(511));
     /* codes */
     ev_home=0;ev_kept[4]=0;pools_stale=0;
@@ -146,6 +147,13 @@ static void party(void)
     assert(party_run(0,0,0)==PARTY_END&&party_fans()==5700+3*209&&!p->story);               /* won before: a tenth, without the story */
     assert(party_run(0,1,0)==PARTY_AFTER&&!p->won&&party_next(PARTY_AFTER)==PARTY_END);
     assert(party_run(1,0,0)==PARTY_AFTER&&party_open()==2);
+    {   /* won by leaving the list after one song: its song is the player's and ends the event */
+        u32 kept=ev_party;s32 at;
+        ev_party=(ev_party&~0x3ffffu)|(party_needs(2)-1000);party_start(2,0);at=party_next(PARTY_SELECT);if(at==PARTY_BEFORE)at=party_next(at);
+        at=party_next(at);party_play(100,0);at=party_next(at);assert(party_next(at)==PARTY_LIST&&p->stage==1);
+        party_finish();assert(p->won&&party_next(PARTY_RESULT)==PARTY_AFTER&&party_next(PARTY_AFTER)==PARTY_EXTRA&&party_next(PARTY_EXTRA)==PARTY_STAGE);
+        i=party_fans();party_play(100,0);assert(party_fans()==i+2090&&party_next(PARTY_STAGE)==PARTY_END);ev_party=kept;
+    }
     for(n=0;party_run(2,0,0)==PARTY_END;n++)assert(!party_won(2)&&party_open()==2);
     assert(n==2&&party_next(PARTY_AFTER)==PARTY_EXTRA&&party_next(PARTY_EXTRA)==PARTY_STAGE);
     i=party_fans();n=p->notes;party_play(100,0);assert(p->fans[3]==2090&&party_fans()==i+2090&&p->notes==n&&party_next(PARTY_STAGE)==PARTY_END);   /* in full, and the player's */
@@ -220,9 +228,15 @@ int main(void)
     play(3,7,0,100,0);assert(event.next==EV_LAST);ev_test=0;
 
     versions[23]=3;stages(3,11,10);assert(event.folder==EV_OPENING);
-    play(3,EV_FIRST,2,60,0);assert(!event_locked(EV_FIRST)&&EV_KIND==0);                    /* won, but no AAA */
-    hard=1;ev_kept[4]=0;stages(3,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10);
-    play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
+    EV_STAGE=3;assert(event_chart(EV_FIRST,7,4)==2&&event_chart(EV_FIRST,3,2)==1&&event_chart(EV_FIRST,6,0)==1&&event_chart(0,7,2)<0);
+    stages(3,9,10);EV_STAGE=3;assert(event_chart(EV_FIRST,7,2)==1&&event_chart(EV_FIRST,7,0)==0&&event_chart(EV_FIRST,4,2)<0);     /* 27 levels: HYPER, whatever is selected */
+    options[0][7]=2;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][7]=0;  /* not with ASSIST EASY, 5KEYS or a legacy chart */
+    stages(3,9,10);options[0][8]=1;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][8]=0;
+    stages(3,11,10);play(3,EV_FIRST,2,60,0);assert(!event_locked(EV_FIRST)&&EV_KIND==0);    /* won, but no AAA */
+    hard=1;stages(3,11,10);assert(event.folder==EV_OPENING);                                /* it comes back for the song after it */
+    play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10);
+    play(4,EV_BONUS,2,0,1);assert(event_locked(EV_BONUS));stages(3,11,10);assert(event.folder==EV_OPENING);                         /* and again after a fail */
+    play(3,EV_FIRST,2,0,0);play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     stages(3,11,10);assert(EV_KIND==1&&event.folder<0);                                     /* everything as in EMPRESS again */
     frames();
     home();

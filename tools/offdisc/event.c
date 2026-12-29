@@ -88,6 +88,9 @@ static s32 event_on(void) { return rotation_on() && sdb.event->folder >= 0 && EV
 static s32 opening_levels, folder_levels;                       /* -1: not this time */
 static s32 event_opening(void) { return ev_test || opening_levels >= 31 ? 2 : opening_levels >= 25 ? 1 : opening_levels >= 15 ? 0 : -1; }
 
+/* the first event comes back until its song is won, and the one that can follow it */
+static s32 first_open(void) { return !(ev_kept[4] >> EV_FIRST & 1) || (sdb.event->song[EV_BONUS] != NOSLOT && !(ev_kept[4] >> EV_BONUS & 1)); }
+
 /* whether chart d of slot k is in the folder of the EXTRA STAGE */
 static s32 event_lists(s32 k, s32 d)
 {
@@ -97,6 +100,13 @@ static s32 event_lists(s32 k, s32 d)
     if (f > EV_TROOPERS) return f == EV_OPENING && i == EV_FIRST && d <= event_opening();
     first = f * 4;
     return i >= first && i < first + 3 || (i == first + 3 && (event_won(i) || ev_ranks & SECRET(f)));
+}
+/* the chart of slot k that folder shows for a difficulty: the highest it lists at or under it, or its lowest; -1 none */
+static s32 event_chart(s32 k, u32 charts, s32 d)
+{
+    s32 i, best = -1;
+    for (i = 0; i < 3; i++) { if (charts >> i & 1 && event_lists(k, i) && (best < 0 || i <= d)) best = i; LOOP_PAD(); }
+    return best;
 }
 
 static s32 event_experts(void)
@@ -236,11 +246,11 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     s32 k = key - SONG_KEY, i = key >= SONG_KEY && key != NOSLOT ? event_of(k) : -1, n;
     u32 bit, *keys;
     if (i < 0 || d > 2 || !event_lists(k, d)) return -1;
+    if (!ev_test && !event_fair(second, 0)) return -1;
     if (i == EV_FIRST) {
         ev_kept[4] |= 1u << i;
         return (ev_test || (d == 2 && !event_rank(result) && ev_hard(second) && event_fair(second, 1))) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;
     }
-    if (!ev_test && !event_fair(second, 0)) return -1;
     keys = event_key(i, d, &bit); *keys |= bit;
     ev_kept[4] |= 1u << i;
     if (i % 4 != 3) {
@@ -264,10 +274,10 @@ void event_stage(u8 *scene)
     if (key < 0) key = NOSLOT;
     level = event_level(key, d);
     if (at < 3) {
-        s32 aa = cleared && event_rank(result) <= 1;
+        s32 aa = cleared && event_rank(result) <= 1 && event_fair(second, 0);
         e->stage[at] = key; home_stage(at, cleared, aa);
         if (!at) opening_levels = folder_levels = 0;
-        folder_levels = folder_levels >= 0 && aa && event_fair(second, 0) ? folder_levels + level + (course_side() != 0) : -1;
+        folder_levels = folder_levels >= 0 && aa ? folder_levels + level + (course_side() != 0) : -1;
         opening_levels = opening_levels >= 0 && aa && event_fair(second, 1) ? opening_levels + level + (course_side() != 0) : -1;
     }
     event_inside = 0;
@@ -277,7 +287,7 @@ void event_stage(u8 *scene)
         if (!EV_KIND) return;
         e->folder = event_folder();
         if (e->folder < 0 && event_extra(level, result, second)) {
-            if (event_opening() >= 0 && e->song[EV_FIRST] != NOSLOT && !(ev_kept[4] >> EV_FIRST & 1)) e->folder = EV_OPENING;
+            if (event_opening() >= 0 && e->song[EV_FIRST] != NOSLOT && first_open()) e->folder = EV_OPENING;
         }
         EV_KIND = e->folder < 0 ? 1 : 3;
     } else if (at == 3) {

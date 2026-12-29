@@ -82,6 +82,23 @@ def records(data, starts, sprites):
 
 LEAST = 128, 64                                         # a sheet's smallest size: one page
 SPARE = 8                                               # room for the sheets that the launcher adds (cont.c)
+WORTH = 16384                                           # a sheet moves to a smaller one for this many bytes
+
+
+def joined(boxes):
+    """Boxes (x0, y0, x1, y1) with those that touch made one."""
+    out = []
+    for box in boxes:
+        box = list(box)
+        while True:
+            near = [o for o in out if box[0] < o[2] and o[0] < box[2] and box[1] < o[3] and o[1] < box[3]]
+            if not near:
+                break
+            for o in near:
+                out.remove(o)
+                box = [min(box[0], o[0]), min(box[1], o[1]), max(box[2], o[2]), max(box[3], o[3])]
+        out.append(box)
+    return out
 
 
 class Native:
@@ -135,6 +152,30 @@ class Native:
         change, packed = self.palettes.get(n), self.file.data[at:at + count]
         return with_palette(self.file.chunk(n + 1), change), tinted_sheet(packed, change) if change else packed
 
+    def shrunk(self, n):
+        """A sheet that lost most of its sprites, on a smaller one: (size, raw, {id(sprite): place}), or None. Each pixel keeps its
+        number, and what lies a pixel around a sprite comes along for the sampler."""
+        import numpy as np
+        w, h = self.file.sizes[n]
+        left = [s for s in self.sprites if not s.image and s.sheet == n]
+        if any(s.at[0] + s.size[0] > w or s.at[1] + s.size[1] > h for s in left):
+            return None
+        around = {id(s): (max(x - 1, 0), max(y - 1, 0), min(x + sw + 1, w), min(y + sh + 1, h)) for s in left for (x, y), (sw, sh) in [(s.at, s.size)]}
+        boxes = joined(around.values())
+        fits = packed(tuple((x1 - x0, y1 - y0) for x0, y0, x1, y1 in boxes))
+        if not fits or w * h - fits[0] * fits[1] < WORTH:
+            return None
+        index, small = self.sheet(n)[1], np.zeros((fits[1], fits[0]), np.uint8)
+        places = {}
+        for (x0, y0, x1, y1), (x, y) in zip(boxes, fits[2]):
+            small[y:y + y1 - y0, x:x + x1 - x0] = index[y0:y1, x0:x1]
+            places.update({id(s): (s.at[0] - x0 + x, s.at[1] - y0 + y) for s in left
+                           for a in [around[id(s)]] if x0 <= a[0] and a[2] <= x1 and y0 <= a[1] and a[3] <= y1})
+        raw = np.empty(1024 + small.size, np.uint8)
+        raw[:1024] = np.frombuffer(with_palette(self.file.chunk(n + 1)[:1024], self.palettes.get(n)), np.uint8)
+        raw[1024:][X.layout(*fits[:2])] = small.reshape(-1)
+        return fits[:2], raw.tobytes(), places
+
     def packed(self, **sheets):
         """The container. Sheets with a changed sprite are made anew, the others keep their bytes but for the palette.
         sheets: for sheets_for."""
@@ -170,9 +211,11 @@ class Native:
                 raw = with_palette(self.file.chunk(part + 1)[:1024], self.palettes.get(part)) + bytes(LEAST[0] * LEAST[1])
                 chunks.append((raw, encoded_chunk(raw)))
             elif isinstance(part, int):
-                sizes.append(self.file.sizes[part])
-                chunks.append(self.recoloured(part))
-                rects.update({id(s): (s.at[0], at * 1024 + s.at[1], *s.size) for s in self.sprites if not s.image and s.sheet == part})
+                size, raw, places = self.shrunk(part) or (self.file.sizes[part], None, None)
+                sizes.append(size)
+                chunks.append((raw, encoded_chunk(raw)) if raw else self.recoloured(part))
+                rects.update({id(s): (x, at * 1024 + y, *s.size) for s in self.sprites if not s.image and s.sheet == part
+                              for x, y in [places[id(s)] if raw else s.at]})
             else:
                 size, places, group = part
                 rects.update({id(s): (x, at * 1024 + y, *s.image.size) for (x, y), s in zip(places, group)})

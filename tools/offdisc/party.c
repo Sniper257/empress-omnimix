@@ -70,10 +70,11 @@ static void party_stage(const s32 *result, s32 second)
     else p->notes += result[EV_NOTES];
 }
 
-/* The event's end: what it brought is kept. */
+/* The event's end, after its last song or on leaving its list: what it brought is kept, and only the song for winning it can follow. */
 static void party_finish(void)
 {
     struct party *p = &sdb.event->party;
+    p->stage = PARTY_STAGES;
     p->before = party_fans();
     party_keep(p->before + p->fans[0] + p->fans[1] + p->fans[2]);
     p->won = !party_won(p->event) && party_fans() >= party_needs(p->event);

@@ -132,7 +132,7 @@ static pool_t *pool_live(u8 *ctx)
     return p;
 }
 
-static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_lists(s32 k, s32 d);          /* event.c */
+static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_of(s32 k), event_chart(s32 k, u32 charts, s32 d);          /* event.c */
 /* the virtual folder our counts and lists answer for, -1 = the game's alone */
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 {
@@ -433,14 +433,15 @@ static u32 in_vf(pool_t *p, s32 k, s32 vf, s32 diff, s32 dp, s32 mode)
     u32 charts = p->listed[k], in = 0;
     s32 event = vf == VF_EVENT && rotation_on(), d;
     if (!charts || vf == VF_EMPRESS || (vf < VF_LEVEL && !event && sdb.slot_fold[k] != vf)) return 0;
-    if (rotation_on() && !event && event_locked(k)) return 0;
+    if (event) { d = event_chart(k, charts, diff); return d < 0 ? 0 : 1u << d; }
+    if (rotation_on() && event_locked(k)) return 0;
     if (!one_list(vf)) charts &= 1u << chart_for(charts, diff);
-    if (vf == VF_ALL || (vf < VF_LEVEL && !event)) return charts;
+    if (vf == VF_ALL || vf < VF_LEVEL) return charts;
     if (vf >= VF_ALPHA && vf < VF_NOPLAY) return alpha(slot_summary(k)[SUM_TITLE]) == vf - VF_ALPHA ? charts : 0;
     for (d = 0; d < 5; d++) {
         LOOP_PAD();
         if (!(charts >> d & 1)) continue;
-        if (event ? event_lists(k, d) : vf < VF_ALPHA ? level_vf(k, d, dp) == vf :
+        if (vf < VF_ALPHA ? level_vf(k, d, dp) == vf :
             (vf < VF_LAMP ? grade_vf : lamp_vf)(slot_save(k, mode, d)) == vf) in |= 1u << d;
     }
     return in;
@@ -544,27 +545,29 @@ void fold_build(u8 *ctx)
     }
     lamp_masks(masks);
     for (k = 0; k < (s32)sdb.n_new; k++) {              /* added songs */
-        s8 shown[5];
+        s8 shown[5], event[5];
         u32 bits = sdb.var_main && sdb.var_main[k] != NOSLOT ? 0 : slot_listed(ctx, k, dp);      /* variants: no folder */
         s32 locked = bits && event_locked(k), style = sdb.slot_fold[k], title = VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]);
         p->listed[k] = bits;
         if (!bits) { LOOP_PAD(); continue; }
-        for (d = 0; d < 5; d++) { shown[d] = chart_for(bits, d); LOOP_PAD(); }
+        s32 in_event = event_on() && event_of(k) >= 0;
+        for (d = 0; d < 5; d++) { shown[d] = chart_for(bits, d); event[d] = in_event ? event_chart(k, bits, d) : -1; LOOP_PAD(); }
         for (d = 0; d < 5; d++) { LOOP_PAD();
             if (!(bits >> d & 1)) continue;
             const u8 *save = slot_save(k, mode, d);
             u32 lamps = masks[lamp_kind(mode == 5 ? slot_save(k, 0, d) : mode == 4 ? UNPLAYED : save)];
-            s32 own[4] = { style, title, VF_ALL, event_lists(k, d) ? VF_EVENT : NVF };
+            s32 own[3] = { style, title, VF_ALL };
             s32 single[3] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save) };
             if (locked) own[0] = own[1] = own[2] = single[0] = single[1] = single[2] = NVF;
             for (i = 0; i < 3; i++) { if (single[i] >= 0 && single[i] < NVF) fold_chart(p, single[i], 0, 0, lamps); LOOP_PAD(); }
             for (i = 0; i < 5; i++) {                   /* the folder difficulties this chart is shown for */
                 s32 j;
                 if (shown[i] == d)
-                    for (j = 0; j < 4; j++) {
+                    for (j = 0; j < 3; j++) {
                         if (own[j] < NVF) fold_chart(p, own[j], i, d, lamps);
                         LOOP_PAD();
                     }
+                if (event[i] == d) fold_chart(p, VF_EVENT, i, d, lamps);
                 LOOP_PAD();
             }
         }

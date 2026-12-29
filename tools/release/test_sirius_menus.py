@@ -83,6 +83,23 @@ class NativeAnimations(unittest.TestCase):
         for w, h in T.Container(native.packed()).sizes:                         # the game uploads whole pages only
             self.assertEqual((w % 128, h % 64), (0, 0))
 
+    def test_a_sheet_that_lost_its_pictures_gets_smaller(self):
+        native = N.Native(self.data)
+        big = [N.Sprite(Image.effect_noise((300, 200), 90).convert('RGBA')), N.Sprite(Image.new('RGBA', (40, 30), (9, 200, 30, 255)))]
+        for n, s in enumerate(big):
+            native.animations[0].records.append(M.still(s, 10 * n, 0))
+        whole = N.Native(native.packed())
+        sheet = whole.sprites[-2].sheet
+        self.assertEqual((whole.shrunk(sheet), whole.sprites[-1].sheet), (None, sheet))    # nothing to win yet
+        kept = [whole.image(s).tobytes() for s in whole.sprites]
+        gone = whole.sprites[-2]
+        gone.image, gone.sheet = Image.new('RGBA', (4, 4), (1, 2, 3, 255)), None
+        small = N.Native(whole.packed())
+        self.assertEqual([small.image(s).tobytes() for s in small.sprites[:-2] + small.sprites[-1:]], kept[:-2] + kept[-1:])
+        self.assertLess(sum(w * h for w, h in small.file.sizes), sum(w * h for w, h in whole.file.sizes) - N.WORTH)
+        for w, h in small.file.sizes:
+            self.assertEqual((w % 128, h % 64), (0, 0))
+
     def test_a_lent_sheet_keeps_its_number(self):
         raw = N.Native(self.data).file.chunk(1)
         native = N.Native(self.data)
