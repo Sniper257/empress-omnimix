@@ -1,11 +1,18 @@
 """What compiled.py has is what the plain Python of its modules gives."""
 import random
 import struct
+import sys
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import arcade_data
 import arcade_frame
 import chart_lz
+import text_raster
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'vendor'))
+from bemani.protocol.lz77 import Lz77Decompress, LzException  # noqa: E402
 
 FAST = arcade_data.compiled()
 
@@ -52,6 +59,33 @@ class Compiled(unittest.TestCase):
             data = (data * 3)[:rng.randint(size, 2 * size)] + bytes(rng.randint(0, 80)) if turn % 2 else data
             fast = FAST.chart_steps(FAST.np.frombuffer(data, 'u1'))
             self.assertEqual([tuple(s) for s in fast.tolist()], chart_lz.steps(data))
+
+    def test_lz77(self):
+        rng, plain_too = random.Random(4), 0
+        for turn in range(600):
+            data = bytes(rng.randrange(256) if rng.random() < .6 else rng.randrange(4) for _ in range(rng.randint(0, 120)))
+            try:
+                plain_one = b''.join(Lz77Decompress(data).decompress_bytes())
+            except (IndexError, LzException):
+                plain_one = None
+            fast = FAST.lz77(FAST.np.frombuffer(data, 'u1'))
+            self.assertEqual(plain_one, None if fast is None else fast.tobytes())
+            plain_too += fast is None
+        self.assertTrue(0 < plain_too < 600)
+
+    def test_letters(self):
+        rng = random.Random(5)
+        for turn in range(150):
+            w, h, x, y = (rng.randint(1, 60) for _ in range(4))
+            size = rng.randint(1, 70), rng.randint(1, 70)
+            pixels = bytes(rng.choice((0, 0, 255, rng.randrange(256))) for _ in range(w * h))
+            made = []
+            for fast in FAST, None:
+                with mock.patch.object(text_raster, 'compiled', lambda: fast):
+                    out = text_raster.Mask(w, h, pixels).resize(*size)
+                    out.paste(text_raster.Mask(w, h, pixels), x - 40, y - 40)
+                    made.append(bytes(out.p))
+            self.assertEqual(*made)
 
     def test_places(self):
         rng, np = random.Random(2), FAST.np

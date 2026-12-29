@@ -624,7 +624,11 @@ def write_report(a, report):
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
 
-def native(a, charts, keys, sid):
+class TooBusy(Exception):
+    """A song not for the native layout: ({chart: busy s}, {chart: rush s}), as in its convert.json."""
+
+
+def native(a, charts, keys, sid, too_busy=None):
     """--native: the CS disc's layout (see the --native help). With per-chart keysound files
     (--variants), each difficulty group (GROUP_FIELD) gets a bank of the files its charts use, one after
     another, and a stream of the backing track of the file most of them use."""
@@ -649,6 +653,8 @@ def native(a, charts, keys, sid):
     busy, rushed = busy_load(charts, keys_of, track_of, lengths=lengths)
     report['busy'] = {'level': BUSY_VOICES, 'seconds': {names[slot]: v for slot, v in busy.items()},
                       'rush_level': RUSH_STARTS, 'rush': {names[slot]: v for slot, v in rushed.items()}}
+    if too_busy and too_busy(report['busy']['seconds'], report['busy']['rush']):
+        raise TooBusy(report['busy']['seconds'], report['busy']['rush'])
     groups = {}
     for slot, n in names.items():
         groups.setdefault(GROUP_FIELD.get(n[-1], 0xe8), []).append(slot)
@@ -821,7 +827,8 @@ def streamed(a, charts, keys, sid):
     write_report(a, report)
 
 
-def main(argv=None):
+def main(argv=None, too_busy=None):
+    """too_busy: of {chart: busy s} and {chart: rush s}, whether --native is to stop there with TooBusy."""
     # a conversion starts from the module's first state: arcade_batch runs several in one process (native,
     # then the legacy layout for a busy song), and native timing left on broke premix_bgm's piece ticks
     global native_timing
@@ -848,7 +855,7 @@ def main(argv=None):
     charts, keys, sid = load_song(a.song, a.variants)
     a.output.mkdir(parents=True, exist_ok=True)
     if a.native:
-        return native(a, charts, keys, sid)
+        return native(a, charts, keys, sid, too_busy)
     streamed(a, charts, keys, sid)
 
 

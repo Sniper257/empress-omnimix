@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 RECORD = '.megamix/wheel-titles.json'   # {song folder: what its titles were drawn from}
 SPRITES = 'wheel', 'title'
 DRAWING = 'text_raster.py', 'text_native.py'
+ALIKE = {'5c00fc203d24'}                # fingerprints of earlier ones that draw the same pixels
 
 
 def arcade_number(song):
@@ -29,8 +30,9 @@ def arcade_number(song):
     return number if ours else None
 
 
-def redraw(contents, megamix, work, songs, progress=print):
-    """songs: the arcade song list (arcade_songdb.build) of the contents folder."""
+def redraw(contents, megamix, work, songs, progress=print, made=()):
+    """songs: the arcade song list (arcade_songdb.build) of the contents folder; made: the numbers of those this run has
+    just drawn."""
     import arcade_batch as B
     megamix, work = Path(megamix), Path(work)
     containers = X.base_containers(megamix)
@@ -45,18 +47,21 @@ def redraw(contents, megamix, work, songs, progress=print):
     font = hashlib.sha256(B.FONT_PROFILE.read_bytes() + repr([X.SPRITES[n] for n in names]).encode() + b''.join((HERE / f).read_bytes() for f in DRAWING)).hexdigest()[:12] + arcade_font.identity(contents)
     todo, kept = {}, {}
     for song in sorted((megamix / 'songs').glob('*/*/song.txt')):
-        info = B.song_info(songs, arcade_number(song))
+        number = arcade_number(song)
+        info = B.song_info(songs, number)
         if not info:
             continue
         name = song.parent.relative_to(megamix).as_posix()
         key = '%s %s' % (font, info['title'])
-        if drawn.get(name) == key:
+        before = drawn.get(name, '')
+        if before[12:] == key[12:] and before[:12] in {key[:12], *ALIKE} or number in made:
             kept[name] = key
         else:
             todo.setdefault(song.parent.parent.name, []).append((name, key, info))
     count = 0
+    atlases = B.style_atlases(work, {style: [i['texts'] for _, _, i in members] for style, members in todo.items()}, contents)
     for style, members in todo.items():
-        path = B.style_atlas(work, style, [i['texts'] for _, _, i in members], contents)
+        path = atlases[style]
         atlas = R.Atlas.load(path) if path else X.atlas()
         for name, key, info in members:
             for sprite in names:

@@ -222,7 +222,82 @@ def lzss(data, size):
     return out
 
 
-@njit(cache=True, nogil=True, parallel=True)
+@njit(cache=True, nogil=True)
+def lz77(data):
+    """vendor/bemani/protocol/lz77.py's decompression; None for damaged data, whose error only plain Python tells."""
+    out = np.empty(9 * len(data) + 18, np.uint8)            # a byte gives (8 * 18) / (8 * 2 + 1) at most
+    n, at, made, flags = len(data), 0, 0, 1
+    while True:
+        if flags == 1:
+            if at == n:
+                return out[:made]
+            flags, at = 0x100 | data[at], at + 1
+        literal, flags = flags & 1, flags >> 1
+        if literal:
+            if at == n:
+                return None
+            out[made] = data[at]
+            at, made = at + 1, made + 1
+            continue
+        if at == n:
+            return out[:made]
+        if at + 1 == n:
+            return None
+        back, count = np.int64(data[at]) << 4 | data[at + 1] >> 4, (data[at + 1] & 15) + 3
+        at += 2
+        if not back:
+            return out[:made]
+        for made in range(made, made + count):
+            out[made] = out[made - back] if made >= back else 0
+        made += 1
+
+
+@njit(cache=True, nogil=True)
+def paste(out, width, height, other, w, h, x, y):
+    """text_raster.Mask.paste."""
+    for sy in range(max(0, -y), min(h, height - y)):
+        for sx in range(max(0, -x), min(w, width - x)):
+            at = (sy + y) * width + sx + x
+            out[at] = max(out[at], other[sy * w + sx])
+
+
+@njit(cache=True, nogil=True)
+def area(pixels, width, height, w, h):
+    """text_raster.Mask.resize."""
+    out, row, total = np.zeros(w * h, np.uint8), np.zeros(w, np.int64), np.zeros(w, np.int64)
+    have = -1                                           # the source's row that is in `row`: two of the result share one at most
+    for y in range(h):
+        total[:] = width * height // 2
+        for sy in range(y * height // h, ((y + 1) * height - 1) // h + 1):
+            if sy != have:
+                have = sy
+                for x in range(w):
+                    row[x] = 0
+                    for sx in range(x * width // w, ((x + 1) * width - 1) // w + 1):
+                        row[x] += pixels[sy * width + sx] * (min((x + 1) * width, (sx + 1) * w) - max(x * width, sx * w))
+            weight = min((y + 1) * height, (sy + 1) * h) - max(y * height, sy * h)
+            for x in range(w):
+                total[x] += row[x] * weight
+        for x in range(w):
+            out[y * w + x] = total[x] // (width * height)
+    return out
+
+
+@njit(cache=True, nogil=True)
+def _within(first, stop, y, area, edges):
+    """The part of a row a triangle can be in, a pixel to spare: the exact test is seen's."""
+    for x0, y0, x1, y1 in edges:
+        slope = (y0 - y1) / area
+        if abs(slope * area) > 1e-3:
+            x = (y0 * x1 - x0 * y1 + y * (x0 - x1)) / (y0 - y1)
+            if slope > 0:
+                first = max(first, int(min(max(x, -4.), 1e6)) - 1)
+            else:
+                stop = min(stop, int(min(max(x, -4.), 1e6)) + 3)
+    return first, stop
+
+
+@njit(cache=True, nogil=True, parallel=True, error_model='numpy')
 def seen(points, triangles, lifted, parts, matrices, size, origin, near, steps):
     """sirius_club.seen. steps: of the depth, and of what is lifted."""
     (width, height), (left, top), (depths, lift) = size, origin, steps
@@ -230,28 +305,42 @@ def seen(points, triangles, lifted, parts, matrices, size, origin, near, steps):
     for f in prange(len(matrices)):
         depth = np.zeros((height, width), np.int32)
         who = np.full((height, width), -1, np.int32)
-        p = np.zeros((4, 3), np.float32)
-        v = np.zeros((3, 3), np.float32)
+        p, v = np.zeros((4, 3), np.float32), np.zeros((len(points), 3), np.float32)
+        row = np.empty(width)
+        spot, part_of = np.zeros((len(points), 3), np.float32), np.full(len(points), -1)
         for t in range(len(triangles)):
-            m = matrices[f, parts[t]]
-            for c in range(3):
-                q = points[triangles[t, c]]
-                for r in range(3):
-                    v[c, r] = m[r, 0] * q[0] + m[r, 1] * q[1] + m[r, 2] * q[2] + m[r, 3]
+            corners, behind = triangles[t], 0
+            for i in corners:
+                if part_of[i] != parts[t]:                  # as the camera has it, and on the screen
+                    part_of[i], m, q = parts[t], matrices[f, parts[t]], points[i]
+                    for r in range(3):
+                        v[i, r] = m[r, 0] * q[0] + m[r, 1] * q[1] + m[r, 2] * q[2] + m[r, 3]
+                    if v[i, 2] > near:
+                        spot[i, 0] = v[i, 0] / v[i, 2] / 16 - left
+                        spot[i, 1] = v[i, 1] / v[i, 2] / 16 - top
+                        spot[i, 2] = int(depths * near / v[i, 2]) + 1
+                behind += not v[i, 2] > near
+            if behind == 3:
+                continue
             n = 0
-            for c in range(3):                          # in front of the camera only
-                a, b = v[c], v[(c + 1) % 3]
-                if a[2] > near:
-                    p[n] = a
+            if not behind:
+                for i in corners:
+                    p[n, 0], p[n, 1], p[n, 2] = spot[i, 0], spot[i, 1], spot[i, 2] + (lift if lifted[t] else 0)
                     n += 1
-                if (a[2] > near) != (b[2] > near):
-                    k = (near - a[2]) / (b[2] - a[2])
-                    p[n] = a + (b - a) * k
-                    n += 1
-            for c in range(n):
-                p[c, 0] = p[c, 0] / p[c, 2] / 16 - left
-                p[c, 1] = p[c, 1] / p[c, 2] / 16 - top
-                p[c, 2] = int(depths * near / p[c, 2]) + 1 + (lift if lifted[t] else 0)
+            else:
+                for c in range(3):                          # in front of the camera only
+                    a, b = v[corners[c]], v[corners[(c + 1) % 3]]
+                    if a[2] > near:
+                        p[n] = a
+                        n += 1
+                    if (a[2] > near) != (b[2] > near):
+                        k = (near - a[2]) / (b[2] - a[2])
+                        p[n] = a + (b - a) * k
+                        n += 1
+                for c in range(n):
+                    p[c, 0] = p[c, 0] / p[c, 2] / 16 - left
+                    p[c, 1] = p[c, 1] / p[c, 2] / 16 - top
+                    p[c, 2] = int(depths * near / p[c, 2]) + 1 + (lift if lifted[t] else 0)
             for c in range(1, n - 1):
                 ax, ay, az = p[0]
                 bx, by, bz = p[c]
@@ -262,15 +351,16 @@ def seen(points, triangles, lifted, parts, matrices, size, origin, near, steps):
                 x0, x1 = max(0, int(min(ax, bx, cx))), min(width - 1, int(max(ax, bx, cx)) + 1)
                 y0, y1 = max(0, int(min(ay, by, cy))), min(height - 1, int(max(ay, by, cy)) + 1)
                 for y in range(y0, y1 + 1):
-                    for x in range(x0, x1 + 1):
+                    first, stop = _within(x0, x1 + 1, y, area, ((bx, by, cx, cy), (cx, cy, ax, ay), (ax, ay, bx, by)))
+                    for x in range(first, stop):        # apart from the storing: the compiler does several of these at once
                         u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area
                         w = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area
-                        if u < 0 or w < 0 or u + w > 1:
-                            continue
-                        z = int(u * az + w * bz + (1 - u - w) * cz)
-                        if z >= depth[y, x]:
-                            depth[y, x] = z
-                            who[y, x] = t
+                        z = u * az + w * bz + (1 - u - w) * cz
+                        row[x] = -1. if (u < 0) | (w < 0) | (u + w > 1) else z
+                    for x in range(first, stop):
+                        z = np.int32(row[x])
+                        if row[x] >= 0 and z >= depth[y, x]:
+                            depth[y, x], who[y, x] = z, t
         for y in range(height):
             for x in range(width):
                 if who[y, x] >= 0:

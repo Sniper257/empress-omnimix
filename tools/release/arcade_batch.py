@@ -42,6 +42,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -283,9 +284,16 @@ def parse_styles(text):
 
 
 FONTS_CHECKED = set()     # font folders already checked this run
+CHECKING = threading.Lock()
 
 
 FONT_PROFILE = HERE / 'text-fonts' / 'arcade-fonts.sources.json'
+
+
+def style_atlases(out, texts, contents):
+    """{style: its atlas} for {style: its texts}: each is made in processes of its own, as many at once as there are CPUs."""
+    with concurrent.futures.ThreadPoolExecutor(max(1, min(len(texts), auto_jobs()[0]))) as pool:
+        return dict(zip(texts, pool.map(lambda style: style_atlas(out, style, texts[style], contents), texts)))
 
 
 def style_atlas(out, style, texts, contents):
@@ -322,13 +330,14 @@ def open_atlas(out, style, texts, profile):
             path.unlink()
     if not path.is_file():
         fonts = out / 'fonts' / 'src'
-        if fonts not in FONTS_CHECKED:                      # once a run: fetches missing ones, replaces damaged ones
-            print('checking the pinned open fonts in', fonts)
-            subprocess.run([sys.executable, str(HERE / 'fetch_text_fonts.py'), str(profile), str(fonts)], check=True)
-            FONTS_CHECKED.add(fonts)
+        with CHECKING:
+            if fonts not in FONTS_CHECKED:                  # once a run: fetches missing ones, replaces damaged ones
+                print('checking the pinned open fonts in', fonts, flush=True)
+                subprocess.run([sys.executable, str(HERE / 'fetch_text_fonts.py'), str(profile), str(fonts)], check=True)
+                FONTS_CHECKED.add(fonts)
         corpus_path = out / 'fonts' / (style + '-corpus.json')
         corpus_path.write_bytes(blob)
-        print('%s: building a font atlas for its titles' % style)
+        print('%s: building a font atlas for its titles\n' % style, end='', flush=True)      # whole, whatever the others print
         subprocess.run([sys.executable, str(HERE / 'prepare_text_fonts.py'), 'open-fonts.json', str(corpus_path.resolve()),
                         str(path.resolve())], check=True, cwd=fonts, stdout=subprocess.DEVNULL)
     return path
@@ -554,15 +563,20 @@ def convert_song(job):
         native_args = ['--native', '--volume', str(job.get('volume', 127)),
                        '--variants', job.get('variants', '0' * 10)]
         legacy_args = ['--volume', str(job.get('volume', 127)), '--variants', job.get('variants', '0' * 10)]
+        load = peaks = rushed = None
         if not made.is_file():
             unchanged = False
             if work.exists():
                 shutil.rmtree(work)
-            C.main([job['source'], str(work)] + (native_args if layout == 'native' else legacy_args) + budget)
-        peaks = rushed = None
+            counted = (job.get('busy_voices', C.BUSY_VOICES), job.get('rush_starts', C.RUSH_STARTS)) == (C.BUSY_VOICES, C.RUSH_STARTS)
+            try:
+                C.main([job['source'], str(work)] + (native_args if layout == 'native' else legacy_args) + budget,
+                       (lambda busy, rush: over_load(busy, rush, job)) if counted else None)
+            except C.TooBusy as e:                          # known before its banks are made
+                load = True, *e.args
         legacy_failed = False
         if layout == 'native':
-            redo, peaks, rushed = legacy_for_load(job, made)
+            redo, peaks, rushed = load or legacy_for_load(job, made)
             too_big = job.get('bank_budget') and largest_bank(made) > job['bank_budget']
             if redo or too_big:
                 unchanged = False
@@ -1125,15 +1139,15 @@ def main(argv=None):
     # styles: folder art for versions MEGAMIX has no folder for; one font atlas per style if needed
     import arcade_style as S
     containers = S.base_containers(megamix)
-    atlases = {}
+    texts = {}
     for v in sorted({s['version'] for s in songs}):
         style, label, caption = style_of(v)
         members = [s for s in songs if s['style'] == style]
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
             S.write_style(out, style, caption, label, caption, [], containers, version=v,
                           voice=OLDER_VOICES.get(style))
-        texts = [s['texts'] for s in members]
-        atlases[style] = style_atlas(out, style, texts, a.arcade)
+        texts[style] = [s['texts'] for s in members]
+    atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
     jobs = []
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
@@ -1220,13 +1234,15 @@ def main(argv=None):
         # a list with older songs in it says which copy it wants: the arcade's
         revived = revivals(megamix, out, [] if older else ok, songs, a.revived)
         ok = [r for r in ok if r['id'] not in revived]
-        install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
+        fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')}
+        install(megamix, out, ok, None if a.reinstall else fresh,
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
                  **{r['id']: 'is too big for the PS2' for r in too_big}, **revived,
                  **{sid: 'is not in the list' for sid in installed_ids(megamix / 'songs') - set(listed) if a.only_listed}})
         install_holds(megamix, sprites)          # after the songs: a copy one carries may be an older set
         finish_titles(megamix)
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)
+        return fresh & {r['id'] for r in ok}
     else:
         print('results in %s; run again with --install to add them to MEGAMIX' % (out / 'songs'))
 

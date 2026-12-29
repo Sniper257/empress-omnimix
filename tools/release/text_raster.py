@@ -1,6 +1,7 @@
 """Portable text rasterizer. Default profiles contain coverage/metrics, never fonts.
 
-Python3.10+, standard library only. Font atlases are built by prepare_text_fonts.py.
+Python3.10+, standard library only; with numba beside it the two slowest loops are compiled, to the same pixels.
+Font atlases are built by prepare_text_fonts.py.
 """
 import base64
 import json
@@ -11,6 +12,12 @@ LINES_NEAR = 16                   # of a capital's 192: how far a letter's edge 
 MAX_PIXELS = 16 * 1024 * 1024
 MAX_TEXT = 512
 MAX_ATLAS = 256 * 1024 * 1024      # unpacked: 131 MB with every arcade title at once, a style needs about 40
+
+
+def compiled():
+    try:from arcade_data import compiled as there
+    except ImportError:return None
+    return there()
 
 
 def inflate(data, limit):
@@ -52,6 +59,8 @@ class Mask:
         return Mask(r-l,b-t,b''.join(self.p[y*self.w+l:y*self.w+r] for y in range(t,b)))
 
     def paste(self, other, x, y):
+        fast=compiled()
+        if fast:return fast.paste(fast.np.frombuffer(self.p,'u1'),self.w,self.h,fast.np.frombuffer(other.p,'u1'),other.w,other.h,x,y)
         for sy in range(max(0,-y),min(other.h,self.h-y)):
             for sx in range(max(0,-x),min(other.w,self.w-x)):
                 a=(sy+y)*self.w+sx+x
@@ -60,6 +69,8 @@ class Mask:
     def resize(self, w, h):
         """Separable integer area filter; stable across OS/Python builds."""
         if (w,h)==(self.w,self.h):return Mask(w,h,self.p)
+        fast=compiled()
+        if fast:return Mask(w,h,fast.area(fast.np.frombuffer(self.p,'u1'),self.w,self.h,w,h).tobytes())
         # Weights are integer overlaps of input/output cells on a common grid.
         def spans(src,dst):
             rows=[]

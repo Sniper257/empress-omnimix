@@ -85,14 +85,15 @@ def need_packages(*modules):
                  '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
 
 
-def titles_and_holds(contents, megamix, work):
-    """What every installation needs of the skins: its songs' titles, the styles' logos and the charge notes."""
+def titles_and_holds(contents, megamix, work, made):
+    """What every installation needs of the skins: its songs' titles (but for those just made), the styles' logos and the
+    charge notes."""
     lists = music_lists(contents)
     if lists:
         import arcade_songdb
         import wheel_titles
         print('== song titles')
-        wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists))
+        wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists), made=made)
     import arcade_batch
     import style_logos
     print('== the styles\' logos')
@@ -176,6 +177,7 @@ def main(argv=None):
         sys.exit('%s is not a MEGAMIX folder (no EMPRESS folder)' % megamix)
     need_packages('numpy', 'PIL', 'fontTools', 'numba')
 
+    made = ()
     if not a.skip_songs:
         import arcade_batch
         lists = music_lists(contents)
@@ -189,7 +191,7 @@ def main(argv=None):
             batch_args += ['--only-listed'] + (['--charts-of', str(sounds)] if sounds else [])
             if a.dual_layer:
                 batch_args += ['--party-list', str(HERE / 'sirius-ps2-dl.txt'), '--style-folders']
-        arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args)
+        made = arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args) or ()
 
     import dvd_size
     from title_colours import is_sirius
@@ -201,7 +203,7 @@ def main(argv=None):
 
     sirius = is_sirius(megamix)
     if not a.skip_skins or sirius and not a.only:
-        titles_and_holds(contents, megamix, work)
+        titles_and_holds(contents, megamix, work, made)
         if sirius:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:

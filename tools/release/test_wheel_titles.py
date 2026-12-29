@@ -35,12 +35,18 @@ class WheelTitles(unittest.TestCase):
             p = mock.patch('wheel_titles.' + target, value)
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch.object(B, 'style_atlas', lambda *a: None)
+        p = mock.patch.object(B, 'style_atlases', lambda out, texts, contents: dict.fromkeys(texts))
         p.start()
         self.addCleanup(p.stop)
 
-    def run_it(self):
-        return W.redraw(self.root / 'arcade', self.root, self.work, self.songs, lambda s: None)
+    def run_it(self, **more):
+        return W.redraw(self.root / 'arcade', self.root, self.work, self.songs, lambda s: None, **more)
+
+    def test_what_the_import_just_drew_is_not_drawn_again(self):
+        number = W.arcade_number(self.root / 'songs/new/one/song.txt')
+        self.assertEqual(self.run_it(made={number}), 1)
+        self.assertEqual((self.root / 'songs/new/one/wheel.spr').read_bytes(), b'old')
+        self.assertEqual(self.run_it(), 0)
 
     def test_only_ours_once_and_in_both_places(self):
         self.assertEqual(self.run_it(), 2)
@@ -53,6 +59,17 @@ class WheelTitles(unittest.TestCase):
         self.assertEqual(self.run_it(), 0)
         self.songs['songs']['30001']['title'] = 'Other'
         self.assertEqual(self.run_it(), 1)
+
+    def test_an_earlier_drawing_of_the_same_pixels_stays(self):
+        self.run_it()
+        record = self.root / W.RECORD
+        drawn = {n: 'earlier12345' + key[12:] for n, key in json.loads(record.read_text()).items()}
+        record.write_text(json.dumps(drawn))
+        with mock.patch.object(W, 'ALIKE', {'earlier12345'}):
+            self.assertEqual(self.run_it(), 0)
+        self.assertNotIn('earlier12345', record.read_text())
+        record.write_text(json.dumps(drawn))
+        self.assertEqual(self.run_it(), 2)
 
     def test_a_new_lettering_draws_all_again(self):
         self.run_it()

@@ -181,6 +181,32 @@ def test_over_budget(tmp_path):
     assert not B.over_budget(c, 15000000)          # converted with this budget already: not again
 
 
+def test_a_busy_song_is_streamed_before_its_native_banks_are_made(tmp_path, monkeypatch):
+    import arcade_convert as C
+    job = {'id': 1, 'title': 'T', 'style': 's', 'folder': 'f', 'source_print': 'p', 'empress_audio': True, 'source': 'x',
+           'work': str(tmp_path / 'work'), 'dest': str(tmp_path / 'dest'), 'busy_seconds': 5, 'rush_seconds': 0}
+    calls = []
+
+    def convert(args, too_busy=None):
+        calls.append(('--native' in args, bool(too_busy)))
+        (tmp_path / 'work').mkdir(exist_ok=True)
+        if too_busy and too_busy({'SPA': 9}, {'SPA': 0}):
+            raise C.TooBusy({'SPA': 9}, {'SPA': 0})
+        if '--native' not in args:
+            raise ValueError('no room')
+        (tmp_path / 'work' / 'convert.json').write_text('{"layout": "native"}')
+        raise SystemExit                                    # the song's folder is another test's
+    monkeypatch.setattr(C, 'main', convert)
+    with pytest.raises(SystemExit):
+        B.convert_song(job)
+    assert calls == [(True, True), (False, False), (True, False)]       # the streamed layout failed: native after all
+    calls.clear()
+    with pytest.raises(SystemExit):
+        shutil.rmtree(tmp_path / 'work')
+        B.convert_song(dict(job, busy_seconds=20))
+    assert calls == [(True, True)]
+
+
 def test_legacy_for_load(tmp_path):
     import json
     import arcade_batch as B

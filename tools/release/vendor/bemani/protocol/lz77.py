@@ -466,6 +466,12 @@ class Lz77:
             else:
                 raise LzException("Unknown exception in C++ code!")
         else:
+            from arcade_data import compiled        # MEGAMIX: numba's instead of the C++ library
+
+            fast = compiled() if self.backref is None else None
+            found = fast.lz77(fast.np.frombuffer(data, "u1")) if fast else None
+            if found is not None:
+                return found.tobytes()
             lz = Lz77Decompress(data, backref=self.backref)
             return b"".join(lz.decompress_bytes())
 
