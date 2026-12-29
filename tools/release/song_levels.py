@@ -11,13 +11,18 @@ from song_pack import SECTOR
 
 MARK = 'levelled'                       # song.txt line of a song with these levels
 SOUND, STREAM = .935, .69               # of the arcade volume; a stream is stored at 0.965 (arcade_convert.NATIVE_STREAM_GAIN)
-MIXED = 169, 120                        # (sound, stream) of a song mixed to arcade_convert.TARGET_RMS
+MIXED = 169, 120                        # (sound, stream) of a song whose sounds are stored at its volume (arcade_convert.streamed)
 ROWS, VOLUME, HEADER_VOLUME = 0x8000, 0xc, 0x28
 
 
 def of_volume(volume):
     """(sound, stream) for a song with every arcade sound as it is."""
     return round(volume * SOUND), round(volume * STREAM)
+
+
+def stored(volume):
+    """What a song's sounds are scaled by when they are stored for MIXED's volumes: then as loud as of_volume's."""
+    return min(1.0, volume * SOUND / MIXED[0])
 
 
 def earlier(stream, start_ms):

@@ -332,27 +332,18 @@ HCN_FLAG = 13  # .1 event type: this chart's holds are HCN/HBSS
 # and 0x1e2be0) and takes SP's when a record has none.
 DIFFICULTY_GROUPS = {'H': (0, 6), 'A': (2, 8), 'N': (1, 7, 3, 9), 'L': (4, 10)}
 DIFFICULTY_FIELDS = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'L': 0x100}
-STREAMED_REVISION = 2       # 2: BGM in a stream each for SP and DP (before: premixed into the banks)
+STREAMED_REVISION = 3       # 2: BGM in a stream each for SP and DP (before: premixed into the banks); 3: at the arcade's volume
 PIECE_TICKS = 30
-# Loudness each chart's autoplay mix is brought to (RMS over both channels, int16 scale), which plays level with
-# the game's own songs. Scaling to the peak alone would leave hot masters quiet.
-# The premixed BGM goes through keysound_bank.soft_limit for what still goes over full scale.
-TARGET_RMS = 4950
+# The premixed BGM goes through keysound_bank.soft_limit for what goes over full scale.
 
 
-def premix_bgm(charts, keys, full):
+def premix_bgm(charts, keys):
     """Each chart's BGM (type-7 events) mixed into one track and cut into PIECE_TICKS pieces (0.5 s),
-    each a new keysound started on its tick, for BGM no stream carries. Returns (charts, keys, {slot: the gain it
-    needs}) (the mix and the chart's note sounds scaled alike, so the mix keeps its balance): the autoplay mix
-    brought to TARGET_RMS, its rare peaks over full scale soft-limited in the bank. full: {slot: events} to take the
-    gain from, the BGM in streams included."""
+    each a new keysound started on its tick, for BGM no stream carries. Returns (charts, keys)."""
     import numpy as np
     keys = list(keys)
-    out, gains = {}, {}
+    out = {}
     for slot, events in charts.items():
-        _, mix, _ = render(full[slot], keys)
-        rms = float(np.sqrt(np.mean(np.square(mix, dtype=np.float64)))) if mix.size else 0.0
-        gains[slot] = min(1.0, TARGET_RMS / rms) if rms else 1.0
         bgm = [e for e in events if e[1] == 7 and e[3]]
         rest = [e for e in events if not (e[1] == 7)]
         if not bgm:
@@ -374,7 +365,7 @@ def premix_bgm(charts, keys, full):
                 pieces.append((ms, 7, 0, len(keys)))
             k += 1
         out[slot] = sorted(rest + pieces, key=lambda e: e[0])
-    return out, keys, gains
+    return out, keys
 
 
 def stream_charts(charts, members):
@@ -803,7 +794,8 @@ def streamed(a, charts, keys, sid):
                 streams[field] = stream_charts(whole, side)
     start_with = {m: shared for members, shared in streams.values() for m in members}
     rest = {m: [e for e in ev if not (e[1] == 7 and e[3] and (e[0], e[3]) in start_with.get(m, ()))] for m, ev in whole.items()}
-    charts, keys, gains = premix_bgm(rest, keys, whole)
+    charts, keys = premix_bgm(rest, keys)
+    gain = song_levels.stored(a.volume)                 # as loud as the arcade has the song, all its charts alike
     keys = keys + [{'pcm': (44100, np.zeros((2, 28), np.int16))}]                   # slot 1: the stream's start
     start = len(keys)
     charts = {m: [(0, 7, 0, start)] * (m in start_with) + ev for m, ev in charts.items()}
@@ -817,7 +809,6 @@ def streamed(a, charts, keys, sid):
         for users in bank_shares(sides, sounds_of, keys, a.bank_budget):
             members = [m for _, side in users for m in side]
             tag = group if len(users) == len(sides) else group + ('_DP' if members[0] >= 6 else '_SP')
-            gain = min(gains[m] for m in members)
             sounds = sounds_of(members)
             same = KB.identical(sounds, keys)                                       # one slot for sounds with the same audio
             data, slots, info = KB.build('SP', [v for v in sounds if same[v] == v], keys, song_levels.MIXED[0], gain, a.bank_budget or None)

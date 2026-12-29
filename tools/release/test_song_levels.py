@@ -12,6 +12,13 @@ def loud(sound, stream):
 
 
 class SongLevels(unittest.TestCase):
+    def test_a_song_stored_at_its_volume_is_as_loud_as_one_played_at_it(self):
+        for volume in (35, 60, 90, 116, 127):
+            sound, stream = L.of_volume(volume)
+            self.assertAlmostEqual(L.MIXED[0] * L.stored(volume), sound, delta=.6)
+            self.assertAlmostEqual(L.MIXED[1] * L.stored(volume), stream * .965, delta=1.2)    # a native stream is stored at .965
+        self.assertEqual(L.stored(250), 1.0)
+
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)

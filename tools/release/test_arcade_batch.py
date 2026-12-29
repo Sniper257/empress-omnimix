@@ -311,7 +311,9 @@ def test_old_split(tmp_path):
     import json
     import arcade_batch as B
     c = tmp_path / 'convert.json'
-    for made, old in (({'layout': 'split'}, True), ({'layout': 'split', 'streamed_revision': 2}, False), ({'layout': 'native'}, False)):
+    import arcade_convert as C
+    for made, old in (({'layout': 'split'}, True), ({'layout': 'split', 'streamed_revision': 2}, True),      # 2: before the arcade's volume
+                      ({'layout': 'split', 'streamed_revision': C.STREAMED_REVISION}, False), ({'layout': 'native'}, False)):
         c.write_text(json.dumps(made))
         assert B.old_split(c) is old and B.old_split(tmp_path / 'missing.json', made) is old
     assert not B.old_split(tmp_path / 'missing.json', {})                       # a new song
