@@ -141,7 +141,11 @@ class Voices(unittest.TestCase):
         self.assertEqual(len(V.SIRIUS_CALLS), 61)
         folder = Path(self.tmp.name) / 'JDJ' / 'data' / 'sd_data' / 'sys_sd'
         folder.mkdir(parents=True)
-        (folder / 'sys_sound.ssp').write_bytes(struct.pack('<16sI', b'sys_sound.ssp', 0x4c) + bytes(56))
+        count, pick = 55 * 20, sd9(.6)
+        head = 0x48 + 4 * count
+        pick = struct.pack('<4s2I', b'SD9\0', 32, len(pick) - 32) + pick[12:]
+        (folder / 'sys_sound.ssp').write_bytes(struct.pack('<16s2I48x', b'sys_sound.ssp', head, count) + struct.pack(
+            '<%dI' % count, *(head if n in range(1000, 1100, 20) else 0 for n in range(count))) + pick)
         sounds = [sd9(.4, 300 + 10 * n)[32:] for n in range(61)]
         at, places = 0x48 + 4 * 61, []
         for s in sounds:
@@ -153,8 +157,11 @@ class Voices(unittest.TestCase):
         done = V.build(self.contents, self.megamix, [folder.parents[2]], progress=lambda *_: None)
         self.assertEqual(sorted(done), [0, 1, 2, 3])
         slots = self.banks()[0][3, 39]['slots']
-        self.assertEqual(sorted(slots), list(range(1, 64)))
+        self.assertEqual(sorted(slots), list(range(1, 69)))
         bank = self.banks()[0][3, 39]
+        for slot in range(64, 69):                                 # the sounds of a choice, in its own variant alone
+            self.assertTrue(decoded(bank, slot)[1].any())
+            self.assertFalse(decoded(self.banks()[0][0, 39], slot)[1][:-28].any())
         self.assertEqual(slots[1]['sample'], slots[3]['sample'])   # OLD VERSION says ALL VERSION
         for slot in (1, 62):                                       # SIRIUS
             self.assertGreater(np.abs(decoded(bank, slot)[1]).max(), 1000)

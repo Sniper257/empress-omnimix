@@ -39,9 +39,7 @@ struct party_scene {
 #define party_quiet() ((void (*)(void))0x13dcf0)()
 #define party_fetch ((void (*)(s32))0x1455b0)                  /* a sound of the first bank, which the game gets when a screen wants it */
 #define party_hush(id) ((void (*)(u32, u32))0x1401c0)(id, 6)   /* a sound that goes round, faded out */
-#define PARTY_SOUND_FILES ((u32 (*)[3])0x23c2f0)
 #endif
-#define PARTY_MENU_MUSIC 48                                    /* the menus' file; a screen that loads with this number has it */
 #define PARTY_WITH_MUSIC 10
 #define PARTY_WITH_NONE 0x2e
 /* the arcade's sounds 31, 24 and 58 in its scenes (release/sirius_sounds.py): the event that is chosen, OK, a page; on its
@@ -205,7 +203,7 @@ static s32 party_tally(struct party_scene *s, u32 input)
 static void party_load_with(struct party_scene *s, const s32 *list, u32 music)
 {
     const u32 *own = sdb.event->party.music[music];
-    u32 *file = PARTY_SOUND_FILES[PARTY_MENU_MUSIC], was[3], i;
+    u32 *file = SOUND_FILES[MENU_FILE], was[3], i;
     if (!own[1]) { party_load(s, list, PARTY_WITH_NONE); return; }
     for (i = 0; i < 3; i++) { was[i] = file[i]; file[i] = own[i]; LOOP_PAD(); }
     party_load(s, list, PARTY_WITH_MUSIC);

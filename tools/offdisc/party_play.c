@@ -10,7 +10,7 @@ enum { REACT_FAILED = 5, REACT_CLEAR, REACT_FULL_COMBO, REACT_WAIT };          /
 #ifndef PARTY_PLAY_TEST
 #define play_side() (((u32 (*)(void))0x202eb0)() == 2)
 #define play_gauge(side) (((s32 (*)(s32))0x204cf0)(side))
-#define play_hard(side) (((s32 (*)(s32))0x205b10)(side))
+#define play_hard(side) hard_option(side)
 #define play_judged(side, n) (((s32 (*)(s32, s32))0x204e20)(side, n))
 #define play_full_combo(side) (I32(*(u8 **)0x2ad5e8 + 0x240) >> (side) & 1)
 #define play_phase() (*(s32 *)0x2ad534)                 /* 5: the song is going on */

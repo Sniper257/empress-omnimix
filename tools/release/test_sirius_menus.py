@@ -162,14 +162,14 @@ class SiriusMenus(unittest.TestCase):
             self.assertIn('"skins/menus/%s/' + file + '"', launcher)
         self.assertIn('"%s/%s"' % (M.OUT, M.PS2 % 303), launcher)
         self.assertEqual(M.PS2, '%dps2.if')
-        self.assertIn('"%s/%s"' % (M.OUT, M.EVENT), launcher)
+        self.assertIn('"%s/303%%s%%d.if"' % M.OUT, launcher)
         self.assertIn('#define EVENT_BAR %d ' % M.EVENT_BAR, launcher)
         self.assertIn('#define EVENT_FRAMES %d ' % (len(M.EVENT_VERSIONS) + 1), (TOOLS / 'offdisc' / 'songdb.h').read_text())
         self.assertLess(max(M.screens.NUMBERS), int(re.search(r'#define CONTAINERS (\d+)', launcher)[1]))
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)\}', launcher)[1].replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
         build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
-                                                    'if (sound_files())', 'if (sirius_lists() || badges_build() || gallery_places() || party_files() || popup_files() || save_icon() || tutorial_film())')]
+                                                    'if (sound_files())', 'if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens
@@ -268,7 +268,7 @@ class SiriusScreens(unittest.TestCase):
         self.assertEqual({n: P.CLASS[n] for n in (31, 37, 38, 39, 48, 50, 54, 55, 65)}, {
             31: 'SP1KYU', 37: 'SP7KYU', 38: 'SPSYODAN', 39: 'SP2DAN', 48: 'SP11DAN', 50: 'DP1KYU', 54: 'DP5KYU', 55: 'DPSYODAN', 65: 'DP11DAN'})
         self.assertFalse(set(P.CHARACTERS) & {9, *range(18, 23)})
-        self.assertLessEqual(set(P.RESULT_ORDER), set(P.RESULTS.values()))
+        self.assertEqual(set(P.LEVEL_PICTURES.values()) | {'RE_10'}, set(P.RESULTS.values()))
 
     def test_a_picture_is_found_by_its_number_not_its_place(self):
         with tempfile.TemporaryDirectory() as d:

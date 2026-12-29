@@ -20,7 +20,7 @@ MODE_UP = -41                                           # SINGLE PLAY MODE: out 
 LABEL = 45, 21                                          # EMPRESS's 'information'
 OK_AT, HINT_AT = 43, (-46, 13)                          # where OK and EXIT come to stand; how far the hints move
 SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION'),                                 # drawn at half their size
-        'expert': ('BG', 'BORDER_EN', 'MSELE_IN_BG1', 'MSELE_IN_BG2', 'BG_HALF03', *('3D_BIG_MARK%02d' % n for n in range(30))), 'tutorial': ('BG', 'BORDER_EN', 'DE_BG'),
+        'expert': ('BG', 'BORDER_EN', 'MSELE_IN_BG1', 'MSELE_IN_BG2', 'BG_HALF03', *('3D_BIG_MARK%02d' % n for n in range(30))), 'tutorial': ('BG', 'BORDER_EN', 'DE_BG'), 'djlevel': ('BG_STAR', 'STAR_LINE_BLUE'),
         'howto': ('GOLI_CHARA_B', 'HOWTO_RING', 'BLUEBALL', *('EXP_%02d' % n for n in range(9)), *('EXP_17_LO_%s%02d' % (key, n) for key, many in (
             ('AO', 13), ('SIRO', 13), ('SCR_', 13), ('AO_PUSH', 12), ('SIRO_PUSH', 12), ('SCR_PUSH', 12)) for n in range(many)))}
 WIDE = 600                                              # px: a bar of EMPRESS's frame
@@ -152,7 +152,7 @@ ART = {
     457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
              course=COURSES_457, taken=modes(40),
              pills=range(239, 276), lit=(), tab={34: 'ANOTHER', 36: 'HYPER', 38: 'NORMAL'}, **players(21)),
-    29: Art(back={0: CLEAR}, none=(9, 16), heading={19: 'CLASS', 21: 'BEGINNER', 23: 'STANDARD', 25: 'HAZARD', 27: 'EXPERT', 29: 'FREE', 31: 'DJ LEVEL'}),
+    29: Art(),
     30: Art(none=(39, 40, 41, 42, 43)),
     GALLERY: Art(),
     HOW_TO_PLAY: Art(),

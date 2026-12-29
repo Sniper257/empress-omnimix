@@ -679,6 +679,8 @@ static u32 *W(u32 va);
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
 static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's */
+static int decide_voice[EVENT_FRAMES - 1];        /* .. and the sounds of a chosen song in PARALLEL ROTATION's folders */
+#define OPENING_DECIDE 5                          /* the first event's: a sound of the look's bank (sirius_sounds.py) */
 static int voice_sets;                            /* bit n: variant n has all its banks */
 #define voices_present (voice_sets & 1)
 
@@ -703,6 +705,7 @@ static void read_voices(void)
         } else if (sscanf(l, "style %47s %d", dir, &v) == 2 && v > 0 && v < 0x800) {
             for (i = 0; i < n_styles; i++) if (!strcmp(styles[i].dir, dir)) styles[i].avoice = v;
         } else if (sscanf(l, "folder exhard %d", &v) == 1 && v > 0 && v < 0x800) exhard_voice = v;
+        else if (sscanf(l, "folder decide%d %d", &i, &v) == 2 && i >= 0 && i < EVENT_FRAMES - 1 && v > 0 && v < 0x800) decide_voice[i] = v;
     }
     free(b);
     for (set = 0; set < VOICE_SETS; set++) if (banks[set] == VOICE_FILES) voice_sets |= 1 << set;
@@ -2686,16 +2689,17 @@ static int badges_build(void)
         free(out);
     }
     const u32 logo = sdb->logo, won_row = sdb->won_row;
-    for (int n = 0; sirius_ps2 && sdb->event && n < EVENT_FRAMES + PARTY_EVENTS; n++) {      /* song select's again, for the extra stages and PARTY MODE, all with as many pictures (sirius_menus.py) */
-        int party = n >= EVENT_FRAMES, k = party ? n - EVENT_FRAMES : n;
-        u32 same[5], *to = party ? sdb->event->party.select[k] : sdb->event->select[k];
-        snprintf(path, sizeof path, party ? "skins/menus/sirius/303party%d.if" : "skins/menus/sirius/303event%d.if", k);
+    for (int n = 0; sirius_ps2 && sdb->event && n < 2 * EVENT_FRAMES - 1 + PARTY_EVENTS; n++) {      /* song select's again, for the extra stages and PARTY MODE, all with as many pictures (sirius_menus.py) */
+        int gate = n - EVENT_FRAMES, party = gate - (EVENT_FRAMES - 1), k = party >= 0 ? party : gate >= 0 ? gate : n;
+        const char *kind = party >= 0 ? "party" : gate >= 0 ? "gate" : "event";
+        u32 same[5], *to = party >= 0 ? sdb->event->party.select[k] : gate >= 0 ? sdb->event->gate[k] : sdb->event->select[k];
+        snprintf(path, sizeof path, "skins/menus/sirius/303%s%d.if", kind, k);
         u8 *data = fsize(path) > 0 ? (u8 *)slurp(path, &len) : 0, *out;
         if (!data) continue;
         out = logos_added(badge_container(data, len, 303, same, &outlen, err, sizeof err), &outlen);
         free(data);
         if (sdb->logo != logo || sdb->won_row != won_row) { logf_("events: song select %d was made by an older version: run the menus step again\n", n); sdb->logo = logo; sdb->won_row = won_row; }
-        snprintf(path, sizeof path, party ? "d0303_party%d" : "d0303_event%d", k);
+        snprintf(path, sizeof path, "d0303_%s%d", kind, k);
         if (!out || cache_publish(rel, sizeof rel, path, out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("events: song select %d: %s\n", n, err); errs++; }
         else { to[0] = at - DATA1_LBA; to[1] = sec; }
         free(out);
@@ -2825,6 +2829,19 @@ static int party_play_files(struct party *p)
     }
     memcpy(p->frame, file, sizeof p->frame);
     memcpy(p->stage_file, file + 2, sizeof p->stage_file);
+    return 0;
+}
+
+/* the lists' music and the sounds of a choice in PARALLEL ROTATION (sirius_sounds.py, arcade_voices.py; runtime: event.c) */
+static int event_sounds(void)
+{
+    char path[48];
+    if (menu_look != MENU_SIRIUS || !sdb->event) return 0;
+    for (int i = sirius_ps2 ? 0 : EVENT_FRAMES; i <= EVENT_FRAMES; i++) {
+        snprintf(path, sizeof path, i < EVENT_FRAMES ? "skins/menus/sirius/event%d.snd" : "skins/menus/sirius/course.snd", i);
+        if (fsize(path) > 0 && sound_file(sdb->event->music[i], path, "events")) return -1;
+    }
+    for (int i = 0; voice_fixed() && i < EVENT_FRAMES; i++) sdb->event->decide[i] = i < EVENT_FRAMES - 1 ? decide_voice[i] : OPENING_DECIDE;
     return 0;
 }
 
@@ -3608,7 +3625,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

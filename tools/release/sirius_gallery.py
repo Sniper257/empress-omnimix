@@ -81,7 +81,7 @@ def pictures(arcades, results, picture=None):
     scenes = [scene(events[event], step) if step else together(events[event]) for event, step in SCENES]
     if picture:
         scenes[OWN] = own(picture)
-    return first + scenes, [results[name] for name in sirius_pictures.RESULT_ORDER[:3]] + first + [results[sirius_pictures.CLASS[n]] for n in RANKS] + scenes
+    return first + scenes, [results[name] for name in ('RE_00', 'RE_10', 'RE_06')] + first + [results[sirius_pictures.CLASS[n]] for n in RANKS] + scenes
 
 
 def made(gallery, mould, arcades, results, tools, picture=None):

@@ -2,7 +2,7 @@
  * select's wheel (select_badges.c, mode_party) and goes on as STANDARD's flow: that plays any chart and its results ask what
  * was played. In here the flow has other scenes to go to. Song select is BEGINNER's, one list without folders, in which every
  * row has a chart of its own. Included by songdb.c. */
-enum { FLOW_STAGE = 0x12, FLOW_LIST, FLOW_PLAY = 0x20, FLOW_PARTY = 0x40, FLOW_LEAVE = 0x7fffffff };     /* scenes; the first of ours */
+enum { FLOW_STAGE = 0x12, FLOW_PLAY = 0x20, FLOW_PARTY = 0x40, FLOW_LEAVE = 0x7fffffff };     /* scenes; the first of ours */
 #define FLOW_PHASE 0x2c                 /* 2: a scene has ended */
 #define FLOW_SCENE 0x30
 #define FLOW_SCENES 53                  /* the game's */
@@ -19,7 +19,6 @@ extern s32 party_standard_body(u8 *flow, u32 arg);
 #define play_kind() ((s32 (*)(void))0x1f5830)()
 #define number_put ((void (*)(void *, s32, s32, s32))0x210c10)
 #endif
-#define PARTY_LIST_MUSIC 44             /* the file of song select's */
 #define FLOW_RESULT 2                   /* the container of a song's result */
 #define FLOW_COUNTS 120                 /* the frame of a result at which its last number begins to count, and how long it does */
 #define FLOW_COUNT 160
@@ -60,17 +59,6 @@ s32 party_flow_begin(u8 *flow, u32 arg)
     return done;
 }
 
-/* song select has the menus' music in PARTY MODE, as in the arcade */
-static void party_list_music(s32 on)
-{
-    static u32 own[3];
-    static s32 other;
-    u32 *file = PARTY_SOUND_FILES[PARTY_LIST_MUSIC], i;
-    if (on == other || !sdb.event->party.music[0][1]) return;
-    for (i = 0; i < 3; i++) { if (on) own[i] = file[i]; file[i] = on ? PARTY_SOUND_FILES[PARTY_MENU_MUSIC][i] : own[i]; LOOP_PAD(); }
-    other = on;
-}
-
 /* and a song's result shows its fans, not the total score */
 static void party_result_art(s32 on)
 {
@@ -95,7 +83,6 @@ void party_total(void *number, s32 value, s32 x, s32 y)
 
 static s32 party_scene_of(s32 screen)
 {
-    party_list_music(screen == PARTY_LIST);
     party_result_art(screen == PARTY_STAGE);
     party_way.shown = 0;
     party_way.screen = screen;

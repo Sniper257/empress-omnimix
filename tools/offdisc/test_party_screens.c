@@ -38,7 +38,8 @@ static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 
 #define pad_ccw(side) (pressing&PARTY_LEFT)
 #define pad_cw(side) (pressing&PARTY_RIGHT)
 static u32 sound_files[64][3],heard;static s32 quiet,hushed,fetched;
-#define PARTY_SOUND_FILES sound_files
+#undef SOUND_FILES
+#define SOUND_FILES sound_files
 #define party_quiet() (quiet++)
 #define party_hush(id) (hushed=(id))
 #define party_fetch(id) (fetched=(id))
@@ -97,6 +98,6 @@ int main(int argc,char **argv)
     open_(PARTY_RESULT);frames(PARTY_READY);press(PARTY_OK);assert(!going&&number(229,574)==1230&&number(276,574)==500);press(PARTY_OK);assert(number(276,574)==500);
     frames(PARTY_PAUSE);press(PARTY_OK);assert(number(276,574)==1730&&has(PARTY_WON,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);quiet=0;press(PARTY_OK);assert(going&&quiet&&hushed==PARTY_BEHIND);
     /* the arcade's music goes in the way of the menus', whose file stays theirs; without it none */
-    assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;PARTY_SOUND_FILES[PARTY_MENU_MUSIC][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&PARTY_SOUND_FILES[PARTY_MENU_MUSIC][0]==5);
+    assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;SOUND_FILES[MENU_FILE][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&SOUND_FILES[MENU_FILE][0]==5);
     return 0;
 }

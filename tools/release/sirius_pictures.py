@@ -8,9 +8,10 @@ import struct
 
 SIZE = 640, 480
 RESULTS = {'r01': 'RE_00', 'r03': 'RE_06', 'r04': 'RE_10'}          # the arcade's sixteen are these three
-RESULT_ORDER = 'RE_00', 'RE_10', 'RE_06', 'RE_00', 'RE_10'          # about as often as there
 # EMPRESS's characters, each in two versions, and EMPRESS PLACE's; 9 and 18 to 22 announce songs of her own events
 CHARACTERS = *range(4, 9), 16, 17, *range(23, 29), *range(10, 16)
+# the DJ LEVEL that brings one: AAA the wolf's head, AA the wolf in a suit, A the man; the rest are never drawn for a level
+LEVEL_PICTURES = {**dict.fromkeys((5, 7, 16, 26, 27, 28), 'RE_00'), **dict.fromkeys((8, 17, 24, 25), 'RE_06')}
 KYU = {'SP': 7, 'DP': 5}
 RANKS = [('SP', 31, 38), ('DP', 50, 55)]                            # 1st kyu's container (the others follow), 1st dan's
 CLASS = {**{first + k: '%s%dKYU' % (style, k + 1) for style, first, _ in RANKS for k in range(KYU[style])},
@@ -37,7 +38,7 @@ def every(source, tools):
 def made(originals, there, tools):
     """{container: its bytes}, those whose picture is there."""
     out, known = {}, {}
-    wanted = {**{n: RESULT_ORDER[i % len(RESULT_ORDER)] for i, n in enumerate(CHARACTERS)}, **CLASS}
+    wanted = {**{n: LEVEL_PICTURES.get(n, 'RE_10') for n in CHARACTERS}, **CLASS}
     for number, name in wanted.items():
         if name not in there:
             continue

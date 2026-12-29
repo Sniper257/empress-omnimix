@@ -27,9 +27,7 @@ static u8 state[0x100],*MS_STATE=state;static struct {s32 active,view;u8 *diffs;
 #define party_extra(e) 0
 #define party_fans() 5u
 #define party_left(e,f) (7u-(f))
-static u32 sound_files[64][3],container[4];static s32 put;
-#define PARTY_SOUND_FILES sound_files
-#define PARTY_MENU_MUSIC 48
+static u32 container[4];static s32 put;
 #define PARTY_STAGES 3
 #define SKIN_ENTRIES 0
 #define skin_word(a) container
@@ -61,10 +59,10 @@ int main(void)
     mode_party=1;party_flow_begin(flow,0);assert(party_on()&&!mode&&played_as==1&&!EV_STAGE&&DIFFICULTY_ROW[1]==0&&DIFFICULTY_ROW[2]==1);
     assert(party_flow_first()==0x40&&after(0)==0x41&&after(0)==FLOW_LIST&&difficulty==3);
     I32(flow+FLOW_PHASE)=1;assert(after(0)==0);I32(flow+FLOW_PHASE)=2;
-    /* its list has the menus' music, its results a picture and a number of their own, and both go again */
-    p->music[0][1]=p->result[1]=1;p->result[0]=33;container[1]=11;sound_files[44][0]=4;sound_files[48][0]=8;p->fans[0]=160;assert(party_sign()==1);
-    party_scene_of(PARTY_LIST);assert(sound_files[44][0]==8&&container[1]==11);party_scene_of(PARTY_STAGE);assert(sound_files[44][0]==4&&container[1]==33);
-    party_total(0,9,0,0);assert(!put);for(i=0;i<FLOW_COUNTS+40;i++)party_total(0,9,0,0);assert(put==40);party_scene_of(PARTY_LIST);assert(container[1]==11);p->music[0][1]=p->result[1]=0;party_scene_of(PARTY_LIST);
+    /* its results have a picture and a number of their own, and both go again */
+    p->result[1]=1;p->result[0]=33;container[1]=11;p->fans[0]=160;assert(party_sign()==1);
+    party_scene_of(PARTY_LIST);assert(container[1]==11);party_scene_of(PARTY_STAGE);assert(container[1]==33);
+    party_total(0,9,0,0);assert(!put);for(i=0;i<FLOW_COUNTS+40;i++)party_total(0,9,0,0);assert(put==40);party_scene_of(PARTY_LIST);assert(container[1]==11);p->result[1]=0;party_scene_of(PARTY_LIST);
     /* a song that is not in the list is not played */
     flow_song=4;assert(after(0x24)==FLOW_LIST);
     flow_song=3;for(i=0;i<3;i++){assert(after(0x24)==FLOW_PLAY&&EV_SONG==3&&EV_CHART==1&&EV_STAGE==i&&p->played[i]==1003);assert(after(0)==FLOW_STAGE&&staged==i+1);assert(after(0)==(i<2?FLOW_LIST:0x45));}

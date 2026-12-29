@@ -5,7 +5,7 @@ from dataclasses import replace
 import sirius_setup
 from native_anim import ANIMATION, SPRITE
 
-FOLDERS = 'hiscore', 'd_result', 'boss', 'card', 'gameover', 'howto'
+FOLDERS = 'hiscore', 'd_result', 'boss', 'card', 'gameover', 'howto', 'djlevel'
 WHITE, BLACK = (255, 255, 255, 255), (0, 0, 0, 255)
 
 
@@ -103,7 +103,8 @@ RANKS = {9: ('DAN', 30), 10: ('DAN1', 13), 11: ('DAN10', 12), **{10 + 2 * n: ('D
 # The screens: the class's name and the rank stand in one line before a flare, where EMPRESS had two lines and flourishes
 CLASS_SCREENS, CLASS_TITLE = {4: 'DAN_RESULT_SP', 5: 'DAN_RESULT_DP'}, (*range(39, 46), 96)
 LABELS, WIDER = {48: 'PLAYER01', 46: 'PLAYER02'}, 12    # their white shapes after them; the arcade's second one is wider
-TOTAL_NAMES, TOTAL_AT, TOTAL_PIVOT = (2, 3), (-19, 21), (126, 0)     # total result (29)
+TOTAL, TOTAL_PARTS, TOTAL_NAME = 6, {'X_PLAYER01': 11, 'X_PLAYER02': 12, 'X_PIKA_GREAT': 10}, 2     # total result (29): the animations with the numbers, the game's callback for the mode's name
+TOTAL_MODES = {19: 'CLASS', 21: 'BEGINNER', 23: 'STANDARD', 25: 'HAZARD', 27: 'EXPERT', 29: 'FREE'}
 RANK_AT = {0: (109, -28), 2: (109, -28), 1: (114, -28), 3: (114, -28)}
 
 
@@ -117,9 +118,12 @@ def joined(images):
 
 
 def total_result(native, parts, tools):
-    """Its name, which the game draws, stands where the arcade's does."""
-    for a in native.animations:
-        a.records = [replace(r, pivot=TOTAL_PIVOT).moved(*TOTAL_AT) if r.kind == tools.CALLBACK and r.what in TOTAL_NAMES else r for r in a.records]
+    """The arcade's screen, around the numbers that the game draws."""
+    A, art = native.animations, parts['djlevel']
+    own = {id(art.animations[name]): A[n] for name, n in TOTAL_PARTS.items()}
+    A[TOTAL].records = [replace(r, what=TOTAL_NAME) if r.kind == tools.CALLBACK else replace(r, what=own.get(id(r.what), r.what)) for r in art.animations['BG_FRAME'].records]
+    for n, name in TOTAL_MODES.items():
+        native.sprites[n].image = art.image('M_' + name)
 
 
 def class_result(native, parts, tools):

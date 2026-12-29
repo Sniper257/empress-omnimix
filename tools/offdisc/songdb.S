@@ -699,8 +699,8 @@ row_bar_hook:
         # its middle, y 239.
         .globl scroll_marker_hook
 scroll_marker_hook:
-        lui $2, %hi(event_scenery)      # PARALLEL ROTATION has no scroll bar
-        lw $2, %lo(event_scenery)($2)
+        lui $2, %hi(event_inside)      # PARALLEL ROTATION has no scroll bar
+        lw $2, %lo(event_inside)($2)
         beq $2, $zero, 2f
         nop
         jr $ra
@@ -1430,6 +1430,13 @@ saved_hook:
         # ALL VERSION (0) uses the canonical rolling window; ours = has songs
         .globl vis_hook
 vis_hook:
+        lui $at, %hi(event_inside)      # PARALLEL ROTATION: nothing but its folder
+        lw $at, %lo(event_inside)($at)
+        beq $at, $zero, 4f
+        li $at, 0x2a
+        bne $a1, $at, 1f
+        nop
+4:
         li $at, 2
         bne $a1, $at, 3f
         nop
@@ -1705,6 +1712,33 @@ event_song_hook:
         ASSET_HOOK gallery_list_hook, gallery_list
         ASSET_HOOK gallery_load_hook, gallery_load
         ASSET_HOOK event_stage_hook, event_stage
+        ASSET_HOOK list_load_hook, list_load
+
+        .globl event_gate_hook          # 0x18ac84, scene in s0
+event_gate_hook:
+        SAVE
+        jal event_gate
+        move $5, $16
+        RESTORE
+        jr $31
+        nop
+
+        .globl event_ask_hook           # 0x18ce70, for `li v0,0x2a`: the folder that asks before it opens
+event_ask_hook:
+        lui $2, %hi(event_asks)
+        jr $31
+        lw $2, %lo(event_asks)($2)
+
+        .globl event_open               # (scene): what follows in 0x18cd20 for one that does not
+event_open:
+        addiu $sp, $sp, -0x30
+        sd $31, 0x20($sp)
+        SQ 17, 0x10
+        SQ 16, 0x00
+        move $16, $4
+        lw $3, -0x78c8($gp)
+        j 0x18cfa8
+        lw $5, 0xc($3)
 
         ASSET_HOOK popup_frame_hook, popup_frame
         ASSET_HOOK party_begin_flow_hook, party_flow_begin

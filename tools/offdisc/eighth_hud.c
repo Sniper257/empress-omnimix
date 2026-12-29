@@ -9,7 +9,7 @@
 #define E8_SCORE() (((s32 (*)(s32))(cs_ex_score()?0x204140:0x204180))(0))
 #define E8_BPM() (((s32 (*)(void))0x1ea850)())
 #define E8_GAUGE_VALUE() (((s32 (*)(s32))0x204cf0)(0))
-#define E8_HARD() (((s32 (*)(s32))0x205b10)(0))
+#define E8_HARD() hard_option(0)
 #define E8_DIFFICULTY() (((s32 (*)(void))0x205de0)())
 #define E8_EFFECTOR() (((s32 (*)(u32))0x16a5e0)(((u32 (*)(void))0x1686e0)()))
 #define E8_FRAME() I32((u8 *)0x2ad470)

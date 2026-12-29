@@ -596,20 +596,24 @@ def wheel(native, arcade):
 BUILD = {303: song_select, 302: score_window, 0: wheel}
 
 # Song select on the EXTRA STAGE (event.c): PARALLEL ROTATION's five folders, then without one of them
-EVENT = '303event%d.if'
+EVENT, GATE = '303event%d.if', '303gate%d.if'
 EVENT_VERSIONS = 11, 12, 13, 14, 15
 EVENT_TITLE, EVENT_BAR = 103, 54                        # sprites: an open folder's name, its row in the list
 PLAIN_BAR = 47                                          # of container 0
-EVENT_FRAME, EVENT_PLACE = 5000, 5001                   # the arcade's callbacks for a style's pictures
+EVENT_FRAME, EVENT_PLACE, GATE_LOGO = 5000, 5001, 777   # the arcade's callbacks for a style's pictures
 
 
 def borrowed(arcade, other, name, pictures):
-    """Another folder's animation, with this one's sprites where it has them; pictures: for callbacks."""
+    """Another folder's animation, its pictures in place of this one's of the same names; pictures: for callbacks."""
     def own(sprite):
         name = names[id(sprite)]
         if name not in arcade.sprites or arcade.sprites[name].size != sprite.size:
             arcade.sprites[name] = sprite
+        elif id(sprite) not in taken_over:
+            arcade.sprites[name].image = sprite.image
+        taken_over.add(id(sprite))
         return arcade.sprites[name]
+    taken_over = set()
     names, seen = {id(s): n for n, s in other.sprites.items()}, {}
 
     def taken(animation):
@@ -628,11 +632,12 @@ def borrowed(arcade, other, name, pictures):
 
 
 def event_select(original, bars, arcade, boss, version):
-    """SIRIUS PS2's song select on the EXTRA STAGE, all of the arcade's; version: of the folder's style, or None."""
+    """SIRIUS PS2's song select on the EXTRA STAGE, all of the arcade's; version: of the folder's style, or None for the first event's."""
     if version:
         place = 'BG_VER%d' % version
         pictures = {EVENT_FRAME: 'IN_FRAME1_VER%d' % version, EVENT_PLACE: place}
         ways = borrowed(arcade, boss, 'BOSS_IN', pictures), borrowed(arcade, boss, 'BOSS_BG', pictures)
+        arcade.animations['MUSIC_DECIDE'] = borrowed(arcade, boss, 'MUSIC_DECIDE', pictures)
         title, bar = boss.image('SS_BOSS'), boss.image('SO_BOSS%d' % (version - 10))
         halved(arcade, place)
     else:
@@ -647,13 +652,28 @@ def event_select(original, bars, arcade, boss, version):
     return native.packed()
 
 
+def gate_select(original, arcade, boss, version):
+    """The ordinary one with PARALLEL ROTATION's row, its question and its gate, in the places of EMPRESS PLACE's."""
+    native = N.Native(original)
+    song_select(native, arcade, True)
+    halved(boss, 'PR_WHITE_BG', 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', 'IN_FRAME_GRADATION')
+    for n, name, change in (PLACE[0], 'BOSS_ATTENTION', {951: 1, 952: 0}), (PLACE[1], 'GATE_OPEN', {}):
+        way = borrowed(boss, boss, name, {GATE_LOGO: 'VER_LOGO%d' % version})
+        native.animations[n].records = [replace(r, what=change[r.what]) if r.kind == CALLBACK else r for r in way.records]
+        native.animations[n].length = way.length
+    native.sprites[EVENT_TITLE].image, native.sprites[EVENT_BAR].image = boss.image('SS_BOSS'), boss.image('SO_BOSS%d' % (version - 10))
+    return native.packed()
+
+
 def event_selects(original, bars, arcades, at):
-    """{file: bytes}: one for each of the styles' folders, and one for an EXTRA STAGE without them."""
-    versions = (*EVENT_VERSIONS, None) if arcades('boss', True) else (None,)
+    """{file: bytes}: for each of the styles' folders the one that leads to it and the one inside, and the first event's."""
+    versions = EVENT_VERSIONS if arcades('boss', True) else ()
     out = {}
-    for v in versions:
-        at('song select on the EXTRA STAGE, %d of %d' % (len(out) + 1, len(versions)))
-        out[EVENT % (EVENT_VERSIONS.index(v) if v else len(EVENT_VERSIONS))] = event_select(original, bars, arcades('mselect'), v and arcades('boss'), v)
+    for n, v in enumerate((*versions, None)):
+        at('song select on the EXTRA STAGE, %d of %d' % (n + 1, len(versions) + 1))
+        out[EVENT % (n if v else len(EVENT_VERSIONS))] = event_select(original, bars, arcades('mselect'), v and arcades('boss'), v)
+        if v:
+            out[GATE % n] = gate_select(original, arcades('mselect'), arcades('boss'), v)
     return out
 
 

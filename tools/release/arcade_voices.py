@@ -24,7 +24,7 @@ leaves room for them all, every ADPCM shift tried.
 voices.txt, which the launcher reads:
   bank <variant> <file id> voices/<file>  the launcher puts the file at fresh sectors and points the file table there
   style <style folder> <folder voice>     a newer style's added voice
-  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR)
+  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR), or DECIDES
 """
 import argparse
 import hashlib
@@ -69,6 +69,8 @@ FOLDERS = {0: 'allver', 1: 'empress', **{3 + k: 'lv%d' % (k + 1) for k in range(
 SILENT = ''                                    # the name of a voice that is none
 SIRIUS_FOLDERS = {2: 'allver', 37: SILENT, 38: SILENT, 42: SILENT}     # OLD VERSION, FAVORITE, PARALLEL ROTATION
 ADDED = ('exhard',)                            # folders EMPRESS has no voice for
+DECIDES = tuple('decide%d' % n for n in range(5))      # not voices: a chosen song's sound in each of PARALLEL ROTATION's folders, SIRIUS's only
+DECIDE_SECONDS, DECIDE_GAIN = 4.5, .695        # the song comes then; EMPRESS's own decide sound is as loud as SIRIUS's (26) at this
 
 # sys_voice.2dx in its order; BEMANI, all of the alphabet, all levels, WEEKLY VOTE, MY BEST and LOCAL WIN have no folder here
 SIRIUS_CALLS = ('2dx1', '2dxss', '2dx2', '2dx3', '2dx4', '2dx5', '2dx6', '2dx7', '2dx8', '2dx9', '2dx10', '2dxred', 'happy',
@@ -119,7 +121,9 @@ def sirius_calls(older):
         path = found and found[2].with_name('sys_voice.2dx')
         if path and older_sounds.version(found[2]) == 17 and path.is_file():
             try:
-                return {**calls(path, SIRIUS_CALLS), SILENT: None}
+                import sirius_sounds
+                picks = {name: older_sounds.read(older_sounds.sound(found[2], n * sirius_sounds.PER_SOUND)) for name, n in zip(DECIDES, sirius_sounds.PICKS)}
+                return {**calls(path, SIRIUS_CALLS), **picks, SILENT: None}
             except (ValueError, struct.error) as e:
                 print("SIRIUS's folder voices left out: %s" % e)
     return {}
@@ -145,6 +149,16 @@ def catalogue(contents):
     known = list(dict.fromkeys(styles + list(FOLDERS.values())))
     order = [n for n in known if n in have] + sorted(have - set(known))
     return [(n, [found[k].get(n) for k in NARRATORS[:2]]) for n in order]
+
+
+def pick_pcm(sound):
+    """(rate, mono float samples) of one of DECIDES."""
+    import numpy as np
+    rate, a = A.pcm(sound[sound.find(b'RIFF'):])
+    mono = a.astype(np.float64).mean(0)[:int(rate * DECIDE_SECONDS)] * DECIDE_GAIN
+    fade = min(len(mono), rate // 2)
+    mono[len(mono) - fade:] *= np.linspace(1, 0, fade)
+    return rate, mono
 
 
 def voice_pcm(sound, tail_db):
@@ -188,7 +202,7 @@ class Narrator:
             return np.zeros(112, np.int16)
         if (name, rate) not in self.pcm:
             if name not in self.source:
-                self.source[name] = voice_pcm(self.paths[name], self.tail_db)
+                self.source[name] = pick_pcm(self.paths[name]) if name in DECIDES else voice_pcm(self.paths[name], self.tail_db)
             src, mono = self.source[name]
             self.pcm[name, rate] = np.clip(np.round(K.resample(mono[None], src, rate)[0]), -32768, 32767).astype(np.int16)
         return self.pcm[name, rate]
@@ -333,7 +347,7 @@ def build(contents, megamix, older=(), progress=print):
     newer = [s for s in installed_styles(megamix)
              if plain(s) not in OLD.values() and any(arcade_name(s) in v for v in narrators.values())]
     first = 1 + max(last_slot(b) for b in banks.values())
-    added = [arcade_name(s) for s in newer] + [n for n in ADDED if any(n in v for v in narrators.values())]
+    added = [arcade_name(s) for s in newer] + [n for n in (*ADDED, *DECIDES) if any(n in v for v in narrators.values())]
 
     def frames(key, rates):
         return narrators[key[0]].frames(key[1], rates[key])
@@ -347,7 +361,7 @@ def build(contents, megamix, older=(), progress=print):
     variants = [(0, NARRATORS[0], False)] + [(1 + k, n, True) for k, n in enumerate(NARRATORS) if found[n]]
     for variant, narrator, replacing in variants:
         # an added voice keeps its slot in every variant: the other narrator's when this one has none, SIRIUS's silent
-        append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) if narrator != 'sirius' or
+        append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) if narrator != 'sirius' and name not in DECIDES or
                   name in narrators[narrator] else (narrator, SILENT) for name in added]
         replace = {s: (narrator, name) for s, name in sorted(own[narrator].items()) if replacing and name in narrators[narrator]}
         try:

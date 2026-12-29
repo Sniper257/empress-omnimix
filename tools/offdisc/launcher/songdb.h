@@ -300,7 +300,10 @@ struct event {
     u8 *version;                        /* per slot: the arcade it is from, 1..17; 0 = unknown */
     u32 open;                           /* launcher.cfg `eventsongs open`: all songs are in the folders from the start */
     u32 frame[EVENT_FRAMES][EVENT_FRAME_FILES][2];  /* {offset, sectors} as in SKIN_ENTRIES, 0 = not there */
-    u32 select[EVENT_FRAMES][2];        /* song select's container 303 for its folders, and for an extra stage without one */
+    u32 select[EVENT_FRAMES][2];        /* song select's container 303 inside its folders, and for the first event */
+    u32 gate[EVENT_FRAMES - 1][2];      /* and for an extra stage with one of them in the list */
+    u32 music[EVENT_FRAMES + 1][3];     /* the lists' music in those of `select`, and COURSE SELECT's: as in the game's table of sounds; 0 = its own */
+    u32 decide[EVENT_FRAMES];           /* the sound of a chosen song in them */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
     u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
     u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song; 0 = nothing */
@@ -311,6 +314,13 @@ struct event {
 };
 
 #define rotation_on() (sdb.event && sdb.event->rotation)
+
+#define SOUND_FILES ((u32 (*)[3])0x23c2f0)          /* the game's: {sector, sectors, bytes} */
+#define LIST_FILE 44                    /* the lists' music */
+#define MENU_FILE 48                    /* the menus'; a screen that loads with this number has it */
+#define FLOW_LIST 0x13                  /* STANDARD's scene of song select */
+#define hard_option(player) (*(s32 *)(0x7a32c0 + (player) * 0x2c) != 0)      /* of the song played: HARD, HAZARD, ReMOD's EX-HARD */
+#define easy_option(player) (*(s32 *)(0x7a32bc + (player) * 0x2c) != 0)
 
 #define PREVIEW_VERSION 2
 #define SLOT_SHIFT 89                  /* song select's difficulty gems: left by one for LEGGENDARIA, and clear of the wheel's badges */
