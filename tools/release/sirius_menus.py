@@ -191,6 +191,8 @@ ARCADE_PANEL = 154, 278                                 # the first box's middle
 LAUNCHER = 'launcher.bin'                               # logo and background of our launcher (sirius_launcher.py)
 SAVE_ICON = 'save.ico'                                  # of its save file on the memory card
 PS2 = '%dps2.if'                                        # a container's other version, for that
+PLATES_1P, PLATES_2P, PLATES_DP, NAME_1P, NAME_2P = 18, 20, 21, 29, 30     # the players' plates: animations by who plays (19: two), the names' callbacks
+ALONE_2P, ALONE_DP = 40, 42                             # sprites: the left plate of a player on the 2P side, DOUBLE PLAY's
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
 LEGGENDARIA, DECIDE, BLACK, RIVALS = 54, 30, 233, 21
 
@@ -444,6 +446,20 @@ def only_used(native):
             sprite.image, sprite.sheet = blank, None
 
 
+def one_plate(A, S):
+    """One player has one plate, at the left, whichever side plays (the arcade's 0x418000, 0x47c280): EMPRESS's dimmed plate
+    of the side nobody is on goes, and a 2P-side player's name stands in the left one."""
+    from PIL import Image
+    of = lambda n, *gone: [r for r in A[n].records if not any(r.what is S[g] for g in gone)]
+    name = lambda n, what: next(r for r in A[n].records if r.kind == CALLBACK and r.what == what)
+    first, second = name(PLATES_1P, NAME_1P), name(PLATES_2P, NAME_2P)
+    to = first.keys[0][0][1] - second.keys[0][0][1]
+    A[PLATES_1P].records = of(PLATES_1P, 41)
+    A[PLATES_2P].records = [r.moved(to, 0) if r is second else r for r in of(PLATES_2P, 45)]
+    A[PLATES_DP].records = [r for r in of(PLATES_DP, 43) if not (r.kind == CALLBACK and r.what == NAME_2P)]
+    S[41].image = S[43].image = Image.new('RGBA', (1, 1))
+
+
 def song_select(native, arcade, ps2=False, party=False):
     """Container 303; ps2: with the arcade's own difficulty panel, whose ANOTHER turns black for the fourth."""
     from PIL import Image
@@ -471,14 +487,12 @@ def song_select(native, arcade, ps2=False, party=False):
     S[DECIDE].image, S[RIVALS].image = arcade.image('DIF_BAR_DECIDE'), arcade.image('RIVAL_WINDOW')
     for n, name in ((185, 'BPM'), (167, 'BPM_NAMI')):
         S[n].image = centred(arcade.image(name), S[n].size)
-    for n, name, dim in ((40, 'PLAYER01', .45), (41, 'PLAYER02', .45), (42, 'PLAYER01_DP', 1), (43, 'PLAYER02', 1),
-                         (44, 'PLAYER01', 1), (45, 'PLAYER02', 1)):
-        img = arcade.image(name)
-        if n == 43:
-            img.paste(img.crop((138, 14, 139, 30)).resize((90, 16)), (140, 14))
-        out = Image.new('RGBA', S[n].size)
-        out.paste(Image.eval(img, lambda v: v) if dim == 1 else shaded(img, dim), (2, 0))
-        S[n].image = out
+    options = Arcade(arcade.folder.parent / 'opt_select')     # the program shows its plates, not song select's own
+    for n, image in ((ALONE_2P, options.image('PLAYER_02_LEFT')), (ALONE_DP, options.image('PLAYER_DP')), (44, arcade.image('PLAYER01')),
+                     (45, arcade.image('PLAYER02'))):
+        S[n].image = Image.new('RGBA', S[n].size)
+        S[n].image.paste(image, (2, 0))
+    one_plate(A, S)
     for level in LEVELS + ('LEGGENDARIA',):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
@@ -601,7 +615,6 @@ WHEEL_LEVELS = {'BEG1': 125, 'BEG2': 126, 'BEG3': 127}
 
 def wheel(native, arcade):
     """Container 0: the chosen row and its light, the lift of the scroll bar."""
-    from PIL import Image
     S = native.sprites
     native.lent = 0,                                    # the folders' names
     S[0].image = arcade.image('CA_WAKU').resize(S[0].size)
