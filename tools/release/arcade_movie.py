@@ -398,7 +398,7 @@ def main(argv=None):
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
     p.add_argument('--ids', help='only these song ids, comma separated')
-    p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: half the CPU threads)')
+    p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: one per CPU thread, as many as the free memory holds)')
     p.add_argument('--redo', action='store_true', help='encode movies that exist already')
     p.add_argument('--redo-layers', action='store_true', help='encode the movies of songs with layer clips again')
     a = p.parse_args(argv)
@@ -446,7 +446,7 @@ def main(argv=None):
         seconds = max((song_seconds(sources[sid]) for sid, _ in users if sid in sources), default=180) + 2
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
-    n = a.jobs or max(1, (os.cpu_count() or 2) // 2)
+    n = a.jobs or B.auto_jobs()[0]
     fitted = dvd_size.enabled(megamix) and not a.ids
     again = fit(megamix, jobs, n) if fitted else set()
     todo = [j for j in jobs if a.redo or not j['dst'].is_file() or j['dst'] in again

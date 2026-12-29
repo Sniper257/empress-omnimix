@@ -621,10 +621,10 @@ def warnings(v, running, room=40):
 
 
 def tool_rows(rows, running, tools, ffmpeg):
-    """The installs the running steps need, before the first of them."""
+    """The installs the running steps need, before the first that has a use for them."""
     if not tools:
         return rows
-    first = next((i for i, r in enumerate(rows) if r.step in PACKAGES and r.state == 'run'), None)
+    first = next((i for i, r in enumerate(rows) if r.step in (*PACKAGES, 'discs') and r.state == 'run'), None)     # discs do without, slowly
     new = []
     if any(n in tools['missing'] for s in running for n in PACKAGES.get(s, ())):
         new.append(Row('pip', 'run'))

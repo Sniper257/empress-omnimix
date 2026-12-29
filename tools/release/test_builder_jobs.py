@@ -76,6 +76,10 @@ class Jobs(unittest.TestCase):
         steps = [r.step for r in self.rows]
         self.assertEqual(steps[steps.index('import') - 2:steps.index('import')], ['pip', 'ffmpeg'])
         self.assertEqual(self.plan('update', tools={'missing': [], 'ffmpeg': False, 'winget': False})['ffmpeg'], 'need')
+        self.plan('songs', tools={'missing': ['numba'], 'ffmpeg': True, 'winget': True})
+        self.assertEqual([r.step for r in self.rows if r.state == 'run'][:2], ['pip', 'discs'])         # much faster with them
+        self.plan('custom', o=dict(steps=['discs']), tools={'missing': ['numba'], 'ffmpeg': True, 'winget': True})
+        self.assertNotIn('pip', [r.step for r in self.rows])                                            # but they do without
         self.assertNotIn('ffmpeg', self.plan('settings', tools={'missing': [], 'ffmpeg': False, 'winget': False}))
 
     def test_advanced_runs_the_ticked_steps_only(self):

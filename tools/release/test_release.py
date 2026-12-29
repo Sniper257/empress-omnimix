@@ -90,6 +90,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(M.verify(base),[])
         self.assertIn('red_1',(base/'songs/red/index.txt').read_text())
 
+    def test_a_pack_that_goes_afterwards_is_linked_where_the_drive_can(self):
+        bundle=self.bundle()
+        for n,drive_can in enumerate((True,False)):
+            base,red=self.root/('MEGAMIX%d'%n),self.root/('red%d'%n)
+            M.build(self.root/'id.iso',base,bundle,progress=lambda _:None)
+            M.build(self.root/'red.iso',red,bundle,progress=lambda _:None)
+            with patch('os.link',os.link if drive_can else lambda *a:(_ for _ in()).throw(OSError())):M.install(red,base,progress=lambda _:None,link=True)
+            shared=[p for p in base.rglob('*')if p.is_file()and p.stat().st_nlink>1]
+            self.assertEqual(bool(shared),drive_can)
+            shutil.rmtree(red);self.assertEqual(M.verify(base),[])
+
     def test_standalone_cli_without_site_packages_or_external_tools(self):
         bundle=self.bundle(('id','red'))
         clean=self.root/'clean-release';clean.mkdir()

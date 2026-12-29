@@ -18,6 +18,7 @@ import io
 import json
 import re
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 import shutil
 import sys
@@ -104,6 +105,20 @@ def write_atomic(path, value):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+
+
+def flush_files(paths):
+    """Onto the drive with them, several at a time: one by one as they are written, each would wait for it."""
+    def flush(path):
+        with open(path,'r+b')as f:os.fsync(f.fileno())
+    with ThreadPoolExecutor(8)as pool:list(pool.map(flush,paths))
+
+
+def linked(source,path):
+    """The file at another place too, without a copy, where the drive can."""
+    try:os.link(source,path)
+    except (OSError,NotImplementedError):return False
+    return True
 
 
 def sync_directory(root):
@@ -506,7 +521,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
         if shutil.disk_usage(stage).free < max(0,total-present)+16*1024*1024:
             raise ValueError('Not enough free space for output (need approximately '+str(total)+' bytes)')
         blobs_checked = set();text_atlases={};text_generators={}
-        deferred_jobs={}
+        deferred_jobs={};written=[]                      # a run that is cut off before they are flushed checks their hashes
         if manifest.get('deferred_text'):
             from deferred_text import capture,transport
             deferred_jobs,_=transport(manifest)
@@ -610,14 +625,13 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
                             for chunk in chunks:dst.write(chunk)
                     else:
                         raise ValueError('Unknown release recipe operation')
-                    dst.flush();os.fsync(dst.fileno())
                 if name in font_outputs:
                     expected=dict(bytes=tmp.stat().st_size,sha256=hash_file(tmp));manifest['files'][name]=expected
                 if row['op']=='launcher'and row.get('packing'):
                     expected=dict(bytes=tmp.stat().st_size,sha256=hash_file(tmp));manifest['files'][name]=expected
                 if tmp.stat().st_size != expected['bytes'] or hash_file(tmp) not in accepted(name, expected):
                     raise ValueError('Generated file failed SHA256: '+name)
-                os.replace(tmp,path)
+                os.replace(tmp,path);written.append(path)
                 if i==1 or i%100==0:progress(f'Built {i}/{len(recipe["files"])} files')
         if set(recipe['files']) != set(manifest['files']):
             raise ValueError('Incomplete release recipe')
@@ -626,6 +640,7 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
             failures=check_files(stage,pack_files(manifest))
         else:failures = check_files(stage, manifest['files'])
         if failures:raise ValueError('\n'.join(failures[:10]))
+        flush_files(written)
         manifest['content_id']=content_id(manifest)
         validate_manifest(manifest)
         save_json(stage/'megamix-package.json',manifest)
@@ -640,7 +655,8 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
     return manifest
 
 
-def install(pack, root, progress=print):
+def install(pack, root, progress=print, link=False):
+    """link: the pack goes afterwards, so its files are linked into the folder, not copied, where they can be."""
     pack,root=Path(pack).absolute(),Path(root).absolute()
     manifest=read_manifest(pack)
     state=json.loads(path_in(root,'.megamix/installed.json').read_text(encoding='utf-8'))
@@ -649,11 +665,11 @@ def install(pack, root, progress=print):
         from font_folder import normalized_pack
         validate_manifest(base)
         with normalized_pack(pack,root,manifest,base,progress)as (manifest,resolve):
-            return _install(pack,root,progress,manifest,resolve)
-    return _install(pack,root,progress,manifest,lambda n:path_in(pack,n))
+            return _install(pack,root,progress,manifest,resolve,link)
+    return _install(pack,root,progress,manifest,lambda n:path_in(pack,n),link)
 
 
-def _install(pack, root, progress, manifest, resolve):
+def _install(pack, root, progress, manifest, resolve, link=False):
     if manifest['kind']!='append':raise ValueError('install expects an append pack')
     if manifest.get('deferred_text'):
         from deferred_text import pack_files
@@ -735,12 +751,14 @@ def _install(pack, root, progress, manifest, resolve):
                 dst.parent.mkdir(parents=True,exist_ok=True)
                 tmp=dst.with_name(dst.name+'.installing')
                 if tmp.is_symlink():raise ValueError('Symlink installation temporary')
-                with tmp.open('wb') as out:
-                    if n in rewritten:out.write(rewritten[n])
-                    else:
-                        source=path_in(materialized,routes[n])if materialized is not None and routes[n] in manifest['deferred_text']['jobs']else resolve(routes[n])
-                        with source.open('rb') as src:shutil.copyfileobj(src,out,CHUNK)
-                    out.flush();os.fsync(out.fileno())
+                tmp.unlink(missing_ok=True)
+                source=None if n in rewritten else path_in(materialized,routes[n])if materialized is not None and routes[n] in manifest['deferred_text']['jobs']else resolve(routes[n])
+                if not(link and source and linked(source,tmp)):
+                    with tmp.open('wb') as out:
+                        if source is None:out.write(rewritten[n])
+                        else:
+                            with source.open('rb') as src:shutil.copyfileobj(src,out,CHUNK)
+                        out.flush();os.fsync(out.fileno())
                 if hash_file(tmp) not in accepted(n,row):raise ValueError('Copied pack hash mismatch: '+n)
                 os.replace(tmp,dst)
             if i==1 or i%200==0:progress(f'Installed {i}/{len(manifest["files"])} files')
@@ -1007,7 +1025,8 @@ def main(argv=None):
     elif argv and argv[0] in ('install','verify'):
         command=argv.pop(0);p=argparse.ArgumentParser(description=__doc__)
         if command=='install':
-            p.add_argument('pack',type=Path);p.add_argument('root',type=Path);a=p.parse_args(argv);install(a.pack,a.root);finish_titles(a.root)
+            p.add_argument('pack',type=Path);p.add_argument('root',type=Path);p.add_argument('--link',action='store_true',help='the pack is deleted afterwards: link its files instead of copying them, where the drive can')
+            a=p.parse_args(argv);install(a.pack,a.root,link=a.link);finish_titles(a.root)
         else:
             p.add_argument('root',type=Path);a=p.parse_args(argv);failures=verify(a.root)
             if failures:raise ValueError('\n'.join(failures[:20]))

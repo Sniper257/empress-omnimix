@@ -67,7 +67,7 @@ def main(argv=None):
         if not (pack / 'megamix-package.json').is_file() and run(iso, pack):
             print('%s left out: see above' % name, flush=True)     # not an original dump, most likely
             continue
-        if run('install', pack, a.megamix):
+        if run('install', pack, a.megamix, '--link'):
             raise SystemExit(1)
         shutil.rmtree(pack, ignore_errors=True)
         print('[%d/%d]' % (n, len(todo)), flush=True)
