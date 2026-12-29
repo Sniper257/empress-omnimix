@@ -381,13 +381,19 @@ def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1):
     return [((f[0], f[1]), f[2], g) for g in out for f in [packed(tuple(q.image.size for q in g))]]
 
 
+def distinct_colours(pixels, **more):
+    """np.unique of RGBA rows, which it would sort as records: as one number each, in the same order."""
+    import numpy as np
+    numbers, *rest = np.unique(np.ascontiguousarray(pixels, np.uint8).view('>u4').reshape(-1).astype(np.uint32), **more)
+    return numbers.astype('>u4').view(np.uint8).reshape(-1, 4), *rest
+
+
 def quantized(pixels, count=256):
     """(colours, index of each pixel) for RGBA pixels: k-means over the distinct ones, by how often they occur."""
     import numpy as np
     from PIL import Image
     pixels = np.where(pixels[:, 3:] > 0, pixels, 0).astype(np.uint8)
-    distinct, back, times = np.unique(pixels, axis=0, return_inverse=True, return_counts=True)
-    back = back.reshape(-1)
+    distinct, back, times = distinct_colours(pixels, return_inverse=True, return_counts=True)
     if len(distinct) <= count:
         return np.vstack([distinct, np.zeros((count - len(distinct), 4), np.uint8)]), back
     seen = lambda c: np.concatenate([c[:, :3] * c[:, 3:] / 255, c[:, 3:]], axis=1)         # as they look on the screen

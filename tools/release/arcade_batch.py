@@ -48,7 +48,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
+from folder_presentation import VOICES  # noqa: E402
 from megamix import finish_titles  # noqa: E402
+from title_colours import LEFT_GREY, NAMES, OWN  # noqa: E402
 
 GAME_VERSION = 988          # music_data v32 entry: u16 game version (0 1st style, 1 substream, 2 2nd style, ...)
 # version -> (style folder, folder label (native label glyphs: upper case), caption, style name)
@@ -75,7 +77,9 @@ BUILT_IN_STYLES = {
 STYLES = dict(BUILT_IN_STYLES)  # this run's: the built-in ones plus name_styles()
 FIRST_STYLE = min(BUILT_IN_STYLES)   # earlier styles come with the MEGAMIX build's own discs
 OLDER = FIRST_STYLE - 1, ('old_version', 'OLD VERSION', 'OLD VERSION')     # the one folder of older songs that a --song-list names
-OLDER_VOICE = 18            # the game's own voice for its OLD VERSION folder
+OLDER_STYLES = {v: (OWN + s, NAMES[s].upper(), NAMES[s]) for v, s in enumerate(list(NAMES)[:FIRST_STYLE])}     # --style-folders: each style's own
+OLDER_VOICES = {OLDER[1][0]: 18, OWN + 'empress': 17, **{OWN + s: v for s, v in VOICES.items()}}               # the game's own voices for these
+PARTY_BUDGET = 14_000_000   # bytes of a sound bank, for songs that are in for PARTY MODE: its play screen needs some of the rest
 STYLE_SLOTS = 44            # launcher songdb.h NFOLD - 1: style folders besides CUSTOM
 TEMPLATE_SONG = 2           # All My Turn: the record template (dump_record.py)
 
@@ -137,7 +141,7 @@ def source_print(song, source):
     data, its .1 charts and the names and sizes of its other files (keysounds by size only: reading them would add
     minutes to every run). A song whose print changed since its conversion is converted again."""
     h = hashlib.sha1(json.dumps([song['texts'], song['levels'], song_volume(song['entry']), song_variants(song['entry']),
-                                 song['version']], sort_keys=True, ensure_ascii=False).encode())
+                                 song.get('listed_as', song['version'])], sort_keys=True, ensure_ascii=False).encode())
     source = Path(source)
     for f in sorted(source.iterdir()) if source.is_dir() else [source]:
         if f.is_file() and not f.name.startswith('.'):      # ._* and .DS_Store: left by a Mac that copied the data
@@ -173,13 +177,16 @@ def song_list(path):
     return ids
 
 
-def older_songs(songs):
-    """The songs from before FIRST_STYLE go into one folder together, which counts as a style of this run."""
+def older_songs(songs, apart=False):
+    """The songs from before FIRST_STYLE go into one folder together, which counts as a style of this run, or each into its style's.
+    listed_as: for source_print, so that no song is converted again for another folder."""
     old = [s for s in songs if s['version'] < FIRST_STYLE]
     for s in old:
-        s['version'] = OLDER[0]
+        s['listed_as'] = OLDER[0]
+        if not apart:
+            s['version'] = OLDER[0]
     if old:
-        styles = dict([OLDER])
+        styles = dict(OLDER_STYLES if apart else [OLDER])
         styles.update(STYLES)
         STYLES.clear()
         STYLES.update(styles)
@@ -713,7 +720,7 @@ def arcade_id(folder):
 def name_folders(songs, previous, megamix, out):
     """Give each song its folder name: its title, made unique in its style beside folders of other songs. A folder
     holding one of these songs never blocks a name, so every run names alike. A converted copy under an earlier
-    name is renamed, not converted again; --install then replaces the installed copy under the old name."""
+    name or style is moved, not converted again; --install then moves the installed copy too."""
     this = {s['id'] for s in songs}
     used, moves = {}, []
     for s in songs:
@@ -723,13 +730,13 @@ def name_folders(songs, previous, megamix, out):
             used[style] = {f.name for f in (d.iterdir() if d.is_dir() else []) if f.is_dir() and arcade_id(f) not in this}
         s['folder'] = slug(s['ascii'], used[style])
         old = previous.get(s['id'])
-        if old and old['style'] == style and old['folder'] != s['folder']:
-            if (out / 'songs' / style / old['folder']).is_dir():
-                moves.append((out / 'songs' / style / old['folder'], out / 'songs' / style / s['folder']))
-            old['folder'] = s['folder']
+        if old and (old['style'], old['folder']) != (style, s['folder']):
+            if (out / 'songs' / old['style'] / old['folder']).is_dir():
+                moves.append((out / 'songs' / old['style'] / old['folder'], out / 'songs' / style / s['folder']))
+            old.update(style=style, folder=s['folder'])
     parked = []
     for src, dst in moves:                           # in two steps: two songs may swap names
-        park = src.with_name('.renaming-' + dst.name)
+        park = src.with_name('.renaming-%s-%s' % (dst.parent.name, dst.name))
         if park.exists():
             shutil.rmtree(park)
         src.rename(park)
@@ -737,9 +744,10 @@ def name_folders(songs, previous, megamix, out):
     for park, dst in parked:
         if dst.exists():
             shutil.rmtree(dst)                       # left by no song of this run
+        dst.parent.mkdir(parents=True, exist_ok=True)
         park.rename(dst)
     if moves:
-        print('renamed %d converted song folders' % len(moves))
+        print('renamed or moved %d converted song folders' % len(moves))
 
 
 def drop_duplicates(songs, done, drop=None):
@@ -747,7 +755,7 @@ def drop_duplicates(songs, done, drop=None):
     one identity stop the launcher's build ("duplicate installed source identity"), and a renamed song leaves its old
     copy (moved to the new name when free). Songs of `drop` ({id: why}) go entirely."""
     drop = drop or {}
-    keep = {r['id']: (r['style'].casefold(), r['folder']) for r in done}
+    keep = {r['id']: (r['style'], r['folder']) for r in done}
     arcade = {s.casefold() for s, _, _ in STYLES.values()}
     for style_dir in (songs.iterdir() if songs.is_dir() else []):
         if not style_dir.is_dir() or not (style_dir.name.casefold() in arcade or arcade_style(style_dir)):
@@ -759,11 +767,16 @@ def drop_duplicates(songs, done, drop=None):
                 shutil.rmtree(folder)
                 gone.append(folder.name)
                 print('removed %s/%s: song %s %s' % (style_dir.name, folder.name, sid, drop[sid]))
-            elif sid in keep and keep[sid] != (style_dir.name.casefold(), folder.name):
-                to = style_dir / keep[sid][1]
-                if keep[sid][0] == style_dir.name.casefold() and not to.exists():
-                    folder.rename(to)                # renamed: the copy and its movie stay, nothing to copy again
-                    renamed[folder.name] = to.name
+            elif sid in keep and (keep[sid][0].casefold(), keep[sid][1]) != (style_dir.name.casefold(), folder.name):
+                here = keep[sid][0].casefold() == style_dir.name.casefold()
+                to = (style_dir if here else songs / keep[sid][0]) / keep[sid][1]
+                if not to.exists():
+                    to.parent.mkdir(exist_ok=True)
+                    folder.rename(to)                # the copy and its movie stay, nothing to copy again
+                    if here:
+                        renamed[folder.name] = to.name
+                    else:
+                        gone.append(folder.name)
                     continue
                 gone.append(folder.name)
                 shutil.rmtree(folder)
@@ -836,7 +849,7 @@ def style_versions(songs, order):
         own = [int(l[8:]) for l in lines if l.startswith('version ') and l[8:].strip().isdigit()]
         m = re.fullmatch(r'iidx_(\d+)', style.casefold())
         v = own[-1] if own else named.get(style.casefold()) or (int(m.group(1)) if m else None)
-        if v:
+        if v is not None:
             out[style.casefold()] = v
     return out
 
@@ -850,6 +863,19 @@ def newest_first(order, release_order, versions):
     known = sorted((s for s in order if s.casefold() in rank), key=lambda s: rank[s.casefold()])
     it = iter(known)
     return [next(it) if s.casefold() in rank else s for s in order]
+
+
+def without_empty(songs, order):
+    """The style folders but for those of older songs that have moved to others; these are deleted."""
+    empty = {s for s in order if s in LEFT_GREY and not any(f.is_dir() for f in (songs / s).glob('*'))}
+    for style in empty:
+        shutil.rmtree(songs / style, ignore_errors=True)
+    return [s for s in order if s not in empty]
+
+
+def installed_ids(songs):
+    """The arcade songs that a MEGAMIX has."""
+    return {arcade_id(t.parent) for t in Path(songs).glob('*/*/song.txt')} - {None}
 
 
 def install(megamix, out, done, fresh=None, drop=None):
@@ -913,7 +939,7 @@ def install(megamix, out, done, fresh=None, drop=None):
     if installed:                                    # the whole list newest first, styles placed before included
         order = newest_first(order, installed.get('style_order', []), style_versions(songs, order))
     print('installing: %d of %d songs copied; updating the index' % (copied, total), flush=True)
-    M.write_atomic(styles_path, ''.join(s + '\n' for s in order))
+    M.write_atomic(styles_path, ''.join(s + '\n' for s in without_empty(songs, order)))
     M.reindex(megamix)
 
 
@@ -951,9 +977,12 @@ def main(argv=None):
                    'MEGAMIX build)')
     p.add_argument('--out', type=Path, help='output and work folder (default MEGAMIX/arcade-batch)')
     p.add_argument('--ids', help='only these song ids, comma separated')
-    p.add_argument('--song-list', type=Path, metavar='FILE', help='only the songs of this text file, one id a line '
+    p.add_argument('--song-list', type=Path, action='append', default=[], metavar='FILE', help='only the songs of this text file (repeatable), one id a line '
                    '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle; sirius-ps2.txt: SIRIUS as a PS2 game); '
                    'the older songs it names go into an OLD VERSION folder')
+    p.add_argument('--style-folders', action='store_true', help='with --song-list: the older songs go into a folder for each style')
+    p.add_argument('--party-list', type=Path, metavar='FILE', help='a --song-list whose songs are in for PARTY MODE: smaller sound banks')
+    p.add_argument('--only-listed', action='store_true', help='--install takes out arcade songs that are in no --song-list')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
     p.add_argument('--jobs', type=int, default=0,
                    help='songs converted in parallel (default: from this PC, one per CPU thread while each has %.2f GB '
@@ -1015,10 +1044,13 @@ def main(argv=None):
     named = name_styles(a.style_name, (read_json(report_path) or {}).get('style_names') if report_path.is_file() else None)
     versions = parse_styles(','.join(a.style)) if a.style else None
     ids = {int(x) for x in a.ids.split(',')} if a.ids else None
+    party = song_list(a.party_list) if a.party_list else {}
     listed = {}
-    if a.song_list:
-        listed = song_list(a.song_list)
-        print('only the %d songs of %s; %s' % (len(listed), a.song_list, 'not in this data: ' + ', '.join(map(str, sorted(set(listed) - set(sources))))
+    for path in a.song_list:
+        listed.update(song_list(path))
+    listed = {**party, **listed}
+    if listed:
+        print('only the %d songs of %s; %s' % (len(listed), ' and '.join(p.name for p in [*a.song_list, *([a.party_list] if party else [])]), 'not in this data: ' + ', '.join(map(str, sorted(set(listed) - set(sources))))
                                                if set(listed) - set(sources) else 'all are in this data'))
         ids = set(listed) if ids is None else ids & set(listed)
     songs = []
@@ -1033,7 +1065,7 @@ def main(argv=None):
         if info is None:
             unknown.append(sid)
             continue
-        if info['version'] in versions if versions else info['version'] >= FIRST_STYLE or a.song_list:
+        if info['version'] in versions if versions else info['version'] >= FIRST_STYLE or listed:
             songs.append(info)
     copies = mobile_copies(songs, sources)
     songs = [s for s in songs if s['id'] not in copies]
@@ -1044,7 +1076,7 @@ def main(argv=None):
         sirius_charts.restored(songs, sources, db, a.charts_of, out / 'sirius-charts')
     for s in songs:
         s['version'] = listed.get(s['id']) or s['version']
-    older = older_songs(songs)
+    older = older_songs(songs, a.style_folders)
     if not songs:
         sys.exit('no songs of %s found in %s (%d song sources seen)'
                  % (', '.join(style_of(v)[0] for v in sorted(versions)) if versions else 'version %d or later' % FIRST_STYLE,
@@ -1099,13 +1131,14 @@ def main(argv=None):
         members = [s for s in songs if s['style'] == style]
         if not (megamix / 'songs' / style / 'style.txt').is_file() and not (out / 'songs' / style / 'style.txt').is_file():
             S.write_style(out, style, caption, label, caption, [], containers, version=v,
-                          voice=OLDER_VOICE if v == OLDER[0] else None)
+                          voice=OLDER_VOICES.get(style))
         texts = [s['texts'] for s in members]
         atlases[style] = style_atlas(out, style, texts, a.arcade)
     import arcade_convert as C
     jobs = []
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
+        budget = min(a.bank_budget, PARTY_BUDGET) if s['id'] in party else a.bank_budget
         built = out / 'songs' / s['style'] / s['folder'] / 'song.txt'
         done = (s['id'] not in changed and previous.get(s['id'], {}).get('ok') and built.is_file()
                 and not legendaria_missing(out / 'work' / str(s['id']) / 'convert.json', built, previous[s['id']])
@@ -1117,15 +1150,15 @@ def main(argv=None):
                          and previous[s['id']].get('rush_level') == a.rush_starts
                          and not (over_load(previous[s['id']].get('busy'), previous[s['id']].get('rush'), limits)
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
-                and not over_budget(out / 'work' / str(s['id']) / 'convert.json', a.bank_budget)
+                and not over_budget(out / 'work' / str(s['id']) / 'convert.json', budget)
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json'))
         prev = previous.get(s['id'], {})
-        if done or (prev.get('too_big') == a.bank_budget and prev.get('fit') == FIT_REVISION):
+        if done or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
-                     'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': a.bank_budget,
+                     'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': budget,
                      'busy_voices': a.busy_voices, 'busy_seconds': a.busy_seconds, 'rush_starts': a.rush_starts,
                      'rush_seconds': a.rush_seconds, 'previous': previous.get(s['id']),
                      'source': str(sources[s['id']]), 'work': str(out / 'work' / str(s['id'])),
@@ -1189,7 +1222,8 @@ def main(argv=None):
         ok = [r for r in ok if r['id'] not in revived]
         install(megamix, out, ok, None if a.reinstall else {j['id'] for j in jobs if not rows[j['id']].get('unchanged')},
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
-                 **{r['id']: 'is too big for the PS2' for r in too_big}, **revived})
+                 **{r['id']: 'is too big for the PS2' for r in too_big}, **revived,
+                 **{sid: 'is not in the list' for sid in installed_ids(megamix / 'songs') - set(listed) if a.only_listed}})
         install_holds(megamix, sprites)          # after the songs: a copy one carries may be an older set
         finish_titles(megamix)
         print('installed into %s; rebuild the launcher cache if you use one' % megamix)

@@ -63,6 +63,15 @@ class DvdSize(unittest.TestCase):
         self.assertEqual(D.dropped(self.root), {A, 'EMPRESS/ROMRS.DAT'})
         self.assertTrue((self.root / GAME).is_file() and (self.root / 'EMPRESS/base.txt').is_file())
 
+    def test_a_dual_layer_dvd_and_back(self):
+        self.drop()
+        self.assertEqual(D.limit(self.root), D.LIMIT)
+        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {}), (D.LIMIT, {})):
+            D.save(self.root, dict(D.load(self.root), movies={'x': 1}))
+            D.drop(self.root, lambda *a: None, limit)
+            self.assertEqual((D.limit(self.root), D.load(self.root)['movies']), (limit or D.LIMIT, movies))
+        self.assertIn('4.7', B.dvd_state(self.root)[1]['limit'])
+
     def test_a_stopped_run_goes_on(self):
         with mock.patch.object(Path, 'unlink', side_effect=OSError), self.assertRaises(OSError):
             self.drop()
@@ -112,7 +121,7 @@ class DvdSize(unittest.TestCase):
             D.save(self.root, record)
             self.assertEqual(V.fit(self.root, jobs, 1), set())
             self.assertEqual(sample.call_count, 2)
-            with mock.patch.object(D, 'LIMIT', D.CACHE + 30_000_000):
+            with mock.patch.object(D, 'limit', return_value=D.CACHE + 30_000_000):
                 self.assertEqual(V.fit(self.root, jobs, 1), set())                 # they fit as they are
                 self.put('songs/old_version/one/movie.mpg', b'm' * 40_000_000)
                 self.assertEqual(V.fit(self.root, jobs, 1), {j['dst'] for j in jobs})

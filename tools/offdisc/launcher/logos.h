@@ -9,6 +9,9 @@ static const char *const LOGO_STYLES[] = { "1st_style", "substream", "2nd_style"
 #define LOGO_EMPRESS 17
 #define LOGO_COUNT (sizeof LOGO_STYLES / sizeof *LOGO_STYLES)
 
+/* a style folder's name without the mark of an older style's arcade songs (arcade_batch.py OLDER_STYLES) */
+static const char *plain_dir(const char *dir) { return strncmp(dir, "ac_", 3) ? dir : dir + 3; }
+
 static u8 logo_of_arcade(u32 sid)
 {
     static const u16 substream[] = { 1004, 1005, 1007, 1008, 1015, 1017, 1019, 1020 };
@@ -25,7 +28,7 @@ static int logos_find(void)
     if (menu_look > MENU_SIRIUS || fsize(LOGO_FILE) <= 0) return 0;     /* the other arcades' looks have no room for them */
     if (!(sdb->logo_of = tab_alloc(FIRST + sdb->n_new))) return -1;
     for (int i = 0; i < n_styles; i++) for (u32 n = 0; styles[i].fold < NFOLD && n < LOGO_COUNT; n++)
-        if (!strcmp(styles[i].dir, LOGO_STYLES[n])) of[styles[i].fold] = n + 1;
+        if (!strcmp(plain_dir(styles[i].dir), LOGO_STYLES[n])) of[styles[i].fold] = n + 1;
     for (u32 row = 0; row < FIRST + sdb->n_new; row++) {
         u32 fold = row < FIRST ? sdb->emp_fold[row] : sdb->slot_fold[row - FIRST], logo = fold < NFOLD ? of[fold] : row < FIRST ? LOGO_EMPRESS : 0;
         const catalog_source_t *c = catalog_rows[row] < 0 ? 0 : catalog + catalog_rows[row];

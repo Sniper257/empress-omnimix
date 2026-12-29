@@ -19,8 +19,9 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import dvd_size
+
 SECTOR = 2048
-LIMIT = 4_700_000_000
 VOLUME, BOOT = 'SIRIUS', 'SLPM_573.17'                        # a number no real game has
 REMOD = 'remod/SLPM-55221_44111A43.pnach'
 MODULES = 'IOPRP310.IMG', 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
@@ -461,8 +462,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         bind = File('BIND.BIN', (root / BIND).stat().st_size, whole((root / BIND).read_bytes()))
         files += [bind, *data]
         head, end = layout(files)
-        if end * SECTOR > LIMIT:
-            raise Problem('The ISO would be %.2f GB; a DVD holds %.2f. Make the folder with "fit on a DVD"' % (end * SECTOR / 1e9, LIMIT / 1e9))
+        most = dvd_size.limit(root) if dvd_size.enabled(root) else dvd_size.DUAL_LAYER
+        if end * SECTOR > most:
+            raise Problem('The ISO would be %.2f GB; the DVD holds %.2f. Make the folder with "fit on a DVD"' % (end * SECTOR / 1e9, most / 1e9))
         output.parent.mkdir(parents=True, exist_ok=True)
         free = shutil.disk_usage(output.parent).free
         if end * SECTOR > free:

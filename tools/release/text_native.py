@@ -1,5 +1,6 @@
 """Bounded native text extraction and EMPRESS palette mapping, stdlib only."""
 import struct
+import sys
 from text_raster import Mask
 
 
@@ -50,7 +51,8 @@ class Container:
 
     def chunk(self,i):
         if i not in self.cache:
-            size,at,n=self.chunks[i];self.cache[i]=lzss(self.data[at:at+n],size)
+            size,at,n=self.chunks[i];fast=sys.modules.get('fast_lzss')          # compiled, once something has needed it
+            self.cache[i]=(fast.lzss if fast and fast._decoder else lzss)(self.data[at:at+n],size)
         return self.cache[i]
 
     def palette(self,sheet):

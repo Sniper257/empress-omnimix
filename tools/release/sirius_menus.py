@@ -10,6 +10,7 @@ texts and numbers. Lettering of our own: LEGGENDARIA. Nothing of either game shi
 """
 import argparse
 import hashlib
+import itertools
 import re
 import struct
 import sys
@@ -116,7 +117,7 @@ def bluer(image, change=blue):
     import numpy as np
     from PIL import Image
     a = np.asarray(image)
-    colours, at = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True)
+    colours, at = N.distinct_colours(a.reshape(-1, 4), return_inverse=True)
     return Image.fromarray(change(colours)[at.ravel()].reshape(a.shape))
 
 
@@ -606,10 +607,14 @@ def event_select(original, bars, arcade, boss, version):
     return native.packed()
 
 
-def event_selects(original, bars, arcades):
+def event_selects(original, bars, arcades, at):
     """{file: bytes}: one for each of the styles' folders, and one for an EXTRA STAGE without them."""
     versions = (*EVENT_VERSIONS, None) if arcades('boss', True) else (None,)
-    return {EVENT % (EVENT_VERSIONS.index(v) if v else len(EVENT_VERSIONS)): event_select(original, bars, arcades('mselect'), v and arcades('boss'), v) for v in versions}
+    out = {}
+    for v in versions:
+        at('song select on the EXTRA STAGE, %d of %d' % (len(out) + 1, len(versions)))
+        out[EVENT % (EVENT_VERSIONS.index(v) if v else len(EVENT_VERSIONS))] = event_select(original, bars, arcades('mselect'), v and arcades('boss'), v)
+    return out
 
 
 # Song select of PARTY MODE, one for each event: its background, the character who asks for songs, and what the player has of
@@ -634,8 +639,12 @@ def party_select(original, arcade, life, event):
     return native.packed()
 
 
-def party_selects(original, arcades):
-    return {PARTY_EVENT % (event - 1): party_select(original, arcades('mselect'), arcades(sirius_party.MENU), event) for event in sirius_party.EVENTS}
+def party_selects(original, arcades, at):
+    out = {}
+    for event in sirius_party.EVENTS:
+        at('PARTY MODE: song select %d of %d' % (event, len(sirius_party.EVENTS)))
+        out[PARTY_EVENT % (event - 1)] = party_select(original, arcades('mselect'), arcades(sirius_party.MENU), event)
+    return out
 
 
 DATA1, ENTRIES = 134588, 0x239c80                       # the containers' first sector; the game's {id, sector, sectors, ?}
@@ -726,11 +735,19 @@ def inside(folder):
     return sorted(folder.iterdir()) if folder.is_dir() else []
 
 
+def counted(progress, total):
+    """Says each part before it is made, as `[n/total] its name`: the Builder's bar follows."""
+    numbers = itertools.count(1)
+    return lambda name: progress('[%d/%d] %s' % (min(next(numbers), total), total, name))
+
+
 def build(folder, megamix, progress=print, picture=None, sprites=None):
     """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py)."""
     source = sirius_graphics(folder)
     if not source:
         return False
+    party, play = (all((source / name / 'system.idx').is_file() for name in part.FOLDERS) for part in (sirius_party, sirius_party_play))
+    at = counted(progress, 2 + len(BUILD) + 1 + len(EVENT_VERSIONS) + 1 + 1 + screens.PARTS + 2 + (sirius_party.PARTS + len(sirius_party.EVENTS)) * party + sirius_party_play.PARTS * (party and play) + 2)
 
     def make(originals, club):
         def arcades(name):
@@ -739,36 +756,42 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
             return arcade
         tools, made, arcade = sys.modules[__name__], {}, arcades('mselect')
         for number, change in BUILD.items():
+            at(change.__name__.replace('_', ' '))
             container = N.Native(originals[number])
             change(container, arcade)
             made[number] = container.packed()
+        at('song select of SIRIUS CS')
         arcade = arcades('mselect')
         container = N.Native(originals[303])
         song_select(container, arcade, True)
         made[PS2 % 303] = container.packed()
         there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
-        made.update(event_selects(originals[303], N.Native(made[0]), there))
+        made.update(event_selects(originals[303], N.Native(made[0]), there, at))
         made.update(sirius_names.made(originals, arcades('mselect')))
+        at('ending and its music')
         made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
-        made.update(screens.made(originals, arcades, tools, progress))
+        made.update(screens.made(originals, arcades, tools, progress, at))
+        at('result pictures')
         try:
             results = sirius_pictures.every(source, tools)
             made.update(sirius_pictures.made(originals, results, tools))
+            at('gallery pictures')
             if all(there(name, True) for name in sirius_gallery.FOLDERS):
                 made.update(sirius_gallery.made(made[sirius_gallery.CONTAINER], originals[sirius_gallery.MOULD], arcades, results, tools, picture))
         except FAILURES as e:
             progress('sirius menus: EMPRESS\'s pictures for results or the gallery (%s)' % (str(e) or type(e).__name__))
-        if all(there(name, True) for name in sirius_party.FOLDERS):
+        if party:
             try:
-                made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress))
-                made.update(party_selects(originals[303], arcades))
+                made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress, at))
+                made.update(party_selects(originals[303], arcades, at))
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
-            if all(there(name, True) for name in sirius_party_play.FOLDERS):
+            if play:
                 try:
-                    made.update(sirius_party_play.made(originals[sirius_party_play.PLACE], arcades, tools))
+                    made.update(sirius_party_play.made(originals[sirius_party_play.PLACE], arcades, tools, at))
                 except FAILURES as e:
                     progress('sirius menus: EMPRESS\'s play screen in PARTY MODE (%s)' % (str(e) or type(e).__name__))
+        at('play screen and START page')
         made[UNLOCKED] = style_logos.packed([glowing(T.Container(made[0]).sprite(ROW))])
         made[SAVE_ICON] = sirius_icon.icon(arcade)
         if there(PLAY, True):
@@ -780,6 +803,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
                     progress('sirius menus: EMPRESS\'s stage signs (%s)' % (str(e) or type(e).__name__))
         if there('title', True):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
+        at('sounds')
         try:
             made.update(('%d.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
         except FAILURES as e:
@@ -792,7 +816,11 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
     files += [picture] if picture and Path(picture).is_file() else []
     files += [f for part in sirius_party.own_sprites(sprites)[:2] for _, f in sorted(part.items())]
     club, globe = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER
-    models = {sirius_club.CONTAINER: lambda: sirius_club.model(club), sirius_globe.CONTAINER: lambda: sirius_globe.model(globe)}
+
+    def model(name, part, there):
+        at('3D background: ' + name)
+        return part.model(there)
+    models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
               (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_home.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
                screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_party_play.__file__, sirius_names.__file__, style_logos.__file__), models, make, progress,

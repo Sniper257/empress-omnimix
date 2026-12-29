@@ -26,6 +26,26 @@ class ArcadeFrame(unittest.TestCase):
         panel.paste((0, 0, 0, 0), (0, 0, 10, 10))
         return first, panel, F.container([first, [panel]], [(3, F.CALLBACK, 0, 0), (0, len(F.HUD), 5, 322)])
 
+    def test_a_sheet_has_no_two_pictures_on_one_place(self):
+        import random
+        choose = random.Random(5)
+        for _ in range(20):
+            sizes = tuple((choose.randrange(1, 90), choose.randrange(1, 60)) for _ in range(40))
+            w, h, at = F.packed(sizes)
+            boxes = [(x, y, x + a, y + b) for (x, y), (a, b) in zip(at, sizes)]
+            self.assertTrue(all(b[2] <= w and b[3] <= h for b in boxes))
+            for n, a in enumerate(boxes):
+                self.assertFalse(any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for b in boxes[:n]))
+
+    def test_colours_are_told_apart_as_by_numpy(self):
+        import numpy as np
+        import native_anim
+        pixels = np.random.default_rng(3).integers(0, 4, (5000, 4)).astype(np.uint8) * 85
+        want = np.unique(pixels, axis=0, return_inverse=True, return_counts=True)
+        got = native_anim.distinct_colours(pixels, return_inverse=True, return_counts=True)
+        for a, b in zip(want, got):
+            np.testing.assert_array_equal(a.reshape(b.shape), b)
+
     def test_the_game_reads_back_every_picture(self):
         first, panel, data = self.container()
         c = T.Container(data)

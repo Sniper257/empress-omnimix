@@ -19,7 +19,7 @@ import discs
 import select_music
 from builder_text import TEXT
 import dvd_size
-from title_colours import is_sirius
+from title_colours import LEFT_GREY, is_sirius
 
 HERE = Path(__file__).resolve().parent
 BUILDER = 'OMNIMIX Builder.pyw'
@@ -138,7 +138,7 @@ def named(folder, listing, info):
 
 SONG_LISTS = {'all': None, 'three': 'song-list.txt', 'sirius': 'sirius-ps2.txt'}     # the arcade songs an import takes
 LISTS = 'all', 'three'                          # those the OMNIMIX tab offers
-SIRIUS_STYLES = {'sirius', 'old_version', 'empress', 'custom'}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
+SIRIUS_STYLES = {'sirius', 'empress', 'custom', *LEFT_GREY}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
 
 
 def preview_folder(contents):
@@ -268,8 +268,8 @@ def dvd_state(megamix):
     """(text, values) for a folder that was made for a DVD, None for others."""
     if not dvd_size.enabled(megamix):
         return None
-    size = dvd_size.size(megamix)
-    return 'dvd_fits' if size <= dvd_size.LIMIT else 'dvd_over', {'size': '%.2f' % (size / 1e9), 'limit': '%.1f' % (dvd_size.LIMIT / 1e9)}
+    size, limit = dvd_size.size(megamix), dvd_size.limit(megamix)
+    return 'dvd_fits' if size <= limit else 'dvd_over', {'size': '%.2f' % (size / 1e9), 'limit': '%.1f' % (limit / 1e9)}
 
 
 def other_styles(megamix):
@@ -645,7 +645,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
-    imported += ['--fit-dvd'] if o['songs'] == 'sirius' and o.get('dvd') else []
+    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer')) if o['songs'] == 'sirius' and o.get(key)]
     imported += ['--song-list', tool(SONG_LISTS[o['songs']])] if SONG_LISTS[o['songs']] else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()

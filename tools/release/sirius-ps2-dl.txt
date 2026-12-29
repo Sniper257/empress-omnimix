@@ -1,0 +1,142 @@
+# The songs that the Builder's SIRIUS CS has besides those of sirius-ps2.txt when it is made for a dual-layer DVD, or:
+# arcade_import.py ... --song-list sirius-ps2.txt --dual-layer
+# The rest of what the SIRIUS arcade's PARTY MODE asks for: 109 songs. One number a line; a # in front of it leaves the song out.
+
+# version 1
+1008
+
+# version 3
+3006
+
+# version 4
+4020
+4027
+
+# version 5
+5021
+
+# version 6
+6005
+
+# version 7
+7018
+7025
+
+# version 8
+8017
+8032
+
+# version 9
+9001
+9051
+9057
+
+# version 10
+10012
+10016
+10022
+10025
+10048
+
+# version 11
+11007
+11010
+11011
+11012
+11013
+11016
+11028
+11032
+11036
+11038
+
+# version 12
+12006
+12009
+12010
+12011
+12012
+12015
+12020
+12028
+12029
+12030
+12031
+12042
+
+# version 13
+13000
+13013
+13014
+13015
+13017
+13028
+13030
+13035
+13047
+
+# version 14
+14000
+14001
+14005
+14006
+14008
+14012
+14013
+14015
+14016
+14018
+14019
+14029
+14030
+14034
+14037
+14038
+14050
+14053
+14056
+
+# version 15
+15002
+15003
+15004
+15007
+15009
+15010
+15014
+15018
+15019
+15020
+15021
+15024
+15026
+15029
+15039
+15048
+15051
+15054
+15058
+15059
+
+# version 16
+16000
+16001
+16004
+16007
+16009
+16010
+16016
+16017
+16019
+16023
+16025
+16027
+16030
+16031
+16038
+16040
+16041
+16042
+16043
+16050
+16051

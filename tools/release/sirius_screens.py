@@ -544,11 +544,21 @@ FOLDERS = 'result', 'title', 'mode', 'gameover', 'opt_select', 'tu_total', 'expe
 NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
 
 
-def made(originals, arcades, tools, progress):
-    """{container: bytes}. A screen whose arcade art is missing or unknown is EMPRESS's in blue, like the rest;
+NAMES = {2: 'results', 3: 'title', 197: 'FREE', 297: 'settings', 308: 'GAME OVER', 459: 'mode select', 196: 'SAVE & LOAD', 307: 'STATISTICS menu',
+         437: 'TUTORIAL', 454: 'RIVAL', 455: 'CLASS SELECT', 457: 'COURSE SELECT', 29: 'total result', 30: 'class result', 199: 'GALLERY', 192: 'HOW TO PLAY',
+         193: 'OPTIONS', 194: 'rankings', 294: 'TRAINING', 295: 'EMPRESS PLACE', 296: 'course editor', 304: 'EMPRESS PLACE songs', 305: 'RECORDS', 306: 'STATISTICS',
+         309: 'first setup', 453: 'CUSTOMIZE', 451: 'course ranking', 195: 'option texts', 198: 'memory card messages', 298: 'new record', 312: 'new record windows',
+         310: 'pause menu', 438: 'TUTORIAL window', 447: 'messages'}
+PARTS = len(NUMBERS)                                    # `at`'s calls
+
+
+def made(originals, arcades, tools, progress, at=lambda name: None):
+    """{container: bytes}; at: told each screen's name before it is made. A screen whose arcade art is missing or unknown is EMPRESS's in blue, like the rest;
     CUSTOMIZE stays hers, as the launcher counts on what is added there."""
     out = {}
+    begin = lambda number: at(NAMES.get(number, 'screen %d' % number))
     for number, change in BUILD.items():
+        begin(number)
         try:
             container = tools.N.Native(originals[number])
             change(container, arcades, tools)
@@ -557,7 +567,7 @@ def made(originals, arcades, tools, progress):
             progress('sirius menus: %s only recoloured (%s)' % (change.__name__.replace('_', ' '), str(e) or type(e).__name__))
             out[number] = recoloured(originals[number], tools)
     said = set()
-    for number, data in rest.made(originals, arcades, tools).items():
+    for number, data in rest.made(originals, arcades, tools, begin).items():
         if isinstance(data, Exception):
             if id(data) not in said:                    # one reason may be many containers'
                 progress('sirius menus: container %d %s (%s)' % (number, 'left out' if number == rest.sirius_customize.SCREEN else 'only recoloured', str(data) or type(data).__name__))
@@ -569,6 +579,7 @@ def made(originals, arcades, tools, progress):
     page = lambda: rest.blueprint((640, 480), rest.Parts(arcades, tools), .7)
     stars = lambda size: arcades('title').image('BG_STAR').crop((0, 0, *size))
     for number in RECOLOURED:
+        begin(number)
         try:
             out[number] = recoloured(originals[number], tools, sirius_traces.painted(number, page, stars))
         except tools.FAILURES:

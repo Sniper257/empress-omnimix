@@ -129,6 +129,9 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
 - **Songs:** SIRIUS's own songs in its folder, and in OLD VERSION the older songs that its
   CLASS MODE and expert courses need (`sirius-ps2.txt`). They all come from the arcade folder, so no other disc is needed.
   EMPRESS's own songs start switched off; the settings can bring them back.
+- **Which DVD:** without a tick it is made for an ordinary DVD (4.7 GB, 178 songs). **For a dual-layer DVD** (8.5 GB) adds the 109 other songs of the
+  arcade's PARTY MODE (`sirius-ps2-dl.txt`), which then has its own list to the last song, and gives the older songs a folder for each style.
+  The same folder can change from one to the other: tick or untick it and press **Start**.
 - **Unlocks:** twelve home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song
   select: press SELECT on a song that begins with each letter in turn. EMPRESS opens the home version songs and PARTY MODE's, ROTATION the
   event's. To try the conditions out: TEST makes one song, course or day enough for all of them, and a hundredth of PARTY MODE's fans, until

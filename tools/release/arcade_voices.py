@@ -39,6 +39,7 @@ import arcade_data as A  # noqa: E402
 import folder_presentation as F  # noqa: E402
 import keysound_bank as K  # noqa: E402
 import spu_adpcm as S  # noqa: E402
+from title_colours import plain  # noqa: E402
 
 TABLE_VA, LBA_BASE = 0x23c2f0, 0x1c7b1        # file table, and the sector its first 0x38 files count from
 FOLDER_VOICES_VA = 0x25d590
@@ -83,6 +84,7 @@ def rate_code(rate):
 
 
 def arcade_name(style):
+    style = plain(style)
     return {v: k for k, v in OLD.items()}.get(style) or {v: k for k, v in RENAMED.items()}.get(style) or style
 
 
@@ -329,7 +331,7 @@ def build(contents, megamix, older=(), progress=print):
     exe, banks = native_banks(megamix)
     own = {n: native_slots(exe, SIRIUS_FOLDERS if n == 'sirius' else ()) for n in NARRATORS}
     newer = [s for s in installed_styles(megamix)
-             if s not in OLD.values() and any(arcade_name(s) in v for v in narrators.values())]
+             if plain(s) not in OLD.values() and any(arcade_name(s) in v for v in narrators.values())]
     first = 1 + max(last_slot(b) for b in banks.values())
     added = [arcade_name(s) for s in newer] + [n for n in ADDED if any(n in v for v in narrators.values())]
 

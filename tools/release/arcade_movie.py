@@ -169,11 +169,12 @@ def fit(megamix, jobs, n):
                 samples[name(job)] = [source(job), *found]
     others = dvd_size.size(megamix, [j['dst'] for j in jobs]) + max(0, dvd_size.CACHE - dvd_size.size(megamix / 'cache'))
     made, there = record.get('movies', {}), [j['dst'] for j in jobs if j['dst'].is_file()]
-    if set(made) == set(samples) and len(there) == len(jobs) and others + sum(p.stat().st_size for p in there) <= dvd_size.LIMIT:
+    limit = dvd_size.limit(megamix)
+    if set(made) == set(samples) and len(there) == len(jobs) and others + sum(p.stat().st_size for p in there) <= limit:
         rates = made
     else:
         rates = dvd_size.share({k: s[2] for k, s in samples.items()}, {k: s[1] for k, s in samples.items()},
-                               (dvd_size.LIMIT - others) * SPARE, RATE)
+                               (limit - others) * SPARE, RATE)
     for job in jobs:
         job['rate'] = round(rates[name(job)])
     again = {j['dst'] for j in jobs if abs(made.get(name(j), 0) / j['rate'] - 1) > .03}

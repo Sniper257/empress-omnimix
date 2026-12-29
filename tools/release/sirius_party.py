@@ -175,11 +175,16 @@ def story(arcade, mould, tools, steps, silent, own=({}, {})):
     return container(arcade, mould, tools, (), [hold(arcade.animations[name]) for name in names] + [arcade.animations['TEXT_SKIP']])
 
 
-def made(mould, arcades, tools, folder=None, progress=print):
+PARTS = len(FOLDERS)                                    # `at`'s calls
+
+
+def made(mould, arcades, tools, folder=None, progress=print, at=lambda name: None):
     """{file: bytes}; folder: the player's own pictures (own_sprites)."""
     *own, unknown = own_sprites(folder)
     if unknown:
         progress('party mode: not used, by its name or as it is no picture: ' + ', '.join(unknown))
-    out = [menu(arcades(MENU), mould, tools), result(arcades(RESULT), mould, tools)]
-    out += [story(arcades(folder), mould, tools, steps, SILENT.get(n, ()), own) for n, (folder, steps) in enumerate(zip(FOLDERS[2:], STEPS))]
+    out = []
+    for n, folder in enumerate(FOLDERS):
+        at('PARTY MODE: ' + (('event select', 'result')[n] if n < 2 else 'story %d of %d' % (n - 1, len(FOLDERS) - 2)))
+        out.append((menu, result)[n](arcades(folder), mould, tools) if n < 2 else story(arcades(folder), mould, tools, STEPS[n - 2], SILENT.get(n - 2, ()), own))
     return {FILE % n: data for n, data in enumerate(out)}

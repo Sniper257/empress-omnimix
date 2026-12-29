@@ -3196,7 +3196,7 @@ static const u32 TAB_SITES[][5] = {               /* table, lui va, lui word, ad
 /* a folder's name on its bar or beside it: the style's own picture, or the arcade's (sirius_names.py) */
 static void folder_name(char *path, u32 size, const style_t *s, const char *own, const char *kind)
 {
-    snprintf(path, size, "skins/menus/sirius/%s_%s.spr", s->dir, kind);
+    snprintf(path, size, "skins/menus/sirius/%s_%s.spr", plain_dir(s->dir), kind);
     if (menu_look != MENU_SIRIUS || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
 }
 

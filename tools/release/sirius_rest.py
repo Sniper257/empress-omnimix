@@ -463,10 +463,12 @@ def finished(native, before, tools, first=None, kept=()):
     trimmed(native, before)
 
 
-def made(originals, arcades, tools):
-    """{container: its bytes, or what went wrong}; those with courses also for SIRIUS as a PS2 game."""
+def made(originals, arcades, tools, begin=lambda number: None):
+    """{container: its bytes, or what went wrong}, begin told each before; those with courses also for SIRIUS as a PS2 game."""
     parts, out = Parts(arcades, tools), {}
     for n, art, ps2 in [(n, art, False) for n, art in ART.items()] + [(n, art, True) for n, art in ART.items() if art.course]:
+        if not ps2:
+            begin(n)
         try:
             if n in (GALLERY, HOW_TO_PLAY):
                 out[n] = (gallery if n == GALLERY else sirius_traces.how_to_play)(originals[n], parts, tools)

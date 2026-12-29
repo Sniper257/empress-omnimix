@@ -157,6 +157,7 @@ def main(argv=None):
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
     p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
+    p.add_argument('--dual-layer', action='store_true', help='SIRIUS as a PS2 game: also the songs of sirius-ps2-dl.txt, folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     if a.only:
@@ -184,14 +185,16 @@ def main(argv=None):
         if any(str(x).endswith('sirius-ps2.txt') for x in batch_args):
             import sirius_charts
             sounds = sirius_charts.folder(a.older)
-            batch_args += ['--charts-of', str(sounds)] if sounds else []
+            batch_args += ['--only-listed'] + (['--charts-of', str(sounds)] if sounds else [])
+            if a.dual_layer:
+                batch_args += ['--party-list', str(HERE / 'sirius-ps2-dl.txt'), '--style-folders']
         arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args)
 
     import dvd_size
     from title_colours import is_sirius
     if a.fit_dvd or dvd_size.enabled(megamix):
         print('== DVD size')
-        dvd_size.drop(megamix)
+        dvd_size.drop(megamix, limit=(dvd_size.DUAL_LAYER if a.dual_layer else dvd_size.LIMIT) if a.fit_dvd else None)
         import stream_rate
         stream_rate.lower_all(megamix)
 

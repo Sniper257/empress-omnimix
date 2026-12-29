@@ -255,12 +255,17 @@ def keys_of(arcade, side):
     return out
 
 
-def made(original, arcades, tools):
+PARTS = 1 + len(EVENTS)                                 # `at`'s calls
+
+
+def made(original, arcades, tools, at=lambda name: None):
     """original: EMPRESS's frame, whose container it becomes."""
     N, out = tools.N, {}
+    at('PARTY MODE: play frame')
     for side in (0, 1):
         for black, mark in ((False, ''), (True, '_black')):
             out[FRAME_FILE % (side, mark)] = frame(arcades(FRAME), N.Native(original), N, side, black)
     for n in EVENTS:
+        at('PARTY MODE: stage %d of %d' % (n, len(EVENTS)))
         out[STAGE_FILE % (n - 1)] = stage(arcades(STAGE % n), N.Native(original), N)
     return out

@@ -129,7 +129,8 @@ class SiriusMenus(unittest.TestCase):
             (source / 'system.idx').write_bytes(bytes(64) + b'\0DE_17\0' + bytes(64))
             with mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')):
                 self.assertTrue(M.build(d, d, said.append))
-            self.assertTrue(len(said) == 1 and said[0].startswith('sirius menus: skipped'), said)
+            self.assertTrue(said.pop().startswith('sirius menus: skipped'))
+            self.assertTrue(said and all(re.match(r'\[\d+/\d+\] ', line) for line in said), said)
             self.assertFalse((d / M.OUT).exists())
 
     def test_own_containers_are_found_through_the_games_table(self):

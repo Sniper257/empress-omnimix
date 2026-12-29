@@ -143,6 +143,8 @@ class Extras(unittest.TestCase):
         self.assertEqual(self.plan('sirius', **dict(chosen, remod='', o=dict(o, disc=False)))['image'], 'skip')
         self.assertEqual(self.plan('sirius', **dict(chosen, image=str(Path(new) / 'a.iso')))['image'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, megamix=''))['megamix'], 'need')
+        commands = lambda **more: B.commands(self.rows, dict(self.v, megamix=new, older='', release='', copy_to='', work='', names={}), dict(OPTIONS, **{**o, **more}))['import']
+        self.assertEqual([('--fit-dvd' in c, '--dual-layer' in c) for c in (commands(dvd=True), commands(dvd=True, dual=True))], [(True, False), (True, True)])
         for job in ('full', 'update', 'songs', 'custom'):
             self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
         self.assertIn('sprites', B.MORE['sirius'])

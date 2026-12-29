@@ -453,6 +453,50 @@ def test_older_songs_share_one_folder(monkeypatch):
     assert list(B.STYLES)[:2] == [16, 17]
 
 
+def test_older_songs_can_have_their_styles_folders(monkeypatch):
+    import folder_presentation
+    import title_colours
+    monkeypatch.setattr(B, 'STYLES', dict(B.BUILT_IN_STYLES))
+    songs = [{'id': n, 'version': v} for n, v in ((17000, 17), (1000, 0), (16001, 16), (11015, 11))]
+    assert B.older_songs(songs, True) == songs[1:]
+    assert [B.style_of(s['version'])[0] for s in songs] == ['sirius', 'ac_1st_style', 'ac_empress', 'ac_red']
+    assert list(B.STYLES)[:18] == list(range(18)) and set(songs[1]) == {'id', 'version', 'listed_as'}
+    folders = {B.OLDER[1][0], *(s for s, _, _ in B.OLDER_STYLES.values())}
+    assert folders == set(B.OLDER_VOICES) == title_colours.LEFT_GREY and len(folders) == 18
+    assert set(folder_presentation.VOICES.values()) | {17, 18} == set(B.OLDER_VOICES.values())
+
+
+def test_another_folder_is_no_reason_to_convert_a_song_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, 'song_volume', lambda e: 1)
+    monkeypatch.setattr(B, 'song_variants', lambda e: '')
+    song = lambda: {'id': 11040, 'version': 11, 'texts': {}, 'levels': {}, 'entry': ''}
+    one, apart = song(), song()
+    B.older_songs([one])
+    B.older_songs([apart], True)
+    assert one['version'] != apart['version'] and B.source_print(one, tmp_path) == B.source_print(apart, tmp_path)
+
+
+def test_an_installed_song_moves_to_its_new_folder_with_its_movie(tmp_path):
+    old = tmp_path / 'old_version' / 'aa'
+    old.mkdir(parents=True)
+    (old / 'song.txt').write_text('arcade 11040\n')
+    (old / 'movie.mpg').write_bytes(b'm')
+    (old.parent / 'index.txt').write_text('aa\n')
+    (old.parent / 'style.txt').write_text('version 16\n')
+    assert B.installed_ids(tmp_path) == {11040}
+    B.drop_duplicates(tmp_path, [{'id': 11040, 'style': 'ac_red', 'folder': 'aa'}])
+    assert (tmp_path / 'ac_red/aa/movie.mpg').is_file() and not old.exists()
+    assert B.without_empty(tmp_path, ['sirius', 'ac_red', 'old_version']) == ['sirius', 'ac_red']
+    assert not old.parent.exists()
+
+
+def test_the_dual_layer_list_is_the_rest_of_party_mode():
+    more, ids = (set(B.song_list(LIST.with_name(n))) for n in ('sirius-ps2-dl.txt', 'sirius-ps2.txt'))
+    table = (LIST.parent.parent / 'offdisc/launcher/courses.h').read_text().split('party_songs[PARTY_EVENTS]', 1)[1].split('};')[0]
+    party = {int(n) for n in re.findall(r'(\d+), \d+, \d+, \d+', table)} - {0}
+    assert not more & ids and party <= more | ids and more <= party
+
+
 def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(B, 'find_sources', lambda root: {n: tmp_path for n in (17000, 31249)})
     monkeypatch.setattr(B, 'placeholder', lambda source: False)
@@ -460,7 +504,7 @@ def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch
     monkeypatch.setattr(B, 'mobile_copies', lambda songs, sources: set())
     monkeypatch.setattr('arcade_songdb.load', lambda path: {})
     seen = []
-    monkeypatch.setattr(B, 'older_songs', lambda songs: seen.extend(s['version'] for s in songs) or songs.clear())
+    monkeypatch.setattr(B, 'older_songs', lambda songs, apart: seen.extend(s['version'] for s in songs) or songs.clear())
     (tmp_path / 'list.txt').write_text('17000\n31249 > 17\n')
     with pytest.raises(SystemExit):
         B.main([str(tmp_path), str(tmp_path / 'mm'), '--db', str(tmp_path / 'db.json'), '--song-list', str(tmp_path / 'list.txt')])

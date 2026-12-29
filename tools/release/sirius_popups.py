@@ -134,7 +134,7 @@ def build(folder, megamix, progress=print):
         out = megamix / OUT
         known = out / 'source.txt'
         if known.is_file() and known.read_text() == stamp:
-            return progress('what was won: unchanged')
+            return progress('unlock pop-ups: unchanged')
         out.mkdir(parents=True, exist_ok=True)
         for old in (known, *out.glob('*.if')):
             old.unlink(missing_ok=True)
@@ -145,6 +145,6 @@ def build(folder, megamix, progress=print):
                 sprite.image = picture
             (out / (FILE % number)).write_bytes(native.packed())
         known.write_text(stamp)
-        progress('what was won: %d pictures' % count)
+        progress('unlock pop-ups: %d pictures' % count)
     except M.FAILURES as e:
-        progress('without pictures for what was won (%s)' % (str(e) or type(e).__name__))
+        progress('unlock pop-ups: left out (%s)' % (str(e) or type(e).__name__))

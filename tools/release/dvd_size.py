@@ -1,7 +1,7 @@
 """SIRIUS as a PS2 game on one DVD: without the EMPRESS disc's own songs, its movies as good as the space allows.
 
 The songs of the EMPRESS disc (in its folder and in older versions') leave the lists, and what only they use is deleted.
-.megamix/dvd.json holds {"dropped": files that are missing on purpose, "movies": {movie: bits a second}, "plan": PLAN they
+.megamix/dvd.json holds {"limit": the DVD's bytes, "dropped": files that are missing on purpose, "movies": {movie: bits a second}, "plan": PLAN they
 were made with, "samples": {movie: what its movie takes at QUALITIES}}. The other songs, the game's own files and the preview's stay.
 """
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 from title_colours import is_sirius
 
 RECORD = '.megamix/dvd.json'
-LIMIT = 4_700_000_000
+LIMIT, DUAL_LAYER = 4_700_000_000, 8_540_000_000        # bytes on a DVD
 SECTOR = 2048
 CACHE = 60_000_000                     # what the launcher's cache takes, made last
 PLAN = 2                                # raised when the room is shared out in another way: the movies are made again
@@ -35,6 +35,10 @@ def save(root, record):
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(record, sort_keys=True, separators=(',', ':')) + '\n', encoding='utf-8')
     os.replace(tmp, path)
+
+
+def limit(root):
+    return load(root).get('limit', LIMIT)
 
 
 def enabled(root):
@@ -64,8 +68,8 @@ def twice(files):
     return {name for name, row in files.items() if re.fullmatch(r'EMPRESS/\w+\.DAT', name) and row['sha256'] in kept}
 
 
-def drop(root, progress=print):
-    """Take the EMPRESS disc's songs out. Returns the bytes freed."""
+def drop(root, progress=print, limit=None):
+    """Take the EMPRESS disc's songs out; limit: of the DVD from now on. Returns the bytes freed."""
     import megamix as M
     root = Path(root).absolute()
     state = json.loads((root / '.megamix/installed.json').read_text(encoding='utf-8'))
@@ -73,6 +77,9 @@ def drop(root, progress=print):
         progress('DVD size: only for SIRIUS as a PS2 game; nothing left out')
         return 0
     record, songs = load(root), disc_songs(state)
+    if limit and record and record.get('limit', LIMIT) != limit:
+        record = dict(record, limit=limit, movies={})       # all are made again
+        save(root, record)
     folders = {root / 'songs' / style / name for style, name in songs}
     theirs = set().union(*(assets(f / 'song.txt') for f in folders if (f / 'song.txt').is_file()))
     if theirs or not record:
@@ -81,7 +88,7 @@ def drop(root, progress=print):
         spare = theirs - set().union(*map(assets, kept))
         own = tuple('songs/%s/%s/' % s for s in songs)
         gone = {n for n in state['packages']['id']['files'] if n in spare or n.startswith(own)}
-        record = dict(record, dropped=sorted(gone | set(record.get('dropped', ()))))
+        record = dict(record, limit=limit or record.get('limit', LIMIT), dropped=sorted(gone | set(record.get('dropped', ()))))
         save(root, record)                                                  # first: a stopped run goes on
         M.reindex(root, lambda *a: None)
     spare = twice(state['packages']['id']['files']) - set(record['dropped'])

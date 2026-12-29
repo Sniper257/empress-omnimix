@@ -256,15 +256,17 @@ def packed(sizes):
                 break
             _, x, y = min(spots)
             at[i] = x, y
-            rest = []
+            rest, cut = [], {}                          # cut: what is new; only that can be inside another
             for f in free:
                 if x >= f[2] or x + pw <= f[0] or y >= f[3] or y + ph <= f[1]:
                     rest.append(f)
                     continue
-                rest += [c for c in ((f[0], f[1], x, f[3]), (x + pw, f[1], f[2], f[3]), (f[0], f[1], f[2], y), (f[0], y + ph, f[2], f[3]))
-                         if c[2] > c[0] and c[3] > c[1]]
+                pieces = [c for c in ((f[0], f[1], x, f[3]), (x + pw, f[1], f[2], f[3]), (f[0], f[1], f[2], y), (f[0], y + ph, f[2], f[3]))
+                          if c[2] > c[0] and c[3] > c[1]]
+                rest += pieces
+                cut.update(dict.fromkeys(pieces))
             rest = list(dict.fromkeys(rest))
-            free = [c for c in rest if not any(c != d and d[0] <= c[0] and d[1] <= c[1] and d[2] >= c[2] and d[3] >= c[3] for d in rest)]
+            free = [c for c in rest if c not in cut or not any(c != d and d[0] <= c[0] and d[1] <= c[1] and d[2] >= c[2] and d[3] >= c[3] for d in rest)]
         else:
             h = pages(max(at[i][1] + sizes[i][1] for i in at), PAGE[1])
             if not best or w * h < best[0] * best[1]:

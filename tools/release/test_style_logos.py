@@ -27,8 +27,8 @@ MAIN = r'''
 #define MENU_SIRIUS 1
 typedef struct { const char *source; u32 sid; } catalog_source_t;
 static catalog_source_t catalog[] = { { "arcade", 11040 }, { "arcade", 1004 }, { "arcade", 1000 }, { "arcade", 2000 }, { "id", 5000 }, { "arcade", 99000 } };
-static int catalog_rows[FIRST + 7], n_styles = 3, menu_look;
-static struct { char dir[48]; u8 fold; } styles[] = { { "sirius", 1 }, { "old_version", 2 }, { "zinrai", NOFOLD } };
+static int catalog_rows[FIRST + 7], n_styles = 4, menu_look;
+static struct { char dir[48]; u8 fold; } styles[] = { { "sirius", 1 }, { "old_version", 2 }, { "zinrai", NOFOLD }, { "ac_red", 3 } };
 static struct { u32 n_new, logo, won_row; void *event; u8 *logo_of, emp_fold[FIRST], slot_fold[7]; } sdb_, *sdb = &sdb_;
 static void *tab_alloc(u32 n) { return calloc(n, 1); }
 static void logf_(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); }
@@ -48,7 +48,7 @@ int main(int n, char **v)
     sdb->n_new = 7; memset(catalog_rows, 0xff, sizeof catalog_rows);
     memset(sdb->emp_fold, NOFOLD, FIRST); sdb->emp_fold[1] = 1;
     for (int i = 0; i < 6; i++) { catalog_rows[FIRST + i] = i; sdb->slot_fold[i] = 2; }
-    sdb->slot_fold[6] = 1;
+    sdb->slot_fold[6] = 1; sdb->slot_fold[5] = 3;
     menu_look = 2;
     if (logos_find() || sdb->logo_of) return 1;
     menu_look = 0;
@@ -118,7 +118,7 @@ class Logos(unittest.TestCase):
         row = after.sprite(len(before.rects) + len(images))[2]
         self.assertTrue(row[282 + 100][3] > row[282 * 5 + 100][3] > row[282 * 13 + 100][3] == 0)
         self.assertTrue(all(abs(a - b) < 6 for a, b in zip(row[282 + 100], sirius_menus.ROW_LIGHT)))
-        self.assertEqual(said[2:], ['17', '18', '12', '2', '1', '3', '0', '0', '18'])
+        self.assertEqual(said[2:], ['17', '18', '12', '2', '1', '3', '0', '12', '18'])
         for n, image in enumerate(images):
             got = after.sprite(len(before.rects) + n)
             self.assertEqual(after.rects[len(before.rects) + n][2:], image.size)

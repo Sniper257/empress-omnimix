@@ -27,7 +27,7 @@ except ImportError:
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', *SIRIUS_OWN.values())
-FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'disc': True}
+FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
 TABS = 'omnimix', 'sirius'
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
@@ -394,7 +394,7 @@ class Builder:
         if job in ('songs', 'full'):
             ttk.Checkbutton(self.form, text=self.t('discs'), variable=self.flags['discs']).pack(anchor='w', pady=(8, 0))
         if job == 'sirius':
-            for row in (('dvd', 'disc'), ('movies', 'previews')):
+            for row in (('dual',), ('dvd', 'disc'), ('movies', 'previews')):
                 ticks = ttk.Frame(self.form)
                 ticks.pack(anchor='w', pady=(6, 0))
                 for key in row:
@@ -900,7 +900,7 @@ class Builder:
         """Song title colours of the styles found (dir, name): a tick to colour it, a sample title, a picker, the default back."""
         tk, ttk = self.tk, self.ttk
         from tkinter import colorchooser
-        names = {d: TC.NAMES.get(d, n) for d, n in found}
+        names = {d: TC.NAMES.get(TC.plain(d), n) for d, n in found}
         chosen = TC.colours(megamix, names)
         base, grey = TC.defaults(names), TC.read_grey(megamix)
         on = {s: tk.BooleanVar(value=s not in grey) for s in names}
