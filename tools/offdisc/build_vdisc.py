@@ -125,6 +125,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          0x18e0a4: (JAL(0x177970), 'jal', 'personal_reset_hook'),
          0x1ed9c4: (0x8e82000c, 'j', 'personal_delta_hook'), 0x1ed9c8: (0x0055082a, None, None),
          0x1e19a0: (0x24020134, 'j', 'rec_hook'), 0x1e19a4: (0x00a21818, None, None),
+         0x1e3860: (0x27bdffc0, 'j', 'song_level_hook'), 0x1e3864: (0xffbf0030, None, None),
          0x1e1970: (0x03e00008, 'j', 'gate_hook'), 0x1e1974: (0x28820063, None, None),
          0x19bca0: (0x27bdffb0, 'j', 'sv_bca0'), 0x19bca4: (0xffbf0040, None, None),
          0x19bac0: (0x27bdffb0, 'j', 'sv_bac0'), 0x19bac4: (0xffbf0040, None, None),

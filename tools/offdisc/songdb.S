@@ -29,6 +29,7 @@
         .equ O_PRESENT, 24
         .equ O_NEXT, 232
         .equ O_SLOT, 536
+        .equ O_SUMMARY, 8416
         .equ O_FOLDN, 488
         .equ FOLD0, 59
         .equ NFOLD, 45
@@ -144,6 +145,38 @@ gate_hook:                              # song exists: EMPRESS 0..98 present, el
         xori $v0, $v0, 0xffff
         jr $ra
         sltu $v0, $zero, $v0
+
+        .globl song_level_hook          # 0x1e3860(id, dp, difficulty): an added song's level from its summary, at most
+song_level_hook:                        # 12 as there: every wheel row is asked for each frame, and its record is a file's
+        sltiu $at, $a0, FIRST
+        beq $at, $zero, 1f
+        nop
+        addiu $sp, $sp, -0x40
+        j 0x1e3868
+        sd $ra, 0x30($sp)
+1:      SLOT $v1, $a0
+        li $at, 0xffff
+        beq $v1, $at, 2f
+        move $v0, $zero
+        sltiu $at, $a2, 5
+        beq $at, $zero, 2f
+        lui $at, %hi(sdb+O_SUMMARY)
+        lw $at, %lo(sdb+O_SUMMARY)($at)
+        sll $v0, $v1, 2
+        addu $v0, $v0, $v1
+        sll $v0, $v0, 2                 # SUMMARY_BYTES a slot
+        addu $v0, $v0, $at
+        sll $at, $a1, 2
+        addu $at, $at, $a1
+        addu $at, $at, $a2
+        addu $v0, $v0, $at
+        lb $v0, 0($v0)
+        slti $at, $v0, 13
+        bne $at, $zero, 2f
+        nop
+        li $v0, 12
+2:      jr $ra
+        nop
 
         # save getters: added song -> its dummy records; else the displaced prologue
         .macro SAVE_HOOK name, back, added
@@ -2060,7 +2093,11 @@ resource_cached_grade_delta:
         ASSET_HOOK asset_bga_bind_hook, asset_bga_bind
         ASSET_HOOK arcade_layers_hook, arcade_layers_place
         .globl asset_bga_draw_hook
-asset_bga_draw_hook:
+asset_bga_draw_hook:                    # every sprite of every animation comes through here
+        lui $1, %hi(asset_bga_owned)
+        lw $1, %lo(asset_bga_owned)($1)
+        beq $1, $zero, tint_hook        # 0x135540
+        nop
         SAVE
         jal asset_bga_draw
         move $a3, $s0

@@ -53,6 +53,7 @@ static u32 asset_workspace_trimmed;
  * redrawn: exact 640x512 sheets, 130-pixel cells, one fixed keyframe layout
  * and at least one stacked layer. All other clips keep the native draw. */
 static u32 asset_bga_owner[32];
+u32 asset_bga_owned;                    /* bit i: there is one in entry i; 0 = asset_bga_draw_hook goes past all this */
 static s32 asset_entry_index(const u8 *entry)
 {
     u32 off=(u32)entry-(u32)ASSET_ENTRIES;
@@ -119,7 +120,9 @@ static s32 asset_bga_layers(const u8 *m,u32 len,u32 n)
 static void asset_bga_mark(const u8 *entry,s32 layers)
 {
     s32 i=asset_entry_index(entry);
-    if(i>=0)asset_bga_owner[i]=layers?(u32)I32(entry):0;
+    if(i<0)return;
+    asset_bga_owner[i]=layers?(u32)I32(entry):0;
+    asset_bga_owned=layers?asset_bga_owned|1u<<i:asset_bga_owned&~(1u<<i);
 }
 /* Align one axis of a scaled layer to whole native pixels around its centre. */
 static void asset_bga_axis(u32 src,u32 size,s32 lo,s32 hi,u32 range,u32 unit,s32 *pos,s32 *skip,s32 *scale)
@@ -638,7 +641,7 @@ void asset_release(void *base)
 {
     asset_parts_t **link=&asset_parts,*parts;
     u32 i;
-    if(base)for(i=0;i<32;i++)if(asset_bga_owner[i]==(u32)base){asset_bga_owner[i]=0;break;}
+    if(base)for(i=0;i<32;i++)if(asset_bga_owner[i]==(u32)base){asset_bga_owner[i]=0;asset_bga_owned&=~(1u<<i);break;}
     while ((parts=*link)) {
         if (parts->base==base) {
             *link=parts->next;

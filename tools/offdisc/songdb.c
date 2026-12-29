@@ -35,7 +35,8 @@ void rt_arm(void),rt_select(void);
 #define LIST 1000                      /* the game's song list: +4 count, +8 lamp mask, +9 diff[495], +0x1f8 song[495] */
 #define LIST_MAX 495
 #define OFF(f) __builtin_offsetof(sdb_t, f)
-_Static_assert(OFF(present) == 24 && OFF(next) == 232 && OFF(fold_n) == 488 && OFF(slot_of) == 536,
+_Static_assert(OFF(present) == 24 && OFF(next) == 232 && OFF(fold_n) == 488 && OFF(slot_of) == 536 && OFF(summary) == 8416 &&
+               SUM_LEVELS == 0 && SUMMARY_BYTES == 20,
                "songdb.S O_* offsets");
 
 sdb_t sdb = { 0x44474e53 };
@@ -85,7 +86,7 @@ u32 cur_tint = 0x808080;               /* vertex colour the game's sprite packet
 #define wheel_random ((s32 (*)(s32))0x1d7aa0)
 #endif
 
-static const u8 UNPLAYED[0x1c] = { 0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0x90, 0xff, 0x7f, 0, 0, 0, 0x40, 0, 0,
+static const u8 UNPLAYED[0x1c] __attribute__((aligned(4))) = { 0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0x90, 0xff, 0x7f, 0, 0, 0, 0x40, 0, 0,
                                    0x99, 0x3a, 0, 0, 0x10, 0x67, 0xa6, 0x0e };
 
 /* the pool of a context (make = take a free one, else the first) */
@@ -189,9 +190,23 @@ static u8 *save_of(s32 id, s32 mode, s32 d)
  * Compact: only records that have a save key (save_runtime.c ps_key: a chart identity, category SP for modes
  * 0 and 1, DP for mode 2, the third category for mode 3), so per existing chart: SP two (modes 0/1 share one,
  * as their key does; the score writer keeps both equal and a save refuses two changed records of one key that
- * differ), DP one. slot_base[k] = slot k's first record; the game still sees 20 per alias (sdb.saves). */
+ * differ), DP one. slot_base[k] = slot k's first record, and its charts (slot_charts) from bit SLOT_CHARTS; the game
+ * still sees 20 per alias (sdb.saves). */
+#define SLOT_CHARTS 22
+#define SLOT_RECORD ((1u << SLOT_CHARTS) - 1)
 static u8 *slot_saved;
 static u32 *slot_base;
+static void record_copy(void *to, const void *from)     /* a save record: 0x1c bytes, in words */
+{
+    u32 *a = to;
+    const u32 *b = from;
+    a[0] = b[0]; a[1] = b[1]; a[2] = b[2]; a[3] = b[3]; a[4] = b[4]; a[5] = b[5]; a[6] = b[6];
+}
+static s32 record_same(const void *a, const void *b)
+{
+    const u32 *x = a, *y = b;
+    return !((x[0] ^ y[0]) | (x[1] ^ y[1]) | (x[2] ^ y[2]) | (x[3] ^ y[3]) | (x[4] ^ y[4]) | (x[5] ^ y[5]) | (x[6] ^ y[6]));
+}
 static s32 slot_saved_n;
 
 #include "song_reference.c"
@@ -273,15 +288,15 @@ static u32 slot_records(u32 charts) { u32 n=0,i; for (i=0;i<10;i++){ if(charts>>
 /* slot k's stored record for (mode, d), 0 if that chart has none (no save key) */
 static u8 *slot_rec(s32 k, s32 mode, s32 d)
 {
-    u32 charts,i,at,c;
+    static const u8 bits[32]={0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5};
+    u32 charts,before,at,c;
     if (k>=slot_saved_n || !slot_saved || (u32)d>=5)return 0;
-    if (mode>3)mode=3;
     c=mode==2?5+d:d;
-    charts=slot_charts(k);
+    charts=slot_base[k]>>SLOT_CHARTS;
     if (!(charts>>c&1))return 0;
-    at=slot_base[k];
-    for (i=0;i<c;i++) { if (charts>>i&1)at+=i<5?2:1; LOOP_PAD(); }
-    return slot_saved+(at+(mode==3?1:0))*0x1c;
+    before=charts&((1u<<c)-1);
+    at=(slot_base[k]&SLOT_RECORD)+bits[before&31]*2+bits[before>>5]+(mode>=3);
+    return slot_saved+at*0x1c;
 }
 
 /* slot k's records as the 20 an alias holds (mode * 5 + d; modes 0 and 1 the same record) */
@@ -290,23 +305,22 @@ static void slot_expand(s32 k, u8 *dst)
     s32 m,d;
     for (m=0;m<4;m++) for (d=0;d<5;d++) {
         const u8 *r=slot_rec(k,m,d);
-        memcpy_(dst+(m*5+d)*0x1c,r?r:UNPLAYED,0x1c);LOOP_PAD();
+        record_copy(dst+(m*5+d)*0x1c,r?r:UNPLAYED);LOOP_PAD();
     }
 }
 
 /* an alias's 20 records back into slot k: for the shared SP record, the side that changed it */
 static void slot_absorb(s32 k, const u8 *src)
 {
-    s32 m,d,i;
-    for (m=0;m<4;m++) { if (m==1)continue; for (d=0;d<5;d++) {
+    s32 m,d;
+    for (m=0;m<4;m++) { LOOP_PAD(); if (m==1)continue; for (d=0;d<5;d++) {
         u8 *r=slot_rec(k,m,d);const u8 *v=src+(m*5+d)*0x1c;
         if (!r)continue;
         if (m==0) {
-            const u8 *p2=src+(5+d)*0x1c;s32 same=1,p2same=1;
-            for (i=0;i<0x1c;i++){ if(v[i]!=r[i])same=0; if(p2[i]!=r[i])p2same=0; LOOP_PAD(); }
-            if (same && !p2same)v=p2;               /* only P2's record moved */
+            const u8 *p2=src+(5+d)*0x1c;
+            if (record_same(v,r))v=p2;              /* only P2's record moved, if any did */
         }
-        memcpy_(r,v,0x1c);LOOP_PAD();
+        record_copy(r,v);LOOP_PAD();
     } }
 }
 
@@ -316,11 +330,11 @@ static s32 ensure_saves(void)
     if (slot_saved && slot_saved_n>=(s32)sdb.n_new)return 1;
     base=malloc_((sdb.n_new+1)*4);
     if (!base)return 0;
-    for (i=0;i<(s32)sdb.n_new;i++) { base[i]=n;n+=slot_records(slot_charts(i));LOOP_PAD(); }
+    for (i=0;i<(s32)sdb.n_new;i++) { u32 charts=slot_charts(i);base[i]=charts<<SLOT_CHARTS|n;n+=slot_records(charts);LOOP_PAD(); }
     base[sdb.n_new]=n;
     sv=malloc_(n*0x1c+4);
     if (!sv) { free_(base);return 0; }
-    for (i=0;i<(s32)n;i++) { memcpy_(sv+i*0x1c,UNPLAYED,0x1c);LOOP_PAD(); }
+    for (i=0;i<(s32)n;i++) { record_copy(sv+i*0x1c,UNPLAYED);LOOP_PAD(); }
     if (slot_saved) { free_(slot_saved);free_(slot_base); }
     slot_saved=sv;slot_base=base;slot_saved_n=sdb.n_new;return 1;
 }
@@ -413,17 +427,23 @@ static s32 alpha(s32 c)
 
 #include "song_lists.c"
 
-/* does pair (slot, d) of a context belong in virtual folder vf (diff = the folder's difficulty)? */
-static s32 in_vf(pool_t *p, s32 k, s32 d, s32 vf, s32 diff, s32 dp, s32 mode)
+/* the charts (bits) of slot k that a context lists in virtual folder vf (diff = the folder's difficulty) */
+static u32 in_vf(pool_t *p, s32 k, s32 vf, s32 diff, s32 dp, s32 mode)
 {
-    if (!(p->listed[k] >> d & 1) || vf == VF_EMPRESS) return 0;
-    if (rotation_on() && (vf == VF_EVENT ? !event_lists(k, d) : event_locked(k))) return 0;
-    if (!one_list(vf) && d != chart_for(p->listed[k], diff)) return 0;
-    if (vf < VF_LEVEL) return vf == (rotation_on() ? VF_EVENT : -1) || sdb.slot_fold[k] == vf;
-    if (vf == VF_ALL) return 1;
-    if (vf < VF_ALPHA) return level_vf(k, d, dp) == vf;
-    if (vf < VF_NOPLAY) return alpha(slot_summary(k)[SUM_TITLE]) == vf - VF_ALPHA;
-    return (vf < VF_LAMP ? grade_vf : lamp_vf)(slot_save(k, mode, d)) == vf;
+    u32 charts = p->listed[k], in = 0;
+    s32 event = vf == VF_EVENT && rotation_on(), d;
+    if (!charts || vf == VF_EMPRESS || (vf < VF_LEVEL && !event && sdb.slot_fold[k] != vf)) return 0;
+    if (rotation_on() && !event && event_locked(k)) return 0;
+    if (!one_list(vf)) charts &= 1u << chart_for(charts, diff);
+    if (vf == VF_ALL || (vf < VF_LEVEL && !event)) return charts;
+    if (vf >= VF_ALPHA && vf < VF_NOPLAY) return alpha(slot_summary(k)[SUM_TITLE]) == vf - VF_ALPHA ? charts : 0;
+    for (d = 0; d < 5; d++) {
+        LOOP_PAD();
+        if (!(charts >> d & 1)) continue;
+        if (event ? event_lists(k, d) : vf < VF_ALPHA ? level_vf(k, d, dp) == vf :
+            (vf < VF_LAMP ? grade_vf : lamp_vf)(slot_save(k, mode, d)) == vf) in |= 1u << d;
+    }
+    return in;
 }
 
 /* drop the songs shown in our folders (CUSTOM, SIRIUS, ...) from one of the game's lists, recompute its lamp mask */
@@ -453,6 +473,35 @@ static void fold_chart(pool_t *p, s32 vf, s32 d, s32 e, u32 lamps)
 
 static u32 folds_built = 1;                 /* counts the times the folder lists were built */
 
+/* The game's lamp mask (0x214e80, with ReMOD its own) by all of a save it looks at: the lamp, and ReMOD's EX-HARD bit */
+#define LAMP_KINDS 16
+static u32 lamp_kind(const u8 *save) { return save[0xf] >> 5 | save[0x1b] >> 7 << 3; }
+static void lamp_masks(u8 *masks)
+{
+    u8 *save = save_of(PROBE, 0, 0);
+    s32 i;
+    sdb.slot_of[PROBE] = 0;
+    record_copy(save, UNPLAYED);
+    for (i = 0; i < LAMP_KINDS; i++) {
+        save[0xf] = (i & 7) << 5; save[0x1b] = i >> 3 << 7;
+        masks[i] = lamp_mask(PROBE, 0, 0);
+        LOOP_PAD();
+    }
+    sdb.slot_of[PROBE] = NOSLOT;
+}
+/* the charts of an added song in a context, as the game lists its own (0x214f60, the lists of 0x213550): those with a level,
+ * no LEGGENDARIA in a context of kind 1 */
+static u32 slot_listed(u8 *ctx, s32 k, s32 dp)
+{
+    const u8 *level = slot_summary(k) + SUM_LEVELS + (dp ? 5 : 0);
+    u32 bits = 0;
+    s32 d;
+    for (d = 0; d < 5; d++) { LOOP_PAD(); if (d != 3 && (s8)level[d] > 0) bits |= 1u << d; LOOP_PAD(); }
+    if (I32(ctx + 0x2072c) == 1) bits &= ~16u;
+    if (bits >> 4) ctx[0x26bdc] = 1;                    /* there are some */
+    return bits;
+}
+
 /* after FUN_00213550 (the game's folder lists): which charts of the added songs this context lists, songs and lamp
  * masks per virtual folder; EMPRESS songs of our folders out of the EMPRESS folder */
 void fold_build(u8 *ctx)
@@ -462,6 +511,7 @@ void fold_build(u8 *ctx)
     unsigned profile_start=sp_span();
 #endif
     s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, vf;
+    u8 masks[LAMP_KINDS];
     pool_t *p = pool_of(ctx, 1);
     pools_stale &= ~(1u << (p - sdb.pools));
     pools_beginner &= ~(1u << (p - sdb.pools));
@@ -485,39 +535,33 @@ void fold_build(u8 *ctx)
         }
         LOOP_PAD();
     }
-    for (k = 0; k < (s32)sdb.n_new; k++) {              /* added songs, asked through the probe alias */
-        u8 bits = 0;
-        if (sdb.var_main && sdb.var_main[k] != NOSLOT) { p->listed[k] = 0; continue; }   /* variants: no folder */
-        sdb.slot_of[PROBE] = k;
-        for (d=0;d<20;d++) {memcpy_(save_of(PROBE,0,0)+d*0x1c,slot_save(k,d/5,d%5),0x1c);LOOP_PAD();}
-        for (d = 0; d < 5; d++) { LOOP_PAD();
-            if (d != 3 && chart_listed(ctx, PROBE, d)) bits |= 1 << d;
-            LOOP_PAD();
-        }
+    lamp_masks(masks);
+    for (k = 0; k < (s32)sdb.n_new; k++) {              /* added songs */
+        s8 shown[5];
+        u32 bits = sdb.var_main && sdb.var_main[k] != NOSLOT ? 0 : slot_listed(ctx, k, dp);      /* variants: no folder */
+        s32 locked = bits && event_locked(k), style = sdb.slot_fold[k], title = VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]);
         p->listed[k] = bits;
+        if (!bits) { LOOP_PAD(); continue; }
+        for (d = 0; d < 5; d++) { shown[d] = chart_for(bits, d); LOOP_PAD(); }
         for (d = 0; d < 5; d++) { LOOP_PAD();
-            if (bits >> d & 1) {
-                u32 lm = lamp_mask(PROBE, d, mode);
-                s32 own[4] = { sdb.slot_fold[k], VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]), VF_ALL, event_lists(k, d) ? VF_EVENT : NVF };
-                const u8 *save = slot_save(k, mode, d);
-                s32 single[3] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save) };
-                if (event_locked(k)) own[0] = own[1] = own[2] = single[0] = single[1] = single[2] = NVF;
-                for (i = 0; i < 3; i++) { if (single[i] >= 0 && single[i] < NVF) fold_chart(p, single[i], 0, 0, lm); LOOP_PAD(); }
-                for (i = 0; i < 5; i++) {               /* the folder difficulties this chart is shown for */
-                    s32 j;
-                    if (chart_for(bits, i) == d)
-                        for (j = 0; j < 4; j++) {
-                            if (own[j] < NVF) fold_chart(p, own[j], i, d, lm);
-                            LOOP_PAD();
-                        }
-                    LOOP_PAD();
-                }
+            if (!(bits >> d & 1)) continue;
+            const u8 *save = slot_save(k, mode, d);
+            u32 lamps = masks[lamp_kind(mode == 5 ? slot_save(k, 0, d) : mode == 4 ? UNPLAYED : save)];
+            s32 own[4] = { style, title, VF_ALL, event_lists(k, d) ? VF_EVENT : NVF };
+            s32 single[3] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save) };
+            if (locked) own[0] = own[1] = own[2] = single[0] = single[1] = single[2] = NVF;
+            for (i = 0; i < 3; i++) { if (single[i] >= 0 && single[i] < NVF) fold_chart(p, single[i], 0, 0, lamps); LOOP_PAD(); }
+            for (i = 0; i < 5; i++) {                   /* the folder difficulties this chart is shown for */
+                s32 j;
+                if (shown[i] == d)
+                    for (j = 0; j < 4; j++) {
+                        if (own[j] < NVF) fold_chart(p, own[j], i, d, lamps);
+                        LOOP_PAD();
+                    }
+                LOOP_PAD();
             }
-            LOOP_PAD();
         }
-        LOOP_PAD();
     }
-    sdb.slot_of[PROBE] = NOSLOT;
     for (d = 0; d < 5; d++) { LOOP_PAD();
         filter(ctx + 6000 + d * LIST, mode);          /* folder 1 = EMPRESS (version > 15) */
         filter(ctx + 11000 + d * LIST, mode);         /* folder 2 = OLD VERSION (hidden) */
@@ -620,14 +664,19 @@ void window_rows_release(void)
 }
 
 /* one chart into the folder stats, as FUN_00210d80 counts it: DJ level (9 = NO PLAY -> 8), clear lamp (7 -> 6,
- * 0 -> 1, stored from the end), against the rival (riv 0..9 one rival, 10 all; per-song score arrays [5][99]: EMPRESS
- * songs only, s = -1 for added songs) win 0 / lose 1 / unplayed 2 */
+ * 0 -> 1, stored from the end) */
+static void tally_save(const u8 *sv, s32 *grade, s32 *lamp)
+{
+    s32 g = sv[0xb] >> 4, l = sv[0xf] >> 5;
+    grade[g == 9 ? 8 : g]++;
+    lamp[l == 7 ? 0 : l ? 6 - l : 5]++;
+}
+/* and one of EMPRESS's against the rival too (riv 0..9 one rival, 10 all; per-song score arrays [5][99]) win 0 / lose 1 /
+ * unplayed 2 */
 static void tally(u8 *ctx, s32 s, s32 d, u8 *sv, s32 riv, s32 *grade, s32 *lamp, s32 *rv)
 {
-    s32 g = sv[0xb] >> 4, l = sv[0xf] >> 5, l6 = l, u = 3, i, lo = riv, hi = riv + 1, off = s * 4 + d * 0x18c;
-    if (g == 9) g = 8;
-    if (l6 == 7) l6 = 6;
-    if (l6 == 0) l6 = 1;
+    s32 u = 3, i, lo = riv, hi = riv + 1, off = s * 4 + d * 0x18c;
+    tally_save(sv, grade, lamp);
     if (riv == 10) { lo = 0; hi = 10; }
     if ((u32)s >= 99 || d >= 5 || riv < 0 || riv > 10) hi = lo;
     for (i = lo; i < hi; i++) {
@@ -638,9 +687,7 @@ static void tally(u8 *ctx, s32 s, s32 d, u8 *sv, s32 riv, s32 *grade, s32 *lamp,
         }
         LOOP_PAD();
     }
-    if (u < 2 && l == 0) u = 2;
-    grade[g]++;
-    lamp[6 - l6]++;
+    if (u < 2 && !(sv[0xf] >> 5)) u = 2;
     if (u < 3) rv[u]++;
 }
 
@@ -667,11 +714,8 @@ static void fold_tally(u8 *ctx, pool_t *p, s32 id, s32 diff, s32 vf, s32 riv, s3
         }
     }
     for (k = 0; k < (s32)sdb.n_new; k++) {
-        for (e = 0; e < 5; e++) {
-            if (in_vf(p, k, e, vf, d, dp, smode))
-                tally(ctx, -1, e, slot_save(k, smode, e), riv, grade, lamp, rv);
-            LOOP_PAD();
-        }
+        u32 in = in_vf(p, k, vf, d, dp, smode);
+        for (e = 0; in; e++, in >>= 1) { if (in & 1) tally_save(slot_save(k, smode, e), grade, lamp); LOOP_PAD(); }
         LOOP_PAD();
     }
     for (i = 0; i < 9; i++) {                           /* the panel has 3 digits */
@@ -816,11 +860,26 @@ static void spr_forget_result(void);
 static u32 spr_read_bank,spr_read_off,spr_read_bytes;
 static u32 spr_u16(const u8 *p){return p[0]|((u32)p[1]<<8);}
 static u32 spr_u32(const u8 *p){return spr_u16(p)|(spr_u16(p+2)<<16);}
+u32 vd_extent_size(u32 lba);
+/* the exact length of slot k's wheel title in the bank, 0 if it has none: its offsets go up from slot to slot */
+static u32 spr_wheel_bytes(u32 k)
+{
+    u32 off = sdb.spr_off[k*NSPR], at, i;
+    for (i = k*NSPR+1; i < sdb.n_new*NSPR; i++) {
+        at = sdb.spr_off[i];
+        if (at != ~0u) return off != ~0u && at > off ? at - off : 0;
+        LOOP_PAD();
+    }
+    at = vd_extent_size(sdb.spr_lba);
+    return off != ~0u && at > off ? at - off : 0;
+}
 static const u8 *spr_source(s32 c,s32 k,u32 rows)
 {
     if(ui_active)return 0;
-    u32 off=sdb.spr_off[k*NSPR+c],start=off,i,w,h,need;
-    for(i=0;i<NSPR;i++)if(sdb.spr_off[k*NSPR+i]<start)start=sdb.spr_off[k*NSPR+i];
+    u32 off=sdb.spr_off[k*NSPR+c],start=off,bytes=c?0:spr_wheel_bytes(k),i,w,h,need;
+    /* a wheel row needs its title alone, the panel all of a song's */
+    if(!bytes || bytes>sizeof spr_buf)bytes=sizeof spr_buf;
+    for(i=0;c && i<NSPR;i++)if(sdb.spr_off[k*NSPR+i]<start)start=sdb.spr_off[k*NSPR+i];
     if(off-start>sizeof spr_buf-12)start=off;
     for(i=0;i<3;i++) {
         if(spr_read_bank==sdb.spr_lba && off>=spr_read_off &&
@@ -835,10 +894,10 @@ static const u8 *spr_source(s32 c,s32 k,u32 rows)
         }
         if(i==2)break;
         spr_read_bytes=0;spr_forget_result();
-        s32 n=vd_pread(sdb.spr_lba,start,sizeof spr_buf,spr_buf);
+        s32 n=vd_pread(sdb.spr_lba,start,bytes,spr_buf);
         if(n<12)break;
         spr_read_bank=sdb.spr_lba;spr_read_off=start;spr_read_bytes=n;
-        start=off;
+        start=off;bytes=sizeof spr_buf;
         LOOP_PAD();
     }
     spr_read_bytes=0;return 0;
@@ -862,11 +921,30 @@ static void random_title_unpack(void)
 #include "song_preview.c"
 #endif
 
-/* PSMT8 sheet byte of pixel (x, y), sheet width w (GS swizzle as the game uploads it) */
-static u32 swz(u32 x, u32 y, u32 w)
+/* 16 pixels of a row into a PSMT8 sheet as the game uploads it (GS swizzle): to = the row's part of the sheet,
+ * turn = 16 where the row's columns are swapped by fours */
+static void swizzle16(u8 *to, u32 turn, const u8 *from)
 {
-    u32 r = y & 3, xr = x ^ ((((y >> 1) ^ (y >> 2)) & 1) << 2);
-    return (y >> 2) * 4 * w + (r & 1) * 2 * w + (x >> 4) * 32 + 4 * (xr & 7) + 2 * ((xr >> 3) & 1) + (r >> 1);
+    u8 *a = to + turn, *b = to + (turn ^ 16);
+    a[0] = from[0]; a[4] = from[1]; a[8] = from[2]; a[12] = from[3];
+    b[0] = from[4]; b[4] = from[5]; b[8] = from[6]; b[12] = from[7];
+    a[2] = from[8]; a[6] = from[9]; a[10] = from[10]; a[14] = from[11];
+    b[2] = from[12]; b[6] = from[13]; b[10] = from[14]; b[14] = from[15];
+}
+/* a w x h picture into rows y0.. of a sheet sw wide, `blank` beside and under it down to `rows` */
+static void sheet_put(u8 *sheet, u32 sw, u32 y0, u32 rows, const u8 *picture, u32 w, u32 h, u8 blank)
+{
+    u8 edge[16], none[16];
+    u32 x, y, i;
+    for (i = 0; i < 16; i++) { none[i] = blank; LOOP_PAD(); }
+    for (y = 0; y < rows; y++) {
+        u32 at = y0 + y, turn = ((at >> 1 ^ at >> 2) & 1) << 4, wide = y < h ? w : 0;
+        u8 *to = sheet + (at >> 2) * 4 * sw + (at & 1) * 2 * sw + (at >> 1 & 1);
+        const u8 *from = picture + y * w;
+        for (i = 0; i < 16; i++) { edge[i] = i < (wide & 15) ? from[(wide & ~15u) + i] : blank; LOOP_PAD(); }
+        for (x = 0; x < sw; x += 16, to += 32) { swizzle16(to, turn, x + 16 <= wide ? from + x : x < wide ? edge : none); LOOP_PAD(); }
+        LOOP_PAD();
+    }
 }
 
 /* handle of song slot k's sprite in container c: a cache slot, loaded from the bank on a miss */
@@ -921,7 +999,7 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
 #endif
     spr_cache_t *sc = &sdb.spr[c];
     u8 *rects = (u8 *)(long)*(u32 *)(e + 0x214), *rect = SONG_RECT(sc, rects, k), *strip, *desc, *px;
-    u32 i, j, w, h, sw, y0, x, y, n;
+    u32 i, j, w, h, sw, y0, n;
     const u8 *source=spr_buf;
     int retained=c==0 && result_title_has(sdb.spr_lba,sdb.spr_off[k*NSPR+c]);
     for (j = 0; j < sc->n; j++) {
@@ -983,11 +1061,7 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     else if(c==1 && (u32)k==sdb.n_new) {
         if(12+n>RANDOM_TITLE_BYTES)goto bad_sprite;
     }
-    for (y = 0; y < sc->rows; y++)
-        for (x = 0; x < sw; x++) {
-            px[swz(x, (y0 & 1023) + y, sw)] = x < w && y < h ? source[12 + y * w + x] : source[10];
-            LOOP_PAD();
-        }
+    sheet_put(px, sw, y0 & 1023, sc->rows, source + 12, w, h, source[10]);
     *(u16 *)rect = 0; *(u16 *)(rect + 2) = y0; *(u16 *)(rect + 4) = w; *(u16 *)(rect + 6) = h;
     for (i = 0; i < (u32)N_TEX; i++) {                 /* re-upload the sheet */
         if (*(u32 *)(TEXCACHE + i * 0x18 + 4) == (u32)(long)px) *(unsigned long long *)(TEXCACHE + i * 0x18 + 0x10) = 0;

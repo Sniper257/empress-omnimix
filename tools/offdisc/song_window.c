@@ -1,7 +1,8 @@
 /* Canonical song rows never enter a native byte array. Only this bounded,
  * cyclic view is handed to the original wheel/selection animation code. NO PLAY
- * can hold 7,000 rows after a song with a large bank, so a row is 4 bytes. */
-typedef struct { u16 key:13,diff:3; short order; } song_row_t;
+ * can hold 7,000 rows after a song with a large bank, so a row is 4 bytes; `sorted` is what it is while they are put in
+ * order: the folder's order << 16 | the place among all titles << 3 | the difficulty. */
+typedef union { struct { u16 key:13,diff:3; }; u32 sorted; } song_row_t;
 _Static_assert(sizeof(song_row_t)==4,"song row");
 static struct {
     song_row_t *rows;
@@ -14,6 +15,7 @@ static void window_reset(void) { window.active=0;window.wheel=0; }
 /* Reserve storage before reporting rows to a native caller. An allocation
  * failure yields an empty folder, never an advertised but unwritten tail.
  * Session saves are reserved here too, so alias eviction cannot fail mid-scroll. */
+static s32 titles_sorted(void);
 void draw_buffer_hold(void);   /* asset_memory.c */
 void window_rows_release(void);
 static s32 window_storage(s32 added)
@@ -21,7 +23,7 @@ static s32 window_storage(s32 added)
     RT_STEP(0x52);
     s32 capacity=((added+LIST_MAX+511)&~511);song_row_t *rows;
     draw_buffer_hold();
-    if (!ensure_saves())return 0;
+    if (!ensure_saves() || !titles_sorted())return 0;
     if (window.capacity>=added+LIST_MAX)return 1;
     rows=malloc_(capacity*sizeof(song_row_t));
     if (!rows) {                            /* the present table's space may be what is missing */
@@ -79,50 +81,65 @@ static u32 window_charts(s32 key)
     return bits;
 }
 
-static s32 title_compare(song_row_t *a,song_row_t *b)
+/* The rows of the catalog (EMPRESS id, or FIRST + slot) in the order of their titles: made once, in the place of the
+ * launcher's ranks, or by the titles without those */
+static u16 *by_title;
+static s32 row_key(s32 row){return row<FIRST?row:SONG_KEY+row-FIRST;}
+static s32 title_compare(s32 a,s32 b)
 {
-    u8 xo[2],yo[2];const u8 *x=row_title(a->key,xo),*y=row_title(b->key,yo);s32 i;
+    u8 xo[2],yo[2];const u8 *x,*y;s32 i;
     if(sdb.sort_version==1 && sdb.sort_rank){
-        u32 ar=a->key>=SONG_KEY?FIRST+a->key-SONG_KEY:a->key;
-        u32 br=b->key>=SONG_KEY?FIRST+b->key-SONG_KEY:b->key;
-        if(ar<FIRST+sdb.n_new && br<FIRST+sdb.n_new){
-            if(sdb.sort_rank[ar]!=sdb.sort_rank[br])return (s32)sdb.sort_rank[ar]-sdb.sort_rank[br];
-            if(a->key!=b->key)return (s32)a->key-b->key;
-            return (s32)a->diff-b->diff;
-        }
+        i=(s32)sdb.sort_rank[a]-sdb.sort_rank[b];
+        return i?i:a-b;
     }
+    x=row_title(row_key(a),xo);y=row_title(row_key(b),yo);
     for (i=0;i<64;i++) {
         if (x[i]!=y[i])return (s32)x[i]-y[i];
         if (!x[i])break;
         LOOP_PAD();
     }
-    if (a->key!=b->key)return (s32)a->key-b->key;
-    return (s32)a->diff-b->diff;
+    return a-b;
 }
-
-static s32 row_compare(song_row_t *a,song_row_t *b)
+static void title_sift(u16 *rows,s32 root,s32 end)
 {
-    if (a->order!=b->order)return a->order<b->order?-1:1;
-    return title_compare(a,b);
+    u16 v=rows[root];s32 child;
+    while ((child=root*2+1)<end) {
+        if (child+1<end && title_compare(rows[child],rows[child+1])<0)child++;
+        if (title_compare(v,rows[child])>=0)break;
+        rows[root]=rows[child];root=child;LOOP_PAD();
+    }
+    rows[root]=v;
+}
+static s32 titles_sorted(void)
+{
+    s32 n=FIRST+sdb.n_new,i;u16 *rows,v;
+    if (by_title)return 1;
+    rows=malloc_(n*2);
+    if (!rows)return 0;
+    for (i=0;i<n;i++) {rows[i]=i;LOOP_PAD();}
+    for (i=n/2;i>0;i--) {title_sift(rows,i-1,n);LOOP_PAD();}
+    for (i=n-1;i>0;i--) {v=rows[0];rows[0]=rows[i];rows[i]=v;title_sift(rows,0,i);LOOP_PAD();}
+    if (sdb.sort_version==1 && sdb.sort_rank) {memcpy_(sdb.sort_rank,rows,n*2);free_(rows);rows=sdb.sort_rank;}
+    by_title=rows;return 1;
 }
 
-static s32 row_order(u8 *ctx,song_row_t *r,s32 mode,s32 dp,s32 smode)
+static s32 row_order(u8 *ctx,s32 key,s32 diff,s32 mode,s32 dp,s32 smode)
 {
     u8 *sv;
-    s32 native=r->key<99,score,valid,miss;
+    s32 native=key<99,score,valid,miss;
     switch(mode) {
-    case 0:return row_level(r->key,dp,r->diff);
-    case 2:sv=row_save(r->key,smode,r->diff);miss=(short)(*(u16 *)(sv+12)<<1);miss>>=1;return miss<0?65535:miss;
-    case 3:sv=row_save(r->key,smode,r->diff);score=(I32(sv+12)&0x1fffffff)>>15;valid=sv[15]>>5;return valid?-score:1;
-    case 4:return native?I32(ctx+0x20ef4+r->diff*0x18c+r->key*4):-1;
-    case 7:return row_bpm(r->key);
-    case 8:return row_save(r->key,smode,r->diff)[11]>>4;
+    case 0:return row_level(key,dp,diff);
+    case 2:sv=row_save(key,smode,diff);miss=(short)(*(u16 *)(sv+12)<<1);miss>>=1;return miss<0?65535:miss;
+    case 3:sv=row_save(key,smode,diff);score=(I32(sv+12)&0x1fffffff)>>15;valid=sv[15]>>5;return valid?-score:1;
+    case 4:return native?I32(ctx+0x20ef4+diff*0x18c+key*4):-1;
+    case 7:return row_bpm(key);
+    case 8:return row_save(key,smode,diff)[11]>>4;
     case 9:
     case 10:
 #ifndef HOST_TEST
         if (native) {
-            if (mode==9)return ((s32 (*)(u8 *,s32,s32))0x216d50)(ctx,r->key,r->diff);
-            return ((s32 (*)(u8 *,s32,s32,s32))0x216cb0)(ctx,rival_idx()-2,r->key,r->diff);
+            if (mode==9)return ((s32 (*)(u8 *,s32,s32))0x216d50)(ctx,key,diff);
+            return ((s32 (*)(u8 *,s32,s32,s32))0x216cb0)(ctx,rival_idx()-2,key,diff);
         }
 #endif
         return 0;
@@ -132,25 +149,34 @@ static s32 row_order(u8 *ctx,song_row_t *r,s32 mode,s32 dp,s32 smode)
 
 static short row_clamp(s32 order) { return order>32767?32767:order<-32768?-32768:order; }
 
-static void row_sift(s32 root,s32 end)
+/* The rows lo..hi in order but for runs of ROWS_LEFT, which rows_sort puts right; no two are the same */
+#define ROWS_LEFT 12
+static void rows_part(song_row_t *rows,s32 lo,s32 hi)
 {
-    song_row_t v=window.rows[root];s32 child;
-    while ((child=root*2+1)<end) {
-        if (child+1<end && row_compare(&window.rows[child],&window.rows[child+1])<0)child++;
-        if (row_compare(&v,&window.rows[child])>=0)break;
-        window.rows[root]=window.rows[child];root=child;LOOP_PAD();
+    while (hi-lo>=ROWS_LEFT) {
+        u32 a=rows[lo].sorted,b=rows[(lo+hi)>>1].sorted,c=rows[hi].sorted,middle=a<b?b<c?b:a<c?c:a:a<c?a:b<c?c:b;
+        s32 i=lo,j=hi;
+        while (i<=j) {
+            while (rows[i].sorted<middle) {i++;LOOP_PAD();}
+            while (rows[j].sorted>middle) {j--;LOOP_PAD();}
+            if (i<=j) {a=rows[i].sorted;rows[i++].sorted=rows[j].sorted;rows[j--].sorted=a;}
+            LOOP_PAD();
+        }
+        if (j-lo<hi-i) {rows_part(rows,lo,j);lo=i;}
+        else {rows_part(rows,i,hi);hi=j;}
     }
-    window.rows[root]=v;
 }
-
+/* puts the rows in order, then their keys and difficulties in place */
 static void rows_sort(void)
 {
-    s32 i; song_row_t v;
-    for (i=window.n/2;i>0;i--) {row_sift(i-1,window.n);LOOP_PAD();}
-    for (i=window.n-1;i>0;i--) {
-        v=window.rows[0];window.rows[0]=window.rows[i];window.rows[i]=v;
-        row_sift(0,i);LOOP_PAD();
+    song_row_t *rows=window.rows;s32 i,j;u32 v;
+    rows_part(rows,0,window.n-1);
+    for (i=1;i<window.n;i++) {
+        v=rows[i].sorted;
+        for (j=i;j && rows[j-1].sorted>v;j--) {rows[j].sorted=rows[j-1].sorted;LOOP_PAD();}
+        rows[j].sorted=v;LOOP_PAD();
     }
+    for (i=0;i<window.n;i++) {v=rows[i].sorted;rows[i].key=row_key(by_title[v>>3&0x1fff]);rows[i].diff=v&7;LOOP_PAD();}
 }
 
 static void pin_alias(s32 id,u32 stamp)
@@ -236,27 +262,18 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     if (!window_storage(p->cnt[vf][one_list(vf)?0:d])) {I32(ctx+0x1fb84)=0;return;}
     if (beginner || one_list(vf)) {
         l=beginner?ctx+1000:game_list(ctx,vf,d);
-        for (i=0;l && i<I32(l+4) && !party_on();i++) {
-            if (l[0x1f8+i]<FIRST && n<window.capacity) {window.rows[n].key=l[0x1f8+i];window.rows[n].diff=l[9+i];n++;}
+        for (i=0;i<FIRST;i++) {game_charts[i]=0;LOOP_PAD();}
+        for (i=0;l && i<I32(l+4) && !party_on();i++) {if (l[0x1f8+i]<FIRST)game_charts[l[0x1f8+i]]|=1u<<l[9+i];LOOP_PAD();}
+    } else game_charts_read(ctx,vf);
+    for (i=0;i<FIRST+(s32)sdb.n_new;i++) {
+        s32 row=by_title[i];u32 in;
+        k=row-FIRST;
+        if (k>=0)in=!beginner?in_vf(p,k,vf,d,dp,smode):p->listed[k]?1u<<(party_on()?party_chart(k):3):0;
+        else if (beginner || one_list(vf))in=game_charts[row];
+        else in=(e=game_chart(row,d))<0?0:1u<<e;
+        for (e=0;in && n<window.capacity;e++,in>>=1) {
             LOOP_PAD();
-        }
-    } else {
-        game_charts_read(ctx,vf);
-        for (i=0;i<FIRST;i++) {
-            if ((e=game_chart(i,d))>=0 && n<window.capacity) {window.rows[n].key=i;window.rows[n].diff=e;n++;}
-            LOOP_PAD();
-        }
-    }
-    for (k=0;k<(s32)sdb.n_new;k++) {
-        if (beginner) {
-            if (n<window.capacity && p->listed[k]) {window.rows[n].key=SONG_KEY+k;window.rows[n].diff=party_on()?party_chart(k):3;n++;}
-            continue;
-        }
-        for (e=0;e<5;e++) {
-            if (n<window.capacity && in_vf(p,k,e,vf,d,dp,smode)) {
-                window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;
-            }
-            LOOP_PAD();
+            if (in&1)window.rows[n++].sorted=(u32)(row_clamp(row_order(ctx,row_key(row),e,mode,dp,smode))+0x8000)<<16|i<<3|e;
         }
         LOOP_PAD();
     }
@@ -264,7 +281,6 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #ifdef SELECT_PROFILE
     if(profile_start)fill_ticks=sp_span()-profile_start;stage=sp_span();
 #endif
-    for (i=0;i<n;i++) {window.rows[i].order=row_clamp(row_order(ctx,window.rows+i,mode,dp,smode));LOOP_PAD();}
     rows_sort();
 #ifdef SELECT_PROFILE
     if(stage)sort_ticks=sp_span()-stage;

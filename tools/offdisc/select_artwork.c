@@ -18,6 +18,7 @@ static struct {
  u32 focus_key,focus_off,focus_bytes,drawing,published;
  u32 reads,ready,failed,discarded,peak,badkey;
  u32 kind,read_bank,need[SA_DEMAND],wheel_state,wheel_bank,wheel_bytes,page_first,uploads;
+ u32 record,records_bad,had_clock;s32 had_focus;volatile u32 record_ok;u32 record_data[0x134/4];
  u32 *index;u8 *pages;u32 page_count;u32 page[WC_PAGES],page_age[WC_PAGES],page_bytes[WC_PAGES];
 } sa;
 static int sa_cached(u32,u32);
@@ -55,12 +56,37 @@ static int sa_wheel_index(void){
  }
  return 1;
 }
+/* Songlist records ahead of the cursor: the song it comes to is asked for its notes in that very frame, and a read there
+ * stops the picture. The nearest row's that is missing goes along with whatever else is read, or alone. */
+#define SA_ROWS 8
+static s32 sa_near_focus(u8 *scene);
+static u32 sa_near_key(s32 focus,s32 step);
+static u32 sa_record_missing(u32 k){
+ u32 a=k<sdb.n_new?sdb.alias_of[k]:0;return a>=FIRST&&sdb.rec_key[a-FIRST]!=k;
+}
+static void sa_record_find(u8 *scene){
+ s32 focus=sa_near_focus(scene);sa.record=NOSLOT;
+ if(focus<0||sa.records_bad||(sa.had_focus==focus&&sa.had_clock==sdb.clock))return;
+ for(s32 hop=0;hop<=SA_ROWS;hop++)for(s32 dir=0;dir<(hop?2:1);dir++){
+  u32 k=sa_near_key(focus,dir?-hop:hop);LOOP_PAD();
+  if(sa_record_missing(k)){sa.record=k;return;}
+ }
+ sa.had_focus=focus;sa.had_clock=sdb.clock;                              /* all there until the cursor or the bound songs change */
+}
+static void sa_record_publish(void){
+ u32 k=sa.record;sa.record=NOSLOT;
+ if(k==NOSLOT)return;
+ if(!sa.record_ok)sa.records_bad=1;       /* no more of them until the scene comes again */
+ else if(sa_record_missing(k)){
+  memcpy_(sdb.recs+(sdb.alias_of[k]-FIRST)*0x134,sa.record_data,0x134);sdb.rec_key[sdb.alias_of[k]-FIRST]=k;
+ }
+}
 /* Only main mutates the page cache, after the native request was dequeued.
  * The worker's staging is separate from every published/retained page. */
 static void sa_wheel_publish(void){
  if(sa.published||sa.state!=2||!sa.kind||sa_word(0x78af08)||sa_word(0x78b70c)||ui_active)return;
  if(sa.kind==1)sa.wheel_state=1;
- else {
+ else if(sa.kind==2){
   u32 oldest=0;
   for(u32 i=0;i<sa.page_count;i++){
    if(sa.page[i]==~0u){oldest=i;break;}
@@ -99,8 +125,10 @@ static int sa_range(u32 k,u32 *off,u32 *bytes){
 static __attribute__((noinline)) int sa_worker(u32 *q){
  if(q[0]!=(u32)(unsigned long)sa_worker || q[1]!=(u32)(unsigned long)&sa || q[2]!=(u32)(unsigned long)sa.data)return 0;
  if(sa.state!=1)return 1;
- int ok;
+ int ok=1;
+ if(sa.record!=NOSLOT)sa.record_ok=vd_pread(sdb.rec_lba,sa.record*0x134,0x134,sa.record_data)==0x134;
  if(sa.kind==1)ok=sa_wheel_index();
+ else if(sa.kind==3);                    /* the record alone */
  else ok=sa.bank==sdb.spr_lba&&vd_pread(sa.read_bank,sa.off,sa.bytes,sa.data)==(s32)sa.bytes;
  sa.reads++;
  for(u32 c=0;!sa.kind&&c<NSPR&&ok;c++){
@@ -112,6 +140,7 @@ static __attribute__((noinline)) int sa_worker(u32 *q){
  }
  sa_barrier();sa.state=ok?2:3;return 1;
 }
+static void sa_start(void){sa_barrier();sa.state=1;sa_enqueue(&sa,sa.data);}
 static u32 sa_owned_queue(void){
  u32 n=sa_word(0x78af08),head=sa_word(0x78af00);
  if(!sa.data||!sa.state||n!=1||head>=72)return 0;
@@ -156,7 +185,7 @@ static void sa_enter(void){
   sa.index=(u32*)(sa.data+2*sa.capacity);sa.pages=(u8*)sa.index+index;sa.page_count=(extra-index)/WC_PAGE;
   for(u32 i=0;i<sa.page_count;i++){sa.page[i]=~0u;sa.page_age[i]=sa.page_bytes[i]=0;LOOP_PAD();}
  }
- sa.wheel_state=0;
+ sa.wheel_state=sa.records_bad=0;sa.had_focus=-1;
  if(sa.data){sa.focus_data=sa.data+sa.capacity;sa.live=1;if(2*sa.capacity+extra>sa.peak)sa.peak=2*sa.capacity+extra;}
 }
 static void sa_need(u32 k,u32 rank,u32 mask){
@@ -236,19 +265,10 @@ static void sa_neighbors(u8 *scene){
  }
 }
 /* A shuffled/level-sorted wheel can place every nearby title in a different
- * source page. Do not pay for32KiB when only one small SPR1 is useful there.
- * The mixed-bank offsets give the exact record length without a header read. */
+ * source page. Do not pay for32KiB when only one small SPR1 is useful there. */
 static u32 sa_wheel_record_bytes(u32 k){
- u32 off=sdb.spr_off[k*NSPR],end=sa.bank_bytes;
- for(u32 next=k;next<sdb.n_new;next++){
-  for(u32 c=next==k?1:0;c<NSPR;c++){
-   u32 at=sdb.spr_off[next*NSPR+c];if(at!=~0u){end=at;goto found;}
-   LOOP_PAD();
-  }
-  LOOP_PAD();
- }
-found:
- return off!=~0u&&end>off&&end-off<=WC_PAGE-(sa.index[k]&(WC_PAGE-1))?end-off:0;
+ u32 bytes=spr_wheel_bytes(k);
+ return bytes<=WC_PAGE-(sa.index[k]&(WC_PAGE-1))?bytes:0;
 }
 static u32 sa_page_useful(u8 *scene,u32 k){
  s32 focus=sa_near_focus(scene);if(focus<0)return 2; /* no canonical view: existing page fallback */
@@ -276,14 +296,16 @@ static void sa_select(u8 *scene,u32 modal){
  if(sa.state==1||sa_word(0x78af08)||sa_word(0x78b70c))return;
  sa_barrier();
  if(sa.state){
+  sa_record_publish();
   if(sa.state==2){if(sa.kind)sa_wheel_publish();else sa_hold_focus();if(!sa.published)return;}
   else {sa.failed++;if(sa.kind)sa.wheel_state=2;else sa.badkey=sa.job;}
   sa.state=sa.show=sa.published=0;
  }
  if(modal)return;
+ sa_record_find(scene);
  if(sa.wheel_bank&&!sa.wheel_state){
   sa.kind=1;sa.job=NOSLOT;sa.off=0;sa.bytes=0;sa.read_bank=sa.wheel_bank;
-  sa_barrier();sa.state=1;sa_enqueue(&sa,sa.data);return;
+  sa_start();return;
  }
  sa_prime(scene);sa_neighbors(scene);
  u32 focus=sa_focus(),best=SA_DEMAND;
@@ -297,12 +319,15 @@ static void sa_select(u8 *scene,u32 modal){
   if(best==SA_DEMAND||sa.wanted[i]==focus||sa.rank[i]>sa.rank[best]||(sa.rank[i]==sa.rank[best]&&sa.seen[i]<sa.seen[best]))best=i;
   if(sa.wanted[i]==focus)break;LOOP_PAD();
  }
- if(best==SA_DEMAND)return;
+ if(best==SA_DEMAND){
+  if(sa.record!=NOSLOT){sa.kind=3;sa.job=NOSLOT;sa_start();}
+  return;
+ }
  u32 k=sa.wanted[best];sa.wanted[best]=NOSLOT;
  sa.kind=0;sa.read_bank=sa.bank;
  if(sa.wheel_state==1&&sa.need[best]==1&&sa.index[k]!=~0u){
   sa.kind=2;sa.off=sa.index[k]&~(WC_PAGE-1);sa.bytes=WC_PAGE;sa.read_bank=sa.wheel_bank;
   if(sa_page_useful(scene,k)==1){u32 n=sa_wheel_record_bytes(k);if(n){sa.off=sa.index[k];sa.bytes=n;}}
  }else if(!sa_range(k,&sa.off,&sa.bytes)||sa.bytes>sa.capacity)return;
- sa.job=k;sa_barrier();sa.state=1;sa_enqueue(&sa,sa.data);
+ sa.job=k;sa_start();
 }

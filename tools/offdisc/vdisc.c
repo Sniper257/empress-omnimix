@@ -108,7 +108,13 @@ extern void boot_trace_io(u32,u32,u32);
 #else
 #define BJ_IO(a,b,c) ((void)0)
 #endif
-#define NFD 4
+/* Files kept open, the longest unused one closed for another. Song select goes round six (titles, wheel, records, a
+ * style's previews, their silence, the select music), and an open is a search of the folders on a USB drive. */
+#ifdef AUDIO_PROBE
+#define NFD 4                          /* what its record has room for */
+#else
+#define NFD 8
+#endif
 
 #ifdef AUDIO_PROBE
 /* Fixed descriptor words only, never dereference a recorded descriptor/pointer.
