@@ -3,7 +3,7 @@ numbers, hints and lists, and its tubes and steel bars in the size of EMPRESS's 
 from dataclasses import replace
 
 from native_anim import ANIMATION, CALLBACK, SPRITE
-from sirius_traces import RANKS, cleared, joined, lettering, white_of
+from sirius_traces import RANKS, joined, lettering, white_of
 
 OFFICIAL, USER, FLASH, GLOW = 19, 20, 18, 17            # sprites of COURSE SELECT
 OWN_LABEL = 117, 41, 192, 52                            # USER COURSE on a tube
@@ -12,6 +12,7 @@ GLASS, LINE, SHORT = (52, 9, 202, 52), 40, (74, 181)    # its place; from which 
 FADES = 12                                              # px: how fast a tube's own light does
 BETWEEN = 54, 200                                       # a tube's glass, between the lights at its ends
 TUBE_TOP, MIDDLE, LIGHT_AT = 3, 121, 2                  # a tube's middle without its pins; its light's is this far from half its width
+BUTTON_HEIGHT = .88                                     # of the arcade's tube
 ROOM, WORD = (28, 10), 144                              # from a callback's place to the button; the longest name
 NAMES = {0: (-4, 3), 1: (6, -2)}                        # how far the name goes: an official course's, alone on its tube; the player's own
 BARS = {28: 'LISTA', 29: 'LISTB', 30: 'LISTC', 31: 'LISTD'}
@@ -166,6 +167,12 @@ def in_the_middle(native, plates, names):
                 a.records[n] = replace(r, pivot=(width // 2, height // 2)).moved(x + TUBE_MIDDLE - at[0], y + (top + bottom) // 2 - at[1])
 
 
+def lower(image):
+    """A tube for EMPRESS's rows, which are closer together than the arcade's: a gap is left between two."""
+    from PIL import Image
+    return image.resize((image.width, round(image.height * BUTTON_HEIGHT)), Image.LANCZOS)
+
+
 def buttons(plates, flash, light, screens, rows, words=(), beside=()):
     """A small menu that the arcade does not have, as its course screen: tubes for buttons ({number: its name}); `words`,
     names drawn apart, each with its white shape after it. `rows`: the callbacks that draw them, `beside`: an animation next to them, out
@@ -178,18 +185,19 @@ def buttons(plates, flash, light, screens, rows, words=(), beside=()):
         tools.see_through(native, plates, (flash,))
         one_sky(art, parts)
         images = {}
+        tube = lambda: lower(across(glass(art, 'PANEL_IR1'), TUBE_WIDTH))
         def lettered(word):
             name = mode_name(parts['mode'], word, 'S', colours)
             name = name.crop(name.getbbox())
             return name.resize((WORD, name.height)) if name.width > WORD else name
         for n, word in plates.items():
-            images[n] = across(glass(art, 'PANEL_IR1'), TUBE_WIDTH)
+            images[n] = tube()
             if word:
                 name = lettered(word)
                 top, bottom = images[n].getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
                 images[n].alpha_composite(name, (TUBE_MIDDLE - name.width // 2, (top + bottom - name.height) // 2))
-        images[flash] = white_of(across(glass(art, 'PANEL_IR1'), TUBE_WIDTH))
-        images[light] = tube_light(art, (TUBE_WIDTH + 18, 74), TUBE_WIDTH)
+        images[flash] = white_of(tube())
+        images[light] = lower(tube_light(art, (TUBE_WIDTH + 18, 74), TUBE_WIDTH))
         for n, word in dict(words).items():
             images[n] = lettered(word)
             images[n + 1] = white_of(images[n])
