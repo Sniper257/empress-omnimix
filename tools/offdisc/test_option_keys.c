@@ -21,7 +21,9 @@ static s32 block[28],mode,easy,hard;
 #define ok_block() block
 #define ok_easy(o,p) easy
 #define ok_hard(o,p) hard
-static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v&1;w[8]=v>>1;}
+static u32 heard;void assist_sound(u32 sound);
+#define ok_sound(id) (heard=(id))
+static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v&1;w[8]=v>>1;if(v)heard=0x10007;else assist_sound(0x10008);}
 #define ok_assist_native(p) assist_native(p)
 static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4&&i%14!=9)block[i]=0;}     /* 0x207010 */
 #define ok_class_native() class_native()
@@ -73,7 +75,7 @@ int main(void)
         assert(legacy_used);
     }
     memset(block,0,sizeof block);mode=0;
-    {static const signed char order[8]={0,1,2,3,4,5,6,-1};for(i=0;i<8;i++){assist_key(0);assert(ok_chosen(block,0,OK_ASSIST)==order[i]);}}
+    {static const signed char order[8]={0,1,2,3,4,5,6,-1};for(i=0;i<8;i++){assist_key(0);assert(ok_chosen(block,0,OK_ASSIST)==order[i]&&heard==(i<7?0x10007u:0x10008u));if(i==6)assert(block[OK_SCRATCH]&&block[OK_5KEYS]&&block[OK_LEGACY]);}}
     for(i=0;i<8;i++){static const s32 values[8][2]={{0,0},{1,0},{5,0},{3,0},{0,1},{1,1},{5,1},{3,1}};block[OK_RANDOM]=values[i][0];block[OK_MIRROR]=values[i][1];assert(ok_chosen(block,0,OK_STYLE)==i-1);}
     for(i=0;i<9;i++){static const s32 values[9][2]={{0,0},{1,0},{0,1},{1,1},{2,0},{0,2},{2,2},{3,0},{3,2}};block[OK_HIDDEN]=values[i][0];block[OK_SUDDEN]=values[i][1];assert(ok_chosen(block,0,OK_RANGE)==i-1);}
     easy=2;assert(ok_chosen(block,0,OK_GAUGE)==0);easy=1;assert(ok_chosen(block,0,OK_GAUGE)==1);hard=1;assert(ok_chosen(block,0,OK_GAUGE)==2);hard=3;assert(ok_chosen(block,0,OK_GAUGE)==3);

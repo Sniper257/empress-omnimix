@@ -10,6 +10,7 @@
 #define ok_hard(o,p) (((s32 (*)(s32 *,s32))0x1d8050)(o,p))                                   /* 1 HARD, 2 HAZARD, 3 EX-HARD */
 #define ok_assist_native(p) (((void (*)(s32))0x20ca80)(p))
 #define ok_class_native() (((void (*)(void))0x207010)())
+#define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
 enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
@@ -118,6 +119,9 @@ s32 option_keys(s32 window,s32 left,s32 layer)
     return 1;
 }
 
+static u32 assist_alone;
+/* 0x20cd04, A-SCR and 5KEYS both go off: the sound of `none`, but LEGACY NOTE alone comes next, which is one more step */
+void assist_sound(u32 sound) { ok_sound(assist_alone?0x10007u:sound); }
 /* the ASSIST key (0x208064): the game's A-SCR, 5KEYS, both, none with LEGACY NOTE in the arcade's order */
 void assist_key(s32 p)
 {
@@ -130,7 +134,9 @@ void assist_key(s32 p)
     now=next[(w[OK_SCRATCH]?1:0)|(w[OK_5KEYS]?2:0)|(w[OK_LEGACY]?4:0)];
     {static const u8 before[4]={3,0,1,2};                                                   /* the game steps 0, A-SCR, 5KEYS, both: with all that hangs on it */
     w[OK_SCRATCH]=before[now&3]&1;w[OK_5KEYS]=before[now&3]>>1;}
+    assist_alone=now==4;
     ok_assist_native(p);
+    assist_alone=0;
     w[OK_LEGACY]=now>>2;
     if (ok_mode()<4 && ok_mode()>1)o[other*OK_WORDS+OK_LEGACY]=now>>2;
 }
