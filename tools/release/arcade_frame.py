@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import explosion_packs as X  # noqa: E402
 import text_native as T  # noqa: E402
+from arcade_data import compiled  # noqa: E402
 
 SOURCE = 'data/graphic/gmframe33.ifs'
 OUT = 'skins/frames/sparkle_shower'
@@ -241,36 +242,45 @@ BACKDROP = (288, 410, 352, 70), (288, 322, 102, 88), (390, 380, 162, 30), (552, 
 ROUND_PARTS = ((180, 0, 460, 44), (180, 410, 460, 70)), ((503, 44, 137, 366),)
 
 
+def places(sizes, order, width, height):
+    """[(x, y)] for pictures of these sizes, a pixel apart, each as high up as it goes; empty when one has no room."""
+    free, at = [(0, 0, width + 1, height)], {}              # the largest empty rectangles: x0, y0, x1, y1
+    for i in order:
+        pw, ph = sizes[i][0] + 1, sizes[i][1] + 1
+        spots = [(y, x) for x, y, x1, y1 in free if x1 - x >= pw and y1 - y >= ph]
+        if not spots:
+            return []
+        y, x = min(spots)
+        at[i] = x, y
+        rest, cut = [], {}                                  # cut: what is new; only that can be inside another
+        for f in free:
+            if x >= f[2] or x + pw <= f[0] or y >= f[3] or y + ph <= f[1]:
+                rest.append(f)
+                continue
+            pieces = [c for c in ((f[0], f[1], x, f[3]), (x + pw, f[1], f[2], f[3]), (f[0], f[1], f[2], y), (f[0], y + ph, f[2], f[3]))
+                      if c[2] > c[0] and c[3] > c[1]]
+            rest += pieces
+            cut.update(dict.fromkeys(pieces))
+        rest = list(dict.fromkeys(rest))
+        free = [c for c in rest if c not in cut or not any(c != d and d[0] <= c[0] and d[1] <= c[1] and d[2] >= c[2] and d[3] >= c[3] for d in rest)]
+    return [at[i] for i in range(len(sizes))]
+
+
 @lru_cache(None)
 def packed(sizes):
     """(w, h, [(x, y)]) of a small sheet for pictures of these sizes, a pixel apart. The game uploads whole pages (PAGE) only."""
     pages = lambda size, page: -(-size // page) * page
     order = sorted(range(len(sizes)), key=lambda i: (-max(sizes[i]), -min(sizes[i])))
-    best = None
+    fast, best = compiled(), None
     for w in range(pages(max(s[0] for s in sizes), PAGE[0]), SIZE[0] + 1, PAGE[0]):
-        free, at = [(0, 0, w + 1, 1024)], {}                # the largest empty rectangles: x0, y0, x1, y1
-        for i in order:
-            pw, ph = sizes[i][0] + 1, sizes[i][1] + 1
-            spots = [(y + ph, x, y) for x, y, x1, y1 in free if x1 - x >= pw and y1 - y >= ph]
-            if not spots:
-                break
-            _, x, y = min(spots)
-            at[i] = x, y
-            rest, cut = [], {}                          # cut: what is new; only that can be inside another
-            for f in free:
-                if x >= f[2] or x + pw <= f[0] or y >= f[3] or y + ph <= f[1]:
-                    rest.append(f)
-                    continue
-                pieces = [c for c in ((f[0], f[1], x, f[3]), (x + pw, f[1], f[2], f[3]), (f[0], f[1], f[2], y), (f[0], y + ph, f[2], f[3]))
-                          if c[2] > c[0] and c[3] > c[1]]
-                rest += pieces
-                cut.update(dict.fromkeys(pieces))
-            rest = list(dict.fromkeys(rest))
-            free = [c for c in rest if c not in cut or not any(c != d and d[0] <= c[0] and d[1] <= c[1] and d[2] >= c[2] and d[3] >= c[3] for d in rest)]
+        if fast:
+            at = [tuple(p) for p in fast.places(fast.np.array(sizes, 'i8'), fast.np.array(order, 'i8'), w, 1024).tolist()]
         else:
-            h = pages(max(at[i][1] + sizes[i][1] for i in at), PAGE[1])
+            at = places(sizes, order, w, 1024)
+        if at:
+            h = pages(max(y + size[1] for (_, y), size in zip(at, sizes)), PAGE[1])
             if not best or w * h < best[0] * best[1]:
-                best = w, h, [at[i] for i in range(len(sizes))]
+                best = w, h, at
     return best
 
 

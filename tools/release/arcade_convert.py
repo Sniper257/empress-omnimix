@@ -302,7 +302,7 @@ def render(events, keys, rate=44100, bgm_only=False):
             cache[s] = a
         if s in cache:
             length = max(length, t * rate // 1000 + cache[s].shape[1])
-    mix = np.zeros((2, length), dtype=np.int64)
+    mix = np.zeros((2, length), dtype=np.int32)
     for t, s in plays:
         if s in cache:
             at = t * rate // 1000
@@ -395,7 +395,7 @@ def group_stream(events, keys, gain, seconds):
     n = max(mix.shape[1], round(seconds * rate))
     pcm = np.zeros((2, NATIVE_STREAM_LEAD + n), np.int16)
     pcm[:, NATIVE_STREAM_LEAD:NATIVE_STREAM_LEAD + mix.shape[1]] = np.clip(np.round(mix), -32768, 32767)
-    return S.stream([pcm[0].tolist(), pcm[1].tolist()], rate, volume=song_levels.MIXED[1]), round(pcm.shape[1] / rate, 2)
+    return S.stream(pcm, rate, volume=song_levels.MIXED[1]), round(pcm.shape[1] / rate, 2)
 
 
 def is_hell(events):
@@ -726,7 +726,7 @@ def native(a, charts, keys, sid):
                 mix = np.hstack([np.zeros((2, NATIVE_STREAM_LEAD), np.int16), mix])
                 stream = 'stream%s.bin' % (('_%x' % field) if mixed else '' if simple else '_' + lead)
                 if not (a.output / stream).is_file():
-                    (a.output / stream).write_bytes(S.stream([mix[0].tolist(), mix[1].tolist()], rate, volume=volume))
+                    (a.output / stream).write_bytes(S.stream(mix, rate, volume=volume))
                 report.setdefault('streams', {})[stream] = dict(rinfo, file=lead, sound=tracks[lead], start_ms=start,
                                                                 seconds=round(mix.shape[1] / rate, 2), volume=volume)
             built[key] = (bank, stream, slots, index, mixed)

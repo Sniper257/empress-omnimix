@@ -138,6 +138,8 @@ if _njit is not None:
                     scale = 1 << sh
                     t1, t2, err = s1, s2, 0
                     for i in range(28):
+                        if best_err >= 0 and err >= best_err:     # it cannot win any more
+                            break
                         xv = block[i]
                         pr = (t1 * f0 + t2 * f1 + 32) >> 6
                         q = ((xv - pr) * scale + 2048) >> 12
@@ -247,6 +249,14 @@ def plausibility(data, delta=None):
     return good / frames, flags
 
 
+def _padded(samples, lead, length):
+    if _njit is None:
+        return [0] * lead + [int(v) for v in samples] + [0] * (length - len(samples))
+    out = _np.zeros(lead + length, _np.int64)
+    out[lead:lead + len(samples)] = samples
+    return out
+
+
 def stream(channels, rate, volume=0x7f, interleave=16, loop=None):
     """EMPRESS backing stream: 0x800 header + disguised frames, stereo interleaved per frame.
 
@@ -258,16 +268,19 @@ def stream(channels, rate, volume=0x7f, interleave=16, loop=None):
     if len(channels) not in (1, 2) or interleave != 16:
         raise ValueError('Unsupported stream layout')
     length = max(len(c) for c in channels)
-    lead = [0] * (28 + -loop % 28) if loop is not None else []
-    coded = [bytearray(encode(lead + list(c) + [0] * (length - len(c)), end_flags=0)) for c in channels]
-    first = (len(lead) + loop) // 28 if loop is not None else 0
+    lead = 28 + -loop % 28 if loop is not None else 0
+    coded = [bytearray(encode(_padded(c, lead, length), end_flags=0)) for c in channels]
+    first = (lead + loop) // 28 if loop is not None else 0
     if loop is not None:
         if first * 16 >= len(coded[0]):
             raise ValueError('Loop starts past the end')
         for c in coded:
             c[16 * first + 17::16] = bytes([FLAG_REPEAT]) * (len(c) // 16 - first - 1)
             c[16 * first + 1], c[-15] = FLAG_REPEAT | FLAG_START, FLAG_REPEAT | FLAG_END
-    body = b''.join(b''.join(c[i:i + 16] for c in coded) for i in range(0, len(coded[0]), 16))
+    body = bytearray(len(coded) * len(coded[0]))
+    for k, c in enumerate(coded):
+        for i in range(16):
+            body[16 * k + i::16 * len(coded)] = c[i::16]
     start = 16 * len(coded) * first if loop is not None else 0
     head = bytearray(0x800)
     struct.pack_into('<12I', head, 0, STREAM_MAGIC, 0, 0x800, len(body), start, len(body) - start if loop is not None else 0,

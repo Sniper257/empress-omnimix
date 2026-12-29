@@ -1,5 +1,9 @@
 """Optimal-parse encoder for the chart LZ format (see lzenc.py for the token layout)."""
-def lz_encode_opt(data):
+from arcade_data import compiled
+
+
+def steps(data):
+    """[(form, length, distance)] of the fewest bits: 0 literals, 1 the short form, 2 the long one."""
     n = len(data)
     INF = 1 << 60
     heads = {}
@@ -39,16 +43,26 @@ def lz_encode_opt(data):
         for k in range(1, min(70, n - i) + 1):          # literals
             ck = 9 * k if k < 8 else 9 + 8 * k
             if cost[i + k] + ck < c:
-                c, h = cost[i + k] + ck, ('lit', k)
+                c, h = cost[i + k] + ck, (0, k, 0)
         if shortm[i]:
             for l in range(2, shortm[i][0] + 1):
                 if cost[i + l] + 9 < c:
-                    c, h = cost[i + l] + 9, ('short', l, shortm[i][1])
+                    c, h = cost[i + l] + 9, (1, l, shortm[i][1])
         if longm[i]:
             for l in range(3, longm[i][0] + 1):
                 if cost[i + l] + 17 < c:
-                    c, h = cost[i + l] + 17, ('long', l, longm[i][1])
+                    c, h = cost[i + l] + 17, (2, l, longm[i][1])
         cost[i], how[i] = c, h
+    out, i = [], 0
+    while i < n:
+        out.append(how[i])
+        i += how[i][1]
+    return out
+
+
+def lz_encode_opt(data):
+    fast = compiled()
+    found = fast.chart_steps(fast.np.frombuffer(bytes(data), 'u1')).tolist() if fast else steps(data)
     out = bytearray(); st = dict(pos=0, ctrl=0, bit=0)
 
     def flag(v):
@@ -59,19 +73,17 @@ def lz_encode_opt(data):
         st['bit'] = (st['bit'] + 1) % 8
 
     i = 0
-    while i < n:
-        h = how[i]
-        if h[0] == 'lit':
-            k = h[1]
+    for form, k, distance in found:
+        if form == 0:
             if k < 8:
                 for b in data[i:i + k]:
                     flag(0); out.append(b)
             else:
                 flag(1); out.append(0xb9 + k - 1); out.extend(data[i:i + k])
-            i += k
-        elif h[0] == 'short':
-            flag(1); out.append(((h[1] + 6) << 4) | (h[2] - 1)); i += h[1]
+        elif form == 1:
+            flag(1); out.append(((k + 6) << 4) | (distance - 1))
         else:
-            flag(1); out.append(((h[1] - 3) << 2) | (h[2] >> 8)); out.append(h[2] & 0xff); i += h[1]
+            flag(1); out.append(((k - 3) << 2) | (distance >> 8)); out.append(distance & 0xff)
+        i += k
     flag(1); out.append(0xff)
     return bytes(out)

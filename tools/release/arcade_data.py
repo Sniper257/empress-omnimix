@@ -18,6 +18,7 @@ music_data entry layout of a particular dump: those are reported by
 sirius_probe.py and pinned in sirius_layout.json once confirmed on real data.
 """
 import struct
+from functools import lru_cache
 
 MAX_CHART = 16 * 1024 * 1024
 MAX_ARCHIVE = 512 * 1024 * 1024
@@ -186,7 +187,18 @@ def wav_info(wav):
             'extra': fmt[18:] if len(fmt) > 18 else b'', 'data': data}
 
 
-def _msadpcm(info):
+@lru_cache(None)
+def compiled():
+    """compiled.py, None where numba is missing."""
+    try:
+        import compiled as module
+    except Exception:                                   # noqa: BLE001 - optional: any import problem means plain Python
+        return None
+    return module
+
+
+def _msadpcm(info, compiled=None):
+    """The channels' samples: lists, or with the module of that name an array, faster."""
     ch, block, extra, data = info['channels'], info['block'], info['extra'], info['data']
     if len(extra) < 4:
         raise FormatError('MS-ADPCM fmt chunk is too short')
@@ -197,6 +209,11 @@ def _msadpcm(info):
     head = 7 * ch
     if block <= head or per_block < 2:
         raise FormatError('Invalid MS-ADPCM block layout')
+    if compiled and ch <= 2:
+        np = compiled.np
+        out = compiled.msadpcm(np.frombuffer(data, np.uint8), ch, block, per_block, np.array(coefs, np.int64), np.array(ADAPT, np.int64))
+        if out is not None:
+            return out
     out = [[] for _ in range(ch)]
     for start in range(0, len(data), block):
         blk = data[start:start + block]
@@ -280,8 +297,8 @@ def pcm(wav):
         a = np.frombuffer(bytes(data[:n * ch * 2]), '<i2').reshape(n, ch).T.astype(np.int32)
         rate = info['rate']
     else:
-        rate, channels = decode_wav(wav)
-        a = np.array(channels, dtype=np.int32)
+        rate, channels = info['rate'], _msadpcm(info, compiled()) if tag == 2 else decode_wav(wav)[1]
+        a = np.asarray(channels, dtype=np.int32)
     _pcm_cache[id(wav)] = (wav, rate, a)
     return rate, a
 
