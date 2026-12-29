@@ -188,7 +188,7 @@ def main(argv=None):
         if any(str(x).endswith('sirius-ps2.txt') for x in batch_args):
             import sirius_charts
             sounds = sirius_charts.folder(a.older)
-            batch_args += ['--only-listed'] + (['--charts-of', str(sounds)] if sounds else []) + (['--black-anothers', str(a.disc)] if a.disc else [])
+            batch_args += ['--only-listed', '--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else []) + (['--black-anothers', str(a.disc)] if a.disc else [])
             if a.dual_layer:
                 batch_args += ['--party-list', str(HERE / 'sirius-ps2-dl.txt'), '--style-folders']
         made = arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args) or ()

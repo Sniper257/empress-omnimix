@@ -1,0 +1,50 @@
+# The levels that charts had in SIRIUS in 2009 where today's arcade data has others (RemyWiki's song pages and the pages of
+# styles 17 to 34). The Builder's SIRIUS CS shows these: sirius_levels.py.
+# <song number> <chart> <level>; a * after it: the chart's notes were changed later too, so the level goes with SIRIUS's own
+# chart only (sirius_charts.py), not with today's.
+1000 SPN 1
+1006 SPN 1
+1006 SPH 1
+1006 DPN 1
+1006 DPH 1
+1010 SPA 3
+1019 SPN 1
+2006 SPN 2
+2006 SPA 3
+2006 DPN 1
+2012 DPH 4
+3004 DPA 11
+4015 SPN 3
+4029 SPN 2
+4029 DPN 3
+4033 SPN 5
+8001 SPH 4
+9012 SPN 4
+9015 SPN 3
+9034 SPN 3
+11037 SPN 8
+13025 SPN 2
+14022 SPA 9 *
+14049 SPN 5
+14051 SPN 5
+15012 SPN 4
+15012 SPH 7
+15030 SPA 9 *
+15030 DPN 6 *
+15030 DPH 8 *
+15031 SPA 9 *
+15040 SPN 3
+17000 SPB 3
+17008 DPA 11
+17016 SPN 6 *
+17024 SPN 7
+17028 SPN 6
+17042 SPA 9 *
+17044 SPN 6
+17049 SPA 9
+17050 SPN 5
+17050 DPA 11 *
+17054 SPH 10
+17056 DPN 7
+17057 DPN 7
+17061 SPN 4

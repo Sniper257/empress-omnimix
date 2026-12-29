@@ -103,12 +103,12 @@ def with_fourth(song, old_source, now, now_source, folder):
 
 
 def restored(songs, sources, db, sounds, folder, progress=print):
-    """Changes songs (arcade_batch.song_info) and sources to what the arcade played: the omnimix's older version of a song, or
+    """Changes songs (arcade_batch.song_info) and sources to what the arcade played, and returns {song: its charts that are the arcade's}: the omnimix's older version of a song, or
     the arcade's own charts where the notes are others, with the sounds of this data (their numbers are the same)."""
     import arcade_batch as B
     import arcade_convert as C
     import arcade_data as A
-    taken, own_charts, moved = [], [], 0
+    taken, own_charts, moved, then = [], [], 0, {}
 
     def charts(data):
         return {slot: (A.chart_events(data, at, size), data[at:at + size]) for slot, at, size in A.chart_directory(data)}
@@ -131,6 +131,8 @@ def restored(songs, sources, db, sounds, folder, progress=print):
         except (A.FormatError, OSError):
             continue
         differ = others(sources[number], wanted)
+        if differ is not None:
+            then[number] = {C.SLOTS[slot] for slot in wanted if slot in C.SLOTS}
         if not differ:
             moved += differ is not None and any((B.charts_of(sources[number]) or {}).get(slot) != hashlib.md5(chart).hexdigest() for slot, (_, chart) in wanted.items())
             continue
@@ -152,3 +154,4 @@ def restored(songs, sources, db, sounds, folder, progress=print):
             progress("SIRIUS's own charts, %s: %s" % (what, ', '.join(which)))
     if moved:
         progress("SIRIUS's own charts: %d more songs have the same notes, only timed better to their music since" % moved)
+    return then

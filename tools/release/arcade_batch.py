@@ -1018,6 +1018,7 @@ def main(argv=None):
                    '(songs converted in this run, and any MEGAMIX does not have yet)')
     p.add_argument('--reinstall', action='store_true', help='with --install: copy every converted song again')
     p.add_argument('--black-anothers', type=Path, metavar='ISO', help="EMPRESS's first disc, other home versions' beside it: fourth charts for SIRIUS PS2 (black_anothers.py)")
+    p.add_argument('--levels-of-2009', action='store_true', help="the levels SIRIUS had where today's differ (sirius_levels.py)")
     p.add_argument('--charts-of', type=Path, help="sd_data of the SIRIUS arcade: songs get the charts they had there (sirius_charts.py)")
     p.add_argument('--revived', choices=('console', 'arcade'), default='console',
                    help='console songs a later arcade version revived (revivals.py): keep the console versions (the '
@@ -1098,9 +1099,13 @@ def main(argv=None):
     songs = [s for s in songs if s['id'] not in copies]
     if a.limit:
         songs = songs[:a.limit]
+    then = {}
     if a.charts_of:
         import sirius_charts
-        sirius_charts.restored(songs, sources, db, a.charts_of, out / 'sirius-charts')
+        then = sirius_charts.restored(songs, sources, db, a.charts_of, out / 'sirius-charts')
+    if a.levels_of_2009:
+        import sirius_levels
+        sirius_levels.applied(songs, then)
     if a.black_anothers:
         import black_anothers
         black_anothers.in_arcade(songs)
