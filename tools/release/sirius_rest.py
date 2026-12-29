@@ -110,13 +110,14 @@ class Art:
     chosen: dict = ()
     course: dict = ()
     kept: tuple = ()                                    # sheets whose colours stay
+    alone: int = None                                   # the first of the six plates of players(): one player has one (sirius_menus.one_plate)
 
 
 def players(first):
     """EMPRESS's six plates in the order of most containers: absent 1, 2, DOUBLE PLAY twice, 1, 2 and the shapes."""
     n = first
     return dict(player={n: ('PLAYER01', .45), n + 1: ('PLAYER02', .45), n + 2: ('PLAYER01_DP', 1), n + 3: (None, 1), n + 4: ('PLAYER01', 1),
-                        n + 6: ('PLAYER02', 1)}, player_flash=(n + 5, n + 7))
+                        n + 6: ('PLAYER02', 1)}, player_flash=(n + 5, n + 7), alone=n)
 
 
 GREEN = .4                                              # a button in this hue: the player's own courses
@@ -364,6 +365,12 @@ def painted(native, parts, tools, art, ps2=False):
         S[n].image = fitted(tools.shaded(image, light), S[n].size)
     for n in art.player_flash:
         S[n].image = white_of(fitted(parts['mselect'].image('PLAYER01'), S[n].size))
+    if art.alone is not None:
+        n = art.alone
+        for to, name in ((n, 'PLAYER_02_LEFT'), (n + 2, 'PLAYER_DP')):
+            S[to].image = fitted(parts['opt_select'].image(name), S[to].size)
+        from sirius_menus import one_plate
+        one_plate(native.animations, S, range(n, n + 8), n, n + 3, (n + 4, n + 6))
     for n in art.pills:
         S[n].image = tools.bluer(native.image(n), lettered)
     for n, word in dict(art.tab).items():

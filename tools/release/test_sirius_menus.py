@@ -117,7 +117,7 @@ class SiriusMenus(unittest.TestCase):
         A = {18: [name1, right(41), left(44)], 19: [name1, name2, left(44), right(45)], 20: [name2, left(40), right(45)],
              21: [name2, name1, right(43), left(42)]}
         A = {n: types.SimpleNamespace(records=r) for n, r in A.items()}
-        M.one_plate(A, S)
+        M.one_plate(A.values(), S, range(40, 46), 40, 43, (44, 45))
         number = {id(x): n for n, x in enumerate(S)}
         shown = {n: [(r.what if r.kind == N.CALLBACK else number[id(r.what)], r.keys[0][0][1]) for r in a.records] for n, a in A.items()}
         self.assertEqual(shown, {18: [(29, 171), (44, 129)], 19: [(29, 171), (30, 472), (44, 129), (45, 510)],

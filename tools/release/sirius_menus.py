@@ -191,8 +191,8 @@ ARCADE_PANEL = 154, 278                                 # the first box's middle
 LAUNCHER = 'launcher.bin'                               # logo and background of our launcher (sirius_launcher.py)
 SAVE_ICON = 'save.ico'                                  # of its save file on the memory card
 PS2 = '%dps2.if'                                        # a container's other version, for that
-PLATES_1P, PLATES_2P, PLATES_DP, NAME_1P, NAME_2P = 18, 20, 21, 29, 30     # the players' plates: animations by who plays (19: two), the names' callbacks
 ALONE_2P, ALONE_DP = 40, 42                             # sprites: the left plate of a player on the 2P side, DOUBLE PLAY's
+NAME_AT = 42, 16                                        # a player's name from the plate's place; how far above or below it may be
 PLATES = {56: 'NORMAL', 55: 'HYPER', 53: 'ANOTHER', 52: 'VERY_EASY', 57: 'EASY', 58: 'HARD'}
 LEGGENDARIA, DECIDE, BLACK, RIVALS = 54, 30, 233, 21
 
@@ -446,18 +446,26 @@ def only_used(native):
             sprite.image, sprite.sheet = blank, None
 
 
-def one_plate(A, S):
-    """One player has one plate, at the left, whichever side plays (the arcade's 0x418000, 0x47c280): EMPRESS's dimmed plate
-    of the side nobody is on goes, and a 2P-side player's name stands in the left one."""
-    from PIL import Image
-    of = lambda n, *gone: [r for r in A[n].records if not any(r.what is S[g] for g in gone)]
-    name = lambda n, what: next(r for r in A[n].records if r.kind == CALLBACK and r.what == what)
-    first, second = name(PLATES_1P, NAME_1P), name(PLATES_2P, NAME_2P)
-    to = first.keys[0][0][1] - second.keys[0][0][1]
-    A[PLATES_1P].records = of(PLATES_1P, 41)
-    A[PLATES_2P].records = [r.moved(to, 0) if r is second else r for r in of(PLATES_2P, 45)]
-    A[PLATES_DP].records = [r for r in of(PLATES_DP, 43) if not (r.kind == CALLBACK and r.what == NAME_2P)]
-    S[41].image = S[43].image = Image.new('RGBA', (1, 1))
+def one_plate(animations, S, plates, absent, blank, both):
+    """One player has one plate, at the left, whichever side plays (the arcade's 0x418000, 0x47c280): EMPRESS's plate of the
+    side nobody is on goes (`absent`: the 1P one, which becomes the 2P-side player's own; `blank`: DOUBLE PLAY's right one), and
+    a 2P-side player's name stands in the left plate. `both`: the lit plates of two players, who keep theirs."""
+    at = lambda r: r.keys[0][0][1:3]
+    for a in animations:
+        plate = lambda r: r.kind == SPRITE and any(r.what is S[n] for n in plates)
+        shown = {n for n in plates if any(r.what is S[n] for r in a.records)}
+        if not shown & {absent, absent + 1, blank} or set(both) <= shown:
+            continue
+        left, row = min(at(r) for r in a.records if plate(r))
+        records = []
+        for r in a.records:
+            right = (plate(r) or r.kind == CALLBACK and r.keys[0] and abs(at(r)[1] - row) <= NAME_AT[1]) and at(r)[0] > 320
+            if right and r.kind == CALLBACK and blank not in shown:
+                r = r.moved(left + NAME_AT[0] - at(r)[0], 0)
+            elif right:
+                continue
+            records.append(r)
+        a.records = records
 
 
 def song_select(native, arcade, ps2=False, party=False):
@@ -492,7 +500,8 @@ def song_select(native, arcade, ps2=False, party=False):
                      (45, arcade.image('PLAYER02'))):
         S[n].image = Image.new('RGBA', S[n].size)
         S[n].image.paste(image, (2, 0))
-    one_plate(A, S)
+    one_plate(A, S, range(40, 46), ALONE_2P, 43, (44, 45))
+    S[41].image = S[43].image = Image.new('RGBA', (1, 1))
     for level in LEVELS + ('LEGGENDARIA',):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
