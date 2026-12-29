@@ -103,6 +103,19 @@ class Disc(unittest.TestCase):
             (self.root / 'songs' / song / 'song.txt').write_text('F 58 4 /movies/02ho.mpg\nF 6c 4 movie.mpg\n')
         self.assertEqual(D.reading_order(image, self.root)[1:], (want[2:8], [want[8:]]))
 
+    def test_the_songs_added_for_two_layers_come_last(self):
+        names = ['songs/ac_gold/extra', 'songs/ac_gold/main', 'songs/sirius/new', 'songs/ac_red/disc']
+        image = game([(D.ADDED + 10 * i, n + '/pack.bin') for i, n in enumerate(names)])
+        for i in range(D.CONTAINER_COUNT):
+            image.word(D.CONTAINERS + 16 * i + 4, 10 * i)
+        for name, number in zip(names, (14001, 13001, 17001, None)):
+            (self.root / name).mkdir(parents=True)
+            (self.root / name / 'song.txt').write_text('name x\n' + ('arcade %d\n' % number if number else ''))
+        with mock.patch.object(D, 'listed_songs', lambda: {13001, 17001}):
+            groups = D.reading_order(image, self.root)[2]
+        self.assertEqual([g[0].rsplit('/', 2)[1] for g in groups], ['new', 'main', 'disc', 'extra'])
+        self.assertTrue({17016, 13041} <= D.listed_songs() and 17016 not in D.listed_songs(D.Path(D.__file__).with_name('sirius-ps2-dl.txt')))
+
     def test_a_song_is_on_one_layer_and_the_menus_are_in_the_middle(self):
         size = lambda name: int(name.split('_')[1])
         groups = [['s%d_%d' % (i, 10 + i % 3)] for i in range(40)]
@@ -123,9 +136,22 @@ class Disc(unittest.TestCase):
             (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none')
             layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), *one], two)
         D.onto_disc(image, placed, paths, 77)
-        D.write(self.root / 'x.iso', layers)
+        seen = []
+        D.write(self.root / 'x.iso', layers, lambda image: D.read_back(image, layers, placed, paths, seen.append))
+        self.assertEqual(seen[-1], 100)
         D.burning_note(self.root / 'x.iso', layers)
+        how = (self.root / 'x - how to burn.txt').read_text()
+        self.assertTrue('DVD+R DL' in how and 'choose x.dvd' in how and '{' not in how)
         disc, change = (self.root / 'x.iso').read_bytes(), layers[1].start
+        for at, what in ((two[0].lba * D.SECTOR + 5, 'at songs/a/x/'), ((change - 16 + D.FOLDERS) * D.SECTOR + 70, 'list of files')):
+            bad = bytearray(disc)                       # one wrong byte in a song, then in the second layer's folder
+            bad[at] ^= 1
+            (self.root / 'bad.iso').write_bytes(bad)
+            with self.assertRaisesRegex(D.Problem, what):
+                D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append)
+        with self.assertRaises(D.Problem):              # an ISO that does not read back is not left under its name
+            D.write(self.root / 'y.iso', layers, lambda image: D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append))
+        self.assertFalse(list(self.root.glob('y.iso*')))
         self.assertEqual((change % 16, len(disc)), (0, layers[1].end * D.SECTOR))
         self.assertGreaterEqual(change, layers[1].end - change)
         self.assertEqual((self.root / 'x.dvd').read_bytes(), b'LayerBreak=%d\r\nx.iso\r\n' % change)
@@ -142,6 +168,7 @@ class Disc(unittest.TestCase):
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
         D.burning_note(self.root / 'x.iso', layers[:1])
         self.assertFalse((self.root / 'x.dvd').exists())
+        self.assertIn('choose x.iso\n', (self.root / 'x - how to burn.txt').read_text())
         with mock.patch.object(D, 'LAYER', change - 1), self.assertRaises(D.Problem):
             D.layers(layers[0].files, two)
 

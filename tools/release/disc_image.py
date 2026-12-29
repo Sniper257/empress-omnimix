@@ -46,6 +46,7 @@ ADDED = 0x400000                                        # launcher/main.c VBASE:
 NUMBERED = re.compile(r'(?:cache/d|skins/menus/[^/]+/)(\d+)[^/]*\.(?:bin|if)')     # a container's stand-in
 FILE_MOST = 1 << 30                                     # of the disc's data files
 SINGLE, LAYER = 2_295_104, 2_085_856                    # sectors of a DVD with one layer; of each layer of one with two, whichever kind
+NEWEST = 'sirius'                                       # the style folder of the game's own songs
 FAST = 0x128000, 0x165000                               # as far out as older consoles read at full speed, with one layer and with two (cdvdman)
 BLOCK = 16                                              # sectors that a DVD has as one; a layer ends with a whole one
 VOLUME_AT, PATHS, FOLDERS = 16, (257, 259), 261         # a DVD's file system; the console looks for the paths at 257, whatever the volume says
@@ -54,6 +55,20 @@ VOLUME_AT, PATHS, FOLDERS = 16, (257, 259), 261         # a DVD's file system; t
 BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x14820015),
           (bytes.fromhex('01000224 04006214 00000000 8800828c 00000000 21800202'), 4, 0x14620006))
 # launcher.cfg as the arcade has it; what is not here has its default
+HOW_TO = ' - how to burn.txt', '''{name}
+
+Try it in PCSX2 first: it opens the ISO as it is.
+
+To burn it:
+1. Disc: a {disc}.
+2. In ImgBurn (free): "Write image file to disc", and choose {open}{why}
+3. Write speed: the slowest your burner offers, 4x or less.
+4. Leave "Verify" ticked.
+5. A tip from PS2 burning guides: with a DVD+R, set the book type to DVD-ROM if your burner can
+   (ImgBurn: Tools > Drive > Change Book Type).
+
+A PlayStation 2 plays burned discs only when it has been prepared for them.
+'''
 SETTINGS = '''gamepath host:
 video 0
 styleoff empress
@@ -296,6 +311,11 @@ def shared_movies(root, song):
     return sorted(set(re.findall(r'(?m)^F .*\s/(movies/\S+)\s*$', text)))
 
 
+def listed_songs(path=Path(__file__).resolve().with_name('sirius-ps2.txt')):
+    """The arcade numbers of the one-layer song list."""
+    return {int(m[1]) for m in re.finditer(r'(?m)^\s*(\d+)', path.read_text(encoding='utf-8-sig'))}
+
+
 def reading_order(image, root):
     """The extents' files as they are read, like on EMPRESS's own disc: (its start and sounds, then the containers by number and
     what else the menus and PLAY load, then groups of songs in their folders' order). A song is keys, title card, music and movie
@@ -310,7 +330,19 @@ def reading_order(image, root):
         folder = name.rpartition('/')[0]
         if name.startswith('songs/') and folder.count('/') == 2:
             songs.setdefault(folder, []).append(name)
-    by_folder = sorted(songs, key=lambda f: min(first[n] for n in songs[f]))
+    main = listed_songs()
+
+    def rank(folder):
+        """SIRIUS's own songs first, then the older ones of the one-layer list: what is added for two layers comes last, on
+        the layer that a burned disc's drive reads worst."""
+        if folder.split('/')[1] == NEWEST:
+            return 0
+        try:
+            number = re.search(r'(?m)^arcade (\d+)$', (root / folder / 'song.txt').read_text(encoding='utf-8', errors='replace'))
+        except OSError:
+            number = None
+        return 1 if not number or int(number[1]) in main else 2
+    by_folder = sorted(songs, key=lambda f: (rank(f), min(first[n] for n in songs[f])))
     users = {}
     for f in by_folder:
         for movie in shared_movies(root, f):
@@ -569,6 +601,10 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         (first, second), placed, paths = data_files(image, root, cache, layout(files)[1], written)
         disc = layers(files + first, second)
         end = disc[-1].end
+        apart = lambda name: name.startswith(('songs/', 'movies/'))
+        progress('On the disc: %d MB of menus and what every song loads, %d song files%s' % (
+            sum(paths[n].stat().st_size for n in placed if not apart(n)) >> 20, sum(map(apart, placed)),
+            ', %d of them on the second layer' % sum(apart(n) and placed[n][0] in second for n in placed) if second else ''))
         most = dvd_size.limit(root) if dvd_size.enabled(root) else dvd_size.DUAL_LAYER
         if sum(layer.end - layer.start for layer in disc) * SECTOR > most:
             raise Problem('The ISO would be %.2f GB; the DVD holds %.2f. Make the folder with "fit on a DVD"' % (end * SECTOR / 1e9, most / 1e9))
@@ -579,16 +615,56 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         total[0] = end
         onto_disc(image, placed, paths, bind.lba)
         game.write = whole(game_bin(image, *extras, disc[1].start if second else 0))
-        write(output, disc)
+        def check(image):
+            progress('Reading the ISO back...')
+            written.last = 0
+            read_back(image, disc, placed, paths, lambda percent: written(percent * total[0] // 100 * SECTOR))
+        write(output, disc, check)
         burning_note(output, disc)
+        progress('How to burn it: ' + output.with_name(output.stem + HOW_TO[0]).name)
     if second:
         progress('To burn it on a dual-layer DVD, open %s in ImgBurn' % output.with_suffix('.dvd').name)
     progress('ISO ready: %s (%.2f GB)' % (output, end * SECTOR / 1e9))
     return output
 
 
-def write(output, disc):
-    """Beside its place first, so that an ISO with the final name is a whole one."""
+def read_back(image, disc, placed, paths, progress):
+    """The written ISO read as a console finds its files: each layer's folders, then every byte of every file."""
+    def listed(f, base, at, folder=''):
+        f.seek((base + at) * SECTOR)
+        data, i = f.read(SECTOR), 0
+        while i < SECTOR and data[i]:
+            lba, size = struct.unpack_from('<I', data, i + 2)[0], struct.unpack_from('<I', data, i + 10)[0]
+            name = data[i + 33:i + 33 + data[i + 32]]
+            if data[i + 25] & 2:
+                if name not in (b'\0', b'\1'):
+                    yield from listed(f, base, lba, name.decode('ascii') + '/')
+            else:
+                yield folder + name.decode('ascii').partition(';')[0], (base + lba, size)
+            i += data[i]
+    with open(image, 'rb') as f:
+        for n, layer in enumerate(disc):
+            base = layer.start - VOLUME_AT if n else 0
+            f.seek((base + VOLUME_AT) * SECTOR)
+            volume = f.read(SECTOR)
+            if volume[:6] != b'\1CD001' or dict(listed(f, base, struct.unpack_from('<I', volume, 158)[0])) != {x.name: (x.lba, x.size) for x in layer.files}:
+                raise Problem('The ISO\'s list of files does not read back right')
+        total, done = sum(paths[name].stat().st_size for name in placed) or 1, 0
+        for name, (file, sector) in placed.items():
+            f.seek((file.lba + sector) * SECTOR)
+            with open(paths[name], 'rb') as source:
+                while True:
+                    block = source.read(1 << 22)
+                    if not block:
+                        break
+                    if f.read(len(block)) != block:
+                        raise Problem('The ISO does not read back right at %s: the drive it is written to may be failing' % name)
+                    done += len(block)
+                    progress(done * 100 // total)
+
+
+def write(output, disc, check=None):
+    """Beside its place first, so that an ISO with the final name is a whole one that has been read back (check)."""
     partial = output.with_name(output.name + '.part')
     try:
         with open(partial, 'wb') as out:
@@ -602,6 +678,8 @@ def write(output, disc):
                     out.write(bytes(-out.tell() % SECTOR))
                 if out.tell() != layer.end * SECTOR:
                     raise Problem('The disc\'s size is wrong')
+        if check:
+            check(partial)
         os.replace(partial, output)
     finally:
         partial.unlink(missing_ok=True)
@@ -609,8 +687,11 @@ def write(output, disc):
 
 def burning_note(output, disc):
     """NAME.dvd beside NAME.iso: opened in ImgBurn instead of the ISO, it burns that with the layers' change in its place."""
-    note = output.with_suffix('.dvd')
-    if len(disc) > 1:
+    note, dual = output.with_suffix('.dvd'), len(disc) > 1
+    output.with_name(output.stem + HOW_TO[0]).write_text(HOW_TO[1].format(
+        name=output.name, open=note.name if dual else output.name, disc='DVD+R DL (8.5 GB)' if dual else 'DVD-R (4.7 GB)',
+        why='\n   Open the .dvd file, not the ISO: it tells ImgBurn where the two layers change.' if dual else ''), encoding='utf-8', newline='\r\n')
+    if dual:
         note.write_text('LayerBreak=%d\r\n%s\r\n' % (disc[1].start, output.name), encoding='utf-8', newline='')
     elif note.is_file() and note.read_bytes()[:11] == b'LayerBreak=':
         note.unlink()
