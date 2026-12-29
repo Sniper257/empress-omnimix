@@ -662,6 +662,9 @@ def commands(rows, v, o):
     if v.get('sprites'):
         for line in (imported, extras):
             line += ['--party-sprites', v['sprites']]
+    if v.get('iso') and Path(v['iso']).is_file() and older_folders(v):
+        for line in (imported, extras):
+            line += ['--disc', v['iso']]
     cache = [py, tool('megamix.py'), 'cache', megamix]
     running = {r.step for r in rows if r.state == 'run'}
     if 'copy' in running and (copy_target(v['copy_to'], megamix) / 'launcher.cfg').is_file():

@@ -27,6 +27,7 @@ import sirius_launcher  # noqa: E402
 import sirius_pictures  # noqa: E402
 import sirius_gallery  # noqa: E402
 import sirius_party  # noqa: E402
+import sirius_warning  # noqa: E402
 import sirius_party_play  # noqa: E402
 import sirius_globe  # noqa: E402
 import sirius_names  # noqa: E402
@@ -696,13 +697,13 @@ def own_containers(megamix, numbers=CONTAINERS):
 FAILURES = ImportError, OSError, ValueError, KeyError, IndexError, StopIteration, struct.error
 
 
-def converted(label, megamix, folder, files, scripts, models, make, progress, numbers=()):
+def converted(label, megamix, folder, files, scripts, models, make, progress, numbers=(), more=b''):
     """An arcade's look into MEGAMIX/folder, unless what it is made of is the same as last time. numbers: the containers
-    it changes beside song select's; make can give other files by their names. models: {container of a 3D background: what makes its model}, song select's among them;
+    it changes beside song select's; more: what else it is made of; make can give other files by their names. models: {container of a 3D background: what makes its model}, song select's among them;
     make(originals, whether that one was made) gives {container: bytes}."""
     originals = own_containers(megamix, {*CONTAINERS, *models, *numbers})
     parts = [part for p in map(Path, (*scripts, __file__, N.__file__, sirius_club.__file__, *files)) for part in (p.name.encode(), p.read_bytes())]
-    stamp = hashlib.sha256(b''.join([*parts, *originals.values()])).hexdigest()
+    stamp = hashlib.sha256(b''.join([*parts, *originals.values(), more])).hexdigest()
     out = Path(megamix) / folder
     known = (out / 'source.txt').read_text().split() if (out / 'source.txt').is_file() else []
     if known[:1] == [stamp] and all((out / name).is_file() for name in known[1:]):
@@ -777,11 +778,13 @@ def counted(progress, total):
     return lambda name: progress('[%d/%d] %s' % (min(next(numbers), total), total, name))
 
 
-def build(folder, megamix, progress=print, picture=None, sprites=None):
-    """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py)."""
+def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None):
+    """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py);
+    disc: the image of EMPRESS's first disc (sirius_warning.py)."""
     source = sirius_graphics(folder)
     if not source:
         return False
+    warning = sirius_warning.page(disc) if disc else None
     party, play = (all((source / name / 'system.idx').is_file() for name in part.FOLDERS) for part in (sirius_party, sirius_party_play))
     at = counted(progress, 2 + len(BUILD) + 1 + len(EVENT_VERSIONS) + 1 + 1 + screens.PARTS + 2 + (sirius_party.PARTS + len(sirius_party.EVENTS)) * party + sirius_party_play.PARTS * (party and play) + 2)
 
@@ -804,6 +807,8 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
         there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
         made.update(event_selects(originals[303], N.Native(made[0]), there, at))
         made.update(sirius_names.made(originals, arcades('mselect')))
+        if warning:
+            made[PS2 % sirius_warning.CONTAINER] = sirius_warning.container(originals[sirius_warning.CONTAINER], arcades, warning)
         at('ending and its music')
         made.update(credits(originals, there, source.parent.parent, sirius_globe.CONTAINER in models, progress))
         made.update(screens.made(originals, arcades, tools, progress, at))
@@ -862,8 +867,8 @@ def build(folder, megamix, progress=print, picture=None, sprites=None):
     models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe)],
               (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_home.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
-               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_party_play.__file__, sirius_names.__file__, style_logos.__file__), models, make, progress,
-              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, sirius_party_play.PLACE))
+               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_warning.__file__, sirius_party_play.__file__, sirius_names.__file__, style_logos.__file__), models, make, progress,
+              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
     return True
 
 

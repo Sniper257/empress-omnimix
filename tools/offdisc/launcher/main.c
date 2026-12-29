@@ -2557,6 +2557,7 @@ static int read_charge_notes(void)
 #include "badges.h"
 #define CONTAINERS 463
 static u8 menu_part[CONTAINERS];                /* the containers that the chosen arcade's look has */
+#define LOGOS 311
 static u8 menu_part_ps2[CONTAINERS];            /* those that it has a second one of (part_ps2) */
 static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 /* the arcade's courses and credits also in OMNIMIX's SIRIUS menus, whose song select stays its own */
@@ -2645,7 +2646,8 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
-    errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");      /* from KONAMI's straight to BEMANI's: no page of ours between them */
+    if (!sirius_ps2 || !menu_part_ps2[LOGOS])
+        errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->sirius_ps2 = sirius_ps2;
     if (sirius_ps2) errs += apply_word(0x18b4e0, 0x24020004, 0x24020003, "menus");          /* three difficulties also where LEGGENDARIA is open */
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
