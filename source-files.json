@@ -1939,7 +1939,7 @@
   "tools/release/test_sirius_import.py": "b1db67417dcd2875819b9876db79e130a38791c1ada697dcf8bdbe41f3a8221c",
   "tools/release/test_sirius_import_parts.py": "3b1cb06abab0ba626aa5be95c5f1e541225c5d683b62b78c6b230f68fe6b8f3d",
   "tools/release/test_sirius_launcher.py": "01e63b1cab315612e5261cd2dd8e4beed4e6c29aa3ad67930e85ae99ce363562",
-  "tools/release/test_sirius_menus.py": "3f276bab1e89a9d15ddb76910e917f06a4d12e8600dbe19335e89a56c4bc9be6",
+  "tools/release/test_sirius_menus.py": "642b21c22cb782efff9d94fad78a7d0a9ff0dcd6d86b37b2885b534d95eeddd3",
   "tools/release/test_sirius_names.py": "131eb50ae4a79f6677bdf99f84e327c18647e88ca638cf65be06dbe82375284f",
   "tools/release/test_sirius_party.py": "52b51199c9ac99c3afa9e1d96f8719fa33561c6a9cbde6268ae344ad96b285db",
   "tools/release/test_sirius_party_play.py": "9fd42bdd2eedd9a8ab964b5f790bba591a091cdf3c47d34a0a37b4741b6d9ce3",

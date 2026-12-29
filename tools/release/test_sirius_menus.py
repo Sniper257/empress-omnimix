@@ -110,7 +110,7 @@ class SiriusMenus(unittest.TestCase):
         import types
         import native_anim as N
         import sirius_menus as M
-        S = [types.SimpleNamespace(image=None) for _ in range(46)]
+        S = [types.SimpleNamespace(image=n) for n in range(46)]
         at = lambda kind, what, x: N.Record(kind, what, 0, 0, 60, (0, 0), [[(12, x, 515, 0)], [], [], []])
         left, right = (lambda s: at(N.SPRITE, S[s], 129)), (lambda s: at(N.SPRITE, S[s], 510))
         name1, name2 = at(N.CALLBACK, 29, 171), at(N.CALLBACK, 30, 472)
@@ -118,7 +118,8 @@ class SiriusMenus(unittest.TestCase):
              21: [name2, name1, right(43), left(42)]}
         A = {n: types.SimpleNamespace(records=r) for n, r in A.items()}
         M.one_plate(A, S)
-        shown = {n: [(r.what if r.kind == N.CALLBACK else S.index(r.what), r.keys[0][0][1]) for r in a.records] for n, a in A.items()}
+        number = {id(x): n for n, x in enumerate(S)}
+        shown = {n: [(r.what if r.kind == N.CALLBACK else number[id(r.what)], r.keys[0][0][1]) for r in a.records] for n, a in A.items()}
         self.assertEqual(shown, {18: [(29, 171), (44, 129)], 19: [(29, 171), (30, 472), (44, 129), (45, 510)],
                                  20: [(30, 171), (40, 129)], 21: [(29, 171), (42, 129)]})
 
