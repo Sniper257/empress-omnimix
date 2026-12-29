@@ -24,7 +24,7 @@ BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 46, 19: 37,       # file: {EMPRESS's sound
 JINGLES = {2: {17: (59, 7)}}                            # {file: {a slot EMPRESS has empty: (the arcade's, the slot it is as loud and long as)}}: an event of PARTY MODE was won
 PARTY = (13, 15, 16, 17, 18, 19, 20)                    # PARTY MODE's music, from the arcade's program: the choice of an event, its stories', the result
 MUSIC = {44: 3, 48: 2}                                  # file: loop. Song select, the menus
-TITLE = {52: 6}                                         # played once, as in the arcade; the launcher (TITLE_LASTS) ends the screen with it
+TITLE = {52: 6}                                         # played once; the screen goes on after 26 seconds, the arcade's as EMPRESS's
 FILES = (*BANKS, *MUSIC, *TITLE)
 
 

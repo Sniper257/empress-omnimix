@@ -809,7 +809,6 @@ static int music_choose(void)
  * no music of its own (1: what plays goes on); with a look's it gets the menus' (10: file 48) */
 #define MODE_MUSIC 0x15ae34u
 #define MENU_MUSIC 0x13d8a4u             /* the file of the records', statistics' and rivals' music: with a look's own mode select's, which then just goes on */
-#define TITLE_LASTS 0x1b19acu            /* the title's frames, before a second of fading: as long as its music, 1353 frames (EMPRESS's: 1552) */
 static int look_choose(void)
 {
     int errs = 0, n = 0, i = music_index();
@@ -822,7 +821,6 @@ static int look_choose(void)
             errs += apply_word(at, *W(at), ext[w], "menus");
         }
         if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus") + apply_word(MENU_MUSIC, 0x24120031, 0x24120030, "menus");
-        if (file == 52) errs += apply_word(TITLE_LASTS, 0x284105dd, 0x28410000 | (1353 - 60 + 1), "menus");
         n++;
     }
     if (sdb->event && sdb->event->credits && sound_ext && sound_ext->credits[1]) {
