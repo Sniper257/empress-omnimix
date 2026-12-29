@@ -591,6 +591,7 @@ def stream_start(source):
 VARIANT_ORDER = ['SPB', 'SPN', 'SPH', 'SPA', 'SPX', 'DPB', 'DPN', 'DPH', 'DPA', 'DPX']
 # record bank groups (bank +0, stream +4), picked by difficulty (DIFFICULTY_GROUPS); 0xe8 is the fallback
 GROUP_FIELD = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'B': 0xf8, 'X': 0x100, 'L': 0x100}
+from keysound_bank import RATES_REVISION  # noqa: E402
 GROUPS_REV = 2         # convert.json 'groups_rev': 2 = BEGINNER with NORMAL, Leggendaria alone (before: B alone, X with H)
 
 
@@ -657,7 +658,8 @@ def native(a, charts, keys, sid, too_busy=None):
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
     tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'layout': 'native', 'native_revision': NATIVE_REVISION,
-              'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}, 'groups_rev': GROUPS_REV}
+              'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}, 'groups_rev': GROUPS_REV,
+              'rates_revision': RATES_REVISION}
     lengths = {}                                            # each sound decoded once for every chart's count
     keys_of, track_of = lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]]
     peaks = {slot: v['voices'] for slot, v in chart_load(charts, keys_of, track_of, lengths=lengths).items()}
@@ -788,6 +790,7 @@ def streamed(a, charts, keys, sid):
     charts, keys = one_numbering(a.song, charts, keys, a.variants)
     names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'groups_rev': GROUPS_REV, 'layout': 'split',
+              'rates_revision': RATES_REVISION,
               'streamed_revision': STREAMED_REVISION, 'groups': {}, 'banks': {},
               'variants': {n: c for n, c in chart_codes(a.variants, names.values()).items() if c != '0'}}
     whole, sides_of, streams = charts, {}, {}

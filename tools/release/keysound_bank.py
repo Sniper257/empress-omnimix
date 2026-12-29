@@ -20,6 +20,7 @@ Layout, as EMPRESS's own banks and its play function 0x140260 in SLPM_552.21 use
 Rate codes: 0x3e44 = 44100, 0x447d = 32000,
 0x4800 = 24000. Other rates are resampled to 44100.
 """
+import functools
 import hashlib
 import math
 import struct
@@ -34,6 +35,8 @@ MAGIC = b'wp\x03\x00'
 TABLE = 0x8000
 MAX_SLOT = TABLE // 16 - 1
 RATE_CODES = {44100: 0x3e44, 32000: 0x447d, 24000: 0x4800}
+RATES = tuple(RATE_CODES)
+RATES_REVISION = 2      # 2: the sounds that lose the least treble are lowered first (before: the longest)
 END_FRAME = bytes([0, 7]) + b'\x77' * 14
 SILENCE = 64            # |sample| at or below this after the last loud sample is trimmed
 LONG_SAMPLES = 6 * 44100   # sounds longer than this stay at 44.1 kHz: EMPRESS's own lower-rate samples are all
@@ -161,21 +164,35 @@ def full_bytes(sounds, keys):
     return TABLE + 16 + sum(16 + adpcm_bytes(n) for n in lengths)
 
 
-def fit_rates(lengths, budget, fixed=0):
-    """{index: rate} for sounds of the given lengths at 44.1 kHz so the total stays within budget:
-    the longest are lowered to 32 kHz first, then (still over) the longest to 24 kHz. Real EMPRESS
-    banks mix these three rates. Indices left out stay at 44.1 kHz."""
+def treble_lost(pcm, rate):
+    """How much of a 44.1 kHz sound a lower rate cannot hold: 0 for none, then a step per 3 dB of its energy
+    above half the rate."""
+    import numpy as np
+    power = (np.abs(np.fft.rfft(pcm.astype(np.float64), axis=1)) ** 2).sum(axis=0)
+    share = power[int(len(power) * rate / 44100):].sum() / (power.sum() or 1)
+    return 0 if share < 1e-5 else 17 + math.ceil(10 * math.log10(share) / 3)
+
+
+def fit_rates(lengths, budget, fixed=0, lost=lambda index, rate: 1):
+    """{index: rate} for sounds of the given lengths at 44.1 kHz so the total stays within budget. Real EMPRESS
+    banks mix 44.1, 32 and 24 kHz; a sound goes down a step at a time, the ones that lose the least of their
+    treble by it first (lost(index, rate): treble_lost), 32 kHz before 24, the longest before the shorter.
+    Indices left out stay at 44.1 kHz."""
+    import heapq
     out = {}
-    size = lambda i: adpcm_bytes(round(lengths[i] * out.get(i, 44100) / 44100))
-    total = fixed + sum(size(i) for i in range(len(lengths)))
-    order = sorted(range(len(lengths)), key=lambda i: -lengths[i])
-    for rate in (32000, 24000):
-        for i in order:
-            if total <= budget:
-                return out
-            before = size(i)
-            out[i] = rate
-            total += size(i) - before
+    size = lambda i, rate: adpcm_bytes(round(lengths[i] * rate / 44100))
+    total = fixed + sum(size(i, 44100) for i in range(len(lengths)))
+    if total <= budget:
+        return out
+    step = lambda i, n: (lost(i, RATES[n]), n, -lengths[i], i)
+    steps = [step(i, 1) for i in range(len(lengths))]
+    heapq.heapify(steps)
+    while steps and total > budget:
+        _, n, _, i = heapq.heappop(steps)
+        out[i] = RATES[n]
+        total += size(i, RATES[n]) - size(i, RATES[n - 1])
+        if n + 1 < len(RATES):
+            heapq.heappush(steps, step(i, n + 1))
     return out
 
 
@@ -198,8 +215,8 @@ def soft_limit(pcm, knee=0.8, full=32767.0):
 def build(name, sounds, keys, volume, gain=1.0, budget=None, aliases=None):
     """(bank bytes, {arcade keysound: slot}, info) for the given arcade keysound numbers.
     volume: of every sound (song_levels.py).
-    budget: largest bank size in bytes; the longest sounds up to LONG_SAMPLES are stored at 32 or
-    24 kHz to fit (longer ones always stay at 44.1 kHz).
+    budget: largest bank size in bytes; sounds up to LONG_SAMPLES are stored at 32 or 24 kHz to fit (fit_rates;
+    longer ones always stay at 44.1 kHz).
     aliases: {sound: other sound}: the sound keeps its slot but stores no sample of its own; its row points
     at the other's sample with volume 0, as the CS disc's banks do for sound 1, the backing track the
     stream plays (its chart events stay, and land on that row)."""
@@ -222,7 +239,8 @@ def build(name, sounds, keys, volume, gain=1.0, budget=None, aliases=None):
     if budget:                                     # only 44.1 kHz sounds are lowered; others are fixed cost
         full = [n for n, (r, p) in enumerate(pcms) if r == 44100 and p.shape[1] <= LONG_SAMPLES]
         fixed = TABLE + 16 + 16 * len(sounds) + sum(adpcm_bytes(pcms[n][1].shape[1]) for n in range(len(pcms)) if n not in set(full))
-        lower = {full[k]: r for k, r in fit_rates([pcms[n][1].shape[1] for n in full], budget, fixed).items()}
+        lost = functools.lru_cache(None)(lambda k, rate: treble_lost(pcms[full[k]][1], rate))
+        lower = {full[k]: r for k, r in fit_rates([pcms[n][1].shape[1] for n in full], budget, fixed, lost).items()}
     for n, s in enumerate(sounds):
         rate, pcm = pcms[n]
         if n in lower:
@@ -246,7 +264,7 @@ def build(name, sounds, keys, volume, gain=1.0, budget=None, aliases=None):
     sounds = own_sounds
     head = struct.pack('<4I', len(entries), len(data), 1, 0) + b''.join(entries)
     bank = bytes(table) + head + bytes(S.disguise(bytes(data), S.BANK_DELTA))
-    info = {'name': name, 'sounds': len(sounds), 'bytes': len(bank), 'rates': rates, 'gain': gain}
+    info = {'name': name, 'sounds': len(sounds), 'bytes': len(bank), 'rates': rates, 'lowered': len(lower), 'gain': gain}
     if budget and len(bank) > budget:
         info['warning'] = 'over the %d-byte budget even with every sound at 24 kHz' % budget
     return bank, slots, info

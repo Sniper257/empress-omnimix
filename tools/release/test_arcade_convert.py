@@ -119,6 +119,29 @@ class Chart(unittest.TestCase):
         self.assertEqual(set(r), {0, 1, 2, 3} if len(r) == 4 else set(r))
         self.assertNotIn(3, KB.fit_rates(L, int(full * 0.75)))         # short sounds stay at 44.1 kHz
 
+    def test_bank_budget_lowers_what_loses_the_least_treble_first(self):
+        import numpy as np
+        import keysound_bank as KB
+        t = np.arange(44100) / 44100
+        bass, hat = (np.vstack([np.sin(2 * np.pi * f * t)] * 2) * 20000 for f in (200, 14000))
+        self.assertEqual([KB.treble_lost(bass, r) for r in (32000, 24000)], [0, 0])
+        self.assertEqual(KB.treble_lost(hat, 32000), 0)                     # 14 kHz fits under 16
+        self.assertGreater(KB.treble_lost(hat, 24000), 10)
+        L, lost = [44100, 441000, 44100], lambda i, rate: (0, 9, 0)[i]      # the long one would lose most
+        full = sum(KB.adpcm_bytes(n) for n in L)
+        self.assertEqual(KB.fit_rates(L, full - 1, 0, lost), {0: 32000})
+        self.assertEqual(KB.fit_rates(L, full - 40000, 0, lost), {0: 24000, 2: 24000})    # both the whole way before the long one
+        made = {'banks': {'N': {'rates': {'44100': 3, '32000': 2}}}}
+        import json, tempfile
+        from pathlib import Path
+        import arcade_batch as B
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'convert.json'
+            for report, old in ((made, True), ({**made, 'rates_revision': KB.RATES_REVISION}, False),
+                                ({'banks': {'N': {'rates': {'44100': 3}}}}, False), ({'banks': {'N': {'rates': {'32000': 1}, 'lowered': 0}}}, False)):
+                p.write_text(json.dumps(report))
+                self.assertEqual(bool(B.old_rates(p)), old)
+
     def test_keysound_slots_and_bgm_only(self):
         import keysound_bank as KB
         ev = [(0, 2, 1, 7), (0, 2, 3, 9), (500, 0, 1, 0), (900, 2, 1, 9), (1000, 0, 1, 0), (0, 7, 0, 5)]

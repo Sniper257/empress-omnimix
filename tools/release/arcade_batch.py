@@ -466,6 +466,15 @@ def over_budget(convert_json, budget):
     return largest_bank(convert_json) > budget
 
 
+def old_rates(convert_json):
+    """A conversion with sounds below 44.1 kHz, from before the ones to lower were picked by their treble
+    (keysound_bank RATES_REVISION)."""
+    import keysound_bank as KB
+    made = read_json(convert_json) or {}
+    lowered = any(b.get('lowered', set(b.get('rates', {})) - {'44100'}) for b in made.get('banks', {}).values() if isinstance(b, dict))
+    return lowered and made.get('rates_revision', 1) < KB.RATES_REVISION
+
+
 def old_split(convert_json, previous=None):
     """A song in the legacy layout from before its BGM went to streams (arcade_convert STREAMED_REVISION). Without its
     convert.json, the last run's report row says so."""
@@ -541,7 +550,7 @@ def convert_song(job):
             if old_split(made):
                 layout, busy = 'split' if old.get('legacy_for_voices') else layout, old.get('busy')
                 made.unlink()
-            elif old_groups(made):
+            elif old_groups(made) or old_rates(made):
                 made.unlink()
             elif layout == 'native' and old.get('layout') == 'split' and old.get('legacy_for_voices'):
                 layout = 'split'                            # too many voices for the native layout: stays legacy
@@ -1173,7 +1182,8 @@ def main(argv=None):
                                   and previous[s['id']].get('legacy_failed', 0) < LEGACY_TRY)))
                 and not over_budget(out / 'work' / str(s['id']) / 'convert.json', budget)
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
-                and not old_groups(out / 'work' / str(s['id']) / 'convert.json'))
+                and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
+                and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
         prev = previous.get(s['id'], {})
         if done or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
