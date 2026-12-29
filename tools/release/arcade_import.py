@@ -101,7 +101,7 @@ def titles_and_holds(contents, megamix, work):
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
 
-def sirius_look(older, megamix, picture=None, sprites=None, backdrop=None):
+def sirius_look(older, megamix, picture=None, sprites=None):
     """SIRIUS as a PS2 game: SIRIUS's own menus and play frames, and no other skins."""
     import older_frames
     import sirius_items
@@ -112,7 +112,7 @@ def sirius_look(older, megamix, picture=None, sprites=None, backdrop=None):
         if sirius_menus.build(folder, megamix, picture=picture, sprites=sprites):
             older_frames.build(folder, megamix)
             sirius_items.build(folder, megamix)
-            sirius_popups.build(folder, megamix, picture=backdrop)
+            sirius_popups.build(folder, megamix)
 
 
 def every_skin(contents, older, megamix, picture=None, sprites=None):
@@ -156,7 +156,6 @@ def main(argv=None):
                         "menu music (older_sounds.py); repeatable")
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
-    p.add_argument('--party-background', type=Path, metavar='FILE', help='a picture of your own behind the characters when SIRIUS PS2\'s PARTY MODE opens its song (sirius_popups.py)')
     p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
@@ -200,7 +199,7 @@ def main(argv=None):
     if not a.skip_skins or sirius and not a.only:
         titles_and_holds(contents, megamix, work)
         if sirius:
-            sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.party_background)
+            sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites)
         else:
             every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites)
         import select_music

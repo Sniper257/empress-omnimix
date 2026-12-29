@@ -26,7 +26,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'picture', 'sprites', 'backdrop', 'work', 'remod', 'copy_to', 'image', *SIRIUS_OWN.values())
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', *SIRIUS_OWN.values())
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'disc': True}
 TABS = 'omnimix', 'sirius'
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
@@ -162,7 +162,7 @@ class Builder:
         """The chosen paths, quotes and all left out; the work folder's own default stays empty."""
         named = {n: v.get().strip().strip('"') for n, v in self.vars.items()}
         if self.tab != 'sirius':
-            named['sprites'] = named['backdrop'] = ''        # PARTY MODE is SIRIUS CS's alone
+            named['sprites'] = ''                # PARTY MODE is SIRIUS CS's alone
         return dict({n: named[self.own(n)] for n in named}, names={n: v.get() for n, v in self.names.items()})
 
     def options_of_job(self):
@@ -430,7 +430,7 @@ class Builder:
         chosen = older_folders(self.paths()) if own == 'older' else []
         start = chosen[-1] if chosen else self.vars[own].get() or self.paths()['megamix'] or str(Path.home())
         start = start if Path(start).is_dir() else str(Path(start).parent)
-        kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png'), 'backdrop': ('PNG, JPG', '*.png *.jpg *.jpeg')}
+        kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png')}
         if name == 'image':
             now = Path(image_file(self.paths()) or 'SIRIUS.iso')
             picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])

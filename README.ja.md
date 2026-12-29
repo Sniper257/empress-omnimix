@@ -105,7 +105,6 @@ py -m pip install -r requirements-arcade.txt
 - **画像:** GALLERY には SIRIUS の画像が 50 枚あり、内容に応じた条件で開放されます。**SIRIUS ギャラリー 48 番の自分の画像**で、48 番に好きな PNG を入れられます。
   **PARTY MODE の自分の立ち絵**では、イベント 4 のストーリー用に `iroha.png` (228 x 434) と `lilina.png` (160 x 442) の入ったフォルダーを選べます。表情ごとの画像は
   `iroha_` か `lilina_` に `kihon`、`kitanaimono`、`sekimen`、`sugasuga1`、`sugasuga2`、`utagai`、`uwa`、`nannya` (彩葉)、`nani` (リリナ) を付けた名前にします。
-  **PARTY MODE の解禁画面の自分の背景**は、最後のイベントで曲が開放される画面のキャラクターの後ろに出ます (640 x 480 が最適)。
 - **ISO:** ディスク 1 枚分の ISO (実在しない番号 SLPM-57317) を作り、
   ランチャーなしですぐゲームが始まります。ReMOD、SIRIUS のフレーム、従来の LIFT が入っています。読み込み中に START を押し続けると、解像度
   (480i、480p、480 ラインの 480p) と解禁曲の開放を選び、USB コントローラーを設定できます (最初は PS2 のコントローラーで)。すべてメモリーカードに残ります。PCSX2 と、コピーディスクを起動できる PS2

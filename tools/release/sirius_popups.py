@@ -73,18 +73,6 @@ def whole(image):
     return out
 
 
-def backdrop(path, progress=print):
-    """The player's own picture as large as the screen, what is over at two edges cut off; None without one."""
-    from PIL import Image, ImageOps
-    if not path:
-        return None
-    try:
-        with Image.open(path) as image:
-            return whole(ImageOps.fit(ImageOps.exif_transpose(image).convert('RGBA'), SIZE, Image.Resampling.LANCZOS))
-    except OSError:
-        progress('what was won: %s is not a picture, the arcade\'s stays' % path)
-
-
 def songs(megamix, numbers):
     """{arcade number: its folder}"""
     return {n: song.parent for song in sorted((megamix / 'songs').glob('*/*/song.txt')) for n in [arcade_number(song)] if n in numbers}
@@ -95,8 +83,8 @@ def frame(source, name):
     return older_frames.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], name)[0][0].convert('RGBA')
 
 
-def pictures(source, folders, containers, own=None):
-    """(its number, picture), one after the other. own: what is behind PARTY MODE's characters in place of the arcade's."""
+def pictures(source, folders, containers):
+    """(its number, picture), one after the other."""
     from PIL import Image, ImageChops, ImageEnhance, ImageFilter
     arcades = {}
 
@@ -128,11 +116,10 @@ def pictures(source, folders, containers, own=None):
         yield len(HOME) + len(EVENTS) + k, announced(back, [(small('NEW PLAY FRAME'), 10), (L.written(style, plain, 28).convert('RGBA'), 9), (small('CUSTOMIZE'), 12)])
     if PARTY in folders:
         arcade = M.Arcade(source / PARTY_FOLDER)
-        yield len(HOME) + len(EVENTS) + len(STYLES), song(sirius_gallery.drawn([(own or arcade.image('LIFE_DECIDE_BG'), 0, 0), *((arcade.image(name), x, y) for name, x, y in PARTY_CAST)]), 'PARTY MODE', PARTY)
+        yield len(HOME) + len(EVENTS) + len(STYLES), song(sirius_gallery.drawn([(arcade.image('LIFE_DECIDE_BG'), 0, 0), *((arcade.image(name), x, y) for name, x, y in PARTY_CAST)]), 'PARTY MODE', PARTY)
 
 
-def build(folder, megamix, progress=print, picture=None):
-    """picture: the player's own background for PARTY MODE's song."""
+def build(folder, megamix, progress=print):
     megamix, source = Path(megamix), M.sirius_graphics(folder)
     if not source or not title_colours.is_sirius(megamix):
         return
@@ -143,8 +130,7 @@ def build(folder, megamix, progress=print, picture=None):
         mould = M.own_containers(megamix, [sirius_gallery.MOULD])[sirius_gallery.MOULD]
         made = [Path(p) for p in (__file__, N.__file__, L.__file__, sirius_globe.__file__)]
         made += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + [f for name in ('mselect', 'boss', 'life', PARTY_FOLDER) for f in M.inside(source / name)]
-        own = backdrop(picture, progress)
-        stamp = hashlib.sha256(b''.join([repr(sorted(folders)).encode(), own.tobytes() if own else b'', *(p.read_bytes() for p in made)])).hexdigest()
+        stamp = hashlib.sha256(b''.join([repr(sorted(folders)).encode(), *(p.read_bytes() for p in made)])).hexdigest()
         out = megamix / OUT
         known = out / 'source.txt'
         if known.is_file() and known.read_text() == stamp:
@@ -153,7 +139,7 @@ def build(folder, megamix, progress=print, picture=None):
         for old in (known, *out.glob('*.if')):
             old.unlink(missing_ok=True)
         count = 0
-        for count, (number, picture) in enumerate(pictures(source, folders, containers, own), 1):
+        for count, (number, picture) in enumerate(pictures(source, folders, containers), 1):
             native = N.Native(mould)
             for sprite in native.sprites:
                 sprite.image = picture

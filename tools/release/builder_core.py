@@ -409,11 +409,11 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'sirius': ('megamix', 'iso', 'contents', 'older', 'remod'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
-MORE = {'sirius': ('image', 'picture', 'sprites', 'backdrop', 'copy_to', 'release')}      # shown on request
+MORE = {'sirius': ('image', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
 NEW = 'full', 'sirius'                          # jobs that can make their folder
 SIRIUS_OWN = {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'}     # the SIRIUS CS tab's own files for these
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'picture', 'sprites', 'backdrop', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
 REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), ('sirius', 'contents'), ('sirius', 'older'), ('sirius', 'remod')}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -610,7 +610,7 @@ def warnings(v, running, room=40):
                 seen.add(drive)
                 out.append(Row('', 'warn', 'w_space', {'free': '%.0f' % free, 'drive': drive}))
     if {'import', 'extras'} & set(running):
-        out += [Row('', 'warn', 'w_picture', {'path': v[n]}) for n in ('picture', 'backdrop') if v.get(n) and not Path(v[n]).is_file()]
+        out += [Row('', 'warn', 'w_picture', {'path': v['picture']})] if v.get('picture') and not Path(v['picture']).is_file() else []
         out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
     if 'copy' in running:
@@ -662,9 +662,6 @@ def commands(rows, v, o):
     if v.get('sprites'):
         for line in (imported, extras):
             line += ['--party-sprites', v['sprites']]
-    if v.get('backdrop'):
-        for line in (imported, extras):
-            line += ['--party-background', v['backdrop']]
     cache = [py, tool('megamix.py'), 'cache', megamix]
     running = {r.step for r in rows if r.state == 'run'}
     if 'copy' in running and (copy_target(v['copy_to'], megamix) / 'launcher.cfg').is_file():

@@ -34,17 +34,6 @@ class Popups(unittest.TestCase):
         self.assertEqual(out.size, P.SIZE)
         self.assertEqual((out.getpixel((1, 360))[:3], out.getpixel((320, 360))[:3], out.getpixel((320, 100))[:3]), ((0, 0, 60), (255, 255, 255), (0, 0, 60)))
 
-    def test_a_background_of_the_players_own(self):
-        said = []
-        with tempfile.TemporaryDirectory() as d:
-            wide, no = Path(d) / 'wide.jpg', Path(d) / 'no.png'
-            Image.new('RGB', (1920, 1080), (200, 30, 30)).save(wide)
-            no.write_text('no picture')
-            out = P.backdrop(wide)
-            self.assertEqual((out.size, P.backdrop(None), P.backdrop(no, said.append)), (P.SIZE, None, None))
-        self.assertTrue(all(abs(a - b) < 6 for at in ((0, 0), (639, 479)) for a, b in zip(out.getpixel(at), (200, 30, 30, 255))))
-        self.assertEqual(len(said), 1)
-
     def test_shown_once_and_in_order(self):
         with tempfile.TemporaryDirectory() as d:
             exe = Path(d) / 'popup'
