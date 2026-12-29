@@ -150,12 +150,23 @@ def encrypt(ply):
     return crypt(lz_encode_opt(ply), 'empress')
 
 
+def later_files(path):
+    """The files beside a song's .ifs with what was changed since, <id>-p0.ifs: new charts (LEGGENDARIA), at times new sounds."""
+    path = Path(path)
+    return sorted(path.parent.glob(path.stem + '-p[0-9].ifs')) if path.suffix.lower() == '.ifs' else []
+
+
 def song_files(path):
     """({name: bytes}, song id) of an .ifs or a folder with <id>.1/.2dx."""
     path = Path(path)
     if path.is_file() and path.suffix.lower() == '.ifs':
         import ifs
         files = ifs.read(path.read_bytes())
+        for patch in later_files(path):
+            try:
+                files.update(ifs.read(patch.read_bytes()))
+            except ValueError:                              # a few are empty
+                pass
         one = next((k.rsplit('/', 1)[-1] for k in files if k.lower().endswith('.1')), None)
         return files, one[:-2] if one else path.stem         # the song id the files inside are named by
     return {f.name: f.read_bytes() for f in path.iterdir() if f.is_file() and not f.name.startswith('.')}, path.name
@@ -586,7 +597,8 @@ GROUPS_REV = 2         # convert.json 'groups_rev': 2 = BEGINNER with NORMAL, Le
 def chart_codes(variants, names):
     """{chart name: keysound file code} from the 10-character +0x684 string ('0' when absent)."""
     v = (variants or '').ljust(10, '0')[:10]
-    return {n: (v[VARIANT_ORDER.index(n)] if n in VARIANT_ORDER else '0').replace('\0', '0') or '0' for n in names}
+    of = {name.replace('X', 'L'): code for name, code in zip(VARIANT_ORDER, v)}         # SLOTS says SPL for its SPX
+    return {n: of.get(n.replace('X', 'L'), '0').replace('\0', '0') or '0' for n in names}
 
 
 def one_numbering(song, charts, keys, variants):

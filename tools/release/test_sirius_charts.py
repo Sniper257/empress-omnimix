@@ -1,3 +1,4 @@
+import base64
 import struct
 import tempfile
 import unittest
@@ -5,6 +6,8 @@ from pathlib import Path
 
 try:
     import numpy  # noqa: F401
+    import arcade_convert as C
+    import arcade_data as A
     import sirius_charts as S
 except ImportError:
     S = None
@@ -27,12 +30,13 @@ class Charts(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.d, self.db, self.sources, self.said = Path(folder.name), {'songs': {}}, {}, []
 
-    def song(self, number, title, data, **levels):
+    def song(self, number, title, data, sounds=b'sounds', **levels):
         folder = self.d / 'omnimix' / str(number)
         folder.mkdir(parents=True)
         (folder / ('%d.1' % number)).write_bytes(data)
+        (folder / ('%d.2dx' % number)).write_bytes(sounds)
         self.sources[number] = folder
-        self.db['songs'][str(number)] = dict(title=title, ascii_title=title, genre='', artist='', version=number // 1000, entry=title,
+        self.db['songs'][str(number)] = dict(title=title, ascii_title=title, genre='', artist='', version=number // 1000, entry=base64.b64encode(title.encode().ljust(0x700, b'\0')).decode(),
                                              levels=dict(dict.fromkeys(('SPN', 'SPH', 'SPA', 'SPX'), 0), **levels))
 
     def arcade(self, number, data):
@@ -53,17 +57,29 @@ class Charts(unittest.TestCase):
         self.song(17042, 'A SONG', charts(s0=1, s1=2, s2=9, s4=8), SPN=4, SPH=7, SPA=10, SPX=12)
         self.song(17542, 'A SONG (AC SIR)', old, SPA=9)
         song, = self.restored(17042)
-        self.assertEqual((song['id'], song['title'], song['entry']), (17042, 'A SONG', 'A SONG (AC SIR)'))
-        self.assertEqual(song['levels'], dict(SPN=4, SPH=7, SPA=9, SPX=0))
-        self.assertEqual(self.sources[17042].name, '17542')
+        self.assertEqual((song['id'], song['title'], base64.b64decode(song['entry']).rstrip(b'\0')), (17042, 'A SONG', b'A SONG (AC SIR)'))
+        self.assertEqual(song['levels'], dict(SPN=4, SPH=7, SPA=9, SPX=12))                      # today's fourth chart is in
+        self.assertEqual(A.read_charts(C._song_files(self.sources[17042])[0]('.1')), A.read_charts(charts(s0=1, s1=2, s2=3, s4=8)))
         self.assertIn('older versions taken: 17042 A SONG', self.said[0])
 
+    def test_a_fourth_chart_keeps_its_own_sounds_beside_a_stand_in(self):
+        import arcade_batch as B
+        self.arcade(17042, charts(s0=1, s2=3))
+        self.song(17042, 'A SONG', charts(s0=1, s2=9, s4=8), b'today', SPH=7, SPX=12)
+        self.song(17542, 'A SONG (AC SIR)', charts(s0=1, s2=3), b'then', SPA=9)
+        song, = self.restored(17042)
+        self.assertEqual(B.song_variants(song['entry']), '0000x00000')
+        get, _ = C._song_files(self.sources[17042])
+        self.assertEqual((get('.2dx'), get('x.2dx')), (b'then', b'today'))
+        self.song(17043, 'NO FOURTH', charts(s0=1, s2=9), SPH=7)
+        self.song(17543, 'NO FOURTH (AC SIR)', charts(s0=1, s2=3), SPA=9)
+        self.arcade(17043, charts(s0=1, s2=3))
+        self.restored(17043)
+        self.assertEqual(self.sources[17043].name, '17543')
+
     def test_a_chart_that_changed_is_the_arcades_with_the_sounds_of_today(self):
-        import arcade_convert as C
-        import arcade_data as A
         self.arcade(12054, charts(s0=1, s1=2))
         self.song(12054, 'CHANGED', charts(s0=6, s1=2, s4=5), SPN=7, SPH=10)
-        (self.sources[12054] / '12054.2dx').write_bytes(b'sounds')
         song, = self.restored(12054)
         self.assertEqual(song['levels']['SPH'], 10)
         self.assertIn('charts taken from the arcade: 12054 CHANGED (SPH)', self.said[0])

@@ -72,6 +72,36 @@ def with_charts(source, number, own, folder):
     return to
 
 
+FOURTH = {4: 'SPX', 10: 'DPX'}                           # slots of the charts that came after SIRIUS
+VARIANTS, OF_FOURTH = 0x684, 'x'                        # a song's entry: a letter for each chart, its file of sounds (arcade_batch.song_variants)
+
+
+def with_fourth(song, old_source, now, now_source, folder):
+    """The stand-in in `song` with today's fourth charts; these play the sounds of today, in a file of their own where they are
+    others. now, now_source: today's song. Returns the source, None without such charts."""
+    import base64
+    import arcade_batch as B
+    import arcade_convert as C
+    import arcade_data as A
+    get, _ = C._song_files(now_source)
+    data = get('.1')
+    fourth = {slot: data[at:at + size] for slot, at, size in A.chart_directory(data) if slot in FOURTH and now['levels'][FOURTH[slot]]}
+    if not fourth:
+        return None
+    to, codes = with_charts(old_source, song['id'], fourth, folder), C.chart_codes(B.song_variants(now['entry']), FOURTH.values())
+    code = codes[FOURTH[min(fourth)]].replace('0', '')
+    end = next(e for e in ('.2dx', '.s3p') if get(code + e))
+    sounds, theirs = get(code + end), to / ('%d%s' % (song['id'], end))
+    if not theirs.is_file() or theirs.read_bytes() != sounds:
+        (to / ('%d%s%s' % (song['id'], OF_FOURTH, end))).write_bytes(sounds)
+        entry = bytearray(base64.b64decode(song['entry']))
+        for slot in fourth:
+            entry[VARIANTS + C.VARIANT_ORDER.index(FOURTH[slot])] = ord(OF_FOURTH)
+        song['entry'] = base64.b64encode(entry).decode()
+    song['levels'] = dict(song['levels'], **{FOURTH[slot]: now['levels'][FOURTH[slot]] for slot in fourth})
+    return to
+
+
 def restored(songs, sources, db, sounds, folder, progress=print):
     """Changes songs (arcade_batch.song_info) and sources to what the arcade played: the omnimix's older version of a song, or
     the arcade's own charts where the notes are others, with the sounds of this data (their numbers are the same)."""
@@ -107,9 +137,11 @@ def restored(songs, sources, db, sounds, folder, progress=print):
         stand_in = B.song_info(db, number + OLDER) if number + OLDER in sources else None
         left = others(sources[number + OLDER], wanted) if stand_in else None
         if left is not None and len(left) < len(differ):
+            now, today = dict(song), sources[number]
             sources[number], differ = sources[number + OLDER], left
             names = [C.SLOTS[slot] for slot in B.charts_of(sources[number]) if slot in C.SLOTS]
             song.update(entry=stand_in['entry'], levels=levels(song['levels'], stand_in['levels'], names))
+            sources[number] = with_fourth(song, sources[number], now, today, folder) or sources[number]
             taken.append('%d %s' % (number, song['title']))
         if differ:
             sources[number] = with_charts(sources[number], number, {slot: wanted[slot][1] for slot in differ}, folder)

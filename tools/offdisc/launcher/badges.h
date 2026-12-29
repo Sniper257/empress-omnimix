@@ -39,8 +39,10 @@ static const badge_t badge_list[] = {
 };
 #define NBADGE (int)(sizeof badge_list / sizeof *badge_list)
 static int badge_look;                 /* skin_t.menu_look: SIRIUS's song select comes with its own LEGGENDARIA */
+static int badge_black;                /* SIRIUS PS2: EMPRESS's black ANOTHER stays */
 static int badge_wanted(const badge_t *b, int cont, int sheet)
 {
+    if (badge_black && !b->badge) return 0;
     return b->cont == cont && (cont == 303 && b->over) == sheet && !(badge_look && cont == 303 && !b->badge);
 }
 

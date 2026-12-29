@@ -8,7 +8,7 @@ from sirius_traces import cleared
 WIDTH, TOP, SIZE = 130, 6, 10                           # of a plate; where its word stands, its rows
 WORD, PLAIN, GAP = (6, 3, 86, 20), 90, 3                # on 1P_GOOD: around its word, a column without
 STEP, EDGE = 161, 7                                     # from a judgement's plate to the one beside it; before its word
-ROWS = {'FAST': 'GOOD', 'SLOW': 'BAD'}                  # beside which
+ROWS = {'FAST': 'GRE', 'SLOW': 'GOOD'}                  # beside which
 
 
 def strokes(image, box):
@@ -54,7 +54,7 @@ def plate(image, shape, second):
 
 
 def plates(arcade, tools):
-    """Beside each GOOD and BAD plate that slides in, FAST and SLOW with it."""
+    """Beside each GREAT and GOOD plate that slides in, FAST and SLOW with it."""
     shapes = letters(arcade)
     made = {}
     for failed in '', 'FAILED_':
@@ -62,7 +62,7 @@ def plates(arcade, tools):
             for text, beside in ROWS.items():
                 own = arcade.sprites[failed + player + beside]
                 name = failed + player + text
-                arcade.sprites[name] = tools.Sprite(plate(own.image, word(text, shapes), player == '2P_'))
+                arcade.sprites[name] = tools.Sprite(plate(arcade.sprites[failed + player + 'GOOD'].image, word(text, shapes), player == '2P_'))
                 made[id(own)] = arcade.sprites[name], player == '2P_'
     for a in arcade.reached():
         new = []

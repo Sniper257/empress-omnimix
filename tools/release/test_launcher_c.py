@@ -61,13 +61,12 @@ class LauncherC(unittest.TestCase):
     def test_catalog_lines(self):
         self.run_test('test_catalog_lines')
 
-    def test_only_leggendaria_is_taken_out(self):
-        """Levels and charts of a record have different orders: charts are H A by SP DP, then N (d0, d4), B, L (e0, e4)."""
-        import re
+    def test_the_black_another_stays_in_sirius_ps2(self):
+        """EMPRESS's own art for the fourth difficulty is not painted over there, and its records keep that chart."""
         text = (LAUNCHER / 'main.c').read_text(encoding='utf-8')
-        line = next(l for l in text.splitlines() if 'no LEGGENDARIA there' in l)
-        self.assertEqual(re.findall(r'put\(rec,(0x\w+),4,0\)', line), ['0xe0', '0xe4'])
-        self.assertIn('rec[0x4e]=rec[0x53]=0', line)
+        self.assertIn('badge_black = sirius_ps2;', text)
+        self.assertNotIn('0x18b4e0', text)
+        self.assertIn('if (badge_black && !b->badge) return 0;', (LAUNCHER / 'badges.h').read_text(encoding='utf-8'))
 
     def test_what_remod_needs_is_read_at_every_boot(self):
         """build_inner is skipped with a prepared cache; what it reads of the runtime's addresses is gone then."""

@@ -147,6 +147,12 @@ int main(void){
  skin.menu_look=1;skin.sirius_ps2=1;I32(state+0x62c)=5;I32(state+0x38)=2;I32(state+0x2c)=0;I32(params+8)=154;I32(params+12)=278;
  for(s32 k=0;k<20;k++){n=0;assert(select_draw(params)==1&&n==9);}
  assert(drawn[0].sprite==LOOK_LEVELS+12+4&&drawn[0].x==154&&drawn[1].x==154+160&&drawn[7].sprite==LOOK_BAR&&drawn[8].sprite==LOOK_LEFT);
+ /* the black ANOTHER in ANOTHER's place, with its own level */
+ I32(state+0x62c+8)=10;I32(state+0x62c+12)=12;I32(state+0x2c)=2;for(s32 k=0;k<20;k++){n=0;select_draw(params);}
+ assert(drawn[n-8].sprite==LOOK_LEVELS+36+9&&drawn[n-5].sprite==(LOOK_SPRITE|53)&&drawn[n-1].x==154);
+ I32(state+0x2c)=3;n=0;select_draw(params);
+ assert(drawn[n-8].sprite==LOOK_LEVELS+48+11&&drawn[n-8].x==154+160&&drawn[n-4].sprite==(LOOK_SPRITE|54)&&drawn[n-4].x==drawn[n-6].x&&!drawn[n-4].under&&drawn[n-5].sprite==LOOK_COLOUR+3);
+ for(s32 k=0;k<4;k++){n=0;select_draw(params);}assert(drawn[n-1].x==136&&drawn[n-4].x==154+160);      /* the left end jumps out as for any other */
  {s32 q=select_dp();(void)q;n=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==363&&drawn[0].y==204);}
  skin.sirius_ps2=0;
  /* the logo of the song's style, with its title */

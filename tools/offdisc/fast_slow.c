@@ -398,7 +398,7 @@ static void fs_result_plates(u32 side)
         u32 v=RM_ACTIVE(RM_DETAIL)?fs_dp()?remod[k]+remod[2+k]:remod[side*2+k]:fs_side[side].fast*!k+fs_side[side].slow*k,lit=1;
         if(v>9999)v=9999;
         for(u32 j=0;j<4;j++){                               /* from the last digit; what is before the number stays dark */
-            fs_native_glyph(FS_DIGITS+v%10,(side?376:296)-(s32)j*17,347+(s32)k*23,100,100,0,0,lit?100:30,lit?0:70,2,0,18);
+            fs_native_glyph(FS_DIGITS+v%10,(side?376:296)-(s32)j*17,324+(s32)k*23,100,100,0,0,lit?100:30,lit?0:70,2,0,18);
             v/=10;lit=v!=0;LOOP_PAD();
         }
     }

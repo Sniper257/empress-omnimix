@@ -148,7 +148,7 @@ LETTERS = {'L': ['0,0 0,1 1,1'], 'E': ['1,0 0,0 0,1 1,1', '0,.58 .8,.58'], 'G': 
            'D': ['0,0 .7,0 1,.22 1,.78 .7,1 0,1 0,0'], 'A': ['0,1 0,.17 .3,0 1,0 1,1', '0,.58 1,.58'], 'R': ['0,1 0,0 1,0 1,.58 0,.58', '.67,.58 1,.83 1,1'],
            'I': ['0,0 0,1']}
 LETTER, STROKE, FINE = (3, 6), 1.36, 25                # px: its field, its lines (a white pixel, a little of those beside it); how much finer it is drawn first
-PURPLE = .78
+PURPLE, RED = .78, .985
 GLOW = 176, 32, 255
 
 
@@ -244,6 +244,16 @@ def plate(arcade):
     return out
 
 
+def blackened(image):
+    """What is light in a picture of ANOTHER's dark, its lettering, line and edge as they are: the black ANOTHER, as in the home versions."""
+    from PIL import Image
+    out = image.copy()
+    band = image.crop((1, 3, image.width - 1, 37))
+    grey = band.convert('L')
+    out.paste(Image.merge('RGBA', [grey.point(lambda v, k=k: int((v / 255) ** 3 * k)) for k in (120, 44, 58)] + [band.getchannel('A')]), (1, 3))
+    return out
+
+
 def panel_parts(arcade):
     """What select_badges.c draws after the levels: the bar, BEGINNER's, their left end, the strip under it, then what colours
     a lit box (in the order of its plates)."""
@@ -255,11 +265,10 @@ def panel_parts(arcade):
 
 def arcade_parts(arcade):
     """The same of the arcade's own panel, and after them the mark for charge notes."""
-    from PIL import Image
-    begin, blank = arcade.image('DIF_BAR_RIGHT'), Image.new('RGBA', (1, 1))
+    begin = arcade.image('DIF_BAR_RIGHT')
     begin.paste(arcade.image('DIF_BAR_RIGHT_BEGIN'), (14, 9))
     return [arcade.image('DIF_BAR_RIGHT'), begin, arcade.image('DIF_BAR_LEFT'), arcade.image('DIF_BAR_UNDER'),
-            *(arcade.image('DIF_%s_BG' % n) for n in ('NORMAL', 'HYPER', 'ANOTHER')), blank, *[arcade.image('DIF_BAR_EASY_BG')] * 3, arcade.image('LIST_CN')]
+            *(arcade.image('DIF_%s_BG' % n) for n in ('NORMAL', 'HYPER', 'ANOTHER')), hued(arcade.image('DIF_ANOTHER_BG'), RED), *[arcade.image('DIF_BAR_EASY_BG')] * 3, arcade.image('LIST_CN')]
 
 
 def number(image):
@@ -436,7 +445,7 @@ def only_used(native):
 
 
 def song_select(native, arcade, ps2=False, party=False):
-    """Container 303; ps2: with the arcade's own difficulty panel, without LEGGENDARIA."""
+    """Container 303; ps2: with the arcade's own difficulty panel, whose ANOTHER turns black for the fourth."""
     from PIL import Image
     arcade.sprites['DE_BG'].alone = True                    # soft colours over the whole screen
     halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
@@ -458,7 +467,7 @@ def song_select(native, arcade, ps2=False, party=False):
 
     for n, name in PLATES.items():
         S[n].image = arcade.image('DIF_BAR_' + name) if ps2 else narrow(arcade.image('DIF_BAR_' + name))
-    S[LEGGENDARIA].image = Image.new('RGBA', (1, 1)) if ps2 else plate(arcade)
+    S[LEGGENDARIA].image = blackened(arcade.image('DIF_BAR_ANOTHER')) if ps2 else plate(arcade)
     S[DECIDE].image, S[RIVALS].image = arcade.image('DIF_BAR_DECIDE'), arcade.image('RIVAL_WINDOW')
     for n, name in ((185, 'BPM'), (167, 'BPM_NAMI')):
         S[n].image = centred(arcade.image(name), S[n].size)
@@ -473,7 +482,7 @@ def song_select(native, arcade, ps2=False, party=False):
     for level in LEVELS + ('LEGGENDARIA',):
         for k in range(1, 13):
             img = arcade.image('DIF_%s_%02d' % (level if level in LEVELS else 'ANOTHER', k))
-            S.append(Sprite(number(img if level in LEVELS else hued(img, PURPLE)) if level in LEVELS or not ps2 else Image.new('RGBA', (1, 1))))
+            S.append(Sprite(number(img if level in LEVELS or ps2 else hued(img, PURPLE))))
     for n in PLACE if ps2 else ():
         A[n].records = []
     S += [Sprite(image) for image in (arcade_parts if ps2 else panel_parts)(arcade)]
@@ -723,7 +732,7 @@ def event_selects(original, bars, arcades, at):
 PARTY_EVENT = '303party%d.if'
 PARTY_RESULT = '2party.if'                              # a song's result
 PARTY_CHARACTER, PARTY_TITLE = 132, 231
-LEVEL_BLANK = FIRST_NEW + 48                            # LEGGENDARIA's levels, which SIRIUS PS2 has not
+LEVEL_BLACK = FIRST_NEW + 48                            # the black ANOTHER's levels, which PARTY MODE has not
 LOOK_BAR = FIRST_NEW + 60
 
 
@@ -738,7 +747,7 @@ def party_select(original, arcade, life, event):
     song_select(native, arcade, True, True)
     for sprite in native.sprites[LOOK_BAR:LOOK_BAR + 11]:   # the difficulty panel's
         sprite.image = Image.new('RGBA', (1, 1))
-    for n, digit in enumerate(sirius_party.DIGITS, LEVEL_BLANK):
+    for n, digit in enumerate(sirius_party.DIGITS, LEVEL_BLACK):
         native.sprites[n].image = life.image(digit)
     return native.packed()
 

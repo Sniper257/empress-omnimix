@@ -489,6 +489,13 @@ static void lamp_masks(u8 *masks)
     }
     sdb.slot_of[PROBE] = NOSLOT;
 }
+/* SIRIUS PS2 opens a song's black ANOTHER as DJ TROOPERS's home version did, by any clear of its ANOTHER */
+#define LAMP_CLEARED 2
+static s32 black_locked(s32 k, s32 dp)
+{
+    return skin.sirius_ps2 && !(sdb.event && sdb.event->open) && (s8)slot_summary(k)[SUM_LEVELS + (dp ? 5 : 0) + 2] > 0
+        && slot_save(k, dp ? 2 : 0, 2)[0xf] >> 5 < LAMP_CLEARED;
+}
 /* the charts of an added song in a context, as the game lists its own (0x214f60, the lists of 0x213550): those with a level,
  * no LEGGENDARIA in a context of kind 1 */
 static u32 slot_listed(u8 *ctx, s32 k, s32 dp)
@@ -497,7 +504,7 @@ static u32 slot_listed(u8 *ctx, s32 k, s32 dp)
     u32 bits = 0;
     s32 d;
     for (d = 0; d < 5; d++) { LOOP_PAD(); if (d != 3 && (s8)level[d] > 0) bits |= 1u << d; LOOP_PAD(); }
-    if (I32(ctx + 0x2072c) == 1) bits &= ~16u;
+    if (bits >> 4 && (I32(ctx + 0x2072c) == 1 || black_locked(k, dp))) bits &= ~16u;
     if (bits >> 4) ctx[0x26bdc] = 1;                    /* there are some */
     return bits;
 }

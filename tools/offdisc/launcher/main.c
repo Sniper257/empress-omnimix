@@ -2650,10 +2650,10 @@ static int badges_build(void)
     char rel[64], path[32], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
+    badge_black = sirius_ps2;
     if (!sirius_ps2 || !menu_part_ps2[LOGOS])
         errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->sirius_ps2 = sirius_ps2;
-    if (sirius_ps2) errs += apply_word(0x18b4e0, 0x24020004, 0x24020003, "menus");          /* three difficulties also where LEGGENDARIA is open */
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
         errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
     if (menu_look == MENU_SIRIUS) {
@@ -3105,7 +3105,6 @@ static int add_song(const song_t *sg, int fold)
     }
     if (identity<0) {logf_("%s: source missing from identity catalog\n",sg->dir);errs++;}
     catalog_rows[FIRST+k]=identity;
-    if(sirius_ps2){rec[0x4e]=rec[0x53]=0;put(rec,0xe0,4,0);put(rec,0xe4,4,0);}       /* no LEGGENDARIA there: levels, charts (NORMAL is d0) */
     if(rec[0xbd] && max_bank) {
         /* The native big preset reservesD08000 even for a bank only a few
          * sectors beyond708000. Size from ALL SP/DP/difficulty WVB references;

@@ -143,8 +143,11 @@ def source_print(song, source):
     minutes to every run). A song whose print changed since its conversion is converted again."""
     h = hashlib.sha1(json.dumps([song['texts'], song['levels'], song_volume(song['entry']), song_variants(song['entry']),
                                  song.get('listed_as', song['version'])], sort_keys=True, ensure_ascii=False).encode())
+    import arcade_convert as C
+    if set(song_variants(song['entry'])[4::5]) - {'0'}:
+        h.update(b'fourth chart with sounds of its own')    # was left out until Dec 2026
     source = Path(source)
-    for f in sorted(source.iterdir()) if source.is_dir() else [source]:
+    for f in sorted(source.iterdir()) if source.is_dir() else [source, *C.later_files(source)]:
         if f.is_file() and not f.name.startswith('.'):      # ._* and .DS_Store: left by a Mac that copied the data
             h.update(('%s %d\n' % (f.name.lower(), f.stat().st_size)).encode())
             if f.suffix.lower() == '.1':
@@ -1005,6 +1008,7 @@ def main(argv=None):
     p.add_argument('--install', action='store_true', help='copy the results into MEGAMIX and run megamix.py index '
                    '(songs converted in this run, and any MEGAMIX does not have yet)')
     p.add_argument('--reinstall', action='store_true', help='with --install: copy every converted song again')
+    p.add_argument('--black-anothers', type=Path, metavar='ISO', help="EMPRESS's first disc, other home versions' beside it: fourth charts for SIRIUS PS2 (black_anothers.py)")
     p.add_argument('--charts-of', type=Path, help="sd_data of the SIRIUS arcade: songs get the charts they had there (sirius_charts.py)")
     p.add_argument('--revived', choices=('console', 'arcade'), default='console',
                    help='console songs a later arcade version revived (revivals.py): keep the console versions (the '
@@ -1088,6 +1092,9 @@ def main(argv=None):
     if a.charts_of:
         import sirius_charts
         sirius_charts.restored(songs, sources, db, a.charts_of, out / 'sirius-charts')
+    if a.black_anothers:
+        import black_anothers
+        black_anothers.in_arcade(songs, sources, out / 'sirius-charts')
     for s in songs:
         s['version'] = listed.get(s['id']) or s['version']
     older = older_songs(songs, a.style_folders)
@@ -1235,6 +1242,8 @@ def main(argv=None):
         revived = revivals(megamix, out, [] if older else ok, songs, a.revived)
         ok = [r for r in ok if r['id'] not in revived]
         fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')}
+        if a.black_anothers:
+            fresh |= black_anothers.from_discs({r['id']: out / 'songs' / r['style'] / r['folder'] for r in ok}, a.black_anothers)
         install(megamix, out, ok, None if a.reinstall else fresh,
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
                  **{r['id']: 'is too big for the PS2' for r in too_big}, **revived,

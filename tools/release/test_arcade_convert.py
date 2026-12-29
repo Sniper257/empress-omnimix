@@ -241,6 +241,7 @@ class KeysoundFileTests(unittest.TestCase):
                          {'SPN': '0', 'SPH': '0', 'SPA': 'a', 'DPN': '0', 'DPH': '0', 'DPA': 'a'})
         self.assertEqual(C.chart_codes('0512005340', names),                    # crew: SPH and DPH differ
                          {'SPN': '5', 'SPH': '1', 'SPA': '2', 'DPN': '5', 'DPH': '3', 'DPA': '4'})
+        self.assertEqual(C.chart_codes('0000a0000b', ['SPA', 'SPL', 'DPL']), {'SPA': '0', 'SPL': 'a', 'DPL': 'b'})      # LEGGENDARIA
         self.assertEqual(set(C.chart_codes('', names).values()), {'0'})
         self.assertEqual((C.GROUP_FIELD['H'], C.GROUP_FIELD['L'], C.GROUP_FIELD['A'], C.GROUP_FIELD['B']), (0xe8, 0x100, 0xf0, 0xf8))
 

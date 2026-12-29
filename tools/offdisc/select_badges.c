@@ -186,11 +186,12 @@ static void look_panel(const u8 *params)
     if (party_on()) {look_fans(params);return;}
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
     static const signed char ends[2][3][2]={{{74,-25},{31,31},{68,31}},{{105,-25},{46,31},{104,31}}};       /* the strip under it, the bar, its left end */
-    static s32 was=-1,from,tick;
+    static s32 was=-1,shown,from,tick;
     s32 arcade=skin.sirius_ps2!=0,pitch=arcade?ARCADE_PITCH:LOOK_PITCH;
     const signed char (*box)[2]=LOOK_BOX[arcade?3:skin.menu_look-1],(*end)[2]=ends[arcade];
-    s32 begin=!I32(MS_STATE+0x38),slots=begin || arcade?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
+    s32 begin=!I32(MS_STATE+0x38),slots=begin || arcade?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),black=0,song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
+    else if (arcade && at==3)black=at--;                                                    /* the black ANOTHER, in ANOTHER's place */
     if (arcade && I32(params+0x18)) {                                                       /* it comes in, without its levels */
         static s32 came;
         s32 own=I32(params+0x20),under=I32(params+0x24),out;
@@ -204,28 +205,29 @@ static void look_panel(const u8 *params)
     if (event_inside)look_keys(params,song);
     x=at*pitch;
     for (i=0;i<slots;i++) {
-        s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
+        s32 which=black && i==at?black:i,level=begin?0:I32(MS_STATE+0x62c+which*4);
         u32 sprite=begin || arcade || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
         if (sprite)look_draw(params,sprite,i*pitch,box[0][0],box[0][1],100,0);
-        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(i+1)*12:0)+level-1,i*pitch,box[2][0],box[2][1],100,0);
+        if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(which+1)*12:0)+level-1,i*pitch,box[2][0],box[2][1],100,0);
         LOOP_PAD();
     }
     if (at<0 || at>=slots)return;
-    lit=begin?4+at:at;
+    lit=begin?4+at:at+(black!=0);
     if (skin.menu_look!=LOOK_SIRIUS) {
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
         look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],100,0);
         return;
     }
-    if (was!=at) {from=was<0?x:from+(was*pitch-from)*(tick<LOOK_SLIDE?tick:LOOK_SLIDE)/LOOK_SLIDE;was=at;tick=0;}
+    if (was!=x || shown!=lit) {from=was<0?x:from+(was-from)*(tick<LOOK_SLIDE?tick:LOOK_SLIDE)/LOOK_SLIDE;was=x;shown=lit;tick=0;}
     {
         s32 slid=tick<LOOK_SLIDE?tick:LOOK_SLIDE,out=slid<LOOK_SLIDE/2?slid:LOOK_SLIDE-slid,phase=tick%LOOK_PULSE,light;
         light=1+(phase<LOOK_PULSE/2?phase:LOOK_PULSE-phase)*99/(LOOK_PULSE/2);                /* DIF_ROOP's: 1..100..1 */
         x=from+(x-from)*slid/LOOK_SLIDE;
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],light/2,100);
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
-        look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],light*light/100,100);        /* it pulses itself and in a pulsing place; all of it is added */
-        look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1]-(arcade && lit>1),30*light/100,100);
+        if (black)look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1]-1,30*light/100,100);        /* no light can make a box dark: that one is over it, its pulse in front */
+        look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],black?100:light*light/100,black?0:100);        /* it pulses itself and in a pulsing place; all of it is added */
+        if (!black)look_draw(params,LOOK_COLOUR+lit,x,box[3][0],box[3][1]-(arcade && lit>1),30*light/100,100);
         look_draw(params,LOOK_UNDER_LEFT,out*11/4,end[0][0],end[0][1],100,0);
         look_draw(params,LOOK_BAR+begin,0,end[1][0],end[1][1],100,0);
         look_draw(params,LOOK_LEFT,-out*18/4,end[2][0],end[2][1],100,0);

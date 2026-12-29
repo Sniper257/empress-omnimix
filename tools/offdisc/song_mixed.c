@@ -11,7 +11,7 @@ static s32 mixed_index(s32 d) { return d == 4 ? 3 : d; }
 static s32 chart_for(u32 charts, s32 d)
 {
     s32 i, at = mixed_index(d);
-    if (!sdb.all_charts || d == 3 || (u32)d > 4) return d;
+    if (!sdb.all_charts || d == 3 || (u32)d > 4 || (d == 4 && skin.sirius_ps2)) return d;    /* the black ANOTHER's page has only its songs */
     for (i = at; i >= 0; i--) { if (charts >> MIXED_DIFFS[i] & 1) return MIXED_DIFFS[i]; LOOP_PAD(); }
     for (i = at + 1; i < 4; i++) { if (charts >> MIXED_DIFFS[i] & 1) return MIXED_DIFFS[i]; LOOP_PAD(); }
     return d;
