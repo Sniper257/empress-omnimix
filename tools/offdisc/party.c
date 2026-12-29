@@ -27,7 +27,7 @@ static s32 party_song_won(void) { return party_won(PARTY_EVENTS - 1) || ev_party
 static s32 party_open(void)
 {
     s32 i = PARTY_EVENTS - 1;
-    while (i && !party_won(i - 1)) { i--; LOOP_PAD(); }
+    while (i && !party_won(i - 1) && !(ev_plays & PLAYS_ALL)) { i--; LOOP_PAD(); }
     return i;
 }
 

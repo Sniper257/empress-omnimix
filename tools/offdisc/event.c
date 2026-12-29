@@ -39,9 +39,12 @@ enum { HOME_PARTY, HOME_FAST, HOME_RANDOM, HOME_EARLY, HOME_RIPPLES, HOME_MORE, 
 #define EVENT_ALL ((1u << EVENT_SONGS) - 1)
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
-#define ev_plays ev_kept[5]             /* clears with RANDOM (3 bits), then STANDARD was cleared */
+#define ev_plays ev_kept[5]             /* clears with RANDOM (3 bits), then STANDARD was cleared, then the code SNIPER */
 #define PLAYS_RANDOM(n) ((n) & 7)
 #define PLAYS_STANDARD (1u << 3)
+#define PLAYS_ALL (1u << 4)
+/* nothing is locked: the launcher's setting, or the code that opens the frames, the gallery and PARTY MODE's events with the songs */
+static s32 event_all(void) { return sdb.event->open || ev_plays & PLAYS_ALL; }
 /* the code TEST: until the game is started anew, one is enough of all that is counted, and any way of playing */
 static u32 ev_test;
 #define ev_need(n) (ev_test ? 1 : (n))
@@ -54,15 +57,15 @@ static s32 home_locked(s32 k)
 }
 static s32 event_locked(s32 k)
 {
-    s32 i = sdb.event && !sdb.event->open ? event_of(k) : -1;
+    s32 i = sdb.event && !event_all() ? event_of(k) : -1;
     if (i >= 0) return !(ev_kept[4] >> i & 1);
-    return sdb.event && !sdb.event->open && (home_locked(k) || (party_song(k) && !party_song_won()));
+    return sdb.event && !event_all() && (home_locked(k) || (party_song(k) && !party_song_won()));
 }
 /* one that had to be won, and was */
 s32 song_won(s32 k)
 {
     s32 i;
-    if (!sdb.event || sdb.event->open || event_locked(k)) return 0;
+    if (!sdb.event || event_all() || event_locked(k)) return 0;
     if (event_of(k) >= 0 || party_song(k)) return 1;
     for (i = 0; i < HOME_SONGS; i++) { if (sdb.event->home[i] == SONG_KEY + k) return 1; LOOP_PAD(); }
     return 0;
@@ -170,16 +173,16 @@ static void home_check(void)
     if (combo >= ev_need(3)) won |= 1u << HOME_COMBO;
     home_won(won);
 }
-/* Codes (mod_menu.c), a letter at a time: EMPRESS opens the home version songs and PARTY MODE's, ROTATION the event's; TEST makes everything easy
- * to win, RELOCK takes back all that was won, but not the scores. Whether this one ended a code. */
+/* Codes (mod_menu.c), a letter at a time: SIRIUS opens the home version songs and PARTY MODE's, ROTATION the event's, SNIPER everything; TEST
+ * makes everything easy to win, RELOCK takes back all that was won, but not the scores. Which one this letter ended, 0 none. */
 static u32 event_code(u32 letter)
 {
-    static const char word[4][9] = { "EMPRESS", "ROTATION", "TEST", "RELOCK" };
-    static u32 at[4];
+    static const char word[5][9] = { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER" };
+    static u32 at[5];
     u32 i, done = 0;
     if (!rotation_on()) return 0;
     if (letter >= 'a' && letter <= 'z') letter -= 32;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 5; i++) {
         at[i] = letter == (u8)word[i][at[i]] ? at[i] + 1 : letter == (u8)word[i][0];
         LOOP_PAD();
         if (word[i][at[i]]) continue;
@@ -193,6 +196,7 @@ static u32 event_code(u32 letter)
         for (i = 0; i < 10; i++) { ev_kept[i] = 0; LOOP_PAD(); }
         ev_kept[6] = scene;
     }
+    if (done == 5) ev_plays |= PLAYS_ALL;
     if (done) pools_stale = (1u << NPOOL) - 1;
     return done;
 }
@@ -467,7 +471,7 @@ static u32 cs_native_asset(u32 category), ca_random(u32 n);
 /* whether one of its choices was won: a style's frame opens with a song of its folder, as the gallery's picture does */
 static s32 frame_won(s32 n)
 {
-    return !sdb.event || sdb.event->open || n < 2 || n >= (s32)SIRIUS_FRAME_EMPRESS || (ev_kept[4] >> (n - 2) * 4 & 15);
+    return !sdb.event || event_all() || n < 2 || n >= (s32)SIRIUS_FRAME_EMPRESS || (ev_kept[4] >> (n - 2) * 4 & 15);
 }
 
 static s32 event_frame_of(void)

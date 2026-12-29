@@ -132,7 +132,7 @@ static pool_t *pool_live(u8 *ctx)
     return p;
 }
 
-static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_of(s32 k), event_chart(s32 k, u32 charts, s32 d);          /* event.c */
+static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_of(s32 k), event_chart(s32 k, u32 charts, s32 d), event_all(void);          /* event.c */
 /* the virtual folder our counts and lists answer for, -1 = the game's alone */
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 {
@@ -494,7 +494,7 @@ static void lamp_masks(u8 *masks)
 #define LAMP_CLEARED 2
 static s32 black_locked(s32 k, s32 dp)
 {
-    return skin.sirius_ps2 && !(sdb.event && sdb.event->open) && (s8)slot_summary(k)[SUM_LEVELS + (dp ? 5 : 0) + 2] > 0
+    return skin.sirius_ps2 && !(sdb.event && event_all()) && (s8)slot_summary(k)[SUM_LEVELS + (dp ? 5 : 0) + 2] > 0
         && slot_save(k, dp ? 2 : 0, 2)[0xf] >> 5 < LAMP_CLEARED;
 }
 /* the charts of an added song in a context, as the game lists its own (0x214f60, the lists of 0x213550): those with a level,

@@ -27,6 +27,7 @@ static u32 entries[32*4],room=0x200000;static s32 loaded,button,sounds,asked,lev
 #define popup_draw(sprite,level) (sprite_drawn=(sprite),level_drawn=(level))
 #define popup_room() room
 static void home_check(void){checks++;}
+#define event_all() event.open
 static s32 plays;static void home_play(void){plays++;}
 #define popup_end(scene) (ended++)
 #define popup_free() (freed++,loaded=0)

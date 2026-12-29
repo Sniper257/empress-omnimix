@@ -64,7 +64,7 @@ s32 popup_hold(u8 *scene)
 {
     struct event *e = sdb.event;
     u32 kind = *(u32 *)scene, i;
-    if (!e || !e->rotation || e->open || (kind != RESULT_SCENE && kind != TOTAL_SCENE && kind != CLASS_SCENE)) return 0;
+    if (!e || !e->rotation || event_all() || (kind != RESULT_SCENE && kind != TOTAL_SCENE && kind != CLASS_SCENE)) return 0;
     if (kind == RESULT_SCENE) home_play();
     home_check();
     if ((popup.on = popup_there()) < 0) return 0;

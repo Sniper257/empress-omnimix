@@ -26,6 +26,7 @@ static sdb_t sdb;static struct event event;static s32 no_options[14],legacy_used
 #define ev_kept kept
 #define ev_plays kept[5]
 #define PLAYS_STANDARD (1u << 3)
+#define PLAYS_ALL (1u << 4)
 static u32 ev_test;
 #define party_there() 1
 #include "party.c"

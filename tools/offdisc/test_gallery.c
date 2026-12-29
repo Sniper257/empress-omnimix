@@ -9,6 +9,7 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 enum { EV_FIRST = 21 };
 #define ev_plays ev_kept[5]
 #define PLAYS_STANDARD (1u << 3)
+#define PLAYS_ALL (1u << 4)
 static u32 ev_kept[10];
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
@@ -44,6 +45,7 @@ int main(void)
     event.party.file[0][1]=1;assert(count()==1);ev_kept[9]=1u<<20|1u<<23;assert(count()==5&&gallery_open(0,42)&&gallery_open(0,44)&&!gallery_open(0,45)&&gallery_open(0,49));     /* events 3 and 6 */
     event.party.file[0][1]=0;
     ev_ranks=4;assert(gallery_open(0,0)&&count()==12);ev_ranks=7;assert(gallery_open(0,2)&&count()==14);           /* A, AA, AAA */
+    ev_plays=PLAYS_ALL;for(i=0;i<GALLERY_PLACES;i++)assert(gallery_open(0,i));assert(!gallery_open(0,GALLERY_PLACES));
     ev_plays=PLAYS_STANDARD;assert(gallery_open(0,GALLERY_STAFF)&&count()==15);
     ev_kept[4]=1u<<5;assert(gallery_open(0,6)&&count()==16);ev_kept[4]|=1u<<EV_FIRST;assert(gallery_open(0,GALLERY_EXTRA)&&count()==17);
     sdb.courses=&courses;courses.results[0]=grades;grades[COURSE_GRADE]=8;grades[COURSE_GRADE+1]=18;assert(count()==17);
