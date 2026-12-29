@@ -232,9 +232,9 @@ int main(void)
     stages(3,9,10);EV_STAGE=3;assert(event_chart(EV_FIRST,7,2)==1&&event_chart(EV_FIRST,7,0)==0&&event_chart(EV_FIRST,4,2)<0);     /* 27 levels: HYPER, whatever is selected */
     options[0][7]=2;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][7]=0;  /* not with ASSIST EASY, 5KEYS or a legacy chart */
     stages(3,9,10);options[0][8]=1;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][8]=0;
-    stages(3,11,10);play(3,EV_FIRST,2,60,0);assert(!event_locked(EV_FIRST)&&EV_KIND==0);    /* won, but no AAA */
-    hard=1;stages(3,11,10);assert(event.folder==EV_OPENING);                                /* it comes back for the song after it */
-    play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10);
+    stages(3,11,10);play(3,EV_FIRST,2,60,0);assert(!event_locked(EV_FIRST)&&EV_KIND==0);    /* won, but no AA */
+    stages(3,9,10);assert(event.folder==EV_OPENING);                                        /* it comes back for the song after it */
+    play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&EV_CHART==1);         /* AA on the chart it had: the next one on the same */
     play(4,EV_BONUS,2,0,1);assert(event_locked(EV_BONUS));stages(3,11,10);assert(event.folder==EV_OPENING);                         /* and again after a fail */
     play(3,EV_FIRST,2,0,0);play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     stages(3,11,10);assert(EV_KIND==1&&event.folder<0);                                     /* everything as in EMPRESS again */

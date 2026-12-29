@@ -1,8 +1,9 @@
 /* SIRIUS's events for STANDARD of SIRIUS PS2. PARALLEL ROTATION, with rules as short as EMPRESS's home version made its own
  * event's: three stages of songs from one older style, each with AA, open its folder on the EXTRA STAGE; a song cleared there
  * gives its key; the keys of a folder's three songs, and an A or better on the last one, open its secret one; clearing a secret
- * one when all five were cleared leads to the ONE MORE EXTRA STAGE. Without a folder, the first event's extra song until it is
- * won, by the arcade's rules (its program of 2009-12-21). Included by songdb.c. */
+ * one when all five were cleared leads to the ONE MORE EXTRA STAGE. Without a folder, the first event's extra song, on a chart as hard as the
+ * three stages were (the arcade's levels, its program of 2009-12-21); AA on it leads to the ONE MORE EXTRA STAGE with its second
+ * song on the same chart (the arcade: AAA on ANOTHER with HARD), until that one is won. Included by songdb.c. */
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                                      /* event.song after the folders' four each */
 #define EV_LEVELS 10                    /* of the three stages together, DP's one higher each */
@@ -249,7 +250,7 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     if (!ev_test && !event_fair(second, 0)) return -1;
     if (i == EV_FIRST) {
         ev_kept[4] |= 1u << i;
-        return (ev_test || (d == 2 && !event_rank(result) && ev_hard(second) && event_fair(second, 1))) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;
+        return (ev_test || event_rank(result) <= 1) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;         /* on the chart just played */
     }
     keys = event_key(i, d, &bit); *keys |= bit;
     ev_kept[4] |= 1u << i;
