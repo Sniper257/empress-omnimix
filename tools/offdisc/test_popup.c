@@ -27,6 +27,7 @@ static u32 entries[32*4],room=0x200000;static s32 loaded,button,sounds,asked,lev
 #define popup_draw(sprite,level) (sprite_drawn=(sprite),level_drawn=(level))
 #define popup_room() room
 static void home_check(void){checks++;}
+static s32 plays;static void home_play(void){plays++;}
 #define popup_end(scene) (ended++)
 #define popup_free() (freed++,loaded=0)
 #define popup_black() ((void)0)
@@ -64,7 +65,7 @@ int main(void)
     u32 table=kind=(u32)methods,elsewhere=(u32)(methods+1);result_table=table;
     sdb.event=&event;event.rotation=1;asked=-1;
     for(i=0;i<POPUPS;i++)event.popup[i][0]=100+i,event.popup[i][1]=7;
-    assert(!end()&&checks>0);
+    assert(!end()&&checks>0&&plays>0);
     ev_home=1;assert(end()==1&&shown[0]==0&&sounds==1);assert(!end()&&ev_home==(1|1<<HOME_SONGS));
     ev_party=1u<<23;assert(end()==1&&shown[0]==POPUPS-1&&ev_party>>31&&!end());
     ev_home|=1<<5;ev_kept[4]=1<<6;                                                          /* a song of HAPPY SKY's: its frame comes with the first */

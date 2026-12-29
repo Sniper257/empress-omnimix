@@ -155,6 +155,7 @@ void class_options(void)
  * list of them behind the chart (holds_format.py): both go before the game counts the notes, so its totals are right.
  * A backspin scratch's end has a sound of its own, which then plays by itself, as in the arcade (bm2dx.exe 0x42ac38, 0x42c770). */
 static u32 legacy_used;                 /* this chart had held notes that are not held now */
+static u32 play_fresh;                  /* a chart was loaded and its result not looked at yet (event.c) */
 static u32 legacy_sides(void)
 {
     s32 *o=ok_block(),style=ok_mode(),one=o[OK_LEGACY]!=0,two=o[OK_WORDS+OK_LEGACY]!=0;
@@ -175,7 +176,7 @@ void legacy_chart(u32 *event)
 {
     u32 sides=legacy_sides(),n,i,kept=0,first=0,sound[2]={0,0},*to=event,*from,*list;
     hold_def *holds;
-    legacy_used=0;
+    legacy_used=0;play_fresh=1;
     if (!sides)return;
     for (from=event,i=0;*from!=CHART_END;from+=2) {if (++i>=32768u)return;LOOP_PAD();}
     list=from+2;

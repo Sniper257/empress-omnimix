@@ -259,6 +259,7 @@ struct courses {
 
 /* event.c: the songs and frames of PARALLEL ROTATION and of the event before it */
 #define EVENT_SONGS 23                  /* four a folder: IIDX RED, HAPPY SKY, DistorteD, GOLD, DJ TROOPERS, the fourth secret; the last; the first event's two */
+#define PROGRAMMED 2
 #define HOME_SONGS 12                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
@@ -313,6 +314,7 @@ struct event {
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
+    u16 programmed[PROGRAMMED];         /* kors k's Programmed songs before Programmed Universe, NOSLOT = not in the list */
 };
 
 #define rotation_on() (sdb.event && sdb.event->rotation)

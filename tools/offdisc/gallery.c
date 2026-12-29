@@ -26,7 +26,7 @@ s32 gallery_open(u8 *state, s32 place)
     if (place >= GALLERY_SP) return sdb.courses && sdb.courses->ready && sdb.courses->results[0][COURSE_GRADE + dp] > (dp ? place - GALLERY_DP + 7 : place - GALLERY_SP);
     if (place == GALLERY_EXTRA) return sdb.event->song[EV_FIRST] == NOSLOT || ev_kept[4] >> EV_FIRST & 1;
     if (place >= GALLERY_STYLES) return sdb.event->song[style * 4] == NOSLOT || (ev_kept[4] >> style * 4 & 15);
-    return place == GALLERY_TITLE || (place == GALLERY_STAFF ? ev_home >> HOME_STANDARD & 1 : ev_ranks >> (2 - place) & 1);
+    return place == GALLERY_TITLE || (place == GALLERY_STAFF ? !!(ev_plays & PLAYS_STANDARD) : ev_ranks >> (2 - place) & 1);
 }
 
 /* 0x195d00: whether it is new; the last ten have no mark for that in the game's save */

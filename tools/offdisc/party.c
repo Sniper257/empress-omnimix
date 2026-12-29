@@ -19,6 +19,8 @@ enum { PARTY_SELECT, PARTY_BEFORE, PARTY_LIST, PARTY_PLAY, PARTY_STAGE, PARTY_RE
 
 /* The last event's extra song: once that is won it is in all folders, as on the arcade */
 static s32 party_song(s32 k) { return party_there() && sdb.event->party.extra[1].key == SONG_KEY + k; }
+/* its first event, or a cleared STANDARD where it is not installed */
+static s32 party_first(void) { return party_there() ? party_won(0) : !!(ev_plays & PLAYS_STANDARD); }
 static s32 party_song_won(void) { return party_won(PARTY_EVENTS - 1) || ev_party & PARTY_OPENED; }
 
 /* the last event that can be chosen: the one after the highest that was won */

@@ -24,6 +24,8 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define MENU_RIGHT 32u
 static sdb_t sdb;static struct event event;static s32 no_options[14],legacy_used;static u32 kept[16];
 #define ev_kept kept
+#define ev_plays kept[5]
+#define PLAYS_STANDARD (1u << 3)
 static u32 ev_test;
 #define party_there() 1
 #include "party.c"

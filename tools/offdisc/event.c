@@ -33,16 +33,19 @@ static s32 event_of(s32 k)
     for (i = 0; i < EVENT_SONGS; i++) { if (sdb.event->song[i] == SONG_KEY + k) return i; LOOP_PAD(); }
     return -1;
 }
-/* The home version songs: each has a condition of its own, in the way of EMPRESS's */
-enum { HOME_STANDARD, HOME_EXPERT, HOME_TEN, HOME_THIRTY, HOME_OLDER, HOME_DAN, HOME_FIFTH, HOME_AA, HOME_COMBO, HOME_EVENT, HOME_AAA, HOME_LAST };
+/* The home version songs: each is won by something of its own that fits it, in the way of EMPRESS's (launcher/courses.h has them in this order) */
+enum { HOME_PARTY, HOME_FAST, HOME_RANDOM, HOME_EARLY, HOME_RIPPLES, HOME_MORE, HOME_TEMPO, HOME_SIRIUS, HOME_COURSES, HOME_DROP, HOME_COMBO, HOME_LAST };
 #define HOME_ALL ((1u << HOME_SONGS) - 1)
 #define EVENT_ALL ((1u << EVENT_SONGS) - 1)
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
+#define ev_plays ev_kept[5]             /* clears with RANDOM (3 bits), then STANDARD was cleared */
+#define PLAYS_RANDOM(n) ((n) & 7)
+#define PLAYS_STANDARD (1u << 3)
 /* the code TEST: until the game is started anew, one is enough of all that is counted, and any way of playing */
 static u32 ev_test;
 #define ev_need(n) (ev_test ? 1 : (n))
-static s32 party_song(s32 k), party_song_won(void);          /* party.c */
+static s32 party_song(s32 k), party_song_won(void), party_first(void);      /* party.c */
 static s32 home_locked(s32 k)
 {
     s32 i;
@@ -121,54 +124,52 @@ static s32 event_experts(void)
     }
     return n;
 }
-/* What a player has done by now, SP and DP together; the last song's condition is event_stage's */
+static void home_won(u32 won)
+{
+    if (won & ~ev_home) pools_stale = (1u << NPOOL) - 1;
+    ev_home |= won;
+}
+/* What the saved scores say, SP and DP together: JET WORLD for fast songs, Clione for the oldest, Space Dog for SIRIUS's, 少年リップルズ
+ * for all three charts of a song, 雪上断火 for HARD where the tempo changes, Ignited Night for full combos; ♥LOVE² シュガ→♥ for
+ * PARTY MODE's first event, or a cleared STANDARD where there is none */
 static void home_check(void)
 {
-    s32 k, d, mode, own = 0, older = 0, aa = 0, grade = 0;
-    u32 won = 0, had;
+    s32 k, d, mode, fast = 0, early = 0, own = 0, ripples = 0, tempo = 0, combo = 0;
+    u32 won = 0;
     if (!sdb.event) return;
-    had = ev_home;
     for (k = 0; k < (s32)sdb.n_new; k++) {
-        s32 of = sdb.event->version[k], cleared = 0;
-        for (mode = 0; mode < 3; mode += 2) for (d = 0; d < 3; d++) {
-            const u8 *r = slot_save(k, mode, d);
-            s32 lamp = r[15] >> 5, rank = r[11] >> 4;
-            LOOP_PAD();
-            if (!lamp) continue;
-            cleared |= lamp >= 3;
-            aa += of == 17 && rank <= 1;
-            if (rank < 3) ev_ranks |= 1u << rank;
-            if (lamp >= 6) won |= 1u << HOME_COMBO;
-            if (!rank && slot_summary(k)[SUM_LEVELS + (mode ? 5 : 0) + d] >= ev_need(10)) won |= 1u << HOME_AAA;
+        const short *bpm = (const short *)(slot_summary(k) + SUM_BPM);
+        s32 of = sdb.event->version[k], best = 0, all = 0;
+        for (mode = 0; mode < 3; mode += 2) {
+            s32 three = 1;
+            for (d = 0; d < 3; d++) {
+                const u8 *r = slot_save(k, mode, d);
+                s32 lamp = r[15] >> 5, rank = r[11] >> 4;
+                LOOP_PAD();
+                three &= lamp >= 3;
+                if (lamp > best) best = lamp;
+                if (lamp && rank < 3) ev_ranks |= 1u << rank;
+            }
+            all |= three;
         }
-        own += cleared && of == 17;
-        older += cleared && of && of < 17;
+        if (best < 3) continue;
+        fast += bpm[0] >= 170 || bpm[1] >= 170;
+        early += of && of <= 4;
+        own += of == 17;
+        ripples += all;
+        tempo += best >= 5 && bpm[0] && bpm[1] && bpm[0] != bpm[1];
+        combo += best >= 6;
     }
-    if (sdb.courses && sdb.courses->ready) for (d = 0; d < 2; d++) if (sdb.courses->results[0][COURSE_GRADE + d] > grade) grade = sdb.courses->results[0][COURSE_GRADE + d];
-    if (event_experts()) won |= 1u << HOME_EXPERT;
-    if (own >= ev_need(10)) won |= 1u << HOME_TEN;
-    if (own >= ev_need(30)) won |= 1u << HOME_THIRTY;
-    if (older >= ev_need(20)) won |= 1u << HOME_OLDER;
-    if (grade >= ev_need(8)) won |= 1u << HOME_DAN;                      /* 1 to 7 are the kyu */
-    if (grade >= ev_need(12)) won |= 1u << HOME_FIFTH;
-    if (aa >= ev_need(10)) won |= 1u << HOME_AA;
-    if (ev_kept[4] & ((1u << EV_FIRST) - 1)) won |= 1u << HOME_EVENT;
-    ev_home |= won;
-    if (ev_home != had) pools_stale = (1u << NPOOL) - 1;
+    if (party_first()) won |= 1u << HOME_PARTY;
+    if (fast >= ev_need(5)) won |= 1u << HOME_FAST;
+    if (PLAYS_RANDOM(ev_plays) >= (u32)ev_need(5)) won |= 1u << HOME_RANDOM;
+    if (early >= ev_need(4)) won |= 1u << HOME_EARLY;
+    if (ripples >= ev_need(3)) won |= 1u << HOME_RIPPLES;
+    if (tempo >= ev_need(3)) won |= 1u << HOME_TEMPO;
+    if (own >= ev_need(17)) won |= 1u << HOME_SIRIUS;
+    if (combo >= ev_need(3)) won |= 1u << HOME_COMBO;
+    home_won(won);
 }
-/* A stage of STANDARD: the first home version song is for a game that was cleared, the last for one with AA all through,
- * once the others are there. */
-static void home_stage(s32 stage, s32 cleared, s32 aa)
-{
-    static s32 all;
-    if (!stage) all = 1;
-    all &= aa;
-    if (stage != 2 || !cleared) return;
-    ev_home |= 1u << HOME_STANDARD;
-    home_check();
-    if ((all || ev_test) && ((ev_home | 1u << HOME_LAST) & HOME_ALL) == HOME_ALL) ev_home |= 1u << HOME_LAST;
-}
-
 /* Codes (mod_menu.c), a letter at a time: EMPRESS opens the home version songs and PARTY MODE's, ROTATION the event's; TEST makes everything easy
  * to win, RELOCK takes back all that was won, but not the scores. Whether this one ended a code. */
 static u32 event_code(u32 letter)
@@ -263,6 +264,38 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     return e->song[EV_LAST] == NOSLOT ? -1 : EV_LAST;
 }
 
+/* A song was played, in any mode (popup.c): concon for clears with RANDOM, 雫 for a single BAD or POOR on a chart of level 7 or more */
+static void home_play(void)
+{
+    s32 second, key, random;
+    const s32 *result;
+    if (!sdb.event || !play_fresh) return;
+    play_fresh = 0;
+    second = ev_second(); result = ev_result(second);
+    if (result[EV_FAILED] || !event_fair(second, 0)) return;
+    random = ((const s32 *)ev_options(course_side() ? 0 : second))[1] || (course_side() && ((const s32 *)ev_options(1))[1]);
+    if (random && PLAYS_RANDOM(ev_plays) < 5) ev_plays++;
+    key = alias_key(EV_SONG);
+    if (result[EV_JUDGED + 3] + result[EV_JUDGED + 4] == 1 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= ev_need(7)) home_won(1u << HOME_DROP);
+}
+/* A stage of STANDARD: 100sec. Kitchen Battle!! for a game with a NORMAL, a HYPER and an ANOTHER chart cleared; Programmed Universe, once the
+ * others are there, for a game with the list's songs of its series cleared */
+static void home_stage(s32 stage, s32 key, s32 d, s32 cleared)
+{
+    static u32 charts, series;
+    u32 all = 0, i;
+    if (!stage) charts = series = 0;
+    for (i = 0; i < PROGRAMMED; i++) {
+        if (sdb.event->programmed[i] != NOSLOT) { all |= 1u << i; if (cleared && key == sdb.event->programmed[i]) series |= 1u << i; }
+        LOOP_PAD();
+    }
+    if (cleared && d < 3) charts |= 1u << d;
+    if (stage == 2 && cleared) ev_plays |= PLAYS_STANDARD;
+    if (charts == 7 || (ev_test && charts)) home_won(1u << HOME_COURSES);
+    home_check();
+    if (all && (series == all || (ev_test && series)) && ((ev_home | 1u << HOME_LAST) & HOME_ALL) == HOME_ALL) home_won(1u << HOME_LAST);
+}
+
 /* 0x172c54, a stage of STANDARD was played: the game says what comes next, then this */
 void event_stage(u8 *scene)
 {
@@ -274,9 +307,10 @@ void event_stage(u8 *scene)
     second = ev_second(); result = ev_result(second); cleared = !result[EV_FAILED];
     if (key < 0) key = NOSLOT;
     level = event_level(key, d);
+    home_stage(at, key, d, cleared && event_fair(second, 0));
     if (at < 3) {
         s32 aa = cleared && event_rank(result) <= 1 && event_fair(second, 0);
-        e->stage[at] = key; home_stage(at, cleared, aa);
+        e->stage[at] = key;
         if (!at) opening_levels = folder_levels = 0;
         folder_levels = folder_levels >= 0 && aa ? folder_levels + level + (course_side() != 0) : -1;
         opening_levels = opening_levels >= 0 && aa && event_fair(second, 1) ? opening_levels + level + (course_side() != 0) : -1;
@@ -296,6 +330,7 @@ void event_stage(u8 *scene)
         e->folder = e->next < 0 ? -1 : EV_MORE;
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;
+        if (e->next >= 0) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
     } else if (at == 4) {
         if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;

@@ -8,10 +8,10 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define EVENT_TEST
 #define LOOP_PAD()
 #define ALBUM 40                                        /* slots 0..22 the event's songs; 23.. older ones; 30.. SIRIUS's */
-static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed);
+static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed),stages(s32 version,s32 level,s32 great);
 static sdb_t sdb;static struct event event;static struct courses courses;
 static u8 versions[600],records[600][5][28],summary[600][SUMMARY_BYTES],expert[COURSE_BYTES(1)];
-static s32 side_dp,second_only,standard=1,hard,gauge,game_kind,legacy_used,options[2][14],judged_as[32];
+static s32 side_dp,second_only,standard=1,hard,gauge,game_kind,legacy_used,options[2][14],judged_as[32];static u32 play_fresh;
 static s32 party_there(void){return event.party.file[0][1]!=0;}
 static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define course_side() side_dp
@@ -72,26 +72,37 @@ static void home(void)
     home_check();assert(!ev_home&&event_locked(500)&&event_locked(511)&&!event_locked(499));
     event.open=1;assert(!event_locked(500));event.open=0;
     #define WON(n) (ev_home>>(n)&1)
-    for(i=0;i<9;i++)done(100+i,1,4,5);
+    #define BPM(slot,a,b) (((short *)(summary[slot]+SUM_BPM))[0]=(a),((short *)(summary[slot]+SUM_BPM))[1]=(b))
     done(130,0,2,5);done(131,0,1,5);home_check();assert(!ev_home);                          /* ASSIST and FAILED are no clear */
-    done(109,2,3,5);home_check();assert(WON(HOME_TEN)&&!WON(HOME_THIRTY));
-    for(i=9;i<30;i++)done(100+i,0,5,5);home_check();assert(WON(HOME_THIRTY)&&!WON(HOME_OLDER));
-    for(i=0;i<20;i++)done(200+i,2,4,1);home_check();assert(WON(HOME_OLDER)&&!WON(HOME_AA));  /* AA counts on SIRIUS's */
-    for(i=0;i<10;i++)done(140+i,1,1,1);home_check();assert(WON(HOME_AA)&&!WON(HOME_COMBO)&&!WON(HOME_AAA));
-    summary[201][SUM_LEVELS+2]=9;done(201,2,4,0);home_check();assert(!WON(HOME_AAA));
-    summary[201][SUM_LEVELS+2]=10;home_check();assert(WON(HOME_AAA));
-    done(202,1,6,3);home_check();assert(WON(HOME_COMBO)&&!WON(HOME_DAN));
-    dan[COURSE_GRADE]=7;home_check();assert(!WON(HOME_DAN));dan[COURSE_GRADE+1]=8;home_check();assert(WON(HOME_DAN)&&!WON(HOME_FIFTH));
-    dan[COURSE_GRADE]=12;home_check();assert(WON(HOME_FIFTH)&&!WON(HOME_EXPERT));
-    ((short *)(expert+0x4ec4))[3]=1;home_check();assert(WON(HOME_EXPERT)&&!WON(HOME_EVENT));
-    ev_kept[4]=1u<<EV_FIRST;home_check();assert(!WON(HOME_EVENT));
-    /* one step to go: AA all through does not give the last one yet, nor does it after a worse stage */
-    for(i=0;i<3;i++)play(i,300,1,20,0);assert(WON(HOME_STANDARD)&&!WON(HOME_LAST));
-    ev_kept[4]=1;home_check();assert(WON(HOME_EVENT)&&!WON(HOME_LAST));
-    for(i=0;i<3;i++)play(i,300,1,i==1?80:20,0);assert(!WON(HOME_LAST));
-    for(i=0;i<3;i++)play(i,300,1,20,i==2);assert(!WON(HOME_LAST));
-    options[0][8]=1;for(i=0;i<3;i++)play(i,300,1,20,0);assert(!WON(HOME_LAST));options[0][8]=0;                                    /* 5KEYS is no AA */
-    for(i=0;i<3;i++)play(i,300,1,20,0);assert((ev_home&HOME_ALL)==HOME_ALL&&!event_locked(511));
+    for(i=0;i<16;i++)done(100+i,1,4,5);home_check();assert(!ev_home);
+    done(116,2,3,5);home_check();assert(ev_home==1u<<HOME_SIRIUS);                          /* Space Dog: 17 of SIRIUS's */
+    for(i=0;i<4;i++){versions[200+i]=1+i;done(200+i,0,3,5);if(i==2){home_check();assert(!WON(HOME_EARLY));}}
+    versions[204]=5;done(204,0,3,5);home_check();assert(WON(HOME_EARLY)&&!WON(HOME_FAST));  /* Clione: four from 4th style or before */
+    for(i=0;i<5;i++){BPM(100+i,i%2?180:120,i%2?0:170);if(i==3){home_check();assert(!WON(HOME_FAST));}}
+    home_check();assert(WON(HOME_FAST)&&!WON(HOME_TEMPO)&&!WON(HOME_RIPPLES));              /* JET WORLD: five of 170 BPM */
+    for(i=0;i<3;i++){done(100+i,0,3,5);done(100+i,2,4,5);if(i==1){home_check();assert(!WON(HOME_RIPPLES));}}
+    home_check();assert(WON(HOME_RIPPLES));                                                 /* 少年リップルズ: all three charts of three songs */
+    done(100,1,5,5);done(102,1,5,5);done(101,1,5,5);home_check();assert(!WON(HOME_TEMPO));  /* 雪上断火: HARD on three whose tempo changes */
+    done(104,1,6,5);home_check();assert(WON(HOME_TEMPO)&&!WON(HOME_COMBO));
+    done(105,1,6,5);done(106,1,6,5);home_check();assert(WON(HOME_COMBO));                   /* Ignited Night: three full combos */
+    /* a song played: concon for five clears with RANDOM, 雫 for one BAD or POOR at level 7 */
+    EV_SONG=SONG_KEY+300;EV_CHART=1;summary[300][SUM_LEVELS+1]=6;memset(judged_as,0,sizeof judged_as);judged_as[EV_JUDGED+4]=1;options[0][1]=2;
+    for(i=0;i<4;i++){play_fresh=1;home_play();home_play();}home_check();assert(!WON(HOME_RANDOM)&&!WON(HOME_DROP));
+    options[0][7]=2;play_fresh=1;home_play();options[0][7]=0;judged_as[EV_FAILED]=1;play_fresh=1;home_play();judged_as[EV_FAILED]=0;
+    home_check();assert(!WON(HOME_RANDOM));play_fresh=1;home_play();home_check();assert(WON(HOME_RANDOM)&&!WON(HOME_DROP));
+    summary[300][SUM_LEVELS+1]=7;judged_as[EV_JUDGED+3]=1;play_fresh=1;home_play();assert(!WON(HOME_DROP));
+    judged_as[EV_JUDGED+3]=0;play_fresh=1;home_play();assert(WON(HOME_DROP));options[0][1]=0;
+    /* a game of STANDARD: 100sec. Kitchen Battle!! for its three kinds of chart, ♥LOVE² シュガ→♥ for a clear where there is no PARTY MODE */
+    assert(!WON(HOME_PARTY));for(i=0;i<3;i++)play(i,300,1,20,0);assert(WON(HOME_PARTY)&&!WON(HOME_COURSES));
+    options[0][8]=1;for(i=0;i<3;i++)play(i,300,i,20,0);assert(!WON(HOME_COURSES));options[0][8]=0;
+    for(i=0;i<3;i++)play(i,300,2-i,20,0);assert(WON(HOME_COURSES)&&!WON(HOME_MORE));
+    /* 3y3s for a ONE MORE EXTRA STAGE reached; Programmed Universe last, for the Programmed songs of the list in one game */
+    event.programmed[0]=SONG_KEY+310;event.programmed[1]=SONG_KEY+311;
+    play(0,310,1,20,0);play(1,311,1,20,0);assert(!WON(HOME_LAST));
+    stages(3,11,10);assert(event.folder==EV_OPENING);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&WON(HOME_MORE));play(4,EV_BONUS,2,0,1);
+    play(0,310,1,20,0);play(0,311,1,20,0);assert(!WON(HOME_LAST));play(1,310,1,20,1);assert(!WON(HOME_LAST));
+    play(2,310,1,20,0);assert((ev_home&HOME_ALL)==HOME_ALL&&!event_locked(511));
+    event.programmed[0]=NOSLOT;ev_home&=~(1u<<HOME_LAST);play(0,311,1,20,0);assert(WON(HOME_LAST));                                  /* the one that is in the list */
     /* codes */
     ev_home=0;ev_kept[4]=0;pools_stale=0;
     assert(!spelt("EMPRES")&&!spelt("EMPRESZ")&&!spelt("MPRESS")&&!pools_stale&&!ev_home);
