@@ -23,8 +23,9 @@ BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 46, 19: 37,       # file: {EMPRESS's sound
              5: 42, 6: 52, 7: 53, 11: 25, 12: 33, 13: 0, 14: 44}}   # by length and tone: jingles, the menus' four short ones
 JINGLES = {2: {17: (59, 7)}}                            # {file: {a slot EMPRESS has empty: (the arcade's, the slot it is as loud and long as)}}: an event of PARTY MODE was won
 PARTY = (13, 15, 16, 17, 18, 19, 20)                    # PARTY MODE's music, from the arcade's program: the choice of an event, its stories', the result
-MUSIC = {44: 3, 48: 2, 52: 6}                           # file: loop. Song select, the menus, the title
-FILES = (*BANKS, *MUSIC)
+MUSIC = {44: 3, 48: 2}                                  # file: loop. Song select, the menus
+TITLE = {52: 6}                                         # played once, as in the arcade; the launcher (TITLE_LASTS) ends the screen with it
+FILES = (*BANKS, *MUSIC, *TITLE)
 
 
 def find(data):
@@ -47,5 +48,6 @@ def made(ssp, megamix):
             bank[slot * 16 + 12] = volume                   # keysound_bank.py: a row's bytes
         out[file] = bytes(bank)
     out.update((file, select_music.stream(sound(n))) for file, n in MUSIC.items())
+    out.update((file, select_music.stream(sound(n), repeats=False)) for file, n in TITLE.items())
     out.update(('party%d' % i, select_music.stream(sound(n))) for i, n in enumerate(PARTY))
     return out

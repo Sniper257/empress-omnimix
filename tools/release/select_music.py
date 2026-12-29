@@ -174,7 +174,7 @@ def loop_points(sd9):
     return (start // 4, end // 4) if on and end > start else (0, None)
 
 
-def stream(sd9):
+def stream(sd9, repeats=True):
     """The .sd9's sound as an EMPRESS stream: looping, its intro (before the loop point) played once, as loud as
     EMPRESS's select music."""
     data = older_sounds.read(sd9)
@@ -186,7 +186,7 @@ def stream(sd9):
     pcm = pcm[:, :end]
     if first >= pcm.shape[1]:
         first = 0
-    return S.stream([pcm[0], pcm[-1]], rate, volume=volume(pcm), loop=first)
+    return S.stream([pcm[0], pcm[-1]], rate, volume=volume(pcm), loop=first if repeats else None)
 
 
 def volume(pcm):
