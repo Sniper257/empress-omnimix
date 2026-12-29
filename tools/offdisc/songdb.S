@@ -1473,12 +1473,16 @@ reo_hook:
         # s1 = header rows): folders past 0x2b get no RANDOM row, except ours
         .globl rnd_hook
 rnd_hook:
+        lui $at, %hi(event_inside)      # none in PARALLEL ROTATION
+        lw $at, %lo(event_inside)($at)
+        bne $at, $zero, 2f
+        nop
         bne $v0, $zero, 1f
         addiu $at, $19, -FOLD0
         sltiu $at, $at, NFOLD
         bne $at, $zero, 1f
         nop
-        li $17, 1
+2:      li $17, 1
 1:      jr $ra
         nop
 

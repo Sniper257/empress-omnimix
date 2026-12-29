@@ -28,6 +28,7 @@ static const u8 *SELECT_WHEEL;
 static s32 song_catalog_row(s32 id){return id==-9||id==9?1:-1;}
 #define FIRST 1
 s32 song_won(s32 slot){return slot==0;}
+u32 event_inside;static s32 event_key_won(s32 k,s32 d){return d==1;}
 static s32 style,score,missing=-1;
 #define song_level(song,dp,d) ((d)==missing?0:7)
 #define select_dp() style

@@ -180,6 +180,8 @@ BAR, BAR_LINE = 37, 57                                  # where its bar begins, 
 RIGHT = 312                                             # where what stands beside the wheel ends
 LINE = 294                                              # the information lines' length: they are shown a little larger
 PANEL_DRAW = 96                                         # select_badges.c: the callback that draws the panel's changing parts
+COMING = (0, -378), (16, 27), (20, 0)                   # how it comes in: the frame, px beside its place; opacities
+COMING_LIGHT, COMING_FLASH = [(0, 0x6301), (20, 0x163)], [(16, 0x6464), (18, 0x6464), (20, 0x6401), (22, 0x6401), (24, 0x6464), (26, 0x6401)]
 LEVELS = 'BLACK', 'NORMAL', 'HYPER', 'ANOTHER'          # then LEGGENDARIA's
 FIRST_NEW = 246                                         # 303's own sprites end there: 5 x 12 levels, then the rest
 # the arcade's own panel, for SIRIUS as a PS2 game: three boxes, 80 px apart (select_badges.c); its mark for charge notes
@@ -329,9 +331,13 @@ def screen(native, arcade, old, begin, ps2=False, party=False):
     main = 'MUSIC_BEGIN_IN' if begin else 'MUSIC_IN'
     out, wheel, panels = kept(native, old, BUTTONS, *(() if party else (HINT, HINT_FIRST)))
     if panels:
-        opened = ((16, 100, 0), (30, 100, 100))
         x, y = ARCADE_PANEL if ps2 else (FIRST + BOX // 2, PANEL[1] + 31)
-        out.append(still(PANEL_DRAW, x, y, 16, zoom=opened, kind=CALLBACK, pivot=(0, 0)))
+        if ps2 and not party:                           # DIF_IN, and once it is there the levels
+            come = [(t, x + by, y, 0) for t, by in COMING]
+            out += [Record(CALLBACK, PANEL_DRAW, NORMAL, start, end, (coming, 0), [way, [(0, 100, 100, 0)], light, []]) for coming, start, end, way, light in (
+                (1, 16, 26, come, COMING_FLASH), (1, 0, 60, come, COMING_LIGHT), (0, 60, LAST, [(60, x, y, 0)], []))]
+        else:
+            out.append(still(PANEL_DRAW, x, y, 16, zoom=((16, 100, 0), (30, 100, 100)), kind=CALLBACK, pivot=(0, 0)))
     skip = {'B_START', 'B_START_BG', 'B_VEFX', 'B_VEFX_BG', 'B_BEGIN', 'B_BEGIN_BG', 'BUTTON', 'SETSUMEI2', 'SETSUMEI2_BG',
             'SETSUMEI1A', 'SETSUMEI1_BG', 'LIFE_MU_TEX', 'X_START_FLASH', 'X_VEFX_FLASH', 'X_B_BEGIN_FLASH', 'FLASH', 'TIME_REMAIN_LINE'}
     if party:
@@ -598,6 +604,7 @@ BUILD = {303: song_select, 302: score_window, 0: wheel}
 # Song select on the EXTRA STAGE (event.c): PARALLEL ROTATION's five folders, then without one of them
 EVENT, GATE = '303event%d.if', '303gate%d.if'
 EVENT_VERSIONS = 11, 12, 13, 14, 15
+KEYS = 'KEY_N', 'KEY_H', 'KEY_A'                         # LOOK_KEYS in select_badges.c: after the difficulty panel's
 EVENT_TITLE, EVENT_BAR = 103, 54                        # sprites: an open folder's name, its row in the list
 PLAIN_BAR = 47                                          # of container 0
 EVENT_FRAME, EVENT_PLACE, GATE_LOGO = 5000, 5001, 777   # the arcade's callbacks for a style's pictures
@@ -649,6 +656,7 @@ def event_select(original, bars, arcade, boss, version):
     native = N.Native(original)
     song_select(native, arcade, True)
     native.sprites[EVENT_TITLE].image, native.sprites[EVENT_BAR].image = title, bar
+    native.sprites += [Sprite(boss.image(name)) for name in KEYS] if version else []
     return native.packed()
 
 

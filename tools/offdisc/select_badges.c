@@ -137,6 +137,7 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 #define LOOK_UNDER_LEFT (LOOK_BAR+3)
 #define LOOK_COLOUR (LOOK_BAR+4)
 #define LOOK_CN (LOOK_BAR+11)           /* the arcade's mark for charge notes, beside a wheel row */
+#define LOOK_KEYS (LOOK_BAR+12)         /* PARALLEL ROTATION's, NORMAL's to ANOTHER's */
 #define ARCADE_PITCH 80
 #define LOOK_SLIDE 8                    /* frames from one difficulty to the next, in which the left end jumps out and back */
 #define LOOK_PULSE 30
@@ -160,6 +161,22 @@ static void look_fans(const u8 *params)
         LOOP_PAD();
     }
 }
+/* the keys that were won, on their difficulties (the arcade's KEY) */
+extern u32 event_inside;
+static s32 event_key_won(s32 k,s32 d);
+static void look_keys(const u8 *params,s32 song)
+{
+    static u32 tick;
+    s32 at=tick++%180,row=song_catalog_row(song),i;
+    if (row<FIRST)return;
+    for (i=0;i<3;i++) {
+        if (event_key_won(row-FIRST,i)) {
+            if (at>=45 && at<135)look_draw(params,LOOK_KEYS+i,i*ARCADE_PITCH,47,39,51-(at-45)*50/90,100);
+            look_draw(params,LOOK_KEYS+i,i*ARCADE_PITCH,47,39,100,0);
+        }
+        LOOP_PAD();
+    }
+}
 static void look_panel(const u8 *params)
 {
     if (party_on()) {look_fans(params);return;}
@@ -170,6 +187,17 @@ static void look_panel(const u8 *params)
     const signed char (*box)[2]=LOOK_BOX[arcade?3:skin.menu_look-1],(*end)[2]=ends[arcade];
     s32 begin=!I32(MS_STATE+0x38),slots=begin || arcade?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
+    if (arcade && I32(params+0x18)) {                                                       /* it comes in, without its levels */
+        static s32 came;
+        s32 own=I32(params+0x20),under=I32(params+0x24),out;
+        if (I32(params+8)<0)came=0;
+        out=came-30;out=out<0 || out>20?0:out<10?out:20-out;came++;
+        look_draw(params,LOOK_UNDER_LEFT,out*7/10,end[0][0],end[0][1],own,under);
+        look_draw(params,LOOK_BAR+begin,0,end[1][0],end[1][1],own,under);
+        look_draw(params,LOOK_LEFT,-out*24/10,end[2][0],end[2][1],own,under);
+        return;
+    }
+    if (event_inside)look_keys(params,song);
     x=at*pitch;
     for (i=0;i<slots;i++) {
         s32 level=begin?0:I32(MS_STATE+0x62c+i*4);
@@ -252,9 +280,11 @@ s32 select_draw(u8 *params)
 #define LOOK_BENT 2
 #define LOOK_CURVE 650
 #define LOOK_MIDDLE 217                 /* the chosen row's y */
+#define LOOK_ALONE 14                   /* and how far from it another begins */
 static s32 bent(s32 x,s32 y)
 {
     s32 d=y-LOOK_MIDDLE,q=d*d/16;
+    if (event_inside && (d>LOOK_ALONE || d<-LOOK_ALONE))return x+640;                       /* one song at a time there */
     return skin.menu_look!=LOOK_BENT?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
 }
 s32 row_x(const u8 *wheel,s32 x,s32 y)

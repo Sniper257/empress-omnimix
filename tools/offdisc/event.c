@@ -82,8 +82,10 @@ static s32 event_has(s32 i, s32 d)
 }
 /* PARALLEL ROTATION's folder stands in the ordinary song select, which asks before it opens; behind its gate song select begins
  * anew with nothing else in it. */
-u32 event_inside;                       /* 1 through the gate, 2 its folder was opened */
+u32 event_inside;                       /* 1 through the gate, 2 its folder was opened, 3 at its first song */
 u32 event_asks = 0x2a;                  /* songdb.S: the folder that asks first, ~0 none; EMPRESS PLACE's number */
+/* whether the key of a song there was won */
+static s32 event_key_won(s32 k, s32 d) { s32 i = event_inside ? event_of(k) : -1; return i >= 0 && event_has(i, d); }
 static s32 event_on(void) { return rotation_on() && sdb.event->folder >= 0 && EV_STAGE >= 3 && ev_standard(); }
 
 /* The first event is for three stages of AA with the notes as they are written; the sum of their levels says how hard a chart it has */
@@ -422,15 +424,20 @@ s32 event_gate(u8 *shown, u8 *scene)
     }
     return 0;
 }
-/* before song select's update: its only folder (ReMOD puts EX-HARD CLEAR's behind it) opens by itself */
+/* before song select's update: its only folder (ReMOD puts EX-HARD CLEAR's behind it) opens by itself, and goes on to the first song */
 static void event_step(u8 *scene)
 {
     extern void event_open(u8 *);       /* songdb.S */
     if (!event_inside || !MS_STATE) return;
     if (I32(scene + 0x6b8) > 1) I32(scene + 0x6b8) = I32((u32)I32(0x2ad330) + 0x5c) = 1;
-    if (event_inside != 1 || I32(MS_STATE + 0x3c) != 1) return;
-    event_inside = 2;
-    event_open(scene);
+    if (event_inside == 1 && I32(MS_STATE + 0x3c) == 1) { event_inside = 2; event_open(scene); }
+    else if (event_inside == 2 && I32(MS_STATE + 0x3c) == 3) {
+        event_inside = 3;
+        if (I32(MS_STATE + 8) || I32(scene + 0xd8) < 2) return;
+        I32(MS_STATE + 8) = 1;
+        ((void (*)(u8 *, s32, s32))0x1dee50)((u8 *)(unsigned long)I32(0x2ad32c), 1, 1);
+        ((void (*)(s32, s32))0x194970)(1, I32(scene + 0xd8));
+    }
 }
 #endif
 
