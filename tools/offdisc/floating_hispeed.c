@@ -365,6 +365,7 @@ unsigned long long fhs_hud5_call(FS_ARGS)
 {
  s32 *node=(s32 *)(unsigned long)a;
 #ifndef FHS_TEST
+ if(node[0]>=100&&party_play_on())return party_play_hud(node);
  if(node[0]==100)return arcade_hud(node);
 #endif
  if((node[0]==5||node[0]==11)&&ex_score_hud(node[0]==5,node))return 0;

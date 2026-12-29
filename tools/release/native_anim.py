@@ -133,8 +133,9 @@ class Native:
         change, packed = self.palettes.get(n), self.file.data[at:at + count]
         return with_palette(self.file.chunk(n + 1), change), tinted_sheet(packed, change) if change else packed
 
-    def packed(self):
-        """The container. Sheets with a changed sprite are made anew, the others keep their bytes but for the palette."""
+    def packed(self, **sheets):
+        """The container. Sheets with a changed sprite are made anew, the others keep their bytes but for the palette.
+        sheets: for sheets_for."""
         new = [s for s in self.sprites if s.image]
         listed = {id(s) for s in self.sprites}
         order, left = [], list(self.animations)         # nested animations follow the numbered ones
@@ -157,7 +158,7 @@ class Native:
                 s.image = self.image(s)
                 new.append(s)
         kept = {s.sheet for s in self.sprites if not s.image}
-        others = [n for n in sorted(kept) if n not in self.lent] + sheets_for(new)
+        others = [n for n in sorted(kept) if n not in self.lent] + sheets_for(new, **sheets)
         chunks, sizes, rects = [], [], {}
         while others or len(sizes) <= max(self.lent, default=-1):
             at = len(sizes)
@@ -366,17 +367,17 @@ def extended(data, number, drawn, more):
     return data[:table] + b''.join(struct.pack('<2I', whole, len(part)) for whole, part in chunks) + b''.join(part for _, part in chunks)
 
 
-def sheets_for(sprites):
-    """[(size, places, sprites)]: sprites on as few sheets as they need, in the order given."""
-    out, group = [], []
+def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1):
+    """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets if it has room."""
+    out = []
     for s in sprites:
-        fits = packed(tuple(q.image.size for q in group + [s]))
-        if group and (s.alone or group[-1].alone or not fits or fits[1] > SHEET[1]):
-            out.append(group)
-            group = []
-        group.append(s)
-    if group:
-        out.append(group)
+        for group in () if s.alone else out[-back:]:
+            fits = None if group[0].alone else packed(tuple(q.image.size for q in group + [s]))
+            if fits and fits[1] <= SHEET[1] and fits[0] * fits[1] <= most:
+                group.append(s)
+                break
+        else:
+            out.append([s])
     return [((f[0], f[1]), f[2], g) for g in out for f in [packed(tuple(q.image.size for q in g))]]
 
 

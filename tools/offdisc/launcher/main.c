@@ -2781,6 +2781,23 @@ static int gallery_places(void)
     return errs ? -1 : 0;
 }
 
+/* its play screen (sirius_party_play.py, party_play.c); without it the songs are played with the player's own frame */
+static int party_play_files(struct party *p)
+{
+    char path[56];
+    u32 sec, size, at, file[2 + PARTY_EVENTS][2];
+    for (int i = 0; i < 2 + PARTY_EVENTS; i++) {
+        if (i < 2) snprintf(path, sizeof path, "skins/menus/sirius/partyframe%d%s.if", i, mods_on("blacklane") ? "_black" : "");
+        else snprintf(path, sizeof path, "skins/menus/sirius/partyplay%d.if", i - 2);
+        if (fsize(path) <= 0) { logf_("party mode: its play screen is not made\n"); return 0; }
+        if (!(at = vfile(path, &sec, &size, "party mode"))) return -1;
+        file[i][0] = at - DATA1_LBA; file[i][1] = sec;
+    }
+    memcpy(p->frame, file, sizeof p->frame);
+    memcpy(p->stage_file, file + 2, sizeof p->stage_file);
+    return 0;
+}
+
 /* PARTY MODE's screens (sirius_party.py, runtime: party_screens.c), all or none */
 static int party_files(void)
 {
@@ -2794,7 +2811,7 @@ static int party_files(void)
         file[i][0] = at - DATA1_LBA; file[i][1] = sec;
     }
     memcpy(sdb->event->party.file, file, sizeof file);
-    return 0;
+    return party_play_files(&sdb->event->party);
 }
 
 /* what SIRIUS PS2 shows when something was won (sirius_popups.py, popup.c) */

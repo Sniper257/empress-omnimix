@@ -113,6 +113,8 @@ static u8 pools_stale;
  * BEGINNER chart (SP difficulty 3), and opens it whatever folder is asked for */
 static u8 pools_beginner;
 s32 party_on(void);                     /* party_flow.c: the one list is an event's */
+s32 party_play_on(void), party_play_hud(const s32 *node);       /* party_play.c */
+void party_layers(s32 *view);
 static s32 party_chart(s32 k);          /* the chart it has of a slot, -1 = none */
 static void party_select_step(u8 *scene);
 void fold_build(u8 *ctx);
@@ -718,17 +720,18 @@ static void cs_apply(void){}
  * for this layout only. This changes the play object, never the saved choice. */
 #ifndef HOST_TEST
 static void arcade_frame_select(u8 *play);
-static s32 arcade_hud(const s32 *node);
+static s32 arcade_hud(const s32 *node), party_frame_put(u8 *play);
 extern u32 arcade_frame_on;
 #endif
 void frame_select(u8 *play)
 {
     cs_apply();
 #ifndef HOST_TEST
+    party_frame_put(0);
     event_frame(0);
     ca_frame(play);
     arcade_frame_select(play);
-    event_frame(play);
+    if (!party_frame_put(play)) event_frame(play);
 #endif
     if (FRAME_FITS(skin.frame_pack, I32(play))) {
         play[9] = 0;
@@ -1217,6 +1220,7 @@ static void qr_select_clear(void);
 #include "mod_menu.c"
 #include "party_screens.c"
 #include "party_flow.c"
+#include "party_play.c"
 #include "quick_retry.c"
 #include "ranking.c"
 #include "song_resources.c"

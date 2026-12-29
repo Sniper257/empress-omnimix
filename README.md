@@ -135,7 +135,8 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   the PS2 is started again; RELOCK takes back all that was won, but no scores (what they are enough for is won again after the next song).
 - **PARTY MODE:** the arcade's six events with their stories, after BEGINNER in the main menu, for one player on either side. Three songs
   bring fans, and enough of them win the event and open the next. The arcade's songs that are not installed have others in their place.
-  The last event opens a song for all modes, each one pictures in GALLERY.
+  The last event opens a song for all modes, each one pictures in GALLERY. The songs are played on the arcade's stage, with its gauge
+  and Celica or Shiro reacting to your judgements, always with the narrow lane and without the score graph.
 - **Pictures:** GALLERY has 50 of SIRIUS's own pictures, won by what they show. **Your own SIRIUS gallery picture** puts a PNG of yours in place 48.
   **Your own PARTY MODE sprites** takes a folder with `iroha.png` (228 x 434) and `lilina.png` (160 x 442) for event 4's story, or one for each
   expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).

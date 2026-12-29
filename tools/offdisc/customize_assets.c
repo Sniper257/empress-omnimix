@@ -75,6 +75,7 @@ static int ca_custom_queue(u32 id){
  if(n>=16)return 0;CS_NATIVE(0x136190,void (*)(u32))(id);return 1;
 }
 static void ca_custom_load(u8 *hud){
+ if(party_play_on())ca_custom_queue(GALLERY_FIRST);
  u32 style=cs_style(),dp=cs_dp(),chosen=skin.sirius_ps2?ca.pick[2]:0;
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
  u32 cover=skin.cover_fid[hud[5]?0:1];

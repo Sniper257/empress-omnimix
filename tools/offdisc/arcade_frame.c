@@ -64,18 +64,24 @@ static s32 af_float(u32 n)
     return (s32)(exponent<<23|(n&0x7fffff));
 }
 
-/* in place of 0x22c9a0(view, layout, ..), the placing of the song's layers over its movie: view = {s32 x, y; float
- * zoom x, y in percent; s16 pane x, y, w, h}. They are drawn for layout 0, where the movie is 314 x 416 at 162, 0 */
-void arcade_layers_place(s32 *view,s32 layout,s32 option)
+/* the layers at a movie's place m, seen in the pane */
+static void af_place(s32 *view,const short *m,const short *pane)
 {
-    af_view(view,layout,option);
-    if(!arcade_frame_on)return;
-    const short *m=af_window[arcade_frame_on-1][af_shown].movie,*pane=af_window[arcade_frame_on-1][af_shown].pane;
     s32 zoom_x=(m[2]*100+313)/314,zoom_y=(m[3]*100+415)/416;
     view[0]=m[0]+m[2]/2-319*zoom_x/100;
     view[1]=m[1]+m[3]/2-208*zoom_y/100;
     view[2]=af_float((u32)zoom_x);view[3]=af_float((u32)zoom_y);
     for(u32 i=0;i<4;i++){((short *)(view+4))[i]=pane[i];LOOP_PAD();}
+}
+
+/* in place of 0x22c9a0(view, layout, ..), the placing of the song's layers over its movie: view = {s32 x, y; float
+ * zoom x, y in percent; s16 pane x, y, w, h}. They are drawn for layout 0, where the movie is 314 x 416 at 162, 0 */
+void arcade_layers_place(s32 *view,s32 layout,s32 option)
+{
+    af_view(view,layout,option);
+    if(party_play_on()){party_layers(view);return;}
+    if(!arcade_frame_on)return;
+    af_place(view,af_window[arcade_frame_on-1][af_shown].movie,af_window[arcade_frame_on-1][af_shown].pane);
 }
 
 /* right-aligned; least = the digits always shown */

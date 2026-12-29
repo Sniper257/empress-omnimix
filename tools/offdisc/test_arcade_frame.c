@@ -32,6 +32,7 @@ static u8 play[600];static s32 hard,graph;
 static u8 rec[256];
 #define rec_of(a,b) rec
 static s32 eighth_gauge_edge(s32 c,s32 t,s32 r,s32 g,s32 b){(void)t;(void)r;(void)g;(void)b;return c;}
+s32 party_play_on(void){return 0;}void party_layers(s32 *view){(void)view;}
 #include "arcade_frame.c"
 
 static void state(const char *name)
