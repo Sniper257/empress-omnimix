@@ -18,18 +18,13 @@ class Warning(unittest.TestCase):
         image = Image.fromarray(np.broadcast_to(down, (480, 640, 3)).clip(0, 255).astype(np.uint8))
         image = W.scanned(image).convert('RGB')
         draw = ImageDraw.Draw(image)
-        for left, top, right, bottom in W.LINES:
-            draw.rectangle((left + 20, top + 8, left + 60, top + 10), fill='white')
-        draw.point((300, 130), (210, 190, 200))             # a spark
+        left, top = W.WORDS[:2]
+        draw.rectangle((left + 20, top + 8, left + 60, top + 10), fill='white')
+        draw.line((left, top + 60, left + 80, top + 140), (225, 225, 225))      # a line of the picture behind
         draw.rectangle((10, 10, 60, 40), fill='white')      # not where the text is
-        found = np.asarray(W.lettering(image))
-        for left, top, right, bottom in W.LINES:
-            self.assertGreater(found[top + 9, left + 40], 250)
-            self.assertLess(found[bottom - 4, left + 40], 10)
-        self.assertEqual((found[130, 300], found[20, 30]), (0, 0))
-        for left, top, right, bottom in W.LINES:            # nor scan lines beside a letter
-            self.assertEqual(found[top:bottom, left + 63:left + 75].max(), 0)
-            self.assertEqual(found[top:bottom, left + 6:left + 17].max(), 0)
+        found = np.asarray(W.lettering(image)) > 0
+        self.assertEqual(found.sum(), 41 * 3)
+        self.assertTrue(found[top + 9, left + 40])
 
     def test_another_file_has_no_page(self):
         with tempfile.TemporaryDirectory() as folder:
