@@ -17,6 +17,7 @@ static s32 in_party;
 s32 party_on(void){return in_party;}
 u32 party_shown(u32 had){return event.party.fans[had];}
 static s32 story;
+static s32 behind;void stepup_behind(s32 layer){behind=layer;}
 s32 story_counts(s32 at){return story?(s32[]){3,12,14,20}[at]:-1;}
 static u32 mode_game[8]={0,0,1,3,4,5,6,7},mode_flow[1]={0x33};
 #define MODE_GAME mode_game
@@ -58,7 +59,8 @@ static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 static u32 under;
 static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
-#define ANIMATION_DRAW(c,a,t,f,p) (under+=(c)==303&&(a)==36&&(f)==1&&(p)[13]==26,(void)(t))
+static s32 mode_drawn[256],mode_draws;
+static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;under+=c==303&&a==36&&f==1&&p[13]==26;if(c==459)mode_drawn[mode_draws++&255]=a;}
 #undef GEM_LEVELS
 #include "select_badges.c"
 #define row_x(wheel,x,y) row_put(x,y,I32((wheel)+0x620),100)
@@ -148,6 +150,7 @@ int main(void){
  skin.menu_look=1;
  sdb.chart_notes=notes;style=0;I32(state+0x28)=-9;I32(state+0x38)=2;I32(state+0x2c)=3;
  I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=12;I32(state+0x638)=12;
+ memset(params,0,64);I32(params)=LOOK_ROAD;I32(params+0x34)=31;assert(select_draw(params)==1&&behind==31);
  memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=91;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==12);
  assert(drawn[0].sprite==101&&drawn[0].x==91&&drawn[1].sprite==LOOK_LEVELS+4&&drawn[2].sprite==103&&drawn[2].x==215);
  assert(drawn[3].sprite==LOOK_LEVELS+11&&drawn[4].sprite==LOOK_LEVELS+48+11&&drawn[5].sprite==LOOK_DECIDE&&drawn[5].x==277&&drawn[5].under==100);
@@ -208,5 +211,18 @@ int main(void){
  for(chosen=0;chosen<5;chosen++){I32(params)=LOOK_TEXT+4;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==STAGE_LEVELS+chosen);}
  I32(state+0x34)=4;I32(params)=LOOK_TEXT+3;n=0;assert(decide_draw(params)&&drawn[0].sprite==STAGE_ART+1);
  I32(params)=0x2d;assert(!select_draw(params));skin.home_game=0;
+ /* Lincle's ovals: six places, one chosen; past the last one they go on by one and stand still again; the signs go as a mode is decided */
+ {u32 scene[0xc0]={0};u8 modes[0x30]={0},*own=modes;s32 lit=0,right=-99;
+  skin.home_game=GAME_LINCLE;scene[0x2c/4]=3;memcpy((u8 *)scene+0x2d4,&own,sizeof own);
+  for(s32 t=0;t<900;t++){
+   s32 step=t>200&&t%60==0&&t<=860;
+   scene[0x38/4]=t;if(step)I32(modes+0x24)=(I32(modes+0x24)+1)%MODES;
+   mode_draws=0;mode_wheel((u8 *)scene);
+   if(t<=OVAL_COME)assert(!mode_draws);
+   for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]>=OVAL_RING&&mode_drawn[k]<OVAL_DECIDED+3);
+   if(t>200&&t%60==59){lit=right=0;for(s32 k=0;k<mode_draws;k++){lit+=mode_drawn[k]>=OVAL_NAMES&&mode_drawn[k]<OVAL_NAMES+MODE_NAMED;right+=mode_drawn[k]>=OVAL_SHAPES&&mode_drawn[k]<OVAL_SHAPES+2;}assert(lit==1&&right==OVALS);}
+  }
+  I32(modes)=4;mode_draws=0;mode_wheel((u8 *)scene);for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]!=OVAL_DECIDED-1&&mode_drawn[k]!=OVAL_RING);}
+ skin.home_game=0;
  puts("select badges: ok");return 0;
 }

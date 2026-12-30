@@ -22,7 +22,7 @@ def made(source, megamix, offer, mark, pack, cover_pack, label):
     import resort_screens
     if not source or not all((source / (name + '.bin')).is_file() for name in (*offer.files, 'lnote00')):
         return False
-    arts = resort_screens.Arts(lambda name: (source / (name + '.bin')).read_bytes())
+    arts = resort_screens.Arts.of(source)
     numbered = lambda n: '%s %d' % (label, n + 1)
     sirius_items.catalogued(megamix, mark, [
         (0, sirius_items.X.HOLD_ID, 'HELD NOTES', sirius_items.held([light(arts, kind) for kind in LIGHTS])),

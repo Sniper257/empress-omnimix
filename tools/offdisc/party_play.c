@@ -71,8 +71,8 @@ void party_layers(s32 *view)
     for (i = 0; i < 4; i++) { ((short *)(view + 6))[i] = play_screens[1][i]; LOOP_PAD(); }
 }
 
-/* 0x1fa5ac: the player's choice of the lane, 1 = narrow */
-s32 party_lane(const u8 *options) { return party_on() ? 1 : I32(options + 0x84); }
+/* 0x1fa5ac: the player's choice of the lane, 1 = narrow; STEP UP has the frame of every other mode */
+s32 party_lane(const u8 *options) { return party_on() && !stepup_on() ? 1 : I32(options + 0x84); }
 
 /* before the game asks for the containers of a frame: whether ours is put in; play 0: the game's own again */
 static s32 party_frame_put(u8 *play)

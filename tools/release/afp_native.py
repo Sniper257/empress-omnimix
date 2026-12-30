@@ -186,10 +186,10 @@ def dithered(image, colours=DITHERED):
 
 class Pictures:
     """The file's pictures as sprites, each made once, with what a record cannot do worked in."""
-    def __init__(self, textures, halved=(), smooth=()):
-        """smooth: names of opaque ones with fine shades (dithered). halved: of soft ones that lose nothing by it; what is larger than a sheet always is. A shade of even rows is a strip of all its rows."""
+    def __init__(self, textures, halved=(), smooth=(), full=()):
+        """smooth: names of opaque ones with fine shades (dithered). halved: of soft ones that lose nothing by it; what is larger than a sheet always is, but those in full: as large as a sheet. A shade of even rows is a strip of all its rows."""
         self.textures, self.made, self.smooth = textures, {}, smooth
-        self.shrink = {n: min(.5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
+        self.shrink = {n: min(1 if n in full else .5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
         self.strips = {n for n in self.shrink if even(textures[n])}
 
     def sprite(self, name, tint=(1, 1, 1), silhouette=None, size=None, crop=None):

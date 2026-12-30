@@ -120,6 +120,7 @@ static s32 logo_with_title(u8 *params)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define LOOK_OWN 256                    /* + a callback of the game's: that one, where ReMOD does not find it (sirius_menus.py TEXTS) */
+#define LOOK_ROAD 95                    /* STEP UP's road, behind all of it */
 #define LOOK_NOTE 250                   /* and the two lines of NOTE INFORMATION */
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 /* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
@@ -151,6 +152,7 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 /* in PARTY MODE there is none: the fans that the event still needs and those that the player has, in the arcade's window */
 #define LOOK_FANS (LOOK_LEVELS+48)
 u32 party_shown(u32 had);
+void stepup_behind(s32 layer);           /* stepup_screens.c */
 s32 story_counts(s32 n);                /* STORY's instead: how much of the stage's list was cleared; -1 = it is not STORY */
 static void look_fans(const u8 *params)
 {
@@ -338,6 +340,7 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
+    if (type==LOOK_ROAD){stepup_behind(I32(params+0x34));return 1;}
     if (skin.home_game==GAME_RESORT)return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
         s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);
@@ -471,7 +474,10 @@ void free_background(void)
 #define PANEL_PARTS 4                   /* the light round the chosen one, the upper and the lower part, the machine on it; then the names */
 #define MODE_BOXES 90
 #define MODE_NAMES 93
-#define MODE_PARTY_NAME (skin.home_game==GAME_RESORT?MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED:MODE_NAMES+3*MODE_NAMED)
+#define OVAL_RING 89                    /* lincle_screens.py: the light round the chosen one, as it goes; the ovals dark, lit, lit in halves, two of each; the names, lit and dark */
+#define OVAL_SHAPES 91
+#define OVAL_NAMES 99
+#define MODE_PARTY_NAME (skin.home_game==GAME_RESORT?MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED:skin.home_game==GAME_LINCLE?OVAL_NAMES+2*MODE_NAMED:MODE_NAMES+3*MODE_NAMED)
 #define MODE_PARTY_TEXT 241
 #define MODE_LAYER 9                    /* the names; under the screen's frame (8) */
 #define MODE_TURN 15                    /* frames to the next mode */
@@ -575,6 +581,70 @@ static void mode_panels(const u8 *scene)
         LOOP_PAD();
     }
 }
+/* Lincle's six ovals (its mode_in, panel_change and list clips): the chosen one is another one, they go on by one only past the ends. */
+#define OVALS 6
+#define OVAL_COME 64                    /* the screen's frame from which they come, one after the other */
+#define OVAL_CHOOSE 96                  /* .. from which one is chosen */
+#define OVAL_SIGNS 80
+#define OVAL_SLIDE 10
+#define OVAL_DECIDED (OVAL_NAMES+2*MODE_NAMED+2)       /* the light, then both shapes: so many frames */
+#define OVAL_FRAMES 50
+static s32 between(s32 tick,s32 from,s32 to) {return tick<=from?0:tick>=to?100:100*(tick-from)/(to-from);}
+static void oval_draw(u32 animation,s32 x,s32 y,s32 own) {mode_draw(animation,0,1,x-160,y-90,100,100,own,PANEL_LAYER);}        /* its middle; they stand at 160, 90 */
+static void mode_ovals(const u8 *scene)
+{
+    static s32 was,first,left,tick,gone,decided;                                                    /* left: how far they still have to go on; gone: the place of the one before */
+    u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
+    s32 frame=I32(scene+0x38),mode,rows,at,k;
+    mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
+    decided=I32(state)&4?decided+(decided<OVAL_FRAMES-1):0;
+    k=(frame-OVAL_SIGNS)*8;
+    if (k>0 && !decided)mode_draw(OVAL_NAMES+2*MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);
+    if (frame<=OVAL_COME) {
+        if (frame<=1 || (mode-first+rows)%rows>=OVALS)first=mode<OVALS?0:mode-OVALS+1;
+        was=mode;gone=-1;left=0;
+    }
+    if (frame<=OVAL_CHOOSE)tick=-1;
+    else tick++;
+    if (was!=mode) {
+        gone=(was-first+rows)%rows;was=mode;tick=0;
+        at=(mode-first+rows)%rows;
+        if (at>=OVALS) {
+            k=at==rows-1?-1:1;
+            first=(first+k+rows)%rows;gone-=k;left=k*100;
+        }
+    }
+    if (left)left+=left>0?-100/OVAL_SLIDE:100/OVAL_SLIDE;
+    for (k=-1;k<=OVALS;k++) {
+        s32 row=(first+k+rows)%rows,shape=OVAL_SHAPES+(row%OVALS>=OVALS/2),x=100*k+left,own=100,come=frame-OVAL_COME-6*k,lit,name;
+        LOOP_PAD();
+        if (k<0 || k==OVALS)own=k<0?left:-left;                                              /* the one that leaves goes out */
+        else if (k==0 && left<0)own=100+left;
+        else if (k==OVALS-1 && left>0)own=100-left;
+        if (own<=0 || come<=0)continue;
+        if (come<10) {own=own*come/10;x+=10-come;}
+        at=row==mode && tick>=0;
+        name=OVAL_NAMES+row_mode(row);
+        if (at) {
+            if (decided)mode_draw(OVAL_DECIDED,decided,0,8+x,113,100,100,own,PANEL_LAYER);
+            else mode_draw(OVAL_RING,tick,1,8+x,113,100,100,own,PANEL_LAYER);
+            lit=decided?100:between(tick,39,45);
+            if (lit)oval_draw(name,58+x,216,own*lit/100);
+            lit=decided?0:100-between(tick,6,20);
+        } else {
+            lit=k==gone?between(tick,6,20):between(frame,OVAL_COME+26,OVAL_COME+36);
+            if (k==gone && tick<35)mode_draw(OVAL_RING+1,tick,0,8+x,113,100,100,own,PANEL_LAYER);
+        }
+        if (lit)oval_draw(name+MODE_NAMED,58+x,216,own*lit/100);
+        if (at) {
+            lit=between(tick,35,50);
+            if (decided)mode_draw(OVAL_DECIDED+1+shape-OVAL_SHAPES,decided,0,31+x,140,100,100,own,PANEL_LAYER);
+            else if (tick<27)oval_draw(shape+(tick/3%2?6:4),70+x,192,own);
+            else if (lit)oval_draw(shape+2,70+x,192,own*lit/100);
+        }
+        oval_draw(shape,70+x,192,own);
+    }
+}
 void mode_wheel(const u8 *scene)
 {
     static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP: not the middle of the boxes, there neither */
@@ -584,6 +654,7 @@ void mode_wheel(const u8 *scene)
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,rows,far,k;
     if (I32(scene+0x2c)!=3)return;
     if (skin.home_game==GAME_RESORT) {mode_panels(scene);return;}
+    if (skin.home_game==GAME_LINCLE) {mode_ovals(scene);return;}
     if (skin.menu_look!=LOOK_SIRIUS)return;
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
     if (open<=0)return;

@@ -32,7 +32,7 @@ u32 party_shown(u32 had) { return had ? party_fans() : party_left(sdb.event->par
 s32 story_counts(s32 n)
 {
     s32 event = sdb.event->party.event, value;
-    if (!story_on()) return -1;
+    if (!story_on() || stepup_on()) return -1;
     if (n & 1) return n == 1 ? story_needs(event) : story_songs(event, 0);
     value = story_songs(event, 2);
     return n || value < story_needs(event) ? value : story_needs(event);
@@ -67,6 +67,7 @@ s32 party_flow_begin(u8 *flow, u32 arg)
     flow_play_as(party_way.side == 1);
     EV_STAGE = 0;
     party_difficulties(1);
+    if (stepup_on()) story_plain(1);
     return done;
 }
 
@@ -95,7 +96,7 @@ void party_total(void *number, s32 value, s32 x, s32 y)
 static s32 party_scene_of(s32 screen)
 {
     party_result_art(screen == PARTY_STAGE);
-    if (story_on()) story_plain(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA);
+    if (story_on() && !stepup_on()) story_plain(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA);
     party_way.shown = 0;
     party_way.screen = screen;
     if (screen == PARTY_LIST) flow_difficulty(3);               /* with another it puts rows of its own before the songs */
@@ -112,6 +113,7 @@ s32 party_flow_next(u8 *flow, s32 answer)
     if (!party_on() || I32(flow + FLOW_PHASE) != 2) return answer;
     if (answer == FLOW_LEAVE && screen == PARTY_SELECT) {
         party_way.on = 0;
+        if (stepup_on()) story_plain(0);
         party_difficulties(0);
         flow_play_as(party_way.side);
         return FLOW_LEAVE;

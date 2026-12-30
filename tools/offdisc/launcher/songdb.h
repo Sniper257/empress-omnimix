@@ -287,12 +287,15 @@ struct courses {
 #define STORY_SONGS 20
 #define STORY_LISTS 90                  /* five levels of these */
 #define STORY_BYTES (15 * 21)           /* that it keeps */
+#define STEPUP_LISTS 60                 /* STEP UP's: five levels of twelve months */
+#define STEPUP_FILES 3                  /* its choice, its result, the road behind song select */
+enum { MODE_STORY = 1, MODE_STEPUP };   /* what stands in PARTY MODE's place: Resort Anthem's (story.c), Lincle's (stepup.c) */
 #define PARTY_MUSIC 13                  /* the choice, the stories' first five, the result, STORY's other six */
 #define PARTY_RESULT_MUSIC 6
 struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT = none */
 struct party {                          /* party.c */
     struct party_song *song, extra[PARTY_EXTRAS];
-    u32 songs, story_mode;              /* of `song`, an event; it is Resort Anthem's STORY (story.c) */
+    u32 songs, story_mode;              /* of `song`, an event; MODE_* */
     int event, stage, story, won;       /* the story is told; the event was won just now */
     int played[PARTY_STAGES];           /* its songs, SONG_KEY + slot */
     u32 fans[PARTY_STAGES + 1];         /* that each song brought, the extra one last */

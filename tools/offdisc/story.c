@@ -11,10 +11,12 @@
 #define STORY_CLEAR 80
 static const u8 story_begins[STORY_STAGES + 1] = { 0, 5, 11, 17, 25, 33, 43, 53, 65, 77, 89, 103, 118, 128, 140, 152, 167, 182, 202 };
 static const u8 story_asks[STORY_STAGES] = { 2, 3, 3, 4, 5, 7, 5, 6, 6, 7, 9, 10, 5, 6, 7, 8, 10, 12 };
-#define story_on() (sdb.event->party.story_mode)
+#define story_on() (sdb.event->party.story_mode)      /* or STEP UP (stepup.c), whose lists and marks are the same */
 #define story_level(event) ((event) / STORY_STAGES)
 #define story_stage(event) ((event) % STORY_STAGES)
-#define story_length(event) (story_begins[story_stage(event) + 1] - story_begins[story_stage(event)])
+#define story_length(event) (stepup_on() ? STORY_SONGS : story_begins[story_stage(event) + 1] - story_begins[story_stage(event)])
+
+#include "stepup.c"
 
 /* What is kept, in struct event's story: two bits for each song of each list, 1 it was played, 2 it was cleared; then each
  * puzzle's panels; then the level that was chosen last. */
@@ -36,7 +38,7 @@ static void story_put(u32 at, u32 n, u32 v)
         LOOP_PAD();
     }
 }
-#define story_place(event, i) (2u * (story_level(event) * STORY_LIST + story_begins[story_stage(event)] + (i)))
+#define story_place(event, i) (2u * ((stepup_on() ? (event) * STORY_SONGS : story_level(event) * STORY_LIST + story_begins[story_stage(event)]) + (i)))
 #define story_puzzle(level, chapter) (STORY_MARKS + ((level) * STORY_CHAPTERS + (chapter)) * STORY_PANELS)
 
 /* songs of a stage: 0 that are installed, 1 of these played, 2 cleared */
@@ -106,16 +108,16 @@ static s32 story_rank(void)
     s32 n = p->notes ? 8 - (s32)(p->fans[0] * 9 / (2 * p->notes)) : 7;
     return n < 0 ? 0 : n > 7 ? 7 : n;
 }
-/* EASY, HARD, AUTO SCRATCH, 5KEYS and LEGACY are off in a song of STORY, and as they were after it */
+/* EASY, HARD, AUTO SCRATCH, 5KEYS and LEGACY are off in a song of STORY, and as they were after it; STEP UP begins without the last three */
 #define STORY_OFF 5                     /* the first of these five words in a side's options */
 static void story_plain(s32 on)
 {
     static s32 own[2][5];
     static u8 off;
-    s32 side, i;
+    s32 side, i, first = stepup_on() ? 2 : 0;
     if (off == on) return;
     off = on;
-    for (side = 0; side < 2; side++) for (i = 0; i < 5; i++) {
+    for (side = 0; side < 2; side++) for (i = first; i < 5; i++) {
         s32 *option = (s32 *)ev_options(side) + STORY_OFF + i;
         if (on) { own[side][i] = *option; *option = 0; }
         else *option = own[side][i];
