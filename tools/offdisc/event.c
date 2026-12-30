@@ -489,27 +489,27 @@ static void event_step(u8 *scene)
 #endif
 
 /* The frame for a song: the style's whose folder it is, the black one for the ONE MORE EXTRA STAGE, else what CUSTOMIZE says: 0 the
- * launcher's, the arcade's own; then SIRIUS's black one and the five styles' (sirius_customize.py), or Resort Anthem's other three
- * (resort_customize.py); after them EMPRESS's own and with SIRIUS's its pop'n one, here EVENT_FRAMES + the game's number of them. */
+ * launcher's, the arcade's own; then SIRIUS's black one and the five styles' (sirius_customize.py), or Resort Anthem's or Lincle's other
+ * three (resort_customize.py, lincle_customize.py); after them EMPRESS's own and with SIRIUS's its pop'n one, here EVENT_FRAMES + the game's number of them. */
 static u32 cs_native_asset(u32 category), ca_random(u32 n);
 
 /* whether one of its choices was won: a style's frame opens with a song of its folder, as the gallery's picture does */
 static s32 frame_won(s32 n)
 {
-    return !sdb.event || skin.home_game == GAME_RESORT || event_all() || n < 2 || n >= (s32)OWN_FRAMES(GAME_SIRIUS) || (ev_kept[4] >> (n - 2) * 4 & 15);
+    return !sdb.event || skin.home_game >= GAME_RESORT || event_all() || n < 2 || n >= (s32)OWN_FRAMES(GAME_SIRIUS) || (ev_kept[4] >> (n - 2) * 4 & 15);
 }
 
 static s32 event_frame_of(void)
 {
     s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
-    if (skin.home_game != GAME_RESORT && f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
+    if (skin.home_game < GAME_RESORT && f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
     if (!sdb.event || !skin.home_game) return -1;
     s32 own = OWN_FRAMES(skin.home_game), random = OWN_FRAME_RANDOM(skin.home_game);
     f = cs_native_asset(0);
     if (f == random) do { f = ca_random(random); LOOP_PAD(); } while (!frame_won(f));
     if (!frame_won(f)) f = 0;
     if (f >= own) return EVENT_FRAMES + (f > own ? 6 : 0);
-    if (skin.home_game == GAME_RESORT) return f - 1;
+    if (skin.home_game >= GAME_RESORT) return f - 1;
     return f == 1 ? 5 : f - 2 >= 0 ? f - 2 : -1;
 }
 
@@ -517,7 +517,7 @@ static s32 event_frame_of(void)
 /* 0x196a90: whether CUSTOMIZE offers a choice (kind 0: the frames) */
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
-    if (skin.home_game == GAME_RESORT && kind == 4) return n < RESORT_MUSICS + 2;      /* the arrow below the music is there for more */
+    if (skin.home_game >= GAME_RESORT && kind == 4) return n < (s32)OWN_MUSICS(skin.home_game) + 2;      /* the arrow below the music is there for more */
     if (skin.home_game) return kind || frame_won(n);
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return state[4 + kind * 0x4d + n];

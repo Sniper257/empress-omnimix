@@ -32,7 +32,7 @@ static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
-static u32 ca_random(u32 n){assert(n==9);return rolled;}
+static u32 ca_random(u32 n){assert(n==OWN_FRAME_RANDOM(skin.home_game));return rolled;}
 
 #define ENTRY(n) skin_word(SKIN_ENTRIES+(n)*16)
 /* a song's frame: the first container it is asked for, and the pack its layout goes by; then all as before */
@@ -43,6 +43,14 @@ static void frame(u32 choice,u32 file,u32 pack,u32 theme)
     assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&play[9]==theme&&play[4]==(theme==6));
     assert(ENTRY(183)[1]==((choice==9?rolled:choice)>6?2006:3)&&EFFECT_NONE==(pack?77:~0u));
     event_frame(0);assert(ENTRY(67)[1]==1&&ENTRY(183)[1]==3&&skin.frame_pack==9&&EFFECT_NONE==77);
+}
+/* the same in Resort Anthem and Lincle: the launcher's, the arcade's other three, EMPRESS's own, RANDOM */
+static void later(s32 choice,u32 file,u32 pack)
+{
+    u8 play[16]={0};
+    chosen=choice;event_frame(play);
+    assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&!play[4]&&!play[9]);
+    event_frame(0);assert(ENTRY(67)[1]==1&&skin.frame_pack==9);
 }
 static void frames(void)
 {
@@ -57,7 +65,13 @@ static void frames(void)
     frame(7,2000,0,0);frame(8,2000,0,6);
     rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);
     event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
-    skin.home_game=0;frame(2,1,9,0);skin.home_game=GAME_SIRIUS;
+    skin.home_game=0;frame(2,1,9,0);
+    event.frame[1][0][1]=1;ev_kept[4]=0;                                                    /* theirs are open from the start, also inside an event's folder */
+    for(skin.home_game=GAME_RESORT;skin.home_game<=GAME_LINCLE;skin.home_game++){
+        event.folder=0;later(0,1,9);later(1,1000,EVENT_FRAME_PACK);later(2,1010,EVENT_FRAME_PACK);later(3,1020,EVENT_FRAME_PACK);later(4,2000,0);
+        event.folder=-1;rolled=3;later(5,1020,EVENT_FRAME_PACK);
+    }
+    skin.home_game=GAME_SIRIUS;
 }
 
 static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}

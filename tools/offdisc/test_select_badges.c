@@ -60,7 +60,8 @@ static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 static u32 under;
 static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
-#define ANIMATION_DRAW(c,a,t,f,p) (under+=(c)==303&&(a)==36&&(f)==1&&(p)[13]==26,(void)(t))
+static s32 mode_drawn[256],mode_draws;
+static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;under+=c==303&&a==36&&f==1&&p[13]==26;if(c==459)mode_drawn[mode_draws++&255]=a;}
 #undef GEM_LEVELS
 #include "select_badges.c"
 #define row_x(wheel,x,y) row_put(x,y,I32((wheel)+0x620),100)
@@ -233,5 +234,18 @@ int main(void){
  n=0;lincle_marker(1,0,MARKER_TOP,100,100,0,0,100,0,2,edge,3);assert(drawn[0].x+8==626&&drawn[0].y+11==66);
  for(s32 y=MARKER_TOP,was=0;y<=MARKER_TOP+MARKER_WAY;y++){n=0;lincle_marker(1,0,y,100,100,0,0,100,0,2,edge,3);assert(drawn[0].x+8>=619&&drawn[0].x+8<=626&&drawn[0].y>=was);was=drawn[0].y;if(y==MARKER_TOP+MARKER_WAY)assert(was+11==396&&drawn[0].x+8==626);}
  I32(params)=0x2d;assert(!select_draw(params));skin.home_game=0;
+ /* Lincle's ovals: six places, one chosen; past the last one they go on by one and stand still again; the signs go as a mode is decided */
+ {u32 scene[0xc0]={0};u8 modes[0x30]={0},*own=modes;s32 lit=0,right=-99;
+  skin.home_game=GAME_LINCLE;scene[0x2c/4]=3;memcpy((u8 *)scene+0x2d4,&own,sizeof own);
+  for(s32 t=0;t<900;t++){
+   s32 step=t>200&&t%60==0&&t<=860;
+   scene[0x38/4]=t;if(step)I32(modes+0x24)=(I32(modes+0x24)+1)%MODES;
+   mode_draws=0;mode_wheel((u8 *)scene);
+   if(t<=OVAL_COME)assert(!mode_draws);
+   for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]>=OVAL_RING&&mode_drawn[k]<OVAL_DECIDED+3);
+   if(t>200&&t%60==59){lit=right=0;for(s32 k=0;k<mode_draws;k++){lit+=mode_drawn[k]>=OVAL_NAMES&&mode_drawn[k]<OVAL_NAMES+MODE_NAMED;right+=mode_drawn[k]>=OVAL_SHAPES&&mode_drawn[k]<OVAL_SHAPES+2;}assert(lit==1&&right==OVALS);}
+  }
+  I32(modes)=4;mode_draws=0;mode_wheel((u8 *)scene);for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]!=OVAL_DECIDED-1&&mode_drawn[k]!=OVAL_RING);}
+ skin.home_game=0;
  puts("select badges: ok");return 0;
 }

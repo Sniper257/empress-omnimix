@@ -26,14 +26,14 @@ static void ca_pick(void){
  u32 v=cs_native_asset(2),game=skin.home_game;ca.pick[0]=v==OWN_TURNTABLE_RANDOM(game)?ca_random(v):v;
  v=cs_native_asset(3);ca.pick[1]=v==OWN_EXPLOSION_RANDOM(game)?ca_random(v):v;
  v=cs_native_asset(1);
- if(v==OWN_COVER_RANDOM){v=ca_random(OWN_COVER_RANDOM);if(v==2||v==10||v==15)v=0;}
+ if(v==OWN_COVER_RANDOM(game)){v=ca_random(v);if(v==2||v==10||v==15)v=0;}
  ca.pick[2]=v;
 }
 /* which of the arcade's covers a choice is, -1 for one of EMPRESS's */
 static s32 ca_own_cover(u32 v){
- static const u8 in_place[]=RESORT_IN_PLACE;
+ static const u8 in_place[]=COVERS_IN_PLACE;
  if(v>=OWN_COVER)return v-OWN_COVER;
- if(skin.home_game==GAME_RESORT)for(u32 i=0;i<sizeof in_place;i++){if(v==in_place[i])return OWN_COVERS+i;LOOP_PAD();}
+ if(skin.home_game>=GAME_RESORT)for(u32 i=0;i<sizeof in_place;i++){if(v==in_place[i])return OWN_COVERS(skin.home_game)+i;LOOP_PAD();}
  return -1;
 }
 /* S-RANDOM's burst for one hit, where the arcade's own is loaded (its last): it is one of ten then. ca.native = the lanes, a bit each,

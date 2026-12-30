@@ -1,7 +1,15 @@
 """EMPRESS's screens in the look of the Lincle arcade, as resort_screens.py, whose makers it uses with this arcade's names."""
 from functools import partial
 
+import afp_native
+import lincle_play
+import lincle_select
+import resort_letters
 import resort_screens as R
+import sirius_menus as M
+import sirius_screens as S
+from native_anim import CALLBACK, SPRITE, Animation, Sprite
+from resort_screens import alone, endless, shown, trimmed
 
 TITLE = dict(halved=('lens_f',), smooth=('bg00',), login='logo_taiki', back=('bg00', 'bg01'),
              without=('txt_e_amu', 'coin', 'start', 'paseli_on', 'paseli_off', 'm_paseli', 'm_ketai', 'm_e_amu', 'event_mark', 'event_mark_open',
@@ -13,5 +21,132 @@ GAME_OVER = dict(halved=('lens_f', 'big_ring', 'chara', 'chara_back'), smooth=('
 # of a stage in EXPERT or CLASS, by what is left of the gauge: all that this arcade puts behind a result
 WHOLE = {10 + k: ('result_gaugelevel%d' % (k + 1), 'bg00') for k in range(6)}
 
-BUILD = {3: partial(R.title, **TITLE), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
-         **{n: R.whole(name) for n, name in WHOLE.items()}}
+# Mode select: container 459. The ovals, the names on them and the light round the chosen one are the runtime's (select_badges.c, mode_ovals),
+# by these animations after EMPRESS's: the light as it comes and goes; the ovals of the first and the second three, dark, lit and lit in halves; all
+# names, lit and dark; then the big name of STEP UP, the signs, and the light and the two ovals as a mode is decided
+MODE_ARCADE = {'STANDARD': 'standard', 'EXPERT': 'expert', 'DANI': 'class', 'FREE': 'free', 'PARTY': 'stepup'}
+LISTED_AS = {'DANI': 'dani'}
+SAYS = {'SAVE&LOAD': 'SAVE LOAD'}
+RING_FROM = 60                                          # select_in stands still from here on
+IDLE_FROM = 68                                          # m_change: all that flashes is over
+NAME_MIDDLE, TEXT_AT, TEXT_SIZE = (320, 296), (122, 357), (397, 68)
+HINT = 'button', 'button_d', 'shiro_decide'             # the arcade's white key; the PS2's signs stand there
+SIGNS_AT = 320, 333
+RINGS = {'mode': ('mode_sel_bg', 20)}                   # the movie, the second at which it stands
+SAID = {99: 'co_ex', 133: 'co_dan', 90: 'co_tuto', 127: 'co_stan7k'}
+FIRST_LINE = {123: ('co_beg1', 0), 124: ('co_free1', 113)}       # without what they say of the number of songs: from this column on
+
+
+def pill(native, circle, cross):
+    """OK and EXIT with the PS2's buttons in one row on black."""
+    import resort_home
+    parts = [resort_home.seen(i) for word, sign, low in (('OK', circle, True), ('EXIT', cross, False))
+             for i in (M.lettering(word, (255,) * 3, (0, 0, 0)), resort_home.hers(native, sign), resort_home.pad(low))]
+    from PIL import Image
+    out = resort_home.bar((sum(i.width + 4 for i in parts) + 14, 20))
+    x = 6
+    for n, image in enumerate(parts):
+        out.alpha_composite(image, (x, (out.height - image.height) // 2))
+        x += image.width + (10 if n == 2 else 4)
+    return out
+
+
+def rings(arts, screen):
+    """The arcade's movie of two turning rings behind its menus, standing: records."""
+    image = arts.still(*RINGS[screen], (320, 240))
+    return [M.still(Sprite(afp_native.dithered(image), alone=True), 0, 0, 0, S.LONG, zoom=((0, 200, 200),))] if image else []
+
+
+def lines(image):
+    """The one or two lines of a text, each as wide as it is: they part where the least is written."""
+    import numpy as np
+    image = image.crop(image.getbbox())
+    written = np.asarray(image.getchannel('A')).astype(int).sum(1)
+    if image.height < 32:
+        return [image]
+    third = image.height // 3
+    cut = third + int(written[third:2 * third].argmin())
+    halves = image.crop((0, 0, image.width, cut)), image.crop((0, cut, image.width, image.height))
+    return [half.crop(half.getbbox()) for half in halves]
+
+
+def centred(images, size):
+    """Lines of text under each other in the middle of a picture."""
+    from PIL import Image
+    out, high = Image.new('RGBA', size), sum(i.height for i in images)
+    y = max(0, (46 - high) // 2)
+    for image in images:
+        out.alpha_composite(image, ((size[0] - image.width) // 2, y))
+        y += image.height
+    return out
+
+
+def decided_oval(art, shape):
+    made, lit = art.animation('panel_decide', hold=False), Sprite(art.image('panel%d_on' % shape))
+    for r in made.records:
+        r.what = lit
+    return made
+
+
+def mode(native, arts):
+    import lincle_letters
+    art = arts('mode', ('waku_top_grd01', 'grd_bg'), full=('waku_top', 'waku_under'))
+    A, before = native.animations, native.used()
+    if len(A) != R.MODE_ANIMATIONS or len(native.sprites) != R.MODE_SPRITES:
+        raise ValueError('unknown container 459')
+    letters = lincle_letters.Letters(art)
+    large = {w: Sprite(art.image('bn_' + MODE_ARCADE[w]) if w in MODE_ARCADE else letters.big(SAYS.get(w, w))) for w in S.WHEEL}
+    names = [Sprite(art.image('list_%s_%s' % (LISTED_AS.get(w, MODE_ARCADE[w]), state)) if w in MODE_ARCADE else letters.listed(SAYS.get(w, w).replace(' ', '/'), state))
+             for state in ('on', 'of') for w in S.WHEEL]
+    signs = Sprite(pill(native, *R.SIGNS[459]))
+    number = {id(s): n for n, s in enumerate(native.sprites)}
+    named = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
+    labels = {n + k for n in S.MODE_LABELS for k in (0, 1)} | set(S.TABS)
+    middle = lambda s: (s.image.width // 2, s.image.height // 2)
+    big = lambda w: alone(large[w], middle(large[w]), S.NAME_AT, 120)
+    for a in A:
+        there = {number.get(id(r.what)) for r in a.records if r.kind == SPRITE}
+        word = next((named[n] for n in there if n in named), None)
+        if word:
+            a.records = big(word).records
+        elif there & labels:
+            a.records = []
+    for n in (*S.MODE_LIST, *S.MODE_BIG[1:], S.MODE_ARROWS):
+        A[n].records = []
+
+    def name(clip):
+        """The big name as it moves in this clip, by the game's callback."""
+        made = art.animation(clip, only=('bn_standard',))
+        for r in made.records:
+            r.kind, r.what, r.pivot = CALLBACK, 0, S.NAME_AT
+        return made.records
+    turned = name('title_change')
+    turned[0].end = max(turned[0].end, A[S.MODE_BIG[0]].length)
+    A[S.MODE_BIG[0]].records = turned
+    A[S.MODE_TEXT].records = [M.still(2, *TEXT_AT, start=6, end=A[S.MODE_TEXT].length, kind=CALLBACK, blend=M.NORMAL, alpha=((6, 100 << 8), (20, 100)))]
+    come, idle = art.animation('mode_in', without=HINT, hold=False), art.animation('m_change', first=IDLE_FROM, without=HINT)
+    for r in idle.records:
+        if r.kind == SPRITE and not r.what.alone:
+            r.what.alone = R.STAYS
+    shown(A[S.MODE_MAIN], Animation([afp_native.looped(idle, come.length), *come.records], S.LONG))
+    A[S.MODE_BACK].records, A[S.MODE_BACK].length = [afp_native.looped(art.animation('under_maru')), *rings(arts, 'mode')], S.LONG
+    decided = art.animation('m_decide', without=HINT)
+    shown(A[S.MODE_DECIDED], decided, name('title_decide'))
+    ovals = [Sprite(art.image('panel%d_%s' % (n, state))) for state in ('of', 'on', 'on_o', 'on_y') for n in (1, 2)]
+    A += [endless(art, 'select_in_stepup', RING_FROM), art.animation('select_out_stepup', hold=False),
+          *(alone(s, middle(s), (160, 90)) for s in ovals + names), big('PARTY'),
+          alone(signs, middle(signs), SIGNS_AT), art.animation('select_decide_stepup', hold=False), *(decided_oval(art, n) for n in (1, 2))]
+    trimmed(native, before)
+    text = lambda n, *images: native.sprites.__setitem__(n, native.sprites[n]) or setattr(native.sprites[n], 'image', centred(images, TEXT_SIZE))
+    for n, own in SAID.items():
+        text(n, art.image(own))
+    for n, (own, left) in FIRST_LINE.items():
+        line = art.image(own).crop((left, 0, 397, 23))
+        text(n, line.crop(line.getbbox()))
+    for n in R.MODE_OWN_TEXTS:
+        text(n, *lines(resort_letters.plain(native.image(n))))
+    native.sprites.insert(R.MODE_SPRITES, Sprite(centred([art.image('co_stepup')], TEXT_SIZE)))
+
+
+BUILD = {3: partial(R.title, **TITLE), 459: mode, 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
+         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD}

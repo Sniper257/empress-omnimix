@@ -721,7 +721,8 @@ def widened(img, name, bar=307):
     return out
 
 
-def wide_container(img, calls, name, side, black=False):
+def wide_container(img, calls, name, side, black=False, effect=100):
+    """effect: how wide the words for an effect are, percent."""
     come = OPENINGS.get(name, EMPRESS)
     from PIL import Image, ImageOps
     if side:                                                # drawn mirrored, so that its lettering is not
@@ -745,6 +746,8 @@ def wide_container(img, calls, name, side, black=False):
     for n, (narrow, dx) in WIDE_CALLS[side].items():
         x_there, *place = calls[narrow]
         records.append(display(come, n, narrow, x_there + dx + (narrow in LOWER) * (INSET if x_there < F.SIZE[0] // 2 else -INSET), *place))
+        if narrow == 21 and effect != 100:
+            records[-1] = records[-1]._replace(zoom=((records[-1].start, effect, 100),))
     records.append(part(0, 2, (x, y, w, h), **(lane_way(come) if isinstance(come, Moves) else dict(start=come.grow[0][0], zoom=come.grow))))
     img = footed(img, (x, w))
     blank = Image.new('RGBA', (1, 1))                       # its lane is sprite 2
@@ -972,6 +975,7 @@ def build(folder, megamix, progress=print, home=False):
     letters = lettering(source, megamix, home)
     tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'') + (letters or b'')).digest()
     files_of = [f + b + '.if' for f in FILES for b in ('', '_black')] + [LETTERS] * bool(letters)
+    narrower = play(source).WIDE_EFFECT if home else {}
     for name, reader, files in frames(source, home):
         out = Path(megamix) / OUT / name
         try:
@@ -993,7 +997,7 @@ def build(folder, megamix, progress=print, home=False):
             for black, mark in ((False, ''), (True, '_black')):
                 made['frame%s.if' % mark] = container(img, calls, SEAMS.get(name, SEAM)[0], black, OPENINGS.get(name, EMPRESS))
                 for side in (0, 1):
-                    made['%s%s.if' % (FILES[1 + side], mark)] = wide_container(img, calls, name, side, black)
+                    made['%s%s.if' % (FILES[1 + side], mark)] = wide_container(img, calls, name, side, black, narrower.get(name, 100))
                 for file in DOUBLES:
                     made['%s%s.if' % (file, mark)] = double_container(two, places, name, file, black)
             made[F.STAMP] = stamp.encode()
