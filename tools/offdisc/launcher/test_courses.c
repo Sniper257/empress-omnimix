@@ -166,6 +166,14 @@ int main(void)
             if (hard) CHECK(abs(levels[song->key - SONG_KEY] - hard) < 3 || song->chart == 3);
         }
         CHECK(own && other > own && p->extra[0].key == NOSLOT);
+        /* LINCLE KINGDOM: its songs to be won, the groups of the arcade's conditions, what counts of a title */
+        CHECK(db.event->kingdom && (sizeof kingdom_genres / 2) == 250 + 27 && (sizeof kingdom_artists / 2) == 268 + 32);
+        for (i = 0; i < songs; i++) {
+            const struct kingdom_song *of = &db.event->kingdom->of[i];
+            int sid = catalog_rows[FIRST + i] < 0 || strcmp(catalog[catalog_rows[FIRST + i]].source, "arcade") ? 0 : catalog[catalog_rows[FIRST + i]].sid;
+            CHECK(of->genre <= 27 && of->artist <= 32 && (of->version == db.event->version[i] || (!of->version && sid && sid <= 1010)));
+        }
+        kingdom_title(0, (const u8 *)"The Beat Z"); CHECK(db.event->kingdom->of[0].length == 10 && db.event->kingdom->of[0].first == 't' && db.event->kingdom->of[0].last == 'z');
         home_game = 1; menu_look = MENU_SIRIUS;
     }
 
