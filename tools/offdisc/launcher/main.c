@@ -2697,7 +2697,9 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
     { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
     { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
-    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x1fde34, 0x2406000f, 0x2406000e },     /* play: from digit to digit of the score, of the combo */
+    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },   /* play: from digit to */
+    { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
+    { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
