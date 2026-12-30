@@ -497,15 +497,16 @@ static s32 black_locked(s32 k, s32 dp)
     return skin.sirius_ps2 && !(sdb.event && event_all()) && (s8)slot_summary(k)[SUM_LEVELS + (dp ? 5 : 0) + 2] > 0
         && slot_save(k, dp ? 2 : 0, 2)[0xf] >> 5 < LAMP_CLEARED;
 }
-/* the charts of an added song in a context, as the game lists its own (0x214f60, the lists of 0x213550): those with a level,
- * no LEGGENDARIA in a context of kind 1 */
+/* the charts of an added song in a context, as the game lists its own (0x214f60, the lists of 0x213550): those with a level; in
+ * STANDARD (a context of kind 1) no LEGGENDARIA and none above what the stage allows (0x174660: 8, then 10) */
+#define STAGE_LEVEL (((const s32 *)0x794740)[*(s32 *)0x2ad264])
 static u32 slot_listed(u8 *ctx, s32 k, s32 dp)
 {
     const u8 *level = slot_summary(k) + SUM_LEVELS + (dp ? 5 : 0);
     u32 bits = 0;
-    s32 d;
-    for (d = 0; d < 5; d++) { LOOP_PAD(); if (d != 3 && (s8)level[d] > 0) bits |= 1u << d; LOOP_PAD(); }
-    if (bits >> 4 && (I32(ctx + 0x2072c) == 1 || black_locked(k, dp))) bits &= ~16u;
+    s32 d, standard = I32(ctx + 0x2072c) == 1, most = standard ? STAGE_LEVEL : 99;
+    for (d = 0; d < 5; d++) { LOOP_PAD(); if (d != 3 && (s8)level[d] > 0 && (s8)level[d] <= most) bits |= 1u << d; LOOP_PAD(); }
+    if (bits >> 4 && (standard || black_locked(k, dp))) bits &= ~16u;
     if (bits >> 4) ctx[0x26bdc] = 1;                    /* there are some */
     return bits;
 }

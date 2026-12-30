@@ -1665,7 +1665,7 @@
   "tools/offdisc/song_resources.h": "b0ba8c3678912a4997b82ea14f7af69747281ae481c8a68bfc3befca48fb69d8",
   "tools/offdisc/song_window.c": "e22c321b07f3192282288cc90944e06917e57c61f76f209fc65ada16e98b94ec",
   "tools/offdisc/songdb.S": "79a2c81bcad8824e76069ba0de11a8f5890ef157805b900cc31de61c2e27cbf2",
-  "tools/offdisc/songdb.c": "67f5053e8ab36d44c6c3adb1470c6156a4975af6e479f98f77f0b75e05a5a713",
+  "tools/offdisc/songdb.c": "8016dfe5af48640f52af2e3789c52fb1d3fc99c109a8f4e592c589e22b2667c2",
   "tools/offdisc/songdb.h": "e38aaa7a6cb7b933a6e702fd08167ea7ba3b3bc083aed35d63fc2e9a577d7fcf",
   "tools/offdisc/test_arcade_frame.c": "65eacf58a6ccd3866f67d51024dd474d16e6c391c91f28b2a33c45abbb39e53a",
   "tools/offdisc/test_draw_buffer.c": "753b8d014d115e1abb0ed6f5730c5300710675b6781efe8d6cec41cae8e56572",
