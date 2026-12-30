@@ -128,25 +128,58 @@ class Clips:
         return self.frames[clip]
 
 
+STILL = 4                                               # frames
 MANY_TIMES = 24                                         # from so many on numpy is faster
 
 
+def whole(v):
+    """To the nearest pixel, a half always up: what stands on halves in the arcade's file stays together."""
+    return math.floor(v + .501)
+
+
+def rests(times, values):
+    """[(first, last)] of `times`: where something stands still for STILL frames or longer."""
+    out, first = [], 0
+    for k in range(1, len(times) + 1):
+        if k == len(times) or max(abs(p - q) for p, q in zip(values[times[k]], values[times[first]])) > .05:
+            if k - first >= STILL:
+                out.append((first, k - 1))
+            first = k
+    return out
+
+
 def lines(values, close):
-    """[(time, value)]: the fewest whole-number keys between which straight lines stay `close` to values {time: tuple}."""
-    import numpy as np
+    """[(time, value)]: the fewest whole-number keys between which straight lines stay `close` to values {time: tuple}. What stands still
+    stands exactly where it does in the arcade: not a pixel off on a long line to its last key."""
     times = sorted(values)
-    whole = {t: tuple(round(v) for v in values[t]) for t in times}
+    keys = {t: tuple(whole(v) for v in values[t]) for t in times}
+    out, at = times[:1], 0
+    for first, last in [*rests(times, values), (len(times) - 1,) * 2]:
+        for t in times[first:last + 1]:
+            keys[t] = keys[times[(first + last) // 2]]
+        out += between(times[at:first + 1], keys, values, close)[1:]
+        if last > first:
+            out.append(times[last])
+        at = last
+    while len(out) > 1 and keys[out[-1]] == keys[out[-2]]:  # the last one holds
+        out.pop()
+    return [(t, *keys[t]) for t in out]
+
+
+def between(times, keys, values, close):
+    """The times of the fewest keys that do from the first of `times` to the last."""
+    import numpy as np
     if len(times) > MANY_TIMES:
         at, there = np.array(times, float), np.array([values[t] for t in times], float)
 
     def far(a, b, t):
         s = (t - a) / (b - a)
-        return max(abs(p + (q - p) * s - v) for p, q, v in zip(whole[a], whole[b], values[t]))
+        return max(abs(p + (q - p) * s - v) for p, q, v in zip(keys[a], keys[b], values[t]))
 
     def good(k):
         if k - first <= MANY_TIMES:
             return all(far(times[first], times[k], times[i]) <= close + .5 for i in range(first + 1, k))
-        a, b, p, q = times[first], times[k], np.array(whole[times[first]], float), np.array(whole[times[k]], float)
+        a, b, p, q = times[first], times[k], np.array(keys[times[first]], float), np.array(keys[times[k]], float)
         s = ((at[first + 1:k] - a) / (b - a))[:, None]
         return abs(p + (q - p) * s - there[first + 1:k]).max() <= close + .5
     out, first = [times[0]], 0
@@ -161,9 +194,7 @@ def lines(values, close):
                 step //= 2
         out.append(times[last])
         first = last
-    if len(out) == 2 and whole[out[0]] == whole[out[1]]:
-        out.pop()
-    return [(t, *whole[t]) for t in out]
+    return out
 
 
 def even(image):

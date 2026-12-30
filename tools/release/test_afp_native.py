@@ -18,6 +18,16 @@ class Lines(unittest.TestCase):
         self.assertEqual(V.lines({t: (7.2,) for t in range(5, 300)}, .5), [(5, 7)])
         self.assertEqual(V.lines({4: (1,)}, .5), [(4, 1)])
 
+    def test_rests_are_exact(self):
+        """In to a place, 200 frames there, out again: no pixel off while it stands, wherever the way in ends."""
+        for end in (103, 102.5, 7.49):
+            path = {t: (end - 60 * .8 ** t if t < 40 else end if t < 240 else end - (t - 240) * 3,) for t in range(260)}
+            keys = V.lines(path, .5)
+            self.assertLess(len(keys), 14)
+            for t in range(40, 241):
+                (a, x), (b, y) = [k for k in keys if k[0] <= t][-1], next((k for k in keys if k[0] > t), keys[-1])
+                self.assertEqual(int(x + (y - x) * (t - a) / max(1, b - a)), math.floor(end + .5), (end, t))
+
     def test_turns_do_not_jump(self):
         self.assertEqual(V.unwound({0: 170, 1: -175, 2: -160}), {0: 170, 1: 185, 2: 200})
 
