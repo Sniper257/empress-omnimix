@@ -45,25 +45,28 @@ PLACE = .5, .1, -1.95                                  # the eye: the rings hang
 SKY_RADIUS, SKY_SIDES = 7., 16
 SKY = 74, 88, 94
 GLASS, SHEEN = (118, 140, 146), 66
+LIGHT = 34, 52, 0, 52, 20, 40, -14, 40                  # of the strips across a ring, from its outer edge over the top and back underneath
+# as the arcade's film of them has them, for the PS2 game: nearer, of brighter glass with white edges, before a ground that darkens downwards
+FILM = dict(glass=(166, 206, 216), light=(36, 88, 0, 88, 24, 88, -24, 88), sheen=56, thick=.03)
+LEANING = 40, 25                                        # degrees that they lean, so that none lies level
+FILM_PLACE, FILM_NEAR, GROUND, BANDS, FAR = (.35, .05, -1.72), .12, ((130, 149, 153), (70, 85, 92)), 32, 5.
 
 
-def ring():
+def ring(glass=GLASS, light=LIGHT, sheen=SHEEN, thick=THICK):
     """(corners, colours) of a flat ring round the y axis, with a sheen that runs round it."""
     import numpy as np
     inner = RING - WIDTH
-    # across: from the outer edge over the top to the inner one and back underneath, with how light each strip is
-    outline = [(RING, -THICK), (RING, THICK), (RING - .035, THICK + .012), (inner + .035, THICK + .012), (inner, THICK), (inner, -THICK),
-               (inner + .035, -THICK - .012), (RING - .035, -THICK - .012)]
-    light = 34, 52, 0, 52, 20, 40, -14, 40
+    outline = [(RING, -thick), (RING, thick), (RING - .035, thick + .012), (inner + .035, thick + .012), (inner, thick), (inner, -thick),
+               (inner + .035, -thick - .012), (RING - .035, -thick - .012)]
     corners, colours = [], []
     turn = lambda r, y, k: (r * np.cos(2 * np.pi * k / SIDES), y, r * np.sin(2 * np.pi * k / SIDES))
     for n, more in enumerate(light):
         a, b = outline[n], outline[(n + 1) % len(outline)]
         for k in range(SIDES):
             p, q, r, s = turn(*a, k), turn(*b, k), turn(*b, k + 1), turn(*a, k + 1)
-            sheen = SHEEN / 2 * (np.sin(4 * np.pi * (k + .5) / SIDES + n) + np.sin(6 * np.pi * (k + .5) / SIDES)) / 2
+            shine = sheen / 2 * (np.sin(4 * np.pi * (k + .5) / SIDES + n) + np.sin(6 * np.pi * (k + .5) / SIDES)) / 2
             corners += [(p, q, r), (p, r, s)]
-            colours += [[c + more + sheen for c in GLASS]] * 2
+            colours += [[c + more + shine for c in glass]] * 2
     return np.array(corners), np.array(colours)
 
 
@@ -80,21 +83,41 @@ def sky():
     return np.array(out), np.array([SKY] * len(out), float)
 
 
-def rings():
+def ground():
+    """The film's: bands across the view, each of one colour."""
+    import numpy as np
+    high = FAR * np.tan(np.radians(C.VIEW / 2)) * 1.05
+    wide, edges, (top, foot) = high * C.WIDTH / C.HEIGHT, np.linspace(high, -high, BANDS + 1), np.array(GROUND, float)
+    eye, out = np.array(FILM_PLACE), []
+    for a, b in zip(edges, edges[1:]):
+        p, q, r, s = (eye + (x, y, FAR) for x, y in ((-wide, a), (wide, a), (wide, b), (-wide, b)))
+        out += [(p, q, r), (p, r, s)]
+    share = np.repeat((np.arange(BANDS) + .5) / BANDS, 2)[:, None]
+    return np.array(out), top + (foot - top) * share
+
+
+def rings(film=False):
     """The model of two linked rings for club.c."""
     import numpy as np
-    corners, colours = ring()
+    corners, colours = ring(**FILM) if film else ring()
     other = corners[:, :, [0, 2, 1]] * (1, 1, -1)           # upright
     far = (RING - WIDTH / 2) / 2
-    ball, plain = sky()
-    corners = np.concatenate([corners - (far, 0, 0), other + (far, 0, 0), ball]).astype(float)
-    colours = (np.rint(np.concatenate([colours, colours, plain]) / 4) * 4).clip(0, 255).astype(np.uint8)
+    ball, plain = ground() if film else sky()
+    linked = np.concatenate([corners - (far, 0, 0), other + (far, 0, 0)])
+    if film:
+        (a, b), (c, d) = ((np.cos(v), np.sin(v)) for v in np.radians(LEANING))
+        linked = linked @ np.array(((a, b, 0), (-b, a, 0), (0, 0, 1))) @ np.array(((1, 0, 0), (0, c, d), (0, -d, c)))
+    corners = np.concatenate([linked, ball]).astype(float)
+    colours = np.concatenate([(np.rint(np.concatenate([colours, colours]) / 4) * 4), plain if film else np.rint(plain / 4) * 4]).clip(0, 255).astype(np.uint8)
     angle = np.pi * np.arange(LOOP + 1) / LOOP              # half of it, for a quaternion
     (over, side), (up, round_) = ((np.cos(n * angle), np.sin(n * angle)) for n in TURNS)
     turned = np.column_stack([over * up, side * up, over * round_, side * round_])
     still_ = np.tile((1., 0, 0, 0), (LOOP + 1, 1))
-    place = np.tile(np.array(PLACE, float), (LOOP + 1, 1))
-    return C.packed(corners, colours, np.zeros(len(corners), bool), C.views(still_, place, turned), 20, .2)
+    place = np.tile(np.array(FILM_PLACE if film else PLACE, float), (LOOP + 1, 1))
+    flat = np.zeros(len(corners), bool)
+    if film:                                            # its ground stands still
+        return C.packed(corners, colours, flat, (C.views(still_, place, still_), [turned, still_]), 20, FILM_NEAR, (np.arange(len(corners)) >= len(corners) - len(ball)).astype(int))
+    return C.packed(corners, colours, flat, C.views(still_, place, turned), 20, .2)
 
 
 # The difficulties: the arcade's ribbons, from where its first one starts, smaller

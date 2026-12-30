@@ -8,8 +8,8 @@ from native_anim import CALLBACK, SPRITE, Native, Sprite
 
 MARKER, ARROW = (17, 22), 20                          # the wheel's marker as the game has it, the arcade's in its middle
 SOFT = 'de_ling01', 'de_ling02', 'de_light', 'de_dot_bg'
-EVEN = 'decide_bg', 'list_bg', 'grd_bg'
-FROM, THERE, FADED = 122, 80, 60                        # frames from which the frame and the print behind it go round; all of the frame is there
+EVEN = 'decide_bg',
+FROM, THERE, FADED = 122, 80, 120                       # frames from which the frame and the print behind it go round; all of the frame is there
 PLATES = 'player_1p', None, 'player_1p_2p', 'player_dp' # one player's, both, 2P alone (at the left as well), DOUBLE
 NAME_AT = {'player_1p': (175, 434), 'player_2p': (544, 434), 'player_1p_2p': (183, 434), 'player_dp': (175, 434)}
 SIGNS_AT = 179, 92                                      # the arcade says there which keys ask for its help

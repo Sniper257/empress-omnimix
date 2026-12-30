@@ -278,7 +278,7 @@ static void lincle_panel(const u8 *params)
         if (own>0)look_draw(params,LOOK_BAR+(i==at?i+(black && i==2):LINCLE_DARK+i),i*LINCLE_PITCH,off-84,off-275,own,100-own);
         LOOP_PAD();
     }
-    if (at>=0 && at<3)animation_draw(SELECT_CONTAINER,LINCLE_MARK,mark,0,122+at*LINCLE_PITCH,281,100,100,100,I32(params+0x34));
+    if (at>=0 && at<3)animation_draw(SELECT_CONTAINER,LINCLE_MARK,mark,0,122+at*LINCLE_PITCH,281,100,100,100,I32(params+0x3c));
     if (tick<RESORT_COUNT)tick++;
     if (came<=LEVELS_COME+10)came++;
     if (++mark>=MARK_LENGTH)mark=MARK_LOOP;
@@ -405,7 +405,7 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
-    if (type==LOOK_ROAD){stepup_behind(I32(params+0x34));return 1;}
+    if (type==LOOK_ROAD){stepup_behind(I32(params+0x3c));return 1;}
     if (skin.home_game>=GAME_RESORT)return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
         s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);
