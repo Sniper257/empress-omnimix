@@ -12,13 +12,14 @@ typedef unsigned long long u64;
 #define CLUB_MAGIC 0x32424c43u          /* "CLB2" */
 #define CLUB_TURNING 0x33424c43u        /* "CLB3": its parts turn on their own */
 #define CLUB_ROTATION 0x34424c43u       /* "CLB4": PARALLEL ROTATION's (sirius_rotation.py): its last parts are the songs' gems */
+#define CLUB_TEXTURED 0x35424c43u       /* "CLB5": Resort Anthem's sea (resort_globe.py): its corners are lit as they turn, and there are pictures with light */
 #define CLUB_HEAD 64                    /* the game's own header and a frame for its objects */
 typedef struct {
     u32 magic, points, triangles, frames, span, room;   /* span: frames to a set of visible triangles; room: of the list */
     u32 at_points, at_triangles, at_colours, at_frames, at_sets, at_stamps, at_moved, at_list;
     float near_, depth;
     u32 clear, parts, step;                             /* the GS's test as the screen is cleared; what turns on its own; frames to a matrix */
-    u32 solid, at_faces;                                /* CLB4: 32 triangles each that are not see-through, the first ones; the gems' faces */
+    u32 solid, at_faces;                                /* CLB4: 32 triangles each that are not see-through, the first ones; the gems' faces, CLB5's lit_t */
 } club_t;
 typedef struct { u32 at, step; } turning_t;             /* at_frames of a CLB3: one a part, its rotations w x y z / 32767 every step frames; then the camera's matrices */
 typedef struct { float x, y, z; } point_t;
@@ -29,7 +30,13 @@ typedef struct { u16 p[3], colour; } triangle_t;       /* colour: + PART * its p
 #define LIFT 3
 typedef struct { u32 xy, z; } moved_t;                  /* as the GS takes them, z less than 1 << DEPTH_BITS; 0: out of the view, the triangle is to be cut. Over it the stamp of the frame it was moved for */
 #define DEPTH_BITS 16
-typedef struct { float x, y, w; } corner_t;             /* x and y before they are divided by the depth, w */
+#define SEEN ((1u<<DEPTH_BITS)-1)
+typedef struct { float x, y, w, s, t; } corner_t;       /* x and y before they are divided by the depth, w; the place in a picture */
+#define CUT 9                           /* corners of what has four, cut at the five sides of the view */
+typedef struct { float x, y, z; u32 colour; } shade_t;  /* a colour of the palette and which way the corners that have it look */
+typedef struct { struct { float x, y, z, s, t; } corner[4]; u32 part, colour, sprite, unused; u64 clamp; } picture_t;   /* a picture that is added to what is there; sprite: the game's number of its sheet */
+typedef struct { float light[3]; u32 shades, pictures, unused; } lit_t;    /* light: to where it is, as the camera's rows; then the shades, the pictures, by their sheets, and each point's shade, 16 bits */
+#define SHEETS 2
 
 #ifndef CLUB_TEST
 #define club_model() (*(u8 *volatile *)0x78aec8)
@@ -37,6 +44,12 @@ typedef struct { float x, y, w; } corner_t;             /* x and y before they a
 #define club_layer() (*(volatile s32 *)0x2ad048)        /* the one the game's 3D stands on: gp - 0x7ba8 */
 #define club_order(layer) ((u32 *)(0x38d304+(layer)*16))
 #define club_address(p) ((u32)(unsigned long)(p))
+/* a sprite's sheet in the GS's memory, sent there if it is not: its TEX0 */
+static u64 club_texture(u32 sprite)
+{
+    ((void (*)(u32))0x136620)(sprite);
+    return *(volatile u64 *)(0x38d9b0+0x18*((s32 (*)(u32))0x134030)(sprite));
+}
 #define LOOP_PAD() __asm__ volatile("nop;nop;nop;nop;nop;nop")
 static inline s32 club_int(float f)
 {
@@ -58,6 +71,7 @@ static inline u32 club_lowest(u32 bits)                 /* the number of the low
 }
 #else
 #define club_lowest(bits) ((u32)__builtin_ctz(bits))
+#define club_texture(sprite) ((u64)(sprite))
 #endif
 #define BELOW(a,b) (club_sign((a)-(b))<0)
 #define LEFT 16000.f                    /* 1/16 pixel: what is cut off; the GS's space ends at 65535 */
@@ -142,35 +156,49 @@ static float club_inside(const corner_t *p, u32 side, float near_)
     return BOTTOM*p->w-p->y;
 }
 
-/* a triangle that leaves the view: cut to it, as up to six triangles */
-static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 colour, const club_t *c, u64 *out)
+/* cuts a polygon of n corners to the view: which of the two has it then, n: its corners, less than 3 if nothing is left */
+static const corner_t *club_cut(corner_t poly[2][CUT], u32 *n, float near_)
 {
-    corner_t poly[2][9];
-    u32 n=3,from=0,side,i;
-    u64 at[9][2];
-    for (i=0;i<3;i++)club_corner(m,points+p3[i],poly[0]+i);
+    u32 from=0,side,i;
     for (side=0;side<5;side++) {
         const corner_t *in=poly[from];
         corner_t *to=poly[from^=1];
         u32 k=0;
-        for (i=0;i<n;i++) {
-            const corner_t *p=in+i,*q=in+(i+1<n?i+1:0);
-            float pd=club_inside(p,side,c->near_),qd=club_inside(q,side,c->near_);
+        for (i=0;i<*n;i++) {
+            const corner_t *p=in+i,*q=in+(i+1<*n?i+1:0);
+            float pd=club_inside(p,side,near_),qd=club_inside(q,side,near_);
             u32 in_view=club_sign(pd)>0;
             if (in_view)to[k++]=*p;
             if (in_view!=(club_sign(qd)>0)) {
                 float t=pd/(pd-qd);
-                to[k].x=p->x+(q->x-p->x)*t;to[k].y=p->y+(q->y-p->y)*t;to[k++].w=p->w+(q->w-p->w)*t;
+                to[k].x=p->x+(q->x-p->x)*t;to[k].y=p->y+(q->y-p->y)*t;to[k].w=p->w+(q->w-p->w)*t;
+                to[k].s=p->s+(q->s-p->s)*t;to[k++].t=p->t+(q->t-p->t)*t;
             }
         }
-        if ((n=k)<3)return out;
+        if ((*n=k)<3)break;
     }
-    for (i=0;i<n;i++) {
-        float w=1.f/poly[from][i].w;
-        at[i][0]=(u32)club_int(poly[from][i].x*w)|(u32)club_int(poly[from][i].y*w)<<16|(u64)(u32)(club_int(c->depth*w)+1)<<32;
-    }
+    return poly[from];
+}
+
+/* a corner in the view as the GS takes it; i: 1 / w */
+static u64 club_place(const corner_t *p, float i, float depth)
+{
+    return (u32)club_int(p->x*i)|(u32)club_int(p->y*i)<<16|(u64)(u32)(club_int(depth*i)+1)<<32;
+}
+
+/* a triangle that leaves the view, as up to six triangles */
+static u64 *club_triangle(const float *m, const point_t *points, const u16 *p3, u32 colour, const club_t *c, u64 *out)
+{
+    corner_t poly[2][CUT];
+    const corner_t *left;
+    u32 n=3,i;
+    u64 at[CUT];
+    for (i=0;i<3;i++) {club_corner(m,points+p3[i],poly[0]+i);poly[0][i].s=poly[0][i].t=0.f;}
+    left=club_cut(poly,&n,c->near_);
+    if (n<3)return out;
+    for (i=0;i<n;i++)at[i]=club_place(left+i,1.f/left[i].w,c->depth);
     for (i=1;i+1<n;i++) {
-        out[0]=colour;out[1]=at[0][0];out[2]=at[i][0];out[3]=at[i+1][0];
+        out[0]=colour;out[1]=at[0];out[2]=at[i];out[3]=at[i+1];
         out+=4;
     }
     return out;
@@ -290,9 +318,109 @@ static void club_points(const club_t *c, const view_t *v)
     }
 }
 
+/* the light on every colour: it stands still, what turns is the first part */
+static void club_shade(const lit_t *lit, const float *turned, u32 *colours)
+{
+    const shade_t *p=(const shade_t *)(lit+1);
+    float light[3];
+    u32 i;
+    for (i=0;i<3;i++) {light[i]=256.f*(lit->light[0]*turned[i]+lit->light[1]*turned[4+i]+lit->light[2]*turned[8+i]);LOOP_PAD();}
+    for (i=lit->shades;i--;p++) {
+        float bright=p->x*light[0]+p->y*light[1]+p->z*light[2];
+        u32 l=BELOW(0.f,bright)?(u32)club_int(bright):0;
+        *colours++=((p->colour&0xff00ff)*l>>8&0xff00ff)|((p->colour&0xff00)*l>>8&0xff00)|0x80000000;
+        LOOP_PAD();
+    }
+}
+
+/* triangles whose corners have colours of their own; one that leaves the space around the screen is left out */
+static u64 *club_smooth(const lit_t *lit, const u32 *colours, const view_t *v, u64 *out)
+{
+    const triangle_t *t=v->triangles;
+    const moved_t *moved=v->moved;
+    const u16 *shade=(const u16 *)((const picture_t *)((const shade_t *)(lit+1)+lit->shades)+lit->pictures);
+    u64 *first=out;
+    u32 i,bits;
+    out+=2;
+    for (i=0;i<v->words;i++,t+=32) {
+        for (bits=v->set[i];bits;bits&=bits-1) {
+            const u16 *p=t[club_lowest(bits)].p;
+            const moved_t *a=moved+p[0],*b=moved+p[1],*d=moved+p[2];
+            u32 za=a->z&SEEN,zb=b->z&SEEN,zd=d->z&SEEN;
+            if (za && zb && zd) {
+                out[0]=colours[shade[p[0]]];out[1]=a->xy|(u64)za<<32;
+                out[2]=colours[shade[p[1]]];out[3]=b->xy|(u64)zb<<32;
+                out[4]=colours[shade[p[2]]];out[5]=d->xy|(u64)zd<<32;
+                out+=6;
+            }
+            LOOP_PAD();
+        }
+        LOOP_PAD();
+    }
+    first[0]=0x6405c00000008000ull|(u32)(out-first-2)/6;first[1]=0x515151;      /* REGLIST: RGBAQ, XYZ2 three times, smooth */
+    return out;
+}
+
+/* the pictures, over the triangles and as far as those do not hide them; where the TEX0 of the sheets stand in the list */
+static struct { u32 sprite, unused; u64 *tex0; } club_sheet[SHEETS];
+static u64 *club_pictures(const lit_t *lit, const club_t *c, const view_t *v, u64 *out)
+{
+    static const u64 before[]={
+        0x1000000000000004ull,0xe,
+        0x51001,0x47,0x48,0x42,0x60,0x14,0,0x3f,        /* TEST: the depth stays as it is; light added; between the picture's points; the pictures are new */
+    },after[]={
+        0x1000000000008004ull,0xe,
+        0x50000,0x47,0x44,0x42,1,0x14,5,8,              /* as the game's own drawing has it */
+    };
+    const picture_t *p=(const picture_t *)((const shade_t *)(lit+1)+lit->shades);
+    u32 i,k,n,sheets=0;
+    for (i=0;i<SHEETS;i++) {club_sheet[i].sprite=0;LOOP_PAD();}
+    for (i=0;i<sizeof before/sizeof *before;i++) {*out++=before[i];LOOP_PAD();}
+    for (k=0;k<lit->pictures;k++,p++) {
+        corner_t poly[2][CUT];
+        const corner_t *left;
+        for (i=0;i<4;i++) {
+            club_corner(v->turned+12*p->part,(const point_t *)(const void *)(p->corner+i),poly[0]+i);
+            poly[0][i].s=p->corner[i].s;poly[0][i].t=p->corner[i].t;
+        }
+        n=4;
+        left=club_cut(poly,&n,c->near_);
+        if (n<3)continue;
+        if (!sheets || club_sheet[sheets-1].sprite!=p->sprite) {
+            out[0]=0x1000000000000001ull;out[1]=0xe;out[2]=0;out[3]=6;
+            club_sheet[sheets].sprite=p->sprite;club_sheet[sheets++].tex0=out+2;
+            out+=4;
+        }
+        out[0]=0x1000000000000001ull;out[1]=0xe;out[2]=p->clamp;out[3]=8;
+        out[4]=0x342ac00000000000ull|n;out[5]=0x512;                            /* REGLIST: ST, RGBAQ, XYZ2, a fan */
+        for (i=0,out+=6;i<n;i++,out+=3) {
+            float w=1.f/left[i].w;
+            ((float *)out)[0]=left[i].s*w;((float *)out)[1]=left[i].t*w;
+            ((u32 *)out)[2]=p->colour;((float *)out)[3]=w;
+            out[2]=club_place(left+i,w,c->depth);
+        }
+        if (n&1)*out++=0;
+    }
+    for (i=0;i<sizeof after/sizeof *after;i++) {*out++=after[i];LOOP_PAD();}
+    return out;
+}
+/* every frame: the game may have given their room away since */
+static void club_textures(void)
+{
+    u32 i,k;
+    for (k=0;k<2;k++)for (i=0;i<SHEETS;i++) {           /* twice: the second may take the first one's */
+        if (club_sheet[i].sprite)*club_sheet[i].tex0=club_texture(club_sheet[i].sprite);
+        LOOP_PAD();
+    }
+}
+
 static void club_closed(u64 *first, const u64 *out)
 {
     first[0]=0x4400000000008000ull|(u32)(out-first-2)/4;first[1]=0x5551;        /* REGLIST: RGBAQ, XYZ2 three times */
+}
+static void club_ended(u64 *list, const u64 *out)
+{
+    ((u32 *)list)[0]=0x20000000|(u32)(out-list-2)/2;                            /* a NEXT tag in the game's drawing order */
 }
 /* the frame's triangles, their points moved, as a GS list: [tag, clear, tag, triangles] */
 static void club_build(u8 *model, const club_t *c, const view_t *v)
@@ -306,13 +434,21 @@ static void club_build(u8 *model, const club_t *c, const view_t *v)
     u64 *list=(u64 *)(model+c->at_list),*out=list+2,*first,*end;
     const triangle_t *t=v->triangles;
     const moved_t *moved=v->moved;
-    const u32 *colours=(const u32 *)(model+c->at_colours),seen=(1u<<DEPTH_BITS)-1;
+    const u32 *colours=(const u32 *)(model+c->at_colours);
     u32 i,bits;
     for (i=0;i<sizeof before/sizeof *before;i++) {out[i]=before[i];LOOP_PAD();}
-    out[2]=c->clear;out+=i;
+    out[2]=c->clear;
+    if (c->magic==CLUB_TEXTURED)out[6]=(u64)1<<56;      /* black: light is added to it */
+    out+=i;
     out[0]=0x1000000000008003ull;out[1]=0xe;            /* depth again, and triangles, as opaque as their colours say */
     out[2]=0x50000;out[3]=0x47;out[4]=0x44;out[5]=0x42;out[6]=0x43;out[7]=0;
-    first=out+8;out=first+2;
+    out+=8;
+    if (c->magic==CLUB_TEXTURED) {
+        const lit_t *lit=(const lit_t *)(model+c->at_faces);
+        club_ended(list,club_pictures(lit,c,v,club_smooth(lit,colours,v,out)));
+        return;
+    }
+    first=out;out=first+2;
     end=(u64 *)(model+c->at_list+c->room)-4*8;
     for (i=0;i<v->words && out<end;i++,t+=32) {
         if (c->solid && i==c->solid) {                  /* from here on light, added to what is there */
@@ -323,20 +459,20 @@ static void club_build(u8 *model, const club_t *c, const view_t *v)
         for (bits=v->set[i];bits && out<end;bits&=bits-1) {
             const triangle_t *q=t+club_lowest(bits);
             const moved_t *a=moved+q->p[0],*b=moved+q->p[1],*d=moved+q->p[2];
-            u32 colour=colours[q->colour&((1<<PART_BITS)-1)],lift=q->colour&LIFTED?LIFT:0,za=a->z&seen,zb=b->z&seen,zd=d->z&seen;
+            u32 colour=colours[q->colour&((1<<PART_BITS)-1)],lift=q->colour&LIFTED?LIFT:0,za=a->z&SEEN,zb=b->z&SEEN,zd=d->z&SEEN;
             if (za && zb && zd) {
                 out[0]=colour;
                 out[1]=a->xy|(u64)(za+lift)<<32;
                 out[2]=b->xy|(u64)(zb+lift)<<32;
                 out[3]=d->xy|(u64)(zd+lift)<<32;
                 out+=4;
-            } else out=club_cut(v->turned+12*PART_OF(q),v->points,q->p,colour,c,out);
+            } else out=club_triangle(v->turned+12*PART_OF(q),v->points,q->p,colour,c,out);
             LOOP_PAD();
         }
         LOOP_PAD();
     }
     club_closed(first,out);
-    ((u32 *)list)[0]=0x20000000|(u32)(out-list-2)/2;                            /* a NEXT tag in the game's drawing order */
+    club_ended(list,out);
 }
 
 static u32 club_tick;
@@ -347,7 +483,7 @@ u32 club_shown(s32 layer)
     const club_t *c=(const club_t *)(model+CLUB_HEAD);
     u32 *order,*list,first;
     view_t view;
-    if (!model || !club_unpacked() || (c->magic!=CLUB_MAGIC && c->magic!=CLUB_TURNING && c->magic!=CLUB_ROTATION))return 0;
+    if (!model || !club_unpacked() || c->magic<CLUB_MAGIC || c->magic>CLUB_TEXTURED || (c->magic&0xffffff)!=(CLUB_MAGIC&0xffffff))return 0;
     list=(u32 *)(model+c->at_list);
     first=!list[0];
     if (first)club_tick=0;                              /* just loaded */
@@ -359,7 +495,11 @@ u32 club_shown(s32 layer)
     }
     club_view(model,c,(club_tick+1)/2%c->frames,&view);
     if (first || club_tick&1)club_points(c,&view);
-    if (!(club_tick&1))club_build(model,c,&view);
+    if (!(club_tick&1)) {
+        if (c->magic==CLUB_TEXTURED)club_shade((const lit_t *)(model+c->at_faces),view.turned,(u32 *)(model+c->at_colours));
+        club_build(model,c,&view);
+    }
+    if (c->magic==CLUB_TEXTURED)club_textures();
     if (++club_tick>=c->frames*2)club_tick=0;
     order=club_order(layer);
     list[1]=order[0];order[0]=club_address(list);

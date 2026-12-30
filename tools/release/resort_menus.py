@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 import arcade_frame as F  # noqa: E402
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
+import resort_globe as globe  # noqa: E402
 import resort_screens as screens  # noqa: E402
 import resort_sounds as sounds  # noqa: E402
 import sirius_menus as M  # noqa: E402
@@ -371,6 +372,10 @@ def build(folder, megamix, progress=print, home=False):
             made[M.PS2 % 303] = made[303]               # the launcher offers the PS2 game when this is there
             made.update(screens.made(originals, lambda name: (source / (name + '.bin')).read_bytes(), progress))
             try:
+                made[M.PS2 % globe.CONTAINER] = globe.container(originals[globe.CONTAINER], source.parent / globe.FOLDER)
+            except M.FAILURES as e:
+                progress("resort anthem menus: mode select without the 3D background (%s)" % (str(e) or type(e).__name__))
+            try:
                 made.update(('%s.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
             except M.FAILURES as e:
                 progress("resort anthem menus: EMPRESS's sounds (%s)" % (str(e) or type(e).__name__))
@@ -379,9 +384,9 @@ def build(folder, megamix, progress=print, home=False):
     files = [source / f for f in FILES] + [source / (name + '.bin') for name in screens.FILES * home] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
     scripts = (__file__, F.__file__)
     if home:
-        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank)))
-    M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island)], scripts,
-                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, tuple(screens.BUILD) * home, b'home' * home)
+        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank)))
+    M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island), *(M.inside(source.parent / globe.FOLDER) if home else ())], scripts,
+                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, globe.CONTAINER) * home, b'home' * home)
     return True
 
 

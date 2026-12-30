@@ -18,21 +18,28 @@ DIM, OPACITY = (.74, .95, 1), .26                      # pale lines over the bac
 
 
 def meshes(text):
-    """[(name, corners, uv, the triangles' materials)] and the materials' pictures."""
-    starts = [m.start() for m in re.finditer(r'(?m)^ +Mesh \w*Layer\d+', text)]
+    """[(name, corners, normals, uv, the triangles' materials)]"""
+    starts = [m.start() for m in re.finditer(r'(?m)^ +Frame \w*Layer\d+', text)]
     out = []
     for at, end in zip(starts, starts[1:] + [text.index('AnimationSet')]):
         part = text[at:end]
-        section = lambda name, stop: C.numbers(part[part.index('{', part.index(name)) + 1:part.index(stop, part.index(name))])
-        v = C.numbers(part[part.index('{') + 1:part.index('MeshNormals')])
+        section = lambda name, stop='}': C.numbers(part[part.index('{', part.index(name)) + 1:part.index(stop, part.index(name))])
+        v = section(' Mesh ', 'MeshNormals')
         n = int(v[0])
         points, faces = v[1:1 + 3 * n].reshape(-1, 3), int(v[1 + 3 * n])
         triangles, owner = C.fan(v[2 + 3 * n:], faces)
-        uv = section('MeshTextureCoords', 'MeshMaterialList')[1:1 + 2 * n].reshape(-1, 2)
-        material = section('MeshMaterialList', '{ ').astype(int)[2:2 + faces][owner]
-        out.append((re.search(r'Layer\d+', part)[0], points[triangles], uv[triangles], material))
-    names = re.findall(r'\{ (\w+) \}', text[text.index('MeshMaterialList'):starts[1]])
-    return out, [re.search(r'"(\w+)\.bmp"', text[text.index('Material %s ' % m):])[1] for m in names[:max(m.max() for *_, m in out) + 1]]
+        v = section('MeshNormals')
+        normals = v[1:1 + 3 * int(v[0])].reshape(-1, 3)[C.fan(v[2 + 3 * int(v[0]):], faces)[0]]
+        uv = section('MeshTextureCoords')[1:1 + 2 * n].reshape(-1, 2)
+        material = section('MeshMaterialList').astype(int)[2:2 + faces][owner]
+        out.append((re.search(r'Layer\d+', part)[0], points[triangles], normals, uv[triangles], material))
+    return out
+
+
+def pictures_of(text, count):
+    """The names of the first materials' pictures."""
+    names = re.findall(r'\{ (\w+) \}', text[text.index('MeshMaterialList'):])[:count]
+    return [re.search(r'"(\w+)\.bmp"', text[text.index('Material %s ' % m):])[1] for m in names]
 
 
 def movements(text):
@@ -41,7 +48,7 @@ def movements(text):
     for animation in re.split(r'\n\s*(?=Animation Animation\d)', text[text.index('Animation Animation0'):]):
         keys = animation.split('AnimationKey')
         read = lambda k: np.array([C.numbers(line)[2:] for line in keys[k].split('\n') if re.match(r'\s+\d+;[34];', line)])
-        out[re.search(r'\{ \w*?((?:Layer|Camera_)\d+) \}', animation)[1]] = read(1), read(3)
+        out[re.search(r'\{ \w*?(Layer\d+|[Cc]amera_\w+) \}', animation)[1]] = read(1), read(3)
     return out
 
 
@@ -95,11 +102,12 @@ def gathered(folder):
     """The triangles, their colours, the part each is of, the parts' rotations and the camera, a view each."""
     order = re.findall(r'(\w+)\.bmp *=', C.unpacked(next(folder.glob('*.inz'))).decode('latin1'))
     text = C.unpacked(next(folder.glob('*.xz'))).decode('latin1').replace('\r', '')
-    parts, pictures = meshes(text)
+    parts = meshes(text)
+    pictures = pictures_of(text, max(m.max() for *_, m in parts) + 1)
     images = {name: C.picture(folder / ('%d.gcz' % order.index(name))) for name in set(pictures)}
     moves = movements(text)
     corners, colours, part, rotations = [], [], [], []
-    for n, (name, c, uv, material) in enumerate(parts):
+    for n, (name, c, _, uv, material) in enumerate(parts):
         for m in np.unique(material):
             made = painted(c[material == m], uv[material == m], images[pictures[m]], pictures[m] == ROUND)
             corners.append(made[0])

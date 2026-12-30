@@ -139,15 +139,15 @@ def area(corners):
     return np.linalg.norm(np.cross(corners[1] - corners[0], corners[2] - corners[0])) / 2
 
 
-def halved(scene):
-    """The island's triangles, cut in two until their pictures show."""
+def halved(scene, longest=SIDES_BY_NAME):
+    """The island's triangles, cut in two until their pictures show. longest: their sides, by the pictures' names."""
     corners, uv, material = [], [], []
     left = list(zip(scene.corners, scene.uv, scene.material))
     while left:
         c, q, m = left.pop()
         sides = [np.linalg.norm(c[k] - c[(k + 1) % 3]) for k in range(3)]
         k = int(np.argmax(sides))
-        if sides[k] <= SIDES_BY_NAME.get(scene.names[m], SIDE):
+        if sides[k] <= longest.get(scene.names[m], SIDE):
             corners.append(c)
             uv.append(q)
             material.append(m)
@@ -282,13 +282,14 @@ def together(points):
     return points[np.argsort(first)], rank[order.reshape(-1)].reshape(-1, 3)
 
 
-def written(magic, points, triangles, palette, colour, shown, ways, frames, span, near, clear, parts, step, solid=0, more=b''):
-    """The model for club.c. shown: which triangles, for every span frames; solid, more: CLB4's."""
+def written(magic, points, triangles, palette, colour, shown, ways, frames, span, near, clear, parts, step, solid=0, more=b'', extra=0):
+    """The model for club.c. shown: which triangles, for every span frames; solid, more: CLB4's and CLB5's; extra: bytes of
+    the list for what is no triangle."""
     if len(points) > 0xffff or len(palette) > PART:
         raise ValueError('the 3D background has too many points')
     bits = np.packbits(shown, axis=1, bitorder='little')
     bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
-    room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
+    room = (int(shown.sum(1).max()) + 400) * 32 + 256 + extra   # 400 for those cut at the edges
     data = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(), palette.astype(np.uint8).tobytes(),
             ways, bits.tobytes(), bytes(2 * len(points)), bytes(8 * len(points)), bytes(room), more]
     at, places, body = HEAD + OWN, [], b''
@@ -299,6 +300,21 @@ def written(magic, points, triangles, palette, colour, shown, ways, frames, span
         struct.pack('<2f5I', near, DEPTH * near, clear, parts, step, solid, places[8])
     # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
     return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(OWN, b'\0') + body
+
+
+def visible(owned, lifted, part, matrices, span, near, small=SMALL):
+    """The triangles that are ever seen, neighbours in time side by side, and which of them in every set's time. owned: their
+    corners, each with its part before it."""
+    points, which = np.unique(owned, axis=0, return_inverse=True)
+    points, triangles = points[:, 1:], which.reshape(-1, 3).astype(np.int32)
+    counts = seen(points, triangles, lifted, part, matrices, near)
+    most = np.array([counts[at:at + span + 1].max(0) for at in range(0, len(counts), span)])
+    shown = most > np.where(lifted, 0, small)
+    if shown.shape[1] > MOST:
+        shown &= most > np.sort(most, 1)[:, -1 - MOST, None]
+    kept = np.flatnonzero(shown.any(0))
+    kept = kept[np.argsort(shown[:, kept].argmax(0), kind='stable')]        # neighbours in time are neighbours in memory
+    return kept, shown[:, kept]
 
 
 def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, step=1, clear=ANY_DEPTH, small=SMALL, opacity=1.):
@@ -312,28 +328,20 @@ def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, 
         ways, rotations = turning(rotations, camera[::step])
         magic, matrices = TURNING, turned(camera, rotations)
     owned = np.column_stack([part.repeat(3), corners.reshape(-1, 3).round(4)])      # a point is moved once: one part's
-    points, which = np.unique(owned, axis=0, return_inverse=True)
-    points, triangles = points[:, 1:], which.reshape(-1, 3).astype(np.int32)
     if len(matrices) > 1:
         matrices = matrices[:-1]                        # the last is the first again
     if len(matrices) % step or matrices.shape[1] > LIFTED // PART:
         raise ValueError('the 3D background turns in an unknown way')
-    counts = seen(points, triangles, lifted, part, matrices, near)
-    most = np.array([counts[at:at + span + 1].max(0) for at in range(0, len(counts), span)])
-    shown = most > np.where(lifted, 0, small)
-    if shown.shape[1] > MOST:
-        shown &= most > np.sort(most, 1)[:, -1 - MOST, None]
-    kept = np.flatnonzero(shown.any(0))
-    kept = kept[np.argsort(shown[:, kept].argmax(0), kind='stable')]        # neighbours in time are neighbours in memory
+    kept, shown = visible(owned, lifted, part, matrices, span, near, small)
     points, triangles = together(owned.reshape(-1, 3, 4)[kept].reshape(-1, 4))
     palette, colour = np.unique(colours[kept], axis=0, return_inverse=True)
     colour = colour.reshape(-1) + PART * part[kept] + LIFTED * lifted[kept]
-    return written(magic, points[:, 1:], triangles, np.column_stack([palette, np.full(len(palette), round(128 * opacity))]), colour, shown[:, kept],
+    return written(magic, points[:, 1:], triangles, np.column_stack([palette, np.full(len(palette), round(128 * opacity))]), colour, shown,
                    ways, len(matrices), span, near, clear, matrices.shape[1], step)
 
 
-def container(native, made):
-    """EMPRESS's container 461 or 460 with this for its only model."""
+def container(native, made, own=()):
+    """EMPRESS's container 461 or 460 with this for its only model. own: packed sheets in place of the container's."""
     from native_anim import encoded_chunk
     start, sheets, models = struct.unpack_from('<3H', native)
     pairs = [struct.unpack_from('<2I', native, 8 + 8 * n) for n in range(1 + sheets + models)]
@@ -342,7 +350,10 @@ def container(native, made):
     keep, room = sum(p for _, p in pairs[:1 + sheets]), sum(r for r, _ in pairs[1 + sheets:])
     if len(made) > room:
         raise ValueError('the 3D background needs %d bytes, the game has %d' % (len(made), room))
-    packed = encoded_chunk(made)
+    packed, kept = encoded_chunk(made), native[start:start + keep]
+    if own:
+        kept = kept[:pairs[0][1]] + b''.join(own)
+        pairs[1:1 + sheets] = [(size, len(sheet)) for (size, _), sheet in zip(pairs[1:1 + sheets], own, strict=True)]
     return (struct.pack('<4H', 8 + 8 * (sheets + 2), sheets, 1, struct.unpack_from('<H', native, 6)[0]) +
             b''.join(struct.pack('<2I', *p) for p in pairs[:1 + sheets] + [(len(made), len(packed))]) +
-            native[start:start + keep] + packed)
+            kept + packed)
