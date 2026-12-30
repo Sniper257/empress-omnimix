@@ -17,6 +17,7 @@ TRACK, TRACK_FROM = (611, 61), 20
 # the runtime's: the corner of the panel's clips, the first frame out of sight, which says that all begins; then the arcade's mark of the
 # chosen difficulty, an animation after EMPRESS's
 PANEL, PANEL_BEGINS = 96, -640
+QPRO = 94                                               # the player's figure
 ROAD, STEPUP_FILE = 95, '303party0.if'                  # STEP UP's road behind it all
 # the texts: right ends, tops, where they come from, when they come, in how many frames
 TEXTS = (293, 140, -10, 0, 21), (293, 159, -10, 5, 16), (293, 202, -10, 10, 11)
@@ -108,7 +109,7 @@ def screen(native, arts, kind=''):
         rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in W.WHEEL]
         for r in rows:
             r.end = R.S.LONG
-        R.shown(A[n], frame, [M.still(track, *TRACK, TRACK_FROM, R.S.LONG)])
+        R.shown(A[n], frame, [M.still(QPRO, 0, 0, 0, R.S.LONG, kind=CALLBACK), M.still(track, *TRACK, TRACK_FROM, R.S.LONG)])
         A[n].records += [*rows, *([begins, *ribbons.records] if n in (6, 14, 15) else []), *ground]
     texts(native, art)
     for n in W.HINTS:

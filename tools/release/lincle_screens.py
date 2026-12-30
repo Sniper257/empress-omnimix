@@ -18,6 +18,7 @@ TITLE = dict(halved=('lens_f',), smooth=('bg00',), login='logo_taiki', back=('bg
                       *('event_mark_p%d' % n for n in range(2, 7))))
 RESULT_HALVED = 'light_orange', 'orangeball', 'lostball', 'yellowball2'
 RESULTS = [n.replace('goli', 'expert') for n in R.RESULT]
+OPTIONS = {'EX_HARD': ('EXHARD', 2)}                     # START's window: that this arcade has and the older ones have not
 GAME_OVER = dict(halved=('lens_f', 'big_ring', 'chara', 'chara_back'), smooth=('bg', 'bg_circle'))
 
 # of a stage in EXPERT or CLASS, by what is left of the gauge: all that this arcade puts behind a result
@@ -204,5 +205,5 @@ def mode(native, arts):
     native.sprites.insert(R.MODE_SPRITES, Sprite(centred([art.image('co_stepup')], TEXT_SIZE)))
 
 
-BUILD = {3: partial(R.title, **TITLE), 459: mode, 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
+BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
          **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD}

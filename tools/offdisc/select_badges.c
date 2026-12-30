@@ -130,6 +130,7 @@ static s32 logo_with_title(u8 *params)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define LOOK_OWN 256                    /* + a callback of the game's: that one, where ReMOD does not find it (sirius_menus.py TEXTS) */
+#define LOOK_QPRO 94                    /* the player's figure */
 #define LOOK_ROAD 95                    /* STEP UP's road, behind all of it */
 #define LOOK_NOTE 250                   /* and the two lines of NOTE INFORMATION */
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
@@ -137,7 +138,7 @@ static s32 logo_with_title(u8 *params)
  * SIRIUS's arcade, whose panel has no badges */
 static const signed char LOOK_BOX[4][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}},{{0,0},{38,-25},{23,17},{32,27}}};
 #define LOOK_SIRIUS 1
-#define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS || skin.home_game==GAME_RESORT)     /* START's window with the arcade's art: sirius_screens.py, settings */
+#define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT)     /* START's window with the arcade's art: sirius_screens.py, settings */
 /* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
 static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32 under)
 {
@@ -163,6 +164,8 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 #define LOOK_FANS (LOOK_LEVELS+48)
 u32 party_shown(u32 had);
 void stepup_behind(s32 layer);           /* stepup_screens.c */
+void qpro_select(s32 layer);             /* qpro_scenes.c */
+void dellar_begin(void);                 /* dellar.c */
 s32 stepup_mark(s32 song,s32 d);         /* story.c: 0 not yet, 1 played, 2 cleared */
 s32 party_row_chart(void);               /* party_flow.c: the difficulty of the chosen row, 3 = none of the three */
 s32 story_counts(s32 n);                /* STORY's instead: how much of the stage's list was cleared; -1 = it is not STORY */
@@ -405,6 +408,7 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
+    if (type==LOOK_QPRO){qpro_select(I32(params+0x3c));return 1;}
     if (type==LOOK_ROAD){stepup_behind(I32(params+0x3c));return 1;}
     if (skin.home_game>=GAME_RESORT)return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
@@ -709,6 +713,7 @@ void mode_wheel(const u8 *scene)
     static s32 was,left,rest;                                                               /* left: how far it still has to turn, + down */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,rows,far,k;
+    dellar_begin();
     if (I32(scene+0x2c)!=3)return;
     if (skin.home_game==GAME_RESORT) {mode_panels(scene);return;}
     if (skin.home_game==GAME_LINCLE) {mode_ovals(scene);return;}

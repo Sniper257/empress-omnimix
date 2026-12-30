@@ -100,7 +100,7 @@ def choice(art):
 
 
 def outcome(art):
-    return [R.endless(art, 'clear', 30), R.endless(art, 'goal', 60)]
+    return [R.endless(art, 'clear', 30), R.endless(art, 'goal', 60), art.animation('add_customize')]
 
 
 def screen(mould, arts, frame, own):

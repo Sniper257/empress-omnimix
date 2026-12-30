@@ -17,7 +17,7 @@ static s32 in_party;
 s32 party_on(void){return in_party;}
 u32 party_shown(u32 had){return event.party.fans[had];}
 static s32 story;
-static s32 behind;void stepup_behind(s32 layer){behind=layer;}
+static s32 behind;void stepup_behind(s32 layer){behind=layer;}static s32 figure;void dellar_begin(void){}void qpro_select(s32 layer){figure=layer;}
 static s32 mark,row_chart;s32 stepup_mark(s32 song,s32 d){(void)song;(void)d;return mark;}s32 party_row_chart(void){return row_chart;}
 s32 story_counts(s32 at){return story?(s32[]){3,12,14,20}[at]:-1;}
 static u32 mode_game[8]={0,0,1,3,4,5,6,7},mode_flow[1]={0x33};
@@ -151,7 +151,7 @@ int main(void){
  skin.menu_look=1;
  sdb.chart_notes=notes;style=0;I32(state+0x28)=-9;I32(state+0x38)=2;I32(state+0x2c)=3;
  I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=12;I32(state+0x638)=12;
- memset(params,0,64);I32(params)=LOOK_ROAD;I32(params+0x3c)=31;assert(select_draw(params)==1&&behind==31);
+ memset(params,0,64);I32(params)=LOOK_ROAD;I32(params+0x3c)=31;assert(select_draw(params)==1&&behind==31);I32(params)=LOOK_QPRO;assert(select_draw(params)==1&&figure==31);
  memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=91;I32(params+12)=278;n=0;assert(select_draw(params)==1&&n==12);
  assert(drawn[0].sprite==101&&drawn[0].x==91&&drawn[1].sprite==LOOK_LEVELS+4&&drawn[2].sprite==103&&drawn[2].x==215);
  assert(drawn[3].sprite==LOOK_LEVELS+11&&drawn[4].sprite==LOOK_LEVELS+48+11&&drawn[5].sprite==LOOK_DECIDE&&drawn[5].x==277&&drawn[5].under==100);

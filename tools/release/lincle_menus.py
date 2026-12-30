@@ -147,12 +147,12 @@ def label(arcade, name, on):
 
 
 def kanji(arcade, name):
-    from PIL import Image
+    from PIL import Image, ImageChops
     image = arcade.image('list_beg%d' % KANJI[name])
-    image = image.crop(image.getbbox())
-    dark = Image.new('RGBA', image.size, (16, 40, 40, 255))
-    dark.putalpha(image.getchannel('A'))
-    return dark.resize((image.width * 2, image.height * 2), Image.LANCZOS)
+    letter = ImageChops.multiply(image.getchannel('G'), image.getchannel('A'))      # green on black
+    dark = Image.new('RGBA', letter.size, (16, 40, 40, 255))
+    dark.putalpha(letter)
+    return dark.resize((letter.width * 2, letter.height * 2), Image.LANCZOS)
 
 
 def ribbons(arcade, names):

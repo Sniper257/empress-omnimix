@@ -226,7 +226,7 @@ s32 party_scene_begin(struct party_scene *s)
     if (story_on()) file = stepup_on() ? stepup_scene_begin(s) : story_scene_begin(s);
     entry[1] = p->file[file][0]; entry[2] = p->file[file][1];
     if (story_on()) {
-        if (s->screen == PARTY_SELECT || s->screen == PARTY_RESULT) party_load_with(s, list, s->screen == PARTY_SELECT ? 0 : PARTY_RESULT_MUSIC);
+        if (s->screen == PARTY_SELECT || s->screen == PARTY_RESULT) party_load_with(s, stepup_on() ? qpro_with(list, 1) : list, s->screen == PARTY_SELECT ? 0 : PARTY_RESULT_MUSIC);
         else party_load(s, list, PARTY_WITH_NONE);              /* its script says when there is music */
         return 1;
     }

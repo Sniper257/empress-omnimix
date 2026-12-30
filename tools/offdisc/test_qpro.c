@@ -26,6 +26,8 @@ static unsigned long long list[8192], *packet = list;
 static s32 qpro_pread(u32 lba, u32 off, u32 n, void *to) { assert(lba == 77); (void)to; reads = reads * 31 + off + n; return n; }
 static u32 drawn[256]; static s32 draws;
 static void draw(u32 sprite, s32 layer) { drawn[draws++] = sprite; (void)layer; packet[0] = 0x20000008; packet[4] = 0x38d9a0; packet += 20; }
+static s32 played_by;
+#define qpro_style() played_by
 #define BADGE_DRAW_AT(s, x, y, a, b, c, d, o, q, m, r, l) draw(s, l)
 #include "qpro.c"
 
@@ -47,7 +49,9 @@ int main(void)
     assert(qpro_place(QPRO_BODY, 51) == QPRO_PLACES - 1 && sizeof(struct qpro_kept) == 42);
     for (i = 0; i < 5; i++) qp_kept->wears[0][i] = part[i];
     assert(qpro_wears(0, QPRO_BODY) == 4);
+    assert(qpro_win(QPRO_HAIR, 3) && !qpro_win(QPRO_HAIR, 3) && QPRO_BIT(qp_kept->won, 36 + 3));
     qpro.there[qpro_place(QPRO_BODY, 4) >> 3] = 0;
+    assert(!qpro_win(QPRO_BODY, 4));
     assert(!qpro_wears(0, QPRO_BODY));                          /* it is not there any more */
     qpro.there[qpro_place(QPRO_BODY, 4) >> 3] = 0xff;
     qp_kept->wears[0][QPRO_HAIR] = 200; assert(!qpro_wears(0, QPRO_HAIR));
