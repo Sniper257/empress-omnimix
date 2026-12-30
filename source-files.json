@@ -1614,7 +1614,7 @@
   "tools/offdisc/profile_wire.h": "578207d15da5b0607125d5b95fac4f6835e03bb52d50fc09f6500f4f59545e98",
   "tools/offdisc/qpro.c": "0ea76a9d15e4581336c235d34a95c105b7fda0acf422061b0875ae3060592621",
   "tools/offdisc/qpro_scenes.c": "1cea2a20b4c3855a1d5da325dc328799046833da0dda9f2ce1905d7973480dd7",
-  "tools/offdisc/qpro_screen.c": "8e899eb53f302ccadf77d3a0799c966818774637daa1149c72526694677e2cef",
+  "tools/offdisc/qpro_screen.c": "b5bfef3767b5fb04c8cf7c2cf58f6f8167eafa4f6380ae54b2e409e42495cd8e",
   "tools/offdisc/quick_retry.c": "49ede0a0c8e58034610062a300bea80ed0c488e79571e33bf0e37de2a45068b4",
   "tools/offdisc/random_title.h": "191deb8ccf7787b2166a93b3716b1835f7e5728e25b3f67eab8b601ebe5a41d1",
   "tools/offdisc/ranking.c": "d6895a7646154eddc83d33807d8ad345fd29dfc2d3a6ad39216e3f67646e134d",
