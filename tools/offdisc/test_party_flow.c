@@ -27,7 +27,8 @@ static u8 state[0x100],*MS_STATE=state;static struct {s32 active,view;u8 *diffs;
 #define party_extra(e) 0
 static s32 story,plain,story_cleared=3;
 #define story_on() story
-#define story_plain(on) (plain=(on))
+#define STORY_OFF 1
+#define options_away(off,hard) (plain=(off))
 #define story_needs(e) 7
 #define story_songs(e,what) ((what)?story_cleared:20)
 #define party_fans() 5u

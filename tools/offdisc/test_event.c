@@ -176,7 +176,7 @@ static void story(void)
     /* the remark by the DJ LEVEL of the whole game, AAA first */
     p->notes=900;p->fans[0]=1800;assert(!story_rank());p->fans[0]=1600;assert(!story_rank());p->fans[0]=1599;assert(story_rank()==1);p->fans[0]=0;assert(story_rank()==7);
     /* EASY to LEGACY are off in its songs, and as they were afterwards */
-    for(i=0;i<14;i++)options[1][i]=i+1;story_plain(1);assert(options[1][4]==5&&!options[1][5]&&!options[1][9]&&options[1][10]==11);story_plain(1);story_plain(0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
+    for(i=0;i<14;i++)options[1][i]=i+1;options_away(STORY_OFF,0);assert(options[1][4]==5&&!options[1][5]&&!options[1][9]&&options[1][10]==11);options_away(STORY_OFF,0);options_away(0,0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
     memset(options,0,sizeof options);event.open=1;assert(!story_closed(451)&&!story_open(3));event.open=0;ev_plays|=PLAYS_ALL;assert(!story_closed(451)&&story_open(3)==17);ev_plays&=~PLAYS_ALL;p->story_mode=0;event.party.file[0][1]=0;
 }
 static void party(void)
@@ -266,7 +266,13 @@ static void resort(void)
     versions[23]=versions[24]=versions[25]=11;options[0][5]=2;stages(11,9,10);assert(event.folder!=EV_OPENING);
     options[0][5]=1;stages(11,9,10);assert(event.folder==EV_OPENING);options[0][5]=0;              /* EASY counts, ASSIST EASY does not; and no folder of a style here */
     EV_STAGE=3;assert(event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2));
-    play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&!event_locked(EV_FIRST));play(4,EV_BONUS,1,60,0);assert(!event_locked(EV_BONUS));
+    /* its second song: only after AAA with HARD on ANOTHER, with the notes as they are written; then with HARD alone, and the options as they were after it */
+    play(3,EV_FIRST,1,0,0);assert(event.next<0&&EV_KIND==0&&!event_locked(EV_FIRST));
+    stages(11,11,10);assert(event_lists(EV_FIRST,2));play(3,EV_FIRST,2,0,0);assert(event.next<0);
+    hard=1;stages(11,11,10);play(3,EV_FIRST,2,30,0);assert(event.next<0);stages(11,11,10);options[0][2]=1;play(3,EV_FIRST,2,0,0);assert(event.next<0);options[0][2]=0;
+    for(i=0;i<14;i++)options[1][i]=i+1;options[0][0]=7;options[0][4]=3;options[0][5]=0;options[0][6]=0;
+    stages(11,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10&&EV_CHART==2&&options[0][6]==1&&options[0][0]==7&&options[0][4]==3&&options[1][6]==1&&!options[1][1]&&!options[1][5]&&options[1][3]==4);
+    play(4,EV_BONUS,2,60,0);assert(!event_locked(EV_BONUS)&&!options[0][6]);for(i=0;i<14;i++)assert(options[1][i]==i+1);memset(options,0,sizeof options);hard=0;
     assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));
     assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
     spelt("RELOCK");skin.home_game=GAME_SIRIUS;

@@ -83,8 +83,8 @@ int main(void){
             self.assertEqual((row[36:], [row[n] for n in (14, 25, 34, 35)], row[13]), ([*group(name, 6), 1036], group(name, 4, 6), 1013))
         for row, name in (resort[5], 'disc_icons'), (resort[7], 'explosion_icons'):
             self.assertEqual(row[9:11], group(name, 2))
-        self.assertEqual((resort[4][9:], resort[6][9:]), ([*range(R.ANIMATIONS['turntables'], R.ANIMATIONS['turntables'] + 2), 1009],
-                                                          [*range(R.ANIMATIONS['explosions'], R.ANIMATIONS['explosions'] + 2), 1009, 1010]))
+        explosions, turntables = R.FIRST[1], R.FIRST[1] + len(R.EXPLOSIONS)
+        self.assertEqual((resort[4][9:], resort[6][9:]), ([turntables, turntables + 1, 1009], [explosions, explosions + 1, 1009, 1010]))
         self.assertEqual((len(sirius[0]), sirius[0][7:9], sirius[2][36], sirius[4][9], sirius[6][9]), (10, [1000, 1006], C.FIRST[0] + 2, C.FIRST[1] + 1, C.FIRST[1]))
         self.assertEqual(music, [*group('music', 9), 158])
 

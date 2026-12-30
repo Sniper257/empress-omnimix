@@ -105,22 +105,6 @@ static s32 story_rank(void)
     s32 n = p->notes ? 8 - (s32)(p->fans[0] * 9 / (2 * p->notes)) : 7;
     return n < 0 ? 0 : n > 7 ? 7 : n;
 }
-/* EASY, HARD, AUTO SCRATCH, 5KEYS and LEGACY are off in a song of STORY, and as they were after it */
-#define STORY_OFF 5                     /* the first of these five words in a side's options */
-static void story_plain(s32 on)
-{
-    static s32 own[2][5];
-    static u8 off;
-    s32 side, i;
-    if (off == on) return;
-    off = on;
-    for (side = 0; side < 2; side++) for (i = 0; i < 5; i++) {
-        s32 *option = (s32 *)ev_options(side) + STORY_OFF + i;
-        if (on) { own[side][i] = *option; *option = 0; }
-        else *option = own[side][i];
-        LOOP_PAD();
-    }
-}
 /* The charts (bits) of slot k that wait for STORY: those of its two extra songs, each opened by the end of the chapter that it follows, in a
  * level that has that chart there. In STORY itself they come without this. */
 static u32 story_closed(s32 k)

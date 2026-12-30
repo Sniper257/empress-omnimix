@@ -2,8 +2,8 @@
  * event's: three stages of songs from one older style, each with AA, open its folder on the EXTRA STAGE; a song cleared there
  * gives its key; the keys of a folder's three songs, and an A or better on the last one, open its secret one; clearing a secret
  * one when all five were cleared leads to the ONE MORE EXTRA STAGE. Without a folder, the first event's extra song, on a chart as hard as the
- * three stages were (the arcade's levels, its program of 2009-12-21); AA on it leads to the ONE MORE EXTRA STAGE with its second
- * song on the same chart (the arcade: AAA on ANOTHER with HARD), until that one is won. Included by songdb.c. */
+ * three stages were (the arcade's levels, its program of 2009-12-21); EVENT_MORE says what on it leads to the ONE MORE EXTRA STAGE with its
+ * second song on the same chart, until that one is won. Included by songdb.c. */
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                                                      /* event.song after the folders' four each */
 #define EV_LEVELS 10                    /* of the three stages together, DP's one higher each */
@@ -243,6 +243,24 @@ static s32 event_fair(s32 second, s32 as_written)
     }
     return 1;
 }
+/* The words of a side's options (option_keys.c): those in `off` are 0 and HARD is as given, until this is called with 0: then as they were */
+enum { OPTION_HARD = 6, OPTION_WORDS = 10 };
+#define STORY_OFF 0x3e0                 /* EASY, HARD, AUTO SCRATCH, 5KEYS, LEGACY */
+#define MORE_OFF (STORY_OFF | 6)        /* and RANDOM, MIRROR */
+static void options_away(u32 off, s32 hard)
+{
+    static s32 own[2][OPTION_WORDS];
+    static u32 away;
+    s32 side, i;
+    if (off == away) return;
+    for (side = 0; side < 2; side++) for (i = 0; i < OPTION_WORDS; i++) {
+        s32 *option = (s32 *)ev_options(side) + i;
+        if (away >> i & 1) *option = own[side][i];
+        if (off >> i & 1) { own[side][i] = *option; *option = i == OPTION_HARD && hard; }
+        LOOP_PAD();
+    }
+    away = off;
+}
 #include "party.c"
 
 static s32 event_level(s32 key, s32 d) { return key >= SONG_KEY && key != NOSLOT ? slot_summary(key - SONG_KEY)[SUM_LEVELS + (course_side() ? 5 : 0) + d] : 0; }
@@ -251,6 +269,16 @@ static s32 event_extra(s32 level, const s32 *result, s32 second)
 {
     level += course_side() != 0;
     return ev_test || level >= 8 || (level >= 7 && ev_gauge(second) >= 100) || (level >= 5 && event_combo(result)) || result[EV_JUDGED] + result[EV_JUDGED + 1] == result[EV_NOTES];
+}
+
+/* What the first event's song asks for on the EXTRA STAGE before its second one comes, by home game: this chart or a higher one, this rank or a
+ * better one (0 AAA), HARD, the notes as they are written. Resort Anthem's is its arcade's, whose song is then played with HARD alone */
+static const struct { u8 chart, rank, hard, written; } EVENT_MORE[] = { { 0 }, { 0, 1, 0, 0 }, { 2, 0, 1, 1 } };
+static s32 event_more(s32 d, const s32 *result, s32 second)
+{
+    s32 game = skin.home_game;
+    return sdb.event->song[EV_BONUS] != NOSLOT && (ev_test || (d >= EVENT_MORE[game].chart && event_rank(result) <= EVENT_MORE[game].rank &&
+           (!EVENT_MORE[game].hard || ev_hard(second)) && (!EVENT_MORE[game].written || event_fair(second, 1))));
 }
 
 static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
@@ -262,7 +290,7 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     if (!ev_test && !event_fair(second, 0)) return -1;
     if (i == EV_FIRST) {
         ev_kept[4] |= 1u << i;
-        return (ev_test || event_rank(result) <= 1) && e->song[EV_BONUS] != NOSLOT ? EV_BONUS : -1;         /* on the chart just played */
+        return event_more(d, result, second) ? EV_BONUS : -1;           /* on the chart just played */
     }
     keys = event_key(i, d, &bit); *keys |= bit;
     ev_kept[4] |= 1u << i;
@@ -350,10 +378,12 @@ void event_stage(u8 *scene)
         e->folder = e->next < 0 ? -1 : EV_MORE;
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;
+        if (e->next == EV_BONUS && EVENT_MORE[skin.home_game].hard) options_away(MORE_OFF, 1);
         if (e->next >= 0 && skin.home_game == GAME_SIRIUS) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
     } else if (at == 4) {
         if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;
+        options_away(0, 0);
     }
     pools_stale = (1u << NPOOL) - 1;
 }
@@ -409,6 +439,7 @@ void event_select(u8 *scene, const void *list, s32 option)
     const u32 *file = own, *music = 0;
     u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
     s32 f = event_on() ? e->folder : -1;
+    if (!party_on()) options_away(0, 0);
     home_check();
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
     if (f < 0 || f > EV_TROOPERS) event_inside = 0;

@@ -95,7 +95,7 @@ void party_total(void *number, s32 value, s32 x, s32 y)
 static s32 party_scene_of(s32 screen)
 {
     party_result_art(screen == PARTY_STAGE);
-    if (story_on()) story_plain(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA);
+    if (story_on()) options_away(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA ? STORY_OFF : 0, 0);
     party_way.shown = 0;
     party_way.screen = screen;
     if (screen == PARTY_LIST) flow_difficulty(3);               /* with another it puts rows of its own before the songs */
