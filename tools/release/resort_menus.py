@@ -378,6 +378,9 @@ def story(originals, data, ssp, megamix, progress):
     return made
 
 
+ROW_LIGHT = 255, 176, 40                                # of a song that was won: the orange of the arcade's chosen row
+
+
 def build(folder, megamix, progress=print, home=False):
     """Whether the folder is Resort Anthem's. home: also the screens of its PS2 game (resort_screens.py)."""
     source = resort_graphics(folder)
@@ -389,6 +392,7 @@ def build(folder, megamix, progress=print, home=False):
         if home:
             made[M.PS2 % 303] = made[303]               # the launcher offers the PS2 game when this is there
             made.update(screens.made(originals, source, progress))
+            made[M.UNLOCKED] = M.style_logos.packed([M.glowing(M.T.Container(made[0]).sprite(M.ROW), ROW_LIGHT)])
             try:
                 art = screens.Art((source / 'title.bin').read_bytes())
                 made.update({M.SAVE_ICON: resort_icon.icon(art), M.LAUNCHER: resort_launcher.picture(art)})

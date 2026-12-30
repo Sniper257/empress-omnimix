@@ -845,7 +845,7 @@ ROW_LIGHT = 53, 218, 255                                    # the blue of a row'
 ROW_REACH, ROW_GLOW = 9, .85                                    # how far in it goes, how strong it is at the edge
 
 
-def glowing(sprite):
+def glowing(sprite, colour=ROW_LIGHT):
     """Light from the edges of the grey row inwards, for over it; its black lines stay dark."""
     from PIL import Image
     wide, high, pixels = sprite
@@ -856,7 +856,7 @@ def glowing(sprite):
         for x in range(left, wide):
             edge = max(0, min(y - 1, high - 2 - y, x - left - 1))
             share = ROW_GLOW * max(0, 1 - edge / ROW_REACH) ** 1.6 * min(1, row[x][1] / 70)
-            out.putpixel((x, y), (*ROW_LIGHT, round(255 * share)))
+            out.putpixel((x, y), (*colour, round(255 * share)))
     return out
 
 

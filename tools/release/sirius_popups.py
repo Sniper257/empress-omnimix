@@ -119,18 +119,16 @@ def pictures(source, folders, containers):
         yield len(HOME) + len(EVENTS) + len(STYLES), song(sirius_gallery.drawn([(arcade.image('LIFE_DECIDE_BG'), 0, 0), *((arcade.image(name), x, y) for name, x, y in PARTY_CAST)]), 'PARTY MODE', PARTY)
 
 
-def build(folder, megamix, progress=print):
-    megamix, source = Path(megamix), M.sirius_graphics(folder)
-    if not source or not title_colours.is_sirius(megamix):
-        return
+def made(megamix, numbers, files, scripts, pictures, progress):
+    """pictures(folders, title and artist containers) gives (its number, picture), one after the other; numbers: the songs in them."""
     try:
-        folders = songs(megamix, {*HOME, *EVENTS, PARTY})
+        folders = songs(megamix, numbers)
         containers = arcade_text.base_containers(megamix)
         containers = {k: T.Container(containers[arcade_text.SPRITES[name][0]]) for k, name in CONTAINERS.items()}
         mould = M.own_containers(megamix, [sirius_gallery.MOULD])[sirius_gallery.MOULD]
-        made = [Path(p) for p in (__file__, N.__file__, L.__file__, sirius_globe.__file__)]
-        made += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + [f for name in ('mselect', 'boss', 'life', PARTY_FOLDER) for f in M.inside(source / name)]
-        stamp = hashlib.sha256(b''.join([repr(sorted(folders)).encode(), *(p.read_bytes() for p in made)])).hexdigest()
+        used = [Path(p) for p in (__file__, N.__file__, *scripts)]
+        used += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + files
+        stamp = hashlib.sha256(b''.join([repr(sorted(folders)).encode(), *(p.read_bytes() for p in used)])).hexdigest()
         out = megamix / OUT
         known = out / 'source.txt'
         if known.is_file() and known.read_text() == stamp:
@@ -139,7 +137,7 @@ def build(folder, megamix, progress=print):
         for old in (known, *out.glob('*.if')):
             old.unlink(missing_ok=True)
         count = 0
-        for count, (number, picture) in enumerate(pictures(source, folders, containers), 1):
+        for count, (number, picture) in enumerate(pictures(folders, containers), 1):
             native = N.Native(mould)
             for sprite in native.sprites:
                 sprite.image = picture
@@ -148,3 +146,10 @@ def build(folder, megamix, progress=print):
         progress('unlock pop-ups: %d pictures' % count)
     except M.FAILURES as e:
         progress('unlock pop-ups: left out (%s)' % (str(e) or type(e).__name__))
+
+
+def build(folder, megamix, progress=print):
+    megamix, source = Path(megamix), M.sirius_graphics(folder)
+    if source and title_colours.is_sirius(megamix):
+        made(megamix, {*HOME, *EVENTS, PARTY}, [f for name in ('mselect', 'boss', 'life', PARTY_FOLDER) for f in M.inside(source / name)],
+             (L.__file__, sirius_globe.__file__), lambda *found: pictures(source, *found), progress)

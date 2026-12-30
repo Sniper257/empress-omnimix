@@ -137,10 +137,12 @@ def resort_look(older, megamix):
     """Resort Anthem as a PS2 game: its own menus and play frames, and no other skins."""
     import older_frames
     import resort_menus
+    import resort_popups
     print('== Resort Anthem\'s menus and play frames')
     for folder in older:
         if resort_menus.build(folder, megamix, home=True):
             older_frames.build(folder, megamix, home=True)
+            resort_popups.build(folder, megamix)
 
 
 def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
