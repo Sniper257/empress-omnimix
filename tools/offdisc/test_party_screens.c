@@ -176,6 +176,43 @@ static void step_up(void)
     open_(PARTY_SELECT);frames(ROAD_READY);press(PARTY_BACK);assert(going&&p->event<0);I32(scene.game+0x2c)=5;frames(1);assert(ended==0x7fffffff);
     p->story_mode=0;words=0;
 }
+static void kingdom_fills(s32 what){s32 node[16]={STORY_NODE+what,0,100,50,100,100,0,0,100,0,2,0,0,0,0,9};n=0;story_fill(node);}
+static void kingdom_screens(void)
+{
+    static struct kingdom land;static u16 places[256];static const short middles[8]={0};struct party *p=&event.party;struct kingdom_kept *kept;s32 i,beaten;
+    kingdom_scene=1;memset(kept,0,sizeof kept);event.kingdom=&land;kept=kd_kept;words=places;lair_words=(const u16 *)middles;p->story_mode=MODE_STEPUP;
+    for(i=0;i<KINGDOM_FILES;i++)land.file[i][0]=200+i,land.file[i][1]=1;
+    for(i=0;i<PARTY_MUSIC;i++)p->music[i][0]=400+i,p->music[i][1]=1;
+    for(i=1;i<3;i++)p->effects[i][0]=300+i,p->effects[i][1]=1;
+    for(i=0;i<BOSSES;i++)event.song[i]=SONG_KEY+i;
+#define FILE_OF_SCREEN skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]
+    /* the first visit: what it is about, then only the places that are open, round and round */
+    open_(KINGDOM_MAP);assert(FILE_OF_SCREEN==201&&bank==301&&heard==401);frames(MAP_READY+2);assert(drew(MAP_ABOUT,0)>=0&&drew(MAP_CURSOR,0)<0);
+    press(PARTY_OK);assert(kingdom.phase==MAP_TELLS);frames(MAP_TOLD);press(PARTY_OK);assert(kingdom.phase==MAP_CHOICE&&drew(MAP_CURSOR,0)>=0);
+    press(PARTY_RIGHT);assert(kingdom.at==1&&last_sound==KINGDOM_MOVES);press(PARTY_LEFT);press(PARTY_LEFT);assert(kingdom.at==2);
+    press(PARTY_OK);assert(kd.on&&kd.place==2&&kd.boss<0&&!going);frames(MAP_ENDS);assert(going);
+    open_(KINGDOM_MAP);kept->experience=500;frames(MAP_READY+2);assert(kingdom.phase==MAP_CHOICE&&kingdom.at==2);press(PARTY_BACK);assert(going&&!kd.on);
+    /* pieces: a boss's place shows them, and the bosses' place is open */
+    kept->experience=10000;kept->pieces[0]=0x3ff;open_(KINGDOM_MAP);assert(heard==402);frames(MAP_READY+2);while(kingdom.at!=3)press(PARTY_RIGHT);assert(kingdom_shown.boss==0&&drew(MAP_PIECES,0)>=0);
+    kingdom_fills(FILL_PIECES);assert(n==5);kingdom_fills(FILL_PIECES+2);assert(!n);kingdom_fills(FILL_OPEN+1);assert(drew(WINDOW_OPEN+1+3,1)>=0);
+    while(kingdom.at!=PLACE_BOSSES)press(PARTY_RIGHT);press(PARTY_OK);assert(kingdom_bosses());
+    /* BOSS SELECT: the ones with an open chart; the chart stays where the next one has it */
+    kept->pieces[2]=0x1f;open_(KINGDOM_BOSSES);assert(FILE_OF_SCREEN==200&&kingdom.n==2&&heard==405);frames(BOSS_ROUND);
+    press(PARTY_CHART);assert(kingdom.chart==1&&last_sound==KINGDOM_CHART);press(PARTY_CHART);assert(!kingdom.chart);press(PARTY_CHART);
+    press(PARTY_RIGHT);assert(kingdom.boss[kingdom.at]==2&&!kingdom.chart);press(PARTY_RIGHT);assert(!kingdom.boss[kingdom.at]&&kingdom.chart==1);frames(BOSS_TURNS);
+    kingdom_fills(FILL_BOSS_NAME);assert(drew(BOSS_NAMES+1,1)>=0);kingdom_fills(FILL_COVER+2);assert(drew(BOSS_COVER,1)>=0);kingdom_fills(FILL_COVER+1);assert(!n);
+    press(PARTY_OK);assert(!going);frames(BOSS_ENDS);assert(going);i=-1;assert(!bosses_chosen(&i)&&i==1);
+    /* the result: two enemies beaten, one got away; a level reached; whatever is pressed, it ends as the rules have it */
+    for(beaten=0;beaten<2;beaten++){
+        memset(kept,0,sizeof *kept);kept->experience=2400;kept->jewels=beaten?0xffe:0;kingdom_begin(0);
+        for(i=0;i<3;i++){kd.song[i].met=1;kd.song[i].enemy=i;kd.song[i].won=beaten||i<2;}
+        kingdom_finish();assert(kingdom_complete==beaten);open_(KINGDOM_RESULT);assert(FILE_OF_SCREEN==203&&skin_word(SKIN_ENTRIES+LAIR_CONTAINER*16)[1]==205&&bank==302&&heard==404);
+        assert(kingdom_shown.experience==2400&&kingdom_shown.level==5&&!kingdom_shown.combo);frames(62+75);assert(figure[0]==430&&figure[1]==180&&drew(LAIR,0)>=0&&drew(LAIR+1,0)>=0&&drew(LAIR+4,0)>=0&&drew(LAIR+7,0)>=0);
+        if(beaten)for(i=0;i<9000&&!going;i++)frames(1);else for(i=0;i<3000&&!going;i++)press(PARTY_OK);
+        assert(going&&kingdom_shown.experience==(s32)kept->experience&&kingdom_shown.dera==(s32)kept->dera&&kingdom_shown.jewels==kept->jewels&&kingdom_shown.combo==kept->combo&&kingdom_shown.level==kingdom_level()&&kingdom_shown.level>5);
+    }
+    event.kingdom=0;kingdom_scene=0;p->story_mode=0;words=0;
+}
 int main(int argc,char **argv)
 {
     struct party *p=&event.party;s32 i;
@@ -216,6 +253,6 @@ int main(int argc,char **argv)
     frames(PARTY_PAUSE);press(PARTY_OK);assert(number(276,574)==1730&&has(PARTY_WON,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);quiet=0;press(PARTY_OK);assert(going&&quiet&&hushed==PARTY_BEHIND);
     /* the arcade's music goes in the way of the menus', whose file stays theirs; without it none */
     assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;SOUND_FILES[MENU_FILE][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&SOUND_FILES[MENU_FILE][0]==5);
-    story_screens();step_up();
+    story_screens();step_up();kingdom_screens();
     return 0;
 }

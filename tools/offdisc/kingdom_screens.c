@@ -363,7 +363,7 @@ static s32 outcome_step(struct party_scene *s, u32 input)
     const u16 *w = story_words();
     if (!w) return 1;
     lair_draw(0, 0, 0, t, 14);
-    story_draw(GAME_TITLE, 0, 0, t, 0, 100, 3);
+    story_draw(GAME_TITLE, 0, 0, t, 0, 100, 5);
     window_draw(GAME_WINDOW, t);
     if (outcome.step != STEP_COME) qpro_draw(0, 1230 - 800 * (outcome.step == STEP_ENEMIES ? kingdom_eased(at, 60) : 1000) / 1000, 180, 100, 0, QPRO_PLAIN, 8);
     story_draw(GAME_NOBODY, 228, 378, t, 0, 100, 7);
