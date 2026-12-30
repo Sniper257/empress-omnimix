@@ -290,6 +290,21 @@ CLASS_SPRITES = {67: 'dec_2p', 68: 'dec_dp', 69: 'dec_sp', 80: 'sel_fugo', 81: '
 CLASS_FROM, CLASS_IDLE, CLASS_LIGHT = 120, 120, 20       # frames: the ground and the name go round from there, the light round the row
 
 
+def class_rows(art, A):
+    """The ranks' bars, and each player's part of the courses played."""
+    for n, banner in CLASS_ROWS.items():
+        shown(A[n], art.animation(banner + '_banner'))
+    for (n, first), clip in zip(CLASS_CARDS, ('1p_card_info', '2p_card_info')):
+        card = art.animation(clip)
+        digits = sorted((r for r in card.records if r.what in [s for key, s in art.pictures.made.items() if key[0] in ('ta_00', 'ta_01')]), key=lambda r: r.keys[0][0][1])
+        stand_in(art, card, {'sel_no': first})
+        for k, r in enumerate(digits):
+            r.kind, r.what = CALLBACK, first + 1 + k
+        shown(A[n], card)
+    for n in CLASS_GONE:
+        A[n].records = []
+
+
 def class_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 52 or len(native.sprites) != 194:
@@ -309,19 +324,9 @@ def class_select(native, arts):
         if r.kind == CALLBACK and r.what == 16:             # in the middle here; SP's is 8 narrower than the clip's
             r.pivot = r.pivot[0] - 4, r.pivot[1]
     shown(A[CLASS_DECIDED], decided)
-    for n, banner in CLASS_ROWS.items():
-        shown(A[n], art.animation(banner + '_banner'))
+    class_rows(art, A)
     for n, clip in zip(CLASS_ARROWS, ('yaji_up', 'yaji_down')):
         A[n].records, A[n].length = [afp_native.looped(art.animation(clip), CLASS_IDLE)], S.LONG
-    for (n, first), clip in zip(CLASS_CARDS, ('1p_card_info', '2p_card_info')):
-        card = art.animation(clip)
-        digits = sorted((r for r in card.records if r.what in [s for key, s in art.pictures.made.items() if key[0] in ('ta_00', 'ta_01')]), key=lambda r: r.keys[0][0][1])
-        stand_in(art, card, {'sel_no': first})
-        for k, r in enumerate(digits):
-            r.kind, r.what = CALLBACK, first + 1 + k
-        shown(A[n], card)
-    for n in CLASS_GONE:
-        A[n].records = []
     trimmed(native, before)
     for n, picture in CLASS_SPRITES.items():
         native.sprites[n].image = art.image(picture)

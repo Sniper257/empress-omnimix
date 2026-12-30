@@ -2,6 +2,7 @@
 from functools import cached_property, partial
 
 import afp_native
+import lincle_courses
 import lincle_play
 import lincle_select
 import resort_letters
@@ -33,7 +34,7 @@ IDLE_FROM = 68                                          # m_change: all that fla
 NAME_MIDDLE, TEXT_AT, TEXT_SIZE = (320, 296), (122, 357), (397, 68)
 HINT = 'button', 'button_d', 'shiro_decide'             # the arcade's white key; the PS2's signs stand there
 SIGNS_AT = 320, 333
-RINGS = {'mode': ('mode_sel_bg', 20)}                   # the movie, the second at which it stands
+RINGS = {'mode': ('mode_sel_bg', 20), 'music': ('music_sel_bg', 20)}         # the movie, the second at which it stands
 SAID = {99: 'co_ex', 133: 'co_dan', 90: 'co_tuto', 127: 'co_stan7k'}
 FIRST_LINE = {123: ('co_beg1', 0), 124: ('co_free1', 113)}       # without what they say of the number of songs: from this column on
 
@@ -204,4 +205,4 @@ def mode(native, arts):
 
 
 BUILD = {3: partial(R.title, **TITLE), 459: mode, 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
-         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD}
+         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD}

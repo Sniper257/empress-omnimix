@@ -82,33 +82,38 @@ u8 *course_call(u8 *a, u32 back, u8 *opening, u8 *open)
     return a;
 }
 
-/* CLASS SELECT's rows at the arcade's places in the PS2 game Resort Anthem (its 0x1003f2f0): 72 apart, each a little further
- * right the further it is from the chosen one, at a third of their opacity near the edges; they come from the right with the
- * clip's `icon` (dan_in, frames 90 to 110) */
+/* CLASS SELECT's rows at the arcade's places. Resort Anthem (its 0x1003f2f0): 72 apart, each a little further right the further
+ * it is from the chosen one, at a third of their opacity near the edges. Lincle (its 100438f0): 60 apart, the chosen one 48 px
+ * further left. They come from the right with the clip's `icon` (dan_in, frames 90 to 110; 40 to 60) */
 void resort_row(u8 *scene, s32 n, s32 *x, s32 *y, s32 *wide, s32 *high, s32 *opacity)
 {
-    static const u16 come[20] = { 261, 246, 230, 212, 195, 177, 160, 143, 126, 110, 95, 80, 66, 53, 41, 30, 20, 12, 6, 2 };
-    s32 t = I32(scene + 0x38) - 91, from, far;
+    static const u16 come[2][20] = { { 261, 246, 230, 212, 195, 177, 160, 143, 126, 110, 95, 80, 66, 53, 41, 30, 20, 12, 6, 2 },
+                                     { 301, 283, 265, 245, 225, 205, 185, 165, 146, 128, 109, 92, 76, 61, 47, 35, 23, 14, 7, 2 } };
+    s32 lincle = skin.home_game == GAME_LINCLE, t = I32(scene + 0x38) - (lincle ? 41 : 91), from, far;
     ((void (*)(u8 *, s32, s32 *, s32 *, s32 *, s32 *, s32 *))0x16d5c0)(scene, n, x, y, wide, high, opacity);
     from = *y - 207; far = from < 0 ? -from : from;
-    if (skin.home_game != GAME_RESORT) return;
-    *y = 193 + from * 72 / 69;
-    *x = 383 + far * 20 / 69 + (t < 0 ? 400 : t < 20 ? come[t] : 0);
+    if (skin.home_game < GAME_RESORT) return;
+    *y = lincle ? 203 + from * 60 / 69 : 193 + from * 72 / 69;
+    *x = (lincle ? 342 + (far < 69 ? far * 48 / 69 : 48) : 383 + far * 20 / 69) + (t < 0 ? 400 : t < 20 ? come[lincle][t] : 0);
     *wide = *high = 100;
-    *opacity = *y >= 20 && *y <= 440 ? 100 : 33;
+    *opacity = lincle || (*y >= 20 && *y <= 440) ? 100 : 33;
     {   /* with START's window the others go behind the chosen one */
         u8 *state = *(u8 **)(scene + 0x398);
         if (n != I32(state + 0x150)) *opacity = *opacity * (100 - I32(state + 0x164 + 4 * n)) / 100;
     }
 }
 
-/* COURSE SELECT's rows there (its 0x100445a4): 90 apart */
+/* COURSE SELECT's rows there (Resort Anthem's 0x100445a4): 90 apart; in Lincle (its 100329a0, 10032800) 70, the chosen one 30 px further left */
 void resort_course(u8 *animation, s32 x, s32 y)
 {
     if (skin.home_game == GAME_RESORT) {
         s32 from = (y - 204) * 90 / 69;
         x = 375 + (from < 0 ? -from : from) * 32 / 90;
         y = 190 + from;
+    } else if (skin.home_game == GAME_LINCLE) {
+        s32 from = (y - 204) * 70 / 69, far = from < 0 ? -from : from;
+        x = 358 + (far < 70 ? far * 30 / 70 : 30);
+        y = 202 + from;
     }
     ((void (*)(u8 *, s32, s32))0x1310a0)(animation, x, y);
 }

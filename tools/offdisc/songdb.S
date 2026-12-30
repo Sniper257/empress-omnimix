@@ -1712,14 +1712,14 @@ resort_course_hook:
         jr $31
         nop
 
-        # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In Resort Anthem's
+        # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In the later arcades'
         # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
         .globl course_light_hook
 course_light_hook:
         lui $2, %hi(skin+148)           # home_game
         lw $3, %lo(skin+148)($2)
-        li $4, 2                        # GAME_RESORT
-        bne $3, $4, 2f
+        slti $4, $3, 2                  # GAME_RESORT
+        bnez $4, 2f
         lw $2, 0xa30($20)
         lw $3, 0x48($2)                 # the difficulty
         beqz $3, 1f
