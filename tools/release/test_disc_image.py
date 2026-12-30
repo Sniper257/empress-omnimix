@@ -180,6 +180,17 @@ class Disc(unittest.TestCase):
         for wrong in (was + words[0], was[:40]):
             self.assertRaises(D.Problem, D.for_burned, wrong)
 
+    def test_no_song_is_named_on_the_disc(self):
+        image = game()
+        (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none')
+        strings = image.word(VDISC + 20)
+        D.onto_disc(image, placed, paths, 77)
+        self.assertNotIn(b'songs', bytes(image.memory[strings - START:TABLE - START if TABLE > strings else None]))
+        records = self.root / 'records_1.bin'
+        records.write_bytes(b''.join(t.ljust(64, b'\0') + b'\7' * (D.RECORD - 64) for t in (b'Elisha', b'5.1.1.')))
+        D.nameless_songs(self.root)
+        self.assertEqual(records.read_bytes(), b''.join(t.ljust(64, b'\0') + b'\7' * (D.RECORD - 64) for t in (b'E', b'5')))
+
     def test_a_changed_file_is_not_put_on_the_disc(self):
         image = game()
         _, placed, paths = D.data_files(image, self.root, self.root / 'none')
