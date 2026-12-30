@@ -453,11 +453,19 @@ MARKS = -1, 5                                 # op_mark's place in the two cuts 
 
 class Capitals:
     """A file's pictures under the names that the SIRIUS arcade has for the same ones (sirius_options.py, sirius_screens.py)."""
-    def __init__(self, art):
-        self.image, self.sprites = lambda name: art.image(name.lower()), self
+    def __init__(self, art, own=None):
+        """own: {name: picture} that is not as in the file."""
+        self.image, self.sprites = lambda name: (own or {}).get(name) or art.image(name.lower()), self
 
     def __getitem__(self, name):
         return Sprite(self.image(name))
+
+
+def unnamed(box, high=20):
+    """The box for the ghost score without its heading, whose place the PS2's own takes."""
+    edge = 10
+    box.paste(box.crop((edge, 0, edge + 1, high)).resize((box.width - 2 * edge, high)), (edge, 0))
+    return box
 
 
 def options(native, arts):
@@ -465,7 +473,7 @@ def options(native, arts):
     import sirius_menus
     from PIL import ImageChops
     art = arts('opt_select')
-    S.settings(native, lambda name: Capitals(art), sirius_menus)
+    S.settings(native, lambda name: Capitals(art, {'SCG_WIND2': unnamed(art.image('scg_wind2'))}), sirius_menus)
     for n, left in zip((74, 75), MARKS):       # the heading's light, which goes up and down there: its middle
         image = native.sprites[n].image.convert('RGB')
         mark = art.image('op_mark').convert('RGB').point(lambda v: v // 2)

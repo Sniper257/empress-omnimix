@@ -2710,6 +2710,8 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x17a100, 0x10400006, 0 },                                                    /* CLEAR and FAILED begin with the result, not after the numbers do */
     { 0x17ce94, 0x2403000c, 0x24030001 },                                           /* DJ LEVEL's sound with its letters */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
+    { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
+    /* which stays there (option_keys.c, ok_shade) */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 

@@ -32,6 +32,9 @@ static void sprite_size(u32 sprite,short *size){size[2]=sprite==0x1290000u+78+3*
 static s32 windows_seen[3];
 static void windows_native(s32 layer){windows_seen[0]=I32(windows+0x50);windows_seen[1]=I32(windows+0x54);windows_seen[2]=layer;}
 #define ok_windows_native(layer) windows_native(layer)
+static s32 dark;
+#define ok_black(opacity,layer) (dark=(opacity),(void)(layer))
+#define OK_SHADED 1
 static struct {u32 sprite;s32 x,y;} drawn[64];static s32 n;
 #define BADGE_DRAW_AT(s,x_,y_,a,b,c,d,o,q,m,r,l) (drawn[n].sprite=(s),drawn[n].x=(x_),drawn[n++].y=(y_),(void)(o),(void)(l))
 #include "option_keys.c"
@@ -97,6 +100,7 @@ int main(void)
         s32 *shown=(s32 *)(windows+0x50),*keys=(s32 *)(windows+0x48),names;
         memset(block,0,sizeof block);memset(ok_list,0,sizeof ok_list);
         easy=hard=0;mode=2;shown[0]=1;shown[1]=2;keys[0]=keys[1]=1;I32(windows+0x24)=OK_X;
+        I32(windows+0x28)=0;I32(windows+0x2c)=6;option_windows(10);assert(dark==25);I32(windows+0x2c)=30;option_windows(10);assert(dark==50);
         option_windows(10);assert(windows_seen[0]==0&&windows_seen[1]==3&&windows_seen[2]==10&&shown[0]==1&&shown[1]==2&&ok_shared);
         shown[0]=0;shown[1]=3;n=0;option_keys(1,177,10);names=n;assert(names==1&&drawn[0].sprite==OK_SIDES);
         block[OK_WORDS+OK_RANDOM]=1;n=0;option_keys(1,177,10);
