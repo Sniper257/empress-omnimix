@@ -1114,7 +1114,6 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
         if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
         if(!strncmp(l,"exhard_cell ",12))exhard_cell_at=strtoul(l+12,0,16);
-        if(!strncmp(l,"choices ",8))sscanf(l+8,"%x %x %x %x %x %x",choice_calls,choice_calls+1,choice_calls+2,choice_calls+3,choice_calls+4,choice_calls+5);
         if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
     }
     free(meta);
@@ -3781,6 +3780,8 @@ static int build_inner(u32 *entry)
             u32 va = strtoul(l + 2, &q, 16), o = strtoul(q, &q, 16), n = strtoul(q, &q, 16);
             if (l[0] == 'J') n = 0x0c000000 | ((n >> 2) & 0x3ffffff);
             if (apply_word(va, o, n, "runtime")) errs++;
+        } else if (!strncmp(l, "choices ", 8)) {        /* home_choices has them at once: shared_settings_bind comes after the build */
+            for (i = 0, q = l + 8; i < (int)(sizeof choice_calls / sizeof *choice_calls); i++) choice_calls[i] = strtoul(q, &q, 16);
         } else if (l[0] == 'S') {
             u32 lui = strtoul(l + 2, &q, 16), addiu = strtoul(q, &q, 16), a;
             while (*q == ' ') q++;
