@@ -470,12 +470,12 @@ class Capitals:
         return Sprite(self.image(name))
 
 
-def options(native, arts):
-    """START's window, container 297: this arcade has the same pictures as SIRIUS, but for their looks."""
+def options(native, arts, there={}):
+    """START's window, container 297: this arcade has the same pictures as SIRIUS, but for their looks. there: sirius_options.pictures."""
     import sirius_menus
     from PIL import ImageChops
     art = arts('opt_select')
-    S.settings(native, lambda name: Capitals(art), sirius_menus)
+    S.settings(native, lambda name: Capitals(art), sirius_menus, there)
     for n, left in zip((74, 75), MARKS):       # the heading's light, which goes up and down there: its middle
         image = native.sprites[n].image.convert('RGB')
         mark = art.image('op_mark').convert('RGB').point(lambda v: v // 2)

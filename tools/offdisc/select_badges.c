@@ -138,7 +138,7 @@ static s32 logo_with_title(u8 *params)
  * SIRIUS's arcade, whose panel has no badges */
 static const signed char LOOK_BOX[4][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}},{{0,0},{38,-25},{23,17},{32,27}}};
 #define LOOK_SIRIUS 1
-#define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS || skin.home_game==GAME_RESORT)     /* START's window with the arcade's art: sirius_screens.py, settings */
+#define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT)     /* START's window with the arcade's art: sirius_screens.py, settings */
 /* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
 static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32 under)
 {

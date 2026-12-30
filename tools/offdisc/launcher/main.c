@@ -2092,7 +2092,7 @@ static int remod_apply(void)
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
     if ((flags & RM_EXHARD) && home_game == GAME_LINCLE && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
-    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) remod_yellow();
+    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) remod_yellow();
     if (frame_letters()) remod_speed();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
@@ -2785,7 +2785,7 @@ static int badges_build(void)
         errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
         errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
     }
-    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {
+    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* START's window (select_badges.c, ARCADE_WINDOW). What is chosen: as bright as in the arcade, without its pulse */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */
             static const u32 keys[][3] = { { 0x20ad34, 0x2406016f, 0x24060174 }, { 0x20ac20, 0x24a5fffb, 0x24a50000 }, { 0x20abdc, 0x2442003e, 0x24420047 },

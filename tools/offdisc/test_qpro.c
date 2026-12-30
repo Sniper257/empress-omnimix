@@ -50,7 +50,9 @@ int main(void)
     assert(qpro_place(QPRO_BODY, 51) == QPRO_PLACES - 1 && sizeof(struct qpro_kept) == 42);
     for (i = 0; i < 5; i++) qp_kept->wears[0][i] = part[i];
     assert(qpro_wears(0, QPRO_BODY) == 4);
+    assert(qpro_win(QPRO_HAIR, 3) && !qpro_win(QPRO_HAIR, 3) && QPRO_BIT(qp_kept->won, 36 + 3));
     qpro.there[qpro_place(QPRO_BODY, 4) >> 3] = 0;
+    assert(!qpro_win(QPRO_BODY, 4));
     assert(!qpro_wears(0, QPRO_BODY));                          /* it is not there any more */
     qpro.there[qpro_place(QPRO_BODY, 4) >> 3] = 0xff;
     qp_kept->wears[0][QPRO_HAIR] = 200; assert(!qpro_wears(0, QPRO_HAIR));

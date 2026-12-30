@@ -31,6 +31,16 @@ static u32 qpro_place(s32 kind, s32 part) { while (kind--) { part += qpro_count[
 #define QPRO_BIT(bits, place) ((bits)[(place) >> 3] >> ((place) & 7) & 1)
 static s32 qpro_made(s32 kind, s32 part) { u32 place = qpro_place(kind, part); return QPRO_BIT(sdb.event->qpro->there, place); }
 
+/* a part is the player's from now on; whether it was not and can be seen */
+static s32 qpro_win(s32 kind, s32 part)
+{
+    u32 place = qpro_place(kind, part);
+    u8 *kept = &qp_kept->won[place >> 3], bit = 1 << (place & 7), had = *kept;
+    if (!qpro_made(kind, part)) return 0;
+    *kept = had | bit;
+    return !(had & bit);
+}
+
 /* 0, or the container with the figures' sheets */
 static u32 *qpro_loaded(void)
 {
