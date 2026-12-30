@@ -1801,7 +1801,7 @@
   "tools/release/lincle_customize.py": "b1697eed01cd3a1265a0297698250a69a7714858e35c0394f1cc526c6ce71c99",
   "tools/release/lincle_home.py": "0c1f9ea967c4d36384e80f8f0f7a9907060b516b7e8691a047de88718be9f181",
   "tools/release/lincle_letters.py": "ac375f7159dbeb240fe6cf6e44254b5e25c53c0553b456eebcd7472353169b4a",
-  "tools/release/lincle_menus.py": "870c2e8b1a085a150f82c47e67b1c2cc1360e58bae94cba6735ebc3402d81931",
+  "tools/release/lincle_menus.py": "443df9c4b96adad297d17ea68ca3f2bcbc4a1c4a28cdd145b01ec0a611fb7265",
   "tools/release/lincle_play.py": "90d014771899a51c013a19b3e95ee7f6d591ec02b0cd5bb8d754af95db6b858d",
   "tools/release/lincle_qpro.py": "7f03b8be1a09d3ba2a56a983ebbd28843ade0686c35513f3f907801906b9bcc9",
   "tools/release/lincle_screens.py": "f2d017851ce44f08377b86fa52fe05b7e3b92830688612aa6892e67319a324c0",
