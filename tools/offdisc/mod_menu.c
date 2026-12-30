@@ -258,9 +258,9 @@ static void menu_capture_step(void){
 /* Codes (event.c) in the way of EMPRESS's own commands: SELECT on songs whose first letters spell a word. It counts when it is
  * let go, and not together with START. */
 static void menu_code_step(void){
- static u32 was;u32 held=(menu_raw(0)|menu_raw(1))&0x900,over=was==0x100&&!held;s32 song=I32(MS_STATE+0x28);u8 one[2];
+ static u32 was;u32 held=(menu_raw(0)|menu_raw(1))&0x900,over=was==0x100&&!held;s32 key=alias_key((s8)I32(MS_STATE+0x28));u8 one[2];
  was=was&&held?was|held:held;
- if(over&&song>=0&&song<124&&event_code(*row_title(alias_key(song),one)))((void (*)(u32))0x140260)(0x1000d);
+ if(over&&key>=0&&event_code(*row_title(key,one)))((void (*)(u32))0x140260)(0x1000d);                 /* a song past 127 arrives negative */
 }
 #endif
 #if defined(__mips__) && (defined(USB_HID) || defined(PLAY_PREVIEW))

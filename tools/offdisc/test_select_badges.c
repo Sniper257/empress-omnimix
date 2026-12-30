@@ -111,7 +111,7 @@ int main(void){
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
  sdb.chart_notes=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(!n);
- assert(row_pulse(0)==35&&row_pulse(38)>=99&&row_pulse(76)<45&&row_pulse(113)>=99);sdb.won_row=50;wheel[0]=9;select_row(wheel,0,0,370,217,100,100);assert(!n&&row_bar(wheel,380,413)==row_x(wheel,380,413));assert(n==1&&drawn[0].sprite==51&&drawn[0].x==370&&drawn[0].y==217);n=0;select_row(wheel,3,0,380,200,100,100);row_bar(wheel,380,200);assert(!n);sdb.won_row=0;  /* a song that was won */
+ assert(row_pulse(0)==35&&row_pulse(38)>=99&&row_pulse(76)<45&&row_pulse(113)>=99);sdb.won_row=50;wheel[0]=9;select_row(wheel,0,0,370,217,100,100);assert(!n&&row_bar(wheel,380,413)==row_x(wheel,380,413));assert(n==1&&drawn[0].sprite==51&&drawn[0].x==370&&drawn[0].y==217);n=0;select_row(wheel,3,0,380,200,100,100);row_bar(wheel,380,200);assert(n==1);n=0;select_row(wheel,4,0,380,200,100,100);row_bar(wheel,380,200);assert(!n);sdb.won_row=0;  /* a song that was won */
  /* titles: as they are, ASSIST CLEAR's narrower, EX- before HARD CLEAR's */
  memset(params,0,64);I32(params)=9;I32(params+8)=347;I32(params+0x10)=100;n=0;
  I32(state+0x30)=32;select_draw(params);assert(!n&&I32(params+0x10)==100&&I32(params+8)==347);

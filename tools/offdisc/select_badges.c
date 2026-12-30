@@ -481,7 +481,7 @@ static struct {short x,y,level,tall;} won_rows[24];
 static u32 won_n;
 static void won_row(const u8 *wheel,s32 song,s32 x,s32 y,s32 level,s32 tall)
 {
-    s32 row=sdb.won_row && song>=0?song_catalog_row(song):-1;
+    s32 row=sdb.won_row?song_catalog_row(song):-1;                                         /* a song past 127 arrives negative */
     if (row<FIRST || won_n>=sizeof won_rows/sizeof *won_rows || !song_won(row-FIRST))return;
     won_rows[won_n].x=x+I32(wheel+0x61c);won_rows[won_n].y=y+I32(wheel+0x620)+14*(100-tall)/100;
     won_rows[won_n].level=level;won_rows[won_n++].tall=tall;
