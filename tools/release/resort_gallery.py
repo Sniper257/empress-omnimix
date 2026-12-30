@@ -70,7 +70,7 @@ def screen(original, home, buttons):
     from native_anim import ANIMATION, SPRITE
     page = home.page(('GALLERY',), WINDOW, buttons)
     painted = {BACK: page, LOW: page.crop((0, LOW_AT, 640, 480)), TOP: page.crop((0, 0, 640, 64))}
-    data = N.repainted(sirius_gallery.with_row(original, N), resort_home.own_colours, painted, range(3))
+    data = N.repainted(sirius_gallery.with_row(original, N), home.arts.colours, painted, range(3))
 
     def change(sprites, animations):
         gone = {id(sprites[n]) for n in HERS} | {id(animations[n]) for n in (SPARKLES, sirius_gallery.SWEEP)}
@@ -95,4 +95,4 @@ def made(originals, arts):
     free = N.Native(originals[BUTTONS[0]])
     files = pictures(arts)
     gallery = screen(originals[CONTAINER], arts.home(), (free, *BUTTONS[1:]))
-    return sirius_gallery.filled(gallery, originals[MOULD], *files, N, lambda image: M.bluer(image, resort_home.own_colours))
+    return sirius_gallery.filled(gallery, originals[MOULD], *files, N, lambda image: M.bluer(image, arts.colours))

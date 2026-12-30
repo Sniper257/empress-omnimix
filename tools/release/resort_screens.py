@@ -670,6 +670,11 @@ class Arts:
         import resort_home
         return resort_home.Home(self)
 
+    def offered(self, native):
+        """CUSTOMIZE's choices."""
+        import resort_customize
+        resort_customize.offered(native, self, self.titles)
+
     def plates(self, animations, *front):
         """The players' plates at the foot of a screen, front before them."""
         bars(self('common'), animations, *front)
