@@ -1,6 +1,6 @@
 """CUSTOMIZE's icons for the SIRIUS arcade's play frames, drawn as EMPRESS's are: the middle of the frame, close, before
 something of its style. SIRIUS's two have the S of its explosion where EMPRESS's have a heart; the older styles' have the arcade's own
-picture of each, from its PARALLEL ROTATION screens (sys/boss)."""
+picture and logo of each, from its PARALLEL ROTATION screens (sys/boss)."""
 
 FOLDER = 'boss'
 SIZE, ZOOM = (42, 23), 4                                # of the picture, and how much larger it is drawn
@@ -9,9 +9,11 @@ MIDDLE = 196                                            # how much of the frame'
 TALL, TOP, SEEN = 84, 2, 40                             # the S: its height and place, and from which brightness on it counts
 EDGE = 0, 10, 30
 LIGHTS = {'sirius': (150, 200, 240), 'sirius_black': (95, 100, 125)}
-# the arcade's picture, and what is seen of it: facets, clouds, a grid of light, a road at night, stripes of a hangar
-PICTURES = {'iidx_red': ('BG_VER11', (255, 265, 485, 391)), 'happy_sky': ('BG_VER12', (380, 225, 620, 356)), 'distorted': ('BG_VER13', (415, 225, 585, 318)),
-            'gold': ('BG_VER14', (330, 215, 590, 357)), 'dj_troopers': ('BG_VER15', (290, 300, 570, 453))}
+ROOM, UP, SHADE = (164, 76), 4, 5                       # an older style's logo: its room, how high it stands, and the dark edge round it
+EMBLEM = 98, 0, 209, 87                                 # of GOLD's logo, whose words would be too small to read
+# the arcade's picture, what is seen of it, and the logo: facets, clouds, a grid of light, a road at night, stripes of a hangar
+PICTURES = {'iidx_red': ('BG_VER11', (255, 265, 485, 391), 'VER_LOGO11'), 'happy_sky': ('BG_VER12', (380, 225, 620, 356), 'VER_LOGO12'), 'distorted': ('BG_VER13', (415, 225, 585, 318), 'VER_LOGO13'),
+            'gold': ('BG_VER14', (330, 215, 590, 357), 'VER_LOGO14', EMBLEM), 'dj_troopers': ('BG_VER15', (290, 300, 570, 453), 'VER_LOGO15')}
 
 
 def plain(colour):
@@ -41,6 +43,21 @@ def shining(out, burst):
     return ImageChops.add(Image.composite(plain(EDGE), out, shape.point(lambda v: v * 3 // 4)), whole.point(lambda v: min(255, v * 5 // 4)))
 
 
+def signed(out, logo, part=None):
+    """With the style's logo before it, a dark edge round it."""
+    from PIL import Image, ImageFilter
+    logo = logo.convert('RGBA')
+    logo = logo.crop(part or logo.getbbox())
+    share = min(room / size for room, size in zip(ROOM, logo.size))
+    logo = logo.resize([round(size * share / ZOOM) * ZOOM for size in logo.size], Image.LANCZOS)
+    front = Image.new('RGBA', (W, H))
+    front.paste(logo, [at // ZOOM * ZOOM for at in ((W - logo.width) // 2, UP + (ROOM[1] - logo.height) // 2)])
+    shape = front.getchannel('A').filter(ImageFilter.MaxFilter(SHADE)).filter(ImageFilter.GaussianBlur(2))
+    out = Image.composite(plain((0, 0, 0)), out, shape.point(lambda v: v * 4 // 5))
+    out.paste(front, (0, 0), front)
+    return out
+
+
 def whole(image):
     """The arcade's picture has gaps between its pieces: filled with what is round them."""
     from PIL import Image, ImageFilter
@@ -63,11 +80,13 @@ def icon(border, place, frame, name, boss, burst):
     if name in LIGHTS:
         out, lower = glowing(LIGHTS[name]), 10
     else:
-        picture, seen = PICTURES[name]
+        picture, seen, logo, *part = PICTURES[name]
         out, lower = whole(boss.image(picture)).crop(seen).resize((W, H), Image.LANCZOS), 20
         out = ImageEnhance.Brightness(ImageEnhance.Contrast(out).enhance(1.2)).enhance(1.25)
     out.paste(ImageEnhance.Brightness(middle.convert('RGB')).enhance(1.25), (0, lower), middle.getchannel('A'))
     if name in LIGHTS:
         out = shining(out, burst)
+    else:
+        out = signed(out, boss.image(logo), *part)
     border.paste(out.resize(SIZE, Image.LANCZOS), place)
     return border
