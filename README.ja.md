@@ -47,7 +47,7 @@ OMNIMIX は、アーケード版 IIDX の楽曲を実機の PS2 で遊べるよ�
 
 - **作成済みの EMPRESS MEGAMIX フォルダー**(上記参照)を PC 上に。追加したい CS 版のディスクはあらかじめ追加しておいてください。
 - **EMPRESS の ISO**(MEGAMIX の作成に使ったものと同じもの)。
-- **アーケード版 IIDX のデータ**: ゲームの `contents` フォルダー。`data` と、omnimix の場合は `data_mods` が入っています。
+- **アーケード版 IIDX のデータ**: ゲームのフォルダーか、その中の `contents` フォルダー。`contents` には `data` と、omnimix の場合は `data_mods` が入っています。
 - **[Python](https://www.python.org/downloads/) 3.10 以降。** Linux や macOS では、このガイドの `py` をすべて `python3` に読み替えてください。
 - **[ffmpeg](https://ffmpeg.org/download.html)**。ターミナルで `ffmpeg` と入力して動く状態にしておいてください。
 - **ディスクの空き容量**: 変換した楽曲は PC 上でも PS2 用ストレージ上でも多くの容量を使います。始める前に空き容量を確認してください。

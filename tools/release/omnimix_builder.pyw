@@ -163,6 +163,7 @@ class Builder:
         named = {n: v.get().strip().strip('"') for n, v in self.vars.items()}
         if self.tab != 'sirius':
             named['sprites'] = named['resort'] = ''     # SIRIUS CS's alone
+        named['contents'] = named['contents'] and str(contents_folder(named['contents']))
         return dict({n: named[self.own(n)] for n in named}, names={n: v.get() for n, v in self.names.items()})
 
     def options_of_job(self):
@@ -993,7 +994,7 @@ class Builder:
         """The folder voices of the newest arcade data known (the main window's arcade folder and those added for their
         music), Folder voices 1 and 2 side by side, each with a play button."""
         tk, ttk = self.tk, self.ttk
-        found = [select_music.contents_of(f) for f in [self.vars['contents'].get().strip().strip('"')] +
+        found = [select_music.contents_of(f) for f in [self.paths()['contents']] +
                  select_music.read_sources(megamix) if str(f)]
         found = [(arcade_voices.version(c), c) for c in found if c]
         if not found:
@@ -1112,7 +1113,7 @@ class Builder:
             select_music.write_wanted(megamix, chosen)
             for contents in added:
                 select_music.add_source(megamix, contents)
-            scanned = self.vars['contents'].get().strip().strip('"')
+            scanned = self.paths()['contents']
             win.destroy()
             saved(loops)
             self.convert_music(megamix, [f for f in [scanned] + older_folders(self.paths()) if f and Path(f).is_dir()])

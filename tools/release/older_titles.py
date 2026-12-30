@@ -1,6 +1,6 @@
-"""The song titles, genres, artists and title cards that the Resort Anthem arcade has as pictures, in place of drawn ones.
+"""The song titles, genres, artists and title cards that the Resort Anthem and Lincle arcades have as pictures, in place of drawn ones.
 
-Its graph_data/sys/mdata.bin holds them for every song up to its own: l_ (the wheel's), t_ (large), g_ and a_, the very ones
+Their mdata.bin holds them for every song up to their own: l_ (the wheel's), t_ (large), g_ and a_, the very ones
 of EMPRESS's home version where a song is in both, and i_<name>.bin a card each. Which song a picture belongs to is in no
 file that can be read: a picture is known by its likeness to the title that was drawn for the song, and by its name.
 """
@@ -8,8 +8,8 @@ import re
 from difflib import SequenceMatcher
 from pathlib import Path
 
-FILE = Path('graph_data') / 'sys' / 'mdata.bin'
-LAST = 18                                               # the arcade's version: later songs are not in it
+RESORT = Path('graph_data') / 'sys' / 'mdata.bin'
+FILES = {Path('graphic') / 'mdata.bin': 19, RESORT: 18}   # in an arcade's data folder: the arcade's version, later songs are not in it
 KINDS = {'wheel': 'l_', 'title': 't_', 'genre': 'g_', 'artist': 'a_'}
 TALLEST = {'wheel': 24, 'title': 48, 'genre': 16, 'artist': 24}     # rows of the launcher's sprite slots
 SHAPE = 192, 20                                         # a title's likeness is looked at in this size
@@ -18,19 +18,27 @@ PASSES = (.65, .2, .05), (.55, .2, .15)                 # likeness and half the 
 CARD = 298, 349
 
 
-def folder(older):
-    """The data folder of the Resort Anthem arcade among the chosen older ones, None without it."""
-    for chosen in older:
-        for data in (Path(chosen), Path(chosen) / 'data', Path(chosen) / 'contents' / 'data', *Path(chosen).glob('*/contents/data')):
-            if (data / FILE).is_file() and (data / FILE).open('rb').read(4) == b'TXP2':
-                return data
+def folder(older, files=(RESORT,)):
+    """The data folder among the chosen ones with the first of these files that there is, None without one: of the Resort
+    Anthem arcade, which has the movies too."""
+    for file in files:
+        for chosen in map(Path, older):
+            for data in (chosen, chosen / 'data', chosen / 'contents' / 'data', *chosen.glob('*/contents/data')):
+                if (data / file).is_file() and (data / file).open('rb').read(4) == b'TXP2':
+                    return data
     return None
 
 
-def pictures(data):
+def titles(older):
+    """(mdata.bin, its arcade's version) of the newest arcade among the chosen folders, None without one."""
+    data = folder(older, FILES)
+    return next(((data / file, last) for file, last in FILES.items() if (data / file).is_file()), None) if data else None
+
+
+def pictures(file):
     """{sprite: {name: picture}}"""
     from older_frames import Txp2
-    textures = Txp2((data / FILE).read_bytes()).r.textures
+    textures = Txp2(file.read_bytes()).r.textures
     return {kind: {name[2:]: image.convert('RGBA') for name, image in textures.items() if name.startswith(start)} for kind, start in KINDS.items()}
 
 
@@ -110,8 +118,8 @@ def same(own, found):
     return name if name and like[name] >= SAME_LINE else None
 
 
-def cards(data):
-    return {p.stem[2:]: p for p in (data / FILE).parent.glob('i_*.bin')}
+def cards(file):
+    return {p.stem[2:]: p for p in file.parent.glob('i_*.bin')}
 
 
 def card(name, title, found):
@@ -158,15 +166,16 @@ def put(megamix, path, data):
     return True
 
 
-def apply(data, megamix, work, songs, progress=print):
-    """The arcade's pictures for the installed songs that it has. songs: the arcade song list; work: its songs folder has the
+def apply(found, megamix, work, songs, progress=print):
+    """The arcade's pictures for the installed songs that it has. found: titles(); songs: the arcade song list; work: its songs folder has the
     titles as they were drawn, which the pictures are known by."""
     import arcade_batch as B
     import arcade_text as X
     import title_colours as TC
     from wheel_titles import arcade_number
+    file, last = found
     TC.load(megamix)
-    megamix, containers, found = Path(megamix), X.base_containers(megamix), pictures(data)
+    megamix, containers, found = Path(megamix), X.base_containers(megamix), pictures(file)
     shapes = {kind: {name: shape(light(image)) for name, image in of.items()} for kind, of in found.items()}
     palettes = {kind: X.opened(containers[size]).palette(X.opened(containers[size]).rects[reference][1] >> 10)
                 for kind, (size, _, reference, *_) in X.SPRITES.items() if size in containers}
@@ -177,10 +186,10 @@ def apply(data, megamix, work, songs, progress=print):
         number = arcade_number(song)
         info = B.song_info(songs, number) if number else None
         first = Path(work) / 'songs' / song.parent.relative_to(megamix / 'songs') / 'wheel.spr'
-        if info and number // 1000 <= LAST and first.is_file():
+        if info and number // 1000 <= last and first.is_file():
             titles[song.parent] = info['texts'].get('ascii_title') or info['title']
             own[song.parent] = shape(drawn(first.read_bytes(), palettes['wheel']))
-    names, every, count = matched(own, titles, shapes['wheel']), cards(data), 0
+    names, every, count = matched(own, titles, shapes['wheel']), cards(file), 0
     for folder, name in names.items():
         files = {'wheel.spr': sprite_file('wheel', found['wheel'][name], containers)}
         if name in found['title']:

@@ -65,6 +65,18 @@ class Files(unittest.TestCase):
             (sys / 'mdata.bin').write_bytes(b'TXP2')
             self.assertEqual(O.folder([d]), Path(d) / 'contents' / 'data')
 
+    def test_the_newest_arcade_has_the_titles(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            files = [Path(d) / arcade / 'contents' / 'data' / file for arcade, file in (('ra', O.RESORT), ('lincle', Path('graphic') / 'mdata.bin'))]
+            self.assertIsNone(O.titles([]))
+            for file, last in zip(files, (18, 19)):
+                file.parent.mkdir(parents=True)
+                file.write_bytes(b'TXP2')
+                self.assertEqual(O.titles([Path(d) / 'ra', Path(d) / 'lincle']), (file, last))
+            self.assertIsNone(O.folder([Path(d) / 'lincle']))
+
 
 if __name__ == '__main__':
     unittest.main()

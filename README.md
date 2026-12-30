@@ -68,8 +68,8 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 
 - **A built EMPRESS MEGAMIX folder** on your PC (see above), with any CS discs you want already added.
 - **Your EMPRESS ISO**, the same one you built MEGAMIX from.
-- **Your arcade IIDX data**, IIDX 28 BISTROVER or newer: the game's `contents` folder. It holds `data` and, for
-  an omnimix, `data_mods`.
+- **Your arcade IIDX data**, IIDX 28 BISTROVER or newer: the game's folder, or the `contents` folder in it. That one holds
+  `data` and, for an omnimix, `data_mods`.
 - **[Python](https://www.python.org/downloads/) 3.10 or newer.** On Linux or macOS, use `python3` instead of `py`
   throughout this guide.
 - **[ffmpeg](https://ffmpeg.org/download.html)**, installed so that typing `ffmpeg` in a terminal works.

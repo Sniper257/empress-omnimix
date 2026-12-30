@@ -517,7 +517,7 @@ def main(argv=None):
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
     whose = lambda job: job['dst'].relative_to(megamix).as_posix()
     for job in jobs:
-        job['older'] = job['kind'] == 'disc' or job['src'] in older.values()
+        job['older'] = job['kind'] == 'disc' or job['src'] in older.values() or not a.older and whose(job) in before and job['dst'].is_file()
     going = used(megamix, songs.values()) - {job['dst'] for job in jobs}
     n = a.jobs or B.auto_jobs()[0]
     sized = dvd_size.enabled(megamix) and not a.ids

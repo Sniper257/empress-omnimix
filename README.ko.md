@@ -59,7 +59,7 @@ OMNIMIX는 아케이드 IIDX 곡을 실제 PS2에서 플레이할 수 있게 해
 
 - PC에 있는 **만들어 둔 EMPRESS MEGAMIX 폴더**(위 참조). 넣고 싶은 CS판 디스크는 미리 추가해 두세요.
 - **EMPRESS ISO**(MEGAMIX를 만들 때 사용한 것과 같은 것).
-- **아케이드 IIDX 데이터**: 게임의 `contents` 폴더. `data`가 들어 있고, omnimix라면 `data_mods`도 들어 있습니다.
+- **아케이드 IIDX 데이터**: 게임 폴더나 그 안의 `contents` 폴더. `contents`에는 `data`가 들어 있고, omnimix라면 `data_mods`도 들어 있습니다.
 - **[Python](https://www.python.org/downloads/) 3.10 이상.** Linux나 macOS에서는 이 가이드의 `py`를 모두 `python3`으로
   바꿔서 입력하세요.
 - **[ffmpeg](https://ffmpeg.org/download.html)**. 터미널에서 `ffmpeg`를 입력했을 때 실행되도록 설치해 두세요.
