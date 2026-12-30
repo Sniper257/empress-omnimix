@@ -68,7 +68,7 @@ class Resort(unittest.TestCase):
         slots.update({R.SELECT + n: sound(.4 + n / 100, 0x20, (0, 15000)) for n in range(1, 11)})
         slots.update({1600 + n: sound(.3 + n / 50, LOUD) for n in range(10)})
         slots.update({1200: sound(1.2, 0x38, (20000, 50000)), 1280: sound(1.2, 0x3c, (20000, 50000), wide=True), 2720: sound(.3, 0x7f), R.TITLE: sound(.6, 0x22)})
-        slots.update({R.NARRATOR + n: sound(.2, 0x30, freq=300 + 10 * n) for n in range(R.VOICES)})
+        slots.update({R.NARRATOR + R.NARRATOR_STEP * k + n: sound(.2, 0x30, freq=300 + 10 * n + k) for k in range(3) for n in range(R.VOICES)})
         cls.ssp = older_arcade(root / 'JDZ', slots, slots=20000) / 'data/sd_data/sys_sd' / O.FILE
         cls.megamix = root / 'm'
         (cls.megamix / 'EMPRESS').mkdir(parents=True)
@@ -151,10 +151,12 @@ class Resort(unittest.TestCase):
         self.assertAlmostEqual(self.banks[2]['slots'][R.DECIDE]['ms'], 300, delta=2)
 
     def test_the_narrator_has_a_call_for_every_folder_of_the_arcade(self):
-        calls, volume = V.resort_calls([self.ssp.parents[3]])
+        calls, volume = V.home_calls([self.ssp.parents[3]], 'resort')
         self.assertEqual((len(V.RESORT_CALLS), volume), (R.VOICES, round(R.Levels(self.ssp).row(R.NARRATOR))))
         for name, slot in (('2dx1', 6560), ('sirius', 6577), ('resort', 6578), ('lv12', 6590), ('others', 6605), ('allver', 6609), ('aeasy', 6619)):
             self.assertEqual(calls[name], O.read(O.sound(self.ssp, slot)))
+        for n, name in enumerate(V.HOME_NARRATORS['resort']):
+            self.assertEqual(V.home_calls([self.ssp.parents[3]], name)[0]['resort'], O.read(O.sound(self.ssp, R.BANKS[2][11 + n])))
         rate, kept = V.voice_pcm(calls['aaa'], 36, levelled=False)
         self.assertAlmostEqual(np.abs(kept).max(), 9000, delta=5)
 

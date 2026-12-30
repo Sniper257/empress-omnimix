@@ -30,7 +30,8 @@ BANKS = {1: {1: 1200, 2: 1280, 3: 1360, 4: 1440, 5: 1520, 6: 1840,      # file: 
                                                                         # Not 20: EMPRESS plays it for much more than that (launcher, RESORT_SCREENS)
          2: {1: 1131, 2: 1132, 3: 1600, 4: 1680,                        # the menus' two loops by their place in the list; a pick, START
              5: EXTRA_DECIDE, 6: 2720, 7: EXTRA_DECIDE,                 # the extra stage's; 2720 is silent in this arcade
-             9: 2880, 10: 2960, 11: 1520, 12: 2240, 13: 0, 14: 2880}}   # the play style's panel in and chosen; 11 to 14 by length and tone
+             9: 2880, 10: 2960,                                          # the play style's panel in and chosen
+             11: 6578, 12: 6658, 13: 6738, 14: 0}}                      # CUSTOMIZE's narrators, one of whom is chosen: each says RESORT ANTHEM
 DECIDE = 3
 CROWDS = 1, 2                                           # of file 1
 STREAMS = {44: SELECT, 48: MODE, 'course': SELECT, 'event5': EXTRA,     # file: loop
@@ -45,7 +46,7 @@ PUZZLE = 4000, 1611
 STORY_BANK, TOGETHER, ROW = 'story%d', 255, 4           # a row that nothing else cuts short; one of EMPRESS's that is made like it
 PICK_BANK = 3                                           # EMPRESS's bank with the pick of her second music alone, as its first sound
 CHOICES = 9                                             # song select's other loops in CUSTOMIZE, after SELECT, each with its pick after 1600
-NARRATOR, VOICES = 6560, 62                             # the default one; the two others follow at + 80 and + 160
+NARRATOR, NARRATOR_STEP, VOICES = 6560, 80, 62          # the default one, MAKINO, MC MASSIVE-G; how many calls each has
 
 BANK_LEVEL, STREAM_LEVEL, CENTRE = 89.3, 125, 80 / 127  # song_levels.py; the game's pan table (0x23f560) for a sound in one channel
 SIDES, MIDDLE = (1, 127), (64, 64)                      # a row's pan
@@ -227,7 +228,7 @@ def choice_files(n):
     return (22, 21) if n == 5 else (2 * n + 2, 2 * n + 1)
 
 
-def narrator(ssp):
-    """(the default narrator's sounds in the program's order, the volume of a bank's row for them)."""
-    levels = Levels(ssp)
-    return [levels.data(NARRATOR + n) for n in range(VOICES)], round(levels.row(NARRATOR))
+def narrator(ssp, which=0):
+    """(the sounds of one of the narrators in the program's order, what is heard where it has none, the volume of a bank's row for them)."""
+    levels, first = Levels(ssp), NARRATOR + NARRATOR_STEP * which
+    return [levels.data(first + n) for n in range(VOICES)], None, round(levels.row(first))

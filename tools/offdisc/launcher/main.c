@@ -691,6 +691,7 @@ static int n_musics;
 static u32 *W(u32 va);
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
+static u8 narrators[VOICE_SETS];                  /* voices.txt: how many a PS2 game has, each in the bank of one of EMPRESS's navigators; 0 = one in all of them */
 static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's */
 static int decide_voice[EVENT_FRAMES - 1];        /* .. and the sounds of a chosen song in PARALLEL ROTATION's folders */
 #define OPENING_DECIDE 5                          /* the first event's: a sound of the look's bank (sirius_sounds.py) */
@@ -707,6 +708,7 @@ static void read_voices(void)
     voice_sets = exhard_voice = 0;
     for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     memset(voice_bank, 0, sizeof voice_bank);
+    memset(narrators, 0, sizeof narrators);
     if (!b) return;
     while ((l = line(&p))) {
         char rel[64];
@@ -718,6 +720,7 @@ static void read_voices(void)
         } else if (sscanf(l, "style %47s %d", dir, &v) == 2 && v > 0 && v < 0x800) {
             for (i = 0; i < n_styles; i++) if (!strcmp(styles[i].dir, dir)) styles[i].avoice = v;
         } else if (sscanf(l, "folder exhard %d", &v) == 1 && v > 0 && v < 0x800) exhard_voice = v;
+        else if (sscanf(l, "narrators %d %d", &set, &v) == 2 && set >= 0 && set < VOICE_SETS && v > 1 && v <= VOICE_FILES) narrators[set] = v;
         else if (sscanf(l, "folder decide%d %d", &i, &v) == 2 && i >= 0 && i < EVENT_FRAMES - 1 && v > 0 && v < 0x800) decide_voice[i] = v;
     }
     free(b);
@@ -2831,6 +2834,18 @@ static int badges_build(void)
     return errs ? -1 : 0;
 }
 
+/* CATEGORY VOICE has the game's own narrators and RANDOM, for EMPRESS's four navigators and it: how many, their names (the plates of
+ * the navigators) and that what is heard of a chosen one ends with them. One alone has nothing beside it. */
+static int narrator_rows(void)
+{
+    static const struct { u32 at, was; } last[] = { { 0x15b63c, 0x24060004 }, { 0x196850, 0x24020004 }, { 0x1d8430, 0x24040004 }, { 0x1d86ec, 0x24040004 }, { 0x15c730, 0x28410004 } };
+    const u32 n = narrators[home->voices];
+    int errs = apply_word(0x268bc4, 5, n > 1 ? n + 1 : 1, "customize");
+    if (n < 2) return errs;
+    for (u32 i = 0; i < sizeof last / sizeof *last; i++) errs += apply_word(last[i].at, last[i].was, last[i].was - 4 + n, "customize");
+    return errs + (n < VOICE_FILES ? apply_word(0x2651a0 + 4 * n, *W(0x2651a0 + 4 * n), *W(0x2651b0), "customize") : 0);
+}
+
 /* CUSTOMIZE's lists for the PS2 game of an arcade (sirius_customize.py, resort_customize.py): the handles of what is in container 453,
  * the game's tables made anew with the arcade's own. Its sprites after EMPRESS's: icons of explosions and of turntables, covers, their
  * icons, frames, their icons, names of music; its animations: explosions, turntables. */
@@ -2887,7 +2902,7 @@ static int home_lists(void)
         for (u32 i = 0; i < RESORT_MUSICS; i++) name[1 + i] = HANDLE(music + i);
         name[1 + RESORT_MUSICS] = HANDLE(CUSTOMIZE_RANDOM);
     }
-    if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
+    if (voice_fixed()) errs += narrator_rows();
     return errs ? -1 : 0;
 }
 

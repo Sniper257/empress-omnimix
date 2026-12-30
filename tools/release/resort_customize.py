@@ -15,6 +15,7 @@ EXPLOSIONS = {9: 'exp09_00', 10: 'exp10_12'}             # and the picture for t
 TURNTABLES, FRAMES = (9, 10), tuple(older_frames.RESORT)
 MUSIC = 'dj_taka', 'led', 'dj_yoshitaka', None, 'mystic_moon', 'seiya_murai', 'wac', 'ryu', 'korsk'     # resort_sounds.choice(1) and on
 CAPACITY_GATE = 'CAPACITY GATE'                         # no name of the staff's, in the same letters
+NARRATORS = {162: 'MAKINO', 160: 'MC MASSIVE-G'}            # EMPRESS's navigators' plates (launcher/main.c, narrator_rows)
 GROUPS = ('explosion_icons', len(EXPLOSIONS)), ('disc_icons', len(TURNTABLES)), ('covers', len(COVERS)), ('cover_icons', len(COVERS)), \
     ('frames', len(FRAMES)), ('frame_icons', len(FRAMES)), ('music', len(MUSIC))
 SPRITES = dict(zip((name for name, _ in GROUPS), accumulate((n for _, n in GROUPS[:-1]), initial=FIRST[0])))
@@ -72,6 +73,8 @@ def offered(native, arts, titles):
     A += [*bursts, *(sirius.turning(N, M.still, d) for d in turning)]
     for n in sirius.NAMES:
         S[n].image = own_plate(native)
+    for n, name in NARRATORS.items():
+        S[n].image = plate(native, titles.slim(name))
 
 
 def burst(arts, n):

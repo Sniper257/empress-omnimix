@@ -5,6 +5,7 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -170,6 +171,22 @@ class Voices(unittest.TestCase):
         self.assertTrue(decoded(self.banks()[0][1, 39], 63)[1].any())
         voices.write_bytes(b'%iO0' + bytes(400))                   # not a file it can read: the others still come
         self.assertEqual(sorted(V.build(self.contents, self.megamix, [folder.parents[2]], progress=lambda *_: None)), [0, 1, 2])
+
+    def test_a_ps2_games_narrators_have_a_bank_each(self):
+        own = {'2dx1': sd9(.4), 'lv12': sd9(.5), 'resort': sd9(.6), V.SILENT: None}
+        calls = {'resort': (own, 100), 'second': ({'lv12': sd9(.5, 700), 'sirius': sd9(.3), V.SILENT: None}, 200)}
+        for there, banks, line in ((calls, 2, ['narrators 4 2']), ({**calls, 'second': ({}, None)}, 4, [])):
+            with mock.patch.multiple(V, HOME_NARRATORS={'resort': ('resort', 'second')}, OWN_CALLS=calls, home_calls=lambda older, name: there[name]):
+                V.build(self.contents, self.megamix, progress=lambda *_: None)
+            lines = (self.megamix / 'voices' / 'voices.txt').read_text().splitlines()
+            self.assertEqual([l for l in lines if l.startswith('narrators')], line)
+            files = [l.split()[3] for l in lines if l.startswith('bank 4 ')]
+            self.assertEqual((len(files), len(set(files)), files[0] == files[3]), (4, banks, banks == 2))
+            first, second = (self.banks()[0][4, i] for i in (39, 40))
+            self.assertTrue(decoded(first, FIRST_STYLE)[1].any() and decoded(first, 63)[1].any())
+            self.assertFalse(decoded(first, 62)[1][:-28].any())    # SIRIUS: only the second names it
+            self.assertEqual(bool(decoded(second, 62)[1][:-28].any()), banks == 2)
+            self.assertEqual((first['slots'][LEVEL_12]['volume'], second['slots'][LEVEL_12]['volume']), (100, 200 if banks == 2 else 100))
 
     def test_rerun_replaces_old_banks(self):
         V.build(self.contents, self.megamix, progress=lambda *_: None)
