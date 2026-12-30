@@ -487,7 +487,8 @@ def class_file(rank):
 LEVELS_SEEN = {'result_aaa': (5, 7, 16, 26, 27, 28), 'result_aa': (8, 17, 24, 25)}
 WHOLE = {**{n: (class_file(rank), rank[:2].lower() + '_result_bg') for n, rank in sirius_pictures.CLASS.items()},
          **{n: ('result_a', 'bg%02d' % (k % 4)) for k, n in enumerate(sirius_pictures.CHARACTERS)},
-         **{n: (name, 'bg%02d' % (k % (3 if name == 'result_aaa' else 4))) for name, numbers in LEVELS_SEEN.items() for k, n in enumerate(numbers)}}
+         **{n: (name, 'bg%02d' % (k % (3 if name == 'result_aaa' else 4))) for name, numbers in LEVELS_SEEN.items() for k, n in enumerate(numbers)},
+         **{10 + k: ('result_gaugelevel%d' % (k + 1), 'bg00') for k in range(6)}}           # a stage of EXPERT or CLASS, by what is left of the gauge
 
 
 def whole(name):
@@ -563,7 +564,7 @@ def lighter(native):
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 def arts_of(source):
@@ -580,10 +581,11 @@ def arts_of(source):
 
 def made(originals, source, progress):
     """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. source: the folder of the arcade's files."""
+    import resort_ending
     import resort_play
     import resort_select
     out, arts = {}, arts_of(source)
-    for number, change in {**resort_select.BUILD, **BUILD, **resort_play.BUILD}.items():
+    for number, change in {**resort_select.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}.items():
         try:
             native = N.Native(originals[number])
             change(native, arts)

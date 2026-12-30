@@ -14,6 +14,7 @@ SHADES = 8                                              # steps of a colour shif
 SLANT = .02                                             # radians
 LARGE, MANY = 40000, 128                               # pixels and colours of a picture that needs the 256 colours of a sheet for itself
 AREA = 16, 16                                            # the picture that stands for an area of one colour
+SCREEN = 640, 480
 
 
 @dataclass(frozen=True)
@@ -126,18 +127,30 @@ class Clips:
         return self.frames[clip]
 
 
+MANY_TIMES = 24                                         # from so many on numpy is faster
+
+
 def lines(values, close):
     """[(time, value)]: the fewest whole-number keys between which straight lines stay `close` to values {time: tuple}."""
+    import numpy as np
     times = sorted(values)
     whole = {t: tuple(round(v) for v in values[t]) for t in times}
+    if len(times) > MANY_TIMES:
+        at, there = np.array(times, float), np.array([values[t] for t in times], float)
 
     def far(a, b, t):
         s = (t - a) / (b - a)
         return max(abs(p + (q - p) * s - v) for p, q, v in zip(whole[a], whole[b], values[t]))
+
+    def good(k):
+        if k - first <= MANY_TIMES:
+            return all(far(times[first], times[k], times[i]) <= close + .5 for i in range(first + 1, k))
+        a, b, p, q = times[first], times[k], np.array(whole[times[first]], float), np.array(whole[times[k]], float)
+        s = ((at[first + 1:k] - a) / (b - a))[:, None]
+        return abs(p + (q - p) * s - there[first + 1:k]).max() <= close + .5
     out, first = [times[0]], 0
     while first < len(times) - 1:
         last, step = first + 1, 1
-        good = lambda k: all(far(times[first], times[k], times[i]) <= close + .5 for i in range(first + 1, k))
         while last + step < len(times) and good(last + step):   # in ever longer steps, then back
             last, step = last + step, step * 2
         while step:
@@ -183,13 +196,21 @@ class Pictures:
         return self.made[key]
 
 
-def animation(clips, pictures, clip, first=0, last=None, without=(), only=None, hold=True):
-    """The frames first..last of a clip as a native animation that starts at 0. without, only: picture names. hold: the last frame stays."""
+def seen(d, pictures):
+    """Whether something of it is on the screen."""
+    w, h = pictures.textures[d.name].size if d.name else AREA
+    reach = math.hypot(w * d.zoom[0], h * d.zoom[1]) / 2
+    return -reach < d.at[0] < SCREEN[0] + reach and -reach < d.at[1] < SCREEN[1] + reach
+
+
+def animation(clips, pictures, clip, first=0, last=None, without=(), only=None, hold=True, inside=False):
+    """The frames first..last of a clip as a native animation that starts at 0. without, only: picture names. hold: the last frame stays.
+    inside: without what is off the screen, for long rolls."""
     frames = clips.traced(clip)[first:last]
     order, runs = {}, {}
     for t, drawn in enumerate(frames):
         for place, d in enumerate(drawn):
-            if d.name in without or only is not None and d.name not in only:
+            if d.name in without or only is not None and d.name not in only or inside and not seen(d, pictures):
                 continue
             look = d.name, d.tint, d.light, d.blend, d.mask
             found = runs.setdefault((d.key, look), [])

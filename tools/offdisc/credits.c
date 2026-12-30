@@ -26,4 +26,4 @@ s32 credits_step(u8 *scene)
 
 /* 0x1860f8 and 0x186258, EMPRESS's space behind it: how it begins, and every frame */
 void credits_sky_begin(s32 stars) { if (!credits_on()) ((void (*)(s32))0x14af10)(stars); }
-void credits_sky(s32 light) { if (credits_on()) club_shown(FREE_LAYER); else ((void (*)(s32))0x14ae40)(light); }
+void credits_sky(s32 light) { if (credits_on()) { if (skin.home_game != GAME_RESORT) club_shown(FREE_LAYER); } else ((void (*)(s32))0x14ae40)(light); }
