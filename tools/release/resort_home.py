@@ -22,7 +22,8 @@ PRINTED_AT = 13, 8                                      # where the game draws t
 WINDOW = 36, 114, 632, 402                              # the outer edge of its grey rim
 RIM, EDGE, ROUND = (5, 56, 591, 299), 34, 25            # in ui_waku2: the window with its rim; what stays of it at every side; its corners
 HINTS_AT, LINE = (52, 79), 15                           # the first line's top left
-PILL, PILL_AT, SIGN = (182, 28), (450, 30), 13          # OK and EXIT; their letters' height
+PILL, PILL_AT, SIGN = (166, 28), (466, 30), 13          # OK and EXIT; their letters' height
+BETWEEN = 243, 422                                      # .. between the players' plates, on the screens whose list fills the right side
 INFO = (36, 407, 632, 437)                              # the bar with what a choice does
 GOLD, AMBER, EMBER = (255, 198, 0), (255, 130, 0), (255, 84, 0)         # of the light round what is chosen
 YELLOW = 255, 214, 0
@@ -148,17 +149,17 @@ class Home:
         """The arcade's flower and its lines at the left of the window, turning for ever."""
         return R.afp_native.looped(self.art.animation('m_change', only=R.FLOWER, first=R.FLOWER_FROM), BEGIN)
 
-    def pill(self, native, circle, cross):
+    def pill(self, native, circle, cross, at=PILL_AT):
         """OK and EXIT with their buttons on a black bar; circle, cross: the sprites of the PS2's."""
         out = bar(PILL)
-        x = 13
+        x = 5
         for word, sprite, low in ('OK', circle, True), ('EXIT', cross, False):
             for image in self.titles.written(word, height=SIGN), hers(native, sprite), pad(low):
                 image = seen(image)
                 out.alpha_composite(image, (x, (PILL[1] - image.height) // 2))
-                x += image.width + 5
+                x += image.width + 4
             x += 6
-        return M.still(Sprite(out), *PILL_AT, TITLE_FROM, LONG, M.NORMAL, fade(TITLE_FROM))
+        return M.still(Sprite(out), *at, TITLE_FROM, LONG, M.NORMAL, fade(TITLE_FROM))
 
     def card(self, size, light=1.):
         """The arcade's white card of its mode list at another size; a small one is white, with the barcode if it is wide enough."""

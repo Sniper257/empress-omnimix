@@ -6,6 +6,7 @@ from unittest import mock
 
 try:
     from PIL import Image
+    import resort_letters
     import resort_menus as R
     import sirius_menus as M
 except ImportError:
@@ -53,6 +54,17 @@ class ResortMenus(unittest.TestCase):
     def test_every_folder_of_the_game_gets_a_bar(self):
         self.assertEqual(sorted(R.FOLDERS), list(range(22, 55)))
         self.assertEqual(set(R.LAMPS) | {6, 7, 11, 12, 17, 18}, set(range(1, 20)))      # those are LEGGENDARIA's (badges.h)
+
+    def test_a_text_of_hers_is_white_with_a_black_edge(self):
+        own = Image.new('RGBA', (100, 51))
+        for y in resort_letters.LINES:
+            own.paste((40, 0, 60, 255), (8, y + 2, 32, y + 22))
+            own.paste((255, 195, 240, 255), (10, y + 4, 30, y + 20))
+        made = resort_letters.plain(own)
+        self.assertEqual([made.getpixel((17, 10 + n * resort_letters.PITCH)) for n in (0, 1)], [(255, 255, 255, 255)] * 2)
+        r, g, b, a = made.split()
+        self.assertEqual((r.tobytes(), g.tobytes()), (g.tobytes(), b.tobytes()))
+        self.assertTrue(any(light < 60 and full > 200 for light, full in zip(r.tobytes(), a.tobytes())))
 
 
 if __name__ == '__main__':

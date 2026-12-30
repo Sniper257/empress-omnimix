@@ -40,7 +40,7 @@ def tutorial(native, arts):
     A, S, before = native.animations, native.sprites, native.used()
     if len(A) != 13 or len(S) != 88:
         raise ValueError('unknown container 437')
-    pill = resort_home.Home(arts).pill(native, *SIGNS)
+    pill = resort_home.Home(arts).pill(native, *SIGNS, resort_home.BETWEEN)
     common = arts('common')
     line = common.animation('player', only=('_player_line',))
     plates = [common.image('_player0%d_panel' % (n + 1)) for n in range(2)]

@@ -130,7 +130,9 @@ def game_over(native, arts):
 # Mode select: container 459. EMPRESS's callbacks say where its name (0) and text (2) are; the list is the runtime's (select_badges.c,
 # mode_panels): the light round the chosen panel, a panel's upper and lower part, the machine on it, then the names in it
 MODE_SPRITES, MODE_ANIMATIONS = S.MODE_SPRITES, S.MODE_ANIMATIONS
-MODE_TEXTS = {99: 'co_ex', 133: 'co_dan', 90: 'co_tuto'}   # the others' speak of the arcade's credits, or there is none
+MODE_TEXTS = {99: ('co_ex', None), 133: ('co_dan', None), 90: ('co_tuto', None), 123: ('co_beg1', (0, 0, 184, 21)), 127: ('co_stan7k', (0, 43, 240, 68)),
+              124: ('co_free1', (81, 0, 212, 22), (0, 22, 120, 43))}    # the arcade's; the parts that do not speak of credits, stages or buttons
+MODE_OWN_TEXTS = 98, 100, 101, 102, 125, 132            # what the arcade has no mode for: EMPRESS's in its look
 STORY_TEXT = 'co_story'
 OWN_NAME = {'DANI': 'class', 'PARTY': 'story'}
 NAME_LEFT, NAME_MIDDLE, DECIDED_MIDDLE, TEXT_AT = 88, 207, 234, (92, 240)
@@ -161,9 +163,17 @@ def endless(art, clip, first, change=lambda animation: animation, begin=0, **par
 SIGNS = {459: (145, 143), 455: (170, 169), 457: (300, 299)}         # the PS2's buttons for OK and EXIT
 
 
+def stacked(images):
+    from PIL import Image
+    out = Image.new('RGBA', (max(i.width for i in images), sum(i.height for i in images)))
+    for n, image in enumerate(images):
+        out.paste(image, (0, sum(i.height for i in images[:n])))
+    return out
+
+
 def signs(native, arts, number=459):
     import resort_home
-    return resort_home.Home(arts).pill(native, *SIGNS[number])
+    return resort_home.Home(arts).pill(native, *SIGNS[number], resort_home.BETWEEN)
 
 
 def mode(native, arts):
@@ -212,27 +222,29 @@ def mode(native, arts):
     A += [alone(light, (154, 78), PANEL_AT), *(alone(s, (w // 2, h // 2), PANEL_AT) for s, (w, h) in halves),
           alone(Sprite(art.image('mini_kyotai')), (34, 44), (x + 55, y + 35)),
           *(alone(small[w], (0, small[w].image.height // 2), (x - 100, y + 9)) for w in S.WHEEL), big('PARTY'),
-          alone(pill.what, at=resort_home.PILL_AT)]
+          alone(pill.what, at=resort_home.BETWEEN)]
     trimmed(native, before)
-    for n, text in MODE_TEXTS.items():
-        native.sprites[n].image = art.image(text)
+    for n, (text, *boxes) in MODE_TEXTS.items():
+        native.sprites[n].image = stacked([art.image(text).crop(box) for box in boxes])
+    for n in MODE_OWN_TEXTS:
+        native.sprites[n].image = L.plain(native.image(n))
     native.sprites.insert(MODE_SPRITES, Sprite(art.image(STORY_TEXT)))
 
 
 # The bar at the foot with the players' plates, from the arcade's common: EMPRESS's animations for 1P, both, 2P and DOUBLE with the
-# numbers of the callbacks for the two names
+# numbers of the callbacks for the two names; front: what stands before the line
 PLATES_AT = (139, 436), (501, 436)
 PLATES = ('player01_panel', 'player_absence'), ('player01_panel', 'player02_panel'), ('player_absence', 'player02_panel'), ('player_dp_panel', 'player_dp_panel')
 NAMES_AT = {'player01_panel': (174, 435), 'player02_panel': (475, 435)}
 DOUBLE_AT = (174, 435), (536, 435)                       # its word is at the left on both sides
 
 
-def bars(art, animations):
+def bars(art, animations, *front):
     line, plate = (art.animation('player', only=('_' + n,)) for n in ('player_line', 'player01_panel'))
     come = {r.keys[0][-1][1] > 320: r for r in plate.records}
     for own, plates in zip(animations, PLATES):
         names = {r.what: r for r in own.records if r.kind == CALLBACK}
-        records = []
+        records = list(front)
         for side, name in enumerate(plates):
             r = come[bool(side)]
             image = art.image('_' + name)
@@ -273,12 +285,11 @@ def class_select(native, arts):
     if len(A) != 52 or len(native.sprites) != 194:
         raise ValueError('unknown container 455')
     pill = signs(native, arts, 455)
-    bars(common, [A[n] for n in CLASS_PLATES])
+    bars(common, [A[n] for n in CLASS_PLATES], pill)
     art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
     shown(A[CLASS_MAIN], endless(art, 'dan_in', CLASS_FROM, fill, without=('sel_bn_green',)), [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
     A[CLASS_MAIN].records[0].end = S.LONG
-    A[CLASS_MAIN].records.insert(0, pill)
     name = [fill(art.animation('dan_ani', last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', first=CLASS_IDLE))]
     light = endless(art, 'dan_change', CLASS_LIGHT)
     A[CLASS_NAME].records = [afp_native.looped(name[1], CLASS_IDLE), *name[0].records, *light.records]
@@ -360,7 +371,7 @@ def course_select(native, arts):
     if len(A) != 78 or len(native.sprites) != 378:
         raise ValueError('unknown container 457')
     pill = signs(native, arts, 457)
-    bars(arts('common'), [A[n] for n in COURSE_PLATES])
+    bars(arts('common'), [A[n] for n in COURSE_PLATES], pill)
     choosing = arts('dan_select').image('setsumei1b')
     art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
     pictures = art.pictures
@@ -381,7 +392,7 @@ def course_select(native, arts):
         box.records.append(M.still(light, 94, 301, start=80, end=S.LONG, kind=CALLBACK, pivot=(71, 74)))
         boxes += box.records
     rows = M.still(COURSE_LIST, 357, 204, end=S.LONG, kind=CALLBACK)
-    shown(A[COURSE_MAIN], main, [pill, rows, *boxes])
+    shown(A[COURSE_MAIN], main, [rows, *boxes])
     mark = Animation([afp_native.looped(art.animation('panel_change'), MARK_FROM)], S.LONG)
     A[COURSE_MARK].records, A[COURSE_MARK].length = mark.records, mark.length
 

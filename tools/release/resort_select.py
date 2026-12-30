@@ -165,8 +165,8 @@ def screen(native, arts, kind=''):
         raise ValueError('unknown container 303')
     before, inside = native.used(), shown_in(native)
     nested = [a for a in A if id(a) in inside]
-    pill = resort_home.Home(arts).pill(native, *SIGNS)
-    R.bars(arts('common'), [A[n] for n in PLATES])
+    pill = resort_home.Home(arts).pill(native, *SIGNS, resort_home.BETWEEN)
+    R.bars(arts('common'), [A[n] for n in PLATES], pill)
     track = Sprite(arts('common').image('_mselect_line'))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
@@ -196,7 +196,7 @@ def screen(native, arts, kind=''):
         panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records]
         for r in rows:
             r.end = R.S.LONG
-        R.shown(A[n], beginner if n == BEGINNER else ground, [pill, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
+        R.shown(A[n], beginner if n == BEGINNER else ground, [*rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
     texts(native, art)
     if kind == 'story':
         story_texts(native, art)

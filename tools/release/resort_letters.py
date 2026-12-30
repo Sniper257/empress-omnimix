@@ -6,6 +6,7 @@ from functools import lru_cache
 NAMES = {'beginner': 'BEGINNER', 'expert': 'EXPERT', 'hazard': 'HAZARD', 'league': 'LEAGUE', 'premium_free': 'PREMIUMFREE', 'standard': 'STANDARD',
          'story': 'STORY', 'tutorial': 'TUTORIAL'}
 DARK = 110                                              # brighter than this is a letter's white edge
+WIDEST = 260                                            # a name beside the list: the arcade's PREMIUM FREE, whose letters are narrower too
 GAP = 2.6                                               # between two letters, pixels
 SPACE = .3                                              # of the height
 LARGE, SMALL = 1, 21 / 51                               # the names beside the list, and in it
@@ -107,7 +108,9 @@ class Letters:
             part = ink[4:4 + letter.shape[0], at:at + letter.shape[1]]
             np.maximum(part, letter, out=part)
         black = Image.fromarray(np.uint8(ink * 255))
-        if size != LARGE:
+        if size == LARGE and black.width > WIDEST:
+            black = black.resize((WIDEST, h), Image.LANCZOS)
+        elif size != LARGE:
             small = black.resize((round(black.width * size), round(black.height * size)), Image.LANCZOS)
             black = Image.new('L', (small.width + 8, small.height + 8))
             black.paste(small, (4, 4))
@@ -119,6 +122,24 @@ class Letters:
         out = Image.composite(Image.new('RGBA', black.size, (255, 255, 255, 255)), out, edge)
         out.paste((0, 0, 0, 255), (0, 0), black)
         return out.crop(out.getchannel('A').point(lambda v: 255 * (v > 24)).getbbox())
+
+
+LINES, PITCH, AS_HIGH = (0, 27), 21, .86                # EMPRESS's text beside the list: where its lines begin; the arcade's, and how high it is to hers
+
+
+def plain(own):
+    """A text of EMPRESS's beside the list as this arcade's are, in the same typeface: smaller, white with a black edge and a soft shadow."""
+    from PIL import Image, ImageChops, ImageFilter
+    own = own.convert('RGBA')
+    ink = ImageChops.multiply(own.getchannel('G').point(lambda v: min(255, v * 255 // 195)), own.getchannel('A'))
+    high = LINES[1] - 2
+    lines = [line for line in (ink.crop((0, y, own.width, y + high)) for y in LINES if y < own.height) if line.getbbox()]
+    white = Image.new('L', (round(own.width * AS_HIGH) + 4, PITCH * len(lines) + 6))
+    for n, line in enumerate(lines):
+        white.paste(line.resize((round(own.width * AS_HIGH), round(high * AS_HIGH)), Image.LANCZOS), (1, 1 + PITCH * n))
+    edge = white.filter(ImageFilter.MaxFilter(3))
+    shadow = ImageChops.offset(edge, 1, 1).filter(ImageFilter.GaussianBlur(1.2)).point(lambda v: v * 3 // 4)
+    return Image.merge('RGBA', (*[white] * 3, ImageChops.lighter(edge, shadow)))
 
 
 THICK = {'dan_select': {'title_dan': 'CLASS'}, 'mode': {'title_mode': 'MODE'}, 'mselect': {'title_music': 'MUSIC'}, 'story_result': {'title_story': 'STORY'},
