@@ -5,9 +5,11 @@ TRAINING's and its score window for FREE's settings."""
 import random
 from dataclasses import replace
 
+import sirius_letters
 import sirius_options
 import sirius_rows
 from native_anim import ANIMATION, CALLBACK
+from sirius_traces import white_of
 
 # OPTIONS (193)
 TAB, CHOSEN, CHOSEN_TAB = 54, 45, (-28, 207, 244, 263)   # the chosen one's place
@@ -33,6 +35,10 @@ WORDS_FROM = 100                                        # px: boxes further righ
 FAINT, APART = 45, 14                                   # what is no lettering; columns between that and a star beside it
 ORANGE = 153, 156, 76, 100, *range(204, 220), *range(248, 252)
 # RECORDS (305), STATISTICS (306), the first setup (309), FREE (197)
+RECORDS_WORDS = {81: 'BLACK ANOTHER', 82: 'ANOTHER', 83: 'NORMAL', 84: 'HYPER', 85: 'DOUBLE', 86: 'SINGLE', 87: 'ALL'}
+STATISTICS_WORDS = {314: 'BLACK ANOTHER', 316: 'ANOTHER', 317: 'NORMAL', 319: 'HYPER', 323: 'DOUBLE', 325: 'SINGLE', 345: 'TOTAL'}
+BAR, HANGS = 13, 139                                    # the rows of the bar round OK and EXIT, and from where on something hangs from it
+RECORDS, RECORDS_WINDOW, RIVAL_RECORDS, CHOICE = 305, 10, 55, 166       # the animation of its window; the first name in it, before the others'; from one to the next
 ROWS, ROW, SCORES, SHOWN = 2, 28, 23, 45 << 8 | 55
 ROOM = 66, 382                                          # of the rows' picture: what is between the hints above and the score window
 PAGE, FROM = 'PLAYDATA_PAGE5', 120                      # the arcade's page without a word on it, from where it is dark enough
@@ -331,6 +337,45 @@ def panels(page, parts, places, row):
     return page
 
 
+def labels(words, places):
+    """What a page is about (sirius_letters.label) beside its heading: {sprite: word}, the next one is its flash if that is the word's
+    white shape; places: {the game's callback: how much further right and lower}."""
+    def change(native, parts, tools):
+        from PIL import Image
+        for n, word in words.items():
+            text, out = sirius_letters.label(parts['expert'], word), Image.new('RGBA', native.sprites[n].size)
+            out.alpha_composite(text, (0, (out.height - text.height) // 2))
+            native.sprites[n].image = out
+            if word != 'ANOTHER' and len(places) > 2:
+                native.sprites[n + 1].image = white_of(out)
+        for a in native.animations:
+            a.records = [r.moved(*places[r.what]) if r.kind == CALLBACK and r.what in places and r.keys[0][0][2] < 60 else r for r in a.records]
+    return change
+
+
+def beside_help(native, parts, tools):
+    """What hangs from the corner's bar only under SORT BY, as the help line reaches that far."""
+    from PIL import ImageDraw
+    name, whole = 'TIME_REMAIN2', parts['mode']
+    corner = tools.N.Sprite(whole.image(name).convert('RGBA').copy())
+    draw = ImageDraw.Draw(corner.image)
+    width, height = corner.image.size
+    draw.rectangle((0, BAR, width, height), (0, 0, 0, 0))
+    draw.polygon([(HANGS, BAR), (HANGS + 9, height - 1), (width - 10, height - 1), (width - 1, BAR)], (0, 0, 0, 255))
+    for a in native.animations:
+        a.records = [replace(r, what=corner) if r.what is whole.sprites[name] else r for r in a.records]
+
+
+def without_rivals(native):
+    """The window over RECORDS with two choices, in its middle (launcher/main.c, records_window)."""
+    window, rival = native.animations[RECORDS_WINDOW].records, native.sprites[RIVAL_RECORDS]
+    window = [r for r in window if r.what is not rival and not (r.kind == CALLBACK and r.what in (2, 5))]
+    choices = [r for r in window if r.kind == CALLBACK or r.what in native.sprites[RIVAL_RECORDS + 1:RIVAL_RECORDS + 3]]
+    if len(choices) != 6:
+        raise ValueError('unknown container %d' % RECORDS)
+    native.animations[RECORDS_WINDOW].records = [r.moved(-CHOICE // 2, 0) if r in choices else r for r in window]
+
+
 def statistics(native, parts, tools):
     from PIL import Image
     name = native.image(FREE_STATS).convert('RGBA')
@@ -372,4 +417,5 @@ def free_window(native, art, tools):
                      for r in a.records]
 
 
-CHANGES = {193: (options,), 453: (customize,), 294: (training,), 296: (framed(19, front=True),), 305: (records, framed(40, front=True)), 306: (statistics, framed(8, 25)), 309: (setup,)}
+CHANGES = {193: (options,), 453: (customize,), 294: (training,), 296: (framed(19, front=True),), RECORDS: (records, labels(RECORDS_WORDS, {22: (112, -3), 23: (83, -2)}), framed(40, front=True), beside_help),
+           306: (statistics, labels(STATISTICS_WORDS, {0: (147, -15), 1: (147, -15), 2: (172, -17), 3: (172, -17)}), framed(8, 25)), 309: (setup,)}
