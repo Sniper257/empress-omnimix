@@ -6,6 +6,7 @@ from unittest import mock
 
 import arcade_import
 import builder_core
+import older_frames as O
 from bga_codec import lzss_encode
 
 try:
@@ -349,6 +350,29 @@ class OlderFrames(unittest.TestCase):
         self.assertIn('w_older', [r.text for r in builder_core.warnings(v, {'extras'})])
         v['older'] = str(self.d / 'SIRIUSAC')
         self.assertNotIn('w_older', [r.text for r in builder_core.warnings(v, {'extras'})])
+
+
+class Moves(unittest.TestCase):
+    def test_a_move_without_a_zoom_means_whole_size(self):
+        from types import SimpleNamespace
+        import arcade_layers  # noqa: F401 - it finds the bemani package
+        from bemani.format.afp import AP2DefineSpriteTag, AP2PlaceObjectTag
+        from bemani.format.afp.types import Matrix
+
+        def tag(update, **which):
+            place = AP2PlaceObjectTag.__new__(AP2PlaceObjectTag)
+            place.update, place.transform = update, Matrix.identity()
+            for name in ('scale', 'rotate', 'translate_xy', 'translate_z', '3d_grid'):
+                setattr(place.transform, '_Matrix__%s_set' % name, which.get(name, False))
+            return place
+        big = Matrix.affine(a=3., b=.5, c=.5, d=3., tx=1., ty=2.)
+        moved, faded, first = tag(True, translate_xy=True), tag(True), tag(False, translate_xy=True)
+        clip = AP2DefineSpriteTag.__new__(AP2DefineSpriteTag)
+        clip.tags = [moved, faded, first]
+        self.assertEqual(big.update(moved.transform, False).xscale > 3, True)
+        O.whole_moves([SimpleNamespace(), clip])
+        self.assertEqual(big.update(moved.transform, False).as_dict(), {'a': 1., 'b': 0., 'c': 0., 'd': 1., 'tx': 0., 'ty': 0.})
+        self.assertFalse(faded.transform._Matrix__scale_set or first.transform._Matrix__scale_set)
 
 
 if __name__ == '__main__':
