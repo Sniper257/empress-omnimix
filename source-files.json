@@ -1864,7 +1864,7 @@
   "tools/release/sirius_launcher.py": "89cf427fa2d423d6f20085c25d98819b3875f75163091c4869070485b062eb70",
   "tools/release/sirius_letters.py": "d9fc7a96fb8e4b280875daa095414e54a912a8dbb5c48be9e6f61442554c76cf",
   "tools/release/sirius_levels.py": "6cd87cff82c61867337510ba120d9de5fd8b4a0bfabaac97c7aedf42ac2f3245",
-  "tools/release/sirius_menus.py": "ee82782a471068580d68fd6da092f1f33f0c9a1c08ea37ed6c907647e33e0f5b",
+  "tools/release/sirius_menus.py": "4156f8b5bd7d9755508fd0b8889b0727088ae6568b8864bf3b643d77242993d8",
   "tools/release/sirius_names.py": "2c9dd5adf812475279ac5141528023fc3bbf71cd1daea5dc5d5f01d58e46e541",
   "tools/release/sirius_options.py": "ed8d9202af51edce771eb142357a7e2d2dc4213b720ce925d1c977c62600b4e0",
   "tools/release/sirius_party.py": "d3b0a57cb54f44fa517db1364e8f44f05426b268651cc44a19e5460149a3bbcc",
