@@ -179,6 +179,40 @@ static void story(void)
     for(i=0;i<14;i++)options[1][i]=i+1;story_plain(1);assert(options[1][4]==5&&!options[1][5]&&!options[1][9]&&options[1][10]==11);story_plain(1);story_plain(0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
     memset(options,0,sizeof options);event.open=1;assert(!story_closed(451)&&!story_open(3));event.open=0;ev_plays|=PLAYS_ALL;assert(!story_closed(451)&&story_open(3)==17);ev_plays&=~PLAYS_ALL;p->story_mode=0;event.party.file[0][1]=0;
 }
+/* STEP UP in slots 100..: song i of every month is slot 100 + i */
+static s32 stepup_game(s32 level,s32 month,s32 cleared)                                  /* the place after it */
+{
+    struct party *p=&event.party;s32 i,at,place=stepup_place();
+    stepup_start(level,month,place?place:1);at=party_next(PARTY_SELECT);
+    for(i=0;i<PARTY_STAGES;i++){assert(at==PARTY_LIST);at=party_next(at);p->played[i]=SONG_KEY+100+i;party_play(100,i>=cleared);at=party_next(at);assert(at==PARTY_STAGE);at=party_next(at);}
+    assert(at==PARTY_RESULT&&party_next(at)==PARTY_END);return stepup_place();
+}
+static void step_up(void)
+{
+    static struct party_song songs[STEPUP_LISTS*STORY_SONGS];struct party *p=&event.party;s32 i,place,test=ev_test;
+    ev_test=0;memset(event.story,0,sizeof event.story);p->story_mode=MODE_STEPUP;p->song=songs;p->songs=STORY_SONGS;event.party.file[0][1]=1;
+    for(i=0;i<STEPUP_LISTS*STORY_SONGS;i++)songs[i]=(struct party_song){SONG_KEY+100+i%STORY_SONGS,i%4,0};
+    for(i=0;i<PARTY_EXTRAS;i++)p->extra[i].key=NOSLOT;
+    assert((STEPUP_END+7)/8<=STORY_BYTES);
+    /* the months: four stages each to October, five from November; the goal is still March's */
+    for(i=0;i<STEPUP_MONTHS;i++)assert(stepup_month(stepup_first(i))==i&&(!i||stepup_month(stepup_first(i)-1)==i-1));
+    assert(!stepup_month(0)&&stepup_first(7)==29&&stepup_first(11)==49&&stepup_month(STEPUP_GOAL)==11);
+    /* three cleared songs lead on, over as many games as it takes; every level counts for itself; a lost one costs nothing */
+    assert(stepup_game(0,0,2)==1&&stepup_count(0)==2&&stepup.from==1&&stepup_game(1,0,1)==1&&stepup_game(0,0,0)==1&&stepup_count(0)==2);
+    assert(stepup_game(0,0,3)==2&&stepup.from==1&&stepup.had==5&&stepup.has==2&&stepup_count(0)==2&&stepup_count(1)==1);
+    assert(story_songs(0,2)==3&&!story_songs(1,1)&&!story_songs(12,2)==0&&story_songs(12,1)==3&&story_songs(12,2)==1&&!party_song(100));
+    assert(stepup_game(0,0,1)==3&&stepup_game(0,0,3)==4&&!stepup_count(0));
+    /* a new month begins without what was over, in every level; songs of an older one count no more, but are cleared there */
+    assert(stepup_game(1,0,2)==5&&stepup_month(5)==1&&!stepup_count(1)&&stepup_open(5)==1);
+    assert(stepup_game(2,0,3)==5&&!stepup_count(2)&&story_songs(24,2)==3);
+    /* leaving the list keeps what was played; the same song may come again */
+    stepup_start(3,1,5);p->played[0]=SONG_KEY+100;party_play(100,0);p->stage=1;assert(party_chart(100)==songs[37*STORY_SONGS].chart&&party_chart(120)<0);party_finish();assert(stepup_count(3)==1&&stepup_place()==5&&party_next(PARTY_RESULT)==PARTY_END);
+    for(place=5;place<STEPUP_GOAL;place++)assert(stepup_game(4,stepup_month(place),3)==place+1);
+    for(i=0;i<9;i++)assert(stepup_game(4,11,3)==STEPUP_GOAL&&stepup.from==STEPUP_GOAL&&stepup_count(4)<=7);
+    ev_plays|=PLAYS_ALL;assert(stepup_open(1)==11);ev_plays&=~PLAYS_ALL;assert(!story_closed(100));
+    for(i=0;i<14;i++)options[1][i]=i+1;story_plain(1);assert(options[1][5]==6&&options[1][6]==7&&!options[1][7]&&!options[1][9]&&options[1][10]==11);story_plain(0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
+    memset(options,0,sizeof options);memset(event.story,0,sizeof event.story);p->story_mode=0;event.party.file[0][1]=0;ev_test=test;
+}
 static void party(void)
 {
     static struct party_song songs[PARTY_EVENTS*PARTY_SONGS];struct party *p=&event.party;s32 e,i,n;
@@ -352,6 +386,7 @@ int main(void)
     home();
     party();
     story();
+    step_up();
     resort();
     return 0;
 }

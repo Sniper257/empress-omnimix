@@ -16,6 +16,7 @@ static s32 in_party,on_side,shown_gauge,with_hard,count[5],full,phase=5,song_end
 s32 party_on(void){return in_party;}
 static s32 story,who;
 #define story_on() story
+#define stepup_on() (story==MODE_STEPUP)
 #define play_random(n) (who%(n))
 #define play_side() on_side
 #define play_gauge(s) (assert((s)==on_side),shown_gauge)
