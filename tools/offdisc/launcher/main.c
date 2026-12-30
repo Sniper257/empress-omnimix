@@ -3016,6 +3016,31 @@ static int party_files(void)
     return mode == MODE_STEPUP ? 0 : party_play_files(&sdb->event->party);
 }
 
+/* Lincle's Qpros (lincle_qpro.py, runtime: qpro.c) */
+static int qpro_files(void)
+{
+    char path[64], whole[256];
+    u32 sec, size, read;
+    struct qpro *q;
+    FILE *f;
+    if (home_game != GAME_LINCLE || !sdb->event || fsize(look_file("qpro.bin", 0)) <= 0) return 0;
+    if (!(q = tab_alloc(sizeof *q))) return -1;
+    for (int i = 0; i < QPRO_FIGURES; i++) {
+        snprintf(path, sizeof path, "%s", look_file("qpro%d.if", i + 1));
+        u32 at = vfile(path, &sec, &size, "qpro");
+        if (!at) return -1;
+        q->file[i][0] = at - DATA1_LBA; q->file[i][1] = sec;
+    }
+    snprintf(path, sizeof path, "%s", look_file("qpro.bin", 0));
+    snprintf(whole, sizeof whole, "%s%s", DEV, path);
+    if (!(f = fopen(whole, "rb"))) return -1;
+    read = fread(q->there, 1, sizeof q->there, f);
+    fclose(f);
+    if (read != sizeof q->there || !(q->parts = vfile(path, &sec, &size, "qpro"))) return -1;
+    sdb->event->qpro = q;
+    return 0;
+}
+
 /* what SIRIUS PS2 shows when something was won (sirius_popups.py, popup.c) */
 static int popup_files(void)
 {
@@ -3785,7 +3810,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || qpro_files() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

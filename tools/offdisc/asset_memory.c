@@ -770,6 +770,7 @@ void asset_unpack(void *request,u32 *entry)
         packed+=sizes[3+i*2];offset+=sizes[2+i*2];LOOP_PAD();
     }
     asset_bga_mark((u8 *)entry,layers);
+    qpro_filled(entry);
     return;
 failed:
     /* Never let the native LZ writer scribble over address zero on exhaustion.

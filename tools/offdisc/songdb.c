@@ -1307,6 +1307,7 @@ static u32 fh_wait_field(void);
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"
+#include "qpro.c"
 #include "party_screens.c"
 #include "party_flow.c"
 #include "party_play.c"

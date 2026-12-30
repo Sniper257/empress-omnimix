@@ -94,12 +94,13 @@ static void ps_course_key(cp_record *r,s32 kind,u32 cell)
     ps_copy(r->id,"SIRIUS COURSE",13);r->id[13]=kind;r->id[14]=cell;r->id[15]=cell>>8;r->rules[0]=1;
 }
 static u32 ps_course_at(u32 i){return i+(i>2)+(i>9)+(i>17)*4;}
-/* CLASS MODE's, EXPERT's, then what the player has of the event, of STORY and of the kingdom */
+/* CLASS MODE's, EXPERT's, then what the player has of the event, of STORY, of the kingdom and of the Qpros */
 static u8 *ps_course_kept(s32 kind)
 {
     if(kind==2)return sdb.event?sdb.event->state:0;
     if(kind==3)return sdb.event && sdb.event->party.story_mode?sdb.event->story:0;
     if(kind==4)return sdb.event && sdb.event->kingdom?sdb.event->kingdom->state:0;
+    if(kind==5)return sdb.event && sdb.event->qpro?sdb.event->qpro->state:0;
     return sdb.courses && sdb.courses->ready?sdb.courses->results[kind]:0;
 }
 static s32 ps_gather_courses(ps_candidate *out,u32 *count,u32 capacity)
@@ -124,7 +125,7 @@ static void ps_apply_courses(const cp_record *records,u32 n)
 {
     s32 kind;u32 i,k;cp_record key;const cp_record *r;
     if(sdb.courses)course_results();
-    if(sdb.event){course_reset(2,sdb.event->state);course_reset(3,sdb.event->story);if(sdb.event->kingdom)course_reset(4,sdb.event->kingdom->state);}
+    if(sdb.event){course_reset(2,sdb.event->state);course_reset(3,sdb.event->story);if(sdb.event->kingdom)course_reset(4,sdb.event->kingdom->state);if(sdb.event->qpro)course_reset(5,sdb.event->qpro->state);}
     for(kind=0;kind<COURSE_KINDS;kind++){
         u8 *own=ps_course_kept(kind);if(!own)continue;own+=4;
         for(i=0;i<COURSE_CELLS(kind);i++,own+=COURSE_CELL){
