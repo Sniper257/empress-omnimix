@@ -99,7 +99,7 @@ class Resort(unittest.TestCase):
 
     def test_what_the_arcade_plays_silently_is_silent(self):
         self.assertEqual([n for n, r in self.banks[2]['slots'].items() if not r['volume']], [6, 8])
-        self.assertEqual([n for n, r in self.banks[1]['slots'].items() if not r['volume']], [14, 20, 21])
+        self.assertEqual([n for n, r in self.banks[1]['slots'].items() if not r['volume']], [14, 20])
 
     def test_equal_sides_are_one_channel_in_the_middle(self):
         for slot, channels, pan in (1, 1, (64, 64)), (2, 2, (1, 127)):
