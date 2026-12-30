@@ -1832,6 +1832,7 @@ full_combo_hook:
         jal full_combo_lift
         move $5,$17
         addiu $2,$16,-2
+        ld $4,0xa0($sp)                 # its handle
         RESTORE
         li $5,1                         # one step on, shown: both calls' own
         li $6,1
