@@ -37,7 +37,7 @@ def drawn_out(bar, size):
 
 
 class Home(H.Home):
-    pale = True
+    pale, title_at = True, TITLE_AT
 
     def __init__(self, arts):
         self.arts, self.titles = arts, arts.titles
@@ -91,6 +91,14 @@ class Home(H.Home):
         out = Image.new('RGBA', (name.width + 6 + mark.width, name.height))
         out.paste(name)
         out.paste(mark, (name.width + 6, 10))
+        return out
+
+    @staticmethod
+    def shape(printed, name, at):
+        """The frame is pale: all of it goes where the letters are."""
+        from PIL import Image
+        out = Image.new('RGBA', printed.size, (0, 0, 0, 255))
+        out.paste((255, 255, 255, 255), at, name.getchannel('A'))
         return out
 
     def flower(self):

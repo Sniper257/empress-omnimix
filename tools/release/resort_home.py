@@ -58,7 +58,7 @@ def picture(art, clip, frame, without=(), ground=None):
 
 class Home:
     """What these screens share. arts: a file of the arcade's by its name. pale: lines about the buttons are white."""
-    pale = False
+    pale, title_at = False, TITLE_AT
 
     def __init__(self, arts):
         self.arts, self.titles, self.art = arts, arts.titles, arts('mode', SOFT)
@@ -133,10 +133,15 @@ class Home:
         """A title for the game's own drawing, as wide as it is: letters to add to the screen, and their shape to take away from it first."""
         from PIL import Image
         name = self.starred(*title)
-        x, y = TITLE_AT[0] - PRINTED_AT[0], TITLE_AT[1] - PRINTED_AT[1]
+        x, y = self.title_at[0] - PRINTED_AT[0], self.title_at[1] - PRINTED_AT[1]
         out = Image.new('RGBA', (x + name.width, y + name.height), (0, 0, 0, 255))
         out.alpha_composite(name, (x, y))
-        return out, out.copy()
+        return out, self.shape(out, name, (x, y))
+
+    @staticmethod
+    def shape(printed, name, at):
+        """What is taken away from a dark ground: the letters themselves."""
+        return printed.copy()
 
     def starred(self, *title):
         """A title with its asterisk, which stands still."""
