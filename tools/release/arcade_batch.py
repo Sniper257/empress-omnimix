@@ -445,11 +445,11 @@ def free_memory():
     return None
 
 
-def auto_jobs():
+def auto_jobs(memory=JOB_MEMORY):
     """(jobs, CPU threads, free GB): one job per CPU thread, as many as the free memory holds."""
     cpus = (os.process_cpu_count() if hasattr(os, 'process_cpu_count') else os.cpu_count()) or 2
     free = free_memory()
-    jobs = cpus if free is None else min(cpus, int((free - SPARE_MEMORY) / JOB_MEMORY))
+    jobs = cpus if free is None else min(cpus, int((free - SPARE_MEMORY) / memory))
     return max(1, jobs), cpus, free
 
 

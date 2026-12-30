@@ -11,7 +11,8 @@ from types import SimpleNamespace
 HERE = Path(__file__).resolve().parent
 LIST = 'sirius-discs.txt'
 CHARTS = {0xc0, 0xc4, 0xc8, 0xcc, 0xd0, 0xd4}             # a record's NORMAL, HYPER and ANOTHER
-MOVIE, START, BIG_BANK = 0x58, 0x60, 0xbd                   # of a record: file, first frame (s16), workspace by the bank's size
+MOVIE, START, SHAPE, BIG_BANK = 0x58, 0x60, 0x62, 0xbd      # of a record: file, first frame (s16), the picture's shape, workspace by the bank's size
+SQUARE = 1                                                  # in SHAPE: with black sides, which the game shows beyond the window's
 ANIMATIONS, CLIPS = (0x64, 8), (0x76, 8)                    # containers (u16), and each clip's in the high half of a u32
 MOVING = slice(0x64, 0x94)
 NONE = b'\xff' * 48
@@ -120,7 +121,7 @@ def unpacked(container):
 
 def find(songs, iso, exe, progress=print):
     """songs: {arcade song: its installed folder}; iso: EMPRESS's, with the other discs beside it. Returns {song: its video (movie:
-    Part, start) and what moves over it (moving: bytes of the record, containers: {k: bytes}, big: whether the record says a large bank)}."""
+    Part, start, square) and what moves over it (moving: bytes of the record, containers: {k: bytes}, big: whether the record says a large bank)}."""
     import black_anothers
     import discs
     wanted = {number: names for number, names in listed().items() if number in songs}
@@ -141,7 +142,7 @@ def find(songs, iso, exe, progress=print):
             if containers and max(bank, WORKSPACE) + sum(map(unpacked, containers.values())) > ROOM and bank > WORKSPACE:
                 crowded.append(number)
                 break
-            out[number] = SimpleNamespace(movie=disc.part(files[MOVIE]), start=struct.unpack_from('<h', record, START)[0], containers=containers,
+            out[number] = SimpleNamespace(movie=disc.part(files[MOVIE]), start=struct.unpack_from('<h', record, START)[0], square=record[SHAPE] & SQUARE, containers=containers,
                                           moving=record[MOVING] if containers else NONE, big=not containers or bank > WORKSPACE)
             break
         else:
@@ -158,16 +159,16 @@ def find(songs, iso, exe, progress=print):
 
 
 def dress(folder, found=None):
-    """An installed song's own files and record for what moves over its video; nothing without `found`."""
+    """An installed song's record for its video's shape, and its own files and record for what moves over it; as they were without `found`."""
     from title_colours import write
     path, text = folder / 'record.bin', folder / 'song.txt'
     lines = text.read_text(encoding='utf-8').splitlines()
     had = {l.split()[2] for l in lines if l.startswith('D ')}
-    if not had and not (found and found.containers):
-        return
     record = bytearray(path.read_bytes())
-    record[MOVING] = found.moving if found else NONE
-    record[BIG_BANK] = found.big if found else 1
+    record[SHAPE] = record[SHAPE] & ~SQUARE | (found.square if found else 0)
+    if had or found and found.containers:
+        record[MOVING] = found.moving if found else NONE
+        record[BIG_BANK] = found.big if found else 1
     made = {'layer_%d.bin' % k: data for k, data in found.containers.items()} if found else {}
     for name, data in {**made, 'record.bin': bytes(record)}.items():
         if not (folder / name).is_file() or (folder / name).read_bytes() != data:

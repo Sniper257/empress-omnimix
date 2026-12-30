@@ -30,11 +30,11 @@ def test_what_moves_over_a_video_goes_in_and_out_again(tmp_path):
     folder = tmp_path / 'x'
     before = song(folder)
     text = (folder / 'song.txt').read_text(encoding='utf-8')
-    found = SimpleNamespace(containers={0: b'one', 1: b'two'}, moving=bytes(range(48)), big=False)
+    found = SimpleNamespace(containers={0: b'one', 1: b'two'}, moving=bytes(range(48)), big=False, square=1)
     for _ in range(2):
         V.dress(folder, found)
         record = (folder / 'record.bin').read_bytes()
-        assert record[V.MOVING] == found.moving and not record[V.BIG_BANK]
+        assert record[V.MOVING] == found.moving and not record[V.BIG_BANK] and record[V.SHAPE] == 1
         assert (folder / 'song.txt').read_text(encoding='utf-8') == text + 'D 0 layer_0.bin\nD 1 layer_1.bin\n'
     installed = tmp_path / 'y'
     song(installed)
@@ -75,3 +75,13 @@ def test_movies_that_songs_name(tmp_path):
     song(tmp_path / 'songs/a/y', 'F 58 4 /movies/b.mpg\n')
     assert M.used(tmp_path, [tmp_path / 'songs/a/x', tmp_path / 'songs/a/y']) == {
         tmp_path / 'songs/a/x/movie.mpg', tmp_path / 'songs/a/y/movie.mpg', tmp_path / 'movies/b.mpg'}
+
+
+def test_a_square_video_alone_changes_the_record_alone(tmp_path):
+    before = song(tmp_path / 'x')
+    text = (tmp_path / 'x' / 'song.txt').read_bytes()
+    V.dress(tmp_path / 'x', SimpleNamespace(containers={}, moving=V.NONE, big=True, square=1))
+    after = (tmp_path / 'x' / 'record.bin').read_bytes()
+    assert [i for i in range(len(after)) if after[i] != before[i]] == [V.SHAPE] and (tmp_path / 'x' / 'song.txt').read_bytes() == text
+    V.dress(tmp_path / 'x')
+    assert (tmp_path / 'x' / 'record.bin').read_bytes() == before

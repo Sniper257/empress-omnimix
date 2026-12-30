@@ -37,7 +37,7 @@ MOVIE_FIELD = 0x58
 MOVIE_START = 0x60                          # record s16: the frame (60 a second, 0 = the chart's start) the movie starts
 DELAY_AT = 0x68e                            # music data s16: the same on the arcade; EMPRESS's own songs have it less 2
 FIRST_START = -122                          # EMPRESS's earliest: one before the game's counter begins would never start
-STARTS = '.megamix/movie-starts.json'       # {song folder: [start, frames cut off the movie's own beginning]}
+STARTS = '.megamix/movie-starts.json'       # {song folder: [start, frames cut off the movie's own beginning, 1 for a square one of a disc's]}
 MOVIE_SIZE = 0x62                           # record byte: bit 1 set for a 480 movie, else 240
 SMALL_RECORD = 'record-240.bin'
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
@@ -48,6 +48,7 @@ CLIPS = 1.15                    # what layer clips add to their genre movie, who
 SYSTEM_BYTES = 1.02             # the program stream's own
 SPARE = .98                     # of the room left: a movie can come out a little over its rate
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
+JOB_MEMORY = .5                 # GB a movie may take
 RATE = 2_300_000                # bits a second; less where everything has to fit on a DVD (dvd_size.py)
 VIDEO = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-mbd', 'rd', '-trellis', '1', '-g', '18', '-bf', '2']
 SYSTEM = ['-f', 'svcd', '-packetsize', '16384']
@@ -480,7 +481,7 @@ def main(argv=None):
             disc_movies.dress(folder, native.get(sid))
     parts = {}
     for sid, found in sorted(native.items()):
-        timed[songs[sid]] = [found.start, 0]
+        timed[songs[sid]] = [found.start, 0] + [found.square] * found.square      # the third for the launcher's cache, which sees this file but no records
         parts.setdefault(found.movie.name, (found.movie, []))[1].append(songs[sid])
     for name, (part, folders) in parts.items():
         jobs.append({'kind': 'disc', 'src': part, 'dst': megamix / 'movies' / ('disc-%s.mpg' % name), 'seconds': None,
@@ -519,7 +520,7 @@ def main(argv=None):
     for job in jobs:
         job['older'] = job['kind'] == 'disc' or job['src'] in older.values() or not a.older and whose(job) in before and job['dst'].is_file()
     going = used(megamix, songs.values()) - {job['dst'] for job in jobs}
-    n = a.jobs or B.auto_jobs()[0]
+    n = a.jobs or B.auto_jobs(JOB_MEMORY)[0]
     sized = dvd_size.enabled(megamix) and not a.ids
     if sized:                                           # one from another source is measured and made as a new one
         record = dvd_size.load(megamix)
@@ -566,11 +567,11 @@ def main(argv=None):
     for path in going - used(megamix, [txt.parent for txt in megamix.glob('songs/*/*/song.txt')]):
         path.unlink(missing_ok=True)
         path.with_name(LAYERS).unlink(missing_ok=True)
-    for folder, (start, cut) in timed.items():
+    for folder, (start, cut, *shape) in timed.items():
         if folder / 'movie.mpg' in failed:                 # the movie it had, not cut
             cut = starts.get(place(folder), [0, 0])[1]
         set_start(folder, start)
-        starts[place(folder)] = [start, cut]
+        starts[place(folder)] = [start, cut, *shape]
     if timed:
         starts_path.parent.mkdir(exist_ok=True)
         starts_path.write_text(json.dumps(starts, sort_keys=True, separators=(',', ':')) + '\n', encoding='utf-8')
