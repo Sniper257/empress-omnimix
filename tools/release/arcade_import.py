@@ -155,6 +155,7 @@ def resort_look(older, megamix, disc=None):
 
 def lincle_look(older, megamix):
     """Lincle as a PS2 game: its own menus and play frames, and no other skins."""
+    import lincle_customize
     import lincle_menus
     import older_frames
     print('== Lincle\'s menus and play frames')
@@ -162,6 +163,7 @@ def lincle_look(older, megamix):
         if lincle_graphics(folder):
             lincle_menus.build(folder, megamix)
             older_frames.build(folder, megamix, home=True)
+            lincle_customize.build(folder, megamix)
 
 
 def sirius_look(older, megamix, picture=None, sprites=None, disc=None):

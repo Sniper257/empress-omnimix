@@ -13,24 +13,26 @@
 #define SIRIUS_COVER_ID 500u    /* its first new lane cover (kinds 2, 3) */
 #define RESORT_ART_ID 60u       /* the Resort Anthem arcade's two explosions and turntables, each a number (resort_items.py) */
 #define RESORT_COVER_ID 490u
+#define LINCLE_ART_ID 57u       /* the Lincle arcade's three of each (lincle_customize.py) */
+#define LINCLE_COVER_ID 472u
 /* CUSTOMIZE in the PS2 game of an arcade (skin.home_game): the arcade's own after EMPRESS's choices, but its frames first; RANDOM is
- * last (sirius_customize.py, resort_customize.py) */
-#define OWN(game,sirius,resort) ((game)==GAME_RESORT?(resort):(sirius))
-#define OWN_ART_ID(game) OWN(game,SIRIUS_ART_ID,RESORT_ART_ID)
-#define OWN_COVER_ID(game) OWN(game,SIRIUS_COVER_ID,RESORT_COVER_ID)
-#define OWN_FRAMES(game) OWN(game,7u,4u)            /* then EMPRESS's own, and with SIRIUS's its pop'n one */
-#define OWN_FRAME_RANDOM(game) OWN(game,9u,5u)
+ * last (sirius_customize.py, resort_customize.py, lincle_customize.py) */
+#define OWN(game,sirius,resort,lincle) ((game)==GAME_LINCLE?(lincle):(game)==GAME_RESORT?(resort):(sirius))
+#define OWN_ART_ID(game) OWN(game,SIRIUS_ART_ID,RESORT_ART_ID,LINCLE_ART_ID)
+#define OWN_COVER_ID(game) OWN(game,SIRIUS_COVER_ID,RESORT_COVER_ID,LINCLE_COVER_ID)
+#define OWN_FRAMES(game) OWN(game,7u,4u,4u)            /* then EMPRESS's own, and with SIRIUS's its pop'n one */
+#define OWN_FRAME_RANDOM(game) OWN(game,9u,5u,5u)
 #define OWN_COVER 36u
-#define OWN_COVERS 6u           /* Resort Anthem has four more in place of pictures of EMPRESS's (RESORT_IN_PLACE) */
-#define OWN_COVER_RANDOM (OWN_COVER + OWN_COVERS)
-#define RESORT_IN_PLACE { 14, 25, 34, 35 }
+#define OWN_COVERS(game) OWN(game,6u,6u,14u)       /* Resort Anthem and Lincle have four more in place of pictures of EMPRESS's (COVERS_IN_PLACE) */
+#define OWN_COVER_RANDOM(game) (OWN_COVER + OWN_COVERS(game))
+#define COVERS_IN_PLACE { 14, 25, 34, 35 }
 #define OWN_TURNTABLE 9u
-#define OWN_TURNTABLES(game) OWN(game,1u,2u)
+#define OWN_TURNTABLES(game) OWN(game,1u,2u,3u)
 #define OWN_TURNTABLE_RANDOM(game) (OWN_TURNTABLE + OWN_TURNTABLES(game))
 #define OWN_EXPLOSION 9u
-#define OWN_EXPLOSIONS(game) OWN(game,1u,2u)
+#define OWN_EXPLOSIONS(game) OWN(game,1u,2u,3u)
 #define OWN_EXPLOSION_RANDOM(game) (OWN_EXPLOSION + OWN_EXPLOSIONS(game))   /* and S-RANDOM */
-#define RESORT_MUSICS 9          /* the row of song select's music: these after the first one (resort_sounds.py, CHOICES) */
+#define OWN_MUSICS(game) OWN(game,0u,9u,5u)        /* the row of song select's music: these after the first one (resort_sounds.py, lincle_sounds.py) */
 #define CUSTOM_BOMB_BASE 32u
 struct custom_art_pack {unsigned id,fid,frames;short x,y;char name[28];};
 struct custom_art_catalog {unsigned version,count[CUSTOM_ART_KINDS];struct custom_art_pack packs[];};

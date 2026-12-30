@@ -2856,29 +2856,30 @@ static int badges_build(void)
 #define CUSTOMIZE_RANDOM 158                        /* RANDOM's name in the music's row */
 static int home_lists(void)
 {
-    static const u8 in_place[] = RESORT_IN_PLACE;
+    static const u8 in_place[] = COVERS_IN_PLACE;
     static const struct { u32 table, lui[3], addiu[3]; u8 had, random; } list[8] = {
         { 0x264ec0, { 0x15b7a8, 0x15b7c4 }, { 0x15b7ac, 0x15b7c8 }, 8, 1 }, { 0x264ee0, { 0x15baf8 }, { 0x15bb00 }, 8, 1 },
         { 0x264f00, { 0x15b804, 0x15b820 }, { 0x15b808, 0x15b824 }, OWN_COVER + 1, 1 }, { 0x264fa0, { 0x15bb10 }, { 0x15bb18 }, OWN_COVER + 1, 1 },
         { 0x265040, { 0x15bf18, 0x15c8d8, 0x15cc7c }, { 0x15bf1c, 0x15c8e0, 0x15cc84 }, OWN_TURNTABLE + 1, 1 }, { 0x265070, { 0x15bb28 }, { 0x15bb30 }, OWN_TURNTABLE + 1, 1 },
         { 0x2650a0, { 0x15bfa0, 0x15c910, 0x15ccb4 }, { 0x15bfac, 0x15c918, 0x15ccbc }, OWN_EXPLOSION + 2, 2 }, { 0x2650d0, { 0x15bb40 }, { 0x15bb48 }, OWN_EXPLOSION + 2, 2 } };
-    const u32 bursts = OWN_EXPLOSIONS(home_game), discs = OWN_TURNTABLES(home_game), frames = OWN_FRAMES(home_game), replaced = home_game == GAME_RESORT ? sizeof in_place : 0;
-    const u32 cover = ADDED + bursts + discs, frame = cover + 2 * (OWN_COVERS + replaced), music = frame + 2 * frames;
-    const u32 first[8] = { frame, frame + frames, cover, cover + OWN_COVERS + replaced, ADDED_ANIMATION + bursts, ADDED + bursts, ADDED_ANIMATION, ADDED };
-    const u32 more[8] = { frames, frames, OWN_COVERS, OWN_COVERS, discs, discs, bursts, bursts };
+    const u32 bursts = OWN_EXPLOSIONS(home_game), discs = OWN_TURNTABLES(home_game), frames = OWN_FRAMES(home_game), replaced = home_game >= GAME_RESORT ? sizeof in_place : 0,
+              covers = OWN_COVERS(home_game), musics = OWN_MUSICS(home_game);
+    const u32 cover = ADDED + bursts + discs, frame = cover + 2 * (covers + replaced), music = frame + 2 * frames;
+    const u32 first[8] = { frame, frame + frames, cover, cover + covers + replaced, ADDED_ANIMATION + bursts, ADDED + bursts, ADDED_ANIMATION, ADDED };
+    const u32 more[8] = { frames, frames, covers, covers, discs, discs, bursts, bursts };
     const u32 word[][3] = {
-        { 0x268bb0, 8, OWN_FRAME_RANDOM(home_game) + 1 }, { 0x268bb4, 37, OWN_COVER_RANDOM + 1 }, { 0x268bb8, 10, OWN_TURNTABLE_RANDOM(home_game) + 1 },
+        { 0x268bb0, 8, OWN_FRAME_RANDOM(home_game) + 1 }, { 0x268bb4, 37, OWN_COVER_RANDOM(home_game) + 1 }, { 0x268bb8, 10, OWN_TURNTABLE_RANDOM(home_game) + 1 },
         { 0x268bbc, 11, OWN_EXPLOSION_RANDOM(home_game) + 2 },
-        { 0x15b5ac, 0x24060007, 0x24060000 | OWN_FRAME_RANDOM(home_game) }, { 0x15b5a4, 0x24060024, 0x24060000 | OWN_COVER_RANDOM },     /* which one says RANDOM */
+        { 0x15b5ac, 0x24060007, 0x24060000 | OWN_FRAME_RANDOM(home_game) }, { 0x15b5a4, 0x24060024, 0x24060000 | OWN_COVER_RANDOM(home_game) },     /* which one says RANDOM */
         { 0x15b598, 0x24060009, 0x24060000 | OWN_TURNTABLE_RANDOM(home_game) }, { 0x15b58c, 0x24060009, 0x24060000 | OWN_EXPLOSION_RANDOM(home_game) },
         { 0x15b5fc, 0x2406000a, 0x24060001 + OWN_EXPLOSION_RANDOM(home_game) },
         { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* none is new; which are won: customize_open in event.c */
-    static const u32 resort_music[][3] = {          /* nine more and RANDOM: where the game knows its number, 19 */
-        { 0x268bc0, 20, RESORT_MUSICS + 2 }, { 0x15b648, 0x24060013, 0x24060001 + RESORT_MUSICS }, { 0x196828, 0x24020013, 0x24020001 + RESORT_MUSICS },
-        { 0x1d84c0, 0x24040013, 0x24040001 + RESORT_MUSICS }, { 0x1d84f4, 0x2a020013, 0x2a020001 + RESORT_MUSICS }, { 0x1d8504, 0x2610ffed, 0x26110000 - 1 - RESORT_MUSICS },
-        { 0x1d868c, 0x24040013, 0x24040001 + RESORT_MUSICS }, { 0x1d86ac, 0x2a220013, 0x2a220001 + RESORT_MUSICS }, { 0x1d86b8, 0x2631ffed, 0x26320000 - 1 - RESORT_MUSICS },
+    const u32 music_words[][3] = {                  /* that many more and RANDOM: where the game knows its number, 19 */
+        { 0x268bc0, 20, musics + 2 }, { 0x15b648, 0x24060013, 0x24060001 + musics }, { 0x196828, 0x24020013, 0x24020001 + musics },
+        { 0x1d84c0, 0x24040013, 0x24040001 + musics }, { 0x1d84f4, 0x2a020013, 0x2a020001 + musics }, { 0x1d8504, 0x2610ffed, 0x26110000 - 1 - musics },
+        { 0x1d868c, 0x24040013, 0x24040001 + musics }, { 0x1d86ac, 0x2a220013, 0x2a220001 + musics }, { 0x1d86b8, 0x2631ffed, 0x26320000 - 1 - musics },
         { 0x25d654, 0x13, 0x18 }, { 0x25d6b4, 5, 15 }, { 0x265164, 12, 22 },           /* the fifth has no pick of its own in the game: the tenth's files */
-        { 0x265178, 22, 44 } };                                                        /* what is heard at RANDOM */
+        { 0x265150 + 4 * (musics + 1), 4 + 2 * musics, 44 } };                         /* what is heard at RANDOM */
     int errs = 0;
     if (!home || !menu_there(CUSTOMIZE)) return 0;
     for (u32 k = 0; k < sizeof list / sizeof *list; k++) {
@@ -2888,7 +2889,7 @@ static int home_lists(void)
         for (u32 i = 0; i < more[k]; i++) own[i] = HANDLE(first[k] + i);
         for (u32 i = 0; i < kept; i++) empress[i] = was[k < 2 && i ? 6 : i];            /* of EMPRESS's frames its own and its pop'n one */
         for (u32 i = 0; i < list[k].random; i++) now[kept + more[k] + i] = k ? was[list[k].had - list[k].random + i] : now[0];
-        for (u32 i = 0; (k == 2 || k == 3) && i < replaced; i++) now[in_place[i]] = HANDLE(first[k] + OWN_COVERS + i);
+        for (u32 i = 0; (k == 2 || k == 3) && i < replaced; i++) now[in_place[i]] = HANDLE(first[k] + covers + i);
         for (u32 i = 0; i < 3 && list[k].lui[i]; i++) {
             u32 lui = *W(list[k].lui[i]), addiu = *W(list[k].addiu[i]);
             errs += apply_word(list[k].lui[i], (lui & 0xffff0000) | 0x26, (lui & 0xffff0000) | ((u32)now + 0x8000) >> 16, "customize") +
@@ -2896,11 +2897,11 @@ static int home_lists(void)
         }
     }
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
-    if (home_game == GAME_RESORT && look_sound(LOOK_MUSICS)) {
+    if (musics && look_sound(LOOK_MUSICS)) {
         u32 *name = W(0x265100);
-        for (u32 i = 0; i < sizeof resort_music / sizeof *resort_music; i++) errs += apply_word(resort_music[i][0], resort_music[i][1], resort_music[i][2], "customize");
-        for (u32 i = 0; i < RESORT_MUSICS; i++) name[1 + i] = HANDLE(music + i);
-        name[1 + RESORT_MUSICS] = HANDLE(CUSTOMIZE_RANDOM);
+        for (u32 i = 0; i < sizeof music_words / sizeof *music_words; i++) errs += apply_word(music_words[i][0], music_words[i][1], music_words[i][2], "customize");
+        for (u32 i = 0; i < musics; i++) name[1 + i] = HANDLE(music + i);
+        name[1 + musics] = HANDLE(CUSTOMIZE_RANDOM);
     }
     if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
     return errs ? -1 : 0;
