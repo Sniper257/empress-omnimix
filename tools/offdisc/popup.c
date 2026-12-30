@@ -18,7 +18,7 @@
 #define popup_ask(container) ((void (*)(s32))0x136190)(container)
 #define popup_course(scene) ((u32)I32(*(u8 *const *)(unsigned long)((scene) + 0x28) + 4) - 0x2e < 2)       /* the flow it is in: EXPERT's and CLASS MODE's */
 #define popup_button() (((s32 (*)(void))0x130130)() || ((s32 (*)(void))0x1300d0)())
-#define popup_sound() ((void (*)(u32))0x140260)(0x10004)                                       /* a record's window */
+#define popup_sound() ((void (*)(u32))0x140260)(skin.home_game == GAME_RESORT ? 0x10017 : 0x10004)     /* its arcade's for a song won (resort_sounds.py); a record's window */
 #define popup_end(scene) ((void (*)(u8 *))0x1558f0)(scene)
 #define popup_free() (((void (*)(void))0x131600)(), ((void (*)(void))0x1315b0)(), ((void (*)(void))0x1357e0)())     /* animations, lists, containers */
 #define popup_black() ((void (*)(s32, s32, s32, s32, s32, s32, s32, s32))0x12fec0)(0, 0, 640, 480, 100, 100, 0, POPUP_LAYER + 1)

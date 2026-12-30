@@ -79,7 +79,7 @@ static void home(void)
     done(116,2,3,5);home_check();assert(ev_home==1u<<HOME_SIRIUS);                          /* Space Dog: 17 of SIRIUS's */
     for(i=0;i<4;i++){versions[200+i]=1+i;done(200+i,0,3,5);if(i==2){home_check();assert(!WON(HOME_EARLY));}}
     versions[204]=5;done(204,0,3,5);home_check();assert(WON(HOME_EARLY)&&!WON(HOME_FAST));  /* Clione: four from 4th style or before */
-    for(i=0;i<5;i++){BPM(100+i,i%2?180:120,i%2?0:170);if(i==3){home_check();assert(!WON(HOME_FAST));}}
+    for(i=0;i<5;i++){BPM(100+i,i%2?180:120,i%2?-1:170);if(i==3){home_check();assert(!WON(HOME_FAST));}}
     home_check();assert(WON(HOME_FAST)&&!WON(HOME_TEMPO)&&!WON(HOME_RIPPLES));              /* JET WORLD: five of 170 BPM */
     for(i=0;i<3;i++){done(100+i,0,3,5);done(100+i,2,4,5);if(i==1){home_check();assert(!WON(HOME_RIPPLES));}}
     home_check();assert(WON(HOME_RIPPLES));                                                 /* 少年リップルズ: all three charts of three songs */

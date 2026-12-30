@@ -26,7 +26,7 @@ OK, BACK = 1920, 2000
 BANKS = {1: {1: 1200, 2: 1280, 3: 1360, 4: 1440, 5: 1520, 6: 1840,      # file: {EMPRESS's sound: the arcade's slot}; crowds, ticks and steps of the results, GAME OVER
              7: OK, 17: OK, 8: BACK, 15: BACK, 9: 2080, 16: OK, 18: OK, # 16, 18: a value's change
              10: 1760, 11: 2240, 12: 2320, 13: 2400, 19: 2560,          # the small menu after the results (launcher, RESULT_PICK), difficulty, a window, the option window, a hidden thing
-             21: 3040, 22: 3840, 23: 3920, 24: 3120},                   # a folder closes; a page and the end of a story, song select's small window.
+             21: 3040, 22: 3840, 23: 4240, 24: 3120},                   # a folder closes; a page of a story, a song won (offdisc/popup.c), song select's small window.
                                                                         # Not 20: EMPRESS plays it for much more than that (launcher, RESORT_SCREENS)
          2: {1: 1131, 2: 1132, 3: 1600, 4: 1680,                        # the menus' two loops by their place in the list; a pick, START
              5: EXTRA_DECIDE, 6: 2720, 7: EXTRA_DECIDE,                 # the extra stage's; 2720 is silent in this arcade

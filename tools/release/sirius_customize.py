@@ -83,9 +83,10 @@ def changed(native, parts, tools):
     burst, discs = items.animations[sirius_items.EXPLOSION], [tools.N.Sprite(i) for i in sirius_items.discs(sirius_items.turning(items), sirius_items.NARROW)]
     covers = [parts[PARTS[0]].image(sirius_items.COVER % n).convert('RGB').resize(COVER, Image.LANCZOS).convert('RGBA') for n in sirius_items.COVERS]
     frames = [frame(parts, name) for name in FRAMES]
+    shape = min(burst.records, key=lambda r: r.start).what.image
     S += map(tools.N.Sprite, [
         framed(native, EXPLOSION_ICON, burst.records[-3].what.image.crop((2, 18, 50, 48))), disc_icon(native, discs[0].image),
         *covers, *(cover_icon(native, c) for c in covers),
         *(framed_view(f) for f in frames),
-        *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER]) for f, name in zip(frames, FRAMES))])
+        *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER], shape) for f, name in zip(frames, FRAMES))])
     A += [burst, turning(tools.N, tools.still, discs)]

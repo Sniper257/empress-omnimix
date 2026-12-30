@@ -28,6 +28,7 @@ DRIVERS = 'IOPRP310.IMG'
 MODULES = DRIVERS, 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
 STARTUP = range(0x12f790, 0x12f920)                     # where the game loads its modules: as on its own disc
 RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a time while songs are chosen
+RECORD, NAME = 0x134, 0x40                              # of a song in the first: its size, and its title's room at the start
 IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
 DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc_sectors, .disc_bind, .disc_layer
 LAYER_WORD = DISC_WORDS + 12
@@ -151,20 +152,23 @@ def path_names():
     raise Problem('path_names.h is missing; extract the complete tools again')
 
 
-def spelled(image, strings, offset, names):
-    """vdisc.c vd_extent_path, without the folder's prefix."""
-    def text(at):
-        end = image.memory.index(0, at - image.start)
-        return bytes(image.memory[at - image.start:end])
-    at, tail = strings + offset, []
-    byte = lambda a: image.memory[a - image.start]
+def strings_of(image, at):
+    """The addresses of what a file's name is put together from, itself first, then its folders (vdisc.c vd_extent_path)."""
+    byte, out = lambda a: image.memory[a - image.start], [at]
     while byte(at) in (2, 3):
-        back = byte(at + 1) & 127 | (byte(at + 2) & 127) << 7 | (byte(at + 3) & 127) << 14
-        tail.append(names[byte(at + 4) & 127].encode() if byte(at) == 3 else text(at + 4))
-        at -= back
+        at -= byte(at + 1) & 127 | (byte(at + 2) & 127) << 7 | (byte(at + 3) & 127) << 14
+        out.append(at)
     if byte(at) != 1:
         raise Problem('A file of the game has no name')
-    return (text(at + 1) + b''.join(reversed(tail))).decode('utf-8')
+    return out
+
+
+def spelled(image, strings, offset, names):
+    """A file's name, without the folder's prefix."""
+    byte = lambda a: image.memory[a - image.start]
+    text = lambda a: bytes(image.memory[a - image.start:image.memory.index(0, a - image.start)])
+    part = lambda a: text(a + 1) if byte(a) == 1 else names[byte(a + 4) & 127].encode() if byte(a) == 3 else text(a + 4)
+    return b''.join(map(part, reversed(strings_of(image, strings + offset)))).decode('utf-8')
 
 
 def extents(image):
@@ -177,6 +181,17 @@ def extents(image):
             lba, size, exact, path = (image.word(at + 4 * k) for k in range(4))
             out.append((at, lba, size, exact, spelled(image, strings, path, names)))
     return out
+
+
+def nameless_songs(cache):
+    """The songs' records without their titles but for the first letter, which folders and codes go by: the wheel's are pictures."""
+    for path in cache.glob(RESIDENT[0].rpartition('/')[2] + '*'):
+        data = bytearray(path.read_bytes())
+        if len(data) % RECORD:
+            raise Problem('Unknown song records')
+        for at in range(0, len(data), RECORD):
+            data[at + 1:at + NAME] = bytes(NAME - 1)
+        path.write_bytes(data)
 
 
 # ---- the disc
@@ -443,11 +458,15 @@ def onto_disc(image, placed, paths, bind):
         raise Problem('No room in the PS2\'s memory for the disc\'s tables')
     for name, to in kept.items():
         image.put(to, paths[name].read_bytes())
-    for entry, _, size, exact, name in extents(image):
+    files, strings = extents(image), image.word(image.vdisc + 20)
+    spelling = {at for entry, *_ in files for at in strings_of(image, strings + image.word(entry + 12))}
+    for entry, _, size, exact, name in files:
         file, sector = placed[name]
         if exact > paths[name].stat().st_size or exact > size * SECTOR:
             raise Problem('Changed since the game was put together: ' + name)
         image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
+    for at in spelling:                                 # a song's folder is called after it, and no name is needed any more
+        image.put(at, bytes(image.memory.index(0, at - image.start) + image.start - at))
     for n, value in enumerate((first, ROOM, bind, 0xffffffff)):
         image.word(image.vdisc + DISC_WORDS + 4 * n, value)
     image.word(note, left)
@@ -590,6 +609,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         image = read_image(cache_builder.game_image(root, folder, SETTINGS % ('\n'.join(home.options), home.voice, uuid.uuid4().hex), engine))
         image.memory[:] = numbered(image.memory, home)
         cache = folder / 'output' / 'cache'
+        nameless_songs(cache)
         runtime = (root / 'launcher' / 'vdisc-portable.txt').read_text(encoding='ascii')
         own_startup(image, runtime)
         usb = usb_places(image, runtime)

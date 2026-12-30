@@ -60,7 +60,7 @@ static void resort_check(void)
         own += sdb.event->version[k] == 18;
         fast += bpm[0] >= 170 || bpm[1] >= 170;
         three += all;
-        tempo += best >= 5 && bpm[0] && bpm[1] && bpm[0] != bpm[1];
+        tempo += best >= 5 && bpm[0] > 0 && bpm[1] > 0 && bpm[0] != bpm[1];     /* a steady one has -1 as its second */
         combo += best >= 6;
     }
     for (i = 0; i < TOUR_SONGS; i++) { if (aa >= ev_need(TOUR_STEP * (i + 1))) won |= 1u << i; LOOP_PAD(); }

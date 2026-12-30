@@ -164,7 +164,7 @@ static void home_check(void)
         early += of && of <= 4;
         own += of == 17;
         ripples += all;
-        tempo += best >= 5 && bpm[0] && bpm[1] && bpm[0] != bpm[1];
+        tempo += best >= 5 && bpm[0] > 0 && bpm[1] > 0 && bpm[0] != bpm[1];     /* a steady one has -1 as its second */
         combo += best >= 6;
     }
     if (party_first()) won |= 1u << HOME_PARTY;
