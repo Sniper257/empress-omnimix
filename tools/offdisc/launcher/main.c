@@ -3335,7 +3335,7 @@ static int folders(void)
     skin->home_folder = 0;
     for (i = 0; sirius_ps2 && i < (u32)n_styles; i++)
         if (!strcmp(styles[i].dir, "sirius") && styles[i].fold != NOFOLD && sdb->fold_n[styles[i].fold]) skin->home_folder = FOLD0 + styles[i].fold;
-    for (i = 3; i < 0x2c; i++) seq[n++] = i;
+    for (i = 3; i < 0x2c; i++) if (!sirius_ps2 || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
     memset(sdb->next, 0xff, sizeof sdb->next);
     for (i = 0; i + 1 < n; i++) sdb->next[seq[i]] = seq[i + 1];
     for (i = 0; i < sizeof TAB_SITES / sizeof TAB_SITES[0]; i++) {
