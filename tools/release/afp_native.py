@@ -157,7 +157,7 @@ class Pictures:
     def __init__(self, textures, halved=()):
         """halved: names of soft ones that lose nothing by it; what is larger than a sheet always is."""
         self.textures, self.made = textures, {}
-        self.shrink = {n: .5 for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
+        self.shrink = {n: min(.5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
 
     def sprite(self, name, tint=(1, 1, 1), silhouette=None, size=None, crop=None):
         """size: in pixels, where it never changes; crop: of the picture at that size."""
