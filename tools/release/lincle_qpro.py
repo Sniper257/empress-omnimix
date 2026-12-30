@@ -146,10 +146,10 @@ def plus(digit):
     return image
 
 
-def purse(pictures):
-    """The container of dellar.c: ten digits, the word, a plus sign."""
+def purse(pictures, sign):
+    """The container of dellar.c: ten digits, the word, a plus sign; the sign on CUSTOMIZE that says how to come to the Qpro."""
     digits = [pictures['cd_num%d' % n].convert('RGBA') for n in range(10)]
-    images = [*digits, pictures['w_deraa'].convert('RGBA'), plus(digits[0])]
+    images = [*digits, pictures['w_deraa'].convert('RGBA'), plus(digits[0]), sign]
     w, h, places = N.packed(tuple(image.size for image in images))
     return numbered([(w, h)], [(*at, *image.size) for at, image in zip(places, images)], [N.sheet((w, h), places, images)])
 
@@ -173,5 +173,5 @@ def made(read, mould, arts, own=lambda kind, name: None, at=lambda name: None):
     bits = sum(1 << n for n, s in enumerate(sheets) if s).to_bytes(FIRST, 'little')
     return {'qpro.bin': bits + b''.join(s or bytes(BYTES[kind]) for s, (kind, _) in zip(sheets, places)),
             lincle_qpro_screen.FILE: lincle_qpro_screen.made(mould, arts, [p and p[1] for p in parts]),
-            'dellar.if': purse(Txp2(read('boss_phase1')).r.textures),
+            'dellar.if': purse(Txp2(read('boss_phase1')).r.textures, lincle_qpro_screen.sign(arts)),
             **{'qpro%d.if' % n: container(n, motion) for n in range(1, FIGURES + 1)}}

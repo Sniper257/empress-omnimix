@@ -1904,6 +1904,9 @@ full_combo_hook:
         ASSET_HOOK event_message_hook, event_message
         ASSET_HOOK event_select_hook, event_select
         ASSET_HOOK qpro_class_hook, qpro_class
+        ASSET_HOOK qpro_customize_hook, qpro_customize
+        ASSET_HOOK qpro_customize_load_hook, qpro_customize_load
+        ASSET_HOOK qpro_screen_hook, qpro_screen
         ASSET_HOOK dellar_stage_load_hook, dellar_stage_load
         ASSET_HOOK dellar_total_load_hook, dellar_total_load
         ASSET_HOOK dellar_frame_hook, dellar_frame

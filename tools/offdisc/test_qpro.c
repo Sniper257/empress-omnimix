@@ -29,7 +29,6 @@ static void draw(u32 sprite, s32 layer) { drawn[draws++] = sprite; (void)layer; 
 static s32 played_by;
 #define qpro_style() played_by
 #define BADGE_DRAW_AT(s, x, y, a, b, c, d, o, q, m, r, l) draw(s, l)
-static const s32 *list_with(const s32 *list, s32 container, const u32 *file) { static s32 out[4]; out[0] = list[0]; out[1] = list[1]; out[2] = container; out[3] = -1; table[1] = file[0]; table[2] = file[1]; return out; }
 #include "qpro.c"
 
 int main(void)

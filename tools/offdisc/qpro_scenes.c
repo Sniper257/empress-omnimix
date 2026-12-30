@@ -11,6 +11,6 @@ void qpro_class(u8 *scene, u32 a, u32 b)
     static const short place[] = { 185, 365, 268, 268 };
     s32 style = qpro_style(), phase = I32(scene + 0x2c);
     if (phase >= 2 && phase <= 4 && style < 4) qpro_draw(0, place[style], 289, 100, style == 1, QPRO_PLAIN, QPRO_CLASS_LAYER);
-    if (phase >= 2 && phase <= 4 && dellar_there()) dellar_shown(dellar.game, 320, 433);
+    if (phase >= 2 && phase <= 4 && dellar_there()) dellar_shown(dellar.game, 320, 268);       /* over the figure */
     dellar_goes_on(scene, a, b);
 }

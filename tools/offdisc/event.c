@@ -58,11 +58,12 @@ static s32 home_locked(s32 k)
     for (i = 0; i < HOME_SONGS; i++) { if (sdb.event->home[i] == SONG_KEY + k) return !(ev_home >> i & 1); LOOP_PAD(); }
     return 0;
 }
+s32 qpro_locked(s32 k);                 /* qpro_screen.c */
 static s32 event_locked(s32 k)
 {
     s32 i = sdb.event && !event_all() ? event_of(k) : -1;
     if (i >= 0) return !(ev_kept[4] >> i & 1);
-    return sdb.event && !event_all() && (home_locked(k) || (party_song(k) && !party_song_won()));
+    return sdb.event && !event_all() && (home_locked(k) || qpro_locked(k) || (party_song(k) && !party_song_won()));
 }
 /* one that had to be won, was, and has not been played since */
 s32 song_new(s32 k)

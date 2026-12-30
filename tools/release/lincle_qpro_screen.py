@@ -10,7 +10,7 @@ SMALL = 56, 50                                          # a part in the list
 LEFT, RIGHT = (20, 60, 218, 452), (228, 60, 622, 452)   # the windows: the figure, the parts
 BUTTONS = 170, 169                                      # CUSTOMIZE's circle and cross
 MONTHS = 'JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER'.split()        # STEP UP's rows of prizes
-WORDS = ('HEAD', 'HAIR', 'FACE', 'HAND', 'BODY', *'0123456789', 'STEP UP', *MONTHS, 'GOAL', 'KINGDOM BOSS', 'PRICE', 'YOURS', 'WORN', 'PLAYER')
+WORDS = ('HEAD', 'HAIR', 'FACE', 'HAND', 'BODY', *'0123456789', 'STEP UP', *MONTHS, 'GOAL', 'KINGDOM BOSS', 'PRICE', 'YOURS', 'WORN', 'PLAYER', 'NEW SONG')
 CELL, EDGE = (66, 58), 2
 SLOT, CHOSEN = ((10, 30, 38, 200), (70, 120, 130, 255)), ((40, 80, 90, 220), (255, 170, 80, 255))      # a place in the list: its ground, its edge
 
@@ -40,6 +40,18 @@ def spaced(letters, words):
     for image in images:
         out.paste(image, (x, 0))
         x += image.width + 8
+    return out
+
+
+def sign(arts):
+    """On CUSTOMIZE, black as the arcade's hints: EFFECT for the Qpro."""
+    from PIL import Image
+    from lincle_screens import CourseLetters
+    from resort_home import bar
+    word = spaced(CourseLetters(arts('expert')), 'EFFECT - QPRO')
+    word = word.resize((word.width * 14 // word.height, 14), Image.Resampling.LANCZOS)
+    out = bar((word.width + 16, 20))
+    out.alpha_composite(word, (8, 3))
     return out
 
 

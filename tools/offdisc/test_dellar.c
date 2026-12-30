@@ -30,6 +30,17 @@ static struct { u32 sprite; s32 x, y; } drawn[64]; static s32 draws;
 #define BADGE_DRAW_AT(s, x_, y_, a, b, c, d, o, q, m, r, l) (drawn[draws].sprite = (s) & 0xffff, drawn[draws].x = (x_), drawn[draws++].y = (y_))
 static void dellar_load(void *scene, const s32 *list, s32 music) { (void)scene; (void)music; list_loaded = 0; while (list[list_loaded] != -1) list_loaded++; more = list[list_loaded - 1]; }
 #define dellar_goes_on(scene, a, b) ((void)0)
+/* a scene's list of containers with one of ours behind it, whose file is given */
+static const s32 *list_with(const s32 *list, s32 container, const u32 *file)
+{
+    static s32 longer[32];
+    u32 *entry = skin_word(SKIN_ENTRIES + container * 16);
+    s32 i;
+    entry[1] = file[0]; entry[2] = file[1];
+    for (i = 0; i < 30 && list[i] != -1; i++) { longer[i] = list[i]; LOOP_PAD(); }
+    longer[i] = container; longer[i + 1] = -1;
+    return longer;
+}
 #include "dellar.c"
 static const void *qpro_beside(const void *list) { return list; }
 

@@ -34,6 +34,7 @@ static s32 luck[8],lucky;
 #define ev_gauge(player) gauge
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
+s32 qpro_locked(s32 k){(void)k;return 0;}
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
 static u32 ca_random(u32 n){assert(n==OWN_FRAME_RANDOM(skin.home_game));return rolled;}

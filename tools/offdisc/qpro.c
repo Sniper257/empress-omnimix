@@ -41,13 +41,14 @@ static s32 qpro_win(s32 kind, s32 part)
     return !(had & bit);
 }
 
-/* 0, or the container with the figures' sheets */
-static u32 *qpro_loaded(void)
+/* a container that is there, else 0 */
+static u32 *container_loaded(u32 container)
 {
     s32 i, n = QPRO_LOADED;
-    for (i = 0; i < n; i++) { if (qpro_entry(i)[0x84] == QPRO_CONTAINER) return qpro_entry(i)[0] ? qpro_entry(i) : 0; LOOP_PAD(); }
+    for (i = 0; i < n; i++) { if (qpro_entry(i)[0x84] == container) return qpro_entry(i)[0] ? qpro_entry(i) : 0; LOOP_PAD(); }
     return 0;
 }
+#define qpro_loaded() container_loaded(QPRO_CONTAINER)
 /* a part's sheet to `to` */
 static s32 qpro_read(s32 kind, s32 part, void *to)
 {
@@ -82,7 +83,17 @@ void qpro_filled(u32 *entry)
         qpro_moves[figure].motion = qpro_moves[figure].tick = 0;
     }
 }
-static const s32 *list_with(const s32 *list, s32 container, const u32 *file);
+/* a scene's list of containers with one of ours behind it, whose file is given */
+static const s32 *list_with(const s32 *list, s32 container, const u32 *file)
+{
+    static s32 longer[32];
+    u32 *entry = skin_word(SKIN_ENTRIES + container * 16);
+    s32 i;
+    entry[1] = file[0]; entry[2] = file[1];
+    for (i = 0; i < 30 && list[i] != -1; i++) { longer[i] = list[i]; LOOP_PAD(); }
+    longer[i] = container; longer[i + 1] = -1;
+    return longer;
+}
 /* a scene's list of containers with the figures' behind it */
 static const s32 *qpro_with(const s32 *list, s32 figures)
 {
@@ -101,12 +112,11 @@ static s32 qpro_length(s32 x, s32 y)
     for (; bit; bit >>= 1) { if ((root + bit) * (root + bit) <= square) root += bit; LOOP_PAD(); }
     return root;
 }
-static void qpro_quad(u32 sprite, const s32 *at, const short *box, u32 colour, s32 layer)
+static void qpro_quad(const u32 *entry, u32 sprite, const s32 *at, const short *box, u32 colour, s32 layer)
 {
-    u32 *entry = qpro_loaded();
-    const u16 *rect = entry ? (const u16 *)(unsigned long)(entry[0x85] + sprite * 8) : 0;
+    const u16 *rect = (const u16 *)(unsigned long)(entry[0x85] + (sprite & 0xffff) * 8);
     s32 ux = at[2] - at[0], uy = at[3] - at[1], vx = at[4] - at[0], vy = at[5] - at[1], mirror = ux * vy < uy * vx, params[15], i, turn, n, d;
-    if (!rect || !colour) return;
+    (void)colour;
     if (mirror) { ux = -ux; uy = -uy; }
     n = uy < 0 ? -uy : uy; d = ux < 0 ? -ux : ux;
     turn = n <= d ? 57 * n * d / (d * d + n * n * 28 / 100 + 1) : 90 - 57 * n * d / (n * n + d * d * 28 / 100 + 1);
@@ -118,19 +128,18 @@ static void qpro_quad(u32 sprite, const s32 *at, const short *box, u32 colour, s
     params[6] = 100; params[8] = 2; params[10] = 1;
     for (i = 0; i < 4; i++) { ((short *)(params + 11))[i] = box[i] - (i > 1 ? box[i - 2] : 0); LOOP_PAD(); }
     params[13] = layer; params[14] = turn;
-    ((void (*)(s32, u32, s32 *))0x135720)(QPRO_CONTAINER, sprite, params);
+    ((void (*)(s32, u32, s32 *))0x135720)(sprite >> 16, sprite & 0xffff, params);
 }
 #else
-/* a sprite whose corners 0,0  w,0  0,h stand in 1/16 pixel at `at`, smoothed as the arcade does, cut to a box */
-static void qpro_quad(u32 sprite, const s32 *at, const short *box, u32 colour, s32 layer)
+/* a sprite (container << 16 | number, entry: that container) whose corners 0,0  w,0  0,h stand in 1/16 pixel at `at`, smoothed as the arcade does, cut to a box */
+static void qpro_quad(const u32 *entry, u32 sprite, const s32 *at, const short *box, u32 colour, s32 layer)
 {
     qpro_u64 *q = qpro_packet, z = QPRO_3D < layer ? 0 : (qpro_u64)0x13880 << 32, sheet;
     const u16 *rect;
     s32 i, x[4], y[4], u, v;
-    u32 *entry = qpro_loaded();
-    BADGE_DRAW_AT(QPRO_CONTAINER << 16 | sprite, 0, 0, 100, 100, 0, 0, 100, 0, 2, 0, layer);
-    if (!entry || qpro_packet == q) return;                     /* it is not there */
-    rect = (const u16 *)(unsigned long)(entry[0x85] + sprite * 8);
+    BADGE_DRAW_AT(sprite, 0, 0, 100, 100, 0, 0, 100, 0, 2, 0, layer);
+    if (qpro_packet == q) return;                     /* it is not there */
+    rect = (const u16 *)(unsigned long)(entry[0x85] + (sprite & 0xffff) * 8);
     u = rect[0] << 4; v = (rect[1] & 1023) << 4;
     x[0] = at[0]; x[1] = at[2]; x[3] = at[4]; x[2] = at[2] + at[4] - at[0];
     y[0] = at[1]; y[1] = at[3]; y[3] = at[5]; y[2] = at[3] + at[5] - at[1];
@@ -174,7 +183,7 @@ static void qpro_draw(s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour
             at[k] = (k & 1 ? y : x) * 16 + value * zoom / 100;
             LOOP_PAD();
         }
-        qpro_quad(figure * QPRO_SPRITES + shown[i] + (shown[i] == QPRO_FACES ? motion : 0), at, box, colour, layer);
+        qpro_quad(entry, QPRO_CONTAINER << 16 | (figure * QPRO_SPRITES + shown[i] + (shown[i] == QPRO_FACES ? motion : 0)), at, box, colour, layer);
         LOOP_PAD();
     }
     if (++qpro_moves[figure].tick >= frames[motion]) qpro_moves[figure].motion = qpro_moves[figure].tick = 0;

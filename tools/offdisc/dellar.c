@@ -7,7 +7,7 @@
 static const u16 dellar_song[8] = { 500, 400, 300, 250, 200, 200, 150, 150 };
 static const u16 dellar_part[QPRO_KINDS] = { 1200, 1500, 900, 1500, 2400 };
 
-enum { DELLAR_WORD = 10, DELLAR_PLUS };                         /* sprites after the digits */
+enum { DELLAR_WORD = 10, DELLAR_PLUS, DELLAR_SIGN };                         /* sprites after the digits */
 #define DELLAR_DIGIT 10                 /* from one digit to the next */
 #define DELLAR_WIDE 41                  /* the word with its colon */
 #define DELLAR_GAP 10
@@ -59,17 +59,6 @@ static s32 dellar_of(s32 player)
 /* MODE SELECT: a game is over */
 void dellar_begin(void) { dellar.game = dellar.told = 0; }
 
-/* a scene's list of containers with one of ours behind it, whose file is given */
-static const s32 *list_with(const s32 *list, s32 container, const u32 *file)
-{
-    static s32 longer[32];
-    u32 *entry = skin_word(SKIN_ENTRIES + container * 16);
-    s32 i;
-    entry[1] = file[0]; entry[2] = file[1];
-    for (i = 0; i < 30 && list[i] != -1; i++) { longer[i] = list[i]; LOOP_PAD(); }
-    longer[i] = container; longer[i + 1] = -1;
-    return longer;
-}
 static const void *qpro_beside(const void *list);        /* qpro_scenes.c */
 static const s32 *dellar_with(const s32 *list) { dellar.tick = 0; return dellar_there() ? list_with(list, DELLAR_CONTAINER, sdb.event->qpro->dellar) : list; }
 #ifndef DELLAR_TEST

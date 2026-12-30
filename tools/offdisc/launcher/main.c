@@ -3039,6 +3039,7 @@ static int party_files(void)
 }
 
 /* Lincle's Qpros (lincle_qpro.py, runtime: qpro.c) */
+#define QPRO_SONG 19046                         /* RUSH! PRINCESS GLASS OVER-KNEE!, for an outfit */
 static int qpro_files(void)
 {
     char path[64], whole[256];
@@ -3053,11 +3054,14 @@ static int qpro_files(void)
         if (!at) return -1;
         q->file[i][0] = at - DATA1_LBA; q->file[i][1] = sec;
     }
-    if (fsize(look_file("dellar.if", 0)) > 0) {
-        u32 at = vfile(look_file("dellar.if", 0), &sec, &size, "qpro");
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, sizeof path, "%s", look_file(i ? "qproscreen.if" : "dellar.if", 0));
+        if (fsize(path) <= 0) continue;
+        u32 at = vfile(path, &sec, &size, "qpro"), *file = i ? q->screen : q->dellar;
         if (!at) return -1;
-        q->dellar[0] = at - DATA1_LBA; q->dellar[1] = sec;
+        file[0] = at - DATA1_LBA; file[1] = sec;
     }
+    q->song = event_key_of(QPRO_SONG);
     snprintf(path, sizeof path, "%s", look_file("qpro.bin", 0));
     snprintf(whole, sizeof whole, "%s%s", DEV, path);
     if (!(f = fopen(whole, "rb"))) return -1;

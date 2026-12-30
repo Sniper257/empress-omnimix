@@ -1326,6 +1326,7 @@ static int pve_asset_queue(u32 *);
 #endif
 #include "asset_memory.c"
 #include "popup.c"
+#include "qpro_screen.c"
 #ifdef PREP_WATCH
 #include "prep_watch.c"
 #endif

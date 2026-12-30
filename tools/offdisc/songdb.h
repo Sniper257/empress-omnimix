@@ -317,9 +317,10 @@ struct kingdom {                        /* kingdom.c: LINCLE KINGDOM of Lincle's
 #define QPRO_KINDS 5                    /* head, hair, face, hand, body */
 #define QPRO_PLACES 223
 #define QPRO_FIGURES 2
-struct qpro_kept { u8 won[(QPRO_PLACES + 7) / 8], wears[QPRO_FIGURES][QPRO_KINDS], unused[4]; };         /* a bit a place; the players' parts */
+struct qpro_kept { u8 won[(QPRO_PLACES + 7) / 8], wears[QPRO_FIGURES][QPRO_KINDS], song, unused[3]; };   /* a bit a place; the players' parts; the song of an outfit is open */
 struct qpro {                           /* qpro.c: the players' figures in Lincle's PS2 game */
-    u32 parts, file[QPRO_FIGURES][2], dellar[2];        /* the sector of the file with all parts; the empty sheets of one and of two figures; DELLAR's digits */
+    u32 parts, file[QPRO_FIGURES][2], dellar[2], screen[2];        /* the sector of the file with all parts; the empty sheets of one and of two figures; DELLAR's digits; qpro_screen.c's */
+    u16 song;                           /* that an outfit opens: SONG_KEY + slot, NOSLOT = not installed */
     u8 there[(QPRO_PLACES + 7) / 8];    /* the parts that have pictures */
     u8 state[COURSE_BYTES(5)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
 };
