@@ -401,6 +401,27 @@ def class_result(native, arts):
         native.sprites[n].image = art.image(picture)
 
 
+# DJ LEVEL after a course or a game: container 29
+TOTAL = (0, '1p_aa'), (1, '1p_aaa'), (3, '2p_aa'), (4, '2p_aaa'), (2, '1p_abcdef'), (5, '2p_abcdef')
+TOTAL_FRAME, TOTAL_MODE, TOTAL_FROM = 6, 2, 60         # the clip goes round from there
+TOTAL_SPRITES = {**{10 + i: 'rank_' + c for i, c in enumerate('abcdef')}, 19: 'm_class', 21: 'm_beginner', 23: 'm_standard', 25: 'm_hazard', 27: 'm_expert', 29: 'm_free',
+                 **{37 + i: 'lvfont%d' % i for i in range(10)}, **{47 + i: 'per%d' % i for i in range(10)}, 59: 'per'}
+
+
+def total(native, arts):
+    A, before = native.animations, native.used()
+    if len(A) != 13 or len(native.sprites) != 73:
+        raise ValueError('unknown container 29')
+    art = arts('djlevel', ('bg', 'djlevel_w1', 'djlevel_w2', 'djlevel_w1_bg', 'djlevel_w2_bg'))
+    for n, clip in TOTAL:
+        level = art.animation(clip)
+        shown(A[n], stand_in(art, level, {'rank_a': 0 if clip[0] == '1' else 1}) if clip.endswith('f') else level)
+    shown(A[TOTAL_FRAME], endless(art, 'bg_frame', TOTAL_FROM, lambda a: stand_in(art, a, {'m_beginner': TOTAL_MODE})))
+    trimmed(native, before)
+    for n, picture in TOTAL_SPRITES.items():
+        native.sprites[n].image = art.image(picture)
+
+
 def class_file(rank):
     """The arcade's file for a name of sirius_pictures.CLASS."""
     number = 'SYODAN' in rank and '1' or rank[2:-3]
@@ -423,9 +444,9 @@ def whole(name):
     return picture
 
 
-BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 2: result, 308: game_over,
+BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 def made(originals, read, progress):
