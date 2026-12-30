@@ -3815,7 +3815,7 @@ static int build_inner(u32 *entry)
                   (sdb->n_new * 0x134) >> 10, (sdb->n_new * SUMMARY_BYTES + NSAVE * 0x134 + NSAVE * 2 + REC_BUF) >> 10);
         }
     }
-    if (story_build()) { logf_("story: build failed\n"); errs++; }
+    story_build();
     free(all_recs); all_recs = 0;
     /* chart identities: a file, read by the runtime per lookup and by a save all at once (songdb.c ids_acquire) */
     if (sdb->chart_ids && sdb->identity_count) {

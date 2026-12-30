@@ -62,6 +62,13 @@ static void game(void)
     db.courses = 0; db.demo = 0; db.demo_n = 0; words = 0;
 }
 
+/* the place of a song that has to be won, -1 for others */
+static int event_of_song(const struct event *e, u32 key)
+{
+    for (int i = 0; i < EVENT_SONGS; i++) if (e->song[i] == key) return i;
+    for (int i = 0; i < HOME_SONGS; i++) if (e->home[i] == key) return EVENT_SONGS + i;
+    return -1;
+}
 int main(void)
 {
     struct courses *c;
@@ -117,7 +124,13 @@ int main(void)
         home_game = GAME_RESORT; menu_look = 2;
         db.summary = calloc(songs, SUMMARY_BYTES);
         for (i = 0; i < songs; i++) { levels[i] = 1 + i % 12; for (j = 0; j < 3; j++) ((u8 *)db.summary)[i * SUMMARY_BYTES + SUM_LEVELS + j] = levels[i]; }
-        CHECK(!event_build() && db.event->rotation && db.event->song[20] == NOSLOT && !story_build());
+        CHECK(!event_build() && db.event->rotation && db.event->song[20] == NOSLOT);
+        {   /* the launcher has given the catalogue back by then */
+            int rows[SONGS];
+            memcpy(rows, catalog_rows + FIRST, sizeof rows); memset(catalog_rows + FIRST, 0xff, sizeof rows);
+            story_build();
+            memcpy(catalog_rows + FIRST, rows, sizeof rows);
+        }
         p = &db.event->party;
         CHECK(p->story_mode && p->songs == STORY_SONGS);
         for (int e = 0; e < STORY_LISTS; e++) for (i = 0; i < STORY_SONGS; i++) {
@@ -129,12 +142,12 @@ int main(void)
             if (song->key == NOSLOT) continue;
             for (j = 0; j < i; j++) CHECK(song[-1 - j].key != song->key);
             if (catalog_find("arcade", (of >> 9) * 1000 + (of >> 2 & 127)) == song->key - SONG_KEY) { own++; CHECK(song->chart == (of & 3)); continue; }
-            other++;
+            other++; CHECK(event_of_song(db.event, song->key) < 0);
             CHECK(levels[song->key - SONG_KEY] >= story_hard[e / STORY_TALES][0] && levels[song->key - SONG_KEY] <= story_hard[e / STORY_TALES][1]);
         }
         CHECK(own && other > own && !least);
         CHECK(p->extra[8].chart == 2 && p->extra[4].chart == 1 && p->extra[3].chart == 0);
-        db.event = 0; CHECK(!story_build());
+        db.event = 0; story_build();
         home_game = 1; menu_look = MENU_SIRIUS;
     }
 
