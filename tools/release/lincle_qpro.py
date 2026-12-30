@@ -5,6 +5,7 @@ are narrowed after they are turned and so are slanted, which the game's own draw
 
   qpro.bin                      what is there (a bit a place, in the order of KINDS), then from FIRST on every place's sheet
   dellar.if                     DELLAR's digits and word, from the kingdom's map (offdisc/dellar.c)
+  qproscreen.if                 the screen where a player dresses (lincle_qpro_screen.py)
   qpro1.if, qpro2.if            the empty sheets of one and of two figures with their sprites, and the table of corners
 """
 import struct
@@ -97,6 +98,25 @@ def corners(file):
     return out
 
 
+def drawn(pictures, frame, zoom=1., face='neutral'):
+    """A figure, or what of it these pictures are, in its box: frame of `corners`. For small pictures, the Builder's preview and tests."""
+    from PIL import Image
+    size = round(BOX[0] * zoom), round(BOX[1] * zoom)
+    out = Image.new('RGBA', size)
+    places = {name: at for _, shown in SHEETS.values() for name, at in shown.items()}
+    for name, corner in zip(ORDER, frame):
+        name = 'face_' + face if name.startswith('face') else name
+        if name not in pictures:
+            continue
+        _, _, w, h = places[name]
+        x, y, x1, y1, x2, y2 = (v * zoom / 16 for v in corner)
+        a, b, c, d = (x1 - x) / w, (y1 - y) / w, (x2 - x) / h, (y2 - y) / h
+        k = a * d - b * c
+        layer = pictures[name].crop((0, 0, w, h)).transform(size, Image.AFFINE, (d / k, -c / k, (c * y - d * x) / k, -b / k, a / k, (b * x - a * y) / k), Image.BICUBIC)
+        out.alpha_composite(layer)
+    return out
+
+
 def numbered(sizes, rects, sheets, more=b''):
     """A container of sprites alone: rects (x, y + 1024 * sheet, w, h); more: what comes where others have the table of their animations."""
     native = N.Native.__new__(N.Native)
@@ -134,21 +154,24 @@ def purse(pictures):
     return numbered([(w, h)], [(*at, *image.size) for at, image in zip(places, images)], [N.sheet((w, h), places, images)])
 
 
-def made(read, own=lambda kind, name: None, at=lambda name: None):
-    """{file: bytes}. read: a file of the arcade's data/graphic by its name; own: the player's pictures for a part that is not there."""
+def made(read, mould, arts, own=lambda kind, name: None, at=lambda name: None):
+    """{file: bytes}. mould, arts: as lincle_qpro_screen.made. read: a file of the arcade's data/graphic by its name; own: the player's pictures for a part that is not there."""
     from concurrent.futures import ThreadPoolExecutor
 
+    import lincle_qpro_screen
     from older_frames import Txp2
     motion = corners(Txp2(read('qp_main')))
     places = [(kind, name) for kind in KINDS for name in PARTS[kind]]
 
     def part(place):
         pictures = there(*place, read) or own(*place)
-        return pictures and sheet(place[0], pictures)
+        return pictures and (sheet(place[0], pictures), lincle_qpro_screen.small(pictures, place[0], motion[0]))
     at('Qpros: %d parts' % len(places))
     with ThreadPoolExecutor(2) as pool:
-        sheets = list(pool.map(part, places))
+        parts = list(pool.map(part, places))
+    sheets = [p and p[0] for p in parts]
     bits = sum(1 << n for n, s in enumerate(sheets) if s).to_bytes(FIRST, 'little')
     return {'qpro.bin': bits + b''.join(s or bytes(BYTES[kind]) for s, (kind, _) in zip(sheets, places)),
+            lincle_qpro_screen.FILE: lincle_qpro_screen.made(mould, arts, [p and p[1] for p in parts]),
             'dellar.if': purse(Txp2(read('boss_phase1')).r.textures),
             **{'qpro%d.if' % n: container(n, motion) for n in range(1, FIGURES + 1)}}
