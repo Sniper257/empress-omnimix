@@ -190,7 +190,8 @@ def mode(native, arts):
 # numbers of the callbacks for the two names
 PLATES_AT = (139, 436), (501, 436)
 PLATES = ('player01_panel', 'player_absence'), ('player01_panel', 'player02_panel'), ('player_absence', 'player02_panel'), ('player_dp_panel', 'player_dp_panel')
-NAMES_AT = (174, 435), (475, 435)
+NAMES_AT = {'player01_panel': (174, 435), 'player02_panel': (475, 435)}
+DOUBLE_AT = (174, 435), (536, 435)                       # its word is at the left on both sides
 
 
 def bars(art, animations):
@@ -204,7 +205,7 @@ def bars(art, animations):
             image = art.image('_' + name)
             if name != 'player_absence' and len(names) > (side if len(names) == 2 else 0):
                 n = sorted(names)[side if len(names) == 2 else 0]
-                records.append(M.still(n, *NAMES_AT[side], start=r.start, end=line.length + 1, pivot=(1, 1), kind=CALLBACK))
+                records.append(M.still(n, *NAMES_AT.get(name, DOUBLE_AT[side]), start=r.start, end=line.length + 1, pivot=(1, 1), kind=CALLBACK))
             records.append(Record(SPRITE, Sprite(image, alone=STAYS), r.blend, r.start, r.end, r.pivot, r.keys))
         for r in line.records:
             r.what.alone = STAYS

@@ -29,6 +29,7 @@ BPM, BPMS, FOLDER, NUMBER, SONG, STAGE_NAME, HINTS, ARROWS, PLATES = 2, 3, 4, 16
 EVENT_TITLE, EVENT_BAR = 103, 54                         # the folder of the event's song: its name, its row (launcher/main.c)
 GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40: the program shows them nowhere
 CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
+HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
 TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
@@ -170,7 +171,14 @@ def screen(native, arts, kind=''):
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
     pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(152))
-    ground = R.endless(art, 'music_in_under' + ('_' + kind if kind else ''), FROM, lambda a: R.stand_in(art, a, {'stage_extra': STAGE, 'sel_beat1': BEAT}))
+
+    def under_all(animation, beginner=False):
+        animation = R.stand_in(art, animation, {'stage_extra': STAGE, 'sel_beat1': BEAT})
+        lower = [r for r in R.named(art, animation, ('button',)) if r.keys[0][-1][2] > HINT_LINE] * beginner         # there is nothing to choose with SELECT
+        animation.records = [r for r in animation.records if not any(r is l for l in lower)]
+        return animation
+    clip = 'music_in_under' + ('_' + kind if kind else '')
+    ground, beginner = (R.endless(art, clip, FROM, lambda a, k=k: under_all(a, k)) for k in (False, True))
     line = R.endless(art, 'vefx_default', HINT_FROM)
     decided = {n: art.animation(clip) for n, clip in CHOSEN.items()}
     for a in decided.values():
@@ -188,7 +196,7 @@ def screen(native, arts, kind=''):
         panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records]
         for r in rows + buttons[n]:
             r.end = R.S.LONG
-        R.shown(A[n], ground, [*buttons[n], under, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
+        R.shown(A[n], beginner if n == BEGINNER else ground, [*buttons[n], under, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
     texts(native, art)
     if kind == 'story':
         story_texts(native, art)
