@@ -1,5 +1,5 @@
 """FAST and SLOW beside the judgements on the result screen. The arcade counts neither: plates of its own (1P_GOOD ..) with the
-words set in its letters. The numbers are drawn by the runtime (result_timing in fast_slow.c)."""
+words set in its letters. The numbers are drawn by the runtime (fast_slow.c, fs_result_plates)."""
 from dataclasses import replace
 
 from sirius_rows import spread
@@ -20,10 +20,9 @@ def strokes(image, box):
     return ImageChops.multiply(light, part.getchannel('A')) if part.mode == 'RGBA' else light
 
 
-def letters(art):
+def letters(great, good, miss):
     """F, A, S, T, L, O and W. F and L are parts of the E in GREAT, W is the M of MISS COUNT upside down."""
     from PIL import Image
-    great, good, miss = art.image('1P_GRE'), art.image('1P_GOOD'), art.image('NR_MISSCOUNT')
     e = strokes(great, (39, TOP, 50, TOP + SIZE))
     f, l = e.copy(), e.copy()
     f.paste(0, (2, 6, 11, SIZE))
@@ -42,12 +41,12 @@ def word(text, shapes):
     return out.crop((0, 0, x - GAP + 1, SIZE))
 
 
-def plate(image, shape, second):
+def plate(image, shape, second, width=WIDTH, edge=EDGE):
     """An arcade plate with this word for its own; second: the right player's, whose words stand at the other end."""
     left, top, right, bottom = WORD
     box, plain = ((image.width - right, top, image.width - left, bottom), image.width - PLAIN) if second else (WORD, PLAIN)
-    out = spread(cleared(image.copy(), box, plain), WIDTH, image.width // 2)
-    x = WIDTH - EDGE - shape.width if second else EDGE
+    out = spread(cleared(image.copy(), box, plain), width, image.width // 2)
+    x = width - edge - shape.width if second else edge
     out.paste((0, 0, 0, 255), (x + 1, TOP + 1), shape.point(lambda v: v // 2))
     out.paste((255, 255, 255, 255), (x, TOP), shape)
     return out
@@ -55,7 +54,7 @@ def plate(image, shape, second):
 
 def plates(arcade, tools):
     """Beside each GREAT and GOOD plate that slides in, FAST and SLOW with it."""
-    shapes = letters(arcade)
+    shapes = letters(*(arcade.image(n) for n in ('1P_GRE', '1P_GOOD', 'NR_MISSCOUNT')))
     made = {}
     for failed in '', 'FAILED_':
         for player in '1P_', '2P_':

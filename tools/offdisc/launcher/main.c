@@ -2018,7 +2018,7 @@ static int remod_apply(void)
     for (i = 0; i < n; i++) {
         u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
         if (at < RM_HI || at >= 0x2000000u || (at & 3)) continue;
-        if (at == RM_TIMING_PANEL && menu_look == MENU_SIRIUS) continue;     /* its numbers are on plates of the look (fast_slow.c) */
+        if (at == RM_TIMING_PANEL && (menu_look == MENU_SIRIUS || home_game == GAME_RESORT)) continue;     /* its numbers are on plates of the look (fast_slow.c) */
         if (pw[i].sec == RM_EXHARD && (at == 0x19190c || at == 0x192eb8 ||
                                        at == 0x210d70 || at == 0x2113b0 || at == 0x2113c0))
             continue;                                   /* the runtime answers for its folder (songdb.c vf_of) */
@@ -2721,8 +2721,10 @@ static int badges_build(void)
     const u32 (*card)[3] = home_game == GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; menu_look && i < (home_game == GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
         errs += apply_word(card[i][0], card[i][1], card[i][2], "score window");
-    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {     /* START's window (select_badges.c, ARCADE_WINDOW) */
-        errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
+    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {
+        errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
+        errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
+        errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* START's window (select_badges.c, ARCADE_WINDOW). What is chosen: as bright as in the arcade, without its pulse */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */
             static const u32 keys[][3] = { { 0x20ad34, 0x2406016f, 0x24060174 }, { 0x20ac20, 0x24a5fffb, 0x24a50000 }, { 0x20abdc, 0x2442003e, 0x24420047 },
                                            { 0x20ac08, 0x2442004f, 0x24420059 }, { 0x20abd0, 0x240400ed, 0x240400e6 }, { 0x20abfc, 0x240400ae, 0x240400a8 } };
@@ -2735,8 +2737,6 @@ static int badges_build(void)
             errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
         errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
-        errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
-        errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
         {   /* the logos' pages: 30 frames in, 180 there, 30 out, as in the arcade (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
             static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
                                             { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },

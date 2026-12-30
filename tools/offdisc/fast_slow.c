@@ -388,17 +388,19 @@ unsigned long long fs_counts_battle(FS_ARGS,unsigned long long ninth,unsigned lo
     }
     return r;
 }
-/* SIRIUS's result screen: the numbers on its FAST and SLOW plates (release/sirius_timing.py), as those beside them. ReMOD's
- * counts with its DETAIL OPTION, whose own panel the launcher leaves out: a pair per side, both of them the player's in DP */
+/* The result screens of SIRIUS and Resort Anthem: the numbers on their FAST and SLOW plates (release/sirius_timing.py,
+ * resort_timing.py), as those beside them. ReMOD's counts with its DETAIL OPTION, whose own panel the launcher leaves out: a pair
+ * per side, both of them the player's in DP */
 #define FS_DIGITS (2u<<16|117)
 static void fs_result_plates(u32 side)
 {
     const u32 *remod=(const u32 *)0xf9710;
+    const struct {short x[2],y[2],step,zoom;} at=skin.menu_look==LOOK_SIRIUS?(typeof(at)){{296,376},{324,324},17,100}:(typeof(at)){{279,384},{302,348},11,65};
     for(u32 k=0;k<2;k++){
         u32 v=RM_ACTIVE(RM_DETAIL)?fs_dp()?remod[k]+remod[2+k]:remod[side*2+k]:fs_side[side].fast*!k+fs_side[side].slow*k,lit=1;
         if(v>9999)v=9999;
         for(u32 j=0;j<4;j++){                               /* from the last digit; what is before the number stays dark */
-            fs_native_glyph(FS_DIGITS+v%10,(side?376:296)-(s32)j*17,324+(s32)k*23,100,100,0,0,lit?100:30,lit?0:70,2,0,18);
+            fs_native_glyph(FS_DIGITS+v%10,at.x[side]-(s32)j*at.step,at.y[side]+(s32)k*23,at.zoom,at.zoom,0,0,lit?100:30,lit?0:70,2,0,18);
             v/=10;lit=v!=0;LOOP_PAD();
         }
     }
@@ -412,7 +414,7 @@ unsigned long long fs_result(FS_ARGS)
      * Suppress only the leaving-result fade/black states6/7 and scene exit. */
     u32 result=fs_word(0x2ad310),side=(u32)b;
     if(!a || side>1 || !result || fs_word((u32)a+0x2c)!=3 || fs_word(result+0x13c4)>5 || (s32)fs_word(result+0x88+side*4)<=0)return r;
-    if(skin.menu_look==LOOK_SIRIUS){fs_result_plates(side);return r;}
+    if(skin.menu_look==LOOK_SIRIUS || skin.home_game==GAME_RESORT){fs_result_plates(side);return r;}
     if(!fast_slow_enabled || !fs_counters_enabled || !fs_counts_on(side) || !fs_result_font_ready())return r;
     fs_counter(side,106+(s32)side*360,443,70,0);
     return r;

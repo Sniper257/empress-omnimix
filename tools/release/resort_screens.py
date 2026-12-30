@@ -4,6 +4,7 @@ from functools import cached_property
 
 import afp_native
 import native_anim as N
+import resort_timing
 import sirius_menus as M
 import sirius_pictures
 import sirius_screens as S
@@ -108,6 +109,7 @@ def result(native, arts):
     for own, clip in zip(native.animations, RESULT):
         if clip != '-':
             shown(own, art.animation(clip, without=FILLED), [r for r in own.records if r.kind == CALLBACK])
+    resort_timing.plates(art, native.animations)
     trimmed(native, before)
     pictured(native, art, RESULT_SPRITES)
 

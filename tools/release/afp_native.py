@@ -15,6 +15,7 @@ SLANT = .02                                             # radians
 LARGE, MANY = 40000, 128                               # pixels and colours of a picture that needs the 256 colours of a sheet for itself
 AREA = 16, 16                                            # the picture that stands for an area of one colour
 SCREEN = 640, 480
+STRIP, EVEN = 80, 6                                     # a shade that is the same in every column, but for so much: as wide as this
 
 
 @dataclass(frozen=True)
@@ -165,12 +166,20 @@ def lines(values, close):
     return [(t, *whole[t]) for t in out]
 
 
+def even(image):
+    """Whether its columns are all the same."""
+    import numpy as np
+    rows = np.asarray(image.convert('RGBA')).astype(int)
+    return image.width > STRIP and image.height <= SHEET[1] and abs(rows - rows[:, image.width // 2:][:, :1]).max() <= EVEN
+
+
 class Pictures:
     """The file's pictures as sprites, each made once, with what a record cannot do worked in."""
     def __init__(self, textures, halved=()):
-        """halved: names of soft ones that lose nothing by it; what is larger than a sheet always is."""
+        """halved: names of soft ones that lose nothing by it; what is larger than a sheet always is. A shade of even rows is a strip of all its rows."""
         self.textures, self.made = textures, {}
         self.shrink = {n: min(.5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
+        self.strips = {n for n in self.shrink if even(textures[n])}
 
     def sprite(self, name, tint=(1, 1, 1), silhouette=None, size=None, crop=None):
         """size: in pixels, where it never changes; crop: of the picture at that size."""
@@ -180,7 +189,9 @@ class Pictures:
         if key not in self.made:
             from PIL import Image
             image = self.textures[name].convert('RGBA') if name else Image.new('RGBA', AREA, (255, 255, 255, 255))
-            if name in self.shrink:
+            if name in self.strips:
+                image = image.crop((image.width // 2, 0, image.width // 2 + 1, image.height)).resize((STRIP, image.height))
+            elif name in self.shrink:
                 image = image.resize([max(1, round(v * self.shrink[name])) for v in image.size], Image.LANCZOS)
             if size and size != image.size:
                 image = image.resize(size, Image.LANCZOS)
@@ -192,7 +203,7 @@ class Pictures:
             elif tint != (1, 1, 1):
                 r, g, b = (c.point(lambda p, v=v: round(p * v)) for c, v in zip((r, g, b), tint))
             image = Image.merge('RGBA', (r, g, b, a))
-            self.made[key] = Sprite(image, alone=image.width * image.height >= LARGE and image.getcolors(MANY) is None)
+            self.made[key] = Sprite(image, alone=name in self.strips or image.width * image.height >= LARGE and image.getcolors(MANY) is None)
         return self.made[key]
 
 

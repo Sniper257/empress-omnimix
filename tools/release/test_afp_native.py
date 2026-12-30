@@ -49,6 +49,16 @@ class Records(unittest.TestCase):
         self.assertEqual((added.end, added.keys[2]), (11, [(0, 100 << 8), (10, 100 | 100 << 8)]))
 
 
+
+    def test_a_shade_of_even_rows_keeps_all_of_them(self):
+        from PIL import Image
+        shade = Image.new('RGBA', (640, 240))
+        for y in range(240):
+            shade.paste((y, y // 2, 0, 255), (0, y, 640, y + 1))
+        pictures = V.Pictures({'shade': shade}, ('shade',))
+        made = pictures.sprite('shade')
+        self.assertEqual((made.image.size, made.alone), ((V.STRIP, 240), True))
+        self.assertEqual([made.image.getpixel((40, y)) for y in (0, 1, 239)], [shade.getpixel((0, y)) for y in (0, 1, 239)])
     def test_a_loop_goes_on_without_a_gap(self):
         from native_anim import Animation
         part = Animation(length=240)
