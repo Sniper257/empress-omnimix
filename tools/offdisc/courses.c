@@ -81,3 +81,19 @@ u8 *course_call(u8 *a, u32 back, u8 *opening, u8 *open)
     ((void (*)(u8 *))(kind ? 0x16fed0 : 0x131040))(a);
     return a;
 }
+
+/* CLASS SELECT's rows at the arcade's places in the PS2 game Resort Anthem (its 0x1003f2f0): 72 apart, each a little further
+ * right the further it is from the chosen one, at a third of their opacity near the edges; they come from the right with the
+ * clip's `icon` (dan_in, frames 90 to 110) */
+void resort_row(u8 *scene, s32 n, s32 *x, s32 *y, s32 *wide, s32 *high, s32 *opacity)
+{
+    static const u16 come[20] = { 261, 246, 230, 212, 195, 177, 160, 143, 126, 110, 95, 80, 66, 53, 41, 30, 20, 12, 6, 2 };
+    s32 t = I32(scene + 0x38) - 91, from, far;
+    ((void (*)(u8 *, s32, s32 *, s32 *, s32 *, s32 *, s32 *))0x16d5c0)(scene, n, x, y, wide, high, opacity);
+    from = *y - 207; far = from < 0 ? -from : from;
+    if (skin.home_game != GAME_RESORT) return;
+    *y = 193 + from * 72 / 69;
+    *x = 383 + far * 20 / 69 + (t < 0 ? 400 : t < 20 ? come[t] : 0);
+    *wide = *high = 100;
+    *opacity = *y >= 20 && *y <= 440 ? 100 : 33;
+}

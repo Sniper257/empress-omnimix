@@ -2660,6 +2660,12 @@ static const u32 SCROLL_BAR[][3] = {
     { 0x1948e0, 0x2405025d, 0x24050264 }, { 0x1948e8, 0x2406015e, 0x24060168 },
 };
 
+/* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
+static const u32 RESORT_SCREENS[][3] = {
+    { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
+    { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
+};
+
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
@@ -2673,6 +2679,8 @@ static int badges_build(void)
     if (!home || !menu_part_ps2[LOGOS])
         errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->home_game = home_game;
+    if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
+        errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
         errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");

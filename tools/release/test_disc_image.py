@@ -231,11 +231,7 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
         for h in homes:
             self.assertTrue(len(h.title) <= D.TITLE_BREAK and len(h.volume) <= 32)
         self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, read('launcher', 'disc_game.h'))
-
-    def test_the_settings_title_breaks_after_its_first_line(self):
-        self.assertLessEqual(len(D.TITLE[0]), D.TITLE_BREAK)
-        self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, (OFFDISC / 'launcher' / 'disc_game.h').read_text(encoding='utf-8'))
-        self.assertIn("(TITLE[0].ljust(TITLE_BREAK, '\\u3000') + TITLE[1]).encode('shift_jis').ljust(68", Path(D.__file__).read_text(encoding='utf-8'))
+        self.assertIn("(title.ljust(TITLE_BREAK, '\\u3000') + SETTINGS_TITLE).encode('shift_jis').ljust(68", Path(D.__file__).read_text(encoding='utf-8'))
 
     def test_the_runtime_reads_the_disc(self):
         exe = self.root / 'vdisc'

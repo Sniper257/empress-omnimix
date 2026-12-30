@@ -1676,6 +1676,16 @@ course_hook:
         jr $31
         nop
 
+        # where a row of CLASS SELECT is (courses.c, resort_row), for the call of 0x16d5c0
+        .globl resort_row_hook
+resort_row_hook:
+        SAVE
+        jal resort_row
+        nop
+        RESTORE
+        jr $31
+        nop
+
         # the title screen's demo list (title_demo.c), jal sites of FUN_001a2c10
         .globl demo_hook
 demo_hook:

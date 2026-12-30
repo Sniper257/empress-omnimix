@@ -217,6 +217,7 @@ CLASS_ROWS = {**{n: '%ddan' % d for d, n in ((10, 0), (11, 1), (2, 4), (3, 7), (
               **{n: '%dkyu' % k for k, n in ((1, 2), (2, 5), (3, 8), (4, 10), (5, 12), (6, 14), (7, 16))}}
 CLASS_MAIN, CLASS_NAME, CLASS_DECIDED, CLASS_CARDS, CLASS_ARROWS, CLASS_PLATES = 21, 19, 20, ((3, 8), (6, 12)), (51, 50), (26, 27, 28, 29)
 CLASS_GONE = 22, 23, 24, 25
+CLASS_LIST = 5                                          # the callback that draws the rows and the arrows
 CLASS_LETTERS = {35: 'dan', 36: '1', 37: '10', 40: '2', 42: '3', 44: '4', 46: '5', 48: '6', 50: '7', 52: '8', 54: '9', 57: 'syo', 59: 'den', 61: 'kai', 63: 'kyu'}
 CLASS_SPRITES = {67: 'dec_2p', 68: 'dec_dp', 69: 'dec_sp', 80: 'sel_fugo', 81: 'sel_go', 82: 'sel_no', **{98 + i: 'ta_%02d' % i for i in range(10)},
                  **{n: 'dn_' + c for n, c in CLASS_LETTERS.items()}}
@@ -231,19 +232,22 @@ def class_select(native, arts):
     bars(common, [A[n] for n in CLASS_PLATES])
     art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
-    style = 'dec_dp',
-    main = endless(art, 'dan_in', CLASS_FROM, without=('sel_bn_green',))
-    play = art.animation('dan_ani', only=style, first=CLASS_IDLE)
-    shown(A[CLASS_MAIN], main, [afp_native.looped(fill(play), CLASS_FROM)])
-    name = [fill(art.animation('dan_ani', without=style, last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', without=style, first=CLASS_IDLE))]
+    fill(main := endless(art, 'dan_in', CLASS_FROM, without=('sel_bn_green',)))
+    shown(A[CLASS_MAIN], main, [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
+    A[CLASS_MAIN].records[0].end = S.LONG
+    name = [fill(art.animation('dan_ani', last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', first=CLASS_IDLE))]
     light = endless(art, 'dan_change', CLASS_LIGHT)
     A[CLASS_NAME].records = [afp_native.looped(name[1], CLASS_IDLE), *name[0].records, *light.records]
     A[CLASS_NAME].length = S.LONG
-    shown(A[CLASS_DECIDED], stand_in(art, art.animation('dan_decide'), {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 16}))
+    decided = stand_in(art, art.animation('dan_decide'), {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 16})
+    for r in decided.records:
+        if r.kind == CALLBACK and r.what == 16:             # in the middle here; SP's is 8 narrower than the clip's
+            r.pivot = r.pivot[0] - 4, r.pivot[1]
+    shown(A[CLASS_DECIDED], decided)
     for n, banner in CLASS_ROWS.items():
         shown(A[n], art.animation(banner + '_banner'))
     for n, clip in zip(CLASS_ARROWS, ('yaji_up', 'yaji_down')):
-        shown(A[n], art.animation(clip))
+        A[n].records, A[n].length = [afp_native.looped(art.animation(clip), CLASS_IDLE)], S.LONG
     for (n, first), clip in zip(CLASS_CARDS, ('1p_card_info', '2p_card_info')):
         card = art.animation(clip)
         digits = sorted((r for r in card.records if r.what in [s for key, s in art.pictures.made.items() if key[0] in ('ta_00', 'ta_01')]), key=lambda r: r.keys[0][0][1])
