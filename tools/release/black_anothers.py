@@ -85,17 +85,56 @@ def add(folder, number, disc):
     (folder / PACK).write_bytes(pack)                   # last: with it the song has its black ANOTHER (from_discs)
 
 
-def from_discs(songs, iso, progress=print):
-    """songs: {number: its folder among the converted songs}; iso: EMPRESS's, with the others beside it. Returns the songs that got one."""
+def fourth(folder):
+    """A song's fourth charts from the arcade's data: {field: (file, sector, bytes; 0 = the whole file)}."""
+    out = {}
+    for line in (folder / 'song.txt').read_text(encoding='utf-8').splitlines():
+        f = line.split()
+        if len(f) == 4 and f[0] == 'F' and int(f[1], 16) in CHART_FIELDS and not f[3].startswith(PACK):
+            name, _, place = f[3].partition('#')
+            out[int(f[1], 16)] = name, *(int(v or 0) for v in place.partition('+')[::2])
+    return out
+
+
+def without_disc(folder, levels):
+    """A song with the arcade's fourth chart that got the disc's on top (the release of 29 December 2026 did that, and
+    the launcher takes no song with a chart listed twice): the arcade's alone again."""
+    import arcade_songfolder as F
+    own, record = fourth(folder), bytearray((folder / 'record.bin').read_bytes())
+    for play, field in enumerate(CHART_FIELDS):
+        level, notes = 0, (0, 0)
+        if field in own:
+            name, sector, size = own[field]
+            data = (folder / name).read_bytes()
+            level, notes = levels.get(('SPX', 'DPX')[play], 0), F.ply_counts(data[sector * SECTOR:sector * SECTOR + size] if size else data)
+        record[LEVEL_FIELDS[play]] = level
+        struct.pack_into('<HH' if play else '<H', record, NOTE_FIELDS[play], *(notes if play else [sum(notes)]))
+    kept = []
+    for line in (folder / 'song.txt').read_text(encoding='utf-8').splitlines():
+        f = line.split()
+        if not (f[:1] == ['F'] and f[-1].startswith((PACK, MUSIC)) or f[:1] == ['catalog'] and line in kept):
+            kept.append(line)
+    (folder / 'record.bin').write_bytes(record)
+    (folder / 'song.txt').write_text('\n'.join(kept) + '\n', encoding='utf-8')
+    for name in (PACK, MUSIC):
+        (folder / name).unlink(missing_ok=True)
+
+
+def from_discs(songs, iso, progress=print, levels=()):
+    """songs: {number: its folder among the converted songs}; iso: EMPRESS's, with the others beside it; levels: {number: the
+    arcade's}. A song that has the arcade's fourth chart keeps that one. Returns the songs whose folders changed."""
     import discs
-    wanted = {n: folder for n, folder in songs.items() if n in DISC and not (folder / PACK).is_file()}
+    mended = {n for n, folder in songs.items() if n in DISC and (folder / PACK).is_file() and fourth(folder)}
+    for n in mended:
+        without_disc(songs[n], dict(levels).get(n, {}))
+    wanted = {n: folder for n, folder in songs.items() if n in DISC and not (folder / PACK).is_file() and not fourth(folder)}
     if not wanted:
-        return set()
+        return mended
     try:
         known = discs.supported()
     except (OSError, KeyError, ValueError) as e:
         progress('black ANOTHERs from your discs left out: %s' % e)
-        return set()
+        return mended
     images = {source: path for source, (_, path) in discs.beside(iso, known).items()}
     done, missing, disc = set(), {}, None
     for source in sorted({DISC[n][0] for n in wanted}):
@@ -112,4 +151,4 @@ def from_discs(songs, iso, progress=print):
                 progress('black ANOTHER of %d left out: %s' % (number, e))
     names = {source: name for source, name, _ in known}
     progress('black ANOTHERs from your discs: %d' % len(done) + ''.join('; %d more with %s beside the EMPRESS ISO' % (n, names[source]) for source, n in missing.items()))
-    return done
+    return done | mended

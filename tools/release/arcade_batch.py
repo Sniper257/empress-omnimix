@@ -1258,7 +1258,8 @@ def main(argv=None):
         ok = [r for r in ok if r['id'] not in revived]
         fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')}
         if a.black_anothers:
-            fresh |= black_anothers.from_discs({r['id']: out / 'songs' / r['style'] / r['folder'] for r in ok}, a.black_anothers)
+            fresh |= black_anothers.from_discs({r['id']: out / 'songs' / r['style'] / r['folder'] for r in ok}, a.black_anothers,
+                                                levels={s['id']: s['levels'] for s in songs})
         install(megamix, out, ok, None if a.reinstall else fresh,
                 {**{c: 'is a copy of %s' % o for c, o in copies.items()},
                  **{r['id']: 'is too big for the PS2' for r in too_big}, **revived,
