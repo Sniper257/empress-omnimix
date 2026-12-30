@@ -1,0 +1,77 @@
+import shutil
+import struct
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+
+import arcade_batch as B
+import arcade_movie as M
+import disc_movies as V
+
+
+def song(folder, extra=''):
+    folder.mkdir(parents=True)
+    record = bytearray(0x134)
+    record[V.MOVING], record[V.BIG_BANK] = V.NONE, 1
+    (folder / 'record.bin').write_bytes(record)
+    (folder / 'song.txt').write_text('name X\nrecord record.bin\narcade 2000\nF e8 2 pack.bin#4+900\nF 58 4 movie.mpg\n' + extra, encoding='utf-8')
+    return bytes(record)
+
+
+def test_every_listed_song_is_an_older_one_of_the_two_lists():
+    ours = {i for name in ('sirius-ps2.txt', 'sirius-ps2-dl.txt') for i in B.song_list(V.HERE / name)}
+    rows = V.listed()
+    assert set(rows) <= {i for i in ours if i < 17000}
+    assert all(names and len(names) == len(set(names)) for names in rows.values())
+
+
+def test_what_moves_over_a_video_goes_in_and_out_again(tmp_path):
+    folder = tmp_path / 'x'
+    before = song(folder)
+    text = (folder / 'song.txt').read_text(encoding='utf-8')
+    found = SimpleNamespace(containers={0: b'one', 1: b'two'}, moving=bytes(range(48)), big=False)
+    for _ in range(2):
+        V.dress(folder, found)
+        record = (folder / 'record.bin').read_bytes()
+        assert record[V.MOVING] == found.moving and not record[V.BIG_BANK]
+        assert (folder / 'song.txt').read_text(encoding='utf-8') == text + 'D 0 layer_0.bin\nD 1 layer_1.bin\n'
+    installed = tmp_path / 'y'
+    song(installed)
+    assert B.same_song(installed, folder)
+    V.dress(folder)
+    assert (folder / 'record.bin').read_bytes() == before and (folder / 'song.txt').read_text(encoding='utf-8') == text
+    assert not list(folder.glob('layer_*'))
+
+
+def test_the_same_chart_is_known_by_its_notes():
+    a = {(t * 100, 0, t % 7) for t in range(50)}
+    assert V.same(a, {(t + 1, s, lane) for t, s, lane in a}) and not V.same(a, {(t, s, (lane + 1) % 7) for t, s, lane in a}) and not V.same(set(), set())
+
+
+def test_a_containers_size_in_memory():
+    assert V.unpacked(struct.pack('<HHI6I', 0, 2, 0, 10, 1, 200, 2, 3000, 3)) == 3210
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='needs ffmpeg')
+def test_a_video_is_read_out_of_a_disc_image(tmp_path):
+    movie, iso = tmp_path / 'm.mpg', tmp_path / 'a disc.iso'
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=240x240:rate=30:duration=2', *M.VIDEO, *M.SYSTEM, str(movie)], check=True)
+    data = movie.read_bytes()
+    iso.write_bytes(b'\1' * 5000 + data + b'\1' * 5000)
+    part = V.Part(iso, 'a-00-01', 5000, len(data))
+    assert M.movie_width(part) == 240
+    job = {'kind': 'disc', 'src': part, 'dst': tmp_path / 'movies' / 'disc-a-00-01.mpg', 'seconds': None, 'older': True, 'rate': 900_000}
+    job['dst'].parent.mkdir()
+    room = lambda seconds: {'samples': {'movies/disc-a-00-01.mpg': [None, seconds, []]}}
+    assert M.as_is(job, None) and M.as_is(job, room(60)) and not M.as_is(job, room(.1))
+    assert abs(M.sample(job)[0] - 2) < .3
+    assert M.run(job) == (job['dst'], None) and M.movie_width(job['dst']) == 240
+    assert M.run(dict(job, as_is=True)) == (job['dst'], None) and job['dst'].read_bytes() == data
+
+
+def test_movies_that_songs_name(tmp_path):
+    song(tmp_path / 'songs/a/x')
+    song(tmp_path / 'songs/a/y', 'F 58 4 /movies/b.mpg\n')
+    assert M.used(tmp_path, [tmp_path / 'songs/a/x', tmp_path / 'songs/a/y']) == {
+        tmp_path / 'songs/a/x/movie.mpg', tmp_path / 'songs/a/y/movie.mpg', tmp_path / 'movies/b.mpg'}

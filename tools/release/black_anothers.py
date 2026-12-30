@@ -45,16 +45,40 @@ class Disc:
             recipes = next(d['recipes'] for d in json.loads(z.read('release.json'))['discs'] if d['source'] == source)
             recipe = json.loads(z.read(recipes.get('append') or recipes['console']))
         self.iso, self.source, self.made, self.files = Path(iso), source, recipe['files'], recipe['package']['files']
+        self.songs, self.bundle = recipe['package'].get('songs', []), bundle
+
+    def text(self, name):
+        with zipfile.ZipFile(self.bundle) as z:
+            return z.read('blobs/' + self.made[name]['blob']).decode('utf-8')
+
+    def part(self, name):
+        from disc_movies import Part
+        return Part(self.iso, name.replace('/', '-'), self.made[name]['offset'], self.files[name]['bytes'])
 
     def read(self, name):
-        from chart_transform import convert
         how, wanted = self.made[name], self.files[name]
         with open(self.iso, 'rb') as f:
-            f.seek(how['offset'])
-            data = f.read(how.get('source_bytes', wanted['bytes']))
+            def at(offset, size):
+                f.seek(offset)
+                return f.read(size)
+            if how['op'] == 'edit':
+                from source_edit import apply
+                data = apply(how, at)
+            elif how['op'] == 'bga':
+                from bga_transform import from_iso
+                data = from_iso(how, at)
+            else:
+                data = at(how['offset'], how.get('source_bytes', wanted['bytes']))
         if how['op'] == 'chart':
+            from chart_transform import convert
             data = convert(how['transform'], data, wanted['bytes'])
-        if hashlib.sha256(data).hexdigest() != wanted['sha256']:
+        elif how['op'] == 'container':
+            from source_edit import normalize_container
+            data = normalize_container(data)
+        return self.checked(name, data)
+
+    def checked(self, name, data):
+        if hashlib.sha256(data).hexdigest() != self.files[name]['sha256']:
             raise ValueError('%s: %s is not as on the disc this release knows' % (self.iso.name, name))
         return data
 

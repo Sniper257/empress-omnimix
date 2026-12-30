@@ -815,7 +815,7 @@ def drop_duplicates(songs, done, drop=None):
 
 
 def same_song(converted, installed):
-    """The installed copy is the converted one (song.txt alike but for the movie line arcade_movie.py adds, the hold
+    """The installed copy is the converted one (song.txt alike but for the lines arcade_movie.py adds for its movie, the hold
     sprites megamix.py moves to the shared /holds/ and song_levels.py's mark): a song converted by a run stopped before --install, then
     left unchanged by the next run, is still copied."""
     import megamix as M
@@ -823,7 +823,7 @@ def same_song(converted, installed):
     def lines(folder):
         t = folder / 'song.txt'
         return [M.HOLD_LINE.sub(r'S \1 \2 /%s/\3' % M.SHARED_HOLDS, l) for l in t.read_text(encoding='utf-8').splitlines()
-                if not l.lower().startswith('f 58 ') and l != song_levels.MARK] if t.is_file() else None
+                if not l.lower().startswith(('f 58 ', 'd ')) and l != song_levels.MARK] if t.is_file() else None
     have = lines(installed)
     return have is not None and have == lines(converted)
 

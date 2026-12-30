@@ -237,7 +237,8 @@ def main(argv=None):
     if not a.skip_movies:
         import arcade_movie
         print('== movies')
-        arcade_movie.main([str(contents), str(megamix)] + (['--older', str(resort)] if resort else []))
+        arcade_movie.main([str(contents), str(megamix)] + (['--older', str(resort)] if resort else [])
+                          + (['--discs', str(a.disc)] if sirius and a.disc else []))
 
     print('done: rebuild the launcher cache before playing if you use one')
 

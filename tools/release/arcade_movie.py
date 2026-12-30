@@ -103,6 +103,25 @@ def older_layers(data, sid):
     return path if path.is_file() and path.stat().st_size else None
 
 
+def as_is(job, record):
+    """A disc's own video needs no encoding where there is room for it: record, with a DVD's limit, has its length."""
+    if job['kind'] != 'disc' or movie_width(job['src']) != SIZE:
+        return False
+    name = 'movies/' + job['dst'].name
+    return not record or job['src'].stat().st_size * 8 <= job['rate'] * record['samples'][name][1]
+
+
+def used(megamix, folders):
+    """The movies that songs name."""
+    out = set()
+    for folder in folders:
+        for line in (folder / 'song.txt').read_text(encoding='utf-8', errors='replace').splitlines():
+            f = line.lower().split()
+            if f[:2] == ['f', '%x' % MOVIE_FIELD] and not f[3].startswith('/a/'):
+                out.add(megamix / f[3][1:] if f[3].startswith('/') else folder / f[3])
+    return out
+
+
 def fitted(job):
     return WHOLE if job.get('older') else FIT
 
@@ -169,10 +188,10 @@ def sample(job):
         return [round(seconds, 2), [round(out.stat().st_size * 8 / taken * seconds * SYSTEM_BYTES * clips) for out in outs]]
 
 
-def fit(megamix, jobs, n):
+def fit(megamix, jobs, n, going=()):
     """Give each job the rate with which all movies look alike and the folder fits on a DVD. Movies that are made keep
     theirs while everything fits, whichever DVD it is for; new ones get the same quantiser, or the room that is left.
-    Returns the movies that have to be made (again)."""
+    going: movies that no song will have. Returns the movies that have to be made (again)."""
     record = dvd_size.load(megamix)
     if record.get('plan') != dvd_size.PLAN:
         record.update(plan=dvd_size.PLAN, movies={})
@@ -185,7 +204,7 @@ def fit(megamix, jobs, n):
         with ProcessPoolExecutor(n) as pool:
             for job, found in zip(due, pool.map(sample, [{k: v for k, v in j.items() if k != 'users'} for j in due])):
                 samples[name(job)] = [source(job), *found]
-    others = dvd_size.size(megamix, [j['dst'] for j in jobs]) + max(0, dvd_size.CACHE - dvd_size.size(megamix / 'cache'))
+    others = dvd_size.size(megamix, [*(j['dst'] for j in jobs), *going]) + max(0, dvd_size.CACHE - dvd_size.size(megamix / 'cache'))
     made, limit = record.get('movies', {}), dvd_size.limit(megamix)
     kept = {name(j): made[name(j)] for j in jobs if name(j) in made and j['dst'].is_file()}
     new = {k: s for k, s in samples.items() if k not in kept}
@@ -321,6 +340,10 @@ def run(job):
                 encode(job['src'], job['dst'], job['seconds'], rate=rate, view=view)
                 stamp.write_text('revision %d\n%s: %s\n' % (LAYER_REVISION, type(e).__name__, e), encoding='utf-8')
                 return job['dst'], 'layer clips failed (%s: %s); the movie plays without them' % (type(e).__name__, e)
+        elif job.get('as_is'):
+            tmp = job['dst'].with_name(job['dst'].name + '.tmp')
+            job['src'].copy(tmp)
+            os.replace(tmp, job['dst'])
         else:
             encode(job['src'], job['dst'], job['seconds'], job.get('cut', 0), rate, view)
         return job['dst'], None
@@ -347,7 +370,8 @@ def bank_bytes(megamix, lines):
 
 def movie_width(path):
     """The width of an MPEG movie from its sequence header, or 0."""
-    with open(path, 'rb') as f:
+    with open(getattr(path, 'iso', path), 'rb') as f:
+        f.seek(getattr(path, 'offset', 0))
         head = f.read(1 << 16)
     at = head.find(b'\x00\x00\x01\xb3')
     return head[at + 4] << 4 | head[at + 5] >> 4 if 0 <= at < len(head) - 8 else 0
@@ -427,6 +451,7 @@ def main(argv=None):
     p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: one per CPU thread, as many as the free memory holds)')
     p.add_argument('--redo', action='store_true', help='encode movies that exist already')
     p.add_argument('--redo-layers', action='store_true', help='encode the movies of songs with layer clips again')
+    p.add_argument('--discs', type=Path, metavar='ISO', help="EMPRESS's first disc, other home versions' beside it: the older songs' own videos (disc_movies.py)")
     p.add_argument('--older', type=Path, help="the Resort Anthem arcade's data folder: its movies where it has the song's")
     a = p.parse_args(argv)
     if not shutil.which('ffmpeg'):
@@ -447,8 +472,22 @@ def main(argv=None):
     starts_path = megamix / STARTS
     starts = json.loads(starts_path.read_text(encoding='utf-8')) if starts_path.is_file() else {}
     place = lambda folder: '%s/%s' % (folder.parent.name, folder.name)
-    jobs, shared, missing, timed = [], {}, [], {}
+    jobs, shared, missing, timed, native = [], {}, [], {}, {}
+    if a.discs:
+        import disc_movies
+        native = disc_movies.find(songs, a.discs, (megamix / disc_movies.EXE).read_bytes())
+        for sid, folder in songs.items():
+            disc_movies.dress(folder, native.get(sid))
+    parts = {}
+    for sid, found in sorted(native.items()):
+        timed[songs[sid]] = [found.start, 0]
+        parts.setdefault(found.movie.name, (found.movie, []))[1].append(songs[sid])
+    for name, (part, folders) in parts.items():
+        jobs.append({'kind': 'disc', 'src': part, 'dst': megamix / 'movies' / ('disc-%s.mpg' % name), 'seconds': None,
+                     'users': [(f, '/movies/disc-%s.mpg' % name) for f in folders]})
     for sid, folder in sorted(songs.items()):
+        if sid in native:
+            continue
         entry = entries.get(sid)
         name = movie_name(entry) if entry else ''
         if name not in files:
@@ -478,20 +517,23 @@ def main(argv=None):
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
     whose = lambda job: job['dst'].relative_to(megamix).as_posix()
     for job in jobs:
-        job['older'] = job['src'] in older.values()
+        job['older'] = job['kind'] == 'disc' or job['src'] in older.values()
+    going = used(megamix, songs.values()) - {job['dst'] for job in jobs}
     n = a.jobs or B.auto_jobs()[0]
     sized = dvd_size.enabled(megamix) and not a.ids
     if sized:                                           # one from another source is measured and made as a new one
         record = dvd_size.load(megamix)
         record['movies'] = {k: v for k, v in record.get('movies', {}).items() if k not in {whose(j) for j in jobs if j['older'] != (whose(j) in before)}}
         dvd_size.save(megamix, record)
-    again = fit(megamix, jobs, n) if sized else set()
+    again = fit(megamix, jobs, n, going) if sized else set()
     todo = [j for j in jobs if a.redo or not j['dst'].is_file() or j['dst'] in again or j['older'] != (whose(j) in before)
             or 'cut' in j and starts.get(place(j['dst'].parent), [0, 0])[1] != j['cut']
             or j['kind'] == 'layered' and (a.redo_layers or layers_due(j['dst'].with_name(LAYERS)))]
+    for job in todo:
+        job['as_is'] = as_is(job, dvd_size.load(megamix) if sized else None)
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
-    print('%d songs: %d own movies, %d with layer clips, %d shared movies; %d to encode (%d at once)%s'
-          % (len(songs), count('own'), count('layered'), count('shared'), len(todo), n,
+    print('%d songs: %d movies from the discs, %d own movies, %d with layer clips, %d shared movies; %d to make (%d at once)%s'
+          % (len(songs), count('disc'), count('own'), count('layered'), count('shared'), len(todo), n,
              ', %d without a movie' % len(missing) if missing else ''))
     # clip drawing is parallel inside each job too (afp_blend): its threads shared out, not all of them per job
     os.environ.setdefault('NUMBA_NUM_THREADS', str(max(1, (os.cpu_count() or 2) // n)))
@@ -521,6 +563,9 @@ def main(argv=None):
             if job.get('pack'):
                 set_small(folder)
                 pack_record[job['pack']]['edited'] = hashlib.sha256((megamix / job['pack']).read_bytes()).hexdigest()
+    for path in going - used(megamix, [txt.parent for txt in megamix.glob('songs/*/*/song.txt')]):
+        path.unlink(missing_ok=True)
+        path.with_name(LAYERS).unlink(missing_ok=True)
     for folder, (start, cut) in timed.items():
         if folder / 'movie.mpg' in failed:                 # the movie it had, not cut
             cut = starts.get(place(folder), [0, 0])[1]

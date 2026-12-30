@@ -1,0 +1,207 @@
+# The older songs of SIRIUS as a PS2 game on the home versions' discs: arcade song id, then the disc songs that may be it (disc_movies.py)
+1000 pb_91 happysky_52 tenth_78
+1001 pb_94 tenth_76 fifth_2 third_32
+1006 pb_93 red_53
+1008 ninth_78 usa_41
+1010 pb_92 happysky_53 third_28
+1019 third_39
+1020 usa_56
+2000 pb_86 red_65 seventh_50 fifth_15 third_48
+2006 pb_88 distorted_72 sixth_20 fifth_14 third_56
+2012 third_63
+3004 pb_83 distorted_67 eighth_73 seventh_56 fifth_5 third_18 usa_36
+3006 pb_84 fifth_6 fourth_0 third_3
+3007 pb_85 distorted_69 eighth_74 sixth_6 fifth_1 third_19 usa_57
+3008 gold_75 eighth_75 sixth_1 third_1
+3009 tenth_74 third_5
+3013 id_82 red_68 eighth_77 seventh_57 sixth_14
+4002 eighth_63 seventh_64 sixth_25 fourth_32
+4006 pb_80 red_69 seventh_65 sixth_24 fifth_10 fourth_29
+4014 ninth_72 fourth_19
+4015 id_80 eighth_66 seventh_59 fifth_19 fourth_23
+4020 pb_82 happysky_60 eighth_68 seventh_62 sixth_29 fourth_44
+4021 eighth_64 seventh_63 fourth_9 usa_67
+4027 fourth_39
+4029 fourth_31
+4031 fourth_10
+4032 fourth_27
+4033 fourth_20
+5000 pb_73 seventh_72 fifth_20
+5012 seventh_79 fifth_36
+5019 pb_75 happysky_63 seventh_78 sixth_41 fifth_45
+5021 pb_76 happysky_64 tenth_73 ninth_68 eighth_62 seventh_80 sixth_42 fifth_32 usa_65
+5030 id_84 sixth_38 fifth_34
+6005 djt_69 tenth_68 eighth_57 seventh_44 sixth_4 usa_32
+6015 ninth_66 sixth_17
+6029 sixth_8
+7008 seventh_31
+7018 seventh_1
+7025 seventh_10
+8000 eighth_27
+8001 happysky_72 eighth_5
+8008 eighth_49
+8017 red_57 eighth_0
+8027 id_78 tenth_60 eighth_31
+8032 pb_56 red_72 eighth_1
+8040 eighth_3
+9001 pb_49 tenth_58 ninth_1
+9012 id_72 happysky_75 ninth_12
+9015 ninth_15
+9028 id_74 distorted_61 tenth_56 ninth_28
+9034 pb_50 ninth_34
+9051 pb_47 happysky_74 ninth_53 seventh_88
+9055 ninth_57
+9057 ninth_59
+10004 pb_43 tenth_3 ninth_86
+10012 tenth_11
+10016 id_69 tenth_15
+10020 tenth_19
+10022 pb_46
+10025 pb_42 happysky_76
+10048 id_68 tenth_47
+11007 red_6 eighth_87
+11010 distorted_59 red_9
+11011 red_10
+11012 djt_58 red_11 eighth_89
+11013 pb_35 red_12
+11015 red_14
+11016 red_15
+11026 id_67 red_25
+11028 pb_37 red_27
+11032 pb_36 distorted_58 red_31
+11036 red_35
+11037 id_66 red_36
+11038 red_37
+11040 id_63 distorted_57 red_39
+11043 id_64 red_42
+12002 happysky_24
+12004 distorted_56
+12006 happysky_22 tenth_87
+12008 happysky_21
+12009 happysky_17
+12010 pb_28 happysky_9
+12011 id_57 happysky_4
+12012 happysky_6
+12015 pb_34 happysky_51
+12019 happysky_43
+12020 id_58 happysky_13
+12028 pb_33 happysky_40
+12029 happysky_36
+12030 id_59 happysky_34
+12031 happysky_33
+12038 happysky_50
+12042 happysky_41
+12054 pb_32
+13000 distorted_52
+13005 id_56 distorted_53
+13006 distorted_25
+13008 distorted_46
+13013 distorted_23
+13014 pb_19 distorted_0
+13015 distorted_96
+13021 distorted_48
+13025 distorted_55
+13028 distorted_3
+13030 distorted_16
+13035 distorted_29
+13041 distorted_17
+13047 distorted_14
+13048 distorted_49
+13053 distorted_54
+13054 distorted_9
+13055 distorted_50
+14000 red_86
+14001 red_84
+14003 red_85
+14005 gold_4
+14006 gold_28
+14007 pb_11
+14008 gold_5 happysky_4
+14012 pb_18 distorted_78
+14013 gold_39
+14014 pb_8
+14015 gold_1
+14016 gold_55
+14018 gold_2
+14019 gold_9
+14020 gold_36
+14022 gold_17
+14023 gold_96
+14025 gold_53
+14028 id_54
+14029 gold_12
+14030 pb_10
+14033 pb_14
+14034 gold_10
+14037 gold_25
+14038 gold_19
+14039 gold_45
+14049 gold_6 happysky_4
+14050 gold_20
+14051 gold_41
+14053 pb_15
+14056 gold_50
+14058 gold_44
+15001 pb_4 djt_25
+15002 djt_6
+15003 djt_24
+15004 pb_1 djt_5
+15005 djt_13
+15007 pb_6 djt_51
+15009 djt_47
+15010 djt_34
+15012 djt_21
+15014 pb_5 djt_36
+15015 djt_28
+15018 djt_22
+15019 djt_4
+15020 djt_48
+15021 djt_11
+15024 pb_2 djt_7
+15026 pb_7 djt_53
+15029 djt_10
+15030 djt_0
+15031 djt_23
+15032 djt_26
+15039 pb_60 red_67 eighth_50 seventh_3
+15040 djt_40
+15043 djt_20
+15045 djt_57
+15048 djt_14
+15051 djt_41
+15054 djt_15
+15059 djt_38
+15061 djt_56
+16000 id_57
+16001 id_53
+16002 id_4
+16003 id_9
+16004 id_40
+16006 id_45
+16007 id_18
+16009 id_6
+16010 id_12
+16011 id_3
+16013 id_43
+16016 id_49
+16017 id_2
+16019 id_39
+16020 id_47
+16021 id_34 djt_16
+16023 id_29
+16024 id_48
+16025 id_22
+16027 id_23
+16030 id_25
+16031 id_26
+16032 id_7
+16034 id_31
+16035 id_16
+16038 id_33
+16040 id_27
+16041 id_37
+16042 id_5
+16043 id_10
+16045 id_36
+16050 id_51
+16051 id_13 distorted_86
