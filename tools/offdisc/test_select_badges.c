@@ -26,7 +26,7 @@ static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
 static struct {u32 menu_look,home_game;} skin;
-enum {GAME_SIRIUS=1,GAME_RESORT};
+enum {GAME_SIRIUS=1,GAME_RESORT,GAME_LINCLE};
 static const u8 *SELECT_WHEEL;
 static s32 song_catalog_row(s32 id){return id==-9||id==9?1:-1;}
 #define FIRST 1
@@ -99,7 +99,10 @@ int main(void){
  assert(row_x(wheel,380,217+8*28)&&!row_at.level&&row_x(wheel,380,217-7*28)>424&&row_at.level==33);
  for(s32 y=1,last=371;y<=196;y++){s32 x=row_x(wheel,y<11?370+y:380,217+y);assert(x>=last&&x-last<=2);last=x;}
  n=0;{s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-20&&drawn[0].y==254);n=0;}
- skin.home_game=0;
+ /* Lincle's the same without the arc */
+ skin.home_game=GAME_LINCLE;skin.menu_look=3;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_x(wheel,380,217+28)==376&&row_at.y==249&&row_x(wheel,380,217-7*28)==376&&row_at.level==33);
+ {s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-28&&drawn[0].y==254);n=0;}
+ skin.home_game=0;skin.menu_look=2;
  /* mode select's wheel: the game's modes, SIRIUS PS2's without RIVAL, both ways round, wherever the game has its list */
  for (s32 ps2=0;ps2<2;ps2++) for (s32 way=1;way<=12;way+=11) for (s32 at=0;at<6;at++) {
   u8 modes[0x30]={0};s32 was,seen=0,rows=ps2?12:13;skin.home_game=ps2;I32(modes+0x24)=13-at;I32(modes+0x28)=at;was=mode_chosen(modes,0);assert(!was&&rows==MODE_ROWS);

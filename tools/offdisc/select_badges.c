@@ -376,8 +376,8 @@ static s32 bent(s32 x,s32 y)
     if (event_inside)return x+640;                                                          /* gems stand for the songs there */
     return skin.menu_look!=LOOK_BENT?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
 }
-/* Where a row goes and how much of it shows, for the hooks (songdb.S). Resort Anthem's rows are 34 px apart where the game's are 28,
- * on a circle, and fade towards the ends; the chosen one is 5 px further left */
+/* Where a row goes and how much of it shows, for the hooks (songdb.S). As PS2 games of their own Resort Anthem's and Lincle's rows are
+ * 34 px apart where the game's are 28, and fade towards the ends; the chosen one is 5 px further left. Resort Anthem's are on a circle */
 struct {s32 y,level;} row_at;
 #define ROW_NATIVE 28
 #define ROW_PITCH 34
@@ -386,11 +386,12 @@ static s32 row_put(s32 x,s32 y,s32 above,s32 level)
 {
     s32 d=(above+y-LOOK_MIDDLE)*ROW_PITCH/ROW_NATIVE,far=d<0?-d:d,bend=far*far/16;
     row_at.y=y;row_at.level=level;
-    if (skin.home_game!=GAME_RESORT || event_inside)return bent(x,above+y);
+    if (skin.home_game<GAME_RESORT || event_inside)return bent(x,above+y);
     row_at.y=ROW_MIDDLE+d-above;
     row_at.level=far>=8*ROW_PITCH?0:level*(512-far*far/ROW_PITCH*far/(ROW_PITCH*ROW_PITCH))/512;
     if (x>370)x=x<380?370:x-10;                                                            /* the game slides the chosen one out by itself */
-    x+=6+(far*far+525)/1050-bend*bend/2586250;
+    x+=6;
+    if (skin.home_game==GAME_RESORT)x+=(far*far+525)/1050-bend*bend/2586250;
     return far<ROW_PITCH?x-(5*(ROW_PITCH-far)+ROW_PITCH/2)/ROW_PITCH:x;
 }
 /* the same for what the list of folders draws, by the address it returns to: ReMOD sends other rows this way too */
@@ -663,8 +664,8 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     if (level>0 && !I32(wheel+0x5d4))won_row(wheel,song,x,y,level,tall);
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
     if (skin.home_game) {
-        s32 resort=skin.home_game==GAME_RESORT;
-        BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-(resort?20:17),I32(wheel+0x620)+y+4+resort+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
+        static const u8 back[]={17,20,28};                                                  /* of the row's x, by game */
+        BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-back[skin.home_game-1],I32(wheel+0x620)+y+4+(skin.home_game>=GAME_RESORT)+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
         return at;
     }
     x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?38:2+slid*6/10)-BADGE_W;

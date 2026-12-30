@@ -58,16 +58,19 @@ TITLE_BACK = 'title_bg', 'title_grd1'
 START_AT = 218, 418                                     # the blinking line of the arcade's x_coin_brink
 
 
-def title(native, arts):
-    art = arts('title', ('lens_flare', 'login_flare', 'login_flare_orange', 'white_ring', 'title_bg', 'login_bg', 'wave_bottom'))
+TITLE_HALVED = 'lens_flare', 'login_flare', 'login_flare_orange', 'white_ring', 'title_bg', 'login_bg', 'wave_bottom'
+
+
+def title(native, arts, halved=TITLE_HALVED, without=COINS, back=TITLE_BACK, login='login'):
+    art = arts('title', halved)
     if len(native.animations) != 25:
         raise ValueError('unknown container 3')
     before, A = native.used(), native.animations
-    for numbers, clip in (LOGO_IN, 'logo_in'), (LOGO, 'logo_taiki'), (LOGIN, 'login'):
-        made = art.animation(clip, without=COINS)
+    for numbers, clip in (LOGO_IN, 'logo_in'), (LOGO, 'logo_taiki'), (LOGIN, login):
+        made = art.animation(clip, without=without)
         for n in numbers:
             shown(A[n], made, [r for r in A[n].records if r.kind == ANIMATION and r.what is A[PRESS_START_ANIMATION]])
-    back = art.animation('logo_taiki', only=TITLE_BACK)
+    back = art.animation('logo_taiki', only=back)
     for n in TITLE_BACKS:
         shown(A[n], back)
     native.sprites[PRESS_START].image = M.centred(art.image('start'), native.sprites[PRESS_START].size)
@@ -101,15 +104,18 @@ def pictured(native, art, names):
         native.sprites[n].image = image if image.size == size else M.centred(image, size)
 
 
-def result(native, arts):
-    art = arts('result', ('light_orange', 'orangeball', 'lostball', 'yellowball2', 'wave_bottom', 'red_wave_bottom', 'blue_wave_bottom'))
+RESULT_HALVED = 'light_orange', 'orangeball', 'lostball', 'yellowball2', 'wave_bottom', 'red_wave_bottom', 'blue_wave_bottom'
+
+
+def result(native, arts, halved=RESULT_HALVED, clips=RESULT, plates=resort_timing.plates):
+    art = arts('result', halved)
     if len(native.animations) != 39:
         raise ValueError('unknown container 2')
     before = native.used()
-    for own, clip in zip(native.animations, RESULT):
+    for own, clip in zip(native.animations, clips):
         if clip != '-':
             shown(own, art.animation(clip, without=FILLED), [r for r in own.records if r.kind == CALLBACK])
-    resort_timing.plates(art, native.animations)
+    plates(art, native.animations)
     trimmed(native, before)
     pictured(native, art, RESULT_SPRITES)
 
@@ -118,8 +124,11 @@ def result(native, arts):
 GAME_OVER = 2
 
 
-def game_over(native, arts):
-    art = arts('gameover', ('lens_flare', 'white_ring', 'bg_bottom', 'bg_top', 'wave_top_white', 'wave_line', 'top_2wave', 'loca_bg'))
+GAME_OVER_HALVED = 'lens_flare', 'white_ring', 'bg_bottom', 'bg_top', 'wave_top_white', 'wave_line', 'top_2wave', 'loca_bg'
+
+
+def game_over(native, arts, halved=GAME_OVER_HALVED):
+    art = arts('gameover', halved)
     if len(native.animations) != 14:
         raise ValueError('unknown container 308')
     before = native.used()
