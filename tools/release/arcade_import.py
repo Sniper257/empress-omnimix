@@ -284,7 +284,7 @@ def main(argv=None):
     if not a.skip_voices:
         import arcade_voices
         print('== folder voices')
-        arcade_voices.build(contents, megamix, older if home is home_games.RESORT else a.older)
+        arcade_voices.build(contents, megamix, a.older if home is home_games.SIRIUS or not home else older)
 
     if not a.skip_music and not home:                        # its look has SIRIUS's own
         import select_music

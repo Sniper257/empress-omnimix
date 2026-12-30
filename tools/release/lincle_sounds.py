@@ -1,0 +1,27 @@
+"""The Lincle arcade's sounds for its PS2 game, made as Resort Anthem's (resort_sounds.py). What plays where is read in its program
+(bm2dx.dll 2012090300). It has no ending and so no music for one."""
+from functools import partial
+
+import older_sounds
+import resort_sounds as R
+import select_music
+import sirius_sounds
+
+MODE, SELECT, TITLE, EXTRA, RESULT = 1120, 1121, 1130, 1131, 1133
+DECIDE, EXTRA_DECIDE, ENTRY, START, CHOSEN = 1600, 1608, 1607, 1680, 1760
+FOLDER = 2960                                           # a folder closes, or opens without a voice
+OK, BACK = R.OK, R.BACK
+BANKS = {1: {**{n: R.BANKS[1][n] for n in (*range(1, 14), *range(15, 20))}, 21: FOLDER, 23: 3360, 24: 3040},     # many numbers are Resort Anthem's; 23 a song won
+         2: {1: 1128, 2: 1129, 3: DECIDE, 4: START, 5: EXTRA_DECIDE, 7: EXTRA_DECIDE, 9: 2800, 10: 2880, 11: 1520, 12: 2240,
+             13: CHOSEN, 14: ENTRY}}                    # a mode chosen, the card's screens done: numbers that EMPRESS never plays (launcher, LINCLE_SCREENS)
+STREAMS = {44: SELECT, 48: MODE, 'course': SELECT, 'event5': EXTRA, 'party0': SELECT, 'party6': RESULT}      # STEP UP's song select and result
+STEP_UP = 3760, 3680, 3761                              # a stage cleared or a prize, the figure walks, the goal
+find = partial(sirius_sounds.find, place=older_sounds.PLACES[1])
+GAME = R.Game(19, BANKS, STREAMS, TITLE, 5, 4160, 70, FOLDER)
+narrator = partial(R.narrator, game=GAME)
+
+
+def made(ssp, megamix):
+    """resort_sounds.made for Lincle, with STEP UP's effects."""
+    own = select_music.empress(megamix, 2).read_bytes()
+    return {**R.made(ssp, megamix, GAME), R.STORY_BANK % 0: R.effects(own, STEP_UP, R.Levels(ssp))}

@@ -12,7 +12,7 @@ loads at +0x4a9000 of the sound work area (0x13a630; the game stops otherwise), 
 
 The arcade has two narrators (CONTENTS/data/sound/system/0 and 1, syssd_category_voice_<name>.sd9): the current
 version's and the previous one's, in whichever folder goes with the newest song list (arcade_import.system_folders).
-This writes up to five variants of each navigator's bank to MEGAMIX/voices, which the launcher's "Folder voices" picks:
+This writes up to six variants of each navigator's bank to MEGAMIX/voices, which the launcher's "Folder voices" picks:
   0 EMPRESS   the game's own voices, and the current narrator's for styles newer than EMPRESS
   1, 2        the current or the previous narrator for every folder it has a voice for: styles, levels, alphabet,
               DJ levels, clear lamps, favourites, rival, no score (the game's own stay for the rest)
@@ -20,6 +20,7 @@ This writes up to five variants of each navigator's bank to MEGAMIX/voices, whic
               VERSION, which sounds nearly the same; folders it never names (FAVORITE, later styles, ..) are silent
   4 RESORT    the Resort Anthem arcade's default narrator (--older), always used by its PS2 game: from its sys_sound.ssp, as
               loud beside its music as in the arcade (resort_sounds.py); silent as SIRIUS's
+  5 LINCLE    the Lincle arcade's, in the same way (lincle_sounds.py); a folder it never names opens with the arcade's sound for one
 Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
 loudness of EMPRESS's own, at 32 to 20 kHz (most of EMPRESS's own are at 24): the best that
 leaves room for them all, every ADPCM shift tried.
@@ -51,10 +52,11 @@ SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the w
 RATES = (32000, 24000, 22050, 20000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
-TAIL_DB = {'0': 36, '1': 27, 'sirius': 30, 'resort': 36}     # an echo tail is cut this far below the voice's peak (the previous's
+TAIL_DB = {'0': 36, '1': 27, 'sirius': 30, 'resort': 36, 'lincle': 36}     # an echo tail is cut this far below the voice's peak (the previous's
                                                # long echoes shorter, so all its voices fit in stereo)...
+WHOLE_DB = 90                                  # of a sound that is no voice
 FADE = 0.03                                    # ...and faded out over this many seconds
-HOMES = 'sirius', 'resort'                     # the narrators of the arcades that have a PS2 game
+HOMES = 'sirius', 'resort', 'lincle'                  # the narrators of the arcades that have a PS2 game
 NARRATORS = '0', '1', *HOMES                   # the current narrator, the previous one
 OLD = {'2dx1': '1st_style', '2dxss': 'substream', '2dx2': '2nd_style', '2dx3': '3rd_style', '2dx4': '4th_style',
        '2dx5': '5th_style', '2dx6': '6th_style', '2dx7': '7th_style', '2dx8': '8th_style', '2dx9': '9th_style',
@@ -82,6 +84,9 @@ SIRIUS_CALLS = ('2dx1', '2dxss', '2dx2', '2dx3', '2dx4', '2dx5', '2dx6', '2dx7',
                 '', '', '', 'allver', 'full', 'hard', 'easy', 'clear', 'failed', 'rival', '', 'noplay', 'noscore', 'aeasy', '', '')
 AFTER_SIRIUS = SIRIUS_CALLS.index('sirius') + 1
 RESORT_CALLS = (*SIRIUS_CALLS[:AFTER_SIRIUS], 'resort', *SIRIUS_CALLS[AFTER_SIRIUS:])
+_FULL = RESORT_CALLS.index('full') + 1
+LINCLE_CALLS = (*RESORT_CALLS[:AFTER_SIRIUS + 1], 'lincle', *RESORT_CALLS[AFTER_SIRIUS + 1:_FULL], 'exhard', *RESORT_CALLS[_FULL:], *[''] * 6)     # BEGINNER, RANKING, RIVAL BEST, ALL CHARGE and two without a sound
+OWN_CALLS = {'resort': (18, 'resort_sounds', RESORT_CALLS), 'lincle': (19, 'lincle_sounds', LINCLE_CALLS)}     # older_sounds.version
 
 
 def rate_code(rate):
@@ -134,18 +139,19 @@ def sirius_calls(older):
     return {}
 
 
-def resort_calls(older):
-    """(the Resort Anthem arcade's narrator from the first folder given that has it, {} without one, its rows' volume)."""
+def home_calls(older, narrator):
+    """(the narrator of one of OWN_CALLS from the first folder given that has it, {} without one, its rows' volume)."""
+    import importlib
     import older_sounds
+    version, module, names = OWN_CALLS[narrator]
     for folder in older:
         found = older_sounds.find(folder)
-        if found and older_sounds.version(found[2]) == 18:
+        if found and older_sounds.version(found[2]) == version:
             try:
-                import resort_sounds
-                sounds, volume = resort_sounds.narrator(found[2])
-                return {**dict(zip(RESORT_CALLS, sounds)), SILENT: None}, volume
+                sounds, silent, volume = importlib.import_module(module).narrator(found[2])
+                return {**dict(zip(names, sounds)), SILENT: silent}, volume
             except (ValueError, struct.error) as e:
-                print("Resort Anthem's folder voices left out: %s" % e)
+                print("%s's folder voices left out: %s" % (found[1], e))
     return {}, None
 
 
@@ -212,7 +218,7 @@ def voice_pcm(sound, tail_db, levelled=True):
 
 class Narrator:
     """One narrator's voices, each read once, and encoded once per rate it is used at. With a volume of their rows they are
-    kept as recorded."""
+    kept as recorded. SILENT may be a sound and how loud it is beside them."""
 
     def __init__(self, paths, tail_db, volume=None):
         self.paths, self.tail_db, self.volume, self.source, self.pcm, self.encoded = paths, tail_db, volume, {}, {}, {}
@@ -222,11 +228,13 @@ class Narrator:
 
     def samples(self, name, rate):
         import numpy as np
-        if name == SILENT:
+        if name == SILENT and not self.paths.get(name):
             return np.zeros(112, np.int16)
         if (name, rate) not in self.pcm:
             if name not in self.source:
-                self.source[name] = pick_pcm(self.paths[name]) if name in DECIDES else voice_pcm(self.paths[name], self.tail_db, self.volume is None)
+                sound, gain = self.paths[name] if name == SILENT else (self.paths[name], 1)
+                source, mono = pick_pcm(sound) if name in DECIDES else voice_pcm(sound, WHOLE_DB if name == SILENT else self.tail_db, self.volume is None)
+                self.source[name] = source, mono * gain
             src, mono = self.source[name]
             self.pcm[name, rate] = np.clip(np.round(K.resample(mono[None], src, rate)[0]), -32768, 32767).astype(np.int16)
         return self.pcm[name, rate]
@@ -362,12 +370,13 @@ def installed_styles(megamix):
 def build(contents, megamix, older=(), progress=print):
     """{variant: voices replaced or added}; the variants' banks and voices.txt go to MEGAMIX/voices."""
     megamix = Path(megamix)
-    resort, volume = resort_calls(older)
-    found = {**sources(contents), 'sirius': sirius_calls(older), 'resort': resort}
+    own = {n: home_calls(older, n) for n in OWN_CALLS}
+    volumes = {n: volume for n, (_, volume) in own.items()}
+    found = {**sources(contents), 'sirius': sirius_calls(older), **{n: c for n, (c, _) in own.items()}}
     if not any(found.values()):
         progress('no folder voices under %s/data/sound/system' % contents)
         return {}
-    narrators = {n: Narrator(found[n], TAIL_DB[n], volume if n == 'resort' else None) for n in NARRATORS}
+    narrators = {n: Narrator(found[n], TAIL_DB[n], volumes.get(n)) for n in NARRATORS}
     exe, banks = native_banks(megamix)
     own = {n: native_slots(exe, HOME_FOLDERS if n in HOMES else ()) for n in NARRATORS}
     newer = [s for s in installed_styles(megamix)
@@ -426,7 +435,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('contents', type=Path, help="the arcade's contents folder")
     p.add_argument('megamix', type=Path, help='your MEGAMIX folder')
-    p.add_argument('--older', type=Path, action='append', default=[], help="the SIRIUS or Resort Anthem arcade's folder, for its narrator")
+    p.add_argument('--older', type=Path, action='append', default=[], help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its narrator")
     a = p.parse_args(argv)
     build(a.contents, a.megamix, a.older)
 

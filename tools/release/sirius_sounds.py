@@ -33,8 +33,8 @@ TITLE = {52: 6}                                         # played once; the scree
 FILES = (*BANKS, *MUSIC, *TITLE)
 
 
-def find(data):
-    ssp = Path(data) / older_sounds.PLACES[0].split('/', 1)[1] / older_sounds.FILE
+def find(data, place=older_sounds.PLACES[0]):
+    ssp = Path(data) / place.split('/', 1)[1] / older_sounds.FILE
     return ssp if ssp.is_file() and older_sounds.table(ssp) else None
 
 

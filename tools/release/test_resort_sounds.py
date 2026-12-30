@@ -57,6 +57,19 @@ def rms(x):
     return float(np.sqrt((np.asarray(x, float) ** 2).mean()))
 
 
+def empress_folder(folder):
+    """A MEGAMIX folder with those of EMPRESS's banks that the sounds go into."""
+    (folder / 'EMPRESS').mkdir(parents=True)
+    exe, base = bytearray(M.FILE_TABLE - 0x100000 + 0x80 + 12 * 60), []
+    for file, bank in {1: empress_bank(24, 400), 2: empress_bank(14, 700), R.PICK_BANK: empress_bank(2, 1200)}.items():
+        struct.pack_into('<3I', exe, M.FILE_TABLE - 0x100000 + 0x80 + 12 * file, 0x1000 * file, -(-len(bank) // 2048), len(bank))
+        (folder / str(file)).write_bytes(bank)
+        base.append('E %d 0 %d %d\n' % (M.FILE_LBA0 + 0x1000 * file, len(bank), file))
+    (folder / 'EMPRESS' / 'SLPM_552.21').write_bytes(bytes(exe))
+    (folder / 'EMPRESS' / 'base.txt').write_text(''.join(base), encoding='utf-8')
+    return folder
+
+
 class Resort(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -71,15 +84,8 @@ class Resort(unittest.TestCase):
         slots.update({R.NARRATOR + n: sound(.2, 0x30, freq=300 + 10 * n) for n in range(R.VOICES)})
         cls.ssp = older_arcade(root / 'JDZ', slots, slots=20000) / 'data/sd_data/sys_sd' / O.FILE
         cls.megamix = root / 'm'
-        (cls.megamix / 'EMPRESS').mkdir(parents=True)
-        exe, base = bytearray(M.FILE_TABLE - 0x100000 + 0x80 + 12 * 60), []
-        cls.own = {1: empress_bank(24, 400), 2: empress_bank(14, 700), R.PICK_BANK: empress_bank(2, 1200)}
-        for file, bank in cls.own.items():
-            struct.pack_into('<3I', exe, M.FILE_TABLE - 0x100000 + 0x80 + 12 * file, 0x1000 * file, -(-len(bank) // 2048), len(bank))
-            (cls.megamix / str(file)).write_bytes(bank)
-            base.append('E %d 0 %d %d\n' % (M.FILE_LBA0 + 0x1000 * file, len(bank), file))
-        (cls.megamix / 'EMPRESS' / 'SLPM_552.21').write_bytes(bytes(exe))
-        (cls.megamix / 'EMPRESS' / 'base.txt').write_text(''.join(base), encoding='utf-8')
+        empress_folder(cls.megamix)
+        cls.own = {file: M.empress(cls.megamix, file).read_bytes() for file in (1, 2, R.PICK_BANK)}
         cls.made = R.made(cls.ssp, cls.megamix)
         cls.banks = {file: K.read(cls.made[file]) for file in R.BANKS}
 
@@ -151,7 +157,7 @@ class Resort(unittest.TestCase):
         self.assertAlmostEqual(self.banks[2]['slots'][R.DECIDE]['ms'], 300, delta=2)
 
     def test_the_narrator_has_a_call_for_every_folder_of_the_arcade(self):
-        calls, volume = V.resort_calls([self.ssp.parents[3]])
+        calls, volume = V.home_calls([self.ssp.parents[3]], 'resort')
         self.assertEqual((len(V.RESORT_CALLS), volume), (R.VOICES, round(R.Levels(self.ssp).row(R.NARRATOR))))
         for name, slot in (('2dx1', 6560), ('sirius', 6577), ('resort', 6578), ('lv12', 6590), ('others', 6605), ('allver', 6609), ('aeasy', 6619)):
             self.assertEqual(calls[name], O.read(O.sound(self.ssp, slot)))

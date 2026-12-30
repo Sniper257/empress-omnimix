@@ -1,4 +1,5 @@
 """The Resort Anthem arcade's sounds for its PS2 game: EMPRESS's sound files with the arcade's in them, at the arcade's levels.
+Lincle's are made by the same (lincle_sounds.py): a Game says which sound goes where.
 
 Its program (bm2dx.dll 2011071200) names every sound of sys_sound.ssp; a slot is 80 * group + variant. How loud each one
 plays is a byte of its .sd9 alone: 40 log10((128 - byte) / 127) dB (100a3a55). Song select's music is as loud here as
@@ -11,6 +12,7 @@ sounds that lose the least treble by it get 24 kHz. The crowds of the results ar
 """
 import math
 from pathlib import Path
+from typing import NamedTuple
 
 import arcade_data
 import keysound_bank
@@ -46,6 +48,20 @@ STORY_BANK, TOGETHER, ROW = 'story%d', 255, 4           # a row that nothing els
 PICK_BANK = 3                                           # EMPRESS's bank with the pick of her second music alone, as its first sound
 CHOICES = 9                                             # song select's other loops in CUSTOMIZE, after SELECT, each with its pick after 1600
 NARRATOR, VOICES = 6560, 62                             # the default one; the two others follow at + 80 and + 160
+
+
+class Game(NamedTuple):
+    version: int                                        # older_sounds.SELECTS
+    banks: dict
+    streams: dict
+    title: int                                          # played once
+    choices: int
+    narrator: int
+    voices: int
+    folder: int = 0                                     # what a folder without a voice opens with, 0 for nothing
+
+
+RESORT = Game(18, BANKS, STREAMS, TITLE, CHOICES, NARRATOR, VOICES)
 
 BANK_LEVEL, STREAM_LEVEL, CENTRE = 89.3, 125, 80 / 127  # song_levels.py; the game's pan table (0x23f560) for a sound in one channel
 SIDES, MIDDLE = (1, 127), (64, 64)                      # a row's pan
@@ -187,39 +203,41 @@ def stream(levels, slot, repeats=True):
     return spu_adpcm.stream(pcm, rate, volume=min(127, round(levels.stream(slot))), loop=first)
 
 
-def made(ssp, megamix):
+def made(ssp, megamix, game=RESORT):
     """{file, or the name of a list's or story's music: bytes}."""
     levels = Levels(ssp)
-    out = {file: bank(select_music.empress(megamix, file).read_bytes(), slots, levels, CROWDS if file == 1 else ()) for file, slots in BANKS.items()}
-    out.update((file, stream(levels, slot)) for file, slot in STREAMS.items())
-    out[52] = stream(levels, TITLE, repeats=False)
+    out = {file: bank(select_music.empress(megamix, file).read_bytes(), slots, levels, CROWDS if file == 1 else ()) for file, slots in game.banks.items()}
+    out.update((file, stream(levels, slot)) for file, slot in game.streams.items())
+    out[52] = stream(levels, game.title, repeats=False)
     if select_music.empress(megamix, PICK_BANK).is_file():
-        for n in range(1, CHOICES + 1):
-            out.update(zip(choice_files(n), choice(levels, megamix, n)))
+        for n in range(1, game.choices + 1):
+            out.update(zip(choice_files(n), choice(levels, megamix, n, game)))
     ending = Path(ssp).with_name('sys_ending.2dx')
     if ending.is_file():
         out['%dps2' % sirius_ending.SOUND] = sirius_ending.music(ending)
     return out
 
 
-def story(ssp, megamix, effects):
+def effects(own, slots, levels):
+    """A bank of its own with these of the arcade's sounds, from 1 on, made like EMPRESS's."""
+    table = bytearray(own)
+    for k in range(1, len(slots) + 1):
+        row = bytearray(own[ROW * 16:ROW * 16 + 16])
+        row[1] = TOGETHER
+        table[k * 16:k * 16 + 16] = row
+    return bank(bytes(table), dict(enumerate(slots, 1)), levels, filled=False)
+
+
+def story(ssp, megamix, named):
     """{file: bank}: STORY's effects, for its puzzle and then for each story, whose names are its sounds from 1 on."""
     levels, own = Levels(ssp), select_music.empress(megamix, 2).read_bytes()
-    out = {}
-    for n, slots in enumerate((PUZZLE, *([STORY_EFFECTS[name.removeprefix(STORY_EFFECT)] for name in names] for names in effects))):
-        table = bytearray(own)
-        for k in range(1, len(slots) + 1):
-            row = bytearray(own[ROW * 16:ROW * 16 + 16])
-            row[1] = TOGETHER
-            table[k * 16:k * 16 + 16] = row
-        if slots:
-            out[STORY_BANK % n] = bank(bytes(table), dict(enumerate(slots, 1)), levels, filled=False)
-    return out
+    lists = PUZZLE, *([STORY_EFFECTS[name.removeprefix(STORY_EFFECT)] for name in names] for names in named)
+    return {STORY_BANK % n: effects(own, slots, levels) for n, slots in enumerate(lists) if slots}
 
 
-def choice(levels, megamix, n):
+def choice(levels, megamix, n, game=RESORT):
     """(song select's music, a small bank with the pick that goes with it) of the nth of CHOICES, from 1."""
-    return stream(levels, SELECT + n), bank(select_music.empress(megamix, PICK_BANK).read_bytes(), {1: older_sounds.SELECTS[18][SELECT + n]}, levels)
+    return stream(levels, SELECT + n), bank(select_music.empress(megamix, PICK_BANK).read_bytes(), {1: older_sounds.SELECTS[game.version][SELECT + n]}, levels)
 
 
 def choice_files(n):
@@ -227,7 +245,10 @@ def choice_files(n):
     return (22, 21) if n == 5 else (2 * n + 2, 2 * n + 1)
 
 
-def narrator(ssp):
-    """(the default narrator's sounds in the program's order, the volume of a bank's row for them)."""
+def narrator(ssp, game=RESORT):
+    """(the default narrator's sounds in the program's order, the one of a folder without a voice and how loud it is beside them, or
+    None, the volume of a bank's row for them)."""
     levels = Levels(ssp)
-    return [levels.data(NARRATOR + n) for n in range(VOICES)], round(levels.row(NARRATOR))
+    volume = levels.row(game.narrator)
+    return ([levels.data(game.narrator + n) for n in range(game.voices)],
+            (levels.data(game.folder), levels.row(game.folder) / volume) if game.folder else None, round(volume))

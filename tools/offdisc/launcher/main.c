@@ -663,18 +663,18 @@ static void read_styles_inner(void)
     free(b);
 }
 
-/* voices/voices.txt (arcade_voices.py): the navigators' voice banks (files 39..42) in up to five variants (0 the
- * game's own voices, 1 and 2 an arcade narrator's, 3 SIRIUS's, 4 Resort Anthem's), all with the newer styles' voices added in the same slots, and
+/* voices/voices.txt (arcade_voices.py): the navigators' voice banks (files 39..42) in up to six variants (0 the
+ * game's own voices, 1 and 2 an arcade narrator's, 3 SIRIUS's, 4 Resort Anthem's, 5 Lincle's), all with the newer styles' voices added in the same slots, and
  * those styles' voices. The picked variant's banks take fresh sectors and the game's file table points there. */
 #define VOICE_FILE0 39
 #define VOICE_FILES 4
-#define VOICE_SETS 5                              /* the last two always their PS2 game's (home.h); silent for the folders they never name, as */
+#define VOICE_SETS 6                              /* the last three always their PS2 game's (home.h); silent for the folders they never name, as */
 #define VOICE_SILENT 69                           /* ... FAVORITE's */
 #define FILE_TABLE 0x23c2f0u
 #define FILE_LBA0 0x1c7b1u                        /* files 0..0x37 count their sectors from here */
 static const u32 VOICE_NATIVE[VOICE_FILES][3] = {  /* sectors from FILE_LBA0, sectors, bytes */
     { 0x2441, 0x3ad, 0x1d6060 }, { 0x27ee, 0x3bb, 0x1dd4d0 }, { 0x2ba9, 0x371, 0x1b8520 }, { 0x2f1a, 0x3c2, 0x1e0ad0 } };
-static const char *const VOICE_NAMES[VOICE_SETS] = { "EMPRESS", "ARCADE 1", "ARCADE 2", "SIRIUS", "RESORT ANTHEM" };
+static const char *const VOICE_NAMES[VOICE_SETS] = { "EMPRESS", "ARCADE 1", "ARCADE 2", "SIRIUS", "RESORT ANTHEM", "LINCLE" };
 static char voice_bank[VOICE_SETS][VOICE_FILES][64];
 
 /* music/music.txt (select_music.py): `select <file> <name>`, the arcade menu loops picked, and `decide <file>
@@ -829,6 +829,9 @@ static int music_choose(void)
 #define MENU_MUSIC 0x13d8a4u             /* the file of the records', statistics' and rivals' music: with a look's own mode select's, which then just goes on */
 #define RESULT_PICK 0x21f834u            /* a pick in the small menu after the results: a sound of its own, */
 #define RESULT_BANK 771600u              /* in the bank that is filled up with it (sirius_sounds.py) */
+static const u32 LINCLE_PICKS[][3] = {   /* a mode's pick (EMPRESS plays a song's) and the way out of the entry: sounds of their own in the system bank (lincle_sounds.py) */
+    { 0x159efc, 0x24040003, 0x2404000d }, { 0x15a0e0, 0x24040003, 0x2404000d }, { 0x15a21c, 0x24040003, 0x2404000d }, { 0x15a764, 0x24040003, 0x2404000d },
+    { 0x1579a0, 0x24040004, 0x2404000e } };
 static int look_choose(void)
 {
     int errs = 0, n = 0, i = music_index();
@@ -841,6 +844,8 @@ static int look_choose(void)
             errs += apply_word(at, *W(at), ext[w], "menus");
         }
         if (file == 1 && look_whole() && ext[2] >= RESULT_BANK) errs += apply_word(RESULT_PICK, 0x34440011, 0x3444000a, "menus");
+        for (u32 j = 0; file == JINGLE_FILE && home_game == GAME_LINCLE && j < sizeof LINCLE_PICKS / sizeof *LINCLE_PICKS; j++)
+            errs += apply_word(LINCLE_PICKS[j][0], LINCLE_PICKS[j][1], LINCLE_PICKS[j][2], "menus");
         if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus") + apply_word(MENU_MUSIC, 0x24120031, 0x24120030, "menus");
         n++;
     }
@@ -2680,10 +2685,11 @@ static const u32 SCROLL_BAR[][3] = {
     { 0x1948e0, 0x2405025d, 0x24050264 }, { 0x1948e8, 0x2406015e, 0x24060168 },
 };
 
+/* Resort Anthem and Lincle: a folder that closes has a sound (resort_sounds.py), and what had that is silent as before */
+static const u32 FOLDER_CLOSES[][3] = { { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 }, { 0x22158c, 0x34440015, 0x34440014 } };
+
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
 static const u32 RESORT_SCREENS[][3] = {
-    { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 },     /* a folder that closes has a sound (resort_sounds.py), */
-    { 0x22158c, 0x34440015, 0x34440014 },                                           /* and what had that is silent as before */
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
@@ -2708,6 +2714,12 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
+};
+
+/* the PS2 game Lincle */
+static const u32 LINCLE_SCREENS[][3] = {
+    { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
+    { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
 };
 
 /* RECORDS without its first choice, RIVAL RECORDS (sirius_home.py, without_rivals; resort_home.py): the window opens on MY RECORDS, with what
@@ -2741,6 +2753,10 @@ static int badges_build(void)
     if (!home || !menu_part_ps2[LOGOS])
         errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->home_game = home_game;
+    for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof FOLDER_CLOSES / sizeof *FOLDER_CLOSES; i++)
+        errs += apply_word(FOLDER_CLOSES[i][0], FOLDER_CLOSES[i][1], FOLDER_CLOSES[i][2], "menus");
+    if (home_game == GAME_LINCLE) for (u32 i = 0; i < sizeof LINCLE_SCREENS / sizeof *LINCLE_SCREENS; i++)
+        errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
     if (menu_part[305] && part_ps2(305)) errs += records_window();
