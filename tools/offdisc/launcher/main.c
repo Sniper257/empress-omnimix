@@ -2653,6 +2653,16 @@ static const u32 SCORE_WINDOW[][3] = {
     { 0x261400, -20, -18 }, { 0x261404, 44, 45 },                                   /* the bar */
 };
 
+/* the same as in Resort Anthem's arcade, whose card is smaller and without the plays */
+static const u32 RESORT_CARD[][3] = {
+    { 0x22b6e8, 0x24120012, 0x24120025 }, { 0x22b700, 0x26f5014b, 0x26f5016a }, { 0x21df60, 0x26660047, 0x26660044 }, { 0x21dc70, 0x24160047, 0x24160044 },
+    { 0x21eeac, 0x24050009, 0x2405000a },                                           /* from digit to digit */
+    { 0x22b6dc, 0x24429d98, 0x24429da0 }, { 0x2a9da4, 0x01ae0280, 0x01b80280 },     /* seen as far down as it goes, but not where it waits */
+    { 0x22b128, 0x0c087768, 0 }, { 0x22b198, 0x0c0876d0, 0 }, { 0x21c4b0, 0x0c04bf74, 0 }, { 0x22b158, 0x0000402d, 0x24080002 },
+    { 0x2613c0, 10, 4 }, { 0x2613c4, 16, 11 }, { 0x2613d8, 10, 4 }, { 0x2613dc, 46, 23 }, { 0x2613e0, 277, 137 }, { 0x2613e4, 16, 12 },
+    { 0x2613e8, 263, 115 }, { 0x2613ec, 46, 36 }, { 0x2613f0, 161, 4 }, { 0x2613f4, 31, 36 }, { 0x261400, -20, -2 }, { 0x261404, 44, 59 },
+};
+
 /* the marker on SIRIUS's scroll bar and the lights at its ends: the arcade's x and y */
 static const u32 SCROLL_BAR[][3] = {
     { 0x1947d0, 0x24050267, 0x24050266 }, { 0x194810, 0x2446007b, 0x2446007f },
@@ -2674,6 +2684,12 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x15dbfc, 0x240601e7, 0x240601fa }, { 0x15dc44, 0x2406022e, 0x24060235 }, { 0x15de90, 0x240601fe, 0x24060201 },
     { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
     { 0x266110, 57, 54 },
+    /* song select: a row's title, its level, the light round the chosen one, a folder's name */
+    { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
+    { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
+    { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
+    { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
+    { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 
 /* before anything else adds to these containers */
@@ -2692,8 +2708,9 @@ static int badges_build(void)
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
-    for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
-        errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
+    const u32 (*card)[3] = home_game == GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
+    for (u32 i = 0; menu_look && i < (home_game == GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
+        errs += apply_word(card[i][0], card[i][1], card[i][2], "score window");
     if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {     /* START's window (select_badges.c, ARCADE_WINDOW) */
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */

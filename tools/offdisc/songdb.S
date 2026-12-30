@@ -596,7 +596,12 @@ free_load_hook:
 
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
         # its opacity on the stack, the second only an opacity, in t2.
-        .macro ROW_HOOK name, back, opacity, height
+        .macro ROW_AT y, level
+        lui \y, %hi(row_at)
+        lw \level, %lo(row_at + 4)(\y)
+        lw \y, %lo(row_at)(\y)
+        .endm
+        .macro ROW_HOOK name, back, opacity, height, shown, keep
         .globl \name
 \name:
         addiu $sp, $sp, -0x40
@@ -620,9 +625,10 @@ free_load_hook:
         ld $6, 0x08($sp)
         ld $7, 0x10($sp)
         move $8, $2                     # its x
-        ld $9, 0x20($sp)
         ld $10, 0x28($sp)
         ld $11, 0x30($sp)
+        ROW_AT $9, \shown
+        \keep
         addiu $sp, $sp, 0x40
         \back
         .endm
@@ -636,8 +642,8 @@ free_load_hook:
         j 0x1dd2d8
         sd $ra, 0xb0($sp)
         .endm
-        ROW_HOOK row_a_hook, ROW_BACK_A, "lw $9, 0x40($sp)", "move $10, $11"
-        ROW_HOOK row_b_hook, ROW_BACK_B, "move $9, $10", "li $10, 100"
+        ROW_HOOK row_a_hook, ROW_BACK_A, "lw $9, 0x40($sp)", "move $10, $11", $3, "sd $3, 0x40($sp)"
+        ROW_HOOK row_b_hook, ROW_BACK_B, "move $9, $10", "li $10, 100", $10, "nop"
 
         # The long bars under the wheel's rows (0x1de550: wheel, x, y, opacity, ?): where the rows are.
         .globl row_bar_hook
@@ -652,8 +658,7 @@ row_bar_hook:
         ld $4, 0xa0($sp)
         RESTORE
         move $5, $2
-        ld $6, 0x00($sp)
-        ld $7, 0x08($sp)
+        ROW_AT $6, $7
         ld $8, 0x10($sp)
         addiu $sp, $sp, 0x20
         addiu $sp, $sp, -0xa0
@@ -661,7 +666,7 @@ row_bar_hook:
         li $2, 0x32
 
         # What the list of folders draws for a row: a bar and its name (?, x, y, ..), a lamp (?, ?, x, y, ..).
-        .macro FOLDER_HOOK name, draw, x, y
+        .macro FOLDER_HOOK name, draw, x, y, level
         .globl \name
 \name:
         addiu $sp, $sp, -0x40
@@ -673,9 +678,11 @@ row_bar_hook:
         sd $9, 0x28($sp)
         sd $10, 0x30($sp)
         sd $11, 0x38($sp)
+        move $1, \level
         move $4, \x
         move $5, \y
         move $6, $31
+        move $7, $1
         SAVE
         jal folder_x
         nop
@@ -689,13 +696,14 @@ row_bar_hook:
         ld $10, 0x30($sp)
         ld $11, 0x38($sp)
         move \x, $2
+        ROW_AT \y, \level
         j \draw
         addiu $sp, $sp, 0x40
         .endm
-        FOLDER_HOOK folder_bar_hook, 0x1df410, $5, $6
-        FOLDER_HOOK folder_opening_hook, 0x1df230, $5, $6
-        FOLDER_HOOK folder_lamp_hook, 0x1e0050, $6, $7
-        FOLDER_HOOK folder_lamp_opening_hook, 0x1df550, $6, $7
+        FOLDER_HOOK folder_bar_hook, 0x1df410, $5, $6, $7
+        FOLDER_HOOK folder_opening_hook, 0x1df230, $5, $6, $9
+        FOLDER_HOOK folder_lamp_hook, 0x1e0050, $6, $7, $8
+        FOLDER_HOOK folder_lamp_opening_hook, 0x1df550, $6, $7, $10
 
         # The marker on the wheel's scroll bar (0x194824: jal 0x12fdd0, y in a2): on Resort Anthem's arc, 313 px, x 602 at
         # its middle, y 239.

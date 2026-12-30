@@ -20,6 +20,10 @@ static u32 folder_title(s32 id)
 #define ANIMATION_DRAW ((void (*)(u32,u32,u32,u32,const s32 *))0x135210)                       /* flag 1: over and over */
 #define SELECT_WHEEL (*(const u8 **)0x2ad32c)                                                /* gp - 0x78c4 */
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
+#define FOLDER_KIND ((const u32 *)0x25d7e0)
+#define folder_kind(id) (((s32 (*)(s32,s32))0x1d8e80)(((s32 (*)(void))0x168600)(),id))
+#define STAGE_SPRITES ((const s32 *)0x25db10)
+#define chosen_difficulty() (((s32 (*)(s32))0x1d85a0)(((s32 (*)(void))0x168600)()))        /* N H A B X */
 #define score_shown(song,mode,d) remod_score(song,mode,d)
 u32 spr_panel_big(s32),spr_panel_genre(s32),spr_panel_artist(s32);
 static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has a badge for this row (0xfe080) */
@@ -182,8 +186,72 @@ static void look_keys(const u8 *params,s32 song)
         LOOP_PAD();
     }
 }
+/* Resort Anthem's panel, its callback in the middle of the first box: the chosen box alone is lit, its DECIDE? glides below the row
+ * and the levels count up when a song comes. Its sprites (resort_select.py) after the levels: six boxes, the black ANOTHER, DECIDE?,
+ * BEGINNER's three signs, the charge notes' mark */
+#define RESORT_PITCH 90
+#define RESORT_BLACK (LOOK_BAR+6)
+#define RESORT_DECIDE (LOOK_BAR+7)
+#define RESORT_SIGNS (LOOK_BAR+8)
+#define RESORT_COUNT 16                 /* frames */
+#define RESORT_SLIDE 20
+static s32 sine(s32 degrees) {s32 at=degrees*(180-degrees);return 400*at/(40500-at);}       /* of 100, to 180 */
+static s32 gliding(s32 from,s32 to,s32 tick,s32 frames) {return tick>=frames?to:from+(to-from)*sine(90*tick/frames)/100;}
+static void resort_panel(const u8 *params)
+{
+    static s32 song,tick,begun,x,from,slid;
+    s32 begin=!I32(MS_STATE+0x38),at=begin?I32(MS_STATE+0x62c)-1:I32(MS_STATE+0x2c),black=!begin && at==3,now=(s8)I32(MS_STATE+0x28),i;
+    if (black)at=2;
+    if (I32(params+0x14)<100) {song=-1;x=from=at*RESORT_PITCH;slid=RESORT_SLIDE;}
+    if (now!=song || begin!=begun) {song=now;begun=begin;tick=0;}
+    if (at>=0 && at<3 && x!=at*RESORT_PITCH) {from=gliding(from,x,slid,RESORT_SLIDE);x=at*RESORT_PITCH;slid=0;}
+    if (I32(params+0x14)>=100) {
+        if (at>=0 && at<3)look_draw(params,RESORT_DECIDE,gliding(from,x,slid,RESORT_SLIDE),19,-18,100,0);
+        for (i=0;i<3;i++) {
+            s32 level=begin?0:I32(MS_STATE+0x62c+(black && i==2?3:i)*4);
+            if (begin)look_draw(params,RESORT_SIGNS+i,i*RESORT_PITCH,-6,16,90,10);
+            else if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?12*(i+1):0)+gliding(1,level,tick,RESORT_COUNT)-1,i*RESORT_PITCH,2,10,90,10);
+            LOOP_PAD();
+        }
+        if (tick<RESORT_COUNT)tick++;
+        if (slid<RESORT_SLIDE)slid++;
+    }
+    if (at>=0 && at<3)look_draw(params,black?RESORT_BLACK:LOOK_BAR+3*begin+at,at*RESORT_PITCH,68,45,100,0);
+}
+/* the texts beside its wheel from the left, as its arcade has them, and the mark of the stage at the screen's edge */
+#define STAGE_ART 0x12e008eu            /* container 302, after its own: the stages after the choice, the difficulties, the marks */
+#define STAGE_LEVELS (STAGE_ART+6)
+#define STAGE_BEATS (STAGE_ART+11)
+#define STAGE_FIRST 3                   /* the game's sprites for the stages: EXTRA, FINAL, 2nd, 3rd, 4th, 1st */
+#define RESORT_BEAT 97
+#define RESORT_TEXT 100                 /* the folder's kind and name; the song's genre, title, artist */
+static s32 stage_sprite(void)
+{
+    s32 stage=I32(MS_STATE+0x34),n=stage<0?-1:(s32)(STAGE_SPRITES[stage]&0xffff)-STAGE_FIRST;
+    return n>5?-1:n;
+}
+static s32 resort_text(u8 *params,s32 kind)
+{
+    static const signed char beat[6]={-1,2,1,2,2,0};
+    s32 id=I32(MS_STATE+0x30),song=(s8)I32(MS_STATE+0x28),stage;
+    u32 sprite;
+    if (kind==RESORT_BEAT) {
+        stage=stage_sprite();
+        if (stage<0)sprite=STAGE_BEATS+3;
+        else {if (beat[stage]<0)return 1;sprite=STAGE_BEATS+beat[stage];}
+        BADGE_DRAW(sprite,2,params);
+        return 1;
+    }
+    kind-=RESORT_TEXT;
+    if (kind<0 || kind>4)return 0;
+    sprite=kind==0?FOLDER_KIND[folder_kind(id)]:kind==1?folder_title(id):kind==2?spr_panel_genre(song):kind==3?spr_panel_big(song):spr_panel_artist(song);
+    I32(params+0x18)=I32(params+0x38)=0;
+    if ((s32)sprite>0)BADGE_DRAW(sprite,2,params);
+    return 1;
+}
 static void look_panel(const u8 *params)
 {
+    if (skin.home_game==GAME_RESORT) {resort_panel(params);return;}
     if (party_on()) {look_fans(params);return;}
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
     static const signed char ends[2][3][2]={{{74,-25},{31,31},{68,31}},{{105,-25},{46,31},{104,31}}};       /* the strip under it, the bar, its left end */
@@ -261,6 +329,7 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
+    if (skin.home_game==GAME_RESORT)return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
         s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);
         if (note>=0)BADGE_DRAW(LOOK_NOTES+note,2,params);
@@ -298,14 +367,29 @@ static s32 bent(s32 x,s32 y)
     if (event_inside)return x+640;                                                          /* gems stand for the songs there */
     return skin.menu_look!=LOOK_BENT?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
 }
-s32 row_x(const u8 *wheel,s32 x,s32 y)
+/* Where a row goes and how much of it shows, for the hooks (songdb.S). Resort Anthem's rows are 34 px apart where the game's are 28,
+ * on a circle, and fade towards the ends; the chosen one is 5 px further left */
+struct {s32 y,level;} row_at;
+#define ROW_NATIVE 28
+#define ROW_PITCH 34
+#define ROW_MIDDLE 215
+static s32 row_put(s32 x,s32 y,s32 above,s32 level)
 {
-    return wheel!=SELECT_WHEEL?x:bent(x,I32(wheel+0x620)+y);
+    s32 d=(above+y-LOOK_MIDDLE)*ROW_PITCH/ROW_NATIVE,far=d<0?-d:d,bend=far*far/16;
+    row_at.y=y;row_at.level=level;
+    if (skin.home_game!=GAME_RESORT || event_inside)return bent(x,above+y);
+    row_at.y=ROW_MIDDLE+d-above;
+    row_at.level=far>=8*ROW_PITCH?0:level*(512-far*far/ROW_PITCH*far/(ROW_PITCH*ROW_PITCH))/512;
+    if (x>370)x=x<380?370:x-10;                                                            /* the game slides the chosen one out by itself */
+    x+=6+(far*far+525)/1050-bend*bend/2586250;
+    return far<ROW_PITCH?x-(5*(ROW_PITCH-far)+ROW_PITCH/2)/ROW_PITCH:x;
 }
 /* the same for what the list of folders draws, by the address it returns to: ReMOD sends other rows this way too */
-s32 folder_x(s32 x,s32 y,u32 from)
+s32 folder_x(s32 x,s32 y,u32 from,s32 level)
 {
-    return from>=0x21a330 && from<0x21b914?bent(x,y):x;
+    if (from>=0x21a330 && from<0x21b914)return row_put(x,y,0,level);
+    row_at.y=y;row_at.level=level;
+    return x;
 }
 
 /* the scenery an arcade has in motion behind the wheel: 303's animation 36, under the menu and over the 3D background */
@@ -533,14 +617,9 @@ static void won_row(const u8 *wheel,s32 song,s32 x,s32 y,s32 level,s32 tall)
     won_rows[won_n].level=level;won_rows[won_n++].tall=tall;
 }
 /* The game's 10 + |sin(t / 24)| * 80 (0x1dc2c8), but never out: 35 to 100 */
-static s32 row_pulse(u32 t)
-{
-    s32 at=t*2387/1000%180;                                                                /* degrees */
-    at*=180-at;
-    return 35+65*4*at/(40500-at);
-}
+static s32 row_pulse(u32 t) {return 35+65*sine(t*2387/1000%180)/100;}
 /* before the bars are drawn; returns a bar's x */
-s32 row_bar(const u8 *wheel,s32 x,s32 y)
+s32 row_bar(const u8 *wheel,s32 x,s32 y,s32 shown)
 {
     static const short screen[4]={0,0,640,480};
     s32 pulse=row_pulse(I32(wheel+0xe08));
@@ -551,7 +630,9 @@ s32 row_bar(const u8 *wheel,s32 x,s32 y)
         LOOP_PAD();
     }
     won_n=0;
-    return row_x(wheel,x,y);
+    if (wheel==SELECT_WHEEL)return row_put(x,y,I32(wheel+0x620),shown);
+    row_at.y=y;row_at.level=shown;
+    return x;
 }
 
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves
@@ -562,11 +643,16 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     static const short screen[4]={0,0,640,480};
     s32 song=(s8)wheel[row];
     u32 sprite;
-    s32 slid=x>=380?0:x<=370?10:380-x,at=x=row_x(wheel,x,y);
+    s32 slid=x>=380?0:x<=370?10:380-x,at;
+    if (wheel==SELECT_WHEEL)x=row_put(x,y,I32(wheel+0x620),level);
+    else {row_at.y=y;row_at.level=level;}
+    if (skin.home_game==GAME_RESORT)row_at.y+=3*(100-tall)/100;                             /* its bars are 6 px higher */
+    at=x;y=row_at.y;level=row_at.level;
     if (level>0 && !I32(wheel+0x5d4))won_row(wheel,song,x,y,level,tall);
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
-    if (skin.home_game==GAME_SIRIUS) {
-        BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-17,I32(wheel+0x620)+y+4+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
+    if (skin.home_game) {
+        s32 resort=skin.home_game==GAME_RESORT;
+        BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-(resort?20:17),I32(wheel+0x620)+y+4+resort+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
         return at;
     }
     x+=I32(wheel+0x61c)-(score_shown(song,I32(wheel+0x5ec),d)?38:2+slid*6/10)-BADGE_W;
@@ -580,7 +666,13 @@ s32 decide_draw(u8 *params)
 {
     u32 kind=(u32)I32(params)-LOOK_TEXT,sprite;
     s32 song;
-    if (kind>2 || !MS_STATE)return 0;
+    if (!MS_STATE)return 0;
+    if (skin.home_game==GAME_RESORT && (kind==3 || kind==4)) {
+        song=kind==3?stage_sprite():chosen_difficulty();
+        if (song>=0)BADGE_DRAW((kind==3?STAGE_ART:STAGE_LEVELS)+song,2,params);
+        return 1;
+    }
+    if (kind>2)return 0;
     song=I32(MS_STATE+0x28);
     sprite=kind==0?spr_panel_genre(song):kind==1?spr_panel_big(song):spr_panel_artist(song);
     I32(params+0x18)=I32(params+0x38)=0;
@@ -593,7 +685,7 @@ static void select_layout(u8 *scene)
 {
     static const u8 info[]={2,3,4,0x10,0x18};
     u32 at,i;
-    if (skin.home_game==GAME_SIRIUS)return;
+    if (skin.home_game)return;
     for (at=0x9c;at<0xc0;at+=4) {
         u8 *part=*(u8 **)(scene+at);
         if (!part || (*(u32 *)part>>16)!=0x12f)continue;

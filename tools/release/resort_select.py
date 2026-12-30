@@ -1,0 +1,209 @@
+"""EMPRESS's song select and the screen after the choice as the Resort Anthem arcade's (resort_screens.py builds them): the wheel's bars
+(container 0), the screen (303), what the game puts into both (302). The runtime places the rows and draws the difficulty panel
+(offdisc/select_badges.c, resort_put and resort_panel)."""
+import sirius_menus as M
+import resort_screens as R
+from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
+
+LEVELS = range(1, 13)
+
+# Container 0
+LEVEL_DIGITS = {'b': 113, 'y': 140, 'a': 101}            # NORMAL, HYPER, ANOTHER: 1, then 10, 11, 12, 2 to 9
+LEVEL_ORDER = 1, 10, 11, 12, *range(2, 10)
+BEGINNER_SIGNS, QUESTION = 125, 100
+BARS = {22: '5key_ascr_clear', 24: 'b_all', 25: 'b_alphabet', 26: 'b_difficulty', 27: 'b_djlevel', 28: 'b_version', 30: 'clear', 32: 'eclear',
+        39: 'fcombo1', 40: 'fcombo2', 41: 'fcombo3', 42: 'hclear', 44: 'dead', 46: 'nplay'}
+OWN_BARS = {23: 'noscore', 29: '5key_ascr_clear', 31: 'b_alphabet', 33: 'mybest', 34: 'mybest', 35: 'b_djlevel', 36: 'local_win', 37: 'b_version',
+            38: 'b_version', 43: 'eclear', 45: 'noscore', 47: 'mybest', 48: 'nplay', 49: 'wvote', 50: 'wvote', 51: 'wvote', 52: 'wvote', 53: 'wvote', 54: 'hclear'}
+NAMES = {66: 'q_t', 69: 'djlv_aaa', 70: 'djlv_aa', 71: 'all_v', **{73 + k: 'djlv_' + c for k, c in enumerate('abcdef')}, 80: '16th', 81: 'u_z', 82: 'other',
+         83: 'dif12', 84: 'dif10', 85: 'a_d', 86: 'dif11', 87: 'e_h', 88: 'i_l', 89: 'm_p', **{88 + k: 'dif%d' % k for k in range(2, 10)}, 99: 'dif1'}
+CARD = {173: 'ex_score', 210: 'sco_data_bar', 153: 'ec_5k_ascr_clear', 154: 'ec_easyc', 155: 'ec_fcb', 156: 'ec_fcr', 157: 'ec_fcw', 158: 'ec_hdcle', 169: 'ec_nplay',
+        174: 'ec_clear', 178: 'ec_faile', **{191 + k: 'ec_num%d' % k for k in range(10)}}     # the score card's
+LAMP_AT = 2, 2                                          # the game shows a lamp 4 px beside its row, the arcade 6: what is cut off is black
+CAP, PLAIN, LETTERING_Y = 11, 262, 3                    # columns: a bar's left end, one without lettering; how much lower the lettering is in the higher bar
+
+# Container 303
+MAINS, BEGINNER = (6, 7, 14, 15, 17), 15
+WHEEL = range(18, 25)                                   # callbacks
+BPM, BPMS, FOLDER, NUMBER, SONG, STAGE_NAME, HINTS, ARROWS, PLATES = 2, 3, 4, 16, 24, 25, (5, 9, 10), 49, (18, 19, 20, 21)
+GROUND = 0
+CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
+FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
+PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
+TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
+          121: 'a_d', 122: 'e_h', 123: 'i_l', 120: 'm_p', 73: 'q_t', 106: 'u_z', 110: 'other', **{65 + k: 'lv_' + c for k, c in enumerate(('aaa', 'aa', *'abcdef'))},
+          88: 'nopl', 104: 'fcombo_clear', 99: 'hard_clear', 100: 'clear', 98: 'easy_clear', 75: '5key_ascr_clear', 93: 'miss', 80: 'rival_win', 79: 'rival_lose',
+          78: 'rival', 145: 'version', 148: 'difficulty', 144: 'alphabet', 146: 'playdata'}
+NUMBER_DIGITS = 174
+PITCH = 17
+BOXES = 'normal', 'hyper', 'another', 'veasy', 'easy', 'hard'
+
+# Container 302, after its own pictures (select_badges.c, STAGE_ART)
+STAGES = 'ex', 'final', '2nd', '3rd', '4th', '1st'      # as the game has them from 3 on
+STAGE_SPRITES = {3: 'extra', 4: 'final', 5: '2nd', 6: '3rd', 7: '4th', 8: '1st'}
+DECIDED = 'normal', 'hyper', 'another', 'beginner'      # then the black ANOTHER's
+BEATS = 'sel_beat1', 'sel_beat2', 'sel_beat3', 'sel_beatfree'
+BPM_DIGITS = 111
+CARD_BAR = 2, 48                                         # the scale of the score's bar in the card
+# callbacks: the game's for the stage, the runtime's: the mark at the left, the folder's kind and name and the song's genre, title and
+# artist; after the choice the stage and the difficulty
+STAGE, BEAT, LEFT, DECIDE_STAGE, DECIDE_LEVEL = 45, 97, 100, 100, 101
+
+
+def bar(own, image):
+    """An arcade's bar with EMPRESS's lettering, for a folder that the arcade has not."""
+    import numpy as np
+    from PIL import Image
+    out = image.convert('RGBA').copy()
+    out.paste(out.crop((PLAIN, 0, PLAIN + 1, out.height)).resize((out.width - CAP - 4, out.height)), (CAP, 0))
+    pixels = np.asarray(own.convert('RGBA')).astype(int)
+    lettering = np.abs(pixels - np.median(pixels[:, PLAIN - 16:PLAIN + 16], axis=1, keepdims=True)).max(2) > 8
+    lettering[:, :CAP] = False
+    out.paste(own, (0, LETTERING_Y), Image.fromarray(lettering))
+    return out
+
+
+def wheel(native, arts):
+    from PIL import Image
+    import resort_menus as look
+    S = native.sprites
+    if len(S) < 100:
+        raise ValueError('unknown container 0')
+    S[64].image = arts('mselect').image('mini_light').resize((17, 22))
+    card = {name: arts('status_window').image(name) for name in CARD.values()}
+    art = arts('mlist')
+    for n, name in OWN_BARS.items():
+        S[n].image = bar(native.image(n), art.image('so_' + name))
+    for n, name in {**BARS, **NAMES}.items():
+        S[n].image = art.image('so_' + name)
+    for n, name in CARD.items():
+        S[n].image = card[name]
+    S[0].image, S[21].image = art.image('ca_waku'), art.image('listb')
+    S[55].image = Image.new('RGBA', S[21].size, (56, 40, 0, 255))
+    for colour, first in LEVEL_DIGITS.items():
+        for k, level in enumerate(LEVEL_ORDER):
+            S[first + k].image = art.image('list_%s%d' % (colour, level))
+    S[QUESTION].image = art.image('hatena')
+    for k in range(3):
+        S[BEGINNER_SIGNS + k].image = art.image('list_beg%d' % (k + 1))
+    for n, name in look.LAMPS.items():
+        lamp = Image.new('RGBA', (20, 36), (0, 0, 0, 255))
+        lamp.alpha_composite(art.image('clearlump_' + name))
+        S[n].image = lamp.crop((*LAMP_AT, 20, 36))
+    orange(native)
+
+
+def orange(native):
+    """What stays of EMPRESS's pictures: her pinks in the arcade's orange."""
+    import resort_menus as look
+    for n in range(len(native.file.sizes)):
+        native.palettes[n] = look.orange
+
+
+def texts(native, art):
+    """The song's and the folder's texts, where the arcade has them."""
+    A = native.animations
+    calls = lambda clip, records: R.shown(A[clip], R.Animation(length=60), records)
+    come = lambda number, x, y, t: M.still(number, x, y, start=t, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + 8, 100)))
+    three = lambda first, x: [come(first + k, x + PITCH * k, 225, 8 + 2 * k) for k in range(3)]
+    label = R.named(art, art.animation('bpm'), ('bpm',))
+    dash = R.named(art, art.animation('bpm'), ('bpm_kara',))
+    calls(BPM, [*three(M.LOOK_OWN + 2, 128), *label])
+    calls(BPMS, [*three(M.LOOK_OWN + 2, 128), *three(M.LOOK_OWN + 5, 187), *dash, *label])
+    calls(NUMBER, [come(M.LOOK_OWN + 26 + k, 289 + PITCH * k, 250, 14) for k in range(3)])
+    calls(FOLDER, [come(LEFT, 65, 139, 0), come(LEFT + 1, 67, 164, 4)])
+    own = [r for r in A[SONG].records if r.kind == CALLBACK and r.what == 41]
+    calls(SONG, [*own, come(LEFT + 2, 87, 140, 0), come(LEFT + 3, 87, 160, 4), come(LEFT + 4, 87, 204, 10), *art.animation('sound_info').records])
+
+
+def shown_in(native):
+    """The animations that others show."""
+    return {id(r.what) for a in native.animations for r in a.records if r.kind == ANIMATION}
+
+
+def screen(native, arts):
+    """Container 303."""
+    from PIL import Image
+    import resort_menus as look
+    A, S = native.animations, native.sprites
+    if len(S) != M.FIRST_NEW:
+        raise ValueError('unknown container 303')
+    before, inside = native.used(), shown_in(native)
+    nested = [a for a in A if id(a) in inside]
+    buttons = {n: [r for r in M.kept(native, A[n].records, look.BUTTONS)[0] if r.kind == SPRITE and r.what is not S[234]] for n in MAINS}
+    R.bars(arts('common'), [A[n] for n in PLATES])
+    track = Sprite(arts('common').image('_mselect_line'))
+    pill = Sprite(look.sliced(arts('mlist').image('dif_bg').crop((0, 0, 200, 16)).resize((200, 28)), (182, 28), 8))
+    under = M.still(pill, look.BUTTONS[0] - 20, look.BUTTONS[1] - 14, 16, R.S.LONG, zoom=((16, 100, 0), (28, 100, 100)))
+    art = arts('mselect', ('orange_waku', 'wave_bottom', 'yaij_bokashi', 'decide_yaji_line'))
+    pictures = art.pictures.textures
+    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(152))
+    ground = R.endless(art, 'music_in_under', FROM, lambda a: R.stand_in(art, a, {'stage_extra': STAGE, 'sel_beat1': BEAT}))
+    line = R.endless(art, 'vefx_default', HINT_FROM)
+    decided = {n: art.animation(clip) for n, clip in CHOSEN.items()}
+    for a in decided.values():
+        R.stand_in(art, a, {'decide_another': DECIDE_LEVEL, 'stage_decidefinal': DECIDE_STAGE})
+        a.records[:0] = [M.still(M.LOOK_TEXT + k, 65, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + 15, 100)))
+                         for k, (y, t) in enumerate(((145, 46), (166, 54), (211, 62)))]
+    art = arts('mlist', ('haibisukasu',))
+    placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']
+    panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
+    a, b = PANEL_COMES
+    changing = M.still(M.PANEL_DRAW, *PANEL_AT, a, R.S.LONG, zoom=((a, 100, 7), (b, 100, 100)), kind=CALLBACK)
+    for n in MAINS:
+        rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in WHEEL]
+        panel = [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records] if n in (6, 14, 15) else []
+        for r in rows + buttons[n]:
+            r.end = R.S.LONG
+        R.shown(A[n], ground, [*buttons[n], under, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
+    texts(native, art)
+    for n in HINTS:
+        R.shown(A[n], line)
+    for n, a in decided.items():
+        R.shown(A[n], a)
+        A[n - 18].records, A[n - 18].length = A[n - 18].records[-1:], a.length
+        A[n - 18].records[0].end = a.length + 1
+        A[n - 18].records[0].keys = [[(0, 0, 0, 0)], [], [], []]
+        A[n - 18].records[0].pivot = 0, 0
+    A[STAGE_NAME].records = A[M.UNDER].records = A[ARROWS].records = []
+    A[GROUND].records[0].what.image = Image.new('RGBA', (1, 1))     # under the sea and the island: black
+    for n in M.PLACE:
+        A[n].records = []
+    M.only_used(native)
+    while any(id(a) not in shown_in(native) and a.records for a in nested):
+        for a in nested:
+            a.records = a.records if id(a) in shown_in(native) else []
+    R.trimmed(native, before)
+
+    for n, name in TITLES.items():
+        S[n].image = art.image('ss_' + name)
+    for k in range(10):
+        S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
+    for suffix in ('', '_w', '_w', '_w', '_w'):
+        S.extend(Sprite(M.number(art.image('dif_black_%02d%s' % (k, suffix)))) for k in LEVELS)
+    S += [Sprite(art.image('diff_' + n)) for n in BOXES]
+    S += [Sprite(M.blackened(art.image('diff_another'))), Sprite(art.image('diff_icon')), *(Sprite(art.image('dif_%s_green' % n)) for n in ('yasu', 'fu', 'nan')),
+          Sprite(art.image('list_cn'))]
+    orange(native)
+
+
+def shown_in_both(native, arts):
+    """Container 302: the score card, the stages, the chosen difficulty."""
+    import resort_menus as look
+    art = arts('mlist')
+    look.score_window(native, art)
+    card = arts('status_window')
+    native.sprites[0].image = card.image('score_waku')
+    native.sprites[0].image.alpha_composite(card.image('sco_data_djlv'), CARD_BAR)
+    art = arts('mlist')
+    for k in range(10):
+        native.sprites[BPM_DIGITS + k].image = art.image('bpm%d' % k)
+    art = arts('mselect')
+    for n, name in STAGE_SPRITES.items():
+        native.sprites[n].image = art.image('stage_' + name)
+    native.sprites += [Sprite(art.image(n)) for n in (*('stage_decide' + s for s in STAGES), *('decide_' + d for d in DECIDED))]
+    native.sprites += [Sprite(M.blackened(art.image('decide_another'))), *(Sprite(art.image(n)) for n in BEATS)]
+    orange(native)
+
+
+BUILD = {0: wheel, 303: screen, 302: shown_in_both}

@@ -492,7 +492,7 @@ def whole(name):
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 def made(originals, read, progress):
@@ -505,7 +505,8 @@ def made(originals, read, progress):
             held.clear()                                # one at a time: they are large
             held[name] = Art(read(name), halved)
         return held[name]
-    for number, change in BUILD.items():
+    import resort_select
+    for number, change in {**resort_select.BUILD, **BUILD}.items():
         try:
             native = N.Native(originals[number])
             change(native, arts)

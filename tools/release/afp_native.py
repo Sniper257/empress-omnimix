@@ -161,6 +161,8 @@ class Pictures:
 
     def sprite(self, name, tint=(1, 1, 1), silhouette=None, size=None, crop=None):
         """size: in pixels, where it never changes; crop: of the picture at that size."""
+        if name and size == self.textures[name].size:
+            size = None
         key = name, tint, silhouette, size, crop
         if key not in self.made:
             from PIL import Image
