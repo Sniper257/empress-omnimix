@@ -165,8 +165,9 @@ HEADS = {                                               # width, lines
     '&': (19, [smooth((19.5, HEADING + 1), (13, 16), (6.5, 9), (5, 5.8), (6.4, 3.2), (9.2, UP), (12, 3.2), (13, 5.8), (11, 9), (5.5, 12), (2.9, 15.6),
                       (4.6, 19.3), (8.4, LOW), (13, 19), (16.6, 12))]),
 }
-# Round MUSIC SELECT's and PARALLEL ROTATION's white: the colour the more of what is near is white, how wide it is solid, and where its shadow falls
-GLOW, SOLID, CAST = ((49, 57, 65), (77, 89, 102), (115, 130, 146), (160, 174, 189), (198, 210, 222), (209, 219, 230)), 3.3, (1, 2)
+# Round MUSIC SELECT's and PARALLEL ROTATION's white: {how much of what is near is white: the colour}, a dark edge that is blue light in
+# narrow gaps; how wide it is solid, and where its shadow falls
+GLOW, SOLID, CAST = {0: (36, 42, 49), .2: (58, 68, 80), .34: (96, 114, 134), .46: (136, 160, 190), .6: (150, 175, 205)}, 3.6, (1, 2)
 
 
 @lru_cache(None)
@@ -213,12 +214,12 @@ def heading(word, room=250):
     shape = Image.new('L', ((wide + 12) * FINE, (HEADING + 12) * FINE))
     shape.paste(word.resize((wide * FINE, HEADING * FINE), Image.LANCZOS), (6 * FINE, 4 * FINE))
     size = shape.width // FINE, shape.height // FINE
-    body = shape.filter(ImageFilter.GaussianBlur(SOLID * FINE / 2)).point(lambda v: min(255, max(0, v - 10) * 16))
+    body = shape.filter(ImageFilter.GaussianBlur(SOLID * FINE / 2)).point(lambda v: min(255, max(0, v - 16) * 24))
     shade = Image.new('L', shape.size)
     shade.paste(body, tuple(round(v * FINE) for v in CAST))
     white, body, shade = (i.resize(size, Image.BOX) for i in (shape, body, shade.filter(ImageFilter.GaussianBlur(.9 * FINE))))
-    near = np.asarray(white.filter(ImageFilter.GaussianBlur(1.5))) / 48
-    light = np.stack([np.interp(near, range(len(GLOW)), [colour[k] for colour in GLOW]) for k in range(3)], 2)
+    near = np.asarray(white.filter(ImageFilter.GaussianBlur(1.5))) / 255
+    light = np.stack([np.interp(near, list(GLOW), [colour[k] for colour in GLOW.values()]) for k in range(3)], 2)
     out = Image.new('RGBA', size)
     out.putalpha(shade.point(lambda v: v * 9 // 20))
     for picture, alpha in (Image.fromarray(light.round().astype(np.uint8)), body), (Image.new('RGB', size, (255, 255, 255)), white):
