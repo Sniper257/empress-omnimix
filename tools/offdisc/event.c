@@ -462,6 +462,7 @@ static void event_scene(s32 inside)
 
 /* 0x18b400, song select asks for its containers: the arcade's screens, music and sounds for the EXTRA STAGE */
 static const void *stepup_with_road(const void *list);   /* stepup_screens.c */
+static const void *qpro_beside(const void *list);        /* qpro_scenes.c */
 void event_select(u8 *scene, const void *list, s32 option)
 {
     static u32 own[2];
@@ -471,7 +472,7 @@ void event_select(u8 *scene, const void *list, s32 option)
     s32 f = event_on() ? e->folder : -1;
     if (!party_on()) options_away(0, 0);
     home_check();
-    list = stepup_with_road(list);
+    list = qpro_beside(stepup_with_road(list));
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
     if (f < 0 || f > EV_TROOPERS) event_inside = 0;
     event_asks = !rotation_on() || ((u32)f <= EV_TROOPERS && !event_inside) ? 0x2a : ~0u;

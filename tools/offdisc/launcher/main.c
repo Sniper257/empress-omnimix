@@ -3053,6 +3053,11 @@ static int qpro_files(void)
         if (!at) return -1;
         q->file[i][0] = at - DATA1_LBA; q->file[i][1] = sec;
     }
+    if (fsize(look_file("dellar.if", 0)) > 0) {
+        u32 at = vfile(look_file("dellar.if", 0), &sec, &size, "qpro");
+        if (!at) return -1;
+        q->dellar[0] = at - DATA1_LBA; q->dellar[1] = sec;
+    }
     snprintf(path, sizeof path, "%s", look_file("qpro.bin", 0));
     snprintf(whole, sizeof whole, "%s%s", DEV, path);
     if (!(f = fopen(whole, "rb"))) return -1;

@@ -319,7 +319,7 @@ struct kingdom {                        /* kingdom.c: LINCLE KINGDOM of Lincle's
 #define QPRO_FIGURES 2
 struct qpro_kept { u8 won[(QPRO_PLACES + 7) / 8], wears[QPRO_FIGURES][QPRO_KINDS], unused[4]; };         /* a bit a place; the players' parts */
 struct qpro {                           /* qpro.c: the players' figures in Lincle's PS2 game */
-    u32 parts, file[QPRO_FIGURES][2];   /* the sector of the file with all parts; the empty sheets of one and of two figures */
+    u32 parts, file[QPRO_FIGURES][2], dellar[2];        /* the sector of the file with all parts; the empty sheets of one and of two figures; DELLAR's digits */
     u8 there[(QPRO_PLACES + 7) / 8];    /* the parts that have pictures */
     u8 state[COURSE_BYTES(5)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
 };

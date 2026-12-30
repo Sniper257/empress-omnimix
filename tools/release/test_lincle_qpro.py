@@ -33,10 +33,11 @@ def chunks(data):
 
 class LincleQpro(unittest.TestCase):
     def test_the_runtime(self):
-        with tempfile.TemporaryDirectory() as t:
-            exe = Path(t) / 'qpro'
-            subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_qpro.c', '-o', exe], check=True)
-            subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
+        for name in 'test_qpro', 'test_dellar':
+            with self.subTest(name), tempfile.TemporaryDirectory() as t:
+                exe = Path(t) / name
+                subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / (name + '.c'), '-o', exe], check=True)
+                subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
 
     def test_both_sides_have_the_same_numbers(self):
         self.assertEqual(numbers('qpro_count[QPRO_KINDS]'), [len(Q.PARTS[k]) for k in Q.KINDS])

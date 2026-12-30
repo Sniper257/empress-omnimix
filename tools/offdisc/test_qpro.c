@@ -26,7 +26,10 @@ static unsigned long long list[8192], *packet = list;
 static s32 qpro_pread(u32 lba, u32 off, u32 n, void *to) { assert(lba == 77); (void)to; reads = reads * 31 + off + n; return n; }
 static u32 drawn[256]; static s32 draws;
 static void draw(u32 sprite, s32 layer) { drawn[draws++] = sprite; (void)layer; packet[0] = 0x20000008; packet[4] = 0x38d9a0; packet += 20; }
+static s32 played_by;
+#define qpro_style() played_by
 #define BADGE_DRAW_AT(s, x, y, a, b, c, d, o, q, m, r, l) draw(s, l)
+static const s32 *list_with(const s32 *list, s32 container, const u32 *file) { static s32 out[4]; out[0] = list[0]; out[1] = list[1]; out[2] = container; out[3] = -1; table[1] = file[0]; table[2] = file[1]; return out; }
 #include "qpro.c"
 
 int main(void)

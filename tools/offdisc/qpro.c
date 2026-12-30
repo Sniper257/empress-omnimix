@@ -17,6 +17,7 @@ typedef unsigned long long qpro_u64;
 #define qpro_packet (*(qpro_u64 **)0x2ad040)                         /* where the next one goes */
 #define QPRO_3D (*(volatile s32 *)0x2ad048)                     /* the layer that the game's 3D stands on */
 #define qpro_pread vd_pread
+#define qpro_style() (((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)()))            /* 0 and 1 SINGLE on either side, 2 and 3 DOUBLE, then two players */
 #endif
 
 static const u16 qpro_count[QPRO_KINDS] = { 36, 51, 26, 58, 52 };
@@ -52,38 +53,34 @@ static s32 qpro_wears(s32 player, s32 kind)
     return part < qpro_count[kind] && qpro_made(kind, part) ? part : 0;
 }
 /* a figure's parts, while it is not shown or in a frame that has not been sent yet */
-static void qpro_dress(u32 *entry, s32 player, const u8 *part)
+static void qpro_dress(u32 *entry, s32 figure, const u8 *part)
 {
     s32 kind;
-    for (kind = 0; kind < QPRO_KINDS; kind++) { qpro_read(kind, part[kind], (void *)(unsigned long)entry[6 + 4 * (player * QPRO_KINDS + kind)]); LOOP_PAD(); }
+    for (kind = 0; kind < QPRO_KINDS; kind++) { qpro_read(kind, part[kind], (void *)(unsigned long)entry[6 + 4 * (figure * QPRO_KINDS + kind)]); LOOP_PAD(); }
 }
-/* The loader has a container: ours is dressed at once. figures: by its sheets. */
+/* whose figure is shown where there is one: the only player's; two players: -1 */
+static s32 qpro_alone(void) { s32 style = qpro_style(); return style < 4 ? style & 1 : -1; }
+/* The loader has a container: ours is dressed at once, one figure as the only player's */
 void qpro_filled(u32 *entry)
 {
     u8 part[QPRO_KINDS];
-    s32 player, kind, figures = entry[1] / QPRO_KINDS;
+    s32 figure, kind, figures = entry[1] / QPRO_KINDS, first = figures == 1 && qpro_alone() > 0;
     if (entry[0x84] != QPRO_CONTAINER || !entry[0] || !qpro_there()) return;
-    for (player = 0; player < figures && player < QPRO_FIGURES; player++) {
-        for (kind = 0; kind < QPRO_KINDS; kind++) { part[kind] = qpro_wears(player, kind); LOOP_PAD(); }
-        qpro_dress(entry, player, part);
-        qpro_moves[player].motion = qpro_moves[player].tick = 0;
+    for (figure = 0; figure < figures && figure < QPRO_FIGURES; figure++) {
+        for (kind = 0; kind < QPRO_KINDS; kind++) { part[kind] = qpro_wears(first + figure, kind); LOOP_PAD(); }
+        qpro_dress(entry, figure, part);
+        qpro_moves[figure].motion = qpro_moves[figure].tick = 0;
     }
 }
+static const s32 *list_with(const s32 *list, s32 container, const u32 *file);
 /* a scene's list of containers with the figures' behind it */
 static const s32 *qpro_with(const s32 *list, s32 figures)
 {
-    static s32 longer[32];
     const u32 *file = qpro_there() ? sdb.event->qpro->file[figures - 1] : 0;
-    u32 *entry = skin_word(SKIN_ENTRIES + QPRO_CONTAINER * 16);
-    s32 i;
-    if (!file || !file[1]) return list;
-    entry[1] = file[0]; entry[2] = file[1];
-    for (i = 0; i < 30 && list[i] != -1; i++) { longer[i] = list[i]; LOOP_PAD(); }
-    longer[i] = QPRO_CONTAINER; longer[i + 1] = -1;
-    return longer;
+    return file && file[1] ? list_with(list, QPRO_CONTAINER, file) : list;
 }
 
-static void qpro_play(s32 player, s32 motion) { qpro_moves[player].motion = motion; qpro_moves[player].tick = 0; }
+static void qpro_play(s32 figure, s32 motion) { qpro_moves[figure].motion = motion; qpro_moves[figure].tick = 0; }
 
 #ifdef QPRO_GAMES_DRAWING
 /* The way back, if the packets below should make trouble: the game's own drawing of a turned sprite, upright and unsmoothed, so
@@ -146,16 +143,16 @@ static void qpro_quad(u32 sprite, const s32 *at, const short *box, u32 colour, s
 
 #define QPRO_PLAIN 0x80808080u          /* a figure in its own colours */
 /* a figure's next frame. x, y: the upper left corner of its box; zoom in %; one behind the other stands behind it by its layer */
-static void qpro_draw(s32 player, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour, s32 layer)
+static void qpro_draw(s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour, s32 layer)
 {
     static const u8 shown[QPRO_PICTURES] = { 1, 8, 10, 6, 13, 12, 9, QPRO_FACES, 2, 0, 11, 7 }, from[QPRO_MOTIONS] = { 0, 60, 90 }, frames[QPRO_MOTIONS] = { 60, 30, 10 };
     const u32 *entry = qpro_loaded();
     const short *corner;
     short box[4];
-    s32 motion = qpro_moves[player].motion, i, k, at[QPRO_CORNERS];
-    if (!entry || player * QPRO_KINDS >= (s32)entry[1]) return;
+    s32 motion = qpro_moves[figure].motion, i, k, at[QPRO_CORNERS];
+    if (!entry || figure * QPRO_KINDS >= (s32)entry[1]) return;
     corner = (const short *)(unsigned long)entry[0x86];                  /* what its animations' table would be */
-    corner += (from[motion] + qpro_moves[player].tick) * QPRO_PICTURES * QPRO_CORNERS;
+    corner += (from[motion] + qpro_moves[figure].tick) * QPRO_PICTURES * QPRO_CORNERS;
     box[0] = x < 0 ? 0 : x; box[1] = y < 0 ? 0 : y;
     box[2] = x + QPRO_WIDTH * zoom / 100; box[3] = y + QPRO_HEIGHT * zoom / 100;
     if (box[2] > 640) box[2] = 640;
@@ -167,8 +164,8 @@ static void qpro_draw(s32 player, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour
             at[k] = (k & 1 ? y : x) * 16 + value * zoom / 100;
             LOOP_PAD();
         }
-        qpro_quad(player * QPRO_SPRITES + shown[i] + (shown[i] == QPRO_FACES ? motion : 0), at, box, colour, layer);
+        qpro_quad(figure * QPRO_SPRITES + shown[i] + (shown[i] == QPRO_FACES ? motion : 0), at, box, colour, layer);
         LOOP_PAD();
     }
-    if (++qpro_moves[player].tick >= frames[motion]) qpro_moves[player].motion = qpro_moves[player].tick = 0;
+    if (++qpro_moves[figure].tick >= frames[motion]) qpro_moves[figure].motion = qpro_moves[figure].tick = 0;
 }

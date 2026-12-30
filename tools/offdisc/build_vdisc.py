@@ -376,7 +376,7 @@ for va in (0x19f710, 0x19f728, 0x19f750, 0x19f768, 0x19f780, 0x19f82c, 0x19ff90,
 
 # event.c, credits.c
 for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x184080,JAL(0x1745f0),'jal','event_message_hook'),
-                      (0x18b400,JAL(0x155b80),'jal','event_select_hook'),(0x18ac84,JAL(0x130ec0),'jal','event_gate_hook'),
+                      (0x18b400,JAL(0x155b80),'jal','event_select_hook'),(0x17be54,JAL(0x155b80),'jal','dellar_stage_load_hook'),*((at,JAL(0x155c40),'jal','dellar_total_load_hook') for at in (0x179ac8,0x15e7c0)),*((at,JAL(0x1559e0),'jal','dellar_frame_hook') for at in (0x17a588,0x1799c0)),(0x15e67c,JAL(0x1559e0),'jal','qpro_class_hook'),(0x18ac84,JAL(0x130ec0),'jal','event_gate_hook'),
                       (0x18ce70,0x2402002a,'jal','event_ask_hook'),
                       *((at,JAL(0x155b80),'jal','list_load_hook') for at in (0x17256c,0x15f13c,0x16e8bc)),
                       (0x1558f0,0x27bdffe0,'j','popup_hook'),(0x1558f4,0xffbf0010,None,None),
