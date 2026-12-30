@@ -23,6 +23,7 @@ import older_titles
 from title_colours import LEFT_GREY, is_sirius
 
 HERE = Path(__file__).resolve().parent
+BETA, BETA_MARK, BETA_NAME = 'beta-builder.txt', 'skins/beta.txt', 20      # makes this a beta Builder; what it leaves (launcher/beta.h); letters of the name
 BUILDER = 'OMNIMIX Builder.pyw'
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
@@ -452,6 +453,8 @@ def check(job, v, o, tools):
     rows, add = [], lambda *a, **k: rows.append(Row(*a, **k))
     if not steps:
         return [Row('', 'need', 'x_nothing')]
+    if is_beta() and job != 'settings' and not beta_name(v):
+        add('', 'need', 'x_beta_name', {}, 'beta_name')
     if not megamix:
         add('', 'need', 'x_sirius_folder' if sirius else 'x_megamix', {}, 'megamix')
     elif not ready and job not in NEW:
@@ -547,6 +550,24 @@ def check(job, v, o, tools):
             add('', 'need', 'x_style_name', {'name': wrong})
     rows += warnings(v, running, 20 if sirius else 40) if megamix else []
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
+
+
+def is_beta():
+    return (HERE / BETA).is_file()
+
+
+def beta_name(v):
+    """The name for the title screen, in the letters that it has."""
+    return ''.join(c for c in v.get('beta_name', '').upper() if ' ' <= c <= '~').strip()[:BETA_NAME]
+
+
+def beta_mark(v):
+    """The mark of a beta Builder in the MEGAMIX folder. Another Builder empties it: a copy on the PS2 storage loses no files."""
+    mark = Path(v['megamix']) / BETA_MARK
+    text = beta_name(v) + '\n' if is_beta() else ''
+    if (mark.read_text(encoding='ascii') if mark.is_file() else '') != text:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(text, encoding='ascii')
 
 
 def image_file(v):
@@ -706,8 +727,8 @@ def release_problem(path):
 
 
 def newer_release(folders, current=HERE):
-    """The newest omnimix*.zip in the folders, when it is not the release this Builder is."""
-    zips = [p for f in folders if Path(f).is_dir() for p in Path(f).glob('omnimix*.zip')]
+    """The newest omnimix*.zip in the folders, when it is not the release this Builder is; a beta only for a beta Builder."""
+    zips = [p for f in folders if Path(f).is_dir() for p in Path(f).glob('omnimix*.zip') if (BETA in release_list(p)) == is_beta()]
     newest = max(zips, key=lambda p: p.stat().st_mtime, default=None)
     if not newest or release_problem(newest) or release_list(newest) == release_list(current):
         return None

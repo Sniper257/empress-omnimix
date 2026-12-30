@@ -374,6 +374,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
                       (0x18b400,JAL(0x155b80),'jal','event_select_hook'),(0x18ac84,JAL(0x130ec0),'jal','event_gate_hook'),
                       (0x18ce70,0x2402002a,'jal','event_ask_hook'),
                       *((at,JAL(0x155b80),'jal','list_load_hook') for at in (0x17256c,0x15f13c,0x16e8bc)),
+                      (0x1b1260,0x08055674,'j','beta_hook'),
                       (0x1558f0,0x27bdffe0,'j','popup_hook'),(0x1558f4,0xffbf0010,None,None),
                       (0x1fefe0,JAL(0x130b30),'jal','full_combo_hook'),(0x1feffc,JAL(0x130b30),'jal','full_combo_hook'),
                       (0x173248,0x24030061,'j','event_song_hook'),(0x17324c,0x1000fee8,None,None),

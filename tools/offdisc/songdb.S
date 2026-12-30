@@ -30,6 +30,7 @@
         .equ O_NEXT, 232
         .equ O_SLOT, 536
         .equ O_SUMMARY, 8416
+        .equ O_BETA, 8504
         .equ O_FOLDN, 488
         .equ FOLD0, 59
         .equ NFOLD, 45
@@ -1805,6 +1806,19 @@ party_scenes_hook:
         move $5, $2
         RESTORE
         j 0x14f2e0
+        nop
+
+        # 0x1b1260(scene): the title screen's drawing, with the mark (launcher/beta.h) before it in layer 3's list
+        .globl beta_hook
+beta_hook:
+        lui $2, %hi(sdb+O_BETA)
+        lw $2, %lo(sdb+O_BETA)($2)
+        beqz $2, 1f
+        lui $3, 0x39
+        lw $5, -0x2ccc($3)
+        sw $5, 4($2)
+        sw $2, -0x2ccc($3)
+1:      j 0x1559d0
         nop
 
         # 0x1558f0(scene): the scene ends, unless popup.c has something to show first

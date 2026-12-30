@@ -2602,6 +2602,7 @@ static void menu_parts(void)
 
 #include "courses.h"
 #include "logos.h"
+#include "beta.h"
 
 static const char *look_sound(int i)
 {
@@ -3667,7 +3668,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film() || beta_build()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

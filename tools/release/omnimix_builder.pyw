@@ -26,7 +26,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', *SIRIUS_OWN.values())
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', 'beta_name', *SIRIUS_OWN.values())
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
 TABS = 'omnimix', 'sirius'
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
@@ -193,11 +193,12 @@ class Builder:
         ttk, root = self.ttk, self.root
         for w in root.winfo_children():
             w.destroy()
-        root.title(self.t('title'))
+        title = self.t('title') + (' BETA' if is_beta() else '')
+        root.title(title)
         root.minsize(760, 560)
         top = ttk.Frame(root, padding=(16, 12, 16, 0))
         top.pack(fill='x')
-        ttk.Label(top, text=self.t('title'), font=(self.family, 15, 'bold')).pack(side='left')
+        ttk.Label(top, text=title, font=(self.family, 15, 'bold')).pack(side='left')
         lang = self.lang_box = ttk.Combobox(top, values=[n for _, n in LANGUAGES], state='readonly', width=9)
         lang.set(dict(LANGUAGES)[self.lang])
         lang.bind('<<ComboboxSelected>>', lambda e: self.switch([c for c, n in LANGUAGES if n == lang.get()][0]))
@@ -384,6 +385,11 @@ class Builder:
 
     def job_options(self, job):
         ttk = self.ttk
+        if is_beta():
+            row = ttk.Frame(self.form)
+            row.pack(anchor='w', pady=(6, 0))
+            ttk.Label(row, text=self.t('beta_name')).pack(side='left', padx=(0, 6))
+            ttk.Entry(row, textvariable=self.vars['beta_name'], width=BETA_NAME + 4).pack(side='left')
         if job == 'extras':
             for key in EXTRAS:
                 ttk.Checkbutton(self.form, text=self.t('e_' + key), variable=self.extras[key]).pack(anchor='w', pady=(6 if key == 'movies' else 1, 0))
@@ -650,6 +656,9 @@ class Builder:
             out.insert(next(i for i, (s, _) in enumerate(out) if s in ('cache', 'copy')), (None, lambda: self.settle(copy_target(v['copy_to'], megamix))))
         if o['songs'] == 'sirius' and 'import' in cmds and sirius_first(megamix):
             out.insert(next(i for i, (s, _) in enumerate(out) if s == 'import') + 1, (None, self.sirius_settings))
+        made = next((i for i, (s, _) in enumerate(out) if s in ('cache', 'image', 'copy')), None)
+        if made is not None:
+            out.insert(made, (None, lambda: beta_mark(v)))
         off = megamix_remod_off(megamix)
         if off:
             out.insert(0, (None, lambda: [self.emit(self.t('remod_off', dir=d, name=REMOD_NAME)) for d in off]))

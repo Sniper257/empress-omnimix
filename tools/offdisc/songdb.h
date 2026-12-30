@@ -239,6 +239,7 @@ typedef struct {
     u32 logo;                           /* song select's sprite before the styles' logos (launcher/logos.h), 0 = none */
     u32 won_row;                        /* .. and before the light in the row of a song that was won, 0 = none */
     u8 *logo_of;                        /* per row (EMPRESS id, or FIRST + slot): the number of its logo, 0 = none */
+    u32 *beta;                          /* a beta Builder's mark on the title screen (launcher/beta.h), 0 = none */
 } sdb_t;
 
 /* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the

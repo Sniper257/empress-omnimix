@@ -87,5 +87,18 @@ def pack(capsule,output,readme):
     print('Normal-user release:',output)
 
 
+def pack_beta(release,output):
+    """The same release as a beta Builder: with its marker (builder_core.is_beta)."""
+    from builder_core import BETA,RELEASE_LIST
+    marker=b'A beta Builder: what it makes says so on the title screen, with the name from its box.\n'
+    with zipfile.ZipFile(release) as source,zipfile.ZipFile(output,'x',zipfile.ZIP_STORED) as archive:
+        for info in source.infolist():
+            if info.filename!=RELEASE_LIST:archive.writestr(info,source.read(info))
+        manifest=dict(json.loads(source.read(RELEASE_LIST)),**{BETA:hashlib.sha256(marker).hexdigest()})
+        for name,data in ((BETA,marker),(RELEASE_LIST,(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode('utf-8'))):
+            info=zipfile.ZipInfo(name,(1980,1,1,0,0,0));info.create_system=3;info.external_attr=0o100644<<16;archive.writestr(info,data)
+    print('Beta release:',output)
+
+
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('capsule',type=Path);p.add_argument('output',type=Path);p.add_argument('readme',type=Path);a=p.parse_args();pack(a.capsule,a.output,a.readme)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('capsule',type=Path);p.add_argument('output',type=Path);p.add_argument('readme',type=Path);a=p.parse_args();pack(a.capsule,a.output,a.readme);pack_beta(a.output,a.output.with_name(a.output.stem+'-beta.zip'))
