@@ -34,11 +34,19 @@ static u32 ev_test;
 static u32 pools_stale;
 #define NPOOL 5
 #include "party.c"
+#define kingdom_random(n) 0
+#define ev_need(n) (n)
+#define event_of(k) (k)
+static u32 events_won;
+#define event_wins(bits) (events_won|=(bits))
+#define event_level(key,d) (10+(d))
+#include "kingdom.c"
 static u32 pressing;static s32 ended=-1,going,loaded,show,sounds;
-static struct {u32 what,tick,over;s32 x,y,own,under,layer;} drawn[200];static u32 n;
-static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 o,const s32 *p){assert(c==GALLERY_FIRST&&(s32)t>=0&&p[4]==100);drawn[n].what=a;drawn[n].tick=t;drawn[n].over=o;drawn[n].own=-1;drawn[n++].layer=p[13];}
+#define LAIR 1000                                        /* the clips of the second container */
+static struct {u32 what,tick,over;s32 x,y,own,under,layer;} drawn[200];static u32 n;static s32 kingdom_scene;
+static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 o,const s32 *p){assert((c==GALLERY_FIRST||c==GALLERY_FIRST+1)&&(s32)t>=0&&p[4]==100);drawn[n].what=c==GALLERY_FIRST?a:LAIR+a;drawn[n].x=p[0];drawn[n].y=p[1];drawn[n].tick=t;drawn[n].over=o;drawn[n].own=-1;drawn[n++].layer=p[13];}
 static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 under,s32 m,const short *r,s32 l)
-{assert(s>>16==GALLERY_FIRST&&a==b&&(a==100||a==80)&&!c&&!d&&m==2&&(r[2]==640||story_on()));drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
+{assert(s>>16==GALLERY_FIRST&&a==b&&((a==100||a==80)||kingdom_scene)&&!c&&!d&&m==2&&(r[2]==640||story_on()||kingdom_scene));drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
 #define party_starts(side) (!(side)&&(pressing&PARTY_SKIP))
 #define party_says_ok(side) (!(side)&&(pressing&PARTY_OK))
 #define party_goes_back(side) ((side)&&(pressing&PARTY_BACK))
@@ -49,7 +57,7 @@ static u32 sound_files[64][3],heard;static s32 quiet,hushed;
 #define SOUND_FILES sound_files
 #define party_quiet() (quiet++)
 #define party_hush(id) (hushed=(id))
-#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&(list)[1]==-1?(o):0)
+#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&((list)[1]==-1||(list)[1]==GALLERY_FIRST+1)?(o):0)
 #define party_come(s) (I32((s)->game+0x2c)=2)
 #define party_go(s) ((void)(s),going=1)
 #define party_end(s,to) ((void)(s),ended=(to))
@@ -62,7 +70,10 @@ static u32 last_sound,bank,streamed;static s32 silent,held;static const u16 *wor
 #define story_silence() (silent++)
 #define story_random(n) 0
 #define story_effect(side) (held)
+#define pad_select(side) (pressing&PARTY_CHART)
 #define story_words() words
+#define container_words(number) lair_words
+static const u16 *lair_words;
 #define story_fill_hook 0
 #define ANIMATION_OF drawn_of
 static u32 drawn_of=303;static s32 at_party=1;s32 party_on(void){return at_party;}

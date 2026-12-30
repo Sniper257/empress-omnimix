@@ -308,10 +308,11 @@ struct party {                          /* party.c */
     u32 effects[1 + 2 * STORY_TALES][3];        /* story_screens.c: banks for the puzzles and each story, as `music` */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
+#define KINGDOM_FILES 19                /* BOSS SELECT, the maps, the results of both, their seven places each */
 #define KINGDOM_STAGES 5                /* songs of a game: three, the EXTRA STAGE, one more */
 struct kingdom {                        /* kingdom.c: LINCLE KINGDOM of Lincle's PS2 game */
     struct kingdom_song { u8 version, genre, artist, length, first, last; } *of;        /* per slot: what the arcade's conditions ask; groups from 1, 0 = none; of its title, the letters small */
-    u32 file[3][2];                     /* the pictures of kingdom_screens.c, 0 = they are not there */
+    u32 file[KINGDOM_FILES][2];         /* the pictures of kingdom_screens.c, 0 = they are not there */
     u8 state[COURSE_BYTES(4)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
 };
 struct event {

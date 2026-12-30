@@ -23,7 +23,7 @@ struct kingdom_kept {
 #define kd_kept ((struct kingdom_kept *)(sdb.event->kingdom->state + 4))
 /* and what a game brings */
 static struct {
-    s32 on, place, stage;
+    s32 on, map, place, boss, stage;    /* the map as it was at the beginning; whose pieces the place has */
     struct kingdom_stage { u16 key; u8 chart, enemy, met, won; u32 notes; } song[KINGDOM_STAGES];
     s32 experience, dera, piece, jewel[KINGDOM_STAGES];
 } kd;
@@ -127,7 +127,7 @@ static const struct { u8 enemy, upto; } kingdom_waits[2][PLACE_BOSSES + 1][4] = 
 static s32 kingdom_meet(s32 place)
 {
     s32 roll = kingdom_random(100) + 1, i;
-    for (i = 0; i < 4; i++) { if (roll <= kingdom_waits[kingdom_map()][place][i].upto) return kingdom_waits[kingdom_map()][place][i].enemy; LOOP_PAD(); }
+    for (i = 0; i < 4; i++) { if (roll <= kingdom_waits[kd.map][place][i].upto) return kingdom_waits[kd.map][place][i].enemy; LOOP_PAD(); }
     return 0;
 }
 /* how likely a jewel is, in tenths: from the enemies beaten one after the other */
@@ -175,7 +175,7 @@ static void kingdom_stage_begins(s32 stage, s32 boss)
 static void kingdom_begin(s32 place)
 {
     s32 i;
-    kd.on = 1; kd.place = place; kd.stage = 0;
+    kd.on = 1; kd.map = kingdom_map(); kd.place = place; kd.boss = kingdom_boss_of(place); kd.stage = 0;
     for (i = 0; i < KINGDOM_STAGES; i++) { kd.song[i].key = NOSLOT; kd.song[i].met = kd.song[i].won = 0; LOOP_PAD(); }
 }
 
@@ -230,7 +230,7 @@ static s32 kingdom_complete;            /* the twelve jewels are together */
 static void kingdom_finish(void)
 {
     struct kingdom_kept *kept = kd_kept;
-    s32 i, boss = kingdom_boss_of(kd.place), level = kingdom_level();
+    s32 i, boss = kd.boss, level = kingdom_level();
     kingdom_before = *kept;
     kd.experience = kd.dera = kingdom_complete = 0; kd.piece = -1;
     if (boss >= 0) {

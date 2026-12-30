@@ -48,17 +48,52 @@ static s32 party_next(s32 screen)
     return PARTY_END;
 }
 void party_make0_hook(void){}void party_make1_hook(void){}void party_make5_hook(void){}void party_make6_hook(void){}
+void party_make16_hook(void){}void party_make17_hook(void){}void party_make18_hook(void){}
+/* LINCLE KINGDOM: its rules and screens stand in; own[] is what the game itself has after each scene */
+enum{KINGDOM_MAP=16,KINGDOM_BOSSES,KINGDOM_RESULT,BOSSES=9,PLACE_BOSSES=6};
+static struct{s32 on,place,stage;}kd;static s32 kingdom_here,own[8],asked,met[5],ended;static u32 kingdom_pictures[2]={1,1};
+#define kingdom_there() kingdom_here
+#define kingdom_file(n) kingdom_pictures
+#define kingdom_on() kd.on
+#define kingdom_bosses() (kd.on&&kd.place==PLACE_BOSSES)
+#define flow_own(flow,scene) ((void)(scene),own[asked++])
+#define event_of(k) (k)
+static s32 bosses_chosen(s32 *chart){*chart=2;return 4;}
+static void kingdom_stage_begins(s32 stage,s32 boss){met[stage]=boss;}
+static void kingdom_finish(void){ended++;kd.on=0;}
 #include "party_flow.c"
 static u8 flow[0x40],scene[0x60];
 static s32 after(s32 answer){return party_flow_next(flow,answer);}
+static s32 from(s32 scene,s32 answer){I32(flow+FLOW_SCENE)=scene;return after(answer);}
+static void kingdom(void)
+{
+    s32 i,k;
+    /* without it, and for two players, STANDARD stays as it is */
+    mode_party=story=0;party_flow_begin(flow,0);assert(party_flow_first()==FLOW_LIST&&!after(0));
+    kingdom_here=1;side=2;assert(party_flow_first()==FLOW_LIST);side=3;assert(party_flow_first()==FLOW_LIST);side=1;
+    /* EXIT on the map leaves, EXIT on the first list goes back to it */
+    assert(party_flow_first()==FLOW_PARTY+KINGDOM_MAP&&from(FLOW_PARTY+KINGDOM_MAP,0)==FLOW_LEAVE);
+    kd.on=1;kd.stage=0;assert(from(FLOW_PARTY+KINGDOM_MAP,0)==FLOW_LIST&&from(FLOW_LIST,FLOW_LEAVE)==FLOW_PARTY+KINGDOM_MAP&&!ended);
+    /* two songs and the way out: what they brought, then where the game went anyway */
+    for(k=0;k<2;k++){
+        kd.on=1;kd.place=k?PLACE_BOSSES:0;kd.stage=asked=ended=0;for(i=0;i<5;i++)met[i]=-9;EV_SONG=7;
+        own[0]=FLOW_PLAY;own[1]=FLOW_STAGE;own[2]=FLOW_LIST;EV_STAGE=0;assert(from(FLOW_LIST,0)==FLOW_PLAY&&met[0]==-1&&from(FLOW_PLAY,0)==FLOW_STAGE);kd.stage=1;assert(from(FLOW_STAGE,0)==FLOW_LIST&&asked==3);
+        assert(from(FLOW_LIST,FLOW_PLAY)==FLOW_PLAY&&asked==3);
+        /* the EXTRA STAGE: the list, or BOSS SELECT and the boss that was chosen there */
+        EV_STAGE=3;asked=0;own[0]=FLOW_LIST;kd.stage=3;bound=1;
+        if(k){assert(from(FLOW_STAGE,0)==FLOW_PARTY+KINGDOM_BOSSES);sdb.event->song[4]=SONG_KEY+4;assert(from(FLOW_PARTY+KINGDOM_BOSSES,0)==FLOW_PLAY&&EV_SONG==4&&EV_CHART==2);}
+        else{assert(from(FLOW_STAGE,0)==FLOW_LIST);assert(from(FLOW_LIST,FLOW_PLAY)==FLOW_PLAY);}
+        asked=0;own[0]=FLOW_TOTAL;assert(from(FLOW_STAGE,0)==FLOW_PARTY+KINGDOM_RESULT&&ended==1&&from(FLOW_PARTY+KINGDOM_RESULT,0)==FLOW_TOTAL&&from(FLOW_TOTAL,0)==0&&ended==1);
+    }
+}
 int main(void)
 {
     static u32 game[FLOW_SCENES*3+1];const u32 *scenes;s32 i;struct party *p=&event.party;static u8 diffs[3]={3,0,1};
     assert(mmap((void *)0x25d000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x25d000);
     DIFFICULTY_ROW[0]=3;for(i=1;i<5;i++)DIFFICULTY_ROW[i]=6;
-    /* the game's scenes and four of ours */
+    /* the game's scenes and ours */
     for(i=0;i<FLOW_SCENES*3;i++)game[i]=i;assert(party_scenes(game)==game);game[FLOW_SCENES*3]=FLOW_LEAVE;scenes=party_scenes(game);
-    assert(scenes[7]==7&&scenes[FLOW_SCENES*3]==0x40&&scenes[FLOW_SCENES*3+5]==(u32)party_make1_hook&&scenes[FLOW_SCENES*3+9]==0x46&&scenes[(FLOW_SCENES+4)*3]==FLOW_LEAVE);
+    assert(scenes[7]==7&&scenes[FLOW_SCENES*3]==0x40&&scenes[FLOW_SCENES*3+5]==(u32)party_make1_hook&&scenes[FLOW_SCENES*3+9]==0x46&&scenes[(FLOW_SCENES+4)*3]==0x50&&scenes[(FLOW_SCENES+6)*3]==0x52&&scenes[(FLOW_SCENES+FLOW_OURS)*3]==FLOW_LEAVE);
     /* STANDARD itself stays as it is */
     sdb.event=&event;mode_party=0;assert(party_flow_begin(flow,0)&&!party_on()&&mode<0&&party_flow_first()==FLOW_LIST&&party_kind()==1);
     I32(flow+FLOW_PHASE)=2;assert(after(5)==5&&after(0)==0&&party_sign()==5);party_total(0,9,0,0);assert(put==9);
@@ -91,5 +126,6 @@ int main(void)
     /* STEP UP: they are off from its beginning to its end, and the player may turn them on again */
     story=MODE_STEPUP;plain=0;mode_party=1;party_flow_begin(flow,0);assert(party_on()&&plain&&story_counts(0)<0);plain=2;party_scene_of(PARTY_PLAY);assert(plain==2);
     party_way.screen=PARTY_SELECT;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&!plain);
+    kingdom();
     return 0;
 }
