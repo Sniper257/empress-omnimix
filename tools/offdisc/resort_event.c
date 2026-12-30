@@ -4,9 +4,11 @@
  * JAPAN TOUR, after it of the WORLD TOUR. Of a song's charts any one counts, SP
  * or DP. */
 enum { TOUR_SONGS = 13, TOUR_STEP = 2 };
-/* The home version songs, each by something that fits it */
-enum { RESORT_BIRD, RESORT_EXAM, RESORT_CLUB, RESORT_SUMMER, RESORT_BUNNY, RESORT_LABYRINTH, RESORT_LIGHTS, RESORT_OCEAN, RESORT_WAKE, RESORT_WAVE, RESORT_SUNBIRD };
+/* The home version songs, by what wins them (launcher/courses.h has them in this order) */
+enum { RESORT_CHARTS, RESORT_CLASS, RESORT_MIRROR, RESORT_COURSE, RESORT_STANDARD, RESORT_HARD, RESORT_OWN, RESORT_FAST, RESORT_COMBO, RESORT_EXTRA, RESORT_BARELY };
+enum { COURSE_LAMPS = 0x2d, COURSE_KEPT = 210, COURSE_LAMP_CLEAR = 3, COURSE_LAMP_NONE = 9 };       /* of the game's course records: SP's, then DP's, 16 courses each */
 
+static s32 event_level(s32 key, s32 d);
 static void event_wins(u32 won)
 {
     if (won & ~ev_kept[4]) pools_stale = (1u << NPOOL) - 1;
@@ -31,12 +33,23 @@ static s32 resort_best(s32 k, s32 *rank, s32 *all)
     }
     return best;
 }
-/* What the saved scores say: Blue Bird for fast songs, Tropical club for RANDOM, Sounds Of Summer for Resort Anthem's own, 灼熱 Pt.2 for
- * its first part, Seaside Labyrinth for a course, Summerlights for full combos, Ocean Blue for all three charts of a song, WAKE UP NOW for a
- * STANDARD to its end, CHAOTIC SUNBIRD for HARD where the tempo changes, examination leave for a class */
+/* whether a course of EXPERT was cleared, SP or DP */
+static s32 resort_cleared(void)
+{
+    s32 i;
+    if (!sdb.courses || !sdb.courses->ready) return 0;
+    for (i = 0; i < 2 * 16 * 3; i++) {
+        s32 lamp = sdb.courses->results[1][COURSE_LAMPS + i * COURSE_KEPT];
+        if (lamp >= COURSE_LAMP_CLEAR && lamp < COURSE_LAMP_NONE) return 1;
+        LOOP_PAD();
+    }
+    return 0;
+}
+/* What the saved scores say: all three charts of three songs, a class, a course, HARD on three songs whose tempo changes, 18 of Resort
+ * Anthem's own, five of 170 BPM or more, three full combos */
 static void resort_check(void)
 {
-    s32 k, i, rank, all, aa = 0, fast = 0, own = 0, ocean = 0, tempo = 0, combo = 0;
+    s32 k, i, rank, all, aa = 0, fast = 0, own = 0, three = 0, tempo = 0, combo = 0;
     u32 won = 0, home = 0;
     for (k = 0; k < (s32)sdb.n_new; k++) {
         const short *bpm = (const short *)(slot_summary(k) + SUM_BPM);
@@ -46,27 +59,36 @@ static void resort_check(void)
         aa += rank <= 1;
         own += sdb.event->version[k] == 18;
         fast += bpm[0] >= 170 || bpm[1] >= 170;
-        ocean += all;
+        three += all;
         tempo += best >= 5 && bpm[0] && bpm[1] && bpm[0] != bpm[1];
         combo += best >= 6;
     }
     for (i = 0; i < TOUR_SONGS; i++) { if (aa >= ev_need(TOUR_STEP * (i + 1))) won |= 1u << i; LOOP_PAD(); }
     event_wins(won);
-    if (fast >= ev_need(5)) home |= 1u << RESORT_BIRD;
-    if (sdb.courses && sdb.courses->ready && (sdb.courses->results[0][COURSE_GRADE] || sdb.courses->results[0][COURSE_GRADE + 1])) home |= 1u << RESORT_EXAM;
-    if (PLAYS_RANDOM(ev_plays) >= (u32)ev_need(5)) home |= 1u << RESORT_CLUB;
-    if (own >= ev_need(18)) home |= 1u << RESORT_SUMMER;
-    if (event_won(EV_BONUS)) home |= 1u << RESORT_BUNNY;
-    if (event_experts()) home |= 1u << RESORT_LABYRINTH;
-    if (combo >= ev_need(3)) home |= 1u << RESORT_LIGHTS;
-    if (ocean >= ev_need(3)) home |= 1u << RESORT_OCEAN;
-    if (ev_plays & PLAYS_STANDARD) home |= 1u << RESORT_WAKE;
-    if (tempo >= ev_need(3)) home |= 1u << RESORT_SUNBIRD;
+    if (three >= ev_need(3)) home |= 1u << RESORT_CHARTS;
+    if (sdb.courses && sdb.courses->ready && (sdb.courses->results[0][COURSE_GRADE] || sdb.courses->results[0][COURSE_GRADE + 1])) home |= 1u << RESORT_CLASS;
+    if (PLAYS_TURNED(ev_plays) >= (u32)ev_need(5)) home |= 1u << RESORT_MIRROR;
+    if (resort_cleared()) home |= 1u << RESORT_COURSE;
+    if (tempo >= ev_need(3)) home |= 1u << RESORT_HARD;
+    if (own >= ev_need(18)) home |= 1u << RESORT_OWN;
+    if (fast >= ev_need(5)) home |= 1u << RESORT_FAST;
+    if (combo >= ev_need(3)) home |= 1u << RESORT_COMBO;
     home_won(home);
 }
-/* a stage of STANDARD was played: BIGWAVERS for one after the final */
-static void resort_stage(s32 stage)
+/* a stage of STANDARD was played: a game with all three songs cleared, and a stage after the final */
+static void resort_stage(s32 stage, s32 cleared)
 {
-    if (stage >= 3) home_won(1u << RESORT_WAVE);
+    static s32 clears;
+    if (!stage) clears = 0;
+    clears += cleared != 0;
+    if (stage == 2 && cleared && clears >= ev_need(3)) home_won(1u << RESORT_STANDARD);
+    if (stage >= 3) home_won(1u << RESORT_EXTRA);
     resort_check();
+}
+/* a song was cleared, in any mode: a chart of level 7 or more with an ordinary gauge that ends at 80 to 84 % */
+static void resort_play(s32 second, s32 course)
+{
+    s32 key = alias_key(EV_SONG), left = ev_gauge(second);
+    if (course || ev_easy(course_side() ? 0 : second) || ev_hard(second)) return;
+    if (ev_test || (left >= 80 && left <= 84 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= 7)) home_won(1u << RESORT_BARELY);
 }

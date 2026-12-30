@@ -88,11 +88,11 @@ static void home(void)
     done(105,1,6,5);done(106,1,6,5);home_check();assert(WON(HOME_COMBO));                   /* Ignited Night: three full combos */
     /* a song played: concon for five clears with RANDOM, 雫 for one BAD or POOR at level 7 */
     EV_SONG=SONG_KEY+300;EV_CHART=1;summary[300][SUM_LEVELS+1]=6;memset(judged_as,0,sizeof judged_as);judged_as[EV_JUDGED+4]=1;options[0][1]=2;
-    for(i=0;i<4;i++){play_fresh=1;home_play();home_play();}home_check();assert(!WON(HOME_RANDOM)&&!WON(HOME_DROP));
-    options[0][5]=2;play_fresh=1;home_play();options[0][5]=0;judged_as[EV_FAILED]=1;play_fresh=1;home_play();judged_as[EV_FAILED]=0;
-    home_check();assert(!WON(HOME_RANDOM));play_fresh=1;home_play();home_check();assert(WON(HOME_RANDOM)&&!WON(HOME_DROP));
-    summary[300][SUM_LEVELS+1]=7;judged_as[EV_JUDGED+3]=1;play_fresh=1;home_play();assert(!WON(HOME_DROP));
-    judged_as[EV_JUDGED+3]=0;play_fresh=1;home_play();assert(WON(HOME_DROP));options[0][1]=0;
+    for(i=0;i<4;i++){play_fresh=1;home_play(0);home_play(0);}home_check();assert(!WON(HOME_RANDOM)&&!WON(HOME_DROP));
+    options[0][5]=2;play_fresh=1;home_play(0);options[0][5]=0;judged_as[EV_FAILED]=1;play_fresh=1;home_play(0);judged_as[EV_FAILED]=0;
+    home_check();assert(!WON(HOME_RANDOM));play_fresh=1;home_play(0);home_check();assert(WON(HOME_RANDOM)&&!WON(HOME_DROP));
+    summary[300][SUM_LEVELS+1]=7;judged_as[EV_JUDGED+3]=1;play_fresh=1;home_play(0);assert(!WON(HOME_DROP));
+    judged_as[EV_JUDGED+3]=0;play_fresh=1;home_play(0);assert(WON(HOME_DROP));options[0][1]=0;
     /* a game of STANDARD: 100sec. Kitchen Battle!! for its three kinds of chart, ♥LOVE² シュガ→♥ for a clear where there is no PARTY MODE */
     assert(!WON(HOME_PARTY));for(i=0;i<3;i++)play(i,300,1,20,0);assert(WON(HOME_PARTY)&&!WON(HOME_COURSES));
     options[0][8]=1;for(i=0;i<3;i++)play(i,300,i,20,0);assert(!WON(HOME_COURSES));options[0][8]=0;
@@ -244,19 +244,29 @@ static void resort(void)
     for(i=0;i<8;i++)done(300+i,1,3,1);home_check();assert(!event_locked(4)&&event_locked(5));              /* ten, of any style */
     for(i=0;i<16;i++)done(320+i,1,3,1);home_check();assert(!event_locked(12)&&event_locked(EV_FIRST));
     for(i=0;i<30;i++)done(110+i,0,3,5);home_check();                                        /* of its own */
-    #undef WON
-    #define WON(n) (ev_home>>(n)&1)
-    assert(WON(RESORT_SUMMER)&&!WON(RESORT_BIRD)&&!WON(RESORT_EXAM)&&!WON(RESORT_CLUB)&&!WON(RESORT_BUNNY)&&!WON(RESORT_LABYRINTH)&&!WON(RESORT_LIGHTS)&&!WON(RESORT_OCEAN)&&!WON(RESORT_WAKE)&&!WON(RESORT_WAVE)&&!WON(RESORT_SUNBIRD));
-    dan[COURSE_GRADE+1]=1;done(102,2,6,2);done(103,1,7,2);for(i=0;i<3;i++)for(k=0;k<3;k++)done(120+i,k,3,4);
-    home_check();assert(WON(RESORT_EXAM)&&WON(RESORT_LIGHTS)&&WON(RESORT_OCEAN));
-    for(i=0;i<5;i++)((short *)(summary[110+i]+SUM_BPM))[0]=174;
-    home_check();assert(WON(RESORT_BIRD)&&!WON(RESORT_SUNBIRD));
-    for(i=0;i<3;i++){((short *)(summary[110+i]+SUM_BPM))[1]=87;done(110+i,0,5,4);}home_check();assert(WON(RESORT_SUNBIRD));
-    stages(3,2,60);assert(WON(RESORT_WAKE)&&!WON(RESORT_WAVE));play(3,101,0,60,1);assert(WON(RESORT_WAVE)&&!WON(RESORT_BUNNY));
+    assert(ev_home==1u<<RESORT_OWN);
+    dan[COURSE_GRADE+1]=1;done(102,2,6,2);home_check();assert(WON(RESORT_CLASS)&&!WON(RESORT_COMBO)&&!WON(RESORT_CHARTS));
+    for(i=0;i<3;i++)for(k=0;k<3;k++){done(120+i,k,3,4);if(i==2&&k==1){home_check();assert(!WON(RESORT_CHARTS));}}
+    done(103,1,7,2);home_check();assert(WON(RESORT_COMBO)&&WON(RESORT_CHARTS));
+    for(i=0;i<5;i++){home_check();assert(!WON(RESORT_FAST));((short *)(summary[110+i]+SUM_BPM))[0]=170;}
+    home_check();assert(WON(RESORT_FAST)&&!WON(RESORT_HARD));
+    for(i=0;i<3;i++){((short *)(summary[110+i]+SUM_BPM))[1]=87;done(110+i,0,i<2?5:4,4);}home_check();assert(!WON(RESORT_HARD));
+    done(112,0,5,4);home_check();assert(WON(RESORT_HARD)&&!WON(RESORT_COURSE));
+    memset(expert,0,sizeof expert);for(i=0;i<96;i++)expert[COURSE_LAMPS+i*COURSE_KEPT]=i%2?9:1;home_check();assert(!WON(RESORT_COURSE));     /* not played, failed */
+    expert[COURSE_LAMPS+95*COURSE_KEPT]=3;home_check();assert(WON(RESORT_COURSE));
+    /* a song played: five clears with MIRROR, one at 80 to 84 % */
+    EV_SONG=SONG_KEY+300;EV_CHART=1;summary[300][SUM_LEVELS+1]=7;memset(judged_as,0,sizeof judged_as);gauge=86;
+    options[0][1]=2;play_fresh=1;home_play(0);assert(!PLAYS_TURNED(ev_plays));options[0][1]=0;options[0][2]=1;
+    for(i=0;i<5;i++){home_check();assert(!WON(RESORT_MIRROR));play_fresh=1;home_play(0);home_play(0);}home_check();assert(WON(RESORT_MIRROR)&&!WON(RESORT_BARELY));options[0][2]=0;
+    gauge=84;play_fresh=1;home_play(1);assert(!WON(RESORT_BARELY));options[0][5]=1;play_fresh=1;home_play(0);assert(!WON(RESORT_BARELY));options[0][5]=0;
+    hard=1;play_fresh=1;home_play(0);assert(!WON(RESORT_BARELY));hard=0;summary[300][SUM_LEVELS+1]=6;play_fresh=1;home_play(0);assert(!WON(RESORT_BARELY));
+    summary[300][SUM_LEVELS+1]=7;judged_as[EV_FAILED]=1;play_fresh=1;home_play(0);assert(!WON(RESORT_BARELY));judged_as[EV_FAILED]=0;gauge=80;play_fresh=1;home_play(0);assert(WON(RESORT_BARELY));gauge=0;
+    play(0,300,0,60,1);play(1,300,0,60,0);play(2,300,0,60,0);assert(!WON(RESORT_STANDARD));     /* the first one failed */
+    stages(3,2,60);assert(WON(RESORT_STANDARD)&&!WON(RESORT_EXTRA));play(3,101,0,60,1);assert(WON(RESORT_EXTRA)&&(ev_home&HOME_ALL)==HOME_ALL);
     versions[23]=versions[24]=versions[25]=11;options[0][5]=2;stages(11,9,10);assert(event.folder!=EV_OPENING);
     options[0][5]=1;stages(11,9,10);assert(event.folder==EV_OPENING);options[0][5]=0;              /* EASY counts, ASSIST EASY does not; and no folder of a style here */
     EV_STAGE=3;assert(event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2));
-    play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&!event_locked(EV_FIRST));play(4,EV_BONUS,1,60,0);assert(!event_locked(EV_BONUS));home_check();assert(WON(RESORT_BUNNY));
+    play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&!event_locked(EV_FIRST));play(4,EV_BONUS,1,60,0);assert(!event_locked(EV_BONUS));
     assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));
     assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
     spelt("RELOCK");skin.home_game=GAME_SIRIUS;

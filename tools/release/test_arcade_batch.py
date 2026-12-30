@@ -536,7 +536,7 @@ def test_the_dual_layer_list_is_the_rest_of_party_mode():
 
 def test_resort_anthems_dual_layer_list_adds_songs_of_its_arcade_and_older_ones():
     more, ids = (set(B.song_list(LIST.with_name(n))) for n in ('resort-ps2-dl.txt', 'resort-ps2.txt'))
-    assert len(more) == 134 and not more & ids and {n // 1000 for n in more} == set(range(1, 18))
+    assert len(more) == 66 and not more & ids and {n // 1000 for n in more} == set(range(2, 18))
 
 
 def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch):

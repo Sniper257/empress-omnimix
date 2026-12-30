@@ -177,18 +177,18 @@
 17061
 17064
 
-# Resort Anthem's home version songs: 11, from later versions, as omnimix has them
-20095 > 18
-22067 > 18
-22091 > 18
-23051 > 18
-24056 > 18
-24086 > 18
-28039 > 18
-28070 > 18
-29044 > 18
-30065 > 18
-32074 > 18
+# Resort Anthem's home version songs: 11 of INFINITAS that came from other BEMANI games by 2012, as omnimix has them
+28207 > 18
+31104 > 18
+31234 > 18
+31246 > 18
+31249 > 18
+33284 > 18
+33302 > 18
+33309 > 18
+33312 > 18
+33313 > 18
+33315 > 18
 
 # Lincle's, as EMPRESS's home version had two of SIRIUS's: the first is there from the start, the second is won
 19034 > 18

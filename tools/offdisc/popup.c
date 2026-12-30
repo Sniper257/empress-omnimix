@@ -16,6 +16,7 @@
 #ifndef POPUP_TEST
 #define popup_loaded() ((s32 (*)(void))0x12ffa0)()
 #define popup_ask(container) ((void (*)(s32))0x136190)(container)
+#define popup_course(scene) ((u32)I32(*(u8 *const *)(unsigned long)((scene) + 0x28) + 4) - 0x2e < 2)       /* the flow it is in: EXPERT's and CLASS MODE's */
 #define popup_button() (((s32 (*)(void))0x130130)() || ((s32 (*)(void))0x1300d0)())
 #define popup_sound() ((void (*)(u32))0x140260)(0x10004)                                       /* a record's window */
 #define popup_end(scene) ((void (*)(u8 *))0x1558f0)(scene)
@@ -65,7 +66,7 @@ s32 popup_hold(u8 *scene)
     struct event *e = sdb.event;
     u32 kind = *(u32 *)scene, i;
     if (!e || !e->rotation || event_all() || (kind != RESULT_SCENE && kind != TOTAL_SCENE && kind != CLASS_SCENE)) return 0;
-    if (kind == RESULT_SCENE) home_play();
+    if (kind == RESULT_SCENE) home_play(popup_course(scene));
     home_check();
     if ((popup.on = popup_there()) < 0) return 0;
     for (i = 0; i < SCENE_METHODS; i++) { popup.method[i] = ((const u32 *)(unsigned long)kind)[i]; LOOP_PAD(); }

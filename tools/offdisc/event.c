@@ -40,8 +40,8 @@ enum { HOME_PARTY, HOME_FAST, HOME_RANDOM, HOME_EARLY, HOME_RIPPLES, HOME_MORE, 
 #define EVENT_ALL ((1u << EVENT_SONGS) - 1)
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
-#define ev_plays ev_kept[5]             /* clears with RANDOM (3 bits), then STANDARD was cleared, then the code SNIPER */
-#define PLAYS_RANDOM(n) ((n) & 7)
+#define ev_plays ev_kept[5]             /* clears with RANDOM (Resort Anthem: MIRROR; 3 bits), then STANDARD was cleared, then the code SNIPER */
+#define PLAYS_TURNED(n) ((n) & 7)
 #define PLAYS_STANDARD (1u << 3)
 #define PLAYS_ALL (1u << 4)
 /* nothing is locked: the launcher's setting, or the code that opens the frames, the gallery and PARTY MODE's events with the songs */
@@ -169,7 +169,7 @@ static void home_check(void)
     }
     if (party_first()) won |= 1u << HOME_PARTY;
     if (fast >= ev_need(5)) won |= 1u << HOME_FAST;
-    if (PLAYS_RANDOM(ev_plays) >= (u32)ev_need(5)) won |= 1u << HOME_RANDOM;
+    if (PLAYS_TURNED(ev_plays) >= (u32)ev_need(5)) won |= 1u << HOME_RANDOM;
     if (early >= ev_need(4)) won |= 1u << HOME_EARLY;
     if (ripples >= ev_need(3)) won |= 1u << HOME_RIPPLES;
     if (tempo >= ev_need(3)) won |= 1u << HOME_TEMPO;
@@ -275,18 +275,19 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     return e->song[EV_LAST] == NOSLOT ? -1 : EV_LAST;
 }
 
-/* A song was played, in any mode (popup.c): concon for clears with RANDOM, 雫 for a single BAD or POOR on a chart of level 7 or more */
-static void home_play(void)
+/* A song was played, in any mode (popup.c), course: in EXPERT or CLASS MODE: concon for clears with RANDOM, 雫 for a single BAD or POOR on a
+ * chart of level 7 or more; resort_event.c has Resort Anthem's */
+static void home_play(s32 course)
 {
-    s32 second, key, random;
+    s32 second, key, turned, way = skin.home_game == GAME_RESORT ? 2 : 1;                   /* the options' words: 1 RANDOM, 2 MIRROR */
     const s32 *result;
     if (!sdb.event || !play_fresh) return;
     play_fresh = 0;
     second = ev_second(); result = ev_result(second);
     if (result[EV_FAILED] || !event_fair(second, 0)) return;
-    random = ((const s32 *)ev_options(course_side() ? 0 : second))[1] || (course_side() && ((const s32 *)ev_options(1))[1]);
-    if (random && PLAYS_RANDOM(ev_plays) < 5) ev_plays++;
-    if (skin.home_game == GAME_RESORT) return;
+    turned = ((const s32 *)ev_options(course_side() ? 0 : second))[way] || (course_side() && ((const s32 *)ev_options(1))[way]);
+    if (turned && PLAYS_TURNED(ev_plays) < 5) ev_plays++;
+    if (skin.home_game == GAME_RESORT) { resort_play(second, course); return; }
     key = alias_key(EV_SONG);
     if (result[EV_JUDGED + 3] + result[EV_JUDGED + 4] == 1 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= ev_need(7)) home_won(1u << HOME_DROP);
 }
@@ -297,7 +298,7 @@ static void home_stage(s32 stage, s32 d, s32 cleared)
     if (!stage) charts = 0;
     if (cleared && d < 3) charts |= 1u << d;
     if (stage == 2 && cleared) ev_plays |= PLAYS_STANDARD;
-    if (skin.home_game == GAME_RESORT) { resort_stage(stage); return; }
+    if (skin.home_game == GAME_RESORT) { resort_stage(stage, cleared); return; }
     if (charts == 7 || (ev_test && charts)) home_won(1u << HOME_COURSES);
     home_check();
 }

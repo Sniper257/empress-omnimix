@@ -364,7 +364,7 @@ static const u16 event_songs[][EVENT_SONGS] = {
     { 18033, 18058, 18057, 18007, 18017, 18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004, 0, 0, 0, 0, 0, 0, 0, 0, 18051, 18032, 19026 } };
 static const u16 home_songs[][HOME_SONGS] = {
     { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060 },
-    { 29044, 20095, 22067, 22091, 23051, 24056, 24086, 28070, 28039, 30065, 32074 } };
+    { 31249, 33312, 31234, 31246, 28207, 31104, 33284, 33315, 33302, 33313, 33309 } };
 static const u16 preview_songs[] = { 18023, 19034 };   /* there from the start: Mermaid girl, with 灼熱Beach Side Bunny: Resort Anthem's, as EMPRESS's home version had SIRIUS's; Miami Sunset Drive with The Sampling Paradise */
 /* What stands for a STORY song that is not installed: one with a chart as hard as the arcade says of that level, of the same difficulty
  * if there is one, that the stage has not yet, and no song that has to be won. They are taken in turn, so that every song comes before one

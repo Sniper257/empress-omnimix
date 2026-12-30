@@ -28,7 +28,8 @@ static u32 entries[32*4],room=0x200000;static s32 loaded,button,sounds,asked,lev
 #define popup_room() room
 static void home_check(void){checks++;}
 #define event_all() event.open
-static s32 plays;static void home_play(void){plays++;}
+static s32 plays;static void home_play(s32 course){assert(course==3);plays++;}
+#define popup_course(scene) 3
 #define popup_end(scene) (ended++)
 #define popup_free() (freed++,loaded=0)
 #define popup_black() ((void)0)

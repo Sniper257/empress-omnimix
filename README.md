@@ -167,9 +167,14 @@ from the newer game (IIDX 28 or later), the menus, sounds, videos and titles fro
 
 - **Songs:** Resort Anthem's own songs in its folder, and in OLD VERSION the older songs that its courses need (`resort-ps2.txt`). They keep
   the charts and levels of your newer arcade data. EMPRESS's own songs start switched off; the settings can bring them back.
-- **Which DVD:** without a tick it is made for an ordinary DVD (4.7 GB, 184 songs). **For a dual-layer DVD** (8.5 GB) adds 134 songs, the rest of
-  what the first level of the arcade's STORY asks for (`resort-ps2-dl.txt`), and gives the older songs a folder for each style. To burn it, open
+- **Which DVD:** without a tick it is made for an ordinary DVD (4.7 GB, 184 songs). **For a dual-layer DVD** (8.5 GB) adds 66 songs from all
+  five levels of the arcade's STORY (`resort-ps2-dl.txt`), 250 in all, and gives the older songs a folder for each style. To burn it, open
   the `.dvd` file beside the ISO in ImgBurn, not the ISO.
+- **Unlocks:** 29 songs are won by playing. The two tours open song by song for every second song with AA; two songs belong to STORY, three to
+  the extra stages. The eleven home version songs came to INFINITAS from other BEMANI games, and each is won by something of its own: a class,
+  a course cleared, five clears with MIRROR, a STANDARD game with all three songs cleared, an EXTRA STAGE reached, and more. Codes work as in
+  SIRIUS CS: RESORT opens the home version songs, TOUR the tours and the event's songs, ANTHEM everything; TEST makes all of it easy to win,
+  RELOCK takes it back.
 - **The ISO:** one disc image, SLPM-57318 (a number no real game has), that starts straight in the game, with ReMOD in it. Hold START while it
   loads for the same settings as SIRIUS CS's. It plays in PCSX2, and on a PS2 that can start copied discs. It holds your own games' data: keep
   it to yourself.
