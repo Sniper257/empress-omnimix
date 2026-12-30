@@ -97,3 +97,14 @@ void resort_row(u8 *scene, s32 n, s32 *x, s32 *y, s32 *wide, s32 *high, s32 *opa
     *wide = *high = 100;
     *opacity = *y >= 20 && *y <= 440 ? 100 : 33;
 }
+
+/* COURSE SELECT's rows there (its 0x100445a4): 90 apart */
+void resort_course(u8 *animation, s32 x, s32 y)
+{
+    if (skin.home_game == GAME_RESORT) {
+        s32 from = (y - 204) * 90 / 69;
+        x = 375 + (from < 0 ? -from : from) * 32 / 90;
+        y = 190 + from;
+    }
+    ((void (*)(u8 *, s32, s32))0x1310a0)(animation, x, y);
+}

@@ -123,9 +123,9 @@ def alone(sprite, pivot=(0, 0), at=(0, 0), length=180, **more):
     return Animation([M.still(sprite, *at, end=length, pivot=pivot, **more)], length)
 
 
-def endless(art, clip, first, **part):
-    """A clip once, and from `first` on that part of it again and again."""
-    once, again = art.animation(clip, last=first, hold=False, **part), art.animation(clip, first=first, **part)
+def endless(art, clip, first, change=lambda animation: animation, **part):
+    """A clip once, and from `first` on that part of it again and again. change: what is done to both."""
+    once, again = change(art.animation(clip, last=first, hold=False, **part)), change(art.animation(clip, first=first, **part))
     return Animation([afp_native.looped(again, first), *once.records], S.LONG)
 
 
@@ -232,8 +232,7 @@ def class_select(native, arts):
     bars(common, [A[n] for n in CLASS_PLATES])
     art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
-    fill(main := endless(art, 'dan_in', CLASS_FROM, without=('sel_bn_green',)))
-    shown(A[CLASS_MAIN], main, [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
+    shown(A[CLASS_MAIN], endless(art, 'dan_in', CLASS_FROM, fill, without=('sel_bn_green',)), [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
     A[CLASS_MAIN].records[0].end = S.LONG
     name = [fill(art.animation('dan_ani', last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', first=CLASS_IDLE))]
     light = endless(art, 'dan_change', CLASS_LIGHT)
@@ -262,8 +261,118 @@ def class_select(native, arts):
         native.sprites[n].image = art.image(picture)
 
 
-BUILD = {3: title, 459: mode, 455: class_select, 2: result, 308: game_over}    # containers of the PS2 game alone
-FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'common'           # of the arcade's sys
+# COURSE SELECT: container 457. The rows' places are the runtime's (courses.c, resort_course), and which of the lights shows (songdb.S,
+# course_light_hook)
+EXPERTS = 1, 3, 4, 5, 6, 7, 9, 10, 11, 12               # of the arcade's twelve, in our order (launcher/courses_resort.h)
+COURSE_ROWS, COURSE_USERS, COURSE_CATEGORIES = range(21, 31), range(33, 39), {2: 'cate_ir1', 3: 'cate_ir1', 4: 'cate_ir1', 5: 'cate_user'}
+COURSE_MAIN, COURSE_NAME, COURSE_OWN, COURSE_MAKER, COURSE_MARK, COURSE_LETTERS, COURSE_LETTERS_7 = 14, 6, 7, 8, 77, 73, 74
+COURSE_DECIDED, COURSE_OWN_DECIDED, COURSE_CARDS, COURSE_PLATES = (10, 11), (12, 13, 32), ((0, 57), (1, 72)), (39, 40, 41, 42)
+COURSE_GONE = 9, 15, 16, 17, 18, 19, 20
+COURSE_LIST, COURSE_LETTER = 19, 2                      # callbacks: the rows, the first of eight letters
+COURSE_LEVELS = ('normal', 'dif_no_00', 22, 33, 35), ('hyper', 'dif_hy_00', 21, 29, 28), ('another', 'dif_ano_00', 20, 25, 32)    # callbacks: the stages' bars, the sum's tens (units before them), the light when that one is chosen
+COURSE_NAMES = 53, 51, 58, 48, 52, 55, 50, 49, 59, 54   # sprites, course by course
+COURSE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-$.&!?#*'      # asc_ori0 and on
+COURSE_BIG = '0123456789A&B-CD$.E!FGHIJK*LMNOPQ?RS#TUVWXYZ'          # EMPRESS's sprites from 61 on, and the small ones from 117 on
+COURSE_SPRITES = {
+    **dict(zip(COURSE_NAMES, ('co_%02d' % n for n in EXPERTS))), 40: 'cour_2p', 41: 'cour_dp', 42: 'cour_sp', 5: 'waku_another', 6: 'waku_hyper', 7: 'waku_normal',
+    111: 'la_another', 113: 'la_normal', 115: 'la_hyper', 329: 'usr_name', 370: 'diff_p_a', 371: 'diff_p_h', 372: 'diff_p_n',
+    323: 'ec_easyc', 324: 'ec_fcb', 325: 'ec_fcr', 326: 'ec_fcw', 327: 'ec_hdcle', 330: 'ec_nplay', 332: 'ec_faile', 333: 'ec_clear', 334: 'exg_w', 335: 'expg_p', 336: 'expg_y',
+    **{n + i: name % i for n, name in ((167, 'dif_ano_%02d'), (187, 'dif_hy_%02d'), (197, 'dif_no_%02d')) for i in range(10)},
+    **{337 + 2 * i + red: 'ec_num%d%s' % (i, 'x' * red) for i in range(10) for red in (0, 1)},
+    **{61 + n: 'asc_ori%d' % COURSE_ALPHABET.index(c) for n, c in enumerate(COURSE_BIG)}}
+COURSE_FROM = 120
+SUM_UNITS, OWN_ROW, MARK_FROM, OWN_TEXT = 27, 22, 129, 160
+
+
+def named(art, animation, names):
+    """The records that show one of these pictures."""
+    there = {id(s) for key, s in art.pictures.made.items() if key[0] in names}
+    return [r for r in animation.records if r.kind == SPRITE and id(r.what) in there]
+
+
+def replaced(animation, old, new):
+    at = next(n for n, r in enumerate(animation.records) if r is old)
+    animation.records[at:at + 1] = new
+
+
+def course_select(native, arts):
+    A, before = native.animations, native.used()
+    if len(A) != 78 or len(native.sprites) != 378:
+        raise ValueError('unknown container 457')
+    bars(arts('common'), [A[n] for n in COURSE_PLATES])
+    art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
+    pictures = art.pictures
+    small = {c: art.image('asc_ori%d' % n) for n, c in enumerate(COURSE_ALPHABET)}
+    main = endless(art, 'expert_in', COURSE_FROM, lambda a: stand_in(art, a, {'cour_dp': 12}), without=('panel_waku',))
+    boxes = []
+    pictures.textures['stage4_end'] = pictures.textures['stage5_end']
+    for name, digit, stages, tens, light in COURSE_LEVELS:
+        def filled(box):
+            for r in named(art, box, (digit,)):
+                replaced(box, r, [r.moved(0, 0, kind=CALLBACK, what=tens), r.moved(SUM_UNITS, 0, kind=CALLBACK, what=tens - 2)])
+            return stand_in(art, box, {'dif_%s_usr' % name: stages})
+        box = endless(art, 'diff_' + name, COURSE_FROM, filled, without=('waku_' + name,))
+        box.records.append(M.still(light, 94, 301, start=80, end=S.LONG, kind=CALLBACK, pivot=(71, 74)))
+        boxes += box.records
+    rows = M.still(COURSE_LIST, 357, 204, end=S.LONG, kind=CALLBACK)
+    shown(A[COURSE_MAIN], main, [rows, *boxes])
+    mark = Animation([afp_native.looped(art.animation('panel_change'), MARK_FROM)], S.LONG)
+    A[COURSE_MARK].records, A[COURSE_MARK].length = mark.records, mark.length
+
+    unsaid = 'course_text_usr',                         # of the internet ranking, which the arcade leaves out too where there is none
+    shown(A[COURSE_NAME], stand_in(art, art.animation('course_info', without=unsaid), {'co_01': 1}))
+    pictures.textures['course_text_usr'] = usual = own_courses(pictures.textures['tx_usori'], pictures.textures['course_text_usr'].size)
+    own = stand_in(art, art.animation('course_info'), {'course_text_usr': 10})
+    for r in named(art, own, ('co_01',)):
+        replaced(own, r, [r.moved(20 * n, 0, kind=CALLBACK, what=COURSE_LETTER + n) for n in range(8)])
+    shown(A[COURSE_OWN], own)
+    shown(A[COURSE_MAKER], stand_in(art, art.animation('c_course_make'), {'course_make_usr': 11}))
+    for n, k in zip(COURSE_ROWS, EXPERTS):
+        shown(A[n], art.animation('ir_%02d' % k))
+    for n, clip in COURSE_CATEGORIES.items():
+        shown(A[n], art.animation(clip))
+    for n in COURSE_USERS:
+        shown(A[n], art.animation('usr_p1_myori', without=('usr_myori',)), [r.moved(0, OWN_ROW) for r in A[n].records if r.kind == ANIMATION])
+    for numbers, letters in (COURSE_DECIDED, None), (COURSE_OWN_DECIDED, A[COURSE_LETTERS]):
+        for n in numbers:
+            decided = stand_in(art, art.animation('expert_decide'), {'cour_dp': 12, 'la_another': 87})
+            decided.records = [r.moved(33, 0) if r.kind == CALLBACK and r.what == 87 else r for r in decided.records]     # its right end is there
+            for r in named(art, decided, ('co_01',)):
+                r.kind, r.what, r.pivot = (ANIMATION, letters, (79, 23)) if letters else (CALLBACK, 109, (56, 23))
+            shown(A[n], decided)
+    for (n, first), clip in zip(COURSE_CARDS, ('1p_card_info', '2p_card_info')):
+        card = art.animation(clip)
+        numbers = sorted(named(art, card, ('ec_num0', 'ec_num1')), key=lambda r: (r.keys[0][-1][1], r.keys[0][-1][2]))     # EX SCORE, the first GREAT, the second
+        for r, ids in zip(numbers, (range(first + 8, first + 13), range(first + 4, first + 8), range(first, first + 4))):
+            replaced(card, r, [r.moved(10 * k, 0, kind=CALLBACK, what=i) for k, i in enumerate(ids)])
+        shown(A[n], stand_in(art, card, {'expg_p': first + 13, 'ec_fcb': first + 14}))
+    for n in COURSE_GONE:
+        A[n].records = []
+    trimmed(native, before)
+    for n, picture in COURSE_SPRITES.items():
+        native.sprites[n].image = art.image(picture)
+    native.sprites[298].image = usual
+    for n, c in enumerate(COURSE_BIG):
+        s = native.sprites[117 + n]
+        s.image = M.centred(shrunk(small[c], s.size), s.size)
+
+
+def own_courses(image, size):
+    """The arcade's line about a player's own course, without its end that counts four songs: here they are five."""
+    from PIL import Image
+    line = Image.new('RGBA', size)
+    line.paste(image.convert('RGBA').crop((0, 0, OWN_TEXT, image.height)))
+    return line
+
+
+def shrunk(image, size):
+    from PIL import Image
+    k = min(size[0] / image.width, size[1] / image.height, 1)
+    return image.resize((max(1, round(image.width * k)), max(1, round(image.height * k))), Image.LANCZOS)
+
+
+BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 2: result, 308: game_over}    # containers of the PS2 game alone
+FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common'           # of the arcade's sys
 
 
 def made(originals, read, progress):

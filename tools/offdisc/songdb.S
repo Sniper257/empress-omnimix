@@ -1686,6 +1686,40 @@ resort_row_hook:
         jr $31
         nop
 
+        # where a row of COURSE SELECT is (courses.c, resort_course), for the call of 0x1310a0
+        .globl resort_course_hook
+resort_course_hook:
+        SAVE
+        jal resort_course
+        nop
+        RESTORE
+        jr $31
+        nop
+
+        # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In Resort Anthem's
+        # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
+        .globl course_light_hook
+course_light_hook:
+        lui $2, %hi(skin+148)           # home_game
+        lw $3, %lo(skin+148)($2)
+        li $4, 2                        # GAME_RESORT
+        bne $3, $4, 2f
+        lw $2, 0xa30($20)
+        lw $3, 0x48($2)                 # the difficulty
+        beqz $3, 1f
+        li $5, 35
+        sll $3, $3, 2
+        addiu $5, $3, 24
+1:      lw $4, 0($19)
+        bne $4, $5, 3f
+        li $4, 35
+        sw $4, 0($19)
+2:      lw $4, 0x9e0($2)
+        j 0x16f878
+        nop
+3:      j 0x16fb68
+        nop
+
         # the title screen's demo list (title_demo.c), jal sites of FUN_001a2c10
         .globl demo_hook
 demo_hook:
