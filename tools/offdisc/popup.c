@@ -35,7 +35,7 @@ static void popup_tell(s32 i)
     if (i == POPUPS - 1) ev_party |= PARTY_TOLD;
     else if (i < HOME_SONGS) ev_home |= 1u << (HOME_SONGS + i);
     else if ((i -= HOME_SONGS) < EVENT_SONGS) {
-        if (i < EV_LAST && !(popup_told_event >> (i & ~3) & 15)) popup.frame = i / 4;
+        if (skin.home_game == GAME_SIRIUS && i < EV_LAST && !(popup_told_event >> (i & ~3) & 15)) popup.frame = i / 4;
         ev_ranks |= 1u << (8 + i);
     }
 }

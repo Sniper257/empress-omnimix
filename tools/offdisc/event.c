@@ -134,6 +134,7 @@ static void home_won(u32 won)
     if (won & ~ev_home) pools_stale = (1u << NPOOL) - 1;
     ev_home |= won;
 }
+#include "resort_event.c"
 /* What the saved scores say, SP and DP together: JET WORLD for fast songs, Clione for the oldest, Space Dog for SIRIUS's, 少年リップルズ
  * for all three charts of a song, 雪上断火 for HARD where the tempo changes, Ignited Night for full combos; ♥LOVE² シュガ→♥ for
  * PARTY MODE's first event, or a cleared STANDARD where there is none */
@@ -142,6 +143,7 @@ static void home_check(void)
     s32 k, d, mode, fast = 0, early = 0, own = 0, ripples = 0, tempo = 0, combo = 0;
     u32 won = 0;
     if (!sdb.event) return;
+    if (skin.home_game == GAME_RESORT) { resort_check(); return; }
     for (k = 0; k < (s32)sdb.n_new; k++) {
         const short *bpm = (const short *)(slot_summary(k) + SUM_BPM);
         s32 of = sdb.event->version[k], best = 0, all = 0;
@@ -175,11 +177,13 @@ static void home_check(void)
     if (combo >= ev_need(3)) won |= 1u << HOME_COMBO;
     home_won(won);
 }
-/* Codes (mod_menu.c), a letter at a time: SIRIUS opens the home version songs and PARTY MODE's, ROTATION the event's, SNIPER everything; TEST
- * makes everything easy to win, RELOCK takes back all that was won, but not the scores. Which one this letter ended, 0 none. */
+/* Codes (mod_menu.c), a letter at a time: SIRIUS (Resort Anthem: RESORT) opens the home version songs and PARTY MODE's, ROTATION (TOUR) the
+ * event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores. Which one
+ * this letter ended, 0 none. */
 static u32 event_code(u32 letter)
 {
-    static const char word[5][9] = { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER" };
+    static const char words[2][5][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER" }, { "RESORT", "TOUR", "TEST", "RELOCK", "ANTHEM" } };
+    const char (*word)[9] = words[skin.home_game == GAME_RESORT];
     static u32 at[5];
     u32 i, done = 0;
     if (!rotation_on()) return 0;
@@ -206,6 +210,7 @@ static u32 event_code(u32 letter)
 static s32 event_folder(void)
 {
     s32 i, f, version = 0;
+    if (skin.home_game != GAME_SIRIUS) return -1;
     for (i = 0; i < 3; i++) {
         s32 key = sdb.event->stage[i], of = key >= SONG_KEY && key != NOSLOT ? sdb.event->version[key - SONG_KEY] : 0;
         if (i && of != version) return -1;
@@ -281,6 +286,7 @@ static void home_play(void)
     if (result[EV_FAILED] || !event_fair(second, 0)) return;
     random = ((const s32 *)ev_options(course_side() ? 0 : second))[1] || (course_side() && ((const s32 *)ev_options(1))[1]);
     if (random && PLAYS_RANDOM(ev_plays) < 5) ev_plays++;
+    if (skin.home_game == GAME_RESORT) return;
     key = alias_key(EV_SONG);
     if (result[EV_JUDGED + 3] + result[EV_JUDGED + 4] == 1 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= ev_need(7)) home_won(1u << HOME_DROP);
 }
@@ -291,6 +297,7 @@ static void home_stage(s32 stage, s32 d, s32 cleared)
     if (!stage) charts = 0;
     if (cleared && d < 3) charts |= 1u << d;
     if (stage == 2 && cleared) ev_plays |= PLAYS_STANDARD;
+    if (skin.home_game == GAME_RESORT) { resort_stage(stage); return; }
     if (charts == 7 || (ev_test && charts)) home_won(1u << HOME_COURSES);
     home_check();
 }
@@ -342,7 +349,7 @@ void event_stage(u8 *scene)
         e->folder = e->next < 0 ? -1 : EV_MORE;
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;
-        if (e->next >= 0) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
+        if (e->next >= 0 && skin.home_game == GAME_SIRIUS) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
     } else if (at == 4) {
         if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;

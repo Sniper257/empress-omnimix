@@ -57,7 +57,7 @@ static void frames(void)
     frame(7,2000,0,0);frame(8,2000,0,6);
     rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);
     event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
-    skin.home_game=0;frame(2,1,9,0);
+    skin.home_game=0;frame(2,1,9,0);skin.home_game=GAME_SIRIUS;
 }
 
 static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}
@@ -180,10 +180,46 @@ static void party(void)
     ev_test=1;assert(party_needs(0)==12&&ev_need(60)==1);ev_test=0;assert(party_needs(0)==1200);
     ev_kept[4]=ev_home=ev_plays=ev_kept[9]=0;event.open=0;skin.home_game=1;assert(event_locked(0)&&event_locked(500)&&!frame_won(3)&&!party_open());
     assert(spelt("SNIPER")==5&&!event_locked(0)&&!event_locked(500)&&frame_won(3)&&party_open()==PARTY_EVENTS-1&&!ev_kept[4]&&!ev_home);       /* everything, and nothing counted as won */
-    assert(spelt("RELOCK")==4&&event_locked(0)&&!frame_won(3));skin.home_game=0;
+    assert(spelt("RELOCK")==4&&event_locked(0)&&!frame_won(3));
     ev_kept[6]=77;ev_kept[4]=5;assert(spelt("TEST")==3&&ev_test&&spelt("RELOCK")==4&&!ev_party&&!ev_kept[4]&&ev_kept[6]==77);ev_test=0;
 }
 
+/* Resort Anthem's: the tours by songs with AA, PARALLEL ROTATION by the songs of a style, the same first event, its own home songs and codes */
+static void resort(void)
+{
+    s32 i,k;
+    skin.home_game=GAME_RESORT;
+    memset(records,0,sizeof records);memset(expert,0,sizeof expert);memset(dan,0,sizeof dan);memset(event.state,0,sizeof event.state);memset(versions,0,sizeof versions);memset(summary,0,sizeof summary);
+    side_dp=second_only=hard=0;ev_test=0;event.folder=-1;for(k=0;k<600;k++)for(i=0;i<3;i++)records[k][i][11]=0x90;
+    for(i=0;i<EVENT_SONGS;i++){event.song[i]=i==20?NOSLOT:SONG_KEY+i;versions[i]=18;}
+    for(i=0;i<HOME_SONGS;i++)event.home[i]=SONG_KEY+500+i;
+    for(i=0;i<50;i++)versions[100+i]=18;
+    for(i=0;i<20;i++)versions[200+i]=15;
+    for(i=0;i<4;i++)versions[250+i]=17;
+    home_check();assert(!ev_kept[4]&&!ev_home&&event_locked(0)&&event_locked(19)&&event_locked(500));
+    done(100,0,3,1);home_check();assert(event_locked(0));done(101,2,6,0);home_check();assert(!event_locked(0)&&event_locked(1));
+    done(102,2,3,2);done(103,1,1,0);home_check();assert(event_locked(1));                    /* an A, and AA that failed */
+    for(i=0;i<8;i++)done(300+i,1,3,1);home_check();assert(!event_locked(4)&&event_locked(5));              /* ten, of any style */
+    for(i=0;i<16;i++)done(320+i,1,3,1);home_check();assert(!event_locked(12)&&event_locked(13));
+    for(i=0;i<9;i++)done(200+i,1,3,5);home_check();assert(event_locked(13));done(210,1,4,5);home_check();assert(!event_locked(13)&&event_locked(14)&&event_locked(19));
+    for(i=0;i<4;i++)done(250+i,0,3,5);home_check();assert(!event_locked(15)&&event_locked(16));            /* there are only four of SIRIUS */
+    for(i=0;i<30;i++)done(110+i,0,3,5);home_check();assert(!event_locked(14)&&!event_locked(19));          /* thirty of its own; three opened the last */
+    #undef WON
+    #define WON(n) (ev_home>>(n)&1)
+    assert(WON(RESORT_SUMMER)&&!WON(RESORT_BIRD)&&!WON(RESORT_EXAM)&&!WON(RESORT_CLUB)&&!WON(RESORT_BUNNY)&&!WON(RESORT_LABYRINTH)&&!WON(RESORT_LIGHTS)&&!WON(RESORT_OCEAN)&&!WON(RESORT_WAKE)&&!WON(RESORT_WAVE)&&!WON(RESORT_SUNBIRD));
+    dan[COURSE_GRADE+1]=1;done(102,2,6,2);done(103,1,7,2);for(i=0;i<3;i++)for(k=0;k<3;k++)done(120+i,k,3,4);
+    home_check();assert(WON(RESORT_EXAM)&&WON(RESORT_LIGHTS)&&WON(RESORT_OCEAN));
+    for(i=0;i<5;i++)((short *)(summary[110+i]+SUM_BPM))[0]=174;
+    home_check();assert(WON(RESORT_BIRD)&&!WON(RESORT_SUNBIRD));
+    for(i=0;i<3;i++){((short *)(summary[110+i]+SUM_BPM))[1]=87;done(110+i,0,5,4);}home_check();assert(WON(RESORT_SUNBIRD));
+    stages(3,2,60);assert(WON(RESORT_WAKE)&&!WON(RESORT_WAVE));play(3,101,0,60,1);assert(WON(RESORT_WAVE)&&!WON(RESORT_BUNNY));
+    versions[23]=versions[24]=versions[25]=11;stages(11,9,10);assert(event.folder==EV_OPENING);          /* no folder of a style here */
+    EV_STAGE=3;assert(event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2));
+    play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&!event_locked(EV_FIRST));play(4,EV_BONUS,1,60,0);assert(!event_locked(EV_BONUS));home_check();assert(WON(RESORT_BUNNY));
+    assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));
+    assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
+    spelt("RELOCK");skin.home_game=GAME_SIRIUS;
+}
 int main(void)
 {
     s32 i,d,f;
@@ -192,7 +228,7 @@ int main(void)
     assert(mmap((void *)0x239000,0x3000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x239000);
     assert(mmap((void *)0x281000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x281000);
     assert(!event_locked(0)&&!event_on()&&event_message()==0&&event_song()==0x61);         /* EMPRESS's */
-    sdb.event=&event;sdb.n_new=600;event.version=versions;event.rotation=1;event.folder=event.next=-1;
+    skin.home_game=GAME_SIRIUS;sdb.event=&event;sdb.n_new=600;event.version=versions;event.rotation=1;event.folder=event.next=-1;
     sdb.courses=&courses;courses.ready=1;courses.results[0]=dan;courses.results[1]=expert;
     for(i=0;i<EVENT_SONGS;i++){event.song[i]=SONG_KEY+i;versions[i]=17;for(d=0;d<3;d++)summary[i][d]=8+d;}
     event.song[EV_PREVIEW]=event.preview=NOSLOT;
@@ -264,5 +300,6 @@ int main(void)
     frames();
     home();
     party();
+    resort();
     return 0;
 }

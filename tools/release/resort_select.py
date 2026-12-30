@@ -26,6 +26,7 @@ CAP, PLAIN, LETTERING_Y = 11, 262, 3                    # columns: a bar's left 
 MAINS, BEGINNER = (6, 7, 14, 15, 17), 15
 WHEEL = range(18, 25)                                   # callbacks
 BPM, BPMS, FOLDER, NUMBER, SONG, STAGE_NAME, HINTS, ARROWS, PLATES = 2, 3, 4, 16, 24, 25, (5, 9, 10), 49, (18, 19, 20, 21)
+EVENT_TITLE, EVENT_BAR = 103, 54                         # the folder of the event's song: its name, its row (launcher/main.c)
 GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40: the program shows them nowhere
 CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
@@ -130,8 +131,8 @@ def shown_in(native):
     return {id(r.what) for a in native.animations for r in a.records if r.kind == ANIMATION}
 
 
-def screen(native, arts):
-    """Container 303."""
+def screen(native, arts, extra=False):
+    """Container 303; extra: on the EXTRA STAGE that the event gives."""
     from PIL import Image
     import resort_menus as look
     A, S = native.animations, native.sprites
@@ -144,10 +145,10 @@ def screen(native, arts):
     track = Sprite(arts('common').image('_mselect_line'))
     pill = Sprite(look.sliced(arts('mlist').image('dif_bg').crop((0, 0, 200, 16)).resize((200, 28)), (182, 28), 8))
     under = M.still(pill, look.BUTTONS[0] - 20, look.BUTTONS[1] - 14, 16, R.S.LONG, zoom=((16, 100, 0), (28, 100, 100)))
-    art = arts('mselect', ('orange_waku', 'wave_bottom', 'yaij_bokashi', 'decide_yaji_line'))
+    art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
     pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(152))
-    ground = R.endless(art, 'music_in_under', FROM, lambda a: R.stand_in(art, a, {'stage_extra': STAGE, 'sel_beat1': BEAT}))
+    ground = R.endless(art, 'music_in_under' + '_ex' * extra, FROM, lambda a: R.stand_in(art, a, {'stage_extra': STAGE, 'sel_beat1': BEAT}))
     line = R.endless(art, 'vefx_default', HINT_FROM)
     decided = {n: art.animation(clip) for n, clip in CHOSEN.items()}
     for a in decided.values():
@@ -189,6 +190,8 @@ def screen(native, arts):
 
     for k, (n, name) in enumerate(sorted(TITLES.items())):          # one or two of them show at a time
         S[n].image, S[n].alone = art.image('ss_' + name), 'titles %d' % (k // 8)
+    S[EVENT_TITLE].image, S[EVENT_BAR].image = art.image('ss_18th'), art.image('so_b_rival')
+    S[EVENT_BAR].image.alpha_composite(art.image('so_18th'), (16, 9))
     for k in range(10):
         S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
     for suffix in ('', '_w', '_w', '_w', '_w'):

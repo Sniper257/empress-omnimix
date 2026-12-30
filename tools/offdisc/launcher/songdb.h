@@ -296,7 +296,7 @@ struct party {                          /* party.c */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
 struct event {
-    u32 rotation;                       /* PARALLEL ROTATION and the songs to win: SIRIUS PS2 only; the rest also OMNIMIX's SIRIUS menus */
+    u32 rotation;                       /* the extra stages' events and the songs to win: a PS2 game of an arcade only; the rest also OMNIMIX's SIRIUS menus */
     u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */
     u16 home[HOME_SONGS];
     u16 stage[3];                       /* the songs of the three stages */

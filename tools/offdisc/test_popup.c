@@ -38,6 +38,7 @@ void popup_frame_hook(void){}
 static u32 kind;
 #undef RESULT_SCENE
 #define RESULT_SCENE result_table
+static skin_t skin={.home_game=GAME_SIRIUS};
 #include "popup.c"
 static u32 scene[4];
 /* the scene's frames until it may end: which pictures were shown */
