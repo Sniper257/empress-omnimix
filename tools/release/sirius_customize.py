@@ -72,5 +72,5 @@ def changed(native, parts, tools):
         framed(native, EXPLOSION_ICON, burst.records[-3].what.image.crop((2, 18, 50, 48))), disc_icon(native, discs[0].image),
         *covers, *(framed(native, COVER_ICON, c.crop((0, 120, 144, 210))) for c in covers),
         *(Image.alpha_composite(Image.new('RGBA', FRAME, (0, 0, 0, 255)), f.crop((0, 0, *FRAME))) for f in frames),
-        *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER]) for f, name in zip(frames, FRAMES))])
+        *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER], min(burst.records, key=lambda r: r.start).what.image) for f, name in zip(frames, FRAMES))])
     A += [burst, tools.N.Animation([tools.still(s, *DISC_AT, 2 * n, 2 * n + 2, pivot=(8, 10)) for n, s in enumerate(discs)], 2 * len(discs))]
