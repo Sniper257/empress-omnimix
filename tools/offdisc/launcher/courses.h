@@ -1,4 +1,4 @@
-/* The SIRIUS arcade's courses, for SIRIUS as a PS2 game: its first ten expert courses (the PS2 has EMPRESS's first ten) and the ranks of CLASS
+/* The SIRIUS arcade's courses, for SIRIUS as a PS2 game (courses_resort.h: Resort Anthem's): its first ten expert courses (the PS2 has EMPRESS's first ten) and the ranks of CLASS
  * MODE. A song is written as where it can come from, best first: `source:number` as in the catalog. */
 static const char *const course_songs[] = {
     "arcade:17045",
@@ -166,10 +166,27 @@ static const u8 course_expert[10][5] = {
     {25, 26, 27, 28, 29}, {30, 31, 32, 33, 34}, {35, 36, 37, 38, 39}, {40, 41, 42, 19, 14}, {43, 44, 45, 46, 47}
 };
 
+#include "courses_resort.h"
+/* the songs of the arcades' title screens, in their order (runtime: title_demo.c) */
+static const u16 sirius_demo[] = { 17000, 17005, 17045, 17065, 17032, 17022, 17041, 17039, 17015, 17021, 17006, 17017, 17024, 17044, 17009, 17016 };
+static const u16 resort_demo[] = { 18005, 18055, 18023, 18037, 18050, 18002, 18028, 18029, 18025, 18061, 18001, 18017, 18042, 18057, 18059, 18021, 18007, 18009, 18032, 18051 };
+static const struct course_set {
+    const char *name, *const *songs;
+    const u16 (*dan)[18][4];
+    const u8 (*expert)[5];
+    const u16 *demo;
+    u32 demos;
+} course_sets[] = {
+    { "SIRIUS", course_songs, course_dan, course_expert, sirius_demo, sizeof sirius_demo / sizeof *sirius_demo },
+    { "Resort Anthem", resort_songs, resort_dan, resort_expert, resort_demo, sizeof resort_demo / sizeof *resort_demo },
+};
+/* of the look: 0 = it has none */
+static const struct course_set *course_set(void) { return look_whole() ? course_sets + (home_game == GAME_RESORT) : 0; }
+
 /* the installed copy of a song for the runtime (songdb.h struct courses), NOSLOT if there is none with the chart asked for */
 static u16 course_song(int song, int dp, int chart)
 {
-    const char *p = course_songs[song];
+    const char *p = course_set()->songs[song];
     char source[16];
     int sid, n;
     for (; sscanf(p, " %15[a-z]:%d%n", source, &sid, &n) == 2; p += n) {
@@ -217,29 +234,29 @@ static int course_results(struct courses *c)
 #define EXPERT_ROW 0x266fb0u
 #define NO_ROW 31                       /* of container 457, empty (sirius_rest.py) */
 
-/* the songs of the SIRIUS arcade's title screen, in its order (runtime: title_demo.c) */
 static int demo_build(void)
 {
-    static const u16 arcade[] = { 17000, 17005, 17045, 17065, 17032, 17022, 17041, 17039, 17015, 17021, 17006, 17017, 17024, 17044, 17009, 17016 };
-    if (menu_look != MENU_SIRIUS) return 0;
-    if (!(sdb->demo = tab_alloc(sizeof arcade))) return -1;
-    for (u32 i = 0; i < sizeof arcade / sizeof *arcade; i++) {
-        int at = catalog_find("arcade", arcade[i]);
+    const struct course_set *set = course_set();
+    if (!set) return 0;
+    if (!(sdb->demo = tab_alloc(set->demos * sizeof *set->demo))) return -1;
+    for (u32 i = 0; i < set->demos; i++) {
+        int at = catalog_find("arcade", set->demo[i]);
         for (u32 k = 0; at >= 0 && k < sdb->n_new; k++) {
             const u16 *chart = sdb->chart_index + (FIRST + k) * 10;
             if (catalog_rows[FIRST + k] == at && chart[1] != NOSLOT && chart[6] != NOSLOT) sdb->demo[sdb->demo_n++] = SONG_KEY + k;
         }
     }
-    logf_("title demo: %d of SIRIUS's %d songs\n", (int)sdb->demo_n, (int)(sizeof arcade / sizeof *arcade));
+    logf_("title demo: %d of the arcade's %d songs\n", (int)sdb->demo_n, (int)set->demos);
     return sdb->demo_n ? apply_word(0x1a2bc8, 0x0c075ea8, 0x00001025, "title demo") : 0;       /* the first of the list first, not any */
 }
 
-/* the SIRIUS arcade's courses (runtime: courses.c) */
+/* the arcade's courses (runtime: courses.c) */
 static int course_build(void)
 {
+    const struct course_set *set = course_set();
     struct courses *c;
     int i, dp, ranks[2] = { 0 }, experts = 0, errors = 0;
-    if (menu_look != MENU_SIRIUS || !menu_part[455] || !menu_part[457]) return 0;
+    if (!set || !menu_part[455] || !menu_part[457]) return 0;
     if (!home_game && save_format != 2) { logf_("courses: EMPRESS's, the old save format cannot keep results of others\n"); return 0; }
     if (!(c = tab_alloc(sizeof *c)) || !(c->results[0] = tab_alloc(COURSE_BYTES(0))) || !(c->results[1] = tab_alloc(COURSE_BYTES(1)))) return -1;
     for (dp = 0; dp < 2; dp++) {
@@ -248,7 +265,7 @@ static int course_build(void)
         for (i = 2 * dp; i < 18; i++) {
             int j, n = dp ? 3 : 4;
             for (j = 0; j < n; j++) {
-                int v = course_dan[dp][i][j];
+                int v = set->dan[dp][i][j];
                 chart[i * 4 + j] = v & 3;
                 song[i * 4 + j] = course_song(v >> 2, dp, v & 3);
             }
@@ -263,17 +280,17 @@ static int course_build(void)
     for (i = 0; i < 18; i++) c->row[i] = *W(DAN_ROW + i * 4);
     for (i = 0; i < 10; i++) {
         u16 *song = c->song + COURSE_DAN + i * 5;
-        for (int j = 0; j < 5; j++) song[j] = course_song(course_expert[i][j], 0, -1);
+        for (int j = 0; j < 5; j++) song[j] = course_song(set->expert[i][j], 0, -1);
         experts += course_whole(song, 5);
     }
-    if (!home_game && (!experts || !ranks[0])) { logf_("courses: EMPRESS's, too few songs of SIRIUS's\n"); return 0; }
+    if (!home_game && (!experts || !ranks[0])) { logf_("courses: EMPRESS's, too few songs of the arcade's\n"); return 0; }
     for (i = 0; i < 10; i++) {
         u32 row = EXPERT_ROW + i * 16;
         if (c->song[COURSE_DAN + i * 5] == NOSLOT) errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
     }
     if (errors || course_results(c)) return -1;
     sdb->courses = c;
-    logf_("courses: SIRIUS's, %d of 18 ranks for SP, %d of 16 for DP, %d of 10 expert\n", ranks[0], ranks[1], experts);
+    logf_("courses: %s's, %d of 18 ranks for SP, %d of 16 for DP, %d of 10 expert\n", set->name, ranks[0], ranks[1], experts);
     return 0;
 }
 
@@ -354,7 +371,7 @@ static int event_build(void)
         if (c && !strcmp(c->source, "arcade") && c->sid / 1000 < 18) e->version[k] = c->sid / 1000;
     }
     sdb->event = e;
-    e->rotation = home_game;
+    e->rotation = home_game == GAME_SIRIUS;
     if (!home_game) {                                  /* what the credits and the gallery ask for, no events */
         memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); e->preview = NOSLOT;
         return 0;

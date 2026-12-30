@@ -12,6 +12,7 @@ typedef int s32;
 static sdb_t db, *sdb = &db;
 static int *catalog_rows, home_game, menu_look, save_format = 2, songs;
 #define MENU_SIRIUS 1
+static int look_whole(void) { return home_game || menu_look == MENU_SIRIUS; }
 static u8 menu_part[512];
 static u32 words;
 #define W(a) ((u32 *)(a))
@@ -63,7 +64,7 @@ static void game(void)
 int main(void)
 {
     struct courses *c;
-    int i, j;
+    int i, j, dp;
     if (mmap((void *)0x100000, 0x200000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) != (void *)0x100000) return 1;
     db.n_new = songs = SONGS;
     catalog_rows = malloc((FIRST + songs) * sizeof(int));
@@ -123,5 +124,12 @@ int main(void)
     for (i = 0; i < COURSE_DAN; i++) CHECK(c->song[i] == i % 99 && c->chart[i] == i % 5);
     game(); home_game = 0;
     CHECK(!course_build() && !db.courses && !words);            /* in OMNIMIX the experts too */
+    for (dp = 0; dp < 2; dp++) for (i = 0; i < 18; i++) for (j = 0; j < 4; j++) {      /* Resort Anthem's: whole ranks, charts N, H or A */
+        int v = resort_dan[dp][i][j];
+        CHECK((v == NOSLOT) == (dp && (i < 2 || j == 3)) && (v == NOSLOT || ((v & 3) < 3 && v >> 2 < (int)(sizeof resort_songs / sizeof *resort_songs))));
+    }
+    menu_look = 2; home_game = 1; CHECK(course_set() == course_sets);
+    home_game = 2; CHECK(course_set() == course_sets + 1);
+    home_game = 0; CHECK(!course_set());
     return 0;
 }

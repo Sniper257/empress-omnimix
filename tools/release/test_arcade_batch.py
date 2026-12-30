@@ -460,16 +460,17 @@ def test_the_released_list_has_each_games_new_songs_and_no_names():
     assert all(l.lstrip('#').isdecimal() for l in lines if l.lstrip('#')[:1].isdecimal())
 
 
-def test_the_sirius_ps2_list_has_every_course_song_and_sirius_as_in_the_other_list():
-    ids = B.song_list(LIST.with_name('sirius-ps2.txt'))
-    home = {n for n, version in ids.items() if version}
-    assert len(home) == 13 and {ids[n] for n in home} == {B.FIRST_STYLE} and min(home) >= 18000
+@pytest.mark.parametrize('name, version, homes, header, courses', [('sirius-ps2.txt', 17, 13, 'courses.h', 144), ('resort-ps2.txt', 18, 13, 'courses_resort.h', 149)])
+def test_a_home_games_list_has_every_course_song_and_its_own_as_in_the_other_list(name, version, homes, header, courses):
+    ids = B.song_list(LIST.with_name(name))
+    home = {n for n, moved in ids.items() if moved}
+    assert len(home) == homes and {ids[n] for n in home} == {version} and min(home) >= (version + 1) * 1000
     ids = set(ids) - home
-    sirius = {n for n in ids if n // 1000 == B.FIRST_STYLE}
-    assert sirius == {n for n in B.song_list(LIST) if n // 1000 == B.FIRST_STYLE}
-    header = (LIST.parents[1] / 'offdisc/launcher/courses.h').read_text(encoding='utf-8')
-    course = {int(n) for n in re.findall(r'arcade:(\d+)"', header)}
-    assert len(course) == 144 and course <= ids and ids - sirius == course - sirius
+    own = {n for n in ids if n // 1000 == version}
+    assert own == {n for n in B.song_list(LIST) if n // 1000 == version}
+    text = (LIST.parents[1] / 'offdisc/launcher' / header).read_text(encoding='utf-8')
+    course = {int(n) for n in re.findall(r'arcade:(\d+)"', text)}
+    assert len(course) == courses and course <= ids and ids - own == course - own
 
 
 def test_older_songs_share_one_folder(monkeypatch):
