@@ -2697,6 +2697,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
     { 0x266110, 57, 54 },
     { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
+    { 0x21a570, 0x0c04bf74, 0 }, { 0x21aa8c, 0x0c04bf74, 0 }, { 0x21b154, 0x0c04bf74, 0 }, { 0x21b7dc, 0x0c04bf74, 0 },     /* among the folders too; */
     /* a row's title, its level, the light round the chosen one, a folder's name */
     { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
