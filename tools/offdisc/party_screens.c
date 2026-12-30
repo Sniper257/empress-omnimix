@@ -37,7 +37,6 @@ struct party_scene {
 #define PARTY_PLAIN ((const u32 *)0x2aa980)
 #define PARTY_NOTHING 0x155b20
 #define party_quiet() ((void (*)(void))0x13dcf0)()
-#define party_fetch ((void (*)(s32))0x1455b0)                  /* a sound of the first bank, which the game gets when a screen wants it */
 #define party_hush(id) ((void (*)(u32, u32))0x1401c0)(id, 6)   /* a sound that goes round, faded out */
 #endif
 #define PARTY_WITH_MUSIC 10
@@ -50,7 +49,7 @@ struct party_scene {
 #define PARTY_TICKS 0x10003
 #define PARTY_RANKED 0x10005
 #define PARTY_BEHIND 0x10002
-#define PARTY_WINS 17
+#define PARTY_WINS 0x10017
 
 static void party_draw(u32 animation, s32 tick, u32 over, s32 layer)
 {
@@ -229,7 +228,7 @@ void party_scene_run(struct party_scene *s, u32 a, u32 b)
     s32 phase = I32(s->game + 0x2c), done;
     if (phase == 1) {
         party_input(); party_come(s);
-        if (s->screen == PARTY_RESULT) { party_fetch(PARTY_WINS); party_sound(PARTY_BEHIND); }
+        if (s->screen == PARTY_RESULT) party_sound(PARTY_BEHIND);
     }
     else if (phase >= 2 && phase <= 4) {
         u32 input = party_input();

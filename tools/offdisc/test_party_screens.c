@@ -40,12 +40,11 @@ static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 
 #define party_goes_back(side) ((side)&&(pressing&PARTY_BACK))
 #define pad_ccw(side) (pressing&PARTY_LEFT)
 #define pad_cw(side) (pressing&PARTY_RIGHT)
-static u32 sound_files[64][3],heard;static s32 quiet,hushed,fetched;
+static u32 sound_files[64][3],heard;static s32 quiet,hushed;
 #undef SOUND_FILES
 #define SOUND_FILES sound_files
 #define party_quiet() (quiet++)
 #define party_hush(id) (hushed=(id))
-#define party_fetch(id) (fetched=(id))
 #define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&(list)[1]==-1?(o):0)
 #define party_come(s) (I32((s)->game+0x2c)=2)
 #define party_go(s) ((void)(s),going=1)
@@ -94,7 +93,7 @@ int main(int argc,char **argv)
     p->event=5;open_(PARTY_AFTER);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100+13);frames(20);press(PARTY_SKIP);assert(going);
     /* the result counts, a key ends that */
     kept[9]=500;party_start(0,0);p->fans[0]=1000;p->fans[1]=200;p->fans[2]=30;p->notes=750;party_finish();assert(p->won&&p->before==500);
-    sounds=0;open_(PARTY_RESULT);assert(fetched==PARTY_WINS&&sounds==1);frames(PARTY_READY);assert(!number(229,574)&&number(276,574)==500&&number(322,574)==700&&!small(138));
+    sounds=0;open_(PARTY_RESULT);assert(sounds==1);frames(PARTY_READY);assert(!number(229,574)&&number(276,574)==500&&number(322,574)==700&&!small(138));
     frames(PARTY_COUNT+1);assert(number(229,574)==1230&&small(138)==1000&&small(198)==30&&number(276,574)==500&&has(PARTY_RANK+1,0)&&!has(PARTY_WON,0));
     frames(PARTY_PAUSE+PARTY_COUNT);assert(!number(229,574)&&number(276,574)==1730&&!number(322,574)&&has(PARTY_BARS+3,1)&&has(PARTY_WON,0)&&!going);
     /* a key ends each of the counts; leaving, its sounds stop */

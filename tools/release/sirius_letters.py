@@ -64,17 +64,19 @@ CLOSER = {'TA': 9, 'AT': 9, 'RA': 2, 'LO': 2, 'IV': 1, 'VA': 10, 'AV': 10, 'LL':
 
 @lru_cache(None)
 def mask(word, height, stroke):
-    """The word's shape."""
+    """The word's shape. Strokes heavier than the letters were drawn for stay inside it, and as far apart as they were."""
     from PIL import Image, ImageDraw
     size, x, lines = height / HEIGHT, 0., []
-    gap = GAP + 4 * (1 - size)
+    w = max(1, round(STROKE * stroke * FINE * (size + .25 * (1 - size))))
+    more = max(0., w / (size * FINE) - STROKE)              # of a stroke's width, in the letters' own measure
+    gap, tall = GAP + 4 * (1 - size) + more, (HEIGHT - more) / HEIGHT
     for k, c in enumerate(word):
         wide, strokes = LETTERS[c]
         x -= CLOSER.get(word[k - 1:k + 1], 0) if k else 0
-        lines += [[((x + px) * size * FINE, py * size * FINE) for px, py in line] for line in strokes]
+        lines += [[((x + px + more / 2) * size * FINE, (py * tall + more / 2) * size * FINE) for px, py in line] for line in strokes]
         x += wide + gap
-    out = Image.new('L', (int((x - gap) * size * FINE) + 1, int(height * FINE)))
-    draw, w = ImageDraw.Draw(out), max(1, round(STROKE * stroke * FINE * (size + .25 * (1 - size))))
+    out = Image.new('L', (int((x - gap + more) * size * FINE) + 1, int(height * FINE)))
+    draw = ImageDraw.Draw(out)
     for line in lines:
         draw.line(line, 255, w, joint='curve')
     return out.resize((-(-out.width // FINE), height), Image.BOX)
