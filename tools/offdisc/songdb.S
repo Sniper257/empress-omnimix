@@ -1831,6 +1831,9 @@ party_make\n\()_hook:
         PARTY_MAKE 1
         PARTY_MAKE 5
         PARTY_MAKE 6
+        PARTY_MAKE 16
+        PARTY_MAKE 17
+        PARTY_MAKE 18
 
         # 0x173340(flow, a1, answer): STANDARD's frame, after PARTY MODE has said where it goes
         .globl party_next_hook

@@ -58,7 +58,7 @@ def picture(art, clip, frame, without=(), ground=None):
 
 class Home:
     """What these screens share. arts: a file of the arcade's by its name. pale: lines about the buttons are white."""
-    pale = False
+    pale, title_at, question = False, TITLE_AT, (AMBER, (40, 22, 4))     # the last: a question's lines, the light from below
 
     def __init__(self, arts):
         self.arts, self.titles, self.art = arts, arts.titles, arts('mode', SOFT)
@@ -91,6 +91,11 @@ class Home:
 
     def sunset(self):
         return self.art.image('mode_decide_bg').crop((0, 0, 640, 480))
+
+    @staticmethod
+    def few_sheets(records):
+        """A ground in a container that has room for few sheets."""
+        return records
 
     def window(self, box):
         """The arcade's grey rim round a black window, drawn out."""
@@ -133,10 +138,15 @@ class Home:
         """A title for the game's own drawing, as wide as it is: letters to add to the screen, and their shape to take away from it first."""
         from PIL import Image
         name = self.starred(*title)
-        x, y = TITLE_AT[0] - PRINTED_AT[0], TITLE_AT[1] - PRINTED_AT[1]
+        x, y = self.title_at[0] - PRINTED_AT[0], self.title_at[1] - PRINTED_AT[1]
         out = Image.new('RGBA', (x + name.width, y + name.height), (0, 0, 0, 255))
         out.alpha_composite(name, (x, y))
-        return out, out.copy()
+        return out, self.shape(out, name, (x, y))
+
+    @staticmethod
+    def shape(printed, name, at):
+        """What is taken away from a dark ground: the letters themselves."""
+        return printed.copy()
 
     def starred(self, *title):
         """A title with its asterisk, which stands still."""
@@ -721,7 +731,7 @@ def course_editor(native, arts):
         r.pivot, r.keys[0] = tuple(v // 2 for v in r.what.size), [(t, w // 2, h // 2, 0) for t, *_ in r.keys[0]]
     name = M.centred(home.titles.written('ORIGINAL', 'COURSE SETTING'), S_[EDITOR_NAME].size)
     S_[EDITOR_NAME].image, S_[EDITOR_NAME + 1].image = resort_customize.on_black(name), resort_customize.on_black(name)
-    S_[EDITOR_DIALOG].image = dialog(S_[EDITOR_DIALOG].size, EDITOR_BELOW)
+    S_[EDITOR_DIALOG].image = dialog(S_[EDITOR_DIALOG].size, EDITOR_BELOW, *home.question)
     page = home.page(('ORIGINAL', 'COURSE SETTING'), EDITOR_WINDOW, (native, 270, 269))
     head = A[EDITOR_HEAD]
     hints = hinted(home, native, ((272, 273, None),), at=(52, 78), pale=True)
@@ -745,14 +755,14 @@ def name_card(card, size):
     return out
 
 
-def dialog(size, below=0):
-    """The ground of a question over a screen: black between two orange lines, some light from below; and so many black rows below it."""
+def dialog(size, below, line, glow):
+    """The ground of a question over a screen: black between two lines, some light from below; and so many black rows below it."""
     from PIL import Image, ImageDraw
     out = Image.new('RGBA', (size[0], size[1] + below), (0, 0, 0, 255))
-    out.paste(shading(size, (0, 0, 0), (40, 22, 4)), (0, 0))
+    out.paste(shading(size, (0, 0, 0), glow), (0, 0))
     draw = ImageDraw.Draw(out)
     for y in 0, size[1] - 3:
-        draw.rectangle((0, y, size[0], y + 2), fill=(*AMBER, 255))
+        draw.rectangle((0, y, size[0], y + 2), fill=(*line, 255))
     return out
 
 
@@ -1020,14 +1030,14 @@ def customize(native, arts):
     S_[CUSTOMIZE_SHORT].image = Image.new('RGBA', S_[CUSTOMIZE_SHORT].size)
     S_[CUSTOMIZE_SHORT].image.paste(S_[CUSTOMIZE_TAB].image.crop((OPEN_FROM, 0, *S_[CUSTOMIZE_TAB].size)), (OPEN_FROM, 0))
     tab_light(native, CUSTOMIZE_LIGHT, rows, CUSTOMIZE_CHOSEN, 'right')
-    resort_customize.offered(native, arts, arts.home().titles)
+    arts.offered(native)
     home = arts.home()
-    A[CUSTOMIZE_BACK].records, A[CUSTOMIZE_BACK].length = home.ground(None, CUSTOMIZE_WINDOW, hints=False, info=False, without=('wave_bottom',)), LONG
+    A[CUSTOMIZE_BACK].records, A[CUSTOMIZE_BACK].length = home.few_sheets(home.ground(None, CUSTOMIZE_WINDOW, hints=False, info=False, without=('wave_bottom',))), LONG
     low, name = CUSTOMIZE_BAR, Sprite(home.starred('CUSTOMIZE'))
     top, bar_, pill, foot = Sprite(home.top(63)), Sprite(strip(low)), home.pill(native, 170, 169), home.foot(low[3])
     for number, start in (CUSTOMIZE_COMES, 6), (CUSTOMIZE_STAYS, 0):
         comes = fade(start) if start else ()
-        shown_ = [M.still(sprite, x, y, start, LONG, M.NORMAL if start else 0, comes) for sprite, x, y in ((name, *TITLE_AT), (top, 0, 0), (bar_, *low[:2]))]
+        shown_ = [M.still(sprite, x, y, start, LONG, M.NORMAL if start else 0, comes) for sprite, x, y in ((name, *home.title_at), (top, 0, 0), (bar_, *low[:2]))]
         A[number].records = [pill if start else replace(pill, start=0, blend=0, keys=[*pill.keys[:2], [], []]), *shown_, *foot[start > 0:]]
         A[number].length = LONG
     blank(native, *CUSTOMIZE_GONE)
@@ -1037,7 +1047,7 @@ def customize(native, arts):
         S_[n].image = lowered(S_[n].image or native.image(n), by)
     S_[CUSTOMIZE_CELL].image = taller(native.image(CUSTOMIZE_CELL).convert('RGBA'), CUSTOMIZE_TALLER)
     for n in CUSTOMIZE_UNKNOWN:
-        S_[n].image = M.bluer(native.image(n).convert('RGBA'), own_colours)
+        S_[n].image = M.bluer(native.image(n).convert('RGBA'), arts.colours)
     return finished(native, before)
 
 

@@ -7,7 +7,7 @@ import lincle_screens
 import resort_home as H
 import resort_screens as R
 import sirius_menus as M
-from native_anim import Sprite
+from native_anim import ANIMATION, SPRITE, Sprite
 from sirius_screens import LONG
 
 FRAME, FRAME_FROM = 'dan_in', 130                       # of dan_select; from here on it only goes round
@@ -20,24 +20,26 @@ TITLE_AT, MARK = (34, 10), 'waku_top_kazari01'          # the title's corner; th
 DECIDED = 'dan_decide', ('txt_dan', 'txt_i', 'txt_nin', 'txt_tei', 'dan_decide_miniring', 'dec_sp', 'dec_dp', 'dec_2p', 'dn_syo', 'dn_dan')
 DARK, TEAL, ORANGE, PALE = (6, 14, 18, 224), (111, 194, 194), (242, 146, 82), (190, 228, 226)
 BOX = (((0, 0, 0),) * 2, ((214, 246, 255), (96, 196, 240)), ((150, 224, 250), (24, 150, 214)), ((96, 196, 240), (0, 120, 190)), ((0, 0, 0),) * 2, ((22, 30, 40), (10, 14, 20)))        # from its edge in
+SMALL = 32                                              # rows: a bar's ends leave no room for a word below that
+AT_ENDS = .42                                           # of a bar, at most
 ENDS = 66, 100                                          # of the class select's bar: what stays at its left and right, its height being 58
 
 
 def drawn_out(bar, size):
-    """Such a bar at another size: its ends as they are, for its height."""
+    """Such a bar at another size: its ends as they are for its height, narrower where a word would have no room between them."""
     from PIL import Image
-    k = size[1] / bar.height
-    bar = bar.resize((round(bar.width * k), size[1]), Image.LANCZOS)
-    left, right = (min(round(e * k), size[0] * e // sum(ENDS)) for e in ENDS)
+    k = min(size[1] / bar.height, size[0] * AT_ENDS / sum(ENDS))
+    widths = [round(e * k) for e in ENDS]
+    left, right = (bar.crop(box).resize((w, size[1]), Image.LANCZOS) for box, w in (((0, 0, ENDS[0], bar.height), widths[0]), ((bar.width - ENDS[1], 0, *bar.size), widths[1])))
     out = Image.new('RGBA', size)
-    out.paste(bar.crop((left, 0, bar.width - right, size[1])).resize((max(1, size[0] - left - right), size[1])), (left, 0))
-    out.paste(bar.crop((0, 0, left, size[1])), (0, 0))
-    out.paste(bar.crop((bar.width - right, 0, *bar.size)), (size[0] - right, 0))
+    out.paste(bar.crop((ENDS[0], 0, bar.width - ENDS[1], bar.height)).resize((size[0] - sum(widths), size[1]), Image.LANCZOS), (widths[0], 0))
+    out.paste(left, (0, 0))
+    out.paste(right, (size[0] - widths[1], 0))
     return out
 
 
 class Home(H.Home):
-    pale = True
+    pale, title_at, question = True, TITLE_AT, (TEAL, (8, 36, 42))
 
     def __init__(self, arts):
         self.arts, self.titles = arts, arts.titles
@@ -60,6 +62,18 @@ class Home(H.Home):
         if window:
             front.append(M.still(Sprite(self.window(window)), max(0, window[0]), window[1], 6, LONG, M.NORMAL, H.fade(6)))
         return front + frame.records + lincle_screens.ground(self.behind)
+
+    @staticmethod
+    def few_sheets(records):
+        """Those of the frame share one."""
+        left = list(records[:-1])                       # the last is what turns behind it
+        while left:
+            r = left.pop()
+            if r.kind == ANIMATION:
+                left += r.what.records
+            elif r.kind == SPRITE:
+                r.what.alone = 'frame'
+        return records
 
     def window(self, box):
         """A dark window with the frame's teal and orange lines round it."""
@@ -93,6 +107,14 @@ class Home(H.Home):
         out.paste(mark, (name.width + 6, 10))
         return out
 
+    @staticmethod
+    def shape(printed, name, at):
+        """The frame is pale: all of it goes where the letters are."""
+        from PIL import Image
+        out = Image.new('RGBA', printed.size, (0, 0, 0, 255))
+        out.paste((255, 255, 255, 255), at, name.getchannel('A'))
+        return out
+
     def flower(self):
         return []
 
@@ -103,9 +125,9 @@ class Home(H.Home):
         return M.still(Sprite(lincle_screens.pill(native, circle, cross)), *at, H.TITLE_FROM, LONG, M.NORMAL, H.fade(H.TITLE_FROM))
 
     def card(self, size, light=1.):
-        """The class select's blue bar at another size; for more than one line a plain box in its colours."""
+        """The class select's blue bar at another size; for more than one line, or a small one, a plain box in its colours."""
         from PIL import Image
-        if size[0] < 3 * size[1]:
+        if size[0] < 3 * size[1] or size[1] < SMALL:
             out = Image.new('RGBA', size)
             for by, (above, below) in enumerate(BOX):
                 inner = H.shading((size[0] - 2 * by, size[1] - 2 * by), above, below)
@@ -148,4 +170,4 @@ class Home(H.Home):
         return H.quicker(made, length)
 
 
-BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 450)}
+BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 450, 453)}

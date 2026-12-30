@@ -28,10 +28,10 @@ class Event(unittest.TestCase):
         tables = [[[int(n) for n in row.split(',')] for row in re.findall(r'\{([^{}]+)\}', text[text.index('= {', text.index(name)) + 3:].split(';')[0])]
                   for name in ('event_songs[][EVENT_SONGS]', 'home_songs[][HOME_SONGS]')]
         first = re.search(r'preview_songs\[\] = \{ (\d+), (\d+)', text)
-        for game, file in enumerate(('sirius-ps2.txt', 'resort-ps2.txt')):
+        for game, file in enumerate(('sirius-ps2.txt', 'resort-ps2.txt', 'lincle-ps2.txt')):
             songs, own = (table[game] for table in tables)
-            self.assertEqual((len(songs), len(own)), (24, 11))
-            every = [n for n in (*songs, *own, int(first[game + 1])) if n]
+            self.assertEqual((len(songs), len(own)), (24, 1 if game == 2 else 11))     # Lincle has no home songs yet
+            every = [n for n in (*songs, *own, int(first[game + 1]) if game < 2 else 0) if n]
             self.assertEqual(len(every), len(set(every)))
             listed = {int(n) for n in re.findall(r'^\d+', (Path(__file__).parent / file).read_text(), re.M)}
             self.assertLessEqual(set(every), listed)
