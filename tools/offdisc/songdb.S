@@ -2807,6 +2807,15 @@ pvt_exception_vector:
         GSM_BODY pvt_sprite_body, 0x27bdffe0, 0x3c0b0035, 0x135678
 #endif
 
+# CUSTOMIZE's label under an icon, for a category that 0x15b5b0 does not know (custom_choices.c): s3 = the scene, s0 = the choice
+        .globl ch_label_hook
+ch_label_hook:
+        move $a0, $s3
+        jal ch_label
+        move $a1, $s0
+        j 0x15b984
+        move $s1, $v0
+
 # in place of 0x12fd20 for a cell of a hard gauge (0x1fd9bc; launcher, LINCLE PS2): s7 = side * 4, s3 = the cell, s4 = the callback
         .globl exhard_cell_hook
 exhard_cell_hook:

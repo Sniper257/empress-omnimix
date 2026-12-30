@@ -15,7 +15,7 @@ static u32 cs_ghost(u32 side){const struct cs_preferences *p=cs_live?cs_live:&cu
 static u32 cs_ex_score(void){return (cs_live?cs_live:&customize)->ex_score;}
 /* On a disc there is no launcher.cfg to write: what the settings menu has, lane brightness and beam length, is kept with
  * the event's in the profile (event.c, state's word 6): a bit that says so, then five for each (31: as the first side's). Above it
- * lincle_choices.c's. */
+ * custom_choices.c's. */
 extern u32 vd_on_disc(void);
 #define CS_KEPT ((u32 *)(sdb.event->state+4)+6)
 static void cs_keep(const struct cs_preferences *p){u32 v=1;if(!sdb.event)return;for(u32 i=0;i<4;i++){LOOP_PAD();v=v<<5|((u32)p->value[i>>1][i&1]&31);}*CS_KEPT=(*CS_KEPT&~0x1fffffu)|v;}

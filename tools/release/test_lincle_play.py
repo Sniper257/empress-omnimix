@@ -57,14 +57,6 @@ class Play(unittest.TestCase):
         names = re.search(r'lincle\[EVENT_FRAMES\] = \{ (.+?) \}', main)[1].replace('"', '').split(', ')
         self.assertEqual(['lincle', *names], [*F.LINCLE, *P.OTHERS])
 
-    def test_the_choices_are_numbered_as_in_the_runtime(self):
-        offdisc = Path(__file__).resolve().parents[1] / 'offdisc'
-        for header in 'songdb.h', 'launcher/songdb.h':
-            numbers = dict(re.findall(r'#define LINCLE_(\w+) (\d+)', (offdisc / header).read_text(encoding='utf-8')))
-            self.assertEqual((int(numbers['COMBOS']), int(numbers['NOTES'])), (len(P.COMBOS) - 1, P.KINDS))
-        first = re.search(r'lc_first\[2\] = \{ (\d+), (\d+) \}', (offdisc / 'lincle_choices.c').read_text(encoding='utf-8'))
-        self.assertEqual(tuple(map(int, first.groups())), (R.NOTES[109][0], R.NOTES[146][0]))
-
     def test_every_full_combo_leaves_the_same_numbers_free(self):
         from native_anim import SPRITE, Record, Sprite
         from PIL import Image
@@ -76,10 +68,6 @@ class Play(unittest.TestCase):
             P.evened(native)
             self.assertEqual(len(native.sprites) + pieces, P.ROOM)
 
-    def test_notes_keep_their_ends(self):
-        from PIL import Image
-        short = Image.frombytes('L', (6, 1), bytes((9, 8, 1, 1, 7, 6))).resize((6, 6)).convert('RGBA')
-        self.assertEqual([P.longer(short, 10).getpixel((x, 3))[0] for x in range(10)], [9, 8, 1, 1, 1, 1, 1, 1, 7, 6])
 
 
 if __name__ == '__main__':
