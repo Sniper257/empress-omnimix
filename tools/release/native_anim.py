@@ -439,10 +439,11 @@ def extended(data, number, drawn, more, first=None):
 
 
 def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1):
-    """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets of its kind (`alone`) if it has room."""
-    out = []
+    """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets if it has room; of the last of its kind
+    (`alone`) where some are named."""
+    out, named = [], any(isinstance(s.alone, str) for s in sprites)
     for s in sprites:
-        for group in [g for g in out if g[0].alone == s.alone][-back:] if s.alone is not True else ():
+        for group in () if s.alone is True else [g for g in out if g[0].alone == s.alone][-back:] if named else [g for g in out[-back:] if not g[0].alone]:
             fits = packed(tuple(q.image.size for q in group + [s]))
             if fits and fits[1] <= SHEET[1] and fits[0] * fits[1] <= most:
                 group.append(s)

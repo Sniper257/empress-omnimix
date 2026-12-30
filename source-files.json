@@ -1788,7 +1788,7 @@
   "tools/release/licenses/text-fonts/play-OFL.txt": "6d216cec166b6e139adaa599053dd49720c053e1f2adb4845de3cc9c3704344d",
   "tools/release/lincle_menus.py": "ac113e2ad11552e316ee204f5b1adcf87e8ecebd316846b24b8b7f5580a1dabf",
   "tools/release/megamix.py": "95d0441c2fd382a32dd2a21ebd85be54e779f463b7b8fa0087967635a58f7e84",
-  "tools/release/native_anim.py": "2076021797ce8c38174f095840faaac9c11c8d495f518f3fb78f027a92ae520d",
+  "tools/release/native_anim.py": "3af49777058b02559cafbb58058fc8af3257a2f15c38a81dfeb10386dfbadec9",
   "tools/release/native_sprite.py": "1dfbda2d0b3abbf929a532c0300bf17ed9aeb32ca19f74b87e91de05acbf2e48",
   "tools/release/older_frames.py": "7870f2b49e23f3191528e895bba1c9343eb3d7f271817a9780c893812330eff8",
   "tools/release/older_sounds.py": "00da736aad5794873dae2f911eaaf3780619ed9460395d44b68a95a6012ac202",
