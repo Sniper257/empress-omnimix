@@ -900,7 +900,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     def make(originals, club):
         def arcades(name):
             arcade = Arcade(source / name)
-            arcade.club = club
+            arcade.club, arcade.logos = club, logos
             return arcade
         tools, made, arcade = sys.modules[__name__], {}, arcades('mselect')
         for number, change in BUILD.items():
@@ -970,10 +970,15 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         except FAILURES as e:
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
-    ssp = sounds.find(source.parent.parent)
+    ssp, signs = sounds.find(source.parent.parent), Path(megamix) / style_logos.FILE
+    try:
+        logos = style_logos.read(signs.read_bytes())
+    except (OSError, ValueError, struct.error):
+        logos = {}                                      # without the newest arcade's skins
     files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS, *sirius_pictures.FOLDERS, *sirius_gallery.FOLDERS, *sirius_party.FOLDERS, *sirius_party_play.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
+    files += [signs] if logos else []
     files += [picture] if picture and Path(picture).is_file() else []
     files += [f for part in sirius_party.own_sprites(sprites)[:2] for _, f in sorted(part.items())]
     club, globe, gems = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER, source.parent / sirius_rotation.FOLDER

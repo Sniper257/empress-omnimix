@@ -124,6 +124,12 @@ class Logos(unittest.TestCase):
             self.assertEqual(after.rects[len(before.rects) + n][2:], image.size)
             self.assertEqual(tuple(got[2][30][:3]), image.getpixel((0, 0))[:3])
 
+    def test_the_file_reads_back(self):
+        images = [Image.new('RGBA', (n + 1, 2), (n * 7, 50, 90, 255)) for n in range(len(L.NAMES))]
+        found = L.read(L.packed(images))
+        self.assertEqual([(found[name].size, found[name].getpixel((0, 0))) for name in L.NAMES], [(i.size, i.getpixel((0, 0))) for i in images])
+        self.assertRaises(ValueError, L.read, b'none')
+
 
 if __name__ == '__main__':
     unittest.main()

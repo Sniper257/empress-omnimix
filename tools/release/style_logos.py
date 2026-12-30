@@ -50,6 +50,24 @@ def packed(images):
     return b''.join([b'LOGO', struct.pack('<I', len(images)), stored.tobytes(), *(struct.pack('<2H', *i.size) for i in images), index.astype(np.uint8).tobytes()])
 
 
+def read(data):
+    """The pictures of a file packed() made, by the style's name."""
+    import numpy as np
+    from PIL import Image
+    import text_native
+    count = struct.unpack_from('<I', data, 4)[0] if data[:4] == b'LOGO' else 0
+    if count != len(NAMES):
+        raise ValueError('not the logos of the styles')
+    colours = np.frombuffer(data, np.uint8, 1024, 8).reshape(256, 4)[[text_native.swizzle(i) for i in range(256)]].astype(int)
+    colours[:, 3] = np.minimum(255, colours[:, 3] * 255 // 128)
+    out, at = {}, 1032 + 4 * count
+    for n, name in enumerate(NAMES):
+        w, h = struct.unpack_from('<2H', data, 1032 + 4 * n)
+        out[name] = Image.fromarray(colours.astype(np.uint8)[np.frombuffer(data, np.uint8, w * h, at).reshape(h, w)])
+        at += w * h
+    return out
+
+
 def build(contents, megamix, progress=print):
     import megamix as M
     found = source(contents)
