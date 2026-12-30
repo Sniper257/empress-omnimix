@@ -20,9 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import dvd_size
+import home_games
 
 SECTOR = 2048
-VOLUME, BOOT = 'SIRIUS', 'SLPM_573.17'                        # a number no real game has
 REMOD = 'remod/SLPM-55221_44111A43.pnach'
 DRIVERS = 'IOPRP310.IMG'
 MODULES = DRIVERS, 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
@@ -34,11 +34,11 @@ LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
 MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 3, 4, 4, 4     # launcher/disc_game.h
-TITLE = 'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'
-ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
-ICON = 'skins/menus/sirius/save.ico'
+SETTINGS_TITLE, TITLE_BREAK = 'Ｓｅｔｔｉｎｇｓ', 16         # its second line; disc_game.h DG_TITLE_BREAK
+ART, ART_BYTES = 'skins/menus/%s/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
+ICON = 'skins/menus/%s/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
-PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
+PADS = 'skins/menus/%s/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
 USB_ABI = 2                                             # usb_hid/native.h
 # With USB drivers of ours the console's part is started before the game, which must not start it again
 USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}
@@ -47,7 +47,6 @@ ADDED = 0x400000                                        # launcher/main.c VBASE:
 NUMBERED = re.compile(r'(?:cache/d|skins/menus/[^/]+/)(\d+)[^/]*\.(?:bin|if)')     # a container's stand-in
 FILE_MOST = 1 << 30                                     # of the disc's data files
 SINGLE, LAYER = 2_295_104, 2_085_856                    # sectors of a DVD with one layer; of each layer of one with two, whichever kind
-NEWEST = 'sirius'                                       # the style folder of the game's own songs
 FAST = 0x128000, 0x165000                               # as far out as older consoles read at full speed, with one layer and with two (cdvdman)
 BLOCK = 16                                              # sectors that a DVD has as one; a layer ends with a whole one
 VOLUME_AT, PATHS, FOLDERS = 16, (257, 259), 261         # a DVD's file system; the console looks for the paths at 257, whatever the volume says
@@ -72,11 +71,9 @@ A PlayStation 2 plays burned discs only when it has been prepared for them.
 '''
 SETTINGS = '''gamepath host:
 video 0
-styleoff empress
-menus sirius_ps2
-frame sirius
+%s
 liftclassic 1
-foldervoice 3
+foldervoice %d
 remodgas 0
 settings 1
 gas 0
@@ -221,7 +218,7 @@ def directory(own, parent, entries):
     return data.ljust(SECTOR, b'\0')
 
 
-def layout(files, start=0, sectors_in=None):
+def layout(files, start=0, sectors_in=None, volume=home_games.SIRIUS.volume):
     """A volume's first sectors (ISO 9660, folders one deep), counted from `start`; gives every file its sector on the disc.
     (bytes, the sector after its last file). sectors_in: how long it says it is."""
     folders = tree(files)
@@ -234,11 +231,11 @@ def layout(files, start=0, sectors_in=None):
     text = lambda s, n: s.encode('ascii').ljust(n)
     tables = [b''.join(bytes((max(1, len(f)), 0)) + struct.pack(e + 'IH', at[f], 1) + (f.encode() or b'\0') + b'\0' * (max(1, len(f)) % 2) for f in order) for e in '<>']
     when = b'2010010100000000\0'
-    volume = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(VOLUME, 32) + bytes(8) + both(sectors_in or end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
+    about = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(volume, 32) + bytes(8) + both(sectors_in or end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
               both(len(tables[0])) + struct.pack('<II', PATHS[0], 0) + struct.pack('>II', PATHS[1], 0) + record(b'\0', at[''], SECTOR, True) +
               text('', 128) + text('', 128) + text('', 128) + text('PLAYSTATION', 128) + text('', 37) * 3 + when + b'0' * 16 + b'\0' + b'0' * 16 + b'\0' + when + b'\1\0')
     out = bytearray(FOLDERS * SECTOR)
-    for where, data in ((VOLUME_AT, volume), (VOLUME_AT + 1, b'\xffCD001\1'), *zip(PATHS, tables)):
+    for where, data in ((VOLUME_AT, about), (VOLUME_AT + 1, b'\xffCD001\1'), *zip(PATHS, tables)):
         out[where * SECTOR:where * SECTOR + len(data)] = data
     for f in order:
         inside, own = folders[f]
@@ -255,17 +252,17 @@ class Layer:
     end: int = 0
 
 
-def layers(first, second):
+def layers(first, second, volume=home_games.SIRIUS.volume):
     """The volumes of a disc with one layer or two, each layer with its own as the console and PCSX2 expect it: [Layer]. The
     first one is never the shorter one and ends with a whole block; the second one's first 16 sectors are not on the disc."""
     if not second:
-        head, end = layout(first)
+        head, end = layout(first, volume=volume)
         return [Layer(first, 0, head, end)]
     end = max(layout(first)[1], layout(second)[1] - VOLUME_AT)
     change = -(-end // BLOCK) * BLOCK
     if change > LAYER:
         raise Problem('The songs do not fit on the two layers of a DVD')
-    out = [Layer(first, 0, *layout(first, 0, change)), Layer(second, change, *layout(second, change - VOLUME_AT))]
+    out = [Layer(first, 0, *layout(first, 0, change, volume)), Layer(second, change, *layout(second, change - VOLUME_AT, volume=volume))]
     out[1].head = out[1].head[VOLUME_AT * SECTOR:]
     return out
 
@@ -312,8 +309,9 @@ def shared_movies(root, song):
     return sorted(set(re.findall(r'(?m)^F .*\s/(movies/\S+)\s*$', text)))
 
 
-def listed_songs(path=Path(__file__).resolve().with_name('sirius-ps2.txt')):
-    """The arcade numbers of the one-layer song list."""
+def listed_songs(home=home_games.SIRIUS):
+    """The arcade numbers of its one-layer song list."""
+    path = Path(__file__).resolve().with_name(home.songs)
     return {int(m[1]) for m in re.finditer(r'(?m)^\s*(\d+)', path.read_text(encoding='utf-8-sig'))}
 
 
@@ -331,12 +329,13 @@ def reading_order(image, root):
         folder = name.rpartition('/')[0]
         if name.startswith('songs/') and folder.count('/') == 2:
             songs.setdefault(folder, []).append(name)
-    main = listed_songs()
+    home = home_games.home_of(root) or home_games.SIRIUS
+    main = listed_songs(home)
 
     def rank(folder):
-        """SIRIUS's own songs first, then the older ones of the one-layer list: what is added for two layers comes last, on
+        """The game's own songs first, then the older ones of the one-layer list: what is added for two layers comes last, on
         the layer that a burned disc's drive reads worst."""
-        if folder.split('/')[1] == NEWEST:
+        if folder.split('/')[1] == home.style:
             return 0
         try:
             number = re.search(r'(?m)^arcade (\d+)$', (root / folder / 'song.txt').read_text(encoding='utf-8', errors='replace'))
@@ -496,7 +495,7 @@ def for_burned(drivers):
     return bytes(out)
 
 
-def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
+def game_bin(image, art, icon, pads=(), usb=(0, 0), title=home_games.SIRIUS.title, second=0):
     """GAME.BIN: launcher/disc_game.h, then the memory, the changes, the page's pictures, the card's icon."""
     out, places = bytearray(SECTOR), []
 
@@ -527,7 +526,7 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
     head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
     head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
     head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
-    head += ''.join(TITLE).encode('shift_jis').ljust(68, b'\0') + options
+    head += (title.ljust(TITLE_BREAK, '\u3000') + SETTINGS_TITLE).encode('shift_jis').ljust(68, b'\0') + options
     out[:len(head)] = head
     out.extend(bytes(-len(out) % SECTOR))
     return bytes(out)
@@ -535,14 +534,14 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
 
 def checked(root, output):
     """What an ISO needs, before anything slow starts."""
-    from title_colours import is_sirius
+    home = home_games.home_of(root)
     if not (root / '.megamix' / 'installed.json').is_file():
         raise Problem('Not a MEGAMIX folder: %s' % root)
-    if not is_sirius(root):
-        raise Problem("An ISO can be made of a SIRIUS PS2 folder only (the Builder's SIRIUS CS tab makes one)")
+    if not home:
+        raise Problem("An ISO can be made of a SIRIUS CS or RESORT ANTHEM CS folder only (the Builder's tabs of those names make one)")
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
-    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON, BIND, PADS[0]) if not (root / n).is_file()]
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART % home.look, ICON % home.look, BIND, PADS[0] % home.look) if not (root / n).is_file()]
     if missing:
         raise Problem('Missing in the game folder: ' + ', '.join(missing))
     if output.is_dir() or output.suffix.lower() != '.iso':
@@ -554,6 +553,14 @@ def checked(root, output):
             open(output, 'r+b').close()
         except OSError:
             raise Problem('%s is in use: close PCSX2 first' % output) from None
+    return home
+
+
+def numbered(data, home):
+    """A program of ours with the game's own number: disc_boot.c and vdisc.c have SIRIUS's."""
+    was = home_games.SIRIUS.boot.replace('_', '-').replace('.', '')
+    now = home.boot.replace('_', '-').replace('.', '')
+    return bytes(data).replace(home_games.SIRIUS.boot.encode(), home.boot.encode()).replace(b'BI%sOPTION' % was.encode(), b'BI%sOPTION' % now.encode())
 
 
 def boot_program():
@@ -567,19 +574,20 @@ def boot_program():
 def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
     import cache_builder
     root, output = Path(root).absolute(), Path(output).absolute()
-    checked(root, output)
-    boot = boot or boot_program()
+    home = checked(root, output)
+    boot = numbered(boot or boot_program(), home)
     with tempfile.TemporaryDirectory(prefix='megamix-iso-', dir=temp_dir, ignore_cleanup_errors=True) as tmp:
         folder = Path(tmp)
         progress('Putting the game together for the disc...')
-        image = read_image(cache_builder.game_image(root, folder, SETTINGS % uuid.uuid4().hex, engine))
+        image = read_image(cache_builder.game_image(root, folder, SETTINGS % ('\n'.join(home.options), home.voice, uuid.uuid4().hex), engine))
+        image.memory[:] = numbered(image.memory, home)
         cache = folder / 'output' / 'cache'
         runtime = (root / 'launcher' / 'vdisc-portable.txt').read_text(encoding='ascii')
         own_startup(image, runtime)
         usb = usb_places(image, runtime)
-        art = (root / ART).read_bytes()
+        art = (root / (ART % home.look)).read_bytes()
         if art[:4] != b'MLK1' or len(art) != 4 + ART_BYTES:
-            raise Problem('Unknown picture: ' + ART)
+            raise Problem('Unknown picture: ' + ART % home.look)
         total = [1]                                     # sectors of the disc, once known
 
         def written(at):
@@ -588,17 +596,17 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        extras = art[4:], (root / ICON).read_bytes(), pad_pictures((root / PADS[0]).read_bytes()), usb
+        extras = art[4:], (root / (ICON % home.look)).read_bytes(), pad_pictures((root / (PADS[0] % home.look)).read_bytes()), usb, home.title
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
-        cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
+        cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % home.boot).encode()
         modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}
         modules[DRIVERS] = for_burned(modules[DRIVERS])
         bind = (root / BIND).read_bytes()
         bind = File('BIND.BIN', len(bind), whole(bind))
-        files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(BOOT, len(boot), whole(boot)), game,
+        files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(home.boot, len(boot), whole(boot)), game,
                  *(File('MODULES/' + m, len(data), whole(data)) for m, data in modules.items()), bind]
         (first, second), placed, paths = data_files(image, root, cache, layout(files)[1], written)
-        disc = layers(files + first, second)
+        disc = layers(files + first, second, home.volume)
         end = disc[-1].end
         apart = lambda name: name.startswith(('songs/', 'movies/'))
         progress('On the disc: %d MB of menus and what every song loads, %d song files%s' % (

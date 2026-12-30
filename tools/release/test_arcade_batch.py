@@ -533,7 +533,7 @@ def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch
     monkeypatch.setattr(B, 'mobile_copies', lambda songs, sources: set())
     monkeypatch.setattr('arcade_songdb.load', lambda path: {})
     seen = []
-    monkeypatch.setattr(B, 'older_songs', lambda songs, apart: seen.extend(s['version'] for s in songs) or songs.clear())
+    monkeypatch.setattr(B, 'older_songs', lambda songs, apart, first: seen.extend(s['version'] for s in songs) or songs.clear())
     (tmp_path / 'list.txt').write_text('17000\n31249 > 17\n')
     with pytest.raises(SystemExit):
         B.main([str(tmp_path), str(tmp_path / 'mm'), '--db', str(tmp_path / 'db.json'), '--song-list', str(tmp_path / 'list.txt')])

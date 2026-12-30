@@ -256,7 +256,7 @@ static int course_build(void)
     const struct course_set *set = course_set();
     struct courses *c;
     int i, dp, ranks[2] = { 0 }, experts = 0, errors = 0;
-    if (!set || !menu_part[455] || !menu_part[457]) return 0;
+    if (!set || !menu_there(455) || !menu_there(457)) return 0;
     if (!home_game && save_format != 2) { logf_("courses: EMPRESS's, the old save format cannot keep results of others\n"); return 0; }
     if (!(c = tab_alloc(sizeof *c)) || !(c->results[0] = tab_alloc(COURSE_BYTES(0))) || !(c->results[1] = tab_alloc(COURSE_BYTES(1)))) return -1;
     for (dp = 0; dp < 2; dp++) {

@@ -2585,6 +2585,8 @@ static int part_ps2(int cont)
 {
     return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && (cont == 1 || sdb->courses)));
 }
+/* whether the look, or its PS2 game, has the container */
+static int menu_there(int cont) { return menu_part[cont] || part_ps2(cont); }
 static const char *menu_file(int look, int cont)
 {
     static char path[48];
@@ -2698,7 +2700,7 @@ static int badges_build(void)
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
         const ext_t *e = ext_mod_at(DATA1_LBA + ent[1]);
-        const char *look = menu_part[cont[i]] ? menu_file(menu_look, cont[i]) : 0, *own = cont[i] == PLAY_CONT ? frame_letters() : 0;
+        const char *look = menu_there(cont[i]) ? menu_file(menu_look, cont[i]) : 0, *own = cont[i] == PLAY_CONT ? frame_letters() : 0;
         if (own) look = own;
         u8 *data = look ? (u8 *)slurp(look, &len) : e ? (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len) : 0, *out;
         strcpy(err, "cannot read");
@@ -2742,7 +2744,7 @@ static int badges_build(void)
     }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
         u32 *ent = (u32 *)(DATA1_TAB + n * 16);
-        if (!menu_part[n] && !part_ps2(n)) continue;
+        if (!menu_there(n)) continue;
         if (!(at = vfile(menu_file(menu_look, n), &sec, &size, "menus"))) { errs++; continue; }
         ent[1] = at - DATA1_LBA; ent[2] = sec;
     }
@@ -2782,7 +2784,7 @@ static int sirius_lists(void)
         { 0x15b5fc, 0x2406000a, 0x24060001 + SIRIUS_EXPLOSION_RANDOM },
         { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* none is new; which are won: customize_open in event.c */
     int errs = 0;
-    if (home_game != GAME_SIRIUS || !menu_part[CUSTOMIZE]) return 0;
+    if (home_game != GAME_SIRIUS || !menu_there(CUSTOMIZE)) return 0;
     for (u32 k = 0; k < 4; k++) {
         const u32 *was = (const u32 *)W(list[k].table);
         u32 *now = tab_alloc((k < 2 ? SIRIUS_FRAME_RANDOM + 1 : SIRIUS_COVER_RANDOM + 1) * 4);

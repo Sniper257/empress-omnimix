@@ -49,6 +49,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
+import home_games  # noqa: E402
 from folder_presentation import VOICES  # noqa: E402
 from megamix import finish_titles  # noqa: E402
 from title_colours import LEFT_GREY, NAMES, OWN  # noqa: E402
@@ -181,17 +182,17 @@ def song_list(path):
     return ids
 
 
-def older_songs(songs, apart=False):
-    """The songs from before FIRST_STYLE go into one folder together, which counts as a style of this run, or each into its style's.
+def older_songs(songs, apart=False, first=FIRST_STYLE):
+    """The songs from before `first` go into one folder together, which counts as a style of this run, or each into its style's.
     listed_as: for source_print, so that no song is converted again for another folder."""
-    old = [s for s in songs if s['version'] < FIRST_STYLE]
+    old = [s for s in songs if s['version'] < first]
     for s in old:
         s['listed_as'] = OLDER[0]
         if not apart:
             s['version'] = OLDER[0]
     if old:
         styles = dict(OLDER_STYLES if apart else [OLDER])
-        styles.update(STYLES)
+        styles.update({v: s for v, s in STYLES.items() if v >= first})
         STYLES.clear()
         STYLES.update(styles)
     return old
@@ -1078,6 +1079,7 @@ def main(argv=None):
     for path in a.song_list:
         listed.update(song_list(path))
     listed = {**party, **listed}
+    home = home_games.of_list(a.song_list)
     if listed:
         print('only the %d songs of %s; %s' % (len(listed), ' and '.join(p.name for p in [*a.song_list, *([a.party_list] if party else [])]), 'not in this data: ' + ', '.join(map(str, sorted(set(listed) - set(sources))))
                                                if set(listed) - set(sources) else 'all are in this data'))
@@ -1112,7 +1114,7 @@ def main(argv=None):
         black_anothers.in_arcade(songs)
     for s in songs:
         s['version'] = listed.get(s['id']) or s['version']
-    older = older_songs(songs, a.style_folders)
+    older = older_songs(songs, a.style_folders, home.version if home else FIRST_STYLE)
     if not songs:
         sys.exit('no songs of %s found in %s (%d song sources seen)'
                  % (', '.join(style_of(v)[0] for v in sorted(versions)) if versions else 'version %d or later' % FIRST_STYLE,

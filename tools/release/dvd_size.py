@@ -11,7 +11,7 @@ import re
 import shutil
 from pathlib import Path
 
-from title_colours import is_sirius
+from home_games import home_of
 
 RECORD = '.megamix/dvd.json'
 LIMIT, DUAL_LAYER = 4_700_000_000, 8_500_000_000        # bytes on a DVD; with two layers some room is lost, as no song may lie on both
@@ -73,8 +73,8 @@ def drop(root, progress=print, limit=None):
     import megamix as M
     root = Path(root).absolute()
     state = json.loads((root / '.megamix/installed.json').read_text(encoding='utf-8'))
-    if not is_sirius(root):
-        progress('DVD size: only for SIRIUS as a PS2 game; nothing left out')
+    if not home_of(root):
+        progress('DVD size: only for an arcade as a PS2 game; nothing left out')
         return 0
     record, songs = load(root), disc_songs(state)
     if limit and record and record.get('limit', LIMIT) != limit:

@@ -111,10 +111,10 @@ class Disc(unittest.TestCase):
         for name, number in zip(names, (14001, 13001, 17001, None)):
             (self.root / name).mkdir(parents=True)
             (self.root / name / 'song.txt').write_text('name x\n' + ('arcade %d\n' % number if number else ''))
-        with mock.patch.object(D, 'listed_songs', lambda: {13001, 17001}):
+        with mock.patch.object(D, 'listed_songs', lambda home: {13001, 17001}):
             groups = D.reading_order(image, self.root)[2]
         self.assertEqual([g[0].rsplit('/', 2)[1] for g in groups], ['new', 'main', 'disc', 'extra'])
-        self.assertTrue({17016, 13041} <= D.listed_songs() and 17016 not in D.listed_songs(D.Path(D.__file__).with_name('sirius-ps2-dl.txt')))
+        self.assertTrue({17016, 13041} <= D.listed_songs() and {18016, 12004} <= D.listed_songs(D.home_games.RESORT))
 
     def test_a_song_is_on_one_layer_and_the_menus_are_in_the_middle(self):
         size = lambda name: int(name.split('_')[1])
@@ -190,7 +190,7 @@ class Disc(unittest.TestCase):
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
         image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
-        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')], (0x800000, 0x800100), 4096))
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')], (0x800000, 0x800100), second=4096))
         (self.root / 'read.c').write_text('''#include <stdio.h>
 #include <string.h>
 #include "launcher/disc_game.h"
@@ -214,13 +214,23 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
             self.assertRaises(D.Problem, D.read_image, self.root)
 
     def test_the_number_is_the_same_everywhere(self):
-        number = re.fullmatch(r'SLPM_(\d{3})\.(\d\d)', D.BOOT)
-        number = 'SLPM-%s%s' % number.groups()
+        homes = D.home_games.HOMES
+        boot = homes[0].boot
+        number = 'SLPM-%s%s' % re.fullmatch(r'SLPM_(\d{3})\.(\d\d)', boot).groups()
         read = lambda *p: OFFDISC.joinpath(*p).read_text(encoding='utf-8')
-        self.assertIn('cdrom0:\\\\%s;1' % D.BOOT, read('launcher', 'disc_boot.c'))
+        self.assertIn('cdrom0:\\\\%s;1' % boot, read('launcher', 'disc_boot.c'))
         self.assertIn('"BI%sSIRIUS"' % number, read('launcher', 'home.h'))
         self.assertIn('"BI%sOPTION"' % number, read('launcher', 'disc_game.h'))
         self.assertIn('"/BI%sOPTION/"' % number, read('vdisc.c'))
+        launcher = re.findall(r'\{ "([^"]+)", "([^"]+)", (\d), (\d), "([^"]+)", "BI(SLPM-573\d\d)', read('launcher', 'home.h'))
+        self.assertEqual([(h.name + ' PS2', h.menus, h.voice, h.style, h.boot.replace('_', '-').replace('.', '')) for h in homes],
+                         [(name, menus, int(voice), style, save) for name, menus, _, voice, style, save in launcher])
+        program = b'..cdrom0:\\SLPM_573.17;1..BISLPM-57317OPTION..'
+        self.assertEqual(D.numbered(program, homes[0]), program)
+        self.assertEqual(D.numbered(program, homes[1]), b'..cdrom0:\\SLPM_573.18;1..BISLPM-57318OPTION..')
+        for h in homes:
+            self.assertTrue(len(h.title) <= D.TITLE_BREAK and len(h.volume) <= 32)
+        self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, read('launcher', 'disc_game.h'))
 
     def test_the_runtime_reads_the_disc(self):
         exe = self.root / 'vdisc'

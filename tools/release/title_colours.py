@@ -19,6 +19,8 @@ import os
 import struct
 from pathlib import Path
 
+from home_games import SIRIUS, home_of, older
+
 CONTAINER = 'a/40/29'
 CONTAINER_BYTES = 139264
 CONTAINER_SHA = '7976575759d4fd1f4666899066a06c7145450cf1d13c97034d8c12fdfde15a18'
@@ -127,14 +129,9 @@ def read_grey(root):
     return out | older(root) - set(read_chosen(root))
 
 
-def older(root):
-    """The folders of older songs that SIRIUS as a PS2 game has here."""
-    return {s for s in LEFT_GREY if (Path(root) / 'songs' / s / 'index.txt').is_file()}
-
-
 def is_sirius(root):
     """Whether its songs are those of SIRIUS as a PS2 game."""
-    return bool(older(root))
+    return home_of(root) is SIRIUS
 
 
 def blue(root):

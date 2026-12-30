@@ -121,6 +121,16 @@ def titles_and_holds(contents, megamix, work, made, older=()):
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
 
+def resort_look(older, megamix):
+    """Resort Anthem as a PS2 game: its own menus and play frames, and no other skins."""
+    import older_frames
+    import resort_menus
+    print('== Resort Anthem\'s menus and play frames')
+    for folder in older:
+        if resort_menus.build(folder, megamix, home=True):
+            older_frames.build(folder, megamix)
+
+
 def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
     """SIRIUS as a PS2 game: SIRIUS's own menus and play frames, and no other skins."""
     import older_frames
@@ -205,7 +215,11 @@ def main(argv=None):
             sys.exit('no music_data.bin under %s/data/info: give --db arcade-songs.json' % contents)
         music = [] if '--db' in batch_args else [x for f in lists for x in ('--music', str(f))]
         print('== songs (%s)' % ', '.join(str(f.relative_to(contents)) for f in lists) if music else '== songs')
-        if any(str(x).endswith('sirius-ps2.txt') for x in batch_args):
+        import home_games
+        home = home_games.of_list(batch_args)
+        if home is home_games.RESORT:                    # its songs keep the omnimix's charts, sounds and levels
+            batch_args += ['--only-listed'] + (['--black-anothers', str(a.disc)] if a.disc else [])
+        if home is home_games.SIRIUS:
             import sirius_charts
             sounds = sirius_charts.folder(a.older)
             batch_args += ['--only-listed', '--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else []) + (['--black-anothers', str(a.disc)] if a.disc else [])
@@ -214,17 +228,19 @@ def main(argv=None):
         made = arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args) or ()
 
     import dvd_size
-    from title_colours import is_sirius
+    import home_games
     if a.fit_dvd or dvd_size.enabled(megamix):
         print('== DVD size')
         dvd_size.drop(megamix, limit=(dvd_size.DUAL_LAYER if a.dual_layer else dvd_size.LIMIT) if a.fit_dvd else None)
         import stream_rate
         stream_rate.lower_all(megamix)
 
-    sirius, older = is_sirius(megamix), [a.resort] * bool(a.resort) + a.older
-    if not a.skip_skins or sirius and not a.only:
+    home, older = home_games.home_of(megamix), [a.resort] * bool(a.resort) + a.older
+    if not a.skip_skins or home and not a.only:
         titles_and_holds(contents, megamix, work, made, older)
-        if sirius:
+        if home is home_games.RESORT:
+            resort_look(older, megamix)
+        elif home:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:
             every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
@@ -236,7 +252,7 @@ def main(argv=None):
         print('== folder voices')
         arcade_voices.build(contents, megamix, a.older)
 
-    if not a.skip_music and not sirius:                      # its look has SIRIUS's own
+    if not a.skip_music and not home:                        # its look has SIRIUS's own
         import select_music
         print('== song select music')
         select_music.build_all(megamix, [contents] + a.older)
@@ -252,7 +268,7 @@ def main(argv=None):
         resort = older_titles.folder(older)
         print('== movies')
         arcade_movie.main([str(contents), str(megamix)] + (['--older', str(resort)] if resort else [])
-                          + (['--discs', str(a.disc)] if sirius and a.disc else []))
+                          + (['--discs', str(a.disc)] if home and a.disc else []))
 
     print('done: rebuild the launcher cache before playing if you use one')
 
