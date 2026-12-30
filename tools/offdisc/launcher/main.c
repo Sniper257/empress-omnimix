@@ -3869,6 +3869,7 @@ static int build_inner(u32 *entry)
             memcpy(s + SUM_BPM, r + 0x42, 4);
             for (j = 0; j < 10; j++) if (*(const u32 *)(r + 0xc0 + 4 * j)) bits |= 1u << j;
             s[SUM_CHARTS] = bits & 0xff; s[SUM_CHARTS + 1] = bits >> 8;
+            kingdom_title(k, r);
         }
         if (cache_publish(rel, sizeof rel, "records", all_recs, (int)(sdb->n_new * 0x134), 0) ||
             !(lba = vfile(rel, &sec, &size, "records"))) { logf_("records: file not published\n"); errs++; }
