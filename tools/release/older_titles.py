@@ -15,6 +15,7 @@ TALLEST = {'wheel': 24, 'title': 48, 'genre': 16, 'artist': 24}     # rows of th
 SHAPE = 192, 20                                         # a title's likeness is looked at in this size
 SAME, SAME_LINE = .8, .7                                # as alike as this needs no name
 PASSES = (.65, .2, .05), (.55, .2, .15)                 # likeness and half the names' together, likeness alone, and more than the next picture's by
+LONG = 8                                                # letters of a name that is enough by itself
 CARD = 298, 349
 
 
@@ -93,6 +94,11 @@ def matched(shapes, titles, found):
             if score and name not in taken:
                 out[song] = name
                 taken.add(name)
+    left = {words(n): n for n, s in found.items() if s and n not in taken and len(words(n)) >= LONG}
+    for song in shapes:
+        name = left.pop(words(titles[song]), None) if song not in out else None
+        if name:                                            # drawn otherwise, but under the very title
+            out[song] = name
     return out
 
 

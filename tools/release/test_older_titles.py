@@ -30,6 +30,10 @@ class Matching(unittest.TestCase):
         both = {1: O.shape(bars(5, 5, 20)), 2: O.shape(bars(5, 5, 20))}
         self.assertEqual(len(O.matched(both, {1: 'smile', 2: 'smile (long)'}, self.found)), 1)
 
+    def test_the_very_name_is_enough_if_it_is_long(self):
+        other = O.shape(bars(1, 1, 1, 1, 30, 1, 1))
+        self.assertEqual(O.matched({1: other, 2: other}, {1: 'Dominion', 2: 'smile'}, self.found), {1: 'dominion'})
+
     def test_names(self):
         self.assertGreater(O.called('scripted_a_mix', 'Scripted Connection=> A mix'), O.called('scripted_n_mix', 'Scripted Connection=> A mix'))
         self.assertGreater(O.called('voltag', 'Voltage (feat.Hidemaru)'), .9)
