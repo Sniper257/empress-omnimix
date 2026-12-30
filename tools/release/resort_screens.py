@@ -120,6 +120,9 @@ FLOWER_FROM = 120
 FRAME_FROM = 120                                       # mode_in: from here on only what goes round for ever
 
 
+STAYS = 'stays'
+
+
 def alone(sprite, pivot=(0, 0), at=(0, 0), length=180, **more):
     return Animation([M.still(sprite, *at, end=length, pivot=pivot, **more)], length)
 
@@ -127,6 +130,9 @@ def alone(sprite, pivot=(0, 0), at=(0, 0), length=180, **more):
 def endless(art, clip, first, change=lambda animation: animation, **part):
     """A clip once, and from `first` on that part of it again and again. change: what is done to both."""
     once, again = change(art.animation(clip, last=first, hold=False, **part)), change(art.animation(clip, first=first, **part))
+    for r in again.records:                             # what stays shares its sheets with nothing that goes
+        if r.kind == SPRITE and not r.what.alone:
+            r.what.alone = STAYS
     return Animation([afp_native.looped(again, first), *once.records], S.LONG)
 
 
@@ -199,7 +205,9 @@ def bars(art, animations):
             if name != 'player_absence' and len(names) > (side if len(names) == 2 else 0):
                 n = sorted(names)[side if len(names) == 2 else 0]
                 records.append(M.still(n, *NAMES_AT[side], start=r.start, end=line.length + 1, pivot=(1, 1), kind=CALLBACK))
-            records.append(Record(SPRITE, Sprite(image), r.blend, r.start, r.end, r.pivot, r.keys))
+            records.append(Record(SPRITE, Sprite(image, alone=STAYS), r.blend, r.start, r.end, r.pivot, r.keys))
+        for r in line.records:
+            r.what.alone = STAYS
         shown(own, line, records)
 
 
@@ -490,6 +498,68 @@ def whole(name):
     return picture
 
 
+GRID, LARGE, EMPTY, STRIP = 8, 30000, .2, 230             # px; px of a picture worth it; the share that has to be empty; px
+
+
+def boxes(image, depth=2):
+    """What is left of a picture around its largest empty rectangle: the parts that hold something, none of them empty itself."""
+    import numpy as np
+    x0, y0, x1, y1 = image.getchannel('A').getbbox() or (0, 0, 1, 1)
+    alpha = np.asarray(image.getchannel('A'))[y0:y1, x0:x1] > 0
+    w, h = x1 - x0, y1 - y0
+    rows, columns = -(-h // GRID), -(-w // GRID)
+    full = np.zeros((rows, columns), bool)
+    ys, xs = np.nonzero(alpha)
+    full[ys // GRID, xs // GRID] = True
+    high, best = np.zeros(columns, int), (0, None)
+    for y in range(rows):
+        high = np.where(full[y], 0, high + 1)
+        for x in np.nonzero(high)[0]:
+            low = high[x]
+            for right in range(x, columns):
+                if not high[right]:
+                    break
+                low = min(low, high[right])
+                area = low * (right - x + 1)
+                if area > best[0]:
+                    best = area, (x, y - low + 1, right + 1, y + 1)
+    if w * h < LARGE or not depth or best[0] * GRID * GRID < EMPTY * w * h:
+        n = -(-h // STRIP) if h > 2 * w else 1              # a tall strip in pieces beside each other
+        return [(x0, y0 + h * k // n, x1, y0 + h * (k + 1) // n) for k in range(n)]
+    left, top, right, bottom = (min(v * GRID, m) for v, m in zip(best[1], (w, h, w, h)))
+    out = []
+    for box in (0, 0, left, h), (right, 0, w, h), (left, 0, right, top), (left, bottom, right, h):
+        if box[0] < box[2] and box[1] < box[3]:
+            part = image.crop((x0 + box[0], y0 + box[1], x0 + box[2], y0 + box[3]))
+            if part.getchannel('A').getbbox():
+                out += [(x0 + box[0] + a, y0 + box[1] + b, x0 + box[0] + c, y0 + box[1] + d) for a, b, c, d in boxes(part, depth - 1)]
+    return out
+
+
+def lighter(native):
+    """Large pictures in parts, without what is empty in them: less for the game to send to the screen's memory in a frame."""
+    numbered, done, seen, left = {id(s) for s in native.sprites}, {}, set(), list(native.animations)
+    while left:
+        animation = left.pop()
+        if id(animation) in seen:
+            continue
+        seen.add(id(animation))
+        records = []
+        for r in animation.records:
+            if r.kind == ANIMATION:
+                left.append(r.what)
+            if r.kind != SPRITE or not r.what.image or id(r.what) in numbered:
+                records.append(r)
+                continue
+            if id(r.what) not in done:
+                found = boxes(r.what.image)
+                image = r.what.image
+                share = 'parts %d' % len(done) if r.what.alone is True else r.what.alone
+                done[id(r.what)] = [(r.what, (0, 0))] if found == [(0, 0, *image.size)] else [(Sprite(image.crop(b), alone=share), b[:2]) for b in found]
+            records += [Record(**{**r.__dict__, 'what': part, 'pivot': (r.pivot[0] - x, r.pivot[1] - y)}) for part, (x, y) in done[id(r.what)]]
+        animation.records = records
+
+
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
 FILES = 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
@@ -510,6 +580,7 @@ def made(originals, read, progress):
         try:
             native = N.Native(originals[number])
             change(native, arts)
+            lighter(native)
             out[M.PS2 % number] = native.packed()
         except M.FAILURES as e:
             progress("resort anthem menus: EMPRESS's %s (%s)" % (S.NAMES.get(number, number), str(e) or type(e).__name__))

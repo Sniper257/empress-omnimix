@@ -27,7 +27,7 @@ class Sprite:
     sheet: object = None
     at: tuple = ()
     size: tuple = ()
-    alone: bool = False                                 # on a sheet, so with 256 colours, of its own
+    alone: object = False                               # on a sheet, so with 256 colours, of its own; or what it shares one with
 
 
 @dataclass(eq=False)
@@ -438,11 +438,11 @@ def extended(data, number, drawn, more, first=None):
 
 
 def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1):
-    """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets if it has room."""
+    """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets of its kind (`alone`) if it has room."""
     out = []
     for s in sprites:
-        for group in () if s.alone else out[-back:]:
-            fits = None if group[0].alone else packed(tuple(q.image.size for q in group + [s]))
+        for group in [g for g in out if g[0].alone == s.alone][-back:] if s.alone is not True else ():
+            fits = packed(tuple(q.image.size for q in group + [s]))
             if fits and fits[1] <= SHEET[1] and fits[0] * fits[1] <= most:
                 group.append(s)
                 break

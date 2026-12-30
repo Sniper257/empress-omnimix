@@ -26,7 +26,7 @@ CAP, PLAIN, LETTERING_Y = 11, 262, 3                    # columns: a bar's left 
 MAINS, BEGINNER = (6, 7, 14, 15, 17), 15
 WHEEL = range(18, 25)                                   # callbacks
 BPM, BPMS, FOLDER, NUMBER, SONG, STAGE_NAME, HINTS, ARROWS, PLATES = 2, 3, 4, 16, 24, 25, (5, 9, 10), 49, (18, 19, 20, 21)
-GROUND = 0
+GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40: the program shows them nowhere
 CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
@@ -35,6 +35,7 @@ TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118
           88: 'nopl', 104: 'fcombo_clear', 99: 'hard_clear', 100: 'clear', 98: 'easy_clear', 75: '5key_ascr_clear', 93: 'miss', 80: 'rival_win', 79: 'rival_lose',
           78: 'rival', 145: 'version', 148: 'difficulty', 144: 'alphabet', 146: 'playdata'}
 NUMBER_DIGITS = 174
+WINDOW = 37, 126, 195                                   # the window that waits under the foot of the screen
 PITCH = 17
 BOXES = 'normal', 'hyper', 'another', 'veasy', 'easy', 'hard'
 
@@ -90,6 +91,7 @@ def wheel(native, arts):
         lamp = Image.new('RGBA', (20, 36), (0, 0, 0, 255))
         lamp.alpha_composite(art.image('clearlump_' + name))
         S[n].image = lamp.crop((*LAMP_AT, 20, 36))
+    together(native, [S[n] for n in (*BARS, *OWN_BARS, *NAMES)], 'folders')
     orange(native)
 
 
@@ -98,6 +100,13 @@ def orange(native):
     import resort_menus as look
     for n in range(len(native.file.sizes)):
         native.palettes[n] = look.orange
+
+
+def together(native, sprites, name):
+    """What shows at the same time shares its sheets: the game sends the whole of them."""
+    for s in sprites:
+        if not s.alone:
+            s.image, s.alone = s.image or native.image(s), name
 
 
 def texts(native, art):
@@ -160,6 +169,9 @@ def screen(native, arts):
     for n in HINTS:
         R.shown(A[n], line)
     for n, a in decided.items():
+        for r in a.records:
+            if r.kind == SPRITE and not r.what.alone:
+                r.what.alone = 'after the choice'
         R.shown(A[n], a)
         A[n - 18].records, A[n - 18].length = A[n - 18].records[-1:], a.length
         A[n - 18].records[0].end = a.length + 1
@@ -167,7 +179,7 @@ def screen(native, arts):
         A[n - 18].records[0].pivot = 0, 0
     A[STAGE_NAME].records = A[M.UNDER].records = A[ARROWS].records = []
     A[GROUND].records[0].what.image = Image.new('RGBA', (1, 1))     # under the sea and the island: black
-    for n in M.PLACE:
+    for n in (*M.PLACE, *UNSEEN):
         A[n].records = []
     M.only_used(native)
     while any(id(a) not in shown_in(native) and a.records for a in nested):
@@ -175,8 +187,8 @@ def screen(native, arts):
             a.records = a.records if id(a) in shown_in(native) else []
     R.trimmed(native, before)
 
-    for n, name in TITLES.items():
-        S[n].image = art.image('ss_' + name)
+    for k, (n, name) in enumerate(sorted(TITLES.items())):          # one or two of them show at a time
+        S[n].image, S[n].alone = art.image('ss_' + name), 'titles %d' % (k // 8)
     for k in range(10):
         S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
     for suffix in ('', '_w', '_w', '_w', '_w'):
@@ -184,6 +196,9 @@ def screen(native, arts):
     S += [Sprite(art.image('diff_' + n)) for n in BOXES]
     S += [Sprite(M.blackened(art.image('diff_another'))), Sprite(art.image('diff_icon')), *(Sprite(art.image('dif_%s_green' % n)) for n in ('yasu', 'fu', 'nan')),
           Sprite(art.image('list_cn'))]
+    together(native, S[M.FIRST_NEW:], 'panel')
+    together(native, [S[n] for n in (GROUND, *WINDOW, *range(NUMBER_DIGITS, NUMBER_DIGITS + 10), *M.BUTTON_SPRITES)], R.STAYS)
+    together(native, [track, pill, *(r.what for n in (BPM, BPMS) for r in A[n].records if r.kind == SPRITE)], R.STAYS)
     orange(native)
 
 
@@ -203,6 +218,9 @@ def shown_in_both(native, arts):
         native.sprites[n].image = art.image('stage_' + name)
     native.sprites += [Sprite(art.image(n)) for n in (*('stage_decide' + s for s in STAGES), *('decide_' + d for d in DECIDED))]
     native.sprites += [Sprite(M.blackened(art.image('decide_another'))), *(Sprite(art.image(n)) for n in BEATS)]
+    S = native.sprites
+    together(native, [S[0], S[1], S[2], *(S[n] for n in STAGE_SPRITES), *(S[BPM_DIGITS + k] for k in range(10)), *S[-len(BEATS):]], R.STAYS)
+    together(native, S[-len(BEATS) - len(DECIDED) - 1 - len(STAGES):], 'after the choice')
     orange(native)
 
 
