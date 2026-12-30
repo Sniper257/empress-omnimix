@@ -2,6 +2,7 @@
 (container 0), the screen (303), what the game puts into both (302). The runtime places the rows and draws the difficulty panel
 (offdisc/select_badges.c, resort_put and resort_panel)."""
 import sirius_menus as M
+import resort_home
 import resort_screens as R
 from native_anim import ANIMATION, CALLBACK, SPRITE, Native, Record, Sprite
 
@@ -31,6 +32,7 @@ GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40:
 CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
 HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
+SIGNS = 161, 160                                        # the PS2's buttons for OK and EXIT
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
 TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
           121: 'a_d', 122: 'e_h', 123: 'i_l', 120: 'm_p', 73: 'q_t', 106: 'u_z', 110: 'other', **{65 + k: 'lv_' + c for k, c in enumerate(('aaa', 'aa', *'abcdef'))},
@@ -163,11 +165,9 @@ def screen(native, arts, kind=''):
         raise ValueError('unknown container 303')
     before, inside = native.used(), shown_in(native)
     nested = [a for a in A if id(a) in inside]
-    buttons = {n: [r for r in M.kept(native, A[n].records, look.BUTTONS)[0] if r.kind == SPRITE and r.what is not S[234]] for n in MAINS}
+    pill = resort_home.Home(arts).pill(native, *SIGNS)
     R.bars(arts('common'), [A[n] for n in PLATES])
     track = Sprite(arts('common').image('_mselect_line'))
-    pill = Sprite(look.sliced(arts('mlist').image('dif_bg').crop((0, 0, 200, 16)).resize((200, 28)), (182, 28), 8))
-    under = M.still(pill, look.BUTTONS[0] - 20, look.BUTTONS[1] - 14, 16, R.S.LONG, zoom=((16, 100, 0), (28, 100, 100)))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
     pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(152))
@@ -194,9 +194,9 @@ def screen(native, arts, kind=''):
     for n in MAINS:
         rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in WHEEL]
         panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records]
-        for r in rows + buttons[n]:
+        for r in rows:
             r.end = R.S.LONG
-        R.shown(A[n], beginner if n == BEGINNER else ground, [*buttons[n], under, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
+        R.shown(A[n], beginner if n == BEGINNER else ground, [pill, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
     texts(native, art)
     if kind == 'story':
         story_texts(native, art)
@@ -239,7 +239,7 @@ def screen(native, arts, kind=''):
         S[-1].alone = STORY_SHEET
     together(native, S[M.FIRST_NEW:], 'panel')
     together(native, [S[n] for n in (GROUND, *WINDOW, *range(NUMBER_DIGITS, NUMBER_DIGITS + 10), *M.BUTTON_SPRITES)], R.STAYS)
-    together(native, [track, pill, *(r.what for n in (BPM, BPMS) for r in A[n].records if r.kind == SPRITE)], R.STAYS)
+    together(native, [track, pill.what, *(r.what for n in (BPM, BPMS) for r in A[n].records if r.kind == SPRITE)], R.STAYS)
     orange(native)
 
 
