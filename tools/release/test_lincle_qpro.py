@@ -14,6 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lincle_qpro as Q  # noqa: E402
+import lincle_qpro_own as W  # noqa: E402
 import native_anim as N  # noqa: E402
 from fast_lzss import lzss  # noqa: E402
 
@@ -93,6 +94,54 @@ class LincleQpro(unittest.TestCase):
         self.assertEqual([len(s) for s in sheets], [Q.BYTES[k] for k in Q.KINDS] * 2)
         self.assertEqual(struct.unpack_from('<4H', meta, rects + 8 * (len(Q.SPRITES) + 1)), (0, 6 * 1024, 80, 120))
         self.assertEqual(struct.unpack_from('<6h', meta, more + 12 * (12 * 99 + 11)), motion[99][11])
+
+
+class OwnPictures(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name) / 'own'
+
+    def test_templates_are_nothing_until_something_is_drawn(self):
+        self.assertEqual(sorted(W.write_templates(self.folder)), sorted(W.FILES))
+        self.assertEqual(W.write_templates(self.folder), [])            # never over what is there
+        own = W.Own(self.folder)
+        self.assertFalse(own.parts)
+        self.assertTrue(all('nothing drawn yet' in m for m in own.messages))
+
+    def painted(self, name, times=1, but=()):
+        image = W.template(name)
+        for piece, (x, y, w, h) in W.FILES[name][2].items():
+            if piece not in but:
+                image.paste((200, 30, 30, 255), (x + 4, y + 4, x + w - 4, y + h - 4))
+        self.folder.mkdir(exist_ok=True)
+        image.resize((image.width * times, image.height * times), 0).save(self.folder / name)
+
+    def test_a_drawing_takes_the_place(self):
+        self.painted('july-hair.png', 4)
+        self.painted('boss-body.png', but=('body_b',))
+        own = W.Own(self.folder)
+        self.assertEqual(set(own.parts), {('hair', 'bikini1'), ('body', 'shikiyoku')})
+        hair = own('hair', 'bikini1')
+        self.assertEqual(hair['hair_b'].size, (80, 120))
+        self.assertEqual(hair['hair_b'].getpixel((40, 90)), (200, 30, 30, 255))
+        self.assertEqual(hair['hair_b'].getpixel((0, 50))[3], 0)        # the frame is gone
+        self.assertNotIn('body_b', own('body', 'shikiyoku'))
+        self.assertEqual(len(Q.sheet('body', own('body', 'shikiyoku'))), Q.BYTES['body'])
+
+    def test_what_does_not_fit_is_said(self):
+        self.folder.mkdir()
+        Image.new('RGBA', (150, 120)).save(self.folder / 'july-hair.png')
+        self.painted('july-body.png', but=('arm_l',))
+        (self.folder / 'july-head.png').write_text('no picture')
+        own = W.Own(self.folder)
+        self.assertFalse(own.parts)
+        self.assertIn('july-hair.png is 150x120, it must be 160x120. Not used.', own.messages)
+        self.assertIn('july-body.png: the left arm is empty. Not used.', own.messages)
+        self.assertIn('july-head.png is not a picture that can be read. Not used.', own.messages)
+
+    def test_every_file_is_for_a_part_that_is_left_out(self):
+        self.assertEqual({(k, n) for k, n, *_ in W.FILES.values()}, {(k, n) for k, names in Q.LEFT_OUT.items() for n in names})
 
 
 if __name__ == '__main__':
