@@ -3,6 +3,7 @@ picture for the place it stands there, elsewhere something put together from its
 from dataclasses import replace
 
 import sirius_setup
+import sirius_warning
 from native_anim import ANIMATION, SPRITE
 
 FOLDERS = 'hiscore', 'd_result', 'boss', 'card', 'gameover', 'howto', 'djlevel'
@@ -374,8 +375,7 @@ def words_on(back, words):
     return out
 
 
-def white(image):
-    return image.convert('RGB').split()[0].point(lambda v: 255 if v > 236 else 0)
+ONE_PLAYER = 95, 105, 545, 385                          # where its words are
 
 
 def warning(back):
@@ -389,10 +389,7 @@ def warning(back):
         return out
 
     def change(image):
-        words = white(image)
-        for box in (0, 0, 640, 70), (0, 322, 243, 480), (411, 322, 640, 480), (0, 379, 640, 480):     # the crest's lines
-            words.paste(0, box)
-        return words_on(marked, words)
+        return words_on(marked, sirius_warning.lettering(image, ONE_PLAYER, True))
     return change
 
 

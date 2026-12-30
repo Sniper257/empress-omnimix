@@ -29,12 +29,13 @@ def page(disc):
     return image if image.size == (640, 480) else None
 
 
-def lettering(image):
-    """How much of each pixel is a letter: all of the page's pure white, which only they have, and the soft edge beside that."""
+def lettering(image, words=WORDS, shadowed=False):
+    """How much of each pixel is a letter: all of the page's pure white, which only they have, and the soft edge beside that;
+    shadowed: at their sides that is measured against what is next to it in its row, their shadow."""
     import numpy as np
     from PIL import Image, ImageFilter
-    left, top, right, bottom = WORDS
-    dark = Image.fromarray(np.asarray(image.convert('RGB').crop(WORDS)).min(2))
+    left, top, right, bottom = words
+    dark = Image.fromarray(np.asarray(image.convert('RGB').crop(words)).min(2))
     light, behind = (np.asarray(i, float) for i in (dark, dark.filter(ImageFilter.MedianFilter(21))))
     white = light >= WHITE
     beside = np.lib.stride_tricks.sliding_window_view(np.pad(white, 1), (3, 3)).any((2, 3))
@@ -43,6 +44,11 @@ def lettering(image):
     clear = np.abs(down - y - steep * (np.minimum(across, image.width - across) - x)) > near
     soft = (light - behind) / np.maximum(1, 255 - behind)
     share = np.where(white, 1, np.where(beside & clear & (soft > FAINT), soft, 0))
+    if shadowed:
+        row = lambda a, by: np.lib.stride_tricks.sliding_window_view(np.pad(a, ((0, 0), (by, by)), 'edge'), 2 * by + 1, 1)
+        next_to = row(light, 2).min(2)
+        side = (light - next_to) / np.maximum(1, 255 - next_to)
+        share = np.where(~white & row(white, 1).any(2) & clear & (side > FAINT / 3), np.maximum(share, side), share)
     out = Image.new('L', image.size)
     out.paste(Image.fromarray((share * 255).round().astype(np.uint8)), (left, top))
     return out

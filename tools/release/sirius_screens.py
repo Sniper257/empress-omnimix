@@ -5,6 +5,7 @@ import sirius_letters as L
 import sirius_home
 import sirius_options
 import sirius_rest as rest
+import sirius_signs
 import sirius_timing
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE
@@ -281,6 +282,7 @@ def mode(native, arcades, tools):
     A += turning
     for n in range(len(native.file.sizes)):
         native.palettes[n] = tools.blue
+    sirius_signs.corner(native, 459, tools)
     trimmed(native, before)
 
 
@@ -306,6 +308,7 @@ FREE_SPLASH = 82                                        # frames until the songs
 HEADINGS = {64: 'PLAY MODE', 66: 'AUTO PLAY', 72: 'START GAME'}      # EMPRESS's; the next one is its shadow
 FREE_BOXES = {17: 1, 18: .75, 20: .6, 49: .6, 50: 1}    # sprites and how bright; + 1 or 4 is the white shape under it
 FREE_SHAPES = {19: 18, 21: 20, 51: 49}
+FREE_CHOSEN = {23: (2, -3), 24: (2, -2)}                # the light round the chosen box, made for EMPRESS's
 FREE_KEYBOARDS = 22, 23, 24, 25, 26, 27, 28, 29, 30
 FREE_HEADER = (-34, -5), (68, 69, 70, 71, 80, 81, 82, 85, 86)
 FREE_HINTS = (-46, 4), (31, 75, 76, 83, 84, 87)
@@ -400,8 +403,8 @@ def free(native, arcades, tools):
     old, frame = A[FREE_MAIN].records, arcade.animations['MODE_FRAME'].records
     tools.unlabelled(arcade.sprites['TIME_REMAIN1'].image)
     left_out = 'TIME_REMAIN_LINE', 'MODE_T_BG'
-    name = tools.Sprite(L.glowing(arcade.image('FREE_M'), NAVY, 5, 2, 2.4))
-    header = [replace(r, what=name, pivot=(84, 24), keys=[[(t, x - 28, y - 5, z) for t, x, y, z in r.keys[0]], r.keys[1], [], []], blend=0) if arcade.named(r) == 'MODE_T' else r
+    name = tools.Sprite(L.heading('FREE'))
+    header = [replace(r, what=name, pivot=(0, name.image.height // 2), keys=[[(t, *rest.HEADING_AT, z) for t, _, _, z in r.keys[0][-1:]], r.keys[1], [], []], blend=0) if arcade.named(r) == 'MODE_T' else r
               for r in frame if r.kind != CALLBACK and arcade.named(r) not in left_out]
     line = arcade.sprites['D_M_LINE']
     out = [r for r in old if shown(r, 106)] + [r.moved(*FREE_HEADER[0]) for r in old if shown(r, *FREE_HEADER[1])]
@@ -411,6 +414,8 @@ def free(native, arcades, tools):
     out += [tools.still(line, 12, y, 14 + t // 4, zoom=((14 + t // 4, 0, 100), (30 + t // 4, 100, 100)), blend=2, alpha=((14, 100 << 8 | 70),)) for y, t in UNDERLINES]
     A[FREE_MAIN].records = out + header
     A[FREE_TEXT].records = [r.moved(0, -14) for r in A[FREE_TEXT].records]
+    for n, by in FREE_CHOSEN.items():
+        A[n].records = [r.moved(*by) for r in A[n].records]
 
     A[FREE_BACK].records = lasting(select, tools) + ([] if select.club else arcade.animations['X_BG'].records)
     A[FREE_BACK].length = LONG
@@ -420,6 +425,7 @@ def free(native, arcades, tools):
                         for r in arcade.animations['DECIDE_FREE'].records]
     without_rose(native, tools.blue)
     sirius_home.free_window(native, select, tools)
+    sirius_signs.corner(native, 197, tools)
     trimmed(native, before)
 
 

@@ -7,9 +7,11 @@ from dataclasses import replace
 
 import sirius_options
 import sirius_rows
+from native_anim import ANIMATION, CALLBACK
 
 # OPTIONS (193)
-TAB, CHOSEN = 54, 45
+TAB, CHOSEN, CHOSEN_TAB = 54, 45, (-28, 207, 244, 263)   # the chosen one's place
+AROUND = 7                                              # px from a bar to the outer edge of its light: the arcade's
 FRAMES = {1: ('single', None), 2: ('wide', None), 3: ('double_left', None), 4: ('double_wide', None), 5: ('single', (5, 0)), 6: ('single', (465, 0)),
           20: ('wide', (22, 159)), 29: ('single', (216, 334))}      # sprites: which frame, from where in it
 DRAWN_ON = {11: (1, (5, 112)), 12: (1, (5, 112)), 30: (1, (216, 334))}     # with something of EMPRESS's over it, which stays: her frame, from where
@@ -17,7 +19,9 @@ MOVIE, TORN, TITLE = 13, 15, 14                         # the movie, the one tha
 KEYS = {9: (1, None), 22: (.72, 'left'), 23: (.72, 'right')}        # the option window: how large, the side of its name
 WINDOW = 172, 172, 172, 255
 # CUSTOMIZE (453)
-TABS, LIGHTS, OPEN_FROM = (52, 53), (49, 50, 51), 272
+TABS, LIGHTS, OPEN_FROM, CHOSEN_ROW = (52, 53), (49, 50, 51), 272, (286, 176, 640, 226)
+CORNER, LONG, TURN, TURNS = (81, 48, 56), 32000, 60, 40 # its animation, the bar and the heading in that; frames, those of the S; how many in one
+VERSION_GAP = -3                                        # from a name's end to VER17: the arcade's in MUSIC SELECT
 # TRAINING (294)
 LANES, KEYS_END, LIST, LIST_SHAPE, PLAIN, ROSE = {1: 0, 2: 446}, (330, 355, 171), 6, 7, (129, 40), 17
 OPTION_BOX = (14, 336), (60, 336), (72, 348), (190, 348), (193, 351), (193, 399), (190, 402), (14, 402), (11, 398), (11, 339)     # of player 1; 2's is its mirror image
@@ -40,13 +44,24 @@ def tab(art, size, joined):
     return bar.crop((30, 0, size[0] + 30, size[1]) if joined == 'left' else (0, 0, *size))
 
 
-def light(art, size, open_at=None):
+def light(art, size):
     """Its light round what is chosen, over black: the game adds it."""
     from PIL import Image
     out = Image.new('RGBA', size, (0, 0, 0, 255))
-    wide = size[0] + (24 if open_at else 0)
-    out.alpha_composite(sirius_rows.framed(art.image('CA_WAKU'), (wide, size[1])), (0, 0), (24 if open_at == 'left' else 0, 0, wide - (24 if open_at == 'right' else 0), size[1]))
+    out.alpha_composite(sirius_rows.framed(art.image('CA_WAKU'), size))
     return out
+
+
+def bar_light(native, number, art, bar, joined):
+    """The light round a bar (left, top, right, bottom) that comes from the side `joined`, as far from it as the arcade's."""
+    left, top, right, bottom = bar
+    size = right - left + 2 * AROUND, bottom - top + 2 * AROUND
+    whole = light(art, (size[0] + 24, size[1]))
+    cut = AROUND + 24 if joined == 'left' else 0
+    S, at = native.sprites, (left if joined == 'left' else left - AROUND, top - AROUND)
+    S[number].image = whole.crop((cut, 0, cut + size[0] - AROUND, size[1]))
+    for a in native.animations:
+        a.records = [replace(r.moved(*(to - was for to, was in zip(at, r.keys[0][-1][1:3]))), pivot=(0, 0)) if r.what is S[number] else r for r in a.records]
 
 
 def play_frames(parts):
@@ -109,7 +124,8 @@ def option_window(art, size, zoom, side):
 
 def options(native, parts, tools):
     S, art, bars = native.sprites, parts['opt_select'], parts['tutorial']
-    S[TAB].image, S[CHOSEN].image = tab(bars, S[TAB].size, 'left'), light(bars, S[CHOSEN].size, 'left')
+    S[TAB].image = tab(bars, S[TAB].size, 'left')
+    bar_light(native, CHOSEN, bars, CHOSEN_TAB, 'left')
     frames = play_frames(parts)
     hers = {n: native.image(n) for n in {of for of, _ in DRAWN_ON.values()}}
     for n, (of, at) in DRAWN_ON.items():
@@ -122,6 +138,26 @@ def options(native, parts, tools):
         S[n].image = option_window(art, S[n].size, zoom, side)
 
 
+def cornered(native, number, bar, heading, parts, tools):
+    """The turning S, VER17 and the lower half of the box for OK and EXIT on the bar of an animation that ends and stays."""
+    arcade, a, S = parts['mode'], native.animations[number], native.sprites
+    frame = [(arcade.named(r), r) for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK]
+    of = lambda name, start: [r for named, r in frame if named == name and r.start == start]
+    turn = of('3D_SMALL_MARK', TURN)
+    turns = tools.N.Animation([replace(r, start=t, end=t + r.end - r.start, keys=[[(t, *r.keys[0][-1][1:])], *([(t, *keys[-1][1:])] if keys else [] for keys in r.keys[1:])])
+                               for t in range(0, TURNS * TURN, TURN) for r in turn], TURNS * TURN)
+    name = next(r for r in a.records if r.what is S[heading])
+    there = lambda r, x, y, start: replace(r, start=start, end=LONG, keys=[[(start, x, y, 0)], [], [(start, r.keys[2][-1][1])], []])
+    (version,), (box,) = of('IN_FRAME_VER17', 45), of('TIME_REMAIN2', 30)
+    n = next(n for n, r in enumerate(a.records) if r.what is S[bar])
+    a.records[n:n] = [*(tools.still(turns, 0, 0, t, t + TURNS * TURN, kind=ANIMATION) for t in range(0, LONG - TURNS * TURN, TURNS * TURN)),
+                      there(version, name.keys[0][-1][1] + S[heading].image.width + VERSION_GAP + version.pivot[0], version.keys[0][-1][2], 20),
+                      there(box, *box.keys[0][-1][1:3], 6)]
+    for r in a.records:
+        r.end = LONG if r.end == a.length else r.end
+    a.length = LONG
+
+
 def customize(native, parts, tools):
     from PIL import Image
     S, bars = native.sprites, parts['tutorial']
@@ -129,12 +165,14 @@ def customize(native, parts, tools):
     S[whole].image = tab(bars, S[whole].size, 'right')
     S[short].image = Image.new('RGBA', S[short].size)
     S[short].image.paste(S[whole].image.crop((OPEN_FROM, 0, *S[whole].size)), (OPEN_FROM, 0))
-    for n in LIGHTS:
-        S[n].image = light(bars, S[n].size, 'right' if n == min(LIGHTS) else None)
+    bar_light(native, LIGHTS[0], bars, CHOSEN_ROW, 'right')
+    for n in LIGHTS[1:]:
+        S[n].image = light(bars, S[n].size)
     for a in native.animations:                         # hers let the backdrop through
         for r in a.records:
             if any(r.what is S[n] for n in TABS):
                 r.keys[2] = [(t, 100) for t, _ in r.keys[2]]
+    cornered(native, *CORNER, parts, tools)
 
 
 def golden(image):

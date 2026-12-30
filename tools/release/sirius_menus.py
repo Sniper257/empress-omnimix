@@ -35,6 +35,7 @@ import sirius_rotation  # noqa: E402
 import sirius_names  # noqa: E402
 import sirius_icon  # noqa: E402
 import sirius_play  # noqa: E402
+import sirius_signs  # noqa: E402
 import style_logos  # noqa: E402
 import sirius_screens as screens  # noqa: E402
 import sirius_sounds as sounds  # noqa: E402
@@ -509,6 +510,7 @@ def song_select(native, arcade, ps2=False, party=False):
     for n in PLACE if ps2 else ():
         A[n].records = []
     S += [Sprite(image) for image in (arcade_parts if ps2 else panel_parts)(arcade)]
+    sirius_signs.corner(native, 303, sys.modules[__name__])
     only_used(native)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = blue

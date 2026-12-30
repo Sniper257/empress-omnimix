@@ -74,7 +74,7 @@ class Opening(NamedTuple):
     upper: tuple                            # the plates with the gauge and the keys
     keys: tuple                             # the keys themselves
     grow: tuple                             # the lane out of the keys
-    flash: tuple                            # on what is there
+    flash: object                           # on what is there: opacities, or those of each kind of part (none: it stays as it is)
     shown: dict                             # the displays: narrow's number -> frame
     fades: tuple = ()                       # opacities of the middle and the upper ones
     sunk: tuple = ()                        # of the lower and the upper ones: px up
@@ -95,7 +95,10 @@ EMPRESS = Opening(SLIDE, SLIDE, ((0, 1), (4, .408), (10, .114), (14, 0)), LATER,
 # SIRIUS's own (SINGLE of its gmframe0 and 6): the plate with BPM and those with the gauge come out of the dark
 THERE = (0, 0),
 SIRIUS_WAY = Opening(((0, 1), (12, 1), (17, .151), (20, .067), (23, 0)), THERE, ((0, 1), (23, 1), (34, 0)), ((14, 0),), ((5, 0),), ((26, 100, 0), (40, 100, 100)),
-                     ((48, 0x6401), (49, 0x6463), (50, 0x6400), (51, 0x6401), (52, 0x6463), (55, 0x6400)),
+                     {'lower': ((48, 0x6401), (49, 0x6463), (50, 0x6400), (51, 0x6401), (52, 0x6463), (55, 0x6400)),
+                      'upper': ((44, 0x6401), (46, 0x6463), (48, 0x6463), (51, 0x6400)),
+                      'border': ((49, 0x6400), (51, 0x6463), (52, 0x6401), (53, 0x6463), (55, 0x6400)),
+                      'middle': ((29, 0x643c), (32, 0x6400), (33, 0x6400), (34, 0x643c), (44, 0x643c))},
                      times({30: (6, 14), 32: (2, 3, 12, 13, 18), 33: (0, 1), 34: (19,), 36: (20,), 37: (5, 11), 39: (21,), 40: (4, 7, 8, 9, 10, 15, 16, 17)}),
                      (((0, 0x6301), (29, 100)), ((14, 0x6301), (18, 0x6301), (31, 0x163))), (((31, 5), (35, 0)), ((31, 16), (40, 0))))
 
@@ -452,12 +455,13 @@ def cuts(seam, borders, edges, upper, lower, come):
     middle, above = come.fades or ((), ())
     sunk, risen = come.sunk or ((), ())
     start = come.upper[0][0]
-    out = [(box, dict(path=way((0, -box[1] - box[3]), come.border))) for box in borders]
+    light = lambda kind: come.flash.get(kind, ()) if isinstance(come.flash, dict) else come.flash
+    out = [(box, dict(path=way((0, -box[1] - box[3]), come.border), light=light('border'))) for box in borders]
     out += [((x, *LANE[1:2], 2, LANE[3] + 1), dict(start=come.grow[0][0], zoom=come.grow)) for x in edges]
-    out += [((x, y - 1, w, h + 1), dict(path=way(away((x, y, w, h)), come.upper, risen), start=start, alpha=above)) for x, y, w, h in upper]
+    out += [((x, y - 1, w, h + 1), dict(path=way(away((x, y, w, h)), come.upper, risen), start=start, alpha=above, light=light('upper'))) for x, y, w, h in upper]
     for box in (down(*x) for x in lower):
         far = away(box)
-        out.append((box, dict(path=way(far, come.middle), alpha=middle) if not far[0] else dict(path=way(far, come.lower, sunk))))
+        out.append((box, dict(path=way(far, come.middle), alpha=middle, light=light('middle')) if not far[0] else dict(path=way(far, come.lower, sunk), light=light('lower'))))
     return out
 
 
@@ -539,7 +543,7 @@ def footed(img, *lanes):
     return img
 
 
-def part(kind, number, box, blend=0, start=0, zoom=(), pivot=(0, 0), flash=0, **way):
+def part(kind, number, box, blend=0, start=0, zoom=(), pivot=(0, 0), flash=0, light=(), **way):
     x, y, _, h = box
     px, py = (0, h) if zoom else pivot                      # it grows from its foot
     return F.Record(kind, number, x + px, y + py, blend, px, py, start, zoom=zoom, **way)
@@ -552,8 +556,8 @@ def opened(first, parts, come, order):
         parts = [(first + n, *parts[n]) for n in sorted(range(len(parts)), key=order.__getitem__)]
         flash = [F.Record(0, n, *box[:2], 2, start=how['flash'], end=how['flash'] + 2, alpha=((how['flash'], FLASH),)) for n, box, how in parts if 'flash' in how]
         return flash + [part(0, n, box, 2 if how.get('alpha') else 0, **how) for n, box, how in parts]
-    sliding = [(n, box) for n, (box, how) in enumerate(parts) if 'zoom' not in how]
-    flash = [F.Record(0, first + n, *box[:2], 2, start=come.flash[0][0], end=come.flash[-1][0], alpha=come.flash) for n, box in sliding]
+    flash = [F.Record(0, first + n, *box[:2], 2, start=how['light'][0][0], end=how['light'][-1][0], alpha=how['light'])
+             for n, (box, how) in enumerate(parts) if how.get('light')]
     return flash + [part(0, first + n, box, 2 if how.get('alpha') else 0, **how) for n, (box, how) in enumerate(parts)]
 
 

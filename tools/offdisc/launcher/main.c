@@ -812,6 +812,8 @@ static int music_choose(void)
  * no music of its own (1: what plays goes on); with a look's it gets the menus' (10: file 48) */
 #define MODE_MUSIC 0x15ae34u
 #define MENU_MUSIC 0x13d8a4u             /* the file of the records', statistics' and rivals' music: with a look's own mode select's, which then just goes on */
+#define RESULT_PICK 0x21f834u            /* a pick in the small menu after the results: a sound of its own, */
+#define RESULT_BANK 771600u              /* in the bank that is filled up with it (sirius_sounds.py) */
 static int look_choose(void)
 {
     int errs = 0, n = 0, i = music_index();
@@ -823,6 +825,7 @@ static int look_choose(void)
             u32 at = FILE_TABLE + file * 12 + w * 4;
             errs += apply_word(at, *W(at), ext[w], "menus");
         }
+        if (file == 1 && menu_look == MENU_SIRIUS && ext[2] >= RESULT_BANK) errs += apply_word(RESULT_PICK, 0x34440011, 0x3444000a, "menus");
         if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus") + apply_word(MENU_MUSIC, 0x24120031, 0x24120030, "menus");
         n++;
     }
@@ -2654,6 +2657,7 @@ static int badges_build(void)
     if (!sirius_ps2 || !menu_part_ps2[LOGOS])
         errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->sirius_ps2 = sirius_ps2;
+    if (sirius_ps2) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
         errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
     if (menu_look == MENU_SIRIUS) {

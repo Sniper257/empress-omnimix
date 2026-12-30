@@ -35,6 +35,7 @@ STAGES, STAGES_AT = 69, ((124, 0), (227, -6), (640, -12))   # the names of a cou
 WINDOW = 17                                             # behind the songs of a course
 TO_ARCADE = {**{n: (-13, 7) for n in range(23, 27)}, **{n: (-5, 7) for n in range(27, 31)}, **{n: (-1, 7) for n in range(31, 35)},
              20: (-13, -4), 21: (-6, -4), 22: (0, -4), 19: (7, -18)}    # callbacks: the levels, the difficulties, the songs, how far to the arcade's places
+SCORE = 31                                              # CLASS SELECT's score window, clear of the player's plate
 CHOSEN = 5, 6, 7                                        # the light around the chosen difficulty; its white shape is before them
 GAUGE, BOX = (3, 4), 6                                  # TUTORIAL SELECT: the scroll bar, behind the explanation
 
@@ -312,6 +313,8 @@ def courses(native, parts, tools):
 def classes(native, parts, tools):
     """CLASS SELECT, whose folder (dan_e) cannot be read: the course screen, its tubes and the class result's lettering."""
     S, art, result = native.sprites, parts['expert'], parts['d_result']
+    for a in native.animations:
+        a.records = [r.moved(0, -8) if r.what is native.animations[SCORE] else r for r in a.records]
     tools.see_through(native, TUBES, (TUBE_FLASH,))
     one_sky(art, parts)
     images = {n: across(glass(art, name), TUBE_WIDTH) for n, name in TUBES.items()}

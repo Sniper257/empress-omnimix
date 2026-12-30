@@ -21,7 +21,9 @@ BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 30, 19: 37,       # file: {EMPRESS's sound
          2: {1: 4, 2: 5,                                # the menus' two loops, picked by ear by the project's owner
              3: 26, 4: 28,                              # a song's pick and the mode's; the start from FREE's menu
              5: 42, 6: 40, 7: 53, 11: 25, 12: 33, 13: 0, 14: 44}}   # the first event's pick, PARALLEL ROTATION's gate; by length and tone: jingles, the menus' four short ones
-JINGLES = {1: {23: (59, 17)}}                           # {file: {a slot that plays nothing of its own: (the arcade's, the slot it is as loud and long as)}}: an event of PARTY MODE was won.
+SAME = {1: ((7, 17), (8, 15), (16, 18))}                # {file: slots with the same sound: kept once}
+JINGLES = {1: {23: (59, 17, 44032), 10: (43, 17, None)}}        # {file: {a slot that plays nothing of its own: (the arcade's, the slot it is as loud as, its bytes, else what is left)}}:
+                                                        # an event of PARTY MODE was won; a pick in the small menu after the results (launcher, RESULT_PICK).
                                                         # Not in file 2: a sample more there moves every sound of song select that comes after it, the folders' voices too
 PARTY = (13, 15, 16, 17, 18, 19, 20)                    # PARTY MODE's music, from the arcade's program: the choice of an event, its stories', the result
 MUSIC = {44: 3, 48: 2}                                  # file: loop. Song select, the menus
@@ -43,8 +45,9 @@ def made(ssp, megamix):
            for file, slots in BANKS.items()}
     for file, slots in JINGLES.items():
         own = select_music.empress(megamix, file).read_bytes()
-        for slot, (n, like) in slots.items():
-            out[file] = select_music.with_another(out[file], slot, like, sound(n), len(own), own)
+        out[file] = select_music.once(out[file], SAME[file])
+        for slot, (n, like, room) in slots.items():
+            out[file] = select_music.with_another(out[file], slot, like, sound(n), len(own), own, room or len(own) - len(out[file]) - 16)
     for file, volumes in VOLUMES.items():
         bank = bytearray(out[file])
         for slot, volume in volumes.items():

@@ -9,15 +9,14 @@ import sirius_home
 import sirius_letters as L
 import sirius_rows
 import sirius_setup
+import sirius_signs
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE
 from sirius_traces import white_of
 
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
 OWN_NAME = 'MODE_T', 'MODE_T_BG', 'TIME_REMAIN_LINE'     # of the arcade's frame: what mode select alone has
-VERSION_GAP = -3                                        # from a name's end, its shadow included, to VER17: the arcade's in MUSIC SELECT
 HEADING_AT = 48, 33                                     # the middle of the heading's height, its left end
-MODE_UP = -41                                           # SINGLE PLAY MODE: out of the way of OK and EXIT
 LABEL = 45, 21                                          # EMPRESS's 'information'
 OK_AT, HINT_AT = 43, (-46, 13)                          # where OK and EXIT come to stand; how far the hints move
 SOFT = {'mode': ('BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', '2_BG_BLACK', 'BG_DECISION'),                                 # drawn at half their size
@@ -190,6 +189,16 @@ def fitted(image, size, zoom=1.):
     return out
 
 
+def plate(image, size):
+    """A player's plate where song select has it: its name's place is the same in all of these screens."""
+    from PIL import Image
+    if image.width + 2 > size[0] or image.height > size[1]:
+        return fitted(image, size)
+    out = Image.new('RGBA', size)
+    out.paste(image, (2, 0))
+    return out
+
+
 def button(size, word, small, parts, tools):
     """The arcade's button, black between two blue edges, its corners 4 px inside EMPRESS's."""
     from PIL import Image
@@ -320,7 +329,7 @@ def gallery(data, parts, tools):
     name = L.heading('GALLERY')                         # on the bar: the place of EMPRESS's is too narrow
     top.alpha_composite(name, (HEADING_AT[0], HEADING_AT[1] - name.height // 2))
     return tools.N.repainted(data, tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: top,
-                                                11: none, 12: none}, range(3))
+                                                11: none, 12: none, **sirius_signs.in_place()}, range(3))
 
 
 def entitled(native, words):
@@ -359,17 +368,17 @@ def painted(native, parts, tools, art, ps2=False):
         S[n].image = parts['expert'].image(picture % which)
         if picture.startswith('IN'):
             S[n + 1].image = white_of(S[n].image)
-    for n, (plate, light) in dict(art.player).items():
-        image = parts['mselect'].image(plate or 'PLAYER02')
-        if not plate:                                   # DOUBLE PLAY's right one has no name
+    for n, (who, light) in dict(art.player).items():
+        image = parts['mselect'].image(who or 'PLAYER02')
+        if not who:                                   # DOUBLE PLAY's right one has no name
             image.paste(image.crop((138, 14, 139, 30)).resize((90, 16)), (140, 14))
-        S[n].image = fitted(tools.shaded(image, light), S[n].size)
+        S[n].image = plate(tools.shaded(image, light), S[n].size)
     for n in art.player_flash:
-        S[n].image = white_of(fitted(parts['mselect'].image('PLAYER01'), S[n].size))
+        S[n].image = white_of(plate(parts['mselect'].image('PLAYER01'), S[n].size))
     if art.alone is not None:
         n = art.alone
         for to, name in ((n, 'PLAYER_02_LEFT'), (n + 2, 'PLAYER_DP')):
-            S[to].image = fitted(parts['opt_select'].image(name), S[to].size)
+            S[to].image = plate(parts['opt_select'].image(name), S[to].size)
         from sirius_menus import one_plate
         one_plate(native.animations, S, range(n, n + 8), n, n + 3, (n + 4, n + 6))
     for n in art.pills:
@@ -436,7 +445,7 @@ def menu(native, parts, tools, look):
         own = parts[look.title[0]]
         shown = next(r for a in own.animations.values() for r in a.records if r.what is own.sprites[look.title[1]])
         at, pivot = place(shown), shown.pivot
-    past = at[0] - pivot[0] + name.image.width + VERSION_GAP
+    past = at[0] - pivot[0] + name.image.width + sirius_home.VERSION_GAP
     frame = [r.moved(max(0, past - (place(r)[0] - r.pivot[0])), 0) if arcade.named(r) == 'IN_FRAME_VER17' else r for r in frame]
     title = [tools.still(name, *at, 15, 180, pivot=pivot,
                          alpha=((15, 0), (23, 100)))]
@@ -456,8 +465,8 @@ def menu(native, parts, tools, look):
                 r = r.moved(*HINT_AT)
             kept.append(r)
         over = title + frame
-        if look.lines:                                  # a wheel below the frame, as in EMPRESS; the mode's name above OK and EXIT
-            kept = [r.moved(0, MODE_UP) if r.kind == CALLBACK and place(r)[0] == 509 and place(r)[1] < 60 else r for r in kept]
+        if look.lines:                                  # a wheel below the frame, as in EMPRESS; no room for SINGLE PLAY MODE beside OK and EXIT
+            kept = [r for r in kept if not (r.kind == CALLBACK and place(r)[0] == 509 and place(r)[1] < 60)]
             records = kept[:bar] + over + kept[bar:]
         else:
             rows = [r for r in kept if r.kind == CALLBACK and r.what in look.list]
@@ -505,6 +514,8 @@ def made(originals, arcades, tools, begin=lambda number: None):
                 sirius_customize.changed(native, parts, tools)
             if n in sirius_home.CHANGES:
                 sirius_home.CHANGES[n](native, parts, tools)
+            if n in sirius_signs.PLACES:
+                sirius_signs.corner(native, n, tools)
             finished(native, before, tools, violet if n == 304 else None, art.kept)
             out[tools.PS2 % n if ps2 else n] = native.packed()
         except tools.FAILURES as e:

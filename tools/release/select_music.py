@@ -261,23 +261,40 @@ def with_sounds(bank, sounds):
     return packed(bank, table, samples, len(bank))
 
 
-def with_another(bank, slot, like, sd9, most, own=None):
+def with_another(bank, slot, like, sd9, most, own=None, room=None):
     """A bank with the .sd9's sound in a slot, as loud as slot `like`'s of `own` (the bank as it was, or this one) and
-    no longer, at most `most` bytes."""
+    no longer, at most `most` bytes; room: how many of them the sound may take."""
     import keysound_bank as K
     parsed, table, was = K.read(bank), bytearray(bank[:K.TABLE]), K.read(own or bank)
     samples, row = list(parsed['samples']), was['slots'][like]
-    sample, ms = fitted(was['samples'][row['sample']], sd9)
+    sample, ms = fitted(was['samples'][row['sample']], sd9, room)
     table[slot * 16:slot * 16 + 16] = (own or bank)[like * 16:like * 16 + 16]
     struct.pack_into('<iBBH', table, slot * 16 + 4, ms, row['b8'], row['b9'], len(samples))
     return packed(bank, table, [*samples, sample], most)
 
 
-def fitted(own, sd9):
+def once(bank, pairs):
+    """A bank whose slots of a pair play one sample, each as loud as before."""
+    import numpy as np
+    import keysound_bank as K
+    parsed, table = K.read(bank), bytearray(bank[:K.TABLE])
+    rows, samples = parsed['slots'], parsed['samples']
+    loud = lambda n: float(np.sqrt(np.mean(np.square(np.array(S.decode(samples[rows[n]['sample']]['frames'][0]), float)))))
+    for pair in pairs:
+        quiet, louder = sorted(pair, key=loud)
+        table[quiet * 16 + 12] = round(rows[quiet]['volume'] * loud(quiet) / loud(louder))
+        rows[quiet]['sample'] = rows[louder]['sample']
+    kept = sorted({row['sample'] for row in rows.values()})
+    for n, row in rows.items():
+        struct.pack_into('<H', table, n * 16 + 10, kept.index(row['sample']))
+    return packed(bank, table, [samples[k] for k in kept], len(bank))
+
+
+def fitted(own, sd9, room=None):
     """(the .sd9 as a bank's sample in the place of its `own`, its milliseconds)."""
     import numpy as np
     import keysound_bank as K
-    room = own['bytes']
+    room = room or own['bytes']
     native = np.array([S.decode(f) for f in own['frames']], dtype=np.float64)
     data = older_sounds.read(sd9)
     rate, pcm = A.pcm(data[data.find(b'RIFF'):])
