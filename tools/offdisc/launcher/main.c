@@ -2678,6 +2678,8 @@ static const u32 RESORT_CARD[][3] = {
     { 0x2613c0, 10, 4 }, { 0x2613c4, 16, 11 }, { 0x2613d8, 10, 4 }, { 0x2613dc, 46, 23 }, { 0x2613e0, 277, 137 }, { 0x2613e4, 16, 12 },
     { 0x2613e8, 263, 115 }, { 0x2613ec, 46, 36 }, { 0x2613f0, 161, 4 }, { 0x2613f4, 31, 36 }, { 0x261400, -20, -2 }, { 0x261404, 44, 59 },
 };
+/* Lincle's differs by its frame, which begins 6 px higher, and by what is 9 px lower in it */
+static const s32 LINCLE_CARD[sizeof RESORT_CARD / sizeof *RESORT_CARD] = { [1] = -6, [6] = -6 * 0x10000, [12] = 9, [14] = 9, [16] = 9, [18] = 9, [20] = 9, [22] = 9 };
 
 /* the marker on SIRIUS's scroll bar and the lights at its ends: the arcade's x and y */
 static const u32 SCROLL_BAR[][3] = {
@@ -2694,6 +2696,13 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
     { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
+    { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
+    /* a row's title, its level, the light round the chosen one, a folder's name */
+    { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
+    { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
+    { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
+    { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
+    { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
@@ -2710,20 +2719,16 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x15dbfc, 0x240601e7, 0x240601fa }, { 0x15dc44, 0x2406022e, 0x24060235 }, { 0x15de90, 0x240601fe, 0x24060201 },
     { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
     { 0x266110, 57, 54 },
-    { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
-    /* a row's title, its level, the light round the chosen one, a folder's name */
-    { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
-    { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
-    { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
-    { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
-    { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 
 /* the PS2 game Lincle */
 static const u32 LINCLE_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
+    /* song select: the arrows at the ends of its track, the upper one upside down */
+    { 0x1948a0, 0x24050262, 0x2405026c }, { 0x1948a8, 0x24060061, 0x24060063 }, { 0x1948b0, 0x00e0402d, 0x2408ff9c },
+    { 0x1948e0, 0x2405025d, 0x2405026c }, { 0x1948e8, 0x2406015e, 0x2406016e },
 };
 
 /* RECORDS without its first choice, RIVAL RECORDS (sirius_home.py, without_rivals; resort_home.py): the window opens on MY RECORDS, with what
@@ -2765,12 +2770,14 @@ static int badges_build(void)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
     if (menu_part[305] && part_ps2(305)) errs += records_window();
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
-    const u32 (*card)[3] = home_game == GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
-    for (u32 i = 0; menu_look && i < (home_game == GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
-        errs += apply_word(card[i][0], card[i][1], card[i][2], "score window");
-    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {
+    const u32 (*card)[3] = home_game >= GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
+    for (u32 i = 0; menu_look && i < (home_game >= GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
+        errs += apply_word(card[i][0], card[i][1], card[i][2] + (home_game == GAME_LINCLE ? LINCLE_CARD[i] : 0), "score window");
+    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {
         errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
         errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
+    }
+    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* START's window (select_badges.c, ARCADE_WINDOW). What is chosen: as bright as in the arcade, without its pulse */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */
             static const u32 keys[][3] = { { 0x20ad34, 0x2406016f, 0x24060174 }, { 0x20ac20, 0x24a5fffb, 0x24a50000 }, { 0x20abdc, 0x2442003e, 0x24420047 },

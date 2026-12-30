@@ -43,15 +43,17 @@ static void party_difficulties(s32 on)
     DIFFICULTY_ROW[1] = on ? 0 : 6; DIFFICULTY_ROW[2] = on ? 1 : 6;
     if (story_on()) DIFFICULTY_ROW[3] = on ? 2 : 6;
 }
+/* the difficulty of the chosen row; 3 = BEGINNER, or none */
+s32 party_row_chart(void)
+{
+    s32 at = MS_STATE && I32(MS_STATE + 0x3c) == 3 && window.active ? I32(MS_STATE + 8) : -1;
+    return (u32)at < (u32)window.view ? window.diffs[at] : 3;
+}
 /* before song select's update: every row's difficulty is its own, and none of them but the first while a list is opened */
 static void party_select_step(u8 *scene)
 {
-    s32 at = -1;
-    if (MS_STATE) {
-        if (I32(MS_STATE + 0x3c) == 3 && window.active) at = I32(MS_STATE + 8);
-        I32(MS_STATE + 0x34) = EV_STAGE;                        /* what the screen after the choice says */
-    }
-    at = (u32)at < (u32)window.view ? window.diffs[at] : 3;
+    s32 at = party_row_chart();
+    if (MS_STATE) I32(MS_STATE + 0x34) = EV_STAGE;              /* what the screen after the choice says */
     I32(scene + 0x54) = at == 3 ? 0 : at + 1;
 }
 
