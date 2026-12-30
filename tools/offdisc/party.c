@@ -47,9 +47,9 @@ static u32 party_part(u32 fans) { const struct party *p = &sdb.event->party; ret
 /* the fans of a song; the clear lamp adds to them, except one with ASSIST or EASY */
 static u32 party_song_fans(const s32 *result, s32 second)
 {
-    const s32 *o = (const s32 *)ev_options(second);             /* +0x1c 1 EASY, 2 ASSIST EASY, +0x20 5KEYS */
-    s32 assist = o[7] == 2 || o[8] || legacy_used, tenths = 10;
-    if (!result[EV_FAILED] && !assist) tenths = event_combo(result) ? 13 : ev_hard(second) ? 12 : o[7] ? 10 : 11;
+    const s32 *o = (const s32 *)ev_options(second);             /* +0x1c AUTO SCRATCH, +0x20 5KEYS */
+    s32 easy = ev_easy(second), assist = easy == 2 || o[7] || o[8] || legacy_used, tenths = 10;
+    if (!result[EV_FAILED] && !assist) tenths = event_combo(result) ? 13 : ev_hard(second) ? 12 : easy ? 10 : 11;
     return party_part((u32)(2 * result[EV_JUDGED] + result[EV_JUDGED + 1] + result[EV_JUDGED + 2]) * tenths / 10);
 }
 

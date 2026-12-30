@@ -25,6 +25,7 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ev_second() second_only
 #define ev_result(player) ((void)(player),(const s32 *)judged_as)
 #define ev_options(side) options[side]
+#define ev_easy(side) options[side][5]
 #define ev_hard(player) hard
 #define ev_gauge(player) gauge
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
@@ -88,7 +89,7 @@ static void home(void)
     /* a song played: concon for five clears with RANDOM, 雫 for one BAD or POOR at level 7 */
     EV_SONG=SONG_KEY+300;EV_CHART=1;summary[300][SUM_LEVELS+1]=6;memset(judged_as,0,sizeof judged_as);judged_as[EV_JUDGED+4]=1;options[0][1]=2;
     for(i=0;i<4;i++){play_fresh=1;home_play();home_play();}home_check();assert(!WON(HOME_RANDOM)&&!WON(HOME_DROP));
-    options[0][7]=2;play_fresh=1;home_play();options[0][7]=0;judged_as[EV_FAILED]=1;play_fresh=1;home_play();judged_as[EV_FAILED]=0;
+    options[0][5]=2;play_fresh=1;home_play();options[0][5]=0;judged_as[EV_FAILED]=1;play_fresh=1;home_play();judged_as[EV_FAILED]=0;
     home_check();assert(!WON(HOME_RANDOM));play_fresh=1;home_play();home_check();assert(WON(HOME_RANDOM)&&!WON(HOME_DROP));
     summary[300][SUM_LEVELS+1]=7;judged_as[EV_JUDGED+3]=1;play_fresh=1;home_play();assert(!WON(HOME_DROP));
     judged_as[EV_JUDGED+3]=0;play_fresh=1;home_play();assert(WON(HOME_DROP));options[0][1]=0;
@@ -145,9 +146,9 @@ static void party(void)
     /* 900 PGREAT, 100 GREAT: 1900 points */
     party_play(100,1);assert(p->fans[0]==1900&&p->notes==1000);party_play(100,0);assert(p->fans[0]==2090);
     hard=1;party_play(100,0);assert(p->fans[0]==2280);hard=0;
-    options[0][7]=1;party_play(100,0);assert(p->fans[0]==1900);
+    options[0][5]=1;party_play(100,0);assert(p->fans[0]==1900);
     judged_as[EV_JUDGED+4]=0;assert(party_song_fans(judged_as,0)==2470);                    /* FULL COMBO */
-    options[0][7]=2;assert(party_song_fans(judged_as,0)==1900);options[0][7]=0;legacy_used=1;assert(party_song_fans(judged_as,0)==1900);legacy_used=0;
+    options[0][5]=2;assert(party_song_fans(judged_as,0)==1900);options[0][5]=0;options[0][7]=1;assert(party_song_fans(judged_as,0)==1900);options[0][7]=0;legacy_used=1;assert(party_song_fans(judged_as,0)==1900);legacy_used=0;
     /* failing does not end an event, and brings fans */
     assert(party_run(0,0,1)==PARTY_AFTER&&party_fans()==5700&&party_won(0)&&party_open()==1);
     assert(party_next(PARTY_AFTER)==PARTY_END);
@@ -215,13 +216,13 @@ int main(void)
     stages(11,3,10);assert(event.folder<0&&EV_KIND==1);side_dp=1;for(i=0;i<3;i++)summary[23+i][6]=3;stages(11,3,10);assert(event.folder==EV_RED);side_dp=0;    /* DP: one more each */
     style(11,9);assert(event.folder<0);stages(11,9,10);versions[24]=12;play(0,23,1,10,0);play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder!=EV_RED);
     stages(11,9,10);play(0,23,1,100,0);versions[24]=11;play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder<0);          /* one without AA */
-    options[0][1]=1;stages(11,9,10);assert(event.folder==EV_RED);options[0][1]=0;options[0][7]=2;stages(11,9,10);assert(event.folder<0);options[0][7]=0;       /* RANDOM is fair here, ASSIST is not */
+    options[0][1]=1;stages(11,9,10);assert(event.folder==EV_RED);options[0][1]=0;options[0][5]=2;stages(11,9,10);assert(event.folder<0);options[0][5]=0;       /* RANDOM is fair here, ASSIST is not */
 
     /* keys: a clear is enough */
 #define folder(v) stages(v,9,10)
     folder(11);play(3,0,2,100,1);assert(!event_has(0,2)&&EV_KIND==0&&event.folder<0);
     folder(11);play(3,0,2,100,0);assert(event_has(0,2)&&!event_has(0,1)&&!event_locked(0)&&event_locked(1));
-    options[0][7]=2;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));options[0][7]=0;
+    options[0][5]=2;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));options[0][5]=0;
     legacy_used=1;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));legacy_used=0;
     folder(11);play(3,1,0,100,0);folder(11);play(3,2,1,100,0);assert(event_has(1,0)&&event_has(2,1));
     folder(11);EV_STAGE=3;assert(!event_lists(3,2));                                        /* the last one without an A */
@@ -241,12 +242,13 @@ int main(void)
     versions[23]=3;stages(3,11,10);assert(event.folder==EV_OPENING);
     EV_STAGE=3;assert(event_chart(EV_FIRST,7,4)==2&&event_chart(EV_FIRST,3,2)==1&&event_chart(EV_FIRST,6,0)==1&&event_chart(0,7,2)<0);
     stages(3,9,10);EV_STAGE=3;assert(event_chart(EV_FIRST,7,2)==1&&event_chart(EV_FIRST,7,0)==0&&event_chart(EV_FIRST,4,2)<0);     /* 27 levels: HYPER, whatever is selected */
-    options[0][7]=2;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][7]=0;  /* not with ASSIST EASY, 5KEYS or a legacy chart */
+    options[0][5]=2;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][5]=0;
+    stages(3,9,10);options[0][7]=1;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][7]=0;        /* nor with AUTO SCRATCH */  /* not with ASSIST EASY, 5KEYS or a legacy chart */
     stages(3,9,10);options[0][8]=1;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][8]=0;
     stages(3,11,10);play(3,EV_FIRST,2,60,0);assert(!event_locked(EV_FIRST)&&EV_KIND==0);    /* won, but no AA */
     stages(3,9,10);assert(event.folder==EV_OPENING);                                        /* it comes back for the song after it */
     play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&EV_CHART==1);         /* AA on the chart it had: the next one on the same */
-    options[0][7]=2;play(4,EV_BONUS,2,0,0);assert(event_locked(EV_BONUS));options[0][7]=0;stages(3,11,10);play(3,EV_FIRST,2,0,0);      /* not with ASSIST EASY either */
+    options[0][5]=2;play(4,EV_BONUS,2,0,0);assert(event_locked(EV_BONUS));options[0][5]=0;stages(3,11,10);play(3,EV_FIRST,2,0,0);      /* not with ASSIST EASY either */
     play(4,EV_BONUS,2,0,1);assert(event_locked(EV_BONUS));stages(3,11,10);assert(event.folder==EV_OPENING);                         /* and again after a fail */
     play(3,EV_FIRST,2,0,0);play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     stages(3,11,10);assert(EV_KIND==1&&event.folder<0);                                     /* everything as in EMPRESS again */

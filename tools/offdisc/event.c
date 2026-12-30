@@ -18,6 +18,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                          
 #define ev_second() (((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)()) == 1)               /* 2P plays alone */
 #define ev_result(player) ((const s32 *)(((u8 *(*)(u8 *, s32))0x1e1f70)(((u8 *(*)(void))0x168680)(), player)))
 #define ev_options(side) (((u8 *(*)(u8 *, s32))0x198b30)(((u8 *(*)(void))0x1686d0)(), ((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)())) + (side) * 0x38)
+#define ev_easy(side) (((s32 (*)(u8 *, s32))0x1d8090)(ev_options(0), side))      /* 1 EASY, 2 ASSIST EASY (through ReMOD) */
 #define ev_hard(player) hard_option(player)
 #define ev_gauge(player) ((s32 (*)(s32))0x204cf0)(player)                                       /* %, of the song just played */
 #endif
@@ -231,8 +232,8 @@ static s32 event_fair(s32 second, s32 as_written)
     s32 side, last = course_side() ? 1 : second;
     if (legacy_used) return 0;
     for (side = course_side() ? 0 : second; side <= last; side++) {
-        const s32 *o = (const s32 *)ev_options(side);           /* +4 RANDOM, +8 MIRROR, +0x1c 1 EASY, 2 ASSIST EASY, +0x20 5KEYS */
-        if (o[7] > !as_written || o[8] || (as_written && (o[1] || o[2]))) return 0;
+        const s32 *o = (const s32 *)ev_options(side);           /* +4 RANDOM, +8 MIRROR, +0x1c AUTO SCRATCH, +0x20 5KEYS */
+        if (ev_easy(side) > !as_written || o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
         LOOP_PAD();
     }
     return 1;
