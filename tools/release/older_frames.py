@@ -350,6 +350,19 @@ def sirius(files, name):
             (double, moved({ours: places[theirs] for theirs, ours in DOUBLE_CALLBACKS.items() if theirs in places}, name, DOUBLE_MOVED)))
 
 
+def whole_moves(tags):
+    """A move that names a place but no zoom or turn means 1 and 0: these files leave what is usual out, where bemani's renderer
+    keeps the last values. Here they are filled in."""
+    from bemani.format.afp import AP2DefineSpriteTag, AP2PlaceObjectTag
+    for tag in tags:
+        if isinstance(tag, AP2DefineSpriteTag):
+            whole_moves(tag.tags)
+        elif isinstance(tag, AP2PlaceObjectTag) and tag.update and tag.transform is not None:
+            has = lambda name: getattr(tag.transform, '_Matrix__%s_set' % name)
+            if has('translate_xy') and not has('3d_grid'):
+                tag.transform._Matrix__scale_set = tag.transform._Matrix__rotate_set = True
+
+
 class Txp2:
     """A TXP2 file loaded for drawing (arcade_frame.rendered), its red marks hidden."""
     def __init__(self, data):
@@ -372,6 +385,8 @@ class Txp2:
             img = file.textures[region.textureno].img
             self.r.add_texture(name, img.crop((region.left // 2, region.top // 2, region.right // 2, region.bottom // 2)))
         for swf in file.swfdata:
+            swf.parse()
+            whole_moves(swf.tags)
             self.r.add_swf(swf.exported_name, swf)
 
     def length(self, clip):
