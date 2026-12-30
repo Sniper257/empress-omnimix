@@ -56,8 +56,15 @@ static u32 fh_div(unsigned long long n,unsigned long long d)
 }
 static u32 fh_owner(u32 side){return fhs.dp?0:side;}
 static u32 fh_profile(u32 side){return fhs.dp?2+side:side;}
+#ifdef FHS_TEST
+static u32 fh_fixed_test;
+#define fh_fixed() fh_fixed_test
+#else
+#define fh_fixed() (*(u32 *)0x2ad624)     /* BEGINNER: the game sets the hi-speed by the song's BPM (0x203320) */
+#define RM_FLOATING ((u32 *)0xf7f00)     /* ReMOD's floating hi-speed per side, set just before (0xf453c) */
+#endif
 static u32 fh_enabled(u32 side){return side<2 && !RM_ACTIVE(RM_DETAIL) && fhs.live && (fhs.mask&(1u<<side)) && (menu_control.options.fhs[fh_owner(side)]&FH_MASTER);}
-static u32 fh_floating(u32 side){return fh_enabled(side) && (menu_control.options.fhs[fh_owner(side)]&FH_FLOAT);}
+static u32 fh_floating(u32 side){return fh_enabled(side) && !fh_fixed() && (menu_control.options.fhs[fh_owner(side)]&FH_FLOAT);}
 static void fh_store(u32 *p,u32 v){if(*p!=v){*p=v;fhs.dirty=1;}}
 static u32 fh_step(u32 side){u32 n=fhs_index_body(side,0,0,0,0,0,0,0);static const u32 values[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};return values[n<=10?n:0];}
 /* Called at loaded1e65d0, NOT pre-load1e5e80. Catalog1e3460 is the default/display BPM (OOSANBASHI168), not necessarily
@@ -150,6 +157,9 @@ unsigned long long fhs_restore_call(FS_ARGS)
 #endif
 #ifdef PLAY_PREVIEW_ACTIVE
  if(PLAY_PREVIEW_ACTIVE()) {fhs.live=0;return 0;}
+#endif
+#ifndef FHS_TEST
+ if(RM_ACTIVE(RM_DETAIL)&&fh_fixed())RM_FLOATING[0]=RM_FLOATING[1]=0;
 #endif
  fhs.live=1;fhs.dp=fs_dp()!=0;fhs.mask=fh_active_mask()&3;u32 kind=fh_kind();if(kind==5||kind==8)fhs.mask=0;
  fhs.scope=fhs.paired=0;fhs.phase=0;fhs.start_bpm=0;fhs.need_start=1;fhs.loading_wait=0;

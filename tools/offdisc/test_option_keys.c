@@ -27,7 +27,10 @@ static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v
 #define ok_assist_native(p) assist_native(p)
 static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4&&i%14!=9)block[i]=0;}     /* 0x207010 */
 #define ok_class_native() class_native()
-static void sprite_size(u32 sprite,short *size){(void)sprite;size[2]=101;size[3]=24;}
+static void sprite_size(u32 sprite,short *size){size[2]=sprite==0x1290000u+78+3*38+1+6?111:101;size[3]=24;}
+static s32 windows_seen[3];
+static void windows_native(s32 layer){windows_seen[0]=I32(windows+0x50);windows_seen[1]=I32(windows+0x54);windows_seen[2]=layer;}
+#define ok_windows_native(layer) windows_native(layer)
 static struct {u32 sprite;s32 x,y;} drawn[64];static s32 n;
 #define BADGE_DRAW_AT(s,x_,y_,a,b,c,d,o,q,m,r,l) (drawn[n].sprite=(s),drawn[n].x=(x_),drawn[n++].y=(y_),(void)(o),(void)(l))
 #include "option_keys.c"
@@ -82,12 +85,26 @@ int main(void)
 
     memset(block,0,sizeof block);I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;               /* one player's window */
     n=0;option_keys(1,177,10);{s32 names=n;block[OK_SPEED]=3;n=0;option_keys(1,177,10);assert(n==names+1+1+10+1&&drawn[0].sprite!=OK_ROW);}
-    assert(ok_list[1].group==OK_SPEEDS&&drawn[n-1].sprite==OK_ROW+37&&drawn[n-1].x==447&&drawn[n-1].y==117+14+9*24);
+    assert(ok_list[1].group==OK_SPEEDS&&drawn[n-1].sprite==OK_ROW+37&&drawn[n-1].x==177+266&&drawn[n-1].y==117+14+9*24);
     for(i=0;i<OK_FADE;i++) {n=0;option_keys(1,177,10);}
     for(i=4;i<7;i++) {block[OK_SPEED]=i;n=0;option_keys(1,177,10);assert(ok_list[1].left<OK_FRAMES-OK_FADE);}      /* stepping on: not faded in again */
     block[OK_SPEED]=0;n=0;option_keys(1,177,10);assert(ok_list[1].left>OK_FRAMES/2);                              /* also to off */
     for(i=0;i<OK_FRAMES;i++){n=0;option_keys(1,177,10);}
     assert(n<4);
     I32(windows+0x24)=100;block[OK_SPEED]=4;n=0;option_keys(1,177,10);I32(windows+0x24)=OK_X;n=0;option_keys(1,177,10);assert(n<4);    /* changed elsewhere */
+    {   /* DOUBLE: one window for both sides with a STYLE each, the list in two columns */
+        s32 *shown=(s32 *)(windows+0x50),*keys=(s32 *)(windows+0x48),names;
+        memset(block,0,sizeof block);memset(ok_list,0,sizeof ok_list);
+        easy=hard=0;mode=2;shown[0]=1;shown[1]=2;keys[0]=keys[1]=1;I32(windows+0x24)=OK_X;
+        option_windows(10);assert(windows_seen[0]==0&&windows_seen[1]==3&&windows_seen[2]==10&&shown[0]==1&&shown[1]==2&&ok_shared);
+        shown[0]=0;shown[1]=3;n=0;option_keys(1,177,10);names=n;assert(names==1&&drawn[0].sprite==OK_SIDES);
+        block[OK_WORDS+OK_RANDOM]=1;n=0;option_keys(1,177,10);
+        assert(ok_list[1].group==OK_STYLE&&drawn[1].sprite==OK_NAME&&drawn[1].x==177+57);                  /* the right one's, in STYLE-R */
+        for(i=0,names=0;i<n;i++)names+=drawn[i].sprite==OK_YELLOW&&drawn[i].x==177-87+101;
+        assert(names==1);
+        block[OK_MIRROR]=1;n=0;option_keys(1,177,10);assert(drawn[1].sprite==OK_NAME+3&&drawn[1].x==178);
+        shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
+        keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
+    }
     puts("option keys: ok");return 0;
 }

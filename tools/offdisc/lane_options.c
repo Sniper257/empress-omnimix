@@ -77,7 +77,7 @@ unsigned long long lq_setup_call(FS_ARGS){
 static u32 lq_no_score(const struct mm_options *o,const struct nm_state *n,u32 s){u32 m=lq_selected(o,n,s);return n->regul||m==LQ_HRAN||(m==LQ_ALLSCR&&!*(u32 *)(nm_options(nm_preferences(),nm_style())+s*0x38+0x1c))||n->random[s]==2||n->random[s]==4||n->mirror[s]==2;}
 static void lq_draw_pattern(u32 packed,u32 colour,s32 x,s32 y){u8 a[7];char glyph[2]={0,0};lq_pattern_get(packed,colour,a);for(u32 i=0;i<7;i++){LOOP_PAD();glyph[0]=colour?(a[i]?'B':'W'):'1'+a[i];fs_text(glyph,(colour?a[i]:(a[i]&1))?1:0,x+i*10,y,100);}}
 static void lq_commands(void){
- if(!nm_available()||!fs_font_ready())return;struct nm_state n;nm_capture(&n);u32 style=nm_style(),both=style>=4,dp=fs_dp(),first=style==1?1:0,last=both?2:first+1;
+ if(skin.sirius_ps2||!nm_available()||!fs_font_ready())return;struct nm_state n;nm_capture(&n);u32 style=nm_style(),both=style>=4,dp=fs_dp(),first=style==1?1:0,last=both?2:first+1;
  u32 blocked=0;for(u32 s=first;s<last;s++){LOOP_PAD();blocked|=lq_no_score(&menu_control.options,&n,s);}
  for(u32 s=first;s<last;s++){LOOP_PAD();s32 x=both?365+s*140:378,y=8;u32 mode=lq_selected(&menu_control.options,&n,s);
   if(both){fs_text(s?"PLAYER 2":"PLAYER 1",0,x,y,100);y+=12;}

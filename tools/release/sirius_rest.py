@@ -310,13 +310,17 @@ def violet(colours):
 PRINTED_AT = 13, 8                                      # where the game draws the top left of a heading of its own
 
 
-def printed(word):
-    """A heading for the game's drawing, as wide as it is: letters to add to the screen, the shape to take away from it first."""
+def printed(word, version=None):
+    """A heading for the game's drawing, as wide as it is: letters to add to the screen, the shape to take away from it first.
+    version: the arcade's record of VER17, a light beside it."""
     from PIL import Image
     name = L.heading(word)
     at = HEADING_AT[0] - PRINTED_AT[0], HEADING_AT[1] - PRINTED_AT[1] - name.height // 2
-    size = at[0] + name.width, at[1] + name.height
+    beside = version.what.image.width + sirius_home.VERSION_GAP if version else 0
+    size = at[0] + name.width + beside, at[1] + name.height
     letters, shape = Image.new('RGBA', size, (0, 0, 0, 255)), Image.new('RGBA', size, (0, 0, 0, 255))
+    if version:
+        letters.alpha_composite(version.what.image, (size[0] - version.what.image.width, place(version)[1] - version.pivot[1] - PRINTED_AT[1]))
     letters.alpha_composite(name, at)
     shape.paste((255, 255, 255, 255), (at[0], at[1], at[0] + name.width, at[1] + name.height), name.getchannel('A'))
     return letters, shape
@@ -409,7 +413,7 @@ def painted(native, parts, tools, art, ps2=False):
         S[n].image = wiped(native.image(n), source, places, tools)
     entitled(native, dict(art.heading))
     for n, word in dict(art.printed).items():
-        S[n].image, S[n + 1].image = printed(word)
+        S[n].image, S[n + 1].image = printed(word, sirius_home.version(parts))
     for n in art.none:
         S[n].image = empty(S[n].size)
 

@@ -20,6 +20,7 @@ KEYS = {9: (1, None), 22: (.72, 'left'), 23: (.72, 'right')}        # the option
 WINDOW = 172, 172, 172, 255
 # CUSTOMIZE (453)
 TABS, LIGHTS, OPEN_FROM, CHOSEN_ROW = (52, 53), (49, 50, 51), 272, (286, 176, 640, 226)
+OPTIONS_CORNER = 109, 42, None
 CORNER, LONG, TURN, TURNS = (81, 48, 56), 32000, 60, 40 # its animation, the bar and the heading in that; frames, those of the S; how many in one
 VERSION_GAP = -3                                        # from a name's end to VER17: the arcade's in MUSIC SELECT
 # TRAINING (294)
@@ -136,23 +137,32 @@ def options(native, parts, tools):
     S[MOVIE].image, S[TORN].image = S[TITLE].image, torn(S[TITLE].image)
     for n, (zoom, side) in KEYS.items():
         S[n].image = option_window(art, S[n].size, zoom, side)
+    cornered(native, *OPTIONS_CORNER, parts, tools)
+
+
+def version(parts):
+    """VER17 beside a heading: its record of the arcade's frame, when it stands there."""
+    arcade = parts['mode']
+    return next(r for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK and arcade.named(r) == 'IN_FRAME_VER17' and r.start == 45)
 
 
 def cornered(native, number, bar, heading, parts, tools):
-    """The turning S, VER17 and the lower half of the box for OK and EXIT on the bar of an animation that ends and stays."""
+    """The turning S, VER17 and the lower half of the box for OK and EXIT on the bar of an animation that ends and stays.
+    Without a heading the game draws that, and VER17 is in its picture."""
     arcade, a, S = parts['mode'], native.animations[number], native.sprites
     frame = [(arcade.named(r), r) for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK]
     of = lambda name, start: [r for named, r in frame if named == name and r.start == start]
     turn = of('3D_SMALL_MARK', TURN)
     turns = tools.N.Animation([replace(r, start=t, end=t + r.end - r.start, keys=[[(t, *r.keys[0][-1][1:])], *([(t, *keys[-1][1:])] if keys else [] for keys in r.keys[1:])])
                                for t in range(0, TURNS * TURN, TURN) for r in turn], TURNS * TURN)
-    name = next(r for r in a.records if r.what is S[heading])
     there = lambda r, x, y, start: replace(r, start=start, end=LONG, keys=[[(start, x, y, 0)], [], [(start, r.keys[2][-1][1])], []])
-    (version,), (box,) = of('IN_FRAME_VER17', 45), of('TIME_REMAIN2', 30)
+    (box,), mark = of('TIME_REMAIN2', 30), []
+    if heading is not None:
+        name, r = next(r for r in a.records if r.what is S[heading]), version(parts)
+        mark = [there(r, name.keys[0][-1][1] + S[heading].image.width + VERSION_GAP + r.pivot[0], r.keys[0][-1][2], 20)]
     n = next(n for n, r in enumerate(a.records) if r.what is S[bar])
     a.records[n:n] = [*(tools.still(turns, 0, 0, t, t + TURNS * TURN, kind=ANIMATION) for t in range(0, LONG - TURNS * TURN, TURNS * TURN)),
-                      there(version, name.keys[0][-1][1] + S[heading].image.width + VERSION_GAP + version.pivot[0], version.keys[0][-1][2], 20),
-                      there(box, *box.keys[0][-1][1:3], 6)]
+                      *mark, there(box, *box.keys[0][-1][1:3], 6)]
     for r in a.records:
         r.end = LONG if r.end == a.length else r.end
     a.length = LONG

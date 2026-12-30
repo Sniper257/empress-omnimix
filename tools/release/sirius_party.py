@@ -20,6 +20,7 @@ MENU_SPRITES = *DIGITS, 'EV_ICON_CLOSE', 'EV_ICON_GLOW', 'IFE_EV_NUMBER_CURSOR'
 RESULT_SPRITES = *DIGITS, *('LEVEL_TRAN_' + colour for colour in ('BLUE', 'GREEN', 'YELLOW', 'RED')), *('SCO%d' % n for n in range(10))
 RANKS = 'AAA', 'AA', 'A', 'B', 'C', 'D', 'E', 'F'
 NOT_HERE = 'TIME_REMAIN_LINE', 'TIME_REMAIN1', 'TIME_REMAIN2', 'BUTTON', 'B_START', 'B_START_BG', 'B_VEFX_BG', 'X_START_FLASH'       # a time limit; START for options
+BOX, SIGNS_FROM = ('TIME_REMAIN1', 'TIME_REMAIN2'), 30  # the time limit's box, in which the choice has OK and EXIT, once it stands
 CARD = 901                                              # callback: PLAYER 01
 
 
@@ -119,9 +120,9 @@ def container(arcade, mould, tools, sprites, animations):
     return data
 
 
-def filled(arcade, tools, name, given, copy=()):
+def filled(arcade, tools, name, given, copy=(), keep=()):
     """An animation with these for its callbacks, {number: sprite or animation name}, and without all others; copy: nested
-    ones to do the same with."""
+    ones to do the same with; keep: what is here after all."""
     N, animation = tools.N, arcade.animations[name]
     out = []
     for r in animation.records:
@@ -130,7 +131,7 @@ def filled(arcade, tools, name, given, copy=()):
             if not what:
                 continue
             r = replace(r, kind=N.SPRITE, what=arcade.sprites[what]) if what in arcade.sprites else replace(r, kind=N.ANIMATION, what=arcade.animations[what])
-        elif arcade.named(r) in NOT_HERE:
+        elif arcade.named(r) in NOT_HERE and arcade.named(r) not in keep:
             continue
         elif arcade.named(r) in copy:
             r = replace(r, what=filled(arcade, tools, arcade.named(r), given))
@@ -138,12 +139,17 @@ def filled(arcade, tools, name, given, copy=()):
     return N.Animation(out, animation.length, animation.middle)
 
 
-def menu(arcade, mould, tools):
-    """Animations: the background, then the screen for each event."""
+def menu(arcade, mould, tools, signs):
+    """Animations: the background, then the screen for each event. signs: OK and EXIT with their buttons."""
     frame = 'LIFE_EV_SELECT_FRAME_B'
     screens = [filled(arcade, tools, 'LIFE_EVENT_IN', {
         130: 'LIFE_EV_CHARA_%d' % n, 231: 'LIFE_EV_%d_TITLE' % n, 232: 'LIFE_EV_NAME_SETUMEI_%d' % n, 127: 'LIFE_FAN_WINDOW_EV_%d' % n,
-        150: frame, CARD: 'PLAYER01'}, ('X_LIFE_FAN_WINDOW',)) for n in EVENTS]
+        150: frame, CARD: 'PLAYER01'}, ('X_LIFE_FAN_WINDOW',), BOX) for n in EVENTS]
+    tools.unlabelled(arcade.sprites[BOX[0]].image)
+    for n, sign in enumerate(signs):
+        arcade.sprites['SIGN %d' % n] = sign.what
+    for screen in screens:
+        screen.records = [tools.still(r.what, *r.keys[0][-1][1:3], SIGNS_FROM, screen.length, pivot=r.pivot) for r in signs] + screen.records
     return container(arcade, mould, tools, MENU_SPRITES, [arcade.animations['LIFE_EVENT_BG'], *screens])
 
 
@@ -178,13 +184,13 @@ def story(arcade, mould, tools, steps, silent, own=({}, {})):
 PARTS = len(FOLDERS)                                    # `at`'s calls
 
 
-def made(mould, arcades, tools, folder=None, progress=print, at=lambda name: None):
-    """{file: bytes}; folder: the player's own pictures (own_sprites)."""
+def made(mould, arcades, tools, signs, folder=None, progress=print, at=lambda name: None):
+    """{file: bytes}; signs: of `menu`; folder: the player's own pictures (own_sprites)."""
     *own, unknown = own_sprites(folder)
     if unknown:
         progress('party mode: not used, by its name or as it is no picture: ' + ', '.join(unknown))
     out = []
     for n, folder in enumerate(FOLDERS):
         at('PARTY MODE: ' + (('event select', 'result')[n] if n < 2 else 'story %d of %d' % (n - 1, len(FOLDERS) - 2)))
-        out.append((menu, result)[n](arcades(folder), mould, tools) if n < 2 else story(arcades(folder), mould, tools, STEPS[n - 2], SILENT.get(n - 2, ()), own))
+        out.append(menu(arcades(folder), mould, tools, signs) if not n else result(arcades(folder), mould, tools) if n < 2 else story(arcades(folder), mould, tools, STEPS[n - 2], SILENT.get(n - 2, ()), own))
     return {FILE % n: data for n, data in enumerate(out)}

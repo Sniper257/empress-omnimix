@@ -32,11 +32,14 @@ BEHIND = {'X_NANAME_LINE', 'EX_MEMORI', 'X_BORDER', 'X_BORDER2', 'BORDER_EN', 'I
 COURSES, TUTORIALS, DECIDED = 14, 5, 8                  # animations: the screens, the one after a tutorial is chosen
 PLATES, METER = range(34, 40), 15                       # EMPRESS's difficulties, for which the arcade has drums
 STAGES, STAGES_AT = 69, ((124, 0), (227, -6), (640, -12))   # the names of a course's stages, on each of the drums
+STAGES_UP = -4                                          # to the arcade's place, level with their bars
+OTHER_NAME = 16, 17, 18                                 # callbacks: the only player's name once more, on the plate that is not there
 WINDOW = 17                                             # behind the songs of a course
 TO_ARCADE = {**{n: (-13, 7) for n in range(23, 27)}, **{n: (-5, 7) for n in range(27, 31)}, **{n: (-1, 7) for n in range(31, 35)},
              20: (-13, -4), 21: (-6, -4), 22: (0, -4), 19: (7, -18)}    # callbacks: the levels, the difficulties, the songs, how far to the arcade's places
 SCORE = 31                                              # CLASS SELECT's score window, clear of the player's plate
-CHOSEN = 5, 6, 7                                        # the light around the chosen difficulty; its white shape is before them
+CHOSEN = {5: 'DIF_EXBAR_EX', 6: 'DIF_EXBAR_HYPER', 7: 'DIF_EXBAR_NORMAL'}      # the light around the chosen difficulty; its white shape is before them
+CHOSEN_AT = 10, 8                                       # from EMPRESS's corner to the arcade's
 GAUGE, BOX = (3, 4), 6                                  # TUTORIAL SELECT: the scroll bar, behind the explanation
 
 
@@ -295,7 +298,8 @@ def courses(native, parts, tools):
     kept = lambda records: [r for r in records if id(r.what) not in hers]
     screen.records = kept(screen.records[:first]) + drums(art) + kept(screen.records[first:]) + behind(art, 'EXPERT_IN')
     stages = native.animations[STAGES]
-    screen.records = [r.moved(next(far for end, far in STAGES_AT if r.keys[0][-1][1] < end), 0) if r.what is stages else r for r in screen.records]
+    screen.records = [r.moved(next(far for end, far in STAGES_AT if r.keys[0][-1][1] < end), STAGES_UP) if r.what is stages else r
+                      for r in screen.records if not (r.kind == CALLBACK and r.what in OTHER_NAME)]
     screen.records = [r.moved(*TO_ARCADE[r.what]) if r.kind == CALLBACK and r.what in TO_ARCADE else r.moved(*TO_ARCADE[19]) if r.what is S[WINDOW] else r
                       for r in screen.records]
     decided(native, art)
@@ -304,9 +308,10 @@ def courses(native, parts, tools):
         label = art.image(name)
         S[n].image = placed(label, S[n].size, ((S[n].size[0] - label.width) // 2, (S[n].size[1] - label.height) // 2))
         S[n + 1].image = white_of(S[n].image)
-    for n in CHOSEN:
-        S[n].image = framed(parts['tutorial'].image('CA_WAKU'), S[n].size)
-    S[CHOSEN[0] - 1].image = white_of(S[CHOSEN[0]].image)
+    for n, light in CHOSEN.items():
+        S[n].image = placed(art.image(light), S[n].size, CHOSEN_AT)
+    shape = S[min(CHOSEN) - 1]                          # nothing dark behind it: it only shines
+    shape.image = placed(shape.image, shape.size, shape.size)
     S[GLOW].image = tube_light(art, glow, size[0])
 
 

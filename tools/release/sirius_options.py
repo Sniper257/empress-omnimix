@@ -18,56 +18,67 @@ GROUPS = (
     ('HISPEED', [('HIS%d_%d' % (n // 2, n % 2 * 5), n - 1, 'HIS%d_%d' % (n // 2, n % 2 * 5)) for n in range(1, 11)]))
 ROWS = sum(len(options) for _, options in GROUPS)
 HEAD, ROW, LIGHT = 14, 24, 3                            # the heights of a list's heading and rows; a yellow one's place in it
-# names of ours: parts of others, (picture, from x, to x, down); the two halves of an X are the arms of a K
+# names of ours: parts of others, (picture, from x, to x); the two halves of an X are the arms of a K
 ARMS = ('5KEY', 41, 46), ('5KEYS', 21, 26)
-LONG = {'R_RAN': [('RAN', 23, 30), ('SRAN', 22, 83)], 'R_RAN_MIR': [('RAN', 23, 30), ('SRAN_MIR', 20, 89)],
-        'A_EASY': [('FULL_ASSIST', 45, 88, -1), 4, ('EASY', 33, 66)],
-        'EX_HARD': [('EASY', 34, 41), 'X', ('SRAN', 22, 27), ('HARD', 34, 68)]}
-SHORT = {'R_RAN': [('RANDOM', 6, 12), ('S_RANDOM', 10, 52)], 'R_RAN_MIR': [('RAN_MIR', 5, 11), ('S_RAN_MIR', 9, 53)],
+LONG = {'R_RAN': [('RAN', 23, 29), ('SRAN', 23, 84)], 'R_RAN_MIR': [('RAN', 23, 29), ('SRAN_MIR', 20, 89)],
+        'A_EASY': [('FULL_ASSIST', 45, 88), 4, ('EASY', 33, 66)],
+        'EX_HARD': [('EASY', 34, 41), 'X', ('SRAN', 23, 28), ('HARD', 34, 68)]}
+SHORT = {'R_RAN': [('RANDOM', 6, 12), ('S_RANDOM', 11, 52)], 'R_RAN_MIR': [('RAN_MIR', 5, 11), ('S_RAN_MIR', 9, 53)],
          'A_EASY': [('SCRATCH', 11, 24), ('EASY', 15, 43)], 'EX_HARD': [('EASY', 15, 21), 'X', ('SCRATCH', 19, 23), ('HARD', 15, 46)],
          'DOUBLE': [('SUDDEN', 22, 29), ('RANDOM', 33, 42), ('SUDDEN', 14, 22), ('BATTLE', 10, 17), ('BATTLE', 38, 43), ('BATTLE', 43, 49)]}
 NAME = 30, 210, 83, 230                                 # the room for what is chosen under the first white key
-SIDES = (2, 58), 32, 55, 13                             # DOUBLE's two headings of STYLE in the arcade's picture of its keys: lefts, top, size
-KEYS = 28, 17, 254, 242                                 # the arcade's picture of the keys where EMPRESS has its own
+SIDES = 2, 31, 113, 68                                  # DOUBLE's STYLE-L and STYLE-R in the arcade's picture of its keys
+FAINT, ROUNDS = .12, 4                                  # less than this is no letter; letters and their light depend on each other
+HALO, GAIN, LIT = 2, 3, .6                              # the light round the letters: measured on the arcade's own names
+HIGH = 18                                               # a yellow picture
+KEYS = 19, 24, 254, 242                                 # its picture of the keys where EMPRESS has its own, which stands there in the window
+
+
+def lit(bar, letters):
+    """The empty bar with the light that letters have round them."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    halo = np.asarray(Image.fromarray((letters * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(HALO))) / 255.
+    return bar + (255 - bar) * (halo * GAIN).clip(0, LIT)[:, :, None]
 
 
 def lettering(image, plain):
     """How much of a yellow picture is letter; plain: one whose fifth column has none."""
     import numpy as np
     own, bar = (np.asarray(i.convert('RGBA')).astype(float) for i in (image, plain))
-    light, under = own[:, :, :3].mean(2), bar[:, 5:6, :3].mean(2)
-    return np.where(own[:, :, 3] > 200, (1 - light / under.clip(1)).clip(0, 1), 0)
+    light, bar, letters = own[:, :, :3].mean(2), np.repeat(bar[:, 5:6, :3], image.width, 1), np.zeros(own.shape[:2])
+    for _ in range(ROUNDS):
+        letters = np.where(own[:, :, 3] > 200, (1 - light / lit(bar, letters).mean(2).clip(1)).clip(0, 1), 0)
+    letters[letters < FAINT] = 0
+    return letters
 
 
-def word(parts, pictures, plain, arms):
-    """Letters of other names side by side."""
+def word(parts, letters, arms):
+    """Letters of other names side by side; letters: how much of each point of a name's picture is one."""
     import numpy as np
     out = []
     for part in parts:
         if isinstance(part, int):
-            out.append(np.zeros((plain.height, part)))
+            out.append(np.zeros((HIGH, part)))
         elif part == 'X':
-            half = lettering(pictures(arms[0]), plain)[:, arms[1]:arms[2]]
+            half = letters(arms[0])[:, arms[1]:arms[2]]
             out += [half[:, ::-1], half]
         else:
-            out.append(np.roll(lettering(pictures(part[0]), plain)[:, part[1]:part[2]], sum(part[3:]), axis=0))
+            out.append(letters(part[0])[:, part[1]:part[2]])
     return np.concatenate(out, axis=1)
 
 
 def yellow(letters, plain):
     """The letters in the middle of the yellow bar, with the light round them that the arcade's have."""
     import numpy as np
-    from PIL import Image, ImageFilter
+    from PIL import Image
     own = np.asarray(plain.convert('RGBA')).copy()
     on = np.where((own[:, :, 3] > 200).any(0))[0]
     own[:, on] = own[:, on[2:3]]
     mask = np.zeros(own.shape[:2])
     left = (on[0] + on[-1] + 1 - letters.shape[1]) // 2
     mask[:, left:left + letters.shape[1]] = letters
-    halo = np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))) / 255.
-    colours = own[:, :, :3].astype(float)
-    colours += (255 - colours) * (halo * 1.6).clip(0, .8)[:, :, None]
-    own[:, :, :3] = (colours * (1 - mask[:, :, None])).round()
+    own[:, :, :3] = (lit(own[:, :, :3].astype(float), mask) * (1 - mask[:, :, None])).round()
     return Image.fromarray(own)
 
 
@@ -81,7 +92,8 @@ def white(letters, row):
 
 
 def pictures(arcade):
-    """[the rows white on black, the same yellow, the small names yellow, DOUBLE's, the headings, STYLE-L and STYLE-R], the groups in order."""
+    """[the rows white on black, the same yellow, the small names yellow, DOUBLE's, the headings, STYLE-L and STYLE-R, their list's], the groups in order."""
+    import numpy as np
     long, short = (lambda n: arcade.image('OP_GLOW_' + n)), (lambda n: arcade.image('OP_MAIN_' + n))
     plain, small = long('EASY'), short('EASY')
     lists = {name: arcade.image('OP_WINDOW_' + name) for name, _ in GROUPS}
@@ -89,22 +101,29 @@ def pictures(arcade):
     cut = lambda name, n: lists[name].crop((0, HEAD + ROW * n, lists[name].width, HEAD + ROW * (n + 1)))
     empty = cut('GAUGE', 0)
     empty.paste((0, 0, 0, 255), (8, 3, empty.width - 8, ROW - 4))
+    places = {name: (group, place) for group, options in GROUPS for name, place, _ in options if place is not None}
+
+    def clean(name):                                    # from its list, white on black, where it is in one
+        if name not in places:
+            return lettering(long(name), plain)
+        return np.asarray(cut(*places[name]).convert('L').crop((0, LIGHT, empty.width, LIGHT + HIGH))) / 255.
     rows, glows, names = [], [], []
     for group, options in GROUPS:
         for name, place, little in options:
-            letters = word(LONG[name], long, plain, ARMS[0]) if name in LONG else None
+            letters = word(LONG[name], clean, ARMS[0]) if name in LONG else None
             glows.append(long(name) if letters is None else yellow(letters, plain))
             rows.append(cut('BATTLE', 0) if name == 'BATTLE' else cut(group, place) if place is not None else
-                        white(lettering(long(name), plain) if letters is None else letters, empty))
-            names.append(short(little) if little else yellow(word(SHORT[name], short, small, ARMS[1]), small))
-    sides = [arcade.image('OP_CW_DP1').crop((left, SIDES[1], left + SIDES[2], SIDES[1] + SIDES[3])) for left in SIDES[0]]
+                        white(clean(name) if letters is None else letters, empty))
+            names.append(short(little) if little else yellow(word(SHORT[name], lambda n: lettering(short(n), small), ARMS[1]), small))
+    both = arcade.image('OP_WINDOW_STYLE_NO_SSR')
+    sides = [arcade.image('OP_CW_DP1').crop(SIDES), both.crop((0, 0, both.width, HEAD))]
     return rows + glows + names + [yellow(double(arcade), small)] + [lists[name].crop((0, 0, lists[name].width, HEAD)) for name, _ in GROUPS] + sides
 
 
 def double(arcade):
     """DOUBLE's small letters."""
     small = lambda n: arcade.image('OP_MAIN_' + n)
-    return word(SHORT['DOUBLE'], small, small('EASY'), ARMS[1])
+    return word(SHORT['DOUBLE'], lambda n: lettering(small(n), small('EASY')), ARMS[1])
 
 
 def keys(arcade):

@@ -1,4 +1,3 @@
-import re
 import unittest
 from pathlib import Path
 
@@ -48,7 +47,7 @@ class Home(unittest.TestCase):
     def test_each_screen_is_one_that_is_made(self):
         self.assertTrue(set(H.CHANGES) <= set(sirius_rest.ART))
         stamp = (Path(__file__).parent / 'sirius_menus.py').read_text(encoding='utf-8')
-        self.assertTrue(re.search(r'sirius_home\.__file__', stamp))
+        self.assertIn("HERE.glob('sirius_*.py')", stamp)
 
 
 if __name__ == '__main__':

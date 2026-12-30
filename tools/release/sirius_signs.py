@@ -54,11 +54,11 @@ def sign(word):
 
 
 def corner(native, number, tools):
-    """OK, EXIT and their buttons of a container's animations."""
+    """OK, EXIT and their buttons of a container's animations; the last one's, for a screen that has none."""
     from sirius_traces import white_of
     shaped = number in SHAPED
     exits, ok = PLACES[number]
-    S, new = native.sprites, {}
+    S, new, row = native.sprites, {}, []
     words = {id(S[exits]): 'EXIT', id(S[ok]): 'OK'}
     shapes = {id(S[exits + 1]): 'EXIT', id(S[ok + 1]): 'OK'} if shaped else {}
 
@@ -72,7 +72,7 @@ def corner(native, number, tools):
             else:
                 image = native.image(sprite).convert('RGBA')
                 pad = image.width > image.height + 2
-                image = tools.hued(tools.keypad(image), .56, 2, .02) if pad else tools.bluer(tools.smaller(image, SIZE)) if image.width > 16 else image
+                image = tools.hued(tools.keypad(image), .56, 2, .02) if pad else tools.smaller(image, SIZE) if image.width > 16 else image
             new[id(sprite)] = Sprite(image), word
         return new[id(sprite)]
 
@@ -81,7 +81,7 @@ def corner(native, number, tools):
         first = next((place[id(r)] for r in a.records if words.get(id(r.what)) == 'OK' and id(r) in place), None)
         if not first or first[0] < 400 or first[1] > 112:
             continue
-        by = 100 if number in (303, 459) else SIZE      # those two are at their size
+        by, row = 100 if number in (303, 459) else SIZE, []      # those two are at their size
         for n, r in enumerate(a.records):
             x, y = place.get(id(r), (0, 0))
             if id(r) in place and 0 <= x - first[0] <= REACH and abs(y - first[1]) <= 3 and max(r.what.size) < 60:
@@ -89,6 +89,8 @@ def corner(native, number, tools):
                 at = AT[0] + (x - first[0]) * by // 100 - x, AT[1] - first[1]
                 pivot = (what.image.width // 2, what.image.height // 2) if word else r.pivot if by == 100 else tuple(p * by // 100 for p in r.pivot)
                 a.records[n] = replace(r.moved(*at), what=what, pivot=pivot)
+                row.append(a.records[n])
+    return row
 
 
 def in_place():

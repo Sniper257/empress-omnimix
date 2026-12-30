@@ -11,6 +11,7 @@
 #define ok_assist_native(p) (((void (*)(s32))0x20ca80)(p))
 #define ok_class_native() (((void (*)(void))0x207010)())
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
+#define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
 enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
@@ -21,11 +22,11 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_NAME (OK_YELLOW+OK_ROWS)
 #define OK_DOUBLES (OK_NAME+OK_ROWS)
 #define OK_HEAD (OK_DOUBLES+1)
-#define OK_SIDE (OK_HEAD+OK_GROUPS)     /* STYLE-L, STYLE-R: DOUBLE's halves have a STYLE each, as in the arcade */
+#define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
+#define OK_WIDTH 101                    /* a list */
 #define OK_FRAMES 90                    /* that a list stays */
 #define OK_FADE 4
-#define OK_TOP 117
 #define OK_HEADING 14
 #define OK_PITCH 24
 #define OK_LIGHT 3                      /* a yellow row's place in a row */
@@ -76,49 +77,68 @@ static void ok_open(s32 window,s32 group)
 
 static void ok_draw(u32 sprite,s32 x,s32 y,s32 opacity,s32 layer) { BADGE_DRAW_AT(sprite,x,y,100,100,0,0,opacity,0,2,0,layer); }
 
-static void ok_draw_list(s32 group,s32 chosen,s32 x,s32 opacity,s32 layer)
+static void ok_draw_rows(s32 group,s32 chosen,s32 also,s32 x,s32 y,s32 opacity,s32 layer)
 {
-    s32 y=OK_TOP+OK_HEADING,row;
-    ok_draw(OK_HEAD+group,x,OK_TOP,opacity,layer);
-    for (row=0;row<OK_FIRST[group+1]-OK_FIRST[group];row++) {
+    for (s32 row=0;row<OK_FIRST[group+1]-OK_FIRST[group];row++) {
         LOOP_PAD();
-        if (!ok_there(group,row) && row!=chosen)continue;
+        if (!ok_there(group,row) && row!=chosen && row!=also)continue;
         if (row==chosen)ok_draw(OK_YELLOW+OK_FIRST[group]+row,x,y+OK_LIGHT,opacity,layer-1);
         ok_draw(OK_ROW+OK_FIRST[group]+row,x,y,opacity,layer);
         y+=OK_PITCH;
     }
 }
 
-/* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here */
+static s32 ok_art(void) { short size[4];sprite_size(OK_SIDES,size);return size[2]==111; }     /* not made before all of this */
+
+/* DOUBLE has one window for both sides, as in the arcade: the second, whose place ReMOD's page takes for both too */
+static u32 ok_shared;
+void option_windows(s32 layer)
+{
+    s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),one=shown[0],two=shown[1];
+    ok_shared=skin.menu_look==LOOK_SIRIUS && one && two && keys[0] && keys[1] && (ok_mode()&~1)==2 && ok_art();
+    if (ok_shared) {shown[0]=0;shown[1]=3;}                                                   /* the lights of both sides' keys */
+    ok_windows_native(layer);
+    if (ok_shared) {shown[0]=one;shown[1]=two;}
+}
+
+/* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here.
+ * The places are the arcade's (bm2dx.exe 2009122100, 0x4e00c0), its window's top at 84, ours at 90. */
 s32 option_keys(s32 window,s32 left,s32 layer)
 {
-    static const short at[OK_GROUPS+1][2]={{48,144},{106,144},{164,144},{77,308},{135,308},{193,308},{19,308}};       /* the last: DOUBLE */
+    static const short at[OK_GROUPS+1][2]={{57,137},{115,137},{173,137},{86,301},{144,301},{202,301},{28,301}};       /* the last: DOUBLE */
+    static const short lists[OK_GROUPS][3]={{-47,0,70},{95,95,42},{234,200,70},{0,0,0},{266,195,117},{266,195,117}};  /* x, x with two windows, y; FLIP has none */
     u8 *s=OK_WINDOWS;
-    s32 *shown=(s32 *)(s+0x50),*o,p,i,both=shown[0] && shown[1];
-    short size[4];
-    if (skin.menu_look!=LOOK_SIRIUS || window<0 || window>1)return 0;
-    sprite_size(OK_ROW,size);
-    if (size[2]!=101 || size[3]!=OK_PITCH)return 0;                                          /* art made before it */
+    s32 *shown=(s32 *)(s+0x50),*o,p,i,right=-1;
+    if (skin.menu_look!=LOOK_SIRIUS || window<0 || window>1 || !ok_art())return 0;
     o=ok_block();p=shown[window]&1?0:1;
-    if (window)left-=5;                                                                      /* where its picture of the keys is */
+    if (ok_shared) {
+        ok_draw(OK_SIDES,left+2,121,100,layer-2);
+        right=ok_chosen(o,1,OK_STYLE);
+        if (ok_chosen(o,0,OK_STYLE)>=0)ok_draw(OK_NAME+ok_chosen(o,0,OK_STYLE),left+1,at[OK_STYLE][1],100,layer-3);
+        if (ok_list[window].seen && ok_list[!window].row[OK_STYLE]!=right)ok_open(window,OK_STYLE);
+        ok_list[!window].row[OK_STYLE]=right;
+    }
     for (i=0;i<OK_GROUPS;i++) {
-        s32 row=ok_chosen(o,p,i);
+        s32 row=ok_chosen(o,p,i),name=ok_shared && i==OK_STYLE?right:row;
         LOOP_PAD();
-        if (row>=0)ok_draw(OK_NAME+OK_FIRST[i]+row,left+at[i][0],at[i][1],100,layer-2);
-        if (ok_list[window].seen && ok_list[window].row[i]!=row && (row>=0 || (ok_list[window].left>0 && ok_list[window].group==i)))ok_open(window,i);
+        if (name>=0)ok_draw(OK_NAME+OK_FIRST[i]+name,left+at[i][0],at[i][1],100,layer-3);
+        if (ok_list[window].seen && ok_list[window].row[i]!=row && i!=OK_FLIPS)ok_open(window,i);
         ok_list[window].row[i]=row;
     }
     if (o[OK_DOUBLE]==1 || o[OK_WORDS+OK_DOUBLE]==1)ok_draw(OK_DOUBLES,left+at[i][0],at[i][1],100,layer-2);
-    sprite_size(OK_SIDE,size);
-    if (ok_mode()>1 && ok_mode()<4 && size[2]==55)ok_draw(OK_SIDE+p,left+at[OK_STYLE][0]+1,at[OK_STYLE][1]-15,100,layer-2);
     if (I32(s+0x38+4*window)!=4 || I32(s+0x20+4*window)!=OK_X) {ok_list[window].seen=ok_list[window].left=0;return 1;}        /* coming, going, ReMOD's page */
     if (!ok_list[window].seen) {ok_list[window].seen=1;ok_list[window].left=0;}
     if (ok_list[window].left>0) {
         s32 age=OK_FRAMES-ok_list[window].left--,opacity=age>=OK_FADE?100:(age+1)*100/(OK_FADE+1);
-        s32 group=ok_list[window].group,row=ok_list[window].row[group],other=both && ok_list[!window].left>0;
-        s32 same=other && ok_list[!window].group==group && ok_list[!window].row[group]==row;
-        if (window && same && ok_mode()<4)return 1;                                          /* DOUBLE's sides change together but for STYLE: one list */
-        ok_draw_list(group,row,!both?447:ok_mode()<4 && (!other || same)?270:window?321:218,opacity,layer-7);
+        s32 group=ok_list[window].group,row=ok_list[window].row[group],y=lists[group][2];
+        s32 both=shown[0] && shown[1],x=left+lists[group][both]-(both && window?16:0);         /* the arcade's right window stands at 337, ours at 353 */
+        layer-=7;
+        if (ok_shared && group==OK_STYLE) {
+            x=left-87;
+            ok_draw_rows(group,right,row,x+OK_WIDTH,y+OK_HEADING,opacity,layer);
+        } else right=-1;
+        ok_draw(ok_shared && group==OK_STYLE?OK_SIDES+1:OK_HEAD+group,x,y,opacity,layer);
+        ok_draw_rows(group,row,right,x,y+OK_HEADING,opacity,layer);
     }
     return 1;
 }

@@ -42,6 +42,7 @@ import sirius_sounds as sounds  # noqa: E402
 from arcade_import import sirius_graphics  # noqa: E402
 from arcade_voices import extents  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Record, Sprite  # noqa: E402
+import older_frames  # noqa: E402
 from older_frames import sheet  # noqa: E402
 
 OUT = 'skins/menus/sirius'
@@ -937,7 +938,8 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
             progress('sirius menus: EMPRESS\'s pictures for results or the gallery (%s)' % (str(e) or type(e).__name__))
         if party:
             try:
-                made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, sprites, progress, at))
+                signs = screens.rest.sirius_signs.corner(N.Native(originals[305]), 305, tools)
+                made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, signs, sprites, progress, at))
                 made.update(party_selects(originals[303], arcades, at))
                 container = N.Native(originals[2])
                 screens.result(container, arcades, tools, True)
@@ -981,8 +983,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         return part.model(there)
     models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe), *inside(gems)],
-              (screens.__file__, screens.rest.__file__, screens.sirius_options.__file__, screens.L.__file__, sounds.__file__, sounds.select_music.__file__, sirius_globe.__file__, sirius_rotation.__file__, sirius_icon.__file__, sirius_play.__file__, screens.rest.sirius_setup.__file__, screens.sirius_traces.__file__, screens.rest.sirius_rows.__file__, screens.rest.sirius_home.__file__, screens.sirius_timing.__file__, screens.rest.sirius_customize.__file__, screens.rest.sirius_customize.sirius_items.__file__,
-               screens.rest.sirius_customize.sirius_frame_icons.__file__, sirius_ending.__file__, sirius_launcher.__file__, sirius_pictures.__file__, sirius_gallery.__file__, sirius_party.__file__, sirius_warning.__file__, sirius_party_play.__file__, sirius_names.__file__, style_logos.__file__), models, make, progress,
+              (*sorted(HERE.glob('sirius_*.py')), sounds.select_music.__file__, older_frames.__file__, style_logos.__file__), models, make, progress,
               (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
     return True
 
