@@ -463,7 +463,7 @@ def test_the_released_list_has_each_games_new_songs_and_no_names():
 def test_the_sirius_ps2_list_has_every_course_song_and_sirius_as_in_the_other_list():
     ids = B.song_list(LIST.with_name('sirius-ps2.txt'))
     home = {n for n, version in ids.items() if version}
-    assert len(home) == 11 and {ids[n] for n in home} == {B.FIRST_STYLE} and min(home) >= 18000
+    assert len(home) == 13 and {ids[n] for n in home} == {B.FIRST_STYLE} and min(home) >= 18000
     ids = set(ids) - home
     sirius = {n for n in ids if n // 1000 == B.FIRST_STYLE}
     assert sirius == {n for n in B.song_list(LIST) if n // 1000 == B.FIRST_STYLE}

@@ -84,8 +84,8 @@ def base_containers(base):
             if p.is_file() and p.stat().st_size == size and hashlib.sha256(p.read_bytes()).hexdigest() == sha:
                 out[size] = p.read_bytes()
                 break
-            if rel == TC.CONTAINER and TC.original(root):      # its titles are coloured: sprites start from the original
-                out[size] = TC.original(root)
+            if rel in (TC.CONTAINER, TC.LARGE) and TC.original(root, rel):  # its titles are coloured: sprites start from the original
+                out[size] = TC.original(root, rel)
                 break
     return out
 

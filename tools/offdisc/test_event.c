@@ -194,8 +194,9 @@ int main(void)
     sdb.event=&event;sdb.n_new=600;event.version=versions;event.rotation=1;event.folder=event.next=-1;
     sdb.courses=&courses;courses.ready=1;courses.results[0]=dan;courses.results[1]=expert;
     for(i=0;i<EVENT_SONGS;i++){event.song[i]=SONG_KEY+i;versions[i]=17;for(d=0;d<3;d++)summary[i][d]=8+d;}
+    event.song[EV_PREVIEW]=event.preview=NOSLOT;
     for(i=0;i<600;i++)for(d=0;d<3;d++)records[i][d][11]=0x90;
-    for(i=0;i<EVENT_SONGS;i++)assert(event_locked(i));
+    for(i=0;i<EV_PREVIEW;i++)assert(event_locked(i));
     assert(!event_locked(23));event.open=1;assert(!event_locked(0));event.open=0;
 
     style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* no AA */
@@ -249,6 +250,15 @@ int main(void)
     play(4,EV_BONUS,2,0,1);assert(event_locked(EV_BONUS));stages(3,11,10);assert(event.folder==EV_OPENING);                         /* and again after a fail */
     play(3,EV_FIRST,2,0,0);play(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));
     stages(3,11,10);assert(EV_KIND==1&&event.folder<0);                                     /* everything as in EMPRESS again */
+    /* the next version's songs: AA on the open one as the EXTRA STAGE of a game with AA all through, with the home version songs won */
+    event.song[EV_PREVIEW]=SONG_KEY+60;event.preview=SONG_KEY+61;for(i=0;i<HOME_SONGS;i++)event.home[i]=NOSLOT;ev_kept[4]=~(1u<<EV_PREVIEW);hard=0;
+    stages(3,2,10);assert(event.folder<0&&EV_KIND==1&&event_locked(60));
+    play(3,61,1,60,0);assert(event.next<0&&event_locked(60));                               /* no AA on it */
+    stages(3,2,10);play(3,30,1,10,0);assert(event.next<0);                                  /* another song */
+    stages(3,2,60);play(3,61,1,10,0);assert(event.next<0);                                  /* a stage without AA */
+    event.home[HOME_DROP]=SONG_KEY+500;ev_home=0;stages(3,2,10);play(3,61,1,10,0);assert(event.next<0);event.home[HOME_DROP]=NOSLOT;      /* a home version song is left */
+    stages(3,2,10);play(3,61,0,10,0);assert(event.next==EV_PREVIEW&&EV_KIND==10&&!event_locked(60)&&event_song()==(s8)(60+104));   /* reached is won */
+    stages(3,2,10);play(3,61,0,10,0);assert(event.next<0);
     frames();
     home();
     party();

@@ -184,3 +184,7 @@
 31257 > 17
 31259 > 17
 33060 > 17
+
+# Resort Anthem's, as EMPRESS's home version had two of SIRIUS's: the first is there from the start, the second is won (event.c)
+18023 > 17
+18032 > 17

@@ -27,7 +27,7 @@ class Event(unittest.TestCase):
         songs = re.search(r'arcade\[EVENT_SONGS\] = \{([^}]+)\}', read('launcher', 'courses.h'))[1]
         songs = {int(n) for n in songs.split(',')}
         listed = {int(n) for n in re.findall(r'^\d+', (Path(__file__).parent / 'sirius-ps2.txt').read_text(), re.M)}
-        self.assertEqual(len(songs), 23)
+        self.assertEqual(len(songs), 24)
         self.assertLessEqual(songs, listed)
 
     def test_party_modes_songs(self):

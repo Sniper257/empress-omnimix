@@ -5,7 +5,7 @@
  * three stages were (the arcade's levels, its program of 2009-12-21); AA on it leads to the ONE MORE EXTRA STAGE with its second
  * song on the same chart (the arcade: AAA on ANOTHER with HARD), until that one is won. Included by songdb.c. */
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
-enum { EV_LAST = 20, EV_FIRST, EV_BONUS };                                                      /* event.song after the folders' four each */
+enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                                                      /* event.song after the folders' four each */
 #define EV_LEVELS 10                    /* of the three stages together, DP's one higher each */
 #define EV_KIND (*(s32 *)0x794710)      /* of the stage to come: 1 extra, 3 extra with a folder of its own, 10 one more with a song given */
 #define EV_GOES_ON (*(u8 *)0x79471c)
@@ -293,6 +293,19 @@ static void home_stage(s32 stage, s32 d, s32 cleared)
     home_check();
 }
 
+/* The next version's two songs, as EMPRESS's home version had SIRIUS's: one is there from the start; the other comes as the ONE MORE EXTRA
+ * STAGE, and is won with that, after AA on the first as the EXTRA STAGE of a game with AA all through, once the home version songs are won */
+static s32 preview_next(s32 key, const s32 *result, s32 second)
+{
+    struct event *e = sdb.event;
+    s32 i;
+    if (e->song[EV_PREVIEW] == NOSLOT || key != e->preview || event_won(EV_PREVIEW)) return -1;
+    for (i = 0; i < HOME_SONGS && !ev_test; i++) { if (e->home[i] != NOSLOT && !(ev_home >> i & 1)) return -1; LOOP_PAD(); }
+    if (!ev_test && (folder_levels < 0 || event_rank(result) > 1 || !event_fair(second, 0))) return -1;
+    ev_kept[4] |= 1u << EV_PREVIEW;
+    return EV_PREVIEW;
+}
+
 /* 0x172c54, a stage of STANDARD was played: the game says what comes next, then this */
 void event_stage(u8 *scene)
 {
@@ -323,7 +336,7 @@ void event_stage(u8 *scene)
         }
         EV_KIND = e->folder < 0 ? 1 : 3;
     } else if (at == 3) {
-        e->next = e->folder < 0 || !cleared ? -1 : event_next(key, d, result, second);
+        e->next = !cleared ? -1 : e->folder < 0 ? preview_next(key, result, second) : event_next(key, d, result, second);
         e->folder = e->next < 0 ? -1 : EV_MORE;
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;

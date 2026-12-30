@@ -40,7 +40,10 @@ LINE = .35                              # of a title's widest row: fewer pixels 
 BLUE_WHEEL, BLUE_LARGE = 0x60, 0x4e     # DOMINION's title in the wheel's container, Bad Maniacs's in the large titles' one
 LARGE_LINE = 'S', '12b', 'b0'   # a large title's line in song.txt
 LARGE = 'a/21/41'               # the large titles' container
+LARGE_BYTES = 505856
 LARGE_SHA = '3ff0982c8f370388ab837280735f4e41b2e623026b78182cdca7302f365ef275'
+LARGE_SHADES = 12               # entries of its palette for a colour that it does not hold, along the gradient
+PREVIEW = {BLUE: (18, 'resort_anthem')}     # a style's songs from the next arcade version have that one's colour, as EMPRESS's home version gave SIRIUS's its blue
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
 COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
@@ -277,22 +280,76 @@ def blue_rows(container, number):
     return rows
 
 
+def toned(stops, colour):
+    """A gradient's rows in another colour: its hue, and the colour itself where the gradient is strongest."""
+    import colorsys
+    hue, strength, light = colorsys.rgb_to_hsv(*(v / 255 for v in (colour >> 16, colour >> 8 & 255, colour & 255)))
+    rows = [colorsys.rgb_to_hsv(*(v / 255 for v in stop)) for stop in stops]
+    most = max(s for _, s, _ in rows) or 1
+    return [tuple(round(v * 255) for v in colorsys.hsv_to_rgb(hue, s * strength / most, v * (1 - (1 - light) * s / most))) for _, s, v in rows]
+
+
 class Large:
-    """Large titles in EMPRESS's blue, which their sheet's palette holds beside the grey."""
-    def __init__(self, data):
-        from text_native import Container
-        container = Container(data)
+    """Large titles in EMPRESS's blue, which their sheet's palette holds beside the grey, and in `colours` ({style: colour}):
+    each of those has LARGE_SHADES entries of the palette, the twins of its closest pairs, so `data` is the container to use."""
+    def __init__(self, original, colours=None):
+        from text_native import Container, swizzle
+        container = Container(original)
         self.sheet = container.rects[BLUE_LARGE][1] >> 10
         self.palette = container.palette(self.sheet)
-        self.stops = blue_rows(container, BLUE_LARGE)
+        self.stops = {BLUE: blue_rows(container, BLUE_LARGE)}
+        self.data, self.table, shades = original, bytes(range(256)), {}
         solid = [i for i, p in enumerate(self.palette) if p[3]]
-        self.near = lambda c: min(solid, key=lambda i: (sum((self.palette[i][k] - c[k]) ** 2 for k in range(3)), i))
+        if colours:
+            apart = lambda pair: sum((self.palette[pair[0]][k] - self.palette[pair[1]][k]) ** 2 for k in range(4))
+            pairs, twins = sorted(((i, j) for n, i in enumerate(solid) for j in solid[n + 1:]), key=lambda p: (apart(p), p)), {}
+            for stays, twin in pairs:
+                if len(twins) == LARGE_SHADES * len(colours):
+                    break
+                if not {stays, twin} & (set(twins) | set(twins.values())):
+                    twins[twin] = stays
+            self.table = bytes(twins.get(i, i) for i in range(256))
+            raw, free = bytearray(container.chunk(self.sheet + 1)), sorted(twins)
+            raw[1024:] = raw[1024:].translate(self.table)
+            for n, (style, colour) in enumerate(sorted(colours.items())):
+                rows = self.stops[style] = toned(self.stops[BLUE], colour)
+                shades[style] = free[n * LARGE_SHADES:(n + 1) * LARGE_SHADES]
+                for k, entry in enumerate(shades[style]):
+                    shade = rows[round(k * (len(rows) - 1) / (LARGE_SHADES - 1))]
+                    raw[swizzle(entry) * 4:swizzle(entry) * 4 + 3] = bytes(shade)
+                    self.palette[entry] = (*shade, self.palette[entry][3])
+            self.data = with_sheet(original, self.sheet, raw)
+        others = lambda style: {i for s, entries in shades.items() if s != style for i in entries}
+        nearest = lambda among: lambda c: min(among, key=lambda i: (sum((self.palette[i][k] - c[k]) ** 2 for k in range(3)), i))
+        self.near = {style: nearest([i for i in solid if i not in others(style)]) for style in self.stops}
 
-    def sprite(self, data):
+    def sprite(self, data, style=None):
+        """A title in its style's colour; one of no such style only without the palette's entries that are other colours now."""
         w, h, sheet, clear, _ = struct.unpack_from('<HHHBB', data, 4)
         if data[:4] != b'SPR1' or sheet != self.sheet or len(data) != 12 + w * h:
             raise ValueError('Not a large title')
-        return data[:12] + redraw(data[12:], w, h, clear, self.palette, self.stops, self.near, even=True)
+        pixels = data[12:].translate(self.table)
+        if style in self.stops:
+            pixels = redraw(pixels, w, h, clear, self.palette, self.stops[style], self.near[style], even=True)
+        elif pixels == data[12:]:
+            raise ValueError('Nothing to change')
+        return data[:12] + pixels
+
+
+def with_sheet(original, sheet, raw):
+    """A container with another texture for one of its sheets, at the original's size."""
+    from bga_codec import lzss_encode
+    end, sheets = struct.unpack_from('<2H', original)
+    table, head, parts, at = end - 8 * (sheets + 1), bytearray(original[:end]), [], end
+    for n in range(sheets + 1):
+        count = struct.unpack_from('<I', original, table + 8 * n + 4)[0]
+        parts.append(lzss_encode(bytes(raw), 48) if n == sheet + 1 else original[at:at + count])
+        struct.pack_into('<I', head, table + 8 * n + 4, len(parts[-1]))
+        at += count
+    out = bytes(head) + b''.join(parts)
+    if len(out) > len(original):
+        raise ValueError('The large titles with more colours do not fit their container')
+    return out + bytes(len(original) - len(out))
 
 
 def repacked(original, container, raw):
@@ -417,12 +474,13 @@ def accepted(name, row):
     return (pair[1],) if pair and pair[0] == row['sha256'] else ()
 
 
-def original(root):
-    """The original wheel container's bytes, wherever this installation keeps them, or None."""
-    for p in (Path(root) / ORIGINAL, Path(root) / '.megamix/title-colours-a-40-29', Path(root) / CONTAINER):
-        if p.is_file() and p.stat().st_size == CONTAINER_BYTES:
+def original(root, name=CONTAINER):
+    """The original bytes of the wheel container, or of the large titles', wherever this installation keeps them, or None."""
+    size, digest = (CONTAINER_BYTES, CONTAINER_SHA) if name == CONTAINER else (LARGE_BYTES, LARGE_SHA)
+    for p in (Path(root) / KEPT / name, Path(root) / '.megamix/title-colours-a-40-29', Path(root) / name, Path(root) / 'EMPRESS' / name):
+        if p.is_file() and p.stat().st_size == size:
             data = p.read_bytes()
-            if sha(data) == CONTAINER_SHA:
+            if sha(data) == digest:
                 return data
     return None
 
@@ -455,20 +513,21 @@ def wheel_sprites(root, wanted=('S', '12a', 'b8')):
     """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line), or of those another line names."""
     out = []
     for song in sorted(Path(root).glob('songs/*/*/song.txt')):
-        for line in song.read_text(encoding='utf-8', errors='replace').splitlines():
-            f = line.split()
+        lines = [line.split() for line in song.read_text(encoding='utf-8', errors='replace').splitlines()]
+        style = song.parent.parent.name
+        version, other = PREVIEW.get(style, (None, None))
+        if any(len(f) == 2 and f[0] == 'arcade' and f[1].isdigit() and int(f[1]) // 1000 == version for f in lines):
+            style = other
+        for f in lines:
             if len(f) == 4 and f[:3] == [*wanted] and '/' not in f[3] and '\\' not in f[3]:
-                out.append(((song.parent / f[3]).relative_to(root).as_posix(), song.parent.parent.name))
+                out.append(((song.parent / f[3]).relative_to(root).as_posix(), style))
     return out
 
 
-def large_titles(root):
-    """What draws the large titles, None without EMPRESS's container of them."""
-    for path in (Path(root) / LARGE, Path(root) / 'EMPRESS' / LARGE):
-        data = path.read_bytes() if path.is_file() else b''
-        if sha(data) == LARGE_SHA:
-            return Large(data)
-    return None
+def large_titles(root, colours=None):
+    """What draws the large titles, in blue and in `colours`; None without EMPRESS's container of them."""
+    data = original(root, LARGE)
+    return Large(data, colours) if data else None
 
 
 def native_titles(root):
@@ -606,7 +665,8 @@ def recolour(root, progress=print, batch=64):
     try:
         natives = native_titles(root)
         plan = Plan(data, chosen, {k: v for k, v in natives.items() if v != 'empress' or v in grey}, grey, blues)
-        large = large_titles(root) if blues else None
+        tones = {style: chosen[style] for _, style in PREVIEW.values() if blues and style in chosen}
+        large = large_titles(root, tones) if blues else None
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
@@ -624,7 +684,14 @@ def recolour(root, progress=print, batch=64):
         jobs.append((CONTAINER, CONTAINER_SHA, coloured))
     sprites = [(name, style, plan.sprite) for name, style in wheel_sprites(root)]
     if large:
-        sprites += [(name, style, lambda data, _: large.sprite(data)) for name, style in wheel_sprites(root, LARGE_LINE) if style in blues]
+        if large.data != original(root, LARGE):         # the palette with the other colours: before the titles that use it
+            now = sha((root / LARGE).read_bytes()) if (root / LARGE).is_file() else None
+            if now not in (LARGE_SHA, record.get(LARGE, [None, None])[1]):
+                progress('Title colours: %s is neither the original nor its coloured form; large titles stay blue' % LARGE)
+                large = Large(original(root, LARGE))
+            elif now != sha(large.data):
+                jobs.append((LARGE, LARGE_SHA, large.data))
+        sprites += [(name, style, large.sprite) for name, style in wheel_sprites(root, LARGE_LINE) if style in large.stops or large.data != original(root, LARGE)]
     done = 0
     for at in range(0, len(sprites) or 1, batch):
         for name, style, draw in sprites[at:at + batch]:

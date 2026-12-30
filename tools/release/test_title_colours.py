@@ -273,6 +273,20 @@ class TitleColours(unittest.TestCase):
         C.recolour(self.root, progress=quiet)
         self.assertEqual((song / 'large.spr').read_bytes(), title())
 
+    def test_the_next_versions_songs_have_its_colour(self):
+        song = self.root / Path(self.sprites['sirius']).parent
+        (song / 'song.txt').write_text((song / 'song.txt').read_text() + '\narcade 18023\n')
+        self.assertIn((self.sprites['sirius'], 'resort_anthem'), C.wheel_sprites(self.root))
+        self.assertIn('resort_anthem', C.detected(self.root))
+        rows = C.toned([(221, 254, 255), (70, 116, 197)], 0x2fe0c0)
+        self.assertTrue(rows[1][1] > rows[1][2] > rows[1][0] and min(rows[0]) > 200, rows)      # teal, from nearly white
+        with mock.patch.object(C, 'BLUE_LARGE', 0):
+            large = C.Large(self.original, {'resort_anthem': 0x2fe0c0})
+        given = sorted(set(range(256)) - set(large.table))
+        self.assertEqual((len(large.data), len(given)), (len(self.original), C.LARGE_SHADES))
+        self.assertTrue(all(large.palette[i][1] >= large.palette[i][2] >= large.palette[i][0] for i in given))
+        self.assertFalse(any(large.near['sirius']((90, 200, 170)) == i for i in given))        # a blue title takes none of them
+
     def test_the_blue_ends_at_the_line_the_letters_stand_on(self):
         palette = [(0, 0, 0, 0), (255, 255, 255, 128)] + [(v, v, v, 128) for v in range(2, 256)]
         w, stops = 10, [(200,) * 3, (40,) * 3, (120,) * 3]
