@@ -405,7 +405,8 @@ def is_hell(events):
 
 
 NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
-NATIVE_REVISION = 3          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files
+NATIVE_REVISION = 4          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
+                             # 4: a song at the voice limit has its shared BGM in the stream (eased)
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
 
@@ -433,6 +434,14 @@ def backing_track(charts, keys):
         return None
     import keysound_bank as KB
     return max(sorted(common), key=lambda v: len(KB.stereo(keys[v - 1]['wav'])[1][0]))
+
+
+def eased_events(charts, track):
+    """{(ms, sound)}: the BGM every chart of a song starts at the same time, from the stream's track on: what the
+    stream can play beside its track for all of them, so that the bank's sounds need fewer voices."""
+    sets = [set((t, v) for t, k, p, v in ev if k == 7 and v) for ev in charts.values()]
+    start = min(t for ev in charts.values() for t, k, p, v in ev if k == 7 and v == track)
+    return {(t, v) for t, v in set.intersection(*sets) if v != track and t >= start}
 
 
 def _bank_plays(ev, keys, track, lengths):
@@ -660,12 +669,19 @@ def native(a, charts, keys, sid, too_busy=None):
                       'rush_level': RUSH_STARTS, 'rush': {names[slot]: v for slot, v in rushed.items()}}
     if too_busy and too_busy(report['busy']['seconds'], report['busy']['rush']):
         raise TooBusy(report['busy']['seconds'], report['busy']['rush'])
+    simple = set(codes.values()) == {'0'}
+    eased = eased_events(charts, tracks['0']) if simple and tracks['0'] and max(peaks.values(), default=0) >= BUSY_VOICES else set()
+    if eased:
+        left = {slot: [e for e in ev if not (e[1] == 7 and (e[0], e[3]) in eased)] for slot, ev in charts.items()}
+        after = chart_load(left, keys_of, track_of, lengths=lengths)
+        report['eased'] = {'events': len(eased), 'voices': {names[slot]: v['voices'] for slot, v in after.items()}}
+        print('%d sounds at once, the game has voices for %d: %d BGM events every chart shares play from the stream, %d at once left'
+              % (max(peaks.values()), BUSY_VOICES, len(eased), max(v['voices'] for v in after.values())))
     groups = {}
     for slot, n in names.items():
         groups.setdefault(GROUP_FIELD.get(n[-1], 0xe8), []).append(slot)
     if 0xe8 not in groups:                                   # the fallback group must hold a bank
         groups[0xe8] = []
-    simple = set(codes.values()) == {'0'}
     built = {}
     sound_volume, volume = song_levels.of_volume(a.volume)
     for field in sorted(groups):
@@ -674,7 +690,7 @@ def native(a, charts, keys, sid, too_busy=None):
         order = sorted(set(used), key=lambda c: (c != '0', c))
         lead = max(order, key=lambda c: (used.count(c), c == '0'))      # the file whose backing track streams
         key = (tuple(order), lead)
-        if key not in built or built[key][4]:          # a mixed stream is the group's own
+        if key not in built or built[key][4] and not eased:    # a stream mixed for its slots is the group's own
             tag = '' if simple else '_' + ''.join(order) + ('' if len(order) == 1 else '-' + lead)
             # one numbering for the group: the files one after another; with several files a sound that is
             # byte-identical to one already in (KAI-DEN's SP and DP files are mostly the same) is that one
@@ -694,8 +710,13 @@ def native(a, charts, keys, sid, too_busy=None):
                         for t, k, p, v in charts[s_]] for s_ in slots_here}
             track = index.get((lead, tracks[lead])) if tracks.get(lead) else None
             sounds = list(range(1, len(combined) + 1))
-            mixed = set()                                   # (ms, sound) BGM events this group's stream carries
-            if len(sounds) > NATIVE_MAX_SLOTS:
+            mixed = eased                                   # (ms, sound) BGM events this group's stream carries
+            if eased:
+                sounds = sorted({v for ev in charts.values() for t, k, p, v in ev
+                                 if v and (k in (2, 3) or (k == 7 and (t, v) not in eased))} | {track})
+                if len(sounds) > NATIVE_MAX_SLOTS:
+                    raise ValueError('%d sounds still played; an EMPRESS bank has %d slots' % (len(sounds), NATIVE_MAX_SLOTS))
+            elif len(sounds) > NATIVE_MAX_SLOTS:
                 # More sounds than a bank has slots. The BGM every chart of the group plays at the same
                 # time, from sounds no note of them plays, goes into the group's stream with the backing track (the
                 # layout of --stream common); the bank keeps what the charts still play.
@@ -721,7 +742,7 @@ def native(a, charts, keys, sid, too_busy=None):
                 alias = next((x for x in sounds[sounds.index(track) + 1:] + sounds[:sounds.index(track)][::-1]), None)
             data, slots, info = KB.build('SP', sounds, combined, sound_volume, 1.0, a.bank_budget or None,
                                          aliases={track: alias} if track and alias else None)
-            bank = 'keys_%x.bank' % field if mixed else 'keys%s.bank' % tag
+            bank = 'keys_%x.bank' % field if mixed and not eased else 'keys%s.bank' % tag
             (a.output / bank).write_bytes(data)
             report['banks'][bank] = dict(info, files=order)
             bank_warning(bank, info)
@@ -733,13 +754,16 @@ def native(a, charts, keys, sid, too_busy=None):
                 start = min(t for ev in gev.values() for t, k, p, v in ev if k == 7 and v == track)
                 rate, mix, rinfo = render([(0, 7, 0, track)] + [(t - start, 7, 0, v) for t, v in sorted(mixed)],
                                           combined, bgm_only=True)
-                mix = np.clip(np.round(mix * NATIVE_STREAM_GAIN), -32768, 32767).astype(np.int16)
+                loud, heard = int(np.abs(mix).max()) * NATIVE_STREAM_GAIN, volume
+                if mixed and loud > 32767:                  # more than a sample holds: quieter data, played that much louder
+                    heard = min(127, -(-volume * loud // 32767))
+                mix = np.clip(np.round(mix * NATIVE_STREAM_GAIN * volume / heard), -32768, 32767).astype(np.int16)
                 mix = np.hstack([np.zeros((2, NATIVE_STREAM_LEAD), np.int16), mix])
-                stream = 'stream%s.bin' % (('_%x' % field) if mixed else '' if simple else '_' + lead)
+                stream = 'stream%s.bin' % (('_%x' % field) if mixed and not eased else '' if simple else '_' + lead)
                 if not (a.output / stream).is_file():
-                    (a.output / stream).write_bytes(S.stream(mix, rate, volume=volume))
+                    (a.output / stream).write_bytes(S.stream(mix, rate, volume=int(heard)))
                 report.setdefault('streams', {})[stream] = dict(rinfo, file=lead, sound=tracks[lead], start_ms=start,
-                                                                seconds=round(mix.shape[1] / rate, 2), volume=volume)
+                                                                seconds=round(mix.shape[1] / rate, 2), volume=int(heard))
             built[key] = (bank, stream, slots, index, mixed)
         bank, stream, slots, index, mixed = built[key]
         report['groups']['%#x' % field] = {'bank': bank, 'stream': stream, 'charts': [names[s] for s in slots_here]}

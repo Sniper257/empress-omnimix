@@ -431,3 +431,10 @@ def test_identical_premixed_pieces():
     a = np.ones((2, 100), np.int16)
     keys = [{'pcm': (44100, a)}, {'pcm': (44100, a.copy())}, {'pcm': (24000, a)}, {'wav': b'x'}, {'pcm': (44100, a * 2)}]
     assert KB.identical([1, 2, 3, 4, 5], keys) == {1: 1, 2: 1, 3: 3, 4: 4, 5: 5}
+
+
+def test_eased_events():
+    """What every chart starts as BGM at the same time, from the track on, is the stream's; a note's sound counts."""
+    a = [(0, 7, 0, 9), (100, 7, 0, 1), (200, 7, 0, 2), (300, 7, 0, 3), (300, 2, 0, 2), (400, 0, 0, 0)]
+    b = [(0, 7, 0, 9), (100, 7, 0, 1), (200, 7, 0, 2), (300, 2, 0, 3), (300, 0, 0, 0)]
+    assert C.eased_events({0: a, 1: b}, 1) == {(200, 2)}
