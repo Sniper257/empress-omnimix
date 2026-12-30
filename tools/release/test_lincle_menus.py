@@ -25,7 +25,7 @@ class LincleMenus(unittest.TestCase):
             graphic.mkdir()
             for f in L.FILES:
                 (graphic / f).write_bytes(bytes(64))
-            with mock.patch.object(R, 'older_graphics', lambda _: graphic), mock.patch.object(L, 'older_graphics', lambda _: graphic), \
+            with mock.patch('arcade_import.older_graphics', lambda _: graphic), mock.patch.object(L, 'older_graphics', lambda _: graphic), \
                     mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')), mock.patch.object(L, 'rings', lambda: b''):
                 self.assertFalse(R.build(d, d, said.append))
                 self.assertTrue(L.build(d, d, said.append))

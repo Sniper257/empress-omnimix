@@ -492,8 +492,15 @@ def test_older_songs_can_have_their_styles_folders(monkeypatch):
     assert [B.style_of(s['version'])[0] for s in songs] == ['sirius', 'ac_1st_style', 'ac_empress', 'ac_red']
     assert list(B.STYLES)[:18] == list(range(18)) and set(songs[1]) == {'id', 'version', 'listed_as'}
     folders = {B.OLDER[1][0], *(s for s, _, _ in B.OLDER_STYLES.values())}
-    assert folders == set(B.OLDER_VOICES) == title_colours.LEFT_GREY and len(folders) == 18
+    assert folders == {*B.OLDER_VOICES, 'ac_sirius'} == title_colours.LEFT_GREY and len(folders) == 19
     assert set(folder_presentation.VOICES.values()) | {17, 18} == set(B.OLDER_VOICES.values())
+
+
+def test_a_later_home_game_has_a_folder_for_siriuss_songs_too(monkeypatch):
+    monkeypatch.setattr(B, 'STYLES', dict(B.BUILT_IN_STYLES))
+    songs = [{'id': n, 'version': n // 1000} for n in (18000, 17001, 16001)]
+    assert B.older_songs(songs, True, 18) == songs[1:]
+    assert [B.style_of(s['version'])[0] for s in songs] == ['resort_anthem', 'ac_sirius', 'ac_empress']
 
 
 def test_another_folder_is_no_reason_to_convert_a_song_again(tmp_path, monkeypatch):
@@ -525,6 +532,11 @@ def test_the_dual_layer_list_is_the_rest_of_party_mode():
     table = (LIST.parent.parent / 'offdisc/launcher/courses.h').read_text().split('party_songs[PARTY_EVENTS]', 1)[1].split('};')[0]
     party = {int(n) for n in re.findall(r'(\d+), \d+, \d+, \d+', table)} - {0}
     assert not more & ids and party <= more | ids and more <= party
+
+
+def test_resort_anthems_dual_layer_list_adds_songs_of_its_arcade_and_older_ones():
+    more, ids = (set(B.song_list(LIST.with_name(n))) for n in ('resort-ps2-dl.txt', 'resort-ps2.txt'))
+    assert len(more) == 134 and not more & ids and {n // 1000 for n in more} == set(range(1, 18))
 
 
 def test_a_listed_song_can_go_into_another_versions_folder(tmp_path, monkeypatch):

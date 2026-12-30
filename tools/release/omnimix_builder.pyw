@@ -1,7 +1,8 @@
 """OMNIMIX Builder: everything the README does, in one window.
 
-Double-click to run (Windows: pythonw). Two tabs, each with a folder of its own. OMNIMIX: a home page with one button for each
-job: update, add songs, settings, copy to the PS2 storage, set up. SIRIUS CS: one job, up to its ISO. A job's page shows its files, what will happen and what is still missing, then its progress. The work
+Double-click to run (Windows: pythonw). Tabs, each with a folder of its own. OMNIMIX: a home page with one button for each
+job: update, add songs, settings, copy to the PS2 storage, set up. SIRIUS CS and RESORT ANTHEM CS (home_games.py): one job
+each, up to its ISO. A job's page shows its files, what will happen and what is still missing, then its progress. The work
 is done by the command line tools beside this file; builder_core.py decides which, builder_text.py holds the texts.
 """
 import json
@@ -26,9 +27,11 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', *SIRIUS_OWN.values())
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image')
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
-TABS = 'omnimix', 'sirius'
+OWN_PATHS = [own for names in OWN.values() for name, own in names.items() if name in PATHS]
+OWN_FLAGS = {own: FLAGS[name] for names in OWN.values() for name, own in names.items() if name in FLAGS}
+TABS = 'omnimix', *BY_KEY
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
          'running': ('\u25b8', ACCENT), 'done': ('\u2713', '#2e7d32'), 'failed': ('\u2717', '#c62828')}
@@ -61,10 +64,10 @@ class Builder:
         self.cancel = threading.Event()
         self.log_path = config_file().with_name('builder.log')
         self.lines = []                          # the log, kept while its page is not shown
-        self.vars = {n: tk.StringVar(value='' if n == 'release' else self.settings.get(n, '')) for n in PATHS}
+        self.vars = {n: tk.StringVar(value='' if n == 'release' else self.settings.get(n, '')) for n in (*PATHS, *OWN_PATHS)}
         if self.settings.get('step_copy') is False:      # settings of an older Builder with copying switched off
             self.vars['copy_to'].set('')
-        self.flags = {n: tk.BooleanVar(value=self.settings.get(n, on)) for n, on in FLAGS.items()}
+        self.flags = {n: tk.BooleanVar(value=self.settings.get(n, on)) for n, on in {**FLAGS, **OWN_FLAGS}.items()}
         self.extras = {n: tk.BooleanVar() for n in EXTRAS}        # what an 'extras' run adds: ticked anew each time
         self.names = {}                          # {version newer than this release: its name}
         self.revived = self.settings.get('revived', 'console')
@@ -84,7 +87,7 @@ class Builder:
         threading.Thread(target=lambda: self.events.put(('tools', look_up_tools(self.env()))), daemon=True).start()
         if release:
             self.vars['release'].set(release)
-            self.show(None if self.tab == 'sirius' else 'update')
+            self.show(None if self.game else 'update')
         elif job:                                # opened again by its own update: the rest of it, at once
             self.show(job)
             self.resume = True
@@ -118,8 +121,10 @@ class Builder:
 
     @staticmethod
     def moved(settings):
-        """Settings of an older Builder, where SIRIUS as a PS2 game was a choice of the one MEGAMIX folder."""
-        if settings.get('megamix') and 'sirius' not in settings and sirius_alone(settings['megamix']):
+        """Settings of an older Builder, where SIRIUS as a PS2 game was a choice of the one MEGAMIX folder and Resort Anthem none."""
+        arcade = OWN[RESORT.key]['older']
+        settings[arcade] = settings.get(arcade) or settings.get('resort', '')
+        if settings.get('megamix') and 'sirius' not in settings and alone(settings['megamix']) is SIRIUS:
             older = older_folders(settings)
             settings.update(sirius=settings['megamix'], sirius_copy=settings.get('copy_to', ''), megamix='', copy_to='', tab='sirius',
                             sirius_arcade=next((p for p in older if sirius_graphics(p)), ''))
@@ -127,9 +132,14 @@ class Builder:
             settings['songs'] = LISTS[0]
         return settings
 
+    @property
+    def game(self):
+        """The arcade that this tab makes a PS2 game of, None on OMNIMIX's."""
+        return BY_KEY.get(self.tab)
+
     def own(self, name):
-        """The settings' name for a page's file: the SIRIUS CS tab has some of its own."""
-        return SIRIUS_OWN.get(name, name) if self.tab == 'sirius' else name
+        """The settings' name for a page's file or tick: a home game's tab has some of its own."""
+        return OWN.get(self.tab, {}).get(name, name)
 
     @property
     def pending_options(self):
@@ -161,14 +171,14 @@ class Builder:
     def paths(self):
         """The chosen paths, quotes and all left out; the work folder's own default stays empty."""
         named = {n: v.get().strip().strip('"') for n, v in self.vars.items()}
-        if self.tab != 'sirius':
-            named['sprites'] = named['resort'] = ''     # SIRIUS CS's alone
+        shown = FIELDS[self.tab] + MORE[self.tab] if self.game else ('picture',)
+        named.update({n: '' for n in SPECIAL if n not in shown})
         named['contents'] = named['contents'] and str(contents_folder(named['contents']))
-        return dict({n: named[self.own(n)] for n in named}, names={n: v.get() for n, v in self.names.items()})
+        return dict({n: named[self.own(n)] for n in PATHS}, names={n: v.get() for n, v in self.names.items()}, **({'work_name': self.game.work} if self.game else {}))
 
     def options_of_job(self):
-        out = dict({n: v.get() for n, v in self.flags.items()}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, songs=self.songs, steps=[n for n, v in self.steps.items() if v.get()])
-        return dict(out, songs='sirius', revived='console', skins=True) if self.tab == 'sirius' else out
+        out = dict({n: self.flags[self.own(n)].get() for n in FLAGS}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, songs=self.songs, steps=[n for n, v in self.steps.items() if v.get()])
+        return dict(out, songs=self.tab, revived='console', skins=True) if self.game else out
 
     # -- the window: a header, and one page under it (home, or a job)
     def style(self):
@@ -216,7 +226,7 @@ class Builder:
             chosen = tab == self.tab
             box = tk.Frame(row, background=ACCENT if chosen else EDGE)
             box.pack(side='left', padx=(0, 4))
-            label = tk.Label(box, text=self.t('tab_' + tab), font=(self.family, 11, 'bold'), background=CARD if chosen else BACK, foreground=ACCENT if chosen else QUIET,
+            label = tk.Label(box, text=BY_KEY[tab].tab if tab in BY_KEY else self.t('tab_' + tab), font=(self.family, 11, 'bold'), background=CARD if chosen else BACK, foreground=ACCENT if chosen else QUIET,
                              cursor='hand2', takefocus=1, padx=18, pady=5)
             label.pack(pady=(3 if chosen else 1, 0), padx=1)
             for key in ('<Button-1>', '<Return>', '<space>'):
@@ -239,8 +249,8 @@ class Builder:
         self.save()
 
     def show(self, job=None):
-        """The home page, or a job's. The SIRIUS CS tab's home is its job."""
-        job = job or ('sirius' if self.tab == 'sirius' else None)
+        """The home page, or a job's. A home game's tab has only its job."""
+        job = job or (self.game and self.tab)
         for w in self.page.winfo_children():
             w.destroy()
         self.job, self.result, self.log, self.start_button = job, None, None, None
@@ -304,7 +314,7 @@ class Builder:
     # -- a job's page: its files and options, the plan as it stands, then its progress
     def job_page(self, job):
         ttk, page = self.ttk, self.page
-        if job in ('update', 'sirius') and not self.vars['release'].get():
+        if (job == 'update' or job in BY_KEY) and not self.vars['release'].get():
             found = newer_release([Path.home() / 'Downloads', HERE.parent, HERE])
             if found:
                 self.vars['release'].set(str(found))
@@ -315,10 +325,10 @@ class Builder:
         head.pack(fill='x', pady=(0, 8))
         self.head = head
         self.back = ttk.Button(head, text='\u2039 ' + self.t('home'), command=self.show)
-        if job != 'sirius':
+        if job not in BY_KEY:
             self.back.pack(side='left', padx=(0, 12))
-        ttk.Label(head, text=self.t('j_' + job), font=(self.family, 13, 'bold')).pack(side='left')
-        if job == 'sirius' and is_megamix(self.paths()['megamix']):
+        ttk.Label(head, text=self.game.tab if job in BY_KEY else self.t('j_' + job), font=(self.family, 13, 'bold')).pack(side='left')
+        if job in BY_KEY and is_megamix(self.paths()['megamix']):
             ttk.Button(head, text=self.t('j_settings'), command=self.settings_job).pack(side='right')
         self.form = ttk.Frame(page)
         self.form.pack(fill='x')
@@ -359,9 +369,14 @@ class Builder:
     def path_row(self, parent, row, name):
         ttk = self.ttk
         optional, own = name in OPTIONAL and (self.job, name) not in REQUIRED, self.own(name)
-        ttk.Label(parent, text=self.t(own if own in TEXT['en'] else name) + (' (%s)' % self.t('optional') if optional else '')).grid(row=row, column=0, sticky='w')
+        ttk.Label(parent, text=self.file_label(name) + (' (%s)' % self.t('optional') if optional else '')).grid(row=row, column=0, sticky='w')
         ttk.Entry(parent, textvariable=self.vars[own]).grid(row=row, column=1, sticky='ew', padx=8, pady=2)
         ttk.Button(parent, text=self.t('choose'), command=lambda: self.browse(name)).grid(row=row, column=2)
+
+    def file_label(self, name):
+        if self.game and name in ('megamix', 'older'):
+            return self.t('home_' + name, name=self.game.name, tab=self.game.tab)
+        return self.t(name)
 
     def name_rows(self):
         """A box for the name of each version newer than this release, while the plan imports one."""
@@ -394,12 +409,12 @@ class Builder:
                 ttk.Checkbutton(ticks, text=self.t('s_' + step), variable=self.steps[step]).grid(row=i % 3, column=i // 3, sticky='w', padx=(0, 24), pady=1)
         if job in ('songs', 'full'):
             ttk.Checkbutton(self.form, text=self.t('discs'), variable=self.flags['discs']).pack(anchor='w', pady=(8, 0))
-        if job == 'sirius':
+        if job in BY_KEY:
             for row in (('dual',), ('dvd', 'disc'), ('movies', 'previews')):
                 ticks = ttk.Frame(self.form)
                 ticks.pack(anchor='w', pady=(6, 0))
                 for key in row:
-                    ttk.Checkbutton(ticks, text=self.t(key), variable=self.flags[key]).pack(side='left', padx=(0, 14))
+                    ttk.Checkbutton(ticks, text=self.t(key + '_' + job if key == 'dual' else key), variable=self.flags[self.own(key)]).pack(side='left', padx=(0, 14))
         if job in ('songs', 'full', 'custom'):
             self.choice('songs', LISTS, 62)
             extras = ttk.Frame(self.form)
@@ -433,7 +448,7 @@ class Builder:
         start = start if Path(start).is_dir() else str(Path(start).parent)
         kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png')}
         if name == 'image':
-            now = Path(image_file(self.paths()) or 'SIRIUS.iso')
+            now = Path(image_file(self.paths()) or self.game.name + '.iso')
             picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])
         elif name in kinds:
             picked = filedialog.askopenfilename(initialdir=start, title=self.t(name), filetypes=[kinds[name], ('*', '*.*')])
@@ -541,7 +556,7 @@ class Builder:
         if self.worker:
             return
         if not is_megamix(v['megamix']):
-            return self.show(None if self.tab == 'sirius' else 'full') if not v['megamix'] else self.tell(self.t('x_not_megamix', path=v['megamix']))
+            return self.show(None if self.game else 'full') if not v['megamix'] else self.tell(self.t('x_not_megamix', path=v['megamix']))
         contents = v['contents']
         if not contents or not (Path(contents) / 'data').is_dir():
             return self.options_window(None)
@@ -648,8 +663,8 @@ class Builder:
         out = [(r.step, own.get(r.step) or cmds[r.step]) for r in rows if r.state == 'run']
         if any(s == 'copy' for s, _ in out) and self.pending_options:
             out.insert(next(i for i, (s, _) in enumerate(out) if s in ('cache', 'copy')), (None, lambda: self.settle(copy_target(v['copy_to'], megamix))))
-        if o['songs'] == 'sirius' and 'import' in cmds and sirius_first(megamix):
-            out.insert(next(i for i, (s, _) in enumerate(out) if s == 'import') + 1, (None, self.sirius_settings))
+        if self.game and 'import' in cmds and not settings_mark(megamix, self.game).is_file():
+            out.insert(next(i for i, (s, _) in enumerate(out) if s == 'import') + 1, (None, self.home_settings))
         off = megamix_remod_off(megamix)
         if off:
             out.insert(0, (None, lambda: [self.emit(self.t('remod_off', dir=d, name=REMOD_NAME)) for d in off]))
@@ -1141,12 +1156,11 @@ class Builder:
         """ReMOD's patch is in MEGAMIX already, or this run installs it: the launcher then shows gauge auto shift."""
         return (Path(megamix) / 'remod' / REMOD_NAME).is_file() or bool(self.vars['remod'].get())
 
-    def sirius_settings(self):
-        megamix = self.paths()['megamix']
+    def home_settings(self):
         for folder in filter(None, self.option_folders()):
-            write_options(folder, sirius_options)
-        (Path(megamix) / SIRIUS_SET).write_text('1\n')
-        self.emit(self.t('o_sirius'))
+            write_options(folder, lambda text: home_options(text, self.game))
+        settings_mark(self.paths()['megamix'], self.game).write_text('1\n')
+        self.emit(self.t('o_home', name=self.game.name))
 
     def store_options(self, o):
         """Into the PC folder's launcher.cfg and the PS2 storage's; onto the storage at the next Start if it is away."""

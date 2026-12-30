@@ -17,16 +17,17 @@ import arcade_frame as F  # noqa: E402
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
 import resort_globe as globe  # noqa: E402
+import resort_icon  # noqa: E402
+import resort_launcher  # noqa: E402
 import resort_screens as screens  # noqa: E402
 import resort_sounds as sounds  # noqa: E402
 import sirius_menus as M  # noqa: E402
-from arcade_import import older_graphics  # noqa: E402
+from arcade_import import RESORT_FILES as FILES, resort_graphics  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite  # noqa: E402
 from older_frames import Txp2  # noqa: E402
 from sirius_menus import LAST, still  # noqa: E402
 
 OUT = 'skins/menus/resort_anthem'
-FILES = 'mselect.bin', 'mlist.bin', 'common.bin'
 ORANGE = 36                                             # hue for EMPRESS's pinks
 SKY = 'orange_waku', 'orange_waku_kado'
 FRAME = ('ui_waku1', 'ui_waku2', 'ui_waku_line1', 'ui_waku_line2', 'ui_waku_line3', 'barcode', 'line_tex', 'title_music', 'title_select',
@@ -362,8 +363,8 @@ def remade(originals, recoloured, screen_, window, wheel_, arcade):
 
 def build(folder, megamix, progress=print, home=False):
     """Whether the folder is Resort Anthem's. home: also the screens of its PS2 game (resort_screens.py)."""
-    source = older_graphics(folder)
-    if not source or source.name == 'graphic' or not all((source / f).is_file() for f in FILES):
+    source = resort_graphics(folder)
+    if not source:
         return False
 
     def make(originals, island):
@@ -371,6 +372,11 @@ def build(folder, megamix, progress=print, home=False):
         if home:
             made[M.PS2 % 303] = made[303]               # the launcher offers the PS2 game when this is there
             made.update(screens.made(originals, lambda name: (source / (name + '.bin')).read_bytes(), progress))
+            try:
+                art = screens.Art((source / 'title.bin').read_bytes())
+                made.update({M.SAVE_ICON: resort_icon.icon(art), M.LAUNCHER: resort_launcher.picture(art)})
+            except M.FAILURES as e:
+                progress('resort anthem menus: without the save file\'s icon and the START page (%s)' % (str(e) or type(e).__name__))
             try:
                 made[M.PS2 % globe.CONTAINER] = globe.container(originals[globe.CONTAINER], source.parent / globe.FOLDER)
             except M.FAILURES as e:
@@ -384,7 +390,7 @@ def build(folder, megamix, progress=print, home=False):
     files = [source / f for f in FILES] + [source / (name + '.bin') for name in screens.FILES * home] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
     scripts = (__file__, F.__file__)
     if home:
-        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank)))
+        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank, resort_icon.S, resort_launcher.S)))
     M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island), *(M.inside(source.parent / globe.FOLDER) if home else ())], scripts,
                 {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, globe.CONTAINER) * home, b'home' * home)
     return True

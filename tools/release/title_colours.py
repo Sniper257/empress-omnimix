@@ -76,8 +76,8 @@ NAMES = {   # style folder: name, in the editor's order
 
 
 OWN = 'ac_'                      # before the folder of an older style's arcade songs, so that it is not the discs' one
-# SIRIUS as a PS2 game: the folders of its older songs, one or each style's; grey unless the editor gave them a colour
-LEFT_GREY = {'old_version', *(OWN + s for s in list(NAMES)[:list(NAMES).index('old_version')])}
+# an arcade as a PS2 game: the folders of its older songs, one or each style's (SIRIUS's are older in Resort Anthem's); grey unless the editor gave them a colour
+LEFT_GREY = {'old_version', OWN + 'sirius', *(OWN + s for s in list(NAMES)[:list(NAMES).index('old_version')])}
 
 
 def plain(style):

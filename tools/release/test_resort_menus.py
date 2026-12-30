@@ -21,7 +21,7 @@ class ResortMenus(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             self.assertFalse(R.build(d, d, said.append))
-            with mock.patch.object(R, 'older_graphics', lambda _: d), mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')):
+            with mock.patch('arcade_import.older_graphics', lambda _: d), mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')):
                 self.assertFalse(R.build(d, d, said.append))
                 for f in R.FILES:
                     (d / f).write_bytes(bytes(64))

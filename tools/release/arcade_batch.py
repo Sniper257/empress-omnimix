@@ -79,7 +79,7 @@ BUILT_IN_STYLES = {
 STYLES = dict(BUILT_IN_STYLES)  # this run's: the built-in ones plus name_styles()
 FIRST_STYLE = min(BUILT_IN_STYLES)   # earlier styles come with the MEGAMIX build's own discs
 OLDER = FIRST_STYLE - 1, ('old_version', 'OLD VERSION', 'OLD VERSION')     # the one folder of older songs that a --song-list names
-OLDER_STYLES = {v: (OWN + s, NAMES[s].upper(), NAMES[s]) for v, s in enumerate(list(NAMES)[:FIRST_STYLE])}     # --style-folders: each style's own
+OLDER_STYLES = {v: (OWN + s, NAMES[s].upper(), NAMES[s]) for v, s in enumerate([*list(NAMES)[:FIRST_STYLE], 'sirius'])}     # --style-folders: each style's own
 OLDER_VOICES = {OLDER[1][0]: 18, OWN + 'empress': 17, **{OWN + s: v for s, v in VOICES.items()}}               # the game's own voices for these
 PARTY_BUDGET = 14_000_000   # bytes of a sound bank, for songs that are in for PARTY MODE: its play screen needs some of the rest
 STYLE_SLOTS = 44            # launcher songdb.h NFOLD - 1: style folders besides CUSTOM
@@ -191,7 +191,7 @@ def older_songs(songs, apart=False, first=FIRST_STYLE):
         if not apart:
             s['version'] = OLDER[0]
     if old:
-        styles = dict(OLDER_STYLES if apart else [OLDER])
+        styles = {v: s for v, s in OLDER_STYLES.items() if v < first} if apart else dict([OLDER])
         styles.update({v: s for v, s in STYLES.items() if v >= first})
         STYLES.clear()
         STYLES.update(styles)
@@ -1009,7 +1009,7 @@ def main(argv=None):
                    '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle; sirius-ps2.txt: SIRIUS as a PS2 game); '
                    'the older songs it names go into an OLD VERSION folder')
     p.add_argument('--style-folders', action='store_true', help='with --song-list: the older songs go into a folder for each style')
-    p.add_argument('--party-list', type=Path, metavar='FILE', help='a --song-list whose songs are in for PARTY MODE: smaller sound banks')
+    p.add_argument('--party-list', type=Path, metavar='FILE', help='a --song-list whose songs are in for PARTY MODE or STORY: smaller sound banks')
     p.add_argument('--only-listed', action='store_true', help='--install takes out arcade songs that are in no --song-list')
     p.add_argument('--limit', type=int, help='convert at most this many songs (smallest ids first)')
     p.add_argument('--jobs', type=int, default=0,

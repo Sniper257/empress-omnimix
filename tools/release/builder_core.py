@@ -14,13 +14,14 @@ from pathlib import Path, PurePosixPath
 
 import arcade_batch
 import arcade_import
-from arcade_import import contents_folder, sirius_graphics
+from arcade_import import contents_folder, home_graphics, sirius_graphics
 import discs
 import select_music
 from builder_text import TEXT
 import dvd_size
 import older_titles
-from title_colours import LEFT_GREY, is_sirius
+from home_games import BY_KEY, HOMES, RESORT, SIRIUS, home_of
+from title_colours import LEFT_GREY
 
 HERE = Path(__file__).resolve().parent
 BUILDER = 'OMNIMIX Builder.pyw'
@@ -98,11 +99,11 @@ def copy_target(copy_to, megamix):
     return p / Path(megamix).name if p.parent == p else p
 
 
-def default_work(megamix):
+def default_work(megamix, name='arcade-batch'):
     """Beside the MEGAMIX folder, unless that is on the PS2 storage: then in the user's documents."""
     if drive_info(megamix)[1]:
-        return Path.home() / 'Documents' / 'OMNIMIX' / 'arcade-batch'
-    return Path(megamix).parent / 'arcade-batch'
+        return Path.home() / 'Documents' / 'OMNIMIX' / name
+    return Path(megamix).parent / name
 
 
 VIDEO = ('480i (original)', '480p (448 lines)', '480p (all 480 lines)')
@@ -137,9 +138,8 @@ def named(folder, listing, info):
     return out
 
 
-SONG_LISTS = {'all': None, 'three': 'song-list.txt', 'sirius': 'sirius-ps2.txt'}     # the arcade songs an import takes
+SONG_LISTS = {'all': None, 'three': 'song-list.txt', **{h.key: h.songs for h in HOMES}}     # the arcade songs an import takes
 LISTS = 'all', 'three'                          # those the OMNIMIX tab offers
-SIRIUS_STYLES = {'sirius', 'empress', 'custom', *LEFT_GREY}      # folders of a MEGAMIX that is SIRIUS as a PS2 game
 
 
 def preview_folder(contents):
@@ -251,18 +251,15 @@ def apply_options(text, o):
 BAR = re.compile(r'\[(\d+)/(\d+)\]')          # a line that only moves the progress bar
 
 
-def sirius_options(text):
-    """launcher.cfg for SIRIUS as a PS2 game: its menus and play frame, EMPRESS's own songs switched off."""
-    new = ['styleoff empress', 'menus sirius_ps2', 'frame sirius']
-    lines = [x for x in text.splitlines() if x not in new and not x.startswith(('menus ', 'frame '))]
-    return '\n'.join(lines + new) + '\n'
+def home_options(text, home):
+    """launcher.cfg for an arcade as a PS2 game: its menus and play frame, EMPRESS's own songs switched off."""
+    lines = [x for x in text.splitlines() if x not in home.options and not x.startswith(('menus ', 'frame '))]
+    return '\n'.join(lines + home.options) + '\n'
 
 
-SIRIUS_SET = '.megamix/sirius-settings'      # there once sirius_options was applied: later choices stay
-
-
-def sirius_first(megamix):
-    return not (Path(megamix) / SIRIUS_SET).is_file()
+def settings_mark(megamix, home):
+    """There once home_options was applied: later choices stay."""
+    return Path(megamix) / '.megamix' / (home.key + '-settings')
 
 
 def dvd_state(megamix):
@@ -273,17 +270,20 @@ def dvd_state(megamix):
     return 'dvd_fits' if size <= limit else 'dvd_over', {'size': '%.2f' % (size / 1e9), 'limit': '%.1f' % (limit / 1e9)}
 
 
-def other_styles(megamix):
-    """Song folders that SIRIUS as a PS2 game would not have."""
+def other_styles(megamix, home):
+    """Song folders that this arcade as a PS2 game would not have."""
+    own = {home.style, 'empress', 'custom', *LEFT_GREY}
     try:
         listed = (Path(megamix) / 'songs' / 'styles.txt').read_text(encoding='utf-8').split()
-        return [d for d in listed if d not in SIRIUS_STYLES and (Path(megamix) / 'songs' / d / 'index.txt').read_text(encoding='utf-8').strip()]
+        return [d for d in listed if d not in own and (Path(megamix) / 'songs' / d / 'index.txt').read_text(encoding='utf-8').strip()]
     except OSError:
         return []
 
 
-def sirius_alone(megamix):
-    return is_sirius(megamix) and not other_styles(megamix)
+def alone(megamix):
+    """The home game whose folder this is, None for OMNIMIX's."""
+    home = home_of(megamix)
+    return home if home and not other_styles(megamix, home) else None
 
 
 def write_options(folder, change):
@@ -399,7 +399,7 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'extras': ('extras', 'cache', 'copy'),
         'copy': ('copy',),
         'full': ('base', 'update', 'discs', 'remod', 'import', 'cache', 'copy'),
-        'sirius': ('release', 'base', 'update', 'remod', 'import', 'cache', 'image', 'copy'),
+        **dict.fromkeys(BY_KEY, ('release', 'base', 'update', 'remod', 'import', 'cache', 'image', 'copy')),
         'settings': ('cache', 'copy')}
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
@@ -407,15 +407,18 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'extras': ('megamix', 'contents', 'older', 'picture', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
-          'sirius': ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
+          SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
+          RESORT.key: ('megamix', 'iso', 'contents', 'older', 'remod'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
-MORE = {'sirius': ('image', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
-NEW = 'full', 'sirius'                          # jobs that can make their folder
-SIRIUS_OWN = {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'}     # the SIRIUS CS tab's own files for these
+MORE = {SIRIUS.key: ('image', 'picture', 'sprites', 'copy_to', 'release'), RESORT.key: ('image', 'copy_to', 'release')}      # shown on request
+NEW = 'full', *BY_KEY                           # jobs that can make their folder
+OWN = {SIRIUS.key: {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'},             # a home game's own settings for these
+       RESORT.key: {n: 'resort_anthem' + end for n, end in (('megamix', ''), ('older', '_arcade'), ('copy_to', '_copy'), ('image', '_image'), ('dual', '_dual'))}}
+SPECIAL = 'picture', 'sprites', 'resort'        # files that not every tab has
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
 OPTIONAL = {'release', 'contents', 'older', 'resort', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
-REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), ('sirius', 'contents'), ('sirius', 'older'), ('sirius', 'remod')}      # but not here
+REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), *((key, n) for key in BY_KEY for n in ('contents', 'older', 'remod'))}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
 
@@ -441,25 +444,28 @@ def disc_names(iso, megamix):
 
 
 def work_folder(v):
-    return v['work'] or (str(default_work(v['megamix'])) if v['megamix'] else '')
+    return v['work'] or (str(default_work(v['megamix'], v.get('work_name', 'arcade-batch'))) if v['megamix'] else '')
 
 
 def check(job, v, o, tools):
     """The plan: a Row for each step of the job. v: the chosen paths ('' = none); o: movies, skins, previews, discs, revived,
     steps (Advanced); tools: missing Python packages, ffmpeg and winget, or None while they are looked up."""
     steps = tuple(s for s in CUSTOM if s in o['steps']) if job == 'custom' else JOBS[job]
-    megamix, ready, sirius = v['megamix'], is_megamix(v['megamix']), o['songs'] == 'sirius'
+    megamix, ready, home = v['megamix'], is_megamix(v['megamix']), BY_KEY.get(o['songs'])
+    whose = alone(megamix) if megamix else None
+    if home and whose and not (Path(megamix) / 'songs' / whose.style / 'index.txt').is_file():
+        whose = None                                # an import that stopped early: only older songs yet
     rows, add = [], lambda *a, **k: rows.append(Row(*a, **k))
     if not steps:
         return [Row('', 'need', 'x_nothing')]
     if not megamix:
-        add('', 'need', 'x_sirius_folder' if sirius else 'x_megamix', {}, 'megamix')
+        add('', 'need', 'x_home_folder' if home else 'x_megamix', {'tab': home.tab} if home else {}, 'megamix')
     elif not ready and job not in NEW:
         add('', 'need', 'x_not_megamix', {'path': megamix}, 'megamix')
-    elif sirius and other_styles(megamix):
-        add('', 'need', 'x_sirius_mixed', {'path': megamix}, 'megamix')
-    elif not sirius and sirius_alone(megamix):
-        add('', 'need', 'x_is_sirius', {'path': megamix}, 'megamix')
+    elif whose not in (None, home):
+        add('', 'need', 'x_is_home', {'path': megamix, 'tab': whose.tab}, 'megamix')
+    elif home and other_styles(megamix, home):
+        add('', 'need', 'x_home_mixed', {'path': megamix, 'tab': home.tab}, 'megamix')
     iso = bool(v['iso']) and Path(v['iso']).is_file()
     needs_iso = {'update', 'base'} & set(steps) or 'discs' in steps and (o['discs'] or job == 'custom')
     if needs_iso and not iso:
@@ -469,8 +475,8 @@ def check(job, v, o, tools):
     contents = bool(v['contents'])
     if job == 'songs' and not contents and not (want_discs and names):
         add('', 'need', 'x_songs', {}, 'contents')
-    if job == 'sirius' and not any(sirius_graphics(p) for p in older_folders(v)):
-        add('', 'need', 'x_sirius_arcade', {}, 'older')
+    if job in BY_KEY and not any(home_graphics(home, p) for p in older_folders(v)):
+        add('', 'need', 'x_home_arcade', {'name': home.name}, 'older')
     for step in steps:
         if step == 'release':
             if not v['release']:
@@ -505,8 +511,10 @@ def check(job, v, o, tools):
                 add(step, 'need' if job == 'custom' and not have else 'skip', 'n_have_remod' if have else 'n_no_remod', {}, 'remod')
         elif step == 'import':
             if not contents:
-                must = job in ('custom', 'sirius')
+                must = job == 'custom' or job in BY_KEY
                 add(step, 'need' if must else 'skip', 'x_contents' if must else 'n_no_contents', {}, 'contents')
+            elif home is RESORT and home_graphics(home, v['contents']):
+                add(step, 'need', 'x_home_contents', {'name': home.name}, 'contents')
             elif (Path(v['contents']) / 'data').is_dir():
                 add(step, 'run', 'n_slow')
             elif job == 'update' and not Path(v['contents']).is_dir():
@@ -545,7 +553,7 @@ def check(job, v, o, tools):
         wrong = style_name_problem(v, new_versions(v['contents'], work_folder(v)))
         if wrong:
             add('', 'need', 'x_style_name', {'name': wrong})
-    rows += warnings(v, running, 20 if sirius else 40) if megamix else []
+    rows += warnings(v, running, 20 if home else 40) if megamix else []
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
 
 
@@ -647,7 +655,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
-    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer')) if o['songs'] == 'sirius' and o.get(key)]
+    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer')) if o['songs'] in BY_KEY and o.get(key)]
     imported += ['--song-list', tool(SONG_LISTS[o['songs']])] if SONG_LISTS[o['songs']] else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()

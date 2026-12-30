@@ -1,10 +1,10 @@
-"""An ISO of SIRIUS as a PS2 game, from the player's own folder: no launcher, ReMOD in it, for PCSX2 or a PS2 that starts copies.
+"""An ISO of an arcade as a PS2 game (home_games.py), from the player's own folder: no launcher, ReMOD in it, for PCSX2 or a PS2 that starts copies.
 
   py disc_image.py MEGAMIX OUTPUT.iso
 
 The cache engine gives the game's memory as the launcher would start it (offdisc/cache_builder.c `image`). Every file that
 memory names goes onto the disc, and its name there gives way to its sector (offdisc/vdisc.c); the small ones that song select
-asks for all the time stay in memory. SLPM_573.17 is a small program (offdisc/launcher/disc_boot.c) that loads GAME.BIN:
+asks for all the time stay in memory. SLPM_573.17 (Resort Anthem's: .18) is a small program (offdisc/launcher/disc_boot.c) that loads GAME.BIN:
 the memory, and what the page behind START changes in it. The game's own modules are the EMPRESS disc's.
 """
 import argparse
@@ -38,7 +38,7 @@ SETTINGS_TITLE, TITLE_BREAK = 'Ｓｅｔｔｉｎｇｓ', 16         # its secon
 ART, ART_BYTES = 'skins/menus/%s/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
 ICON = 'skins/menus/%s/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
-PADS = 'skins/menus/%s/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
+PADS = 309, (23, 24, 22)                                # container; its pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
 USB_ABI = 2                                             # usb_hid/native.h
 # With USB drivers of ours the console's part is started before the game, which must not start it again
 USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}
@@ -454,6 +454,14 @@ def onto_disc(image, placed, paths, bind):
     image.word(note + 4, (end - left) & ~127)
 
 
+def pad_container(root, look):
+    """The first setup's screen as this game has it: its look's, or EMPRESS's own."""
+    import sirius_menus
+    made = (root / 'skins' / 'menus' / look / name for name in (sirius_menus.PS2 % PADS[0], '%d.if' % PADS[0]))
+    path = next((p for p in made if p.is_file()), None)
+    return path.read_bytes() if path else sirius_menus.own_containers(root, PADS[:1])[PADS[0]]
+
+
 def pad_pictures(container):
     """[(width, height, pixels with the GS's opacity)] of the controllers, as launcher/usb_input_ui.h numbers them."""
     import numpy as np
@@ -541,7 +549,7 @@ def checked(root, output):
         raise Problem("An ISO can be made of a SIRIUS CS or RESORT ANTHEM CS folder only (the Builder's tabs of those names make one)")
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
-    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART % home.look, ICON % home.look, BIND, PADS[0] % home.look) if not (root / n).is_file()]
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART % home.look, ICON % home.look, BIND) if not (root / n).is_file()]
     if missing:
         raise Problem('Missing in the game folder: ' + ', '.join(missing))
     if output.is_dir() or output.suffix.lower() != '.iso':
@@ -596,7 +604,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        extras = art[4:], (root / (ICON % home.look)).read_bytes(), pad_pictures((root / (PADS[0] % home.look)).read_bytes()), usb, home.title
+        extras = art[4:], (root / (ICON % home.look)).read_bytes(), pad_pictures(pad_container(root, home.look)), usb, home.title
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % home.boot).encode()
         modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}
@@ -706,7 +714,7 @@ def burning_note(output, disc):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('megamix', type=Path, help='your SIRIUS PS2 folder')
+    p.add_argument('megamix', type=Path, help='your SIRIUS CS or RESORT ANTHEM CS folder')
     p.add_argument('output', type=Path, help='the ISO to make')
     p.add_argument('--work', type=Path, help='a folder for temporary files')
     a = p.parse_args(argv)

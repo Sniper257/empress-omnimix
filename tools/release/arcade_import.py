@@ -26,6 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EXTRAS = ('movies', 'skins', 'previews', 'voices', 'music')
+RESORT_FILES = 'mselect.bin', 'mlist.bin', 'common.bin'     # of Resort Anthem's song select (resort_menus.py)
 sys.path.insert(0, str(HERE))
 if not (HERE / 'hold_sprites.py').is_file():          # the repo: tools/holds beside tools/release
     sys.path.append(str(HERE.parent / 'holds'))
@@ -89,6 +90,17 @@ def sirius_graphics(folder):
     source = older_graphics(folder)
     select = source / 'mselect' / 'system.idx' if source else None
     return source if select and select.is_file() and b'\0DE_17\0' in select.read_bytes() else None
+
+
+def resort_graphics(folder):
+    """older_graphics of a Resort Anthem arcade's folder, None for others: SIRIUS's screens are folders, Lincle's sys is named graphic."""
+    source = older_graphics(folder)
+    return source if source and source.name != 'graphic' and all((source / f).is_file() for f in RESORT_FILES) else None
+
+
+def home_graphics(home, folder):
+    """older_graphics of a folder of this home game's arcade, None for others."""
+    return {'sirius': sirius_graphics, 'resort_anthem': resort_graphics}[home.key](folder)
 
 
 def need_packages(*modules):
@@ -187,9 +199,9 @@ def main(argv=None):
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before SIRIUS PS2\'s title (sirius_warning.py)')
-    p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
+    p.add_argument('--fit-dvd', action='store_true', help='an arcade as a PS2 game (home_games.py): small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
-    p.add_argument('--dual-layer', action='store_true', help='SIRIUS as a PS2 game: also the songs of sirius-ps2-dl.txt, folders by style, room for a dual-layer DVD')
+    p.add_argument('--dual-layer', action='store_true', help='an arcade as a PS2 game: also the songs of its second list (sirius-ps2-dl.txt, resort-ps2-dl.txt), folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     if a.only:
@@ -217,14 +229,13 @@ def main(argv=None):
         print('== songs (%s)' % ', '.join(str(f.relative_to(contents)) for f in lists) if music else '== songs')
         import home_games
         home = home_games.of_list(batch_args)
-        if home is home_games.RESORT:                    # its songs keep the omnimix's charts, sounds and levels
+        if home:
             batch_args += ['--only-listed'] + (['--black-anothers', str(a.disc)] if a.disc else [])
-        if home is home_games.SIRIUS:
+            batch_args += ['--party-list', str(HERE / home.more), '--style-folders'] if a.dual_layer else []
+        if home is home_games.SIRIUS:                    # Resort Anthem's songs keep the omnimix's charts, sounds and levels
             import sirius_charts
             sounds = sirius_charts.folder(a.older)
-            batch_args += ['--only-listed', '--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else []) + (['--black-anothers', str(a.disc)] if a.disc else [])
-            if a.dual_layer:
-                batch_args += ['--party-list', str(HERE / 'sirius-ps2-dl.txt'), '--style-folders']
+            batch_args += ['--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else [])
         made = arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args) or ()
 
     import dvd_size

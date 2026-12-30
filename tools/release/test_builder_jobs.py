@@ -9,6 +9,7 @@ from unittest import mock
 
 import builder_core as B
 import discs
+from home_games import HOMES, RESORT, SIRIUS
 
 TOOLS = {'missing': [], 'ffmpeg': True, 'winget': False}
 OPTIONS = dict(movies=True, skins=True, previews=True, discs=True, revived='console', songs='all', steps=list(B.CUSTOM), extras=['movies'])
@@ -128,6 +129,11 @@ class Extras(unittest.TestCase):
                 self.assertTrue(Path(line[line.index('--song-list') + 1]).is_file())
 
     def arcade(self):
+        """The SIRIUS arcade's folder, and Resort Anthem's beside it."""
+        resort = self.d / 'JDZ' / 'contents' / 'data' / 'graph_data' / 'sys'
+        resort.mkdir(parents=True)
+        for name in ('gmframe0.bin', 'mselect.bin', 'mlist.bin', 'common.bin'):
+            (resort / name).touch()
         select = self.d / 'IIDX17' / 'data' / 'graph_data' / 'sys' / 'mselect'
         select.mkdir(parents=True)
         (select.parent / 'gmframe0.bin').write_bytes(b'')
@@ -153,7 +159,39 @@ class Extras(unittest.TestCase):
             self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
         self.assertIn('sprites', B.MORE['sirius'])
 
-    def test_the_two_tabs_folders_stay_apart(self):
+    def test_resort_anthem_cs_from_nothing_to_an_iso(self):
+        new, zipped, key = str(self.d / 'pc' / 'NEW'), self.d / B.REMOD_NAME, RESORT.key
+        zipped.write_text('')
+        self.arcade()
+        jdz = str(self.d / 'JDZ')
+        chosen = dict(megamix=new, older=jdz, remod=str(zipped), o=dict(songs=key, disc=True, dvd=True, dual=True))
+        self.assertEqual(self.plan(key, **chosen), dict(release='skip', base='run', remod='run', **{'import': 'run'}, cache='run', image='run', copy='skip'))
+        v = dict(self.v, megamix=new, older=jdz)
+        line = B.commands(self.rows, v, dict(OPTIONS, **chosen['o']))['import']
+        self.assertEqual((Path(line[line.index('--song-list') + 1]).name, line[line.index('--older') + 1]), (RESORT.songs, jdz))
+        self.assertTrue({'--fit-dvd', '--dual-layer', '--disc'} <= set(line) and '--resort' not in line)
+        self.assertEqual([Path(B.work_folder(dict(v, work_name=h.work))).name for h in HOMES], ['arcade-batch', 'arcade-batch-resort'])
+        for wrong in ('', str(self.d / 'IIDX17'), str(self.d / 'arcade')):
+            self.assertEqual(self.plan(key, **dict(chosen, older=wrong))['older'], 'need')
+        self.assertEqual(self.rows[0].values, {'name': 'RESORT ANTHEM'})
+        self.assertEqual(self.plan(key, **dict(chosen, contents=jdz + '/contents'))['import'], 'need')       # the two arcades swapped
+        self.assertIn('x_home_contents', [r.text for r in self.rows])
+        self.assertEqual(self.plan(SIRIUS.key, **dict(chosen, o=dict(songs=SIRIUS.key, disc=False)))['older'], 'need')
+
+    def test_each_home_game_has_its_own_files_and_the_same_job(self):
+        self.assertEqual(B.JOBS[SIRIUS.key], B.JOBS[RESORT.key])
+        names = [set(B.OWN[h.key].values()) for h in HOMES]
+        self.assertFalse(names[0] & names[1] or (names[0] | names[1]) & {'megamix', 'older', 'copy_to', 'resort'})
+        for lang in B.TEXT.values():
+            for h in HOMES:
+                self.assertTrue(lang['d_' + h.key] and lang['dual_' + h.key])
+        import arcade_batch
+        for h in HOMES:
+            few, more = (len(arcade_batch.song_list(B.HERE / n)) for n in (h.songs, h.more))
+            for lang in B.TEXT.values():
+                self.assertTrue(str(few) in lang['dual_' + h.key] and str(few + more) in lang['dual_' + h.key], h.key)
+
+    def test_the_tabs_folders_stay_apart(self):
         songs, o = self.megamix / 'songs', dict(songs='sirius', disc=False)
         for style in ('empress', 'sirius', 'red', 'gold'):
             (songs / style).mkdir(parents=True)
@@ -169,14 +207,21 @@ class Extras(unittest.TestCase):
         self.assertNotIn('megamix', self.plan('update'))
         (songs / 'red' / 'index.txt').write_text('')
         self.assertNotIn('megamix', self.plan('sirius', older=str(self.d / 'IIDX17'), o=o))
+        jdz, theirs = str(self.d / 'JDZ'), dict(songs=RESORT.key, disc=False)
+        self.plan(RESORT.key, older=jdz, o=theirs)
+        self.assertEqual((self.rows[0].text, self.rows[0].values['tab']), ('x_is_home', 'SIRIUS CS'))
+        (songs / 'sirius').rename(songs / 'resort_anthem')
+        self.assertNotIn('megamix', self.plan(RESORT.key, older=jdz, o=theirs))
+        self.plan('sirius', older=str(self.d / 'IIDX17'), o=o)
+        self.assertEqual((self.rows[0].text, self.rows[0].values['tab']), ('x_is_home', 'RESORT ANTHEM CS'))
+        self.assertEqual(self.plan('update')['megamix'], 'need')
+        (songs / 'resort_anthem' / 'index.txt').unlink()                        # an import that stopped after some older songs
+        self.assertNotIn('megamix', self.plan(RESORT.key, older=jdz, o=theirs))
 
-    def test_sirius_settings_once(self):
-        self.assertEqual(B.sirius_options('video 1\n'), 'video 1\nstyleoff empress\nmenus sirius_ps2\nframe sirius\n')
-        self.assertEqual(B.sirius_options('styleoff empress\nmenus lincle\nframe gold\n'), 'styleoff empress\nmenus sirius_ps2\nframe sirius\n')
-        self.assertTrue(B.sirius_first(self.d))                                 # also after an import that stopped
-        (self.d / '.megamix').mkdir(exist_ok=True)
-        (self.d / B.SIRIUS_SET).write_text('1\n')
-        self.assertFalse(B.sirius_first(self.d))
+    def test_a_home_games_settings_once(self):
+        self.assertEqual(B.home_options('video 1\n', SIRIUS), 'video 1\nstyleoff empress\nmenus sirius_ps2\nframe sirius\n')
+        self.assertEqual(B.home_options('styleoff empress\nmenus lincle\nframe gold\n', RESORT), 'styleoff empress\nmenus resort_anthem_ps2\nframe resort_anthem\n')
+        self.assertEqual(B.settings_mark(self.d, SIRIUS), self.d / '.megamix' / 'sirius-settings')      # as Builders before have named it
 
     def test_every_command_is_one_its_tool_takes(self):
         """The import runs its parts, and no others, for the command of each job."""

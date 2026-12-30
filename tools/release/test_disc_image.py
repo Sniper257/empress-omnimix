@@ -233,6 +233,29 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
         self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, read('launcher', 'disc_game.h'))
         self.assertIn("(title.ljust(TITLE_BREAK, '\\u3000') + SETTINGS_TITLE).encode('shift_jis').ljust(68", Path(D.__file__).read_text(encoding='utf-8'))
 
+    def test_the_controllers_pictures_are_the_looks_or_empresss(self):
+        menus = self.root / 'skins' / 'menus'
+        with mock.patch('sirius_menus.own_containers', lambda root, numbers: {n: b'own' for n in numbers}):
+            self.assertEqual(D.pad_container(self.root, 'resort_anthem'), b'own')
+            for name in ('309.if', '309ps2.if'):
+                (menus / 'resort_anthem').mkdir(parents=True, exist_ok=True)
+                (menus / 'resort_anthem' / name).write_bytes(name.encode())
+                self.assertEqual(D.pad_container(self.root, 'resort_anthem'), name.encode())
+
+    def test_what_an_iso_needs_is_said_first(self):
+        for home in D.home_games.HOMES:
+            for name in ('.megamix/installed.json', 'songs/%s/index.txt' % home.style, 'songs/old_version/index.txt', D.REMOD, D.BIND, *('EMPRESS/MODULES/' + m for m in D.MODULES)):
+                (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+                (self.root / name).touch()
+            iso = self.root.parent / 'x.iso'
+            with self.assertRaisesRegex(D.Problem, 'skins/menus/%s/launcher.bin, skins/menus/%s/save.ico' % (home.look, home.look)):
+                D.checked(self.root, iso)
+            (self.root / 'skins/menus' / home.look).mkdir(parents=True)
+            for name in (D.ART, D.ICON):
+                (self.root / (name % home.look)).touch()
+            self.assertIs(D.checked(self.root, iso), home)
+            (self.root / 'songs' / home.style / 'index.txt').unlink()
+
     def test_the_runtime_reads_the_disc(self):
         exe = self.root / 'vdisc'
         subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_vdisc_disc.c', '-o', exe], check=True)

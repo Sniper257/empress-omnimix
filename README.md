@@ -100,8 +100,8 @@ To update OMNIMIX later, use **Update** in the Builder, or extract the new relea
 ## The easy way: OMNIMIX Builder
 
 `OMNIMIX Builder.pyw` in that folder does everything on this page in one window. Double-click it. It only needs Python:
-it installs the packages it uses itself, and ffmpeg too on Windows. It has two tabs: **OMNIMIX** for everything below, and
-**SIRIUS CS** (further down). Choose a job:
+it installs the packages it uses itself, and ffmpeg too on Windows. It has three tabs: **OMNIMIX** for everything below,
+**SIRIUS CS** and **RESORT ANTHEM CS** (further down). Choose a job:
 
 - **Full install:** from your ISOs to a playable folder in one go. Choose a new folder, your EMPRESS ISO and, if you have them,
   your arcade `contents` folder and ReMOD's zip. Your other supported PS2 discs are found beside the EMPRESS ISO.
@@ -157,6 +157,22 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB
   controllers (with a PS2 pad the first time); the memory card keeps it all. It plays in
   PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
+
+### RESORT ANTHEM CS
+
+The third tab does the same for Resort Anthem. Choose a new folder for it, your EMPRESS ISO, your arcade `contents` folder, the Resort Anthem
+arcade's folder and ReMOD's zip, and press **Start**: it goes all the way to a finished ISO. Press **Start** again later to update it. Its
+folder, settings, ISO and save are its own: it never touches those of SIRIUS CS. Give the two arcade folders their own lines: the songs come
+from the newer game (IIDX 28 or later), the menus, sounds, videos and titles from Resort Anthem's. If they are swapped, the page says so.
+
+- **Songs:** Resort Anthem's own songs in its folder, and in OLD VERSION the older songs that its courses need (`resort-ps2.txt`). They keep
+  the charts and levels of your newer arcade data. EMPRESS's own songs start switched off; the settings can bring them back.
+- **Which DVD:** without a tick it is made for an ordinary DVD (4.7 GB, 184 songs). **For a dual-layer DVD** (8.5 GB) adds 134 songs, the rest of
+  what the first level of the arcade's STORY asks for (`resort-ps2-dl.txt`), and gives the older songs a folder for each style. To burn it, open
+  the `.dvd` file beside the ISO in ImgBurn, not the ISO.
+- **The ISO:** one disc image, SLPM-57318 (a number no real game has), that starts straight in the game, with ReMOD in it. Hold START while it
+  loads for the same settings as SIRIUS CS's. It plays in PCSX2, and on a PS2 that can start copied discs. It holds your own games' data: keep
+  it to yourself.
 
 ## 2. Update your MEGAMIX to OMNIMIX
 
