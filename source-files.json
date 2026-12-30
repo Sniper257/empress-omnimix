@@ -1840,7 +1840,7 @@
   "tools/release/sirius_icon.py": "4ba688fdf46d9414a6204fb62d15be6e24fe7a3b0220730f5bf6e8acd2925d8d",
   "tools/release/sirius_items.py": "9e4ba883869242b48a797e70ac6f7863d0586a9f6dfa6f1c2287a6c5be2ed613",
   "tools/release/sirius_launcher.py": "89cf427fa2d423d6f20085c25d98819b3875f75163091c4869070485b062eb70",
-  "tools/release/sirius_letters.py": "e19567848ec78f2eb2252aafa03b52c0e737f8546fa76b69f88cab4aa1ad8e94",
+  "tools/release/sirius_letters.py": "b0daeb14229a814b75f18b079dc4054f00f5a9bacdc9b13e80c11a5e0ef315dd",
   "tools/release/sirius_levels.py": "6cd87cff82c61867337510ba120d9de5fd8b4a0bfabaac97c7aedf42ac2f3245",
   "tools/release/sirius_menus.py": "1d40e9f6a48a346931818a100e94ccc5d3f6ce9e65a1c155784e32ed51434f18",
   "tools/release/sirius_names.py": "2c9dd5adf812475279ac5141528023fc3bbf71cd1daea5dc5d5f01d58e46e541",
