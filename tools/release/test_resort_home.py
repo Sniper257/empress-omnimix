@@ -56,7 +56,13 @@ class Home(unittest.TestCase):
         self.assertLess(max({*H.BUILD, *others}), int(re.search(r'#define CONTAINERS (\d+)', source)[1]))
 
     def test_the_messages_name_this_game_and_keep_their_small_lettering(self):
-        self.assertIn('RESORT ANTHEM', W.NAME)
+        import lincle_screens
+        import resort_screens
+        import sirius_traces
+        for arts, name in (resort_screens.Arts, 'RESORT ANTHEM'), (lincle_screens.Arts, 'LINCLE'):
+            self.assertIn(name, arts.named)
+            for c in set(arts.named) - set(sirius_traces.CUT):
+                self.assertTrue(c == ' ' or sirius_traces.letter(c).getbbox(), c)
         words = Image.new('L', (200, 300))
         words.paste(255, (20, 20, 21, 100))                     # a thin letter of the heading
         words.paste(255, (20, 200, 120, 220))
