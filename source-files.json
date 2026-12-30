@@ -1805,6 +1805,7 @@
   "tools/release/requirements-arcade.txt": "207d910acdd2bb2c3e2e67f766767de126805b059e0db769ba010bd0ef895b8b",
   "tools/release/requirements-fonts.txt": "07361b58fd58dcc0ededa9b4bb9ddf24a8b5a3ccb6aa52237a77a4bbd1b49123",
   "tools/release/resort-ps2.txt": "09f57e031cc048d4fc4fbfe8f6cad093af6a68b976ba8ac29d62a7aa3923b2a5",
+  "tools/release/resort_letters.py": "e010ae32430672171f30dc978a37c87e1ca8aacfca87244725e4b2028a87a44e",
   "tools/release/resort_menus.py": "57fba0f1ed133569921381625f402fb02335aecff383332ace12d2536b693e4a",
   "tools/release/resort_screens.py": "7bc5bd2efedb1dbb492d1af653cf2a077b331b61b94aeb62a0783ffce1693ac1",
   "tools/release/resume_freeze.py": "e37fc5ff9e1d28857895e5a999450e5b43e0f097ed6b3c58f44665deac382db4",
