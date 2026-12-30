@@ -253,7 +253,8 @@ static void resort(void)
     home_check();assert(WON(RESORT_BIRD)&&!WON(RESORT_SUNBIRD));
     for(i=0;i<3;i++){((short *)(summary[110+i]+SUM_BPM))[1]=87;done(110+i,0,5,4);}home_check();assert(WON(RESORT_SUNBIRD));
     stages(3,2,60);assert(WON(RESORT_WAKE)&&!WON(RESORT_WAVE));play(3,101,0,60,1);assert(WON(RESORT_WAVE)&&!WON(RESORT_BUNNY));
-    versions[23]=versions[24]=versions[25]=11;stages(11,9,10);assert(event.folder==EV_OPENING);          /* no folder of a style here */
+    versions[23]=versions[24]=versions[25]=11;options[0][5]=2;stages(11,9,10);assert(event.folder!=EV_OPENING);
+    options[0][5]=1;stages(11,9,10);assert(event.folder==EV_OPENING);options[0][5]=0;              /* EASY counts, ASSIST EASY does not; and no folder of a style here */
     EV_STAGE=3;assert(event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2));
     play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&!event_locked(EV_FIRST));play(4,EV_BONUS,1,60,0);assert(!event_locked(EV_BONUS));home_check();assert(WON(RESORT_BUNNY));
     assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));

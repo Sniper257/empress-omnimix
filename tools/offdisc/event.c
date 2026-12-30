@@ -231,14 +231,14 @@ static s32 event_combo(const s32 *result)
 {
     return result[EV_JUDGED] + result[EV_JUDGED + 1] + result[EV_JUDGED + 2] == result[EV_NOTES] && !result[EV_JUDGED + 3] && !result[EV_JUDGED + 4];
 }
-/* with the player's own hands; arranged: with the notes as they are written too */
+/* with the player's own hands; as_written: with the notes as they are written too, for which SIRIUS refuses EASY and Resort Anthem does not */
 static s32 event_fair(s32 second, s32 as_written)
 {
     s32 side, last = course_side() ? 1 : second;
     if (legacy_used) return 0;
     for (side = course_side() ? 0 : second; side <= last; side++) {
         const s32 *o = (const s32 *)ev_options(side);           /* +4 RANDOM, +8 MIRROR, +0x1c AUTO SCRATCH, +0x20 5KEYS */
-        if (ev_easy(side) > !as_written || o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
+        if (ev_easy(side) > (!as_written || skin.home_game == GAME_RESORT) || o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
         LOOP_PAD();
     }
     return 1;
