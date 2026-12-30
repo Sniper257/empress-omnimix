@@ -1,7 +1,7 @@
 """The Resort Anthem arcade's explosions, turntables and lane covers that EMPRESS has not, and the light of held notes, as packs for the launcher's custom/catalog.txt, which
 CUSTOMIZE offers in its PS2 game (resort_customize.py)."""
 import sirius_items
-from resort_customize import COVERS, EXPLOSIONS, TURNTABLES, burst, cover, discs
+from resort_customize import RESORT, burst, cover, discs
 
 PACK, COVER_PACK, MARK = 60, 490, 'resort_'             # custom_art.h RESORT_ART_ID, RESORT_COVER_ID
 
@@ -16,19 +16,23 @@ def light(arts, kind):
     return animation
 
 
-def build(folder, megamix, progress=print):
-    """The packs' lines beside those of others in the catalogue."""
-    from arcade_import import resort_graphics
+def made(source, megamix, offer, mark, pack, cover_pack, label):
+    """The packs' lines beside those of others in the catalogue; pack, cover_pack: the first numbers of its explosions and turntables, and
+    of its covers. Whether the arcade's folder has them all."""
     import resort_screens
-    source = resort_graphics(folder)
-    names = [name % n for name, numbers in (('exp%02d', EXPLOSIONS), ('turn%02d', TURNTABLES), ('lane%03d', COVERS)) for n in numbers] + ['lnote00']
-    if not source or not all((source / (name + '.bin')).is_file() for name in names):
-        return
-    arts = resort_screens.Arts(lambda name: (source / (name + '.bin')).read_bytes())
-    label = lambda n: 'RESORT ANTHEM %d' % (n + 1)
-    sirius_items.catalogued(megamix, MARK, [
+    if not source or not all((source / (name + '.bin')).is_file() for name in (*offer.files, 'lnote00')):
+        return False
+    arts = resort_screens.Arts.of(source)
+    numbered = lambda n: '%s %d' % (label, n + 1)
+    sirius_items.catalogued(megamix, mark, [
         (0, sirius_items.X.HOLD_ID, 'HELD NOTES', sirius_items.held([light(arts, kind) for kind in LIGHTS])),
-        *((1, PACK + k, label(k), sirius_items.explosion(burst(arts, n))) for k, n in enumerate(EXPLOSIONS)),
-        *((sirius_items.TURN_KIND, PACK + k, label(k), sirius_items.turntable(discs(arts, n))) for k, n in enumerate(TURNTABLES)),
-        *((kind, pack, label(pack - COVER_PACK), (data, 1, (0, 0))) for kind, pack, data in sirius_items.covers([cover(arts, n) for n in COVERS], megamix, COVER_PACK))])
-    progress('Resort Anthem\'s explosions, turntables and lane covers, light of held notes: made')
+        *((1, pack + k, numbered(k), sirius_items.explosion(burst(arts, n))) for k, n in enumerate(offer.explosions)),
+        *((sirius_items.TURN_KIND, pack + k, numbered(k), sirius_items.turntable(discs(arts, n))) for k, n in enumerate(offer.turntables)),
+        *((kind, n, numbered(n - cover_pack), (data, 1, (0, 0))) for kind, n, data in sirius_items.covers([cover(arts, n) for n in offer.covers], megamix, cover_pack))])
+    return True
+
+
+def build(folder, megamix, progress=print):
+    from arcade_import import resort_graphics
+    if made(resort_graphics(folder), megamix, RESORT, MARK, PACK, COVER_PACK, 'RESORT ANTHEM'):
+        progress('Resort Anthem\'s explosions, turntables and lane covers, light of held notes: made')

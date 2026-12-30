@@ -27,6 +27,19 @@ class LincleScreens(unittest.TestCase):
         blocks = lambda i: np.asarray(i).astype(float)[:, :, :3].reshape(25, 8, 40, 8, 3).mean((1, 3))
         self.assertLess(abs(blocks(out) - blocks(smooth)).mean(), 2)
 
+    def test_two_lines_of_a_text_part_where_nothing_is_written(self):
+        text = Image.new('RGBA', (200, 48))
+        text.paste((255,) * 4, (10, 4, 150, 22))
+        text.paste((255,) * 4, (10, 26, 90, 44))
+        self.assertEqual([i.size for i in L.lines(text)], [(140, 18), (80, 18)])
+        both = L.centred(L.lines(text), L.TEXT_SIZE)
+        self.assertEqual(both.getbbox()[0] + both.getbbox()[2], L.TEXT_SIZE[0] - 1)
+        self.assertEqual(len(L.lines(text.crop((0, 0, 200, 24)))), 1)
+
+    def test_every_mode_has_a_name_in_the_arcades_art_or_letters(self):
+        self.assertLessEqual(set(L.MODE_ARCADE), set(L.S.WHEEL))
+        self.assertLessEqual(set(' '.join(L.SAYS.get(w, w) for w in L.S.WHEEL if w not in L.MODE_ARCADE)), set('ABCDEFGILMNOPRSTUVYZ '))
+
 
 if __name__ == '__main__':
     unittest.main()

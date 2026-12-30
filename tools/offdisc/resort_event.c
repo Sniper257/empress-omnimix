@@ -1,5 +1,5 @@
 /* What is won in Resort Anthem as a PS2 game (launcher/courses.h has the songs in this order), included by event.c. Its first event is
- * the arcade's: ANTHEM LANDING on the EXTRA STAGE after three stages of AA, then 灼熱Beach Side Bunny; event.c has the rules, which are
+ * the arcade's: ANTHEM LANDING on the EXTRA STAGE after three stages of AA, then 灼熱Beach Side Bunny; event.c has the rules (extra_rules), which are
  * SIRIUS's too. The arcade's tours, whose DELLAR need its network, are songs with AA here: every second one opens the next song of the
  * JAPAN TOUR, after it of the WORLD TOUR. Of a song's charts any one counts, SP
  * or DP. */

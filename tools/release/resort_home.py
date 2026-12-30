@@ -2,15 +2,15 @@
 with the window made larger, its title letters, its white cards for buttons and their orange light, its song list's bars for the tabs.
 EMPRESS's own animations and callbacks stay where they work; what she draws of a frame goes."""
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 
-import native_anim as N
 import resort_customize
 import resort_letters
 import resort_screens as R
 import sirius_menus as M
 import sirius_traces
-from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite
-from resort_screens import shown, sliced
+from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
+from resort_screens import sliced
 from sirius_screens import LONG, trimmed
 
 SOFT = 'lens_flare', 'white_ring', 'mode_decide_bg', 'wave_bottom'      # as in mode select, whose file this is
@@ -57,9 +57,11 @@ def picture(art, clip, frame, without=(), ground=None):
 
 
 class Home:
-    """What these screens share. arts: a file of the arcade's by its name."""
+    """What these screens share. arts: a file of the arcade's by its name. pale: lines about the buttons are white."""
+    pale = False
+
     def __init__(self, arts):
-        self.titles, self.art = arts.titles, arts('mode', SOFT)
+        self.arts, self.titles, self.art = arts, arts.titles, arts('mode', SOFT)
 
     def ground(self, title=None, window=WINDOW, hints=True, info=True, without=()):
         """The arcade's frame, coming in and going round for ever, a title on it and a window in it: records, front to back."""
@@ -147,7 +149,7 @@ class Home:
 
     def flower(self):
         """The arcade's flower and its lines at the left of the window, turning for ever."""
-        return R.afp_native.looped(self.art.animation('m_change', only=R.FLOWER, first=R.FLOWER_FROM), BEGIN)
+        return [R.afp_native.looped(self.art.animation('m_change', only=R.FLOWER, first=R.FLOWER_FROM), BEGIN)]
 
     def pill(self, native, circle, cross, at=PILL_AT):
         """OK and EXIT with their buttons on a black bar; circle, cross: the sprites of the PS2's."""
@@ -176,11 +178,48 @@ class Home:
         whole.paste(low, (0, top.height))
         return M.shaded(sliced(whole, size, 22), light)
 
+    def heading(self, *words):
+        """A title within a window."""
+        return self.titles.written(*words)
+
+    def name_card(self, size):
+        return name_card(self.arts('expert').image('user_p1'), size)
+
+    def course_names(self):
+        """Of EXPERT's ten courses."""
+        art = self.arts('expert')
+        return [art.image('co_%02d' % k) for k in R.EXPERTS]
+
+    def decided(self):
+        """The ground of what follows a choice."""
+        return self.arts('expert').image('decide_bg1')
+
+    def light(self, size, inside, radius=9):
+        return light(size, inside, radius)
+
+    def panel(self, size, band):
+        return panel(size, band)
+
+    def words(self, native, *numbers):
+        black_words(native, *numbers)
+
+    @cached_property
+    def letters(self):
+        return resort_letters.Letters(self.art)
+
+    def large(self, word):
+        """A word as large as the names beside the arcade's list of modes."""
+        return self.letters.written(word)
+
     def leaving(self, clip, length):
         """The arcade's change to the next screen, in fewer frames."""
-        made = self.art.animation(clip)
-        t = lambda frame: frame * length // made.length
-        return [replace(r, start=t(r.start), end=t(r.end), keys=[[(t(k[0]), *k[1:]) for k in keys] for keys in r.keys]) for r in made.records if t(r.end) > t(r.start)]
+        return quicker(self.art.animation(clip), length)
+
+
+def quicker(made, length):
+    """An animation's records in so many frames."""
+    t = lambda frame: frame * length // made.length
+    return [replace(r, start=t(r.start), end=t(r.end), keys=[[(t(k[0]), *k[1:]) for k in keys] for keys in r.keys]) for r in made.records if t(r.end) > t(r.start)]
 
 
 def tab(art, size, joined):
@@ -224,7 +263,6 @@ def bar(size, colour=(0, 0, 0), radius=8):
 
 def seen(image):
     """Without what is black around it: EMPRESS's buttons are added to the screen."""
-    from PIL import Image
     alpha = image.convert('RGB').convert('L').point(lambda v: 255 * (v > 24)) if image.getextrema()[3][0] > 250 else image.getchannel('A')
     box = alpha.getbbox()
     return image.crop(box)
@@ -242,7 +280,7 @@ def pad(low):
 
 def light(size, inside, radius=9):
     """The orange light of the arcade's chosen mode round a box (left, top, right, bottom) in a picture of that size, over black: the game adds it."""
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    from PIL import Image, ImageDraw, ImageFilter
     ring = Image.new('L', (size[0] * FINE, size[1] * FINE))
     draw, box = ImageDraw.Draw(ring), [v * FINE for v in inside]
     draw.rounded_rectangle((box[0] - 4 * FINE, box[1] - 4 * FINE, box[2] + 4 * FINE - 1, box[3] + 4 * FINE - 1), radius * FINE, 255)
@@ -353,7 +391,7 @@ def hinted(home, native, lines, at=HINTS_AT, pale=False):
     """Lines about the buttons: (letters, their shape, the picture of a button before them or None). pale: white, for a black window."""
     out = []
     for n, (letters, shape, button) in enumerate(lines):
-        image = white_line(native.image(letters)) if pale else hint(native.image(letters), native.image(shape))
+        image = white_line(native.image(letters)) if pale or home.pale else hint(native.image(letters), native.image(shape))
         image = image.crop(image.getbbox())
         x, y = at[0], at[1] + LINE * n
         if button is not None:
@@ -394,19 +432,19 @@ def outline(size, colour):
     return out
 
 
-def recoloured(native):
-    """What is left of EMPRESS's rose and purple: her pale letters white, their dark edges black, the rest in the arcade's orange."""
+def recoloured(native, colours):
     for n in range(len(native.file.sizes)):
-        native.palettes.setdefault(n, own_colours)
+        native.palettes.setdefault(n, colours)
 
 
-def own_colours(colours):
+def own_colours(colours, hue=R.ORANGE):
+    """What is left of EMPRESS's rose and purple: her pale letters white, their dark edges black, the rest in the arcade's hue."""
     import colorsys
-    out = R.orange(colours)
+    out = M.blue(colours, hue)
     for i, (r, g, b, _) in enumerate(colours.tolist()):
         h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
         if VIOLET[0] <= h * 360 <= VIOLET[1] and s > .4 and v > NAVY[2]:
-            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(R.ORANGE / 360, s, v)]
+            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(hue / 360, s, v)]
         elif PALE[0] <= h * 360 <= PALE[1] and s < PALE[2] or NAVY[0] <= h * 360 <= NAVY[1] and v <= NAVY[2]:
             out[i, :3] = max(r, g, b) if v > NAVY[2] else max(r, g, b) // 3
     return out
@@ -421,9 +459,9 @@ def hers(native, number):
         native.palettes = changed
 
 
-def begun(native):
+def begun(native, arts):
     """What EMPRESS shows, her colours changed."""
-    recoloured(native)
+    recoloured(native, arts.colours)
     return native.used()
 
 
@@ -448,10 +486,10 @@ FREE_GONE = *(('S', n) for n in (8, 31, 33, 34, 65, 67, 68, 69, 70, 71, 73, 74, 
 
 
 def free(native, arts):
-    home, A = Home(arts), native.animations
+    home, A = arts.home(), native.animations
     if len(A) != 48 or len(native.sprites) != 114:
         raise ValueError('unknown container 197')
-    before = begun(native)
+    before = begun(native, arts)
     main = A[FREE_MAIN]
     across = [FREE_PITCH[0] + FREE_PITCH[1] * k - 74 - 125 * k for k in range(5)]
     moves = {('C', 2 + n): (across[n % 5], FREE_DOWN) for n in range(10)}
@@ -464,7 +502,7 @@ def free(native, arts):
     for r in records:
         if which(r)[0] == 'S' and which(r)[1] in FREE_HEADINGS:
             word = FREE_HEADINGS[which(r)[1]]
-            r.what = headings.setdefault(word, Sprite(home.titles.written(*word)))
+            r.what = headings.setdefault(word, Sprite(home.heading(*word)))
             r.pivot, r.blend = (0, r.what.image.height // 2), M.NORMAL
     lines = hinted(home, native, ((83, 84, None), (75, 76, 87)))
     main.records = [home.pill(native, 82, 81), *lines, *records, *home.ground(('FREE',))]
@@ -476,15 +514,15 @@ def free(native, arts):
     for n, (w, h) in FREE_LIGHTS.items():
         size = native.sprites[n].size
         x, y = size[0] // 2, size[1] // 2
-        native.sprites[n].image = light(size, (x - w, y - h, x + w, y + h))
+        native.sprites[n].image = home.light(size, (x - w, y - h, x + w, y + h))
     shut, plain = FREE_SHUT
     native.sprites[shut].image = M.shaded(native.image(plain), .3)
     native.sprites[shut].image.putalpha(255)
-    black_words(native, *FREE_WORDS)
+    home.words(native, *FREE_WORDS)
     for n in FREE_NOTES:
         native.sprites[n].image = white(native.image(n))
     native.sprites[FREE_MARK].image = M.hued(native.image(FREE_MARK), 30 / 360)
-    native.sprites[FREE_NOW[0]].image = panel(native.sprites[FREE_NOW[0]].size, FREE_NOW[1])
+    native.sprites[FREE_NOW[0]].image = home.panel(native.sprites[FREE_NOW[0]].size, FREE_NOW[1])
     native.sprites[FREE_NOW[2]].image = inked(native.image(FREE_NOW[2]))
     for r in (r for a in A for r in a.records if r.what is native.sprites[FREE_NOW[0]]):
         r.keys[2] = [(r.start, 100)]
@@ -543,13 +581,13 @@ def column(home, native, look):
             r = records[number]
             kept.append(replace(r, keys=[[(t, *at, z) for t, *_, z in r.keys[0]], *r.keys[1:]]))
     kept += [records[n].moved(*by) for n, by in look.more.items()]
-    main.records = [home.pill(native, *look.buttons), *hinted(home, native, (look.hints,)), *still_there(kept, main.length), home.flower(), *home.ground(look.title)]
+    main.records = [home.pill(native, *look.buttons), *hinted(home, native, (look.hints,)), *still_there(kept, main.length), *home.flower(), *home.ground(look.title)]
     main.length = LONG
     A[look.back].records = []
     S_[look.card].image = home.card(card)
     M.see_through(native, (look.card,), (look.card + 1,))
-    S_[look.light].image = light(S_[look.light].size, (x, y, x + card[0], y + card[1]))
-    black_words(native, *look.words)
+    S_[look.light].image = home.light(S_[look.light].size, (x, y, x + card[0], y + card[1]))
+    home.words(native, *look.words)
     for n in look.notes:
         S_[n].image = white(native.image(n))
     gone = {('S', n) for n in look.gone}
@@ -561,8 +599,8 @@ def column(home, native, look):
 def save_and_load(native, arts):
     if len(native.animations) != 24 or len(native.sprites) != SAVE.sprites:
         raise ValueError('unknown container 196')
-    before = begun(native)
-    column(Home(arts), native, SAVE)
+    before = begun(native, arts)
+    column(arts.home(), native, SAVE)
     state = native.animations[SAVE_STATE]               # the callback only says where it begins
     state.records = [r.moved(0, DOWN) for r in state.records]
     for n, colour in SAVE_STATES.items():
@@ -573,11 +611,10 @@ def save_and_load(native, arts):
 def records_menu(native, arts):
     if len(native.animations) != 17 or len(native.sprites) != RECORDS_MENU.sprites:
         raise ValueError('unknown container 307')
-    before, home = begun(native), Home(arts)
+    before, home = begun(native, arts), arts.home()
     column(home, native, RECORDS_MENU)
-    letters = resort_letters.Letters(home.art)
     for n, word in RECORDS_NAMES.items():
-        native.sprites[n].image = R.shrunk(letters.written(word), (RECORDS_WIDE, native.sprites[n].size[1]))
+        native.sprites[n].image = R.shrunk(home.large(word), (RECORDS_WIDE, native.sprites[n].size[1]))
         blank(native, n + 1)
     n, *by = RECORDS_NAME
     native.animations[n].records = [r.moved(*by) for r in native.animations[n].records]
@@ -609,7 +646,7 @@ def statistics(native, arts):
     import sirius_traces
     if len(native.sprites) != 454:
         raise ValueError('unknown container 306')
-    before, home = begun(native), Home(arts)
+    before, home = begun(native, arts), arts.home()
     page = home.page(('STATISTICS',), PAGE_WINDOW, (native, 341, 340))
     page = sirius_home.panels(page, shading((64, 64), *DATA), sirius_traces.PANELS, sirius_traces.ROW)
     left, top, right, bottom = STATISTICS_NOTE
@@ -625,13 +662,12 @@ def statistics(native, arts):
 
 def music_records(native, arts):
     import sirius_home
-    from PIL import Image
     S_ = native.sprites
     if len(S_) != 226 or len(native.animations) != 44:
         raise ValueError('unknown container 305')
-    before, score = begun(native), arts('expert').image('ex_score_waku').crop(SCORE_DATA)
+    before, score = begun(native, arts), arts('expert').image('ex_score_waku').crop(SCORE_DATA)
     plain = arts('mlist').image('listb').crop((120, 2, 121, 30))
-    home = Home(arts)
+    home = arts.home()
     page = home.page(('RECORDS',), PAGE_WINDOW, (native, 96, 95))
     S_[RECORDS_BACK].image, S_[RECORDS_BACK].alone = page, True
     S_[RECORDS_TOP].image = page.crop((0, 0, *S_[RECORDS_TOP].size))
@@ -642,7 +678,7 @@ def music_records(native, arts):
     S_[RECORDS_TRACK].image = track(S_[RECORDS_TRACK].size)
     lit = shading((1, 28), GOLD, AMBER)
     sirius_home.list_rows(native, plain, lit)
-    window = panel(S_[sirius_home.SCORES].size, SCORE_BAND)
+    window = home.panel(S_[sirius_home.SCORES].size, SCORE_BAND)
     window.paste((0, 0, 0, 255), (10, 2), score.convert('L').point(lambda v: 255 - min(255, v * 2)))
     S_[sirius_home.SCORES].image = window
     hints = native.animations[RECORDS_HINTS]
@@ -664,25 +700,23 @@ EDITOR_COURSE = 3                                       # the card with the cour
 
 
 def course_editor(native, arts):
-    from PIL import Image
     S_, A = native.sprites, native.animations
     if len(S_) != 344 or len(A) != 58:
         raise ValueError('unknown container 296')
-    before, which = begun(native), numbered(native)
-    card = arts('expert').image('user_p1')
+    before, which = begun(native, arts), numbered(native)
     rows = arts('mlist')
     for n, chosen in EDITOR_ROWS.items():
         S_[n].image = tab(rows, S_[n].size, 'left')
         if chosen:
             S_[n].image.alpha_composite(beside(sliced(rows.image('ca_waku'), S_[n].size, 14), 'left'))
-    R.bars(arts('common'), [A[n] for n in EDITOR_PLATES])
-    home = Home(arts)
-    S_[EDITOR_COURSE].image = name_card(card, S_[EDITOR_COURSE].size)
+    arts.plates([A[n] for n in EDITOR_PLATES])
+    home = arts.home()
+    S_[EDITOR_COURSE].image = home.name_card(S_[EDITOR_COURSE].size)
     S_[EDITOR_BUTTON].image = home.card(S_[EDITOR_BUTTON].size)
     M.see_through(native, (EDITOR_COURSE, EDITOR_BUTTON), (EDITOR_COURSE + 1, EDITOR_BUTTON + 1))
     (w, h), (W, H) = S_[EDITOR_BUTTON].size, S_[EDITOR_LIGHT].size
-    S_[EDITOR_LIGHT].image = light((W, H), ((W - w) // 2, (H - h) // 2, (W + w) // 2, (H + h) // 2))
-    black_words(native, *EDITOR_WORDS)
+    S_[EDITOR_LIGHT].image = home.light((W, H), ((W - w) // 2, (H - h) // 2, (W + w) // 2, (H + h) // 2))
+    home.words(native, *EDITOR_WORDS)
     for r in (r for n in EDITOR_CHOICES for r in A[n].records if which(r)[0] == 'S' and which(r)[1] in {n + k for n in EDITOR_WORDS for k in (0, 1)}):
         r.pivot, r.keys[0] = tuple(v // 2 for v in r.what.size), [(t, w // 2, h // 2, 0) for t, *_ in r.keys[0]]
     name = M.centred(home.titles.written('ORIGINAL', 'COURSE SETTING'), S_[EDITOR_NAME].size)
@@ -761,7 +795,7 @@ def rankings(native, arts):
             line = native.image(n).crop(RANKING_LINE).convert('L').point(lambda v: max(0, min(255, (170 - v) * 2)))
             native.sprites[n].image, native.sprites[n].alone = picture_.copy(), True
             native.sprites[n].image.paste((255, 255, 255, 255), RANKING_LINE_AT, line)
-    recoloured(native)
+    recoloured(native, arts.colours)
 
 
 def best_of_courses(native, arts):
@@ -769,7 +803,7 @@ def best_of_courses(native, arts):
     S_, A = native.sprites, native.animations
     if len(S_) != 274 or len(A) != 8:
         raise ValueError('unknown container 451')
-    before, art = begun(native), arts('hiscore')
+    before, art = begun(native, arts), arts('hiscore')
     S_[BEST_BACK].image, S_[BEST_BACK].alone = art.image('bg'), True
     band = Image.new('RGBA', S_[BEST_TOP].size)
     band.paste(art.image('waku'), (0, BEST_TOP_AT))
@@ -782,7 +816,7 @@ def best_of_courses(native, arts):
         S_[n].image, S_[n + 1].image = pair(image)
     for n, name in BEST_DIFFICULTIES.items():
         S_[n].image, S_[n + 1].image = pair(M.centred(art.image(name), S_[n].size))
-    black_words(native, *BEST_LETTERS)
+    arts.home().words(native, *BEST_LETTERS)
     for (n, *by), those in (BEST_NAME, None), (BEST_HEAD, {id(S_[BEST_PLAYERS]), id(S_[BEST_PLAYERS + 1])}):
         A[n].records = [r.moved(*by) if those is None or id(r.what) in those else r for r in A[n].records]
     return finished(native, before)
@@ -800,7 +834,7 @@ def first_setup(native, arts):
     S_, A = native.sprites, native.animations
     if len(S_) != 249 or len(A) != 91:
         raise ValueError('unknown container 309')
-    before, frames, title = begun(native), play_frames(arts), title_picture(arts)
+    before, frames, title = begun(native, arts), play_frames(arts), title_picture(arts)
     for n, (name, middle) in SETUP_VIEWS.items():
         scene = Image.new('RGBA', title.size, (0, 0, 0, 255))
         scene.paste(title, (middle - 320, 0))
@@ -819,7 +853,7 @@ def first_setup(native, arts):
     for n in SETUP_SIGNS:
         A[n].records = []
     blank(native, SETUP_STAR)
-    home = Home(arts)
+    home = arts.home()
     for n, words in SETUP_TITLES.items():
         S_[n].image, S_[n + 1].image = pair(home.starred(*words))
         for r in (r for a in A for r in a.records if r.kind == SPRITE and (r.what is S_[n] or r.what is S_[n + 1])):
@@ -848,7 +882,7 @@ def options_screen(native, arts):
     S_, A = native.sprites, native.animations
     if len(A) != 214 and len(S_) < 376:
         raise ValueError('unknown container 193')
-    before = begun(native)
+    before = begun(native, arts)
     frames, title = play_frames(arts), title_picture(arts)
     keys = option_keys(arts)
     rows = arts('mlist')
@@ -857,7 +891,7 @@ def options_screen(native, arts):
     sirius_home.framed_previews(native, frames)
     for n in OPTIONS_WHOLE:                             # over the page, which would show between the lanes
         S_[n].image = Image.alpha_composite(Image.new('RGBA', S_[n].size, (0, 0, 0, 255)), S_[n].image)
-    home, which = Home(arts), numbered(native)
+    home, which = arts.home(), numbered(native)
     S_[OPTIONS_MOVIE].image = S_[OPTIONS_TITLE].image = title.crop(MOVIE_AT)
     S_[OPTIONS_TORN].image = sirius_home.torn(S_[OPTIONS_TITLE].image)
     small = Image.alpha_composite(title, frames['single']).resize(S_[OPTIONS_SMALL].size, Image.LANCZOS)
@@ -895,12 +929,12 @@ def play_frames(arts):
     """The arcade's play frame in all its widths, windows and all, as MEGAMIX has it."""
     import older_frames
     import sirius_home
-    return sirius_home.frames_of(older_frames.txp2([arts.read('gmframe0')], 'resort_anthem'), 'resort_anthem')
+    return sirius_home.frames_of(older_frames.txp2([arts.read('gmframe0')], arts.key), arts.key)
 
 
 def title_picture(arts):
     """The arcade's title without what it says about coins."""
-    return picture(arts('title'), 'logo_taiki', 240, R.COINS)
+    return picture(arts('title'), 'logo_taiki', 240, arts.coins)
 
 
 def option_keys(arts):
@@ -931,7 +965,7 @@ def fitted(image, size):
 
 def letters_only(native, arts):
     """A container of EMPRESS's lettering and small windows: her colours alone change."""
-    recoloured(native)
+    recoloured(native, arts.colours)
 
 
 # CUSTOMIZE: container 453. What it offers is resort_customize.py's
@@ -978,7 +1012,7 @@ def customize(native, arts):
     S_, A = native.sprites, native.animations
     if (len(S_), len(A)) != resort_customize.FIRST:
         raise ValueError('unknown container 453')
-    before = begun(native)
+    before = begun(native, arts)
     for n in resort_customize.CHOICES:                  # their colours are the choices'
         native.palettes[n] = lambda colours: colours
     rows = arts('mlist')
@@ -986,8 +1020,8 @@ def customize(native, arts):
     S_[CUSTOMIZE_SHORT].image = Image.new('RGBA', S_[CUSTOMIZE_SHORT].size)
     S_[CUSTOMIZE_SHORT].image.paste(S_[CUSTOMIZE_TAB].image.crop((OPEN_FROM, 0, *S_[CUSTOMIZE_TAB].size)), (OPEN_FROM, 0))
     tab_light(native, CUSTOMIZE_LIGHT, rows, CUSTOMIZE_CHOSEN, 'right')
-    resort_customize.offered(native, arts, Home(arts).titles)
-    home = Home(arts)
+    resort_customize.offered(native, arts, arts.home().titles)
+    home = arts.home()
     A[CUSTOMIZE_BACK].records, A[CUSTOMIZE_BACK].length = home.ground(None, CUSTOMIZE_WINDOW, hints=False, info=False, without=('wave_bottom',)), LONG
     low, name = CUSTOMIZE_BAR, Sprite(home.starred('CUSTOMIZE'))
     top, bar_, pill, foot = Sprite(home.top(63)), Sprite(strip(low)), home.pill(native, 170, 169), home.foot(low[3])
@@ -1011,11 +1045,10 @@ RECORD_COURSES, CREST = (25, 18, 31, 12, 20, 29, 16, 14, 33, 27), 1    # of 312:
 
 
 def new_records(native, arts):
-    before, art = begun(native), arts('expert')
+    before = begun(native, arts)
     if len(native.sprites) < 100:
         raise ValueError('unknown container 312')
-    for n, k in zip(RECORD_COURSES, R.EXPERTS):
-        image = art.image('co_%02d' % k)
+    for n, image in zip(RECORD_COURSES, arts.home().course_names()):
         native.sprites[n].image = fitted(image.crop(image.getbbox()), native.sprites[n].size)
     blank(native, CREST, *(n + 1 for n in RECORD_COURSES))
     finished(native, before)
@@ -1026,7 +1059,7 @@ TRAINING_STARS, TRAINING_WINGS, TRAINING_GEM, TRAINING_BACK, TRAINING_LISTS, TRA
 
 def training(native, arts):
     from PIL import Image, ImageFilter
-    before, S = begun(native), native.sprites
+    before, S = begun(native, arts), native.sprites
     stars, wings = ({id(o[n]) for n in numbers} for o, numbers in ((native.animations, TRAINING_STARS), (S, TRAINING_WINGS)))
     for a in native.animations:
         a.records = [r for r in a.records if id(r.what) not in stars | wings]
@@ -1042,7 +1075,7 @@ def training(native, arts):
         S[n].image = image
     for n in TRAINING_LISTS:
         S[n].image = M.hued(hers(native, n), R.ORANGE / 360)
-    S[TRAINING_BACK].image = arts('expert').image('decide_bg1')
+    S[TRAINING_BACK].image = arts.home().decided()
     finished(native, before)
 
 

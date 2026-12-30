@@ -72,13 +72,13 @@ def bar(own, image):
     return out
 
 
-def wheel(native, arts):
+def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').resize((17, 22))):
     from PIL import Image
     import resort_menus as look
     S = native.sprites
     if len(S) < 100:
         raise ValueError('unknown container 0')
-    S[64].image = arts('mselect').image('mini_light').resize((17, 22))
+    S[64].image = marker(arts)
     card = {name: arts('status_window').image(name) for name in CARD.values()}
     art = arts('mlist')
     for n, name in OWN_BARS.items():
@@ -156,17 +156,66 @@ def told(art):
     return [M.still(M.PANEL_DRAW, 0, 0, STORY_FROM, R.S.LONG, kind=CALLBACK), *records]
 
 
+def decided(art, stage, texts):
+    """{animation: the arcade's clip after the choice}; stage: its picture of one; x, y of genre, title and artist, when they come and in how many frames."""
+    clips = {n: art.animation(clip) for n, clip in CHOSEN.items()}
+    for a in clips.values():
+        R.stand_in(art, a, {'decide_another': DECIDE_LEVEL, stage: DECIDE_STAGE})
+        a.records[:0] = [M.still(M.LOOK_TEXT + k, x, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + come, 100)))
+                         for k, (x, y, t, come) in enumerate(texts)]
+    return clips
+
+
+def chosen(native, clips):
+    """The game's animations after the choice, and those that leave meanwhile."""
+    A = native.animations
+    for n, a in clips.items():
+        for r in a.records:
+            if r.kind == SPRITE and not r.what.alone:
+                r.what.alone = 'after the choice'
+        R.shown(A[n], a)
+        A[n - 18].records, A[n - 18].length = A[n - 18].records[-1:], a.length
+        A[n - 18].records[0].end = a.length + 1
+        A[n - 18].records[0].keys = [[(0, 0, 0, 0)], [], [], []]
+        A[n - 18].records[0].pivot = 0, 0
+
+
+def emptied(native, before, nested):
+    """Without what EMPRESS has there and the arcades have not; before, nested: her sprites in use and her animations in others."""
+    from PIL import Image
+    A = native.animations
+    A[STAGE_NAME].records = A[ARROWS].records = []
+    A[GROUND].records[0].what.image = Image.new('RGBA', (1, 1))     # under it all: black
+    for n in (*M.PLACE, *UNSEEN):
+        A[n].records = []
+    M.only_used(native)
+    while any(id(a) not in shown_in(native) and a.records for a in nested):
+        for a in nested:
+            a.records = a.records if id(a) in shown_in(native) else []
+    R.trimmed(native, before)
+
+
+def titled(native, art, style):
+    """The folders' names, the event's by its style, and MUSIC NUMBER's digits."""
+    S = native.sprites
+    for k, (n, name) in enumerate(sorted(TITLES.items())):          # one or two of them show at a time
+        S[n].image, S[n].alone = art.image('ss_' + name), 'titles %d' % (k // 8)
+    S[EVENT_TITLE].image, S[EVENT_BAR].image = art.image('ss_' + style), art.image('so_b_rival')
+    S[EVENT_BAR].image.alpha_composite(art.image('so_' + style), (16, 9))
+    for k in range(10):
+        S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
+
+
 def screen(native, arts, kind=''):
     """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'story' in STORY."""
-    from PIL import Image
     import resort_menus as look
     A, S = native.animations, native.sprites
     if len(S) != M.FIRST_NEW:
         raise ValueError('unknown container 303')
     before, inside = native.used(), shown_in(native)
     nested = [a for a in A if id(a) in inside]
-    pill = resort_home.Home(arts).pill(native, *SIGNS, resort_home.BETWEEN)
-    R.bars(arts('common'), [A[n] for n in PLATES], pill)
+    pill = arts.home().pill(native, *SIGNS, resort_home.BETWEEN)
+    arts.plates([A[n] for n in PLATES], pill)
     track = Sprite(arts('common').image('_mselect_line'))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
@@ -180,11 +229,7 @@ def screen(native, arts, kind=''):
     clip = 'music_in_under' + ('_' + kind if kind else '')
     ground, beginner = (R.endless(art, clip, FROM, lambda a, k=k: under_all(a, k)) for k in (False, True))
     line = R.endless(art, 'vefx_default', HINT_FROM)
-    decided = {n: art.animation(clip) for n, clip in CHOSEN.items()}
-    for a in decided.values():
-        R.stand_in(art, a, {'decide_another': DECIDE_LEVEL, 'stage_decidefinal': DECIDE_STAGE})
-        a.records[:0] = [M.still(M.LOOK_TEXT + k, 65, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + 15, 100)))
-                         for k, (y, t) in enumerate(((145, 46), (166, 54), (211, 62)))]
+    after = decided(art, 'stage_decidefinal', ((65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)))
     art = arts('mlist')
     placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']
     panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
@@ -202,31 +247,10 @@ def screen(native, arts, kind=''):
         story_texts(native, art)
     for n in HINTS:
         R.shown(A[n], line if kind != 'story' else R.Animation(length=60))
-    for n, a in decided.items():
-        for r in a.records:
-            if r.kind == SPRITE and not r.what.alone:
-                r.what.alone = 'after the choice'
-        R.shown(A[n], a)
-        A[n - 18].records, A[n - 18].length = A[n - 18].records[-1:], a.length
-        A[n - 18].records[0].end = a.length + 1
-        A[n - 18].records[0].keys = [[(0, 0, 0, 0)], [], [], []]
-        A[n - 18].records[0].pivot = 0, 0
-    A[STAGE_NAME].records = A[M.UNDER].records = A[ARROWS].records = []
-    A[GROUND].records[0].what.image = Image.new('RGBA', (1, 1))     # under the sea and the island: black
-    for n in (*M.PLACE, *UNSEEN):
-        A[n].records = []
-    M.only_used(native)
-    while any(id(a) not in shown_in(native) and a.records for a in nested):
-        for a in nested:
-            a.records = a.records if id(a) in shown_in(native) else []
-    R.trimmed(native, before)
-
-    for k, (n, name) in enumerate(sorted(TITLES.items())):          # one or two of them show at a time
-        S[n].image, S[n].alone = art.image('ss_' + name), 'titles %d' % (k // 8)
-    S[EVENT_TITLE].image, S[EVENT_BAR].image = art.image('ss_18th'), art.image('so_b_rival')
-    S[EVENT_BAR].image.alpha_composite(art.image('so_18th'), (16, 9))
-    for k in range(10):
-        S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
+    chosen(native, after)
+    A[M.UNDER].records = []
+    emptied(native, before, nested)
+    titled(native, art, '18th')
     for suffix in ('', '_w', '_w', '_w', '_w'):
         S.extend(Sprite(M.number(art.image('dif_black_%02d%s' % (k, suffix)))) for k in LEVELS)
     S += [Sprite(art.image('diff_' + n)) for n in BOXES]
@@ -243,14 +267,14 @@ def screen(native, arts, kind=''):
     orange(native)
 
 
-def shown_in_both(native, arts):
+def shown_in_both(native, arts, beats=BEATS, bar_at=CARD_BAR):
     """Container 302: the score card, the stages, the chosen difficulty."""
     import resort_menus as look
     art = arts('mlist')
     look.score_window(native, art)
     card = arts('status_window')
     native.sprites[0].image = card.image('score_waku')
-    native.sprites[0].image.alpha_composite(card.image('sco_data_djlv'), CARD_BAR)
+    native.sprites[0].image.alpha_composite(card.image('sco_data_djlv'), bar_at)
     art = arts('mlist')
     for k in range(10):
         native.sprites[BPM_DIGITS + k].image = art.image('bpm%d' % k)
@@ -258,10 +282,10 @@ def shown_in_both(native, arts):
     for n, name in STAGE_SPRITES.items():
         native.sprites[n].image = art.image('stage_' + name)
     native.sprites += [Sprite(art.image(n)) for n in (*('stage_decide' + s for s in STAGES), *('decide_' + d for d in DECIDED))]
-    native.sprites += [Sprite(M.blackened(art.image('decide_another'))), *(Sprite(art.image(n)) for n in BEATS)]
+    native.sprites += [Sprite(M.blackened(art.image('decide_another'))), *(Sprite(art.image(n)) for n in beats)]
     S = native.sprites
-    together(native, [S[0], S[1], S[2], *(S[n] for n in STAGE_SPRITES), *(S[BPM_DIGITS + k] for k in range(10)), *S[-len(BEATS):]], R.STAYS)
-    together(native, S[-len(BEATS) - len(DECIDED) - 1 - len(STAGES):], 'after the choice')
+    together(native, [S[0], S[1], S[2], *(S[n] for n in STAGE_SPRITES), *(S[BPM_DIGITS + k] for k in range(10)), *S[len(S) - len(beats):]], R.STAYS)
+    together(native, S[-len(beats) - len(DECIDED) - 1 - len(STAGES):], 'after the choice')
     orange(native)
 
 

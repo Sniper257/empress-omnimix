@@ -20,6 +20,7 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ensure_saves() 1
 #define bind_keys(keys,n) ((void)(keys),(n))
 #define key_alias(key) ((key)-SONG_KEY+104)
+#define party_on() 0
 #define ev_game_stage(scene) ((void)(scene),*(s32 *)0x794710=game_kind)
 #define ev_standard() standard
 #define ev_second() second_only
@@ -35,7 +36,7 @@ static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
-static u32 ca_random(u32 n){assert(n==9);return rolled;}
+static u32 ca_random(u32 n){assert(n==OWN_FRAME_RANDOM(skin.home_game));return rolled;}
 
 #define ENTRY(n) skin_word(SKIN_ENTRIES+(n)*16)
 /* a song's frame: the first container it is asked for, and the pack its layout goes by; then all as before */
@@ -46,6 +47,14 @@ static void frame(u32 choice,u32 file,u32 pack,u32 theme)
     assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&play[9]==theme&&play[4]==(theme==6));
     assert(ENTRY(183)[1]==((choice==9?rolled:choice)>6?2006:3)&&EFFECT_NONE==(pack?77:~0u));
     event_frame(0);assert(ENTRY(67)[1]==1&&ENTRY(183)[1]==3&&skin.frame_pack==9&&EFFECT_NONE==77);
+}
+/* the same in Resort Anthem and Lincle: the launcher's, the arcade's other three, EMPRESS's own, RANDOM */
+static void later(s32 choice,u32 file,u32 pack)
+{
+    u8 play[16]={0};
+    chosen=choice;event_frame(play);
+    assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&!play[4]&&!play[9]);
+    event_frame(0);assert(ENTRY(67)[1]==1&&skin.frame_pack==9);
 }
 static void frames(void)
 {
@@ -60,7 +69,13 @@ static void frames(void)
     frame(7,2000,0,0);frame(8,2000,0,6);
     rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);
     event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
-    skin.home_game=0;frame(2,1,9,0);skin.home_game=GAME_SIRIUS;
+    skin.home_game=0;frame(2,1,9,0);
+    event.frame[1][0][1]=1;ev_kept[4]=0;                                                    /* theirs are open from the start, also inside an event's folder */
+    for(skin.home_game=GAME_RESORT;skin.home_game<=GAME_LINCLE;skin.home_game++){
+        event.folder=0;later(0,1,9);later(1,1000,EVENT_FRAME_PACK);later(2,1010,EVENT_FRAME_PACK);later(3,1020,EVENT_FRAME_PACK);later(4,2000,0);
+        event.folder=-1;rolled=3;later(5,1020,EVENT_FRAME_PACK);
+    }
+    skin.home_game=GAME_SIRIUS;
 }
 
 static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}
@@ -179,7 +194,7 @@ static void story(void)
     /* the remark by the DJ LEVEL of the whole game, AAA first */
     p->notes=900;p->fans[0]=1800;assert(!story_rank());p->fans[0]=1600;assert(!story_rank());p->fans[0]=1599;assert(story_rank()==1);p->fans[0]=0;assert(story_rank()==7);
     /* EASY to LEGACY are off in its songs, and as they were afterwards */
-    for(i=0;i<14;i++)options[1][i]=i+1;story_plain(1);assert(options[1][4]==5&&!options[1][5]&&!options[1][9]&&options[1][10]==11);story_plain(1);story_plain(0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
+    for(i=0;i<14;i++)options[1][i]=i+1;options_away(STORY_OFF,0);assert(options[1][4]==5&&!options[1][5]&&!options[1][9]&&options[1][10]==11);options_away(STORY_OFF,0);options_away(0,0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
     memset(options,0,sizeof options);event.open=1;assert(!story_closed(451)&&!story_open(3));event.open=0;ev_plays|=PLAYS_ALL;assert(!story_closed(451)&&story_open(3)==17);ev_plays&=~PLAYS_ALL;p->story_mode=0;event.party.file[0][1]=0;
 }
 /* STEP UP in slots 100..: song i of every month is slot 100 + i */
@@ -213,7 +228,7 @@ static void step_up(void)
     for(place=5;place<STEPUP_GOAL;place++)assert(stepup_game(4,stepup_month(place),3)==place+1);
     for(i=0;i<9;i++)assert(stepup_game(4,11,3)==STEPUP_GOAL&&stepup.from==STEPUP_GOAL&&stepup_count(4)<=7);
     ev_plays|=PLAYS_ALL;assert(stepup_open(1)==11);ev_plays&=~PLAYS_ALL;assert(!story_closed(100));
-    for(i=0;i<14;i++)options[1][i]=i+1;story_plain(1);assert(options[1][5]==6&&options[1][6]==7&&!options[1][7]&&!options[1][9]&&options[1][10]==11);story_plain(0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
+    for(i=0;i<14;i++)options[1][i]=i+1;options_away(STEPUP_OFF,0);assert(options[1][5]==6&&options[1][6]==7&&!options[1][7]&&!options[1][9]&&options[1][10]==11);options_away(0,0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
     memset(options,0,sizeof options);memset(event.story,0,sizeof event.story);p->story_mode=0;event.party.file[0][1]=0;ev_test=test;
 }
 static void party(void)
@@ -303,7 +318,13 @@ static void resort(void)
     versions[23]=versions[24]=versions[25]=11;options[0][5]=2;stages(11,9,10);assert(event.folder!=EV_OPENING);
     options[0][5]=1;stages(11,9,10);assert(event.folder==EV_OPENING);options[0][5]=0;              /* EASY counts, ASSIST EASY does not; and no folder of a style here */
     EV_STAGE=3;assert(event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2));
-    play(3,EV_FIRST,1,10,0);assert(event.next==EV_BONUS&&EV_KIND==10&&!event_locked(EV_FIRST));play(4,EV_BONUS,1,60,0);assert(!event_locked(EV_BONUS));
+    /* its second song: only after AAA with HARD on ANOTHER, with the notes as they are written; then with HARD alone, and the options as they were after it */
+    play(3,EV_FIRST,1,0,0);assert(event.next<0&&EV_KIND==0&&!event_locked(EV_FIRST));
+    stages(11,11,10);assert(event_lists(EV_FIRST,2));play(3,EV_FIRST,2,0,0);assert(event.next<0);
+    hard=1;stages(11,11,10);play(3,EV_FIRST,2,30,0);assert(event.next<0);stages(11,11,10);options[0][2]=1;play(3,EV_FIRST,2,0,0);assert(event.next<0);options[0][2]=0;
+    for(i=0;i<14;i++)options[1][i]=i+1;options[0][0]=7;options[0][4]=3;options[0][5]=0;options[0][6]=0;
+    stages(11,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10&&EV_CHART==2&&options[0][6]==1&&options[0][0]==7&&options[0][4]==3&&options[1][6]==1&&!options[1][1]&&!options[1][5]&&options[1][3]==4);
+    play(4,EV_BONUS,2,60,0);assert(!event_locked(EV_BONUS)&&!options[0][6]);for(i=0;i<14;i++)assert(options[1][i]==i+1);memset(options,0,sizeof options);hard=0;
     assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));
     assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
     spelt("RELOCK");skin.home_game=GAME_SIRIUS;

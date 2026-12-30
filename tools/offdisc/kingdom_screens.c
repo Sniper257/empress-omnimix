@@ -30,7 +30,7 @@ static s32 kingdom_eased(s32 t, s32 frames) { return t <= 0 ? 0 : t >= frames ? 
 /* BOSS SELECT: the bosses that have an open chart stand in a ring, the chosen one above */
 enum { BOSS_GROUND, BOSS_CREST, BOSS_CHANGE, BOSS_CHARTS, BOSS_SPHERE, BOSS_MINI = BOSS_SPHERE + 3, BOSS_LIGHT, BOSS_DECIDED = BOSS_LIGHT + 3 };
 enum { BOSS_NAMES, BOSS_CRESTS = 27, BOSS_MINIS = 54, BOSS_CHART = 81, BOSS_LEVELS = 84, BOSS_COVER = 120, BOSS_BEATEN, BOSS_FRAME, BOSS_BACK, BOSS_SPARK };
-enum { FILL_NAME, FILL_CREST, FILL_CHART, FILL_NAME_WAS, FILL_CREST_WAS, FILL_CHART_WAS, FILL_COVER, FILL_BEATEN = 9, FILL_OF_CHART = 12 };
+enum { FILL_BOSS_NAME, FILL_CREST, FILL_CHART, FILL_BOSS_NAME_WAS, FILL_CREST_WAS, FILL_CHART_WAS, FILL_COVER, FILL_BEATEN = 9, FILL_OF_CHART = 12 };
 #define BOSS_ROUND 120                  /* the clips go round from there */
 #define BOSS_TURNS 12
 #define BOSS_CHANGES 30
@@ -41,10 +41,10 @@ static s32 bosses_fill(const s32 *node)
     static const short screen[4] = { 0, 0, 640, 480 };
     s32 what = node[0] - STORY_NODE, boss = kingdom.boss[kingdom.at], was = kingdom.boss[kingdom.was], chart = kingdom.chart, sprite = -1;
     switch (what) {
-    case FILL_NAME: sprite = BOSS_NAMES + boss * 3 + chart; break;
+    case FILL_BOSS_NAME: sprite = BOSS_NAMES + boss * 3 + chart; break;
     case FILL_CREST: sprite = BOSS_CRESTS + boss * 3 + chart; break;
     case FILL_CHART: sprite = BOSS_CHART + chart; break;
-    case FILL_NAME_WAS: sprite = BOSS_NAMES + was * 3 + kingdom.chart_was; break;
+    case FILL_BOSS_NAME_WAS: sprite = BOSS_NAMES + was * 3 + kingdom.chart_was; break;
     case FILL_CREST_WAS: sprite = BOSS_CRESTS + was * 3 + kingdom.chart_was; break;
     case FILL_CHART_WAS: sprite = BOSS_CHART + kingdom.chart_was; break;
     default:

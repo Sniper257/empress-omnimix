@@ -43,6 +43,19 @@ class LincleMenus(unittest.TestCase):
         self.assertLess(L.RING - L.WIDTH / 2, 2 * (L.RING - L.WIDTH))                      # one's band goes through the other's hole
         self.assertTrue(all(np.linalg.norm(L.PLACE) + 2 * L.RING < L.SKY_RADIUS * f for f in (.95,)))
 
+    def test_the_ps2_games_rings_turn_before_a_ground_that_stands(self):
+        got = {}
+        with mock.patch.object(L.C, 'packed', lambda corners, colours, flat, motion, span, near, part: got.update(locals())):
+            L.rings(film=True)
+        ground = got['corners'][got['part'] == 1] - L.FILM_PLACE
+        self.assertEqual(len(ground), 2 * L.BANDS)
+        half = np.tan(np.radians(L.C.VIEW / 2)) * L.FAR
+        self.assertTrue(np.allclose(ground[:, :, 2], L.FAR) and ground[:, :, 1].max() >= half and ground[:, :, 0].max() >= half * L.C.WIDTH / L.C.HEIGHT)
+        turned, still = got['motion'][1]
+        self.assertTrue(np.allclose(still, still[0]) and not np.allclose(turned, turned[0]))
+        self.assertTrue(np.allclose(abs(turned[0]), abs(turned[-1])))                   # it goes round without a jump
+        self.assertLess(np.linalg.norm(L.FILM_PLACE) + L.RING * 1.5, L.FAR)
+
     def test_the_runtimes_places_are_those_of_the_pictures(self):
         c = (TOOLS / 'offdisc' / 'select_badges.c').read_text(encoding='utf-8')
         box = [tuple(map(int, p)) for p in re.findall(r'\{(-?\d+),(-?\d+)\}', re.search(r'LOOK_BOX\[.*?=(.*?);', c)[1])][8:]

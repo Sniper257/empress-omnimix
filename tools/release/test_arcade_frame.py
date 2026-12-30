@@ -143,9 +143,15 @@ class ArcadeFrame(unittest.TestCase):
             tempos = lambda *a: [tuple(map(int, l[1:])) for l in run('T', *a)]
             self.assertEqual((tempos('0', '150', '-1'), tempos('0', '150', '150'), tempos('3', '95', '190')), ([], [], []))
             low, high = tempos('0', '190', '95')[:4], tempos('0', '190', '95')[4:]
-            self.assertEqual(low, [(140, 266, 452, 100, 28), (135, 279, 458, 100, 28), (139, 272, 458, 100, 28), (130, 265, 458, 30, 28)])
-            self.assertEqual(high, [(141, 354, 452, 100, 28), (130, 368, 458, 100, 28), (139, 361, 458, 100, 28), (131, 354, 458, 100, 28)])
-            self.assertEqual([[l[0] for l in tempos(frame, '95', '190')[::4]] for frame in '12'], [[142, 143]] * 2)
+            self.assertEqual(low, [(144, 266, 452, 100, 28), (139, 279, 458, 100, 28), (143, 272, 458, 100, 28), (134, 265, 458, 30, 28)])
+            self.assertEqual(high, [(145, 354, 452, 100, 28), (134, 368, 458, 100, 28), (143, 361, 458, 100, 28), (135, 354, 458, 100, 28)])
+            self.assertEqual([[l[0] for l in tempos(frame, '95', '190')[::4]] for frame in '12'], [[146, 147]] * 2)
+
+            gauge = lambda *a: [tuple(map(int, l[1:])) for l in run('G', *a)]
+            self.assertEqual(gauge('109', '29', '22'), [(130, 23, 381, 99, 28, 100), (130, 23, 381, 100, 28)])     # lit: its light over it
+            self.assertEqual(gauge('109', '29', '45')[0][3], 0)                        # and gone every 45 frames
+            self.assertEqual((gauge('109', '30', '22'), gauge('109', '50', '22')), ([(130, 23, 381, 20, 28)],) * 2)
+            self.assertEqual((gauge('109', '39', '0'), gauge('146', '39', '0')), ([(131, 23, 381, 100, 28)], [(133, 23, 381, 100, 28)]))
 
     def layers(self, movie, view):
         """A layer made for all of the standard movie (162, 0, 314 x 416) covers the moved one, by 3 pixels at most."""

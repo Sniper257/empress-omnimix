@@ -64,6 +64,21 @@ class Home(unittest.TestCase):
         out = W.whole(words)
         self.assertEqual([out.getpixel(p) for p in ((20, 60), (60, 210), (180, 210))], [255, 255, 0])
 
+    def test_the_makers_logos_are_the_arcades_flatter_for_a_wide_television(self):
+        class Native:
+            sprites = [mock.Mock() for _ in range(5)]
+            packed = staticmethod(lambda: b'')
+
+        def image(name):
+            out = Image.new('RGBA', (640, 480), (255, 255, 255, 255))
+            out.paste((150, 0, 20, 255), (100, 200, 540, 280))
+            return out
+        W.logos(Native, lambda file: mock.Mock(image=image))
+        for n in (0, 2):
+            plain, wide = (Native.sprites[n + k].image.convert('L').point(lambda v: 255 * (v < 200)).getbbox() for k in (0, 1))
+            self.assertEqual((plain, wide), ((100, 200, 540, 280), (100, 210, 540, 270)))
+        self.assertNotIsInstance(Native.sprites[4].image, Image.Image)              # the page between them
+
 
 @unittest.skipIf(H is None, 'Pillow or numpy is not installed')
 class Gallery(unittest.TestCase):

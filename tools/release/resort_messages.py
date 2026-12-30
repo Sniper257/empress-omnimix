@@ -9,6 +9,7 @@ MESSAGES, NAME = 198, '8 RESORT ANTHEM'
 SUNSET, DIM, BROWN, MARK = ('mode', 'mode_decide_bg'), (.54, .45, .39), (60, 24, 8), (255, 190, 40)
 ABOVE = 52                                              # the exclamation mark over its WARNING
 SMALL = 170                                             # rows down to the end of that page's small lettering
+LOGOS = 'logo', {0: 'bemani', 2: 'konami'}              # the arcade's; the picture after each is for a wide television
 WINDOWS = 310, 438, 447                                 # the pause menu, TUTORIAL's window, texts
 
 
@@ -29,6 +30,19 @@ def dark(size):
     return Image.new('RGBA', size)
 
 
+def logos(native, arts):
+    """The makers' as the arcade shows them, on white from edge to edge."""
+    from PIL import Image
+    file, pictures = LOGOS
+    for n, name in pictures.items():
+        image = arts(file).image(name).convert('RGB')
+        wide = Image.new('RGB', image.size, image.getpixel((0, 0)))
+        low = image.height * 3 // 4
+        wide.paste(image.resize((image.width, low), Image.LANCZOS), (0, (image.height - low) // 2))
+        native.sprites[n].image, native.sprites[n + 1].image = image.convert('RGBA'), wide.convert('RGBA')
+    return native.packed()
+
+
 def made(originals, arts, found=None):
     """{container: bytes}. found: the disc's page about a bright room, for the one between the makers' logos (sirius_warning.page)."""
     page = sky(arts)
@@ -39,5 +53,5 @@ def made(originals, arts, found=None):
         pictures = sirius_traces.painted(number, None, dark)
         out[number] = N.repainted(originals[number], resort_home.own_colours, pictures) if pictures else N.tinted(originals[number], resort_home.own_colours)
     if found:
-        out[sirius_warning.CONTAINER] = sirius_warning.written(originals[sirius_warning.CONTAINER], page, found)
+        out[sirius_warning.CONTAINER] = logos(N.Native(sirius_warning.written(originals[sirius_warning.CONTAINER], page, found)), arts)
     return out
