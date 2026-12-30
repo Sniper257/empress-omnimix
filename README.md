@@ -112,6 +112,8 @@ it installs the packages it uses itself, and ffmpeg too on Windows. It has two t
   (the numbers in `song-list.txt` beside the Builder). Songs imported earlier stay.
 - **Add BGAs, skins and previews:** background movies, note and judgement skins, explosions, lane covers, keybeams, song previews,
   menu music and folder voices for the songs you already have. Tick what you want; the rest stays as it is.
+  With the Resort Anthem or Lincle folder among the older arcades', the songs up to theirs get their original titles and title cards,
+  and with Resort Anthem's their original videos.
 - **Settings:** video mode, skins, lane cover, keybeams, music and song folders. The song list is only rebuilt when it has to be.
 - **Copy to PS2 storage:** only new and changed files. It never deletes anything, and it never replaces the settings that
   the PS2 saved on the storage.
