@@ -1,0 +1,146 @@
+"""EMPRESS's song select and the screen after the choice as the Lincle arcade's, by resort_select.py: the wheel's bars (container 0), the
+screen (303), what the game puts into both (302). The runtime draws the difficulty panel (offdisc/select_badges.c, lincle_panel)."""
+import resort_screens as R
+import resort_select as W
+import sirius_menus as M
+from lincle_menus import KANJI, kanji
+from native_anim import CALLBACK, SPRITE, Native, Sprite
+
+MARKER, ARROW = (17, 22), 20                          # the wheel's marker as the game has it, the arcade's in its middle
+SOFT = 'de_ling01', 'de_ling02', 'de_light', 'de_dot_bg'
+EVEN = 'decide_bg',
+FROM, THERE, FADED = 122, 80, 120                       # frames from which the frame and the print behind it go round; all of the frame is there
+PLATES = 'player_1p', None, 'player_1p_2p', 'player_dp' # one player's, both, 2P alone (at the left as well), DOUBLE
+NAME_AT = {'player_1p': (175, 434), 'player_2p': (544, 434), 'player_1p_2p': (183, 434), 'player_dp': (175, 434)}
+SIGNS_AT = 179, 92                                      # the arcade says there which keys ask for its help
+TRACK, TRACK_FROM = (611, 61), 20
+# the runtime's: the corner of the panel's clips, the first frame out of sight, which says that all begins; then the arcade's mark of the
+# chosen difficulty, an animation after EMPRESS's
+PANEL, PANEL_BEGINS = 96, -640
+ROAD, STEPUP_FILE = 95, '303party0.if'                  # STEP UP's road behind it all
+# the texts: right ends, tops, where they come from, when they come, in how many frames
+TEXTS = (293, 140, -10, 0, 21), (293, 159, -10, 5, 16), (293, 202, -10, 10, 11)
+DIGITS_FROM, BPM_PITCH, LOW, HIGH, NUMBER = 21, 14, (156, 222), (214, 222), (224, 212)
+AFTER = (152, 186, 65, 15), (189, 214, 65, 10), (231, 267, 65, 5)
+NAMES = 'normal', 'hyper', 'another'
+CARD_BAR = 2, 57
+
+
+def marker(arts):
+    return M.centred(arts('common').image('_lane_light'), MARKER)
+
+
+def wheel(native, arts):
+    W.wheel(native, arts, marker)
+    native.sprites[ARROW].image = arts('common').image('_lane_yaji')
+
+
+def plates(art, animations, front):
+    """The players' plates at the foot, with the names as the game writes them."""
+    for own, clip in zip(animations, PLATES):
+        names = sorted((r for r in own.records if r.kind == CALLBACK), key=lambda r: r.keys[0][0][1])
+        clips = [clip] if clip else ['player_1p', 'player_2p']
+        made = [art.animation(c) for c in clips]
+        for a in made:
+            for r in a.records:
+                r.what.alone = R.STAYS
+        R.shown(own, R.Animation([r for a in made for r in a.records], made[0].length),
+                [front, *(M.still(r.what, *NAME_AT[c], start=80, end=made[0].length + 1, pivot=(1, 1), kind=CALLBACK) for r, c in zip(names, clips))])
+
+
+def texts(native, art):
+    """The song's and the folder's texts, where the arcade has them."""
+    A = native.animations
+
+    def come(number, x, y, dx, t, frames):
+        r = M.still(number, x, y, start=t, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + frames, 100)))
+        r.keys[0] = [(t, x + dx, y, 0), (t + frames, x, y, 0)]
+        return r
+    digits = lambda first, at, pitch: [M.still(M.LOOK_OWN + first + k, at[0] + pitch * k, at[1], start=DIGITS_FROM, end=61, kind=CALLBACK) for k in range(3)]
+    shown = lambda n, records: R.shown(A[n], R.Animation(length=60), records)
+    word, dash = (R.named(art, art.animation('bpm'), (name,)) for name in ('bpm', 'bpm_kara'))
+    for r in (*word, *dash):
+        r.end = 61
+    shown(W.BPM, [*digits(2, HIGH, BPM_PITCH), *word])
+    shown(W.BPMS, [*digits(2, LOW, BPM_PITCH), *digits(5, HIGH, BPM_PITCH), *dash, *word])
+    shown(W.NUMBER, digits(26, NUMBER, W.PITCH))
+    folder = art.animation('category_change')
+    for n, name in enumerate(('ss_playdata', 'ss_lv_aaa')):
+        for r in R.named(art, folder, (name,)):
+            width = r.what.image.width
+            r.keys[0] = [(t, x + width - r.pivot[0], y - r.pivot[1], z) for t, x, y, z in r.keys[0]]
+            r.kind, r.what, r.pivot = CALLBACK, W.LEFT + n, (0, 0)
+    shown(W.FOLDER, folder.records)
+    own = [r for r in A[W.SONG].records if r.kind == CALLBACK and r.what == 41]
+    shown(W.SONG, [*own, *(come(W.LEFT + 2 + k, *text) for k, text in enumerate(TEXTS))])
+
+
+def panel_pictures(art):
+    """What the runtime draws: the levels in white, then as the chosen one of each difficulty; the names lit and dark, the black ANOTHER's with
+    them; BEGINNER's three signs, the charge notes' mark; what stands for a folder's level; on STEP UP's rows: played, cleared."""
+    levels = lambda form: [art.image(form % k) for k in W.LEVELS]
+    lit, dark = ([art.image('%s_%s' % (n, state)) for n in NAMES] for state in ('on', 'of'))
+    black = lambda images: [*images, M.shaded(images[-1].convert('LA').convert('RGBA'), .6)]
+    return [*levels('n_w%02d'), *levels('n_n%02d'), *levels('n_h%02d'), *levels('n_a%02d'), *map(M.blackened, levels('n_a%02d')), *black(lit), *black(dark),
+            *(kanji(art, n) for n in KANJI), art.image('list_cn'), *(art.image('n_' + n) for n in NAMES), *(art.image('su_' + n) for n in ('failed', 'clear'))]
+
+
+def screen(native, arts, kind=''):
+    """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'stepup' in STEP UP, whose road comes with its frame."""
+    from lincle_screens import pill
+    A, S = native.animations, native.sprites
+    if len(S) != M.FIRST_NEW:
+        raise ValueError('unknown container 303')
+    before, nested = native.used(), [a for a in A if id(a) in W.shown_in(native)]
+    signs = Sprite(pill(native, *W.SIGNS), alone=R.STAYS)
+    art = arts('common')
+    plates(art, [A[n] for n in W.PLATES], M.still(signs, *SIGNS_AT, start=TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in signs.image.size)))
+    track = Sprite(art.image('_mselect_line'), alone=R.STAYS)
+    art = arts('mselect', SOFT, EVEN)
+    frame = R.endless(art, 'music_in_under' + ('_ex' if kind == 'ex' else ''), FROM, lambda a: R.stand_in(art, a, {'stage_extra': W.STAGE}),
+                      begin=THERE if kind == 'stepup' else 0)
+    ground = [M.still(ROAD, 0, 0, 0, R.S.LONG, kind=CALLBACK)] if kind == 'stepup' else R.endless(art, 'music_bg', FADED).records
+    after = W.decided(art, 'stage_decideex', AFTER)
+    art = arts('mlist')
+    ribbons = R.endless(art, 'diff_base', 120)
+    begins = M.still(PANEL, 0, 0, 0, R.S.LONG, kind=CALLBACK)
+    begins.keys[0] = [(0, PANEL_BEGINS, 0, 0), (1, 0, 0, 0)]
+    for n in W.MAINS:
+        rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in W.WHEEL]
+        for r in rows:
+            r.end = R.S.LONG
+        R.shown(A[n], frame, [M.still(track, *TRACK, TRACK_FROM, R.S.LONG)])
+        A[n].records += [*rows, *([begins, *ribbons.records] if n in (6, 14, 15) else []), *ground]
+    texts(native, art)
+    for n in W.HINTS:
+        A[n].records, A[n].length = [], 60
+    W.chosen(native, after)
+    A[M.UNDER].records = []
+    W.emptied(native, before, nested)
+    A.append(art.animation('select_diff'))
+    for r in A[-1].records:
+        r.what.alone = R.STAYS
+    W.titled(native, art, '19th')
+    S += map(Sprite, panel_pictures(art))
+    W.together(native, S[M.FIRST_NEW:], 'panel')
+    W.together(native, [S[n] for n in (W.GROUND, *W.WINDOW, *range(W.NUMBER_DIGITS, W.NUMBER_DIGITS + 10), *M.BUTTON_SPRITES)], R.STAYS)
+    W.together(native, [r.what for n in (W.BPM, W.BPMS) for r in A[n].records if r.kind == SPRITE], R.STAYS)
+    W.orange(native)
+
+
+def shown_in_both(native, arts):
+    W.shown_in_both(native, arts, (), CARD_BAR)
+
+
+def others(original, arts):
+    """{file: bytes}: song select on the event's EXTRA STAGE and in STEP UP."""
+    out = {}
+    for name, kind in (W.EVENT_FILE, 'ex'), (STEPUP_FILE, 'stepup'):
+        native = Native(original)
+        screen(native, arts, kind)
+        R.lighter(native)
+        out[name] = native.packed()
+    return out
+
+
+BUILD = {0: wheel, 303: screen, 302: shown_in_both}

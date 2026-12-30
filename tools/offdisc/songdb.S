@@ -716,6 +716,14 @@ scroll_marker_hook:
         jr $ra
         nop
 2:
+        lui $2, %hi(skin + 148)
+        lw $2, %lo(skin + 148)($2)
+        li $3, 3                        # GAME_LINCLE
+        bne $2, $3, 3f
+        nop
+        j lincle_marker                 # select_badges.c
+        nop
+3:
         lui $2, %hi(skin + 140)
         lw $2, %lo(skin + 140)($2)
         li $3, 2

@@ -33,6 +33,16 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
     return save && ((s32 (*)(s32))0x19d090)(save)<8;
 }
 #endif
+/* an animation of a container at a frame of it; mode_draw: of mode select's */
+#define mode_draw(...) animation_draw(MODE_CONTAINER,__VA_ARGS__)
+static void animation_draw(u32 container,u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 tall,s32 own,s32 layer)
+{
+    s32 params[16];
+    u32 i;
+    for (i=0;i<16;i++) {params[i]=0;LOOP_PAD();}
+    params[0]=x;params[1]=y;params[4]=zoom;params[5]=tall;params[6]=own;params[7]=100-own;params[8]=own<100?2:0;params[13]=layer;
+    ANIMATION_DRAW(container,animation,tick,over,params);
+}
 #define SLOT_STEP 75                    /* from one gem to the next */
 #define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in SIRIUS PS2, where they are at the arcade's places */
 #define BADGE_W 23
@@ -153,6 +163,8 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 #define LOOK_FANS (LOOK_LEVELS+48)
 u32 party_shown(u32 had);
 void stepup_behind(s32 layer);           /* stepup_screens.c */
+s32 stepup_mark(s32 song,s32 d);         /* story.c: 0 not yet, 1 played, 2 cleared */
+s32 party_row_chart(void);               /* party_flow.c: the difficulty of the chosen row, 3 = none of the three */
 s32 story_counts(s32 n);                /* STORY's instead: how much of the stage's list was cleared; -1 = it is not STORY */
 static void look_fans(const u8 *params)
 {
@@ -229,7 +241,58 @@ static void resort_panel(const u8 *params)
     }
     if (at>=0 && at<3)look_draw(params,black?RESORT_BLACK:LOOK_BAR+3*begin+at,at*RESORT_PITCH,68,45,100,0);
 }
-/* the texts beside its wheel from the left, as its arcade has them, and the mark of the stage at the screen's edge */
+#define RANDOM_ROW 124                  /* a wheel row that is no song: this and above */
+/* Lincle's panel, its callback at the corner of the arcade's clips, by its number_in and select_diff: the names and the levels come one
+ * after the other, the chosen one's in colour; the mark behind them begins anew on a change. Its sprites (lincle_select.py) after the
+ * levels: the names lit, the black ANOTHER's as the fourth, then dark; BEGINNER's three signs, the charge notes' mark, a folder's three, two for STEP UP's rows */
+#define LINCLE_PITCH 80
+#define LINCLE_DARK 4
+#define LINCLE_SIGNS (LOOK_BAR+8)
+#define LINCLE_FOLDER (LOOK_BAR+12)
+#define LINCLE_PLAYED (LOOK_BAR+15)      /* on a row of STEP UP: played, cleared */
+#define LINCLE_MARK 50                  /* 303's animation */
+#define SELECT_CONTAINER 0x12f
+#define MARK_ANEW 90
+#define MARK_LOOP 120
+#define MARK_LENGTH 360
+#define NAMES_COME 85
+#define LEVELS_COME 110
+static void lincle_panel(const u8 *params)
+{
+    static s32 song,tick,begun,came,mark,was;
+    s32 party=party_on(),begin=!I32(MS_STATE+0x38),at=begin?I32(MS_STATE+0x62c)-1:I32(MS_STATE+0x2c),black=!begin && at==3,now=(s8)I32(MS_STATE+0x28),folder=now>=RANDOM_ROW,i,own,off;
+    if (party)begin=black=0,at=party_row_chart();
+    if (black)at=2;
+    if (I32(params+8)<0) {came=mark=0;was=at;song=-1;return;}
+    if (now!=song || begin!=begun) {song=now;begun=begin;tick=0;}
+    if (at!=was) {was=at;if (came)mark=MARK_ANEW;}
+    for (i=0;i<3 && came>LEVELS_COME;i++) {
+        s32 level=begin || folder?0:party?song_level(now,0,i):I32(MS_STATE+0x62c+(black && i==2?3:i)*4),lit=i==at;
+        u32 sprite=begin?LINCLE_SIGNS+i:folder?lit?LINCLE_FOLDER+i:0:level>0 && level<13?LOOK_LEVELS+(lit?12*(i+1+(black!=0)):0)+gliding(1,level,tick,RESORT_COUNT)-1:0;
+        off=came-LEVELS_COME;off=off<10?off:10;
+        if (sprite)look_draw(params,sprite,i*LINCLE_PITCH,(begin?-139:-135),(begin?-314:-312)+10-off,off*10,100-off*10);
+        LOOP_PAD();
+    }
+    for (i=0;i<3 && !begin;i++) {
+        off=came-NAMES_COME-5*i;off=off<15?off:15;own=off*100/15;off=10-off*10/15;
+        if (own>0)look_draw(params,LOOK_BAR+(i==at?i+(black && i==2):LINCLE_DARK+i),i*LINCLE_PITCH,off-84,off-275,own,100-own);
+        LOOP_PAD();
+    }
+    if (at>=0 && at<3)animation_draw(SELECT_CONTAINER,LINCLE_MARK,mark,0,122+at*LINCLE_PITCH,281,100,100,100,I32(params+0x3c));
+    if (tick<RESORT_COUNT)tick++;
+    if (came<=LEVELS_COME+10)came++;
+    if (++mark>=MARK_LENGTH)mark=MARK_LOOP;
+}
+/* the marker on Lincle's track, whose middle follows the bends of it (the arcade's 10024000); y as the game has it, from its top */
+#define MARKER_TOP 123
+#define MARKER_WAY 212
+void lincle_marker(u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 px,s32 py,s32 own,s32 under,s32 blend,const short *clip,s32 layer)
+{
+    y=66+(y-MARKER_TOP)*330/MARKER_WAY;
+    x=y<66?626:y<79?626-(y-66)*7/13:y<197?619:y<210?619+(y-197)*2/13:y<254?621:y<267?621-(y-254)*2/13:y<389?619:y-389+619;
+    BADGE_DRAW_AT(sprite,x-8,y-11,wide,high,px,py,own,under,blend,clip,layer);
+}
+/* the texts beside its wheel from the left, in Lincle's to the right, as its arcade has them, and the mark of the stage at the screen's edge */
 #define STAGE_ART 0x12e008eu            /* container 302, after its own: the stages after the choice, the difficulties, the marks */
 #define STAGE_LEVELS (STAGE_ART+6)
 #define STAGE_BEATS (STAGE_ART+11)
@@ -256,12 +319,15 @@ static s32 resort_text(u8 *params,s32 kind)
     kind-=RESORT_TEXT;
     if (kind<0 || kind>4)return 0;
     sprite=kind==0?FOLDER_KIND[folder_kind(id)]:kind==1?folder_title(id):kind==2?spr_panel_genre(song):kind==3?spr_panel_big(song):spr_panel_artist(song);
+    if ((s32)sprite<=0)return 1;
     I32(params+0x18)=I32(params+0x38)=0;
-    if ((s32)sprite>0)BADGE_DRAW(sprite,2,params);
+    if (skin.home_game==GAME_LINCLE) {short size[4];sprite_size(sprite,size);I32(params+0x18)=size[2];}
+    BADGE_DRAW(sprite,2,params);
     return 1;
 }
 static void look_panel(const u8 *params)
 {
+    if (skin.home_game==GAME_LINCLE) {lincle_panel(params);return;}                         /* STEP UP too */
     if (party_on()) {look_fans(params);return;}
     if (skin.home_game==GAME_RESORT) {resort_panel(params);return;}
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
@@ -316,7 +382,6 @@ static void look_panel(const u8 *params)
 }
 
 /* the score window's lamp: at the left in the arcades, where the game puts its right end at LAMP_WIDTH */
-#define RANDOM_ROW 124                  /* a wheel row that is no song: this and above */
 #define LAMP_WIDTH 87
 #define PERFECT 7
 #define PERFECT_SPRITE 0xa6
@@ -340,8 +405,8 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
-    if (type==LOOK_ROAD){stepup_behind(I32(params+0x34));return 1;}
-    if (skin.home_game==GAME_RESORT)return MS_STATE && resort_text(params,type);
+    if (type==LOOK_ROAD){stepup_behind(I32(params+0x3c));return 1;}
+    if (skin.home_game>=GAME_RESORT)return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
         s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);
         if (note>=0)BADGE_DRAW(LOOK_NOTES+note,2,params);
@@ -483,14 +548,6 @@ void free_background(void)
 #define MODE_TURN 15                    /* frames to the next mode */
 #define MODE_STEP 60                    /* the way there */
 #define MODE_OPEN 22                    /* the screen's frame from which it opens */
-static void mode_draw(u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 tall,s32 own,s32 layer)
-{
-    s32 params[16];
-    u32 i;
-    for (i=0;i<16;i++) {params[i]=0;LOOP_PAD();}
-    params[0]=x;params[1]=y;params[4]=zoom;params[5]=tall;params[6]=own;params[7]=100-own;params[8]=own<100?2:0;params[13]=layer;
-    ANIMATION_DRAW(MODE_CONTAINER,animation,tick,over,params);
-}
 static s32 mode_party;                  /* it is the chosen one */
 static s32 party_there(void) {return skin.home_game && sdb.event && sdb.event->party.file[0][1]!=0;}
 static s32 mode_row(s32 mode)
@@ -719,6 +776,16 @@ s32 row_bar(const u8 *wheel,s32 x,s32 y,s32 shown)
     return x;
 }
 
+/* STEP UP's: a song of its list was played or cleared, which goes on and off; over the row's level */
+static void row_played(const u8 *wheel,s32 song,s32 d,s32 x,s32 y,s32 level,s32 tall)
+{
+    static const short screen[4]={0,0,640,480};
+    s32 mark=stepup_mark(song,d),light=mark==2?20*sine(I32(wheel+0xe08)*2387/1000%180)/100:0;
+    x+=I32(wheel+0x61c)+16;y+=I32(wheel+0x620)-5;
+    if (light)BADGE_DRAW_AT(LINCLE_PLAYED+1,x,y,100,tall,0,0,light*level/100,100,2,screen,I32(wheel+0x614)-1);
+    if (mark)BADGE_DRAW_AT(LINCLE_PLAYED+mark-1,x,y,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614)-1);
+}
+
 /* before a wheel row is drawn, so under it: its chart's badge, left of the title box or of ReMOD's score badge. It moves
  * as the box does: that slides from 380 to 370 on its way to the middle, where its frame reaches 6 px further, and
  * opens from `tall` % of its height. Returns the row's x */
@@ -732,6 +799,7 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     else {row_at.y=y;row_at.level=level;}
     if (skin.home_game==GAME_RESORT)row_at.y+=3*(100-tall)/100;                             /* its bars are 6 px higher */
     at=x;y=row_at.y;level=row_at.level;
+    if (level>0 && !I32(wheel+0x5d4) && skin.home_game==GAME_LINCLE)row_played(wheel,song,d,x,y,level,tall);
     if (level>0 && !I32(wheel+0x5d4))won_row(wheel,song,x,y,level,tall);
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
     if (skin.home_game) {
@@ -751,7 +819,7 @@ s32 decide_draw(u8 *params)
     u32 kind=(u32)I32(params)-LOOK_TEXT,sprite;
     s32 song;
     if (!MS_STATE)return 0;
-    if (skin.home_game==GAME_RESORT && (kind==3 || kind==4)) {
+    if (skin.home_game>=GAME_RESORT && (kind==3 || kind==4)) {
         song=kind==3?stage_sprite():chosen_difficulty();
         if (song>=0)BADGE_DRAW((kind==3?STAGE_ART:STAGE_LEVELS)+song,2,params);
         return 1;

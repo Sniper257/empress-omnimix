@@ -95,6 +95,20 @@ static void story_song(s32 key, s32 clear)
         LOOP_PAD();
     }
 }
+/* what song select says of a row in STEP UP: 0 not played yet, 1 played, 2 cleared */
+s32 stepup_mark(s32 song, s32 d)
+{
+    const struct party *p = &sdb.event->party;
+    const struct party_song *own;
+    s32 i;
+    if (!sdb.event || !party_on() || !stepup_on()) return 0;
+    own = p->song + p->event * p->songs;
+    for (i = 0; i < story_length(p->event); i++) {
+        if ((s8)key_alias(own[i].key) == (s8)song && own[i].chart == d) return story_bits(story_place(p->event, i), 2);
+        LOOP_PAD();
+    }
+    return 0;
+}
 /* what the puzzle's remark goes by: how well the three songs went together */
 static void story_score(const s32 *result)
 {

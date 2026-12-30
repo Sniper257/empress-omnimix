@@ -3,6 +3,7 @@ from functools import cached_property, partial
 
 import afp_native
 import lincle_play
+import lincle_select
 import resort_letters
 import resort_screens as R
 import sirius_menus as M
@@ -196,4 +197,4 @@ def mode(native, arts):
 
 
 BUILD = {3: partial(R.title, **TITLE), 459: mode, 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
-         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD}
+         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD}
