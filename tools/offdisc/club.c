@@ -75,7 +75,6 @@ enum { GEMS = 4, RED = 3, WAIT = 1, COME, NEXT, BACK, UP, DOWN };
 typedef struct { float wave[257]; point_t middle; float around; point_t normal[20]; float grey[20]; } gems_t;   /* a sine; the ring; a gem's faces, those of the three and the red one's in the palette first */
 static struct { u32 way, at, spin; float turn, up, high; point_t place[GEMS]; u32 angle[GEMS]; } rotation;
 void rotation_go(u32 way) { rotation.way=way;rotation.at=0; }
-u32 rotation_busy(void) { return rotation.way>COME; }
 static float club_sine(const gems_t *g, u32 angle)
 {
     const float *w=g->wave+(angle>>8&255);
