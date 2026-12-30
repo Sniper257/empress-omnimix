@@ -25,7 +25,8 @@ class Lincle(unittest.TestCase):
         slots.update({n: sound(.5, 0x2a, (0, 18003)) for n in L.STREAMS.values()})
         slots.update({L.SELECT + n: sound(.4 + n / 100, 0x2a, (0, 15000)) for n in range(1, 6)})
         slots.update({1600 + n: sound(.3 + n / 50, 0x24) for n in range(6)})
-        slots.update({n: sound(.1 * k, 0x17) for k, n in enumerate(L.STEP_UP, 2)})
+        slots.update({n: sound(.2, 0x17) for bank in L.EFFECTS for n in bank if n not in slots})
+        slots.update({n: sound(.1 * k, 0x17) for k, n in enumerate(L.EFFECTS[0], 2)})
         slots.update({1200: sound(1.2, 0x38, (20000, 50000)), 1280: sound(1.2, 0x3c, (20000, 50000)), L.TITLE: sound(.6, 0x22), L.CHOSEN: sound(.5, 0x24), L.FOLDER: sound(.2, 0x36)})
         slots.update({L.GAME.narrator + n: sound(.2, 0x26, freq=300 + 10 * n) for n in range(L.GAME.voices)})
         cls.arcade = older_arcade(root / 'KDZ', slots, 'data/sound/sys_sd', 20000)
@@ -39,10 +40,12 @@ class Lincle(unittest.TestCase):
         self.assertEqual([n for n, r in rows.items() if not r['volume']], [6, 8])
         self.assertEqual([n for n, r in K.read(self.made[1])['slots'].items() if not r['volume']], [14, 20, 22])
 
-    def test_step_up_has_its_music_and_effects(self):
-        self.assertEqual({k for k in self.made if str(k).startswith(('party', 'story'))}, {'party0', 'party6', 'story0'})
+    def test_step_up_and_the_kingdom_have_their_music_and_effects(self):
+        self.assertEqual({k for k in self.made if str(k).startswith(('party', 'story'))}, {*('party%d' % n for n in range(7)), 'story0', 'story1', 'story2'})
         self.assertEqual(self.made['party0'], self.made[44])
-        self.assertEqual([round(r['ms'] / 100) for n, r in sorted(K.read(self.made['story0'])['slots'].items()) if n <= len(L.STEP_UP)], [2, 3, 4])
+        self.assertEqual([round(r['ms'] / 100) for n, r in sorted(K.read(self.made['story0'])['slots'].items()) if n <= len(L.EFFECTS[0])], [2, 3, 4])
+        for bank, slots in enumerate(L.EFFECTS):
+            self.assertTrue(all(K.read(self.made['story%d' % bank])['slots'][n]['volume'] for n in range(1, len(slots) + 1)))
 
     def test_every_music_of_customize_has_its_pick(self):
         for n in range(1, L.GAME.choices + 1):

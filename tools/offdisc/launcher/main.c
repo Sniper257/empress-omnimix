@@ -2026,7 +2026,7 @@ static int remod_apply(void)
     for (i = 0; i < n; i++) {
         u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
         if (at < RM_HI || at >= 0x2000000u || (at & 3)) continue;
-        if (at == RM_TIMING_PANEL && (menu_look == MENU_SIRIUS || home_game == GAME_RESORT)) continue;     /* its numbers are on plates of the look (fast_slow.c) */
+        if (at == RM_TIMING_PANEL && (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT)) continue;     /* its numbers are on plates of the look (fast_slow.c) */
         if (pw[i].sec == RM_EXHARD && (at == 0x19190c || at == 0x192eb8 ||
                                        at == 0x210d70 || at == 0x2113b0 || at == 0x2113c0))
             continue;                                   /* the runtime answers for its folder (songdb.c vf_of) */
@@ -2816,7 +2816,7 @@ static int badges_build(void)
         errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
     }
-    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {     /* the logos' pages: 30 frames in, 180 there, 30 out, as in both arcades (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
+    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {     /* the logos' pages: 30 frames in, 180 there, 30 out, as in SIRIUS's and Resort Anthem's arcades (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
         static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
                                         { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
                                         { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };

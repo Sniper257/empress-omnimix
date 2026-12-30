@@ -7,6 +7,7 @@ import lincle_play
 import lincle_select
 import resort_letters
 import resort_screens as R
+import resort_timing
 import sirius_menus as M
 import sirius_screens as S
 from native_anim import CALLBACK, SPRITE, Animation, Sprite
@@ -208,7 +209,7 @@ def mode(native, arts):
     native.sprites.insert(R.MODE_SPRITES, Sprite(centred([art.image('co_stepup')], TEXT_SIZE)))
 
 
-BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
+BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE)), 308: partial(R.game_over, **GAME_OVER),
          **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD}
 
 

@@ -94,7 +94,7 @@ class Songs(unittest.TestCase):
 
 class Sounds(unittest.TestCase):
     def test_the_bank(self):
-        self.assertEqual([lincle_sounds.STEP_UP[constant(name) - 0x20001] for name in ('ROAD_PASSED', 'ROAD_ARRIVES', 'ROAD_AT_GOAL')], [3760, 3680, 3761])
+        self.assertEqual([lincle_sounds.EFFECTS[0][constant(name) - 0x20001] for name in ('ROAD_PASSED', 'ROAD_ARRIVES', 'ROAD_AT_GOAL')], [3760, 3680, 3761])
         for name, number in ('ROAD_MOVES', 2080), ('ROAD_CHOSEN', 1760):
             self.assertEqual(lincle_sounds.BANKS[1][constant(name) & 0xffff], number)
 
