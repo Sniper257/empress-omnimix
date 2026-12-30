@@ -15,6 +15,7 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define EV_JUDGED 7
 #define ev_hard(player) 0
 #define ev_options(side) no_options
+#define ev_easy(side) 0
 #define event_combo(result) 0
 #define MENU_DOWN 1u
 #define MENU_UP 2u
