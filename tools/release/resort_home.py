@@ -1019,16 +1019,25 @@ def new_records(native, arts):
     finished(native, before)
 
 
-TRAINING_STARS, TRAINING_WINGS, TRAINING_GEM, TRAINING_BACK, TRAINING_LISTS = (48, 49), (48, 49, 50, 51), 17, 0, (15, 16)   # animations; sprites: beside her title, a window's, the lists' frames
+TRAINING_STARS, TRAINING_WINGS, TRAINING_GEM, TRAINING_BACK, TRAINING_LISTS, TRAINING_TITLE = (48, 49), (48, 49, 50, 51), 17, 0, (15, 16), (286, 287)   # animations; sprites: beside her title, a window's, the lists' frames, the title and its shape
 
 
 def training(native, arts):
+    from PIL import Image, ImageFilter
     before, S = begun(native), native.sprites
     stars, wings = ({id(o[n]) for n in numbers} for o, numbers in ((native.animations, TRAINING_STARS), (S, TRAINING_WINGS)))
     for a in native.animations:
         a.records = [r for r in a.records if id(r.what) not in stars | wings]
     gem = hers(native, TRAINING_GEM)
     S[TRAINING_GEM].image = M.hued(sirius_traces.cleared(gem, (4, 4, gem.width - 4, gem.height - 4), 3), R.ORANGE / 360)
+    size = S[TRAINING_TITLE[0]].size
+    title, rim = Image.new('RGBA', size), Image.new('RGBA', size)
+    word = arts.titles.written('TRAINING', height=13)
+    title.paste(word, ((size[0] - word.width) // 2, 2))
+    rim.putalpha(title.getchannel('A').filter(ImageFilter.MaxFilter(3)))
+    rim.alpha_composite(title)
+    for n, image in zip(TRAINING_TITLE, pair(rim)):
+        S[n].image = image
     for n in TRAINING_LISTS:
         S[n].image = M.hued(hers(native, n), R.ORANGE / 360)
     S[TRAINING_BACK].image = arts('expert').image('decide_bg1')
