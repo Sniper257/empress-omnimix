@@ -1,0 +1,53 @@
+import math
+import unittest
+
+import afp_native as V
+
+
+class Lines(unittest.TestCase):
+    def test_few_keys_stay_close(self):
+        eased = {t: (300 * (1 - math.exp(-t / 8)), 5.) for t in range(60)}
+        keys = V.lines(eased, .5)
+        self.assertLess(len(keys), 20)
+        self.assertEqual((keys[0][0], keys[-1][0]), (0, 59))
+        for (a, x, _), (b, y, _) in zip(keys, keys[1:]):
+            for t in range(a, b + 1):
+                self.assertLessEqual(abs(x + (y - x) * (t - a) / (b - a) - eased[t][0]), 1.01)
+
+    def test_what_stands_still_has_one_key(self):
+        self.assertEqual(V.lines({t: (7.2,) for t in range(5, 300)}, .5), [(5, 7)])
+        self.assertEqual(V.lines({4: (1,)}, .5), [(4, 1)])
+
+    def test_turns_do_not_jump(self):
+        self.assertEqual(V.unwound({0: 170, 1: -175, 2: -160}), {0: 170, 1: 185, 2: 200})
+
+
+class Places(unittest.TestCase):
+    def corners(self, turn, wide, high):
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        return [(100 + x * wide * c - y * high * s, 50 + x * wide * s + y * high * c) for x, y in ((0, 0), (20, 0), (0, 10), (20, 10))]
+
+    def test_zoom_turn_and_mirror(self):
+        for turn, wide, high in ((0, 1, 1), (30, 2, .5), (-90, 1, -1)):
+            _, zoom, found, slant = V.placed(self.corners(turn, wide, high), (20, 10))
+            self.assertAlmostEqual(zoom[0], wide)
+            self.assertAlmostEqual(zoom[1], high)
+            self.assertAlmostEqual(found, turn)
+            self.assertAlmostEqual(slant, 0)
+
+
+class Records(unittest.TestCase):
+    def test_a_fading_picture(self):
+        from PIL import Image
+        pictures = V.Pictures({'a': Image.new('RGBA', (20, 10), (255, 0, 0, 255)), 'wide': Image.new('RGBA', (1050, 100))})
+        self.assertEqual(pictures.shrink, {'wide': .5})
+        part = {t: V.Drawn(((1, 1),), 'a', (30 + t, 40), (1, 1), 0, t / 10, (1, 1, 1), (0, 0, 0), 0) for t in range(11)}
+        record, = V.made(pictures, part, 11, 'a', (1, 1, 1), (0, 0, 0), 0, None, True)
+        self.assertEqual((record.blend, record.start, record.end, record.pivot), (V.MIXED, 0, 12, (10, 5)))
+        self.assertEqual(record.keys, [[(0, 30, 40, 0), (10, 40, 40, 0)], [], [(0, 100 << 8), (10, 100)], []])
+        added, = V.made(pictures, part, 20, 'a', (1, 1, 1), (0, 0, 0), 8, None, True)
+        self.assertEqual((added.end, added.keys[2]), (11, [(0, 100 << 8), (10, 100 | 100 << 8)]))
+
+
+if __name__ == '__main__':
+    unittest.main()
