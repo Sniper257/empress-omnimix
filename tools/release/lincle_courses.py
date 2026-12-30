@@ -133,4 +133,29 @@ def ground(failed):
     return picture
 
 
-BUILD = {455: class_select, 457: course_select, 30: class_result, **{n: ground(rank.endswith('FAILE')) for n, rank in sirius_pictures.CLASS.items()}}
+# DJ LEVEL after a course or a game: container 29. The arcade ends without such a page: EMPRESS's panels and numbers on the home screens' frame,
+# with the arcade's letters for the levels
+TOTAL_MAIN, TOTAL_GROUNDS, TOTAL_HERS = 6, (8, 9), (0, 9, 16, 31, 32, 67, 71, 72)
+LEVELS, TOTAL_MODES = {10 + i: 'rank_' + c for i, c in enumerate('abcdef')}, {19: 'CLASS', 21: 'BEGINNER', 23: 'STANDARD', 25: 'HAZARD', 27: 'EXPERT', 29: 'FREE'}
+
+
+def total(native, arts):
+    A, S = native.animations, native.sprites
+    if len(A) != 13 or len(S) != 73:
+        raise ValueError('unknown container 29')
+    before, hers = resort_home.begun(native, arts), {id(S[n]) for n in TOTAL_HERS}
+    home, main = arts.home(), A[TOTAL_MAIN]
+    main.records = resort_home.still_there([r for r in main.records if id(r.what) not in hers], main.length) + home.ground(('DJ LEVEL',), None, hints=False, info=False)
+    main.length = R.S.LONG
+    for n in TOTAL_GROUNDS:
+        A[n].records = []
+    art = arts('result')
+    for n, picture in LEVELS.items():
+        S[n].image = art.image(picture)
+    resort_home.blank(native, *(n + 1 for n in TOTAL_MODES))
+    for n, word in TOTAL_MODES.items():
+        S[n].image = M.centred(R.shrunk(home.large(word), S[n].size), S[n].size)
+    return resort_home.finished(native, before)
+
+
+BUILD = {455: class_select, 457: course_select, 30: class_result, 29: total, **{n: ground(rank.endswith('FAILE')) for n, rank in sirius_pictures.CLASS.items()}}
