@@ -304,6 +304,8 @@ struct party {                          /* party.c */
     u32 effects[1 + 2 * STORY_TALES][3];        /* story_screens.c: banks for the puzzles and each story, as `music` */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
+#define LINCLE_COMBOS 9
+#define LINCLE_NOTES 12
 struct event {
     u32 rotation;                       /* the extra stages' events and the songs to win: a PS2 game of an arcade only; the rest also OMNIMIX's SIRIUS menus */
     u16 song[EVENT_SONGS];              /* SONG_KEY + slot, NOSLOT = not installed */
@@ -325,6 +327,7 @@ struct event {
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
     u8 story[COURSE_BYTES(3)] __attribute__((aligned(4)));  /* the same: STORY's */
+    u32 combo[LINCLE_COMBOS][2][2];     /* Lincle's other FULL COMBOs (lincle_choices.c): containers 109 and 146 with each */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */
 };
 

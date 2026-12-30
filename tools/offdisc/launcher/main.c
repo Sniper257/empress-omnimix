@@ -2841,6 +2841,13 @@ static int badges_build(void)
         if ((at = vfile(look_file("461event.if", 0), &sec, &size, "menus"))) { sdb->event->scene[0] = at - DATA1_LBA; sdb->event->scene[1] = sec; }
         else errs++;
     }
+    for (int n = 0; home_game == GAME_LINCLE && sdb->event && n < 2 * LINCLE_COMBOS; n++) {      /* its other FULL COMBOs (lincle_play.py) */
+        u32 *to = sdb->event->combo[n / 2][n & 1];
+        snprintf(path, sizeof path, "skins/menus/%s/%dcombo%d.if", LOOK_DIR[menu_look], (int)skin_note_cont[n & 1], n / 2 + 1);
+        if (fsize(path) <= 0) continue;
+        if ((at = vfile(path, &sec, &size, "menus"))) { to[0] = at - DATA1_LBA; to[1] = sec; }
+        else errs++;
+    }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
         u32 *ent = (u32 *)(DATA1_TAB + n * 16);
         if (!menu_there(n)) continue;
@@ -3364,6 +3371,18 @@ static int selects_add(spr_t *s, int n)
     return 0;
 }
 
+/* and Lincle's other FULL COMBOs with the charge notes, as the container that they stand in for */
+static int combos_add(int cont, spr_t *s, int n)
+{
+    const u32 first = s[0].handle;
+    if (home_game != GAME_LINCLE || !sdb->event) return 0;
+    for (int i = 0; i < LINCLE_COMBOS; i++) {
+        u32 *file = sdb->event->combo[i][cont == 146];
+        if (file[1] && (container_add(file, cont, s, n) < 0 || s[0].handle != first)) { logf_("FULL COMBO %d: charge notes not added\n", i + 2); return -1; }
+    }
+    return 0;
+}
+
 static int build_containers(void)
 {
     int *done = calloc(n_sq, sizeof(int)), *idx = malloc(n_sq * sizeof(int)), i, j, errs = 0, shared = 0;
@@ -3392,6 +3411,7 @@ static int build_containers(void)
         for (j = 0; j < n; j++) { sq[idx[j]].s.handle = s[j].handle; *sq[idx[j]].dst = s[j].handle; }
         logf_("container #%d: +%d sprites, %d KB\n", sq[i].cont, n, size);
         if (sq[i].cont == 303 && selects_add(s, n)) errs++;
+        if ((sq[i].cont == 109 || sq[i].cont == 146) && combos_add(sq[i].cont, s, n)) errs++;
     }
     for (i = 0; i < n_sq; i++)                       /* shared runs: the first run's handles, in order */
         if (sq[i].from >= 0) *sq[i].dst = sq[sq[i].from].s.handle;

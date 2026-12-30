@@ -57,6 +57,32 @@ class Play(unittest.TestCase):
         names = re.search(r'lincle\[EVENT_FRAMES\] = \{ (.+?) \}', main)[1].replace('"', '').split(', ')
         self.assertEqual(['lincle', *names], [*F.LINCLE, *P.OTHERS])
 
+    def test_the_choices_are_numbered_as_in_the_runtime(self):
+        offdisc = Path(__file__).resolve().parents[1] / 'offdisc'
+        for header in 'songdb.h', 'launcher/songdb.h':
+            numbers = dict(re.findall(r'#define LINCLE_(\w+) (\d+)', (offdisc / header).read_text(encoding='utf-8')))
+            self.assertEqual((int(numbers['COMBOS']), int(numbers['NOTES'])), (len(P.COMBOS) - 1, P.KINDS))
+        first = re.search(r'lc_first\[2\] = \{ (\d+), (\d+) \}', (offdisc / 'lincle_choices.c').read_text(encoding='utf-8'))
+        self.assertEqual(tuple(map(int, first.groups())), (R.NOTES[109][0], R.NOTES[146][0]))
+
+    def test_notes_keep_their_ends(self):
+        from PIL import Image
+        short = Image.frombytes('L', (6, 1), bytes((9, 8, 1, 1, 7, 6))).resize((6, 6)).convert('RGBA')
+        self.assertEqual([P.longer(short, 10).getpixel((x, 3))[0] for x in range(10)], [9, 8, 1, 1, 1, 1, 1, 1, 7, 6])
+
+    def test_full_combo_on_the_wide_lanes(self):
+        from native_anim import SPRITE, Record, Sprite
+        from PIL import Image
+
+        def record(size, x, zoom):
+            return Record(SPRITE, Sprite(Image.new('RGBA', size)), 0, 0, 9, (0, 0), [[(0, x, 300, 0)], [(0, zoom, 100, 0)], [], []])
+        self.assertEqual(P.width(record((72, 40), 97, 200), 97), P.WIDE / P.LANE)       # fills the lane
+        self.assertEqual(P.width(record(P.WORDS, 97, 100), 97), 1)
+        self.assertEqual(P.width(record((72, 40), 60, 200), 97), R.NOTES[146][4])
+        flying = record((100, 4), 9000, 11916)
+        P.near(flying)
+        self.assertEqual((flying.keys[0], flying.keys[1]), ([(0, P.FAR, 300, 0)], [(0, P.FAR, 100, 0)]))
+
 
 if __name__ == '__main__':
     unittest.main()
