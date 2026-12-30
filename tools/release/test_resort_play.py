@@ -24,10 +24,10 @@ class Play(unittest.TestCase):
 
     def test_lights_follow_the_lanes(self):
         lights = [Record(SPRITE, None, 2, 0, 9, (0, 0), [[(0, x, 300, 0), (9, x + 10, 0, 0)], [], [], []]) for x in (225, 415, 470)]
-        moved = P.over(lights, (225, 415), (176, 463), 1.3)
+        moved = P.over(lights, (225, 415), (176, 463), lambda *_: 1.3)
         self.assertEqual([r.keys[0][0][1] for r in moved], [176, 463, 534])
         self.assertEqual(moved[0].keys[1], [(0, 130, 100, 0)])
-        self.assertEqual(P.over(lights[:1], (225,), (97,), 1.)[0].keys[1], [])
+        self.assertEqual(P.over(lights[:1], (225,), (97,), lambda *_: 1.)[0].keys[1], [])
 
     def test_half_turns_are_mirrored(self):
         drawn = lambda turn: A.Drawn((), 'a', (0, 0), (1.2, -1.05), turn, 1, (1, 1, 1), (0, 0, 0), 0)

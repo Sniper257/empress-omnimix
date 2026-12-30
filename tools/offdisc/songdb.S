@@ -2798,3 +2798,21 @@ pvt_exception_vector:
         ASSET_HOOK pvt_sprite_hook,pvt_sprite_call
         GSM_BODY pvt_sprite_body, 0x27bdffe0, 0x3c0b0035, 0x135678
 #endif
+
+# in place of 0x12fd20 for a cell of a hard gauge (0x1fd9bc; launcher, LINCLE PS2): s7 = side * 4, s3 = the cell, s4 = the callback
+        .globl exhard_cell_hook
+exhard_cell_hook:
+        sll $at, $s7, 4
+        lui $v0, 0x7a
+        addu $v0, $v0, $at
+        lw $v0, 0x3428($v0)
+        addiu $at, $zero, 5
+        bne $v0, $at, 1f
+        nop
+        move $a2, $s4
+        move $a3, $s3
+        move $8, $fp
+        j exhard_cell
+        move $9, $s5
+1:      j 0x12fd20
+        nop

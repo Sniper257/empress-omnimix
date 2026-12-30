@@ -26,12 +26,21 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #else
 #define MENU_PREVIEW_ROW 0
 #endif
-/* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
+/* MENU_LOOKS: all there is in an arcade as a PS2 game; notes and FULL COMBO in Lincle only */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
-enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_CANCEL,LOOKS_ROWS};
+enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_NOTES,LOOKS_COMBO,LOOKS_USB,LOOKS_SAVE,LOOKS_CANCEL,LOOKS_ROWS};
 #define MENU_HOME (skin.home_game?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
+#ifdef MOD_MENU_TEST
+static u32 lc_there(void){return 0;}
+static u32 lc_kept(u32 row){(void)row;return 0;}
+static void lc_keep(const u32 *choice){(void)choice;}
+static const u8 lc_count[2]={1,1};
+#define LINCLE_NOTES 12
+#endif
+static u32 menu_choice[2];              /* lincle_choices.c's, as they will be kept */
+#define MENU_PAGE (menu.page==MENU_LOOKS?LOOKS_ROWS:6)
 static int menu_eligible(u8 *scene)
 {
     if(!scene || !MS_STATE || fs_word(0x2ad5e8) || I32(scene+0x2c)!=3)return 0;
@@ -189,6 +198,7 @@ static __attribute__((noinline)) void menu_close(u32 save)
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
         customize=menu_customize;cs_apply();
 #endif
+        if(lc_there())lc_keep(menu_choice);
         if(nm_available())nm_store(&menu.native);
         u8 *system=menu_system();if(system){menu_set_timing(system,menu.draft.timing);menu_option_timing(menu.draft.timing);}
         menu.dirty=menu.skins=0;
@@ -202,6 +212,7 @@ static __attribute__((noinline)) void menu_close(u32 save)
 /* Rows of features ReMOD replaces are left out while it is applied (DETAIL OPTION: FAST/SLOW, its counters and
  * floating hi-speed; LIFT). Row numbers stay; drawing and stepping skip them. */
 static u32 menu_hidden(u32 page,u32 row){
+ if(page==MENU_LOOKS)return (row==LOOKS_NOTES||row==LOOKS_COMBO)&&!lc_there();
  if(page!=MENU_PLAYER)return 0;
  return row==5?RM_ACTIVE(RM_LIFT):row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);
 }
@@ -217,7 +228,8 @@ static void menu_pattern_open(void){u32 m=menu.draft.lane[menu.owner];if(m!=LQ_E
 static void menu_change(int delta){
  menu.error=0;
  if(menu.page==MENU_LOOKS){
-  if(menu.row<LOOKS_USB){s32 *v=&menu_customize.value[menu.owner][menu.row];*v+=delta;if(*v<cs_low[menu.row])*v=cs_low[menu.row];if(*v>cs_high[menu.row])*v=cs_high[menu.row];}
+  if(menu.row==LOOKS_NOTES||menu.row==LOOKS_COMBO){u32 k=menu.row-LOOKS_NOTES,n=lc_count[k];menu_choice[k]=(menu_choice[k]+n+(delta<0?-1:1))%n;}
+  else if(menu.row<LOOKS_NOTES){s32 *v=&menu_customize.value[menu.owner][menu.row];*v+=delta;if(*v<cs_low[menu.row])*v=cs_low[menu.row];if(*v>cs_high[menu.row])*v=cs_high[menu.row];}
   return;
  }
  if(menu.page==MENU_FHS){u32 *flags=&menu.draft.fhs[menu.owner];if(menu.row==0)*flags^=FH_MASTER;else if(menu.row==1&&(*flags&FH_MASTER))*flags^=FH_LOCK;return;}
@@ -381,6 +393,7 @@ static u32 menu_update(u8 *scene)
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
     cs_kept();menu_customize=customize;
 #endif
+    for(u32 k=0;k<2;k++){LOOP_PAD();menu_choice[k]=lc_there()?lc_kept(k):0;}
     if(nm_available()){nm_capture(&menu.native);lq_import(&menu.draft,&menu.native);nm_encode(&menu.draft,&menu.native);}
     return 1;
 }
@@ -436,7 +449,8 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  u32 pink=0,pattern=0;
 
         if(menu.page==MENU_LOOKS){
-         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
+         if(i==LOOKS_NOTES||i==LOOKS_COMBO){unsigned n=0;char value[4];mm_number(value,3,&n,menu_choice[i-LOOKS_NOTES]+1);menu_line(line,i==LOOKS_NOTES?"NOTES: ":"FULL COMBO: ",value);}
+         else if(i<LOOKS_NOTES){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
          else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":i==LOOKS_SAVE?"SAVE AND EXIT":"CANCEL","");
         }
         else if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
@@ -457,7 +471,7 @@ static void menu_center(const char *text,u32 colour,s32 x,s32 y,s32 width){
 }
 static u32 menu_paired(u32 row){
  if(fs_dp()||nm_style()<4)return 0;
- return menu.page==MENU_LOOKS?row<LOOKS_USB:menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
+ return menu.page==MENU_LOOKS?row<LOOKS_NOTES:menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
 }
 /* the window's colours, and its text: purple and pink, or black, white and yellow with an arcade's menus */
 enum {MENU_EDGE,MENU_LINE,MENU_RULE,MENU_BAND,MENU_EDIT,MENU_PANEL};
@@ -473,7 +487,12 @@ static void menu_lane_preview(void)
 {
  enum {X=374,Y=128,H=212,STEP=12,CYCLE=96,LIT=18,SLICES=12,NATIVE_LANE=321,NATIVE_BEAM=256};
  static const u8 width[8]={40,22,18,22,18,22,18,22},ground[3]={0x18,0x14,0x0c};
- static const u32 note[3]={0x3030e0,0xe0e0e0,0xe07030},beam[3]={0x4040ff,0xffd0a0,0xff6030};
+ static const u32 usual[3]={0x3030e0,0xe0e0e0,0xe07030},kinds[LINCLE_NOTES-1][3]={    /* Lincle's other notes */
+  {0x2828da,0x888888,0xe3624e}, {0x2f2ff5,0xbbbbbb,0xfc8466}, {0xa730fd,0x29a4d8,0xff53dd}, {0x3f67b9,0x54ae96,0x39acea},
+  {0xd7b218,0x90a55d,0xcd7004}, {0x6a18d7,0xaa29d8,0xf3318d}, {0x777777,0xc2c2c2,0x696969}, {0x5d5de9,0xc5c5c5,0xdea333},
+  {0x5151f4,0xa6a6a6,0xed9f42}, {0x2121f8,0xaaaaaa,0xea3219}, {0x8c8cff,0xb9b9b9,0xf8a100}},
+  beam[3]={0x4040ff,0xffd0a0,0xff6030};
+ const u32 *note=lc_there()&&menu_choice[0]?kinds[menu_choice[0]-1]:usual;
  static u32 tick;
  const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;s32 x=X;
  s32 v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];if(v<0)v=p->value[0][LOOKS_LANE];if(n<0)n=p->value[0][LOOKS_BEAM];
@@ -502,9 +521,9 @@ static void menu_draw(u8 *scene)
  if(!fs_dp()&&nm_style()>=4){fs_text("P1",4,190,99,100);fs_text("P2",1,430,99,100);menu_center("2 PLAYER",0,240,99,160);}
  else menu_center(fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1",MENU_HEADING,80,99,480);
  s32 wide=460;if(menu.page==MENU_LOOKS){wide=268;menu_lane_preview();}
- u32 first=menu.row/6*6,last=first+6;if(last>menu_rows())last=menu_rows();
+ u32 per=MENU_PAGE,first=menu.row/per*per,last=first+per,step=39;if(last>menu_rows())last=menu_rows();if(per>6&&lc_there())step=35;
  for(u32 i=first,k=0;i<last;i++){LOOP_PAD();if(menu_hidden(menu.page,i))continue;char line[80],label[80];u32 pink,pattern;menu_row_text(i,menu.owner,line,&pink,&pattern);
-  s32 y=128+(s32)(k++)*39;u32 hover=i==menu.row,paired=menu_paired(i);char *value=0;
+  s32 y=128+(s32)(k++*step);u32 hover=i==menu.row,paired=menu_paired(i);char *value=0;
   u32 len=mm_length(line),cut=len;for(u32 j=0;j<len;j++){LOOP_PAD();if(line[j]==':'){cut=j;value=line+j+1;while(*value==' '){LOOP_PAD();value++;}break;}}
   mm_copy(label,line,cut);label[cut]=0;
   if(value){
@@ -529,7 +548,7 @@ static void menu_draw(u8 *scene)
  if(menu.capture){char text[48];unsigned n=0;mm_append(text,47,&n,"PRESS KEY ",10);mm_number(text,47,&n,menu.cap_count+1);mm_append(text,47,&n," OF 7 - START CANCELS",20);menu_center(text,MENU_ACCENT,70,406,500);}
  else if(menu.error)menu_center(menu_save_error(menu.error),4,45,406,550);
  else menu_center("START SAVE AND EXIT   SELECT DISCARD",0,75,406,490);
- char page[20];unsigned n=0;mm_number(page,19,&n,first/6+1);mm_append(page,19,&n," / ",3);mm_number(page,19,&n,(menu_rows()+5)/6);fs_text(page,0,500,434,100);
+ char page[20];unsigned n=0;mm_number(page,19,&n,first/per+1);mm_append(page,19,&n," / ",3);mm_number(page,19,&n,(menu_rows()+per-1)/per);fs_text(page,0,500,434,100);
  short border[4]={78,120,484,2};menu_native_rect(border,menu_ink(MENU_EDGE),100,3);
  short panel[4]={72,64,496,386};menu_native_rect(panel,menu_ink(MENU_PANEL),90,3);
 }
