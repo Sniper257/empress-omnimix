@@ -153,8 +153,9 @@ def sample(job):
 
 
 def fit(megamix, jobs, n):
-    """Give each job the rate with which all movies look alike and the folder fits on a DVD. Returns the movies that
-    have to be made (again)."""
+    """Give each job the rate with which all movies look alike and the folder fits on a DVD. Movies that are made keep
+    theirs while everything fits, whichever DVD it is for; new ones get the same quantiser, or the room that is left.
+    Returns the movies that have to be made (again)."""
     record = dvd_size.load(megamix)
     if record.get('plan') != dvd_size.PLAN:
         record.update(plan=dvd_size.PLAN, movies={})
@@ -168,17 +169,23 @@ def fit(megamix, jobs, n):
             for job, found in zip(due, pool.map(sample, [{k: v for k, v in j.items() if k != 'users'} for j in due])):
                 samples[name(job)] = [source(job), *found]
     others = dvd_size.size(megamix, [j['dst'] for j in jobs]) + max(0, dvd_size.CACHE - dvd_size.size(megamix / 'cache'))
-    made, there = record.get('movies', {}), [j['dst'] for j in jobs if j['dst'].is_file()]
-    limit = dvd_size.limit(megamix)
-    if set(made) == set(samples) and len(there) == len(jobs) and others + sum(p.stat().st_size for p in there) <= limit:
-        rates = made
-    else:
-        rates = dvd_size.share({k: s[2] for k, s in samples.items()}, {k: s[1] for k, s in samples.items()},
-                               (limit - others) * SPARE, RATE)
+    made, limit = record.get('movies', {}), dvd_size.limit(megamix)
+    kept = {name(j): made[name(j)] for j in jobs if name(j) in made and j['dst'].is_file()}
+    new = {k: s for k, s in samples.items() if k not in kept}
+    shared = lambda which, room, least: dvd_size.share({k: s[2] for k, s in which.items()}, {k: s[1] for k, s in which.items()}, room, RATE, least)
+    room = (limit - others) * SPARE - sum((megamix / k).stat().st_size for k in kept)
+    try:
+        if room < 0:
+            raise ValueError
+        as_made = sorted(dvd_size.quantiser(samples[k][2], rate * samples[k][1]) for k, rate in kept.items() if rate < RATE)
+        rates = {**kept, **(shared(new, room, as_made[len(as_made) // 2] if as_made else dvd_size.QUALITIES[0]) if new else {})}
+    except ValueError:                                  # too much for this DVD as they are: all of them anew
+        rates = shared(samples, (limit - others) * SPARE, dvd_size.QUALITIES[0])
     for job in jobs:
         job['rate'] = round(rates[name(job)])
     again = {j['dst'] for j in jobs if abs(made.get(name(j), 0) / j['rate'] - 1) > .03}
-    record.update(samples=samples, movies={name(j): j['rate'] for j in jobs if j['dst'] not in again})
+    others_made = {k: v for k, v in made.items() if k not in samples and (megamix / k).is_file()}     # of songs that the other DVD's list has
+    record.update(samples={**record.get('samples', {}), **samples}, movies={**others_made, **{name(j): j['rate'] for j in jobs if j['dst'] not in again}})
     dvd_size.save(megamix, record)
     print('movies: %.1f GB for the DVD, %.1f Mbit/s on average' % (sum(rates[k] * s[1] for k, s in samples.items()) / 8e9,
           sum(rates[k] * s[1] for k, s in samples.items()) / max(1, sum(s[1] for s in samples.values())) / 1e6), flush=True)

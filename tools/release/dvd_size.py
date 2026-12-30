@@ -78,7 +78,7 @@ def drop(root, progress=print, limit=None):
         return 0
     record, songs = load(root), disc_songs(state)
     if limit and record and record.get('limit', LIMIT) != limit:
-        record = dict(record, limit=limit, movies={})       # all are made again
+        record = dict(record, limit=limit)                  # the movies stay as they are: arcade_movie.fit
         save(root, record)
     folders = {root / 'songs' / style / name for style, name in songs}
     theirs = set().union(*(assets(f / 'song.txt') for f in folders if (f / 'song.txt').is_file()))
@@ -128,14 +128,23 @@ def bits(sample, quality):
     return x * (quality / a) ** (math.log(y / x) / math.log(b / a))
 
 
-def share(samples, seconds, budget, highest):
-    """{movie: bits a second}: every movie at the same quantiser, the lowest with which all fit the budget (bytes)."""
+def quantiser(sample, bits_wanted):
+    """The quantiser at which a movie takes so many bits (bits falls as it rises)."""
+    low, high = QUALITIES[0], QUALITIES[-1]
+    for _ in range(30):
+        middle = (low + high) / 2
+        low, high = (middle, high) if bits(sample, middle) > bits_wanted else (low, middle)
+    return high
+
+
+def share(samples, seconds, budget, highest, least=QUALITIES[0]):
+    """{movie: bits a second}: every movie at the same quantiser, the lowest from `least` on with which all fit the budget (bytes)."""
     def rates(quality):
         return {k: min(highest, bits(samples[k], quality) / seconds[k]) for k in samples}
 
     def fits(quality):
         return sum(r * seconds[k] for k, r in rates(quality).items()) <= budget * 8
-    low, high = QUALITIES[0], QUALITIES[-1]
+    low, high = least, QUALITIES[-1]
     if fits(low):
         return rates(low)
     if not fits(high):

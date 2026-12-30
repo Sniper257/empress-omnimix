@@ -66,7 +66,7 @@ class DvdSize(unittest.TestCase):
     def test_a_dual_layer_dvd_and_back(self):
         self.drop()
         self.assertEqual(D.limit(self.root), D.LIMIT)
-        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {}), (D.LIMIT, {})):
+        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {'x': 1}), (D.LIMIT, {'x': 1})):    # the movies stay, whichever DVD
             D.save(self.root, dict(D.load(self.root), movies={'x': 1}))
             D.drop(self.root, lambda *a: None, limit)
             self.assertEqual((D.limit(self.root), D.load(self.root)['movies']), (limit or D.LIMIT, movies))
@@ -98,6 +98,8 @@ class DvdSize(unittest.TestCase):
         self.assertEqual(D.share(samples, seconds, 1e9, 3e6), {'busy': 3e6, 'calm': 1e6})         # all the room there is
         with self.assertRaises(ValueError):
             D.share(samples, seconds, 1e6, 9e9)
+        self.assertEqual(D.share(samples, seconds, 1e9, 9e9, least=5), {'busy': 2e6, 'calm': 5e5})  # no better than the ones that are made
+        self.assertAlmostEqual(D.quantiser(samples['busy'], 2e8), 5, places=4)
 
     def test_movies_are_made_again_only_when_the_room_changes(self):
         self.drop()
@@ -121,6 +123,15 @@ class DvdSize(unittest.TestCase):
             D.save(self.root, record)
             self.assertEqual(V.fit(self.root, jobs, 1), set())
             self.assertEqual(sample.call_count, 2)
+            third = dict(kind='shared', src=source, dst=self.root / 'movies/new.mpg', seconds=60, users=[])
+            names = {j['dst'].relative_to(self.root).as_posix() for j in jobs}
+            with mock.patch.object(D, 'limit', return_value=D.DUAL_LAYER):
+                self.assertEqual(V.fit(self.root, jobs + [third], 1), {third['dst']})      # the other DVD's longer list: only the new one
+                self.assertEqual(third['rate'], V.RATE)
+            self.assertEqual(V.fit(self.root, jobs[:1], 1), set())                         # a shorter list: nothing, and the other is not forgotten
+            self.assertEqual(set(D.load(self.root)['movies']), names)
+            self.assertEqual(V.fit(self.root, jobs, 1), set())
+            self.assertEqual(sample.call_count, 3)
             with mock.patch.object(D, 'limit', return_value=D.CACHE + 30_000_000):
                 self.assertEqual(V.fit(self.root, jobs, 1), set())                 # they fit as they are
                 self.put('songs/old_version/one/movie.mpg', b'm' * 40_000_000)
