@@ -646,6 +646,7 @@ def made(originals, arts, progress, page=None):
     disc's about a bright room (sirius_warning.py)."""
     import resort_gallery
     import resort_messages
+    import resort_names
     out = {}
     failed = lambda what, e: progress("resort anthem menus: EMPRESS's %s (%s)" % (what, str(e) or type(e).__name__))
     for number, change in builders().items():
@@ -656,7 +657,7 @@ def made(originals, arts, progress, page=None):
             out[M.PS2 % number] = native.packed(**how)
         except M.FAILURES as e:
             failed(S.NAMES.get(number, number), e)
-    for what, make in ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)):
+    for what, make in ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts)):
         try:
             out.update((name if isinstance(name, str) else M.PS2 % name, data) for name, data in make().items())
         except M.FAILURES as e:

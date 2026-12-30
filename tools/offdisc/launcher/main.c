@@ -2108,6 +2108,11 @@ static int remod_apply(void)
     return 0;
 }
 
+static int same_colours(const spr_t *a, const spr_t *b)
+{
+    return a->pal && b->pal ? !memcmp(a->pal, b->pal, 0x400) : !a->pal && !b->pal && a->sheet == b->sheet;
+}
+
 static int judge_skin_prepare(int i)
 {
     static spr_t s[SKIN_JUDGE_SPRITES], group[SKIN_JUDGE_SPRITES];
@@ -2127,8 +2132,7 @@ static int judge_skin_prepare(int i)
     for (k = 0; !errs && k < SKIN_JUDGE_SPRITES; k++) {
         if (used[k]) continue;
         for (n = 0, j = k; j < SKIN_JUDGE_SPRITES; j++) {
-            int same = s[j].pal && s[k].pal ? !memcmp(s[j].pal, s[k].pal, 0x400) : !s[j].pal && !s[k].pal && s[j].sheet == s[k].sheet;
-            if (used[j] || !same) continue;
+            if (used[j] || !same_colours(&s[j], &s[k])) continue;
             group[n] = s[j]; idx[n++] = j; used[j] = 1;
         }
         if (!(out = cont_add(data, len, SKIN_JUDGE_CONT, group, n, &len, err, sizeof err))) {
@@ -2692,7 +2696,8 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x15dbfc, 0x240601e7, 0x240601fa }, { 0x15dc44, 0x2406022e, 0x24060235 }, { 0x15de90, 0x240601fe, 0x24060201 },
     { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
     { 0x266110, 57, 54 },
-    /* song select: a row's title, its level, the light round the chosen one, a folder's name */
+    { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
+    /* a row's title, its level, the light round the chosen one, a folder's name */
     { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
     { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
@@ -2711,7 +2716,7 @@ static int badges_build(void)
     static const u16 cont[] = { 0, 2, 183, 294, 302, 303, 305, 306, 312, 454 };
     int errs = 0, len, outlen;
     u32 sec, size, at;
-    char rel[64], path[32], err[96];
+    char rel[64], path[48], err[96];
     memset(sdb->badge, 0, sizeof sdb->badge);
     skin->menu_look = badge_look = menu_look;
     badge_black = home_game;
@@ -3281,6 +3286,39 @@ static int sq_share_runs(void)
     return shared;
 }
 
+/* the container of this extent (from DATA1, sectors) with these sprites added; its size in KB */
+static int container_add(u32 *file, int cont, spr_t *s, int n)
+{
+    int len, outlen;
+    u32 lba = DATA1_LBA + file[0], sec, size, at;
+    const ext_t *e = ext_at(lba);
+    u8 *data, *out;
+    char err[96], rel[64], tag[16];
+    if (!e || e->lba != lba) { logf_("container #%d: no file at %d\n", cont, lba); return -1; }
+    if (!(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) { logf_("container #%d: cannot read\n", cont); return -1; }
+    out = cont_add(data, len, cont, s, n, &outlen, err, sizeof err);
+    free(data);
+    if (!out) { logf_("container #%d: %s\n", cont, err); return -1; }
+    snprintf(tag, sizeof tag, "d%04d", cont);
+    n = cache_publish(rel, sizeof rel, tag, out, outlen, 0);
+    free(out);
+    if (n || !(at = vfile(rel, &sec, &size, rel))) return -1;
+    file[0] = at - DATA1_LBA; file[1] = sec;
+    return outlen >> 10;
+}
+
+/* Resort Anthem's other song selects (badges_build) show the same folders: the same sprites with the same numbers */
+static int selects_add(spr_t *s, int n)
+{
+    const u32 first = s[0].handle;
+    if (home_game != GAME_RESORT || !sdb->event) return 0;
+    for (int i = 0; i < EVENT_FRAMES + STORY_TALES; i++) {
+        u32 *file = i < EVENT_FRAMES ? sdb->event->select[i] : sdb->event->party.select[i - EVENT_FRAMES];
+        if (file[1] && (container_add(file, 303, s, n) < 0 || s[0].handle != first)) { logf_("song select %d: folder names not added\n", i); return -1; }
+    }
+    return 0;
+}
+
 static int build_containers(void)
 {
     int *done = calloc(n_sq, sizeof(int)), *idx = malloc(n_sq * sizeof(int)), i, j, errs = 0, shared = 0;
@@ -3294,40 +3332,21 @@ static int build_containers(void)
     }
     if ((shared = sq_share_runs()) < 0) { free(done); free(idx); free(s); return -1; }
     for (i = 0; i < n_sq; i++) {
-        int n = 0, len, outlen;
-        u32 *ent, lba, sec, size, at;
-        const ext_t *e;
-        u8 *data, *out;
-        char err[96], rel[64], path[200];
-        FILE *f;
+        int n = 0, size;
         if (done[i]) continue;
-        for (j = i; j < n_sq; j++)
-            if (sq[j].cont == sq[i].cont) {
+        for (j = i; j < n_sq; j++)                      /* those of other colours: another turn */
+            if (!done[j] && sq[j].cont == sq[i].cont && same_colours(&sq[j].s, &sq[i].s)) {
                 done[j] = 1;
                 if (sq[j].from < 0) { s[n] = sq[j].s; idx[n++] = j; }
             }
         if (!n) continue;
-        ent = (u32 *)(DATA1_TAB + sq[i].cont * 16);
-        lba = DATA1_LBA + ent[1];
-        if (!(e = ext_at(lba)) || e->lba != lba) { logf_("container #%d: no file at %d\n", sq[i].cont, lba); errs++; continue; }
-        if (!(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) {
-            logf_("container #%d: cannot read\n", sq[i].cont); errs++; continue;
-        }
         logf_("container #%d: packing %d sprites...\n", sq[i].cont, n);
         lpl_stage(5);
         progress(60 + 35 * i / n_sq, "title graphics");
-        if (!(out = cont_add(data, len, sq[i].cont, s, n, &outlen, err, sizeof err))) {
-            logf_("container #%d: %s\n", sq[i].cont, err); free(data); errs++; continue;
-        }
-        free(data);
-        snprintf(path, sizeof path, "d%04d", sq[i].cont);
-        if (cache_publish(rel, sizeof rel, path, out, outlen, 0)) { free(out); errs++; continue; }
-        free(out);
-        if (!(at = vfile(rel, &sec, &size, rel))) { errs++; continue; }
-        ent[1] = at - DATA1_LBA; ent[2] = sec;
+        if ((size = container_add((u32 *)(DATA1_TAB + sq[i].cont * 16) + 1, sq[i].cont, s, n)) < 0) { errs++; continue; }
         for (j = 0; j < n; j++) { sq[idx[j]].s.handle = s[j].handle; *sq[idx[j]].dst = s[j].handle; }
-        logf_("container #%d: +%d sprites, %d KB\n", sq[i].cont, n, outlen >> 10);
-        (void)f;
+        logf_("container #%d: +%d sprites, %d KB\n", sq[i].cont, n, size);
+        if (sq[i].cont == 303 && selects_add(s, n)) errs++;
     }
     for (i = 0; i < n_sq; i++)                       /* shared runs: the first run's handles, in order */
         if (sq[i].from >= 0) *sq[i].dst = sq[sq[i].from].s.handle;
