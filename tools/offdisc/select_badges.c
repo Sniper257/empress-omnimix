@@ -534,6 +534,7 @@ static void mode_words(void)
  * place in 15 frames, evenly; in the first 10 of them the one that leaves closes and the one that comes opens. A panel is its
  * upper and its lower part; what is drawn first is in front. */
 #define PANEL_COME 60                   /* the screen's frame from which they come in from the right */
+#define PANEL_SIGNS 20                  /* .. and OK and EXIT come */
 #define PANEL_LAYER 7                   /* in front of the screen's frame */
 static void panel_draw(u32 part,s32 x,s32 y,s32 own)
 {
@@ -547,6 +548,8 @@ static void mode_panels(const u8 *scene)
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),mode,rows,aside,k;
     mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
+    k=(frame-PANEL_SIGNS)*8;
+    if (k>0)mode_draw(MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);       /* OK and EXIT, before the panels */
     aside=frame-PANEL_COME;
     if (aside<=0) {was=mode;step=0;return;}
     aside=aside<20?come[aside]:0;

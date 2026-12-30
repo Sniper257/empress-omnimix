@@ -156,8 +156,18 @@ def endless(art, clip, first, change=lambda animation: animation, begin=0, **par
     return Animation([afp_native.looped(again, first - begin), *once.records], S.LONG)
 
 
+SIGNS = {459: (145, 143), 455: (170, 169), 457: (300, 299)}         # the PS2's buttons for OK and EXIT
+
+
+def signs(native, arts, number=459):
+    import resort_home
+    return resort_home.Home(arts).pill(native, *SIGNS[number])
+
+
 def mode(native, arts):
+    import resort_home
     import resort_letters as L
+    pill = signs(native, arts)
     art = arts('mode', ('lens_flare', 'white_ring', 'mode_decide_bg', 'wave_bottom'))
     A, before = native.animations, native.used()
     if len(A) != MODE_ANIMATIONS or len(native.sprites) != MODE_SPRITES:
@@ -199,7 +209,8 @@ def mode(native, arts):
     x, y = PANEL_AT
     A += [alone(light, (154, 78), PANEL_AT), *(alone(s, (w // 2, h // 2), PANEL_AT) for s, (w, h) in halves),
           alone(Sprite(art.image('mini_kyotai')), (34, 44), (x + 55, y + 35)),
-          *(alone(small[w], (0, small[w].image.height // 2), (x - 100, y + 9)) for w in S.WHEEL), big('PARTY')]
+          *(alone(small[w], (0, small[w].image.height // 2), (x - 100, y + 9)) for w in S.WHEEL), big('PARTY'),
+          alone(pill.what, at=resort_home.PILL_AT)]
     trimmed(native, before)
     for n, text in MODE_TEXTS.items():
         native.sprites[n].image = art.image(text)
@@ -259,11 +270,13 @@ def class_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 52 or len(native.sprites) != 194:
         raise ValueError('unknown container 455')
+    pill = signs(native, arts, 455)
     bars(common, [A[n] for n in CLASS_PLATES])
     art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
     shown(A[CLASS_MAIN], endless(art, 'dan_in', CLASS_FROM, fill, without=('sel_bn_green',)), [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
     A[CLASS_MAIN].records[0].end = S.LONG
+    A[CLASS_MAIN].records.insert(0, pill)
     name = [fill(art.animation('dan_ani', last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', first=CLASS_IDLE))]
     light = endless(art, 'dan_change', CLASS_LIGHT)
     A[CLASS_NAME].records = [afp_native.looped(name[1], CLASS_IDLE), *name[0].records, *light.records]
@@ -344,6 +357,7 @@ def course_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 78 or len(native.sprites) != 378:
         raise ValueError('unknown container 457')
+    pill = signs(native, arts, 457)
     bars(arts('common'), [A[n] for n in COURSE_PLATES])
     choosing = arts('dan_select').image('setsumei1b')
     art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
@@ -365,7 +379,7 @@ def course_select(native, arts):
         box.records.append(M.still(light, 94, 301, start=80, end=S.LONG, kind=CALLBACK, pivot=(71, 74)))
         boxes += box.records
     rows = M.still(COURSE_LIST, 357, 204, end=S.LONG, kind=CALLBACK)
-    shown(A[COURSE_MAIN], main, [rows, *boxes])
+    shown(A[COURSE_MAIN], main, [pill, rows, *boxes])
     mark = Animation([afp_native.looped(art.animation('panel_change'), MARK_FROM)], S.LONG)
     A[COURSE_MARK].records, A[COURSE_MARK].length = mark.records, mark.length
 
