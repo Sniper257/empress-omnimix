@@ -68,9 +68,9 @@ class Disc(unittest.TestCase):
                 self.assertEqual(image.memory[at:at + len(want)], want)
             else:
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
-        room, sectors = image.word(VDISC + 36), image.word(VDISC + 40)
+        room, sectors = image.word(VDISC + D.DISC_WORDS), image.word(VDISC + D.DISC_WORDS + 4)
         left, size = image.word(0x100180), image.word(0x100184)
-        self.assertEqual((room & 63, sectors, image.word(VDISC + 44)), (0, D.ROOM, 77))
+        self.assertEqual((room & 63, sectors, image.word(VDISC + D.DISC_WORDS + 8)), (0, D.ROOM, 77))
         self.assertGreaterEqual(left, room + sectors * D.SECTOR + 5000)
         self.assertLessEqual(left + size, RESERVE + 0x80000)
 

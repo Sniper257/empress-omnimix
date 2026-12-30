@@ -29,7 +29,8 @@ MODULES = DRIVERS, 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCS
 STARTUP = range(0x12f790, 0x12f920)                     # where the game loads its modules: as on its own disc
 RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a time while songs are chosen
 IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
-LAYER_WORD = 48                                         # vdisc.c vd.disc_layer
+DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc_sectors, .disc_bind, .disc_layer
+LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
 MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 3, 4, 4, 4     # launcher/disc_game.h
@@ -448,10 +449,8 @@ def onto_disc(image, placed, paths, bind):
         if exact > paths[name].stat().st_size or exact > size * SECTOR:
             raise Problem('Changed since the game was put together: ' + name)
         image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
-    image.word(image.vdisc + 36, first)                 # vd.disc, vd.disc_sectors
-    image.word(image.vdisc + 40, ROOM)
-    image.word(image.vdisc + 44, bind)
-    image.word(image.vdisc + LAYER_WORD, 0xffffffff)
+    for n, value in enumerate((first, ROOM, bind, 0xffffffff)):
+        image.word(image.vdisc + DISC_WORDS + 4 * n, value)
     image.word(note, left)
     image.word(note + 4, (end - left) & ~127)
 

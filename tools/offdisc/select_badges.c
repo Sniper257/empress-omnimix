@@ -474,15 +474,15 @@ void mode_wheel(const u8 *scene)
     left+=left>0?-k:k;
 }
 
-/* A song that was won (event.c) has a light in its row, which pulses as the chosen row's does. Of one layer the game shows what it is given first over the
+/* A song that was won (event.c) has a light in its row until it is played, which pulses as the chosen row's does. Of one layer the game shows what it is given first over the
  * rest, and it gives the rows' bars last: the light waits until then, to be over the grey ones and under all that is on them */
-s32 song_won(s32 slot);
+s32 song_new(s32 slot);
 static struct {short x,y,level,tall;} won_rows[24];
 static u32 won_n;
 static void won_row(const u8 *wheel,s32 song,s32 x,s32 y,s32 level,s32 tall)
 {
     s32 row=sdb.won_row?song_catalog_row(song):-1;                                         /* a song past 127 arrives negative */
-    if (row<FIRST || won_n>=sizeof won_rows/sizeof *won_rows || !song_won(row-FIRST))return;
+    if (row<FIRST || won_n>=sizeof won_rows/sizeof *won_rows || !song_new(row-FIRST))return;
     won_rows[won_n].x=x+I32(wheel+0x61c);won_rows[won_n].y=y+I32(wheel+0x620)+14*(100-tall)/100;
     won_rows[won_n].level=level;won_rows[won_n++].tall=tall;
 }

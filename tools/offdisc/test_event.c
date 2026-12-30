@@ -172,9 +172,9 @@ static void party(void)
     for(e=0;e<6;e++)assert(party_won(e)&&party_played(e));
     party_run(5,0,0);assert(party_fans()==PARTY_MOST&&ev_party>>30==0);
     /* its song is in the folders once the last event is won */
-    p->extra[1].key=SONG_KEY+451;assert(!event_locked(451)&&!song_won(451));event.party.file[0][1]=1;assert(!event_locked(451)&&!event_locked(450));
-    ev_party&=~(1u<<23);assert(event_locked(451)&&!song_won(451)&&party_chart(451)<0);event.open=1;assert(!event_locked(451));event.open=0;
-    ev_party|=PARTY_OPENED;assert(!event_locked(451)&&song_won(451)&&party_chart(451)<0);event.party.file[0][1]=0;
+    p->extra[1].key=SONG_KEY+451;assert(!event_locked(451)&&!song_new(451));event.party.file[0][1]=1;assert(!event_locked(451)&&!event_locked(450));
+    ev_party&=~(1u<<23);assert(event_locked(451)&&!song_new(451)&&party_chart(451)<0);event.open=1;assert(!event_locked(451));event.open=0;
+    ev_party|=PARTY_OPENED;assert(!event_locked(451)&&song_new(451)&&party_chart(451)<0);records[451][1][15]=1<<5;assert(!song_new(451));records[451][1][15]=0;assert(song_new(451));event.party.file[0][1]=0;
     /* TEST: a hundredth, and one of everything; RELOCK takes back what was won */
     ev_test=1;assert(party_needs(0)==12&&ev_need(60)==1);ev_test=0;assert(party_needs(0)==1200);
     ev_kept[4]=ev_home=ev_plays=ev_kept[9]=0;event.open=0;skin.sirius_ps2=1;assert(event_locked(0)&&event_locked(500)&&!frame_won(3)&&!party_open());

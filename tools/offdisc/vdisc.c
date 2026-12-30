@@ -38,6 +38,7 @@ typedef struct {
     u32 disc_bind;                     /* sector of the USB buttons' screen (ui_overlay.c) */
     u32 disc_layer;                    /* the first sector of a second layer, or ~0; disc_boot.c knows it from the disc */
 } vd_conf_t;
+_Static_assert(sizeof(void *) != 4 || __builtin_offsetof(vd_conf_t, disc) == 40, "release/disc_image.py DISC_WORDS");
 #define VD_RESIDENT 0x80000000u
 
 vd_conf_t vd = { 0x4b534456 };
