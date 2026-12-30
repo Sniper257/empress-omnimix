@@ -4,14 +4,13 @@ EMPRESS's own animations and callbacks stay where they work; what she draws of a
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 
-import native_anim as N
 import resort_customize
 import resort_letters
 import resort_screens as R
 import sirius_menus as M
 import sirius_traces
-from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite
-from resort_screens import shown, sliced
+from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
+from resort_screens import sliced
 from sirius_screens import LONG, trimmed
 
 SOFT = 'lens_flare', 'white_ring', 'mode_decide_bg', 'wave_bottom'      # as in mode select, whose file this is
@@ -264,7 +263,6 @@ def bar(size, colour=(0, 0, 0), radius=8):
 
 def seen(image):
     """Without what is black around it: EMPRESS's buttons are added to the screen."""
-    from PIL import Image
     alpha = image.convert('RGB').convert('L').point(lambda v: 255 * (v > 24)) if image.getextrema()[3][0] > 250 else image.getchannel('A')
     box = alpha.getbbox()
     return image.crop(box)
@@ -282,7 +280,7 @@ def pad(low):
 
 def light(size, inside, radius=9):
     """The orange light of the arcade's chosen mode round a box (left, top, right, bottom) in a picture of that size, over black: the game adds it."""
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    from PIL import Image, ImageDraw, ImageFilter
     ring = Image.new('L', (size[0] * FINE, size[1] * FINE))
     draw, box = ImageDraw.Draw(ring), [v * FINE for v in inside]
     draw.rounded_rectangle((box[0] - 4 * FINE, box[1] - 4 * FINE, box[2] + 4 * FINE - 1, box[3] + 4 * FINE - 1), radius * FINE, 255)
@@ -664,7 +662,6 @@ def statistics(native, arts):
 
 def music_records(native, arts):
     import sirius_home
-    from PIL import Image
     S_ = native.sprites
     if len(S_) != 226 or len(native.animations) != 44:
         raise ValueError('unknown container 305')
@@ -703,7 +700,6 @@ EDITOR_COURSE = 3                                       # the card with the cour
 
 
 def course_editor(native, arts):
-    from PIL import Image
     S_, A = native.sprites, native.animations
     if len(S_) != 344 or len(A) != 58:
         raise ValueError('unknown container 296')

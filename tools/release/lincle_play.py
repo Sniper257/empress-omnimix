@@ -20,7 +20,6 @@ CELL, WIDE_CELL = (4, 15), 7                            # two percent of the gau
 LIGHTS, BOX = {109: (131, 137), 146: (132, 138)}, (('_sp_bline', (8, 14)), ('_dp_bline', (-6, 14)))      # SINGLE's and DOUBLE's
 NOTES, KINDS = ('_obj_siro', '_obj_ao', '_obj_turn', '_obj_atur'), 12
 NOTE_WIDTHS = {109: (17, 13, 30, 30), 146: (26, 22, 49, 49)}
-FAR, LANE, WIDE, WORDS = 1600, 144, 232, (136, 22)      # pixels
 HIDDEN = 'bpm_min', 'bpm_max'
 WIDE_EFFECT = {'lincle': 86, 'lincle_silver': 86, 'lincle_purple': 86, 'resort_anthem_silver': 80}
 OTHERS = {'resort_anthem_silver': 3}                    # its number here
@@ -70,23 +69,6 @@ def light(art, name, at, size):
     return out
 
 
-def width(record, middle):
-    """On the wide lanes: what fills the arcade's lane fills them, the words stay as they are, and the rest is as EMPRESS's own lights."""
-    size = record.what.image.size
-    if size == WORDS:
-        return 1
-    fills = record.keys[0][0][1], size[0] * abs(record.keys[1][0][1] if record.keys[1] else 100) / 100
-    return WIDE / LANE if abs(fills[0] - middle) < 8 and .85 * LANE < fills[1] < 1.1 * LANE else R.NOTES[146][4]
-
-
-def near(record):
-    """What flies out of the screen as far as the console can draw: it counts to 4096 pixels, and a picture larger than that comes back."""
-    size, within = record.what.image.size, lambda v, most: max(-most, min(most, v))
-    place = [(t, *(within(v, FAR) for v in at), *rest) for t, *at, rest in ((k[0], k[1], k[2], k[3:]) for k in record.keys[0])]
-    zoom = [(t, *(within(v, FAR * 100 // side) for v, side in zip(at, size)), *rest) for t, *at, rest in ((k[0], k[1], k[2], k[3:]) for k in record.keys[1])]
-    record.keys = [place, zoom, *record.keys[2:]]
-
-
 def notes(native, number, arts):
     """The arcade's eleven other kinds of notes, four pictures each (white, blue, turntable and the one that plays itself) as wide as EMPRESS's
     in this container (offdisc/lincle_choices.c)."""
@@ -111,10 +93,7 @@ def signs(number, native, arts, kind=0):
     art, combo = arts(R.FILE, SOFT), arts(COMBO, SOFT)
     for pictures in art.file.r.textures, art.pictures.textures:
         pictures.setdefault(BORROWED, combo.pictures.textures[BORROWED])
-    R.signs(number, native, art, arts(COMBOS[kind], SOFT), kind != WORDLESS and 'fullcombo', width)
-    for n in R.NOTES[number][-1]:
-        for record in native.animations[n].records:
-            near(record)
+    R.signs(number, native, art, arts(COMBOS[kind], SOFT), kind != WORDLESS and 'fullcombo', R.width)
     for n, (name, at) in zip(LIGHTS[number], BOX):
         native.sprites[n].image = light(art, name, at, native.sprites[n].size)
     notes(native, number, arts)

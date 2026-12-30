@@ -2682,7 +2682,7 @@ static const u32 RESORT_CARD[][3] = {
     { 0x2613e8, 263, 115 }, { 0x2613ec, 46, 36 }, { 0x2613f0, 161, 4 }, { 0x2613f4, 31, 36 }, { 0x261400, -20, -2 }, { 0x261404, 44, 59 },
 };
 /* Lincle's differs by its frame, which begins 6 px higher, and by what is 9 px lower in it */
-static const s32 LINCLE_CARD[sizeof RESORT_CARD / sizeof *RESORT_CARD] = { [1] = -6, [6] = -6 * 0x10000, [12] = 9, [14] = 9, [16] = 9, [18] = 9, [20] = 9, [22] = 9 };
+static const int LINCLE_CARD[sizeof RESORT_CARD / sizeof *RESORT_CARD] = { [1] = -6, [6] = -6 * 0x10000, [12] = 9, [14] = 9, [16] = 9, [18] = 9, [20] = 9, [22] = 9 };
 
 /* the marker on SIRIUS's scroll bar and the lights at its ends: the arcade's x and y */
 static const u32 SCROLL_BAR[][3] = {
@@ -2699,7 +2699,10 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
     { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
+    { 0x17a100, 0x10400006, 0 },                                                    /* CLEAR and FAILED begin with the result, not after the numbers do */
+    { 0x17ce94, 0x2403000c, 0x24030001 },                                           /* DJ LEVEL's sound with its letters */
     { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
+    { 0x21a570, 0x0c04bf74, 0 }, { 0x21aa8c, 0x0c04bf74, 0 }, { 0x21b154, 0x0c04bf74, 0 }, { 0x21b7dc, 0x0c04bf74, 0 },     /* among the folders too; */
     /* a row's title, its level, the light round the chosen one, a folder's name */
     { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
@@ -2796,12 +2799,12 @@ static int badges_build(void)
             errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
         errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
-        {   /* the logos' pages: 30 frames in, 180 there, 30 out, as in the arcade (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
-            static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
-                                            { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
-                                            { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };
-            for (u32 i = 0; i < sizeof logos / sizeof *logos; i++) errs += apply_word(logos[i][0], logos[i][1], logos[i][2], "logos");
-        }
+    }
+    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {     /* the logos' pages: 30 frames in, 180 there, 30 out, as in both arcades (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
+        static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
+                                        { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
+                                        { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };
+        for (u32 i = 0; i < sizeof logos / sizeof *logos; i++) errs += apply_word(logos[i][0], logos[i][1], logos[i][2], "logos");
     }
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);

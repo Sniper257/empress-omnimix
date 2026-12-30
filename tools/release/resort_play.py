@@ -85,6 +85,18 @@ NOTES = {109: (617, 122, 34, 23, 1., {0: (SINGLE, (97,)), 3: (SINGLE_2P, (543,))
          146: (618, 123, 30, 20, 1.3, {1: (SINGLE, (157,)), 4: (SINGLE_2P, (482,)), 7: (DOUBLE, (176, 463))})}
 
 
+LANE, WIDE, WORDS = 144, 232, (136, 22)                 # pixels
+
+
+def width(record, middle):
+    """On the wide lanes: what fills the arcade's lane fills them, the words stay as they are, and the rest is as EMPRESS's own lights."""
+    size = record.what.image.size
+    if size == WORDS:
+        return 1
+    fills = record.keys[0][0][1], size[0] * abs(record.keys[1][0][1] if record.keys[1] else 100) / 100
+    return WIDE / LANE if abs(fills[0] - middle) < 8 and .85 * LANE < fills[1] < 1.1 * LANE else NOTES[146][4]
+
+
 def over(records, lanes, game, width):
     """The lights over the game's lanes. width(record, the middle of its lane): how many times as wide."""
     out = []
@@ -169,4 +181,4 @@ def placed(calls, places, name):
 
 
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(FILE), False),
-         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2) for n in NOTES}}
+         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2, width=width) for n in NOTES}}
