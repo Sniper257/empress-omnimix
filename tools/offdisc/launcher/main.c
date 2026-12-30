@@ -2593,7 +2593,7 @@ static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 /* the arcade's courses and credits also in OMNIMIX's SIRIUS menus, whose song select stays its own */
 static int part_ps2(int cont)
 {
-    return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && (cont == 1 || sdb->courses)));
+    return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && cont != 305 && (cont == 1 || sdb->courses)));
 }
 /* whether the look, or its PS2 game, has the container */
 static int menu_there(int cont) { return menu_part[cont] || part_ps2(cont); }
@@ -2710,6 +2710,24 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 
+/* RECORDS without its first choice, RIVAL RECORDS (sirius_home.py, without_rivals; resort_home.py): the window opens on MY RECORDS, with what
+ * is behind that, and the keys go from one of the two others to the other */
+static int records_window(void)
+{
+    static const u32 word[][3] = {
+        { 0x16793c, 0xac400008, 0x24080001 }, { 0x167944, 0x8c8205d8, 0xac480008 },                        /* chosen at first: 1 */
+        { 0x166e1c, 0x18400003, 0x24040003 }, { 0x166e28, 0x2442ffff, 0x00821023 }, { 0x167134, 0x0000102d, 0x24020001 },     /* back: 3 less it; on from 2: 1 */
+        { 0x1675e0, 0x34650016, 0x3465000b }, { 0x16744c, 0x34450011, 0x3445000b },                        /* the list behind it: that of MY RECORDS */
+        { 0x16745c, 0x8e0505d8, 0x8e0305d8 }, { 0x167460, 0x240300b6, 0x3c020131 }, { 0x167464, 0x24040001, 0x3445000c },     /* and its shade */
+        { 0x167468, 0xaca00014, 0x8c640038 }, { 0x16746c, 0x8e0605d8, 0x0c04c34c }, { 0x167470, 0x8cc50008, 0x24060001 },
+        { 0x167474, 0x00a31818, 0x8e0505d8 }, { 0x167478, 0x24630028, 0x240300de }, { 0x16747c, 0xacc30018, 0xaca00014 },
+        { 0x167480, 0x8e0505d8, 0xaca30018 }, { 0x167484, 0x8ca30018, 0xaca3001c }, { 0x167488, 0xaca3001c, 0x24030001 },
+        { 0x16748c, 0x8e0305d8, 0xaca30000 }, { 0x167494, 0xac640000, 0x00000000 } };
+    int errs = 0;
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "records");
+    return errs;
+}
+
 /* before anything else adds to these containers */
 static int badges_build(void)
 {
@@ -2725,6 +2743,7 @@ static int badges_build(void)
     skin->home_game = home_game;
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
+    if (menu_part[305] && part_ps2(305)) errs += records_window();
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
     const u32 (*card)[3] = home_game == GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; menu_look && i < (home_game == GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)

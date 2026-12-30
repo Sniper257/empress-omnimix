@@ -167,7 +167,7 @@ ART = {
     304: Art(tab={55: 'ANOTHER', 57: 'HYPER', 59: 'NORMAL'}, back={0: DARK, 1: BLUEPRINT, 2: CLEAR, 3: CLEAR, 4: CLEAR},
              none=(22, 31, 39, 50, 61, 62, 63, 64, 66, 70, 71), chosen={35: 'ANOTHER', 37: 'HYPER', 38: 'NORMAL'}, wiped={128: (4, (0, 0, 263, 26), (377, 0, 640, 26))}, pills=range(130, 167), player={**players(41)['player'], 47: ('PLAYER02', 1), 48: ('PLAYER01', 1)},
              player_flash=(46, 49)),
-    305: Art(top=(22,), heading={26: 'MUSIC RECORDS'}, back={0: ('hiscore', 'SCO_BG')}, light=(19,), none=(16,)),
+    305: Art(top=(22,), heading={26: 'RECORDS'}, back={0: ('hiscore', 'SCO_BG')}, light=(19,), none=(16,)),
     306: Art(back={0: lambda parts, tools, own: sirius_home.panels(framed_page(parts, ' ', .7), sirius_home.data_page(parts), sirius_traces.PANELS, sirius_traces.ROW)}, heading={264: 'STATISTICS'}),
     SETUP: Art(pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
@@ -558,9 +558,9 @@ def finished(native, before, tools, first=None, kept=()):
 
 
 def made(originals, arcades, tools, begin=lambda number: None):
-    """{container: its bytes, or what went wrong}, begin told each before; those with courses also for SIRIUS as a PS2 game."""
+    """{container: its bytes, or what went wrong}, begin told each before; those with courses or rivals also for SIRIUS as a PS2 game."""
     parts, out = Parts(arcades, tools), {}
-    for n, art, ps2 in [(n, art, False) for n, art in ART.items()] + [(n, art, True) for n, art in ART.items() if art.course]:
+    for n, art, ps2 in [(n, art, False) for n, art in ART.items()] + [(n, art, True) for n, art in ART.items() if art.course or n == sirius_home.RECORDS]:
         if not ps2:
             begin(n)
         try:
@@ -585,6 +585,8 @@ def made(originals, arcades, tools, begin=lambda number: None):
                 sirius_customize.changed(native, parts, tools)
             for change in sirius_home.CHANGES.get(n, ()):
                 change(native, parts, tools)
+            if ps2 and n == sirius_home.RECORDS:
+                sirius_home.without_rivals(native)
             if n in sirius_signs.PLACES:
                 sirius_signs.corner(native, n, tools)
             finished(native, before, tools, violet if n == 304 else None, art.kept)
