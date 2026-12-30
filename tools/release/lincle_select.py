@@ -35,7 +35,7 @@ def wheel(native, arts):
     native.sprites[ARROW].image = arts('common').image('_lane_yaji')
 
 
-def plates(art, animations, front):
+def plates(art, animations, *front):
     """The players' plates at the foot, with the names as the game writes them."""
     for own, clip in zip(animations, PLATES):
         names = sorted((r for r in own.records if r.kind == CALLBACK), key=lambda r: r.keys[0][0][1])
@@ -45,7 +45,7 @@ def plates(art, animations, front):
             for r in a.records:
                 r.what.alone = R.STAYS
         R.shown(own, R.Animation([r for a in made for r in a.records], made[0].length),
-                [front, *(M.still(r.what, *NAME_AT[c], start=80, end=made[0].length + 1, pivot=(1, 1), kind=CALLBACK) for r, c in zip(names, clips))])
+                [*front, *(M.still(r.what, *NAME_AT[c], start=80, end=made[0].length + 1, pivot=(1, 1), kind=CALLBACK) for r, c in zip(names, clips))])
 
 
 def texts(native, art):
@@ -93,9 +93,8 @@ def screen(native, arts, kind=''):
         raise ValueError('unknown container 303')
     before, nested = native.used(), [a for a in A if id(a) in W.shown_in(native)]
     signs = Sprite(pill(native, *W.SIGNS), alone=R.STAYS)
-    art = arts('common')
-    plates(art, [A[n] for n in W.PLATES], M.still(signs, *SIGNS_AT, start=TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in signs.image.size)))
-    track = Sprite(art.image('_mselect_line'), alone=R.STAYS)
+    arts.plates([A[n] for n in W.PLATES], M.still(signs, *SIGNS_AT, start=TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in signs.image.size)))
+    track = Sprite(arts('common').image('_mselect_line'), alone=R.STAYS)
     art = arts('mselect', SOFT, EVEN)
     frame = R.endless(art, 'music_in_under' + ('_ex' if kind == 'ex' else ''), FROM, lambda a: R.stand_in(art, a, {'stage_extra': W.STAGE}),
                       begin=THERE if kind == 'stepup' else 0)

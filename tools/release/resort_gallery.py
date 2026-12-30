@@ -23,7 +23,6 @@ WINDOW, LOW_AT = (36, 62, 632, 404), 390                # where the picture of t
 
 def whole(image):
     """A picture in the middle of the screen, as wide as it: STORY's are half as high."""
-    from PIL import Image
     width, height = sirius_pictures.SIZE
     image = image.convert('RGBA')
     if image.width > width:                             # the sunset is wider: its middle
@@ -95,5 +94,5 @@ def made(originals, arts):
     import sirius_menus as M
     free = N.Native(originals[BUTTONS[0]])
     files = pictures(arts)
-    gallery = screen(originals[CONTAINER], resort_home.Home(arts), (free, *BUTTONS[1:]))
+    gallery = screen(originals[CONTAINER], arts.home(), (free, *BUTTONS[1:]))
     return sirius_gallery.filled(gallery, originals[MOULD], *files, N, lambda image: M.bluer(image, resort_home.own_colours))

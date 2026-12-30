@@ -96,7 +96,7 @@ static s32 af_number(s32 value,s32 least,u32 first,s32 step,s32 x,s32 y,u32 laye
  * first digit of the BPM, the arcade's places (its program 1005876b). node: that digit's callback */
 static void tempo_range(const s32 *node)
 {
-    enum { DIGITS=183<<16|130, WORDS=DIGITS+10, STEP=7 };
+    enum { DIGITS=183<<16|134, WORDS=DIGITS+10, STEP=7 };
     static const signed char at[3][6]={{-31,58,5,-30,58,-1},{-30,59,5,-31,57,-5},{-29,60,6,-30,58,-4}};     /* digits' x, y, words' x, y */
     const short *bpm;
     s32 style=0,k,i;
@@ -116,6 +116,17 @@ static void tempo_range(const s32 *node)
             LOOP_PAD();
         }
     }
+}
+
+/* Lincle's EX-HARD gauge (its program 10058340), a cell of two percent at a time in place of ReMOD's, which tints the groove gauge's:
+ * what is lit glows besides. cell and end count from 1, shown = up to where it is lit just now; node = the gauge's callback */
+void exhard_cell(u32 native,s32 x,const s32 *node,s32 cell,s32 end,s32 shown)
+{
+    enum { CELL=183<<16|130, MARK, WIDE=2, UNLIT=20 };
+    u32 sprite=(cell==end?MARK:CELL)+(native>>16==146?WIDE:0);
+    s32 lit=cell<shown,tick=E8_TICK()*4%360,glow=sine(tick<180?tick:tick-180);
+    if(lit)E8_DRAW(CELL+(native>>16==146?WIDE:0),x,node[3],node[4],node[5],node[6],node[7],node[8]*glow/100,100,(u32)node[13]|2,0,node[15]);
+    E8_DRAW(sprite,x,node[3],node[4],node[5],node[6],node[7],lit||cell==end?node[8]:node[8]*UNLIT/100,0,(u32)node[13],0,node[15]);
 }
 
 static s32 arcade_hud(const s32 *node)

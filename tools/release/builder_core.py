@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 
 import arcade_batch
 import arcade_import
-from arcade_import import contents_folder, home_graphics, sirius_graphics
+from arcade_import import home_graphics
 import discs
 import select_music
 from builder_text import TEXT
@@ -553,7 +553,7 @@ def check(job, v, o, tools):
         wrong = style_name_problem(v, new_versions(v['contents'], work_folder(v)))
         if wrong:
             add('', 'need', 'x_style_name', {'name': wrong})
-    rows += warnings(v, running, 20 if home else 40) if megamix else []
+    rows += warnings(v, running, (35 if o.get('dual') else 20) if home else None) if megamix else []
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
 
 
@@ -610,14 +610,18 @@ def older_folders(v):
     return [p.strip().strip('"') for p in v.get('older', '').split(';') if p.strip()]
 
 
-def warnings(v, running, room=40):
+ROOM = 40                                               # GB for every song
+
+
+def warnings(v, running, disc=None):
+    """disc: the GB that a PS2 game's folder and its image take, None for the whole omnimix."""
     out, seen = [], set()
     if 'import' in running:
         for p in (v['megamix'], work_folder(v)):
             drive, free = Path(p).absolute().anchor or p, free_gb(p)
-            if free < room and drive not in seen:
+            if free < (disc or ROOM) and drive not in seen:
                 seen.add(drive)
-                out.append(Row('', 'warn', 'w_space', {'free': '%.0f' % free, 'drive': drive}))
+                out.append(Row('', 'warn', 'w_space_disc' if disc else 'w_space', {'free': '%.0f' % free, 'drive': drive, **({'room': disc} if disc else {})}))
     if {'import', 'extras'} & set(running):
         out += [Row('', 'warn', 'w_picture', {'path': v['picture']})] if v.get('picture') and not Path(v['picture']).is_file() else []
         out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []

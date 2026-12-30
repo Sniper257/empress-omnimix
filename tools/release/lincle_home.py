@@ -1,0 +1,151 @@
+"""The screens that only the home version has, of the Lincle arcade's parts: the frame of its class select, its two rings, the class select's
+bars for buttons. What is on them, and where, is resort_home.py's."""
+from functools import cached_property
+
+import lincle_letters
+import lincle_screens
+import resort_home as H
+import resort_screens as R
+import sirius_menus as M
+from native_anim import Sprite
+from sirius_screens import LONG
+
+FRAME, FRAME_FROM = 'dan_in', 130                       # of dan_select; from here on it only goes round
+TITLED = 'select', 'select_class', 'waku_top_kazari01'
+OTHERS = ('dec_sp', 'dec_dp', 'dec_2p', 'txt_option', 'txt_option_flash', 'txt_dan', 'txt_i', 'txt_nin', 'txt_tei', 'dot_shitajiki', 'list_dot_bg',
+          *('sel_bn_' + c + k for c in ('yellow', 'red', 'green', 'blue') for k in ('', '_line', '_line2')))
+INFORMATION = 'waku_top_info', 'waku_top_info_yaji01', 'waku_top_info_yaji02', 'waku_top_kazari03'
+MOVING = 'waku_top_grd02', 'waku_top_grd03', 'waku_top_f'
+TITLE_AT, MARK = (34, 10), 'waku_top_kazari01'          # the title's corner; the small mark after it
+DECIDED = 'dan_decide', ('txt_dan', 'txt_i', 'txt_nin', 'txt_tei', 'dan_decide_miniring', 'dec_sp', 'dec_dp', 'dec_2p', 'dn_syo', 'dn_dan')
+DARK, TEAL, ORANGE, PALE = (6, 14, 18, 224), (111, 194, 194), (242, 146, 82), (190, 228, 226)
+BOX = (((0, 0, 0),) * 2, ((214, 246, 255), (96, 196, 240)), ((150, 224, 250), (24, 150, 214)), ((96, 196, 240), (0, 120, 190)), ((0, 0, 0),) * 2, ((22, 30, 40), (10, 14, 20)))        # from its edge in
+ENDS = 66, 100                                          # of the class select's bar: what stays at its left and right, its height being 58
+
+
+def drawn_out(bar, size):
+    """Such a bar at another size: its ends as they are, for its height."""
+    from PIL import Image
+    k = size[1] / bar.height
+    bar = bar.resize((round(bar.width * k), size[1]), Image.LANCZOS)
+    left, right = (min(round(e * k), size[0] * e // sum(ENDS)) for e in ENDS)
+    out = Image.new('RGBA', size)
+    out.paste(bar.crop((left, 0, bar.width - right, size[1])).resize((max(1, size[0] - left - right), size[1])), (left, 0))
+    out.paste(bar.crop((0, 0, left, size[1])), (0, 0))
+    out.paste(bar.crop((bar.width - right, 0, *bar.size)), (size[0] - right, 0))
+    return out
+
+
+class Home(H.Home):
+    pale = True
+
+    def __init__(self, arts):
+        self.arts, self.titles = arts, arts.titles
+        self.art = arts('dan_select', ('waku_top_grd01', 'grd_bg', 'waku_top_grd02', 'waku_top_grd03'), full=('waku_top', 'waku_under'))
+
+    @cached_property
+    def behind(self):
+        """The rings, a little darker than on mode select: a page is read on them."""
+        from PIL import Image
+        image = self.arts.rings() or Image.new('RGBA', (320, 240), (74, 88, 94, 255))
+        return Image.blend(image, Image.new('RGBA', image.size, (20, 44, 54, 255)), .45)
+
+    def ground(self, title=None, window=H.WINDOW, hints=True, info=True, without=()):
+        front, name = [], title and Sprite(self.titles.written(*title))
+        if title:
+            front.append(M.still(name, *TITLE_AT, H.TITLE_FROM, LONG, M.NORMAL, H.fade(H.TITLE_FROM)))
+        frame = R.endless(self.art, FRAME, FRAME_FROM, begin=H.BEGIN, without=(*TITLED, *OTHERS, *(() if hints else INFORMATION)))
+        if info:
+            front.append(M.still(Sprite(H.bar((H.INFO[2] - H.INFO[0], H.INFO[3] - H.INFO[1]))), *H.INFO[:2], 6, LONG, M.NORMAL, H.fade(6)))
+        if window:
+            front.append(M.still(Sprite(self.window(window)), max(0, window[0]), window[1], 6, LONG, M.NORMAL, H.fade(6)))
+        return front + frame.records + lincle_screens.ground(self.behind)
+
+    def window(self, box):
+        """A dark window with the frame's teal and orange lines round it."""
+        from PIL import Image
+        size = box[2] - box[0], box[3] - box[1]
+        out = Image.new('RGBA', size)
+        for by, colour, round_ in (0, (*TEAL, 255), 16), (3, (*ORANGE, 255), 13), (4, DARK, 12):
+            inner = Image.new('RGBA', (size[0] - 2 * by, size[1] - 2 * by), colour)
+            out.paste(inner, (by, by), H.rounded(inner.size, round_))
+        return out.crop((max(0, -box[0]), 0, min(size[0], 640 - box[0]), size[1]))
+
+    def rest(self):
+        ground = self.behind.resize((640, 480), 1)
+        return H.picture(self.art, FRAME, FRAME_FROM + 1, (*TITLED, *OTHERS, *INFORMATION, *MOVING[:2]), ground)
+
+    def page(self, title, window, buttons):
+        out = self.rest()
+        out.alpha_composite(self.window(window), (max(0, window[0]), window[1]))
+        out.alpha_composite(self.starred(*title), TITLE_AT)
+        out.alpha_composite(lincle_screens.pill(*buttons), H.PILL_AT)
+        return out
+
+    def foot(self, y):
+        return [M.still(Sprite(self.rest().crop((0, y, 640, 480))), 0, y, 6, LONG, M.NORMAL, H.fade(6))]
+
+    def starred(self, *title):
+        from PIL import Image
+        name, mark = self.titles.written(*title), self.art.image(MARK)
+        out = Image.new('RGBA', (name.width + 6 + mark.width, name.height))
+        out.paste(name)
+        out.paste(mark, (name.width + 6, 10))
+        return out
+
+    def flower(self):
+        return []
+
+    def heading(self, *words):
+        return self.titles.written(*words, height=17)
+
+    def pill(self, native, circle, cross, at=H.PILL_AT):
+        return M.still(Sprite(lincle_screens.pill(native, circle, cross)), *at, H.TITLE_FROM, LONG, M.NORMAL, H.fade(H.TITLE_FROM))
+
+    def card(self, size, light=1.):
+        """The class select's blue bar at another size; for more than one line a plain box in its colours."""
+        from PIL import Image
+        if size[0] < 3 * size[1]:
+            out = Image.new('RGBA', size)
+            for by, (above, below) in enumerate(BOX):
+                inner = H.shading((size[0] - 2 * by, size[1] - 2 * by), above, below)
+                out.paste(inner, (by, by), H.rounded(inner.size, max(2, 8 - by)))
+            return M.shaded(out, light)
+        return M.shaded(drawn_out(self.art.image('sel_bn_blue'), size), light)
+
+    def name_card(self, size):
+        return drawn_out(self.arts('expert').image('ori_panel'), size)
+
+    def course_names(self):
+        letters = lincle_screens.CourseLetters(self.arts('expert'))
+        return [letters.written(name) for name in lincle_screens.COURSES]
+
+    def decided(self):
+        return self.arts('expert').image('decide_bg').resize((640, 480))
+
+    def panel(self, size, band):
+        """The arcade's box for a score: black, a pale bar above with an orange line."""
+        from PIL import Image
+        out = H.bar(size, (16, 18, 24), 4)
+        for top, low, colour in (0, band, PALE), (band, band + 2, ORANGE), (size[1] - 2, size[1], ORANGE):
+            line = Image.new('RGBA', (size[0], low - top), (*colour, 255))
+            out.paste(line, (0, top), out.getchannel('A').crop((0, top, size[0], low)))
+        return out
+
+    def words(self, native, *numbers):
+        """The bars are dark: EMPRESS's pale letters stay."""
+
+    @cached_property
+    def letters(self):
+        return lincle_letters.Letters(self.arts('mode'))
+
+    def large(self, word):
+        return self.letters.big(word)
+
+    def leaving(self, clip, length):
+        """The arcade's rings as a class is chosen."""
+        made = self.art.animation(DECIDED[0], without=DECIDED[1])
+        return H.quicker(made, length)
+
+
+BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 450)}

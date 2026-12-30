@@ -639,7 +639,7 @@ def main():
     exe=reference
     word=reference.word
     lines = ['base %x' % RES_LO, 'conf %x' % syms['vd'], 'sdb %x' % syms['sdb'], 'skin %x' % syms['skin'],
-             'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_cover %x' % syms['lift_cover'], 'option_lit %x' % syms['option_lit_panel'], 'option_box %x' % syms['option_box'], 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
+             'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_cover %x' % syms['lift_cover'], 'option_lit %x' % syms['option_lit_panel'], 'option_box %x' % syms['option_box'], 'exhard_cell %x' % syms['exhard_cell_hook'], 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
              'identity %x' % syms['chart_identity_layout'],
              'save 1 %x %x' % (syms['save_policy'],syms['save_diag']),
              'profile 2 %x' % syms['save_profile_config'],

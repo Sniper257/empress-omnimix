@@ -53,6 +53,20 @@ class Parts(unittest.TestCase):
             self.assertEqual((part.keys, part.start, part.end, part.blend), (r.keys, 3, 50, 2))
         self.assertEqual(len({p.what.alone for p in inside.records}), 1)
 
+    def test_within_reach(self):
+        """No wider than 4096 pixels on the way in, and as before from there on."""
+        word = N.Sprite(Image.new('RGBA', (136, 22)))
+        r = N.Record(N.SPRITE, word, 2, 1, 87, (68, 11), [[(1, 97, 16, 0)], [(1, 8762, 12, 0), (8, 100, 100, 0), (80, 100, 100, 0)], [], []])
+        out = R.within_reach(r)
+        for t in range(1, 88):
+            was, now = R.key_at(r.keys[1], t), R.key_at(out.keys[1], t)
+            self.assertLessEqual(68 * now[0] / 100, 97 + 1700)
+            self.assertLessEqual(abs(now[1] - was[1]), 1)
+            self.assertLessEqual(abs(now[0] - min(was[0], 2642)), 1)
+        self.assertEqual(out.keys[1][-1], (80, 100, 100, 0))
+        small = N.Record(N.SPRITE, word, 2, 1, 87, (68, 11), [[(1, 97, 16, 0)], [(1, 300, 300, 0)], [], []])
+        self.assertIs(R.within_reach(small), small)
+
     def test_sheets_by_kind(self):
         rng = random.Random(3)
         sprites = [N.Sprite(Image.new('RGBA', (60, 30)), alone=rng.choice((False, True, 'a', 'b'))) for _ in range(40)]

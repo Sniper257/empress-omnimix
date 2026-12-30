@@ -7,6 +7,7 @@
 #include <sys/mman.h>
 typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned short u16;typedef signed char s8;
 #include "songdb.h"
+#define key_alias(key) (key)
 #define PARTY_TEST
 #define LOOP_PAD()
 #define I32(p) (*(s32 *)(p))
@@ -49,7 +50,7 @@ static u32 sound_files[64][3],heard;static s32 quiet,hushed;
 #define SOUND_FILES sound_files
 #define party_quiet() (quiet++)
 #define party_hush(id) (hushed=(id))
-#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&(list)[1]==-1?(o):0)
+#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&(list)[1]==(story_on()&&(s)->screen==PARTY_SELECT?452:-1)&&(list)[2]==-1?(o):0)
 #define party_come(s) (I32((s)->game+0x2c)=2)
 #define party_go(s) ((void)(s),going=1)
 #define party_end(s,to) ((void)(s),ended=(to))
@@ -62,6 +63,9 @@ static u32 last_sound,bank,streamed;static s32 silent,held;static const u16 *wor
 #define story_silence() (silent++)
 #define story_random(n) 0
 #define story_effect(side) (held)
+#define story_name(node) (named=(node)[0])
+static s32 named,style;
+#define story_style() style
 #define story_words() words
 #define story_fill_hook 0
 #define ANIMATION_OF drawn_of
@@ -97,7 +101,9 @@ static void story_screens(void)
     press(PARTY_OK);assert(story.phase==1&&story_last==1);press(PARTY_OK);assert(!story.decided);frames(STORY_SLIDE);assert(story.phase==2&&scene.at==STORY_STAGES+7);
     press(PARTY_RIGHT);assert(scene.at==STORY_STAGES);fill(FILL_CLEARED);assert(drew(STORY_DIGIT+2,1)>=0);press(PARTY_LEFT);assert(scene.at==STORY_STAGES+7);
     press(PARTY_OK);assert(!going&&p->event==STORY_STAGES+7&&p->story);frames(STORY_DECIDE_LENGTH);assert(going);
-    open_(PARTY_SELECT);assert(scene.at==1);frames(STORY_CHOICE);press(PARTY_BACK);assert(going&&p->event<0);
+    open_(PARTY_SELECT);assert(scene.at==1);frames(STORY_CHOICE);press(PARTY_BACK);assert(going&&p->event<0&&last_sound==STORY_BACK);
+    fill(FILL_NAME+1);assert(!n&&named==STORY_NODE+FILL_NAME+1);
+    for(style=0;style<6;style++){static const u8 at[6]={0,2,3,3,1,1};frames(1);assert(drew(STORY_PLATES+at[style],0)>=0);}style=0;
     /* a story: its files, its own sounds, a button for the whole text and one for the next step */
     p->event=STORY_STAGES+7;words=tale;open_(PARTY_AFTER);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100u+1+STORY_PUZZLES+STORY_TALES+7&&bank==300u+1+STORY_TALES+7&&loaded==PARTY_WITH_NONE);
     frames(2);assert(last_sound==0x20003&&drew(0,0)>=0&&drew(4,0)>=0&&drew(7,1)>=0&&drew(8,1)<0&&drew(5,0)<0);frames(1);assert(drew(8,1)>=0);

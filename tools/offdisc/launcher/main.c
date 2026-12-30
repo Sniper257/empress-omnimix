@@ -61,8 +61,8 @@ static struct cs_preferences shared_customize=CS_INITIALIZER;
 static struct mm_options shared_options=MM_OPTIONS_INITIALIZER;
 static struct mm_control *remod_ctl;                    /* runtime MOD MENU settings (its menu does not open with ReMOD) */
 /* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
- * shift flag words, lift_cover, option_lit_panel, option_box */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at;
+ * shift flag words, lift_cover, option_lit_panel, option_box, exhard_cell_hook */
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at, exhard_cell_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
 #define RES_HI 0x994700u                          /* 1,856 KB (docs/omnimix-capacity.md) */
@@ -1112,6 +1112,7 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"fast_slow ",10))fs=strtoul(l+10,0,16);
         if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
         if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
+        if(!strncmp(l,"exhard_cell ",12))exhard_cell_at=strtoul(l+12,0,16);
         if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
     }
     free(meta);
@@ -1839,6 +1840,7 @@ static int note_skin_build(void)
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 /* it keeps its options in four bytes of the player's of which the game clears one in a new save: sb -> sw */
 #define RM_NEW_SAVE 0x1d8258u
+#define RM_HARD_CELL 0x1fd9bcu                          /* a cell of a hard gauge */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
@@ -2088,6 +2090,7 @@ static int remod_apply(void)
     }
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
+    if ((flags & RM_EXHARD) && home_game == GAME_LINCLE && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
     if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) remod_yellow();
     if (frame_letters()) remod_speed();
@@ -2679,7 +2682,7 @@ static const u32 RESORT_CARD[][3] = {
     { 0x2613e8, 263, 115 }, { 0x2613ec, 46, 36 }, { 0x2613f0, 161, 4 }, { 0x2613f4, 31, 36 }, { 0x261400, -20, -2 }, { 0x261404, 44, 59 },
 };
 /* Lincle's differs by its frame, which begins 6 px higher, and by what is 9 px lower in it */
-static const s32 LINCLE_CARD[sizeof RESORT_CARD / sizeof *RESORT_CARD] = { [1] = -6, [6] = -6 * 0x10000, [12] = 9, [14] = 9, [16] = 9, [18] = 9, [20] = 9, [22] = 9 };
+static const int LINCLE_CARD[sizeof RESORT_CARD / sizeof *RESORT_CARD] = { [1] = -6, [6] = -6 * 0x10000, [12] = 9, [14] = 9, [16] = 9, [18] = 9, [20] = 9, [22] = 9 };
 
 /* the marker on SIRIUS's scroll bar and the lights at its ends: the arcade's x and y */
 static const u32 SCROLL_BAR[][3] = {
@@ -2696,7 +2699,10 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
     { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
+    { 0x17a100, 0x10400006, 0 },                                                    /* CLEAR and FAILED begin with the result, not after the numbers do */
+    { 0x17ce94, 0x2403000c, 0x24030001 },                                           /* DJ LEVEL's sound with its letters */
     { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
+    { 0x21a570, 0x0c04bf74, 0 }, { 0x21aa8c, 0x0c04bf74, 0 }, { 0x21b154, 0x0c04bf74, 0 }, { 0x21b7dc, 0x0c04bf74, 0 },     /* among the folders too; */
     /* a row's title, its level, the light round the chosen one, a folder's name */
     { 0x1dd778, 0x24450026, 0x24450024 }, { 0x1dd780, 0x24460005, 0x24460007 }, { 0x1dd9a8, 0x27c50026, 0x27c50024 }, { 0x1dd9b8, 0x24460005, 0x24460007 },
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
@@ -2726,6 +2732,8 @@ static const u32 RESORT_SCREENS[][3] = {
 static const u32 LINCLE_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
+    { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */
+    { 0x1fd90c, 0x00041900, 0x00041880 }, { 0x1fd910, 0x00641823, 0x00641821 }, { 0x1fd914, 0x00031840, 0x00031880 },    /* 20 %, for 30 (10058340) */
     /* song select: the arrows at the ends of its track, the upper one upside down */
     { 0x1948a0, 0x24050262, 0x2405026c }, { 0x1948a8, 0x24060061, 0x24060063 }, { 0x1948b0, 0x00e0402d, 0x2408ff9c },
     { 0x1948e0, 0x2405025d, 0x2405026c }, { 0x1948e8, 0x2406015e, 0x2406016e },
@@ -2791,12 +2799,12 @@ static int badges_build(void)
             errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
         errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
-        {   /* the logos' pages: 30 frames in, 180 there, 30 out, as in the arcade (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
-            static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
-                                            { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
-                                            { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };
-            for (u32 i = 0; i < sizeof logos / sizeof *logos; i++) errs += apply_word(logos[i][0], logos[i][1], logos[i][2], "logos");
-        }
+    }
+    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {     /* the logos' pages: 30 frames in, 180 there, 30 out, as in both arcades (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
+        static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
+                                        { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
+                                        { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };
+        for (u32 i = 0; i < sizeof logos / sizeof *logos; i++) errs += apply_word(logos[i][0], logos[i][1], logos[i][2], "logos");
     }
     for (u32 i = 0; i < sizeof cont / sizeof *cont; i++) {
         u32 *ent = (u32 *)(DATA1_TAB + cont[i] * 16);
@@ -2841,6 +2849,13 @@ static int badges_build(void)
     }
     if (home && sdb->event && fsize(look_file("461event.if", 0)) > 0) {
         if ((at = vfile(look_file("461event.if", 0), &sec, &size, "menus"))) { sdb->event->scene[0] = at - DATA1_LBA; sdb->event->scene[1] = sec; }
+        else errs++;
+    }
+    for (int n = 0; home_game == GAME_LINCLE && sdb->event && n < 2 * LINCLE_COMBOS; n++) {      /* its other FULL COMBOs (lincle_play.py) */
+        u32 *to = sdb->event->combo[n / 2][n & 1];
+        snprintf(path, sizeof path, "skins/menus/%s/%dcombo%d.if", LOOK_DIR[menu_look], (int)skin_note_cont[n & 1], n / 2 + 1);
+        if (fsize(path) <= 0) continue;
+        if ((at = vfile(path, &sec, &size, "menus"))) { to[0] = at - DATA1_LBA; to[1] = sec; }
         else errs++;
     }
     for (int n = 0; n < CONTAINERS; n++) {      /* the look's others need nothing added */
@@ -3367,6 +3382,18 @@ static int selects_add(spr_t *s, int n)
     return 0;
 }
 
+/* and Lincle's other FULL COMBOs with the charge notes, as the container that they stand in for */
+static int combos_add(int cont, spr_t *s, int n)
+{
+    const u32 first = s[0].handle;
+    if (home_game != GAME_LINCLE || !sdb->event) return 0;
+    for (int i = 0; i < LINCLE_COMBOS; i++) {
+        u32 *file = sdb->event->combo[i][cont == 146];
+        if (file[1] && (container_add(file, cont, s, n) < 0 || s[0].handle != first)) { logf_("FULL COMBO %d: charge notes not added\n", i + 2); return -1; }
+    }
+    return 0;
+}
+
 static int build_containers(void)
 {
     int *done = calloc(n_sq, sizeof(int)), *idx = malloc(n_sq * sizeof(int)), i, j, errs = 0, shared = 0;
@@ -3395,6 +3422,7 @@ static int build_containers(void)
         for (j = 0; j < n; j++) { sq[idx[j]].s.handle = s[j].handle; *sq[idx[j]].dst = s[j].handle; }
         logf_("container #%d: +%d sprites, %d KB\n", sq[i].cont, n, size);
         if (sq[i].cont == 303 && selects_add(s, n)) errs++;
+        if ((sq[i].cont == 109 || sq[i].cont == 146) && combos_add(sq[i].cont, s, n)) errs++;
     }
     for (i = 0; i < n_sq; i++)                       /* shared runs: the first run's handles, in order */
         if (sq[i].from >= 0) *sq[i].dst = sq[sq[i].from].s.handle;
