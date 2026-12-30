@@ -519,7 +519,7 @@ def remod_box(size, arcade):
     return out
 
 
-def settings(native, arcades, tools):
+def settings(native, arcades, tools, there={}):
     from PIL import Image
     arcade, S = arcades('opt_select'), native.sprites
     for n, name in SETTINGS.items():
@@ -536,7 +536,7 @@ def settings(native, arcades, tools):
     S.append(tools.Sprite(remod_box(S[GHOST].size, arcade)))
     S[GHOST].image = ghost_box(native.image(GHOST), arcade)
     S[KEYS].image = sirius_options.keys(arcade)
-    S += [tools.Sprite(i) for i in sirius_options.pictures(arcade)]
+    S += [tools.Sprite(i) for i in sirius_options.pictures(arcade, there)]
     bar = arcade.image('OP_GLOW_EASY').crop((10, 0, 11, 18))
     for n in LIT:
         S[n].image = bar.resize(S[n].size, Image.BILINEAR)

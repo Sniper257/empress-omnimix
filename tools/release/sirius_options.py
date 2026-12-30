@@ -91,26 +91,29 @@ def white(letters, row):
     return out
 
 
-def pictures(arcade):
-    """[the rows white on black, the same yellow, the small names yellow, DOUBLE's, the headings, STYLE-L and STYLE-R, their list's], the groups in order."""
+def pictures(arcade, there={}):
+    """there: {an option of ours that this arcade has: (its picture's name, its place in the list)}.
+    [the rows white on black, the same yellow, the small names yellow, DOUBLE's, the headings, STYLE-L and STYLE-R, their list's], the groups in order."""
     import numpy as np
-    long, short = (lambda n: arcade.image('OP_GLOW_' + n)), (lambda n: arcade.image('OP_MAIN_' + n))
+    own_name = lambda n: there[n][0] if n in there else n
+    long, short = (lambda n: arcade.image('OP_GLOW_' + own_name(n))), (lambda n: arcade.image('OP_MAIN_' + own_name(n)))
+    groups = [(group, [(n, *((there[n][1], n) if n in there else (place, little))) for n, place, little in options]) for group, options in GROUPS]
     plain, small = long('EASY'), short('EASY')
     lists = {name: arcade.image('OP_WINDOW_' + name) for name, _ in GROUPS}
     lists['BATTLE'] = arcade.image('OP_WINDOW_BATTLE')
     cut = lambda name, n: lists[name].crop((0, HEAD + ROW * n, lists[name].width, HEAD + ROW * (n + 1)))
     empty = cut('GAUGE', 0)
     empty.paste((0, 0, 0, 255), (8, 3, empty.width - 8, ROW - 4))
-    places = {name: (group, place) for group, options in GROUPS for name, place, _ in options if place is not None}
+    places = {name: (group, place) for group, options in groups for name, place, _ in options if place is not None}
 
     def clean(name):                                    # from its list, white on black, where it is in one
         if name not in places:
             return lettering(long(name), plain)
         return np.asarray(cut(*places[name]).convert('L').crop((0, LIGHT, empty.width, LIGHT + HIGH))) / 255.
     rows, glows, names = [], [], []
-    for group, options in GROUPS:
+    for group, options in groups:
         for name, place, little in options:
-            letters = word(LONG[name], clean, ARMS[0]) if name in LONG else None
+            letters = word(LONG[name], clean, ARMS[0]) if name in LONG and name not in there else None
             glows.append(long(name) if letters is None else yellow(letters, plain))
             rows.append(cut('BATTLE', 0) if name == 'BATTLE' else cut(group, place) if place is not None else
                         white(clean(name) if letters is None else letters, empty))
