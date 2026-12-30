@@ -158,13 +158,40 @@ def in_the_middle(native, plates, names):
         tube = next((r for r in a.records if id(r.what) in plates), None)
         if not tube:
             continue
-        top, bottom = tube.what.image.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
+        top, bottom = solid(tube.what.image)
         x, y = (at - pivot for at, pivot in zip(tube.keys[0][-1][1:3], tube.pivot))
         for n, r in enumerate(a.records):
             if id(r.what) in names:
                 width, height = r.what.image.size
                 at = r.keys[0][-1][1:3]
                 a.records[n] = replace(r, pivot=(width // 2, height // 2)).moved(x + TUBE_MIDDLE - at[0], y + (top + bottom) // 2 - at[1])
+
+
+def solid(image):
+    """(top, bottom) of what is not faint in a picture."""
+    return image.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
+
+
+def level(native, page, rows, light, plates):
+    """The callbacks `rows` are a light and a tube for each row, which EMPRESS has a pixel or more out of line: the rows as far
+    apart as each other, one under the other, and the light in the middle of its tube."""
+    def middle(numbers):
+        shown = {id(native.sprites[n]) for n in numbers}
+        r = next(r for a in native.animations for r in a.records if id(r.what) in shown and r.keys[0] and r.keys[0][-1][2])
+        return r.keys[0][-1][2] - r.pivot[1] + sum(solid(r.what.image)) / 2
+    of = {r.what: r for r in page.records if r.kind == CALLBACK and r.what in rows}
+    if len(of) < len(rows):
+        return
+    lights, tubes = ([of[n] for n in list(rows)[k::2]] for k in (0, 1))
+    at = lambda r: r.keys[0][-1][1:3]
+    (x, top), (_, end), steps = at(tubes[0]), at(tubes[-1]), len(tubes) - 1
+    pitch = round((end - top) / steps) if steps else 0
+    down = middle(plates) - middle((light,)) + lights[0].pivot[1] - tubes[0].pivot[1]
+    beside, to = at(lights[0])[0] - x, {}
+    for k, (glow, tube) in enumerate(zip(lights, tubes)):
+        y = end - pitch * (steps - k)
+        to[tube.what], to[glow.what] = (x, y), (x + beside, int(y + down + .5))
+    page.records = [r.moved(to[r.what][0] - at(r)[0], to[r.what][1] - at(r)[1]) if r.kind == CALLBACK and r.what in to else r for r in page.records]
 
 
 def lower(image):
@@ -194,7 +221,7 @@ def buttons(plates, flash, light, screens, rows, words=(), beside=()):
             images[n] = tube()
             if word:
                 name = lettered(word)
-                top, bottom = images[n].getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()[1::2]
+                top, bottom = solid(images[n])
                 images[n].alpha_composite(name, (TUBE_MIDDLE - name.width // 2, (top + bottom - name.height) // 2))
         images[flash] = white_of(tube())
         images[light] = lower(tube_light(art, (TUBE_WIDTH + 18, 74), TUBE_WIDTH))
@@ -213,6 +240,7 @@ def buttons(plates, flash, light, screens, rows, words=(), beside=()):
         for page in (native.animations[n] for n in screens):
             page.records = [r if r.kind != CALLBACK else r.moved(-ROOM[0], -ROOM[1]) if r.what in rows else r
                             for r in page.records] + [r for r in behind(art, 'EXPERT_IN') if art.named(r) != 'EX_MEMORI']
+            level(native, page, rows, light, plates)
     return change
 
 

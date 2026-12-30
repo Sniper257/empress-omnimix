@@ -26,6 +26,7 @@ Ticks are 60 Hz frames: tick = ms * 1000 / 16683. Arcade note-count events
 import argparse
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 import struct
 import sys
@@ -406,7 +407,7 @@ def is_hell(events):
 
 NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
 NATIVE_REVISION = 4          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
-                             # 4: a song at the voice limit has its shared BGM in the stream (eased)
+                             # 4: a song at the voice limit has its shared BGM in the stream (eased); slot 1 is the stream's start
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
 
@@ -429,7 +430,8 @@ def backing_track(charts, keys):
     plays, the longest such. None if none."""
     keyed = keyed_sounds(charts)
     sets = [set((e[0], e[3]) for e in ev if e[1] == 7 and e[3]) for ev in charts.values()]
-    common = {v for t, v in set.intersection(*sets)} - keyed if sets else set()
+    again = {v for ev in charts.values() for v, n in Counter(e[3] for e in ev if e[1] == 7).items() if n > 1}   # would hang the stream
+    common = {v for t, v in set.intersection(*sets)} - keyed - again if sets else set()
     if not common:
         return None
     import keysound_bank as KB
@@ -442,6 +444,13 @@ def eased_events(charts, track):
     sets = [set((t, v) for t, k, p, v in ev if k == 7 and v) for ev in charts.values()]
     start = min(t for ev in charts.values() for t, k, p, v in ev if k == 7 and v == track)
     return {(t, v) for t, v in set.intersection(*sets) if v != track and t >= start}
+
+
+def misplaced(report):
+    """Whether a conversion from before NATIVE_REVISION 4 has a slot 1 that is not its stream's start: the stream came late or
+    not at all, and hung when that sound came again."""
+    banks, streams = report.get('banks', {}).values(), report.get('streams', {}).values()
+    return not streams or any(s.get('sound') != 1 for s in streams) or any(len(b.get('files', ())) > 1 for b in banks)
 
 
 def _bank_plays(ev, keys, track, lengths):
@@ -716,7 +725,7 @@ def native(a, charts, keys, sid, too_busy=None):
                                  if v and (k in (2, 3) or (k == 7 and (t, v) not in eased))} | {track})
                 if len(sounds) > NATIVE_MAX_SLOTS:
                     raise ValueError('%d sounds still played; an EMPRESS bank has %d slots' % (len(sounds), NATIVE_MAX_SLOTS))
-            elif len(sounds) > NATIVE_MAX_SLOTS:
+            elif len(sounds) + (not track) > NATIVE_MAX_SLOTS:
                 # More sounds than a bank has slots. The BGM every chart of the group plays at the same
                 # time, from sounds no note of them plays, goes into the group's stream with the backing track (the
                 # layout of --stream common); the bank keeps what the charts still play.
@@ -737,9 +746,12 @@ def native(a, charts, keys, sid, too_busy=None):
                 if len(sounds) > NATIVE_MAX_SLOTS:
                     raise ValueError('%d sounds still played by the %s charts; an EMPRESS bank has %d slots'
                                      % (len(sounds), '/'.join(names[s_] for s_ in slots_here), NATIVE_MAX_SLOTS))
-            alias = None
-            if track:
-                alias = next((x for x in sounds[sounds.index(track) + 1:] + sounds[:sounds.index(track)][::-1]), None)
+            # The game takes slot 1 for the stream's start and plays nothing of its own there (0x1ebc40, 0x13ca88)
+            if not track:
+                combined.append({'pcm': (44100, np.zeros((2, 28), np.int16))})
+            first = track or len(combined)
+            sounds = [first] + [x for x in sounds if x != first]
+            alias = sounds[1] if track and len(sounds) > 1 else None
             data, slots, info = KB.build('SP', sounds, combined, sound_volume, 1.0, a.bank_budget or None,
                                          aliases={track: alias} if track and alias else None)
             bank = 'keys_%x.bank' % field if mixed and not eased else 'keys%s.bank' % tag

@@ -15,6 +15,7 @@ from sirius_traces import white_of
 
 SKY = 'X_STAR', 'X_STAR_MAP', 'X_BG_GRD'
 OWN_NAME = 'MODE_T', 'MODE_T_BG', 'TIME_REMAIN_LINE'     # of the arcade's frame: what mode select alone has
+VERSION_GAP = -3                                        # from a name's end, its shadow included, to VER17: the arcade's in MUSIC SELECT
 HEADING_AT = 48, 33                                     # the middle of the heading's height, its left end
 MODE_UP = -41                                           # SINGLE PLAY MODE: out of the way of OK and EXIT
 LABEL = 45, 21                                          # EMPRESS's 'information'
@@ -435,6 +436,8 @@ def menu(native, parts, tools, look):
         own = parts[look.title[0]]
         shown = next(r for a in own.animations.values() for r in a.records if r.what is own.sprites[look.title[1]])
         at, pivot = place(shown), shown.pivot
+    past = at[0] - pivot[0] + name.image.width + VERSION_GAP
+    frame = [r.moved(max(0, past - (place(r)[0] - r.pivot[0])), 0) if arcade.named(r) == 'IN_FRAME_VER17' else r for r in frame]
     title = [tools.still(name, *at, 15, 180, pivot=pivot,
                          alpha=((15, 0), (23, 100)))]
     for n in look.main:

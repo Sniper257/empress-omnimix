@@ -438,3 +438,18 @@ def test_eased_events():
     a = [(0, 7, 0, 9), (100, 7, 0, 1), (200, 7, 0, 2), (300, 7, 0, 3), (300, 2, 0, 2), (400, 0, 0, 0)]
     b = [(0, 7, 0, 9), (100, 7, 0, 1), (200, 7, 0, 2), (300, 2, 0, 3), (300, 0, 0, 0)]
     assert C.eased_events({0: a, 1: b}, 1) == {(200, 2)}
+
+
+def test_a_track_started_twice_is_none(monkeypatch):
+    """The game starts the stream at each event of its track: a second one would hang it."""
+    import keysound_bank as KB
+    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, [wav]))
+    chart = [(0, 7, 0, 1), (500, 7, 0, 1), (0, 7, 0, 2)]
+    assert C.backing_track({0: chart, 1: chart}, [{'wav': b'longest'}, {'wav': b'long'}]) == 2
+
+
+def test_misplaced_streams():
+    ok = {'banks': {'keys.bank': {'files': ['0']}}, 'streams': {'stream.bin': {'sound': 1}}}
+    assert not C.misplaced(ok)
+    assert C.misplaced({**ok, 'streams': {'stream.bin': {'sound': 668}}}) and C.misplaced({**ok, 'streams': {}})
+    assert C.misplaced({**ok, 'banks': {'keys.bank': {'files': ['0', '1']}}})

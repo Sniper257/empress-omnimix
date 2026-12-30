@@ -1,7 +1,7 @@
 """Words in the thin letters of the SIRIUS arcade's mode names, for the modes that it has no name of. The letters are
 drawn here; their colours are the arcade's own, taken row by row from one of its names."""
 from functools import lru_cache
-from math import cos, pi, sin
+from math import cos, hypot, pi, sin
 
 HEIGHT, STROKE, GAP, FINE = 45, 3.5, 2.8, 6
 
@@ -114,19 +114,114 @@ def glowing(image, colour, room, width, strength):
     return out
 
 
-HEADING, WIDER, HEAVY, SHADE = 22, 1.32, 1.75, ((255, 255, 255), (214, 226, 240))     # as MODE SELECT's
+def rounded(r, *points):
+    """A line through the points with round corners."""
+    out = [points[0]]
+    for a, b, c in zip(points, points[1:], points[2:]):
+        sides = [((q[0] - b[0]), (q[1] - b[1])) for q in (a, c)]
+        long = [hypot(*side) for side in sides]
+        turn = min(r, *(d / 2 if q not in (points[0], points[-1]) else d for q, d in zip((a, c), long)))
+        (ax, ay), (cx, cy) = (((b[0] + side[0] * turn / d), (b[1] + side[1] * turn / d)) for side, d in zip(sides, long))
+        for k in range(17):
+            t = k / 16 * pi / 2
+            # an ellipse's quarter between the two sides
+            u, v = 1 - sin(t), 1 - cos(t)
+            out.append((b[0] + (ax - b[0]) * u + (cx - b[0]) * v, b[1] + (ay - b[1]) * u + (cy - b[1]) * v))
+    return out + [points[-1]]
+
+
+# The arcade's headings (MODE, MUSIC, COURSE, LEAGUE SELECT, PARALLEL ROTATION) have wide letters with round shoulders and upright
+# strokes WIDER than the level ones: drawn with one stroke, then widened. What ends at the top or the bottom runs over it, and is cut there.
+HEADING, BOLD, WIDER, SPACE = 23, 4.3, 1.32, 3.
+UP, LOW, MID, OVER = BOLD / 2, HEADING - BOLD / 2, HEADING / 2, HEADING + 4
+STEM = [(UP, -4), (UP, OVER)]
+HEADS = {                                               # width, lines
+    ' ': (8, []),
+    'A': (19, [[(.6, OVER), (8.6, -4)], [(18.4, OVER), (10.4, -4)], [(5, 15.6), (14, 15.6)]]),
+    'B': (16.5, [STEM, rounded(4.4, (UP, UP), (15.5 - UP, UP), (15.5 - UP, MID), (UP, MID)), rounded(4.4, (UP, MID), (16.5 - UP, MID), (16.5 - UP, LOW), (UP, LOW))]),
+    'C': (16, [rounded(6.5, (16, UP), (UP, UP), (UP, LOW), (16, LOW))]),
+    'D': (17, [STEM, rounded(6.5, (UP, UP), (17 - UP, UP), (17 - UP, LOW), (UP, LOW))]),
+    'E': (15, [rounded(5, (15, UP), (UP, UP), (UP, LOW), (15, LOW)), [(UP, MID), (14, MID)]]),
+    'F': (14.5, [rounded(5, (14.5, UP), (UP, UP), (UP, OVER)), [(UP, MID), (13.5, MID)]]),
+    'G': (17, [rounded(6.5, (16, UP), (UP, UP), (UP, LOW), (17 - UP, LOW)), [(17 - UP, HEADING), (17 - UP, MID - 1)], [(9, MID + 1), (17 - UP, MID + 1)]]),
+    'I': (BOLD, [STEM]),
+    'H': (17, [STEM, [(17 - UP, -4), (17 - UP, OVER)], [(UP, MID), (17 - UP, MID)]]),
+    'J': (14, [rounded(5.5, (14 - UP, -4), (14 - UP, LOW), (.5, LOW))]),
+    'K': (17, [STEM, [(16.6, -4), (5, 12)], [(6, 9), (16.4, OVER)]]),
+    'L': (13.5, [rounded(4, (UP, -4), (UP, LOW), (13.5, LOW))]),
+    'M': (22, [STEM, [(22 - UP, -4), (22 - UP, OVER)], [(1.6, -4), (11, 20)], [(20.4, -4), (11, 20)]]),
+    'N': (17.5, [STEM, [(17.5 - UP, -4), (17.5 - UP, OVER)], [(1.2, -2), (16.3, HEADING + 2)]]),
+    'O': (17.5, [rounded(6.5, (8.75, UP), (UP, UP), (UP, LOW), (17.5 - UP, LOW), (17.5 - UP, UP), (8.75, UP))]),
+    'P': (16, [STEM, rounded(5.5, (UP, UP), (16 - UP, UP), (16 - UP, 14), (UP, 14))]),
+    'R': (16.5, [STEM, rounded(5, (UP, UP), (16 - UP, UP), (16 - UP, 13), (UP, 13)), rounded(4, (8, 13), (16.5 - UP, 13), (16.5 - UP, OVER))]),
+    'S': (16, [rounded(4.4, (15.5, UP), (UP, UP), (UP, MID), (16 - UP, MID), (16 - UP, LOW), (.5, LOW))]),
+    'T': (15.5, [[(0, UP), (15.5, UP)], [(7.75, UP), (7.75, OVER)]]),
+    'U': (17, [rounded(6.5, (UP, -4), (UP, LOW), (17 - UP, LOW), (17 - UP, -4))]),
+    'V': (18.5, [[(.6, -4), (8.6, OVER)], [(17.9, -4), (9.9, OVER)]]),
+    'W': (26, [[(.8, -4), (7.4, OVER)], [(12.6, -2), (7.4, OVER)], [(13.4, -2), (18.6, OVER)], [(25.2, -4), (18.6, OVER)]]),
+    'X': (18.5, [[(.6, -4), (17.9, OVER)], [(17.9, -4), (.6, OVER)]]),
+    'Y': (18, [[(.4, -4), (9, 14)], [(17.6, -4), (9, 14)], [(9, 12), (9, OVER)]]),
+    'Z': (16, [[(.5, UP), (13.2, UP)], [(.5, LOW), (15.8, LOW)], [(13.6, 1.5), (2.4, HEADING - 1.5)]]),
+    '&': (19, [smooth((19.5, HEADING + 1), (13, 16), (6.5, 9), (5, 5.8), (6.4, 3.2), (9.2, UP), (12, 3.2), (13, 5.8), (11, 9), (5.5, 12), (2.9, 15.6),
+                      (4.6, 19.3), (8.4, LOW), (13, 19), (16.6, 12))]),
+}
+# Round MUSIC SELECT's and PARALLEL ROTATION's white: the colour the more of what is near is white, how wide it is solid, and where its shadow falls
+GLOW, SOLID, CAST = ((49, 57, 65), (77, 89, 102), (115, 130, 146), (160, 174, 189), (198, 210, 222), (209, 219, 230)), 3.3, (1, 2)
+
+
+@lru_cache(None)
+def head(c):
+    """One letter's shape at FINE times its size."""
+    from PIL import Image, ImageDraw
+    wide, lines = HEADS[c]
+    out = Image.new('L', (round(wide * WIDER * FINE), HEADING * FINE))
+    flat = Image.new('L', (round(wide * FINE), HEADING * FINE))
+    draw, half = ImageDraw.Draw(flat), BOLD * FINE / 2
+    for line in lines:
+        line = [(x * FINE, y * FINE) for x, y in line]
+        draw.line(line, 255, round(BOLD * FINE))
+        for x, y in line[1:-1]:                             # its turns, without gaps
+            draw.ellipse((x - half, y - half, x + half, y + half), 255)
+    out.paste(flat.resize(out.size, Image.BILINEAR))
+    return out
 
 
 def heading(word, room=250):
-    """A screen's name as the arcade writes MODE SELECT on its frame: wide, white, on a black shape of its own."""
+    """A screen's name as the arcade writes MUSIC SELECT: white with a slate edge and a shadow below. The letters stand as far apart
+    as each other where they are nearest."""
+    import numpy as np
     from PIL import Image, ImageFilter
-    shape = mask(word, HEADING, HEAVY)
-    shape = shape.resize((min(room, round(shape.width * WIDER)), HEADING), Image.LANCZOS)
-    alpha = Image.new('L', (shape.width + 12, HEADING + 12))
-    alpha.paste(shape, (6, 6))
-    out = Image.new('RGBA', alpha.size)
-    out.putalpha(alpha.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.1)).point(lambda v: min(255, int(v * 1.5))))
-    colours = Image.new('RGB', (1, 2))
-    colours.putdata(SHADE)
-    out.paste(colours.resize(alpha.size, Image.BILINEAR), (0, 0), alpha)
+    near = round(SPACE * FINE)
+    x, at, edge = 0, [], None                               # edge: how far right the letter before reaches in each row
+    for c in word:
+        shape = head(c)
+        solid = np.asarray(shape) > 127
+        if not solid.any():
+            x, edge = x + shape.width, None
+            continue
+        left = np.where(solid.any(1), solid.argmax(1), 1 << 20)
+        if edge is not None:
+            around = np.lib.stride_tricks.sliding_window_view(np.pad(edge, near, constant_values=-1 << 20), 2 * near + 1).max(1)
+            x = max(near + int((around - left).max()), x - 4 * FINE)
+        at.append((shape, x))
+        edge = np.where(solid.any(1), x + shape.width - solid[:, ::-1].argmax(1), -1 << 20)
+        x += shape.width
+    word = Image.new('L', (x, HEADING * FINE))
+    for shape, left in at:
+        word.paste(255, (left, 0), shape)
+    wide = min(room, -(-word.width // FINE))
+    shape = Image.new('L', ((wide + 12) * FINE, (HEADING + 12) * FINE))
+    shape.paste(word.resize((wide * FINE, HEADING * FINE), Image.LANCZOS), (6 * FINE, 4 * FINE))
+    size = shape.width // FINE, shape.height // FINE
+    body = shape.filter(ImageFilter.GaussianBlur(SOLID * FINE / 2)).point(lambda v: min(255, max(0, v - 10) * 16))
+    shade = Image.new('L', shape.size)
+    shade.paste(body, tuple(round(v * FINE) for v in CAST))
+    white, body, shade = (i.resize(size, Image.BOX) for i in (shape, body, shade.filter(ImageFilter.GaussianBlur(.9 * FINE))))
+    near = np.asarray(white.filter(ImageFilter.GaussianBlur(1.5))) / 48
+    light = np.stack([np.interp(near, range(len(GLOW)), [colour[k] for colour in GLOW]) for k in range(3)], 2)
+    out = Image.new('RGBA', size)
+    out.putalpha(shade.point(lambda v: v * 9 // 20))
+    for picture, alpha in (Image.fromarray(light.round().astype(np.uint8)), body), (Image.new('RGB', size, (255, 255, 255)), white):
+        picture.putalpha(alpha)
+        out.alpha_composite(picture)
     return out
