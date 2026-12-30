@@ -1831,6 +1831,9 @@ party_make\n\()_hook:
         PARTY_MAKE 1
         PARTY_MAKE 5
         PARTY_MAKE 6
+        PARTY_MAKE 16
+        PARTY_MAKE 17
+        PARTY_MAKE 18
 
         # 0x173340(flow, a1, answer): STANDARD's frame, after PARTY MODE has said where it goes
         .globl party_next_hook
@@ -1905,7 +1908,6 @@ full_combo_hook:
         ASSET_HOOK event_select_hook, event_select
         ASSET_HOOK qpro_class_hook, qpro_class
         ASSET_HOOK qpro_customize_hook, qpro_customize
-        ASSET_HOOK qpro_customize_load_hook, qpro_customize_load
         ASSET_HOOK qpro_screen_hook, qpro_screen
         ASSET_HOOK dellar_stage_load_hook, dellar_stage_load
         ASSET_HOOK dellar_total_load_hook, dellar_total_load
@@ -2813,6 +2815,15 @@ pvt_exception_vector:
         ASSET_HOOK pvt_sprite_hook,pvt_sprite_call
         GSM_BODY pvt_sprite_body, 0x27bdffe0, 0x3c0b0035, 0x135678
 #endif
+
+# CUSTOMIZE's label under an icon, for a category that 0x15b5b0 does not know (custom_choices.c): s3 = the scene, s0 = the choice
+        .globl ch_label_hook
+ch_label_hook:
+        move $a0, $s3
+        jal ch_label
+        move $a1, $s0
+        j 0x15b984
+        move $s1, $v0
 
 # in place of 0x12fd20 for a cell of a hard gauge (0x1fd9bc; launcher, LINCLE PS2): s7 = side * 4, s3 = the cell, s4 = the callback
         .globl exhard_cell_hook

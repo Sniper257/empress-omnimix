@@ -161,10 +161,10 @@ static void qpro_quad(const u32 *entry, u32 sprite, const s32 *at, const short *
 #endif
 
 #define QPRO_PLAIN 0x80808080u          /* a figure in its own colours */
-/* a figure's next frame. x, y: the upper left corner of its box; zoom in %; one behind the other stands behind it by its layer */
-static void qpro_draw(s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour, s32 layer)
+/* a figure as it stands, of which only what lies in `cut` (left, top, right, bottom) is seen */
+static void qpro_draw_in(const short *cut, s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour, s32 layer)
 {
-    static const u8 shown[QPRO_PICTURES] = { 1, 8, 10, 6, 13, 12, 9, QPRO_FACES, 2, 0, 11, 7 }, from[QPRO_MOTIONS] = { 0, 60, 90 }, frames[QPRO_MOTIONS] = { 60, 30, 10 };
+    static const u8 shown[QPRO_PICTURES] = { 1, 8, 10, 6, 13, 12, 9, QPRO_FACES, 2, 0, 11, 7 }, from[QPRO_MOTIONS] = { 0, 60, 90 };
     const u32 *entry = qpro_loaded();
     const short *corner;
     short box[4];
@@ -172,10 +172,10 @@ static void qpro_draw(s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour
     if (!entry || figure * QPRO_KINDS >= (s32)entry[1]) return;
     corner = (const short *)(unsigned long)entry[0x86];                  /* what its animations' table would be */
     corner += (from[motion] + qpro_moves[figure].tick) * QPRO_PICTURES * QPRO_CORNERS;
-    box[0] = x < 0 ? 0 : x; box[1] = y < 0 ? 0 : y;
+    box[0] = x < cut[0] ? cut[0] : x; box[1] = y < cut[1] ? cut[1] : y;
     box[2] = x + QPRO_WIDTH * zoom / 100; box[3] = y + QPRO_HEIGHT * zoom / 100;
-    if (box[2] > 640) box[2] = 640;
-    if (box[3] > 480) box[3] = 480;
+    if (box[2] > cut[2]) box[2] = cut[2];
+    if (box[3] > cut[3]) box[3] = cut[3];
     if (box[0] < box[2] && box[1] < box[3]) for (i = QPRO_PICTURES - 1; i >= 0; i--) {          /* the first is in front */
         for (k = 0; k < QPRO_CORNERS; k++) {
             s32 value = corner[i * QPRO_CORNERS + k];
@@ -186,5 +186,16 @@ static void qpro_draw(s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour
         qpro_quad(entry, QPRO_CONTAINER << 16 | (figure * QPRO_SPRITES + shown[i] + (shown[i] == QPRO_FACES ? motion : 0)), at, box, colour, layer);
         LOOP_PAD();
     }
-    if (++qpro_moves[figure].tick >= frames[motion]) qpro_moves[figure].motion = qpro_moves[figure].tick = 0;
+}
+static void qpro_goes_on(s32 figure)
+{
+    static const u8 frames[QPRO_MOTIONS] = { 60, 30, 10 };
+    if (++qpro_moves[figure].tick >= frames[qpro_moves[figure].motion]) qpro_moves[figure].motion = qpro_moves[figure].tick = 0;
+}
+/* a figure's next frame. x, y: the upper left corner of its box; zoom in %; one behind the other stands behind it by its layer */
+static void qpro_draw(s32 figure, s32 x, s32 y, s32 zoom, s32 mirror, u32 colour, s32 layer)
+{
+    static const short screen[4] = { 0, 0, 640, 480 };
+    qpro_draw_in(screen, figure, x, y, zoom, mirror, colour, layer);
+    qpro_goes_on(figure);
 }

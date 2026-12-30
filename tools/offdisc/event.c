@@ -2,7 +2,7 @@
  * event's: three stages of songs from one older style, each with AA, open its folder on the EXTRA STAGE; a song cleared there
  * gives its key; the keys of a folder's three songs, and an A or better on the last one, open its secret one; clearing a secret
  * one when all five were cleared leads to the ONE MORE EXTRA STAGE. Without a folder, the first event's extra song, on a chart as hard as the
- * three stages were (the arcade's levels, its program of 2009-12-21); EVENT_MORE says what on it leads to the ONE MORE EXTRA STAGE with its
+ * three stages were (the arcade's levels, its program of 2009-12-21); extra_rules says what on it leads to the ONE MORE EXTRA STAGE with its
  * second song on the same chart, until that one is won. Included by songdb.c. */
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                                                      /* event.song after the folders' four each */

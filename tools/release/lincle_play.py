@@ -1,11 +1,11 @@
 """The Lincle arcade's play screen for its PS2 game, as Resort Anthem's (resort_play.py), whose fourth frame it has too. Its FULL COMBO is
 a file of its own, of ten the one that a player starts with."""
+import note_choices
 import resort_play as R
 import sirius_play
 
-COMBOS = ['fcombo%02d' % n for n in range(10)]
 WORDLESS = 9
-COMBO, BORROWED = COMBOS[0], '_exp_effect'              # and what STAGE FAILED takes from there
+COMBO, BORROWED = note_choices.COMBOS[0], '_exp_effect'              # and what STAGE FAILED takes from there
 SOFT = '_close_grd', '_close_bg_dot', '_lane_ef', '_lens_f', '_miss_ring', '_close_en', '_stage_failed_blue', '_stage_failed_glow_1', BORROWED, '_b_glow', '_sonic_wave'
 VERSION = *R.VERSION[:-1], ('_sco09', *R.VERSION[-1][1:])                # 2DX19
 
@@ -18,8 +18,7 @@ DOUBLES = {'lincle': R.Numbers(((55, 422),), ((503, 422),), ((459, 423),), ((296
 PERCENT_STEPS, DOUBLE_STEPS, EFFECT = (0, 11, 25), (0, 10, 23), (320, 434)
 CELL, WIDE_CELL = (4, 15), 7                            # two percent of the gauge
 LIGHTS, BOX = {109: (131, 137), 146: (132, 138)}, (('_sp_bline', (8, 14)), ('_dp_bline', (-6, 14)))      # SINGLE's and DOUBLE's
-NOTES, KINDS = ('_obj_siro', '_obj_ao', '_obj_turn', '_obj_atur'), 12
-NOTE_WIDTHS = {109: (17, 13, 30, 30), 146: (26, 22, 49, 49)}
+ROOM = 712                                              # sprites in each of them
 HIDDEN = 'bpm_min', 'bpm_max'
 WIDE_EFFECT = {'lincle': 86, 'lincle_silver': 86, 'lincle_purple': 86, 'resort_anthem_silver': 80}
 OTHERS = {'resort_anthem_silver': 3}                    # its number here
@@ -69,23 +68,13 @@ def light(art, name, at, size):
     return out
 
 
-def notes(native, number, arts):
-    """The arcade's eleven other kinds of notes, four pictures each (white, blue, turntable and the one that plays itself) as wide as EMPRESS's
-    in this container (offdisc/lincle_choices.c)."""
-    from native_anim import Sprite
-    for kind in range(1, KINDS):
-        for name, width in zip(NOTES, NOTE_WIDTHS[number]):
-            native.sprites.append(Sprite(longer(arts('notes%02d' % kind).image(name), width)))
-
-
-def longer(image, width, end=2):
-    """Its ends stay as they are."""
-    from PIL import Image
-    out, right = image.resize((width, image.height), Image.LANCZOS), image.width - end
-    out.paste(image.crop((end, 0, right, image.height)).resize((width - 2 * end, image.height), Image.LANCZOS), (end, 0))
-    out.paste(image.crop((0, 0, end, image.height)), (0, 0))
-    out.paste(image.crop((right, 0, image.width, image.height)), (width - end, 0))
-    return out
+def evened(native):
+    """As many sprites whichever FULL COMBO there is: the launcher's charge notes come after them and have the same numbers in all."""
+    R.R.lighter(native)
+    count = len(native.sprites) + len(native.used() - {id(s) for s in native.sprites})
+    if count > ROOM:
+        raise ValueError('%d sprites, there is room for %d' % (count, ROOM))
+    native.sprites += [native.sprites[0]] * (ROOM - count)
 
 
 def signs(number, native, arts, kind=0):
@@ -93,10 +82,11 @@ def signs(number, native, arts, kind=0):
     art, combo = arts(R.FILE, SOFT), arts(COMBO, SOFT)
     for pictures in art.file.r.textures, art.pictures.textures:
         pictures.setdefault(BORROWED, combo.pictures.textures[BORROWED])
-    R.signs(number, native, art, arts(COMBOS[kind], SOFT), kind != WORDLESS and 'fullcombo', R.width)
+    R.signs(number, native, art, arts(note_choices.COMBOS[kind], SOFT), kind != WORDLESS and 'fullcombo', R.width)
     for n, (name, at) in zip(LIGHTS[number], BOX):
         native.sprites[n].image = light(art, name, at, native.sprites[n].size)
-    notes(native, number, arts)
+    note_choices.added(native, number, arts)
+    evened(native)
 
 
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(R.FILE), False), **{n: lambda native, arts, n=n: signs(n, native, arts) for n in R.NOTES}}
@@ -105,9 +95,8 @@ BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(R.FI
 def combos(originals, arts):
     """The containers with the arcade's other nine FULL COMBOs, one after the other: (file's name, its bytes). originals: {number: EMPRESS's}."""
     from native_anim import Native
-    for kind in range(1, len(COMBOS)):
+    for kind in range(1, len(note_choices.COMBOS)):
         for number in R.NOTES:
             native = Native(originals[number])
             signs(number, native, arts, kind)
-            R.R.lighter(native)
             yield '%dcombo%d.if' % (number, kind), native.packed()

@@ -62,6 +62,7 @@ static struct mm_options shared_options=MM_OPTIONS_INITIALIZER;
 static struct mm_control *remod_ctl;                    /* runtime MOD MENU settings (its menu does not open with ReMOD) */
 /* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
  * shift flag words, lift_cover, option_lit_panel, option_box, exhard_cell_hook */
+static u32 choice_calls[6];                         /* custom_choices.c: icon, row, label, view, open, close */
 static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at, exhard_cell_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
@@ -1113,6 +1114,7 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
         if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
         if(!strncmp(l,"exhard_cell ",12))exhard_cell_at=strtoul(l+12,0,16);
+        if(!strncmp(l,"choices ",8))sscanf(l+8,"%x %x %x %x %x %x",choice_calls,choice_calls+1,choice_calls+2,choice_calls+3,choice_calls+4,choice_calls+5);
         if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
     }
     free(meta);
@@ -2606,9 +2608,15 @@ static int part_ps2(int cont)
 }
 /* whether the look, or its PS2 game, has the container */
 static int menu_there(int cont) { return menu_part[cont] || part_ps2(cont); }
+static int choices_at[4];                       /* note_choices.py: its first sprites in 109, 146 and 453, its first animation there; 0 = not made */
+#define CUSTOMIZE 453
 static const char *menu_file(int look, int cont)
 {
     static char path[48];
+    if (look == menu_look && choices_at[0] && (cont == CUSTOMIZE || cont == (int)skin_note_cont[0] || cont == (int)skin_note_cont[1])) {
+        snprintf(path, sizeof path, "skins/menus/%s/notes/%d.if", LOOK_DIR[look], cont);
+        if (fsize(path) > 0) return path;
+    }
     snprintf(path, sizeof path, "skins/menus/%s/%d%s.if", LOOK_DIR[look], cont, look == menu_look && part_ps2(cont) ? "ps2" : "");
     return path;
 }
@@ -2621,7 +2629,13 @@ static void menu_parts(void)
     memset(menu_part, 0, sizeof menu_part);
     memset(menu_part_ps2, 0, sizeof menu_part_ps2);
     memset(menu_sound, 0, sizeof menu_sound);
+    memset(choices_at, 0, sizeof choices_at);
     if (!menu_look) return;
+    snprintf(path, sizeof path, "skins/menus/%s/notes/numbers.txt", LOOK_DIR[menu_look]);
+    if (home && (b = slurp(path, 0))) {
+        if (sscanf(b, "%d %d %d %d", choices_at, choices_at + 1, choices_at + 2, choices_at + 3) != 4) choices_at[0] = 0;
+        free(b);
+    }
     snprintf(path, sizeof path, "skins/menus/%s/source.txt", LOOK_DIR[menu_look]);
     if (!(b = slurp(path, 0))) return;
     for (p = b; (p = strchr(p, ' ')); ) {
@@ -2871,7 +2885,6 @@ static int badges_build(void)
 /* CUSTOMIZE's lists for the PS2 game of an arcade (sirius_customize.py, resort_customize.py): the handles of what is in container 453,
  * the game's tables made anew with the arcade's own. Its sprites after EMPRESS's: icons of explosions and of turntables, covers, their
  * icons, frames, their icons, names of music; its animations: explosions, turntables. */
-#define CUSTOMIZE 453
 #define HANDLE(n) (CUSTOMIZE << 16 | (n))
 #define ADDED 630                                   /* its first sprite after EMPRESS's */
 #define ADDED_ANIMATION 122
@@ -2926,6 +2939,43 @@ static int home_lists(void)
         name[1 + musics] = HANDLE(CUSTOMIZE_RANDOM);
     }
     if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
+    return errs ? -1 : 0;
+}
+
+/* NOTES, and in Lincle FULL COMBO, as categories of CUSTOMIZE after its six (note_choices.py, custom_choices.c): their rows in its wheel,
+ * how many choices they have, their help, and the runtime where the game knows no more than six */
+static int home_choices(void)
+{
+    enum { ICON, ROW, LABEL, VIEW, OPEN, CLOSE };
+    static const struct { u32 at, native; u8 to; } call[] = {
+        { 0x15afa0, 0x15baa0, ICON }, { 0x15b1ac, 0x15baa0, ICON }, { 0x15b4d0, 0x15baa0, ICON }, { 0x15b504, 0x15baa0, ICON },
+        { 0x15b860, 0x15af20, ROW }, { 0x15b898, 0x15af20, ROW }, { 0x15b8d0, 0x15af20, ROW }, { 0x15b908, 0x15af20, ROW }, { 0x15b940, 0x15af20, ROW },
+        { 0x15b978, 0x15af20, ROW }, { 0x15c008, 0x15bbc0, VIEW }, { 0x15ceac, 0x15bbc0, VIEW }, { 0x15d5b8, 0x15bbc0, VIEW },
+        { 0x15d8c4, 0x155b80, OPEN }, { 0x15d820, 0x155b40, CLOSE } };
+    static const u32 help[][2] = { { 0x15c81c, 0x51d0 }, { 0x15cadc, 0x51d0 }, { 0x15d09c, 0x51d0 }, { 0x15d348, 0x51d4 } };       /* where their table is read */
+    enum { CATEGORIES = 6, SEEN = 6, WHEEL = 0x15b83c, WHEEL_STEP = 0x38, HELP = 0x2651d0, COUNTS = 0x268bb0 };
+    const int combos = home_game == GAME_LINCLE && sdb->event && sdb->event->combo[0][0][1];
+    const u32 last = CATEGORIES + combos;
+    const u32 word[][3] = {
+        { COUNTS + 4 * CATEGORIES, 0, NOTE_KINDS + 1 }, { COUNTS + 4 * CATEGORIES + 4, 0, combos ? LINCLE_COMBOS + 2 : 0 },
+        { 0x15d01c, 0x24020005, 0x24020000 | last }, { 0x15d058, 0x28410005, 0x28410000 | last },                       /* up from the first, down to the last */
+        { 0x15b5b0, 0x100000f4, rm_make(0x08000000u, choice_calls[LABEL]) },
+        { 0x15d384, 0xac65004c, 0 }, { 0x15d734, 0x8c42004c, 0x00001021 } };         /* which ones were opened, for NEW: the chosen of the seventh and eighth are there */
+    u32 *text;
+    int errs = 0;
+    if (!home || !choices_at[0] || !sdb->event) return 0;
+    if (!choice_calls[CLOSE] || !(text = tab_alloc(2 * (CATEGORIES + 2) * 4))) return -1;
+    sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2];
+    for (u32 i = 0; i < 2 * (CATEGORIES + 2); i++) text[i] = i < 2 * CATEGORIES ? *W(HELP + 4 * i) : HANDLE(choices_at[3] + i - 2 * CATEGORIES);
+    for (u32 i = 0; i < sizeof help / sizeof *help; i++)
+        errs += apply_word(help[i][0], 0x3c020026, 0x3c020000 | ((u32)text + (help[i][1] & 4) + 0x8000) >> 16, "choices") +
+                apply_word(help[i][0] + 4, 0x24420000 | help[i][1], 0x24420000 | (((u32)text + (help[i][1] & 4)) & 0xffff), "choices");
+    for (u32 i = 0; i < SEEN; i++)                  /* the row k below the chosen one, k = 0, 1, 2, 3, -2, -1 */
+        errs += apply_word(WHEEL + i * WHEEL_STEP, 0x24020000 | CATEGORIES, 0x24020001 + last, "choices") +
+                apply_word(WHEEL + i * WHEEL_STEP + 16, 0x24630000 | (CATEGORIES + i), 0x24630000 | (last + 1 + i - (i < 4 ? 0 : SEEN)), "choices");
+    for (u32 i = 0; i < sizeof call / sizeof *call; i++)
+        errs += apply_word(call[i].at, rm_make(0x0c000000u, call[i].native), rm_make(0x0c000000u, choice_calls[call[i].to]), "choices");
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "choices");
     return errs ? -1 : 0;
 }
 
@@ -3854,7 +3904,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || qpro_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (home_lists() || badges_build() || home_choices() || gallery_places() || event_sounds() || party_files() || qpro_files() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

@@ -17,11 +17,13 @@ enum { PARTY_RANK = PARTY_EVENTS, PARTY_WON = PARTY_RANK + 8 };                 
 #define PARTY_READY 60                  /* the screens have come in; from here they go round */
 #define PARTY_TEXT 90                   /* a step's text is all there */
 #define PARTY_SILENCE 60                /* a step without one goes on */
-enum { PARTY_LEFT = 1, PARTY_RIGHT = 2, PARTY_OK = 4, PARTY_BACK = 8, PARTY_SKIP = 16 };
+enum { PARTY_LEFT = 1, PARTY_RIGHT = 2, PARTY_OK = 4, PARTY_BACK = 8, PARTY_SKIP = 16, PARTY_CHART = 32 /* VEFX: another difficulty */ };
 struct party_scene {
     u8 game[0x44];                      /* +0x2c what it does: 0 loading, 1 loaded, 2 coming, 3 there, 4 going, 5 gone; +0x34 frames of that */
     s32 screen, tick, at, was, moved;   /* at: the event, or the story's step */
 };
+enum { KINGDOM_MAP = 16, KINGDOM_BOSSES, KINGDOM_RESULT };      /* more of `screen`: kingdom_screens.c's */
+#define kingdom_screen(s) ((s)->screen >= KINGDOM_MAP)
 #ifndef PARTY_TEST
 #define party_starts ((s32 (*)(s32))0x13ad80)
 #define party_says_ok ((s32 (*)(s32))0x13ae10)
@@ -88,7 +90,7 @@ static u32 party_input(void)
     u32 side, now = 0, pressed;
     for (side = 0; side < 2; side++) {
         now |= (party_starts(side) ? PARTY_SKIP : 0) | (pad_ccw(side) ? PARTY_LEFT : 0) | (pad_cw(side) ? PARTY_RIGHT : 0) |
-               (party_says_ok(side) ? PARTY_OK : 0) | (party_goes_back(side) ? PARTY_BACK : 0);
+               (party_says_ok(side) ? PARTY_OK : 0) | (party_goes_back(side) ? PARTY_BACK : 0) | (pad_select(side) ? PARTY_CHART : 0);
         LOOP_PAD();
     }
     pressed = now & ~held; held = now;
@@ -211,12 +213,14 @@ static void party_load_with(struct party_scene *s, const s32 *list, u32 music)
 
 #include "story_screens.c"
 #include "stepup_screens.c"
+#include "kingdom_screens.c"
 
 s32 party_scene_begin(struct party_scene *s)
 {
     static const u8 stories[PARTY_EVENTS] = { 0, 1, 0, 2, 3, 4 };
     const s32 list[3] = { PARTY_CONTAINER, story_on() && s->screen == PARTY_SELECT ? STORY_LETTERS : -1, -1 };
     const struct party *p = &sdb.event->party;
+    if (kingdom_screen(s)) { kingdom_scene_begin(s); return 1; }
     s32 file = s->screen == PARTY_SELECT ? PARTY_FILE_MENU : s->screen == PARTY_RESULT ? PARTY_FILE_RESULT : (s->screen == PARTY_BEFORE ? PARTY_FILE_BEFORE : PARTY_FILE_AFTER) + p->event;
     u32 *entry = skin_word(SKIN_ENTRIES + PARTY_CONTAINER * 16);
     if (story_on()) file = stepup_on() ? stepup_scene_begin(s) : story_scene_begin(s);
@@ -237,19 +241,20 @@ void party_scene_run(struct party_scene *s, u32 a, u32 b)
     s32 phase = I32(s->game + 0x2c), done;
     if (phase == 1) {
         party_input(); party_come(s);
-        if (stepup_on()) stepup_scene_there(s);
+        if (kingdom_screen(s) || stepup_on()) stepup_scene_there(s);
         else if (story_on()) story_scene_there(s);
         else if (s->screen == PARTY_RESULT) party_sound(PARTY_BEHIND);
     }
     else if (phase >= 2 && phase <= 4) {
         u32 input = party_input();
         if (phase != 3) input = 0;
-        done = stepup_on() ? stepup_scene_step(s, input) : story_on() ? story_scene_step(s, input) : s->screen == PARTY_SELECT ? party_choose(s, input) : s->screen == PARTY_RESULT ? party_tally(s, input) : party_tell(s, input, s->screen == PARTY_AFTER);
+        if (!kingdom_screen(s)) input &= ~PARTY_CHART;
+        done = kingdom_screen(s) ? kingdom_scene_step(s, input) : stepup_on() ? stepup_scene_step(s, input) : story_on() ? story_scene_step(s, input) : s->screen == PARTY_SELECT ? party_choose(s, input) : s->screen == PARTY_RESULT ? party_tally(s, input) : party_tell(s, input, s->screen == PARTY_AFTER);
         s->tick++;
         if (done && s->screen == PARTY_RESULT) { party_quiet(); if (!story_on()) party_hush(PARTY_BEHIND); }
         if (done && phase == 3) party_go(s);
     } else if (phase == 5) {
-        if (story_on()) story_effects(-1);
+        if (story_on() || kingdom_screen(s)) story_effects(-1);
         party_end(s, s->screen == PARTY_SELECT && sdb.event->party.event < 0 ? 0x7fffffff : 0);
     }
     party_run(s, a, b);

@@ -2,13 +2,13 @@
 Ohashi, and what a game of three songs has brought, from the arcade's stepup.bin. The numbers of the sprites, animations and
 callbacks are stepup_screens.c's. The rivals, who come from the network, are left out; the player is the figure that the file has for him."""
 import struct
-from dataclasses import replace
 
 import native_anim as N
 import resort_screens as R
 import sirius_party
 from native_anim import Sprite
 from resort_story import container
+from clip_places import filled, told_apart
 
 FILE, SOURCE = 'party%d.if', 'stepup'
 MOULD = sirius_party.MOULD
@@ -29,31 +29,6 @@ CIRCLE = 'm_stage'
 SECTIONS, WIDE, REACH = 10, 640, 160                   # of the road; how far a picture may stand out of its piece
 SOFT = 'bg', 'bg_mount', 'bg_grd', 'grd_bg', 'dif_bg_grd', 'diff_ef'
 LOOP = 120                                              # frames: where the arcade's frames and grounds begin to go round
-
-
-def told_apart(art, clip, names):
-    """Pictures of a clip that are the same but stand for something else, by what they are in: {depth there: {name: new name}}.
-    A card that is turned over is mirrored: a callback knows no turn."""
-    from PIL import Image
-    frames = art.clips.traced(clip)
-    for frame in frames:
-        for n, d in enumerate(frame):
-            new = names.get(d.key[0][0], {}).get(d.name)
-            if new:
-                art.pictures.textures.setdefault(new, art.pictures.textures[d.name] if d.name else Image.new('RGBA', (16, 16), (255,) * 4))
-                d = replace(d, name=new)
-            if abs(d.turn) > 90 and d.name and d.name.startswith(('t_', 'y_')):
-                d = replace(d, turn=0., zoom=(-d.zoom[0], -d.zoom[1]))
-            frame[n] = d
-
-
-def filled(art, callbacks):
-    """What the program puts in, without the clip's light on it."""
-    def change(animation):
-        lit = {id(s) for key, s in art.pictures.made.items() if key[0] in callbacks and key[2]}
-        animation.records = [r for r in animation.records if id(r.what) not in lit]
-        return R.stand_in(art, animation, callbacks)
-    return change
 
 
 def sections(animation):

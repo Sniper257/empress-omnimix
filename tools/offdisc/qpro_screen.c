@@ -211,8 +211,8 @@ void qpro_screen(u8 *scene)
         popup_end(scene);
     }
 }
-/* 0x155b80 for CUSTOMIZE's containers: with the sign that names the button */
-void qpro_customize_load(void *scene, const s32 *list, s32 music) { ((void (*)(void *, const void *, s32))0x155b80)(scene, qpro_there() && sdb.event->qpro->screen[1] ? dellar_with(list) : list, music); }
+/* CUSTOMIZE's containers (custom_choices.c asks for them): with the sign that names the button */
+static const s32 *qpro_sign_with(const s32 *list) { return qpro_there() && sdb.event->qpro->screen[1] ? dellar_with(list) : list; }
 /* 0x1559e0 in CUSTOMIZE's frame: EFFECT opens it while the kinds of choices are there */
 #define QPRO_SIGN_X 334             /* beside OK and EXIT */
 #define QPRO_SIGN_Y 30
