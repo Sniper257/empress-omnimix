@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 
 import arcade_batch
 import arcade_import
-from arcade_import import contents_folder, home_graphics, sirius_graphics
+from arcade_import import home_graphics
 import discs
 import select_music
 from builder_text import TEXT

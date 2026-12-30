@@ -55,7 +55,6 @@ LOGO_IN, LOGO, LOGIN, TITLE_BACKS = (3, 4, 5, 6), (8, 9, 10, 11), (1, 2), (7, 18
 PRESS_START, PRESS_START_ANIMATION = 56, 12
 COINS = 'coin', 't_swipe_card', 't_insert_tokens', 't_insert_key', 't_insert_card', 'start', 'paseli_on', 'paseli_off', 'event_mark'
 TITLE_BACK = 'title_bg', 'title_grd1'
-START_AT = 218, 418                                     # the blinking line of the arcade's x_coin_brink
 
 
 def title(native, arts):
@@ -135,7 +134,7 @@ MODE_TEXTS = {99: ('co_ex', None), 133: ('co_dan', None), 90: ('co_tuto', None),
 MODE_OWN_TEXTS = 98, 100, 101, 102, 125, 132            # what the arcade has no mode for: EMPRESS's in its look
 STORY_TEXT = 'co_story'
 OWN_NAME = {'DANI': 'class', 'PARTY': 'story'}
-NAME_LEFT, NAME_MIDDLE, DECIDED_MIDDLE, TEXT_AT = 88, 207, 234, (92, 240)
+NAME_LEFT, NAME_MIDDLE, TEXT_AT = 88, 207, (92, 240)
 LISTED = 'list_sel_waku', 'panel_active', 'panel_mini', 'list_tutorial', 'icon_paseli', 'icon_credit', 'list_panel_top', 'list_panel_bottom', 'mini_kyotai'
 PLACED = 'bn_tutorial', 'co_premium_free', *('p_free_ascii_%d' % n for n in range(10)), 'play_time', 'money_credit', 'sel_beatfree'
 FLOWER = 'haibisukasu', 'black_maru1', 'black_maru2', 'black_maru3', 'black_maru4', 'line_blue', 'line_yelow', 'line_pink', 'white_ring', 'mode_close'
@@ -321,7 +320,7 @@ def class_select(native, arts):
 # course_light_hook)
 EXPERTS = 1, 3, 4, 5, 6, 7, 9, 10, 11, 12               # of the arcade's twelve, in our order (launcher/courses_resort.h)
 COURSE_ROWS, COURSE_USERS, COURSE_CATEGORIES = range(21, 31), range(33, 39), {2: 'cate_ir1', 3: 'cate_ir1', 4: 'cate_ir1', 5: 'cate_user'}
-COURSE_MAIN, COURSE_NAME, COURSE_OWN, COURSE_MAKER, COURSE_MARK, COURSE_LETTERS, COURSE_LETTERS_7 = 14, 6, 7, 8, 77, 73, 74
+COURSE_MAIN, COURSE_NAME, COURSE_OWN, COURSE_MAKER, COURSE_MARK, COURSE_LETTERS = 14, 6, 7, 8, 77, 73
 COURSE_DECIDED, COURSE_OWN_DECIDED, COURSE_CARDS, COURSE_PLATES = (10, 11), (12, 13, 32), ((0, 57), (1, 72)), (39, 40, 41, 42)
 COURSE_GONE = 9, 15, 16, 17, 18, 19, 20
 COURSE_LIST, COURSE_LETTER = 19, 2                      # callbacks: the rows, the first of eight letters

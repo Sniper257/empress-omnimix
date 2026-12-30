@@ -1,6 +1,6 @@
 """What CUSTOMIZE (container 453) offers in Resort Anthem as a PS2 game after EMPRESS's own choices: the arcade's four play frames, the ten
 lane covers, two explosions and two turntables that EMPRESS has not, and the names of the arcade's nine other loops of song select.
-They follow EMPRESS's sprites and animations in the order of `offered`; SPRITES and ANIMATIONS say where each group begins."""
+They follow EMPRESS's sprites and animations in the order of `offered`; SPRITES says where each group begins."""
 from itertools import accumulate
 
 import native_anim as N
@@ -18,7 +18,6 @@ CAPACITY_GATE = 'CAPACITY GATE'                         # no name of the staff's
 GROUPS = ('explosion_icons', len(EXPLOSIONS)), ('disc_icons', len(TURNTABLES)), ('covers', len(COVERS)), ('cover_icons', len(COVERS)), \
     ('frames', len(FRAMES)), ('frame_icons', len(FRAMES)), ('music', len(MUSIC))
 SPRITES = dict(zip((name for name, _ in GROUPS), accumulate((n for _, n in GROUPS[:-1]), initial=FIRST[0])))
-ANIMATIONS = {'explosions': FIRST[1], 'turntables': FIRST[1] + len(EXPLOSIONS)}
 FILES = 'ending', *('gmframe%d' % n for n in older_frames.RESORT.values()), *('exp%02d' % n for n in EXPLOSIONS), *('turn%02d' % n for n in TURNTABLES), \
     *('lane%03d' % n for n in COVERS)
 TENTH, EIGHTH, ONE, WORD = 138, 143, (6, 11), (5, 5, 109, 20)           # plates that say 10th style and 8th style, the 1 in one; the room for a name
@@ -28,7 +27,6 @@ SKY = 130, 30, 298, 122                                 # of the arcade's sunset
 
 def plate(native, name):
     """A name of the arcade's staff list, black on one of EMPRESS's plates."""
-    from PIL import Image
     import resort_home
     import resort_screens
     out, room = native.image(TENTH).convert('RGBA'), (WORD[2] - WORD[0] - 4, WORD[3] - WORD[1])

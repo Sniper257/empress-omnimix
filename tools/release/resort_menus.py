@@ -22,7 +22,6 @@ import resort_home  # noqa: E402
 import resort_icon  # noqa: E402
 import resort_launcher  # noqa: E402
 import resort_messages  # noqa: E402
-import resort_play as play  # noqa: E402
 import resort_screens as screens  # noqa: E402
 import resort_select as select  # noqa: E402
 import resort_sounds as sounds  # noqa: E402
@@ -31,7 +30,7 @@ import resort_story_play  # noqa: E402
 import sirius_menus as M  # noqa: E402
 import sirius_warning  # noqa: E402
 from arcade_import import RESORT_FILES as FILES, resort_graphics  # noqa: E402
-from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite  # noqa: E402
+from native_anim import CALLBACK, Sprite  # noqa: E402
 from older_frames import Txp2  # noqa: E402
 from resort_screens import orange, sliced  # noqa: E402
 from sirius_menus import LAST, still  # noqa: E402
@@ -120,7 +119,6 @@ PLATE = M.BOX, 54
 
 def box(image, word=None, hue=None):
     """A difficulty's box, narrower and higher, its name under the level."""
-    from PIL import Image
     name = image.crop(WORD)
     plain = image.copy()
     plain.paste(image.crop((60, WORD[1], 61, WORD[3])).resize((WORD[2] - WORD[0] + 4, WORD[3] - WORD[1])), (WORD[0], WORD[1]))
@@ -358,9 +356,9 @@ def story(originals, data, ssp, megamix, progress):
     """{file: bytes}: STORY's screens, play screen and sounds."""
     read = lambda name: data / 'graph_data' / 'sys' / (name + '.bin')
     arts = lambda name, halved=(): screens.Art(read(name).read_bytes(), halved)
-    arts.there = lambda name: read(name).is_file()
+    arts.there, arts.titles = lambda name: read(name).is_file(), screens.Arts(lambda name: read(name).read_bytes()).titles
     told = resort_story.scripts(data)
-    made = resort_story.made(originals[resort_story.MOULD], arts, data, told, N.Native(originals[resort_story.KEY_LINE[0]]).image(resort_story.KEY_LINE[1]), lambda step: progress('resort anthem menus: ' + step))
+    made = resort_story.made(originals[resort_story.MOULD], arts, data, told, N.Native(originals[resort_story.KEYS]), lambda step: progress('resort anthem menus: ' + step))
     made.update(resort_story_play.made(originals[resort_story_play.P.PLACE], arts))
     if ssp:
         made.update((name + '.snd', bank) for name, bank in sounds.story(ssp, megamix, [resort_story.effects(script) for script in told.values()]).items())
@@ -394,7 +392,9 @@ def build(folder, megamix, progress=print, home=False, disc=None):
             except M.FAILURES as e:
                 progress("resort anthem menus: mode select without the 3D background (%s)" % (str(e) or type(e).__name__))
             try:
-                made.update(('%s.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
+                if not ssp:
+                    raise FileNotFoundError('no sys_sound.ssp in %s' % data)
+                made.update(('%s.snd' % n, sound) for n, sound in sounds.made(ssp, megamix).items())
             except M.FAILURES as e:
                 progress("resort anthem menus: EMPRESS's sounds (%s)" % (str(e) or type(e).__name__))
             try:
@@ -417,7 +417,7 @@ def build(folder, megamix, progress=print, home=False, disc=None):
         scripts += (*sorted(HERE.glob('resort_*.py')), *sorted(HERE.glob('sirius_*.py')), *(m.__file__ for m in (screens.afp_native, globe.G, sounds.older_sounds, sounds.select_music, sounds.keysound_bank)))
     M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island), *(M.inside(source.parent / globe.FOLDER) if home else ())], scripts,
                 {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress,
-                (*screens.builders(), globe.CONTAINER, resort_story.MOULD, resort_story.KEY_LINE[0], resort_story_play.P.PLACE,
+                (*screens.builders(), globe.CONTAINER, resort_story.MOULD, resort_story.KEYS, resort_story_play.P.PLACE,
                  resort_gallery.CONTAINER, resort_gallery.MOULD, resort_messages.MESSAGES, *resort_messages.WINDOWS, sirius_warning.CONTAINER) * home,
                 b'home' * home + (page.tobytes() if page else b''))
     return True

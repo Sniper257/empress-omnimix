@@ -214,7 +214,7 @@ static void party_load_with(struct party_scene *s, const s32 *list, u32 music)
 s32 party_scene_begin(struct party_scene *s)
 {
     static const u8 stories[PARTY_EVENTS] = { 0, 1, 0, 2, 3, 4 };
-    const s32 list[2] = { PARTY_CONTAINER, -1 };
+    const s32 list[3] = { PARTY_CONTAINER, story_on() && s->screen == PARTY_SELECT ? STORY_LETTERS : -1, -1 };
     const struct party *p = &sdb.event->party;
     s32 file = s->screen == PARTY_SELECT ? PARTY_FILE_MENU : s->screen == PARTY_RESULT ? PARTY_FILE_RESULT : (s->screen == PARTY_BEFORE ? PARTY_FILE_BEFORE : PARTY_FILE_AFTER) + p->event;
     u32 *entry = skin_word(SKIN_ENTRIES + PARTY_CONTAINER * 16);

@@ -8,7 +8,6 @@
 #define STORY_STAGES 18                 /* a level's */
 #define STORY_LIST 202                  /* songs in a level's lists */
 #define STORY_PANELS 25
-#define STORY_CLEAR 80
 static const u8 story_begins[STORY_STAGES + 1] = { 0, 5, 11, 17, 25, 33, 43, 53, 65, 77, 89, 103, 118, 128, 140, 152, 167, 182, 202 };
 static const u8 story_asks[STORY_STAGES] = { 2, 3, 3, 4, 5, 7, 5, 6, 6, 7, 9, 10, 5, 6, 7, 8, 10, 12 };
 #define story_on() (sdb.event->party.story_mode)

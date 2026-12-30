@@ -3,12 +3,13 @@
  * program's. What its clips leave to the program are callbacks here (story_fill). Included by party_screens.c. */
 #define STORY_NODE 200                  /* the first of these callbacks */
 enum { FILL_LEVEL, FILL_LEVEL_TEXT, FILL_CHAPTER, FILL_STAGE, FILL_BAR, FILL_CLEARED, FILL_ASKED, FILL_ALL_CLEARED, FILL_ALL, FILL_TOLD, FILL_TOLD_LIT,
-       FILL_BALL, FILL_REMARK = 30, FILL_PANEL = 40 };
+       FILL_BALL, FILL_REMARK = 30, FILL_PANEL = 40, FILL_NAME = 70 };
 /* sprites of the choice */
 enum { STORY_DIGIT, STORY_LEVEL = 10, STORY_LEVEL_TEXT = 15, STORY_CHAPTER = 20, STORY_STAGE = 23, STORY_BALL = 29, STORY_BALL_CLOSED = 47, STORY_BAR, STORY_TOLD };
 /* its animations */
 #define STORY_CLIPS 96
-enum { STORY_IN, STORY_PANELS_WAIT, STORY_CHANGE, STORY_FRAME_IN, STORY_FRAME_WAIT, STORY_UP, STORY_DOWN, STORY_RING, STORY_DECIDED, STORY_STAGES_OF };
+enum { STORY_IN, STORY_PANELS_WAIT, STORY_CHANGE, STORY_FRAME_IN, STORY_FRAME_WAIT, STORY_UP, STORY_DOWN, STORY_RING, STORY_DECIDED, STORY_STAGES_OF, STORY_PLATES = STORY_STAGES_OF + STORY_CHAPTERS };
+#define STORY_LETTERS 452
 #define STORY_CHOICE 120                /* frames: the choice begins, */
 #define STORY_SLIDE 90                  /* a chosen level moves off to the left, 30 a frame */
 #define STORY_ROUND 60                  /* from where on the text of a level goes round */
@@ -26,6 +27,7 @@ enum { PUZZLE_IN, PUZZLE_TURN, PUZZLE_OPEN, PUZZLE_DONE = PUZZLE_OPEN + STORY_PA
 #define STORY_MOVES 0x10009
 #define STORY_LEVEL_CHOSEN 0x1000a
 #define STORY_DECIDES 0x20003
+#define STORY_BACK 0x10008
 #define PUZZLE_LIGHT 0x10007
 #define PUZZLE_STOPS 0x1000a
 #define PUZZLE_OPENS 0x20001
@@ -38,6 +40,8 @@ enum { PUZZLE_IN, PUZZLE_TURN, PUZZLE_OPEN, PUZZLE_DONE = PUZZLE_OPEN + STORY_PA
 #define story_silence() ((void (*)(s32))0x1439a0)(0)
 #define story_random(n) ((s32)ca_random(n))
 #define story_effect(side) pad_select(side)
+#define story_name(node) ((void (*)(const s32 *))0x1e15f0)(node)       /* the player's, in letters of container STORY_LETTERS */
+#define story_style() ((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())        /* 0 and 1 SINGLE on either side, 2 and 3 DOUBLE, then two players */
 /* what resort_story.py put behind the container's table of animations */
 static const u16 *story_words(void)
 {
@@ -130,6 +134,7 @@ s32 story_fill(const s32 *node)
         else if (what == FILL_STAGE) sprite = PUZZLE_STAGE + story_stage(event) % 6;
     } else {
         event = story.event;
+        if (what >= FILL_NAME) { story_name(node); return 0; }
         if (what >= FILL_BALL) sprite = what - FILL_BALL <= story.open ? STORY_BALL + what - FILL_BALL : STORY_BALL_CLOSED;
         else switch (what) {
         case FILL_LEVEL: sprite = STORY_LEVEL + story_level(event); break;
@@ -164,12 +169,13 @@ static void story_move(struct party_scene *s, s32 at, u32 sound)
 static s32 story_choose(struct party_scene *s, u32 input)
 {
     static const short ring[STORY_CHAPTERS][4] = { { 282, 0, 189, 0 }, { 292, 20, 169, 52 }, { 297, 15, 139, 50 } };       /* x, y and what a chapter adds; 47 a stage */
+    static const u8 plates[8] = { 0, 2, 3, 3, 1, 1, 1, 1 };                  /* resort_screens.bars: 1P, both, 2P, DOUBLE */
     s32 t = s->tick, wait = t - STORY_CHOICE, turn = (input & PARTY_RIGHT ? 1 : 0) - (input & PARTY_LEFT ? 1 : 0);
     s32 level = story_level(story.event), open = story.open, stage, x, y;
     if (wait < 0 || story.phase == 1 || story.decided) input = 0;
     if (input & PARTY_BACK) {
         sdb.event->party.event = -1;
-        party_quiet(); party_sound(PARTY_DECIDES);
+        party_quiet(); party_sound(STORY_BACK);
         return 1;
     }
     if (story.phase == 1 && t - story.chosen >= STORY_SLIDE) story.phase = 2;
@@ -187,6 +193,7 @@ static s32 story_choose(struct party_scene *s, u32 input)
     } else if (story.phase == 2 && input && turn) story_move(s, level * STORY_STAGES + (story_stage(s->at) + turn + open + 1) % (open + 1), STORY_MOVES);
     story.bar = t - story.moved < STORY_GROWS ? story.from + (story.to - story.from) * (t - story.moved) / STORY_GROWS : story.to;
 
+    story_draw(STORY_PLATES + plates[story_style() & 7], 0, 0, t, 0, 100, 8);
     story_draw(STORY_IN, 0, 0, t, 0, 100, 14);
     if (story.phase < 2) {
         x = story.phase ? -30 * (t - story.chosen) : 0; y = 62 * level;

@@ -284,7 +284,7 @@ def story(mould, known, folder, script):
 
 # STORY SELECT. The numbers of its sprites, animations and callbacks are story_screens.c's
 NODE = 200                                              # the first callback
-BALL, REMARK, PANEL = NODE + 11, NODE + 30, NODE + 40
+BALL, REMARK, PANEL, NAME = NODE + 11, NODE + 30, NODE + 40, NODE + 70
 MENU_SPRITES = (*('tassei_%d' % n for n in range(10)), *('level_%d' % n for n in range(1, 6)), *('txt_diff_lv%d' % n for n in range(1, 6)),
                 *('dai_%d_syo' % n for n in range(1, 4)), *('st_%d' % n for n in range(1, 7)),
                 *('syo%d_st%d' % (c, s) for c in range(1, 4) for s in range(1, 7)), 'syo_st_no', 'play_rate_bar_yellow', 'b_vefx', 'b_vefx_flash')
@@ -368,7 +368,7 @@ def endless(art, clip, first, callbacks=None, change=lambda art, a: a, **part):
     return Animation([afp_native.looped(parts[1], first), *parts[0].records], afp_native.LONG)
 
 
-KEY_LINE = 457, 290                                     # EMPRESS's line in the same typeface that begins with the PS2's button: container, sprite
+KEYS, KEY_LINE = 457, 290                               # a container with the PS2's buttons, its line in the same typeface that begins with one
 KEY_LETTERS, KEY_PLACE = (1, 2, 46, 18), (1, 3, 43, 21) # that word there, and the arcade's VEFX in STORY's line
 KEY_WIDE = 42
 
@@ -390,9 +390,22 @@ def select_line(line, own):
     return line
 
 
-def menu(mould, arts, key_line):
+def plates(arts, keys):
+    """The players' plates at the foot, for 1P, both, 2P and DOUBLE, with OK and EXIT between them."""
+    import resort_screens as R
+    name = lambda side: M.still(NAME + side, 0, 0, kind=CALLBACK)
+    out = [Animation([name(side) for side in sides], 0) for sides in ((0,), (0, 1), (1,), (0,))]
+    R.bars(arts('common'), out, R.signs(keys, arts, KEYS))
+    for animation in out:                               # they stay
+        for r in animation.records:
+            r.end = R.S.LONG if r.end >= animation.length else r.end
+        animation.length = R.S.LONG
+    return out
+
+
+def menu(mould, arts, keys):
     art = shown_to_the_shoulders(arts(MENU, SOFT))
-    art.pictures.textures['b_vefx'] = select_line(art.pictures.textures['b_vefx'], key_line)
+    art.pictures.textures['b_vefx'] = select_line(art.pictures.textures['b_vefx'], keys.image(KEY_LINE))
     # the third pose has the two others' figures over one another; hers alone is as good for the third chapter
     art.pictures.textures['stage_chara_3'] = art.pictures.textures['stage_chara_2']
     ground = planes(art)
@@ -403,7 +416,7 @@ def menu(mould, arts, key_line):
     whole = lambda clip: stand_ins(art, art.animation(clip), STAND_INS)
     stages = [endless(art, 'story_stage_select_%dsyo' % n, STAGES_FROM, {k: v for k, v in STAND_INS.items() if k != 'dai_3_syo'}, counted) for n in range(1, CHAPTERS + 1)]
     animations = [main, endless(art, 'level_panel_wait', ROUND_FROM), endless(art, 'm_change', CHANGE_FROM, STAND_INS), whole('story_in_waku'),
-                  whole('mode_wait'), whole('yaji_up'), whole('yaji_down'), whole('stage_sel_waku'), whole('story_decide'), *stages]
+                  whole('mode_wait'), whole('yaji_up'), whole('yaji_down'), whole('stage_sel_waku'), whole('story_decide'), *stages, *plates(arts, keys)]
     return container(mould, animations, [Sprite(art.image(name)) for name in MENU_SPRITES])
 
 
@@ -413,7 +426,7 @@ def shifted(animation, by, length):
     for r in animation.records:
         if r.end > by and r.start < by + length:
             keys = [[(k[0] - by, *k[1:]) for k in part] for part in r.keys]
-            (t0, x0, y0, _), (t1, x1, y1, _) = keys[0][0], keys[0][-1]
+            (t0, x0, y0, _), (t1, x1, *_) = keys[0][0], keys[0][-1]
             if t0 < 0:
                 keys[0] = [(0, round(x0 + (x1 - x0) * -t0 / (t1 - t0)), y0, 0), keys[0][-1]]
                 keys[1] = [(0, *k[1:]) for k in keys[1]]
@@ -512,12 +525,12 @@ def files(data):
             data / 'graph_data' / FONT, data.parent / 'modules' / 'bm2dx.dll']
 
 
-def made(mould, arts, data, told, key_line, at=lambda name: None):
-    """{file: bytes}. arts: a file of sys as resort_screens.Art, with `there`; told: scripts(data); key_line: the picture KEY_LINE."""
+def made(mould, arts, data, told, keys, at=lambda name: None):
+    """{file: bytes}. arts: a file of sys as resort_screens.Art, with `there`; told: scripts(data); keys: container KEYS."""
     program = data.parent / 'modules' / 'bm2dx.dll'
     program, folder = program.read_bytes() if program.is_file() else b'', data / 'graph_data'
     at('STORY: level and stage')
-    out = {FILE % 0: menu(mould, arts, key_line)}
+    out = {FILE % 0: menu(mould, arts, keys)}
     for n, (level, chapter) in enumerate(PUZZLES):
         at('STORY: puzzle %d of %d' % (n + 1, len(PUZZLES)))
         out[FILE % (1 + n)] = puzzle(mould, arts, folder, program, level, chapter)
