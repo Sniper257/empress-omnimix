@@ -34,7 +34,7 @@ LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
 MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 3, 4, 4, 4     # launcher/disc_game.h
-TITLE = 'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'
+TITLE, TITLE_BREAK = ('ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'), 16     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
 ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
 ICON = 'skins/menus/sirius/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
@@ -527,7 +527,7 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
     head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
     head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
     head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
-    head += ''.join(TITLE).encode('shift_jis').ljust(68, b'\0') + options
+    head += (TITLE[0].ljust(TITLE_BREAK, '\u3000') + TITLE[1]).encode('shift_jis').ljust(68, b'\0') + options
     out[:len(head)] = head
     out.extend(bytes(-len(out) % SECTOR))
     return bytes(out)
