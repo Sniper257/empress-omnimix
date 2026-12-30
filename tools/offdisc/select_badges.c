@@ -89,7 +89,7 @@ static void shade_gem(const u8 *params,s32 slot)
  * SIRIUS's at the left beside it. It comes with the title, whose params these are: from the same side, with its flashes, and
  * behind it: the game shows what it is given first over the rest. Returns whether the title was drawn */
 #define SONG_TITLE 0x2a
-#define TITLE_X (skin.sirius_ps2?346:346-INFO_SHIFT)
+#define TITLE_X (skin.home_game==GAME_SIRIUS?346:346-INFO_SHIFT)
 static s32 logo_with_title(u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
@@ -187,7 +187,7 @@ static void look_panel(const u8 *params)
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
     static const signed char ends[2][3][2]={{{74,-25},{31,31},{68,31}},{{105,-25},{46,31},{104,31}}};       /* the strip under it, the bar, its left end */
     static s32 was=-1,shown,from,tick;
-    s32 arcade=skin.sirius_ps2!=0,pitch=arcade?ARCADE_PITCH:LOOK_PITCH;
+    s32 arcade=skin.home_game==GAME_SIRIUS,pitch=arcade?ARCADE_PITCH:LOOK_PITCH;
     const signed char (*box)[2]=LOOK_BOX[arcade?3:skin.menu_look-1],(*end)[2]=ends[arcade];
     s32 begin=!I32(MS_STATE+0x38),slots=begin || arcade?3:I32(MS_STATE+0x38)+2,at=I32(MS_STATE+0x2c),black=0,song=(s8)I32(MS_STATE+0x28),dp=select_dp(),i,x,lit;
     if (begin)at=I32(MS_STATE+0x62c)-1;
@@ -370,7 +370,7 @@ void free_background(void)
 #define MODE_BEGINNER 3
 #define MODE_PARTY MODES                /* SIRIUS PS2's own, after BEGINNER; to the game it is BEGINNER with other words and another flow */
 #define MODE_NAMED (MODES+1)
-#define MODE_ROWS (skin.sirius_ps2?MODES-1+party_there():MODES)
+#define MODE_ROWS (skin.home_game?MODES-1+party_there():MODES)
 #define MODE_BAND 89
 #define MODE_BOXES 90
 #define MODE_NAMES 93
@@ -389,15 +389,15 @@ static void mode_draw(u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 t
     ANIMATION_DRAW(MODE_CONTAINER,animation,tick,over,params);
 }
 static s32 mode_party;                  /* it is the chosen one */
-static s32 party_there(void) {return skin.sirius_ps2 && sdb.event && sdb.event->party.file[0][1]!=0;}
+static s32 party_there(void) {return skin.home_game && sdb.event && sdb.event->party.file[0][1]!=0;}
 static s32 mode_row(s32 mode)
 {
-    if (!skin.sirius_ps2)return mode;
+    if (!skin.home_game)return mode;
     return mode==MODE_PARTY?MODE_BEGINNER+1:mode-(mode>MODE_RIVAL)+(mode>MODE_BEGINNER && party_there());
 }
 static s32 row_mode(s32 row)
 {
-    if (!skin.sirius_ps2)return row;
+    if (!skin.home_game)return row;
     if (row>MODE_BEGINNER && party_there()) {if (row==MODE_BEGINNER+1)return MODE_PARTY;row--;}
     return row+(row>=MODE_RIVAL);
 }
@@ -411,7 +411,7 @@ static s32 mode_moved(u8 *state,s32 step)
 static s32 mode_chosen(u8 *state,s32 was)
 {
     s32 mode=mode_moved(state,0),party=mode_party;
-    if (!skin.sirius_ps2)return mode;
+    if (!skin.home_game)return mode;
     if (mode==MODE_RIVAL)mode=mode_moved(state,was==mode_row(mode+1)?-1:1);
     if (!party_there())mode_party=0;
     else if (party) {
@@ -519,7 +519,7 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     s32 slid=x>=380?0:x<=370?10:380-x,at=x=row_x(wheel,x,y);
     if (level>0 && !I32(wheel+0x5d4))won_row(wheel,song,x,y,level,tall);
     if (I32(wheel+0x5d4) || level<=0 || !(sprite=chart_badge(song,select_dp(),d)))return at;
-    if (skin.sirius_ps2) {
+    if (skin.home_game==GAME_SIRIUS) {
         BADGE_DRAW_AT(LOOK_CN,x+I32(wheel+0x61c)-17,I32(wheel+0x620)+y+4+10*(100-tall)/100,100,tall,0,0,level,100-level,2,screen,I32(wheel+0x614));
         return at;
     }
@@ -547,7 +547,7 @@ static void select_layout(u8 *scene)
 {
     static const u8 info[]={2,3,4,0x10,0x18};
     u32 at,i;
-    if (skin.sirius_ps2)return;
+    if (skin.home_game==GAME_SIRIUS)return;
     for (at=0x9c;at<0xc0;at+=4) {
         u8 *part=*(u8 **)(scene+at);
         if (!part || (*(u32 *)part>>16)!=0x12f)continue;

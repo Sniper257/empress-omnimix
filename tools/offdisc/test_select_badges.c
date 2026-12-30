@@ -23,7 +23,8 @@ static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
-static struct {u32 menu_look,sirius_ps2;} skin;
+static struct {u32 menu_look,home_game;} skin;
+enum {GAME_SIRIUS=1,GAME_RESORT};
 static const u8 *SELECT_WHEEL;
 static s32 song_catalog_row(s32 id){return id==-9||id==9?1:-1;}
 #define FIRST 1
@@ -86,7 +87,7 @@ int main(void){
  assert(folder_x(380,-19,0x21b8b4)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500)==380);look_under();assert(under==1);
  /* mode select's wheel: the game's modes, SIRIUS PS2's without RIVAL, both ways round, wherever the game has its list */
  for (s32 ps2=0;ps2<2;ps2++) for (s32 way=1;way<=12;way+=11) for (s32 at=0;at<6;at++) {
-  u8 modes[0x30]={0};s32 was,seen=0,rows=ps2?12:13;skin.sirius_ps2=ps2;I32(modes+0x24)=13-at;I32(modes+0x28)=at;was=mode_chosen(modes,0);assert(!was&&rows==MODE_ROWS);
+  u8 modes[0x30]={0};s32 was,seen=0,rows=ps2?12:13;skin.home_game=ps2;I32(modes+0x24)=13-at;I32(modes+0x28)=at;was=mode_chosen(modes,0);assert(!was&&rows==MODE_ROWS);
   for (s32 i=0;i<rows;i++) {
    s32 row,mode;I32(modes+0x24)=(I32(modes+0x24)+way)%MODES;row=mode_chosen(modes,was);mode=(I32(modes+0x24)+at)%MODES;
    assert(row==(was+(way==1?1:rows-1))%rows&&row_mode(row)==mode&&I32(modes+0x24)<MODES);was=row;seen|=1<<mode;
@@ -106,7 +107,7 @@ int main(void){
  }
  in_party=1;event.party.fans[0]=0;event.party.fans[1]=1200;memset(params,0,64);n=0;look_fans(params);assert(!n);I32(params+0x14)=100;look_fans(params);
  assert(n==13&&drawn[5].sprite==LOOK_FANS&&drawn[5].x==344-6*17&&drawn[5].y==281&&drawn[9].sprite==LOOK_FANS+1&&drawn[9].x==344-4*17&&drawn[9].y==333);n=0;in_party=0;
- skin.sirius_ps2=0;
+ skin.home_game=0;
  skin.menu_look=2;free_background();assert(club_layer_shown==-1);skin.menu_look=1;free_background();assert(club_layer_shown==27);
  SELECT_WHEEL=0;assert(row_x(wheel,380,-19)==380);skin.menu_look=0;
  I32(wheel+0x5d4)=1;select_row(wheel,3,0,380,200,100,100);assert(!n);       /* the folder wheel */
@@ -144,7 +145,7 @@ int main(void){
  assert(drawn[2].sprite==(LOOK_SPRITE|57)&&drawn[2].x==153&&drawn[5].sprite==LOOK_BAR+1);
  skin.menu_look=3;n=0;assert(select_draw(params)==1&&n==2&&drawn[1].sprite==(LOOK_SPRITE|57)&&drawn[1].x==153);
  /* SIRIUS as a PS2 game: the arcade's three boxes where it has them, no badges in them, its own mark beside a row */
- skin.menu_look=1;skin.sirius_ps2=1;I32(state+0x62c)=5;I32(state+0x38)=2;I32(state+0x2c)=0;I32(params+8)=154;I32(params+12)=278;
+ skin.menu_look=1;skin.home_game=1;I32(state+0x62c)=5;I32(state+0x38)=2;I32(state+0x2c)=0;I32(params+8)=154;I32(params+12)=278;
  for(s32 k=0;k<20;k++){n=0;assert(select_draw(params)==1&&n==9);}
  assert(drawn[0].sprite==LOOK_LEVELS+12+4&&drawn[0].x==154&&drawn[1].x==154+160&&drawn[7].sprite==LOOK_BAR&&drawn[8].sprite==LOOK_LEFT);
  /* the black ANOTHER in ANOTHER's place, with its own level */
@@ -154,7 +155,7 @@ int main(void){
  assert(drawn[n-8].sprite==LOOK_LEVELS+48+11&&drawn[n-8].x==154+160&&drawn[n-4].sprite==(LOOK_SPRITE|54)&&drawn[n-4].x==drawn[n-6].x&&!drawn[n-4].under&&drawn[n-5].sprite==LOOK_COLOUR+3);
  for(s32 k=0;k<4;k++){n=0;select_draw(params);}assert(drawn[n-1].x==136&&drawn[n-4].x==154+160);      /* the left end jumps out as for any other */
  {s32 q=select_dp();(void)q;n=0;I32(wheel+0x5d4)=0;select_row(wheel,3,0,380,200,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==363&&drawn[0].y==204);}
- skin.sirius_ps2=0;
+ skin.home_game=0;
  /* the logo of the song's style, with its title */
  {static u8 of[2]={0,18};box_high=25;sdb.logo_of=of;sdb.logo=500;
   for(s32 look=0;look<2;look++){

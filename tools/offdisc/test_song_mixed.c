@@ -22,7 +22,7 @@ static unsigned remod;
 #define I32(p) (*(s32 *)(p))
 #define LIST 1000
 static struct {u32 all_charts;u8 emp_fold[FIRST];} sdb;
-static struct {u32 sirius_ps2;} skin;
+static struct {u32 home_game;} skin;
 static u8 state[128],scene[2048],*MS_STATE=state,*play_preview_record,ctx[8000];
 static struct {s32 view,header,initial,active,diff,mixed,id;u8 *ctx,*songs,*diffs;} window;
 static u8 *game_list(u8 *c,s32 vf,s32 d){(void)vf;return c+1000+d*LIST;}
@@ -74,7 +74,7 @@ int main(void){
  assert(game_songs(ctx,3,1)==1&&game_chart(7,1)==0&&game_chart(5,1)==-1);
  assert(game_songs(ctx,VF_LEVEL+19,4)==2&&game_chart(5,4)==0&&game_chart(6,4)==2);
  /* SIRIUS PS2: the black ANOTHER's page has only the songs with one */
- skin.sirius_ps2=1;assert(chart_for(N|H|A,4)==4&&chart_for(X|A,4)==4&&chart_for(N|H,2)==1);skin.sirius_ps2=0;
+ skin.home_game=1;assert(chart_for(N|H|A,4)==4&&chart_for(X|A,4)==4&&chart_for(N|H,2)==1);skin.home_game=0;
  sdb.all_charts=0;assert(game_songs(ctx,3,1)==0&&game_songs(ctx,3,2)==1&&game_songs(ctx,VF_LEVEL+19,2)==1);sdb.all_charts=1;
 
  I32(state+0x38)=2;I32(state+4)=4;window.songs=songs;window.diffs=scene+0x2d5;window.view=6;window.header=2;
@@ -107,7 +107,7 @@ int main(void){
  mixed.pick=mixed.row=2;window.active=1;window.mixed=0;I32(state+0x3c)=3;I32(scene+0x54)=1;mixed_update(scene);
  assert(shown()==1&&mixed.pick==2);window.active=0;I32(state+0x3c)=1;mixed_update(scene);assert(shown()==2);
  /* SIRIUS PS2: from the heading of a folder without black ANOTHERs past their page to NORMAL's, else to it */
- skin.sirius_ps2=1;window.active=1;window.mixed=1;I32(state+0x3c)=3;I32(state+8)=0;I32(state+4)=4;
+ skin.home_game=1;window.active=1;window.mixed=1;I32(state+0x3c)=3;I32(state+8)=0;I32(state+4)=4;
  mixed.pick=mixed.row=window.diff=2;I32(scene+0x54)=2;native=0;mixed_step(scene,125);assert(native==2&&shown()==0&&window.diff==0);
  black_songs=1;mixed.pick=mixed.row=window.diff=2;I32(scene+0x54)=2;native=0;mixed_step(scene,125);assert(native==1&&shown()==4&&mixed.pick==4);
  puts("song mixed: ok");return 0;

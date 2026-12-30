@@ -61,7 +61,7 @@ s32 mixed_step(u8 *scene, s32 song)
     }
     if (I32(MS_STATE + 0x3c) != 3 || mixed_window(scene)) mixed_set(scene, mixed.pick);
     n = mixed_native_step(scene, (s8)song);
-    if (skin.sirius_ps2 && mixed_now(scene) == 4 && mixed_window(scene) && !fold_total(window.ctx, window.id, 4))
+    if (skin.home_game && mixed_now(scene) == 4 && mixed_window(scene) && !fold_total(window.ctx, window.id, 4))
         n = mixed_native_step(scene, (s8)song);             /* none in this folder: no page of it */
     mixed.pick = mixed.row = mixed_now(scene);
     if (mixed_window(scene)) window.diff = mixed.pick;

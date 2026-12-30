@@ -240,7 +240,7 @@ static int course_build(void)
     struct courses *c;
     int i, dp, ranks[2] = { 0 }, experts = 0, errors = 0;
     if (menu_look != MENU_SIRIUS || !menu_part[455] || !menu_part[457]) return 0;
-    if (!sirius_ps2 && save_format != 2) { logf_("courses: EMPRESS's, the old save format cannot keep results of others\n"); return 0; }
+    if (!home_game && save_format != 2) { logf_("courses: EMPRESS's, the old save format cannot keep results of others\n"); return 0; }
     if (!(c = tab_alloc(sizeof *c)) || !(c->results[0] = tab_alloc(COURSE_BYTES(0))) || !(c->results[1] = tab_alloc(COURSE_BYTES(1)))) return -1;
     for (dp = 0; dp < 2; dp++) {
         u16 *song = c->song + dp * 72;
@@ -266,7 +266,7 @@ static int course_build(void)
         for (int j = 0; j < 5; j++) song[j] = course_song(course_expert[i][j], 0, -1);
         experts += course_whole(song, 5);
     }
-    if (!sirius_ps2 && (!experts || !ranks[0])) { logf_("courses: EMPRESS's, too few songs of SIRIUS's\n"); return 0; }
+    if (!home_game && (!experts || !ranks[0])) { logf_("courses: EMPRESS's, too few songs of SIRIUS's\n"); return 0; }
     for (i = 0; i < 10; i++) {
         u32 row = EXPERT_ROW + i * 16;
         if (c->song[COURSE_DAN + i * 5] == NOSLOT) errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
@@ -354,8 +354,8 @@ static int event_build(void)
         if (c && !strcmp(c->source, "arcade") && c->sid / 1000 < 18) e->version[k] = c->sid / 1000;
     }
     sdb->event = e;
-    e->rotation = sirius_ps2;
-    if (!sirius_ps2) {                                  /* what the credits and the gallery ask for, no events */
+    e->rotation = home_game;
+    if (!home_game) {                                  /* what the credits and the gallery ask for, no events */
         memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); e->preview = NOSLOT;
         return 0;
     }

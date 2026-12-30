@@ -191,13 +191,13 @@ class SiriusMenus(unittest.TestCase):
         plates = [int(n) for n in re.search(r'plate\[7\]=\{([\d,]+)', c)[1].split(',')]
         self.assertEqual([M.PLATES.get(n, 'LEGGENDARIA') for n in plates], ['NORMAL', 'HYPER', 'ANOTHER', 'LEGGENDARIA', 'VERY_EASY', 'EASY', 'HARD'])
         launcher = (TOOLS / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
-        folders = re.findall(r'"(\w*)"', re.search(r'MENU_DIR\[\] = \{(.+?)\}', launcher)[1])
+        folders = re.findall(r'"(\w*)"', re.search(r'LOOK_DIR\[\] = \{(.+?)\}', launcher)[1])
         self.assertEqual(['skins/menus/' + f for f in folders[1:4]], [M.OUT, R.OUT, L.OUT])
         for file in '%d%s.if', '%d.snd':
             self.assertIn('"skins/menus/%s/' + file + '"', launcher)
-        self.assertIn('"%s/%s"' % (M.OUT, M.PS2 % 303), launcher)
+        self.assertIn('"skins/menus/%%s/%s"' % (M.PS2 % 303), launcher)
         self.assertEqual(M.PS2, '%dps2.if')
-        self.assertIn('"%s/303%%s%%d.if"' % M.OUT, launcher)
+        self.assertIn('"skins/menus/%s/303%s%d.if"', launcher)
         self.assertIn('#define EVENT_BAR %d ' % M.EVENT_BAR, launcher)
         self.assertIn('#define EVENT_FRAMES %d ' % (len(M.EVENT_VERSIONS) + 1), (TOOLS / 'offdisc' / 'songdb.h').read_text())
         self.assertLess(max(M.screens.NUMBERS), int(re.search(r'#define CONTAINERS (\d+)', launcher)[1]))

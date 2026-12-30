@@ -40,6 +40,7 @@ static char *slurp(const char *path, int *len)
     return b;
 }
 static int fsize(const char *path) { int n = 0; char *b = slurp(path, &n); free(b); return n; }
+static const char *look_file(const char *name, int n) { (void)n; static char path[64]; snprintf(path, sizeof path, "skins/menus/sirius/%s", name); return path; }
 #include "logos.h"
 int main(int n, char **v)
 {

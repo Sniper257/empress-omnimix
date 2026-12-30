@@ -494,7 +494,7 @@ static void lamp_masks(u8 *masks)
 #define LAMP_CLEARED 2
 static s32 black_locked(s32 k, s32 dp)
 {
-    return skin.sirius_ps2 && !(sdb.event && event_all()) && (s8)slot_summary(k)[SUM_LEVELS + (dp ? 5 : 0) + 2] > 0
+    return skin.home_game && !(sdb.event && event_all()) && (s8)slot_summary(k)[SUM_LEVELS + (dp ? 5 : 0) + 2] > 0
         && slot_save(k, dp ? 2 : 0, 2)[0xf] >> 5 < LAMP_CLEARED;
 }
 /* the charts of an added song in a context, as the game lists its own (0x214f60, the lists of 0x213550): those with a level; in

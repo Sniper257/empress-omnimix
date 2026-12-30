@@ -39,15 +39,17 @@ static s32 ca_burst(u32 side,u32 lane){
 static const struct custom_art_pack *ca_custom_burst(u32 side,u32 lane){return ca.native[side]>>lane&1?0:ca.custom_bomb[side];}
 /* An owner's turntable (0), explosion (1) or lane cover (2), -1 for what the game's CUSTOMIZE says or the arcade's turntable. */
 static s32 ca_choice(u32 owner,u32 kind){
- if(!skin.sirius_ps2)return ca_prefs()->art[owner][kind];
- u32 v=ca.pick[kind];
- if(!kind)return v==SIRIUS_TURNTABLE?-1:(s32)v;
- if(kind==2)return v>=SIRIUS_COVER?0:v;
- return v==SIRIUS_EXPLOSION?(s32)(CUSTOM_BOMB_BASE+SIRIUS_ART_ID):v>SIRIUS_EXPLOSION_RANDOM?10:(s32)v;
+ if(skin.home_game==GAME_SIRIUS){
+  u32 v=ca.pick[kind];
+  if(kind==1)return v==SIRIUS_EXPLOSION?(s32)(CUSTOM_BOMB_BASE+SIRIUS_ART_ID):v>SIRIUS_EXPLOSION_RANDOM?10:(s32)v;
+  if(kind)return v<SIRIUS_COVER?(s32)v:0;
+  return v==SIRIUS_TURNTABLE?-1:(s32)v;
+ }
+ return ca_prefs()->art[owner][kind];
 }
-static void ca_frame(u8 *play){const struct cs_preferences *p=ca_prefs();if(skin.sirius_ps2)play[9]=play[4]=0;else if(p->frame>=0){u32 v=p->frame;if(v==7){v=ca_random(7);if(v==6)v=0;}play[9]=v;play[4]=v==6;}}
+static void ca_frame(u8 *play){const struct cs_preferences *p=ca_prefs();if(skin.home_game==GAME_SIRIUS)play[9]=play[4]=0;else if(p->frame>=0){u32 v=p->frame;if(v==7){v=ca_random(7);if(v==6)v=0;}play[9]=v;play[4]=v==6;}}
 static void ca_prepare(u8 *play){
- u32 dp=cs_dp();ca.filter=2;if(skin.sirius_ps2)ca_pick();
+ u32 dp=cs_dp();ca.filter=2;if(skin.home_game==GAME_SIRIUS)ca_pick();
  for(u32 side=0;side<2;side++){LOOP_PAD();if(dp&&side){ca.turn[1]=ca.turn[0];ca.bomb[1]=ca.bomb[0];ca.cover[1]=ca.cover[0];continue;}u32 owner=dp?0:side;
   s32 t=ca_choice(owner,0),b=ca_choice(owner,1),c=ca_choice(owner,2);
   ca.turn[side]=t==9?(s32)ca_random(9):t;ca.bomb[side]=b==9?(s32)ca_random(9):b;
@@ -76,11 +78,11 @@ static int ca_custom_queue(u32 id){
 }
 static void ca_custom_load(u8 *hud){
  if(party_play_on())ca_custom_queue(GALLERY_FIRST);
- u32 style=cs_style(),dp=cs_dp(),chosen=skin.sirius_ps2?ca.pick[2]:0;
+ u32 style=cs_style(),dp=cs_dp(),chosen=skin.home_game==GAME_SIRIUS?ca.pick[2]:0;
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
  u32 cover=skin.cover_fid[hud[5]?0:1];
  const struct custom_art_pack *added=chosen>=SIRIUS_COVER?cs_pack(hud[5]?3:2,SIRIUS_COVER_ID+chosen-SIRIUS_COVER):0;if(added)cover=added->fid;
- ca.custom_turn=skin.sirius_ps2&&ca.pick[0]==SIRIUS_TURNTABLE?cs_pack(TURNTABLE_KIND,SIRIUS_ART_ID):0;
+ ca.custom_turn=skin.home_game==GAME_SIRIUS&&ca.pick[0]==SIRIUS_TURNTABLE?cs_pack(TURNTABLE_KIND,SIRIUS_ART_ID):0;
  if(ca.custom_turn&&!ca_custom_queue(ca.custom_turn->fid))ca.custom_turn=0;
 ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
 ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
@@ -90,7 +92,7 @@ ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
 #endif
  for(u32 s=0;s<2;s++){LOOP_PAD();ca.custom_bomb[s]=0;ca.native[s]=0;
   if(style<2&&s!=style)continue;u32 owner=dp?0:s;
-  const struct custom_art_pack *bomb=cs_pack(1,skin.sirius_ps2&&ca.pick[1]>=SIRIUS_EXPLOSION?SIRIUS_ART_ID:ca_choice(owner,1)-CUSTOM_BOMB_BASE);
+  const struct custom_art_pack *bomb=cs_pack(1,skin.home_game==GAME_SIRIUS&&ca.pick[1]>=SIRIUS_EXPLOSION?SIRIUS_ART_ID:ca_choice(owner,1)-CUSTOM_BOMB_BASE);
   if(bomb&&ca_custom_queue(bomb->fid))ca.custom_bomb[s]=bomb;
  }
 }
@@ -114,7 +116,7 @@ unsigned long long ca_bomb_init_call(FS_ARGS){
 unsigned long long ca_bomb_hit_call(FS_ARGS){
  if(a>1)return ca_bomb_hit_body(FS_PASS);
  u8 *cfg=CS_NATIVE(0x1686c0,u8 *(*)(void))();u8 before=cfg[0x50+3*0x4d];
- s32 v=ca.bomb[(u32)a];if(v==10&&b<8&&skin.sirius_ps2&&ca.custom_bomb[(u32)a])v=ca_burst(a,b);
+ s32 v=ca.bomb[(u32)a];if(v==10&&b<8&&skin.home_game==GAME_SIRIUS&&ca.custom_bomb[(u32)a])v=ca_burst(a,b);
  const struct custom_art_pack *custom=b<8?ca_custom_burst(a,b):0;
  if(v>=0){
   cfg[0x50+3*0x4d]=v==10?10:0;
@@ -194,6 +196,6 @@ unsigned long long ca_cover_bottom_call(FS_ARGS){hid_mask();unsigned long long r
  * Preview snapshots/restores these globals separately from per-style options.
  * SIRIUS as a PS2 game has no such rows: what the player chose on the game's own screens holds. */
 void frame_geometry(u8 *play){
- const struct cs_preferences *p=ca_prefs();if(!skin.sirius_ps2&&cs_style()<4){u8 *sys=cs_system();if(p->layout>=0)*(u32 *)(sys+0x84)=p->layout;if(p->dp_type>=0)*(u32 *)(sys+0x88)=p->dp_type;}
+ const struct cs_preferences *p=ca_prefs();if(skin.home_game!=GAME_SIRIUS&&cs_style()<4){u8 *sys=cs_system();if(p->layout>=0)*(u32 *)(sys+0x84)=p->layout;if(p->dp_type>=0)*(u32 *)(sys+0x88)=p->dp_type;}
  CS_NATIVE(0x1fa3e0,void (*)(u8 *))(play);
 }

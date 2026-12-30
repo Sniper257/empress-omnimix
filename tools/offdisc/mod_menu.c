@@ -29,7 +29,7 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
 enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_CANCEL,LOOKS_ROWS};
-#define MENU_HOME (skin.sirius_ps2?MENU_LOOKS:MENU_ROOT)
+#define MENU_HOME (skin.home_game?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
 static int menu_eligible(u8 *scene)

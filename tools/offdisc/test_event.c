@@ -49,14 +49,14 @@ static void frames(void)
     for(i=0;i<EVENT_FRAMES;i++)for(k=0;k<EVENT_FRAME_FILES;k++)event.frame[i][k][0]=1000+i*10+k,event.frame[i][k][1]=1;
     for(k=0;k<=EVENT_FRAME_FILES;k++)event.empress[k][0]=2000+k,event.empress[k][1]=1;
     for(k=67;k<73;k++)ENTRY(k)[1]=k-66;
-    ENTRY(183)[1]=3;EFFECT_NONE=77;skin.frame_pack=9;skin.sirius_ps2=1;event.folder=-1;
+    ENTRY(183)[1]=3;EFFECT_NONE=77;skin.frame_pack=9;skin.home_game=1;event.folder=-1;
     ev_kept[4]=0;frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1,9,0);frame(6,1,9,0);frame(7,2000,0,0);             /* a style's: with a song of its folder */
     ev_kept[4]=1<<2;frame(2,1000,EVENT_FRAME_PACK,0);frame(3,1,9,0);event.open=1;frame(3,1010,EVENT_FRAME_PACK,0);event.open=0;ev_kept[4]=0x11111;
     frame(0,1,9,0);frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1000,EVENT_FRAME_PACK,0);frame(6,1040,EVENT_FRAME_PACK,0);
     frame(7,2000,0,0);frame(8,2000,0,6);
     rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);
     event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
-    skin.sirius_ps2=0;frame(2,1,9,0);
+    skin.home_game=0;frame(2,1,9,0);
 }
 
 static void done(s32 slot,s32 d,s32 lamp,s32 rank){records[slot][d][15]=lamp<<5;records[slot][d][11]=rank<<4;}
@@ -177,9 +177,9 @@ static void party(void)
     ev_party|=PARTY_OPENED;assert(!event_locked(451)&&song_new(451)&&party_chart(451)<0);records[451][1][15]=1<<5;assert(!song_new(451));records[451][1][15]=0;assert(song_new(451));event.party.file[0][1]=0;
     /* TEST: a hundredth, and one of everything; RELOCK takes back what was won */
     ev_test=1;assert(party_needs(0)==12&&ev_need(60)==1);ev_test=0;assert(party_needs(0)==1200);
-    ev_kept[4]=ev_home=ev_plays=ev_kept[9]=0;event.open=0;skin.sirius_ps2=1;assert(event_locked(0)&&event_locked(500)&&!frame_won(3)&&!party_open());
+    ev_kept[4]=ev_home=ev_plays=ev_kept[9]=0;event.open=0;skin.home_game=1;assert(event_locked(0)&&event_locked(500)&&!frame_won(3)&&!party_open());
     assert(spelt("SNIPER")==5&&!event_locked(0)&&!event_locked(500)&&frame_won(3)&&party_open()==PARTY_EVENTS-1&&!ev_kept[4]&&!ev_home);       /* everything, and nothing counted as won */
-    assert(spelt("RELOCK")==4&&event_locked(0)&&!frame_won(3));skin.sirius_ps2=0;
+    assert(spelt("RELOCK")==4&&event_locked(0)&&!frame_won(3));skin.home_game=0;
     ev_kept[6]=77;ev_kept[4]=5;assert(spelt("TEST")==3&&ev_test&&spelt("RELOCK")==4&&!ev_party&&!ev_kept[4]&&ev_kept[6]==77);ev_test=0;
 }
 

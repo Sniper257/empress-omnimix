@@ -78,6 +78,7 @@ typedef struct {                       /* per music-select context */
 } pool_t;
 
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
+enum { GAME_SIRIUS = 1, GAME_RESORT };   /* launcher/home.h HOMES */
 typedef struct {
     u32 lane_tint;                     /* lane sprites' vertex colour 0x00BBGGRR, 0x80 = 1.0 (draw_hook, songdb.S) */
     u32 note_zoom;                     /* +4  note zoomY % for the game's own note sprites (note_hook) */
@@ -99,7 +100,7 @@ typedef struct {
     u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, wide / whole */
     u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS, 2 Resort Anthem, 3 Lincle (*_menus.py) */
     u32 lift_classic;                  /* +144 under a lifted judge line: 0 the lane cover, 1 black */
-    u32 sirius_ps2;                    /* +148 menu_look 1 as SIRIUS as a PS2 game: the arcade's difficulties, event and customize screen */
+    u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
 } skin_t;

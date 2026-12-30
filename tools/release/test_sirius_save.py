@@ -23,10 +23,14 @@ class OwnSave(unittest.TestCase):
         launcher = read('launcher', 'main.c')
         target = launcher[launcher.index('static ml_target save_target(void)'):]
         target = target[:target.index('\n}')]
-        words = [bytes(int(h, 16) for h in re.findall(r'\\x(\w\w)', s)).decode('shift_jis') for s in re.findall(r'"((?:\\x\w\w)+)"', target)]
-        self.assertEqual(words, ['１６　ＥＭＰＲＥＳＳ', '１７　ＳＩＲＩＵＳ'])
-        self.assertIn('if (!sirius_ps2) return selected_profile;', target)
-        self.assertIn('"skins/menus/sirius/%s"' % M.SAVE_ICON, launcher)
+        words = lambda text: [bytes(int(h, 16) for h in re.findall(r'\\x(\w\w)', w)).decode('shift_jis') for w in re.findall(r'"((?:\\x\w\w)+)"', text)]
+        homes = read('launcher', 'home.h')
+        titles, folders = words(homes), re.findall(r'"(BISLPM-573\w+)"', homes)
+        self.assertEqual((words(target), titles), (['１６　ＥＭＰＲＥＳＳ'], ['１７　ＳＩＲＩＵＳ', '１８　ＲＥＳＯＲＴ']))
+        self.assertTrue(all(len(t) <= len('１６　ＥＭＰＲＥＳＳ') for t in titles))
+        self.assertEqual(folders, ['BISLPM-57317SIRIUS', 'BISLPM-57318RESORT'])
+        self.assertIn('if (!home) return selected_profile;', target)
+        self.assertIn('look_file("%s", 0)' % M.SAVE_ICON, launcher)
 
     def test_no_save_of_empress_is_read(self):
         """Without its files the load ends there: only a result of 2 goes on to EMPRESS's older ones."""
@@ -46,7 +50,7 @@ class OwnSave(unittest.TestCase):
 
     def test_its_settings_menu_has_the_two_looks_only(self):
         menu = read('mod_menu.c')
-        self.assertIn('#define MENU_HOME (skin.sirius_ps2?MENU_LOOKS:MENU_ROOT)', menu)
+        self.assertIn('#define MENU_HOME (skin.home_game?MENU_LOOKS:MENU_ROOT)', menu)
         self.assertIn('menu.page=MENU_HOME;menu.active=1;', menu)
 
 

@@ -47,7 +47,7 @@ static int image_value(FILE *f,const char *key,const char *label,const u32 *was,
 }
 static int image_write(u32 entry){
  u32 bytes=RES_HI-RM_LO,*was,vd_at=RES_LO;FILE *f;int bad;
- if(!sirius_ps2||!sdb->event){fputs("The settings are not SIRIUS PS2's\n",stderr);return -1;}
+ if(!home_game||!sdb->event){fputs("The settings are not SIRIUS PS2's\n",stderr);return -1;}
  if(video){fputs("The image's own resolution must be 480i\n",stderr);return -1;}
  if(!remod_present()){fputs("ReMOD is missing: remod/ has no patch file\n",stderr);return -1;}
  if(remod_apply())return -1;

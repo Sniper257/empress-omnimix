@@ -64,7 +64,7 @@ class LauncherC(unittest.TestCase):
     def test_the_black_another_stays_in_sirius_ps2(self):
         """EMPRESS's own art for the fourth difficulty is not painted over there, and its records keep that chart."""
         text = (LAUNCHER / 'main.c').read_text(encoding='utf-8')
-        self.assertIn('badge_black = sirius_ps2;', text)
+        self.assertIn('badge_black = home_game;', text)
         self.assertNotIn('0x18b4e0', text)
         self.assertIn('if (badge_black && !b->badge) return 0;', (LAUNCHER / 'badges.h').read_text(encoding='utf-8'))
 

@@ -492,7 +492,7 @@ static s32 event_frame_of(void)
 {
     s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
     if (f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
-    if (!sdb.event || !skin.sirius_ps2) return -1;
+    if (!sdb.event || skin.home_game != GAME_SIRIUS) return -1;
     f = cs_native_asset(0);
     if (f == SIRIUS_FRAME_RANDOM) do { f = ca_random(SIRIUS_FRAME_RANDOM); LOOP_PAD(); } while (!frame_won(f));
     if (!frame_won(f)) f = 0;
@@ -504,7 +504,7 @@ static s32 event_frame_of(void)
 /* 0x196a90: whether CUSTOMIZE offers a choice (kind 0: the frames) */
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
-    if (skin.sirius_ps2) return kind || frame_won(n);
+    if (skin.home_game == GAME_SIRIUS) return kind || frame_won(n);
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return state[4 + kind * 0x4d + n];
 }

@@ -101,7 +101,7 @@ static int bc_key(u32 key[2])
     /* Scalars are rebound after restore. Only choices that change generated
      * resources or executable patches belong in the image identity. */
     int opts[] = {frame_pack, menu_choice, input_mode, n_mods, n_styles, n_songs, n_nskins, n_jskins,
-                  sirius_ps2 ? frame_available : menu_look == MENU_SIRIUS ? save_format : 0};   /* the events' frames; video, autosave,
+                  home ? frame_available : menu_look == MENU_SIRIUS ? save_format : 0};   /* the events' frames; video, autosave,
        word-only mods, the folder voice variant and the note / judgement skin patch at every boot (boot_patches) */
     bc_hash(key, key + 1, opts, sizeof opts);
     u32 at_opts = key[0];
@@ -121,10 +121,10 @@ static int bc_key(u32 key[2])
     bc_file("music/music.txt", key, key + 1, 0);        /* optional; select_music.py names files by content */
     bc_file("previews/previews.txt", key, key + 1, 0);  /* optional; a changed bank changes the clips' sectors */
     bc_file(LOGO_FILE, key, key + 1, 0);
-    bc_file(WON_FILE, key, key + 1, 0);
+    if (home) bc_file(WON_FILE, key, key + 1, 0);
     bc_file("skins/popups/source.txt", key, key + 1, 0);
     char path[96];
-    snprintf(path, sizeof path, "skins/menus/%s/source.txt", MENU_DIR[menu_look]);
+    snprintf(path, sizeof path, "skins/menus/%s/source.txt", LOOK_DIR[menu_look]);
     if (menu_look) bc_file(path, key, key + 1, 0);
                                                         /* every skin is prepared: its skin.txt carries its sprites' hash */
     for (int i = 0; i < n_nskins; i++) {
