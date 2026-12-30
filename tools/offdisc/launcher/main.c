@@ -2687,6 +2687,7 @@ static int badges_build(void)
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
         errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
         errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
+        errs += apply_word(0x17a0dc, 0x24030002, 0x24030001, "menus") + apply_word(0x17ce94, 0x2403000c, 0x24030001, "menus");    /* CLEAR and FAILED begin with the numbers, the DJ LEVEL's sound with its letters (the arcade's 0x45f990) */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */
             static const u32 keys[][3] = { { 0x20ad34, 0x2406016f, 0x24060174 }, { 0x20ac20, 0x24a5fffb, 0x24a50000 }, { 0x20abdc, 0x2442003e, 0x24420047 },
                                            { 0x20ac08, 0x2442004f, 0x24420059 }, { 0x20abd0, 0x240400ed, 0x240400e6 }, { 0x20abfc, 0x240400ae, 0x240400a8 } };
