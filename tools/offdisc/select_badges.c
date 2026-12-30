@@ -34,7 +34,7 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
 }
 #endif
 #define SLOT_STEP 75                    /* from one gem to the next */
-#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in SIRIUS PS2, where they are at the arcade's places */
+#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in a PS2 game, where they are at the arcade's places */
 #define BADGE_W 23
 #define BADGE_H 17
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
@@ -93,7 +93,7 @@ static void shade_gem(const u8 *params,s32 slot)
  * SIRIUS's at the left beside it. It comes with the title, whose params these are: from the same side, with its flashes, and
  * behind it: the game shows what it is given first over the rest. Returns whether the title was drawn */
 #define SONG_TITLE 0x2a
-#define TITLE_X (skin.home_game==GAME_SIRIUS?346:346-INFO_SHIFT)
+#define TITLE_X (skin.home_game?346:346-INFO_SHIFT)
 static s32 logo_with_title(u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
