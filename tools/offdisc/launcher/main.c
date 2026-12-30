@@ -2667,6 +2667,13 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
     { 0x267680, 0x16f700, 0x16f870 }, { 0x267690, 0x16f700, 0x16f870 },             /* and a light each (course_light_hook) */
+    /* CLASS MODE's results: where the numbers are (DOUBLE's first, 2P's last), and the digits of the whole percentage */
+    { 0x15dcc4, 0x24060061, 0x2406004e }, { 0x15dcc8, 0x240700f8, 0x240700f6 }, { 0x15dd0c, 0x24060091, 0x2406007d },
+    { 0x15dd10, 0x240700d2, 0x240700d1 }, { 0x15dd4c, 0x24060061, 0x2406004e }, { 0x15dd50, 0x24070118, 0x24070117 },
+    { 0x15dd94, 0x24060091, 0x2406007d }, { 0x15dde4, 0x2406004a, 0x24060047 }, { 0x15de2c, 0x24060091, 0x24060082 },
+    { 0x15dbfc, 0x240601e7, 0x240601fa }, { 0x15dc44, 0x2406022e, 0x24060235 }, { 0x15de90, 0x240601fe, 0x24060201 },
+    { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
+    { 0x266110, 57, 54 },
 };
 
 /* before anything else adds to these containers */

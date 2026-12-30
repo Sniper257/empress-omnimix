@@ -3,6 +3,7 @@ with song select."""
 import afp_native
 import native_anim as N
 import sirius_menus as M
+import sirius_pictures
 import sirius_screens as S
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Record, Sprite
 from older_frames import Txp2
@@ -371,8 +372,60 @@ def shrunk(image, size):
     return image.resize((max(1, round(image.width * k)), max(1, round(image.height * k))), Image.LANCZOS)
 
 
-BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 2: result, 308: game_over}    # containers of the PS2 game alone
-FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common'           # of the arcade's sys
+# Results of CLASS MODE: container 30, and the picture behind each class
+CLASS_RESULTS = ((0, '1p_failed'), (1, '1p_clear'), (2, '2p_failed'), (3, '2p_clear'))
+CLASS_RESULT_DP, CLASS_RESULT_SP = 4, 5
+CLASS_RESULT_LETTERS = {9: 'dan', 10: '1', 11: '10', 14: '2', 16: '3', 18: '4', 20: '5', 22: '6', 24: '7', 26: '8', 28: '9', 31: 'syo', 33: 'den', 35: 'kai', 37: 'kyu'}
+CLASS_RESULT_SPRITES = {**{n: 'dn_' + c for n, c in CLASS_RESULT_LETTERS.items()},
+                        **{n + i: name + '%02d' % i for n, name in ((50, 't_'), (62, 'cr_'), (72, 'gg_'), (82, 'maxc_')) for i in range(10)}}
+NUMBERS_NOW = 13                                        # a callback: the game writes them, at the launcher's RESORT_SCREENS
+CLASS_NUMBERS = 't_01', 'maxc_00', 'cr_01', 'gg_01'
+
+
+def class_result(native, arts):
+    A, before = native.animations, native.used()
+    if len(A) != 6 or len(native.sprites) != 98:
+        raise ValueError('unknown container 30')
+    art = arts('d_result')
+
+    for n, clip, picture in (CLASS_RESULT_DP, 'dan_result_dp', 14), (CLASS_RESULT_SP, 'dan_result_sp', 25):
+        if n == CLASS_RESULT_SP:
+            art.pictures.textures['ps_dp'] = art.pictures.textures['ps_sp']     # the clip has the other one in its place
+        shown(A[n], stand_in(art, art.animation(clip, without=CLASS_NUMBERS), {'dn_7': 0, 'dn_kyu': 1, 'class_bg_dummy': picture}),
+              [M.still(NUMBERS_NOW, 0, 0, start=min(r.start for r in named(art, art.animation(clip, only=CLASS_NUMBERS), CLASS_NUMBERS)), end=A[n].length + 1000, kind=CALLBACK)])
+        art.pictures.made.clear()
+    for n, clip in CLASS_RESULTS:
+        shown(A[n], art.animation(clip))
+    trimmed(native, before)
+    for n, picture in CLASS_RESULT_SPRITES.items():
+        native.sprites[n].image = art.image(picture)
+
+
+def class_file(rank):
+    """The arcade's file for a name of sirius_pictures.CLASS."""
+    number = 'SYODAN' in rank and '1' or rank[2:-3]
+    return 'class_fail' if rank.endswith('FAILE') else 'class_%s%02d' % ('kyu' if rank.endswith('KYU') else 'dan', int(number))
+
+
+# {container: (file, picture)}, whole pictures: the classes' and those of a good DJ LEVEL, where the arcade draws lots
+LEVELS_SEEN = {'result_aaa': (5, 7, 16, 26, 27, 28), 'result_aa': (8, 17, 24, 25)}
+WHOLE = {**{n: (class_file(rank), rank[:2].lower() + '_result_bg') for n, rank in sirius_pictures.CLASS.items()},
+         **{n: ('result_a', 'bg%02d' % (k % 4)) for k, n in enumerate(sirius_pictures.CHARACTERS)},
+         **{n: (name, 'bg%02d' % (k % (3 if name == 'result_aaa' else 4))) for name, numbers in LEVELS_SEEN.items() for k, n in enumerate(numbers)}}
+
+
+def whole(name):
+    def picture(native, arts):
+        if any(s.size != sirius_pictures.SIZE for s in native.sprites):
+            raise ValueError('unknown picture')
+        for sprite in native.sprites:
+            sprite.image = arts(name[0]).image(name[1])
+    return picture
+
+
+BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 2: result, 308: game_over,
+         **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
+FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 def made(originals, read, progress):
