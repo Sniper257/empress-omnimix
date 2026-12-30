@@ -1,0 +1,98 @@
+"""Lincle's Qpros: their sheets and corners (lincle_qpro.py), dressing and drawing (offdisc/qpro.c)."""
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lincle_qpro as Q  # noqa: E402
+import native_anim as N  # noqa: E402
+from fast_lzss import lzss  # noqa: E402
+
+OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
+CODE = (OFFDISC / 'qpro.c').read_text(encoding='utf-8')
+numbers = lambda name: [eval(n) for n in re.search(re.escape(name) + r'.*?= \{([^}]*)\}', CODE).group(1).split(',')]
+
+
+def chunks(data):
+    at, sheets = struct.unpack_from('<2H', data)
+    out = []
+    for whole, packed in struct.iter_unpack('<2I', data[at - 8 * (sheets + 1):at]):
+        out.append(lzss(data[at:at + packed], whole))
+        at += packed
+    return out
+
+
+class LincleQpro(unittest.TestCase):
+    def test_the_runtime(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'qpro'
+            subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_qpro.c', '-o', exe], check=True)
+            subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
+
+    def test_both_sides_have_the_same_numbers(self):
+        self.assertEqual(numbers('qpro_count[QPRO_KINDS]'), [len(Q.PARTS[k]) for k in Q.KINDS])
+        self.assertEqual(numbers('qpro_bytes[QPRO_KINDS]'), [Q.BYTES[k] for k in Q.KINDS])
+        shown = re.search(r'shown\[QPRO_PICTURES\] = \{([^}]*)\}', CODE).group(1).replace('QPRO_FACES', '3')
+        self.assertEqual([Q.SPRITES[int(n)] for n in shown.split(',')], list(Q.ORDER))
+        self.assertEqual(sum(len(p) for p in Q.PARTS.values()), 223)
+        self.assertTrue(all(len(p) == len(set(p)) for p in Q.PARTS.values()))
+
+    def test_pictures_lie_beside_each_other(self):
+        for size, pictures in Q.SHEETS.values():
+            self.assertFalse(size[0] % 128 or size[1] % 16)
+            used = np.zeros(size[::-1], int)
+            for x, y, w, h in pictures.values():
+                self.assertTrue(x + w <= size[0] and y + h <= size[1])
+                used[max(0, y - 1):y + h, max(0, x - 1):x + w] += 1         # with a point between them
+            self.assertLessEqual(used.max(), 2)
+            self.assertFalse(any(used[y:y + h, x:x + w].max() > 1 and used[y:y + h - 1, x:x + w - 1].max() > 1 for x, y, w, h in pictures.values()))
+
+    def test_a_part_keeps_its_pictures(self):
+        red, blue = Image.new('RGBA', (50, 100), (255, 0, 0, 255)), Image.new('RGBA', (50, 100), (0, 0, 255, 128))
+        raw = Q.sheet('hand', {'hand_r': red, 'hand_l': blue})
+        self.assertEqual(len(raw), Q.BYTES['hand'])
+        (w, h), places = Q.SHEETS['hand']
+        index = np.frombuffer(raw, np.uint8)[1024:][N.X.layout(w, h)].reshape(h, w)
+        seen = N.palette_of(raw)[index]
+        self.assertEqual(tuple(seen[50, 20]), (255, 0, 0, 255))
+        self.assertEqual(tuple(seen[50, 60, :3]), (0, 0, 255))
+        self.assertEqual(seen[50, 50, 3], 0)
+
+    def test_swimwear_is_never_read(self):
+        for kind, names in Q.LEFT_OUT.items():
+            for name in names:
+                self.assertIn(name, Q.PARTS[kind])
+                self.assertIsNone(Q.there(kind, name, lambda n: self.fail('read ' + n)))
+
+    def test_a_larger_picture_grows_from_its_corner(self):
+        corner = (10., 20.), (90., 20.), (10., 100.), (90., 100.)
+        frame = [SimpleNamespace(name='qp_' + n, corners=corner) for n in Q.ORDER]
+        actions = SimpleNamespace(bytecode=SimpleNamespace(actions=[1]))
+        clip = SimpleNamespace(tags=[actions], frames=[SimpleNamespace(start_tag_offset=0)] * Q.FRAMES)
+        file = SimpleNamespace(r=SimpleNamespace(swfs={Q.MOTION: clip}, textures={'qp_' + n: Image.new('L', (80, 80)) for n in Q.ORDER}))
+        with mock.patch('afp_native.Clips', lambda f: SimpleNamespace(traced=lambda c: [frame] * Q.FRAMES)):
+            made = Q.corners(file)
+        self.assertEqual(made[0][Q.ORDER.index('head')], (160, 320, 1440, 320, 160, 320 + 83 * 16))
+        self.assertFalse(actions.bytecode.actions)
+
+    def test_the_container(self):
+        motion = [[(f, p, 1, 2, 3, -4) for p in range(12)] for f in range(Q.FRAMES)]
+        meta, *sheets = chunks(Q.container(2, motion))
+        zero, count, animations, sprites, rects, more = struct.unpack_from('<4H2I', meta)
+        self.assertEqual((zero, count, animations, sprites), (0, 10, 0, 2 * len(Q.SPRITES)))
+        self.assertEqual([len(s) for s in sheets], [Q.BYTES[k] for k in Q.KINDS] * 2)
+        self.assertEqual(struct.unpack_from('<4H', meta, rects + 8 * (len(Q.SPRITES) + 1)), (0, 6 * 1024, 80, 120))
+        self.assertEqual(struct.unpack_from('<6h', meta, more + 12 * (12 * 99 + 11)), motion[99][11])
+
+
+if __name__ == '__main__':
+    unittest.main()

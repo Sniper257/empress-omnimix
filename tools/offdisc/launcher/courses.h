@@ -361,12 +361,12 @@ static void party_build(struct party *p)
     p->extra[0] = party_song(17005, 0); p->extra[1] = party_song(17001, 0);
     logf_("party mode: %d of the arcade's %d songs, %d others in place of the rest\n", own, all, other);
 }
-/* the songs to be won, in the order of offdisc/event.c and resort_event.c: Resort Anthem's tours (thirteen songs),
+/* the songs to be won, in the order of offdisc/event.c, resort_event.c and kingdom.c: Resort Anthem's tours (thirteen songs),
  * the first event's, the next version's */
 static const u16 event_songs[][EVENT_SONGS] = {
     { 17048, 17055, 17056, 17017, 17047, 17057, 17058, 17009, 17050, 17059, 17060, 17006, 17049, 17061, 17062, 17044, 17040, 17063, 17064, 17024, 17016, 17041, 17022, 18032 },
     { 18033, 18058, 18057, 18007, 18017, 18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004, 0, 0, 0, 0, 0, 0, 0, 0, 18051, 18032, 19026 },
-    { 0 } };                                            /* Lincle's: not decided yet */
+    { 19026, 19009, 19004, 19042, 19016, 19030, 19033, 19007, 19002, 19061, 19062, 19063, 19064, 19065, 0, 0, 7013, 8019, 9046, 10005, 15030, 19031, 19008, 0 } };    /* the kingdom's bosses and level prizes (kingdom.c); SHADE, DIAVOLO */
 static const u16 home_songs[][HOME_SONGS] = {
     { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060 },
     { 31249, 33312, 31234, 31246, 28207, 31104, 33284, 33315, 33302, 33313, 33309 }, { 0 } };
@@ -442,6 +442,7 @@ static void story_build(void)
     }
     logf_("%s: %d of the arcade's %d songs, %d others in place of the rest\n", home_game == GAME_LINCLE ? "step up" : "story", own, all, others);
 }
+#include "kingdom.h"
 static int event_build(void)
 {
     struct event *e;
@@ -467,7 +468,7 @@ static int event_build(void)
     for (int i = 0; home_game == GAME_SIRIUS && i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);
     if (home_game == GAME_SIRIUS) party_build(&e->party);
-    else if (story_find(&e->party)) return -1;
+    else if (story_find(&e->party) || (home_game == GAME_LINCLE && kingdom_find(e))) return -1;
     logf_("events: %d of %d songs, %d of %d home version songs, %d of %d frames\n", found, EVENT_SONGS, own, HOME_SONGS, frames, EVENT_FRAMES);
     return 0;
 }
