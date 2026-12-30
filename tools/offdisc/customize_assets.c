@@ -102,6 +102,7 @@ ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
   const struct custom_art_pack *bomb=cs_pack(1,game&&ca.pick[1]>OWN_EXPLOSION_RANDOM(game)?OWN_ART_ID(game)+OWN_EXPLOSIONS(game)-1:ca_choice(owner,1)-CUSTOM_BOMB_BASE);
   if(bomb&&ca_custom_queue(bomb->fid))ca.custom_bomb[s]=bomb;
  }
+ fight_load();
 }
 static u32 ca_cover_id(u8 *hud,u32 side){return ca.custom_cover?ca.custom_cover:*(u32 *)(unsigned long)(0x281e00+ca.cover[side]*8+(hud[5]?0:4));}
 unsigned long long ca_load_call(FS_ARGS){
