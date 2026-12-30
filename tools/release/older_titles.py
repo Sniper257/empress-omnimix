@@ -1,0 +1,198 @@
+"""The song titles, genres, artists and title cards that the Resort Anthem arcade has as pictures, in place of drawn ones.
+
+Its graph_data/sys/mdata.bin holds them for every song up to its own: l_ (the wheel's), t_ (large), g_ and a_, the very ones
+of EMPRESS's home version where a song is in both, and i_<name>.bin a card each. Which song a picture belongs to is in no
+file that can be read: a picture is known by its likeness to the title that was drawn for the song, and by its name.
+"""
+import re
+from difflib import SequenceMatcher
+from pathlib import Path
+
+FILE = Path('graph_data') / 'sys' / 'mdata.bin'
+LAST = 18                                               # the arcade's version: later songs are not in it
+KINDS = {'wheel': 'l_', 'title': 't_', 'genre': 'g_', 'artist': 'a_'}
+TALLEST = {'wheel': 24, 'title': 48, 'genre': 16, 'artist': 24}     # rows of the launcher's sprite slots
+SHAPE = 192, 20                                         # a title's likeness is looked at in this size
+SAME, SAME_LINE = .8, .7                                # as alike as this needs no name
+PASSES = (.65, .2, .05), (.55, .2, .15)                 # likeness and half the names' together, likeness alone, and more than the next picture's by
+CARD = 298, 349
+
+
+def folder(older):
+    """The data folder of the Resort Anthem arcade among the chosen older ones, None without it."""
+    for chosen in older:
+        for data in (Path(chosen), Path(chosen) / 'data', Path(chosen) / 'contents' / 'data', *Path(chosen).glob('*/contents/data')):
+            if (data / FILE).is_file() and (data / FILE).open('rb').read(4) == b'TXP2':
+                return data
+    return None
+
+
+def pictures(data):
+    """{sprite: {name: picture}}"""
+    from older_frames import Txp2
+    textures = Txp2((data / FILE).read_bytes()).r.textures
+    return {kind: {name[2:]: image.convert('RGBA') for name, image in textures.items() if name.startswith(start)} for kind, start in KINDS.items()}
+
+
+def light(image):
+    import numpy as np
+    a = np.asarray(image).astype(float)
+    return a[:, :, :3].max(2) * (a[:, :, 3] > 0)
+
+
+def shape(lit):
+    """(a title's letters in one size for all, how wide they are for their height), None for an empty one."""
+    import numpy as np
+    from PIL import Image
+    rows, columns = np.where(lit > 90)
+    if not len(rows):
+        return None
+    box = lit[rows.min():rows.max() + 1, columns.min():columns.max() + 1]
+    flat = np.asarray(Image.fromarray(box.astype(np.uint8)).resize(SHAPE, Image.BILINEAR)).astype(float).ravel()
+    flat -= flat.mean()
+    return flat / (np.linalg.norm(flat) or 1), box.shape[1] / box.shape[0]
+
+
+def drawn(data, palette):
+    """The light of a sprite file of ours."""
+    import numpy as np
+    import struct
+    w, h, _, clear, _ = struct.unpack_from('<HHHBB', data, 4)
+    levels = np.array([0 if i == clear else max(p[:3]) for i, p in enumerate(palette)], float)
+    return levels[np.frombuffer(data, np.uint8, w * h, 12)].reshape(h, w)
+
+
+def words(name):
+    return re.sub(r'[^a-z0-9]', '', name.lower())
+
+
+def called(name, title):
+    """How much a picture's name is like a title's: the arcade's are its first letters, or its words."""
+    a, b, parts, whole = words(name), words(title), name.lower().split('_'), re.split(r'[^a-z0-9]+', title.lower())
+    if not a or not b:
+        return 0
+    return max(SequenceMatcher(None, a, b, False).ratio(), .95 * (len(a) >= 4 and b.startswith(a)), .95 * (len(parts) > 1 and set(parts) <= set(whole)))
+
+
+def matched(shapes, titles, found):
+    """{song: picture's name}: shapes {song: shape}, titles {song: its name in Latin letters}, found {name: shape}. The sure ones first;
+    of the pictures that are left, the rest have to choose less carefully."""
+    out, taken = {}, set()
+    for least, alike, apart in PASSES:
+        free = {n: s for n, s in found.items() if s and n not in taken}
+        scores = [best(own, titles[song], free, least, alike, apart) + (song,) for song, own in shapes.items() if own and song not in out]
+        for score, name, song in sorted(scores, reverse=True):
+            if score and name not in taken:
+                out[song] = name
+                taken.add(name)
+    return out
+
+
+def best(own, title, found, least, alike, apart):
+    """(how good, the picture's name), (0, '') when none is good enough: that together and in likeness, and better by `apart`."""
+    import numpy as np
+    names = list(found)
+    if len(names) < 2:
+        return 0, ''
+    like = np.stack([found[n][0] for n in names]) @ own[0]
+    like -= .5 * np.maximum(0, abs(np.log(np.array([found[n][1] for n in names]) / own[1])) - .1)
+    both = like + .5 * np.array([called(n, title) for n in names])
+    first, second = np.argsort(-both)[:2]
+    good = like[first] >= SAME or both[first] >= least and like[first] >= alike and both[first] - both[second] >= apart
+    return (float(both[first]), names[first]) if good else (0, '')
+
+
+def same(own, found):
+    """The name of the genre's or artist's picture that is the drawn one, None without one: many songs have the same."""
+    import numpy as np
+    like = {n: float(s[0] @ own[0]) - .5 * max(0, abs(np.log(s[1] / own[1])) - .1) for n, s in found.items() if s} if own else {}
+    name = max(like, key=like.get, default=None)
+    return name if name and like[name] >= SAME_LINE else None
+
+
+def cards(data):
+    return {p.stem[2:]: p for p in (data / FILE).parent.glob('i_*.bin')}
+
+
+def card(name, title, found):
+    """The card of the song whose title's picture has this name; a few are called a little differently."""
+    if name in found:
+        return found[name]
+    close = max(found, key=lambda n: max(called(n, name), called(n, title)), default=None)
+    return found[close] if close and max(called(close, name), called(close, title)) >= .7 else None
+
+
+def sprite_file(kind, image, containers):
+    """A picture as the game's own sprites are: in the greys of their container; colours come later (title_colours.py)."""
+    import arcade_text as X
+    import text_native as T
+    size, _, reference = X.SPRITES[kind][:3]
+    target = X.opened(containers[size])
+    box = image.getchannel('A').getbbox()
+    image = image.crop((0, 0, image.width, box[3])) if box else image
+    if not box or image.height > TALLEST[kind]:
+        return None
+    pixels = [(*p[:3], 255 if p[3] >= 128 else 0) for p in image.getdata()]
+    sheet = target.rects[reference][1] >> 10
+    return T.map_pixels(*image.size, pixels, target.palette(sheet), sheet, 'peak', set(target.sprite(reference)[2]))
+
+
+def card_file(path):
+    import text_native as T
+    from older_frames import Txp2
+    from PIL import Image
+    image = next(iter(Txp2(path.read_bytes()).r.textures.values())).convert('RGB').convert('L')
+    if image.size != CARD:
+        return None
+    sheet = Image.new('L', (T.CARD_SHEET, T.CARD_SHEET))
+    sheet.paste(image, (0, 0))
+    return T.card_container(sheet.tobytes())
+
+
+def put(megamix, path, data):
+    """Writes a song's file unless it is this one, coloured since or not. Returns whether it was written."""
+    import title_colours as TC
+    if TC.uncoloured(megamix, path.relative_to(megamix).as_posix()) == data:
+        return False
+    TC.write(path, data)
+    return True
+
+
+def apply(data, megamix, work, songs, progress=print):
+    """The arcade's pictures for the installed songs that it has. songs: the arcade song list; work: its songs folder has the
+    titles as they were drawn, which the pictures are known by."""
+    import arcade_batch as B
+    import arcade_text as X
+    import title_colours as TC
+    from wheel_titles import arcade_number
+    TC.load(megamix)
+    megamix, containers, found = Path(megamix), X.base_containers(megamix), pictures(data)
+    shapes = {kind: {name: shape(light(image)) for name, image in of.items()} for kind, of in found.items()}
+    palettes = {kind: X.opened(containers[size]).palette(X.opened(containers[size]).rects[reference][1] >> 10)
+                for kind, (size, _, reference, *_) in X.SPRITES.items() if size in containers}
+    if not {'wheel', 'title'} <= set(palettes):
+        return 0
+    titles, own = {}, {}
+    for song in sorted((megamix / 'songs').glob('*/*/song.txt')):
+        number = arcade_number(song)
+        info = B.song_info(songs, number) if number else None
+        first = Path(work) / 'songs' / song.parent.relative_to(megamix / 'songs') / 'wheel.spr'
+        if info and number // 1000 <= LAST and first.is_file():
+            titles[song.parent] = info['texts'].get('ascii_title') or info['title']
+            own[song.parent] = shape(drawn(first.read_bytes(), palettes['wheel']))
+    names, every, count = matched(own, titles, shapes['wheel']), cards(data), 0
+    for folder, name in names.items():
+        files = {'wheel.spr': sprite_file('wheel', found['wheel'][name], containers)}
+        if name in found['title']:
+            files['title.spr'] = sprite_file('title', found['title'][name], containers)
+        for kind in ('genre', 'artist'):
+            path = Path(work) / 'songs' / folder.relative_to(megamix / 'songs') / (kind + '.spr')
+            if kind in palettes and path.is_file():
+                other = same(shape(drawn(path.read_bytes(), palettes[kind])), shapes[kind])
+                files[kind + '.spr'] = sprite_file(kind, found[kind][other], containers) if other else None
+        path = card(name, titles[folder], every)
+        files['card.if'] = card_file(path) if path else None
+        count += any([put(megamix, folder / file, made) for file, made in files.items() if made and (folder / file).is_file()])
+    progress("the arcade's own titles: %d of %d songs, %d changed%s" % (len(names), len(own), count, '; drawn as before: ' + ', '.join(
+        sorted(titles[f] for f in own if f not in names)) if len(names) < len(own) else ''))
+    return count

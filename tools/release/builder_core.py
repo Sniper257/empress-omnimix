@@ -19,6 +19,7 @@ import discs
 import select_music
 from builder_text import TEXT
 import dvd_size
+import older_titles
 from title_colours import LEFT_GREY, is_sirius
 
 HERE = Path(__file__).resolve().parent
@@ -406,14 +407,14 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'extras': ('megamix', 'contents', 'older', 'picture', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
-          'sirius': ('megamix', 'iso', 'contents', 'older', 'remod'),
+          'sirius': ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
 MORE = {'sirius': ('image', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
 NEW = 'full', 'sirius'                          # jobs that can make their folder
 SIRIUS_OWN = {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'}     # the SIRIUS CS tab's own files for these
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'resort', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
 REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), ('sirius', 'contents'), ('sirius', 'older'), ('sirius', 'remod')}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -613,6 +614,7 @@ def warnings(v, running, room=40):
         out += [Row('', 'warn', 'w_picture', {'path': v['picture']})] if v.get('picture') and not Path(v['picture']).is_file() else []
         out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
+        out += [Row('', 'warn', 'w_resort', {'path': v['resort']})] if v.get('resort') and not older_titles.folder([v['resort']]) else []
     if 'copy' in running:
         fs, _ = drive_info(v['copy_to'])
         if fs and fs.lower() not in ('exfat', 'fat32'):
@@ -659,6 +661,9 @@ def commands(rows, v, o):
     if v.get('picture'):
         for line in (imported, extras):
             line += ['--gallery-picture', v['picture']]
+    if v.get('resort'):
+        for line in (imported, extras):
+            line += ['--resort', v['resort']]
     if v.get('sprites'):
         for line in (imported, extras):
             line += ['--party-sprites', v['sprites']]

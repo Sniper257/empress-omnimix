@@ -140,6 +140,7 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
 - **Black ANOTHER:** a fourth chart for some songs (23 on the ordinary DVD, 56 on the dual-layer one), in FREE on a page of its own after
   ANOTHER. A song's opens when its ANOTHER is cleared, and the page appears with the first. Most are in the arcade folder; thirteen are
   only on the home discs, so keep the DJ TROOPERS and PREMIUM BEST ISOs beside the EMPRESS one if you have them.
+- **Resort Anthem arcade folder** (optional): the older songs and SIRIUS's own get their original videos, titles and title cards from it.
 - **PARTY MODE:** the arcade's six events with their stories, after BEGINNER in the main menu, for one player on either side. Three songs
   bring fans, and enough of them win the event and open the next. The arcade's songs that are not installed have others in their place.
   The last event opens a song for all modes, each one pictures in GALLERY. The songs are played on the arcade's stage, with its gauge

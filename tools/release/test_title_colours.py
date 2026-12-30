@@ -292,7 +292,7 @@ class TitleColours(unittest.TestCase):
         w, stops = 10, [(200,) * 3, (40,) * 3, (120,) * 3]
         px = bytes([1] * w * 9 + ([1] + [0] * (w - 1)) * 3)                 # nine rows, then the tail of a p
         out = C.redraw(px, w, 12, 0, palette, stops, lambda c: int(c[0]), even=True)
-        self.assertEqual([out[y * w] for y in range(12)], [200, 160, 120, 80, 40, 60, 80, 100, 120, 100, 80, 60])
+        self.assertEqual([out[y * w] for y in range(12)], [200, 160, 120, 80, 40, 60, 80, 100, 120, 120, 120, 120])
 
     def test_only_the_ticked_styles_are_coloured(self):
         quiet = lambda *a: None

@@ -31,6 +31,7 @@ TIMELINE, TIMELINE_AT = 'seq', 0x7d4       # the timeline's slot 1 name, and its
 CLIP_FPS, FPS = 60, 30
 WAIT = (60, 180)                     # random.randrange: 60..179 frames
 SIZE = (320, 240)                    # composited at this size, 4:3 like the movies
+TALL = (304, 416)                    # the older arcades' movies and clips: the pane beside the lane
 
 
 def clip_ranges(slot):
@@ -101,7 +102,8 @@ def schedule(lengths, clips, timed, notes, bars, sid, end_ms):
 
 
 class Layers:
-    """A layer .ifs loaded for drawing; frames(clip) are SIZE RGBA arrays at FPS, the clip fitted and centred."""
+    """A layer .ifs loaded for drawing; frames(clip) are `size` RGBA arrays at FPS, the clip fitted and centred."""
+    size = SIZE
 
     def __init__(self, path):
         import io
@@ -141,16 +143,35 @@ class Layers:
     def frames(self, clip):
         from bemani.format.afp.types import Color, Matrix
         box = self.r.compute_path_location(clip)
-        scale = min(SIZE[0] / box.width, SIZE[1] / box.height)
+        scale = min(self.size[0] / box.width, self.size[1] / box.height)
         w, h = round(box.width * scale), round(box.height * scale)
-        x, y = (SIZE[0] - w) // 2, (SIZE[1] - h) // 2
+        x, y = (self.size[0] - w) // 2, (self.size[1] - h) // 2
         step = CLIP_FPS // FPS
         wanted = list(range(1, self.length(clip) + 1, step))
         for img in self.r.render_path(clip, background_color=Color(0.0, 0.0, 0.0, 0.0), only_frames=wanted,
                                       movie_transform=Matrix.affine(a=scale, b=0.0, c=0.0, d=scale, tx=0.0, ty=0.0)):
-            canvas = np.zeros((SIZE[1], SIZE[0], 4), np.uint8)
+            canvas = np.zeros((self.size[1], self.size[0], 4), np.uint8)
             pic = np.asarray(img.convert('RGBA'))[:h, :w]   # the renderer may round a pixel short
             canvas[y:y + pic.shape[0], x:x + pic.shape[1]] = pic
             yield canvas
 
 
+class OlderLayers(Layers):
+    """The same of the Resort Anthem arcade (graph_data/sys/<song>.bin), drawn on the whole screen: what its movie's pane shows."""
+    size = TALL
+    SCREEN, LEFT = 640, 168
+
+    def __init__(self, path):
+        from older_frames import Txp2
+        self.r = Txp2(Path(path).read_bytes()).r
+        self.names = {swf.exported_name for swf in self.r.swfs.values()}
+
+    def frames(self, clip):
+        from bemani.format.afp.types import Color
+        w, h = self.size
+        left = self.LEFT if self.r.compute_path_location(clip).width == self.SCREEN else 0
+        for img in self.r.render_path(clip, background_color=Color(0.0, 0.0, 0.0, 0.0), only_frames=list(range(1, self.length(clip) + 1, CLIP_FPS // FPS))):
+            canvas = np.zeros((h, w, 4), np.uint8)
+            pic = np.asarray(img.convert('RGBA'))[:h, left:left + w]
+            canvas[:pic.shape[0], :pic.shape[1]] = pic
+            yield canvas

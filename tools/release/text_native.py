@@ -142,15 +142,22 @@ def card_metadata():
     return bytes(out)
 
 
-def title_card(atlas,texts):
-    from text_raster import card_image
+CARD_SHEET=384
+
+
+def card_container(pixels):
+    """The native container of a static card: a grey picture of CARD_SHEET x CARD_SHEET bytes."""
     from bga_codec import lzss_encode
-    im=card_image(atlas,texts)
     meta=card_metadata()
-    raw=bytearray(1024+384*384)
+    raw=bytearray(1024+CARD_SHEET*CARD_SHEET)
     for i in range(256):raw[swizzle(i)*4:swizzle(i)*4+4]=bytes((i,i,i,128))
-    for y in range(384):
-        for x in range(384):raw[1024+offset(x,y,384)]=im.p[y*384+x]
+    for y in range(CARD_SHEET):
+        for x in range(CARD_SHEET):raw[1024+offset(x,y,CARD_SHEET)]=pixels[y*CARD_SHEET+x]
     packed=[lzss_encode(meta,48),lzss_encode(bytes(raw),48)]
     header=struct.pack('<HH',20,1)+b''.join(struct.pack('<II',len(r),len(c)) for r,c in zip((meta,raw),packed))
     return header+b''.join(packed)
+
+
+def title_card(atlas,texts):
+    from text_raster import card_image
+    return card_container(card_image(atlas,texts).p)

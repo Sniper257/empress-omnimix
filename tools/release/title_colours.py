@@ -35,7 +35,7 @@ WHEEL = 0x12a                   # the wheel titles' container: a song record's +
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 GREY_TOP, GREY_BOTTOM = (234,) * 3, (167,) * 3       # the gradient of the grey titles EMPRESS has itself
 BLUE = 'sirius'                 # the style with EMPRESS's blue (blue())
-DRAWN = 'blue 2'                        # another name when the blue is drawn in another way: installed titles are done again
+DRAWN = 'blue 3'                        # another name when the blue is drawn in another way: installed titles are done again
 LINE = .35                              # of a title's widest row: fewer pixels are the tails of g, p and y
 BLUE_WHEEL, BLUE_LARGE = 0x60, 0x4e     # DOMINION's title in the wheel's container, Bad Maniacs's in the large titles' one
 LARGE_LINE = 'S', '12b', 'b0'   # a large title's line in song.txt
@@ -44,6 +44,8 @@ LARGE_BYTES = 505856
 LARGE_SHA = '3ff0982c8f370388ab837280735f4e41b2e623026b78182cdca7302f365ef275'
 LARGE_SHADES = 12               # entries of its palette for a colour that it does not hold, along the gradient
 PREVIEW = {BLUE: (18, 'resort_anthem')}     # a style's songs from the next arcade version have that one's colour, as EMPRESS's home version gave SIRIUS's its blue
+TEAL = 0x2fd3d8, ((243, 255, 254), (228, 252, 251), (203, 247, 246), (173, 241, 241), (139, 234, 233), (100, 225, 225), (52, 211, 213), (18, 197, 202),
+                  (8, 165, 185), (8, 117, 170), (42, 157, 190), (126, 255, 245))      # that arcade's own: its wheel's, and the rows of its large titles
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
 COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
@@ -232,7 +234,8 @@ def redraw(px, w, h, clear, palette, stops, near, even=False):
         if even:
             peak = max(whole * .5, *lum[y * w:(y + 1) * w])
         f = max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0)
-        f = max(2 - f, 0) if f > 1 else f     # tails below the line: back through the gradient
+        if f > 1:                             # tails below the line: its last colour, else back through the gradient
+            f = 1 if even else max(2 - f, 0)
         n = min(int(f * (len(stops) - 1)), len(stops) - 2)
         part = f * (len(stops) - 1) - n
         grad = [a + (b - a) * part for a, b in zip(stops[n], stops[n + 1])]
@@ -312,7 +315,7 @@ class Large:
             raw, free = bytearray(container.chunk(self.sheet + 1)), sorted(twins)
             raw[1024:] = raw[1024:].translate(self.table)
             for n, (style, colour) in enumerate(sorted(colours.items())):
-                rows = self.stops[style] = toned(self.stops[BLUE], colour)
+                rows = self.stops[style] = TEAL[1] if colour == TEAL[0] else toned(self.stops[BLUE], colour)
                 shades[style] = free[n * LARGE_SHADES:(n + 1) * LARGE_SHADES]
                 for k, entry in enumerate(shades[style]):
                     shade = rows[round(k * (len(rows) - 1) / (LARGE_SHADES - 1))]
@@ -548,6 +551,16 @@ def native_titles(root):
     return out
 
 
+def uncoloured(root, name):
+    """A song's file as it was before it got its colour (load first), None if it is not there."""
+    path = Path(root) / name
+    try:
+        data = path.read_bytes()
+        return (Path(root) / KEPT / name).read_bytes() if _record.get(name, [None, None])[1] == sha(data) else data
+    except OSError:
+        return None
+
+
 def write(path, data):
     tmp = path.with_name(path.name + '.colouring')
     tmp.write_bytes(data)
@@ -648,6 +661,8 @@ def recolour(root, progress=print, batch=64):
     grey = read_grey(root)
     blues = {BLUE} if blue(root) else set()
     chosen = {k: v for k, v in colours(root).items() if k not in grey | blues}
+    if blues:
+        chosen.update({k: TEAL[0] for _, k in PREVIEW.values() if chosen.get(k) == COLOURS[k]})
     wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, DRAWN))
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))

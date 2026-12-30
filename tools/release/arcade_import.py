@@ -85,15 +85,19 @@ def need_packages(*modules):
                  '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
 
 
-def titles_and_holds(contents, megamix, work, made):
-    """What every installation needs of the skins: its songs' titles (but for those just made), the styles' logos and the
-    charge notes."""
+def titles_and_holds(contents, megamix, work, made, resort=None):
+    """What every installation needs of the skins: its songs' titles (but for those just made; those of the Resort Anthem arcade
+    where its data is given), the styles' logos and the charge notes."""
     lists = music_lists(contents)
     if lists:
         import arcade_songdb
         import wheel_titles
         print('== song titles')
-        wheel_titles.redraw(contents, megamix, work, arcade_songdb.build(lists), made=made)
+        songs = arcade_songdb.build(lists)
+        wheel_titles.redraw(contents, megamix, work, songs, made=made)
+        if resort:
+            import older_titles
+            older_titles.apply(resort, megamix, work, songs)
     import arcade_batch
     import style_logos
     print('== the styles\' logos')
@@ -159,6 +163,7 @@ def main(argv=None):
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before SIRIUS PS2\'s title (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
+    p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: SIRIUS as a PS2 game gets its movies, titles and title cards (older_titles.py)")
     p.add_argument('--dual-layer', action='store_true', help='SIRIUS as a PS2 game: also the songs of sirius-ps2-dl.txt, folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
@@ -201,9 +206,12 @@ def main(argv=None):
         import stream_rate
         stream_rate.lower_all(megamix)
 
-    sirius = is_sirius(megamix)
+    sirius, resort = is_sirius(megamix), None
+    if sirius:
+        import older_titles
+        resort = older_titles.folder([a.resort] * bool(a.resort) + a.older)
     if not a.skip_skins or sirius and not a.only:
-        titles_and_holds(contents, megamix, work, made)
+        titles_and_holds(contents, megamix, work, made, resort)
         if sirius:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:
@@ -229,7 +237,7 @@ def main(argv=None):
     if not a.skip_movies:
         import arcade_movie
         print('== movies')
-        arcade_movie.main([str(contents), str(megamix)])
+        arcade_movie.main([str(contents), str(megamix)] + (['--older', str(resort)] if resort else []))
 
     print('done: rebuild the launcher cache before playing if you use one')
 

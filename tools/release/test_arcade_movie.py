@@ -87,3 +87,12 @@ def test_set_start_changes_only_the_start_and_a_reimport_keeps_it(tmp_path):
     assert b[0x60:0x62] == b'\xfe\xff' and a[:0x60] + a[0x62:] == b[:0x60] + b[0x62:]
     B.keep_movie(old)(new)
     assert (new / 'record.bin').read_bytes() == b
+
+
+def test_resort_anthem_movies_go_by_todays_names(tmp_path):
+    folder = tmp_path / 'movie'
+    folder.mkdir()
+    for name, size in (('1700.4', 1), ('0200.4', 1), ('Bo17d.4', 1), ('1801.4', 0)):
+        (folder / name).write_bytes(bytes(size))
+    assert M.older_movies(tmp_path) == {'17000': folder / '1700.4', '2000': folder / '0200.4', 'bo17d': folder / 'Bo17d.4'}
+    assert M.fitted({'older': True}) == M.WHOLE and M.fitted({}) == M.FIT

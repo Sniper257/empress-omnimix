@@ -52,6 +52,8 @@ RATE = 2_300_000                # bits a second; less where everything has to fi
 VIDEO = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-mbd', 'rd', '-trellis', '1', '-g', '18', '-bf', '2']
 SYSTEM = ['-f', 'svcd', '-packetsize', '16384']
 FIT = 'scale=%d:-2:flags=lanczos,setsar=1,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black' % (SIZE, SIZE, SIZE)
+WHOLE = 'scale=%d:%d:flags=lanczos,setsar=1' % (SIZE, SIZE)      # of an older arcade: its picture has the shape of the pane that shows it
+OLDER = '.megamix/older-movies.json'         # the movies made of those
 
 
 def song_entries(music_files):
@@ -88,6 +90,21 @@ def movie_files(contents):
             for p in sorted(folder.glob('*' + ext)) if folder.is_dir() else []:
                 out[p.stem.lower()] = p
     return out
+
+
+def older_movies(data):
+    """{name: path} of the Resort Anthem arcade's movies by today's names (1700.4 is 17000's own)."""
+    return {(str(int(p.stem[:2]) * 1000 + int(p.stem[2:])) if p.stem.isdigit() and len(p.stem) == 4 else p.stem.lower()): p
+            for p in sorted((data / 'movie').glob('*.4')) if p.stat().st_size}
+
+
+def older_layers(data, sid):
+    path = data / 'graph_data' / 'sys' / ('%02d%02d.bin' % divmod(sid, 1000))
+    return path if path.is_file() and path.stat().st_size else None
+
+
+def fitted(job):
+    return WHOLE if job.get('older') else FIT
 
 
 def installed(megamix):
@@ -145,7 +162,7 @@ def sample(job):
         outs = [Path(folder) / ('%d.mpg' % q) for q in dvd_size.QUALITIES]
         cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', str(job['src'])]
         for q, out in zip(dvd_size.QUALITIES, outs):
-            cmd += ['-vf', "select='lt(mod(t,10),1)',setpts=N/FRAME_RATE/TB," + FIT] + VIDEO + ['-q:v', str(q), '-f', 'mpeg2video', str(out)]
+            cmd += ['-vf', "select='lt(mod(t,10),1)',setpts=N/FRAME_RATE/TB," + fitted(job)] + VIDEO + ['-q:v', str(q), '-f', 'mpeg2video', str(out)]
         subprocess.run(cmd, check=True, timeout=1800)
         taken = length // 10 + min(length % 10, 1)
         clips = CLIPS if job['kind'] == 'layered' else 1
@@ -198,23 +215,25 @@ def finish(tmp, dst):
     os.replace(tmp, dst)
 
 
-def encode(src, dst, seconds=None, cut=0, rate=RATE):
+def encode(src, dst, seconds=None, cut=0, rate=RATE, view=FIT):
     """One movie -> dst (written beside it, then moved in); loops the source up to `seconds` when given, or leaves out
     its first `cut` frames (60 a second)."""
     tmp = dst.with_name(dst.name + '.tmp')
     source = (['-stream_loop', '-1'] if seconds else []) + (['-ss', '%.4f' % (cut / 60)] if cut else []) + ['-i', str(src)]
-    squeeze(source + (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', FIT], rate, tmp)
+    squeeze(source + (['-t', '%.2f' % seconds] if seconds else []) + ['-vf', view], rate, tmp)
     finish(tmp, dst)
 
 
-def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
+def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE, view=FIT):
     """The genre movie with the song's layer clips over it (arcade_layers), looped up to `seconds`; `one` is the
     song's arcade .1. The clips follow the song, which the movie may not start with."""
     import tempfile
     import numpy as np
     import arcade_layers as L
-    w, h = L.SIZE
-    layers = L.Layers(ifs)
+    layers = L.OlderLayers(ifs) if ifs.suffix == '.bin' else L.Layers(ifs)
+    if view == WHOLE:
+        layers.size = L.TALL
+    w, h = layers.size
     has_timeline, clips = L.clips_of(entry)
     clips = [(c, ranges) for c, ranges in clips if c in layers.names]
     timed = layers.timeline(struct.unpack_from('<i', entry, L.TIMELINE_AT)[0]) if has_timeline else []
@@ -222,7 +241,7 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
     lead = movie_delay(entry) * 1000 / 60
     plan = [(ms - lead, c) for ms, c in L.schedule(lengths, clips, timed, *L.play_of(one), sid, seconds * 1000 + lead)]
     if not plan:
-        encode(src, dst, seconds, rate=rate)
+        encode(src, dst, seconds, rate=rate, view=view)
         return None
     tmp = dst.with_name(dst.name + '.tmp')
     size4 = w * h * 4
@@ -240,7 +259,7 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE):
                                 '-r', str(L.FPS), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
         drawn = Path(work) / 'drawn.mkv'
         enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', FIT + ',format=yuv420p', '-c:v', 'ffv1', str(drawn)],
+                                '-s', '%dx%d' % (w, h), '-r', str(L.FPS), '-i', '-', '-vf', view + ',format=yuv420p', '-c:v', 'ffv1', str(drawn)],
                                stdin=subprocess.PIPE)
         k, size = 0, w * h * 3
         try:
@@ -288,22 +307,22 @@ def layers_due(path):
 
 def run(job):
     """One job (a process of its own: drawing clips is Python work): (dst, error or None)."""
-    rate = job.get('rate', RATE)
+    rate, view = job.get('rate', RATE), fitted(job)
     try:
         if job['kind'] == 'layered':
             stamp = job['dst'].with_name(LAYERS)
             job['dst'].with_name('movie.retry').unlink(missing_ok=True)
             try:
                 note = encode_layered(job['src'], job['dst'], job['seconds'], job['ifs'], job['entry'], job['one'],
-                                      job['sid'], rate)
+                                      job['sid'], rate, view)
                 stamp.write_text('revision %d\n%s' % (LAYER_REVISION, note + '\n' if note else ''), encoding='utf-8')
                 return job['dst'], note
             except Exception as e:  # noqa: BLE001 - the genre movie alone until drawing layers improves
-                encode(job['src'], job['dst'], job['seconds'], rate=rate)
+                encode(job['src'], job['dst'], job['seconds'], rate=rate, view=view)
                 stamp.write_text('revision %d\n%s: %s\n' % (LAYER_REVISION, type(e).__name__, e), encoding='utf-8')
                 return job['dst'], 'layer clips failed (%s: %s); the movie plays without them' % (type(e).__name__, e)
         else:
-            encode(job['src'], job['dst'], job['seconds'], job.get('cut', 0), rate)
+            encode(job['src'], job['dst'], job['seconds'], job.get('cut', 0), rate, view)
         return job['dst'], None
     except Exception as e:  # noqa: BLE001 - reported, the song keeps the movie it had
         return job['dst'], 'failed (%s: %s)' % (type(e).__name__, e)
@@ -408,6 +427,7 @@ def main(argv=None):
     p.add_argument('--jobs', type=int, default=0, help='movies encoded at once (default: one per CPU thread, as many as the free memory holds)')
     p.add_argument('--redo', action='store_true', help='encode movies that exist already')
     p.add_argument('--redo-layers', action='store_true', help='encode the movies of songs with layer clips again')
+    p.add_argument('--older', type=Path, help="the Resort Anthem arcade's data folder: its movies where it has the song's")
     a = p.parse_args(argv)
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is not on the PATH')
@@ -418,6 +438,8 @@ def main(argv=None):
     import megamix as M
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
     entries, files, songs = song_entries(I.music_lists(contents)), movie_files(contents), installed(megamix)
+    older = older_movies(a.older) if a.older else {}
+    files.update(older)
     if a.ids:
         want = {int(x) for x in a.ids.split(',') if x.strip()}
         songs = {k: v for k, v in songs.items() if k in want}
@@ -438,13 +460,14 @@ def main(argv=None):
             jobs.append({'kind': 'own', 'src': files[name], 'dst': folder / 'movie.mpg', 'seconds': None,
                          'cut': cut, 'users': [(folder, 'movie.mpg')]})
             continue
-        ifs = L.layer_file(contents, entry, sid) if any(L.clips_of(entry)) and sid in sources else None
+        ifs = (name in older and older_layers(a.older, sid) or L.layer_file(contents, entry, sid)) if any(L.clips_of(entry)) and sid in sources else None
         if ifs:                                         # the genre movie with its clips: a movie of its own
             jobs.append({'kind': 'layered', 'src': files[name], 'dst': folder / 'movie.mpg', 'sid': sid, 'ifs': ifs,
                          'entry': entry, 'one': C._song_files(sources[sid])[0]('.1'),
                          'seconds': song_seconds(sources[sid]) + 2, 'users': [(folder, 'movie.mpg')]})
         else:
             shared.setdefault(name, []).append((sid, folder))
+    before = set(json.loads((megamix / OLDER).read_text(encoding='utf-8'))) if (megamix / OLDER).is_file() else set()
     pack, pack_record = pack_jobs(megamix)
     jobs += pack
     movies = megamix / 'movies'
@@ -453,10 +476,17 @@ def main(argv=None):
         seconds = max((song_seconds(sources[sid]) for sid, _ in users if sid in sources), default=180) + 2
         jobs.append({'kind': 'shared', 'src': files[name], 'dst': movies / (name + '.mpg'), 'seconds': seconds,
                      'users': [(f, '/movies/%s.mpg' % name) for _, f in users]})
+    whose = lambda job: job['dst'].relative_to(megamix).as_posix()
+    for job in jobs:
+        job['older'] = job['src'] in older.values()
     n = a.jobs or B.auto_jobs()[0]
-    fitted = dvd_size.enabled(megamix) and not a.ids
-    again = fit(megamix, jobs, n) if fitted else set()
-    todo = [j for j in jobs if a.redo or not j['dst'].is_file() or j['dst'] in again
+    sized = dvd_size.enabled(megamix) and not a.ids
+    if sized:                                           # one from another source is measured and made as a new one
+        record = dvd_size.load(megamix)
+        record['movies'] = {k: v for k, v in record.get('movies', {}).items() if k not in {whose(j) for j in jobs if j['older'] != (whose(j) in before)}}
+        dvd_size.save(megamix, record)
+    again = fit(megamix, jobs, n) if sized else set()
+    todo = [j for j in jobs if a.redo or not j['dst'].is_file() or j['dst'] in again or j['older'] != (whose(j) in before)
             or 'cut' in j and starts.get(place(j['dst'].parent), [0, 0])[1] != j['cut']
             or j['kind'] == 'layered' and (a.redo_layers or layers_due(j['dst'].with_name(LAYERS)))]
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
@@ -465,7 +495,7 @@ def main(argv=None):
              ', %d without a movie' % len(missing) if missing else ''))
     # clip drawing is parallel inside each job too (afp_blend): its threads shared out, not all of them per job
     os.environ.setdefault('NUMBA_NUM_THREADS', str(max(1, (os.cpu_count() or 2) // n)))
-    done, failed, rates = 0, set(), {j['dst']: j.get('rate') for j in todo}
+    done, failed, by = 0, set(), {j['dst']: j for j in todo}
     with ProcessPoolExecutor(n) as pool:
         pending = [pool.submit(run, {k: v for k, v in j.items() if k != 'users'}) for j in todo]
         for future in as_completed(pending):
@@ -473,10 +503,15 @@ def main(argv=None):
             done += 1
             if err and err.startswith('failed'):
                 failed.add(dst)
-            elif fitted:
-                record = dvd_size.load(megamix)
-                record['movies'][dst.relative_to(megamix).as_posix()] = rates[dst]
-                dvd_size.save(megamix, record)
+            else:
+                name = dst.relative_to(megamix).as_posix()
+                before = before - {name} | ({name} if by[dst]['older'] else set())
+                (megamix / OLDER).parent.mkdir(exist_ok=True)
+                (megamix / OLDER).write_text(json.dumps(sorted(before), indent=0) + '\n', encoding='utf-8')
+                if sized:
+                    record = dvd_size.load(megamix)
+                    record['movies'][name] = by[dst].get('rate')
+                    dvd_size.save(megamix, record)
             print('[%d/%d] %s%s' % (done, len(todo), dst.relative_to(megamix), ': ' + err if err else ''),
                   flush=True)
     for job in jobs:
