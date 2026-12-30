@@ -1,9 +1,9 @@
 /* What is won in Resort Anthem as a PS2 game (launcher/courses.h has the songs in this order), included by event.c. Its first event is
  * the arcade's: ANTHEM LANDING on the EXTRA STAGE after three stages of AA, then 灼熱Beach Side Bunny; event.c has the rules, which are
  * SIRIUS's too. The arcade's tours, whose DELLAR need its network, are songs with AA here: every second one opens the next song of the
- * JAPAN TOUR, after it of the WORLD TOUR. The folder PARALLEL ROTATION opens as there, by clearing the songs of a style: ten of them, or
- * all that there are. Of a song's charts any one counts, SP or DP. */
-enum { TOUR_SONGS = 13, TOUR_STEP = 2, ROTATION_FIRST = TOUR_SONGS, ROTATION_STYLES = 6, ROTATION_NEED = 10, ROTATION_OWN = 30, ROTATION_LAST = ROTATION_FIRST + ROTATION_STYLES, ROTATION_THREE = 3 };
+ * JAPAN TOUR, after it of the WORLD TOUR. Of a song's charts any one counts, SP
+ * or DP. */
+enum { TOUR_SONGS = 13, TOUR_STEP = 2 };
 /* The home version songs, each by something that fits it */
 enum { RESORT_BIRD, RESORT_EXAM, RESORT_CLUB, RESORT_SUMMER, RESORT_BUNNY, RESORT_LABYRINTH, RESORT_LIGHTS, RESORT_OCEAN, RESORT_WAKE, RESORT_WAVE, RESORT_SUNBIRD };
 
@@ -36,32 +36,21 @@ static s32 resort_best(s32 k, s32 *rank, s32 *all)
  * STANDARD to its end, CHAOTIC SUNBIRD for HARD where the tempo changes, examination leave for a class */
 static void resort_check(void)
 {
-    static const u8 style[ROTATION_STYLES] = { 15, 18, 17, 14, 13, 16 };        /* of what the songs of PARALLEL ROTATION ask for */
-    s32 there[ROTATION_STYLES], had[ROTATION_STYLES], k, i, rank, all, aa = 0, fast = 0, own = 0, ocean = 0, tempo = 0, combo = 0, three = 0;
+    s32 k, i, rank, all, aa = 0, fast = 0, own = 0, ocean = 0, tempo = 0, combo = 0;
     u32 won = 0, home = 0;
-    for (i = 0; i < ROTATION_STYLES; i++) { there[i] = had[i] = 0; LOOP_PAD(); }
     for (k = 0; k < (s32)sdb.n_new; k++) {
         const short *bpm = (const short *)(slot_summary(k) + SUM_BPM);
-        s32 of = sdb.event->version[k], best = resort_best(k, &rank, &all);
+        s32 best = resort_best(k, &rank, &all);
         LOOP_PAD();
-        if (event_of(k) < 0) for (i = 0; i < ROTATION_STYLES; i++) { if (of == style[i]) { there[i]++; had[i] += best >= 3; } LOOP_PAD(); }
         if (best < 3) continue;
         aa += rank <= 1;
-        own += of == 18;
+        own += sdb.event->version[k] == 18;
         fast += bpm[0] >= 170 || bpm[1] >= 170;
         ocean += all;
         tempo += best >= 5 && bpm[0] && bpm[1] && bpm[0] != bpm[1];
         combo += best >= 6;
     }
     for (i = 0; i < TOUR_SONGS; i++) { if (aa >= ev_need(TOUR_STEP * (i + 1))) won |= 1u << i; LOOP_PAD(); }
-    for (i = 0; i < ROTATION_STYLES; i++) {
-        s32 need = style[i] == 18 ? ROTATION_OWN : ROTATION_NEED;
-        if (need > there[i]) need = there[i];
-        if (need && had[i] >= ev_need(need)) won |= 1u << (ROTATION_FIRST + i);
-        three += (ev_kept[4] | won) >> (ROTATION_FIRST + i) & 1;
-        LOOP_PAD();
-    }
-    if (three >= ROTATION_THREE) won |= 1u << ROTATION_LAST;
     event_wins(won);
     if (fast >= ev_need(5)) home |= 1u << RESORT_BIRD;
     if (sdb.courses && sdb.courses->ready && (sdb.courses->results[0][COURSE_GRADE] || sdb.courses->results[0][COURSE_GRADE + 1])) home |= 1u << RESORT_EXAM;

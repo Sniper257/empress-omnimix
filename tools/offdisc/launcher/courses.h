@@ -357,11 +357,11 @@ static void party_build(struct party *p)
     p->extra[0] = party_song(17005, 0); p->extra[1] = party_song(17001, 0);
     logf_("party mode: %d of the arcade's %d songs, %d others in place of the rest\n", own, all, other);
 }
-/* the songs to be won, in the order of offdisc/event.c and resort_event.c: Resort Anthem's tours, its PARALLEL ROTATION (for the songs of
- * DJ TROOPERS, its own, SIRIUS, GOLD, DistorteD, EMPRESS; the last for three of these), the first event's, the next version's */
+/* the songs to be won, in the order of offdisc/event.c and resort_event.c: Resort Anthem's tours (thirteen songs),
+ * the first event's, the next version's */
 static const u16 event_songs[][EVENT_SONGS] = {
     { 17048, 17055, 17056, 17017, 17047, 17057, 17058, 17009, 17050, 17059, 17060, 17006, 17049, 17061, 17062, 17044, 17040, 17063, 17064, 17024, 17016, 17041, 17022, 18032 },
-    { 18033, 18058, 18057, 18007, 18017, 18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004, 18066, 18067, 18068, 18069, 18070, 18071, 18072, 0, 18051, 18032, 19026 } };
+    { 18033, 18058, 18057, 18007, 18017, 18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004, 0, 0, 0, 0, 0, 0, 0, 0, 18051, 18032, 19026 } };
 static const u16 home_songs[][HOME_SONGS] = {
     { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060 },
     { 29044, 20095, 22067, 22091, 23051, 24056, 24086, 28070, 28039, 30065, 32074 } };

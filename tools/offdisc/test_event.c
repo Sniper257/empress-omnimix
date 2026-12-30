@@ -228,26 +228,22 @@ static void party(void)
     ev_kept[6]=77;ev_kept[4]=5;assert(spelt("TEST")==3&&ev_test&&spelt("RELOCK")==4&&!ev_party&&!ev_kept[4]&&ev_kept[6]==77);ev_test=0;
 }
 
-/* Resort Anthem's: the tours by songs with AA, PARALLEL ROTATION by the songs of a style, the same first event, its own home songs and codes */
+/* Resort Anthem's: the tours by songs with AA, the same first event, its own home songs and codes */
 static void resort(void)
 {
     s32 i,k;
     skin.home_game=GAME_RESORT;
     memset(records,0,sizeof records);memset(expert,0,sizeof expert);memset(dan,0,sizeof dan);memset(event.state,0,sizeof event.state);memset(versions,0,sizeof versions);memset(summary,0,sizeof summary);
     side_dp=second_only=hard=0;ev_test=0;event.folder=-1;for(k=0;k<600;k++)for(i=0;i<3;i++)records[k][i][11]=0x90;
-    for(i=0;i<EVENT_SONGS;i++){event.song[i]=i==20?NOSLOT:SONG_KEY+i;versions[i]=18;}
+    for(i=0;i<EVENT_SONGS;i++){event.song[i]=i>=TOUR_SONGS && i<=EV_LAST?NOSLOT:SONG_KEY+i;versions[i]=18;}
     for(i=0;i<HOME_SONGS;i++)event.home[i]=SONG_KEY+500+i;
     for(i=0;i<50;i++)versions[100+i]=18;
-    for(i=0;i<20;i++)versions[200+i]=15;
-    for(i=0;i<4;i++)versions[250+i]=17;
-    home_check();assert(!ev_kept[4]&&!ev_home&&event_locked(0)&&event_locked(19)&&event_locked(500));
+    home_check();assert(!ev_kept[4]&&!ev_home&&event_locked(0)&&event_locked(12)&&!event_locked(13)&&!event_locked(19)&&event_locked(500));
     done(100,0,3,1);home_check();assert(event_locked(0));done(101,2,6,0);home_check();assert(!event_locked(0)&&event_locked(1));
     done(102,2,3,2);done(103,1,1,0);home_check();assert(event_locked(1));                    /* an A, and AA that failed */
     for(i=0;i<8;i++)done(300+i,1,3,1);home_check();assert(!event_locked(4)&&event_locked(5));              /* ten, of any style */
-    for(i=0;i<16;i++)done(320+i,1,3,1);home_check();assert(!event_locked(12)&&event_locked(13));
-    for(i=0;i<9;i++)done(200+i,1,3,5);home_check();assert(event_locked(13));done(210,1,4,5);home_check();assert(!event_locked(13)&&event_locked(14)&&event_locked(19));
-    for(i=0;i<4;i++)done(250+i,0,3,5);home_check();assert(!event_locked(15)&&event_locked(16));            /* there are only four of SIRIUS */
-    for(i=0;i<30;i++)done(110+i,0,3,5);home_check();assert(!event_locked(14)&&!event_locked(19));          /* thirty of its own; three opened the last */
+    for(i=0;i<16;i++)done(320+i,1,3,1);home_check();assert(!event_locked(12)&&event_locked(EV_FIRST));
+    for(i=0;i<30;i++)done(110+i,0,3,5);home_check();                                        /* of its own */
     #undef WON
     #define WON(n) (ev_home>>(n)&1)
     assert(WON(RESORT_SUMMER)&&!WON(RESORT_BIRD)&&!WON(RESORT_EXAM)&&!WON(RESORT_CLUB)&&!WON(RESORT_BUNNY)&&!WON(RESORT_LABYRINTH)&&!WON(RESORT_LIGHTS)&&!WON(RESORT_OCEAN)&&!WON(RESORT_WAKE)&&!WON(RESORT_WAVE)&&!WON(RESORT_SUNBIRD));

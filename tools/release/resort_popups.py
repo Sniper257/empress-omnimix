@@ -9,12 +9,11 @@ import sirius_popups as P
 # in the order of launcher/courses.h: the home version's songs, the events'
 HOME = 29044, 20095, 22067, 22091, 23051, 24056, 24086, 28070, 28039, 30065, 32074
 JAPAN, WORLD = (18033, 18058, 18057, 18007, 18017), (18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004)
-ROTATION = 18066, 18067, 18068, 18069, 18070, 18071, 18072
 LANDING, MORE, SAMPLING = 18051, 18032, 19026
-EVENTS = *JAPAN, *WORLD, *ROTATION, 0, LANDING, MORE, SAMPLING
+EVENTS = *JAPAN, *WORLD, *[0] * 8, LANDING, MORE, SAMPLING
 OWN = {LANDING: ('result_boss_extra', 'bg00'), MORE: ('result_boss_onemore_basic', 'bg00')}      # whole, their words are in them
 BACKS = (('tutorial', 'de_bg'), ('mission_result', 'dj_mission_result_bg'), ('tu_total', 'bg'), ('title', 'title_bg'), ('league', 'bg_image2'), ('djlevel', 'bg'))
-GROUPS = {**dict.fromkeys(JAPAN, BACKS[1]), **dict.fromkeys(WORLD, BACKS[4]), **dict.fromkeys(ROTATION, BACKS[2]), SAMPLING: BACKS[0]}
+GROUPS = {**dict.fromkeys(JAPAN, BACKS[1]), **dict.fromkeys(WORLD, BACKS[4]), SAMPLING: BACKS[0]}
 FILES = sorted({name for name, _ in (*OWN.values(), *BACKS)})
 UNLOCKED = 233, 360, 405, 384                           # the words in the picture of ANTHEM LANDING, which is dark there
 WHITE = 150                                             # of their rim: what it goes round is the letters' black
