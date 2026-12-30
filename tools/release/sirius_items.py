@@ -36,10 +36,10 @@ def explosion(animation):
     return X.container([[(X.trimmed(frames, middle), middle, ticks)]]), ticks * len(frames), middle
 
 
-def held(arcade):
+def held(animations):
     """Every second picture; the same three for both kinds of long notes, as the arcade had one."""
     import native_anim as N
-    clips = [(X.trimmed(frames[::2], middle), middle, 2 * ticks) for frames, middle, ticks in (drawn(arcade.animations[name]) for name in HELD)]
+    clips = [(X.trimmed(frames[::2], middle), middle, 2 * ticks) for frames, middle, ticks in map(drawn, animations)]
     native = N.Native(X.container([clips]))
     native.animations += native.animations
     return native.packed(), X.HOLD_TICKS, (0, 0)
@@ -90,7 +90,7 @@ def build(folder, megamix, progress=print):
         return
     arcade, play = M.Arcade(source / FOLDER), M.Arcade(source / M.PLAY)
     catalogued(megamix, MARK, [
-        (0, X.HOLD_ID, 'HELD NOTES', held(arcade)), (1, PACK, 'SIRIUS', explosion(arcade.animations[EXPLOSION])), (TURN_KIND, PACK, 'SIRIUS', turntable(turning(arcade))),
+        (0, X.HOLD_ID, 'HELD NOTES', held([arcade.animations[name] for name in HELD])), (1, PACK, 'SIRIUS', explosion(arcade.animations[EXPLOSION])), (TURN_KIND, PACK, 'SIRIUS', turntable(turning(arcade))),
         *((kind, pack, 'SIRIUS %d' % (pack - COVER_PACK + 1), (data, 1, (0, 0))) for kind, pack, data in covers([play.image(COVER % n) for n in COVERS], megamix))])
     progress('SIRIUS\'s explosion, turntable, lane covers and light of held notes: made')
 

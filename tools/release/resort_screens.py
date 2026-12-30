@@ -598,7 +598,7 @@ def lighter(native):
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', 'tutorial', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 class Arts:
@@ -624,7 +624,8 @@ def builders():
     import resort_home
     import resort_play
     import resort_select
-    return {**resort_select.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
+    import resort_tutorial
+    return {**resort_select.BUILD, **resort_tutorial.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
 
 
 def made(originals, arts, progress, page=None):

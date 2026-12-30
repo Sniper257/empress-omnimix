@@ -8,6 +8,7 @@ import resort_customize
 import resort_letters
 import resort_screens as R
 import sirius_menus as M
+import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite
 from resort_screens import shown, sliced
 from sirius_screens import LONG, trimmed
@@ -936,7 +937,8 @@ CUSTOMIZE_BACK, CUSTOMIZE_COMES, CUSTOMIZE_STAYS = 10, 81, 69           # her he
 CUSTOMIZE_WINDOW, CUSTOMIZE_BAR = (-40, 62, 680, 412), (0, 411, 640, 441)
 CUSTOMIZE_GONE = 44, 45, 46, 47, 48, 56, 57, 58, 124, 168, 626, 627, 628, 629
 CUSTOMIZE_UNKNOWN = 111, 157                            # the question marks
-CUSTOMIZE_LABELS, CUSTOMIZE_LOWER = (*range(606, 608), *range(610, 616), *range(618, 624)), 2   # the names, small and large: so much further from the pictures over them
+CUSTOMIZE_LABELS = {**dict.fromkeys((606, 607, *range(618, 624)), 2), **dict.fromkeys(range(610, 616), 1)}      # the names, small and large: how much lower, off the pictures over them
+CUSTOMIZE_CELL, CUSTOMIZE_TALLER = 51, 3                # the light round a picture with its name
 CUSTOMIZE_LINES, CUSTOMIZE_WORDS = (606, 607), 114      # the names below the plates, in two lines there; how wide a plate is
 CUSTOMIZE_TAB, CUSTOMIZE_SHORT, CUSTOMIZE_LIGHT, CUSTOMIZE_CHOSEN, OPEN_FROM = 52, 53, 49, (286, 176, 640, 226), 271
 
@@ -945,6 +947,16 @@ def lowered(image, by):
     from PIL import Image
     out = Image.new('RGBA', (image.width, image.height + by))
     out.paste(image, (0, by))
+    return out
+
+
+def taller(image, by):
+    """A frame with its middle row so many times more."""
+    from PIL import Image
+    middle, out = image.height // 2, Image.new('RGBA', (image.width, image.height + by))
+    out.paste(image.crop((0, middle, image.width, middle + 1)).resize((image.width, by)), (0, middle))
+    out.paste(image.crop((0, 0, image.width, middle)), (0, 0))
+    out.paste(image.crop((0, middle, *image.size)), (0, middle + by))
     return out
 
 
@@ -985,13 +997,44 @@ def customize(native, arts):
     blank(native, *CUSTOMIZE_GONE)
     for n in CUSTOMIZE_LINES:
         S_[n].image = one_line(native.image(n), CUSTOMIZE_WORDS)
-    for n in CUSTOMIZE_LABELS:
-        S_[n].image = lowered(S_[n].image or native.image(n), CUSTOMIZE_LOWER)
+    for n, by in CUSTOMIZE_LABELS.items():
+        S_[n].image = lowered(S_[n].image or native.image(n), by)
+    S_[CUSTOMIZE_CELL].image = taller(native.image(CUSTOMIZE_CELL).convert('RGBA'), CUSTOMIZE_TALLER)
     for n in CUSTOMIZE_UNKNOWN:
         S_[n].image = M.bluer(native.image(n).convert('RGBA'), own_colours)
     return finished(native, before)
 
 
+RECORD_COURSES, CREST = (25, 18, 31, 12, 20, 29, 16, 14, 33, 27), 1    # of 312: the names in the courses' order, each with its shape after it; her gem
+
+
+def new_records(native, arts):
+    before, art = begun(native), arts('expert')
+    if len(native.sprites) < 100:
+        raise ValueError('unknown container 312')
+    for n, k in zip(RECORD_COURSES, R.EXPERTS):
+        image = art.image('co_%02d' % k)
+        native.sprites[n].image = fitted(image.crop(image.getbbox()), native.sprites[n].size)
+    blank(native, CREST, *(n + 1 for n in RECORD_COURSES))
+    finished(native, before)
+
+
+TRAINING_STARS, TRAINING_WINGS, TRAINING_GEM, TRAINING_BACK, TRAINING_LISTS = (48, 49), (48, 49, 50, 51), 17, 0, (15, 16)   # animations; sprites: beside her title, a window's, the lists' frames
+
+
+def training(native, arts):
+    before, S = begun(native), native.sprites
+    stars, wings = ({id(o[n]) for n in numbers} for o, numbers in ((native.animations, TRAINING_STARS), (S, TRAINING_WINGS)))
+    for a in native.animations:
+        a.records = [r for r in a.records if id(r.what) not in stars | wings]
+    gem = hers(native, TRAINING_GEM)
+    S[TRAINING_GEM].image = M.hued(sirius_traces.cleared(gem, (4, 4, gem.width - 4, gem.height - 4), 3), R.ORANGE / 360)
+    for n in TRAINING_LISTS:
+        S[n].image = M.hued(hers(native, n), R.ORANGE / 360)
+    S[TRAINING_BACK].image = arts('expert').image('decide_bg1')
+    finished(native, before)
+
+
 FILES = 'mode', 'title', 'mlist', 'expert', 'common', 'opt_select', 'name', 'hiscore', 'regist_confirm', 'gmframe0', *resort_customize.FILES
-BUILD = {193: options_screen, 194: rankings, 195: letters_only, 196: save_and_load, 197: free, 296: course_editor, 305: music_records, 306: statistics,
-         307: records_menu, 309: first_setup, 450: letters_only, 451: best_of_courses, 453: customize}
+BUILD = {193: options_screen, 194: rankings, 195: letters_only, 196: save_and_load, 197: free, 294: training, 296: course_editor, 298: letters_only, 305: music_records, 306: statistics,
+         307: records_menu, 309: first_setup, 312: new_records, 450: letters_only, 451: best_of_courses, 453: customize}
