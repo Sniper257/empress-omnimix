@@ -9,6 +9,7 @@ try:
     import numpy as np
     from PIL import Image
     import resort_gallery as G
+    import sirius_gallery
     import resort_home as H
     import resort_items as I
     import resort_messages as W
@@ -87,6 +88,11 @@ class Gallery(unittest.TestCase):
         self.assertEqual((shade(places[3]), shade(places[4]), shade(places[10])), (200, shades[G.SUNSET], shades[G.BOSS]))
         self.assertEqual([shade(p) for p in places[40:]], [shades[name] for name in G.STORY])
         self.assertEqual([shade(p) for p in files], [shade(p) for p in places[3:11] + places[40:]])
+
+    def test_ten_columns_stand_inside_the_window(self):
+        columns = (len(sirius_gallery.EMPRESS) + sirius_gallery.MORE) // 5
+        last = G.LIST_AT[0] + ((columns - 1) * sirius_gallery.COLUMN + sirius_gallery.THUMB[0]) * G.SMALLER // 100
+        self.assertTrue(G.WINDOW[0] + 12 < G.LIST_AT[0] and last < G.WINDOW[2] - 12, last)
 
     def test_the_results_are_the_containers_that_the_runtime_opens(self):
         c = (OFFDISC / 'gallery.c').read_text(encoding='utf-8')

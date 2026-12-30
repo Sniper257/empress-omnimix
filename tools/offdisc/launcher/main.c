@@ -2699,6 +2699,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
     { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x1fde34, 0x2406000f, 0x2406000e },     /* play: from digit to digit of the score, of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
+    { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 

@@ -52,6 +52,9 @@ class Record:
         keys = [[(t, x + dx, y + dy, *rest) for t, x, y, *rest in self.keys[0]], *self.keys[1:]]
         return Record(**{**self.__dict__, 'keys': keys, **changes})
 
+    def later(self, ticks):
+        return Record(**{**self.__dict__, 'start': self.start + ticks, 'end': self.end + ticks, 'keys': [[(t + ticks, *rest) for t, *rest in keys] for keys in self.keys]})
+
 
 def key_list(data, at, form):
     keys = []

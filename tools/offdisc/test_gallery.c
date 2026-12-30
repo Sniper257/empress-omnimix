@@ -53,8 +53,9 @@ int main(void)
     courses.ready=1;assert(count()==17+8+11&&gallery_open(0,18)&&!gallery_open(0,19)&&gallery_open(0,39));          /* 1st dan SP; every DP dan */
     grades[COURSE_GRADE+1]=7;assert(!gallery_open(0,29));grades[COURSE_GRADE+1]=8;assert(gallery_open(0,29)&&!gallery_open(0,30));
     place(29,320,274);assert(draws==1);
-    place(30,380,82);assert(draws==2&&drawn[0][0]==40&&drawn[0][1]==500&&drawn[0][2]==82&&drawn[1][0]==30&&drawn[1][1]==380);
-    place(39,440,274);assert(draws==2&&drawn[0][0]==49&&drawn[0][1]==560&&drawn[0][2]==274);
+    place(39,440,274);assert(draws==1&&drawn[0][0]==39);
+    place(GALLERY_FURTHER,500,82);assert(draws==1&&drawn[0][0]==40&&drawn[0][1]==500&&drawn[0][2]==82);
+    place(GALLERY_FURTHER+9,560,274);assert(draws==1&&drawn[0][0]==49&&drawn[0][1]==560&&drawn[0][2]==274);
     for(i=40;i<45;i++){place(i,9,9);assert(draws==1&&drawn[0][0]==i+10&&drawn[0][1]==9);}                          /* the numbers under them */
     assert(opened(0)==4&&opened(2)==6&&opened(11)==31&&opened(28)==48&&opened(29)==55&&opened(39)==65);
     assert(opened(3)==GALLERY_FIRST&&entry[1]==100&&entry[2]==200&&opened(10)==GALLERY_FIRST&&entry[1]==107);
