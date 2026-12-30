@@ -1854,7 +1854,7 @@
   "tools/release/sirius_play.py": "e342a78520d044c955d587e04edf1ed49fe89cc555ca104e99bf03085d7615c4",
   "tools/release/sirius_popups.py": "cc776b8f8bd43f88ac25a80c98d642fa95f56e03555654b9aeb0d24d6f49a6f5",
   "tools/release/sirius_probe.py": "714c3169774535da7fc8aca435fd3c97e6d731404679e5f50ae2ccc014928167",
-  "tools/release/sirius_rest.py": "c9b986c781d37538e21d27736b379baf2251145785900a2c21b42b2d04625067",
+  "tools/release/sirius_rest.py": "e7b1230c8c24a34a0a77d8f28d660e94cc6478682050b038a7e287e0ecf8f538",
   "tools/release/sirius_rotation.py": "d4eb16827fdd3cc971072d248550fa01160c3993d0cab3a97bb9df06f845b9d3",
   "tools/release/sirius_rows.py": "caa964c09aca3aac21886dc974b7cb1b7651e771936746691ac92a44b96a1f5e",
   "tools/release/sirius_screens.py": "b0b0bebdc76ec394abe41857fb44f9b67d15d1a79e37c5807593bea2aa6745cf",

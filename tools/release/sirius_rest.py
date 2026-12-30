@@ -285,6 +285,7 @@ def ranking_page(word, parts, own):
     robot = parts['tu_total'].image('LO_CHARA')
     robot.putalpha(robot.getchannel('A').point(lambda v: v * 3 // 5))
     out.alpha_composite(robot.crop((0, 0, 640, 374)), (0, 56))
+    out.alpha_composite(parts['mode'].image('TIME_REMAIN2'), (357, 54))
     line = own.crop((150, 425, 490, 450)).convert('L').point(lambda v: 255 - v)
     out.paste((255, 255, 255), (150, 402), line)
     return out
