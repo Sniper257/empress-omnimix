@@ -2082,7 +2082,7 @@ static int remod_apply(void)
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
-    if (menu_look == MENU_SIRIUS) remod_yellow();
+    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) remod_yellow();
     if (frame_letters()) remod_speed();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
@@ -2694,20 +2694,22 @@ static int badges_build(void)
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
     for (u32 i = 0; menu_look && i < sizeof SCORE_WINDOW / sizeof *SCORE_WINDOW; i++)
         errs += apply_word(SCORE_WINDOW[i][0], SCORE_WINDOW[i][1], SCORE_WINDOW[i][2], "score window");
-    if (menu_look == MENU_SIRIUS) {
-        for (u32 i = 0; i < sizeof SCROLL_BAR / sizeof *SCROLL_BAR; i++)
-            errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
-        errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
+    if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) {     /* START's window (select_badges.c, ARCADE_WINDOW) */
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* what is chosen in the option window: as bright as in the arcade, without its pulse */
-        errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
-        errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
-        errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */
             static const u32 keys[][3] = { { 0x20ad34, 0x2406016f, 0x24060174 }, { 0x20ac20, 0x24a5fffb, 0x24a50000 }, { 0x20abdc, 0x2442003e, 0x24420047 },
                                            { 0x20ac08, 0x2442004f, 0x24420059 }, { 0x20abd0, 0x240400ed, 0x240400e6 }, { 0x20abfc, 0x240400ae, 0x240400a8 } };
             for (u32 i = 0; i < sizeof keys / sizeof *keys; i++) errs += apply_word(keys[i][0], keys[i][1], keys[i][2], "menus");
         }
         errs += apply_word(0x20da1c, 0x1260001c, 0x1000001c, "menus");                      /* DOUBLE: the STYLE key changes its own half only (the arcade's STYLE-L, STYLE-R) */
+    }
+    if (menu_look == MENU_SIRIUS) {
+        for (u32 i = 0; i < sizeof SCROLL_BAR / sizeof *SCROLL_BAR; i++)
+            errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
+        errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
+        errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
+        errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
+        errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
         {   /* the logos' pages: 30 frames in, 180 there, 30 out, as in the arcade (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
             static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
                                             { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },

@@ -96,6 +96,10 @@ void resort_row(u8 *scene, s32 n, s32 *x, s32 *y, s32 *wide, s32 *high, s32 *opa
     *x = 383 + far * 20 / 69 + (t < 0 ? 400 : t < 20 ? come[t] : 0);
     *wide = *high = 100;
     *opacity = *y >= 20 && *y <= 440 ? 100 : 33;
+    {   /* with START's window the others go behind the chosen one */
+        u8 *state = *(u8 **)(scene + 0x398);
+        if (n != I32(state + 0x150)) *opacity = *opacity * (100 - I32(state + 0x164 + 4 * n)) / 100;
+    }
 }
 
 /* COURSE SELECT's rows there (its 0x100445a4): 90 apart */

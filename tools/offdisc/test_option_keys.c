@@ -5,6 +5,7 @@
 typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #define LOOP_PAD()
 #define LOOK_SIRIUS 1
+#define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS)
 #define RM_LIFT 2u
 #define RM_RRAN 8u
 #define RM_EXHARD 16u

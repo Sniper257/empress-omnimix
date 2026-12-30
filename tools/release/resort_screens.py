@@ -372,6 +372,32 @@ def shrunk(image, size):
     return image.resize((max(1, round(image.width * k)), max(1, round(image.height * k))), Image.LANCZOS)
 
 
+MARKS = -1, 5                                 # op_mark's place in the two cuts of the window's bar (sirius_screens.TITLES): the arcade's 169 and 12
+
+
+class Capitals:
+    """A file's pictures under the names that the SIRIUS arcade has for the same ones (sirius_options.py, sirius_screens.py)."""
+    def __init__(self, art):
+        self.image, self.sprites = lambda name: art.image(name.lower()), self
+
+    def __getitem__(self, name):
+        return Sprite(self.image(name))
+
+
+def options(native, arts):
+    """START's window, container 297: this arcade has the same pictures as SIRIUS, but for their looks."""
+    import sirius_menus
+    from PIL import ImageChops
+    art = arts('opt_select')
+    S.settings(native, lambda name: Capitals(art), sirius_menus)
+    for n, left in zip((74, 75), MARKS):       # the heading's light, which goes up and down there: its middle
+        image = native.sprites[n].image.convert('RGB')
+        mark = art.image('op_mark').convert('RGB').point(lambda v: v // 2)
+        spot = left, 3, left + mark.width, 3 + mark.height
+        image.paste(ImageChops.add(image.crop(spot), mark), spot)
+        native.sprites[n].image = image.convert('RGBA')
+
+
 # Results of CLASS MODE: container 30, and the picture behind each class
 CLASS_RESULTS = ((0, '1p_failed'), (1, '1p_clear'), (2, '2p_failed'), (3, '2p_clear'))
 CLASS_RESULT_DP, CLASS_RESULT_SP = 4, 5
@@ -444,9 +470,9 @@ def whole(name):
     return picture
 
 
-BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 2: result, 308: game_over,
+BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 def made(originals, read, progress):

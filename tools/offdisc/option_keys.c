@@ -95,7 +95,7 @@ static u32 ok_shared;
 void option_windows(s32 layer)
 {
     s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),one=shown[0],two=shown[1];
-    ok_shared=skin.menu_look==LOOK_SIRIUS && one && two && keys[0] && keys[1] && (ok_mode()&~1)==2 && ok_art();
+    ok_shared=ARCADE_WINDOW && one && two && keys[0] && keys[1] && (ok_mode()&~1)==2 && ok_art();
     if (ok_shared) {shown[0]=0;shown[1]=3;}                                                   /* the lights of both sides' keys */
     ok_windows_native(layer);
     if (ok_shared) {shown[0]=one;shown[1]=two;}
@@ -109,7 +109,7 @@ s32 option_keys(s32 window,s32 left,s32 layer)
     static const short lists[OK_GROUPS][3]={{-47,0,70},{95,95,42},{234,200,70},{0,0,0},{266,195,117},{266,195,117}};  /* x, x with two windows, y; FLIP has none */
     u8 *s=OK_WINDOWS;
     s32 *shown=(s32 *)(s+0x50),*o,p,i,right=-1;
-    if (skin.menu_look!=LOOK_SIRIUS || window<0 || window>1 || !ok_art())return 0;
+    if (!ARCADE_WINDOW || window<0 || window>1 || !ok_art())return 0;
     o=ok_block();p=shown[window]&1?0:1;
     if (ok_shared) {
         ok_draw(OK_SIDES,left+2,121,100,layer-2);
@@ -153,7 +153,7 @@ void assist_key(s32 p)
     s32 *o,*w,now,other=p?0:1;
     short size[4];
     sprite_size(OK_ROW,size);
-    if (skin.menu_look!=LOOK_SIRIUS || size[2]!=101) {ok_assist_native(p);return;}
+    if (!ARCADE_WINDOW || size[2]!=101) {ok_assist_native(p);return;}
     o=ok_block();w=o+p*OK_WORDS;
     now=next[(w[OK_SCRATCH]?1:0)|(w[OK_5KEYS]?2:0)|(w[OK_LEGACY]?4:0)];
     {static const u8 before[4]={3,0,1,2};                                                   /* the game steps 0, A-SCR, 5KEYS, both: with all that hangs on it */
@@ -183,7 +183,7 @@ static u32 play_fresh;                  /* a chart was loaded and its result not
 static u32 legacy_sides(void)
 {
     s32 *o=ok_block(),style=ok_mode(),one=o[OK_LEGACY]!=0,two=o[OK_WORDS+OK_LEGACY]!=0;
-    if (skin.menu_look!=LOOK_SIRIUS)return 0;                                               /* nowhere else to see or change it */
+    if (!ARCADE_WINDOW)return 0;                                               /* nowhere else to see or change it */
     if (style<2)return (style?two:one)?3:0;
     if (style<4)return o[OK_BATTLE]==1 || o[OK_WORDS+OK_BATTLE]==1?one|two<<1:one||two?3:0;
     return one&&two?3:0;                                                                    /* two players share the chart */
