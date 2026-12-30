@@ -407,17 +407,18 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'extras': ('megamix', 'contents', 'older', 'picture', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
-          SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
-          **dict.fromkeys((RESORT.key, LINCLE.key), ('megamix', 'iso', 'contents', 'older', 'remod')),
+          SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'remod'),
+          RESORT.key: ('megamix', 'iso', 'contents', 'older', 'lincle_notes', 'remod'),
+          LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'remod'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
 MORE = {SIRIUS.key: ('image', 'picture', 'sprites', 'copy_to', 'release'), **dict.fromkeys((RESORT.key, LINCLE.key), ('image', 'copy_to', 'release'))}      # shown on request
 NEW = 'full', *BY_KEY                           # jobs that can make their folder
 OWN = {SIRIUS.key: {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'},             # a home game's own settings for these
        **{h.key: {n: h.key + end for n, end in (('megamix', ''), ('older', '_arcade'), ('copy_to', '_copy'), ('image', '_image'), ('dual', '_dual'))} for h in (RESORT, LINCLE)}}
-SPECIAL = 'picture', 'sprites', 'resort'        # files that not every tab has
+SPECIAL = 'picture', 'sprites', 'resort', 'lincle_notes'        # files that not every tab has
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'resort', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'resort', 'lincle_notes', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
 REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), *((key, n) for key in BY_KEY for n in ('contents', 'older', 'remod'))}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -627,6 +628,7 @@ def warnings(v, running, disc=None):
         out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
         out += [Row('', 'warn', 'w_resort', {'path': v['resort']})] if v.get('resort') and not older_titles.folder([v['resort']]) else []
+        out += [Row('', 'warn', 'w_lincle_notes', {'path': v['lincle_notes']})] if v.get('lincle_notes') and not arcade_import.lincle_graphics(v['lincle_notes']) else []
     if 'copy' in running:
         fs, _ = drive_info(v['copy_to'])
         if fs and fs.lower() not in ('exfat', 'fat32'):
@@ -676,6 +678,9 @@ def commands(rows, v, o):
     if v.get('resort'):
         for line in (imported, extras):
             line += ['--resort', v['resort']]
+    if v.get('lincle_notes'):
+        for line in (imported, extras):
+            line += ['--notes', v['lincle_notes']]
     if v.get('sprites'):
         for line in (imported, extras):
             line += ['--party-sprites', v['sprites']]

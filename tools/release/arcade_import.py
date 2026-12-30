@@ -224,6 +224,7 @@ def main(argv=None):
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before the title of an arcade as a PS2 game (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='an arcade as a PS2 game (home_games.py): small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
+    p.add_argument('--notes', type=Path, metavar='FOLDER', help="the Lincle arcade's folder, for SIRIUS or Resort Anthem as a PS2 game: its kinds of notes to choose under CUSTOMIZE (note_choices.py)")
     p.add_argument('--dual-layer', action='store_true', help='an arcade as a PS2 game: also the songs of its second list (sirius-ps2-dl.txt, resort-ps2-dl.txt, lincle-ps2-dl.txt), folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
@@ -280,6 +281,9 @@ def main(argv=None):
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:
             every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
+        if home:
+            import note_choices
+            note_choices.build(next(filter(None, map(lincle_graphics, [a.notes] * bool(a.notes) + older)), None), megamix, home.look, home.name)
         import select_music
         select_music.look_banks(megamix)
 
