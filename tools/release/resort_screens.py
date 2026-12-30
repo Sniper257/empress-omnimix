@@ -15,9 +15,9 @@ from sirius_screens import trimmed
 
 class Art:
     """The pictures and clips of one of the arcade's files."""
-    def __init__(self, data, halved=()):
+    def __init__(self, data, halved=(), smooth=()):
         self.file = Txp2(data)
-        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved)
+        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth)
 
     def image(self, name):
         return self.pictures.textures[name].convert('RGBA').copy()
@@ -61,8 +61,8 @@ START_AT = 218, 418                                     # the blinking line of t
 TITLE_HALVED = 'lens_flare', 'login_flare', 'login_flare_orange', 'white_ring', 'title_bg', 'login_bg', 'wave_bottom'
 
 
-def title(native, arts, halved=TITLE_HALVED, without=COINS, back=TITLE_BACK, login='login'):
-    art = arts('title', halved)
+def title(native, arts, halved=TITLE_HALVED, smooth=(), without=COINS, back=TITLE_BACK, login='login'):
+    art = arts('title', halved, smooth)
     if len(native.animations) != 25:
         raise ValueError('unknown container 3')
     before, A = native.used(), native.animations
@@ -127,8 +127,8 @@ GAME_OVER = 2
 GAME_OVER_HALVED = 'lens_flare', 'white_ring', 'bg_bottom', 'bg_top', 'wave_top_white', 'wave_line', 'top_2wave', 'loca_bg'
 
 
-def game_over(native, arts, halved=GAME_OVER_HALVED):
-    art = arts('gameover', halved)
+def game_over(native, arts, halved=GAME_OVER_HALVED, smooth=()):
+    art = arts('gameover', halved, smooth)
     if len(native.animations) != 14:
         raise ValueError('unknown container 308')
     before = native.used()
@@ -628,10 +628,10 @@ class Arts:
     def __init__(self, read):
         self.read, self.held = read, (None, None)
 
-    def __call__(self, name, halved=()):
+    def __call__(self, name, halved=(), smooth=()):
         if self.held[0] != name:
             self.held = None, None
-            self.held = name, Art(self.read(name), halved)
+            self.held = name, Art(self.read(name), halved, smooth)
         return self.held[1]
 
     @cached_property
