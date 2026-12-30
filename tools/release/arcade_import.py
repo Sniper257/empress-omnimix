@@ -153,7 +153,7 @@ def resort_look(older, megamix, disc=None):
             resort_popups.build(folder, megamix)
 
 
-def lincle_look(older, megamix):
+def lincle_look(older, megamix, disc=None, own=None):
     """Lincle as a PS2 game: its own menus and play frames, and no other skins."""
     import lincle_customize
     import lincle_menus
@@ -161,7 +161,7 @@ def lincle_look(older, megamix):
     print('== Lincle\'s menus and play frames')
     for folder in older:
         if lincle_graphics(folder):
-            lincle_menus.build(folder, megamix)
+            lincle_menus.build(folder, megamix, home=True, disc=disc, own=own)
             older_frames.build(folder, megamix, home=True)
             lincle_customize.build(folder, megamix)
 
@@ -221,6 +221,7 @@ def main(argv=None):
                         "menu music (older_sounds.py); repeatable")
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
+    p.add_argument('--qpro-pictures', type=Path, metavar='FOLDER', help='PNGs of your own for the Qpro parts of LINCLE PS2 that have none (lincle_qpro_own.py)')
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before the title of an arcade as a PS2 game (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='an arcade as a PS2 game (home_games.py): small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
@@ -276,7 +277,7 @@ def main(argv=None):
         if home is home_games.RESORT:
             resort_look(older, megamix, a.disc)
         elif home is home_games.LINCLE:
-            lincle_look(older, megamix)
+            lincle_look(older, megamix, a.disc, a.qpro_pictures)
         elif home:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:

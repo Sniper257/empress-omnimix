@@ -326,7 +326,7 @@ def changed(number, native, parts, tools):
 NAME_AT = {1: (320, 178), 2: (320, 180), 8: (186, 56), 9: (186, 54), 23: (186, 68), 24: (186, 68), 27: (146, 61)}      # of a patch with `16 EMPRESS`
 LINE, SIX, NAME_END, EDGE = 22, 12, 118, 122            # its height; in it the 6 and the end; what a window's own frame takes
 CUT = {'S': (105, 118), 'R': (69, 83), 'E': (30, 41), 'M': (41, 57)}     # letters of EMPRESS that other names have too
-WIDTHS = {'7': 11, '8': 12, ' ': 6, 'I': 5, 'U': 13, 'O': 17, 'T': 13, 'A': 15, 'N': 15, 'H': 14}
+WIDTHS = {'7': 11, '8': 12, ' ': 6, 'I': 5, 'U': 13, 'O': 17, 'T': 13, 'A': 15, 'N': 15, 'H': 14, '9': 12, 'L': 11, 'C': 16}
 
 
 def letter(which):
@@ -348,6 +348,14 @@ def letter(which):
     elif which == '8':
         draw.ellipse((2 * k, top, 9 * k, 11 * k), outline=255, width=w)
         draw.ellipse((k, 10 * k - 4, 10 * k, foot), outline=255, width=w)
+    elif which == '9':
+        draw.ellipse((k, top, 10 * k, 12 * k), outline=255, width=w)
+        draw.line((10 * k - w // 2, 8 * k, 6 * k, foot), 255, w)
+    elif which == 'L':
+        draw.rectangle((k, top, k + w - 2, foot), 255)
+        draw.rectangle((k, foot - w + 2, 10 * k, foot), 255)
+    elif which == 'C':
+        draw.arc((k, top - 2, 15 * k + 4, foot + 2), 45, 315, 255, w)
     elif which == 'O':
         draw.ellipse((k, top - 2, 15 * k + 4, foot + 2), outline=255, width=w)
     elif which == 'T':

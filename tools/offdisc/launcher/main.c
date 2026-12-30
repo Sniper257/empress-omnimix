@@ -3091,6 +3091,22 @@ static int party_files(void)
     return mode == MODE_STEPUP ? 0 : party_play_files(&sdb->event->party);
 }
 
+/* LINCLE KINGDOM's screens and fights (lincle_kingdom.py, runtime: kingdom_screens.c, kingdom_play.c): all of them or none */
+static int kingdom_files(void)
+{
+    char path[48];
+    u32 sec, size, at, file[KINGDOM_FILES][2];
+    if (home_game != GAME_LINCLE || !sdb->event || !sdb->event->kingdom) return 0;
+    for (int i = 0; i < KINGDOM_FILES; i++) {
+        snprintf(path, sizeof path, "%s", look_file("kingdom%d.if", i));
+        if (fsize(path) <= 0) { logf_("kingdom: its screens are not made\n"); return 0; }
+        if (!(at = vfile(path, &sec, &size, "kingdom"))) return -1;
+        file[i][0] = at - DATA1_LBA; file[i][1] = sec;
+    }
+    memcpy(sdb->event->kingdom->file, file, sizeof file);
+    return 0;
+}
+
 /* Lincle's Qpros (lincle_qpro.py, runtime: qpro.c) */
 #define QPRO_SONG 19046                         /* RUSH! PRINCESS GLASS OVER-KNEE!, for an outfit */
 static int qpro_files(void)
@@ -3907,7 +3923,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (home_lists() || badges_build() || home_choices() || gallery_places() || event_sounds() || party_files() || qpro_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (home_lists() || badges_build() || home_choices() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

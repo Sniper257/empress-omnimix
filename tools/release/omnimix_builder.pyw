@@ -27,7 +27,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image')
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'picture', 'sprites', 'qpro_pictures', 'work', 'remod', 'copy_to', 'image')
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
 OWN_PATHS = [own for names in OWN.values() for name, own in names.items() if name in PATHS]
 OWN_FLAGS = {own: FLAGS[name] for names in OWN.values() for name, own in names.items() if name in FLAGS}

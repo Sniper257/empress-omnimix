@@ -81,11 +81,14 @@ class CourseLetters:
 
 class Arts(R.Arts):
     """Lincle's files, and what is its own in the screens that are made as Resort Anthem's."""
-    key, coins = 'lincle', TITLE['without']
+    key, coins, named, marks = 'lincle', TITLE['without'], '9 LINCLE', ((242, 146, 82), (6, 30, 38))
 
     def home(self):
         import lincle_home
         return lincle_home.Home(self)
+
+    def warned(self):
+        return self.home().behind.resize((640, 480), 1)
 
     def offered(self, native):
         import lincle_customize
@@ -186,7 +189,7 @@ def mode(native, arts):
         if r.kind == SPRITE and not r.what.alone:
             r.what.alone = R.STAYS
     shown(A[S.MODE_MAIN], Animation([afp_native.looped(idle, come.length), *come.records], S.LONG))
-    A[S.MODE_BACK].records, A[S.MODE_BACK].length = [afp_native.looped(art.animation('under_maru')), *ground(arts.rings())], S.LONG
+    A[S.MODE_BACK].records, A[S.MODE_BACK].length = [afp_native.looped(art.animation('under_maru'))], S.LONG
     decided = art.animation('m_decide', without=HINT)
     shown(A[S.MODE_DECIDED], decided, name('title_decide'))
     ovals = [Sprite(art.image('panel%d_%s' % (n, state))) for state in ('of', 'on', 'on_o', 'on_y') for n in (1, 2)]
@@ -207,3 +210,17 @@ def mode(native, arts):
 
 BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
          **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD}
+
+
+def builders():
+    """{container: what changes it}"""
+    import lincle_home
+    return {**lincle_home.BUILD, **BUILD}
+
+
+def more(originals, arts, page):
+    import lincle_play
+    import resort_messages
+    import resort_names
+    return ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, {'lincle': '19th'})), \
+        ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))), ('other song selects', lambda: lincle_select.others(originals[303], arts))

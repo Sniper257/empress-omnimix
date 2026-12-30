@@ -67,11 +67,11 @@ def sprites(images):
     return out
 
 
-def made(arts):
-    """{file: bytes}"""
+def made(arts, own={}):
+    """{file: bytes}. own: {a later style: its picture's name}."""
     art, out = arts(FILE), {}
     for kind, prefix in KINDS.items():
-        images = {style: art.image(prefix + name) for style, name in STYLES.items()}
+        images = {style: art.image(prefix + name) for style, name in {**STYLES, **own}.items()}
         images[OLD] = old_version(art, kind)
         out.update(zip((sirius_names.FILE % (style, kind) for style in images), sprites(list(images.values()))))
     return out

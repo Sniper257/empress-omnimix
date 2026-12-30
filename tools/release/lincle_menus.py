@@ -17,6 +17,7 @@ import arcade_frame as F  # noqa: E402
 import resort_menus as R  # noqa: E402
 import sirius_club as C  # noqa: E402
 import sirius_menus as M  # noqa: E402
+import sirius_warning  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
 from native_anim import CALLBACK, Sprite  # noqa: E402
 from resort_menus import FILES, at  # noqa: E402
@@ -30,6 +31,7 @@ HEAD = ('waku_top_grd01', 'waku_top_grd02', 'waku_top_grd03', 'waku_top', 'waku_
 FOOT, SHADE = ('waku_under',), ('waku_under_grd1', 'waku_under_grd3', 'waku_under_grd4')
 HEAD_BOX, FOOT_BOX, SHADE_BOX = (0, 0, 640, 140), (0, 424, 640, 480), (0, 369, 640, 480)   # the last goes under the wheel
 TRACK = 616, 68
+MODE_RINGS = 460                                        # the 3D background of mode select, as C.CONTAINER is song select's
 TEXT_LOOP = 490                                         # frames for the small print to go by
 
 
@@ -354,15 +356,70 @@ def wheel(native, arcade):
     S[64].image = marker.crop((marker.width // 2 - 9, marker.height // 2 - 11, marker.width // 2 + 8, marker.height // 2 + 11))
 
 
-def build(folder, megamix, progress=print):
-    """Whether the folder is Lincle's."""
+def home_files(source, originals, megamix, progress, page, own):
+    """{file or container: bytes}: what the PS2 game has beside OMNIMIX's song select. source: the arcade's data/graphic; page: the disc's
+    about a bright room (sirius_warning.py); own: the player's folder of pictures for the Qpro (lincle_qpro_own.py)."""
+    import lincle_icon
+    import lincle_kingdom
+    import lincle_qpro
+    import lincle_qpro_own
+    import lincle_screens
+    import lincle_sounds
+    import lincle_stepup
+    import resort_home
+    import resort_screens as screens
+    arts, data = lincle_screens.Arts.of(source), source.parent
+    at = lambda step: progress('lincle menus: ' + step)
+    out = screens.made(originals, arts, progress, page, 'lincle', lincle_screens.builders, lincle_screens.more)
+    out[M.PS2 % MODE_RINGS] = C.container(originals[MODE_RINGS], rings(True))
+    ssp, program = lincle_sounds.find(data), data.parent / 'modules' / 'bm2dx.dll'
+
+    def title():
+        art = arts('title')
+        ground = resort_home.picture(art, 'logo_taiki', 240, (*lincle_screens.TITLE['without'], *(n for n in art.pictures.textures if n.startswith(('logo', 'rogo')))))
+        return {M.SAVE_ICON: lincle_icon.icon(art), M.LAUNCHER: lincle_icon.picture(art, ground)}
+
+    def sounds():
+        if not ssp:
+            raise FileNotFoundError('no sys_sound.ssp in %s' % data)
+        return {'%s.snd' % n: sound for n, sound in lincle_sounds.made(ssp, megamix).items()}
+    pictures = lincle_qpro_own.Own(own)
+    for message in pictures.messages:
+        progress(message)
+    parts = (("the save file's icon and the START page", title), ("the arcade's sounds", sounds), ('STEP UP', lambda: lincle_stepup.made(originals[lincle_stepup.MOULD], arts, at)),
+             ('LINCLE KINGDOM', lambda: lincle_kingdom.made(originals[lincle_stepup.MOULD], arts, program.read_bytes() if program.is_file() else b'', data, at)),
+             ('the Qpros', lambda: lincle_qpro.made(arts.read, originals[453], arts, pictures, at)))
+    for what, make in parts:
+        try:
+            out.update(make())
+        except M.FAILURES as e:
+            progress('lincle menus: without %s (%s)' % (what, str(e) or type(e).__name__))
+    return out
+
+
+def build(folder, megamix, progress=print, home=False, disc=None, own=None):
+    """Whether the folder is Lincle's. home: also what its PS2 game needs (home_files)."""
     source = older_graphics(folder)
     if not source or source.name != 'graphic' or not all((source / f).is_file() for f in FILES):
         return False
 
+    page = sirius_warning.page(disc) if home and disc else None
+
     def make(originals, rings_):
-        return R.remade(originals, amber, lambda c, a: song_select(c, a, rings_), score_window, wheel, R.Arcade(source))
-    M.converted('lincle', megamix, OUT, [source / f for f in FILES], (__file__, R.__file__, F.__file__), {C.CONTAINER: rings}, make, progress)
+        made = R.remade(originals, amber, lambda c, a: song_select(c, a, rings_), score_window, wheel, R.Arcade(source))
+        if home:
+            made.update(home_files(source, originals, megamix, progress, page, own))
+        return made
+    files, scripts, numbers, more = [source / f for f in FILES], (__file__, R.__file__, F.__file__), (), b''
+    if home:
+        import lincle_screens
+        import lincle_stepup
+        import resort_messages
+        files += [p for p in sorted(source.glob('*.bin')) if p not in files and not p.name.startswith('i_')]
+        scripts += (*sorted(HERE.glob('lincle_*.py')), *sorted(HERE.glob('resort_*.py')), *sorted(HERE.glob('sirius_*.py')))
+        numbers = (*lincle_screens.builders(), MODE_RINGS, lincle_stepup.MOULD, resort_messages.MESSAGES, *resort_messages.WINDOWS, sirius_warning.CONTAINER)
+        more = b'home' + (page.tobytes() if page else b'') + b''.join(p.read_bytes() for p in (sorted(Path(own).glob('*.png')) if own else ()))
+    M.converted('lincle', megamix, OUT, files, scripts, {C.CONTAINER: lambda: rings(home)}, make, progress, numbers, more)
     return True
 
 

@@ -685,7 +685,8 @@ FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'resu
 
 class Arts:
     """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
-    key, coins = 'resort_anthem', COINS
+    key, coins, named = 'resort_anthem', COINS, '8 RESORT ANTHEM'       # named: its game in EMPRESS's messages, from their 1 on
+    marks = (255, 190, 40), (60, 24, 8)                 # a warning's: the colour of its sign, of what is round its words
 
     def __init__(self, read, movies=None):
         self.read, self.movies, self.held = read, movies, (None, None)
@@ -694,6 +695,11 @@ class Arts:
         """What the screens of the home version share."""
         import resort_home
         return resort_home.Home(self)
+
+    def warned(self):
+        """What is behind a warning."""
+        import resort_messages
+        return resort_messages.sky(self)
 
     def offered(self, native):
         """CUSTOMIZE's choices."""
@@ -747,14 +753,19 @@ def builders():
     return {**resort_select.BUILD, **resort_tutorial.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
 
 
-def made(originals, arts, progress, page=None):
-    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. arts: the arcade's; page: the
-    disc's about a bright room (sirius_warning.py)."""
+def more(originals, arts, page):
+    """(what it is, what makes its files) beside the screens of `builders`."""
     import resort_gallery
     import resort_messages
     import resort_names
+    return ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts))
+
+
+def made(originals, arts, progress, page=None, label='resort anthem', builders=builders, more=more):
+    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. arts: the arcade's; page: the
+    disc's about a bright room (sirius_warning.py)."""
     out = {}
-    failed = lambda what, e: progress("resort anthem menus: EMPRESS's %s (%s)" % (what, str(e) or type(e).__name__))
+    failed = lambda what, e: progress("%s menus: EMPRESS's %s (%s)" % (label, what, str(e) or type(e).__name__))
     for number, change in builders().items():
         try:
             native = N.Native(originals[number])
@@ -763,7 +774,7 @@ def made(originals, arts, progress, page=None):
             out[M.PS2 % number] = native.packed(**how)
         except M.FAILURES as e:
             failed(S.NAMES.get(number, number), e)
-    for what, make in ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts)):
+    for what, make in more(originals, arts, page):
         try:
             out.update((name if isinstance(name, str) else M.PS2 % name, data) for name, data in make().items())
         except M.FAILURES as e:

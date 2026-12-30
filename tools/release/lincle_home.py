@@ -170,4 +170,5 @@ class Home(H.Home):
         return H.quicker(made, length)
 
 
-BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 450, 453)}
+BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 312, 450, 453)}
+BUILD.update(dict.fromkeys((194, 437, 451), H.letters_only))       # the arcade has no pages for the rankings and no list of lessons
