@@ -184,7 +184,7 @@ def stacked(images):
 
 def signs(native, arts, number=459):
     import resort_home
-    return resort_home.Home(arts).pill(native, *SIGNS[number], resort_home.BETWEEN)
+    return arts.home().pill(native, *SIGNS[number], resort_home.BETWEEN)
 
 
 def mode(native, arts):
@@ -627,8 +627,21 @@ FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'resu
 
 class Arts:
     """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
+    key, coins = 'resort_anthem', COINS
+
     def __init__(self, read, movies=None):
         self.read, self.movies, self.held = read, movies, (None, None)
+
+    def home(self):
+        """What the screens of the home version share."""
+        import resort_home
+        return resort_home.Home(self)
+
+    @staticmethod
+    def colours(colours):
+        """EMPRESS's in the arcade's."""
+        import resort_home
+        return resort_home.own_colours(colours)
 
     @classmethod
     def of(cls, source):

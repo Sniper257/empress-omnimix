@@ -95,5 +95,5 @@ def made(originals, arts):
     import sirius_menus as M
     free = N.Native(originals[BUTTONS[0]])
     files = pictures(arts)
-    gallery = screen(originals[CONTAINER], resort_home.Home(arts), (free, *BUTTONS[1:]))
+    gallery = screen(originals[CONTAINER], arts.home(), (free, *BUTTONS[1:]))
     return sirius_gallery.filled(gallery, originals[MOULD], *files, N, lambda image: M.bluer(image, resort_home.own_colours))
