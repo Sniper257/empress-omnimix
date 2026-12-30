@@ -12,6 +12,8 @@
 #define ok_class_native() (((void (*)(void))0x207010)())
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
+#define ok_black(opacity,layer) (((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,opacity,100,0,layer))
+#define OK_SHADED (skin.home_game==GAME_RESORT)
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
 enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
@@ -28,6 +30,7 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_FRAMES 90                    /* that a list stays */
 #define OK_FADE 4
 #define OK_HEADING 14
+#define OK_SLIDE 12                     /* frames that a window takes to come */
 #define OK_PITCH 24
 #define OK_LIGHT 3                      /* a yellow row's place in a row */
 
@@ -90,6 +93,19 @@ static void ok_draw_rows(s32 group,s32 chosen,s32 also,s32 x,s32 y,s32 opacity,s
 
 static s32 ok_art(void) { short size[4];sprite_size(OK_SIDES,size);return size[2]==111; }     /* not made before all of this */
 
+/* what is behind the windows goes dark while they come, as in Resort Anthem's arcade, where the list stays there (launcher/main.c) */
+static void ok_shade(s32 layer)
+{
+    s32 i,most=0;
+    for (i=0;i<2;i++) {
+        s32 slid=I32(OK_WINDOWS+0x50+4*i)?I32(OK_WINDOWS+0x28+4*i):0;
+        LOOP_PAD();
+        if (slid>most)most=slid;
+    }
+    if (most>OK_SLIDE)most=OK_SLIDE;
+    if (most)ok_black(50*most/OK_SLIDE,layer);
+}
+
 /* DOUBLE has one window for both sides, as in the arcade: the second, whose place ReMOD's page takes for both too */
 static u32 ok_shared;
 void option_windows(s32 layer)
@@ -97,6 +113,7 @@ void option_windows(s32 layer)
     s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),one=shown[0],two=shown[1];
     ok_shared=ARCADE_WINDOW && one && two && keys[0] && keys[1] && (ok_mode()&~1)==2 && ok_art();
     if (ok_shared) {shown[0]=0;shown[1]=3;}                                                   /* the lights of both sides' keys */
+    if (OK_SHADED)ok_shade(layer+2);
     ok_windows_native(layer);
     if (ok_shared) {shown[0]=one;shown[1]=two;}
 }

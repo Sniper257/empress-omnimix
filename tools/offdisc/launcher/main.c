@@ -2740,6 +2740,8 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
     { 0x266110, 57, 54 },
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
+    { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
+    /* which stays there (option_keys.c, ok_shade) */
 };
 
 /* the PS2 game Lincle */
