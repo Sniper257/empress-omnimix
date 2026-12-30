@@ -548,7 +548,7 @@ def lighter(native):
         for r in animation.records:
             if r.kind == ANIMATION:
                 left.append(r.what)
-            if r.kind != SPRITE or not r.what.image or id(r.what) in numbered:
+            if r.kind != SPRITE or not r.what.image or id(r.what) in numbered or r.what.image.width * r.what.image.height < LARGE:
                 records.append(r)
                 continue
             if id(r.what) not in done:
@@ -562,7 +562,7 @@ def lighter(native):
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 def made(originals, read, progress):
@@ -575,8 +575,9 @@ def made(originals, read, progress):
             held.clear()                                # one at a time: they are large
             held[name] = Art(read(name), halved)
         return held[name]
+    import resort_play
     import resort_select
-    for number, change in {**resort_select.BUILD, **BUILD}.items():
+    for number, change in {**resort_select.BUILD, **BUILD, **resort_play.BUILD}.items():
         try:
             native = N.Native(originals[number])
             change(native, arts)

@@ -1949,11 +1949,11 @@ static void remod_yellow(void)
 
 static const char *frame_letters(void);
 
-/* ReMOD's floating hi-speed as black as the arcade's own: its digits have a colour of their own in this palette */
+/* ReMOD's floating hi-speed in the colour of the arcade's own, SIRIUS's black: its digits have a colour of their own in this palette */
 static void remod_speed(void)
 {
     u32 *colour = W(0xefc00);
-    for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] &= 0xff000000u;
+    for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] = (colour[i] & 0xff000000u) | (home_game == GAME_RESORT ? 0xfeff00u : 0);
 }
 
 static int remod_apply(void)
@@ -2207,6 +2207,7 @@ static const char *frame_path(int pack, const char *file, int black)
 #define PLAY_NO_EFFECT 129
 #define PLAY_EFFECTS 0x281b70u                         /* the handles by effect, none first */
 #define SPEED_ORANGE 0xffa800u
+#define SPEED_TEAL 0x00fffeu                           /* resort_play.py */
 static const char *frame_letters(void)
 {
     const char *path = frame_pack > FRAME_ARCADE ? frame_path(frame_pack, "letters", 0) : 0;
@@ -2259,7 +2260,7 @@ static int frame_build(void)
     skin->speed_colour = SPEED_ORANGE;
     if (frame_letters()) {
         errs = apply_word(0x1fd588, 0x5200003d, 0, "frame") | apply_word(PLAY_EFFECTS, 0xffffffff, PLAY_CONT << 16 | PLAY_NO_EFFECT, "frame");
-        skin->speed_colour = 0;
+        skin->speed_colour = home_game == GAME_RESORT ? SPEED_TEAL : 0;
     }
     logf_("frame: %s%s\n", FRAME_NAME[frame_pack], mods_on("blacklane") ? ", black lane" : "");
     return errs ? -1 : 0;
@@ -2689,6 +2690,8 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
     { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
     { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
+    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x1fde34, 0x2406000f, 0x2406000e },     /* play: from digit to digit of the score, of the combo */
+    { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
 

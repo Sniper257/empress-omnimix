@@ -3,7 +3,7 @@ shows becomes a record with key lists for its place, zoom, opacity and turn, fra
 60 frames a second on 640 x 480. What the PS2 cannot do is worked into the pictures: colour shifts, masks and slants.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from native_anim import ANIMATION, SHEET, SPRITE, Animation, Record, Sprite
 
@@ -206,7 +206,15 @@ def animation(clips, pictures, clip, first=0, last=None, without=(), only=None, 
     return out
 
 
+def upright(part):
+    """Half a turn is a picture mirrored both ways: said so, it needs no turn."""
+    if all(abs(abs(d.turn) - 180) < CLOSE[3] for d in part.values()):
+        return {t: replace(d, turn=0., zoom=(-d.zoom[0], -d.zoom[1])) for t, d in part.items()}
+    return part
+
+
 def made(pictures, part, length, name, tint, light, blend, mask, hold):
+    part = upright(part)
     start, end = min(part), max(part) + 1
     if hold and end == length:
         end += 1

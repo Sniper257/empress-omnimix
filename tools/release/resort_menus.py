@@ -19,6 +19,7 @@ import sirius_club  # noqa: E402
 import resort_globe as globe  # noqa: E402
 import resort_icon  # noqa: E402
 import resort_launcher  # noqa: E402
+import resort_play as play  # noqa: E402
 import resort_screens as screens  # noqa: E402
 import resort_sounds as sounds  # noqa: E402
 import sirius_menus as M  # noqa: E402
@@ -392,7 +393,7 @@ def build(folder, megamix, progress=print, home=False):
     if home:
         scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank, resort_icon.S, resort_launcher.S)))
     M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island), *(M.inside(source.parent / globe.FOLDER) if home else ())], scripts,
-                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, globe.CONTAINER) * home, b'home' * home)
+                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, *play.BUILD, globe.CONTAINER) * home, b'home' * home)
     return True
 
 

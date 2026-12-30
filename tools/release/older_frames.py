@@ -930,21 +930,28 @@ def frames(source):
     return [(name, sirius, [source / ('gmframe%d' % n) / f for f in ('0.gcz', 'system.idx')]) for name, n in SIRIUS.items()]
 
 
-def lettering(source, megamix):
-    """The SIRIUS arcade's own letters for its frames, None without them or EMPRESS's container."""
-    if not (source / 'gameparts' / 'system.idx').is_file():
+def lettering(source, megamix, home=False):
+    """The SIRIUS arcade's own letters for its frames, Resort Anthem's for those of its PS2 game; None without them or EMPRESS's container."""
+    if not home and not (source / 'gameparts' / 'system.idx').is_file():
         return None
     import native_anim
     import sirius_menus
     import sirius_play
     try:
         own = sirius_menus.own_containers(megamix, (sirius_play.CONTAINER,))[sirius_play.CONTAINER]
-        return sirius_play.container(native_anim.Native(own), sirius_menus.Arcade(source / 'gameparts'), True)
+        native = native_anim.Native(own)
+        if home:
+            import resort_play
+            import resort_screens
+            resort_play.lettering(native, resort_screens.Art((source / 'gameparts.bin').read_bytes()), True)
+            return native.packed()
+        return sirius_play.container(native, sirius_menus.Arcade(source / 'gameparts'), True)
     except sirius_menus.FAILURES:
         return None
 
 
-def build(folder, megamix, progress=print):
+def build(folder, megamix, progress=print, home=False):
+    """home: for Resort Anthem as a PS2 game, with its own letters."""
     source = older_graphics(folder)
     if not source:
         progress('no SIRIUS, Resort Anthem or Lincle play frames in %s' % folder)
@@ -953,7 +960,7 @@ def build(folder, megamix, progress=print):
         words = effect_off(source).convert('RGBA')
     except (OSError, StopIteration, TypeError, ValueError, struct.error):
         words = None
-    letters = lettering(source, megamix)
+    letters = lettering(source, megamix, home)
     tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'') + (letters or b'')).digest()
     files_of = [f + b + '.if' for f in FILES for b in ('', '_black')] + [LETTERS] * bool(letters)
     for name, reader, files in frames(source):
@@ -968,6 +975,9 @@ def build(folder, megamix, progress=print):
             img, two, made = solid(img), double(two), {}
             if letters:
                 made[LETTERS] = letters
+                if home:
+                    import resort_play
+                    calls, places = resort_play.placed(calls, places, name)
             else:
                 dark = name in SIRIUS                       # its hi-speed boxes are white
                 img = worded(readable(img, BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark]), words, calls[21])

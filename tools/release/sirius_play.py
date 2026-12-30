@@ -53,8 +53,9 @@ def unplated(image):
     return out
 
 
-def container(native, arcade, framed):
-    """framed: for the arcade's own frames, whose hi-speed boxes are white and whose effects have no plate."""
+def lettered(native, arcade, framed, version=version, plain=unplated):
+    """framed: for the arcade's own frames, whose hi-speed boxes are white and whose effects have no plate. version, plain: what makes the
+    pictures that the arcade has not (resort_play.py has its own)."""
     if len(native.sprites) != SPRITES:
         raise ValueError('unknown container %d' % CONTAINER)
     pictures = {n: arcade.image(name) for n, name in WORDS.items()}
@@ -63,10 +64,14 @@ def container(native, arcade, framed):
         pictures.update({SPEED + n: arcade.image('HS_%02d' % (5 * n + 5)) for n in range(10)})
         pictures[SPEED + 10] = arcade.image('HS_OFF')
         pictures.update({n: arcade.image(name) for n, name in EFFECTS.items()})
-        pictures.update({n: unplated(native.image(n)) for n in PLATES})
+        pictures.update({n: plain(native.image(n)) for n in PLATES})
         native.sprites.append(arcade.sprites['EF_OFF'])
     for n, picture in pictures.items():
         native.sprites[n].image, native.sprites[n].sheet = picture, None    # on a sheet of their own: the judgements keep theirs
+
+
+def container(native, arcade, framed):
+    lettered(native, arcade, framed)
     return native.packed()
 
 

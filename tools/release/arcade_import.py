@@ -140,7 +140,7 @@ def resort_look(older, megamix):
     print('== Resort Anthem\'s menus and play frames')
     for folder in older:
         if resort_menus.build(folder, megamix, home=True):
-            older_frames.build(folder, megamix)
+            older_frames.build(folder, megamix, home=True)
 
 
 def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
