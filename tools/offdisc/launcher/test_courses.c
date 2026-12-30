@@ -169,8 +169,13 @@ int main(void)
         int v = resort_dan[dp][i][j];
         CHECK((v == NOSLOT) == (dp && (i < 2 || j == 3)) && (v == NOSLOT || ((v & 3) < 3 && v >> 2 < (int)(sizeof resort_songs / sizeof *resort_songs))));
     }
+    for (dp = 0; dp < 2; dp++) for (i = 0; i < 18; i++) for (j = 0; j < 4; j++) {      /* and Lincle's */
+        int v = lincle_dan[dp][i][j];
+        CHECK((v == NOSLOT) == (dp && (i < 2 || j == 3)) && (v == NOSLOT || ((v & 3) < 3 && v >> 2 < (int)(sizeof lincle_songs / sizeof *lincle_songs))));
+    }
     menu_look = 2; home_game = 1; CHECK(course_set() == course_sets);
     home_game = 2; CHECK(course_set() == course_sets + 1);
+    home_game = 3; CHECK(course_set() == course_sets + 2);
     home_game = 0; CHECK(!course_set());
     return 0;
 }

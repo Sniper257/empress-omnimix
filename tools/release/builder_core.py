@@ -20,7 +20,7 @@ import select_music
 from builder_text import TEXT
 import dvd_size
 import older_titles
-from home_games import BY_KEY, HOMES, RESORT, SIRIUS, home_of
+from home_games import BY_KEY, HOMES, LINCLE, RESORT, SIRIUS, home_of
 from title_colours import LEFT_GREY
 
 HERE = Path(__file__).resolve().parent
@@ -408,13 +408,13 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
           SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
-          RESORT.key: ('megamix', 'iso', 'contents', 'older', 'remod'),
+          **dict.fromkeys((RESORT.key, LINCLE.key), ('megamix', 'iso', 'contents', 'older', 'remod')),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
-MORE = {SIRIUS.key: ('image', 'picture', 'sprites', 'copy_to', 'release'), RESORT.key: ('image', 'copy_to', 'release')}      # shown on request
+MORE = {SIRIUS.key: ('image', 'picture', 'sprites', 'copy_to', 'release'), **dict.fromkeys((RESORT.key, LINCLE.key), ('image', 'copy_to', 'release'))}      # shown on request
 NEW = 'full', *BY_KEY                           # jobs that can make their folder
 OWN = {SIRIUS.key: {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'},             # a home game's own settings for these
-       RESORT.key: {n: 'resort_anthem' + end for n, end in (('megamix', ''), ('older', '_arcade'), ('copy_to', '_copy'), ('image', '_image'), ('dual', '_dual'))}}
+       **{h.key: {n: h.key + end for n, end in (('megamix', ''), ('older', '_arcade'), ('copy_to', '_copy'), ('image', '_image'), ('dual', '_dual'))} for h in (RESORT, LINCLE)}}
 SPECIAL = 'picture', 'sprites', 'resort'        # files that not every tab has
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
 OPTIONAL = {'release', 'contents', 'older', 'resort', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
@@ -513,7 +513,7 @@ def check(job, v, o, tools):
             if not contents:
                 must = job == 'custom' or job in BY_KEY
                 add(step, 'need' if must else 'skip', 'x_contents' if must else 'n_no_contents', {}, 'contents')
-            elif home is RESORT and home_graphics(home, v['contents']):
+            elif home in (RESORT, LINCLE) and home_graphics(home, v['contents']):
                 add(step, 'need', 'x_home_contents', {'name': home.name}, 'contents')
             elif (Path(v['contents']) / 'data').is_dir():
                 add(step, 'run', 'n_slow')

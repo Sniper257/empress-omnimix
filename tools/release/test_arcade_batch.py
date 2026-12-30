@@ -461,11 +461,11 @@ def test_the_released_list_has_each_games_new_songs_and_no_names():
     assert all(l.lstrip('#').isdecimal() for l in lines if l.lstrip('#')[:1].isdecimal())
 
 
-@pytest.mark.parametrize('name, version, homes, header, courses', [('sirius-ps2.txt', 17, 13, 'courses.h', 144), ('resort-ps2.txt', 18, 13, 'courses_resort.h', 149)])
+@pytest.mark.parametrize('name, version, homes, header, courses', [('sirius-ps2.txt', 17, 13, 'courses.h', 144), ('resort-ps2.txt', 18, 13, 'courses_resort.h', 149), ('lincle-ps2.txt', 19, 0, 'courses_lincle.h', 159)])
 def test_a_home_games_list_has_every_course_song_and_its_own_as_in_the_other_list(name, version, homes, header, courses):
     ids = B.song_list(LIST.with_name(name))
     home = {n for n, moved in ids.items() if moved}
-    assert len(home) == homes and {ids[n] for n in home} == {version} and min(home) >= (version + 1) * 1000
+    assert len(home) == homes and {ids[n] for n in home} <= {version} and min(home, default=99999) >= (version + 1) * 1000
     ids = set(ids) - home
     own = {n for n in ids if n // 1000 == version}
     assert own == {n for n in B.song_list(LIST) if n // 1000 == version}

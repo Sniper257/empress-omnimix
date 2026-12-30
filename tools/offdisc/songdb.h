@@ -78,7 +78,7 @@ typedef struct {                       /* per music-select context */
 } pool_t;
 
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
-enum { GAME_SIRIUS = 1, GAME_RESORT };   /* launcher/home.h HOMES */
+enum { GAME_SIRIUS = 1, GAME_RESORT, GAME_LINCLE };   /* launcher/home.h HOMES */
 typedef struct {
     u32 lane_tint;                     /* lane sprites' vertex colour 0x00BBGGRR, 0x80 = 1.0 (draw_hook, songdb.S) */
     u32 note_zoom;                     /* +4  note zoomY % for the game's own note sprites (note_hook) */

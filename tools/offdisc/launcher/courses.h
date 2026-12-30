@@ -1,4 +1,4 @@
-/* The SIRIUS arcade's courses, for SIRIUS as a PS2 game (courses_resort.h: Resort Anthem's): its first ten expert courses (the PS2 has EMPRESS's first ten) and the ranks of CLASS
+/* The SIRIUS arcade's courses, for SIRIUS as a PS2 game (courses_resort.h, courses_lincle.h: the others'): its first ten expert courses (the PS2 has EMPRESS's first ten) and the ranks of CLASS
  * MODE. A song is written as where it can come from, best first: `source:number` as in the catalog. */
 static const char *const course_songs[] = {
     "arcade:17045",
@@ -167,9 +167,11 @@ static const u8 course_expert[10][5] = {
 };
 
 #include "courses_resort.h"
+#include "courses_lincle.h"
 /* the songs of the arcades' title screens, in their order (runtime: title_demo.c) */
 static const u16 sirius_demo[] = { 17000, 17005, 17045, 17065, 17032, 17022, 17041, 17039, 17015, 17021, 17006, 17017, 17024, 17044, 17009, 17016 };
 static const u16 resort_demo[] = { 18005, 18055, 18023, 18037, 18050, 18002, 18028, 18029, 18025, 18061, 18001, 18017, 18042, 18057, 18059, 18021, 18007, 18009, 18032, 18051 };
+static const u16 lincle_demo[] = { 19003, 19015, 19023, 19029, 19032 };
 static const struct course_set {
     const char *name, *const *songs;
     const u16 (*dan)[18][4];
@@ -179,9 +181,10 @@ static const struct course_set {
 } course_sets[] = {
     { "SIRIUS", course_songs, course_dan, course_expert, sirius_demo, sizeof sirius_demo / sizeof *sirius_demo },
     { "Resort Anthem", resort_songs, resort_dan, resort_expert, resort_demo, sizeof resort_demo / sizeof *resort_demo },
+    { "Lincle", lincle_songs, lincle_dan, lincle_expert, lincle_demo, sizeof lincle_demo / sizeof *lincle_demo },
 };
 /* of the look: 0 = it has none */
-static const struct course_set *course_set(void) { return look_whole() ? course_sets + (home_game == GAME_RESORT) : 0; }
+static const struct course_set *course_set(void) { return look_whole() ? course_sets + (home_game ? home_game - 1 : 0) : 0; }
 
 /* the installed copy of a song for the runtime (songdb.h struct courses), NOSLOT if there is none with the chart asked for */
 static u16 course_song(int song, int dp, int chart)

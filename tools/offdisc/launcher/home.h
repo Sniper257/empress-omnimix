@@ -11,6 +11,7 @@ struct home {
 static const struct home HOMES[] = {
     { "SIRIUS PS2", "sirius_ps2", 1, 3, "sirius", "BISLPM-57317SIRIUS", "\x82\x50\x82\x56\x81\x40\x82\x72\x82\x68\x82\x71\x82\x68\x82\x74\x82\x72" },
     { "RESORT ANTHEM PS2", "resort_anthem_ps2", 2, 4, "resort_anthem", "BISLPM-57318RESORT", "\x82\x50\x82\x57\x81\x40\x82\x71\x82\x64\x82\x72\x82\x6e\x82\x71\x82\x73" },
+    { "LINCLE PS2", "lincle_ps2", 3, 5, "lincle", "BISLPM-57319LINCLE", "\x82\x50\x82\x58\x81\x40\x82\x6b\x82\x68\x82\x6d\x82\x62\x82\x6b\x82\x64" },
 };
 #define HOME_COUNT (int)(sizeof HOMES / sizeof *HOMES)
 static const struct home *home;

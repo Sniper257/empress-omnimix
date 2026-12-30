@@ -239,6 +239,7 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
         program = b'..cdrom0:\\SLPM_573.17;1..BISLPM-57317OPTION..'
         self.assertEqual(D.numbered(program, homes[0]), program)
         self.assertEqual(D.numbered(program, homes[1]), b'..cdrom0:\\SLPM_573.18;1..BISLPM-57318OPTION..')
+        self.assertEqual(D.numbered(program, homes[2]), b'..cdrom0:\\SLPM_573.19;1..BISLPM-57319OPTION..')
         for h in homes:
             self.assertTrue(len(h.title) <= D.TITLE_BREAK and len(h.volume) <= 32)
         self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, read('launcher', 'disc_game.h'))

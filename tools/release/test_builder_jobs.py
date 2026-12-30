@@ -170,7 +170,7 @@ class Extras(unittest.TestCase):
         line = B.commands(self.rows, v, dict(OPTIONS, **chosen['o']))['import']
         self.assertEqual((Path(line[line.index('--song-list') + 1]).name, line[line.index('--older') + 1]), (RESORT.songs, jdz))
         self.assertTrue({'--fit-dvd', '--dual-layer', '--disc'} <= set(line) and '--resort' not in line)
-        self.assertEqual([Path(B.work_folder(dict(v, work_name=h.work))).name for h in HOMES], ['arcade-batch', 'arcade-batch-resort'])
+        self.assertEqual([Path(B.work_folder(dict(v, work_name=h.work))).name for h in HOMES], ['arcade-batch', 'arcade-batch-resort', 'arcade-batch-lincle'])
         for wrong in ('', str(self.d / 'IIDX17'), str(self.d / 'arcade')):
             self.assertEqual(self.plan(key, **dict(chosen, older=wrong))['older'], 'need')
         self.assertEqual(self.rows[0].values, {'name': 'RESORT ANTHEM'})
@@ -179,9 +179,10 @@ class Extras(unittest.TestCase):
         self.assertEqual(self.plan(SIRIUS.key, **dict(chosen, o=dict(songs=SIRIUS.key, disc=False)))['older'], 'need')
 
     def test_each_home_game_has_its_own_files_and_the_same_job(self):
-        self.assertEqual(B.JOBS[SIRIUS.key], B.JOBS[RESORT.key])
+        self.assertEqual([B.JOBS[h.key] for h in HOMES[1:]], [B.JOBS[SIRIUS.key]] * (len(HOMES) - 1))
         names = [set(B.OWN[h.key].values()) for h in HOMES]
-        self.assertFalse(names[0] & names[1] or (names[0] | names[1]) & {'megamix', 'older', 'copy_to', 'resort'})
+        every = set().union(*names)
+        self.assertFalse(len(every) < sum(map(len, names)) or every & {'megamix', 'older', 'copy_to', 'resort'})
         for lang in B.TEXT.values():
             for h in HOMES:
                 self.assertTrue(lang['d_' + h.key] and lang['dual_' + h.key])

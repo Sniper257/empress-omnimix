@@ -98,9 +98,15 @@ def resort_graphics(folder):
     return source if source and source.name != 'graphic' and all((source / f).is_file() for f in RESORT_FILES) else None
 
 
+def lincle_graphics(folder):
+    """older_graphics of a Lincle arcade's folder, None for others."""
+    source = older_graphics(folder)
+    return source if source and source.name == 'graphic' and all((source / f).is_file() for f in RESORT_FILES) else None
+
+
 def home_graphics(home, folder):
     """older_graphics of a folder of this home game's arcade, None for others."""
-    return {'sirius': sirius_graphics, 'resort_anthem': resort_graphics}[home.key](folder)
+    return {'sirius': sirius_graphics, 'resort_anthem': resort_graphics, 'lincle': lincle_graphics}[home.key](folder)
 
 
 def need_packages(*modules):
@@ -145,6 +151,17 @@ def resort_look(older, megamix, disc=None):
             older_frames.build(folder, megamix, home=True)
             resort_items.build(folder, megamix)
             resort_popups.build(folder, megamix)
+
+
+def lincle_look(older, megamix):
+    """Lincle as a PS2 game: its own menus and play frames, and no other skins."""
+    import lincle_menus
+    import older_frames
+    print('== Lincle\'s menus and play frames')
+    for folder in older:
+        if lincle_graphics(folder):
+            lincle_menus.build(folder, megamix)
+            older_frames.build(folder, megamix)
 
 
 def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
@@ -205,7 +222,7 @@ def main(argv=None):
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before the title of an arcade as a PS2 game (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='an arcade as a PS2 game (home_games.py): small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
-    p.add_argument('--dual-layer', action='store_true', help='an arcade as a PS2 game: also the songs of its second list (sirius-ps2-dl.txt, resort-ps2-dl.txt), folders by style, room for a dual-layer DVD')
+    p.add_argument('--dual-layer', action='store_true', help='an arcade as a PS2 game: also the songs of its second list (sirius-ps2-dl.txt, resort-ps2-dl.txt, lincle-ps2-dl.txt), folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
     if a.only:
@@ -236,7 +253,7 @@ def main(argv=None):
         if home:
             batch_args += ['--only-listed'] + (['--black-anothers', str(a.disc)] if a.disc else [])
             batch_args += ['--party-list', str(HERE / home.more), '--style-folders'] if a.dual_layer else []
-        if home is home_games.SIRIUS:                    # Resort Anthem's songs keep the omnimix's charts, sounds and levels
+        if home is home_games.SIRIUS:                    # the others' songs keep the omnimix's charts, sounds and levels
             import sirius_charts
             sounds = sirius_charts.folder(a.older)
             batch_args += ['--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else [])
@@ -255,6 +272,8 @@ def main(argv=None):
         titles_and_holds(contents, megamix, work, made, older)
         if home is home_games.RESORT:
             resort_look(older, megamix, a.disc)
+        elif home is home_games.LINCLE:
+            lincle_look(older, megamix)
         elif home:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:

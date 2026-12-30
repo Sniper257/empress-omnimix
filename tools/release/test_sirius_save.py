@@ -26,9 +26,9 @@ class OwnSave(unittest.TestCase):
         words = lambda text: [bytes(int(h, 16) for h in re.findall(r'\\x(\w\w)', w)).decode('shift_jis') for w in re.findall(r'"((?:\\x\w\w)+)"', text)]
         homes = read('launcher', 'home.h')
         titles, folders = words(homes), re.findall(r'"(BISLPM-573\w+)"', homes)
-        self.assertEqual((words(target), titles), (['１６　ＥＭＰＲＥＳＳ'], ['１７　ＳＩＲＩＵＳ', '１８　ＲＥＳＯＲＴ']))
+        self.assertEqual((words(target), titles), (['１６　ＥＭＰＲＥＳＳ'], ['１７　ＳＩＲＩＵＳ', '１８　ＲＥＳＯＲＴ', '１９　ＬＩＮＣＬＥ']))
         self.assertTrue(all(len(t) <= len('１６　ＥＭＰＲＥＳＳ') for t in titles))
-        self.assertEqual(folders, ['BISLPM-57317SIRIUS', 'BISLPM-57318RESORT'])
+        self.assertEqual(folders, ['BISLPM-57317SIRIUS', 'BISLPM-57318RESORT', 'BISLPM-57319LINCLE'])
         self.assertIn('if (!home) return selected_profile;', target)
         self.assertIn('look_file("%s", 0)' % M.SAVE_ICON, launcher)
 

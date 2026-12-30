@@ -565,7 +565,7 @@ def checked(root, output):
     if not (root / '.megamix' / 'installed.json').is_file():
         raise Problem('Not a MEGAMIX folder: %s' % root)
     if not home:
-        raise Problem("An ISO can be made of a SIRIUS CS or RESORT ANTHEM CS folder only (the Builder's tabs of those names make one)")
+        raise Problem("An ISO can be made of a %s folder only (the Builder's tabs of those names make one)" % ' or '.join(h.tab for h in home_games.HOMES))
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
     missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART % home.look, ICON % home.look, BIND) if not (root / n).is_file()]
@@ -734,7 +734,7 @@ def burning_note(output, disc):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('megamix', type=Path, help='your SIRIUS CS or RESORT ANTHEM CS folder')
+    p.add_argument('megamix', type=Path, help='your %s folder' % ' or '.join(h.tab for h in home_games.HOMES))
     p.add_argument('output', type=Path, help='the ISO to make')
     p.add_argument('--work', type=Path, help='a folder for temporary files')
     a = p.parse_args(argv)

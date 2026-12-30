@@ -35,7 +35,9 @@ SIRIUS = Home('sirius', 'SIRIUS', 17, 'sirius', 'sirius', 'sirius_ps2', 'sirius'
               'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２')
 RESORT = Home('resort_anthem', 'RESORT ANTHEM', 18, 'resort_anthem', 'resort_anthem', 'resort_anthem_ps2', 'resort_anthem', 4, 'resort-ps2.txt', 'resort-ps2-dl.txt', 'SLPM_573.18', 'RESORTANTHEM', 'arcade-batch-resort',
               'ＲＥＳＯＲＴ　ＡＮＴＨＥＭ')
-HOMES = SIRIUS, RESORT
+LINCLE = Home('lincle', 'LINCLE', 19, 'lincle', 'lincle', 'lincle_ps2', 'lincle', 5, 'lincle-ps2.txt', 'lincle-ps2-dl.txt', 'SLPM_573.19', 'LINCLE', 'arcade-batch-lincle',
+              'ＬＩＮＣＬＥ　ｆｏｒ　ＰＳ２')
+HOMES = SIRIUS, RESORT, LINCLE
 BY_KEY = {h.key: h for h in HOMES}
 
 
