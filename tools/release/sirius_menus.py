@@ -283,8 +283,8 @@ def number(image):
     return out
 
 
-def still(sprite, x, y, start=0, end=LAST, blend=0, alpha=(), zoom=(), kind=SPRITE, pivot=(0, 0)):
-    return Record(kind, sprite, blend, start, end, pivot, [[(start, x, y, 0)], [(*z, 0) for z in zoom], list(alpha), []])
+def still(sprite, x, y, start=0, end=LAST, blend=0, alpha=(), zoom=(), kind=SPRITE, pivot=(0, 0), loop=0):
+    return Record(kind, sprite, blend, start, end, pivot, [[(start, x, y, 0)], [(*z, 0) for z in zoom], list(alpha), []], loop)
 
 
 BUTTON_SPRITES = 141, 142, 160, 161, 164, 165           # OK, EXIT and their keys
