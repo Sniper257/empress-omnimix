@@ -413,7 +413,7 @@ void event_select(u8 *scene, const void *list, s32 option)
     if (f < 0 || f > EV_TROOPERS) event_inside = 0;
     event_asks = !rotation_on() || ((u32)f <= EV_TROOPERS && !event_inside) ? 0x2a : ~0u;
     SONG_DECIDE = 3;
-    if (e && party_on()) { file = e->party.select[e->party.event]; music = SOUND_FILES[MENU_FILE]; }
+    if (e && party_on()) { file = e->party.select[e->party.event % STORY_TALES]; music = SOUND_FILES[MENU_FILE]; }
     else if ((u32)f <= EV_TROOPERS && !event_inside) file = e->gate[f];
     else if (f >= 0) {
         if (f > EV_TROOPERS) f = EVENT_FRAMES - 1;

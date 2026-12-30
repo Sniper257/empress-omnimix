@@ -15,8 +15,8 @@ OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
 class Popups(unittest.TestCase):
     def test_numbers_are_the_launchers(self):
         text = (OFFDISC / 'launcher/courses.h').read_text()
-        for name, mine in ('arcade[EVENT_SONGS]', P.EVENTS), ('home[HOME_SONGS]', tuple(P.HOME)):
-            self.assertEqual(tuple(map(int, re.findall(r'\d+', text[text.index('= {', text.index('u16 ' + name)):].split('}')[0]))), mine)
+        for name, mine in ('event_songs[][EVENT_SONGS]', P.EVENTS), ('home_songs[][HOME_SONGS]', tuple(P.HOME)):
+            self.assertEqual(tuple(map(int, re.findall(r'\d+', text[text.index('= {', text.index('u16 ' + name)) + 3:].split('}')[0]))), mine)
         self.assertEqual(len(P.STYLES), 5)
         self.assertIn('p->extra[1] = party_song(%d,' % P.PARTY, text)
 

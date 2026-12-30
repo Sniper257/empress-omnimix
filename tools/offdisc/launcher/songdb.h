@@ -247,7 +247,7 @@ typedef struct {
 #define COURSE_DAN (2 * 18 * 4)
 #define COURSE_EXPERT (10 * 5)
 #define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
-#define COURSE_CELLS(kind) ((kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2: struct event's */
+#define COURSE_CELLS(kind) ((kind) == 3 ? 15u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2, 3: struct event's */
 #define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
 #define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
 struct courses {
@@ -280,19 +280,28 @@ struct courses {
 #define PARTY_SONGS 40                  /* most in an event's list */
 #define PARTY_STAGES 3
 #define PARTY_FILES (2 + 2 * PARTY_EVENTS)
+#define PARTY_EXTRAS 10                 /* its two extra songs; STORY's, by level: after chapter 2, after chapter 3 */
+#define STORY_TALES 18                  /* STORY's stages in a level (story.c), each with a story before it and one after */
+#define STORY_PUZZLES 15
+#define STORY_FILES (1 + STORY_PUZZLES + 2 * STORY_TALES)       /* the choice, the puzzles, the stories */
+#define STORY_SONGS 20
+#define STORY_LISTS 90                  /* five levels of these */
+#define STORY_BYTES (15 * 21)           /* that it keeps */
 #define PARTY_MUSIC 13                  /* the choice, the stories' first five, the result, STORY's other six */
 #define PARTY_RESULT_MUSIC 6
 struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT = none */
 struct party {                          /* party.c */
-    struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];
+    struct party_song *song, extra[PARTY_EXTRAS];
+    u32 songs, story_mode;              /* of `song`, an event; it is Resort Anthem's STORY (story.c) */
     int event, stage, story, won;       /* the story is told; the event was won just now */
     int played[PARTY_STAGES];           /* its songs, SONG_KEY + slot */
     u32 fans[PARTY_STAGES + 1];         /* that each song brought, the extra one last */
     u32 notes, before;                  /* of the three songs; the fans that the player had */
-    u32 file[PARTY_FILES][2];           /* party_screens.c's pictures, 0 = there is no PARTY MODE */
-    u32 select[PARTY_EVENTS][2];        /* song select's container 303 for each event */
+    u32 file[STORY_FILES][2];           /* party_screens.c's or story_screens.c's pictures, 0 = there is no PARTY MODE */
+    u32 select[STORY_TALES][2];         /* song select's container 303 for each event, or for each of STORY's stages */
     u32 result[2];                      /* party_flow.c: a song's result, container 2's in SKIN_ENTRIES */
     u32 music[PARTY_MUSIC][3];          /* party_screens.c: as in the game's table of sounds; 0 = the menus' */
+    u32 effects[1 + 2 * STORY_TALES][3];        /* story_screens.c: banks for the puzzles and each story, as `music` */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
 struct event {
@@ -315,6 +324,7 @@ struct event {
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
+    u8 story[COURSE_BYTES(3)] __attribute__((aligned(4)));  /* the same: STORY's */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */
 };
 

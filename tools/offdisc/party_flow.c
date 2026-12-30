@@ -28,9 +28,20 @@ s32 party_on(void) { return party_way.on; }
 /* what song select shows of the fans: that the event still needs, that the player has */
 u32 party_shown(u32 had) { return had ? party_fans() : party_left(sdb.event->party.event, party_fans()); }
 
+/* cleared of what the stage asks, that; cleared of its whole list, that */
+s32 story_counts(s32 n)
+{
+    s32 event = sdb.event->party.event, value;
+    if (!story_on()) return -1;
+    if (n & 1) return n == 1 ? story_needs(event) : story_songs(event, 0);
+    value = story_songs(event, 2);
+    return n || value < story_needs(event) ? value : story_needs(event);
+}
+
 static void party_difficulties(s32 on)
 {
     DIFFICULTY_ROW[1] = on ? 0 : 6; DIFFICULTY_ROW[2] = on ? 1 : 6;
+    if (story_on()) DIFFICULTY_ROW[3] = on ? 2 : 6;
 }
 /* before song select's update: every row's difficulty is its own, and none of them but the first while a list is opened */
 static void party_select_step(u8 *scene)
@@ -84,6 +95,7 @@ void party_total(void *number, s32 value, s32 x, s32 y)
 static s32 party_scene_of(s32 screen)
 {
     party_result_art(screen == PARTY_STAGE);
+    if (story_on()) story_plain(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA);
     party_way.shown = 0;
     party_way.screen = screen;
     if (screen == PARTY_LIST) flow_difficulty(3);               /* with another it puts rows of its own before the songs */

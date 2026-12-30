@@ -17,7 +17,7 @@ static s32 course_there(s32 kind, s32 n)
 static void course_reset(u32 kind, u8 *to)
 {
     ((void *(*)(void *, s32, u32))0x12af00)(to, 0, COURSE_BYTES(kind));
-    if (kind == 2) return;
+    if (kind >= 2) return;
     I32(to) = kind ? 0x2ab7d0 : 0x2aaff0;
     ((void (*)(u8 *))(kind ? 0x196fd0 : 0x1694e0))(to);
 }

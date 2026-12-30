@@ -23,12 +23,18 @@ class Event(unittest.TestCase):
         self.assertEqual(words['184080'], '%08x' % (3 << 26 | 0x1745f0 >> 2))
         self.assertEqual((words['173248'], words['17324c']), ('24030061', '1000fee8'))
 
-    def test_its_songs_are_in_the_song_list(self):
-        songs = re.search(r'arcade\[EVENT_SONGS\] = \{([^}]+)\}', read('launcher', 'courses.h'))[1]
-        songs = {int(n) for n in songs.split(',')}
-        listed = {int(n) for n in re.findall(r'^\d+', (Path(__file__).parent / 'sirius-ps2.txt').read_text(), re.M)}
-        self.assertEqual(len(songs), 24)
-        self.assertLessEqual(songs, listed)
+    def test_its_songs_are_in_the_song_lists(self):
+        text = read('launcher', 'courses.h')
+        tables = [[[int(n) for n in row.split(',')] for row in re.findall(r'\{([^{}]+)\}', text[text.index('= {', text.index(name)) + 3:].split(';')[0])]
+                  for name in ('event_songs[][EVENT_SONGS]', 'home_songs[][HOME_SONGS]')]
+        first = re.search(r'preview_songs\[\] = \{ (\d+), (\d+) \}', text)
+        for game, file in enumerate(('sirius-ps2.txt', 'resort-ps2.txt')):
+            songs, own = (table[game] for table in tables)
+            self.assertEqual((len(songs), len(own)), (24, 11))
+            every = [n for n in (*songs, *own, int(first[game + 1])) if n]
+            self.assertEqual(len(every), len(set(every)))
+            listed = {int(n) for n in re.findall(r'^\d+', (Path(__file__).parent / file).read_text(), re.M)}
+            self.assertLessEqual(set(every), listed)
 
     def test_party_modes_songs(self):
         """The 4.7 GB list has every song that stands for one of the arcade's, once in an event."""

@@ -14,6 +14,9 @@ static u32 entries[512*4];
 #define skin_word(at) (entries+(at)/4)
 static s32 in_party,on_side,shown_gauge,with_hard,count[5],full,phase=5,song_end=1000,time_now,graph,loaded=1,lights,reds,right,drawn[2],at[2],after,own;static u32 container=67;
 s32 party_on(void){return in_party;}
+static s32 story,who;
+#define story_on() story
+#define play_random(n) (who%(n))
 #define play_side() on_side
 #define play_gauge(s) (assert((s)==on_side),shown_gauge)
 #define play_hard(s) with_hard
@@ -81,6 +84,11 @@ int main(void)
         party_layers(view);assert(shown[0]==178&&shown[4]==320&&shown[5]==50&&shown[7]==188&&!shown[8]);
         party_frame_put(0);party_movie(place,100,1,0);assert(copies==1&&once[0]==162);party_frame_put(play);frames(1);
     }
+    /* STORY: one of two characters, a movie in the middle, NORMAL's own gauge */
+    party_frame_put(0);story=1;on_side=0;p->stage_file[1][0]=31;p->stage_file[1][1]=6;p->event=70;who=1;
+    assert(party_frame_put(play)&&stage[1]==31&&play_movie[0]==319&&play_movie[2]==314);drawn[0]=-1;count[0]=count[1]=count[2]=count[3]=count[4]=0;time_now=0;frames(1);assert(drawn[0]==-1&&drawn[1]-1==REACT_WAIT);
+    {const short place[4]={162,0,314,416};copies=0;party_movie(place,100,1,0);assert(!copies&&once[0]==162);}
+    gauges[0][2]=0;gauges[0][5]=77;party_gauge(500,500);assert(gauges[0][5]==77);party_frame_put(0);story=0;p->event=4;party_frame_put(play);
     /* no room for the stage */
     loaded=0;assert(frames(1)==-2&&lights==0);
     return 0;

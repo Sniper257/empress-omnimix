@@ -15,13 +15,21 @@ enum { PARTY_SELECT, PARTY_BEFORE, PARTY_LIST, PARTY_PLAY, PARTY_STAGE, PARTY_RE
 #define party_played(event) (ev_party >> (24 + (event)) & 1)
 #define PARTY_OPENED (1u << 30)         /* its song, by a code */
 #define PARTY_TOLD (1u << 31)           /* popup.c has shown it */
-#define party_extra(event) ((event) == 2 ? 0 : (event) == PARTY_EVENTS - 1 ? 1 : -1)    /* its one more song */
+/* its one more song; STORY's has a chart by the level */
+static s32 party_extra(s32 event)
+{
+    s32 stage = event % STORY_TALES;
+    if (sdb.event->party.story_mode) return stage == 11 || stage == STORY_TALES - 1 ? event / STORY_TALES * 2 + (stage != 11) : -1;
+    return event == 2 ? 0 : event == PARTY_EVENTS - 1 ? 1 : -1;
+}
 
 /* The last event's extra song: once that is won it is in all folders, as on the arcade */
-static s32 party_song(s32 k) { return party_there() && sdb.event->party.extra[1].key == SONG_KEY + k; }
+static s32 party_song(s32 k) { return party_there() && !sdb.event->party.story_mode && sdb.event->party.extra[1].key == SONG_KEY + k; }
 /* its first event, or a cleared STANDARD where it is not installed */
 static s32 party_first(void) { return party_there() ? party_won(0) : !!(ev_plays & PLAYS_STANDARD); }
 static s32 party_song_won(void) { return party_won(PARTY_EVENTS - 1) || ev_party & PARTY_OPENED; }
+
+#include "story.c"
 
 /* the last event that can be chosen: the one after the highest that was won */
 static s32 party_open(void)
@@ -35,10 +43,11 @@ static s32 party_open(void)
 static s32 party_chart(s32 k)
 {
     const struct party *p = &sdb.event->party;
+    const struct party_song *song = p->song + p->event * p->songs;
     s32 i, extra = party_extra(p->event);
-    for (i = 0; i < p->stage && i < PARTY_STAGES; i++) { if (p->played[i] == SONG_KEY + k) return -1; LOOP_PAD(); }         /* once is enough */
-    for (i = 0; i < PARTY_SONGS; i++) { if (p->song[p->event][i].key == SONG_KEY + k) return p->song[p->event][i].chart; LOOP_PAD(); }
-    return extra >= 0 && party_won(p->event) && p->extra[extra].key == SONG_KEY + k ? p->extra[extra].chart : -1;
+    for (i = 0; !story_on() && i < p->stage && i < PARTY_STAGES; i++) { if (p->played[i] == SONG_KEY + k) return -1; LOOP_PAD(); }         /* once is enough */
+    for (i = 0; i < (s32)p->songs; i++) { if (song[i].key == SONG_KEY + k) return song[i].chart; LOOP_PAD(); }
+    return !story_on() && extra >= 0 && party_won(p->event) && p->extra[extra].key == SONG_KEY + k ? p->extra[extra].chart : -1;
 }
 
 /* what an event brings that was won before: a tenth */
@@ -56,8 +65,9 @@ static u32 party_song_fans(const s32 *result, s32 second)
 static void party_start(s32 event, s32 story)
 {
     struct party *p = &sdb.event->party;
-    p->event = event; p->stage = 0; p->won = 0;
-    p->story = story || !party_played(event);
+    p->event = event; p->stage = 0;
+    p->won = story_on() && story_complete(event);               /* until its end: whether it was before */
+    p->story = story || !(story_on() ? story_told(event) : party_played(event));
     p->fans[0] = p->fans[1] = p->fans[2] = p->fans[3] = p->notes = 0;
 }
 
@@ -67,6 +77,11 @@ static void party_keep(u32 fans) { ev_party = (ev_party & ~0x3ffffu) | (fans > P
 static void party_stage(const s32 *result, s32 second)
 {
     struct party *p = &sdb.event->party;
+    if (story_on()) {
+        if (p->stage < PARTY_STAGES) story_song(p->played[p->stage], !result[EV_FAILED]);
+        story_score(result);
+        return;
+    }
     p->fans[p->stage] = party_song_fans(result, second);
     if (p->stage == PARTY_STAGES) party_keep(party_fans() + p->fans[p->stage]);
     else p->notes += result[EV_NOTES];
@@ -77,6 +92,7 @@ static void party_finish(void)
 {
     struct party *p = &sdb.event->party;
     p->stage = PARTY_STAGES;
+    if (story_on()) { p->won = !p->won && story_complete(p->event); if (p->won) pools_stale = (1u << NPOOL) - 1; return; }
     p->before = party_fans();
     party_keep(p->before + p->fans[0] + p->fans[1] + p->fans[2]);
     p->won = !party_won(p->event) && party_fans() >= party_needs(p->event);
@@ -98,7 +114,7 @@ static s32 party_next(s32 screen)
         if (p->stage > PARTY_STAGES) return PARTY_END;
         party_finish();
         return PARTY_RESULT;
-    case PARTY_RESULT: return p->won || (party_won(p->event) && p->story) ? PARTY_AFTER : PARTY_END;
+    case PARTY_RESULT: return p->won || ((story_on() ? story_complete(p->event) : party_won(p->event)) && p->story) ? PARTY_AFTER : PARTY_END;
     case PARTY_AFTER: return p->won && extra >= 0 && p->extra[extra].key != NOSLOT ? PARTY_EXTRA : PARTY_END;
     case PARTY_EXTRA: return PARTY_STAGE;
     }

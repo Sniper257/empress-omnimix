@@ -111,6 +111,33 @@ int main(void)
     CHECK(db.event->song[21] == SONG_KEY + catalog_find("arcade", 17041) && db.event->song[20] == NOSLOT);
     for (i = 0; i < 20; i += 4) CHECK(db.event->song[i] == NOSLOT);         /* not all of a folder's songs are in the courses */
 
+    {   /* STORY: the arcade's songs where they are installed, others of its level's difficulty in place of the rest, none twice in a stage */
+        struct party *p;
+        int own = 0, other = 0, least = 0, levels[SONGS];
+        home_game = GAME_RESORT; menu_look = 2;
+        db.summary = calloc(songs, SUMMARY_BYTES);
+        for (i = 0; i < songs; i++) { levels[i] = 1 + i % 12; for (j = 0; j < 3; j++) ((u8 *)db.summary)[i * SUMMARY_BYTES + SUM_LEVELS + j] = levels[i]; }
+        CHECK(!event_build() && db.event->rotation && db.event->song[20] == NOSLOT && !story_build());
+        p = &db.event->party;
+        CHECK(p->story_mode && p->songs == STORY_SONGS);
+        for (int e = 0; e < STORY_LISTS; e++) for (i = 0; i < STORY_SONGS; i++) {
+            struct party_song *song = p->song + e * STORY_SONGS + i;
+            u32 of = story_songs[e][i];
+            CHECK(of || song->key == NOSLOT);
+            if (!of) continue;
+            least += song->key == NOSLOT;
+            if (song->key == NOSLOT) continue;
+            for (j = 0; j < i; j++) CHECK(song[-1 - j].key != song->key);
+            if (catalog_find("arcade", (of >> 9) * 1000 + (of >> 2 & 127)) == song->key - SONG_KEY) { own++; CHECK(song->chart == (of & 3)); continue; }
+            other++;
+            CHECK(levels[song->key - SONG_KEY] >= story_hard[e / STORY_TALES][0] && levels[song->key - SONG_KEY] <= story_hard[e / STORY_TALES][1]);
+        }
+        CHECK(own && other > own && !least);
+        CHECK(p->extra[8].chart == 2 && p->extra[4].chart == 1 && p->extra[3].chart == 0);
+        db.event = 0; CHECK(!story_build());
+        home_game = 1; menu_look = MENU_SIRIUS;
+    }
+
     game();                                                     /* the ninth expert course without its first song, a rank without a chart */
     catalog_rows[FIRST + course_expert[8][0]] = -1;
     db.chart_index[(FIRST + (course_dan[1][17][2] >> 2)) * 10 + 5 + 2] = NOSLOT;

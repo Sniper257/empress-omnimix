@@ -30,12 +30,15 @@ static sdb_t sdb;static struct event event;static s32 no_options[14],legacy_used
 #define PLAYS_ALL (1u << 4)
 static u32 ev_test;
 #define party_there() 1
+#define event_all() 0
+static u32 pools_stale;
+#define NPOOL 5
 #include "party.c"
 static u32 pressing;static s32 ended=-1,going,loaded,show,sounds;
 static struct {u32 what,tick,over;s32 x,y,own,under,layer;} drawn[200];static u32 n;
 static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 o,const s32 *p){assert(c==GALLERY_FIRST&&(s32)t>=0&&p[4]==100);drawn[n].what=a;drawn[n].tick=t;drawn[n].over=o;drawn[n].own=-1;drawn[n++].layer=p[13];}
 static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 under,s32 m,const short *r,s32 l)
-{assert(s>>16==GALLERY_FIRST&&a==b&&(a==100||a==80)&&!c&&!d&&m==2&&r[2]==640);drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
+{assert(s>>16==GALLERY_FIRST&&a==b&&(a==100||a==80)&&!c&&!d&&m==2&&(r[2]==640||story_on()));drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
 #define party_starts(side) (!(side)&&(pressing&PARTY_SKIP))
 #define party_says_ok(side) (!(side)&&(pressing&PARTY_OK))
 #define party_goes_back(side) ((side)&&(pressing&PARTY_BACK))
@@ -51,7 +54,16 @@ static u32 sound_files[64][3],heard;static s32 quiet,hushed;
 #define party_go(s) ((void)(s),going=1)
 #define party_end(s,to) ((void)(s),ended=(to))
 #define party_run(s,a,b) ((void)(s),(void)(a),(void)(b))
-#define party_sound(id) (sounds++)
+#define party_sound(id) (sounds++,last_sound=(id))
+static u32 last_sound,bank,streamed;static s32 silent,held;static const u16 *words;
+#define story_callback(c,f,a) ((void)0)
+#define story_bank(file,v) (bank=sound_files[file][0])
+#define story_stream(file) (streamed=sound_files[file][0])
+#define story_silence() (silent++)
+#define story_random(n) 0
+#define story_effect(side) (held)
+#define story_words() words
+#define story_fill_hook 0
 #include "party_screens.c"
 
 static struct party_scene scene;
@@ -62,6 +74,43 @@ static s32 has(u32 what,s32 sprite){u32 i;for(i=0;i<n;i++)if(drawn[i].what==what
 static u32 number(s32 y,s32 end){u32 i,v=0,at=1;for(i=0;i<n;i++)if(drawn[i].own>=0&&drawn[i].what<10&&drawn[i].y==y&&drawn[i].x<end&&drawn[i].x>=end-17*7)v+=drawn[i].what*at,at*=10;return v;}
 static u32 small(s32 y){u32 i,v=0,at=1;for(i=0;i<n;i++)if(drawn[i].own>=0&&drawn[i].what>=PARTY_SMALL&&drawn[i].what<PARTY_SMALL+10&&drawn[i].y==y)v+=(drawn[i].what-PARTY_SMALL)*at,at*=10;return v;}
 
+static s32 drew(u32 what,s32 sprite){u32 i;for(i=0;i<n;i++)if(drawn[i].what==what&&(drawn[i].own>=0)==sprite)return i;return -1;}
+static void fill(s32 what){s32 node[16]={STORY_NODE+what,0,100,50,100,100,0,0,100,0,2,0,0,0,0,9};n=0;story_fill(node);}
+static void story_screens(void)
+{
+    static struct party_song songs[STORY_LISTS*STORY_SONGS];struct party *p=&event.party;s32 i,e;
+    /* first clip: people from 1, frame 2, window 3, names from 4; three steps: a text of two letters, by itself on; one that waits; the end */
+    static const u16 tale[]={1,2,3,5,TALE_MARK,3,5,18,26, 101,STEP_NEXT,4,TALE_PLAY,0,TALE_TEXT,0,2,7|10<<10,8|10<<10,TALE_EFFECT,3,0, 30,0,TALE_NOBODY,TALE_STOP,0,TALE_MUSIC,2,0, 0,STEP_END,TALE_NOBODY,0};
+    memset(kept,0,sizeof kept);memset(event.story,0,sizeof event.story);p->story_mode=1;p->song=songs;p->songs=STORY_SONGS;
+    for(e=0;e<STORY_LISTS;e++)for(i=0;i<STORY_SONGS;i++)songs[e*STORY_SONGS+i].key=i<story_length(e)?SONG_KEY+i:NOSLOT;
+    for(i=0;i<STORY_FILES;i++)p->file[i][0]=100+i,p->file[i][1]=1;
+    for(i=0;i<1+2*STORY_TALES;i++)p->effects[i][0]=300+i,p->effects[i][1]=1;
+    for(i=0;i<PARTY_MUSIC;i++)p->music[i][0]=400+i,p->music[i][1]=1;
+    for(e=0;e<7;e++)for(i=0;i<story_asks[e];i++)story_put(story_place(STORY_STAGES+e,i),2,2);
+    /* the choice: a level, which stops at the ends, then one of its open stages, which go round */
+    open_(PARTY_SELECT);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100&&!scene.at&&heard==400);
+    press(PARTY_RIGHT);assert(!scene.at);frames(STORY_CHOICE);press(PARTY_LEFT);assert(!scene.at);press(PARTY_RIGHT);assert(scene.at==1&&last_sound==STORY_MOVES);
+    fill(FILL_LEVEL);assert(drew(STORY_LEVEL+1,1)>=0);fill(FILL_STAGE);assert(drew(STORY_STAGE+1,1)>=0);fill(FILL_CHAPTER);assert(drew(STORY_CHAPTER+1,1)>=0);
+    fill(FILL_BALL+7);assert(drew(STORY_BALL+7,1)>=0);fill(FILL_BALL+8);assert(drew(STORY_BALL_CLOSED,1)>=0);
+    press(PARTY_OK);assert(story.phase==1&&story_last==1);press(PARTY_OK);assert(!story.decided);frames(STORY_SLIDE);assert(story.phase==2&&scene.at==STORY_STAGES+7);
+    press(PARTY_RIGHT);assert(scene.at==STORY_STAGES);fill(FILL_CLEARED);assert(drew(STORY_DIGIT+2,1)>=0);press(PARTY_LEFT);assert(scene.at==STORY_STAGES+7);
+    press(PARTY_OK);assert(!going&&p->event==STORY_STAGES+7&&p->story);frames(STORY_DECIDE_LENGTH);assert(going);
+    open_(PARTY_SELECT);assert(scene.at==1);frames(STORY_CHOICE);press(PARTY_BACK);assert(going&&p->event<0);
+    /* a story: its files, its own sounds, a button for the whole text and one for the next step */
+    p->event=STORY_STAGES+7;words=tale;open_(PARTY_AFTER);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100u+1+STORY_PUZZLES+STORY_TALES+7&&bank==300u+1+STORY_TALES+7&&loaded==PARTY_WITH_NONE);
+    frames(2);assert(last_sound==0x20003&&drew(0,0)>=0&&drew(4,0)>=0&&drew(7,1)>=0&&drew(8,1)<0&&drew(5,0)<0);frames(1);assert(drew(8,1)>=0);
+    pressing=PARTY_OK;frames(1);pressing=0;assert(!story.step&&drew(8,1)>=0&&drew(5,0)>=0);frames(1);assert(story.step==1&&streamed==402&&drew(0,0)<0);
+    frames(30+TALE_WAITS);assert(story.step==1&&!going);frames(2);assert(story.step==2);frames(1);assert(going);
+    I32(scene.game+0x2c)=5;ended=-1;frames(1);assert(!ended&&!bank);
+    open_(PARTY_BEFORE);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100u+1+STORY_PUZZLES+7);frames(2);press(PARTY_SKIP);assert(going);
+    /* the puzzle: what the songs brought, one after another, and kept */
+    p->event=STORY_STAGES;open_(PARTY_RESULT);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100u+1+3&&bank==300);i=story.left;assert(i==25*(2+3+3+4+5+7)/43);
+    fill(FILL_PANEL+4);assert(drew(PUZZLE_COVER,1)>=0);
+    for(e=0;e<20000&&!going;e++)frames(1);assert(going&&story_ones(story_bits(story_puzzle(1,0),STORY_PANELS))==i&&!story_new_panels(1,0));
+    for(e=0;e<6;e++)for(i=0;i<story_length(e);i++)story_put(story_place(STORY_STAGES+e,i),2,2);
+    open_(PARTY_RESULT);for(e=0;e<20000&&!going;e++){press(PARTY_OK);}assert(going&&story_bits(story_puzzle(1,0),STORY_PANELS)==(1u<<STORY_PANELS)-1);fill(FILL_PANEL+4);assert(!n);
+    p->story_mode=0;
+}
 int main(int argc,char **argv)
 {
     struct party *p=&event.party;s32 i;
@@ -102,5 +151,6 @@ int main(int argc,char **argv)
     frames(PARTY_PAUSE);press(PARTY_OK);assert(number(276,574)==1730&&has(PARTY_WON,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);quiet=0;press(PARTY_OK);assert(going&&quiet&&hushed==PARTY_BEHIND);
     /* the arcade's music goes in the way of the menus', whose file stays theirs; without it none */
     assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;SOUND_FILES[MENU_FILE][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&SOUND_FILES[MENU_FILE][0]==5);
+    story_screens();
     return 0;
 }

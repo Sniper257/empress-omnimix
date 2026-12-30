@@ -565,18 +565,23 @@ BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_r
 FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
-def made(originals, read, progress):
-    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. read: a file of the arcade's by its name."""
-    out, held = {}, {}
+def arts_of(source):
+    """What gives the arcade's files by their names; one at a time, as they are large."""
+    held = {}
 
     def arts(name, halved=()):
-        held.setdefault(name, None)
-        if held[name] is None:
-            held.clear()                                # one at a time: they are large
-            held[name] = Art(read(name), halved)
+        if name not in held:
+            held.clear()
+            held[name] = Art((source / (name + '.bin')).read_bytes(), halved)
         return held[name]
+    return arts
+
+
+def made(originals, source, progress):
+    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. source: the folder of the arcade's files."""
     import resort_play
     import resort_select
+    out, arts = {}, arts_of(source)
     for number, change in {**resort_select.BUILD, **BUILD, **resort_play.BUILD}.items():
         try:
             native = N.Native(originals[number])

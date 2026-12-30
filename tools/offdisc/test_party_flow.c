@@ -25,6 +25,11 @@ static u8 state[0x100],*MS_STATE=state;static struct {s32 active,view;u8 *diffs;
 #define party_stage(r,k) ((void)(r),staged++)
 #define party_finish() (finished++)
 #define party_extra(e) 0
+static s32 story,plain,story_cleared=3;
+#define story_on() story
+#define story_plain(on) (plain=(on))
+#define story_needs(e) 7
+#define story_songs(e,what) ((what)?story_cleared:20)
 #define party_fans() 5u
 #define party_left(e,f) (7u-(f))
 static u32 container[4];static s32 put;
@@ -79,5 +84,8 @@ int main(void)
     I32(state+0x3c)=1;party_select_step(scene);assert(!I32(scene+0x54));
     side=0;party_way.screen=PARTY_SELECT;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&!party_on()&&played_as==1&&DIFFICULTY_ROW[1]==6&&DIFFICULTY_ROW[2]==6);
     assert(party_shown(0)==2&&party_shown(1)==5);
+    /* STORY: the options that it does not have are off from a song to its result; what song select counts */
+    assert(story_counts(0)<0);story=1;party_scene_of(PARTY_PLAY);assert(plain);party_scene_of(PARTY_STAGE);assert(plain);party_scene_of(PARTY_LIST);assert(!plain);
+    assert(story_counts(0)==3&&story_counts(1)==7&&story_counts(2)==3&&story_counts(3)==20);story_cleared=9;assert(story_counts(0)==7&&story_counts(2)==9);
     return 0;
 }

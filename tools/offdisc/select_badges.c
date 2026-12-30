@@ -151,12 +151,21 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 /* in PARTY MODE there is none: the fans that the event still needs and those that the player has, in the arcade's window */
 #define LOOK_FANS (LOOK_LEVELS+48)
 u32 party_shown(u32 had);
+s32 story_counts(s32 n);                /* STORY's instead: how much of the stage's list was cleared; -1 = it is not STORY */
 static void look_fans(const u8 *params)
 {
     static const short screen[4]={0,0,640,480};
     u32 had,value,shown;
     s32 x,digits;
     if (I32(params+0x14)<100)return;
+    if (story_counts(0)>=0) {
+        for (had=0;had<4;had++) for (digits=0,value=story_counts(had);!digits || value;digits++) {
+            BADGE_DRAW_AT(LOOK_FANS+value%10,(had&1?321:283)-12*digits,had>>1?283:261,100,100,0,0,100,0,2,screen,I32(params+0x34));
+            value/=10;
+            LOOP_PAD();
+        }
+        return;
+    }
     for (had=0;had<2;had++) {
         value=party_shown(had);x=344;shown=100;
         for (digits=6+had;digits;digits--) {                                                /* the zeros in front at half of it */
@@ -251,8 +260,8 @@ static s32 resort_text(u8 *params,s32 kind)
 }
 static void look_panel(const u8 *params)
 {
-    if (skin.home_game==GAME_RESORT) {resort_panel(params);return;}
     if (party_on()) {look_fans(params);return;}
+    if (skin.home_game==GAME_RESORT) {resort_panel(params);return;}
     static const u8 plate[7]={56,55,53,54,52,57,58};                                        /* N H A X, then BEGINNER's */
     static const signed char ends[2][3][2]={{{74,-25},{31,31},{68,31}},{{105,-25},{46,31},{104,31}}};       /* the strip under it, the bar, its left end */
     static s32 was=-1,shown,from,tick;

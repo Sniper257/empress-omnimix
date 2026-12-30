@@ -35,6 +35,14 @@ DECIDE = 3
 CROWDS = 1, 2                                           # of file 1
 STREAMS = {44: SELECT, 48: MODE, 'course': SELECT, 'event5': EXTRA,     # file: loop
            **{'party%d' % i: n for i, n in enumerate((STORY, *range(1139, 1144), STORY, *range(1144, 1150)))}}     # the choice, stories' music 1 to 5, the result, music 6 to 11
+# the effects that STORY's scripts name, syssd_party_...; what its puzzle has beside the banks' own: a panel opens, all of them are
+STORY_EFFECT = 'syssd_party_'
+STORY_EFFECTS = {**dict(zip(('booing', 'gaya', 'kansei'), range(4320, 4323))),
+                 **dict(zip(('aura', 'baban', 'bat', 'car', 'chuka', 'eyes', 'fanfare', 'hirameki', 'katana_chin', 'katana_kiru', 'katana_saya', 'kick', 'kick_l',
+                             'laugh', 'punch', 'pyu', 'run_f', 'run_m', 'sand', 'shock', 'splash1', 'splash2', 'swing', 'tenkan', 'teppan', 'teppan_l', 'gake'),
+                            range(4400, 6481, 80)))}
+PUZZLE = 4000, 1611
+STORY_BANK, TOGETHER, ROW = 'story%d', 255, 4           # a row that nothing else cuts short; one of EMPRESS's that is made like it
 CHOICES = 9                                             # song select's other loops in CUSTOMIZE, after SELECT, each with its pick after 1600
 NARRATOR, VOICES = 6560, 62                             # the default one; the two others follow at + 80 and + 160
 
@@ -141,8 +149,8 @@ def looped(pcm, source, rate, first):
     return lead, np.hstack([[np.interp(at, np.arange(before.shape[1]), c, left=0) for c in before], loop])
 
 
-def bank(own, slots, levels, crowds=()):
-    """A bank of EMPRESS's with the arcade's sounds, {its slot: the arcade's}, no bigger than it was."""
+def bank(own, slots, levels, crowds=(), filled=True):
+    """A bank of EMPRESS's with the arcade's sounds, {its slot: the arcade's}, no bigger than it was; filled: as big."""
     was, table = keysound_bank.read(own), bytearray(own[:keysound_bank.TABLE])
     rows = was['slots']
     heard = {n: slot for n, slot in slots.items() if round(levels.row(slot))}
@@ -165,7 +173,7 @@ def bank(own, slots, levels, crowds=()):
         else:
             first = made[order[0]][0]
             row[3], row[10:12], row[12] = first['channels'], bytes(2), 0
-    return select_music.packed(own, table, [made[slot][0] for slot in order], len(own), filled=True)
+    return select_music.packed(own, table, [made[slot][0] for slot in order], len(own), filled)
 
 
 def stream(levels, slot, repeats=True):
@@ -187,6 +195,21 @@ def made(ssp, megamix):
     ending = Path(ssp).with_name('sys_ending.2dx')
     if ending.is_file():
         out['%dps2' % sirius_ending.SOUND] = sirius_ending.music(ending)
+    return out
+
+
+def story(ssp, megamix, effects):
+    """{file: bank}: STORY's effects, for its puzzle and then for each story, whose names are its sounds from 1 on."""
+    levels, own = Levels(ssp), select_music.empress(megamix, 2).read_bytes()
+    out = {}
+    for n, slots in enumerate((PUZZLE, *([STORY_EFFECTS[name.removeprefix(STORY_EFFECT)] for name in names] for names in effects))):
+        table = bytearray(own)
+        for k in range(1, len(slots) + 1):
+            row = bytearray(own[ROW * 16:ROW * 16 + 16])
+            row[1] = TOGETHER
+            table[k * 16:k * 16 + 16] = row
+        if slots:
+            out[STORY_BANK % n] = bank(bytes(table), dict(enumerate(slots, 1)), levels, filled=False)
     return out
 
 

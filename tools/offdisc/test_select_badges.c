@@ -16,6 +16,8 @@ static struct {u32 *chart_notes,badge[5],logo,won_row;u8 *logo_of;struct event *
 static s32 in_party;
 s32 party_on(void){return in_party;}
 u32 party_shown(u32 had){return event.party.fans[had];}
+static s32 story;
+s32 story_counts(s32 at){return story?(s32[]){3,12,14,20}[at]:-1;}
 static u32 mode_game[8]={0,0,1,3,4,5,6,7},mode_flow[1]={0x33};
 #define MODE_GAME mode_game
 #define MODE_FLOW mode_flow
@@ -119,7 +121,8 @@ int main(void){
   assert(!was);
  }
  in_party=1;event.party.fans[0]=0;event.party.fans[1]=1200;memset(params,0,64);n=0;look_fans(params);assert(!n);I32(params+0x14)=100;look_fans(params);
- assert(n==13&&drawn[5].sprite==LOOK_FANS&&drawn[5].x==344-6*17&&drawn[5].y==281&&drawn[9].sprite==LOOK_FANS+1&&drawn[9].x==344-4*17&&drawn[9].y==333);n=0;in_party=0;
+ assert(n==13&&drawn[5].sprite==LOOK_FANS&&drawn[5].x==344-6*17&&drawn[5].y==281&&drawn[9].sprite==LOOK_FANS+1&&drawn[9].x==344-4*17&&drawn[9].y==333);n=0;
+ story=1;look_fans(params);assert(n==7&&drawn[0].sprite==LOOK_FANS+3&&drawn[0].x==283&&drawn[0].y==261&&drawn[1].sprite==LOOK_FANS+2&&drawn[2].sprite==LOOK_FANS+1&&drawn[2].x==309&&drawn[5].sprite==LOOK_FANS&&drawn[5].y==283);story=0;n=0;in_party=0;
  skin.home_game=0;
  skin.menu_look=2;free_background();assert(club_layer_shown==-1);skin.menu_look=1;free_background();assert(club_layer_shown==27);
  SELECT_WHEEL=0;skin.menu_look=0;

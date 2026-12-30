@@ -135,11 +135,55 @@ static s32 party_run(s32 e,s32 story,s32 failed)                                
     for(i=0;i<PARTY_STAGES;i++){assert(at==PARTY_LIST);at=party_next(at);assert(at==PARTY_PLAY);party_play(100,failed);at=party_next(at);assert(at==PARTY_STAGE);at=party_next(at);}
     assert(at==PARTY_RESULT);return party_next(at);
 }
+/* STORY in slots 100..: song i of every stage is slot 100 + i, its extra ones 450 (after chapter 2) and 451 */
+static s32 story_game(s32 e,s32 first,s32 failed)
+{
+    struct party *p=&event.party;s32 i,at;
+    party_start(e,0);at=party_next(PARTY_SELECT);assert((at==PARTY_BEFORE)==!story_songs(e,1));
+    if(at==PARTY_BEFORE)at=party_next(at);
+    for(i=0;i<PARTY_STAGES;i++){assert(at==PARTY_LIST);at=party_next(at);p->played[i]=SONG_KEY+100+first+i;party_play(100,failed);at=party_next(at);assert(at==PARTY_STAGE);at=party_next(at);}
+    assert(at==PARTY_RESULT);return party_next(at);
+}
+static void story(void)
+{
+    static struct party_song songs[STORY_LISTS*STORY_SONGS];struct party *p=&event.party;s32 e,i,n;
+    static const u16 of_level[5]={0,0,1,1,2};
+    p->story_mode=1;p->song=songs;p->songs=STORY_SONGS;event.party.file[0][1]=1;options[0][5]=options[0][6]=0;
+    for(e=0;e<STORY_LISTS;e++)for(i=0;i<STORY_SONGS;i++)songs[e*STORY_SONGS+i]=(struct party_song){i<story_length(e)?SONG_KEY+100+i:NOSLOT,e%4,0};
+    for(i=0;i<PARTY_EXTRAS;i++)p->extra[i]=(struct party_song){SONG_KEY+450+i%2,of_level[i/2],0};
+    for(n=e=0;e<STORY_STAGES;e++)n+=story_length(e);assert(n==STORY_LIST);
+    assert((STORY_MARKS+STORY_LEVELS*STORY_CHAPTERS*STORY_PANELS+7)/8<STORY_BYTES);
+    /* a stage opens with the one before it, whose number of cleared songs can come over many games; every level by itself */
+    for(e=0;e<5;e++)assert(!story_open(e));
+    assert(story_needs(0)==2&&story_game(0,0,1)==PARTY_END&&!story_songs(0,2)&&story_songs(0,1)==3&&!story_open(0));
+    assert(story_game(0,1,0)==PARTY_AFTER&&p->won&&party_next(PARTY_AFTER)==PARTY_END&&story_songs(0,2)==3&&story_open(0)==1&&!story_open(1));
+    assert(story_game(0,1,1)==PARTY_END&&story_songs(0,2)==3);                               /* a cleared song stays so; no second end */
+    party_start(0,1);assert(p->story&&party_next(PARTY_SELECT)==PARTY_BEFORE);party_finish();assert(!p->won&&party_next(PARTY_RESULT)==PARTY_AFTER&&party_next(PARTY_AFTER)==PARTY_END);  /* seen again */
+    party_start(0,0);p->stage=1;p->played[0]=SONG_KEY+101;assert(party_chart(101)==0&&party_chart(100+STORY_SONGS)<0&&party_chart(450)<0);       /* the same song again is allowed */
+    /* the puzzle: as many panels as songs of its chapter are cleared, of 25 */
+    for(n=i=0;i<6;i++)n+=story_length(i);assert(story_new_panels(0,0)==25*3/n&&!story_new_panels(0,1)&&!story_new_panels(1,0));
+    story_put(story_puzzle(0,0),2,1);assert(!story_new_panels(0,0));
+    /* the ends of chapters 2 and 3 bring one more song, once, and open its chart in the other modes */
+    assert(story_closed(450)==7&&story_closed(451)==7&&!story_closed(100));
+    for(i=0;story_game(11,i,0)!=PARTY_AFTER;i+=3)assert(i<9);
+    assert(p->won&&party_next(PARTY_AFTER)==PARTY_EXTRA&&p->extra[party_extra(11)].key==SONG_KEY+450&&party_next(PARTY_EXTRA)==PARTY_STAGE);
+    n=story_songs(11,1);party_play(100,0);assert(party_next(PARTY_STAGE)==PARTY_END&&story_songs(11,1)==n&&story_closed(450)==6&&story_closed(451)==7);
+    for(i=0;story_game(4*STORY_STAGES+17,i,0)!=PARTY_AFTER;i+=3)assert(i<12);
+    assert(party_next(PARTY_AFTER)==PARTY_EXTRA&&p->extra[party_extra(4*STORY_STAGES+17)].key==SONG_KEY+451&&p->extra[party_extra(89)].chart==2&&story_closed(451)==3);
+    /* a list with fewer songs than it asks for asks for those that it has; one without any is no obstacle */
+    for(i=1;i<STORY_SONGS;i++)songs[STORY_SONGS+i].key=NOSLOT;assert(story_needs(1)==1);
+    songs[STORY_SONGS].key=NOSLOT;assert(!story_needs(1)&&story_open(0)==2);
+    /* the remark by the DJ LEVEL of the whole game, AAA first */
+    p->notes=900;p->fans[0]=1800;assert(!story_rank());p->fans[0]=1600;assert(!story_rank());p->fans[0]=1599;assert(story_rank()==1);p->fans[0]=0;assert(story_rank()==7);
+    /* EASY to LEGACY are off in its songs, and as they were afterwards */
+    for(i=0;i<14;i++)options[1][i]=i+1;story_plain(1);assert(options[1][4]==5&&!options[1][5]&&!options[1][9]&&options[1][10]==11);story_plain(1);story_plain(0);for(i=0;i<14;i++)assert(options[1][i]==i+1);
+    memset(options,0,sizeof options);event.open=1;assert(!story_closed(451)&&!story_open(3));event.open=0;ev_plays|=PLAYS_ALL;assert(!story_closed(451)&&story_open(3)==17);ev_plays&=~PLAYS_ALL;p->story_mode=0;event.party.file[0][1]=0;
+}
 static void party(void)
 {
-    struct party *p=&event.party;s32 e,i,n;
+    static struct party_song songs[PARTY_EVENTS*PARTY_SONGS];struct party *p=&event.party;s32 e,i,n;
     ev_party=0;legacy_used=hard=0;memset(options,0,sizeof options);
-    for(e=0;e<PARTY_EVENTS;e++)for(i=0;i<PARTY_SONGS;i++){p->song[e][i].key=i<11+e?SONG_KEY+400+i:NOSLOT;p->song[e][i].chart=e<3?3:0;}
+    for(e=0;e<PARTY_EVENTS;e++)for(i=0;i<PARTY_SONGS;i++){songs[e*PARTY_SONGS+i].key=i<11+e?SONG_KEY+400+i:NOSLOT;songs[e*PARTY_SONGS+i].chart=e<3?3:0;}p->song=songs;p->songs=PARTY_SONGS;
     for(i=0;i<2;i++)p->extra[i]=(struct party_song){SONG_KEY+450+i,0,0};
     assert(!party_open());party_start(0,0);assert(p->story&&party_next(PARTY_SELECT)==PARTY_BEFORE);
     assert(party_chart(400)==3&&party_chart(411)<0&&party_chart(450)<0);
@@ -300,6 +344,7 @@ int main(void)
     frames();
     home();
     party();
+    story();
     resort();
     return 0;
 }

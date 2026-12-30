@@ -21,7 +21,10 @@ import resort_icon  # noqa: E402
 import resort_launcher  # noqa: E402
 import resort_play as play  # noqa: E402
 import resort_screens as screens  # noqa: E402
+import resort_select as select  # noqa: E402
 import resort_sounds as sounds  # noqa: E402
+import resort_story  # noqa: E402
+import resort_story_play  # noqa: E402
 import sirius_menus as M  # noqa: E402
 from arcade_import import RESORT_FILES as FILES, resort_graphics  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite  # noqa: E402
@@ -362,6 +365,19 @@ def remade(originals, recoloured, screen_, window, wheel_, arcade):
     return made
 
 
+def story(originals, data, ssp, megamix, progress):
+    """{file: bytes}: STORY's screens, play screen and sounds."""
+    read = lambda name: data / 'graph_data' / 'sys' / (name + '.bin')
+    arts = lambda name, halved=(): screens.Art(read(name).read_bytes(), halved)
+    arts.there = lambda name: read(name).is_file()
+    told = resort_story.scripts(data)
+    made = resort_story.made(originals[resort_story.MOULD], arts, data, told, N.Native(originals[resort_story.KEY_LINE[0]]).image(resort_story.KEY_LINE[1]), lambda step: progress('resort anthem menus: ' + step))
+    made.update(resort_story_play.made(originals[resort_story_play.P.PLACE], arts))
+    if ssp:
+        made.update((name + '.snd', bank) for name, bank in sounds.story(ssp, megamix, [resort_story.effects(script) for script in told.values()]).items())
+    return made
+
+
 def build(folder, megamix, progress=print, home=False):
     """Whether the folder is Resort Anthem's. home: also the screens of its PS2 game (resort_screens.py)."""
     source = resort_graphics(folder)
@@ -372,7 +388,7 @@ def build(folder, megamix, progress=print, home=False):
         made = remade(originals, orange, lambda c, a: song_select(c, a, island), score_window, wheel, Arcade(source))
         if home:
             made[M.PS2 % 303] = made[303]               # the launcher offers the PS2 game when this is there
-            made.update(screens.made(originals, lambda name: (source / (name + '.bin')).read_bytes(), progress))
+            made.update(screens.made(originals, source, progress))
             try:
                 art = screens.Art((source / 'title.bin').read_bytes())
                 made.update({M.SAVE_ICON: resort_icon.icon(art), M.LAUNCHER: resort_launcher.picture(art)})
@@ -386,14 +402,25 @@ def build(folder, megamix, progress=print, home=False):
                 made.update(('%s.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
             except M.FAILURES as e:
                 progress("resort anthem menus: EMPRESS's sounds (%s)" % (str(e) or type(e).__name__))
+            try:
+                made.update(story(originals, data, ssp, megamix, progress))
+            except M.FAILURES as e:
+                progress('resort anthem menus: without STORY (%s)' % (str(e) or type(e).__name__))
+            try:
+                made.update(M.evened({M.PS2 % 303: made[M.PS2 % 303], **select.others(originals[303], screens.arts_of(source))}))
+            except M.FAILURES as e:
+                progress('resort anthem menus: song select of the EXTRA STAGE and of STORY (%s)' % (str(e) or type(e).__name__))
         return made
-    island, ssp = source.parent / sirius_club.ISLAND, sounds.find(source.parent.parent) if home else None
+    data = source.parent.parent
+    island, ssp = source.parent / sirius_club.ISLAND, sounds.find(data) if home else None
     files = [source / f for f in FILES] + [source / (name + '.bin') for name in screens.FILES * home] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
+    if home:
+        files += resort_story.files(data) + [source / (name + '.bin') for name in resort_story_play.FILES]
     scripts = (__file__, F.__file__)
     if home:
-        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank, resort_icon.S, resort_launcher.S)))
+        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank, resort_icon.S, resort_launcher.S, resort_story.sirius_party, resort_story_play.P)))
     M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island), *(M.inside(source.parent / globe.FOLDER) if home else ())], scripts,
-                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, *play.BUILD, globe.CONTAINER) * home, b'home' * home)
+                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, *play.BUILD, globe.CONTAINER, resort_story.MOULD, resort_story.KEY_LINE[0], resort_story_play.P.PLACE) * home, b'home' * home)
     return True
 
 

@@ -3,7 +3,7 @@
 (offdisc/select_badges.c, resort_put and resort_panel)."""
 import sirius_menus as M
 import resort_screens as R
-from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
+from native_anim import ANIMATION, CALLBACK, SPRITE, Native, Record, Sprite
 
 LEVELS = range(1, 13)
 
@@ -38,6 +38,10 @@ TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118
 NUMBER_DIGITS = 174
 WINDOW = 37, 126, 195                                   # the window that waits under the foot of the screen
 PITCH = 17
+# STORY: whose stage it is, and how much of its list was cleared
+STORY_PERSON, STORY_LINES, STORY_FROM, STORY_SHEET = 'c%d_%d_chara', ('txt_clear_made', 'txt_allclear_made', 'tassei_slash', 'tassei_kyoku'), 60, 'person'
+EVENT_FILE, STORY_FILE = '303event5.if', '303party%d.if'
+STORY_DIGITS, STORY_STAGES = M.LEVEL_BLACK, (3, 6)       # chapters, stages in each
 BOXES = 'normal', 'hyper', 'another', 'veasy', 'easy', 'hard'
 
 # Container 302, after its own pictures (select_badges.c, STAGE_ART)
@@ -131,8 +135,26 @@ def shown_in(native):
     return {id(r.what) for a in native.animations for r in a.records if r.kind == ANIMATION}
 
 
-def screen(native, arts, extra=False):
-    """Container 303; extra: on the EXTRA STAGE that the event gives."""
+def story_texts(native, art):
+    """A STORY song's, further to the right: the person whose stage it is stands at the left."""
+    A = native.animations
+    come = lambda number, x, y: M.still(number, x, y, end=61, kind=CALLBACK)
+    three = lambda first, x: [come(M.LOOK_OWN + first + k, x + PITCH * k, 233) for k in range(3)]
+    label, dash = (R.named(art, art.animation('bpm_story'), (name,)) for name in ('bpm', 'bpm_kara'))
+    for n, records in (BPM, [*three(2, 241), *label]), (BPMS, [*three(2, 241), *three(5, 300), *dash, *label]), \
+                      (SONG, [come(LEFT + 2, 160, 152), come(LEFT + 3, 87, 170), come(LEFT + 4, 141, 214)]):
+        A[n].records, A[n].length = records, 60
+
+
+def told(art):
+    """What stands beside the wheel in STORY: the person, how much of the stage's list was cleared (select_badges.c, look_fans)."""
+    records = [Record(**{**r.__dict__, 'start': STORY_FROM, 'end': R.S.LONG, 'keys': [[(STORY_FROM, *r.keys[0][0][1:])], [], [], []]})
+               for r in R.named(art, art.animation('sound_info_story'), (*STORY_LINES, STORY_PERSON % (1, 1)))]
+    return [M.still(M.PANEL_DRAW, 0, 0, STORY_FROM, R.S.LONG, kind=CALLBACK), *records]
+
+
+def screen(native, arts, kind=''):
+    """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'story' in STORY."""
     from PIL import Image
     import resort_menus as look
     A, S = native.animations, native.sprites
@@ -148,7 +170,7 @@ def screen(native, arts, extra=False):
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
     pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(152))
-    ground = R.endless(art, 'music_in_under' + '_ex' * extra, FROM, lambda a: R.stand_in(art, a, {'stage_extra': STAGE, 'sel_beat1': BEAT}))
+    ground = R.endless(art, 'music_in_under' + ('_' + kind if kind else ''), FROM, lambda a: R.stand_in(art, a, {'stage_extra': STAGE, 'sel_beat1': BEAT}))
     line = R.endless(art, 'vefx_default', HINT_FROM)
     decided = {n: art.animation(clip) for n, clip in CHOSEN.items()}
     for a in decided.values():
@@ -160,15 +182,18 @@ def screen(native, arts, extra=False):
     panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
     a, b = PANEL_COMES
     changing = M.still(M.PANEL_DRAW, *PANEL_AT, a, R.S.LONG, zoom=((a, 100, 7), (b, 100, 100)), kind=CALLBACK)
+    beside = told(art) if kind == 'story' else []
     for n in MAINS:
         rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in WHEEL]
-        panel = [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records] if n in (6, 14, 15) else []
+        panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records]
         for r in rows + buttons[n]:
             r.end = R.S.LONG
         R.shown(A[n], ground, [*buttons[n], under, *rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
     texts(native, art)
+    if kind == 'story':
+        story_texts(native, art)
     for n in HINTS:
-        R.shown(A[n], line)
+        R.shown(A[n], line if kind != 'story' else R.Animation(length=60))
     for n, a in decided.items():
         for r in a.records:
             if r.kind == SPRITE and not r.what.alone:
@@ -199,6 +224,11 @@ def screen(native, arts, extra=False):
     S += [Sprite(art.image('diff_' + n)) for n in BOXES]
     S += [Sprite(M.blackened(art.image('diff_another'))), Sprite(art.image('diff_icon')), *(Sprite(art.image('dif_%s_green' % n)) for n in ('yasu', 'fu', 'nan')),
           Sprite(art.image('list_cn'))]
+    if kind == 'story':
+        for k in range(10):
+            S[STORY_DIGITS + k].image = art.image('tassei_%d' % k)
+        S.append(next(r.what for r in beside if r.kind == SPRITE and r.what.image.size == art.image(STORY_PERSON % (1, 1)).size))
+        S[-1].alone = STORY_SHEET
     together(native, S[M.FIRST_NEW:], 'panel')
     together(native, [S[n] for n in (GROUND, *WINDOW, *range(NUMBER_DIGITS, NUMBER_DIGITS + 10), *M.BUTTON_SPRITES)], R.STAYS)
     together(native, [track, pill, *(r.what for n in (BPM, BPMS) for r in A[n].records if r.kind == SPRITE)], R.STAYS)
@@ -225,6 +255,24 @@ def shown_in_both(native, arts):
     together(native, [S[0], S[1], S[2], *(S[n] for n in STAGE_SPRITES), *(S[BPM_DIGITS + k] for k in range(10)), *S[-len(BEATS):]], R.STAYS)
     together(native, S[-len(BEATS) - len(DECIDED) - 1 - len(STAGES):], 'after the choice')
     orange(native)
+
+
+def others(original, arts):
+    """{file: bytes}: song select on the EXTRA STAGE, and for each of STORY's stages, which differ by the person alone."""
+    out = {}
+    for name, kind in (EVENT_FILE, 'ex'), (STORY_FILE % 0, 'story'):
+        native = Native(original)
+        screen(native, arts, kind)
+        at = len(native.sprites) - 1                        # the person
+        R.lighter(native)
+        out[name] = native.packed()
+    chapters, stages = STORY_STAGES
+    art = arts('mlist')
+    for n in range(1, chapters * stages):
+        native = Native(out[STORY_FILE % 0])
+        native.sprites[at].image = art.image(STORY_PERSON % (n // stages + 1, n % stages + 1))
+        out[STORY_FILE % n] = native.packed()
+    return out
 
 
 BUILD = {0: wheel, 303: screen, 302: shown_in_both}

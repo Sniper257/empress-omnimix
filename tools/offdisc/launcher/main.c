@@ -2763,7 +2763,7 @@ static int badges_build(void)
         free(out);
     }
     const u32 logo = sdb->logo, won_row = sdb->won_row;
-    for (int n = 0; home && sdb->event && n < 2 * EVENT_FRAMES - 1 + PARTY_EVENTS; n++) {      /* song select's again, for the extra stages and PARTY MODE, all with as many pictures (sirius_menus.py) */
+    for (int n = 0; home && sdb->event && n < 2 * EVENT_FRAMES - 1 + STORY_TALES; n++) {      /* song select's again, for the extra stages and PARTY MODE, all with as many pictures (sirius_menus.py) */
         int gate = n - EVENT_FRAMES, party = gate - (EVENT_FRAMES - 1), k = party >= 0 ? party : gate >= 0 ? gate : n;
         const char *kind = party >= 0 ? "party" : gate >= 0 ? "gate" : "event";
         u32 same[5], *to = party >= 0 ? sdb->event->party.select[k] : gate >= 0 ? sdb->event->gate[k] : sdb->event->select[k];
@@ -2893,12 +2893,13 @@ static int tutorial_film(void)
     return errs ? -1 : 0;
 }
 
-/* its play screen (sirius_party_play.py, party_play.c); without it the songs are played with the player's own frame */
+/* its play screen (sirius_party_play.py, resort_story_play.py; party_play.c); without it the songs are played with the player's own frame */
 static int party_play_files(struct party *p)
 {
     char path[56];
-    u32 sec, size, at, file[2 + PARTY_EVENTS][2];
-    for (int i = 0; i < 2 + PARTY_EVENTS; i++) {
+    const int all = 2 + (p->story_mode ? 2 : PARTY_EVENTS);
+    u32 sec, size, at, file[2 + PARTY_EVENTS][2] = { { 0 } };
+    for (int i = 0; i < all; i++) {
         if (i < 2) snprintf(path, sizeof path, "skins/menus/%s/partyframe%d%s.if", LOOK_DIR[menu_look], i, mods_on("blacklane") ? "_black" : "");
         else snprintf(path, sizeof path, "%s", look_file("partyplay%d.if", i - 2));
         if (fsize(path) <= 0) { logf_("party mode: its play screen is not made\n"); return 0; }
@@ -2923,13 +2924,14 @@ static int event_sounds(void)
     return 0;
 }
 
-/* PARTY MODE's screens (sirius_party.py, runtime: party_screens.c), all or none */
+/* PARTY MODE's screens (sirius_party.py, runtime: party_screens.c) or STORY's (resort_story.py, story_screens.c), all or none */
 static int party_files(void)
 {
     char path[48];
-    u32 sec, size, at, file[PARTY_FILES][2];
+    u32 sec, size, at, file[STORY_FILES][2] = { { 0 } };
     if (!home || !sdb->event) return 0;
-    for (int i = 0; i < PARTY_FILES; i++) {
+    const int all = sdb->event->party.story_mode ? STORY_FILES : PARTY_FILES;
+    for (int i = 0; i < all; i++) {
         snprintf(path, sizeof path, "%s", look_file("party%d.if", i));
         if (fsize(path) <= 0) { logf_("party mode: its screens are not made\n"); return 0; }
         if (!(at = vfile(path, &sec, &size, "party mode"))) return -1;
@@ -2943,6 +2945,10 @@ static int party_files(void)
     for (int i = 0; i < PARTY_MUSIC; i++) {
         snprintf(path, sizeof path, "%s", look_file("party%d.snd", i));
         if (fsize(path) > 0 && sound_file(sdb->event->party.music[i], path, "party mode")) return -1;
+    }
+    for (int i = 0; sdb->event->party.story_mode && i < 1 + 2 * STORY_TALES; i++) {
+        snprintf(path, sizeof path, "%s", look_file("story%d.snd", i));
+        if (fsize(path) > 0 && sound_file(sdb->event->party.effects[i], path, "story")) return -1;
     }
     return party_play_files(&sdb->event->party);
 }
@@ -3344,7 +3350,7 @@ static int folders(void)
     }
     /* menu order: ALL, then the styles' folders in styles.txt order, then the game's LEVEL.. folders;
        OLD VERSION (2) is left out (the runtime also hides it), and EMPRESS (1) when it is switched off */
-    if (home && sdb->event) t[0][0x2a] = 303u << 16 | EVENT_BAR;
+    if (home && sdb->event && sdb->event->rotation) t[0][0x2a] = 303u << 16 | EVENT_BAR;
     seq[n++] = 0;
     for (i = 0; i < (u32)n_styles; i++) {
         style_t *s = &styles[i];
@@ -3795,6 +3801,7 @@ static int build_inner(u32 *entry)
                   (sdb->n_new * 0x134) >> 10, (sdb->n_new * SUMMARY_BYTES + NSAVE * 0x134 + NSAVE * 2 + REC_BUF) >> 10);
         }
     }
+    if (story_build()) { logf_("story: build failed\n"); errs++; }
     free(all_recs); all_recs = 0;
     /* chart identities: a file, read by the runtime per lookup and by a save all at once (songdb.c ids_acquire) */
     if (sdb->chart_ids && sdb->identity_count) {

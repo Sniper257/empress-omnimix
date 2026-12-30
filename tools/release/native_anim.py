@@ -113,6 +113,7 @@ class Native:
         self.animations = [read(at) for at in starts]
         self.palettes = {}                              # sheet: a function from colours to colours
         self.lent = ()                                  # sheets others' sprites take their colours from, by number
+        self.more = b''                                 # what comes after the table of animations, for the runtime
 
     @lru_cache(None)
     def sheet(self, n):
@@ -223,12 +224,12 @@ class Native:
                 chunks.append((size, places, [s.image for s in group]))
         with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:       # most of it is NumPy's and compiled code: each on a CPU of its own
             chunks = list(pool.map(lambda c: c if len(c) == 2 else packed_sheet(*c), chunks))
-        meta = self.meta(sizes, [rects[id(s)] for s in self.sprites], order)
+        meta = self.meta(sizes, [rects[id(s)] for s in self.sprites], order, self.more)
         chunks.insert(0, (meta, encoded_chunk(meta)))
         return (struct.pack('<HH', 4 + 8 * len(chunks), len(chunks) - 1) +
                 b''.join(struct.pack('<II', len(raw), len(p)) for raw, p in chunks) + b''.join(p for _, p in chunks))
 
-    def meta(self, sizes, rects, order):
+    def meta(self, sizes, rects, order, more=b''):
         number = {id(s): n for n, s in enumerate(self.sprites)}
         rects_at = -(-(16 + 4 * (len(sizes) + SPARE)) // 16) * 16
         at = rects_at + 8 * len(rects)
@@ -254,7 +255,7 @@ class Native:
         meta = struct.pack('<4H2I', 0, len(sizes), len(order), len(rects), rects_at, table)
         meta = (meta + b''.join(struct.pack('<2H', *s) for s in sizes)).ljust(rects_at, b'\0')
         meta += b''.join(struct.pack('<4H', *r) for r in rects) + lines + bytes(keys)
-        meta = meta.ljust(table, b'\0') + struct.pack('<%dI' % len(starts), *starts)
+        meta = meta.ljust(table, b'\0') + struct.pack('<%dI' % len(starts), *starts) + more
         return meta.ljust(-(-len(meta) // 16) * 16, b'\0')
 
 
