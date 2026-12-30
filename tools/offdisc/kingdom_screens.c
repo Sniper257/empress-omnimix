@@ -123,6 +123,7 @@ static s32 bosses_step(struct party_scene *s, u32 input)
     if (kingdom.changed && at < BOSS_CHANGES) story_draw(BOSS_CHANGE, 0, 0, at, 0x10, 100, 10);
     else story_draw(BOSS_CREST, 0, 0, kingdom.changed ? BOSS_ROUND + at - BOSS_CHANGES : t, 0, 100, 10);
     if (kingdom.began && t - kingdom.began < BOSS_CHANGES) story_draw(BOSS_MINI, 0, 0, t - kingdom.began, 0x10, 100, 9);
+    qpro_draw(0, 530, 160, 100, 0, QPRO_PLAIN, 9);
     bosses_middle(BOSS_FRAME, 97, 124, 320, 40, 100, 100, 0, 8);
     for (i = 0; i < 3; i++) { if (kingdom_charts(boss) >> i & 1) story_draw(BOSS_SPHERE + i, 0, 0, kingdom.began ? t - kingdom.began + 50 : t, 0, 100, 7); LOOP_PAD(); }
     story_draw(BOSS_CHARTS, 0, 0, kingdom.began ? t - kingdom.began + 100 : t, 0, 100, 6);
@@ -168,6 +169,7 @@ static s32 window_fill(const s32 *node)
 static void window_number(u32 value, s32 x, s32 y, s32 own) { do { x -= 10; party_sprite(WINDOW_DIGIT + value % 10, x, y, own, 100 - own, 8); LOOP_PAD(); } while (value /= 10); }
 static void window_draw(s32 clip, s32 t)
 {
+    static const short face[4] = { 62, 359, 62 + 52, 359 + 69 };
     s32 own = party_fade(t, 100, 10), luck = kingdom_shown.combo > 98 ? 20 : 10 + kingdom_shown.combo / 10;
     story_draw(clip, 0, 0, t, 0, 100, 9);
     if (!own) return;
@@ -175,6 +177,7 @@ static void window_draw(s32 clip, s32 t)
     window_number(kingdom_shown.dera, 220, 376, own);
     party_sprite(WINDOW_COMBO + luck / 10, 31, 401, own, 100 - own, 8);
     party_sprite(WINDOW_COMBO + luck % 10, 47, 401, own, 100 - own, 8);
+    if (own == 100) qpro_draw_in(face, 0, 39, 349, 100, 0, QPRO_PLAIN, 8);
 }
 static void window_of_player(void)
 {
@@ -237,6 +240,7 @@ static s32 map_step(struct party_scene *s, u32 input)
         LOOP_PAD();
     }
     window_draw(MAP_WINDOW, t);
+    qpro_goes_on(0);
     story_draw(MAP_NOBODY, 228, 378, t, 0, 100, 7);
     story_draw(MAP_NOBODY, 289, 378, t, 0, 100, 7);
     k = t - kingdom.since;
@@ -361,6 +365,7 @@ static s32 outcome_step(struct party_scene *s, u32 input)
     lair_draw(0, 0, 0, t, 14);
     story_draw(GAME_TITLE, 0, 0, t, 0, 100, 3);
     window_draw(GAME_WINDOW, t);
+    if (outcome.step != STEP_COME) qpro_draw(0, 1230 - 800 * (outcome.step == STEP_ENEMIES ? kingdom_eased(at, 60) : 1000) / 1000, 180, 100, 0, QPRO_PLAIN, 8);
     story_draw(GAME_NOBODY, 228, 378, t, 0, 100, 7);
     story_draw(GAME_NOBODY, 289, 378, t, 0, 100, 7);
     if (kingdom_shown.boss >= 0 && kingdom_pieces(kingdom_shown.boss)) story_draw(GAME_PIECES, 0, 0, t, 0, 100, 6);
@@ -493,7 +498,7 @@ static void kingdom_scene_begin(struct party_scene *s)
     }
     story_effects(s->screen == KINGDOM_RESULT ? KINGDOM_BANK_RESULT : KINGDOM_BANK_CHOICE);
     entry[1] = kingdom_file(file)[0]; entry[2] = kingdom_file(file)[1];
-    party_load_with(s, list, music);
+    party_load_with(s, qpro_with(list, 1), music);
 }
 static s32 kingdom_scene_fill(const s32 *node) { return story_scene->screen == KINGDOM_BOSSES ? bosses_fill(node) : story_scene->screen == KINGDOM_RESULT ? outcome_fill(node) : window_fill(node); }
 static s32 kingdom_scene_step(struct party_scene *s, u32 input) { return s->screen == KINGDOM_BOSSES ? bosses_step(s, input) : s->screen == KINGDOM_RESULT ? outcome_step(s, input) : map_step(s, input); }

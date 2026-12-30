@@ -81,6 +81,11 @@ static const u16 *lair_words;
 #define story_fill_hook 0
 #define ANIMATION_OF drawn_of
 static u32 drawn_of=303;static s32 at_party=1;s32 party_on(void){return at_party;}
+enum{QPRO_PLAIN=1};static s32 figure[2];              /* the player's: where it was drawn last */
+#define qpro_with(list,n) (list)
+#define qpro_goes_on(player) ((void)0)
+#define qpro_draw_in(cut,p,x,y,z,m,c,l) (assert((cut)[2]-(cut)[0]==52))
+#define qpro_draw(p,x,y,z,m,c,l) (figure[0]=(x),figure[1]=(y))
 #include "party_screens.c"
 
 static struct party_scene scene;

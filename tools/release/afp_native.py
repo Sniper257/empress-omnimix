@@ -3,7 +3,7 @@ shows becomes a record with key lists for its place, zoom, opacity and turn, fra
 60 frames a second on 640 x 480. What the PS2 cannot do is worked into the pictures: colour shifts, masks and slants.
 """
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from native_anim import ANIMATION, SHEET, SPRITE, Animation, Record, Sprite
 
@@ -31,6 +31,7 @@ class Drawn:
     light: tuple
     blend: int
     mask: tuple = None
+    corners: tuple = field(default=None, compare=False, repr=False)     # 0,0  w,0  0,h  w,h, slanted or not
 
 
 def placed(corners, size):
@@ -103,7 +104,7 @@ class Clips:
         if tint.a <= .004 or not zoom[0] or not zoom[1]:
             return
         shade = lambda c: tuple(min(1, max(0, round(v * SHADES) / SHADES)) for v in (c.r, c.g, c.b))
-        self.seen.append(Drawn(path, name, at, zoom, turn, min(1, tint.a), shade(tint), shade(light), blend, mask and tuple(round(v) for v in mask)))
+        self.seen.append(Drawn(path, name, at, zoom, turn, min(1, tint.a), shade(tint), shade(light), blend, mask and tuple(round(v) for v in mask), tuple(corners)))
 
     def traced(self, clip):
         """[the pictures of each frame, back to front]"""

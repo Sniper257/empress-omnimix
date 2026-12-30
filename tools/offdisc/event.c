@@ -99,9 +99,9 @@ static s32 event_on(void) { return rotation_on() && sdb.event->folder >= 0 && EV
  * for its NORMAL, HYPER and ANOTHER chart; for one more song the chart, DJ LEVEL and gauge on the first. DJ LEVEL: 0 AAA, 1 AA .. */
 static const struct extra_rule {
     u8 rank, levels[3];
-    u8 more_chart, more_rank, more_gauge;   /* chart and those below it do not do; the gauge: 0 any, 1 HARD, 3 EX-HARD */
+    u8 more_chart, more_rank, more_gauge;   /* chart and those below it do not do; the gauge: 3 EX-HARD, 1 HARD of any kind, 0 any */
     u8 more_written;                    /* with the notes as they are written */
-    u8 more_alone;                      /* the second song has HARD and no other option */
+    u8 more_alone;                      /* that song is then played with HARD and no other option */
     u8 earned;                          /* the EXTRA STAGE itself has the arcade's condition, not every cleared third stage */
     u8 again;                           /* the first event comes back when its songs are won, too */
 } extra_rules[] = {
