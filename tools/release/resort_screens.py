@@ -1,8 +1,10 @@
 """EMPRESS's screens in the look of the Resort Anthem arcade, its animations as they are (afp_native.py); resort_menus.py builds them
 with song select."""
 import afp_native
+import native_anim as N
 import sirius_menus as M
-from native_anim import ANIMATION, CALLBACK
+import sirius_screens as S
+from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite
 from older_frames import Txp2
 from sirius_screens import trimmed
 
@@ -100,3 +102,102 @@ def game_over(native, arts):
     before = native.used()
     shown(native.animations[GAME_OVER], art.animation('gameover'))
     trimmed(native, before)
+
+
+# Mode select: container 459. EMPRESS's callbacks say where its name (0) and text (2) are; the list is the runtime's (select_badges.c,
+# mode_panels): the light round the chosen panel, a panel's upper and lower part, the machine on it, then the names in it
+MODE_SPRITES, MODE_ANIMATIONS = S.MODE_SPRITES, S.MODE_ANIMATIONS
+MODE_TEXTS = {99: 'co_ex', 133: 'co_dan', 90: 'co_tuto'}   # the others' speak of the arcade's credits, or there is none
+STORY_TEXT = 'co_story'
+OWN_NAME = {'DANI': 'class', 'PARTY': 'story'}
+NAME_LEFT, NAME_MIDDLE, DECIDED_MIDDLE, TEXT_AT = 88, 207, 234, (92, 240)
+LISTED = 'list_sel_waku', 'panel_active', 'panel_mini', 'list_tutorial', 'icon_paseli', 'icon_credit', 'list_panel_top', 'list_panel_bottom', 'mini_kyotai'
+PLACED = 'bn_tutorial', 'co_premium_free', *('p_free_ascii_%d' % n for n in range(10)), 'play_time', 'money_credit', 'sel_beatfree'
+FLOWER = 'haibisukasu', 'black_maru1', 'black_maru2', 'black_maru3', 'black_maru4', 'line_blue', 'line_yelow', 'line_pink', 'white_ring', 'mode_close'
+PANEL_AT = 160, 90                                      # select_badges.c, panel_draw
+FLOWER_FROM = 120
+FRAME_FROM = 120                                       # mode_in: from here on only what goes round for ever
+
+
+def alone(sprite, pivot=(0, 0), at=(0, 0), length=180, **more):
+    return Animation([M.still(sprite, *at, end=length, pivot=pivot, **more)], length)
+
+
+def endless(art, clip, first, **part):
+    """A clip once, and from `first` on that part of it again and again."""
+    once, again = art.animation(clip, last=first, hold=False, **part), art.animation(clip, first=first, **part)
+    return Animation([afp_native.looped(again, first), *once.records], S.LONG)
+
+
+def mode(native, arts):
+    import resort_letters as L
+    art = arts('mode', ('lens_flare', 'white_ring', 'mode_decide_bg', 'wave_bottom'))
+    A, before = native.animations, native.used()
+    if len(A) != MODE_ANIMATIONS or len(native.sprites) != MODE_SPRITES:
+        raise ValueError('unknown container 459')
+    letters = L.Letters(art)
+    name = lambda word, size: OWN_NAME.get(word) or (word.lower() if size + '_' + word.lower() in art.pictures.textures else None)
+    large = {w: Sprite(art.image('bn_' + name(w, 'bn')) if name(w, 'bn') else letters.written(w)) for w in S.WHEEL}
+    small = {w: Sprite(art.image('list_' + name(w, 'list')) if name(w, 'list') else letters.written(w, L.SMALL)) for w in S.WHEEL}
+    number = {id(s): n for n, s in enumerate(native.sprites)}
+    named = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
+    labels = {n + k for n in S.MODE_LABELS for k in (0, 1)} | set(S.TABS)
+    big = lambda w: alone(large[w], (0, large[w].image.height // 2), S.NAME_AT, 120)
+    for a in A:
+        there = {number.get(id(r.what)) for r in a.records if r.kind == SPRITE}
+        word = next((named[n] for n in there if n in named), None)
+        if word:
+            a.records = big(word).records
+        elif there & labels:
+            a.records = []
+    for n in (*S.MODE_LIST, *S.MODE_BIG[1:], S.MODE_ARROWS):
+        A[n].records = []
+    for r in A[S.MODE_BIG[0]].records:                  # the name and the text come up as in the arcade's m_change
+        r.keys = [[(0, NAME_LEFT, NAME_MIDDLE + 27, 0), (19, NAME_LEFT, NAME_MIDDLE, 0)], [], [(0, 100 << 8), (18, 100)], []]
+        r.start, r.blend, r.pivot = 0, M.NORMAL, S.NAME_AT
+    A[S.MODE_BIG[0]].records = A[S.MODE_BIG[0]].records[:1]
+    A[S.MODE_TEXT].records = [M.still(2, *TEXT_AT, start=6, end=A[S.MODE_TEXT].length, kind=CALLBACK, blend=M.NORMAL, alpha=((6, 100 << 8), (20, 100)))]
+    main = endless(art, 'mode_in', FRAME_FROM, without=(*LISTED, *PLACED))
+    flower = art.animation('m_change', only=FLOWER, first=FLOWER_FROM)   # its end stays under the name
+    shown(A[S.MODE_MAIN], main, [afp_native.looped(flower, FRAME_FROM)])
+    A[S.MODE_BACK].records = []
+    decided = art.animation('decide_standard')
+    word = [r for r in decided.records if r.what is art.pictures.made.get(('bn_standard', (1, 1, 1), None, art.image('bn_standard').size, None))]
+    for r in word:
+        r.kind, r.what, r.pivot = CALLBACK, 0, S.NAME_AT
+        r.keys[0] = [(t, x - 130 + 1, y, z) for t, x, y, z in r.keys[0]]
+    shown(A[S.MODE_DECIDED], decided)
+    halves = [(Sprite(art.image(n)), art.image(n).size) for n in ('list_panel_top', 'list_panel_bottom')]
+    light = Sprite(art.image('list_sel_waku'))
+    x, y = PANEL_AT
+    A += [alone(light, (154, 78), PANEL_AT), *(alone(s, (w // 2, h // 2), PANEL_AT) for s, (w, h) in halves),
+          alone(Sprite(art.image('mini_kyotai')), (34, 44), (x + 55, y + 35)),
+          *(alone(small[w], (0, small[w].image.height // 2), (x - 100, y + 9)) for w in S.WHEEL), big('PARTY')]
+    trimmed(native, before)
+    for n, text in MODE_TEXTS.items():
+        native.sprites[n].image = art.image(text)
+    native.sprites.insert(MODE_SPRITES, Sprite(art.image(STORY_TEXT)))
+
+
+BUILD = {3: title, 459: mode, 2: result, 308: game_over}    # containers of the PS2 game alone
+FILES = 'title', 'mode', 'result', 'gameover'           # of the arcade's sys
+
+
+def made(originals, read, progress):
+    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. read: a file of the arcade's by its name."""
+    out, held = {}, {}
+
+    def arts(name, halved=()):
+        held.setdefault(name, None)
+        if held[name] is None:
+            held.clear()                                # one at a time: they are large
+            held[name] = Art(read(name), halved)
+        return held[name]
+    for number, change in BUILD.items():
+        try:
+            native = N.Native(originals[number])
+            change(native, arts)
+            out[M.PS2 % number] = native.packed()
+        except M.FAILURES as e:
+            progress("resort anthem menus: EMPRESS's %s (%s)" % (S.NAMES.get(number, number), str(e) or type(e).__name__))
+    return out

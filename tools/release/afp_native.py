@@ -267,6 +267,16 @@ def unwound(turns):
     return out
 
 
-def looped(animation_, start=0, length=None):
-    """A record that shows an animation again and again from `start` on."""
-    return Record(ANIMATION, animation_, PLAIN, start, length or 32000, (0, 0), [[(start, 0, 0, 0)], [], [], []])
+LONG = 32000                                            # frames: nine minutes, about as many as a record can count
+
+
+def looped(part, start=0, until=LONG):
+    """A record that shows an animation again and again from `start` on. The game plays one that is in another only once, so it is
+    there as often as it takes, in groups: few records to look through in a frame."""
+    def row(what, times):
+        n = what.length
+        return Animation([Record(ANIMATION, what, PLAIN, k * n, (k + 1) * n, (0, 0), [[(k * n, 0, 0, 0)], [], [], []]) for k in range(times)], n * times)
+    times = max(1, -(-(until - start) // part.length))
+    group = math.ceil(math.sqrt(times))
+    whole = row(row(part, group), max(1, times // group))
+    return Record(ANIMATION, whole, PLAIN, start, start + whole.length, (0, 0), [[(start, 0, 0, 0)], [], [], []])

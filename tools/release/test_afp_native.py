@@ -49,5 +49,22 @@ class Records(unittest.TestCase):
         self.assertEqual((added.end, added.keys[2]), (11, [(0, 100 << 8), (10, 100 | 100 << 8)]))
 
 
+    def test_a_loop_goes_on_without_a_gap(self):
+        from native_anim import Animation
+        part = Animation(length=240)
+        record = V.looped(part, 120)
+        shown, left = [], [(record, 0)]
+        while left:
+            r, at = left.pop()
+            if r.what is part:
+                shown.append((at + r.start, at + r.end))
+            else:
+                left += [(inner, at + r.start) for inner in r.what.records]
+        shown.sort()
+        self.assertEqual(shown[0][0], 120)
+        self.assertTrue(all(a[1] == b[0] for a, b in zip(shown, shown[1:])))
+        self.assertTrue(V.LONG - 12 * 240 < shown[-1][1] < 32767)
+
+
 if __name__ == '__main__':
     unittest.main()

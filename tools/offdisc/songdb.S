@@ -427,17 +427,19 @@ club_hook:
         j club_body
         nop
 
-        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe.
+        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe, in an arcade's PS2 game its own or none.
         .macro SIRIUS_3D name, body, resume, instead:vararg
         GSM_BODY \body, 0x27bdffd0, 0xffbf0020, \resume
         .globl \name
 \name:
-        lui $2, %hi(skin+140)
+        lui $2, %hi(skin+148)           # home_game
+        lw $3, %lo(skin+148)($2)
+        bnez $3, 1f
         lw $2, %lo(skin+140)($2)
         li $3, 1
         bne $2, $3, \body
         nop
-        \instead
+1:      \instead
         nop
         .endm
         SIRIUS_3D globe_hook, globe_body, 0x14b0d8, j globe_draw

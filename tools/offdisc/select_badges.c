@@ -372,9 +372,11 @@ void free_background(void)
 #define MODE_NAMED (MODES+1)
 #define MODE_ROWS (skin.home_game?MODES-1+party_there():MODES)
 #define MODE_BAND 89
+#define MODE_ROW_LIGHT 89               /* resort_screens.py: the parts of the list, then the names */
+#define PANEL_PARTS 4                   /* the light round the chosen one, the upper and the lower part, the machine on it; then the names */
 #define MODE_BOXES 90
 #define MODE_NAMES 93
-#define MODE_PARTY_NAME (MODE_NAMES+3*MODE_NAMED)
+#define MODE_PARTY_NAME (skin.home_game==GAME_RESORT?MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED:MODE_NAMES+3*MODE_NAMED)
 #define MODE_PARTY_TEXT 241
 #define MODE_LAYER 9                    /* the names; under the screen's frame (8) */
 #define MODE_TURN 15                    /* frames to the next mode */
@@ -434,6 +436,47 @@ static void mode_words(void)
     MODE_GAME[7]=mode_party?MODE_CONTAINER<<16|MODE_PARTY_TEXT:own[1];
     MODE_FLOW[0]=mode_party?0x2d:own[2];
 }
+/* Resort Anthem's list of modes (its mode_wait, mode_up, mode_down and mode_in): five panels, the chosen one open. They go on to the next
+ * place in 15 frames, evenly; in the first 10 of them the one that leaves closes and the one that comes opens. A panel is its
+ * upper and its lower part; what is drawn first is in front. */
+#define PANEL_COME 60                   /* the screen's frame from which they come in from the right */
+#define PANEL_LAYER 7                   /* in front of the screen's frame */
+static void panel_draw(u32 part,s32 x,s32 y,s32 own)
+{
+    mode_draw(MODE_ROW_LIGHT+part,0,1,x-160,y-90,100,100,own,PANEL_LAYER);                  /* its pictures stand round 160, 90: an animation ends at 0, 0 */
+}
+static void mode_panels(const u8 *scene)
+{
+    static const short place[7][3]={{565,-35,0},{541,44,50},{517,124,100},{493,204,100},{517,316,100},{541,396,50},{565,476,0}};    /* the upper part's middle, opacity */
+    static const short come[20]={262,247,230,213,195,178,160,143,127,111,95,80,66,53,41,30,20,12,6,2};
+    static s32 was,step,tick;
+    u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
+    s32 frame=I32(scene+0x38),mode,rows,aside,k;
+    mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
+    aside=frame-PANEL_COME;
+    if (aside<=0) {was=mode;step=0;return;}
+    aside=aside<20?come[aside]:0;
+    if (was!=mode) {step=(mode-was+rows)%rows==rows-1?-1:1;was=mode;tick=0;}
+    if (step && ++tick>=MODE_TURN)step=0;
+    if (frame>PANEL_COME+20)panel_draw(0,494,233,100);
+    for (k=0;k<7;k++) {
+        s32 from=step?k+step:k,part=step?tick:0,open=k==3?10:0,x,y,own;                     /* on the way from the place where it was */
+        if (from<0 || from>6) {LOOP_PAD();continue;}
+        if (step && k==3)open=part<10?part:10;
+        if (step && from==3)open=part<10?10-part:0;
+        x=place[from][0]+(place[k][0]-place[from][0])*part/MODE_TURN+aside;
+        y=place[from][1]+(place[k][1]-place[from][1])*part/MODE_TURN;
+        own=place[from][2]+(place[k][2]-place[from][2])*part/MODE_TURN;
+        if (!step)x=place[k][0]+aside,y=place[k][1],own=place[k][2];
+        if (own>0) {
+            panel_draw(PANEL_PARTS+row_mode((mode+k-3+2*rows)%rows),x,y,own);
+            if (open)panel_draw(3,x,y,own/10);
+            panel_draw(1,x,y,own);
+            panel_draw(2,x,y+22+32*open/10,own);
+        }
+        LOOP_PAD();
+    }
+}
 void mode_wheel(const u8 *scene)
 {
     static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP: not the middle of the boxes, there neither */
@@ -441,7 +484,9 @@ void mode_wheel(const u8 *scene)
     static s32 was,left,rest;                                                               /* left: how far it still has to turn, + down */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,rows,far,k;
-    if (skin.menu_look!=LOOK_SIRIUS || I32(scene+0x2c)!=3)return;
+    if (I32(scene+0x2c)!=3)return;
+    if (skin.home_game==GAME_RESORT) {mode_panels(scene);return;}
+    if (skin.menu_look!=LOOK_SIRIUS)return;
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
     if (open<=0)return;
     if (open>10)open=10;
