@@ -77,10 +77,11 @@ s32 ch_label(u8 *scene, s32 n)
 }
 
 /* the screen opens (0x15d8c4) and closes (0x15d820) */
+static const s32 *qpro_sign_with(const s32 *list);      /* qpro_screen.c */
 void ch_open(u8 *scene, u32 table, u32 count)
 {
     for (u32 row = 0; row < CH_ROWS; row++) { ch_state(scene)[13 + CH_FIRST + row] = ch_kept(row); LOOP_PAD(); }
-    ((void (*)(u8 *, u32, u32))0x155b80)(scene, table, count);
+    ((void (*)(u8 *, u32, u32))0x155b80)(scene, (u32)(unsigned long)qpro_sign_with((const s32 *)(unsigned long)table), count);
 }
 
 void ch_close(u8 *scene)

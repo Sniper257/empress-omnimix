@@ -211,18 +211,18 @@ void qpro_screen(u8 *scene)
         popup_end(scene);
     }
 }
-/* 0x155b80 for CUSTOMIZE's containers: with the sign that names the button */
-void qpro_customize_load(void *scene, const s32 *list, s32 music) { ((void (*)(void *, const void *, s32))0x155b80)(scene, qpro_there() && sdb.event->qpro->screen[1] ? dellar_with(list) : list, music); }
+/* CUSTOMIZE's containers (custom_choices.c asks for them): with the sign that names the button */
+static const s32 *qpro_sign_with(const s32 *list) { return qpro_there() && sdb.event->qpro->screen[1] ? dellar_with(list) : list; }
 /* 0x1559e0 in CUSTOMIZE's frame: EFFECT opens it while the kinds of choices are there */
-#define QPRO_SIGN_X 466
-#define QPRO_SIGN_Y 56
+#define QPRO_SIGN_X 334             /* beside OK and EXIT */
+#define QPRO_SIGN_Y 30
 #define CUSTOMIZE_STATE(scene) (*(s32 **)(unsigned long)((scene) + 0xd4))
 void qpro_customize(u8 *scene, u32 a, u32 b)
 {
     s32 i, effect;
     if (qpro_there() && sdb.event->qpro->screen[1] && I32(scene + 0x2c) == 3 && CUSTOMIZE_STATE(scene)[0] == 1 && !qs.on) {
         effect = qpro_effect();
-        BADGE_DRAW_AT(DELLAR_CONTAINER << 16 | DELLAR_SIGN, QPRO_SIGN_X, QPRO_SIGN_Y, 100, 100, 0, 0, 100, 0, 2, popup_screen, 5);
+        BADGE_DRAW_AT(DELLAR_CONTAINER << 16 | DELLAR_SIGN, QPRO_SIGN_X, QPRO_SIGN_Y, 100, 100, 0, 0, 100, 0, 2, popup_screen, 1);
         if (effect && !qs.held) {
             for (i = 0; i < SCENE_METHODS; i++) { qs.method[i] = (*(const u32 *const *)scene)[i]; LOOP_PAD(); }
             qs.own = qs.method[SCENE_FRAME]; qs.method[SCENE_FRAME] = (u32)(unsigned long)qpro_screen_hook; qs.method[SCENE_DRAW] = SCENE_NOTHING;

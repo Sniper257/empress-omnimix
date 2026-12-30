@@ -90,9 +90,7 @@ static u32 figures[1][0x8a];static unsigned long long packets[64],*packet=packet
 #define qpro_pread(lba,off,k,to) (k)
 #define qpro_style() 0
 #include "qpro.c"
-static s32 figure[2];                                  /* the player's: where it was drawn last */
-#define qpro_with(list,n) (list)
-#define qpro_goes_on(player) ((void)0)
+static s32 figure[2];
 #define qpro_draw_in(cut,p,x,y,z,m,c,l) (assert((cut)[2]-(cut)[0]==52))
 #define qpro_draw(p,x,y,z,m,c,l) (figure[0]=(x),figure[1]=(y))
 #include "party_screens.c"
