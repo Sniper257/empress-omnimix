@@ -1,7 +1,7 @@
 /* LINCLE KINGDOM's own screens (kingdom.c has its rules, release/lincle_kingdom.py the art): scenes of party_screens.c in STANDARD's
  * flow. Places, times and sounds are the arcade's program's; its clock is left out. Included by party_screens.c. */
 #define kingdom_file(n) (sdb.event->kingdom->file[n])
-enum { KINGDOM_FILE_BOSSES, KINGDOM_FILE_MAP, KINGDOM_FILE_RESULT = 3, KINGDOM_FILE_LAIR = 5 };
+enum { KINGDOM_FILE_BOSSES, KINGDOM_FILE_MAP, KINGDOM_FILE_RESULT = 3, KINGDOM_FILE_LAIR = 5, KINGDOM_FILE_FIELD = 19 };
 /* its music, of party.music, and its banks, of party.effects: STEP UP has the others */
 enum { KINGDOM_MUSIC_MAP = 1, KINGDOM_MUSIC_RESULT = 4, KINGDOM_MUSIC_BOSSES };
 enum { KINGDOM_BANK_CHOICE = 1, KINGDOM_BANK_RESULT };
@@ -273,13 +273,20 @@ enum { GAME_NEXT = 0x20001, GAME_FIGHTS, GAME_BEATS, GAME_BEATS_BOSS = GAME_BEAT
 static const short outcome_spot[KINGDOM_STAGES][2] = { { 162, 299 }, { 212, 248 }, { 71, 247 }, { 121, 196 }, { 263, 198 } };
 static struct { s32 step, since, jewels, all, by, counted, over, song; u32 experience, dera; } outcome;     /* by: how much a frame counts; song: whose crest is drawn */
 
-static void lair_draw(u32 animation, s32 x, s32 y, s32 tick, s32 layer)
+static void lair_draw(u32 animation, s32 x, s32 y, s32 zoom, s32 tick, s32 layer)
 {
     s32 params[16];
     u32 i;
     for (i = 0; i < 16; i++) { params[i] = 0; LOOP_PAD(); }
-    params[0] = x; params[1] = y; params[4] = params[5] = params[6] = 100; params[13] = layer;
+    params[0] = x; params[1] = y; params[4] = params[5] = zoom; params[6] = 100; params[13] = layer;
     ANIMATION_DRAW(LAIR_CONTAINER, animation, tick, 0, params);
+}
+/* the file of the place that was chosen, for the result or for a song: its ground, its enemies */
+static void lair_file(s32 first)
+{
+    u32 *entry = skin_word(SKIN_ENTRIES + LAIR_CONTAINER * 16);
+    const u32 *own = kingdom_file(first + kd.map * (PLACE_BOSSES + 1) + kd.place);
+    entry[1] = own[0]; entry[2] = own[1];
 }
 /* an enemy of the place: which of its own it is */
 static s32 lair_enemy(s32 enemy)
@@ -294,7 +301,7 @@ static void enemy_draw(s32 enemy, s32 motion, s32 x, s32 y, s32 t, s32 layer)
     static const u8 length[] = { 60, 30, 10 };
     const short *middle = (const short *)container_words(LAIR_CONTAINER);
     s32 n = lair_enemy(enemy);
-    if (middle) lair_draw(1 + 3 * n + motion, x - middle[2 * n], y - middle[2 * n + 1], t % length[motion], layer);
+    if (middle) lair_draw(1 + 3 * n + motion, x - middle[2 * n], y - middle[2 * n + 1], 100, t % length[motion], layer);
 }
 
 static void outcome_goes(s32 step, s32 t) { outcome.step = step; outcome.since = t + 1; kingdom_shown.waits = 0; party_sound(GAME_NEXT); }
@@ -362,7 +369,7 @@ static s32 outcome_step(struct party_scene *s, u32 input)
     s32 t = s->tick, at = t - outcome.since, pressed = (input & (PARTY_OK | PARTY_SKIP | PARTY_BACK)) != 0, waits = at >= GAME_WAITS, i, done = 0;
     const u16 *w = story_words();
     if (!w) return 1;
-    lair_draw(0, 0, 0, t, 14);
+    lair_draw(0, 0, 0, 100, t, 14);
     story_draw(GAME_TITLE, 0, 0, t, 0, 100, 5);
     window_draw(GAME_WINDOW, t);
     if (outcome.step != STEP_COME) qpro_draw(0, 1230 - 800 * (outcome.step == STEP_ENEMIES ? kingdom_eased(at, 60) : 1000) / 1000, 180, 100, 0, QPRO_PLAIN, 8);
@@ -487,10 +494,8 @@ static void kingdom_scene_begin(struct party_scene *s)
         kd.on = 0;
         window_of_player(); kingdom_shown.boss = -1; kingdom_shown.place = kingdom.at;
     } else if (s->screen == KINGDOM_RESULT) {
-        u32 *lair = skin_word(SKIN_ENTRIES + LAIR_CONTAINER * 16);
-        const u32 *own = kingdom_file(KINGDOM_FILE_LAIR + kd.map * (PLACE_BOSSES + 1) + kd.place);
         file = KINGDOM_FILE_RESULT + kd.map; music = KINGDOM_MUSIC_RESULT;
-        list[1] = LAIR_CONTAINER; lair[1] = own[0]; lair[2] = own[1];
+        list[1] = LAIR_CONTAINER; lair_file(KINGDOM_FILE_LAIR);
         outcome_begin();
     } else {
         for (i = 0; i < BOSSES; i++) { if (kingdom_charts(i)) kingdom.boss[kingdom.n++] = i; LOOP_PAD(); }

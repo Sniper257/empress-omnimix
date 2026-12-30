@@ -75,6 +75,8 @@ BRINGS, LEVELS_OF = 0x1013dc38, 100
 FRIENDS = 12                                            # this level and those with the same words bring a helper, who is not here
 BEHIND = (*('bg_1st_' + n for n in ('forest', 'mountain', 'pond', 'b_city', 'b_cave', 'b_iceberg', 'b_temple')),
           *('bg_2nd_' + n for n in ('jungle', 'desert', 'foggybog', 'b_castle', 'b_ocean', 'b_volcano', 'b_relic')))
+FIELDS = [name.replace('bg_', 'enemybg_').replace('_1st_b_', '_1boss_').replace('_2nd_b_', '_2boss_') for name in BEHIND]
+FIELDS[6], FIELDS[13] = 'enemybg_boss1_temple', 'enemybg_boss2_relic'
 # the enemies in the order of kingdom.c's table, as the arcade's files have their names
 ENEMIES = ('slimegreen treeman clovergirl slimepink kobold rockeater slimeblue rizaldman kappa koboldload dragongreen foxgirl skeleton zombie cyclops snowman '
            'iceman snowgirl boneknight mummy lavaeater fireman bear lamia woodeater sandman troll anubis ghost poisoneater dragonyellow nereid icetroll blueknight '
@@ -175,11 +177,15 @@ def outcome(arts, words, letters, n):
     return animations, sprites, struct.pack('<%dH' % len(more), *more)
 
 
-def lair(arts, n):
-    """One of the fourteen places: its ground, then for each of its enemies the three motions. More: their middles."""
+def lair(arts, n, fight=False):
+    """One of the fourteen places: its ground, for the result, or the piece of it that is shown during a song; then for each of its
+    enemies the three motions. More: their middles."""
     first, count = WAITING[n]
-    art = arts('boss_phase%d' % (n // 7 + 1))
-    animations, middles = [R.endless(art, BEHIND[n], IN)], []
+    if fight:
+        ground = R.alone(Sprite(arts(FIELDS[n]).image('bg')))
+    else:
+        ground = R.endless(arts('boss_phase%d' % (n // 7 + 1)), BEHIND[n], IN)
+    animations, middles = [ground], []
     for enemy in ENEMIES[first:first + count]:
         art = arts('enemy_' + enemy)
         reach = lambda d, k: art.pictures.textures[d.name].size[k] * abs(d.zoom[k]) / 2
@@ -195,7 +201,7 @@ def made(mould, arts, program=b'', folder=None, at=lambda name: None):
     for its words; folder: of its data, for its font."""
     words, letters = Words(program), Letters(folder, LETTER)
     screens = [bosses, *(lambda arts, n=n, screen=screen: screen(arts, words, letters, n) for screen in (world, outcome) for n in (0, 1)),
-               *(lambda arts, n=n: lair(arts, n) for n in range(len(WAITING)))]
+               *(lambda arts, n=n, fight=fight: lair(arts, n, fight) for fight in (False, True) for n in range(len(WAITING)))]
     out = {}
     for n, screen in enumerate(screens):
         at('LINCLE KINGDOM: screen %d of %d' % (n + 1, len(screens)))

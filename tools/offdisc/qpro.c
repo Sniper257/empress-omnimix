@@ -94,6 +94,15 @@ static const s32 *list_with(const s32 *list, s32 container, const u32 *file)
     longer[i] = container; longer[i + 1] = -1;
     return longer;
 }
+/* the container is for so many figures from now on; 0 = there are none */
+static s32 qpro_file(s32 figures)
+{
+    const u32 *file = qpro_there() ? sdb.event->qpro->file[figures - 1] : 0;
+    u32 *entry = skin_word(SKIN_ENTRIES + QPRO_CONTAINER * 16);
+    if (!file || !file[1]) return 0;
+    entry[1] = file[0]; entry[2] = file[1];
+    return 1;
+}
 /* a scene's list of containers with the figures' behind it */
 static const s32 *qpro_with(const s32 *list, s32 figures)
 {

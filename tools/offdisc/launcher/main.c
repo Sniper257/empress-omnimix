@@ -2713,6 +2713,15 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
     { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
+    { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
+    { 0x267680, 0x16f700, 0x16f870 }, { 0x267690, 0x16f700, 0x16f870 },             /* COURSE SELECT: a light for each difficulty (course_light_hook) */
+    /* CLASS MODE's results: where the numbers are (DOUBLE's first, 2P's last), and the digits of the whole percentage */
+    { 0x15dcc4, 0x24060061, 0x2406004e }, { 0x15dcc8, 0x240700f8, 0x240700f6 }, { 0x15dd0c, 0x24060091, 0x2406007d },
+    { 0x15dd10, 0x240700d2, 0x240700d1 }, { 0x15dd4c, 0x24060061, 0x2406004e }, { 0x15dd50, 0x24070118, 0x24070117 },
+    { 0x15dd94, 0x24060091, 0x2406007d }, { 0x15dde4, 0x2406004a, 0x24060047 }, { 0x15de2c, 0x24060091, 0x24060082 },
+    { 0x15dbfc, 0x240601e7, 0x240601fa }, { 0x15dc44, 0x2406022e, 0x24060235 }, { 0x15de90, 0x240601fe, 0x24060201 },
+    { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
+    { 0x266110, 57, 54 },
     { 0x17a100, 0x10400006, 0 },                                                    /* CLEAR and FAILED begin with the result, not after the numbers do */
     { 0x17ce94, 0x2403000c, 0x24030001 },                                           /* DJ LEVEL's sound with its letters */
     { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x1dc27c, 0x0c04bf74, 0 },                       /* song select: the chosen row's light once and steady, */
@@ -2729,16 +2738,7 @@ static const u32 LATER_ARCADES[][3] = {
 static const u32 RESORT_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
-    { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
-    { 0x267680, 0x16f700, 0x16f870 }, { 0x267690, 0x16f700, 0x16f870 },             /* and a light each (course_light_hook) */
-    /* CLASS MODE's results: where the numbers are (DOUBLE's first, 2P's last), and the digits of the whole percentage */
-    { 0x15dcc4, 0x24060061, 0x2406004e }, { 0x15dcc8, 0x240700f8, 0x240700f6 }, { 0x15dd0c, 0x24060091, 0x2406007d },
-    { 0x15dd10, 0x240700d2, 0x240700d1 }, { 0x15dd4c, 0x24060061, 0x2406004e }, { 0x15dd50, 0x24070118, 0x24070117 },
-    { 0x15dd94, 0x24060091, 0x2406007d }, { 0x15dde4, 0x2406004a, 0x24060047 }, { 0x15de2c, 0x24060091, 0x24060082 },
-    { 0x15dbfc, 0x240601e7, 0x240601fa }, { 0x15dc44, 0x2406022e, 0x24060235 }, { 0x15de90, 0x240601fe, 0x24060201 },
-    { 0x15de94, 0x24070118, 0x24070117 }, { 0x15ded8, 0x2406022e, 0x24060230 }, { 0x26610c, 23, 21 },
-    { 0x266110, 57, 54 },
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
     /* which stays there (option_keys.c, ok_shade) */
@@ -2750,6 +2750,7 @@ static const u32 LINCLE_SCREENS[][3] = {
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
     { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */
     { 0x1fd90c, 0x00041900, 0x00041880 }, { 0x1fd910, 0x00641823, 0x00641821 }, { 0x1fd914, 0x00031840, 0x00031880 },    /* 20 %, for 30 (10058340) */
+    { 0x1716b0, 0x2403006d, 0x24030067 },                                           /* COURSE SELECT: the difficulties 103 apart */
     /* song select: the arrows at the ends of its track, the upper one upside down */
     { 0x1948a0, 0x24050262, 0x2405026c }, { 0x1948a8, 0x24060061, 0x24060063 }, { 0x1948b0, 0x00e0402d, 0x2408ff9c },
     { 0x1948e0, 0x2405025d, 0x2405026c }, { 0x1948e8, 0x2406015e, 0x2406016e },

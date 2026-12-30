@@ -339,7 +339,7 @@ COURSE_ROWS, COURSE_USERS, COURSE_CATEGORIES = range(21, 31), range(33, 39), {2:
 COURSE_MAIN, COURSE_NAME, COURSE_OWN, COURSE_MAKER, COURSE_MARK, COURSE_LETTERS = 14, 6, 7, 8, 77, 73
 COURSE_DECIDED, COURSE_OWN_DECIDED, COURSE_CARDS, COURSE_PLATES = (10, 11), (12, 13, 32), ((0, 57), (1, 72)), (39, 40, 41, 42)
 COURSE_GONE = 9, 15, 16, 17, 18, 19, 20
-COURSE_LIST, COURSE_LETTER = 19, 2                      # callbacks: the rows, the first of eight letters
+COURSE_LIST, COURSE_LETTER, LETTERS_APART = 19, 2, 20    # callbacks: the rows, the first of eight letters
 COURSE_LEVELS = ('normal', 'dif_no_00', 22, 33, 35), ('hyper', 'dif_hy_00', 21, 29, 28), ('another', 'dif_ano_00', 20, 25, 32)    # callbacks: the stages' bars, the sum's tens (units before them), the light when that one is chosen
 COURSE_NAMES = 53, 51, 58, 48, 52, 55, 50, 49, 59, 54   # sprites, course by course
 COURSE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-$.&!?#*'      # asc_ori0 and on
@@ -381,6 +381,33 @@ def select_line(line, own):
     return line
 
 
+def course_boxes(art, light_at, pivot):
+    """The three difficulties with their stages' bars and the sum of the levels, and the light where the chosen one's goes."""
+    boxes, pictures = [], art.pictures
+    pictures.textures['stage4_end'] = pictures.textures['stage5_end']
+    for name, digit, stages, tens, light in COURSE_LEVELS:
+        def filled(box):
+            for r in named(art, box, (digit,)):
+                replaced(box, r, [r.moved(0, 0, kind=CALLBACK, what=tens), r.moved(SUM_UNITS, 0, kind=CALLBACK, what=tens - 2)])
+            stand_in(art, box, {'dif_%s_usr' % name: stages})
+            box.records = [r.moved(-1, -3) if r.kind == CALLBACK and r.what == stages else r for r in box.records]     # the game begins there with the first bar's corner
+            return box
+        box = endless(art, 'diff_' + name, COURSE_FROM, filled, without=('waku_' + name,))
+        box.records.append(M.still(light, *light_at, start=80, end=S.LONG, kind=CALLBACK, pivot=pivot))
+        boxes += box.records
+    return boxes
+
+
+def course_cards(art, A):
+    """Each player's EX SCORE, clear and the two GREATs of the course."""
+    for (n, first), clip in zip(COURSE_CARDS, ('1p_card_info', '2p_card_info')):
+        card = art.animation(clip)
+        numbers = sorted(named(art, card, ('ec_num0', 'ec_num1')), key=lambda r: (r.keys[0][-1][1], r.keys[0][-1][2]))     # EX SCORE, the first GREAT, the second
+        for r, ids in zip(numbers, (range(first + 8, first + 13), range(first + 4, first + 8), range(first, first + 4))):
+            replaced(card, r, [r.moved(10 * k, 0, kind=CALLBACK, what=i) for k, i in enumerate(ids)])
+        shown(A[n], stand_in(art, card, {'expg_p': first + 13, 'ec_fcb': first + 14}))
+
+
 def course_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 78 or len(native.sprites) != 378:
@@ -394,18 +421,7 @@ def course_select(native, arts):
     pictures.textures['b_vefx'] = select_line(pictures.textures['b_vefx'], native.image(290))
     pictures.textures['setumei2'] = choosing                # it speaks of black keys that close a folder
     main = endless(art, 'expert_in', COURSE_FROM, lambda a: stand_in(art, a, {'cour_dp': 12}), without=('panel_waku',))
-    boxes = []
-    pictures.textures['stage4_end'] = pictures.textures['stage5_end']
-    for name, digit, stages, tens, light in COURSE_LEVELS:
-        def filled(box):
-            for r in named(art, box, (digit,)):
-                replaced(box, r, [r.moved(0, 0, kind=CALLBACK, what=tens), r.moved(SUM_UNITS, 0, kind=CALLBACK, what=tens - 2)])
-            stand_in(art, box, {'dif_%s_usr' % name: stages})
-            box.records = [r.moved(-1, -3) if r.kind == CALLBACK and r.what == stages else r for r in box.records]     # the game begins there with the first bar's corner
-            return box
-        box = endless(art, 'diff_' + name, COURSE_FROM, filled, without=('waku_' + name,))
-        box.records.append(M.still(light, 94, 301, start=80, end=S.LONG, kind=CALLBACK, pivot=(71, 74)))
-        boxes += box.records
+    boxes = course_boxes(art, (94, 301), (71, 74))
     rows = M.still(COURSE_LIST, 357, 204, end=S.LONG, kind=CALLBACK)
     shown(A[COURSE_MAIN], main, [rows, *boxes])
     mark = Animation([afp_native.looped(art.animation('panel_change'), MARK_FROM)], S.LONG)
@@ -416,7 +432,7 @@ def course_select(native, arts):
     pictures.textures['course_text_usr'] = usual = own_courses(pictures.textures['tx_usori'], pictures.textures['course_text_usr'].size)
     own = stand_in(art, art.animation('course_info'), {'course_text_usr': 10})
     for r in named(art, own, ('co_01',)):
-        replaced(own, r, [r.moved(20 * n, 0, kind=CALLBACK, what=COURSE_LETTER + n) for n in range(8)])
+        replaced(own, r, [r.moved(LETTERS_APART * n, 0, kind=CALLBACK, what=COURSE_LETTER + n) for n in range(8)])
     shown(A[COURSE_OWN], own)
     shown(A[COURSE_MAKER], stand_in(art, art.animation('c_course_make'), {'course_make_usr': 11}))
     for n, k in zip(COURSE_ROWS, EXPERTS):
@@ -432,12 +448,7 @@ def course_select(native, arts):
             for r in named(art, decided, ('co_01',)):
                 r.kind, r.what, r.pivot = (ANIMATION, letters, (79, 23)) if letters else (CALLBACK, 109, (56, 23))
             shown(A[n], decided)
-    for (n, first), clip in zip(COURSE_CARDS, ('1p_card_info', '2p_card_info')):
-        card = art.animation(clip)
-        numbers = sorted(named(art, card, ('ec_num0', 'ec_num1')), key=lambda r: (r.keys[0][-1][1], r.keys[0][-1][2]))     # EX SCORE, the first GREAT, the second
-        for r, ids in zip(numbers, (range(first + 8, first + 13), range(first + 4, first + 8), range(first, first + 4))):
-            replaced(card, r, [r.moved(10 * k, 0, kind=CALLBACK, what=i) for k, i in enumerate(ids)])
-        shown(A[n], stand_in(art, card, {'expg_p': first + 13, 'ec_fcb': first + 14}))
+    course_cards(art, A)
     for n in COURSE_GONE:
         A[n].records = []
     trimmed(native, before)
@@ -507,7 +518,8 @@ NUMBERS_NOW = 13                                        # a callback: the game w
 CLASS_NUMBERS = 't_01', 'maxc_00', 'cr_01', 'gg_01'
 
 
-def class_result(native, arts):
+def class_result(native, arts, rank={'dn_7': 0, 'dn_kyu': 1}):
+    """rank: what the clip has where the rank's two letters go."""
     A, before = native.animations, native.used()
     if len(A) != 6 or len(native.sprites) != 98:
         raise ValueError('unknown container 30')
@@ -516,7 +528,7 @@ def class_result(native, arts):
     for n, clip, picture in (CLASS_RESULT_DP, 'dan_result_dp', 14), (CLASS_RESULT_SP, 'dan_result_sp', 25):
         if n == CLASS_RESULT_SP:
             art.pictures.textures['ps_dp'] = art.pictures.textures['ps_sp']     # the clip has the other one in its place
-        shown(A[n], stand_in(art, art.animation(clip, without=CLASS_NUMBERS), {'dn_7': 0, 'dn_kyu': 1, 'class_bg_dummy': picture}),
+        shown(A[n], stand_in(art, art.animation(clip, without=CLASS_NUMBERS), {**rank, 'class_bg_dummy': picture}),
               [M.still(NUMBERS_NOW, 0, 0, start=min(r.start for r in named(art, art.animation(clip, only=CLASS_NUMBERS), CLASS_NUMBERS)), end=A[n].length + 1000, kind=CALLBACK)])
         art.pictures.made.clear()
     for n, clip in CLASS_RESULTS:

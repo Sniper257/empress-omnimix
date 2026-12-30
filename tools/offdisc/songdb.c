@@ -116,6 +116,7 @@ static u8 pools_beginner;
 s32 party_on(void);                     /* party_flow.c: the one list is an event's */
 void party_gauge(s32 notes0, s32 notes1);        /* party_play.c */
 s32 party_play_on(void), party_play_hud(const s32 *node);       /* party_play.c */
+static void fight_load(void), fight_frame(const s32 *node);     /* kingdom_play.c */
 void party_layers(s32 *view);
 static s32 party_chart(s32 k);          /* the chart it has of a slot, -1 = none */
 static u32 story_closed(s32 k), kingdom_closed(s32 k);         /* story.c, kingdom.c: charts that have to be won */
@@ -1316,6 +1317,7 @@ static void qr_select_clear(void);
 #include "party_screens.c"
 #include "party_flow.c"
 #include "party_play.c"
+#include "kingdom_play.c"
 #include "quick_retry.c"
 #include "ranking.c"
 #include "song_resources.c"
