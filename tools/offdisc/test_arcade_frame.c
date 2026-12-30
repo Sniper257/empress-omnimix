@@ -1,12 +1,18 @@
 /* Host harness for arcade_frame.c: prints the movie window, the frame files, the layers' place and every sprite drawn
- * (test_arcade_frame.py). argv: play layout, score graph 0/1, hard gauge 0/1, players mask */
+ * (test_arcade_frame.py). argv: play layout, score graph 0/1, hard gauge 0/1, players mask;
+ * or T, which of Lincle's frames (3: Resort Anthem's), the song's two tempos */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 typedef unsigned char u8;typedef unsigned short u16;typedef unsigned u32;typedef int s32;typedef signed char s8;
 #define LOOP_PAD() ((void)0)
 #define I32(p) (*(s32 *)(p))
 #define AF_TEST
-static struct {u32 frame_pack,frame_file[2][2];} skin={3,{{11,12},{21,22}}};
+enum {GAME_LINCLE=3,EVENT_FRAMES=6,EVENT_FRAME_PACK=99};
+static struct {u32 frame_pack,frame_file[2][2],home_game;} skin={3,{{11,12},{21,22}},0};
+static struct event {u32 frame[EVENT_FRAMES][1][2];} event={{{{31,1}},{{32,1}},{{33,1}}}};
+static struct {struct event *event;} sdb={&event};
+#define E8_DRAW(s,x,y,zx,zy,a,b,seen,c,d,e,l) printf("T %d %d %d %d %d\n",(s)&0xffff,x,y,seen,l)
 static short af_movie[4],af_screen[4]={0,0,640,422};
 static u32 slots[2][4]={{67,1,2,0},{69,3,4,0}},players;
 static u8 play[600];static s32 hard,graph;
@@ -45,6 +51,15 @@ int main(int n,char **v)
     s32 node[16]={100},view[6]={0};
     float zoom[2];
     if(n!=5)return 2;
+    if(v[1][0]=='T'){
+        s32 frame=v[2][0]-'0';
+        node[2]=296;node[3]=453;node[8]=100;node[15]=28;
+        skin.home_game=GAME_LINCLE;skin.frame_pack=frame?EVENT_FRAME_PACK:9;
+        if(frame)slots[0][1]=30+(u32)frame;
+        ((short *)(rec+0x42))[0]=(short)atoi(v[3]);((short *)(rec+0x42))[1]=(short)atoi(v[4]);
+        tempo_range(node);
+        return 0;
+    }
     node[13]=2;node[15]=28;                                  /* blend, layer */
     *(short *)(rec+0x42)=95;*(short *)(rec+0x44)=190;
     play[0]=v[1][0]-'0';graph=v[2][0]-'0';hard=v[3][0]-'0';players=v[4][0]-'0';

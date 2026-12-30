@@ -1,6 +1,8 @@
 """The Resort Anthem arcade's play screen for its PS2 game: the lettering (container 183), FULL COMBO, STAGE FAILED and the stage's sign
 (109 and 146, the notes' containers for narrow and wide lanes). Notes, explosions, READY and the hi-speed list are the same pictures in
-EMPRESS already."""
+EMPRESS already. Lincle's is made by the same (lincle_play.py)."""
+from typing import NamedTuple
+
 import resort_screens as R
 import sirius_menus as M
 import sirius_play
@@ -30,11 +32,12 @@ class Named:
         return {'EF_OFF': Sprite(self.image('EF_OFF'))}
 
 
-def version(arcade):
+def version(arcade, spelt=VERSION):
+    """2DX and the number, of the arcade's letters."""
     from PIL import Image, ImageChops, ImageFilter
     letters = Image.new('L', (72, 16))
-    x = (72 - sum(step for *_, step in VERSION)) // 2
-    for name, part, step in VERSION:
+    x = (72 - sum(step for *_, step in spelt)) // 2
+    for name, part, step in spelt:
         r, g, b, a = arcade.art.image(name).crop(part).split()
         core = Image.composite(ImageChops.darker(ImageChops.darker(r, g), b), Image.new('L', r.size), a.point(lambda v: 255 * (v > INK)))
         core = core.point(lambda v: 255 if v > INK else 0)
@@ -60,10 +63,18 @@ def plate(arcade, image):
     return out
 
 
-def lettering(native, art, framed):
+def lettering(native, art, framed, spelt=VERSION):
     """framed: for the arcade's own frames, whose hi-speeds and effects are its own."""
     arcade = Named(art)
-    sirius_play.lettered(native, arcade, framed, version, lambda image: plate(arcade, image))
+    sirius_play.lettered(native, arcade, framed, lambda a: version(a, spelt), lambda image: plate(arcade, image))
+
+
+def framed(native, arts):
+    """The letters that come with the arcade's own frames (older_frames.py)."""
+    lettering(native, arts(FILE), True)
+
+
+HIDDEN = ()                                             # pictures that the frames do without
 
 
 # {container: (sprites, the stage's sign, FULL COMBO's words, STAGE FAILED, how much wider a lane is, FULL COMBO's lights: {animation: (clip,
@@ -84,19 +95,19 @@ def over(records, lanes, game, by):
     return out
 
 
-def signs(number, native, arts):
-    """The stage's sign, FULL COMBO and STAGE FAILED."""
+def signs(number, native, art, combo):
+    """The stage's sign and STAGE FAILED of one file, FULL COMBO of this or another."""
     count, at, words, failed, by, lights = NOTES[number]
     A, S = native.animations, native.sprites
     if len(S) != count:
         raise ValueError('unknown container %d' % number)
-    art, before = arts(FILE, SOFT), native.used()
+    before = native.used()
     inside = {id(r.what) for a in A for r in a.records if r.kind == ANIMATION}
     S[at].image = M.centred(sirius_play.sign(Named(art)), S[at].size)
     for n, ((clip, lanes), game) in lights.items():
-        made = art.animation(clip)
+        made = combo.animation(clip)
         A[n].records, A[n].length = over(made.records, lanes, game, by), made.length
-    R.shown(A[words], art.animation('fullcombo'))
+    R.shown(A[words], combo.animation('fullcombo'))
     R.shown(A[failed], art.animation('miss'))
     shown = {id(r.what) for a in A for r in a.records if r.kind == ANIMATION}
     for a in A:                                         # EMPRESS's sparks and rays, parts of what is gone
@@ -105,25 +116,51 @@ def signs(number, native, arts):
     R.trimmed(native, before)
 
 
-# Where the arcade's frames have the numbers: the first digit of the score, of the combo, the hi-speed; the digits of the gauge's percentage and
-# of the BPM (how far apart the first two's are: launcher/main.c, RESORT_PLAY)
-PERCENT_STEPS, BPM_AT, EFFECT_PIVOT = (0, 12, 27), ((296, 453), (313, 453), (330, 453)), (67, 11)
-FRAMES = {'resort_anthem': (415, 429, (207, 459), 422), 'resort_anthem_red': (416, 430, (207, 459), 423), 'resort_anthem_blue': (416, 430, (208, 459), 423),
-          'resort_anthem_silver': (416, 430, (207, 459), 422)}
-DOUBLES = {'resort_anthem': ((53, 417), (503, 417), 293, 422)}
-DOUBLES.update({name: ((55, 426), (559, 426), 294, 422 if 'silver' in name else 423) for name in FRAMES if name not in DOUBLES})
+class Numbers(NamedTuple):
+    """Where a frame of the arcade's has the numbers: the first digit of 1P's and 2P's, or of DOUBLE's one player; BPM's first digit."""
+    score: tuple
+    combo: tuple
+    speed: tuple
+    percent: tuple
+    bpm: tuple
+
+
+# how far the digits of the gauge's percentage and of the BPM are apart (between the first two of a score: launcher/main.c)
+PERCENT_STEPS, BPM_STEP, EFFECT_PIVOT = (0, 12, 27), 17, (67, 11)
+
+
+def single(score, combo, speeds, high):
+    return Numbers(((55, score), (501, score)), ((83, combo), (501, combo)), tuple((x, high) for x in speeds), ((170, 350), (410, 350)), (296, 453))
+
+
+def double(score, combo, percent, high):
+    return Numbers((score,), (combo,), ((459, high),), ((percent, 335),), (296, 453))
+
+
+FRAMES = {'resort_anthem': single(415, 429, (207, 459), 422), 'resort_anthem_red': single(416, 430, (207, 459), 423), 'resort_anthem_blue': single(416, 430, (208, 459), 423),
+          'resort_anthem_silver': single(416, 430, (207, 459), 422)}
+DOUBLES = {'resort_anthem': double((53, 417), (503, 417), 293, 422)}
+DOUBLES.update({name: double((55, 426), (559, 426), 294, 422 if 'silver' in name else 423) for name in FRAMES if name not in DOUBLES})
+# EMPRESS's callbacks for them, those of the percentage and of the BPM one for each digit (older_frames.RESORT_CALLS, RESORT_DOUBLE)
+CALLS, DOUBLE_CALLS = (Numbers((11, 5), (10, 4), (13, 3), (15, 7), 18), 21), (Numbers((4,), (5,), (3,), (7,), 10), 13)
+
+
+def put(calls, numbers, at, steps):
+    (own, effect), out = numbers, dict(calls)
+    for ns, places in zip(own[:3], at[:3]):
+        out.update({n: (*place, 0, 0) for n, place in zip(ns, places)})
+    for n, (x, y) in zip(own.percent, at.percent):
+        out.update({n + k: (x + step, y, 0, 0) for k, step in enumerate(steps)})
+    x, y = at.bpm
+    out.update({own.bpm + k: (x + BPM_STEP * k, y, 0, 0) for k in range(3)})
+    out[effect] = *calls[effect][:2], *EFFECT_PIVOT
+    return out
 
 
 def placed(calls, places, name):
-    """The game's callbacks for one player a side and for DOUBLE, at those places (older_frames.RESORT_CALLS, RESORT_DOUBLE)."""
-    score, combo, speed, high = FRAMES[name]
-    digits = lambda first, x, y: {first + k: (x + step, y, 0, 0) for k, step in enumerate(PERCENT_STEPS)}
-    bpm = lambda first: {first + k: (*at, 0, 0) for k, at in enumerate(BPM_AT)}
-    calls = {**calls, 11: (55, score, 0, 0), 5: (501, score, 0, 0), 10: (83, combo, 0, 0), 4: (501, combo, 0, 0), 13: (speed[0], high, 0, 0), 3: (speed[1], high, 0, 0),
-             **digits(15, 170, 350), **digits(7, 410, 350), **bpm(18), 21: (*calls[21][:2], *EFFECT_PIVOT)}
-    score, combo, percent, high = DOUBLES[name]
-    places = {**places, 3: (459, high, 0, 0), 4: (*score, 0, 0), 5: (*combo, 0, 0), **digits(7, percent, 335), **bpm(10), 13: (*places[13][:2], *EFFECT_PIVOT)}
-    return calls, places
+    """The game's callbacks for one player a side and for DOUBLE, at those places."""
+    return put(calls, CALLS, FRAMES[name], PERCENT_STEPS), put(places, DOUBLE_CALLS, DOUBLES[name], PERCENT_STEPS)
 
 
-BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(FILE), False), **{n: lambda native, arts, n=n: signs(n, native, arts) for n in NOTES}}
+BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(FILE), False),
+         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2) for n in NOTES}}

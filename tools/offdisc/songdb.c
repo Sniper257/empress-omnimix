@@ -778,6 +778,7 @@ static void cs_apply(void){}
 #ifndef HOST_TEST
 static void arcade_frame_select(u8 *play);
 static s32 arcade_hud(const s32 *node), party_frame_put(u8 *play);
+static void tempo_range(const s32 *node);
 extern u32 arcade_frame_on;
 #endif
 void frame_select(u8 *play)

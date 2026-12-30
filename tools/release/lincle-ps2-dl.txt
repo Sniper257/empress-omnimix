@@ -1,6 +1,6 @@
 # The songs that the Builder's LINCLE CS has besides those of lincle-ps2.txt when it is made for a dual-layer DVD, or:
 # arcade_import.py ... --song-list lincle-ps2.txt --dual-layer
-# 66 songs of the Lincle arcade's STEP UP, spread over its months and difficulties; no more than that (250 with the others), so that the movies
+# 61 songs of the Lincle arcade's STEP UP, spread over its months and difficulties; no more than that (250 with the others), so that the movies
 # get about 1 Mbit/s. One number a line; a # in front of it leaves the song out.
 
 # version 1
@@ -17,9 +17,7 @@
 7032
 
 # version 8
-8002
 8018
-8032
 
 # version 9
 9008
@@ -38,7 +36,6 @@
 # version 11
 11002
 11013
-11031
 11040
 
 # version 12
@@ -49,7 +46,6 @@
 12028
 12031
 12045
-12049
 
 # version 13
 13023
@@ -92,7 +88,6 @@
 18014
 18025
 18031
-18033
 18036
 18049
 18053

@@ -140,6 +140,13 @@ class ArcadeFrame(unittest.TestCase):
             self.assertEqual([(*map(int, l[1:4]), int(l[-1])) for l in drawn],
                              [(len(F.HUD) + n, *part[:2], 29) for n, part in enumerate(F.BACKDROP)])          # behind the frame
 
+            tempos = lambda *a: [tuple(map(int, l[1:])) for l in run('T', *a)]
+            self.assertEqual((tempos('0', '150', '-1'), tempos('0', '150', '150'), tempos('3', '95', '190')), ([], [], []))
+            low, high = tempos('0', '190', '95')[:4], tempos('0', '190', '95')[4:]
+            self.assertEqual(low, [(140, 266, 452, 100, 28), (135, 279, 458, 100, 28), (139, 272, 458, 100, 28), (130, 265, 458, 30, 28)])
+            self.assertEqual(high, [(141, 354, 452, 100, 28), (130, 368, 458, 100, 28), (139, 361, 458, 100, 28), (131, 354, 458, 100, 28)])
+            self.assertEqual([[l[0] for l in tempos(frame, '95', '190')[::4]] for frame in '12'], [[142, 143]] * 2)
+
     def layers(self, movie, view):
         """A layer made for all of the standard movie (162, 0, 314 x 416) covers the moved one, by 3 pixels at most."""
         x, y, w, h = map(int, movie)

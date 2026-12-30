@@ -173,11 +173,22 @@ def even(image):
     return image.width > STRIP and image.height <= SHEET[1] and abs(rows - rows[:, image.width // 2:][:, :1]).max() <= EVEN
 
 
+DITHERED = 240                                          # colours left to a picture whose shades are spread
+
+
+def dithered(image, colours=DITHERED):
+    """An opaque picture in few enough colours for its sheet, its fine shades spread over the pixels instead of standing in bands."""
+    from PIL import Image
+    plain = image.convert('RGB')
+    few = plain.quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=4)
+    return plain.quantize(palette=few, dither=Image.Dither.FLOYDSTEINBERG).convert('RGBA')
+
+
 class Pictures:
     """The file's pictures as sprites, each made once, with what a record cannot do worked in."""
-    def __init__(self, textures, halved=()):
-        """halved: names of soft ones that lose nothing by it; what is larger than a sheet always is. A shade of even rows is a strip of all its rows."""
-        self.textures, self.made = textures, {}
+    def __init__(self, textures, halved=(), smooth=()):
+        """smooth: names of opaque ones with fine shades (dithered). halved: of soft ones that lose nothing by it; what is larger than a sheet always is. A shade of even rows is a strip of all its rows."""
+        self.textures, self.made, self.smooth = textures, {}, smooth
         self.shrink = {n: min(.5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
         self.strips = {n for n in self.shrink if even(textures[n])}
 
@@ -203,6 +214,8 @@ class Pictures:
             elif tint != (1, 1, 1):
                 r, g, b = (c.point(lambda p, v=v: round(p * v)) for c, v in zip((r, g, b), tint))
             image = Image.merge('RGBA', (r, g, b, a))
+            if name in self.smooth and not silhouette:
+                image = dithered(image)
             self.made[key] = Sprite(image, alone=name in self.strips or image.width * image.height >= LARGE and image.getcolors(MANY) is None)
         return self.made[key]
 

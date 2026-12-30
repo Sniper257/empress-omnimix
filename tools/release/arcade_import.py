@@ -161,7 +161,7 @@ def lincle_look(older, megamix):
     for folder in older:
         if lincle_graphics(folder):
             lincle_menus.build(folder, megamix)
-            older_frames.build(folder, megamix)
+            older_frames.build(folder, megamix, home=True)
 
 
 def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
