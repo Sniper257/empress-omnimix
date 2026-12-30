@@ -43,17 +43,18 @@ enum { PUZZLE_IN, PUZZLE_TURN, PUZZLE_OPEN, PUZZLE_DONE = PUZZLE_OPEN + STORY_PA
 #define story_name(node) ((void (*)(const s32 *))0x1e15f0)(node)       /* the player's, in letters of container STORY_LETTERS */
 #define story_style() ((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())        /* 0 and 1 SINGLE on either side, 2 and 3 DOUBLE, then two players */
 /* what resort_story.py put behind the container's table of animations */
-static const u16 *story_words(void)
+static const u16 *container_words(u32 number)
 {
     u32 i;
     for (i = 0; i < (u32)N_CONTS; i++) {
         const u32 *c = (const u32 *)(CONTS + i * 0x228);
-        if (c[0x210 / 4] == PARTY_CONTAINER && c[0]) return (const u16 *)(c[0x218 / 4] + 4 * c[2]);
+        if (c[0x210 / 4] == number && c[0]) return (const u16 *)(c[0x218 / 4] + 4 * c[2]);
         LOOP_PAD();
     }
     return 0;
 }
 extern void story_fill_hook(void);
+#define story_words() container_words(PARTY_CONTAINER)
 #endif
 #define STORY_BANK 2                    /* files of the game's table: its own second bank; a dummy that stands for ours */
 #define STORY_BANK_FILE 54
@@ -106,7 +107,7 @@ static void story_effects(s32 n)
 }
 
 static struct party_scene *story_scene;
-static s32 stepup_fill(const s32 *node);
+static s32 stepup_fill(const s32 *node), kingdom_scene_fill(const s32 *node);
 /* the stage that the clips are about, of a level the newest open one, and how far the player is there */
 static void story_look(const struct party_scene *s)
 {
@@ -126,6 +127,7 @@ s32 story_fill(const s32 *node)
     short part[4] = { 0, 0, 640, 480 };
     s32 what = node[0] - STORY_NODE, sprite = -1, value = -1, event, i, x = node[2] - node[6], y = node[3] - node[7];
     if (!s) return 0;
+    if (kingdom_screen(s)) return kingdom_scene_fill(node);
     if (stepup_on()) return stepup_fill(node);
     if (s->screen == PARTY_RESULT) {
         event = sdb.event->party.event;
