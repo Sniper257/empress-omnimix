@@ -2,8 +2,8 @@
  * event's: three stages of songs from one older style, each with AA, open its folder on the EXTRA STAGE; a song cleared there
  * gives its key; the keys of a folder's three songs, and an A or better on the last one, open its secret one; clearing a secret
  * one when all five were cleared leads to the ONE MORE EXTRA STAGE. Without a folder, the first event's extra song, on a chart as hard as the
- * three stages were (the arcade's levels, its program of 2009-12-21); AA on it leads to the ONE MORE EXTRA STAGE with its second
- * song on the same chart (the arcade: AAA on ANOTHER with HARD), until that one is won. Included by songdb.c. */
+ * three stages were (the arcade's levels, its program of 2009-12-21); EVENT_MORE says what on it leads to the ONE MORE EXTRA STAGE with its
+ * second song on the same chart, until that one is won. Included by songdb.c. */
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                                                      /* event.song after the folders' four each */
 #define EV_LEVELS 10                    /* of the three stages together, DP's one higher each */
@@ -99,14 +99,15 @@ static s32 event_on(void) { return rotation_on() && sdb.event->folder >= 0 && EV
  * for its NORMAL, HYPER and ANOTHER chart; for one more song the chart, DJ LEVEL and gauge on the first. DJ LEVEL: 0 AAA, 1 AA .. */
 static const struct extra_rule {
     u8 rank, levels[3];
-    u8 more_chart, more_rank, more_gauge;   /* chart and those below it do not do; the gauge: 3 EX-HARD, 0 any */
+    u8 more_chart, more_rank, more_gauge;   /* chart and those below it do not do; the gauge: 3 EX-HARD, 1 HARD of any kind, 0 any */
     u8 more_written;                    /* with the notes as they are written */
+    u8 more_alone;                      /* that song is then played with HARD and no other option */
     u8 earned;                          /* the EXTRA STAGE itself has the arcade's condition, not every cleared third stage */
     u8 again;                           /* the first event comes back when its songs are won, too */
 } extra_rules[] = {
-    { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0 },
-    { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0 },
-    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 1, 1 },
+    { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0, 0 },
+    { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0 },
+    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1 },
 };
 #define extra_asks (&extra_rules[skin.home_game ? skin.home_game - 1 : 0])
 /* The first event is for three stages with the notes as they are written; the sum of their levels says how hard a chart it has */
@@ -260,6 +261,25 @@ static s32 event_fair(s32 second, s32 as_written)
     }
     return 1;
 }
+/* The words of a side's options (option_keys.c): those in `off` are 0 and HARD is as given, until this is called with 0: then as they were */
+enum { OPTION_HARD = 6, OPTION_WORDS = 10 };
+#define STORY_OFF 0x3e0                 /* EASY, HARD, AUTO SCRATCH, 5KEYS, LEGACY */
+#define STEPUP_OFF 0x380               /* the last three of them */
+#define MORE_OFF (STORY_OFF | 6)        /* and RANDOM, MIRROR */
+static void options_away(u32 off, s32 hard)
+{
+    static s32 own[2][OPTION_WORDS];
+    static u32 away;
+    s32 side, i;
+    if (off == away) return;
+    for (side = 0; side < 2; side++) for (i = 0; i < OPTION_WORDS; i++) {
+        s32 *option = (s32 *)ev_options(side) + i;
+        if (away >> i & 1) *option = own[side][i];
+        if (off >> i & 1) { own[side][i] = *option; *option = i == OPTION_HARD && hard; }
+        LOOP_PAD();
+    }
+    away = off;
+}
 #include "party.c"
 #ifndef EVENT_TEST
 #define kingdom_random(n) ((s32)ca_random(n))
@@ -280,8 +300,8 @@ static s32 event_extra(s32 level, const s32 *result, s32 second)
 static s32 event_more(s32 d, const s32 *result, s32 second)
 {
     const struct extra_rule *rule = extra_asks;
-    return ev_test || (d >= rule->more_chart && event_rank(result) <= rule->more_rank && (!rule->more_written || event_fair(second, 1)) &&
-                       (!rule->more_gauge || lincle_gauge(second) == rule->more_gauge));
+    return sdb.event->song[EV_BONUS] != NOSLOT && (ev_test || (d >= rule->more_chart && event_rank(result) <= rule->more_rank && (!rule->more_written || event_fair(second, 1)) &&
+           (!rule->more_gauge || (rule->more_gauge == 1 ? ev_hard(second) : lincle_gauge(second) == rule->more_gauge))));
 }
 
 static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
@@ -293,7 +313,7 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     if (!ev_test && !event_fair(second, 0)) return -1;
     if (i == EV_FIRST) {
         ev_kept[4] |= 1u << i;
-        return e->song[EV_BONUS] != NOSLOT && event_more(d, result, second) ? EV_BONUS : -1;                 /* on the chart just played */
+        return event_more(d, result, second) ? EV_BONUS : -1;           /* on the chart just played */
     }
     keys = event_key(i, d, &bit); *keys |= bit;
     ev_kept[4] |= 1u << i;
@@ -386,11 +406,13 @@ void event_stage(u8 *scene)
         e->folder = e->next < 0 ? -1 : EV_MORE;
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;
+        if (e->next == EV_BONUS && extra_asks->more_alone) options_away(MORE_OFF, 1);
         if (e->next >= 0 && skin.home_game == GAME_SIRIUS) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
     } else if (at == 4) {
         if (kingdom_bosses()) lincle_boss(at, key, d, result, second);
         else if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;
+        options_away(0, 0);
     }
     pools_stale = (1u << NPOOL) - 1;
 }
@@ -447,6 +469,7 @@ void event_select(u8 *scene, const void *list, s32 option)
     const u32 *file = own, *music = 0;
     u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
     s32 f = event_on() ? e->folder : -1;
+    if (!party_on()) options_away(0, 0);
     home_check();
     list = stepup_with_road(list);
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }

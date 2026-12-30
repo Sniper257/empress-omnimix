@@ -3,7 +3,6 @@ arcade's gmframe_story for either side, with its opening, and in its window one 
 who react to the judgements. All of it is there before the song begins."""
 from dataclasses import replace
 
-import afp_native
 import native_anim as N
 import sirius_party_play as P
 from native_anim import CALLBACK, SPRITE, Animation, Record, Sprite

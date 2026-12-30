@@ -31,7 +31,6 @@ def empty(native):
 
 def plate(native, name):
     """A name of the arcade's staff list, black on one of EMPRESS's plates."""
-    from PIL import Image
     import resort_home
     import resort_screens
     out, room = empty(native), (WORD[2] - WORD[0] - 4, WORD[3] - WORD[1])

@@ -43,15 +43,17 @@ static void party_difficulties(s32 on)
     DIFFICULTY_ROW[1] = on ? 0 : 6; DIFFICULTY_ROW[2] = on ? 1 : 6;
     if (story_on()) DIFFICULTY_ROW[3] = on ? 2 : 6;
 }
+/* the difficulty of the chosen row; 3 = BEGINNER, or none */
+s32 party_row_chart(void)
+{
+    s32 at = MS_STATE && I32(MS_STATE + 0x3c) == 3 && window.active ? I32(MS_STATE + 8) : -1;
+    return (u32)at < (u32)window.view ? window.diffs[at] : 3;
+}
 /* before song select's update: every row's difficulty is its own, and none of them but the first while a list is opened */
 static void party_select_step(u8 *scene)
 {
-    s32 at = -1;
-    if (MS_STATE) {
-        if (I32(MS_STATE + 0x3c) == 3 && window.active) at = I32(MS_STATE + 8);
-        I32(MS_STATE + 0x34) = EV_STAGE;                        /* what the screen after the choice says */
-    }
-    at = (u32)at < (u32)window.view ? window.diffs[at] : 3;
+    s32 at = party_row_chart();
+    if (MS_STATE) I32(MS_STATE + 0x34) = EV_STAGE;              /* what the screen after the choice says */
     I32(scene + 0x54) = at == 3 ? 0 : at + 1;
 }
 
@@ -67,7 +69,7 @@ s32 party_flow_begin(u8 *flow, u32 arg)
     flow_play_as(party_way.side == 1);
     EV_STAGE = 0;
     party_difficulties(1);
-    if (stepup_on()) story_plain(1);
+    if (stepup_on()) options_away(STEPUP_OFF, 0);
     return done;
 }
 
@@ -96,7 +98,7 @@ void party_total(void *number, s32 value, s32 x, s32 y)
 static s32 party_scene_of(s32 screen)
 {
     party_result_art(screen == PARTY_STAGE);
-    if (story_on() && !stepup_on()) story_plain(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA);
+    if (story_on() && !stepup_on()) options_away(screen == PARTY_PLAY || screen == PARTY_STAGE || screen == PARTY_EXTRA ? STORY_OFF : 0, 0);
     party_way.shown = 0;
     party_way.screen = screen;
     if (screen == PARTY_LIST) flow_difficulty(3);               /* with another it puts rows of its own before the songs */
@@ -113,7 +115,7 @@ s32 party_flow_next(u8 *flow, s32 answer)
     if (!party_on() || I32(flow + FLOW_PHASE) != 2) return answer;
     if (answer == FLOW_LEAVE && screen == PARTY_SELECT) {
         party_way.on = 0;
-        if (stepup_on()) story_plain(0);
+        if (stepup_on()) options_away(0, 0);
         party_difficulties(0);
         flow_play_as(party_way.side);
         return FLOW_LEAVE;

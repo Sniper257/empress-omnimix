@@ -57,7 +57,6 @@ LOGO_IN, LOGO, LOGIN, TITLE_BACKS = (3, 4, 5, 6), (8, 9, 10, 11), (1, 2), (7, 18
 PRESS_START, PRESS_START_ANIMATION = 56, 12
 COINS = 'coin', 't_swipe_card', 't_insert_tokens', 't_insert_key', 't_insert_card', 'start', 'paseli_on', 'paseli_off', 'event_mark'
 TITLE_BACK = 'title_bg', 'title_grd1'
-START_AT = 218, 418                                     # the blinking line of the arcade's x_coin_brink
 
 
 TITLE_HALVED = 'lens_flare', 'login_flare', 'login_flare_orange', 'white_ring', 'title_bg', 'login_bg', 'wave_bottom'
@@ -87,9 +86,10 @@ RESULT = ('1p_aa 1p_aaa 1p_abcdef 1p_local_win - 2p_aa 2p_aaa 2p_abcdef 2p_local
 
 
 # what the game puts into them: the clips have a picture of each to show where
-FILLED = 'rank_a', 'win', 'lose', *('re_diff_' + d for d in ('beginner', 'tutorial', 'normal', 'hyper', 'another'))
+ROWS = {48: '1p_graph_target', 46: '1p_graph_mybest', 45: '1p_graph_djlevel'}      # of the score graph: those that there are, from the top
+FILLED = 'rank_a', 'win', 'lose', *ROWS.values(), *('re_diff_' + d for d in ('beginner', 'tutorial', 'normal', 'hyper', 'another'))
 RESULT_SPRITES = {
-    **{30 + i: 'rank_' + c for i, c in enumerate('abcdef')}, 43: 'lose', 44: 'win', **{117 + i: 'score%d' % i for i in range(10)},
+    **ROWS, **{30 + i: 'rank_' + c for i, c in enumerate('abcdef')}, 43: 'lose', 44: 'win', **{117 + i: 'score%d' % i for i in range(10)},
     78: 'bonus11900', 79: 'bonus4620', 80: 'bonus19990', 81: 'bonus5730', 82: 'bonus3110', 99: 'score19990', 100: 'score11900', 101: 'score4620',
     102: 'score5730', 103: 'score3110', 110: 're_graph_max', **{111 + i: 're_graph_' + c for i, c in enumerate('abcdef')},
     **{128 + 2 * i + red: 'graph_%d%s' % (i, '_r' * red) for i in range(10) for red in (0, 1)}, 150: 'nr_ano', 152: 'nr_normal', 153: 'nr_hyper',
@@ -146,7 +146,7 @@ MODE_TEXTS = {99: ('co_ex', None), 133: ('co_dan', None), 90: ('co_tuto', None),
 MODE_OWN_TEXTS = 98, 100, 101, 102, 125, 132            # what the arcade has no mode for: EMPRESS's in its look
 STORY_TEXT = 'co_story'
 OWN_NAME = {'DANI': 'class', 'PARTY': 'story'}
-NAME_LEFT, NAME_MIDDLE, DECIDED_MIDDLE, TEXT_AT = 88, 207, 234, (92, 240)
+NAME_LEFT, NAME_MIDDLE, TEXT_AT = 88, 207, (92, 240)
 LISTED = 'list_sel_waku', 'panel_active', 'panel_mini', 'list_tutorial', 'icon_paseli', 'icon_credit', 'list_panel_top', 'list_panel_bottom', 'mini_kyotai'
 PLACED = 'bn_tutorial', 'co_premium_free', *('p_free_ascii_%d' % n for n in range(10)), 'play_time', 'money_credit', 'sel_beatfree'
 FLOWER = 'haibisukasu', 'black_maru1', 'black_maru2', 'black_maru3', 'black_maru4', 'line_blue', 'line_yelow', 'line_pink', 'white_ring', 'mode_close'
@@ -184,7 +184,7 @@ def stacked(images):
 
 def signs(native, arts, number=459):
     import resort_home
-    return resort_home.Home(arts).pill(native, *SIGNS[number], resort_home.BETWEEN)
+    return arts.home().pill(native, *SIGNS[number], resort_home.BETWEEN)
 
 
 def mode(native, arts):
@@ -291,12 +291,11 @@ CLASS_FROM, CLASS_IDLE, CLASS_LIGHT = 120, 120, 20       # frames: the ground an
 
 
 def class_select(native, arts):
-    common = arts('common')
     A, before = native.animations, native.used()
     if len(A) != 52 or len(native.sprites) != 194:
         raise ValueError('unknown container 455')
     pill = signs(native, arts, 455)
-    bars(common, [A[n] for n in CLASS_PLATES], pill)
+    arts.plates([A[n] for n in CLASS_PLATES], pill)
     art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
     shown(A[CLASS_MAIN], endless(art, 'dan_in', CLASS_FROM, fill, without=('sel_bn_green',)), [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
@@ -332,7 +331,7 @@ def class_select(native, arts):
 # course_light_hook)
 EXPERTS = 1, 3, 4, 5, 6, 7, 9, 10, 11, 12               # of the arcade's twelve, in our order (launcher/courses_resort.h)
 COURSE_ROWS, COURSE_USERS, COURSE_CATEGORIES = range(21, 31), range(33, 39), {2: 'cate_ir1', 3: 'cate_ir1', 4: 'cate_ir1', 5: 'cate_user'}
-COURSE_MAIN, COURSE_NAME, COURSE_OWN, COURSE_MAKER, COURSE_MARK, COURSE_LETTERS, COURSE_LETTERS_7 = 14, 6, 7, 8, 77, 73, 74
+COURSE_MAIN, COURSE_NAME, COURSE_OWN, COURSE_MAKER, COURSE_MARK, COURSE_LETTERS = 14, 6, 7, 8, 77, 73
 COURSE_DECIDED, COURSE_OWN_DECIDED, COURSE_CARDS, COURSE_PLATES = (10, 11), (12, 13, 32), ((0, 57), (1, 72)), (39, 40, 41, 42)
 COURSE_GONE = 9, 15, 16, 17, 18, 19, 20
 COURSE_LIST, COURSE_LETTER = 19, 2                      # callbacks: the rows, the first of eight letters
@@ -382,7 +381,7 @@ def course_select(native, arts):
     if len(A) != 78 or len(native.sprites) != 378:
         raise ValueError('unknown container 457')
     pill = signs(native, arts, 457)
-    bars(arts('common'), [A[n] for n in COURSE_PLATES], pill)
+    arts.plates([A[n] for n in COURSE_PLATES], pill)
     choosing = arts('dan_select').image('setsumei1b')
     art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
     pictures = art.pictures
@@ -596,8 +595,42 @@ def boxes(image, depth=2):
     return out
 
 
+REACH = (-1700, 2340), (-1780, 2260)                    # the console counts to 4096 pixels each way: what lies beyond comes back elsewhere
+
+
+def key_at(keys, t):
+    """The values of an animation's keys at a frame."""
+    before = [k for k in keys if k[0] <= t][-1:] or keys[:1]
+    after = [k for k in keys if k[0] > t][:1] or before
+    (t0, *a), (t1, *b) = before[0], after[0]
+    return [round(v + (w - v) * (t - t0) / (t1 - t0)) if t1 > t0 and t > t0 else v for v, w in zip(a, b)]
+
+
+def within_reach(record):
+    """A picture that comes in from many times its size: no larger than the console can draw it, frame by frame while it would be."""
+    size = record.kind == SPRITE and (record.what.image.size if record.what.image else record.what.size)
+    if not size or not record.keys[1] or all(abs(k[i]) * size[i - 1] < 100 * REACH[0][1] for k in record.keys[1] for i in (1, 2)):
+        return record
+    held = {}
+    for t in range(record.start, record.end + 1):
+        place, zoom = key_at(record.keys[0], t), key_at(record.keys[1], t)
+        most = []
+        for v, at, pivot, side, (low, high) in zip(zoom, place, record.pivot, size, REACH):
+            before, after = (pivot, side - pivot) if v >= 0 else (side - pivot, pivot)
+            room = min((far / part for far, part in ((at - low, before), (high - at, after)) if part > 0), default=1e9)
+            most.append(max(0, int(min(abs(v), 100 * room))) * (1 if v >= 0 else -1))
+        if most != zoom[:2]:
+            held[t] = most + zoom[2:]
+    if not held:
+        return record
+    edges = {t: key_at(record.keys[1], t) for t in (min(held) - 1, max(held) + 1) if record.start <= t <= record.end}
+    keys = {**{k[0]: list(k[1:]) for k in record.keys[1]}, **edges, **held}
+    return Record(**{**record.__dict__, 'keys': [record.keys[0], [(t, *keys[t]) for t in sorted(keys)], *record.keys[2:]]})
+
+
 def lighter(native):
-    """Large pictures in parts, without what is empty in them: less for the game to send to the screen's memory in a frame."""
+    """Large pictures in parts, without what is empty in them: less for the game to send to the screen's memory in a frame. Nothing is
+    drawn larger than the console can."""
     numbered, done, seen, left = {id(s) for s in native.sprites}, {}, set(), list(native.animations)
     while left:
         animation = left.pop()
@@ -617,18 +650,35 @@ def lighter(native):
                 share = 'parts %d' % len(done) if r.what.alone is True else r.what.alone
                 done[id(r.what)] = [(r.what, (0, 0))] if found == [(0, 0, *image.size)] else [(Sprite(image.crop(b), alone=share), b[:2]) for b in found]
             records += [Record(**{**r.__dict__, 'what': part, 'pivot': (r.pivot[0] - x, r.pivot[1] - y)}) for part, (x, y) in done[id(r.what)]]
-        animation.records = records
+        animation.records = [within_reach(r) for r in records]
 
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
-FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', 'tutorial', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
+FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', 'tutorial', 'logo', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 class Arts:
     """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
+    key, coins = 'resort_anthem', COINS
+
     def __init__(self, read, movies=None):
         self.read, self.movies, self.held = read, movies, (None, None)
+
+    def home(self):
+        """What the screens of the home version share."""
+        import resort_home
+        return resort_home.Home(self)
+
+    def plates(self, animations, *front):
+        """The players' plates at the foot of a screen, front before them."""
+        bars(self('common'), animations, *front)
+
+    @staticmethod
+    def colours(colours):
+        """EMPRESS's in the arcade's."""
+        import resort_home
+        return resort_home.own_colours(colours)
 
     @classmethod
     def of(cls, source):

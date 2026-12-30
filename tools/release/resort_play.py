@@ -85,19 +85,33 @@ NOTES = {109: (617, 122, 34, 23, 1., {0: (SINGLE, (97,)), 3: (SINGLE_2P, (543,))
          146: (618, 123, 30, 20, 1.3, {1: (SINGLE, (157,)), 4: (SINGLE_2P, (482,)), 7: (DOUBLE, (176, 463))})}
 
 
-def over(records, lanes, game, by):
-    """The lights over the game's lanes, `by` times as wide."""
+LANE, WIDE, WORDS = 144, 232, (136, 22)                 # pixels
+
+
+def width(record, middle):
+    """On the wide lanes: what fills the arcade's lane fills them, the words stay as they are, and the rest is as EMPRESS's own lights."""
+    size = record.what.image.size
+    if size == WORDS:
+        return 1
+    fills = record.keys[0][0][1], size[0] * abs(record.keys[1][0][1] if record.keys[1] else 100) / 100
+    return WIDE / LANE if abs(fills[0] - middle) < 8 and .85 * LANE < fills[1] < 1.1 * LANE else NOTES[146][4]
+
+
+def over(records, lanes, game, width):
+    """The lights over the game's lanes. width(record, the middle of its lane): how many times as wide."""
     out = []
     for r in records:
         middle, there = min(zip(lanes, game), key=lambda lane: abs(lane[0] - r.keys[0][0][1]))
+        by = width(r, middle)
         place = [(t, round(there + (x - middle) * by), *rest) for t, x, *rest in r.keys[0]]
         zoom = r.keys[1] if by == 1 else [(t, round(x * by), *rest) for t, x, *rest in r.keys[1] or [(r.start, 100, 100, 0)]]
         out.append(Record(**{**r.__dict__, 'keys': [place, zoom, *r.keys[2:]]}))
     return out
 
 
-def signs(number, native, art, combo):
-    """The stage's sign and STAGE FAILED of one file, FULL COMBO of this or another."""
+def signs(number, native, art, combo, word='fullcombo', width=None):
+    """The stage's sign and STAGE FAILED of one file, FULL COMBO of this or another. word: its words' clip, or none if they are in its lights.
+    width: as in `over`, for the wide lanes."""
     count, at, words, failed, by, lights = NOTES[number]
     A, S = native.animations, native.sprites
     if len(S) != count:
@@ -107,8 +121,11 @@ def signs(number, native, art, combo):
     S[at].image = M.centred(sirius_play.sign(Named(art)), S[at].size)
     for n, ((clip, lanes), game) in lights.items():
         made = combo.animation(clip)
-        A[n].records, A[n].length = over(made.records, lanes, game, by), made.length
-    R.shown(A[words], combo.animation('fullcombo'))
+        A[n].records, A[n].length = over(made.records, lanes, game, width if width and by != 1 else lambda *_: by), made.length
+    if word:
+        R.shown(A[words], combo.animation(word))
+    else:
+        A[words].records = []
     R.shown(A[failed], art.animation('miss'))
     shown = {id(r.what) for a in A for r in a.records if r.kind == ANIMATION}
     for a in A:                                         # EMPRESS's sparks and rays, parts of what is gone
@@ -164,4 +181,4 @@ def placed(calls, places, name):
 
 
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(FILE), False),
-         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2) for n in NOTES}}
+         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2, width=width) for n in NOTES}}

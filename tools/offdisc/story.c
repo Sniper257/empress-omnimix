@@ -8,7 +8,6 @@
 #define STORY_STAGES 18                 /* a level's */
 #define STORY_LIST 202                  /* songs in a level's lists */
 #define STORY_PANELS 25
-#define STORY_CLEAR 80
 static const u8 story_begins[STORY_STAGES + 1] = { 0, 5, 11, 17, 25, 33, 43, 53, 65, 77, 89, 103, 118, 128, 140, 152, 167, 182, 202 };
 static const u8 story_asks[STORY_STAGES] = { 2, 3, 3, 4, 5, 7, 5, 6, 6, 7, 9, 10, 5, 6, 7, 8, 10, 12 };
 #define story_on() (sdb.event->party.story_mode)      /* or STEP UP (stepup.c), whose lists and marks are the same */
@@ -95,6 +94,20 @@ static void story_song(s32 key, s32 clear)
         LOOP_PAD();
     }
 }
+/* what song select says of a row in STEP UP: 0 not played yet, 1 played, 2 cleared */
+s32 stepup_mark(s32 song, s32 d)
+{
+    const struct party *p = &sdb.event->party;
+    const struct party_song *own;
+    s32 i;
+    if (!sdb.event || !party_on() || !stepup_on()) return 0;
+    own = p->song + p->event * p->songs;
+    for (i = 0; i < story_length(p->event); i++) {
+        if ((s8)key_alias(own[i].key) == (s8)song && own[i].chart == d) return story_bits(story_place(p->event, i), 2);
+        LOOP_PAD();
+    }
+    return 0;
+}
 /* what the puzzle's remark goes by: how well the three songs went together */
 static void story_score(const s32 *result)
 {
@@ -107,22 +120,6 @@ static s32 story_rank(void)
     const struct party *p = &sdb.event->party;
     s32 n = p->notes ? 8 - (s32)(p->fans[0] * 9 / (2 * p->notes)) : 7;
     return n < 0 ? 0 : n > 7 ? 7 : n;
-}
-/* EASY, HARD, AUTO SCRATCH, 5KEYS and LEGACY are off in a song of STORY, and as they were after it; STEP UP begins without the last three */
-#define STORY_OFF 5                     /* the first of these five words in a side's options */
-static void story_plain(s32 on)
-{
-    static s32 own[2][5];
-    static u8 off;
-    s32 side, i, first = stepup_on() ? 2 : 0;
-    if (off == on) return;
-    off = on;
-    for (side = 0; side < 2; side++) for (i = first; i < 5; i++) {
-        s32 *option = (s32 *)ev_options(side) + STORY_OFF + i;
-        if (on) { own[side][i] = *option; *option = 0; }
-        else *option = own[side][i];
-        LOOP_PAD();
-    }
 }
 /* The charts (bits) of slot k that wait for STORY: those of its two extra songs, each opened by the end of the chapter that it follows, in a
  * level that has that chart there. In STORY itself they come without this. */

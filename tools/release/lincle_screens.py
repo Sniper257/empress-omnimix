@@ -1,8 +1,9 @@
 """EMPRESS's screens in the look of the Lincle arcade, as resort_screens.py, whose makers it uses with this arcade's names."""
-from functools import partial
+from functools import cached_property, partial
 
 import afp_native
 import lincle_play
+import lincle_select
 import resort_letters
 import resort_screens as R
 import sirius_menus as M
@@ -10,6 +11,7 @@ import sirius_screens as S
 from native_anim import CALLBACK, SPRITE, Animation, Sprite
 from resort_screens import alone, endless, shown, trimmed
 
+TEAL = 176                                              # its hue
 TITLE = dict(halved=('lens_f',), smooth=('bg00',), login='logo_taiki', back=('bg00', 'bg01'),
              without=('txt_e_amu', 'coin', 'start', 'paseli_on', 'paseli_off', 'm_paseli', 'm_ketai', 'm_e_amu', 'event_mark', 'event_mark_open',
                       *('event_mark_p%d' % n for n in range(2, 7))))
@@ -50,9 +52,59 @@ def pill(native, circle, cross):
     return out
 
 
-def rings(arts, screen):
-    """The arcade's movie of two turning rings behind its menus, standing: records."""
-    image = arts.still(*RINGS[screen], (320, 240))
+# The courses of EXPERT as the launcher has them (courses_lincle.h), in the letters that the arcade has for the names of players' own
+COURSES = 'VOCAL', 'CHARGE', 'LINCLE', 'DIVA', 'BEMANI', 'ELECTRO', 'DRUM&BASS', 'SELECTION', 'DEVIL', 'KINGDOM'
+OTHER_LETTERS = '-$.&!?#*'
+
+
+class CourseLetters:
+    """small: white, 12 x 22 each; the large ones orange, 19 x 46."""
+    def __init__(self, art, small=True):
+        self.art, self.name = art, ('co_ori%d' if small else 'asc_ori%d')
+
+    def written(self, word):
+        from PIL import Image
+        images = []
+        for c in word:
+            image = self.art.image(self.name % (ord(c) - 65 if c.isalpha() else 26 + int(c) if c.isdigit() else 36 + OTHER_LETTERS.index(c)))
+            left, _, right, _ = image.getbbox()
+            images.append(image.crop((left, 0, right, image.height)))
+        out = Image.new('RGBA', (sum(i.width for i in images), images[0].height))
+        x = 0
+        for image in images:
+            out.paste(image, (x, 0))
+            x += image.width
+        return out
+
+
+class Arts(R.Arts):
+    """Lincle's files, and what is its own in the screens that are made as Resort Anthem's."""
+    key, coins = 'lincle', TITLE['without']
+
+    def home(self):
+        import lincle_home
+        return lincle_home.Home(self)
+
+    def plates(self, animations, *front):
+        lincle_select.plates(self('common'), animations, *front)
+
+    @staticmethod
+    def colours(colours):
+        import resort_home
+        return resort_home.own_colours(colours, TEAL)
+
+    @cached_property
+    def titles(self):
+        import lincle_titles
+        return lincle_titles.Titles()
+
+    def rings(self, screen='mode'):
+        """The arcade's movie of two turning rings behind its menus, standing: at half its size, or None."""
+        return self.still(*RINGS[screen], (320, 240))
+
+
+def ground(image):
+    """Such a picture as the last thing of a screen: records."""
     return [M.still(Sprite(afp_native.dithered(image), alone=True), 0, 0, 0, S.LONG, zoom=((0, 200, 200),))] if image else []
 
 
@@ -128,7 +180,7 @@ def mode(native, arts):
         if r.kind == SPRITE and not r.what.alone:
             r.what.alone = R.STAYS
     shown(A[S.MODE_MAIN], Animation([afp_native.looped(idle, come.length), *come.records], S.LONG))
-    A[S.MODE_BACK].records, A[S.MODE_BACK].length = [afp_native.looped(art.animation('under_maru')), *rings(arts, 'mode')], S.LONG
+    A[S.MODE_BACK].records, A[S.MODE_BACK].length = [afp_native.looped(art.animation('under_maru')), *ground(arts.rings())], S.LONG
     decided = art.animation('m_decide', without=HINT)
     shown(A[S.MODE_DECIDED], decided, name('title_decide'))
     ovals = [Sprite(art.image('panel%d_%s' % (n, state))) for state in ('of', 'on', 'on_o', 'on_y') for n in (1, 2)]
@@ -148,4 +200,4 @@ def mode(native, arts):
 
 
 BUILD = {3: partial(R.title, **TITLE), 459: mode, 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS), 308: partial(R.game_over, **GAME_OVER),
-         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD}
+         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD}

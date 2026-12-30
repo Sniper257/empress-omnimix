@@ -219,6 +219,12 @@ class Extras(unittest.TestCase):
         (songs / 'resort_anthem' / 'index.txt').unlink()                        # an import that stopped after some older songs
         self.assertNotIn('megamix', self.plan(RESORT.key, older=jdz, o=theirs))
 
+    def test_the_room_for_a_disc_has_words_of_its_own(self):
+        v = dict(megamix=str(Path(__file__).parent), work='')
+        with mock.patch.object(B, 'free_gb', lambda p: 30):
+            said = lambda disc: [(r.text, r.values.get('room')) for r in B.warnings(v, {'import'}, disc)]
+            self.assertEqual((said(None), said(20), said(35)), ([('w_space', None)], [], [('w_space_disc', 35)]))
+
     def test_a_home_games_settings_once(self):
         self.assertEqual(B.home_options('video 1\n', SIRIUS), 'video 1\nstyleoff empress\nmenus sirius_ps2\nframe sirius\n')
         self.assertEqual(B.home_options('styleoff empress\nmenus lincle\nframe gold\n', RESORT), 'styleoff empress\nmenus resort_anthem_ps2\nframe resort_anthem\n')
