@@ -291,12 +291,11 @@ CLASS_FROM, CLASS_IDLE, CLASS_LIGHT = 120, 120, 20       # frames: the ground an
 
 
 def class_select(native, arts):
-    common = arts('common')
     A, before = native.animations, native.used()
     if len(A) != 52 or len(native.sprites) != 194:
         raise ValueError('unknown container 455')
     pill = signs(native, arts, 455)
-    bars(common, [A[n] for n in CLASS_PLATES], pill)
+    arts.plates([A[n] for n in CLASS_PLATES], pill)
     art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
     shown(A[CLASS_MAIN], endless(art, 'dan_in', CLASS_FROM, fill, without=('sel_bn_green',)), [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
@@ -382,7 +381,7 @@ def course_select(native, arts):
     if len(A) != 78 or len(native.sprites) != 378:
         raise ValueError('unknown container 457')
     pill = signs(native, arts, 457)
-    bars(arts('common'), [A[n] for n in COURSE_PLATES], pill)
+    arts.plates([A[n] for n in COURSE_PLATES], pill)
     choosing = arts('dan_select').image('setsumei1b')
     art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
     pictures = art.pictures
@@ -636,6 +635,10 @@ class Arts:
         """What the screens of the home version share."""
         import resort_home
         return resort_home.Home(self)
+
+    def plates(self, animations, *front):
+        """The players' plates at the foot of a screen, front before them."""
+        bars(self('common'), animations, *front)
 
     @staticmethod
     def colours(colours):

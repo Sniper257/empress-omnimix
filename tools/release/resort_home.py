@@ -713,7 +713,7 @@ def course_editor(native, arts):
         S_[n].image = tab(rows, S_[n].size, 'left')
         if chosen:
             S_[n].image.alpha_composite(beside(sliced(rows.image('ca_waku'), S_[n].size, 14), 'left'))
-    R.bars(arts('common'), [A[n] for n in EDITOR_PLATES])
+    arts.plates([A[n] for n in EDITOR_PLATES])
     home = arts.home()
     S_[EDITOR_COURSE].image = home.name_card(S_[EDITOR_COURSE].size)
     S_[EDITOR_BUTTON].image = home.card(S_[EDITOR_BUTTON].size)

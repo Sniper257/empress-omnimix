@@ -215,7 +215,7 @@ def screen(native, arts, kind=''):
     before, inside = native.used(), shown_in(native)
     nested = [a for a in A if id(a) in inside]
     pill = arts.home().pill(native, *SIGNS, resort_home.BETWEEN)
-    R.bars(arts('common'), [A[n] for n in PLATES], pill)
+    arts.plates([A[n] for n in PLATES], pill)
     track = Sprite(arts('common').image('_mselect_line'))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures

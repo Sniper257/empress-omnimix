@@ -85,6 +85,9 @@ class Arts(R.Arts):
         import lincle_home
         return lincle_home.Home(self)
 
+    def plates(self, animations, *front):
+        lincle_select.plates(self('common'), animations, *front)
+
     @staticmethod
     def colours(colours):
         import resort_home
