@@ -1,8 +1,7 @@
 /* The gallery of the SIRIUS menus: the arcade's pictures in EMPRESS's screen (release/sirius_gallery.py), 50 for her 40, each won by
- * what it shows. A place is a callback of the screen's animation, 0 to 39 (a column downwards after the other); 40 to 44 there
+ * what it shows. A place is a callback of the screen's animation, 0 to 39 (a column downwards after the other) and 80 to 89; 40 to 44 there
  * are the numbers under them, which the launcher moves behind the new places in the game's code. Included by songdb.c. */
-#define GALLERY_LAST 30                         /* the first place of the last two columns, which the new ones repeat */
-#define GALLERY_STEP 120                        /* so much further right */
+#define GALLERY_FURTHER 80                      /* the callbacks of the ten new places */
 #define GALLERY_NODE 24                         /* words of a callback's that count */
 enum { GALLERY_RESULTS, GALLERY_TITLE = 3, GALLERY_STAFF, GALLERY_STYLES, GALLERY_EXTRA = 10, GALLERY_SP, GALLERY_DP = 29, GALLERY_PARTY = GALLERY_OWN };
 #ifndef GALLERY_TEST
@@ -37,13 +36,10 @@ s32 gallery_new(u8 *state, s32 place) { return place < GALLERY_OWN && gallery_un
 s32 gallery_place(s32 *node)
 {
     s32 copy[GALLERY_NODE], i, place = node[0];
-    if (!gallery_ours() || place < GALLERY_LAST) return gallery_native(node);
+    if (!gallery_ours() || place < GALLERY_OWN) return gallery_native(node);
     for (i = 0; i < GALLERY_NODE; i++) { copy[i] = node[i]; LOOP_PAD(); }
-    copy[0] = place + GALLERY_PLACES - GALLERY_OWN;
-    if (place >= GALLERY_OWN) return gallery_native(copy);
-    copy[2] += GALLERY_STEP;
-    gallery_native(copy);
-    return gallery_native(node);
+    copy[0] = place + (place >= GALLERY_FURTHER ? GALLERY_OWN - GALLERY_FURTHER : GALLERY_PLACES - GALLERY_OWN);
+    return gallery_native(copy);
 }
 
 /* 0x12fba0: the list's callbacks */

@@ -19,7 +19,7 @@ from bga_codec import lzss_encode
 import text_native
 
 OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
-define = lambda name: int(re.search(r'#define %s (\w+)' % name, (OFFDISC / 'songdb.h').read_text(encoding='utf-8'))[1], 0)
+define = lambda name: int(re.search(r'#define %s (\w+)' % name, ''.join((OFFDISC / f).read_text(encoding='utf-8') for f in ('songdb.h', 'gallery.c')))[1], 0)
 
 
 class Rules(unittest.TestCase):
@@ -49,6 +49,23 @@ class Pictures(unittest.TestCase):
         first = re.search(r'i < GALLERY_OWN \? %d \+ i : (\d+) \+' % G.SMALL, (OFFDISC / 'launcher' / 'main.c').read_text(encoding='utf-8'))
         self.assertEqual((int(first[1]), G.MORE), (G.LAST, define('GALLERY_PLACES') - define('GALLERY_OWN')))
         self.assertEqual(G.OWN, 7)                      # place 48, as the Builder says
+
+    def test_ten_columns_stand_on_the_screen(self):
+        sprites, animations = [object() for _ in range(105)], [N.Animation([], 80) for _ in range(18)]
+        record = lambda kind, what, x, y: N.Record(kind, what, 0, 0, 80, (0, 0), [[(0, x, y, 0)], [], [(4, 100)], []])
+        cell = lambda n: (20 + n // 5 * 60, 82 + n % 5 * 48)
+        for n in G.LISTS:
+            animations[n].records = [record(N.SPRITE, sprites[G.CELLS[0]], *cell(k)) for k in G.EMPRESS] + [record(N.CALLBACK, k, *cell(k)) for k in G.EMPRESS]
+        for screen, list_ in ((G.COMING, 9), (G.STANDING, 12)):
+            animations[screen].records = [record(N.ANIMATION, animations[list_], 381 - 320, 0), record(N.SPRITE, sprites[G.MARK], 500, 151)]
+        G.wider(sprites, animations)
+        for screen, list_ in ((G.COMING, 9), (G.STANDING, 12)):
+            left = next(r for r in animations[screen].records if r.what is animations[list_]).keys[0][0][1]
+            places = {r.what: r.keys[0][0][1:3] for r in animations[list_].records if r.kind == N.CALLBACK}
+            self.assertEqual([places[define('GALLERY_FURTHER') + k] for k in range(G.MORE)], [cell(40 + k) for k in range(G.MORE)])
+            self.assertEqual(sum(r.kind == N.SPRITE for r in animations[list_].records), define('GALLERY_PLACES'))
+            self.assertTrue(0 <= left + cell(0)[0] and left + cell(49)[0] + G.THUMB[0] <= 640)
+        self.assertRaises(ValueError, G.wider, sprites, animations)
 
     def test_a_scene_is_its_last_moment_without_text(self):
         image = lambda colour, size: Image.new('RGBA', size, colour)
