@@ -70,6 +70,15 @@ static s32 named,style;
 #define story_fill_hook 0
 #define ANIMATION_OF drawn_of
 static u32 drawn_of=303;static s32 at_party=1;s32 party_on(void){return at_party;}
+#define QPRO_TEST
+static u32 figures[1][0x8a];static unsigned long long packets[64],*packet=packets;static s32 figures_loaded;
+#define QPRO_LOADED figures_loaded
+#define qpro_entry(k) figures[k]
+#define qpro_packet packet
+#define QPRO_3D 27
+#define qpro_pread(lba,off,k,to) (k)
+#define qpro_style() 0
+#include "qpro.c"
 #include "party_screens.c"
 
 static struct party_scene scene;
@@ -158,6 +167,16 @@ static void step_up(void)
     frames(ROAD_READY);press(PARTY_OK);frames(ROAD_DECIDES+ROAD_READY);press(PARTY_LEFT);press(PARTY_LEFT);press(PARTY_LEFT);assert(!way.month&&way.place==1);press(PARTY_OK);assert(going&&p->event==24&&stepup.place==12);
     stepup_with_road(list);assert(way.place==1&&!way.passes);
     open_(PARTY_SELECT);frames(ROAD_READY);press(PARTY_BACK);assert(going&&p->event<0);I32(scene.game+0x2c)=5;frames(1);assert(ended==0x7fffffff);
+    /* parts for the Qpro: the outfit of each month whose songs are all cleared in this level, that of the goal; only what is new and has pictures */
+    {static struct qpro qpro;u32 all=0;s32 month=4;event.qpro=&qpro;memset(qpro.there,0xff,sizeof qpro.there);p->event=2*STEPUP_MONTHS+month;
+    for(i=0;i<(s32)p->songs;i++)if(p->song[p->event*p->songs+i].key!=NOSLOT){if(all++)story_put(story_place(p->event,i),2,2);else month=i;}
+    stepup.place=stepup.from=20;open_(PARTY_RESULT);assert(all&&!way.prize);story_put(story_place(p->event,month),2,2);
+    open_(PARTY_RESULT);assert(way.prize);frames(ROAD_RESULT+1);assert(way.phase==PHASE_PRIZE&&last_sound==ROAD_PASSED&&drew(ROAD_PRIZE,0)>=0);press(PARTY_OK);assert(way.phase==PHASE_END);
+    #define WON(kind,part) (QPRO_BIT(qp_kept->won,qpro_place(kind,part)))
+    assert(WON(QPRO_HEAD,7)&&WON(QPRO_HAIR,8)&&WON(QPRO_HAND,8)&&WON(QPRO_BODY,8)&&!WON(QPRO_FACE,1)&&!WON(QPRO_BODY,7));       /* August's */
+    open_(PARTY_RESULT);assert(!way.prize);
+    stepup.place=STEPUP_GOAL;stepup.from=STEPUP_GOAL-1;qpro.there[qpro_place(QPRO_FACE,1)>>3]&=~(1<<(qpro_place(QPRO_FACE,1)&7));open_(PARTY_RESULT);
+    assert(way.prize&&WON(QPRO_HEAD,12)&&WON(QPRO_BODY,13)&&!WON(QPRO_FACE,1));event.qpro=0;open_(PARTY_RESULT);assert(!way.prize);}
     p->story_mode=0;words=0;
 }
 int main(int argc,char **argv)
