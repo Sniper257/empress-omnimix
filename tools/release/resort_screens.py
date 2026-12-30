@@ -81,9 +81,10 @@ RESULT = ('1p_aa 1p_aaa 1p_abcdef 1p_local_win - 2p_aa 2p_aaa 2p_abcdef 2p_local
 
 
 # what the game puts into them: the clips have a picture of each to show where
-FILLED = 'rank_a', 'win', 'lose', *('re_diff_' + d for d in ('beginner', 'tutorial', 'normal', 'hyper', 'another'))
+ROWS = {48: '1p_graph_target', 46: '1p_graph_mybest', 45: '1p_graph_djlevel'}      # of the score graph: those that there are, from the top
+FILLED = 'rank_a', 'win', 'lose', *ROWS.values(), *('re_diff_' + d for d in ('beginner', 'tutorial', 'normal', 'hyper', 'another'))
 RESULT_SPRITES = {
-    **{30 + i: 'rank_' + c for i, c in enumerate('abcdef')}, 43: 'lose', 44: 'win', **{117 + i: 'score%d' % i for i in range(10)},
+    **ROWS, **{30 + i: 'rank_' + c for i, c in enumerate('abcdef')}, 43: 'lose', 44: 'win', **{117 + i: 'score%d' % i for i in range(10)},
     78: 'bonus11900', 79: 'bonus4620', 80: 'bonus19990', 81: 'bonus5730', 82: 'bonus3110', 99: 'score19990', 100: 'score11900', 101: 'score4620',
     102: 'score5730', 103: 'score3110', 110: 're_graph_max', **{111 + i: 're_graph_' + c for i, c in enumerate('abcdef')},
     **{128 + 2 * i + red: 'graph_%d%s' % (i, '_r' * red) for i in range(10) for red in (0, 1)}, 150: 'nr_ano', 152: 'nr_normal', 153: 'nr_hyper',
