@@ -45,7 +45,6 @@ CALLBACKS = ((403, 0), (402, 1), (212, 2), (211, 3), (210, 4), (209, 5), (208, 6
              (109, 11), (112, 12), (111, 13), (108, 14), (105, 15), (106, 16), (107, 17), (2, 18), (3, 19), (4, 20), (1, 21))
 KEY_CALLBACKS = (24, 10), (25, KEYS_2P)     # they draw sprites 12 / 13 and 15 / 14, by the side of the turntable
 LANE_CALLBACKS = (30, LANE[0]), (31, LANE[0] + SIDE)
-FIRST_FREE = 16
 LETTERS = 'letters.if'                      # the SIRIUS arcade's in place of container 183
 EFFECT = 104, 12                            # the game's words for an effect
 # EMPRESS's callbacks on Resort Anthem's displays: x, y, pivot; MOVED: by how much a frame's own differ

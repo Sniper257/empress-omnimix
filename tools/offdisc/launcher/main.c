@@ -2708,6 +2708,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x17a100, 0x10400006, 0 },                                                    /* CLEAR and FAILED begin with the result, not after the numbers do */
+    { 0x17ce94, 0x2403000c, 0x24030001 },                                           /* DJ LEVEL's sound with its letters */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
