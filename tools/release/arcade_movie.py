@@ -41,8 +41,9 @@ STARTS = '.megamix/movie-starts.json'       # {song folder: [start, frames cut o
 MOVIE_SIZE = 0x62                           # record byte: bit 1 set for a 480 movie, else 240
 SMALL_RECORD = 'record-240.bin'
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
-LAYER_REVISION = 5                    # raised when drawing layers improves: older layered movies are drawn again
+LAYER_REVISION = 6                    # raised when drawing layers improves: older layered movies are drawn again
 DRAWN_REVISION = 5                    # ... unless they drew and the changes since only fix clips that failed
+OLDER_REVISION = 6                    # the same for the Resort Anthem arcade's clips: 6 draws those that end a zoom right
 NAME_AT, NAME_LEN = 0x690, 0x20
 CLIPS = 1.15                    # what layer clips add to their genre movie, whose source is what is sampled
 SYSTEM_BYTES = 1.02             # the program stream's own
@@ -311,9 +312,9 @@ def encode_layered(src, dst, seconds, ifs, entry, one, sid, rate=RATE, view=FIT)
     return ('%d placements bemaniutils does not fully read, which may draw slightly off' % len(odd)) if odd else None
 
 
-def layers_due(path):
+def layers_due(path, drawn=DRAWN_REVISION):
     """A layered movie is drawn again when it was made before movies recorded their revision, or with an older one:
-    one whose clips drew, older than DRAWN_REVISION; one whose clips failed or drew in part (a note under the line),
+    one whose clips drew, older than `drawn`; one whose clips failed or drew in part (a note under the line),
     any older."""
     try:
         lines = path.read_text(encoding='utf-8').splitlines()
@@ -322,7 +323,7 @@ def layers_due(path):
     if not lines or not re.fullmatch(r'revision \d+', lines[0]):
         return True
     failed = any(l.strip() for l in lines[1:])
-    return int(lines[0][9:]) < (LAYER_REVISION if failed else DRAWN_REVISION)
+    return int(lines[0][9:]) < (LAYER_REVISION if failed else drawn)
 
 
 def run(job):
@@ -529,7 +530,7 @@ def main(argv=None):
     again = fit(megamix, jobs, n, going) if sized else set()
     todo = [j for j in jobs if a.redo or not j['dst'].is_file() or j['dst'] in again or j['older'] != (whose(j) in before)
             or 'cut' in j and starts.get(place(j['dst'].parent), [0, 0])[1] != j['cut']
-            or j['kind'] == 'layered' and (a.redo_layers or layers_due(j['dst'].with_name(LAYERS)))]
+            or j['kind'] == 'layered' and (a.redo_layers or layers_due(j['dst'].with_name(LAYERS), OLDER_REVISION if j['older'] else DRAWN_REVISION))]
     for job in todo:
         job['as_is'] = as_is(job, dvd_size.load(megamix) if sized else None)
     count = lambda kind: sum(j['kind'] == kind for j in jobs)
