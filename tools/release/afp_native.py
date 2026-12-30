@@ -13,7 +13,7 @@ CLOSE = .5, .5, 1., .5                                  # how far a key list may
 SHADES = 8                                              # steps of a colour shift
 SLANT = .02                                             # radians
 LARGE, MANY = 40000, 128                               # pixels and colours of a picture that needs the 256 colours of a sheet for itself
-AREA = 8, 8                                             # the picture that stands for an area of one colour
+AREA = 16, 16                                            # the picture that stands for an area of one colour
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ import afp_native
 import native_anim as N
 import sirius_menus as M
 import sirius_screens as S
-from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite
+from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Record, Sprite
 from older_frames import Txp2
 from sirius_screens import trimmed
 
@@ -179,8 +179,87 @@ def mode(native, arts):
     native.sprites.insert(MODE_SPRITES, Sprite(art.image(STORY_TEXT)))
 
 
-BUILD = {3: title, 459: mode, 2: result, 308: game_over}    # containers of the PS2 game alone
-FILES = 'title', 'mode', 'result', 'gameover'           # of the arcade's sys
+# The bar at the foot with the players' plates, from the arcade's common: EMPRESS's animations for 1P, both, 2P and DOUBLE with the
+# numbers of the callbacks for the two names
+PLATES_AT = (139, 436), (501, 436)
+PLATES = ('player01_panel', 'player_absence'), ('player01_panel', 'player02_panel'), ('player_absence', 'player02_panel'), ('player_dp_panel', 'player_dp_panel')
+NAMES_AT = (174, 435), (475, 435)
+
+
+def bars(art, animations):
+    line, plate = (art.animation('player', only=('_' + n,)) for n in ('player_line', 'player01_panel'))
+    come = {r.keys[0][-1][1] > 320: r for r in plate.records}
+    for own, plates in zip(animations, PLATES):
+        names = {r.what: r for r in own.records if r.kind == CALLBACK}
+        records = []
+        for side, name in enumerate(plates):
+            r = come[bool(side)]
+            image = art.image('_' + name)
+            if name != 'player_absence' and len(names) > (side if len(names) == 2 else 0):
+                n = sorted(names)[side if len(names) == 2 else 0]
+                records.append(M.still(n, *NAMES_AT[side], start=r.start, end=line.length + 1, pivot=(1, 1), kind=CALLBACK))
+            records.append(Record(SPRITE, Sprite(image), r.blend, r.start, r.end, r.pivot, r.keys))
+        shown(own, line, records)
+
+
+def stand_in(art, animation, callbacks):
+    """Where the clip has a picture that the program chooses, the game's callback of that number."""
+    numbers = {id(s): callbacks[key[0]] for key, s in art.pictures.made.items() if key[0] in callbacks}
+    animation.records = [r for r in animation.records if id(r.what) not in numbers or r.blend != afp_native.SUBTRACT]
+    for r in animation.records:
+        if id(r.what) in numbers:
+            r.kind, r.what = CALLBACK, numbers[id(r.what)]
+    return animation
+
+
+# CLASS SELECT: container 455. The rows' places are the runtime's (courses.c, resort_row)
+CLASS_ROWS = {**{n: '%ddan' % d for d, n in ((10, 0), (11, 1), (2, 4), (3, 7), (4, 9), (5, 11), (6, 13), (7, 15), (8, 17), (9, 18))}, 30: 'syodan',
+              **{n: '%dkyu' % k for k, n in ((1, 2), (2, 5), (3, 8), (4, 10), (5, 12), (6, 14), (7, 16))}}
+CLASS_MAIN, CLASS_NAME, CLASS_DECIDED, CLASS_CARDS, CLASS_ARROWS, CLASS_PLATES = 21, 19, 20, ((3, 8), (6, 12)), (51, 50), (26, 27, 28, 29)
+CLASS_GONE = 22, 23, 24, 25
+CLASS_LETTERS = {35: 'dan', 36: '1', 37: '10', 40: '2', 42: '3', 44: '4', 46: '5', 48: '6', 50: '7', 52: '8', 54: '9', 57: 'syo', 59: 'den', 61: 'kai', 63: 'kyu'}
+CLASS_SPRITES = {67: 'dec_2p', 68: 'dec_dp', 69: 'dec_sp', 80: 'sel_fugo', 81: 'sel_go', 82: 'sel_no', **{98 + i: 'ta_%02d' % i for i in range(10)},
+                 **{n: 'dn_' + c for n, c in CLASS_LETTERS.items()}}
+CLASS_FROM, CLASS_IDLE, CLASS_LIGHT = 120, 120, 20       # frames: the ground and the name go round from there, the light round the row
+
+
+def class_select(native, arts):
+    common = arts('common')
+    A, before = native.animations, native.used()
+    if len(A) != 52 or len(native.sprites) != 194:
+        raise ValueError('unknown container 455')
+    bars(common, [A[n] for n in CLASS_PLATES])
+    art = arts('dan_select', ('dan_select_bg', 'orange_waku', 'wave_bottom', 'bubble_bg', 'white_ring', 'gig_boke'))
+    fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
+    style = 'dec_dp',
+    main = endless(art, 'dan_in', CLASS_FROM, without=('sel_bn_green',))
+    play = art.animation('dan_ani', only=style, first=CLASS_IDLE)
+    shown(A[CLASS_MAIN], main, [afp_native.looped(fill(play), CLASS_FROM)])
+    name = [fill(art.animation('dan_ani', without=style, last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', without=style, first=CLASS_IDLE))]
+    light = endless(art, 'dan_change', CLASS_LIGHT)
+    A[CLASS_NAME].records = [afp_native.looped(name[1], CLASS_IDLE), *name[0].records, *light.records]
+    A[CLASS_NAME].length = S.LONG
+    shown(A[CLASS_DECIDED], stand_in(art, art.animation('dan_decide'), {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 16}))
+    for n, banner in CLASS_ROWS.items():
+        shown(A[n], art.animation(banner + '_banner'))
+    for n, clip in zip(CLASS_ARROWS, ('yaji_up', 'yaji_down')):
+        shown(A[n], art.animation(clip))
+    for (n, first), clip in zip(CLASS_CARDS, ('1p_card_info', '2p_card_info')):
+        card = art.animation(clip)
+        digits = sorted((r for r in card.records if r.what in [s for key, s in art.pictures.made.items() if key[0] in ('ta_00', 'ta_01')]), key=lambda r: r.keys[0][0][1])
+        stand_in(art, card, {'sel_no': first})
+        for k, r in enumerate(digits):
+            r.kind, r.what = CALLBACK, first + 1 + k
+        shown(A[n], card)
+    for n in CLASS_GONE:
+        A[n].records = []
+    trimmed(native, before)
+    for n, picture in CLASS_SPRITES.items():
+        native.sprites[n].image = art.image(picture)
+
+
+BUILD = {3: title, 459: mode, 455: class_select, 2: result, 308: game_over}    # containers of the PS2 game alone
+FILES = 'title', 'mode', 'result', 'gameover', 'dan_select', 'common'           # of the arcade's sys
 
 
 def made(originals, read, progress):
