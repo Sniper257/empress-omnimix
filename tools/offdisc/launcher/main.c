@@ -731,7 +731,9 @@ static void read_voices(void)
 
 /* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each voice variant's banks, each
  * select music and the menus' look's own, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
-static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52 };    /* sirius_sounds.py: two banks, song select, the menus, the title */
+static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52,       /* sirius_sounds.py: two banks, song select, the menus, the title */
+                                 3, 4, 5, 6, 7, 8, 9, 10, 21, 22, 13, 14, 15, 16, 17, 18, 19, 20 };   /* resort_sounds.py: CUSTOMIZE's music, each with its pick before it */
+#define LOOK_MUSICS 5
 #define LOOK_SOUNDS (int)sizeof LOOK_FILES
 typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3]; } sound_ext_t;
 static sound_ext_t *sound_ext;
@@ -2229,9 +2231,12 @@ static void read_frames(void)
 static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which)
 {
     static const char *const dir[EVENT_FRAMES] = { "iidx_red", "happy_sky", "distorted", "gold", "dj_troopers", "sirius_black" };
+    static const char *const resort[EVENT_FRAMES] = { "resort_anthem_red", "resort_anthem_blue", "resort_anthem_silver" };
+    const char *own = (home_game == GAME_RESORT ? resort : dir)[which];
     int pack = 0, k;
     u32 sec, size, at;
-    while (pack < FRAME_COUNT && (!FRAME_DIR[pack] || strcmp(FRAME_DIR[pack], dir[which]))) pack++;
+    if (!own) return 0;
+    while (pack < FRAME_COUNT && (!FRAME_DIR[pack] || strcmp(FRAME_DIR[pack], own))) pack++;
     if (pack == FRAME_COUNT || !(frame_available & (1 << pack))) return 0;
     for (k = 0; k < EVENT_FRAME_FILES; k++) {
         if (!(at = vfile(frame_path(pack, FRAME_FILES[2].file[k], mods_on("blacklane")), &sec, &size, "event frame"))) { file[0][1] = 0; return 0; }
@@ -2794,55 +2799,62 @@ static int badges_build(void)
     return errs ? -1 : 0;
 }
 
-/* CUSTOMIZE's lists for SIRIUS PS2 (sirius_customize.py): the handles of what is in container 453. The game's tables have
- * room for one more turntable and explosion; those of frames and lane covers are made anew. */
+/* CUSTOMIZE's lists for the PS2 game of an arcade (sirius_customize.py, resort_customize.py): the handles of what is in container 453,
+ * the game's tables made anew with the arcade's own. Its sprites after EMPRESS's: icons of explosions and of turntables, covers, their
+ * icons, frames, their icons, names of music; its animations: explosions, turntables. */
 #define CUSTOMIZE 453
 #define HANDLE(n) (CUSTOMIZE << 16 | (n))
 #define ADDED 630                                   /* its first sprite after EMPRESS's */
 #define ADDED_ANIMATION 122
-enum { ADDED_EXPLOSION, ADDED_DISC, ADDED_COVERS, ADDED_COVER_ICONS = ADDED_COVERS + SIRIUS_COVERS, ADDED_FRAMES = ADDED_COVER_ICONS + SIRIUS_COVERS,
-       ADDED_FRAME_ICONS = ADDED_FRAMES + SIRIUS_FRAME_EMPRESS };
-/* the game's table at `at` with `more` handles from `first` on before its last ones, RANDOM */
-static void customize_added(u32 *now, u32 at, u32 had, u32 random, u32 first, u32 more)
+#define CUSTOMIZE_RANDOM 158                        /* RANDOM's name in the music's row */
+static int home_lists(void)
 {
-    memmove(now, W(at), had * 4);
-    memmove(now + had - random + more, now + had - random, random * 4);
-    for (u32 i = 0; i < more; i++) now[had - random + i] = HANDLE(first + i);
-}
-
-static int sirius_lists(void)
-{
-    static const struct { u32 table, lui[2], addiu[2]; u16 first; } list[4] = {
-        { 0x264ec0, { 0x15b7a8, 0x15b7c4 }, { 0x15b7ac, 0x15b7c8 }, ADDED + ADDED_FRAMES }, { 0x264ee0, { 0x15baf8 }, { 0x15bb00 }, ADDED + ADDED_FRAME_ICONS },
-        { 0x264f00, { 0x15b804, 0x15b820 }, { 0x15b808, 0x15b824 }, ADDED + ADDED_COVERS }, { 0x264fa0, { 0x15bb10 }, { 0x15bb18 }, ADDED + ADDED_COVER_ICONS } };
-    static const struct { u32 table; u16 had, random, first; } one[4] = {
-        { 0x265040, SIRIUS_TURNTABLE + 1, 1, ADDED_ANIMATION + 1 }, { 0x265070, SIRIUS_TURNTABLE + 1, 1, ADDED + ADDED_DISC },
-        { 0x2650a0, SIRIUS_EXPLOSION + 2, 2, ADDED_ANIMATION }, { 0x2650d0, SIRIUS_EXPLOSION + 2, 2, ADDED + ADDED_EXPLOSION } };
-    static const u32 word[][3] = {
-        { 0x268bb0, 8, SIRIUS_FRAME_RANDOM + 1 }, { 0x268bb4, 37, SIRIUS_COVER_RANDOM + 1 }, { 0x268bb8, 10, SIRIUS_TURNTABLE_RANDOM + 1 },
-        { 0x268bbc, 11, SIRIUS_EXPLOSION_RANDOM + 2 },
-        { 0x15b5ac, 0x24060007, 0x24060000 | SIRIUS_FRAME_RANDOM }, { 0x15b5a4, 0x24060024, 0x24060000 | SIRIUS_COVER_RANDOM },     /* which one says RANDOM */
-        { 0x15b598, 0x24060009, 0x24060000 | SIRIUS_TURNTABLE_RANDOM }, { 0x15b58c, 0x24060009, 0x24060000 | SIRIUS_EXPLOSION_RANDOM },
-        { 0x15b5fc, 0x2406000a, 0x24060001 + SIRIUS_EXPLOSION_RANDOM },
+    static const u8 in_place[] = RESORT_IN_PLACE;
+    static const struct { u32 table, lui[3], addiu[3]; u8 had, random; } list[8] = {
+        { 0x264ec0, { 0x15b7a8, 0x15b7c4 }, { 0x15b7ac, 0x15b7c8 }, 8, 1 }, { 0x264ee0, { 0x15baf8 }, { 0x15bb00 }, 8, 1 },
+        { 0x264f00, { 0x15b804, 0x15b820 }, { 0x15b808, 0x15b824 }, OWN_COVER + 1, 1 }, { 0x264fa0, { 0x15bb10 }, { 0x15bb18 }, OWN_COVER + 1, 1 },
+        { 0x265040, { 0x15bf18, 0x15c8d8, 0x15cc7c }, { 0x15bf1c, 0x15c8e0, 0x15cc84 }, OWN_TURNTABLE + 1, 1 }, { 0x265070, { 0x15bb28 }, { 0x15bb30 }, OWN_TURNTABLE + 1, 1 },
+        { 0x2650a0, { 0x15bfa0, 0x15c910, 0x15ccb4 }, { 0x15bfac, 0x15c918, 0x15ccbc }, OWN_EXPLOSION + 2, 2 }, { 0x2650d0, { 0x15bb40 }, { 0x15bb48 }, OWN_EXPLOSION + 2, 2 } };
+    const u32 bursts = OWN_EXPLOSIONS(home_game), discs = OWN_TURNTABLES(home_game), frames = OWN_FRAMES(home_game), replaced = home_game == GAME_RESORT ? sizeof in_place : 0;
+    const u32 cover = ADDED + bursts + discs, frame = cover + 2 * (OWN_COVERS + replaced), music = frame + 2 * frames;
+    const u32 first[8] = { frame, frame + frames, cover, cover + OWN_COVERS + replaced, ADDED_ANIMATION + bursts, ADDED + bursts, ADDED_ANIMATION, ADDED };
+    const u32 more[8] = { frames, frames, OWN_COVERS, OWN_COVERS, discs, discs, bursts, bursts };
+    const u32 word[][3] = {
+        { 0x268bb0, 8, OWN_FRAME_RANDOM(home_game) + 1 }, { 0x268bb4, 37, OWN_COVER_RANDOM + 1 }, { 0x268bb8, 10, OWN_TURNTABLE_RANDOM(home_game) + 1 },
+        { 0x268bbc, 11, OWN_EXPLOSION_RANDOM(home_game) + 2 },
+        { 0x15b5ac, 0x24060007, 0x24060000 | OWN_FRAME_RANDOM(home_game) }, { 0x15b5a4, 0x24060024, 0x24060000 | OWN_COVER_RANDOM },     /* which one says RANDOM */
+        { 0x15b598, 0x24060009, 0x24060000 | OWN_TURNTABLE_RANDOM(home_game) }, { 0x15b58c, 0x24060009, 0x24060000 | OWN_EXPLOSION_RANDOM(home_game) },
+        { 0x15b5fc, 0x2406000a, 0x24060001 + OWN_EXPLOSION_RANDOM(home_game) },
         { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* none is new; which are won: customize_open in event.c */
+    static const u32 resort_music[][3] = {          /* nine more and RANDOM: where the game knows its number, 19 */
+        { 0x268bc0, 20, RESORT_MUSICS + 2 }, { 0x15b648, 0x24060013, 0x24060001 + RESORT_MUSICS }, { 0x196828, 0x24020013, 0x24020001 + RESORT_MUSICS },
+        { 0x1d84c0, 0x24040013, 0x24040001 + RESORT_MUSICS }, { 0x1d84f4, 0x2a020013, 0x2a020001 + RESORT_MUSICS }, { 0x1d8504, 0x2610ffed, 0x26110000 - 1 - RESORT_MUSICS },
+        { 0x1d868c, 0x24040013, 0x24040001 + RESORT_MUSICS }, { 0x1d86ac, 0x2a220013, 0x2a220001 + RESORT_MUSICS }, { 0x1d86b8, 0x2631ffed, 0x26320000 - 1 - RESORT_MUSICS },
+        { 0x25d654, 0x13, 0x18 }, { 0x25d6b4, 5, 15 }, { 0x265164, 12, 22 },           /* the fifth has no pick of its own in the game: the tenth's files */
+        { 0x265178, 22, 44 } };                                                        /* what is heard at RANDOM */
     int errs = 0;
-    if (home_game != GAME_SIRIUS || !menu_there(CUSTOMIZE)) return 0;
-    for (u32 k = 0; k < 4; k++) {
-        const u32 *was = (const u32 *)W(list[k].table);
-        u32 *now = tab_alloc((k < 2 ? SIRIUS_FRAME_RANDOM + 1 : SIRIUS_COVER_RANDOM + 1) * 4);
+    if (!home || !menu_there(CUSTOMIZE)) return 0;
+    for (u32 k = 0; k < sizeof list / sizeof *list; k++) {
+        const u32 *was = (const u32 *)W(list[k].table), kept = k < 2 ? OWN_FRAME_RANDOM(home_game) - frames : list[k].had - list[k].random;
+        u32 *now = tab_alloc((kept + more[k] + list[k].random) * 4), *own = now + (k < 2 ? 0 : kept), *empress = now + (k < 2 ? frames : 0);
         if (!now) return -1;
-        if (k > 1) customize_added(now, list[k].table, SIRIUS_COVER + 1, 1, list[k].first, SIRIUS_COVERS);
-        else {
-            for (u32 i = 0; i < SIRIUS_FRAME_EMPRESS; i++) now[i] = HANDLE(list[k].first + i);
-            now[SIRIUS_FRAME_EMPRESS] = was[0]; now[SIRIUS_FRAME_EMPRESS + 1] = was[6];
-            now[SIRIUS_FRAME_RANDOM] = k ? was[7] : now[0];
+        for (u32 i = 0; i < more[k]; i++) own[i] = HANDLE(first[k] + i);
+        for (u32 i = 0; i < kept; i++) empress[i] = was[k < 2 && i ? 6 : i];            /* of EMPRESS's frames its own and its pop'n one */
+        for (u32 i = 0; i < list[k].random; i++) now[kept + more[k] + i] = k ? was[list[k].had - list[k].random + i] : now[0];
+        for (u32 i = 0; (k == 2 || k == 3) && i < replaced; i++) now[in_place[i]] = HANDLE(first[k] + OWN_COVERS + i);
+        for (u32 i = 0; i < 3 && list[k].lui[i]; i++) {
+            u32 lui = *W(list[k].lui[i]), addiu = *W(list[k].addiu[i]);
+            errs += apply_word(list[k].lui[i], (lui & 0xffff0000) | 0x26, (lui & 0xffff0000) | ((u32)now + 0x8000) >> 16, "customize") +
+                    apply_word(list[k].addiu[i], (addiu & 0xffff0000) | (list[k].table & 0xffff), (addiu & 0xffff0000) | ((u32)now & 0xffff), "customize");
         }
-        for (u32 i = 0; i < 2 && list[k].lui[i]; i++)
-            errs += apply_word(list[k].lui[i], 0x3c020026, 0x3c020000 | ((u32)now + 0x8000) >> 16, "customize") +
-                    apply_word(list[k].addiu[i], 0x24420000 | (list[k].table & 0xffff), 0x24420000 | ((u32)now & 0xffff), "customize");
     }
-    for (u32 k = 0; k < 4; k++) customize_added((u32 *)W(one[k].table), one[k].table, one[k].had, one[k].random, one[k].first, 1);
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
+    if (home_game == GAME_RESORT && look_sound(LOOK_MUSICS)) {
+        u32 *name = W(0x265100);
+        for (u32 i = 0; i < sizeof resort_music / sizeof *resort_music; i++) errs += apply_word(resort_music[i][0], resort_music[i][1], resort_music[i][2], "customize");
+        for (u32 i = 0; i < RESORT_MUSICS; i++) name[1 + i] = HANDLE(music + i);
+        name[1 + RESORT_MUSICS] = HANDLE(CUSTOMIZE_RANDOM);
+    }
     if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
     return errs ? -1 : 0;
 }
@@ -3710,7 +3722,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

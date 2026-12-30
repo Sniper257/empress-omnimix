@@ -16,10 +16,12 @@ sys.path.insert(0, str(HERE))
 import arcade_frame as F  # noqa: E402
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
+import resort_gallery  # noqa: E402
 import resort_globe as globe  # noqa: E402
+import resort_home  # noqa: E402
 import resort_icon  # noqa: E402
 import resort_launcher  # noqa: E402
-import resort_ending as ending  # noqa: E402
+import resort_messages  # noqa: E402
 import resort_play as play  # noqa: E402
 import resort_screens as screens  # noqa: E402
 import resort_select as select  # noqa: E402
@@ -27,13 +29,14 @@ import resort_sounds as sounds  # noqa: E402
 import resort_story  # noqa: E402
 import resort_story_play  # noqa: E402
 import sirius_menus as M  # noqa: E402
+import sirius_warning  # noqa: E402
 from arcade_import import RESORT_FILES as FILES, resort_graphics  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite  # noqa: E402
 from older_frames import Txp2  # noqa: E402
+from resort_screens import orange, sliced  # noqa: E402
 from sirius_menus import LAST, still  # noqa: E402
 
 OUT = 'skins/menus/resort_anthem'
-ORANGE = 36                                             # hue for EMPRESS's pinks
 SKY = 'orange_waku', 'orange_waku_kado'
 FRAME = ('ui_waku1', 'ui_waku2', 'ui_waku_line1', 'ui_waku_line2', 'ui_waku_line3', 'barcode', 'line_tex', 'title_music', 'title_select',
          'asterisk', 'music', 'select', 'information')
@@ -105,21 +108,6 @@ def inked(letters, shadow):
     near = vivid.filter(ImageFilter.MaxFilter(5))
     black = Image.new('RGBA', a.size, (0, 0, 0, 255))
     return Image.composite(letters, black, near), Image.composite(shadow, letters, near)
-
-
-def orange(colours):
-    return M.blue(colours, ORANGE)
-
-
-def sliced(image, size, edge):
-    """An image drawn out to a size, `edge` px at every side as they are."""
-    from PIL import Image
-    (w, h), (W, H), e = image.size, size, edge
-    out = Image.new('RGBA', size)
-    for x, tx, sw, dw in ((0, 0, e, e), (e, e, w - 2 * e, W - 2 * e), (w - e, W - e, e, e)):
-        for y, ty, sh, dh in ((0, 0, e, e), (e, e, h - 2 * e, H - 2 * e), (h - e, H - e, e, e)):
-            out.paste(image.crop((x, y, x + sw, y + sh)).resize((dw, dh), Image.BILINEAR), (tx, ty))
-    return out
 
 
 # the boxes in the pictures of the difficulties: in the bar, x (84 x 39 at y 19); lit, with a glow round them
@@ -382,17 +370,19 @@ def story(originals, data, ssp, megamix, progress):
 ROW_LIGHT = 255, 176, 40                                # of a song that was won: the orange of the arcade's chosen row
 
 
-def build(folder, megamix, progress=print, home=False):
-    """Whether the folder is Resort Anthem's. home: also the screens of its PS2 game (resort_screens.py)."""
+def build(folder, megamix, progress=print, home=False, disc=None):
+    """Whether the folder is Resort Anthem's. home: also the screens of its PS2 game (resort_screens.py); disc: the image of EMPRESS's first
+    disc for it (sirius_warning.py)."""
     source = resort_graphics(folder)
     if not source:
         return False
+    page = sirius_warning.page(disc) if home and disc else None
 
     def make(originals, island):
         made = remade(originals, orange, lambda c, a: song_select(c, a, island), score_window, wheel, Arcade(source))
         if home:
             made[M.PS2 % 303] = made[303]               # the launcher offers the PS2 game when this is there
-            made.update(screens.made(originals, source, progress))
+            made.update(screens.made(originals, arts, progress, page))
             made[M.UNLOCKED] = M.style_logos.packed([M.glowing(M.T.Container(made[0]).sprite(M.ROW), ROW_LIGHT)])
             try:
                 art = screens.Art((source / 'title.bin').read_bytes())
@@ -412,20 +402,24 @@ def build(folder, megamix, progress=print, home=False):
             except M.FAILURES as e:
                 progress('resort anthem menus: without STORY (%s)' % (str(e) or type(e).__name__))
             try:
-                made.update(M.evened({M.PS2 % 303: made[M.PS2 % 303], **select.others(originals[303], screens.arts_of(source))}))
+                made.update(M.evened({M.PS2 % 303: made[M.PS2 % 303], **select.others(originals[303], arts)}))
             except M.FAILURES as e:
                 progress('resort anthem menus: song select of the EXTRA STAGE and of STORY (%s)' % (str(e) or type(e).__name__))
         return made
     data = source.parent.parent
+    arts = screens.Arts(lambda name: (source / (name + '.bin')).read_bytes())
     island, ssp = source.parent / sirius_club.ISLAND, sounds.find(data) if home else None
-    files = [source / f for f in FILES] + [source / (name + '.bin') for name in screens.FILES * home] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
+    files = [source / f for f in FILES] + [source / (name + '.bin') for name in dict.fromkeys((*screens.FILES, *resort_home.FILES, *resort_gallery.FILES) * home)] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
     if home:
         files += resort_story.files(data) + [source / (name + '.bin') for name in resort_story_play.FILES]
     scripts = (__file__, F.__file__)
     if home:
-        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, globe.G, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank, resort_icon.S, resort_launcher.S, resort_story.sirius_party, resort_story_play.P)))
+        scripts += (*sorted(HERE.glob('resort_*.py')), *sorted(HERE.glob('sirius_*.py')), *(m.__file__ for m in (screens.afp_native, globe.G, sounds.older_sounds, sounds.select_music, sounds.keysound_bank)))
     M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island), *(M.inside(source.parent / globe.FOLDER) if home else ())], scripts,
-                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, (*screens.BUILD, *play.BUILD, *ending.BUILD, globe.CONTAINER, resort_story.MOULD, resort_story.KEY_LINE[0], resort_story_play.P.PLACE) * home, b'home' * home)
+                {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress,
+                (*screens.builders(), globe.CONTAINER, resort_story.MOULD, resort_story.KEY_LINE[0], resort_story_play.P.PLACE,
+                 resort_gallery.CONTAINER, resort_gallery.MOULD, resort_messages.MESSAGES, *resort_messages.WINDOWS, sirius_warning.CONTAINER) * home,
+                b'home' * home + (page.tobytes() if page else b''))
     return True
 
 

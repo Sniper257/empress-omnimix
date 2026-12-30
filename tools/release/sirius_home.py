@@ -73,10 +73,16 @@ def play_frames(parts):
     import older_frames as F
     import sirius_setup
     folder = parts['title'].folder.parent / sirius_setup.FRAME
-    (single, _), (double, _) = F.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], 'sirius')
+    return frames_of(F.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], 'sirius'), 'sirius')
+
+
+def frames_of(read, name):
+    """The frame of a reader of older_frames.py in all its widths."""
+    import older_frames as F
+    (single, _), (double, _) = read
     double = F.double(double)
-    return {name: image.convert('RGBA') for name, image in (
-        ('single', single), ('wide', F.widened(single, 'sirius')), ('double_left', F.double_left(double, 'sirius')), ('double_wide', F.double_wide(double, 'sirius')))}
+    return {width: image.convert('RGBA') for width, image in (
+        ('single', single), ('wide', F.widened(single, name)), ('double_left', F.double_left(double, name)), ('double_wide', F.double_wide(double, name)))}
 
 
 def cut(image, at, size):
@@ -126,17 +132,22 @@ def option_window(art, size, zoom, side):
     return out
 
 
-def options(native, parts, tools):
-    S, art, bars = native.sprites, parts['opt_select'], parts['tutorial']
-    S[TAB].image = tab(bars, S[TAB].size, 'left')
-    bar_light(native, CHOSEN, bars, CHOSEN_TAB, 'left')
-    frames = play_frames(parts)
+def framed_previews(native, frames):
+    """OPTIONS's pictures of a play frame, of those of play_frames()."""
+    S = native.sprites
     hers = {n: native.image(n) for n in {of for of, _ in DRAWN_ON.values()}}
     for n, (of, at) in DRAWN_ON.items():
         size = S[n].size
         S[n].image = carried_over(native.image(n), cut(hers[of], at, size), cut(frames['single'], at, size))
     for n, (name, at) in FRAMES.items():
         S[n].image = cut(frames[name], at, S[n].size)
+
+
+def options(native, parts, tools):
+    S, art, bars = native.sprites, parts['opt_select'], parts['tutorial']
+    S[TAB].image = tab(bars, S[TAB].size, 'left')
+    bar_light(native, CHOSEN, bars, CHOSEN_TAB, 'left')
+    framed_previews(native, play_frames(parts))
     S[MOVIE].image, S[TORN].image = S[TITLE].image, torn(S[TITLE].image)
     for n, (zoom, side) in KEYS.items():
         S[n].image = option_window(art, S[n].size, zoom, side)
@@ -296,11 +307,20 @@ def training(native, parts, tools):
 
 
 def records(native, parts, tools):
-    from PIL import Image
     S, art = native.sprites, parts['mselect']
+    list_rows(native, *(art.image(name).crop((120, 0, 121, ROW)) for name in ('LISTB', 'LISTR')))
+    window = tools.framed(art.image('SCO_DATA_W'), S[SCORES].size)
+    window.alpha_composite(art.image('SCO_DATA_FONT'), (8, 3))
+    S[SCORES].image = window
+
+
+def list_rows(native, plain, lit):
+    """The rows behind RECORDS's songs, of a column of an ordinary one and of the chosen one's."""
+    from PIL import Image
+    S = native.sprites
     size = S[ROWS].size
     old, out = native.image(ROWS).convert('RGB'), Image.new('RGBA', size)
-    grey, blue = (art.image(name).crop((120, 0, 121, ROW)).resize((size[0], ROW)) for name in ('LISTB', 'LISTR'))
+    grey, blue = (column.resize((size[0], ROW)) for column in (plain, lit))
     for y in range(0, size[1], ROW):
         chosen = max(old.getpixel((9, min(y + ROW // 2, size[1] - 1)))) > 60
         out.paste(blue if chosen else grey, (0, y))
@@ -311,16 +331,16 @@ def records(native, parts, tools):
         for r in a.records:
             if r.what is S[ROWS]:
                 r.keys[2] = [(t, v if v & 255 == 0 else SHOWN) for t, v in r.keys[2]]
-    window = tools.framed(art.image('SCO_DATA_W'), S[SCORES].size)
-    window.alpha_composite(art.image('SCO_DATA_FONT'), (8, 3))
-    S[SCORES].image = window
 
 
-def panels(page, parts, places, row):
-    """Windows of the arcade's data page where the game writes."""
-    from PIL import ImageDraw
+def data_page(parts):
     data = parts['card'].image(PAGE)
-    data = data.crop((2, FROM, data.width - 2, data.height - 2))
+    return data.crop((2, FROM, data.width - 2, data.height - 2))
+
+
+def panels(page, data, places, row):
+    """Windows of a picture where the game writes: in SIRIUS's look the arcade's data page."""
+    from PIL import ImageDraw
     page = page.copy()
     draw = ImageDraw.Draw(page)
     for (left, top, right, bottom), rows in places:

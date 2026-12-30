@@ -43,6 +43,7 @@ STORY_EFFECTS = {**dict(zip(('booing', 'gaya', 'kansei'), range(4320, 4323))),
                             range(4400, 6481, 80)))}
 PUZZLE = 4000, 1611
 STORY_BANK, TOGETHER, ROW = 'story%d', 255, 4           # a row that nothing else cuts short; one of EMPRESS's that is made like it
+PICK_BANK = 3                                           # EMPRESS's bank with the pick of her second music alone, as its first sound
 CHOICES = 9                                             # song select's other loops in CUSTOMIZE, after SELECT, each with its pick after 1600
 NARRATOR, VOICES = 6560, 62                             # the default one; the two others follow at + 80 and + 160
 
@@ -192,6 +193,9 @@ def made(ssp, megamix):
     out = {file: bank(select_music.empress(megamix, file).read_bytes(), slots, levels, CROWDS if file == 1 else ()) for file, slots in BANKS.items()}
     out.update((file, stream(levels, slot)) for file, slot in STREAMS.items())
     out[52] = stream(levels, TITLE, repeats=False)
+    if select_music.empress(megamix, PICK_BANK).is_file():
+        for n in range(1, CHOICES + 1):
+            out.update(zip(choice_files(n), choice(levels, megamix, n)))
     ending = Path(ssp).with_name('sys_ending.2dx')
     if ending.is_file():
         out['%dps2' % sirius_ending.SOUND] = sirius_ending.music(ending)
@@ -213,10 +217,14 @@ def story(ssp, megamix, effects):
     return out
 
 
-def choice(ssp, megamix, n):
-    """(song select's music, the bank with the pick that goes with it) of the nth of CHOICES, from 1."""
-    levels = Levels(ssp)
-    return stream(levels, SELECT + n), bank(select_music.empress(megamix, 2).read_bytes(), {**BANKS[2], DECIDE: older_sounds.SELECTS[18][SELECT + n]}, levels)
+def choice(levels, megamix, n):
+    """(song select's music, a small bank with the pick that goes with it) of the nth of CHOICES, from 1."""
+    return stream(levels, SELECT + n), bank(select_music.empress(megamix, PICK_BANK).read_bytes(), {1: older_sounds.SELECTS[18][SELECT + n]}, levels)
+
+
+def choice_files(n):
+    """The game's files for them. Its fifth has no pick: the tenth's stand in for it (launcher/main.c, resort_music)."""
+    return (22, 21) if n == 5 else (2 * n + 2, 2 * n + 1)
 
 
 def narrator(ssp):

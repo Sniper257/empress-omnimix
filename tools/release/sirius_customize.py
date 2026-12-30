@@ -31,12 +31,27 @@ def framed(native, icon, image):
     return out
 
 
+def framed_view(frame):
+    """A play frame's preview, on black."""
+    from PIL import Image
+    return Image.alpha_composite(Image.new('RGBA', FRAME, (0, 0, 0, 255)), frame.crop((0, 0, *FRAME)))
+
+
+def cover_icon(native, cover):
+    return framed(native, COVER_ICON, cover.crop((0, 120, 144, 210)))
+
+
 def disc_icon(native, disc):
     from PIL import Image
     out, disc = native.image(DISC_ICON), disc.resize((21, 21), Image.LANCZOS)
     out.paste((0, 0, 0), INSIDE)
     out.paste(disc.convert('RGB'), (16, 6), disc.getchannel('A'))
     return out
+
+
+def turning(N, still, discs):
+    """A turntable as CUSTOMIZE shows it."""
+    return N.Animation([still(s, *DISC_AT, 2 * n, 2 * n + 2, pivot=(8, 10)) for n, s in enumerate(discs)], 2 * len(discs))
 
 
 def frame(parts, name):
@@ -65,12 +80,12 @@ def changed(native, parts, tools):
     for n in NAMES:
         S[n].image = named(native.image(n), parts['mselect'].image('SO_17TH'))
     items = parts[PARTS[1]]
-    burst, discs = items.animations[sirius_items.EXPLOSION], [tools.N.Sprite(i) for i in sirius_items.discs(items, sirius_items.NARROW)]
+    burst, discs = items.animations[sirius_items.EXPLOSION], [tools.N.Sprite(i) for i in sirius_items.discs(sirius_items.turning(items), sirius_items.NARROW)]
     covers = [parts[PARTS[0]].image(sirius_items.COVER % n).convert('RGB').resize(COVER, Image.LANCZOS).convert('RGBA') for n in sirius_items.COVERS]
     frames = [frame(parts, name) for name in FRAMES]
     S += map(tools.N.Sprite, [
         framed(native, EXPLOSION_ICON, burst.records[-3].what.image.crop((2, 18, 50, 48))), disc_icon(native, discs[0].image),
-        *covers, *(framed(native, COVER_ICON, c.crop((0, 120, 144, 210))) for c in covers),
-        *(Image.alpha_composite(Image.new('RGBA', FRAME, (0, 0, 0, 255)), f.crop((0, 0, *FRAME))) for f in frames),
+        *covers, *(cover_icon(native, c) for c in covers),
+        *(framed_view(f) for f in frames),
         *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER]) for f, name in zip(frames, FRAMES))])
-    A += [burst, tools.N.Animation([tools.still(s, *DISC_AT, 2 * n, 2 * n + 2, pivot=(8, 10)) for n, s in enumerate(discs)], 2 * len(discs))]
+    A += [burst, turning(tools.N, tools.still, discs)]

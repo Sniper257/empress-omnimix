@@ -1,5 +1,7 @@
 """EMPRESS's screens in the look of the Resort Anthem arcade, its animations as they are (afp_native.py); resort_menus.py builds them
 with song select."""
+from functools import cached_property
+
 import afp_native
 import native_anim as N
 import sirius_menus as M
@@ -21,6 +23,24 @@ class Art:
 
     def animation(self, clip, **part):
         return afp_native.animation(self.clips, self.pictures, clip, **part)
+
+
+ORANGE = 36                                             # hue for EMPRESS's pinks
+
+
+def orange(colours):
+    return M.blue(colours, ORANGE)
+
+
+def sliced(image, size, edge):
+    """An image drawn out to a size, `edge` px at every side as they are."""
+    from PIL import Image
+    (w, h), (W, H), e = image.size, size, edge
+    out = Image.new('RGBA', size)
+    for x, tx, sw, dw in ((0, 0, e, e), (e, e, w - 2 * e, W - 2 * e), (w - e, W - e, e, e)):
+        for y, ty, sh, dh in ((0, 0, e, e), (e, e, h - 2 * e, H - 2 * e), (h - e, H - e, e, e)):
+            out.paste(image.crop((x, y, x + sw, y + sh)).resize((dw, dh), Image.BILINEAR), (tx, ty))
+    return out
 
 
 def shown(own, new, more=()):
@@ -127,13 +147,13 @@ def alone(sprite, pivot=(0, 0), at=(0, 0), length=180, **more):
     return Animation([M.still(sprite, *at, end=length, pivot=pivot, **more)], length)
 
 
-def endless(art, clip, first, change=lambda animation: animation, **part):
-    """A clip once, and from `first` on that part of it again and again. change: what is done to both."""
-    once, again = change(art.animation(clip, last=first, hold=False, **part)), change(art.animation(clip, first=first, **part))
+def endless(art, clip, first, change=lambda animation: animation, begin=0, **part):
+    """A clip once, from its frame `begin`, and from `first` on that part of it again and again. change: what is done to both."""
+    once, again = change(art.animation(clip, first=begin, last=first, hold=False, **part)), change(art.animation(clip, first=first, **part))
     for r in again.records:                             # what stays shares its sheets with nothing that goes
         if r.kind == SPRITE and not r.what.alone:
             r.what.alone = STAYS
-    return Animation([afp_native.looped(again, first), *once.records], S.LONG)
+    return Animation([afp_native.looped(again, first - begin), *once.records], S.LONG)
 
 
 def mode(native, arts):
@@ -567,30 +587,50 @@ BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_r
 FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
-def arts_of(source):
-    """What gives the arcade's files by their names; one at a time, as they are large."""
-    held = {}
+class Arts:
+    """The arcade's files by their names, one at a time: they are large. read: a file's bytes."""
+    def __init__(self, read):
+        self.read, self.held = read, (None, None)
 
-    def arts(name, halved=()):
-        if name not in held:
-            held.clear()
-            held[name] = Art((source / (name + '.bin')).read_bytes(), halved)
-        return held[name]
-    return arts
+    def __call__(self, name, halved=()):
+        if self.held[0] != name:
+            self.held = None, None
+            self.held = name, Art(self.read(name), halved)
+        return self.held[1]
+
+    @cached_property
+    def titles(self):
+        import resort_letters
+        return resort_letters.Titles(self)
 
 
-def made(originals, source, progress):
-    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. source: the folder of the arcade's files."""
+def builders():
+    """{container: what changes it}"""
     import resort_ending
+    import resort_home
     import resort_play
     import resort_select
-    out, arts = {}, arts_of(source)
-    for number, change in {**resort_select.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}.items():
+    return {**resort_select.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
+
+
+def made(originals, arts, progress, page=None):
+    """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. arts: the arcade's; page: the
+    disc's about a bright room (sirius_warning.py)."""
+    import resort_gallery
+    import resort_messages
+    out = {}
+    failed = lambda what, e: progress("resort anthem menus: EMPRESS's %s (%s)" % (what, str(e) or type(e).__name__))
+    for number, change in builders().items():
         try:
             native = N.Native(originals[number])
-            change(native, arts)
+            how = change(native, arts) or {}            # what it may return: for native_anim.sheets_for
             lighter(native)
-            out[M.PS2 % number] = native.packed()
+            out[M.PS2 % number] = native.packed(**how)
         except M.FAILURES as e:
-            progress("resort anthem menus: EMPRESS's %s (%s)" % (S.NAMES.get(number, number), str(e) or type(e).__name__))
+            failed(S.NAMES.get(number, number), e)
+    for what, make in ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)):
+        try:
+            out.update((name if isinstance(name, str) else M.PS2 % name, data) for name, data in make().items())
+        except M.FAILURES as e:
+            failed(what, e)
     return out

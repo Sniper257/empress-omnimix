@@ -73,7 +73,7 @@ class Resort(unittest.TestCase):
         cls.megamix = root / 'm'
         (cls.megamix / 'EMPRESS').mkdir(parents=True)
         exe, base = bytearray(M.FILE_TABLE - 0x100000 + 0x80 + 12 * 60), []
-        cls.own = {1: empress_bank(24, 400), 2: empress_bank(14, 700)}
+        cls.own = {1: empress_bank(24, 400), 2: empress_bank(14, 700), R.PICK_BANK: empress_bank(2, 1200)}
         for file, bank in cls.own.items():
             struct.pack_into('<3I', exe, M.FILE_TABLE - 0x100000 + 0x80 + 12 * file, 0x1000 * file, -(-len(bank) // 2048), len(bank))
             (cls.megamix / str(file)).write_bytes(bank)
@@ -142,9 +142,12 @@ class Resort(unittest.TestCase):
 
     def test_a_choice_has_its_own_pick(self):
         self.assertEqual(O.SELECTS[18], {**{R.SELECT + n: 1600 + n for n in range(R.CHOICES + 1)}, R.EXTRA: R.EXTRA_DECIDE})
-        music, bank = R.choice(self.ssp, self.megamix, 9)
+        music, bank = R.choice(R.Levels(self.ssp), self.megamix, 9)
         self.assertNotEqual(music, self.made[44])
-        self.assertAlmostEqual(K.read(bank)['slots'][R.DECIDE]['ms'], 480, delta=2)
+        self.assertAlmostEqual(K.read(bank)['slots'][1]['ms'], 480, delta=2)
+        files = [f for n in range(1, R.CHOICES + 1) for f in R.choice_files(n)]
+        self.assertEqual((len(set(files)), min(files), [f for f in files if f in (11, 12)]), (18, R.PICK_BANK, []))
+        self.assertEqual([self.made[f] for f in R.choice_files(9)], [music, bank])
         self.assertAlmostEqual(self.banks[2]['slots'][R.DECIDE]['ms'], 300, delta=2)
 
     def test_the_narrator_has_a_call_for_every_folder_of_the_arcade(self):

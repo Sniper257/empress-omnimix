@@ -62,14 +62,23 @@ def scanned(image):
     return Image.fromarray((np.asarray(image.convert('RGB')) * rows).round().clip(0, 255).astype(np.uint8)).convert('RGBA')
 
 
+def dimmed(picture, by=DIM):
+    """A picture of the whole screen, darker and with the lines, for white letters."""
+    from PIL import Image
+    sky = Image.new('RGBA', picture.size, (0, 0, 0, 255))
+    sky.alpha_composite(picture.convert('RGBA'))
+    return scanned(Image.merge('RGB', [c.point(lambda v, k=k: round(v * k)) for c, k in zip(sky.convert('RGB').split(), by)]))
+
+
 def container(original, arcades, found):
     """The logos' container with the page made from the disc's."""
+    return written(original, dimmed(arcades(BACK[0]).image(BACK[1])), found)
+
+
+def written(original, sky, found):
     import native_anim
     from PIL import Image, ImageChops, ImageFilter
     letters = lettering(found)
-    sky = Image.new('RGBA', found.size, (0, 0, 0, 255))
-    sky.alpha_composite(arcades(BACK[0]).image(BACK[1]).convert('RGBA'))
-    sky = scanned(Image.merge('RGB', [c.point(lambda v, k=k: round(v * k)) for c, k in zip(sky.convert('RGB').split(), DIM)]))
     shade = ImageChops.offset(letters, *SHADE_AT).filter(ImageFilter.GaussianBlur(SHADE_SOFT)).point(lambda v: round(v * SHADE))
     sky.paste(Image.new('RGBA', sky.size, 'black'), (0, 0), shade)
     sky.paste(Image.new('RGBA', sky.size, (255, 255, 255, 255)), (0, 0), letters)

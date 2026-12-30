@@ -11,17 +11,26 @@
 #define CUSTOM_ART_KINDS 6u
 #define SIRIUS_ART_ID 62u       /* the SIRIUS arcade's explosion (kind 1) and turntable */
 #define SIRIUS_COVER_ID 500u    /* its first new lane cover (kinds 2, 3) */
-/* CUSTOMIZE as SIRIUS PS2: the arcade's own after EMPRESS's choices, but its seven frames first; RANDOM is last
- * (sirius_customize.py) */
-#define SIRIUS_FRAME_EMPRESS 7u  /* EMPRESS's own, then its pop'n one */
-#define SIRIUS_FRAME_RANDOM 9u
-#define SIRIUS_COVER 36u
-#define SIRIUS_COVERS 6u
-#define SIRIUS_COVER_RANDOM (SIRIUS_COVER + SIRIUS_COVERS)
-#define SIRIUS_TURNTABLE 9u
-#define SIRIUS_TURNTABLE_RANDOM 10u
-#define SIRIUS_EXPLOSION 9u
-#define SIRIUS_EXPLOSION_RANDOM 10u     /* and S-RANDOM */
+#define RESORT_ART_ID 60u       /* the Resort Anthem arcade's two explosions and turntables, each a number (resort_items.py) */
+#define RESORT_COVER_ID 490u
+/* CUSTOMIZE in the PS2 game of an arcade (skin.home_game): the arcade's own after EMPRESS's choices, but its frames first; RANDOM is
+ * last (sirius_customize.py, resort_customize.py) */
+#define OWN(game,sirius,resort) ((game)==GAME_RESORT?(resort):(sirius))
+#define OWN_ART_ID(game) OWN(game,SIRIUS_ART_ID,RESORT_ART_ID)
+#define OWN_COVER_ID(game) OWN(game,SIRIUS_COVER_ID,RESORT_COVER_ID)
+#define OWN_FRAMES(game) OWN(game,7u,4u)            /* then EMPRESS's own, and with SIRIUS's its pop'n one */
+#define OWN_FRAME_RANDOM(game) OWN(game,9u,5u)
+#define OWN_COVER 36u
+#define OWN_COVERS 6u           /* Resort Anthem has four more in place of pictures of EMPRESS's (RESORT_IN_PLACE) */
+#define OWN_COVER_RANDOM (OWN_COVER + OWN_COVERS)
+#define RESORT_IN_PLACE { 14, 25, 34, 35 }
+#define OWN_TURNTABLE 9u
+#define OWN_TURNTABLES(game) OWN(game,1u,2u)
+#define OWN_TURNTABLE_RANDOM(game) (OWN_TURNTABLE + OWN_TURNTABLES(game))
+#define OWN_EXPLOSION 9u
+#define OWN_EXPLOSIONS(game) OWN(game,1u,2u)
+#define OWN_EXPLOSION_RANDOM(game) (OWN_EXPLOSION + OWN_EXPLOSIONS(game))   /* and S-RANDOM */
+#define RESORT_MUSICS 9          /* the row of song select's music: these after the first one (resort_sounds.py, CHOICES) */
 #define CUSTOM_BOMB_BASE 32u
 struct custom_art_pack {unsigned id,fid,frames;short x,y;char name[28];};
 struct custom_art_catalog {unsigned version,count[CUSTOM_ART_KINDS];struct custom_art_pack packs[];};

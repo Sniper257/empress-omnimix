@@ -86,19 +86,23 @@ def pictures(arcades, results, picture=None):
     return first + scenes, [results[name] for name in ('RE_00', 'RE_10', 'RE_06')] + first + [results[sirius_pictures.CLASS[n]] for n in RANKS] + scenes
 
 
-def with_row(gallery, tools):
+def with_row(gallery, N):
     """Container 199 with empty places for the small pictures of the last row, before anything else is added to it."""
     from PIL import Image
-    return tools.N.extended(gallery, SHEET, {}, [((THUMB[0] * n, ROW), Image.new('RGBA', THUMB)) for n in range(MORE)], LAST)
+    return N.extended(gallery, SHEET, {}, [((THUMB[0] * n, ROW), Image.new('RGBA', THUMB)) for n in range(MORE)], LAST)
 
 
 def made(gallery, mould, arcades, results, tools, picture=None):
     """{file or container: bytes}; gallery: container 199 as the look has it."""
+    return filled(gallery, mould, *pictures(arcades, results, picture), tools.N, tools.bluer)
+
+
+def filled(gallery, mould, files, places, N, edge):
+    """The same of (those that no result has, all by their places); edge: what changes the colours of a cell's."""
     from PIL import Image
-    files, places = pictures(arcades, results, picture)
     out = {}
     for n, image in enumerate(files):
-        native = tools.N.Native(mould)
+        native = N.Native(mould)
         for sprite in native.sprites:
             if sprite.size != sirius_pictures.SIZE:
                 raise ValueError('unknown picture %d' % MOULD)
@@ -106,5 +110,5 @@ def made(gallery, mould, arcades, results, tools, picture=None):
         out[FILE % n] = native.packed()
     small = [image.convert('RGB').resize(THUMB, Image.Resampling.LANCZOS).convert('RGBA') for image in places]
     room = UNUSED.start - len(CELLS) - SMALL
-    drawn_there = {**{SMALL + n: image for n, image in enumerate(small[:room])}, **{LAST + n: image for n, image in enumerate(small[room:])}, **dict.fromkeys(CELLS, tools.bluer), **dict.fromkeys(UNUSED)}
-    return {CONTAINER: tools.N.extended(gallery, SHEET, drawn_there, []), **out}
+    drawn_there = {**{SMALL + n: image for n, image in enumerate(small[:room])}, **{LAST + n: image for n, image in enumerate(small[room:])}, **dict.fromkeys(CELLS, edge), **dict.fromkeys(UNUSED)}
+    return {CONTAINER: N.extended(gallery, SHEET, drawn_there, []), **out}

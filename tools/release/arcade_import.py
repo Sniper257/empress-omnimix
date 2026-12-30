@@ -133,15 +133,17 @@ def titles_and_holds(contents, megamix, work, made, older=()):
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
 
-def resort_look(older, megamix):
+def resort_look(older, megamix, disc=None):
     """Resort Anthem as a PS2 game: its own menus and play frames, and no other skins."""
     import older_frames
+    import resort_items
     import resort_menus
     import resort_popups
     print('== Resort Anthem\'s menus and play frames')
     for folder in older:
-        if resort_menus.build(folder, megamix, home=True):
+        if resort_menus.build(folder, megamix, home=True, disc=disc):
             older_frames.build(folder, megamix, home=True)
+            resort_items.build(folder, megamix)
             resort_popups.build(folder, megamix)
 
 
@@ -200,7 +202,7 @@ def main(argv=None):
                         "menu music (older_sounds.py); repeatable")
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
-    p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before SIRIUS PS2\'s title (sirius_warning.py)')
+    p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before the title of an arcade as a PS2 game (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='an arcade as a PS2 game (home_games.py): small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
     p.add_argument('--dual-layer', action='store_true', help='an arcade as a PS2 game: also the songs of its second list (sirius-ps2-dl.txt, resort-ps2-dl.txt), folders by style, room for a dual-layer DVD')
@@ -252,7 +254,7 @@ def main(argv=None):
     if not a.skip_skins or home and not a.only:
         titles_and_holds(contents, megamix, work, made, older)
         if home is home_games.RESORT:
-            resort_look(older, megamix)
+            resort_look(older, megamix, a.disc)
         elif home:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:

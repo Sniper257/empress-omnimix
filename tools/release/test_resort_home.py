@@ -1,0 +1,113 @@
+"""The home version's screens in Resort Anthem's look: colours, lettering, lights, and the pictures and packs that go with them."""
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+try:
+    import numpy as np
+    from PIL import Image
+    import resort_gallery as G
+    import resort_home as H
+    import resort_items as I
+    import resort_messages as W
+    import resort_screens as R
+except ImportError:
+    H = None
+
+OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
+
+
+@unittest.skipIf(H is None, 'Pillow or numpy is not installed')
+class Home(unittest.TestCase):
+    def test_no_purple_or_pink_of_empresss_is_left(self):
+        import colorsys
+        colours = [(*(round(255 * c) for c in colorsys.hsv_to_rgb(h / 360, s, v)), 255) for h in range(270, 345, 5) for s in (.5, .8, 1) for v in (.4, .7, 1)]
+        for r, g, b, a in H.own_colours(np.array(colours, np.uint8)).tolist():
+            h, s, _ = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            self.assertTrue(s < .1 or h * 360 < 60, (r, g, b))
+            self.assertEqual(a, 255)
+        plain = np.array([(0, 0, 0, 0), (255, 255, 255, 255), (128, 128, 128, 90), (255, 160, 0, 255)], np.uint8)
+        self.assertEqual(H.own_colours(plain.copy())[[0, 1, 3]].tolist(), plain[[0, 1, 3]].tolist())
+
+    def test_black_words_have_no_edge(self):
+        word = Image.new('RGBA', (20, 9))
+        word.paste((0, 0, 0, 255), (2, 1, 18, 8))
+        word.paste((255, 255, 255, 255), (4, 3, 16, 6))
+        out = H.inked(word)
+        self.assertEqual([out.getpixel(p) for p in ((10, 4), (2, 1), (0, 0))], [(0, 0, 0, 255), (0, 0, 0, 0), (0, 0, 0, 0)])
+
+    def test_a_light_goes_round_its_box_and_fades_before_the_pictures_edge(self):
+        inside = 20, 16, 180, 60
+        out = H.light((200, 76), inside).convert('L')
+        self.assertEqual(out.getpixel((100, 38)), 0)
+        self.assertGreater(min(out.getpixel((100, inside[1] - 3)), out.getpixel((100, inside[3] + 1)), out.getpixel((inside[0] - 3, 38)), out.getpixel((inside[2] + 1, 38))), 90)
+        self.assertLess(max(max(out.crop(b).getextrema()) for b in ((0, 0, 200, 1), (0, 75, 200, 76), (0, 0, 1, 76), (199, 0, 200, 76))), 24)
+
+    def test_the_builder_has_its_modules_and_every_screen_once(self):
+        pack = Path(H.__file__).with_name('pack_release.py').read_text(encoding='utf-8')
+        for name in 'home', 'customize', 'gallery', 'messages', 'items':
+            self.assertEqual(pack.count("'resort_%s.py'" % name), 1)
+        others = {W.MESSAGES, *W.WINDOWS, G.CONTAINER, W.sirius_warning.CONTAINER}
+        self.assertFalse(others & set(H.BUILD))
+        source = (OFFDISC / 'launcher' / 'main.c').read_text(encoding='utf-8')
+        self.assertLess(max({*H.BUILD, *others}), int(re.search(r'#define CONTAINERS (\d+)', source)[1]))
+
+    def test_the_messages_name_this_game_and_keep_their_small_lettering(self):
+        self.assertIn('RESORT ANTHEM', W.NAME)
+        words = Image.new('L', (200, 300))
+        words.paste(255, (20, 20, 21, 100))                     # a thin letter of the heading
+        words.paste(255, (20, 200, 120, 220))
+        words.putpixel((180, 210), 255)
+        out = W.whole(words)
+        self.assertEqual([out.getpixel(p) for p in ((20, 60), (60, 210), (180, 210))], [255, 255, 0])
+
+
+@unittest.skipIf(H is None, 'Pillow or numpy is not installed')
+class Gallery(unittest.TestCase):
+    def test_it_has_fifty_pictures_in_the_runtimes_order(self):
+        shades = {}
+
+        class Art:
+            def __init__(self, file):
+                self.file = file
+
+            def image(self, name):
+                shade = shades.setdefault((self.file, name), len(shades) + 1)
+                return Image.new('RGBA', (1000 if (self.file, name) == G.SUNSET else 640, 240 if self.file.startswith('st_') else 480), (shade, shade, shade, 255))
+        with mock.patch.object(H, 'title_picture', lambda arts: Image.new('RGBA', (640, 480), (200, 0, 0, 255))):
+            files, places = G.pictures(Art)
+        c = (OFFDISC / 'songdb.h').read_text(encoding='utf-8')
+        number = lambda name: int(re.search(r'#define %s (\d+)' % name, c)[1])
+        self.assertEqual((len(files), len(places)), (number('GALLERY_FILES'), number('GALLERY_PLACES')))
+        self.assertEqual({image.size for image in files + places}, {(640, 480)})
+        shade = lambda image: image.convert('RGB').getpixel((320, 240))[0]
+        self.assertEqual([shade(places[n]) for n in range(3)], [shades[name] for name in G.RESULTS])
+        self.assertEqual((shade(places[3]), shade(places[4]), shade(places[10])), (200, shades[G.SUNSET], shades[G.BOSS]))
+        self.assertEqual([shade(p) for p in places[40:]], [shades[name] for name in G.STORY])
+        self.assertEqual([shade(p) for p in files], [shade(p) for p in places[3:11] + places[40:]])
+
+    def test_the_results_are_the_containers_that_the_runtime_opens(self):
+        c = (OFFDISC / 'gallery.c').read_text(encoding='utf-8')
+        opened = [int(n) for n in re.search(r'resort\[GALLERY_TITLE\] = \{([^}]+)\}', c)[1].split(',')]
+        self.assertEqual([R.WHOLE[n] for n in opened], list(G.RESULTS))
+
+
+@unittest.skipIf(H is None, 'Pillow or numpy is not installed')
+class Items(unittest.TestCase):
+    def test_the_packs_stand_beside_those_of_others(self):
+        import sirius_items
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / sirius_items.X.CATALOG
+            path.parent.mkdir(parents=True)
+            path.write_text('MMCA1\n1 62 1 0 0 %ssirius_1_62-0.bin SIRIUS\n' % sirius_items.X.COMPILED, encoding='utf-8')
+            for data in b'one', b'two':
+                sirius_items.catalogued(d, I.MARK, [(1, I.PACK, 'RESORT ANTHEM 1', (data, 1, (0, 0)))])
+            lines = path.read_text(encoding='utf-8').splitlines()
+            self.assertEqual((len(lines), len(list((Path(d) / sirius_items.X.COMPILED).glob(I.MARK + '*')))), (3, 1))
+            self.assertTrue(any('sirius_' in l for l in lines))
+
+
+if __name__ == '__main__':
+    unittest.main()

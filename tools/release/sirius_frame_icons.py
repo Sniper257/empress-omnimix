@@ -49,16 +49,22 @@ def whole(image):
 def icon(border, place, frame, name, boss):
     """border: one of EMPRESS's icons, whose picture is at the place."""
     from PIL import Image, ImageEnhance
-    left, tall = (frame.width - MIDDLE) // 2, H * MIDDLE // W
-    middle = frame.crop((left, frame.height - tall, left + MIDDLE, frame.height)).resize((W, H), Image.LANCZOS)
     if name in LIGHTS:
         (out, emblem), lower = shining(LIGHTS[name]), 10
     else:
         picture, seen = PICTURES[name]
         out, emblem, lower = whole(boss.image(picture)).crop(seen).resize((W, H), Image.LANCZOS), None, 20
         out = ImageEnhance.Brightness(ImageEnhance.Contrast(out).enhance(1.2)).enhance(1.25)
-    out.paste(ImageEnhance.Brightness(middle.convert('RGB')).enhance(1.25), (0, lower), middle.getchannel('A'))
+    before(out, frame, lower)
     if emblem:
         out.paste(plain(150 + v // 2 for v in LIGHTS[name]), (0, 0), emblem)
     border.paste(out.resize(SIZE, Image.LANCZOS), place)
     return border
+
+
+def before(out, frame, lower):
+    """The middle of a play frame over a picture, so many rows lower."""
+    from PIL import Image, ImageEnhance
+    left, tall = (frame.width - MIDDLE) // 2, H * MIDDLE // W
+    middle = frame.crop((left, frame.height - tall, left + MIDDLE, frame.height)).resize((W, H), Image.LANCZOS)
+    out.paste(ImageEnhance.Brightness(middle.convert('RGB')).enhance(1.25), (0, lower), middle.getchannel('A'))

@@ -19,6 +19,7 @@ static u8 won[64],screen[64],view[64],grades[COURSE_GRADE+2];
 #define GALLERY_VIEW view
 static s32 drawn[4][3],draws,asked;
 static u32 entries[GALLERY_FIRST*4+4];
+static struct {u32 home_game;} skin={GAME_SIRIUS};static s32 experts,stories;enum{STORY_LEVELS=5,STORY_CHAPTERS=3,STORY_STAGES=18};static s32 story_complete(s32 e){assert(e%6==5);return stories>>(e/6)&1;}static s32 event_experts(void){return experts;}
 static sdb_t sdb;static struct event event;static struct courses courses;
 #undef SKIN_ENTRIES
 #define SKIN_ENTRIES 0
@@ -62,5 +63,14 @@ int main(void)
     assert(gallery_open(0,6)&&gallery_open(0,GALLERY_EXTRA)&&!gallery_open(0,0)&&!gallery_open(0,19)&&count()==1+6+10+8+1);
     sdb.courses=0;assert(gallery_open(0,19)&&count()==GALLERY_PLACES-4);
     assert(opened(40)==GALLERY_FIRST&&entry[1]==108&&opened(49)==GALLERY_FIRST&&entry[1]==117);
+    /* Resort Anthem's: good results, the title, the sunset, a view for each course played */
+    skin.home_game=GAME_RESORT;sdb.courses=&courses;grades[COURSE_GRADE]=grades[COURSE_GRADE+1]=0;
+    assert(count()==1+1+10&&!gallery_open(0,GALLERY_STAFF)&&gallery_open(0,40)&&!gallery_open(0,GALLERY_PLACES));
+    experts=3;assert(count()==15&&gallery_open(0,7)&&!gallery_open(0,8));ev_ranks=1;ev_plays=PLAYS_STANDARD;assert(gallery_open(0,2)&&gallery_open(0,4)&&count()==17);
+    grades[COURSE_GRADE]=2;assert(count()==19);
+    assert(opened(0)==4&&opened(1)==8&&opened(2)==5&&opened(3)==GALLERY_FIRST&&entry[1]==100&&opened(11)==31&&opened(29)==55);
+    event.party.file[0][1]=1;assert(count()==9&&!gallery_open(0,40));stories=1|1<<4|1<<14;assert(gallery_open(0,42)&&!gallery_open(0,43)&&count()==12);
+    event.song[EV_FIRST]=9;assert(!gallery_open(0,GALLERY_EXTRA));ev_kept[4]=1u<<EV_FIRST;assert(gallery_open(0,GALLERY_EXTRA));
+    ev_plays=PLAYS_ALL;assert(count()==GALLERY_PLACES);
     return 0;
 }

@@ -168,7 +168,7 @@ ART = {
              none=(22, 31, 39, 50, 61, 62, 63, 64, 66, 70, 71), chosen={35: 'ANOTHER', 37: 'HYPER', 38: 'NORMAL'}, wiped={128: (4, (0, 0, 263, 26), (377, 0, 640, 26))}, pills=range(130, 167), player={**players(41)['player'], 47: ('PLAYER02', 1), 48: ('PLAYER01', 1)},
              player_flash=(46, 49)),
     305: Art(top=(22,), heading={26: 'MUSIC RECORDS'}, back={0: ('hiscore', 'SCO_BG')}, light=(19,), none=(16,)),
-    306: Art(back={0: lambda parts, tools, own: sirius_home.panels(framed_page(parts, ' ', .7), parts, sirius_traces.PANELS, sirius_traces.ROW)}, heading={264: 'STATISTICS'}),
+    306: Art(back={0: lambda parts, tools, own: sirius_home.panels(framed_page(parts, ' ', .7), sirius_home.data_page(parts), sirius_traces.PANELS, sirius_traces.ROW)}, heading={264: 'STATISTICS'}),
     SETUP: Art(pills=range(95, 108),
              heading={88: 'NAME ENTRY', 90: 'CONTROLLER SETUP', 92: 'SCREEN SETTING'}),
     sirius_customize.SCREEN: Art(back={2: BLUEPRINT}, top=(48,), bottom=(47,), heading={56: 'CUSTOMIZE'}, lit=(49, 50, 51, 112, 113, 158, 159),
@@ -352,7 +352,7 @@ def gallery(data, parts, tools, signs):
     whole = Image.new('RGBA', (2 * width, height), (0, 0, 0, 255))      # what flashes over it, in the two pictures of EMPRESS's name
     whole.alpha_composite(name, (at[0] - GALLERY_AT[0], at[1] - GALLERY_AT[1]))
     halves = {n: whole.crop((x, 0, x + width, height)) for n, x in zip(GALLERY_NAME, (0, width))}
-    data = N.repainted(sirius_gallery.with_row(data, tools), tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: top, **halves}, range(3))
+    data = N.repainted(sirius_gallery.with_row(data, N), tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: top, **halves}, range(3))
 
     turn = mode.animations['3D_SMALL_MARK']
     height_of = {id(r.what): (lambda box: box[3] - box[1])(r.what.image.getbbox()) for r in turn.records}

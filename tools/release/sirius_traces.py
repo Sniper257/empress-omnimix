@@ -325,8 +325,8 @@ def changed(number, native, parts, tools):
 # Messages and small windows that are otherwise only recoloured, painted in place: the picture that is there -> ours
 NAME_AT = {1: (320, 178), 2: (320, 180), 8: (186, 56), 9: (186, 54), 23: (186, 68), 24: (186, 68), 27: (146, 61)}      # of a patch with `16 EMPRESS`
 LINE, SIX, NAME_END, EDGE = 22, 12, 118, 122            # its height; in it the 6 and the end; what a window's own frame takes
-CUT = {'S': (105, 118), 'R': (69, 83)}                  # letters of EMPRESS that SIRIUS has too
-WIDTHS = {'7': 11, ' ': 6, 'I': 5, 'U': 13}
+CUT = {'S': (105, 118), 'R': (69, 83), 'E': (30, 41), 'M': (41, 57)}     # letters of EMPRESS that other names have too
+WIDTHS = {'7': 11, '8': 12, ' ': 6, 'I': 5, 'U': 13, 'O': 17, 'T': 13, 'A': 15, 'N': 15, 'H': 14}
 
 
 def letter(which):
@@ -345,20 +345,42 @@ def letter(which):
         draw.line((left, top, left, 13 * k), 255, w)
         draw.line((right, top, right, 13 * k), 255, w)
         draw.arc((k, foot - 11 * k + 6, 11 * k + w // 2, foot), 0, 180, 255, w)
+    elif which == '8':
+        draw.ellipse((2 * k, top, 9 * k, 11 * k), outline=255, width=w)
+        draw.ellipse((k, 10 * k - 4, 10 * k, foot), outline=255, width=w)
+    elif which == 'O':
+        draw.ellipse((k, top - 2, 15 * k + 4, foot + 2), outline=255, width=w)
+    elif which == 'T':
+        draw.rectangle((k, top, 12 * k, top + w - 2), 255)
+        draw.rectangle((6 * k - 3, top, 6 * k + w - 3, foot), 255)
+    elif which == 'A':
+        draw.line((k + 4, foot, 7 * k, top, 13 * k - 4, foot), 255, w)
+        draw.line((4 * k, 14 * k - 4, 10 * k, 14 * k - 4), 255, w)
+    elif which in 'NH':
+        end = WIDTHS[which] * k - k - w
+        for left in k, end:
+            draw.rectangle((left, top, left + w - 2, foot), 255)
+        draw.line((k + w // 2, top, end + w // 2, foot) if which == 'N' else (k, 11 * k, end, 11 * k), 255, w)
     return Image.merge('RGB', [out.resize((WIDTHS[which], LINE), Image.BOX)] * 3)
 
 
-def renamed(at, framed):
-    """EMPRESS's name in a message as SIRIUS's, the line in the middle again."""
+def renamed(at, framed, title='7 SIRIUS'):
+    """EMPRESS's name in a message as another's, from the 6 on; the line in the middle again."""
+    from PIL import Image
+
     def change(image):
         x, y = at
         edge = EDGE if framed else 0
         line = image.crop((edge, y, image.width - edge, y + LINE)).convert('RGB')
         x -= edge
         patch = line.crop((x, 0, x + 120, LINE))
-        name = [letter('7'), letter(' ')] + [patch.crop((CUT[c][0], 0, CUT[c][1], LINE)) if c in CUT else letter(c) for c in 'SIRIUS']
+        name = [patch.crop((CUT[c][0], 0, CUT[c][1], LINE)) if c in CUT else letter(c) for c in title]
         parts = [line.crop((0, 0, x + SIX, LINE)), *name, line.crop((x + NAME_END, 0, line.width, LINE))]
         whole = joined([p.convert('RGBA') for p in parts])
+        if whole.width > line.width:                    # without the room beside it, narrower if that is not enough
+            left, _, right, _ = whole.convert('L').point(lambda v: 255 * (v > 60)).getbbox()
+            whole = whole.crop((left, 0, right, whole.height))
+            whole = whole if whole.width <= line.width else whole.resize((line.width, whole.height), Image.LANCZOS)
         moved = (line.width - whole.width) // 2
         out, new = image.copy(), centred(whole.crop((0, 0, whole.width, LINE)), (whole.width, LINE))
         out.paste(BLACK, (edge, y, image.width - edge, y + LINE))
@@ -367,10 +389,10 @@ def renamed(at, framed):
     return change
 
 
-def words_on(back, words):
+def words_on(back, words, around=(0, 10, 40)):
     from PIL import ImageFilter
     out = back()
-    out.paste((0, 10, 40, 255), (0, 0), words.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3)))
+    out.paste((*around, 255), (0, 0), words.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3)))
     out.paste(WHITE, (0, 0), words)
     return out
 
@@ -378,18 +400,19 @@ def words_on(back, words):
 ONE_PLAYER = 95, 105, 545, 385                          # where its words are
 
 
-def warning(back):
-    """The page for one player only: EMPRESS's words on the arcade's page."""
+def warning(back, mark=(70, 170, 255), around=(0, 10, 40), clean=lambda words: words, up=0):
+    """The page for one player only: EMPRESS's words on the arcade's page; mark: the colour of the exclamation mark, up: how much higher
+    than behind WARNING it stands; around: the colour of what is round the words; clean: what is done to these."""
     def marked():
         from PIL import ImageDraw
         out = back()
         draw = ImageDraw.Draw(out)
-        draw.polygon(((312, 82), (328, 82), (323, 142), (317, 142)), (70, 170, 255, 255))
-        draw.ellipse((313, 148, 327, 162), (70, 170, 255, 255))
+        draw.polygon(((312, 82 - up), (328, 82 - up), (323, 142 - up), (317, 142 - up)), (*mark, 255))
+        draw.ellipse((313, 148 - up, 327, 162 - up), (*mark, 255))
         return out
 
     def change(image):
-        return words_on(marked, sirius_warning.lettering(image, ONE_PLAYER, True))
+        return words_on(marked, clean(sirius_warning.lettering(image, ONE_PLAYER, True)), around)
     return change
 
 
