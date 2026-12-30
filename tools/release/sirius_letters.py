@@ -226,3 +226,70 @@ def heading(word, room=250):
         picture.putalpha(alpha)
         out.alpha_composite(picture)
     return out
+
+
+# What a page is about, beside its heading: in the letters of the arcade's SINGLE PLAY MODE and DOUBLE PLAY MODE (sys/expert): the
+# picture and the columns that each is in. H, R and T, which these words have not, and A, which runs into its neighbours there, are of their strokes
+OF_ARCADE = {'S': ('COUR_SP', 1, 13), 'I': ('COUR_SP', 14, 17), 'N': ('COUR_SP', 18, 30), 'G': ('COUR_SP', 31, 43), 'P': ('COUR_SP', 69, 79),
+             'Y': ('COUR_DP', 109, 121), 'M': ('COUR_SP', 117, 131), 'D': ('COUR_DP', 2, 12), 'O': ('COUR_DP', 13, 26), 'U': ('COUR_DP', 27, 38),
+             'B': ('COUR_DP', 38, 49), 'L': ('COUR_DP', 50, 60), 'E': ('COUR_DP', 60, 70)}
+OF_STROKES = {'A': ('....####....',) * 2 + ('...######...',) * 2 + ('..###..###..',) * 3 + ('.##########.',) * 3 + ('###......###',) * 3,
+              'H': ('###....###',) * 5 + ('##########',) * 3 + ('###....###',) * 5, 'T': ('###########',) * 3 + ('....###....',) * 10,
+              'R': ('########..', '#########.', '##########', '###....###', '###....###', '##########', '#########.', '########..', '###.###...',
+                    '###.####..', '###..####.', '###...####', '###....###')}
+TALL, ROW = 13, slice(1, 14)                            # a letter's rows, and where they are in the pictures
+COLOURED = {'NORMAL': ('EX_NORMAL', (0, 46, 58)), 'HYPER': ('LA_HYPER', None), 'ANOTHER': ('LA_ANOTHER', None)}     # the arcade's names of the difficulties, and an edge that is not theirs
+BLACK, RED = ((0, 0, 0), (0, 0, 0), (96, 0, 8)), (225, 24, 32)      # the black ANOTHER's, which the arcade had not: top to bottom, and its edge
+
+
+@lru_cache(None)
+def letter(arcade, c):
+    """How much of its points is inside its edge, 0 to 1, without what stands beside it."""
+    import numpy as np
+    if c in OF_STROKES:
+        return np.array([[float(point == '#') for point in row] for row in OF_STROKES[c]])
+    name, left, right = OF_ARCADE[c]
+    rows = np.asarray(arcade.image(name).convert('RGBA')).astype(float)[ROW]
+    green, dark = np.where(rows[..., 3] == 255, rows[..., 1], 0), 25
+    shape = np.clip((green - dark) / (np.sort(green)[:, -6:].mean(1, keepdims=True) - dark), 0, 1)[:, left:right]
+    todo = [max(((y, x) for y in range(4, 9) for x in range(shape.shape[1]) if shape[y, x] > .9), key=lambda at: -abs(at[1] - shape.shape[1] // 2))]
+    kept = np.zeros(shape.shape, bool)
+    while todo:
+        y, x = todo.pop()
+        if 0 <= y < TALL and 0 <= x < shape.shape[1] and not kept[y, x]:
+            kept[y, x] = True
+            if shape[y, x] > .5:
+                todo += [(y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    shape = np.clip((np.where(kept, shape, 0) - .2) * 2, 0, 1)   # crisp, as those of strokes
+    return shape[:, shape.any(0)]
+
+
+def label(arcade, word):
+    """All words alike: two points between letters, one of the edge's colour round them."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    shapes = [letter(arcade, c) for c in word.split()[-1]]
+    whole, x = np.zeros((TALL + 2, sum(s.shape[1] + 1 for s in shapes) + 1)), 1
+    for shape in shapes:
+        whole[ROW, x:x + shape.shape[1]] = shape
+        x += shape.shape[1] + 1
+    if word == 'BLACK ANOTHER':
+        fill, edge = np.array(BLACK, float), np.array(RED, float)
+    else:
+        fill, edge = colours_of(arcade, word)
+    at = np.linspace(0, len(fill) - 1, TALL)
+    fill = np.stack([np.interp(at, range(len(fill)), fill[:, k]) for k in range(3)], 1)
+    colours = np.vstack([edge, fill, edge])[:, None]
+    out = Image.fromarray((edge + (colours - edge) * whole[..., None]).round().astype(np.uint8), 'RGB').convert('RGBA')
+    out.putalpha(Image.fromarray((255 * (whole > .3)).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)))
+    return out
+
+
+def colours_of(arcade, word):
+    """(those inside its letters, row by row, that of their edge)"""
+    import numpy as np
+    name, edge = COLOURED.get(word, ('COUR_SP', None))
+    rows = [row[row[:, 3] == 255][:, :3] for row in np.asarray(arcade.image(name).convert('RGBA')).astype(float)]
+    rows = [row for row in rows if len(row) > 30]
+    fill = np.stack([row[row.sum(1).argsort()[-6:]].mean(0) for row in rows[1:-1]])
+    return fill, np.array(edge, float) if edge else np.median(rows[0], 0)

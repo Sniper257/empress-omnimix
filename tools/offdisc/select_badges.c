@@ -21,7 +21,7 @@ static u32 folder_title(s32 id)
 #define SELECT_WHEEL (*(const u8 **)0x2ad32c)                                                /* gp - 0x78c4 */
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
 #define FOLDER_KIND ((const u32 *)0x25d7e0)
-#define folder_kind(id) (((s32 (*)(s32,s32))0x1d8e80)(((s32 (*)(void))0x168600)(),id))
+#define folder_kind(id) (((s32 (*)(s32,s32))0x1d8e80)(((s32 (*)(void))0x168600)(),(id)>=FOLD0?1:(id)))  /* ours: versions, as EMPRESS */
 #define STAGE_SPRITES ((const s32 *)0x25db10)
 #define chosen_difficulty() (((s32 (*)(s32))0x1d85a0)(((s32 (*)(void))0x168600)()))        /* N H A B X */
 #define score_shown(song,mode,d) remod_score(song,mode,d)

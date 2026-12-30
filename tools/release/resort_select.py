@@ -185,7 +185,7 @@ def screen(native, arts, kind=''):
         R.stand_in(art, a, {'decide_another': DECIDE_LEVEL, 'stage_decidefinal': DECIDE_STAGE})
         a.records[:0] = [M.still(M.LOOK_TEXT + k, 65, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + 15, 100)))
                          for k, (y, t) in enumerate(((145, 46), (166, 54), (211, 62)))]
-    art = arts('mlist', ('haibisukasu',))
+    art = arts('mlist')
     placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']
     panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
     a, b = PANEL_COMES
@@ -196,7 +196,7 @@ def screen(native, arts, kind=''):
         panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records]
         for r in rows:
             r.end = R.S.LONG
-        R.shown(A[n], beginner if n == BEGINNER else ground, [*rows, M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *panel])
+        R.shown(A[n], beginner if n == BEGINNER else ground, [M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *rows, *panel])
     texts(native, art)
     if kind == 'story':
         story_texts(native, art)

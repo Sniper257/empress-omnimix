@@ -649,6 +649,7 @@ def music_records(native, arts):
     lines = {id(S_[n]) for n in RECORDS_LINES}
     hints.records = [r.moved(0, RECORDS_DOWN) if r.kind == ANIMATION or id(r.what) in lines else r for r in hints.records]
     blank(native, *RECORDS_GONE)
+    sirius_home.without_rivals(native)
     return finished(native, before)
 
 
