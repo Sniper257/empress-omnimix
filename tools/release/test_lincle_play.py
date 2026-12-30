@@ -65,6 +65,17 @@ class Play(unittest.TestCase):
         first = re.search(r'lc_first\[2\] = \{ (\d+), (\d+) \}', (offdisc / 'lincle_choices.c').read_text(encoding='utf-8'))
         self.assertEqual(tuple(map(int, first.groups())), (R.NOTES[109][0], R.NOTES[146][0]))
 
+    def test_every_full_combo_leaves_the_same_numbers_free(self):
+        from native_anim import SPRITE, Record, Sprite
+        from PIL import Image
+        from types import SimpleNamespace
+        for pieces in 3, 40:
+            numbered, shown = [Sprite(Image.new('RGBA', (4, 4))) for _ in range(661)], [Sprite(Image.new('RGBA', (4, 4))) for _ in range(pieces)]
+            clip = SimpleNamespace(records=[Record(SPRITE, s, 0, 0, 9, (0, 0), [[(0, 0, 0, 0)], [], [], []]) for s in shown])
+            native = SimpleNamespace(sprites=numbered, animations=[clip], used=lambda shown=shown: {id(s) for s in shown})
+            P.evened(native)
+            self.assertEqual(len(native.sprites) + pieces, P.ROOM)
+
     def test_notes_keep_their_ends(self):
         from PIL import Image
         short = Image.frombytes('L', (6, 1), bytes((9, 8, 1, 1, 7, 6))).resize((6, 6)).convert('RGBA')
