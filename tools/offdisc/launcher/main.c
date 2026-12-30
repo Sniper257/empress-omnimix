@@ -2986,13 +2986,14 @@ static int event_sounds(void)
     return 0;
 }
 
-/* PARTY MODE's screens (sirius_party.py, runtime: party_screens.c) or STORY's (resort_story.py, story_screens.c), all or none */
+/* PARTY MODE's screens (sirius_party.py, runtime: party_screens.c) STORY's (resort_story.py, story_screens.c) or STEP UP's (lincle_stepup.py, stepup_screens.c), all or none */
 static int party_files(void)
 {
     char path[48];
     u32 sec, size, at, file[STORY_FILES][2] = { { 0 } };
     if (!home || !sdb->event) return 0;
-    const int all = sdb->event->party.story_mode ? STORY_FILES : PARTY_FILES;
+    const u32 mode = sdb->event->party.story_mode;
+    const int all = mode == MODE_STEPUP ? STEPUP_FILES : mode ? STORY_FILES : PARTY_FILES;
     for (int i = 0; i < all; i++) {
         snprintf(path, sizeof path, "%s", look_file("party%d.if", i));
         if (fsize(path) <= 0) { logf_("party mode: its screens are not made\n"); return 0; }
@@ -3008,11 +3009,11 @@ static int party_files(void)
         snprintf(path, sizeof path, "%s", look_file("party%d.snd", i));
         if (fsize(path) > 0 && sound_file(sdb->event->party.music[i], path, "party mode")) return -1;
     }
-    for (int i = 0; sdb->event->party.story_mode && i < 1 + 2 * STORY_TALES; i++) {
+    for (int i = 0; mode && i < 1 + 2 * STORY_TALES; i++) {
         snprintf(path, sizeof path, "%s", look_file("story%d.snd", i));
         if (fsize(path) > 0 && sound_file(sdb->event->party.effects[i], path, "story")) return -1;
     }
-    return party_play_files(&sdb->event->party);
+    return mode == MODE_STEPUP ? 0 : party_play_files(&sdb->event->party);
 }
 
 /* what SIRIUS PS2 shows when something was won (sirius_popups.py, popup.c) */

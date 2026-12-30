@@ -19,6 +19,7 @@ enum { PARTY_SELECT, PARTY_BEFORE, PARTY_LIST, PARTY_PLAY, PARTY_STAGE, PARTY_RE
 static s32 party_extra(s32 event)
 {
     s32 stage = event % STORY_TALES;
+    if (sdb.event->party.story_mode == MODE_STEPUP) return -1;
     if (sdb.event->party.story_mode) return stage == 11 || stage == STORY_TALES - 1 ? event / STORY_TALES * 2 + (stage != 11) : -1;
     return event == 2 ? 0 : event == PARTY_EVENTS - 1 ? 1 : -1;
 }
@@ -66,9 +67,10 @@ static void party_start(s32 event, s32 story)
 {
     struct party *p = &sdb.event->party;
     p->event = event; p->stage = 0;
+    p->fans[0] = p->fans[1] = p->fans[2] = p->fans[3] = p->notes = 0;
+    if (stepup_on()) { p->won = p->story = 0; return; }
     p->won = story_on() && story_complete(event);               /* until its end: whether it was before */
     p->story = story || !(story_on() ? story_told(event) : party_played(event));
-    p->fans[0] = p->fans[1] = p->fans[2] = p->fans[3] = p->notes = 0;
 }
 
 static void party_keep(u32 fans) { ev_party = (ev_party & ~0x3ffffu) | (fans > PARTY_MOST ? PARTY_MOST : fans); }
@@ -79,6 +81,7 @@ static void party_stage(const s32 *result, s32 second)
     struct party *p = &sdb.event->party;
     if (story_on()) {
         if (p->stage < PARTY_STAGES) story_song(p->played[p->stage], !result[EV_FAILED]);
+        if (stepup_on() && p->stage < PARTY_STAGES) stepup_song(!result[EV_FAILED]);
         story_score(result);
         return;
     }
@@ -92,6 +95,7 @@ static void party_finish(void)
 {
     struct party *p = &sdb.event->party;
     p->stage = PARTY_STAGES;
+    if (stepup_on()) { stepup_finish(); return; }
     if (story_on()) { p->won = !p->won && story_complete(p->event); if (p->won) pools_stale = (1u << NPOOL) - 1; return; }
     p->before = party_fans();
     party_keep(p->before + p->fans[0] + p->fans[1] + p->fans[2]);

@@ -27,7 +27,7 @@ class Event(unittest.TestCase):
         text = read('launcher', 'courses.h')
         tables = [[[int(n) for n in row.split(',')] for row in re.findall(r'\{([^{}]+)\}', text[text.index('= {', text.index(name)) + 3:].split(';')[0])]
                   for name in ('event_songs[][EVENT_SONGS]', 'home_songs[][HOME_SONGS]')]
-        first = re.search(r'preview_songs\[\] = \{ (\d+), (\d+) \}', text)
+        first = re.search(r'preview_songs\[\] = \{ (\d+), (\d+)', text)
         for game, file in enumerate(('sirius-ps2.txt', 'resort-ps2.txt')):
             songs, own = (table[game] for table in tables)
             self.assertEqual((len(songs), len(own)), (24, 11))
