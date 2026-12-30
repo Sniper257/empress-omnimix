@@ -585,8 +585,42 @@ def boxes(image, depth=2):
     return out
 
 
+REACH = (-1700, 2340), (-1780, 2260)                    # the console counts to 4096 pixels each way: what lies beyond comes back elsewhere
+
+
+def key_at(keys, t):
+    """The values of an animation's keys at a frame."""
+    before = [k for k in keys if k[0] <= t][-1:] or keys[:1]
+    after = [k for k in keys if k[0] > t][:1] or before
+    (t0, *a), (t1, *b) = before[0], after[0]
+    return [round(v + (w - v) * (t - t0) / (t1 - t0)) if t1 > t0 and t > t0 else v for v, w in zip(a, b)]
+
+
+def within_reach(record):
+    """A picture that comes in from many times its size: no larger than the console can draw it, frame by frame while it would be."""
+    size = record.kind == SPRITE and (record.what.image.size if record.what.image else record.what.size)
+    if not size or not record.keys[1] or all(abs(k[i]) * size[i - 1] < 100 * REACH[0][1] for k in record.keys[1] for i in (1, 2)):
+        return record
+    held = {}
+    for t in range(record.start, record.end + 1):
+        place, zoom = key_at(record.keys[0], t), key_at(record.keys[1], t)
+        most = []
+        for v, at, pivot, side, (low, high) in zip(zoom, place, record.pivot, size, REACH):
+            before, after = (pivot, side - pivot) if v >= 0 else (side - pivot, pivot)
+            room = min((far / part for far, part in ((at - low, before), (high - at, after)) if part > 0), default=1e9)
+            most.append(max(0, int(min(abs(v), 100 * room))) * (1 if v >= 0 else -1))
+        if most != zoom[:2]:
+            held[t] = most + zoom[2:]
+    if not held:
+        return record
+    edges = {t: key_at(record.keys[1], t) for t in (min(held) - 1, max(held) + 1) if record.start <= t <= record.end}
+    keys = {**{k[0]: list(k[1:]) for k in record.keys[1]}, **edges, **held}
+    return Record(**{**record.__dict__, 'keys': [record.keys[0], [(t, *keys[t]) for t in sorted(keys)], *record.keys[2:]]})
+
+
 def lighter(native):
-    """Large pictures in parts, without what is empty in them: less for the game to send to the screen's memory in a frame."""
+    """Large pictures in parts, without what is empty in them: less for the game to send to the screen's memory in a frame. Nothing is
+    drawn larger than the console can."""
     numbered, done, seen, left = {id(s) for s in native.sprites}, {}, set(), list(native.animations)
     while left:
         animation = left.pop()
@@ -606,7 +640,7 @@ def lighter(native):
                 share = 'parts %d' % len(done) if r.what.alone is True else r.what.alone
                 done[id(r.what)] = [(r.what, (0, 0))] if found == [(0, 0, *image.size)] else [(Sprite(image.crop(b), alone=share), b[:2]) for b in found]
             records += [Record(**{**r.__dict__, 'what': part, 'pivot': (r.pivot[0] - x, r.pivot[1] - y)}) for part, (x, y) in done[id(r.what)]]
-        animation.records = records
+        animation.records = [within_reach(r) for r in records]
 
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
