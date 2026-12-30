@@ -28,6 +28,9 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ev_options(side) options[side]
 #define ev_easy(side) options[side][5]
 #define ev_hard(player) hard
+#define ev_hard_kind(side) ((void)(side),hard)
+static s32 luck[8],lucky;
+#define kingdom_random(n) ((s32)(luck[lucky++&7]%(n)))
 #define ev_gauge(player) gauge
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
@@ -326,6 +329,73 @@ static void resort(void)
     assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
     spelt("RELOCK");skin.home_game=GAME_SIRIUS;
 }
+/* Lincle's: SHADE and DIAVOLO by the arcade's own numbers, then LINCLE KINGDOM. Songs: 0..8 the bosses, 100.. the others */
+static struct kingdom_song alike[600];static struct kingdom kingdom;
+static void rolls(s32 v){s32 i;for(i=0;i<8;i++)luck[i]=v;lucky=0;}
+static void lplay(s32 stage,s32 slot,s32 d,s32 great,s32 failed){if(kd.on)kingdom_stage_begins(stage,slot<BOSSES?slot:-1);if(stage==2){game_kind=1;EV_EXTRA=1;}play(stage,slot,d,great,failed);}
+static void credit(s32 place,s32 a,s32 b,s32 c,s32 extra)
+{
+    kingdom_begin(place);lplay(0,a,2,0,0);lplay(1,b,2,0,0);lplay(2,c,2,0,0);if(extra>=0)lplay(3,extra,2,0,0);kingdom_finish();
+}
+static void lincle(void)
+{
+    struct kingdom_kept *kept;s32 i,k,n;
+    static const u32 level[]={1,0,2,500,11,5000,12,6000,22,17000,32,40000,46,135000,52,200000,53,220000,82,800000,83,900000,99,2500000};
+    skin.home_game=GAME_LINCLE;ev_test=0;memset(event.state,0,sizeof event.state);memset(options,0,sizeof options);side_dp=second_only=hard=legacy_used=0;gauge=0;event.kingdom=0;
+    for(i=0;i<EVENT_SONGS;i++)event.song[i]=i==14||i==15||i==EV_PREVIEW?NOSLOT:SONG_KEY+i;for(i=0;i<HOME_SONGS;i++)event.home[i]=NOSLOT;
+    for(k=100;k<200;k++)for(i=0;i<3;i++)summary[k][i]=11;
+    /* SHADE: three stages of AA; DIAVOLO: AAA on ANOTHER with EX-HARD and the notes as written */
+    lplay(0,100,2,0,0);lplay(1,101,2,0,0);lplay(2,102,2,0,0);assert(event.folder==EV_OPENING&&EV_KIND==3);
+    #define SHADE(d,great) (event.folder=EV_OPENING,EV_STAGE=3,lplay(3,EV_FIRST,d,great,0),event.next)
+    hard=3;assert(SHADE(2,0)==EV_BONUS&&SHADE(1,0)<0&&SHADE(2,30)<0);hard=1;assert(SHADE(2,0)<0);hard=3;options[0][1]=1;assert(SHADE(2,0)<0);options[0][1]=0;
+    SHADE(2,0);lplay(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));lplay(0,100,2,0,0);lplay(1,101,2,0,0);lplay(2,102,2,0,0);assert(event.folder==EV_OPENING);       /* again and again */
+    /* the arcade's condition for the EXTRA STAGE itself */
+    for(i=0;i<3;i++)summary[110][i]=4;lplay(2,110,0,60,0);assert(EV_KIND==1&&EV_EXTRA);judged_as[EV_JUDGED]--;judged_as[EV_JUDGED+4]=1;EV_STAGE=2;game_kind=EV_EXTRA=1;event_stage(0);assert(!EV_KIND&&!EV_EXTRA);
+    /* levels, places */
+    event.kingdom=&kingdom;kingdom.of=alike;memset(kingdom.state,0,sizeof kingdom.state);kept=kd_kept;assert(sizeof *kept<=10*COURSE_CELL);
+    for(i=0;i<(s32)(sizeof level/8);i++){assert(kingdom_from(level[2*i])==level[2*i+1]&&kingdom_level_of(level[2*i+1])==(s32)level[2*i]);assert(!level[2*i+1]||kingdom_level_of(level[2*i+1]-1)==(s32)level[2*i]-1);}
+    assert(kingdom_place_open(2)&&!kingdom_place_open(3)&&!kingdom_place_open(6)&&!kingdom_map()&&kingdom_boss_of(0)<0);kept->experience=2500;assert(kingdom_place_open(3)&&!kingdom_place_open(4));
+    for(i=0;i<BOSSES;i++)assert(event_locked(i)&&kingdom_closed(i)==7);assert(!kingdom_closed(9)&&!kingdom_closed(100));
+    /* pieces: the four songs of one version in the first boss's place; the same again gives nothing, another version the next */
+    for(k=100;k<500;k++)alike[k]=(struct kingdom_song){(k-100)/10,(k-100)/10+1,(k-100)/10+1,(k-100)/10,'a'+(k-100)/10,'a'+(k-100)/10};
+    rolls(99);credit(3,100,101,102,103);assert(kingdom_pieces(0)==1&&kd.piece==0);credit(3,100,101,102,103);assert(kingdom_pieces(0)==1&&kd.piece<0);
+    credit(3,110,100,102,103);assert(kingdom_pieces(0)==1);credit(3,120,121,122,-1);assert(kingdom_pieces(0)==1);        /* without the EXTRA STAGE there is none */
+    for(i=1;i<4;i++)credit(3,100+10*i,101+10*i,100+10*i,100+10*i);assert(!kingdom_place_open(6));credit(3,140,140,140,140);assert(kingdom_pieces(0)==5&&kingdom_place_open(6)&&kingdom_charts(0)==1);
+    for(i=5;i<15;i++)credit(3,100+10*i,101+10*i,100+10*i,100+10*i);assert(kingdom_charts(0)==7&&!kingdom_charts(3));
+    kd.place=5;
+    for(i=0;i<4;i++){kd.song[i].key=SONG_KEY+100+i;kd.song[i].met=1;kd.song[i].notes=1200+i*30;}
+    assert(kingdom_common(BOSS_NOTES)==12&&kingdom_common(BOSS_LENGTH)==0&&kingdom_common(BOSS_GENRE)==0&&kingdom_common(BOSS_LETTERS)==0);kd.song[3].notes=1300;assert(kingdom_common(BOSS_NOTES)<0);
+    for(i=0;i<4;i++){alike[100+i].length=32+i;alike[100+i].first="abcd"[i];alike[100+i].last="bcda"[i];}
+    assert(kingdom_common(BOSS_LENGTH)==32&&kingdom_common(BOSS_LETTERS)==0);alike[103].last='b';assert(kingdom_common(BOSS_LETTERS)<0);alike[100].genre=0;for(i=1;i<4;i++)alike[100+i].genre=0;assert(kingdom_common(BOSS_GENRE)<0);
+    /* enemies, by chance; experience, DERA; a lost one brings nothing */
+    memset(kingdom.state,0,sizeof kingdom.state);ev_kept[4]=0;rolls(49);assert(kingdom_meet(0)==0);rolls(50);assert(kingdom_meet(0)==1);rolls(99);assert(kingdom_meet(6)==21&&kingdom_meet(3)==11);
+    rolls(99);kingdom_begin(0);lplay(0,100,2,0,0);lplay(1,101,2,0,0);lplay(2,102,2,0,1);kingdom_finish();
+    assert(kept->experience==400&&kept->dera==480&&kept->combo==2&&kd.song[2].enemy==2&&!kept->jewels&&kingdom_level()==1);         /* level 2 opens a song */
+    kept->experience=499;kingdom_begin(0);rolls(0);lplay(0,100,2,0,0);kingdom_finish();assert(kept->jewels==1&&kingdom_level()==2&&!event_locked(16)&&event_locked(9));
+    kept->experience=1500;kingdom_begin(0);lplay(0,100,2,0,0);kingdom_finish();assert(!event_locked(9)&&event_locked(17));
+    kept->combo=50;assert(kingdom_luck()==15);rolls(14);assert(kingdom_jewel(0)==0);rolls(16);assert(kingdom_jewel(0)<0);kept->combo=99;rolls(21);assert(kingdom_jewel(0)<0);rolls(19);assert(kingdom_jewel(0)==0);
+    kept->treasure[TREASURE_DERA]=2;assert(kingdom_times(80,TREASURE_DERA)==120&&kingdom_times(80,TREASURE_EXPERIENCE)==80);kept->treasure[0]=0;
+    /* the twelfth jewel: all are given back with the combo, for a bonus by the level */
+    kept->experience=1000;kept->dera=0;kept->jewels=0xffe;kept->combo=7;rolls(0);kingdom_begin(0);lplay(0,100,2,0,0);kingdom_finish();
+    assert(kingdom_complete&&!kept->jewels&&!kept->combo&&kept->experience==1000+80+900&&kept->dera==80+2700);
+    kept->experience=KINGDOM_EXPERIENCE-5;kept->dera=KINGDOM_DERA;kingdom_begin(0);lplay(0,100,2,0,0);kingdom_finish();assert(kept->experience==KINGDOM_EXPERIENCE&&kept->dera==KINGDOM_DERA&&kingdom_level()==99);
+    /* the bosses: EX-HARD, clear, A / AA / AAA; what is lost with BOSS_FIRST, BOSS_SECOND, BOSS_LAST */
+    memset(kingdom.state,0,sizeof kingdom.state);ev_kept[4]=0;kingdom_begin(6);
+    lplay(0,100,2,0,0);lplay(1,100,2,0,0);lplay(2,100,2,0,0);assert(EV_KIND==1&&event.folder<0);
+    hard=1;lplay(3,0,2,0,0);assert(!kingdom_feather(0,2));hard=3;lplay(3,0,2,30,0);assert(!kingdom_feather(0,2));lplay(3,0,2,0,1);assert(!kingdom_feather(0,2));lplay(3,0,2,0,0);assert(kingdom_feather(0,2)&&!event_locked(0)&&kingdom_closed(0)==3&&event.next<0&&!kingdom_charts(3));
+    assert(kingdom_judge(0,1,1,1,1,3)&&!kingdom_judge(0,1,1,1,2,3)&&kingdom_judge(0,0,1,1,2,3)&&!kingdom_judge(0,0,1,1,3,3)&&!kingdom_judge(0,0,1,0,0,3));
+    lplay(3,1,2,0,0);lplay(3,2,2,0,0);assert(kingdom_charts(3)==4&&!kingdom_map());lplay(3,0,2,0,1);assert(kingdom_feather(0,2));                /* beaten once is beaten */
+    lplay(3,3,2,0,1);assert(!kingdom_feather(0,2)&&!kingdom_feather(2,2)&&!kingdom_charts(3)&&!kingdom_closed(1)==0&&kingdom_closed(0)==3);      /* its feathers are gone, not its chart */
+    for(i=0;i<4;i++)lplay(3,i,2,0,0);assert(kingdom_map()==1&&kingdom_boss_of(0)==0&&kingdom_boss_of(3)==4&&!kingdom_place_open(3));
+    hard=0;lplay(3,0,1,40,0);assert(kingdom_feather(0,1));lplay(3,4,2,0,0);assert(!kingdom_feather(4,2));hard=3;               /* on the second map the first bosses ask for no gauge */
+    for(i=4;i<7;i++)lplay(3,i,2,0,0);assert(kingdom_charts(7)==4);lplay(3,7,2,0,1);assert(event.next<0&&!kingdom_charts(7));
+    for(i=4;i<8;i++)lplay(3,i,2,0,0);assert(event.next==BOSS_LAST&&EV_KIND==10&&EV_GOES_ON&&event_song()!=0x61);
+    lplay(4,8,2,0,1);assert(!kingdom_feather(7,2)&&!kingdom_feather(4,2)&&kingdom_feather(3,2)&&event_locked(8));
+    for(i=4;i<8;i++)lplay(3,i,2,0,0);lplay(4,8,2,0,0);assert(kingdom_feather(8,2)&&kingdom_charts(8)==4&&!event_locked(8));lplay(3,7,2,0,0);assert(event.next<0);
+    kept->treasure[TREASURE_RANK]=1;assert(kingdom_judge(0,2,1,1,1,3)&&!kingdom_judge(4,2,1,1,1,3));kept->treasure[TREASURE_RANK]=4;assert(kingdom_judge(4,2,1,1,2,3)&&kingdom_judge(8,2,1,1,1,3)&&!kingdom_judge(8,2,1,1,2,3));kept->treasure[TREASURE_RANK]=5;assert(kingdom_judge(8,2,1,1,7,3));
+    n=kd.on;assert(n);kingdom_finish();assert(!kd.on&&!kingdom_bosses());
+    event.open=1;assert(!kingdom_closed(5));event.open=0;event.kingdom=0;assert(!kingdom_closed(5));skin.home_game=GAME_SIRIUS;
+}
 int main(void)
 {
     s32 i,d,f;
@@ -408,6 +478,6 @@ int main(void)
     party();
     story();
     step_up();
-    resort();
+    resort();lincle();
     return 0;
 }

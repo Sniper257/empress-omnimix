@@ -8,6 +8,7 @@ enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                                                      /* event.song after the folders' four each */
 #define EV_LEVELS 10                    /* of the three stages together, DP's one higher each */
 #define EV_KIND (*(s32 *)0x794710)      /* of the stage to come: 1 extra, 3 extra with a folder of its own, 10 one more with a song given */
+#define EV_EXTRA (*(u8 *)0x794714)      /* there is one */
 #define EV_GOES_ON (*(u8 *)0x79471c)
 #define EV_STAGE (*(s32 *)0x2ad264)     /* 2 final, 3 extra, 4 one more */
 #define EV_SONG (*(s32 *)0x2ad258)
@@ -20,6 +21,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                          
 #define ev_options(side) (((u8 *(*)(u8 *, s32))0x198b30)(((u8 *(*)(void))0x1686d0)(), ((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)())) + (side) * 0x38)
 #define ev_easy(side) (((s32 (*)(u8 *, s32))0x1d8090)(ev_options(0), side))      /* 1 EASY, 2 ASSIST EASY (through ReMOD) */
 #define ev_hard(player) hard_option(player)
+#define ev_hard_kind(side) ((s32 (*)(u8 *, s32))0x1d8050)(ev_options(0), side)    /* that is chosen: 1 HARD, 2 HAZARD, 3 EX-HARD (through ReMOD) */
 #define ev_gauge(player) ((s32 (*)(s32))0x204cf0)(player)                                       /* %, of the song just played */
 #endif
 /* of a result: notes, failed, PGREAT .. POOR */
@@ -93,12 +95,27 @@ u32 event_asks = 0x2a;                  /* songdb.S: the folder that asks first,
 static s32 event_key_won(s32 k, s32 d) { s32 i = event_inside ? event_of(k) : -1; return i >= 0 && event_has(i, d); }
 static s32 event_on(void) { return rotation_on() && sdb.event->folder >= 0 && EV_STAGE >= 3 && ev_standard(); }
 
-/* The first event is for three stages of AA with the notes as they are written; the sum of their levels says how hard a chart it has */
+/* What the extra stages ask of the player, for each game (GAME_*); of the first event: three stages with this DJ LEVEL, their levels added
+ * for its NORMAL, HYPER and ANOTHER chart; for one more song the chart, DJ LEVEL and gauge on the first. DJ LEVEL: 0 AAA, 1 AA .. */
+static const struct extra_rule {
+    u8 rank, levels[3];
+    u8 more_chart, more_rank, more_gauge;   /* chart and those below it do not do; the gauge: 3 EX-HARD, 1 HARD of any kind, 0 any */
+    u8 more_written;                    /* with the notes as they are written */
+    u8 more_alone;                      /* that song is then played with HARD and no other option */
+    u8 earned;                          /* the EXTRA STAGE itself has the arcade's condition, not every cleared third stage */
+    u8 again;                           /* the first event comes back when its songs are won, too */
+} extra_rules[] = {
+    { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0, 0 },
+    { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0 },
+    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1 },
+};
+#define extra_asks (&extra_rules[skin.home_game ? skin.home_game - 1 : 0])
+/* The first event is for three stages with the notes as they are written; the sum of their levels says how hard a chart it has */
 static s32 opening_levels, folder_levels;                       /* -1: not this time */
-static s32 event_opening(void) { return ev_test || opening_levels >= 31 ? 2 : opening_levels >= 25 ? 1 : opening_levels >= 15 ? 0 : -1; }
+static s32 event_opening(void) { const u8 *levels = extra_asks->levels; return ev_test || opening_levels >= levels[2] ? 2 : opening_levels >= levels[1] ? 1 : opening_levels >= levels[0] ? 0 : -1; }
 
 /* the first event comes back until its song is won, and the one that can follow it */
-static s32 first_open(void) { return !(ev_kept[4] >> EV_FIRST & 1) || (sdb.event->song[EV_BONUS] != NOSLOT && !(ev_kept[4] >> EV_BONUS & 1)); }
+static s32 first_open(void) { return extra_asks->again || !(ev_kept[4] >> EV_FIRST & 1) || (sdb.event->song[EV_BONUS] != NOSLOT && !(ev_kept[4] >> EV_BONUS & 1)); }
 
 /* whether chart d of slot k is in the folder of the EXTRA STAGE */
 static s32 event_lists(s32 k, s32 d)
@@ -144,6 +161,7 @@ static void home_check(void)
     u32 won = 0;
     if (!sdb.event) return;
     if (skin.home_game == GAME_RESORT) { resort_check(); return; }
+    if (skin.home_game == GAME_LINCLE) return;
     for (k = 0; k < (s32)sdb.n_new; k++) {
         const short *bpm = (const short *)(slot_summary(k) + SUM_BPM);
         s32 of = sdb.event->version[k], best = 0, all = 0;
@@ -231,14 +249,14 @@ static s32 event_combo(const s32 *result)
 {
     return result[EV_JUDGED] + result[EV_JUDGED + 1] + result[EV_JUDGED + 2] == result[EV_NOTES] && !result[EV_JUDGED + 3] && !result[EV_JUDGED + 4];
 }
-/* with the player's own hands; as_written: with the notes as they are written too, for which SIRIUS refuses EASY and Resort Anthem does not */
+/* with the player's own hands; as_written: with the notes as they are written too, for which SIRIUS refuses EASY and the others do not */
 static s32 event_fair(s32 second, s32 as_written)
 {
     s32 side, last = course_side() ? 1 : second;
     if (legacy_used) return 0;
     for (side = course_side() ? 0 : second; side <= last; side++) {
         const s32 *o = (const s32 *)ev_options(side);           /* +4 RANDOM, +8 MIRROR, +0x1c AUTO SCRATCH, +0x20 5KEYS */
-        if (ev_easy(side) > (!as_written || skin.home_game == GAME_RESORT) || o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
+        if (ev_easy(side) > (!as_written || skin.home_game >= GAME_RESORT) || o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
         LOOP_PAD();
     }
     return 1;
@@ -263,6 +281,12 @@ static void options_away(u32 off, s32 hard)
     away = off;
 }
 #include "party.c"
+#ifndef EVENT_TEST
+#define kingdom_random(n) ((s32)ca_random(n))
+static u32 ca_random(u32 n);
+#endif
+#include "kingdom.c"
+#include "lincle_event.c"
 
 static s32 event_level(s32 key, s32 d) { return key >= SONG_KEY && key != NOSLOT ? slot_summary(key - SONG_KEY)[SUM_LEVELS + (course_side() ? 5 : 0) + d] : 0; }
 /* the arcade's condition for an EXTRA STAGE; the game itself gives one for any cleared final stage */
@@ -272,14 +296,12 @@ static s32 event_extra(s32 level, const s32 *result, s32 second)
     return ev_test || level >= 8 || (level >= 7 && ev_gauge(second) >= 100) || (level >= 5 && event_combo(result)) || result[EV_JUDGED] + result[EV_JUDGED + 1] == result[EV_NOTES];
 }
 
-/* What the first event's song asks for on the EXTRA STAGE before its second one comes, by home game: this chart or a higher one, this rank or a
- * better one (0 AAA), HARD, the notes as they are written. Resort Anthem's is its arcade's, whose song is then played with HARD alone */
-static const struct { u8 chart, rank, hard, written; } EVENT_MORE[] = { { 0 }, { 0, 1, 0, 0 }, { 2, 0, 1, 1 } };
+/* whether the first event's second song follows its first */
 static s32 event_more(s32 d, const s32 *result, s32 second)
 {
-    s32 game = skin.home_game;
-    return sdb.event->song[EV_BONUS] != NOSLOT && (ev_test || (d >= EVENT_MORE[game].chart && event_rank(result) <= EVENT_MORE[game].rank &&
-           (!EVENT_MORE[game].hard || ev_hard(second)) && (!EVENT_MORE[game].written || event_fair(second, 1))));
+    const struct extra_rule *rule = extra_asks;
+    return sdb.event->song[EV_BONUS] != NOSLOT && (ev_test || (d >= rule->more_chart && event_rank(result) <= rule->more_rank && (!rule->more_written || event_fair(second, 1)) &&
+           (!rule->more_gauge || (rule->more_gauge == 1 ? ev_hard(second) : lincle_gauge(second) == rule->more_gauge))));
 }
 
 static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
@@ -317,6 +339,7 @@ static void home_play(s32 course)
     turned = ((const s32 *)ev_options(course_side() ? 0 : second))[way] || (course_side() && ((const s32 *)ev_options(1))[way]);
     if (turned && PLAYS_TURNED(ev_plays) < 5) ev_plays++;
     if (skin.home_game == GAME_RESORT) { resort_play(second, course); return; }
+    if (skin.home_game == GAME_LINCLE) return;
     key = alias_key(EV_SONG);
     if (result[EV_JUDGED + 3] + result[EV_JUDGED + 4] == 1 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= ev_need(7)) home_won(1u << HOME_DROP);
 }
@@ -328,6 +351,7 @@ static void home_stage(s32 stage, s32 d, s32 cleared)
     if (cleared && d < 3) charts |= 1u << d;
     if (stage == 2 && cleared) ev_plays |= PLAYS_STANDARD;
     if (skin.home_game == GAME_RESORT) { resort_stage(stage, cleared); return; }
+    if (skin.home_game == GAME_LINCLE) return;
     if (charts == 7 || (ev_test && charts)) home_won(1u << HOME_COURSES);
     home_check();
 }
@@ -358,7 +382,7 @@ void event_stage(u8 *scene)
     level = event_level(key, d);
     home_stage(at, d, cleared && event_fair(second, 0));
     if (at < 3) {
-        s32 aa = cleared && event_rank(result) <= 1 && event_fair(second, 0);
+        s32 aa = cleared && event_rank(result) <= extra_asks->rank && event_fair(second, 0);
         e->stage[at] = key;
         if (!at) opening_levels = folder_levels = 0;
         folder_levels = folder_levels >= 0 && aa ? folder_levels + level + (course_side() != 0) : -1;
@@ -366,23 +390,27 @@ void event_stage(u8 *scene)
     }
     event_inside = 0;
     if (!rotation_on()) return;
+    if (skin.home_game == GAME_LINCLE) lincle_plays(at, key, d, result, second);
     if (at == 2) {
         e->folder = -1;
         if (!EV_KIND) return;
+        if (extra_asks->earned && !event_extra(level, result, second)) { EV_KIND = 0; EV_EXTRA = 0; return; }
+        if (kingdom_bosses()) { EV_KIND = 1; pools_stale = (1u << NPOOL) - 1; return; }
         e->folder = event_folder();
         if (e->folder < 0 && event_extra(level, result, second)) {
             if (event_opening() >= 0 && e->song[EV_FIRST] != NOSLOT && first_open()) e->folder = EV_OPENING;
         }
         EV_KIND = e->folder < 0 ? 1 : 3;
     } else if (at == 3) {
-        e->next = !cleared ? -1 : e->folder < 0 ? preview_next(key, result, second) : event_next(key, d, result, second);
+        e->next = kingdom_bosses() ? lincle_boss(at, key, d, result, second) : !cleared ? -1 : e->folder < 0 ? preview_next(key, result, second) : event_next(key, d, result, second);
         e->folder = e->next < 0 ? -1 : EV_MORE;
         EV_KIND = e->next < 0 ? 0 : 10;
         EV_GOES_ON = e->next >= 0;
-        if (e->next == EV_BONUS && EVENT_MORE[skin.home_game].hard) options_away(MORE_OFF, 1);
+        if (e->next == EV_BONUS && extra_asks->more_alone) options_away(MORE_OFF, 1);
         if (e->next >= 0 && skin.home_game == GAME_SIRIUS) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
     } else if (at == 4) {
-        if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
+        if (kingdom_bosses()) lincle_boss(at, key, d, result, second);
+        else if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;
         options_away(0, 0);
     }

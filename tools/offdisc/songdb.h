@@ -247,7 +247,8 @@ typedef struct {
 #define COURSE_DAN (2 * 18 * 4)
 #define COURSE_EXPERT (10 * 5)
 #define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
-#define COURSE_CELLS(kind) ((kind) == 3 ? 15u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2, 3: struct event's */
+#define COURSE_CELLS(kind) ((kind) == 5 ? 2u : (kind) == 4 ? 10u : (kind) == 3 ? 15u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2 to 5: struct event's */
+#define COURSE_KINDS 6
 #define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
 #define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
 struct courses {
@@ -307,6 +308,21 @@ struct party {                          /* party.c */
     u32 effects[1 + 2 * STORY_TALES][3];        /* story_screens.c: banks for the puzzles and each story, as `music` */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
+#define KINGDOM_STAGES 5                /* songs of a game: three, the EXTRA STAGE, one more */
+struct kingdom {                        /* kingdom.c: LINCLE KINGDOM of Lincle's PS2 game */
+    struct kingdom_song { u8 version, genre, artist, length, first, last; } *of;        /* per slot: what the arcade's conditions ask; groups from 1, 0 = none; of its title, the letters small */
+    u32 file[3][2];                     /* the pictures of kingdom_screens.c, 0 = they are not there */
+    u8 state[COURSE_BYTES(4)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
+};
+#define QPRO_KINDS 5                    /* head, hair, face, hand, body */
+#define QPRO_PLACES 223
+#define QPRO_FIGURES 2
+struct qpro_kept { u8 won[(QPRO_PLACES + 7) / 8], wears[QPRO_FIGURES][QPRO_KINDS], unused[4]; };         /* a bit a place; the players' parts */
+struct qpro {                           /* qpro.c: the players' figures in Lincle's PS2 game */
+    u32 parts, file[QPRO_FIGURES][2];   /* the sector of the file with all parts; the empty sheets of one and of two figures */
+    u8 there[(QPRO_PLACES + 7) / 8];    /* the parts that have pictures */
+    u8 state[COURSE_BYTES(5)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
+};
 #define LINCLE_COMBOS 9
 #define LINCLE_NOTES 12
 struct event {
@@ -332,6 +348,8 @@ struct event {
     u8 story[COURSE_BYTES(3)] __attribute__((aligned(4)));  /* the same: STORY's */
     u32 combo[LINCLE_COMBOS][2][2];     /* Lincle's other FULL COMBOs (lincle_choices.c): containers 109 and 146 with each */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */
+    struct kingdom *kingdom;            /* 0 = none */
+    struct qpro *qpro;                  /* the same */
 };
 
 #define rotation_on() (sdb.event && sdb.event->rotation)

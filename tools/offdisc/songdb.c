@@ -118,7 +118,7 @@ void party_gauge(s32 notes0, s32 notes1);        /* party_play.c */
 s32 party_play_on(void), party_play_hud(const s32 *node);       /* party_play.c */
 void party_layers(s32 *view);
 static s32 party_chart(s32 k);          /* the chart it has of a slot, -1 = none */
-static u32 story_closed(s32 k);         /* story.c: charts that wait for STORY */
+static u32 story_closed(s32 k), kingdom_closed(s32 k);         /* story.c, kingdom.c: charts that have to be won */
 static void party_select_step(u8 *scene);
 void fold_build(u8 *ctx);
 void fold_beginner(u8 *ctx);
@@ -507,7 +507,7 @@ static u32 slot_listed(u8 *ctx, s32 k, s32 dp)
     u32 bits = 0;
     s32 d, standard = I32(ctx + 0x2072c) == 1, most = standard ? STAGE_LEVEL : 99;
     for (d = 0; d < 5; d++) { LOOP_PAD(); if (d != 3 && (s8)level[d] > 0 && (s8)level[d] <= most) bits |= 1u << d; LOOP_PAD(); }
-    bits &= ~story_closed(k);
+    bits &= ~(story_closed(k) | kingdom_closed(k));
     if (bits >> 4 && (standard || black_locked(k, dp))) bits &= ~16u;
     if (bits >> 4) ctx[0x26bdc] = 1;                    /* there are some */
     return bits;
@@ -1311,6 +1311,7 @@ static u32 fh_wait_field(void);
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"
+#include "qpro.c"
 #include "party_screens.c"
 #include "party_flow.c"
 #include "party_play.c"
