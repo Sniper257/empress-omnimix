@@ -1858,7 +1858,7 @@
   "tools/release/sirius_setup.py": "8b2fa130716392b40c348abc3218551975075db22d5a875cb38241643f921f8c",
   "tools/release/sirius_sounds.py": "b4671fa62cf72fe8fe0d1a136639506185533d03f96896130f77ae5f17582b9c",
   "tools/release/sirius_timing.py": "ec36776d61a993d5f7c7fa1054f41298478afecbf9b8389f54b3181bc142b3f2",
-  "tools/release/sirius_traces.py": "857b3d1e72c7053b174158c2cc0a6ccfb8c2765392637c0fa276095f2fa855b2",
+  "tools/release/sirius_traces.py": "a5220f04f26bf0f60df5f8f8e6d644a09591724a06660e8fc3a38c0ce3a9ed78",
   "tools/release/sirius_warning.py": "3e7f0f754779c05187938730c0f43879d1498ce3be444c369bdeb6d6ec5948d8",
   "tools/release/song-list.txt": "aa2304ed28f0336b3d27eb1109dc53d088b944e7b2e7037ce5479651c3c78aa1",
   "tools/release/song_levels.py": "8b7522486e769a9aa678d1db78fa2c23faec7830999bee48659ce53ac4840a98",

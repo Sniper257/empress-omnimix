@@ -285,10 +285,11 @@ def training(native, parts, tools):
 
 
 def cabinet(native, parts, tools):
-    """The arcade's, as large as there and where its card screen has it."""
+    """The arcade's, as large as there and as high as its card screen has it: on the backdrop's beam, which there it stands 1 px further right of."""
     machine, card = native.sprites[26], parts['card']
     place = next(r for r in card.animations['CARD_BG'].records if card.named(r) == 'KYOTAI')
-    _, x, y, _ = place.keys[0][0]
+    _, _, y, _ = place.keys[0][0]
+    x = 322
     machine.image, machine.alone = card.image('KYOTAI'), True
     for r in (r for a in native.animations for r in a.records if r.what is machine):
         r.pivot, r.keys[0] = place.pivot, [(t, x, y, z) for t, _, _, z in r.keys[0]]
