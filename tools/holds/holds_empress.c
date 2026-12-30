@@ -43,7 +43,7 @@ extern hu32 test_pressed(hu32 side);
 extern void test_native_spawn(hu8 *note);
 #define H_NATIVE_SPAWN(note) test_native_spawn(note)
 extern void test_play(hu32 index, hu32 side);
-#define H_PLAY_NOTE(note, side) test_play((note)[8], (side))
+#define H_PLAY_NOTE(note, side) test_play((side) * 8u + (note)[8], (side))
 extern hs32 test_display[6];
 #define H_DISPLAY() test_display
 extern hs32 test_combo;
@@ -75,12 +75,12 @@ extern unsigned long long fs_ring_body(FS_ARGS);
  * keys 1 << lane / 0x80 << lane, turntables 0x300000 / 0xc00000), read by the key and turntable handlers */
 #define H_AUTO_PRESS (*(volatile hu32 *)(unsigned long)(h_gp() - 0x7770))
 #define H_NATIVE_SPAWN(note) (((void (*)(hu8 *))0x1ebf90)(note))
-/* the key handler's keysound request (0x1e8834..0x1e8948): the word at 0x79da50 + note[8] * 4, with
+/* the key handler's keysound request (0x1e8834..0x1e8948): the word at 0x79da50 + side * 32 + note[8] * 4, with
  * the side flag when 0x1ebdc0() == 2 and not 0x205e20(), 0x20000000 when 0x205d40(), skipped while
  * gp-0x776c is set; then 0x140260(request) */
 static void h_play_note(const hu8 *note, hu32 side)
 {
-    hu32 req = *(volatile hu32 *)(unsigned long)(0x79da50u + note[8] * 4u);
+    hu32 req = *(volatile hu32 *)(unsigned long)(0x79da50u + side * 32u + note[8] * 4u);
     if (!req || *(volatile hu32 *)(unsigned long)(h_gp() - 0x776c)) return;
     if (((hu32 (*)(void))0x1ebdc0)() == 2 && !((hu32 (*)(void))0x205e20)()) req |= side ? 0x2000000u : 0x1000000u;
     if (((hu32 (*)(void))0x205d40)()) req |= 0x20000000u;

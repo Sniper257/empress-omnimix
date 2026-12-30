@@ -540,7 +540,7 @@ def convert_song(job):
         made = work / 'convert.json'
         if job.get('source_changed') and made.is_file():
             made.unlink()                                   # its data changed since: convert again
-        unchanged = not job.get('source_changed') and ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
+        unchanged = not job.get('source_changed') and not job.get('rebuild') and ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
                      and bool((job.get('previous') or {}).get('ok')) and not old_split(made, job['previous'])
                      and not legendaria_missing(made, Path(job['dest']) / 'song.txt', job.get('previous')))
         if made.is_file() and read_json(made) is None:
@@ -1172,6 +1172,7 @@ def main(argv=None):
     atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
     jobs = []
+    from stream_rate import uneven
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
         budget = min(a.bank_budget, PARTY_BUDGET) if s['id'] in party else a.bank_budget
@@ -1190,14 +1191,15 @@ def main(argv=None):
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
                 and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
+        again = done and uneven(megamix / 'songs' / s['style'] / s['folder'])          # its music from the work files, then lowered anew
         prev = previous.get(s['id'], {})
-        if done or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
+        if done and not again or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
         jobs.append({'id': s['id'], 'title': s['title'], 'ascii': s['ascii'], 'style': s['style'], 'folder': s['folder'],
                      'texts': s['texts'], 'levels': s['levels'], 'empress_audio': a.empress_audio, 'version': a.version,
                      'volume': song_volume(s['entry']), 'variants': song_variants(s['entry']), 'bank_budget': budget,
                      'busy_voices': a.busy_voices, 'busy_seconds': a.busy_seconds, 'rush_starts': a.rush_starts,
-                     'rush_seconds': a.rush_seconds, 'previous': previous.get(s['id']),
+                     'rush_seconds': a.rush_seconds, 'previous': previous.get(s['id']), 'rebuild': again,
                      'source': str(sources[s['id']]), 'work': str(out / 'work' / str(s['id'])),
                      'source_print': prints[s['id']], 'source_changed': s['id'] in changed,
                      'megamix': str(megamix), 'template': str(template), 'sprites': str(sprites) if sprites else None,

@@ -23,15 +23,33 @@ class StreamRate(unittest.TestCase):
             self.assertEqual(R.lower_all(folder, lambda *a: None), 1)
             self.assertEqual(R.lower_all(folder, lambda *a: None), 0)
             self.assertEqual(R.rate(music), 32000)
+            self.assertFalse(R.uneven(song))
             data = music.read_bytes()
             self.assertEqual(data[R.VOLUME_AT], 85)
             raw = np.frombuffer(S.disguise(data[R.HEADER:], S.STREAM_DELTA, reverse=True), np.uint8).reshape(-1, 2, 16)
             for side, (hertz, level) in enumerate(((1000, 9000), (440, 4000))):
                 pcm = np.array(S.decode(raw[:, side].tobytes()), float)
-                self.assertAlmostEqual(len(pcm) / 32000, 1, delta=.002)
+                self.assertAlmostEqual(len(pcm) / R.PLAYED, 1, delta=.002)
                 heard = np.abs(np.fft.rfft(pcm[4000:20000] * np.hanning(16000)))
                 self.assertAlmostEqual(np.argmax(heard) * 2, hertz, delta=2)
                 self.assertAlmostEqual(np.abs(pcm[4000:20000]).max() / level, 1, delta=.03)
+
+            data = bytearray(data)
+            data[R.EVEN_AT:R.EVEN_AT + 4] = bytes(4)                                 # as lowered before
+            music.write_bytes(data)
+            self.assertTrue(R.uneven(song))
+
+    def test_long_music_ends_with_the_keys(self):
+        with tempfile.TemporaryDirectory() as folder:
+            music = Path(folder) / 'stream.bin'
+            x = np.zeros(44100 * 100, int)
+            x[::44100] = 20000                                                       # a click a second
+            music.write_bytes(S.stream([x, x], 44100))
+            R.lower(music)
+            raw = np.frombuffer(S.disguise(music.read_bytes()[R.HEADER:], S.STREAM_DELTA, reverse=True), np.uint8).reshape(-1, 2, 16)
+            clicks = np.abs(np.array(S.decode(raw[:, 0].tobytes())))[98 * 31992 - 9000:]
+            seconds = (98 * 31992 - 9000 + int(clicks[:18000].argmax())) / R.PLAYED
+            self.assertAlmostEqual(float(seconds), 98, delta=.0005)
 
 
 class Decoder(unittest.TestCase):

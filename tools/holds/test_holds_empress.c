@@ -341,25 +341,25 @@ int main(void)
     /* BSS: the backspin at the end plays the tail note's keysound; a CN end plays nothing */
     {
         static hu8 tn[0x20] __attribute__((aligned(4))), cn[0x20] __attribute__((aligned(4)));
-        static const hold_def two[2] = {{300, 360, 7, HOLD_BSS, 0}, {320, 380, 2, HOLD_CN, 0}};
+        static const hold_def two[2] = {{300, 360, 15, HOLD_BSS, 0}, {320, 380, 2, HOLD_CN, 0}};
         long long tt;
         holds_set_chart(two, 2);
-        keys[0] = keys[1] = 0; tt_in[0] = 0; nplayed = 0;
+        keys[0] = keys[1] = 0; tt_in[1] = 0; nplayed = 0;
         for (tt = 0; tt < 250; tt++) holds_frame_hook(tt);
-        make_note(tn, 0, 7, 360); tn[8] = 0x33; holds_spawn_hook(tn);
+        make_note(tn, 1, 7, 360); tn[8] = 7; holds_spawn_hook(tn);
         make_note(cn, 0, 2, 380); cn[8] = 0x21; holds_spawn_hook(cn);
         for (tt = 250; tt < 300; tt++) holds_frame_hook(tt);
-        holds_on_judgement(0xa, 7, 0, 1);
-        tt_in[0] = 0x01;                                   /* spinning one way */
+        holds_on_judgement(0xa, 1u << 15 | 7, 0, 1);
+        tt_in[1] = 0x01;                                   /* spinning one way */
         for (tt = 300; tt < 320; tt++) holds_frame_hook(tt);
         holds_on_judgement(0xa, 2, 0, 1); keys[0] = 1u << 2;
         for (tt = 320; tt < 360; tt++) holds_frame_hook(tt);
-        tt_in[0] = 0x81;                                   /* backspin at the end */
+        tt_in[1] = 0x81;                                   /* backspin at the end */
         for (tt = 360; tt < 380; tt++) holds_frame_hook(tt);
-        keys[0] = 0; tt_in[0] = 0;
+        keys[0] = 0; tt_in[1] = 0;
         for (tt = 380; tt < 400; tt++) holds_frame_hook(tt);
-        CHECK(nplayed == 1 && played_index[0] == 0x33 && played_side[0] == 0);
-        CHECK(logged(0xa, 7) == 1 && logged(0xa, 2) == 1);   /* both ends PGREAT */
+        CHECK(nplayed == 1 && played_index[0] == 15 && played_side[0] == 1);
+        CHECK(logged(0xa, 1u << 15 | 7) == 1 && logged(0xa, 2) == 1);   /* both ends PGREAT */
     }
     /* a hit the game never reports: the head note stops being drawn while its key is down */
     {
