@@ -22,7 +22,6 @@ SHAPED = {193: (154, 160), 196: (30, 32), 197: (68, 70), 296: (226, 228), 304: (
           453: (164, 166), 454: (187, 189), 455: (151, 153), 457: (276, 278), 459: (128, 130)}
 PLAIN = {303: (141, 142), 305: (67, 68)}
 PLACES = {**SHAPED, **PLAIN}
-GALLERY = {69: 'EXIT', 70: 'EXIT', 71: 'OK', 72: 'OK'}  # container 199, whose pictures keep their places: a word, its shape, the other
 AT, SIZE, REACH = (494, 39), 80, 170                    # OK's middle; %; how far right of OK the row goes
 
 
@@ -91,16 +90,3 @@ def corner(native, number, tools):
                 a.records[n] = replace(r.moved(*at), what=what, pivot=pivot)
                 row.append(a.records[n])
     return row
-
-
-def in_place():
-    """The gallery's, at EMPRESS's places."""
-    from PIL import Image
-    from sirius_traces import white_of
-    out = {}
-    for n, word in GALLERY.items():
-        image = Image.new('RGBA', (45, 24) if word == 'EXIT' else (37, 24))
-        own = sign(word)
-        image.paste(own, ((image.width - own.width) // 2, (image.height - own.height) // 2))
-        out[n] = image if n % 2 else white_of(image)
-    return out

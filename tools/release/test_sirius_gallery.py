@@ -46,6 +46,8 @@ class Pictures(unittest.TestCase):
         self.assertEqual((G.RANKS[0], G.RANKS[18]), (define('GALLERY_SP_RANKS'), define('GALLERY_DP_DANS')))
         characters = [G.sirius_pictures.CHARACTERS.index(define('GALLERY_CHARACTERS') + n) for n in range(3)]
         self.assertEqual(characters, [0, 1, 2])
+        first = re.search(r'i < GALLERY_OWN \? %d \+ i : (\d+) \+' % G.SMALL, (OFFDISC / 'launcher' / 'main.c').read_text(encoding='utf-8'))
+        self.assertEqual((int(first[1]), G.MORE), (G.LAST, define('GALLERY_PLACES') - define('GALLERY_OWN')))
         self.assertEqual(G.OWN, 7)                      # place 48, as the Builder says
 
     def test_a_scene_is_its_last_moment_without_text(self):
@@ -82,6 +84,7 @@ class Pictures(unittest.TestCase):
         self.assertEqual([tuple(pixels[4, x]) for x in (4, 40)], [(0, 255, 0, 255), (0, 0, 255, 255)])
         self.assertEqual(pixels[4, 20][3], 0)
         self.assertRaises(ValueError, N.extended, data, 0, {}, [((8, 0), blue)])
+        self.assertRaises(ValueError, N.extended, data, 0, {}, [((32, 0), blue)], 99)
 
 
 if __name__ == '__main__':

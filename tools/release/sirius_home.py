@@ -20,8 +20,11 @@ KEYS = {9: (1, None), 22: (.72, 'left'), 23: (.72, 'right')}        # the option
 WINDOW = 172, 172, 172, 255
 # CUSTOMIZE (453)
 TABS, LIGHTS, OPEN_FROM, CHOSEN_ROW = (52, 53), (49, 50, 51), 272, (286, 176, 640, 226)
-OPTIONS_CORNER = 109, 42, None
-CORNER, LONG, TURN, TURNS = (81, 48, 56), 32000, 60, 40 # its animation, the bar and the heading in that; frames, those of the S; how many in one
+OPTIONS_TITLE = 108, 121, 72                            # the animations of its title and hints; the place that the game fills with the page's title
+KEPT = 69, 85                                           # CUSTOMIZE's animation while it is there, in it many times the one with the header
+OPTIONS_CORNER, CORNER, NAME = (109, 42), (81, 48), 56  # an animation, the bar in it; CUSTOMIZE's title
+LONG, TURN, TURNS = 32000, 60, 40                       # frames, those of the S; how many in one
+FLASH, EVERY = (110, 120, 131), 120                     # a title's, in the arcade's 60 to 180, which go round
 VERSION_GAP = -3                                        # from a name's end to VER17: the arcade's in MUSIC SELECT
 # TRAINING (294)
 LANES, KEYS_END, LIST, LIST_SHAPE, PLAIN, ROSE = {1: 0, 2: 446}, (330, 355, 171), 6, 7, (129, 40), 17
@@ -137,6 +140,8 @@ def options(native, parts, tools):
     S[MOVIE].image, S[TORN].image = S[TITLE].image, torn(S[TITLE].image)
     for n, (zoom, side) in KEYS.items():
         S[n].image = option_window(art, S[n].size, zoom, side)
+    title, hints = (native.animations[n] for n in OPTIONS_TITLE[:2])         # the title stands still but for a new page; the hints go round before it
+    hints.records.insert(0, flash(next(r for r in title.records if r.kind == CALLBACK and r.what == OPTIONS_TITLE[2])))
     cornered(native, *OPTIONS_CORNER, parts, tools)
 
 
@@ -146,26 +151,46 @@ def version(parts):
     return next(r for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK and arcade.named(r) == 'IN_FRAME_VER17' and r.start == 45)
 
 
-def cornered(native, number, bar, heading, parts, tools):
-    """The turning S, VER17 and the lower half of the box for OK and EXIT on the bar of an animation that ends and stays.
-    Without a heading the game draws that, and VER17 is in its picture."""
+def flash(r, start=FLASH[0]):
+    """The light of the arcade's MUSIC SELECT and PARTY MODE on a title's record: the title once more, added to itself."""
+    x, y = r.keys[0][-1][1:3]
+    at = [start + t - FLASH[0] for t in FLASH]
+    return replace(r, start=at[0], end=at[2], blend=2, keys=[[(start, x, y, 0)], [(start, 100, 100, 0)], [(at[0], 100 << 8), (at[1], 100 << 8 | 100), (at[2], 100 << 8)], []])
+
+
+def cornered(native, number, bar, parts, tools, title=None):
+    """The turning S and the lower half of the box for OK and EXIT on the bar of an animation that ends and stays, and the
+    flash of its title."""
     arcade, a, S = parts['mode'], native.animations[number], native.sprites
     frame = [(arcade.named(r), r) for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK]
     of = lambda name, start: [r for named, r in frame if named == name and r.start == start]
     turn = of('3D_SMALL_MARK', TURN)
-    turns = tools.N.Animation([replace(r, start=t, end=t + r.end - r.start, keys=[[(t, *r.keys[0][-1][1:])], *([(t, *keys[-1][1:])] if keys else [] for keys in r.keys[1:])])
-                               for t in range(0, TURNS * TURN, TURN) for r in turn], TURNS * TURN)
+    turns = tools.N.Animation([
+        replace(r, start=t, end=t + r.end - r.start, keys=[[(t, *r.keys[0][-1][1:])], *([(t, *keys[-1][1:])] if keys else [] for keys in r.keys[1:])])
+        for t in range(0, TURNS * TURN, TURN) for r in turn], TURNS * TURN)
     there = lambda r, x, y, start: replace(r, start=start, end=LONG, keys=[[(start, x, y, 0)], [], [(start, r.keys[2][-1][1])], []])
-    (box,), mark = of('TIME_REMAIN2', 30), []
-    if heading is not None:
-        name, r = next(r for r in a.records if r.what is S[heading]), version(parts)
-        mark = [there(r, name.keys[0][-1][1] + S[heading].image.width + VERSION_GAP + r.pivot[0], r.keys[0][-1][2], 20)]
+    (box,) = of('TIME_REMAIN2', 30)
     n = next(n for n, r in enumerate(a.records) if r.what is S[bar])
-    a.records[n:n] = [*(tools.still(turns, 0, 0, t, t + TURNS * TURN, kind=ANIMATION) for t in range(0, LONG - TURNS * TURN, TURNS * TURN)),
-                      *mark, there(box, *box.keys[0][-1][1:3], 6)]
+    always = lambda animation: [tools.still(animation, 0, 0, t, t + TURNS * TURN, kind=ANIMATION) for t in range(0, LONG - TURNS * TURN, TURNS * TURN)]
+    a.records[n:n] = [*always(turns), there(box, *box.keys[0][-1][1:3], 6)]
+    if title is not None:
+        shown = next(r for r in a.records if r.what is S[title])
+        a.records[:0] = always(tools.N.Animation([flash(shown, t) for t in range(FLASH[0], TURNS * TURN, EVERY)], TURNS * TURN))
     for r in a.records:
         r.end = LONG if r.end == a.length else r.end
     a.length = LONG
+
+
+def framed(*numbers, front=False):
+    """The arcade's turning S in animations that go round as the arcade's do; front: with the lower half of the box, before all else."""
+    def change(native, parts, tools):
+        arcade = parts['mode']
+        names = ('3D_SMALL_MARK', 'TIME_REMAIN2')[:1 + front]
+        ours = [r for r in arcade.animations['MODE_FRAME'].records if r.kind != CALLBACK and arcade.named(r) in names]
+        for a in (native.animations[n] for n in numbers):
+            new = [replace(r, end=min(r.end, a.length)) for r in ours if r.start < a.length]
+            a.records[0 if front else len(a.records):0 if front else len(a.records)] = new
+    return change
 
 
 def customize(native, parts, tools):
@@ -182,7 +207,11 @@ def customize(native, parts, tools):
         for r in a.records:
             if any(r.what is S[n] for n in TABS):
                 r.keys[2] = [(t, 100) for t, _ in r.keys[2]]
-    cornered(native, *CORNER, parts, tools)
+    cornered(native, *CORNER, parts, tools, NAME)
+    kept, restarted = (native.animations[n] for n in KEPT)  # EMPRESS starts its header anew every 10 frames: this one goes on
+    first = next(n for n, r in enumerate(kept.records) if r.what is restarted)
+    kept.records = [r for r in kept.records if r.what is not restarted]
+    kept.records.insert(first, tools.still(native.animations[CORNER[0]], 320, 240, 0, kept.length, kind=ANIMATION, pivot=(320, 240), loop=TURN))
 
 
 def golden(image):
@@ -343,4 +372,4 @@ def free_window(native, art, tools):
                      for r in a.records]
 
 
-CHANGES = {193: options, 453: customize, 294: training, 305: records, 306: statistics, 309: setup}
+CHANGES = {193: (options,), 453: (customize,), 294: (training,), 296: (framed(19, front=True),), 305: (records, framed(40, front=True)), 306: (statistics, framed(8, 25)), 309: (setup,)}

@@ -412,7 +412,9 @@ def free(native, arcades, tools):
     out += arcade.taken('MODE_IN', 'INFORMATION')
     out += [r for r in old if r.kind == CALLBACK or shown(r, *FREE_KEEP) or r.kind == ANIMATION and r.what is A[12]]
     out += [tools.still(line, 12, y, 14 + t // 4, zoom=((14 + t // 4, 0, 100), (30 + t // 4, 100, 100)), blend=2, alpha=((14, 100 << 8 | 70),)) for y, t in UNDERLINES]
-    A[FREE_MAIN].records = out + header
+    beside = rest.HEADING_AT[0] + name.image.width + sirius_home.VERSION_GAP
+    header = [r.moved(beside - r.keys[0][-1][1] + r.pivot[0], 0) if r.kind != CALLBACK and arcade.named(r) == 'IN_FRAME_VER17' else r for r in header]
+    A[FREE_MAIN].records = [sirius_home.flash(next(r for r in header if r.what is name and r.end == A[FREE_MAIN].length))] + out + header
     A[FREE_TEXT].records = [r.moved(0, -14) for r in A[FREE_TEXT].records]
     for n, by in FREE_CHOSEN.items():
         A[n].records = [r.moved(*by) for r in A[n].records]

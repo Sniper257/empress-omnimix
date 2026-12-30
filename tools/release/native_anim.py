@@ -345,6 +345,25 @@ def tinted(data, change):
     return rebuilt(data, lambda _, part: tinted_sheet(part, change))
 
 
+def reanimated(data, change):
+    """A container whose animations were changed, change(sprites, animations); its sheets, one missing maybe, stay as they are."""
+    end, held = struct.unpack_from('<2H', data)
+    first = end - 8 * (held + 1)
+    whole, packed = struct.unpack_from('<2I', data, first)
+    meta = lzss(data[end:end + packed], whole)
+    _, sheets, count, sprites, rects, at = struct.unpack_from('<4H2I', meta)
+    places = [struct.unpack_from('<4H', meta, rects + 8 * n) for n in range(sprites)]
+    starts = struct.unpack_from('<%dI' % count, meta, at)
+    native = Native.__new__(Native)
+    native.sprites = [Sprite(None, y // 1024, (x, y % 1024), (w, h)) for x, y, w, h in places]
+    read = records(meta, lambda n: starts[n], native.sprites)
+    native.animations = [read(at) for at in starts]
+    change(native.sprites, native.animations)
+    meta = native.meta([struct.unpack_from('<2H', meta, 16 + 4 * n) for n in range(sheets)], places, native.animations)
+    chunk = encoded_chunk(meta)
+    return data[:first] + struct.pack('<2I', len(meta), len(chunk)) + data[first + 8:end] + chunk + data[end + packed:]
+
+
 def repainted(data, change, pictures, sheets=None):
     """A container that expects a sheet it does not hold (the gallery's), its own left where they are: pictures {sprite: an
     image of its size, or a function that makes it of the one there} drawn in place, the colours of these sheets (or all) changed."""
@@ -376,9 +395,9 @@ def repainted(data, change, pictures, sheets=None):
     return rebuilt(data, make)
 
 
-def extended(data, number, drawn, more):
+def extended(data, number, drawn, more, first=None):
     """A container with one of its sheets painted anew: drawn {sprite on it: image, None = cleared, or what makes one of it}, and sprites after its own,
-    more [((x, y), image)] in a free part of it."""
+    more [((x, y), image)] in a free part of it; first: the number that the first of them must get."""
     import numpy as np
     from PIL import Image
     end, held = struct.unpack_from('<2H', data)
@@ -390,6 +409,8 @@ def extended(data, number, drawn, more):
     meta = bytearray(lzss(chunks[0][1], chunks[0][0]))
     count, rects = struct.unpack_from('<HI', meta, 6)
     known = [struct.unpack_from('<4H', meta, rects + 8 * n) for n in range(count)]
+    if first not in (None, count):
+        raise ValueError('%d sprites, not %d' % (count, first))
     w, h = struct.unpack_from('<2H', meta, 16 + 4 * number)
     raw = np.frombuffer(lzss(chunks[number + 1][1], 1024 + w * h), np.uint8)
     painted = Image.fromarray(palette_of(raw)[raw[1024:][X.layout(w, h)].reshape(h, w)])

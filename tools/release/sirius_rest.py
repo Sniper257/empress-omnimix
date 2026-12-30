@@ -5,6 +5,7 @@ picture of which container is of which kind."""
 from dataclasses import dataclass, replace
 
 import sirius_customize
+import sirius_gallery
 import sirius_home
 import sirius_letters as L
 import sirius_rows
@@ -326,27 +327,89 @@ def printed(word, version=None):
     return letters, shape
 
 
-def gallery(data, parts, tools):
-    """Container 199, whose last sheet the game brings: the pictures in it keep their colours."""
-    from PIL import Image
-    back, top, none = blueprint((640, 480), parts, .6), bar((640, 64), 'IN_FRAME1', parts, True), Image.new('RGBA', (109, 46), (0, 0, 0, 255))
+GALLERY_NAME, GALLERY_AT = (11, 12), (11, 7)            # EMPRESS's name and its shape, where they stand
+GALLERY_SIGNS = range(69, 78)                           # her OK and EXIT
+S_SHEET, S_AT, S_IN_ROW, S_ROWS = 1, (356, 301), 7, 4              # free parts of her sheets: for the turning S, for the rest of the corner
+CORNER_SHEET, CORNER_AT = 3, (58, 226)
+
+
+def gallery(data, parts, tools, signs):
+    """Container 199, whose last sheet the game brings: the pictures in it keep their colours. signs: OK and EXIT with their buttons."""
+    from PIL import Image, ImageChops
+    N, mode = tools.N, parts['mode']
+    back, top = blueprint((640, 480), parts, .6), bar((640, 64), 'IN_FRAME1', parts, True)
     name = L.heading('GALLERY')                         # on the bar: the place of EMPRESS's is too narrow
-    top.alpha_composite(name, (HEADING_AT[0], HEADING_AT[1] - name.height // 2))
-    return tools.N.repainted(data, tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: top,
-                                                11: none, 12: none, **sirius_signs.in_place()}, range(3))
+    at = HEADING_AT[0], HEADING_AT[1] - name.height // 2
+    top.alpha_composite(name, at)
+    version = sirius_home.version(parts)
+    light = Image.new('RGBA', top.size)                 # VER17 is only added, also in the arcade
+    light.alpha_composite(version.what.image, (at[0] + name.width + sirius_home.VERSION_GAP, place(version)[1] - version.pivot[1]))
+    alpha = top.getchannel('A')
+    top = ImageChops.add(top.convert('RGB'), Image.alpha_composite(Image.new('RGBA', top.size, (0, 0, 0, 255)), light).convert('RGB')).convert('RGBA')
+    top.putalpha(alpha)
+    width, height = 109, 46
+    whole = Image.new('RGBA', (2 * width, height), (0, 0, 0, 255))      # what flashes over it, in the two pictures of EMPRESS's name
+    whole.alpha_composite(name, (at[0] - GALLERY_AT[0], at[1] - GALLERY_AT[1]))
+    halves = {n: whole.crop((x, 0, x + width, height)) for n, x in zip(GALLERY_NAME, (0, width))}
+    data = N.repainted(sirius_gallery.with_row(data, tools), tools.blue, {0: back, 8: bar((640, 90), 'IN_FRAME2', parts), 9: top, **halves}, range(3))
+
+    turn = mode.animations['3D_SMALL_MARK']
+    height_of = {id(r.what): (lambda box: box[3] - box[1])(r.what.image.getbbox()) for r in turn.records}
+    poses = sorted(dict.fromkeys(id(r.what) for r in turn.records), key=lambda p: -height_of[p])
+    images = {id(r.what): r.what.image for r in turn.records}
+    box = next(r for r in mode.animations['MODE_FRAME'].records if r.kind != CALLBACK and mode.named(r) == 'TIME_REMAIN2' and r.end == 180)
+    others = [box.what, *{id(r.what): r.what for r in signs}.values()]
+    wide, high = images[poses[0]].size
+    room = S_IN_ROW * S_ROWS
+    cut = {p: images[p].getbbox()[1] for p in poses[room:]}      # the lowest ones, without what is empty above and below them
+    images.update({p: images[p].crop((0, cut[p], wide, cut[p] + height_of[p])) for p in cut})
+    here, x = [], CORNER_AT[0]
+    for image in [s.image for s in others] + [images[p] for p in poses[room:]]:
+        here.append(((x, CORNER_AT[1]), image))
+        x += image.width + 1
+    data = N.extended(data, S_SHEET, {}, [((S_AT[0] + n % S_IN_ROW * wide, S_AT[1] + n // S_IN_ROW * high), images[p]) for n, p in enumerate(poses[:room])])
+    data = N.extended(data, CORNER_SHEET, {}, here)
+
+    def cornered(sprites, animations):
+        new = sprites[-len(poses) - len(others):]
+        pose = dict(zip(poses, new[:room] + new[room + len(others):]))
+        ours = dict(zip((id(s) for s in others), new[room:room + len(others)]))
+        animations.append(N.Animation([replace(r, what=pose[id(r.what)], pivot=(r.pivot[0], r.pivot[1] - cut.get(id(r.what), 0))) for r in turn.records], turn.length, turn.middle))
+        mark = next(r for r in mode.animations['MODE_FRAME'].records if mode.named(r) == '3D_SMALL_MARK' and r.blend != 2)
+        gone = {id(sprites[n]) for n in (*GALLERY_NAME, *GALLERY_SIGNS)}
+        for a, first in zip(animations, (20, 0)):       # it comes in, then goes round, twice the arcade's time
+            still = lambda r, start=first: tools.still(ours[id(r.what)], *place(r), start, a.length, r.blend, [(start, v) for _, v in r.keys[2][-1:]], pivot=r.pivot)
+            a.records = [*(still(r) for r in signs), still(box), *(
+                tools.still(animations[-1], *place(mark), t, min(t + turn.length + 2, a.length), kind=ANIMATION, pivot=mark.pivot) for t in range(0, a.length, sirius_home.TURN)),
+                         *(r for r in a.records if id(r.what) not in gone)]
+        shown = animations[1]
+        shown.records[:0] = [sirius_home.flash(tools.still(sprites[n], GALLERY_AT[0] + k * width, GALLERY_AT[1]), t)
+                             for k, n in enumerate(GALLERY_NAME) for t in range(sirius_home.FLASH[0], shown.length, sirius_home.EVERY)]
+    return N.reanimated(data, cornered)
 
 
-def entitled(native, words):
-    """Headings as pictures of their own, on the frame's bar; the shapes under them are part of ours."""
+def entitled(native, words, version):
+    """Headings as pictures of their own, on the frame's bar, with VER17 beside them and the arcade's flash; the shapes under
+    them are part of ours."""
     S, number = native.sprites, number_of(native)
     for n, word in words.items():
-        S[n].image, S[n + 1].image = L.heading(word), empty((8, 8))
+        S[n].image, S[n].alone, S[n + 1].image = L.heading(word), True, empty((8, 8))      # colours of its own
     for a in native.animations:
         for r in a.records:
             if number(r) in words and r.kind == SPRITE:
                 r.pivot, r.blend = (0, r.what.image.height // 2), 0
                 r.keys[2] = [(t, v & 255) for t, v in r.keys[2]]
                 r.keys[0] = [(t, HEADING_AT[0] + min(0, x - place(r)[0]), HEADING_AT[1], z) for t, x, _, z in r.keys[0]]
+        a.records = [part for r in a.records for part in (beside(r, a.length, version) if number(r) in words and r.kind == SPRITE else [r])]
+
+
+def beside(r, length, version):
+    """A heading's record with VER17 and, where the animation has time for it, its flash."""
+    far = HEADING_AT[0] + r.what.image.width + sirius_home.VERSION_GAP + version.pivot[0]
+    keys = [[(t, x - HEADING_AT[0] + far, place(version)[1], z) for t, x, _, z in r.keys[0]], [],
+            [(t, 100 << 8 | v & 255) for t, v in r.keys[2] or [(r.start, 99)]], []]     # a light: only added
+    start = next((t for t in (sirius_home.FLASH[0], sirius_home.FLASH[0] - 60) if r.start <= t and t + sirius_home.FLASH[2] - sirius_home.FLASH[0] <= min(r.end, length)), None)
+    return ([sirius_home.flash(r, start)] if start else []) + [replace(version, start=r.start, end=r.end, keys=keys), r]
 
 
 def painted(native, parts, tools, art, ps2=False):
@@ -411,7 +474,7 @@ def painted(native, parts, tools, art, ps2=False):
         S[n].image = native.image(n)
     for n, (source, *places) in dict(art.wiped).items():
         S[n].image = wiped(native.image(n), source, places, tools)
-    entitled(native, dict(art.heading))
+    entitled(native, dict(art.heading), sirius_home.version(parts))
     for n, word in dict(art.printed).items():
         S[n].image, S[n + 1].image = printed(word, sirius_home.version(parts))
     for n in art.none:
@@ -450,9 +513,11 @@ def menu(native, parts, tools, look):
         shown = next(r for a in own.animations.values() for r in a.records if r.what is own.sprites[look.title[1]])
         at, pivot = place(shown), shown.pivot
     past = at[0] - pivot[0] + name.image.width + sirius_home.VERSION_GAP
-    frame = [r.moved(max(0, past - (place(r)[0] - r.pivot[0])), 0) if arcade.named(r) == 'IN_FRAME_VER17' else r for r in frame]
+    frame = [r.moved(past - (place(r)[0] - r.pivot[0]) if not look.title else max(0, past - (place(r)[0] - r.pivot[0])), 0) if arcade.named(r) == 'IN_FRAME_VER17' else r for r in frame]
     title = [tools.still(name, *at, 15, 180, pivot=pivot,
                          alpha=((15, 0), (23, 100)))]
+    if not look.title:                                  # the arcade's own do not flash
+        title.insert(0, sirius_home.flash(title[0]))
     for n in look.main:
         kept, bar = [], None
         for r in A[n].records:
@@ -499,7 +564,8 @@ def made(originals, arcades, tools, begin=lambda number: None):
             begin(n)
         try:
             if n in (GALLERY, HOW_TO_PLAY):
-                out[n] = (gallery if n == GALLERY else sirius_traces.how_to_play)(originals[n], parts, tools)
+                out[n] = gallery(originals[n], parts, tools, sirius_signs.corner(tools.N.Native(originals[305]), 305, tools)) if n == GALLERY else \
+                    sirius_traces.how_to_play(originals[n], parts, tools)
                 continue
             native = tools.N.Native(originals[n])
             before = native.used()
@@ -516,8 +582,8 @@ def made(originals, arcades, tools, begin=lambda number: None):
                 sirius_setup.changed(native, parts, tools)
             if n == sirius_customize.SCREEN:
                 sirius_customize.changed(native, parts, tools)
-            if n in sirius_home.CHANGES:
-                sirius_home.CHANGES[n](native, parts, tools)
+            for change in sirius_home.CHANGES.get(n, ()):
+                change(native, parts, tools)
             if n in sirius_signs.PLACES:
                 sirius_signs.corner(native, n, tools)
             finished(native, before, tools, violet if n == 304 else None, art.kept)
