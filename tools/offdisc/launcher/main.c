@@ -61,8 +61,8 @@ static struct cs_preferences shared_customize=CS_INITIALIZER;
 static struct mm_options shared_options=MM_OPTIONS_INITIALIZER;
 static struct mm_control *remod_ctl;                    /* runtime MOD MENU settings (its menu does not open with ReMOD) */
 /* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
- * shift flag words, lift_cover, option_lit_panel, option_box */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at;
+ * shift flag words, lift_cover, option_lit_panel, option_box, exhard_cell_hook */
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at, exhard_cell_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
 #define RES_HI 0x994700u                          /* 1,856 KB (docs/omnimix-capacity.md) */
@@ -1112,6 +1112,7 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"fast_slow ",10))fs=strtoul(l+10,0,16);
         if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
         if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
+        if(!strncmp(l,"exhard_cell ",12))exhard_cell_at=strtoul(l+12,0,16);
         if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
     }
     free(meta);
@@ -1839,6 +1840,7 @@ static int note_skin_build(void)
 #define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 /* it keeps its options in four bytes of the player's of which the game clears one in a new save: sb -> sw */
 #define RM_NEW_SAVE 0x1d8258u
+#define RM_HARD_CELL 0x1fd9bcu                          /* a cell of a hard gauge */
 static int remod_have = -1;                            /* file present (-1 unknown): ReMOD is applied whenever it is */
 static const char remod_file[] = "remod/SLPM-55221_44111A43.pnach";
 static const struct { const char *name; u32 flag; } remod_sections[] = {
@@ -2088,6 +2090,7 @@ static int remod_apply(void)
     }
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
+    if ((flags & RM_EXHARD) && home_game == GAME_LINCLE && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
     if (menu_look == MENU_SIRIUS || home_game == GAME_RESORT) remod_yellow();
     if (frame_letters()) remod_speed();
@@ -2724,6 +2727,8 @@ static const u32 RESORT_SCREENS[][3] = {
 static const u32 LINCLE_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
+    { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */
+    { 0x1fd90c, 0x00041900, 0x00041880 }, { 0x1fd910, 0x00641823, 0x00641821 }, { 0x1fd914, 0x00031840, 0x00031880 },    /* 20 %, for 30 (10058340) */
 };
 
 /* RECORDS without its first choice, RIVAL RECORDS (sirius_home.py, without_rivals; resort_home.py): the window opens on MY RECORDS, with what

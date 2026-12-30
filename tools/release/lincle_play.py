@@ -14,13 +14,29 @@ DOUBLES = {'lincle': R.Numbers(((55, 422),), ((503, 422),), ((459, 423),), ((296
            'lincle_silver': R.Numbers(((55, 423),), ((503, 423),), ((456, 422),), ((294, 326),), (295, 453)),
            'lincle_purple': R.Numbers(((55, 423),), ((504, 423),), ((454, 422),), ((294, 326),), (294, 452))}
 PERCENT_STEPS, DOUBLE_STEPS, EFFECT = (0, 11, 25), (0, 10, 23), (320, 434)
+CELL, WIDE_CELL = (4, 15), 7                            # two percent of the gauge
+LIGHTS, BOX = {109: (131, 137), 146: (132, 138)}, (('_sp_bline', (8, 14)), ('_dp_bline', (-6, 14)))      # SINGLE's and DOUBLE's
 HIDDEN = 'bpm_min', 'bpm_max'
 WIDE_EFFECT = {'lincle': 86, 'lincle_silver': 86, 'lincle_purple': 86, 'resort_anthem_silver': 80}
 OTHERS = {'resort_anthem_silver': 3}                    # its number here
 
 
+def gauge(art):
+    """EX-HARD's: a cell and the mark at its end, and both for the wide lanes (offdisc/arcade_frame.c)."""
+    from PIL import Image
+    from native_anim import Sprite
+    thin = [art.image('_gauge_exhard_1p').crop((0, 0, *CELL)), art.image('_gauge_y')]
+    wide = [Image.new('RGBA', (WIDE_CELL, CELL[1])) for _ in thin]
+    for new, old in zip(wide, thin):
+        for x in range(WIDE_CELL):                      # the borders stay as thin as they are
+            new.paste(old.crop((c := 0 if x == 0 else CELL[0] - 1 if x == WIDE_CELL - 1 else 1, 0, c + 1, CELL[1])), (x, 0))
+    return [Sprite(image) for image in thin + wide]
+
+
 def lettering(native, art, framed):
     R.lettering(native, art, framed, VERSION)
+    cells = gauge(art)
+    native.sprites += cells if framed else [cells[0], *cells]       # one more in place of EFFECTOR OFF, for the same numbers
 
 
 def framed(native, arts):
@@ -41,11 +57,21 @@ def placed(calls, places, name):
     return R.put(calls, R.CALLS, one, PERCENT_STEPS), R.put(places, R.DOUBLE_CALLS, two, DOUBLE_STEPS)
 
 
+def light(art, name, at, size):
+    """The light over the percentage's box, at its place on EMPRESS's picture of it."""
+    from PIL import Image
+    out = Image.new('RGBA', size)
+    out.paste(art.image(name), at)
+    return out
+
+
 def signs(number, native, arts):
     art, combo = arts(R.FILE, SOFT), arts(COMBO, SOFT)
     for pictures in art.file.r.textures, art.pictures.textures:
         pictures.setdefault(BORROWED, combo.pictures.textures[BORROWED])
     R.signs(number, native, art, combo)
+    for n, (name, at) in zip(LIGHTS[number], BOX):
+        native.sprites[n].image = light(art, name, at, native.sprites[n].size)
 
 
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(R.FILE), False), **{n: lambda native, arts, n=n: signs(n, native, arts) for n in R.NOTES}}
