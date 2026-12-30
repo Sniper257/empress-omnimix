@@ -148,7 +148,7 @@ def hued(image, hue, strength=1., only=.1):
 # LEGGENDARIA in letters of our own, after the arcades' for the other difficulties: lines on a field of 1 x 1
 LETTERS = {'L': ['0,0 0,1 1,1'], 'E': ['1,0 0,0 0,1 1,1', '0,.58 .8,.58'], 'G': ['1,0 .3,0 0,.17 0,1 1,1 1,.58 .6,.58'], 'N': ['0,1 0,0', '0,.17 1,.83', '1,1 1,0'],
            'D': ['0,0 .7,0 1,.22 1,.78 .7,1 0,1 0,0'], 'A': ['0,1 0,.17 .3,0 1,0 1,1', '0,.58 1,.58'], 'R': ['0,1 0,0 1,0 1,.58 0,.58', '.67,.58 1,.83 1,1'],
-           'I': ['0,0 0,1']}
+           'I': ['0,0 0,1'], 'O': ['0,0 1,0 1,1 0,1 0,0'], 'K': ['0,0 0,1', '1,0 .1,.5 1,1'], 'X': ['0,0 1,1', '1,0 0,1'], 'T': ['0,0 1,0', '.5,0 .5,1']}
 LETTER, STROKE, FINE = (3, 6), 1.36, 25                # px: its field, its lines (a white pixel, a little of those beside it); how much finer it is drawn first
 PURPLE, RED = .78, .985
 GLOW = 176, 32, 255

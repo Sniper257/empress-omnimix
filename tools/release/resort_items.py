@@ -24,7 +24,7 @@ def build(folder, megamix, progress=print):
     names = [name % n for name, numbers in (('exp%02d', EXPLOSIONS), ('turn%02d', TURNTABLES), ('lane%03d', COVERS)) for n in numbers] + ['lnote00']
     if not source or not all((source / (name + '.bin')).is_file() for name in names):
         return
-    arts = resort_screens.Arts(lambda name: (source / (name + '.bin')).read_bytes())
+    arts = resort_screens.Arts.of(source)
     label = lambda n: 'RESORT ANTHEM %d' % (n + 1)
     sirius_items.catalogued(megamix, MARK, [
         (0, sirius_items.X.HOLD_ID, 'HELD NOTES', sirius_items.held([light(arts, kind) for kind in LIGHTS])),

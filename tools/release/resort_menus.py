@@ -407,7 +407,7 @@ def build(folder, megamix, progress=print, home=False, disc=None):
                 progress('resort anthem menus: song select of the EXTRA STAGE and of STORY (%s)' % (str(e) or type(e).__name__))
         return made
     data = source.parent.parent
-    arts = screens.Arts(lambda name: (source / (name + '.bin')).read_bytes())
+    arts = screens.Arts.of(source)
     island, ssp = source.parent / sirius_club.ISLAND, sounds.find(data) if home else None
     files = [source / f for f in FILES] + [source / (name + '.bin') for name in dict.fromkeys((*screens.FILES, *resort_home.FILES, *resort_gallery.FILES) * home)] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
     if home:

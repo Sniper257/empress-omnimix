@@ -1,5 +1,7 @@
 """EMPRESS's screens in the look of the Resort Anthem arcade, its animations as they are (afp_native.py); resort_menus.py builds them
 with song select."""
+import shutil
+import subprocess
 from functools import cached_property
 
 import afp_native
@@ -15,9 +17,9 @@ from sirius_screens import trimmed
 
 class Art:
     """The pictures and clips of one of the arcade's files."""
-    def __init__(self, data, halved=(), smooth=()):
+    def __init__(self, data, halved=(), smooth=(), full=()):
         self.file = Txp2(data)
-        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth)
+        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth, full)
 
     def image(self, name):
         return self.pictures.textures[name].convert('RGBA').copy()
@@ -624,15 +626,30 @@ FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'resu
 
 
 class Arts:
-    """The arcade's files by their names, one at a time: they are large. read: a file's bytes."""
-    def __init__(self, read):
-        self.read, self.held = read, (None, None)
+    """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
+    def __init__(self, read, movies=None):
+        self.read, self.movies, self.held = read, movies, (None, None)
 
-    def __call__(self, name, halved=(), smooth=()):
+    @classmethod
+    def of(cls, source):
+        """source: the arcade's data/graphic."""
+        return cls(lambda name: (source / (name + '.bin')).read_bytes(), source.parent / 'movie')
+
+    def __call__(self, name, halved=(), smooth=(), full=()):
         if self.held[0] != name:
             self.held = None, None
-            self.held = name, Art(self.read(name), halved, smooth)
+            self.held = name, Art(self.read(name), halved, smooth, full)
         return self.held[1]
+
+    def still(self, name, second, size):
+        """A movie's picture at a second; without the movie, or ffmpeg, None."""
+        from PIL import Image
+        movie = self.movies and self.movies / (name + '.4')
+        if not movie or not movie.is_file() or not shutil.which('ffmpeg'):
+            return None
+        raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', str(second), '-i', str(movie), '-frames:v', '1', '-vf', 'scale=%d:%d:flags=lanczos' % size,
+                              '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
+        return Image.frombytes('RGB', size, raw).convert('RGBA') if len(raw) == size[0] * size[1] * 3 else None
 
     @cached_property
     def titles(self):
