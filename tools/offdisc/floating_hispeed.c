@@ -369,8 +369,13 @@ static u32 fh_hud(u32 side,s32 *node)
  fh_native_text(text,0,rect[0]+(76-(s32)n*10)/2,rect[1],node[8],0,layer,0,0);
  fh_native_rect(rect,0,100,layer);return 1;
 }
-/* score = the number of the score's callback there */
-#define FH_HUD(name,body,test,side,score) unsigned long long name(FS_ARGS){s32 *node=(s32 *)(unsigned long)a;if(node[0]==(score)&&ex_score_hud((side),node))return 0;if((test)&&fh_hud((side),node))return 0;return body(FS_PASS);}
+/* score = the number of the score's callback there; 10, and 18 in the last, is the BPM's first digit */
+#ifdef FHS_TEST
+#define FH_TEMPO(node) ((void)0)
+#else
+#define FH_TEMPO tempo_range
+#endif
+#define FH_HUD(name,body,test,side,score) unsigned long long name(FS_ARGS){s32 *node=(s32 *)(unsigned long)a;if(node[0]==10)FH_TEMPO(node);if(node[0]==(score)&&ex_score_hud((side),node))return 0;if((test)&&fh_hud((side),node))return 0;return body(FS_PASS);}
 FH_HUD(fhs_hud0_call,fhs_hud0_body,node[0]==5,1,3)
 FH_HUD(fhs_hud1_call,fhs_hud1_body,node[0]==5,0,3)
 FH_HUD(fhs_hud2_call,fhs_hud2_body,node[0]==3,0,4)
@@ -382,6 +387,7 @@ unsigned long long fhs_hud5_call(FS_ARGS)
 #ifndef FHS_TEST
  if(node[0]>=100&&party_play_on())return party_play_hud(node);
  if(node[0]==100)return arcade_hud(node);
+ if(node[0]==18)tempo_range(node);
 #endif
  if((node[0]==5||node[0]==11)&&ex_score_hud(node[0]==5,node))return 0;
  if((node[0]==3||node[0]==13)&&fh_hud(node[0]==3,node))return 0;

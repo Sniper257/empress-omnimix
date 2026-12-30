@@ -92,6 +92,32 @@ static s32 af_number(s32 value,s32 least,u32 first,s32 step,s32 x,s32 y,u32 laye
     return x;
 }
 
+/* Lincle's own frames in its PS2 game (lincle_play.py): the lowest and the highest tempo and their words, where it changes; from the
+ * first digit of the BPM, the arcade's places (its program 1005876b). node: that digit's callback */
+static void tempo_range(const s32 *node)
+{
+    enum { DIGITS=183<<16|130, WORDS=DIGITS+10, STEP=7 };
+    static const signed char at[3][6]={{-31,58,5,-30,58,-1},{-30,59,5,-31,57,-5},{-29,60,6,-30,58,-4}};     /* digits' x, y, words' x, y */
+    const short *bpm;
+    s32 style=0,k,i;
+    if(skin.home_game!=GAME_LINCLE||!skin.frame_pack||!sdb.event)return;
+    if(skin.frame_pack==EVENT_FRAME_PACK){
+        while(style<EVENT_FRAMES&&sdb.event->frame[style][0][0]!=af_entry(67)[1]){style++;LOOP_PAD();}
+        style++;
+    }
+    bpm=(const short *)(rec_of(0,af_song())+0x42);
+    if(style>2||bpm[0]<=0||bpm[1]<=0||bpm[0]==bpm[1])return;
+    for(k=0;k<2;k++){
+        s32 value=bpm[(bpm[0]>bpm[1])^k],x=node[2]+at[style][k]+2*STEP;
+        E8_DRAW(WORDS+2*(style>0)+k,node[2]+at[style][3+k],node[3]+at[style][5],100,100,0,0,node[8],0,(u32)node[13],0,node[15]);
+        for(i=0;i<3;i++){
+            E8_DRAW(DIGITS+value%10,x-i*STEP,node[3]+at[style][2],100,100,0,0,value||!i?node[8]:node[8]*3/10,0,(u32)node[13],0,node[15]);
+            value/=10;
+            LOOP_PAD();
+        }
+    }
+}
+
 static s32 arcade_hud(const s32 *node)
 {
     static u8 *scene;

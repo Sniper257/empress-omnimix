@@ -2241,7 +2241,8 @@ static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which)
 {
     static const char *const dir[EVENT_FRAMES] = { "iidx_red", "happy_sky", "distorted", "gold", "dj_troopers", "sirius_black" };
     static const char *const resort[EVENT_FRAMES] = { "resort_anthem_red", "resort_anthem_blue", "resort_anthem_silver" };
-    const char *own = (home_game == GAME_RESORT ? resort : dir)[which];
+    static const char *const lincle[EVENT_FRAMES] = { "lincle_silver", "lincle_purple", "resort_anthem_silver" };
+    const char *own = (home_game == GAME_LINCLE ? lincle : home_game == GAME_RESORT ? resort : dir)[which];
     int pack = 0, k;
     u32 sec, size, at;
     if (!own) return 0;
@@ -2274,7 +2275,7 @@ static int frame_build(void)
     skin->speed_colour = SPEED_ORANGE;
     if (frame_letters()) {
         errs = apply_word(0x1fd588, 0x5200003d, 0, "frame") | apply_word(PLAY_EFFECTS, 0xffffffff, PLAY_CONT << 16 | PLAY_NO_EFFECT, "frame");
-        skin->speed_colour = home_game == GAME_RESORT ? SPEED_TEAL : 0;
+        skin->speed_colour = home_game >= GAME_RESORT ? SPEED_TEAL : 0;
     }
     logf_("frame: %s%s\n", FRAME_NAME[frame_pack], mods_on("blacklane") ? ", black lane" : "");
     return errs ? -1 : 0;
@@ -2685,8 +2686,15 @@ static const u32 SCROLL_BAR[][3] = {
     { 0x1948e0, 0x2405025d, 0x24050264 }, { 0x1948e8, 0x2406015e, 0x24060168 },
 };
 
-/* Resort Anthem and Lincle: a folder that closes has a sound (resort_sounds.py), and what had that is silent as before */
-static const u32 FOLDER_CLOSES[][3] = { { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 }, { 0x22158c, 0x34440015, 0x34440014 } };
+/* what the PS2 games Resort Anthem and Lincle share */
+static const u32 LATER_ARCADES[][3] = {
+    { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 },     /* a folder that closes has a sound (resort_sounds.py), */
+    { 0x22158c, 0x34440015, 0x34440014 },                                           /* and what had that is silent as before */
+    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },   /* play: from digit to */
+    { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
+    { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
+    { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
+};
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
 static const u32 RESORT_SCREENS[][3] = {
@@ -2708,10 +2716,6 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1ddcb0, 0x26230007, 0x26230009 }, { 0x1ddd60, 0x26230007, 0x26230009 }, { 0x1ddf18, 0x26e30007, 0x26e30009 },
     { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
     { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
-    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },   /* play: from digit to */
-    { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
-    { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
-    { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
 };
@@ -2753,8 +2757,8 @@ static int badges_build(void)
     if (!home || !menu_part_ps2[LOGOS])
         errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->home_game = home_game;
-    for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof FOLDER_CLOSES / sizeof *FOLDER_CLOSES; i++)
-        errs += apply_word(FOLDER_CLOSES[i][0], FOLDER_CLOSES[i][1], FOLDER_CLOSES[i][2], "menus");
+    for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof LATER_ARCADES / sizeof *LATER_ARCADES; i++)
+        errs += apply_word(LATER_ARCADES[i][0], LATER_ARCADES[i][1], LATER_ARCADES[i][2], "menus");
     if (home_game == GAME_LINCLE) for (u32 i = 0; i < sizeof LINCLE_SCREENS / sizeof *LINCLE_SCREENS; i++)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
