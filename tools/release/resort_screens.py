@@ -276,7 +276,7 @@ COURSE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-$.&!?#*'      # asc_ori0
 COURSE_BIG = '0123456789A&B-CD$.E!FGHIJK*LMNOPQ?RS#TUVWXYZ'          # EMPRESS's sprites from 61 on, and the small ones from 117 on
 COURSE_SPRITES = {
     **dict(zip(COURSE_NAMES, ('co_%02d' % n for n in EXPERTS))), 40: 'cour_2p', 41: 'cour_dp', 42: 'cour_sp', 5: 'waku_another', 6: 'waku_hyper', 7: 'waku_normal',
-    111: 'la_another', 113: 'la_normal', 115: 'la_hyper', 329: 'usr_name', 370: 'diff_p_a', 371: 'diff_p_h', 372: 'diff_p_n',
+    111: 'la_another', 113: 'la_normal', 115: 'la_hyper', 329: 'usr_name', 370: 'dif_another_usr', 371: 'dif_hyper_usr', 372: 'dif_normal_usr',
     323: 'ec_easyc', 324: 'ec_fcb', 325: 'ec_fcr', 326: 'ec_fcw', 327: 'ec_hdcle', 330: 'ec_nplay', 332: 'ec_faile', 333: 'ec_clear', 334: 'exg_w', 335: 'expg_p', 336: 'expg_y',
     **{n + i: name % i for n, name in ((167, 'dif_ano_%02d'), (187, 'dif_hy_%02d'), (197, 'dif_no_%02d')) for i in range(10)},
     **{337 + 2 * i + red: 'ec_num%d%s' % (i, 'x' * red) for i in range(10) for red in (0, 1)},
@@ -296,14 +296,32 @@ def replaced(animation, old, new):
     animation.records[at:at + 1] = new
 
 
+KEY_WORD, KEY_LETTERS = 34, (1, 2, 46, 18)              # the arcade's VEFX in the line about the difficulty, and what stands there on the PS2 in EMPRESS's line, whose letters are the same
+
+
+def select_line(line, own):
+    """The arcade's line about the VEFX button with the PS2's SELECT; own: EMPRESS's line, white on black."""
+    from PIL import Image
+    line = line.convert('RGBA')
+    letters = own.convert('L').crop(KEY_LETTERS)
+    ink = line.getchannel('A').crop((KEY_WORD, 0, 2 * KEY_WORD, line.height)).getbbox()
+    letters = letters.crop(letters.point(lambda v: 255 if v > 60 else 0).getbbox()).resize((KEY_WORD - 2, ink[3] - ink[1]), Image.LANCZOS)
+    line.paste((0, 0, 0, 0), (0, 0, KEY_WORD, line.height))
+    line.paste((0, 0, 0, 255), (0, ink[1]), letters.point(lambda v: min(255, v * 3 // 2)))     # as heavy as the rest
+    return line
+
+
 def course_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 78 or len(native.sprites) != 378:
         raise ValueError('unknown container 457')
     bars(arts('common'), [A[n] for n in COURSE_PLATES])
+    choosing = arts('dan_select').image('setsumei1b')
     art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
     pictures = art.pictures
     small = {c: art.image('asc_ori%d' % n) for n, c in enumerate(COURSE_ALPHABET)}
+    pictures.textures['b_vefx'] = select_line(pictures.textures['b_vefx'], native.image(290))
+    pictures.textures['setumei2'] = choosing                # it speaks of black keys that close a folder
     main = endless(art, 'expert_in', COURSE_FROM, lambda a: stand_in(art, a, {'cour_dp': 12}), without=('panel_waku',))
     boxes = []
     pictures.textures['stage4_end'] = pictures.textures['stage5_end']
@@ -311,7 +329,9 @@ def course_select(native, arts):
         def filled(box):
             for r in named(art, box, (digit,)):
                 replaced(box, r, [r.moved(0, 0, kind=CALLBACK, what=tens), r.moved(SUM_UNITS, 0, kind=CALLBACK, what=tens - 2)])
-            return stand_in(art, box, {'dif_%s_usr' % name: stages})
+            stand_in(art, box, {'dif_%s_usr' % name: stages})
+            box.records = [r.moved(-1, -3) if r.kind == CALLBACK and r.what == stages else r for r in box.records]     # the game begins there with the first bar's corner
+            return box
         box = endless(art, 'diff_' + name, COURSE_FROM, filled, without=('waku_' + name,))
         box.records.append(M.still(light, 94, 301, start=80, end=S.LONG, kind=CALLBACK, pivot=(71, 74)))
         boxes += box.records
