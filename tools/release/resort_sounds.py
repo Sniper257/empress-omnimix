@@ -1,0 +1,202 @@
+"""The Resort Anthem arcade's sounds for its PS2 game: EMPRESS's sound files with the arcade's in them, at the arcade's levels.
+
+Its program (bm2dx.dll 2011071200) names every sound of sys_sound.ssp; a slot is 80 * group + variant. How loud each one
+plays is a byte of its .sd9 alone: 40 log10((128 - byte) / 127) dB (100a3a55). Song select's music is as loud here as
+EMPRESS's, and everything else, the banks and the narrator too, stands to it as in the arcade.
+
+A bank's sound is kept as recorded and its row's volume, a byte, makes the level (over 127 as song_levels.MIXED). It is in
+stereo unless its sides are the same, and at 44.1 kHz when short, else 32; the bank stays as big as EMPRESS's, so the
+sounds that lose the least treble by it get 24 kHz. The crowds of the results are the arcade's recordings in both games,
+10 seconds here and 5 in EMPRESS: they are cut and repeated where EMPRESS's are.
+"""
+import math
+from pathlib import Path
+
+import arcade_data
+import keysound_bank
+import older_sounds
+import select_music
+import sirius_ending
+import spu_adpcm
+from sirius_sounds import find  # noqa: F401
+
+SELECT, MODE, TITLE, EXTRA, STORY = 1121, 1120, 1133, 1134, 1151
+EXTRA_DECIDE = 1610
+OK, BACK = 1920, 2000
+BANKS = {1: {1: 1200, 2: 1280, 3: 1360, 4: 1440, 5: 1520, 6: 1840,      # file: {EMPRESS's sound: the arcade's slot}; crowds, ticks and steps of the results, GAME OVER
+             7: OK, 17: OK, 8: BACK, 15: BACK, 9: 2080, 16: OK, 18: OK, # 16, 18: a value's change
+             10: 1760, 11: 2240, 12: 2320, 13: 2400, 19: 2560,          # the small menu after the results (launcher, RESULT_PICK), difficulty, a window, the option window, a hidden thing
+             22: 3840, 23: 3920, 24: 3120},                             # a page and the end of a story, song select's small window. Not 20: EMPRESS
+                                                                        # plays it for a folder that opens too, the arcade's 3040 is only for one that closes
+         2: {1: 1131, 2: 1132, 3: 1600, 4: 1680,                        # the menus' two loops by their place in the list; a pick, START
+             5: EXTRA_DECIDE, 6: 2720, 7: EXTRA_DECIDE,                 # the extra stage's; 2720 is silent in this arcade
+             9: 2880, 10: 2960, 11: 1520, 12: 2240, 13: 0, 14: 2880}}   # the play style's panel in and chosen; 11 to 14 by length and tone
+DECIDE = 3
+CROWDS = 1, 2                                           # of file 1
+STREAMS = {44: SELECT, 48: MODE, 'course': SELECT, 'event5': EXTRA,     # file: loop
+           **{'party%d' % i: n for i, n in enumerate((STORY, *range(1139, 1144), STORY, *range(1144, 1150)))}}     # the choice, stories' music 1 to 5, the result, music 6 to 11
+CHOICES = 9                                             # song select's other loops in CUSTOMIZE, after SELECT, each with its pick after 1600
+NARRATOR, VOICES = 6560, 62                             # the default one; the two others follow at + 80 and + 160
+
+BANK_LEVEL, STREAM_LEVEL, CENTRE = 89.3, 125, 80 / 127  # song_levels.py; the game's pan table (0x23f560) for a sound in one channel
+SIDES, MIDDLE = (1, 127), (64, 64)                      # a row's pan
+WIDTH = .23                                             # sides that differ by less than this of what they share are one
+SHORT = 1.0                                             # seconds
+FULL = 28000                                            # the highest peak that is stored: room for what resampling and ADPCM add
+
+
+class Levels:
+    """How loud the arcade plays its sounds."""
+
+    def __init__(self, ssp):
+        self.ssp, self.unit = ssp, 1.0
+        self.unit = select_music.exact_volume(self.pcm(SELECT)[1]) / self.stream(SELECT)
+
+    def data(self, slot):
+        return older_sounds.read(older_sounds.sound(self.ssp, slot))
+
+    def pcm(self, slot):
+        data = self.data(slot)
+        rate, pcm = arcade_data.pcm(data[data.find(b'RIFF'):])
+        return rate, pcm[:, :select_music.loop_points(older_sounds.sound(self.ssp, slot))[1]]
+
+    def stream(self, slot):
+        """The volume of a stream."""
+        return self.unit * ((128 - self.data(slot)[0x12]) / 127) ** 2
+
+    def row(self, slot):
+        """The volume of a bank's row for a sound in two channels."""
+        return self.stream(slot) * STREAM_LEVEL / BANK_LEVEL
+
+
+class Sound:
+    """One of the arcade's as a bank's sample."""
+
+    def __init__(self, levels, slot, own=None):
+        import numpy as np
+        self.source, pcm = levels.pcm(slot)
+        sd9 = older_sounds.sound(levels.ssp, slot)
+        self.first = select_music.loop_points(sd9)[0] if select_music.loop_points(sd9)[1] else None
+        self.rate = 44100 if pcm.shape[1] < SHORT * self.source else 32000
+        if own:
+            self.first, end, self.rate = cut(own, self.source)
+            pcm = pcm[:, :end]
+        elif self.first is None:
+            pcm = pcm[:, :1 + np.nonzero(np.abs(pcm).max(0) > keysound_bank.SILENCE)[0][-1]]
+        left, right = pcm[0].astype(np.float64), pcm[-1].astype(np.float64)
+        one = np.linalg.norm(left - right) <= WIDTH * np.linalg.norm(left + right)
+        pcm = np.array([(left + right) / 2] if one else [left, right])
+        self.scale = min(1.0, FULL / np.abs(pcm).max())
+        self.pcm = pcm * self.scale
+        self.volume = levels.row(slot) / self.scale / (CENTRE if one else 1)
+        self.pan = MIDDLE if one else SIDES
+
+    def length(self, rate):
+        return round(self.pcm.shape[1] * rate / self.source)
+
+    def size(self):
+        return len(self.pcm) * keysound_bank.adpcm_bytes(self.length(self.rate)) // 2
+
+    def lost(self):
+        """What the next lower rate costs, for the choice of the sound that gets it."""
+        lower = 32000 if self.rate == 44100 else 24000
+        return keysound_bank.treble_lost(self.pcm, lower), -self.pcm.shape[1]
+
+    def lowered(self):
+        self.rate = 32000 if self.rate == 44100 else 24000
+
+    def sample(self):
+        """(the bank's sample, its milliseconds, 0 for one that repeats)."""
+        if self.first is None:
+            pcm = keysound_bank.resample(self.pcm, self.source, self.rate)
+            frames = [keysound_bank.channel_frames(whole(c)) for c in pcm]
+        else:
+            lead, pcm = looped(self.pcm, self.source, self.rate, self.first)
+            frames = [bytes(16) + (spu_adpcm.encode(whole(c[:lead]), 0) if lead else b'') + keysound_bank.looped_frames(whole(c[lead:]))[16:] for c in pcm]
+        return ({'bytes': len(frames[0]), 'channels': len(frames), 'rate_code': keysound_bank.RATE_CODES[self.rate], 'frames': frames},
+                0 if self.first is not None else math.ceil(pcm.shape[1] * 1000 / self.rate))
+
+
+def whole(samples):
+    import numpy as np
+    return samples.round().clip(-32768, 32767).astype(np.int64)
+
+
+def cut(own, rate):
+    """(first, end, rate) of the part of a repeating sample of EMPRESS's that repeats, first and end at another rate."""
+    flags = own['frames'][0][1::16]
+    first = next(i for i, f in enumerate(flags) if f & spu_adpcm.FLAG_START)
+    return *(round((i - 1) * 28 * rate / own['rate']) for i in (first, len(flags))), own['rate']
+
+
+def looped(pcm, source, rate, first):
+    """(samples before the part that repeats from `first`, all of them at another rate), both parts in whole ADPCM frames."""
+    import numpy as np
+    loop = select_music.around(pcm[:, first:].astype(np.float64), source, rate)
+    lead = math.ceil(round(first * rate / source) / 28) * 28
+    before = pcm[:, :first + 100]
+    if rate < source:
+        before = keysound_bank.low_passed(before, source, rate)
+    at = first - np.arange(lead, 0, -1) * source / rate
+    return lead, np.hstack([[np.interp(at, np.arange(before.shape[1]), c, left=0) for c in before], loop])
+
+
+def bank(own, slots, levels, crowds=()):
+    """A bank of EMPRESS's with the arcade's sounds, {its slot: the arcade's}, no bigger than it was."""
+    was, table = keysound_bank.read(own), bytearray(own[:keysound_bank.TABLE])
+    rows = was['slots']
+    heard = {n: slot for n, slot in slots.items() if round(levels.row(slot))}
+    sounds = {slot: Sound(levels, slot, was['samples'][rows[n]['sample']] if n in crowds else None) for n, slot in heard.items()}
+    room = len(own) - keysound_bank.TABLE - 16 - 16 * len(sounds)
+    while sum(s.size() for s in sounds.values()) > room:
+        high = [s for s in sounds.values() if s.rate > 24000]
+        if not high:
+            raise ValueError('no room in the bank')
+        min(high, key=Sound.lost).lowered()
+    made = {slot: s.sample() for slot, s in sounds.items()}
+    order = list(made)
+    for n in rows:
+        row = memoryview(table)[n * 16:n * 16 + 16]
+        if n in heard:
+            sound, (sample, ms) = sounds[heard[n]], made[heard[n]]
+            row[3], row[8], row[9], row[12] = sample['channels'], *sound.pan, min(255, round(sound.volume))
+            row[4:8] = ms.to_bytes(4, 'little')
+            row[10:12] = order.index(heard[n]).to_bytes(2, 'little')
+        else:
+            first = made[order[0]][0]
+            row[3], row[10:12], row[12] = first['channels'], bytes(2), 0
+    return select_music.packed(own, table, [made[slot][0] for slot in order], len(own), filled=True)
+
+
+def stream(levels, slot, repeats=True):
+    """One that repeats does so without a gap: a stream's end would be filled up to a whole ADPCM frame with silence."""
+    rate, pcm = levels.pcm(slot)
+    first = None
+    if repeats:
+        first, pcm = looped(pcm, rate, rate, select_music.loop_points(older_sounds.sound(levels.ssp, slot))[0])
+        pcm = whole(pcm)
+    return spu_adpcm.stream(pcm, rate, volume=min(127, round(levels.stream(slot))), loop=first)
+
+
+def made(ssp, megamix):
+    """{file, or the name of a list's or story's music: bytes}."""
+    levels = Levels(ssp)
+    out = {file: bank(select_music.empress(megamix, file).read_bytes(), slots, levels, CROWDS if file == 1 else ()) for file, slots in BANKS.items()}
+    out.update((file, stream(levels, slot)) for file, slot in STREAMS.items())
+    out[52] = stream(levels, TITLE, repeats=False)
+    ending = Path(ssp).with_name('sys_ending.2dx')
+    if ending.is_file():
+        out['%dps2' % sirius_ending.SOUND] = sirius_ending.music(ending)
+    return out
+
+
+def choice(ssp, megamix, n):
+    """(song select's music, the bank with the pick that goes with it) of the nth of CHOICES, from 1."""
+    levels = Levels(ssp)
+    return stream(levels, SELECT + n), bank(select_music.empress(megamix, 2).read_bytes(), {**BANKS[2], DECIDE: older_sounds.SELECTS[18][SELECT + n]}, levels)
+
+
+def narrator(ssp):
+    """(the default narrator's sounds in the program's order, the volume of a bank's row for them)."""
+    levels = Levels(ssp)
+    return [levels.data(NARRATOR + n) for n in range(VOICES)], round(levels.row(NARRATOR))

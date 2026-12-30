@@ -280,7 +280,8 @@ struct courses {
 #define PARTY_SONGS 40                  /* most in an event's list */
 #define PARTY_STAGES 3
 #define PARTY_FILES (2 + 2 * PARTY_EVENTS)
-#define PARTY_MUSIC 7                   /* the choice, the stories' five, the result */
+#define PARTY_MUSIC 13                  /* the choice, the stories' first five, the result, STORY's other six */
+#define PARTY_RESULT_MUSIC 6
 struct party_song { u16 key; u8 chart, unused; };   /* SONG_KEY + slot, NOSLOT = none */
 struct party {                          /* party.c */
     struct party_song song[PARTY_EVENTS][PARTY_SONGS], extra[2];

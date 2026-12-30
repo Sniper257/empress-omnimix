@@ -17,6 +17,7 @@ import arcade_frame as F  # noqa: E402
 import native_anim as N  # noqa: E402
 import sirius_club  # noqa: E402
 import resort_screens as screens  # noqa: E402
+import resort_sounds as sounds  # noqa: E402
 import sirius_menus as M  # noqa: E402
 from arcade_import import older_graphics  # noqa: E402
 from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite  # noqa: E402
@@ -369,11 +370,17 @@ def build(folder, megamix, progress=print, home=False):
         if home:
             made[M.PS2 % 303] = made[303]               # the launcher offers the PS2 game when this is there
             made.update(screens.made(originals, lambda name: (source / (name + '.bin')).read_bytes(), progress))
+            try:
+                made.update(('%s.snd' % n, data) for n, data in (sounds.made(ssp, megamix) if ssp else {}).items())
+            except M.FAILURES as e:
+                progress("resort anthem menus: EMPRESS's sounds (%s)" % (str(e) or type(e).__name__))
         return made
-    island = source.parent / sirius_club.ISLAND
-    scripts = (__file__, F.__file__) + (*sorted(HERE.glob('resort_*.py')), screens.afp_native.__file__, sirius_club.__file__) * home
-    M.converted('resort anthem', megamix, OUT, [*(source / f for f in FILES), *(f for name in screens.FILES * home for f in [source / (name + '.bin')] if f.is_file()), *M.inside(island)],
-                scripts,
+    island, ssp = source.parent / sirius_club.ISLAND, sounds.find(source.parent.parent) if home else None
+    files = [source / f for f in FILES] + [source / (name + '.bin') for name in screens.FILES * home] + ([ssp, ssp.with_name('sys_ending.2dx')] if ssp else [])
+    scripts = (__file__, F.__file__)
+    if home:
+        scripts += (*sorted(HERE.glob('resort_*.py')), *(m.__file__ for m in (screens.afp_native, sirius_club, sounds.older_sounds, sounds.select_music, sounds.sirius_ending, sounds.keysound_bank)))
+    M.converted('resort anthem', megamix, OUT, [*(f for f in files if f.is_file()), *M.inside(island)], scripts,
                 {sirius_club.CONTAINER: lambda: sirius_club.model(island)}, make, progress, tuple(screens.BUILD) * home, b'home' * home)
     return True
 

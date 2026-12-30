@@ -219,7 +219,7 @@ s32 party_scene_begin(struct party_scene *s)
     entry[1] = p->file[file][0]; entry[2] = p->file[file][1];
     s->at = s->was = s->screen == PARTY_SELECT ? party_open() : 0;
     s->tick = 0; s->moved = -PARTY_TURN * (s->screen == PARTY_SELECT);
-    party_load_with(s, list, s->screen == PARTY_SELECT ? 0 : s->screen == PARTY_RESULT ? PARTY_MUSIC - 1 : 1 + stories[p->event]);
+    party_load_with(s, list, s->screen == PARTY_SELECT ? 0 : s->screen == PARTY_RESULT ? PARTY_RESULT_MUSIC : 1 + stories[p->event]);
     return 1;
 }
 

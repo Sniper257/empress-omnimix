@@ -1,7 +1,7 @@
 /* The SIRIUS arcade's credits in EMPRESS's staff roll (tools/release/sirius_ending.py): the scene stays the
  * game's, with its loading, music and way out; what it shows is the arcade's three animations over the star globe. */
 #define CREDITS_FIRST 4                 /* of container 1 */
-#define CREDITS_LENGTH 5400
+#define CREDITS_LENGTH (skin.home_game == GAME_RESORT ? 6707 : 5400)     /* Resort Anthem's: its music's 111.89 s */
 #define CREDITS_SKIP 60                 /* from when on a button ends them */
 #ifndef CREDITS_TEST
 #define credits_tick(scene) ((*(s32 *const *)(unsigned long)((scene)+0x17b4))[2])

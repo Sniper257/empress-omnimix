@@ -109,16 +109,22 @@ def stereo(wav):
     return rate, a
 
 
+def low_passed(samples, src, dst):
+    """Without what a lower rate cannot hold (windowed sinc)."""
+    import numpy as np
+    taps = 63
+    k = np.arange(taps) - (taps - 1) / 2
+    h = np.sinc(k * 0.9 * dst / src) * np.hamming(taps)
+    h /= h.sum()
+    return np.vstack([np.convolve(c.astype(np.float64), h, mode='same') for c in samples])
+
+
 def resample(samples, src, dst):
     import numpy as np
     if src == dst or samples.shape[-1] == 0:
         return samples
-    if dst < src:                                  # low-pass below the new Nyquist first (windowed sinc)
-        taps = 63
-        k = np.arange(taps) - (taps - 1) / 2
-        h = np.sinc(k * 0.9 * dst / src) * np.hamming(taps)
-        h /= h.sum()
-        samples = np.vstack([np.convolve(c.astype(np.float64), h, mode='same') for c in samples])
+    if dst < src:
+        samples = low_passed(samples, src, dst)
     n = max(1, int(round(samples.shape[-1] * dst / src)))
     x = np.arange(n) * (src / dst)
     idx = np.arange(samples.shape[-1])

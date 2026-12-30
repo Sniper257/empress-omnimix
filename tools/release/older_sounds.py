@@ -10,8 +10,9 @@ stereo sounds of LONGEST_JINGLE and more that have loop points, or that are as l
 repeats those whole).
 
 SELECTS are the song select loops with the jingle of a song's pick. SIRIUS's program sets sounds 3 and 26 to the same
-number together (0x4732b1), and each pair has one volume; the later two games' pairs follow from the jingles' keys and
-tempos, and a loop whose jingle those do not tell has none.
+number together (0x4732b1), and each pair has one volume; Resort Anthem's program has two lists side by side (100e5a58,
+100e5a80), and the extra stage's own pair (1004fe4e, 1004f7f6). Lincle's follow from the jingles' keys and tempos, and a
+loop whose jingle those do not tell has none.
 """
 import struct
 from pathlib import Path
@@ -21,7 +22,7 @@ SLOTS = 0x48
 LONGEST_JINGLE = 5.0      # seconds
 TAIL, FADED = 0.2, 0.3   # a sound whose last TAIL seconds are under FADED of its loudness dies away: a jingle
 SELECTS = {17: {60 + n: 520 + n for n in range(5)},
-           18: {1121 + n: 1600 + n for n in range(12)},
+           18: {**{1121 + n: 1600 + n for n in range(10)}, 1134: 1610},
            19: {**{1121 + n: 1600 + n for n in range(6)}, 1131: 1608}}
 # where each game keeps the file, and its slots' first place: SIRIUS's list is short, the later two's 20000 long
 PLACES = ('data/sd_data/sys_sd', 'data/sound/sys_sd')

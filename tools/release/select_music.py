@@ -191,9 +191,13 @@ def stream(sd9, repeats=True):
 
 def volume(pcm):
     """The stream volume that makes the sound as loud as EMPRESS's select music."""
+    return max(1, min(0x7f, round(exact_volume(pcm))))
+
+
+def exact_volume(pcm):
     import numpy as np
     rms = math.sqrt(float((pcm.astype(np.float64).mean(0) ** 2).mean())) or 1.0
-    return max(1, min(0x7f, round(LOUDNESS * 0x7f / rms)))
+    return LOUDNESS * 0x7f / rms
 
 
 def empress(megamix, file=EMPRESS_FILE):
@@ -227,13 +231,15 @@ def with_jingle(bank, other, most):
     return packed(bank, table, samples, most)
 
 
-def packed(bank, table, samples, most):
-    """`bank` with this table and these samples."""
+def packed(bank, table, samples, most, filled=False):
+    """`bank` with this table and these samples; filled: with nothing after them, up to `most` bytes."""
     import keysound_bank as K
     entries, body = bytearray(), bytearray()
     for x in samples:
         entries += struct.pack('<IIBBHI', len(body), x['bytes'], x['channels'], 0, x['rate_code'], 0)
         body += b''.join(x['frames'])
+    if filled:
+        body += bytes(max(0, most - 16 - len(table) - len(entries) - len(body)))
     head = struct.pack('<4I', len(samples), len(body), *struct.unpack_from('<2I', bank, K.TABLE + 8))
     out = bytes(table) + head + bytes(entries) + S.disguise(bytes(body), S.BANK_DELTA)
     if len(out) > most:
