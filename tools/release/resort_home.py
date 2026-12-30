@@ -632,7 +632,7 @@ def music_records(native, arts):
     before, score = begun(native), arts('expert').image('ex_score_waku').crop(SCORE_DATA)
     plain = arts('mlist').image('listb').crop((120, 2, 121, 30))
     home = Home(arts)
-    page = home.page(('MUSIC', 'RECORDS'), PAGE_WINDOW, (native, 96, 95))
+    page = home.page(('RECORDS',), PAGE_WINDOW, (native, 96, 95))
     S_[RECORDS_BACK].image, S_[RECORDS_BACK].alone = page, True
     S_[RECORDS_TOP].image = page.crop((0, 0, *S_[RECORDS_TOP].size))
     _, high = S_[RECORDS_STRIP].size
