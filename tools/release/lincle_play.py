@@ -15,6 +15,7 @@ DOUBLES = {'lincle': R.Numbers(((55, 422),), ((503, 422),), ((459, 423),), ((296
            'lincle_purple': R.Numbers(((55, 423),), ((504, 423),), ((454, 422),), ((294, 326),), (294, 452))}
 PERCENT_STEPS, DOUBLE_STEPS, EFFECT = (0, 11, 25), (0, 10, 23), (320, 434)
 HIDDEN = 'bpm_min', 'bpm_max'
+WIDE_EFFECT = {'lincle': 86, 'lincle_silver': 86, 'lincle_purple': 86, 'resort_anthem_silver': 80}
 OTHERS = {'resort_anthem_silver': 3}                    # its number here
 
 

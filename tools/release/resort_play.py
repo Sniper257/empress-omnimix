@@ -75,6 +75,7 @@ def framed(native, arts):
 
 
 HIDDEN = ()                                             # pictures that the frames do without
+WIDE_EFFECT = {}                                        # percent: the words for an effect in the narrower box of the wide lanes' frame
 
 
 # {container: (sprites, the stage's sign, FULL COMBO's words, STAGE FAILED, how much wider a lane is, FULL COMBO's lights: {animation: (clip,
