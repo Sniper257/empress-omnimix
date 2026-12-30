@@ -241,16 +241,17 @@ def packed(bank, table, samples, most):
     return out
 
 
-def with_sounds(bank, sounds):
+def with_sounds(bank, sounds, room=None, most=None):
     """A bank of EMPRESS's with other sounds, {its slot: .sd9}: each as loud as EMPRESS's own, with as many channels, in
     the room its own takes (the bank stays no bigger, so the game's memory holds it as before): at 32 kHz, 24 kHz when that
-    is too long, cut with a short fade past what 24 kHz holds. One that repeats is whole, at 32 kHz, whatever its own takes."""
+    is too long, cut with a short fade past what 24 kHz holds. One that repeats is whole, at 32 kHz, whatever its own takes.
+    room, most: the bytes that a sound and the bank may take instead."""
     import keysound_bank as K
     parsed = K.read(bank)
     samples, table = list(parsed['samples']), bytearray(bank[:K.TABLE])
     for slot, sd9 in sounds.items():
         row = parsed['slots'][slot]
-        sample, ms = fitted(parsed['samples'][row['sample']], sd9)
+        sample, ms = fitted(parsed['samples'][row['sample']], sd9, room)
         at = row['sample']
         if sum(r['sample'] == at for r in parsed['slots'].values()) > 1:
             samples.append(sample)
@@ -258,7 +259,7 @@ def with_sounds(bank, sounds):
         else:
             samples[at] = sample
         struct.pack_into('<iBBH', table, slot * 16 + 4, ms, table[slot * 16 + 8], table[slot * 16 + 9], at)
-    return packed(bank, table, samples, len(bank))
+    return packed(bank, table, samples, most or len(bank))
 
 
 def with_another(bank, slot, like, sd9, most, own=None, room=None):

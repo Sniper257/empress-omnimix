@@ -10,6 +10,7 @@ The results' music and ticks are the arcade's own already.
 """
 from pathlib import Path
 
+import arcade_voices
 import older_sounds
 import select_music
 
@@ -20,7 +21,9 @@ BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 30, 19: 37,       # file: {EMPRESS's sound
              22: 58},                                   # nothing in EMPRESS's: a page of PARTY MODE's stories (party_screens.c)
          2: {1: 4, 2: 5,                                # the menus' two loops, picked by ear by the project's owner
              3: 26, 4: 28,                              # a song's pick and the mode's; the start from FREE's menu
-             5: 42, 6: 40, 7: 53, 11: 25, 12: 33, 13: 0, 14: 44}}   # the first event's pick, PARALLEL ROTATION's gate; by length and tone: jingles, the menus' four short ones
+             5: 42, 6: 40, 7: 53}}                         # the first event's pick, PARALLEL ROTATION's gate; by length and tone: a jingle
+CHOSEN = 2, 11, 'sirius'                                # file, slot: what CUSTOMIZE's voice says when it is chosen (0x2651c0), its call
+ROOM = 1 << 16
 SAME = {1: ((7, 17), (8, 15), (16, 18))}                # {file: slots with the same sound: kept once}
 JINGLES = {1: {23: (59, 17, 44032), 10: (43, 17, None)}}        # {file: {a slot that plays nothing of its own: (the arcade's, the slot it is as loud as, its bytes, else what is left)}}:
                                                         # an event of PARTY MODE was won; a pick in the small menu after the results (launcher, RESULT_PICK).
@@ -43,6 +46,11 @@ def made(ssp, megamix):
     sound = lambda n: older_sounds.sound(ssp, n * PER_SOUND)
     out = {file: select_music.with_sounds(select_music.empress(megamix, file).read_bytes(), {a: sound(b) for a, b in slots.items()})
            for file, slots in BANKS.items()}
+    file, slot, call = CHOSEN
+    voices = Path(ssp).with_name('sys_voice.2dx')
+    if voices.is_file():
+        out[file] = select_music.with_sounds(out[file], {slot: arcade_voices.calls(voices, arcade_voices.SIRIUS_CALLS)[call]}, ROOM,
+                                             select_music.empress(megamix, file).stat().st_size)
     for file, slots in JINGLES.items():
         own = select_music.empress(megamix, file).read_bytes()
         out[file] = select_music.once(out[file], SAME[file])
