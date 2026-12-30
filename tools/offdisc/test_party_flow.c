@@ -27,6 +27,7 @@ static u8 state[0x100],*MS_STATE=state;static struct {s32 active,view;u8 *diffs;
 #define party_extra(e) 0
 static s32 story,plain,story_cleared=3;
 #define story_on() story
+#define stepup_on() (story==MODE_STEPUP)
 #define story_plain(on) (plain=(on))
 #define story_needs(e) 7
 #define story_songs(e,what) ((what)?story_cleared:20)
@@ -87,5 +88,8 @@ int main(void)
     /* STORY: the options that it does not have are off from a song to its result; what song select counts */
     assert(story_counts(0)<0);story=1;party_scene_of(PARTY_PLAY);assert(plain);party_scene_of(PARTY_STAGE);assert(plain);party_scene_of(PARTY_LIST);assert(!plain);
     assert(story_counts(0)==3&&story_counts(1)==7&&story_counts(2)==3&&story_counts(3)==20);story_cleared=9;assert(story_counts(0)==7&&story_counts(2)==9);
+    /* STEP UP: they are off from its beginning to its end, and the player may turn them on again */
+    story=MODE_STEPUP;plain=0;mode_party=1;party_flow_begin(flow,0);assert(party_on()&&plain&&story_counts(0)<0);plain=2;party_scene_of(PARTY_PLAY);assert(plain==2);
+    party_way.screen=PARTY_SELECT;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&!plain);
     return 0;
 }

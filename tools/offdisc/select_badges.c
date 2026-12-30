@@ -120,6 +120,7 @@ static s32 logo_with_title(u8 *params)
 #define LOOK_PITCH 62
 #define LOOK_PANEL 96                   /* a callback of our own: ReMOD moves the game's (0xfd540) */
 #define LOOK_OWN 256                    /* + a callback of the game's: that one, where ReMOD does not find it (sirius_menus.py TEXTS) */
+#define LOOK_ROAD 95                    /* STEP UP's road, behind all of it */
 #define LOOK_NOTE 250                   /* and the two lines of NOTE INFORMATION */
 #define LOOK_TEXT 97                    /* after a song was chosen: its genre, title and artist from the left */
 /* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
@@ -151,6 +152,7 @@ static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32
 /* in PARTY MODE there is none: the fans that the event still needs and those that the player has, in the arcade's window */
 #define LOOK_FANS (LOOK_LEVELS+48)
 u32 party_shown(u32 had);
+void stepup_behind(s32 layer);           /* stepup_screens.c */
 s32 story_counts(s32 n);                /* STORY's instead: how much of the stage's list was cleared; -1 = it is not STORY */
 static void look_fans(const u8 *params)
 {
@@ -338,6 +340,7 @@ s32 select_draw(u8 *params)
     if (type>=LOOK_OWN && type<LOOK_OWN+LOOK_PANEL)type=I32(params)-=LOOK_OWN;
     if (type==9 && MS_STATE)select_title(params);
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
+    if (type==LOOK_ROAD){stepup_behind(I32(params+0x34));return 1;}
     if (skin.home_game==GAME_RESORT)return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
         s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);

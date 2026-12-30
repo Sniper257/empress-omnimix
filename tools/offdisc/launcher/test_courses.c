@@ -148,6 +148,24 @@ int main(void)
         CHECK(own && other > own && !least);
         CHECK(p->extra[8].chart == 2 && p->extra[4].chart == 1 && p->extra[3].chart == 0);
         db.event = 0; story_build();
+        /* STEP UP: twenty songs in every month; one that is not installed has another of its level */
+        home_game = GAME_LINCLE; menu_look = 3; own = other = 0;
+        for (i = 0; i < songs; i++) ((u8 *)db.summary)[i * SUMMARY_BYTES + SUM_LEVELS + 3] = 1;
+        CHECK(!event_build() && db.event->party.story_mode == MODE_STEPUP && db.event->preview == NOSLOT);
+        story_build();
+        p = &db.event->party;
+        for (int e = 0; e < STEPUP_LISTS; e++) for (i = 0; i < STORY_SONGS; i++) {
+            struct party_song *song = p->song + e * STORY_SONGS + i;
+            u32 of = stepup_songs[e][i];
+            int hard = of >> 16, sid = (of >> 9 & 127) * 1000 + (of >> 2 & 127);
+            CHECK(sid >= 1000 && sid < 20000 && ((of & 3) == 3) == !hard && hard <= 12);
+            if (song->key == NOSLOT) continue;
+            for (j = 0; j < i; j++) CHECK(song[-1 - j].key != song->key);
+            if (catalog_find("arcade", sid) == song->key - SONG_KEY) { own++; CHECK(song->chart == (of & 3)); continue; }
+            other++;
+            if (hard) CHECK(abs(levels[song->key - SONG_KEY] - hard) < 3 || song->chart == 3);
+        }
+        CHECK(own && other > own && p->extra[0].key == NOSLOT);
         home_game = 1; menu_look = MENU_SIRIUS;
     }
 

@@ -102,6 +102,7 @@ static void story_effects(s32 n)
 }
 
 static struct party_scene *story_scene;
+static s32 stepup_fill(const s32 *node);
 /* the stage that the clips are about, of a level the newest open one, and how far the player is there */
 static void story_look(const struct party_scene *s)
 {
@@ -121,6 +122,7 @@ s32 story_fill(const s32 *node)
     short part[4] = { 0, 0, 640, 480 };
     s32 what = node[0] - STORY_NODE, sprite = -1, value = -1, event, i, x = node[2] - node[6], y = node[3] - node[7];
     if (!s) return 0;
+    if (stepup_on()) return stepup_fill(node);
     if (s->screen == PARTY_RESULT) {
         event = sdb.event->party.event;
         if (what >= FILL_PANEL) { if (!(story.owned >> (what - FILL_PANEL) & 1)) sprite = PUZZLE_COVER; }

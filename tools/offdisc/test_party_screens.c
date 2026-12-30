@@ -64,6 +64,8 @@ static u32 last_sound,bank,streamed;static s32 silent,held;static const u16 *wor
 #define story_effect(side) (held)
 #define story_words() words
 #define story_fill_hook 0
+#define ANIMATION_OF drawn_of
+static u32 drawn_of=303;static s32 at_party=1;s32 party_on(void){return at_party;}
 #include "party_screens.c"
 
 static struct party_scene scene;
@@ -111,6 +113,47 @@ static void story_screens(void)
     open_(PARTY_RESULT);for(e=0;e<20000&&!going;e++){press(PARTY_OK);}assert(going&&story_bits(story_puzzle(1,0),STORY_PANELS)==(1u<<STORY_PANELS)-1);fill(FILL_PANEL+4);assert(!n);
     p->story_mode=0;
 }
+static s32 through(s32 limit){s32 i;for(i=0;i<limit&&!going;i++)frames(1);return i;}
+static void step_up(void)
+{
+    static u16 places[2*(STEPUP_GOAL+1)];struct party *p=&event.party;s32 i;static const s32 list[3]={303,302,-1};const s32 *longer;
+    memset(kept,0,sizeof kept);memset(event.story,0,sizeof event.story);p->story_mode=MODE_STEPUP;words=places;sounds=0;
+    for(i=0;i<=STEPUP_GOAL;i++)places[2*i]=5850-100*i,places[2*i+1]=300;
+    for(i=0;i<STEPUP_FILES;i++)p->file[i][0]=100+i,p->file[i][1]=1;
+    for(i=0;i<PARTY_MUSIC;i++)p->music[i][0]=400+i,p->music[i][1]=1;
+    p->effects[0][0]=300;p->effects[0][1]=1;sound_files[LIST_FILE][0]=77;sound_files[LIST_FILE][1]=1;
+    /* the first time: what it is, the level, whose ends stop the turntable, then the figure walks to the first place */
+    open_(PARTY_SELECT);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100&&heard==77&&bank==300&&way.phase==PHASE_INTRO);
+    press(PARTY_OK);assert(way.phase==PHASE_INTRO);frames(ROAD_READY);assert(drew(ROAD_INTRO,0)>=0&&drew(ROAD_GROUND,0)>=0&&drew(ROAD_PATH,0)<0&&drew(ROAD_PATH+9,0)>=0);
+    press(PARTY_OK);assert(way.phase==PHASE_LEVEL&&last_sound==ROAD_CHOSEN);press(PARTY_RIGHT);assert(!way.level);frames(ROAD_READY);press(PARTY_LEFT);assert(!way.level&&last_sound==ROAD_CHOSEN);
+    for(i=1;i<7;i++){press(PARTY_RIGHT);assert(way.level==(i<5?i:4)&&last_sound==ROAD_MOVES);}
+    fill(WAY_LEVEL);assert(drew(ROAD_LEVEL+4,1)>=0);fill(WAY_LEVEL_WAS);assert(drew(ROAD_LEVEL+3,1)>=0);fill(WAY_SMALL+4);assert(!n);fill(WAY_SMALL+3);assert(drew(ROAD_SMALL+3,1)>=0);
+    press(PARTY_LEFT);press(PARTY_OK);assert(way.phase==PHASE_DECIDED);frames(ROAD_FIRST);assert(way.phase==PHASE_FIRST&&last_sound==ROAD_ARRIVES);
+    fill(WAY_PLACE);assert(drew(ROAD_PLACE+1,1)>=0);fill(WAY_PLACE_WAS);assert(drew(ROAD_PLACE,1)>=0);
+    through(200);assert(going&&p->event==3*STEPUP_MONTHS&&stepup.place==1&&!stepup_place()&&drew(ROAD_GROUND,0)>=0);frames(1);assert(p->event==36&&way.phase==PHASE_GONE);
+    I32(scene.game+0x2c)=5;ended=-1;frames(1);assert(!ended&&!bank);
+    /* song select has it behind it, at the place, with the level's passes */
+    story_put(STEPUP_COUNT+9,3,2);longer=stepup_with_road(list);assert(longer[0]==303&&longer[1]==302&&longer[2]==PARTY_CONTAINER&&longer[3]==-1&&skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==102);
+    n=0;stepup_behind(20);assert(n&&drawn_of==303);for(i=0;i<(s32)n;i++)assert(drawn[i].layer==20);assert(drawn[n-1].what==ROAD_GROUND&&drawn[0].what==ROAD_NAMES);
+    fill(WAY_PASS+1);assert(drew(ROAD_PASS,1)>=0);fill(WAY_PASS+2);assert(!n);
+    at_party=0;assert(stepup_with_road(list)==list);n=0;stepup_behind(20);assert(!n);at_party=1;
+    /* the result: the passes that lead on are seen until the figure walks; a button goes on, or time */
+    stepup.place=2;stepup.from=1;stepup.had=4;stepup.has=1;open_(PARTY_RESULT);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==101&&heard==400+PARTY_RESULT_MUSIC);
+    frames(ROAD_RESULT);assert(way.phase==PHASE_RESULT);fill(WAY_PASS+2);assert(drew(ROAD_PASS,1)>=0);frames(1);assert(way.phase==PHASE_PASSED&&last_sound==ROAD_PASSED&&drew(ROAD_NEXT,0)>=0);
+    press(PARTY_OK);assert(way.phase==PHASE_WALK&&last_sound==ROAD_ARRIVES);fill(WAY_PASS+2);assert(drew(ROAD_PASS,1)>=0);frames(ROAD_WALKS);assert(way.phase==PHASE_END);fill(WAY_PASS+1);assert(!n);
+    assert(!going&&through(400)>200&&going);
+    stepup.place=stepup.from=1;open_(PARTY_RESULT);assert(through(1000)==ROAD_RESULT+ROAD_WAITS+1&&last_sound==ROAD_ARRIVES);
+    stepup.place=STEPUP_GOAL;stepup.from=STEPUP_GOAL-1;open_(PARTY_RESULT);frames(ROAD_RESULT+1);press(PARTY_OK);frames(ROAD_WALKS);assert(way.phase==PHASE_GOAL&&last_sound==ROAD_AT_GOAL&&drew(ROAD_GOAL,0)>=0);
+    for(i=n=0,frames(1);i<(s32)n;i++)ended+=drawn[i].own<0&&drawn[i].what==ROAD_SEASON;assert(ended>=ROAD_FALLS);press(PARTY_OK);assert(way.phase==PHASE_END);press(PARTY_BACK);assert(going);
+    /* on the way: no introduction; an older month after the level, and back */
+    story_put(STEPUP_PLACE,6,12);story_put(STEPUP_LAST,3,2);story_put(STEPUP_COUNT+6,3,1);open_(PARTY_SELECT);assert(way.phase==PHASE_LEVEL&&way.level==2&&way.passes==1&&way.month==2);
+    frames(ROAD_READY);press(PARTY_OK);frames(ROAD_DECIDES);assert(way.phase==PHASE_MONTH&&!going);frames(ROAD_READY);press(PARTY_RIGHT);assert(way.month==2);
+    press(PARTY_LEFT);assert(way.month==1&&way.place==5&&!way.passes);press(PARTY_BACK);assert(way.phase==PHASE_LEVEL&&way.place==12&&way.passes==1&&way.month==2);
+    frames(ROAD_READY);press(PARTY_OK);frames(ROAD_DECIDES+ROAD_READY);press(PARTY_LEFT);press(PARTY_LEFT);press(PARTY_LEFT);assert(!way.month&&way.place==1);press(PARTY_OK);assert(going&&p->event==24&&stepup.place==12);
+    stepup_with_road(list);assert(way.place==1&&!way.passes);
+    open_(PARTY_SELECT);frames(ROAD_READY);press(PARTY_BACK);assert(going&&p->event<0);I32(scene.game+0x2c)=5;frames(1);assert(ended==0x7fffffff);
+    p->story_mode=0;words=0;
+}
 int main(int argc,char **argv)
 {
     struct party *p=&event.party;s32 i;
@@ -151,6 +194,6 @@ int main(int argc,char **argv)
     frames(PARTY_PAUSE);press(PARTY_OK);assert(number(276,574)==1730&&has(PARTY_WON,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);quiet=0;press(PARTY_OK);assert(going&&quiet&&hushed==PARTY_BEHIND);
     /* the arcade's music goes in the way of the menus', whose file stays theirs; without it none */
     assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;SOUND_FILES[MENU_FILE][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&SOUND_FILES[MENU_FILE][0]==5);
-    story_screens();
+    story_screens();step_up();
     return 0;
 }

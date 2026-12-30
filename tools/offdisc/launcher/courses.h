@@ -168,6 +168,7 @@ static const u8 course_expert[10][5] = {
 
 #include "courses_resort.h"
 #include "courses_lincle.h"
+#include "stepup_songs.h"
 /* the songs of the arcades' title screens, in their order (runtime: title_demo.c) */
 static const u16 sirius_demo[] = { 17000, 17005, 17045, 17065, 17032, 17022, 17041, 17039, 17015, 17021, 17006, 17017, 17024, 17044, 17009, 17016 };
 static const u16 resort_demo[] = { 18005, 18055, 18023, 18037, 18050, 18002, 18028, 18029, 18025, 18061, 18001, 18017, 18042, 18057, 18059, 18021, 18007, 18009, 18032, 18051 };
@@ -364,14 +365,15 @@ static void party_build(struct party *p)
  * the first event's, the next version's */
 static const u16 event_songs[][EVENT_SONGS] = {
     { 17048, 17055, 17056, 17017, 17047, 17057, 17058, 17009, 17050, 17059, 17060, 17006, 17049, 17061, 17062, 17044, 17040, 17063, 17064, 17024, 17016, 17041, 17022, 18032 },
-    { 18033, 18058, 18057, 18007, 18017, 18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004, 0, 0, 0, 0, 0, 0, 0, 0, 18051, 18032, 19026 } };
+    { 18033, 18058, 18057, 18007, 18017, 18047, 18038, 18046, 18021, 18008, 18044, 18009, 18004, 0, 0, 0, 0, 0, 0, 0, 0, 18051, 18032, 19026 },
+    { 0 } };                                            /* Lincle's: not decided yet */
 static const u16 home_songs[][HOME_SONGS] = {
     { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060 },
-    { 31249, 33312, 31234, 31246, 28207, 31104, 33284, 33315, 33302, 33313, 33309 } };
-static const u16 preview_songs[] = { 18023, 19034 };   /* there from the start: Mermaid girl, with 灼熱Beach Side Bunny: Resort Anthem's, as EMPRESS's home version had SIRIUS's; Miami Sunset Drive with The Sampling Paradise */
-/* What stands for a STORY song that is not installed: one with a chart as hard as the arcade says of that level, of the same difficulty
- * if there is one, that the stage has not yet, and no song that has to be won. They are taken in turn, so that every song comes before one
- * comes again. */
+    { 31249, 33312, 31234, 31246, 28207, 31104, 33284, 33315, 33302, 33313, 33309 }, { 0 } };
+static const u16 preview_songs[] = { 18023, 19034, 0 };   /* there from the start: Mermaid girl, with 灼熱Beach Side Bunny: Resort Anthem's, as EMPRESS's home version had SIRIUS's; Miami Sunset Drive with The Sampling Paradise */
+/* What stands for a song of STORY's or STEP UP's that is not installed: one with a chart as hard as the arcade says of that level, of the
+ * same difficulty if there is one, that the list has not yet, and no song that has to be won. They are taken in turn, so that every song
+ * comes before one comes again. For STEP UP the song's own level is known: one of the same, else of the next, a BEGINNER chart for one. */
 static const u8 story_hard[STORY_LISTS / STORY_TALES][2] = { { 1, 4 }, { 4, 6 }, { 6, 8 }, { 8, 10 }, { 10, 12 } };
 static u32 story_won(u32 key)
 {
@@ -382,7 +384,7 @@ static u32 story_won(u32 key)
     for (int i = 0; i < PARTY_EXTRAS; i++) is |= e->party.extra[i].key == key;
     return is;
 }
-static struct party_song story_other(const u8 *summary, const struct party_song *stage, u32 want, int level, u32 *next)
+static struct party_song story_other(const u8 *summary, const struct party_song *stage, u32 want, int least, int most, u32 *next)
 {
     struct party_song other = { NOSLOT, 0, 0 };
     for (u32 pass = 0; pass < 2; pass++) for (u32 n = 0; n < sdb->n_new; n++) {
@@ -390,7 +392,7 @@ static struct party_song story_other(const u8 *summary, const struct party_song 
         for (int i = 0; i < STORY_SONGS; i++) had |= stage[i].key == SONG_KEY + k;
         for (u32 c = pass ? 0 : want; !had && c < (pass ? 4 : want + 1); c++) {
             int hard = (signed char)summary[k * SUMMARY_BYTES + SUM_LEVELS + c];
-            if (hard < story_hard[level][0] || hard > story_hard[level][1] || sdb->chart_index[(FIRST + k) * 10 + c] == NOSLOT) continue;
+            if (hard < least || hard > most || sdb->chart_index[(FIRST + k) * 10 + c] == NOSLOT) continue;
             other.key = SONG_KEY + k; other.chart = c;
             *next = k + 1;
             return other;
@@ -398,16 +400,28 @@ static struct party_song story_other(const u8 *summary, const struct party_song 
     }
     return other;
 }
-/* STORY's songs that are installed, while the catalogue is there */
+static int story_lists(void) { return home_game == GAME_LINCLE ? STEPUP_LISTS : STORY_LISTS; }
+/* the arcade's song there, 0 = none */
+static u32 story_of(int e, int i) { return home_game == GAME_LINCLE ? stepup_songs[e][i] : story_songs[e][i]; }
+static struct party_song story_instead(const struct party_song *stage, u32 of, int e, u32 *next)
+{
+    const int hard = of >> 16;
+    struct party_song other;
+    if (home_game != GAME_LINCLE) return story_other(sdb->summary, stage, of & 3, story_hard[e / STORY_TALES][0], story_hard[e / STORY_TALES][1], next);
+    if (!hard) return story_other(sdb->summary, stage, of & 3, 1, 3, next);
+    for (int off = 0; off < 3; off++) if ((other = story_other(sdb->summary, stage, of & 3, hard - off, hard + off, next)).key != NOSLOT) break;
+    return other;
+}
+/* the songs of these lists that are installed, while the catalogue is there */
 static int story_find(struct party *p)
 {
-    if (!(p->song = tab_alloc(STORY_LISTS * STORY_SONGS * sizeof *p->song))) return -1;
+    if (!(p->song = tab_alloc(story_lists() * STORY_SONGS * sizeof *p->song))) return -1;
     p->songs = STORY_SONGS;
-    for (int e = 0; e < STORY_LISTS; e++) for (int i = 0; i < STORY_SONGS; i++) {
-        u32 of = story_songs[e][i];
+    for (int e = 0; e < story_lists(); e++) for (int i = 0; i < STORY_SONGS; i++) {
+        u32 of = story_of(e, i) & 0xffff;
         p->song[e * STORY_SONGS + i] = party_song(of ? (of >> 9) * 1000 + (of >> 2 & 127) : 0, of & 3);
     }
-    for (int i = 0; i < PARTY_EXTRAS; i++) p->extra[i] = party_song(i & 1 ? 18053 : 18054, i / 4 > 1 ? 2 : i / 4);        /* NORMAL in levels 1 and 2, HYPER in 3 and 4, ANOTHER in 5 */
+    for (int i = 0; i < PARTY_EXTRAS; i++) p->extra[i] = party_song(home_game == GAME_LINCLE ? 0 : i & 1 ? 18053 : 18054, i / 4 > 1 ? 2 : i / 4);        /* NORMAL in levels 1 and 2, HYPER in 3 and 4, ANOTHER in 5 */
     return 0;
 }
 /* .. and what stands for the others, after the songs' summaries */
@@ -417,32 +431,32 @@ static void story_build(void)
     int own = 0, all = 0, others = 0;
     u32 next = 0;
     if (!p || !p->story_mode) return;
-    for (int e = 0; e < STORY_LISTS; e++) {
+    for (int e = 0; e < story_lists(); e++) {
         struct party_song *stage = p->song + e * STORY_SONGS;
-        for (int i = 0; i < STORY_SONGS; i++) { all += story_songs[e][i] != 0; own += stage[i].key != NOSLOT; }
+        for (int i = 0; i < STORY_SONGS; i++) { all += story_of(e, i) != 0; own += stage[i].key != NOSLOT; }
         for (int i = 0; i < STORY_SONGS; i++) {
-            if (!story_songs[e][i] || stage[i].key != NOSLOT) continue;
-            stage[i] = story_other(sdb->summary, stage, story_songs[e][i] & 3, e / STORY_TALES, &next);
+            if (!story_of(e, i) || stage[i].key != NOSLOT) continue;
+            stage[i] = story_instead(stage, story_of(e, i), e, &next);
             others += stage[i].key != NOSLOT;
         }
     }
-    logf_("story: %d of the arcade's %d songs, %d others in place of the rest\n", own, all, others);
+    logf_("%s: %d of the arcade's %d songs, %d others in place of the rest\n", home_game == GAME_LINCLE ? "step up" : "story", own, all, others);
 }
 static int event_build(void)
 {
     struct event *e;
     int found = 0, own = 0, frames = 0;
-    if (menu_look != MENU_SIRIUS && home_game != GAME_RESORT) return 0;
+    if (menu_look != MENU_SIRIUS && home_game != GAME_RESORT && home_game != GAME_LINCLE) return 0;
     if (!(e = tab_alloc(sizeof *e)) || !(e->version = tab_alloc(sdb->n_new))) return -1;
     e->folder = e->next = -1;
     for (int i = 0; i < EVENT_FRAME_FILES; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);
     for (u32 k = 0; k < sdb->n_new; k++) {
         const catalog_source_t *c = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
-        if (c && !strcmp(c->source, "arcade") && c->sid / 1000 <= (home_game == GAME_RESORT ? 18 : 17)) e->version[k] = c->sid / 1000;
+        if (c && !strcmp(c->source, "arcade") && c->sid / 1000 <= (home_game ? 16 + home_game : 17)) e->version[k] = c->sid / 1000;
     }
     sdb->event = e;
     e->rotation = home_game != 0;
-    e->party.story_mode = home_game == GAME_RESORT;
+    e->party.story_mode = home_game == GAME_RESORT ? MODE_STORY : home_game == GAME_LINCLE ? MODE_STEPUP : 0;
     if (!home_game) {                                  /* what the credits and the gallery ask for, no events */
         memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); e->preview = NOSLOT;
         return 0;
