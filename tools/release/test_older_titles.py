@@ -57,14 +57,19 @@ class Files(unittest.TestCase):
         data = b'SPR1' + struct.pack('<HHHBB', 2, 2, 0, 0, 0) + bytes((0, 1, 2, 0))
         self.assertEqual(O.drawn(data, [(9, 9, 9), (5, 200, 3), (7, 8, 90)]).tolist(), [[0, 200], [90, 0]])
 
-    def test_only_hard_edges_are_kept(self):
+    def test_a_soft_edge_becomes_a_hard_one(self):
         from PIL import Image
-        hard = Image.new('RGBA', (4, 4), (0, 0, 0, 0))
-        hard.paste((255, 255, 255, 255), (1, 1, 3, 3))
-        soft = hard.copy()
-        soft.putpixel((0, 1), (0, 0, 0, 90))
-        self.assertTrue(O.crisp(hard))
-        self.assertFalse(O.crisp(soft))
+        hard = Image.new('RGBA', (5, 5), (0, 0, 0, 0))
+        hard.paste((0, 0, 0, 255), (0, 0, 5, 5))
+        hard.putpixel((2, 2), (255, 255, 255, 255))
+        self.assertIs(O.edged(hard, 80), hard)
+        soft = Image.new('RGBA', (5, 5), (0, 0, 0, 0))
+        soft.putpixel((2, 4), (200, 200, 200, 255))                         # the end of a tail, its edge cut off
+        soft.putpixel((4, 0), (0, 0, 0, 200))                               # a dot of a see-through edge
+        out = O.edged(soft, 80)
+        self.assertEqual(out.size, (5, 6))
+        self.assertEqual([[out.getpixel((x, y))[3] for x in range(5)] for y in range(6)], [[0] * 5] * 3 + [[0, 255, 255, 255, 0]] * 3)
+        self.assertEqual(out.getpixel((2, 4)), (200, 200, 200, 255))
 
     def test_the_folder(self):
         import tempfile

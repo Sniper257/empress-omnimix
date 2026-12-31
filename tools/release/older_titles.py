@@ -12,6 +12,7 @@ RESORT = Path('graph_data') / 'sys' / 'mdata.bin'
 FILES = {Path('graphic') / 'mdata.bin': 19, RESORT: 18}   # in an arcade's data folder: the arcade's version, later songs are not in it
 KINDS = {'wheel': 'l_', 'title': 't_', 'genre': 'g_', 'artist': 'a_'}
 TALLEST = {'wheel': 24, 'title': 48, 'genre': 16, 'artist': 24}     # rows of the launcher's sprite slots
+SOLID = {'wheel': 80, 'title': 60, 'genre': 80, 'artist': 60}         # the light from which a letter has an edge: from the arcade's 1,486 with hard ones, 95 to 98 % of whose edges this gives
 SHAPE = 192, 20                                         # a title's likeness is looked at in this size
 SAME, SAME_LINE = .8, .7                                # as alike as this needs no name
 PASSES = (.65, .2, .05), (.55, .2, .15)                 # likeness and half the names' together, likeness alone, and more than the next picture's by
@@ -136,10 +137,19 @@ def card(name, title, found):
     return found[close] if close and max(called(close, name), called(close, title)) >= .7 else None
 
 
-def crisp(image):
-    """Whether a picture has the hard edges that the home version's titles have. The see-through ones of the others cannot be kept
-    in its palette, and leave dots and cut letters."""
-    return not any(image.getchannel('A').histogram()[1:255])
+def edged(image, solid):
+    """A picture with the hard edge that most of the arcade's titles have: black round every point of a letter lighter than `solid`, corners
+    too. The others' is see-through, which the home version's palettes have no colours for, and is cut off here and there."""
+    from PIL import Image, ImageChops, ImageFilter, ImageOps
+    if not any(image.getchannel('A').histogram()[1:255]):
+        return image
+    letters = Image.alpha_composite(Image.new('RGBA', image.size, (0, 0, 0, 255)), image).convert('RGB')
+    letters = ImageOps.expand(letters, 1)
+    light = ImageChops.lighter(ImageChops.lighter(*letters.split()[:2]), letters.getchannel('B'))
+    edge = light.point(lambda v: 255 * (v > solid)).filter(ImageFilter.MaxFilter(3))
+    letters.putalpha(edge)
+    left, top, right, bottom = edge.getbbox() or (1, 1, 2, 2)
+    return letters.crop((min(left, 1), min(top, 1), max(right, image.width + 1), max(bottom, image.height + 1)))
 
 
 def sprite_file(kind, image, containers):
@@ -148,9 +158,10 @@ def sprite_file(kind, image, containers):
     import text_native as T
     size, _, reference = X.SPRITES[kind][:3]
     target = X.opened(containers[size])
+    image = edged(image, SOLID[kind])
     box = image.getchannel('A').getbbox()
     image = image.crop((0, 0, image.width, box[3])) if box else image
-    if not box or not crisp(image) or image.height > TALLEST[kind]:
+    if not box or image.height > TALLEST[kind]:
         return None
     pixels = [(*p[:3], 255 if p[3] >= 128 else 0) for p in image.getdata()]
     sheet = target.rects[reference][1] >> 10
