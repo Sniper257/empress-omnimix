@@ -57,6 +57,7 @@ NEWEST = 'sirius'                                       # the style folder of th
 FAST = 0x128000, 0x165000                               # as far out as older consoles read at full speed, with one layer and with two (cdvdman)
 BLOCK = 16                                              # sectors that a DVD has as one; a layer ends with a whole one
 VOLUME_AT, PATHS, FOLDERS = 16, (257, 259), 261         # a DVD's file system; the console looks for the paths at 257, whatever the volume says
+ROOT = 2                                                # sectors of the first folder: PCSX2 takes a disc on which it has one for a CD, without a second layer
 # cdvdman and cdvdfsv compare each sector's number with the one asked for. Pressed discs count the second layer up again, burned
 # ones count it from the outside in, which they do not know: the numbers of a burned disc's second layer are not compared.
 BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x14820015),
@@ -232,13 +233,13 @@ def record(name, lba, size, folder):
     return (out + bytes((len(name),)) + name).ljust(length, b'\0')
 
 
-def directory(own, parent, entries):
-    data = b''
-    for r in (record(b'\0', own, SECTOR, True), record(b'\1', parent, SECTOR, True), *(record(*e) for e in entries)):
+def directory(own, root, entries):
+    size, data = SECTOR * (ROOT if own == root else 1), b''
+    for r in (record(b'\0', own, size, True), record(b'\1', root, ROOT * SECTOR, True), *(record(*e) for e in entries)):
         data += r
     if len(data) > SECTOR:
         raise Problem('Too many files in a folder of the disc')
-    return data.ljust(SECTOR, b'\0')
+    return data.ljust(size, b'\0')
 
 
 def layout(files, start=0, sectors_in=None):
@@ -246,8 +247,8 @@ def layout(files, start=0, sectors_in=None):
     (bytes, the sector after its last file). sectors_in: how long it says it is."""
     folders = tree(files)
     order = [''] + sorted(f for f in folders if f)
-    at = {f: FOLDERS + i for i, f in enumerate(order)}
-    end = FOLDERS + len(order)
+    at = {f: FOLDERS + (ROOT - 1 + i if i else 0) for i, f in enumerate(order)}
+    end = FOLDERS + ROOT - 1 + len(order)
     for f in files:
         f.lba, end = start + end, end + sectors(f.size)
     both = lambda v, k='I': struct.pack('<' + k, v) + struct.pack('>' + k, v)
@@ -255,7 +256,7 @@ def layout(files, start=0, sectors_in=None):
     tables = [b''.join(bytes((max(1, len(f)), 0)) + struct.pack(e + 'IH', at[f], 1) + (f.encode() or b'\0') + b'\0' * (max(1, len(f)) % 2) for f in order) for e in '<>']
     when = b'2010010100000000\0'
     volume = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(VOLUME, 32) + bytes(8) + both(sectors_in or end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
-              both(len(tables[0])) + struct.pack('<II', PATHS[0], 0) + struct.pack('>II', PATHS[1], 0) + record(b'\0', at[''], SECTOR, True) +
+              both(len(tables[0])) + struct.pack('<II', PATHS[0], 0) + struct.pack('>II', PATHS[1], 0) + record(b'\0', at[''], ROOT * SECTOR, True) +
               text('', 128) + text('', 128) + text('', 128) + text('PLAYSTATION', 128) + text('', 37) * 3 + when + b'0' * 16 + b'\0' + b'0' * 16 + b'\0' + when + b'\1\0')
     out = bytearray(FOLDERS * SECTOR)
     for where, data in ((VOLUME_AT, volume), (VOLUME_AT + 1, b'\xffCD001\1'), *zip(PATHS, tables)):
@@ -447,7 +448,7 @@ def data_files(image, root, cache, used=0, progress=None):
     return files, placed, paths
 
 
-def onto_disc(image, placed, paths, bind, second):
+def onto_disc(image, placed, paths, bind):
     """The game's list of files as sectors of the disc, and the memory it needs for that."""
     note, at, room = image.spare
     end = at + room
@@ -473,7 +474,7 @@ def onto_disc(image, placed, paths, bind, second):
         image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
     for at in spelling:                                 # a song's folder is called after it, and no name is needed any more
         image.put(at, bytes(image.memory.index(0, at - image.start) + image.start - at))
-    for n, value in enumerate((first, ROOM, bind, second or 0xffffffff)):
+    for n, value in enumerate((first, ROOM, bind, 0xffffffff)):
         image.word(image.vdisc + DISC_WORDS + 4 * n, value)
     image.word(note, left)
     image.word(note + 4, (end - left) & ~127)
@@ -646,9 +647,8 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
         if end * SECTOR > free:
             raise Problem('The ISO needs %.1f GB on %s; %.1f GB is free' % (end * SECTOR / 1e9, output.parent, free / 1e9))
         total[0] = end
-        change = disc[1].start if second else 0
-        onto_disc(image, placed, paths, bind.lba, change)
-        game.write = whole(game_bin(image, *extras, change))
+        onto_disc(image, placed, paths, bind.lba)
+        game.write = whole(game_bin(image, *extras, disc[1].start if second else 0))
         def check(image):
             progress('Reading the ISO back...')
             written.last = 0

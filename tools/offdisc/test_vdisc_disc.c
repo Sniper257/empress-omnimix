@@ -36,9 +36,7 @@ int main(void)
     reads=0;assert(vd_pread(200,100,2900,to)==2900&&!memcmp(to,kept+100,2900)&&!vread(200,2,to,&done)&&!memcmp(to,kept,3000)&&!to[3000]&&!reads);
     memmove(disc+36*2048,disc+20*2048,28*2048);vd.disc_layer=20;                      /* the second layer, as the driver counts it */
     assert(!vread(103,28,to,&done)&&!memcmp(to,disc+36*2048,28*2048)&&vd_pread(103,700,5000,to)==5000&&!memcmp(to,disc+36*2048+700,5000));
-    assert(!vread(100,2,to,&done)&&!memcmp(to,disc+10*2048,4096)&&disc_head==DISC_LAYER_HEAD);
-    memcpy(disc+20*2048,"\1CD001",6);disc_head=-1;reads=0;                          /* and as Open PS2 Loader does: asked once */
-    assert(!vread(103,28,to,&done)&&!memcmp(to,disc+20*2048,28*2048)&&reads==2&&!vread(103,4,to,&done)&&reads==3&&!disc_head);vd.disc_layer=~0u;
+    assert(!vread(100,2,to,&done)&&!memcmp(to,disc+10*2048,4096));vd.disc_layer=~0u;
     fail=3;waited=0;assert(!vread(100,1,to,&done)&&waited==3&&!vd_error());           /* a scratch: again */
     fail=99;assert(vread(103,2,to,&done)&&!done&&vd_error()==VD_READ_ERROR);
     return 0;

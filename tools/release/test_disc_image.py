@@ -51,12 +51,24 @@ class Disc(unittest.TestCase):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_bytes(data)
 
+    def test_pcsx2_takes_it_for_a_dvd_and_finds_the_second_layer(self):
+        """By its rules (InputIsoFile::tryIsoType, FindLayer1Start): on a CD, which has no second layer, the first folder is one sector."""
+        for second in ([], [D.File('B.BIN', 40 * D.SECTOR, D.whole(bytes(40 * D.SECTOR)))]):
+            disc = D.layers([D.File('A.BIN', 60 * D.SECTOR, D.whole(bytes(60 * D.SECTOR)))], second)
+            D.write(self.root / 'x.iso', disc)
+            data = (self.root / 'x.iso').read_bytes()
+            volume = data[16 * D.SECTOR:][:D.SECTOR]
+            self.assertNotEqual(struct.unpack_from('<H', volume, 166)[0], D.SECTOR)
+            size = struct.unpack_from('<I', volume, 80)[0]
+            self.assertEqual(data[size * D.SECTOR:][:6], b'\1CD001' if second else b'')
+            self.assertEqual(size, disc[-1].start or disc[0].end)
+
     def test_every_file_is_where_the_game_and_the_directory_say(self):
         image = game()
         (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none')
         layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data], second)
         end = layers[-1].end
-        D.onto_disc(image, placed, paths, 77, 0)
+        D.onto_disc(image, placed, paths, 77)
         D.write(self.root / 'x.iso', layers)
         disc = (self.root / 'x.iso').read_bytes()
         self.assertEqual((second, len(layers), image.word(VDISC + D.LAYER_WORD)), ([], 1, 0xffffffff))
@@ -136,7 +148,7 @@ class Disc(unittest.TestCase):
         with mock.patch.multiple(D, SINGLE=1, split=lambda start, menus, groups, *_: (start + menus, sum(groups, []))):
             (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none')
             layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), *one], two)
-        D.onto_disc(image, placed, paths, 77, 0)
+        D.onto_disc(image, placed, paths, 77)
         seen = []
         D.write(self.root / 'x.iso', layers, lambda image: D.read_back(image, layers, placed, paths, seen.append))
         self.assertEqual(seen[-1], 100)
@@ -198,7 +210,7 @@ class Disc(unittest.TestCase):
         image = game()
         (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none')
         strings = image.word(VDISC + 20)
-        D.onto_disc(image, placed, paths, 77, 0)
+        D.onto_disc(image, placed, paths, 77)
         self.assertNotIn(b'songs', bytes(image.memory[strings - START:TABLE - START if TABLE > strings else None]))
         records = self.root / 'records_1.bin'
         first = int(re.search(r'#define HD_REC_SP (\w+)', (OFFDISC.parent / 'holds' / 'holds_draw.c').read_text())[1], 0)        # what the runtime reads behind a title
@@ -211,7 +223,7 @@ class Disc(unittest.TestCase):
         _, placed, paths = D.data_files(image, self.root, self.root / 'none')
         (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
         with self.assertRaises(D.Problem):
-            D.onto_disc(image, placed, paths, 77, 0)
+            D.onto_disc(image, placed, paths, 77)
 
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
