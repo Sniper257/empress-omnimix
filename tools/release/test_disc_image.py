@@ -194,7 +194,9 @@ class Disc(unittest.TestCase):
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
         D.burning_note(self.root / 'x.iso', layers[:1])
         self.assertFalse((self.root / 'x.dvd').exists())
-        self.assertIn('choose x.iso\n', (self.root / 'x - how to burn.txt').read_text())
+        how = (self.root / 'x - how to burn.txt').read_text()
+        self.assertIn('choose x.iso\n', how)
+        self.assertNotIn('book type', how)
         with mock.patch.object(D, 'LAYER', change - 1), self.assertRaises(D.Problem):
             D.layers(layers[0].files, two)
 

@@ -70,7 +70,8 @@ To burn it:
 2. In ImgBurn (free): "Write image file to disc", and choose {open}{why}
 3. Write speed: the slowest your burner offers, 4x or less.
 4. Leave "Verify" ticked.
-5. With a DVD+R, set the book type to DVD-ROM if your burner can
+{book}'''
+BOOK_TYPE = '''5. With a DVD+R, set the book type to DVD-ROM if your burner can
    (ImgBurn: Tools > Drive > Change Book Type).
 '''
 SETTINGS = '''gamepath host:
@@ -728,7 +729,7 @@ def burning_note(output, disc):
     note, dual = output.with_suffix('.dvd'), len(disc) > 1
     output.with_name(output.stem + HOW_TO[0]).write_text(HOW_TO[1].format(
         name=output.name, open=note.name if dual else output.name, disc='DVD+R DL (8.5 GB)' if dual else 'DVD-R (4.7 GB)',
-        why='\n   Open the .dvd file, not the ISO: it tells ImgBurn where the two layers change.' if dual else ''), encoding='utf-8', newline='\r\n')
+        why='\n   Open the .dvd file, not the ISO: it tells ImgBurn where the two layers change.' if dual else '', book=BOOK_TYPE if dual else ''), encoding='utf-8', newline='\r\n')
     if dual:
         note.write_text('LayerBreak=%d\r\n%s\r\n' % (disc[1].start, output.name), encoding='utf-8', newline='')
     elif note.is_file() and note.read_bytes()[:11] == b'LayerBreak=':
