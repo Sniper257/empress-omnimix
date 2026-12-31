@@ -1,8 +1,10 @@
 """The ISO's page: what sirius_page.py makes is what launcher/disc_boot.c shows."""
+import json
 import re
 import struct
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
@@ -34,6 +36,15 @@ class Page(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<4s7I', data), (b'PAG1', 2, 3, 2, 128, 5, 1, 256))
         self.assertEqual((data[128:132], len(data) % 128), (b'\1\2\3\x80', 0))
         self.assertIn('0x%xu' % struct.unpack('<I', b'PAG1'), self.header)
+
+    def test_its_words_need_no_more_than_an_installation_has(self):
+        held = [{b['ref']['bytes']: mock.MagicMock() for b in json.loads((Path(P.__file__).parent / name).read_text(encoding='utf-8'))['bases']}
+                for name in ('folder_recipes.json', 'text_sprites.json')]
+        line = Image.new('RGBA', (8, 8), (9, 9, 9, 255))
+        with mock.patch.object(P.arcade_style, 'base_containers', return_value=held[0]), mock.patch.object(P.X, 'base_containers', return_value=held[1]), \
+                mock.patch.object(P, 'coloured', return_value=line), mock.patch.object(P.X, 'sprite'), mock.patch.object(P, 'FT'), \
+                mock.patch.object(P.T, 'Container'), mock.patch.object(P.arcade_style, 'sprite'):
+            self.assertEqual(len(P.words(None, 'megamix')), 2 * len(P.FOLDERS) + 2 * len(P.VALUES))
 
     def test_the_letters_are_what_the_program_reads(self):
         data = page_font.packed()

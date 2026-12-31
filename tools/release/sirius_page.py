@@ -57,10 +57,11 @@ def coloured(sprite, container):
     return Image.fromarray(palette[index].astype('uint8'), 'RGBA')
 
 
-def words(atlas, containers):
+def words(atlas, megamix):
     """The folders' names, small and large, then of each value the name on the wheel and its card."""
     from PIL import Image
-    label, caption = (T.Container(containers[k]) for k in (arcade_style.LABEL_BYTES, arcade_style.CAPTION_BYTES))
+    folders, containers = arcade_style.base_containers(megamix), X.base_containers(megamix)
+    label, caption = folders[arcade_style.LABEL_BYTES], folders[arcade_style.CAPTION_BYTES]
     of = lambda made, container: coloured(arcade_style.sprite(*made), container)
     song = lambda name, text: coloured(X.sprite(atlas, name, text, containers), T.Container(containers[X.SPRITES[name][0]]))
     out = [of(FT.label(label, name), label) for name in FOLDERS] + [of(FT.caption(caption, name), caption) for name in FOLDERS]
@@ -104,5 +105,5 @@ def build(contents, folder, megamix, work, progress=print):
     atlas = R.Atlas(Path(arcade_font.atlas(contents, X.ATLAS, Path(work) / 'fonts' / 'page', said) or X.ATLAS).read_bytes())
     out = Path(megamix) / FILE
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(packed(parts(M.Arcade(source / 'mselect')) + words(atlas, X.base_containers(megamix))))
+    out.write_bytes(packed(parts(M.Arcade(source / 'mselect')) + words(atlas, megamix)))
     progress('page of the ISO: made')
