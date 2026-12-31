@@ -19,8 +19,8 @@
 #define DG_FONT_AT 1024
 struct dg_font { int height; short glyph[95][5]; };                         /* x, y, width, where it starts, how far the next one is */
 #define DG_PAGE_MAGIC 0x31474150u       /* "PAG1", sirius_page.py: */
-#define DG_FOLDERS 3                    /* START GAME, RESOLUTION, USB CONTROLLERS */
-enum { PG_TOP, PG_FOLDER, PG_ROW, PG_CHOSEN, PG_LAMP, PG_UP, PG_UNDER, PG_LINE, PG_MARK, PG_NAME, PG_LARGE = PG_NAME + DG_FOLDERS, PG_VALUE = PG_LARGE + DG_FOLDERS };     /* a value has its name on the wheel, then its card */
+#define DG_FOLDERS 3                    /* RESOLUTION, USB CONTROLLERS, START GAME */
+enum { PG_TOP, PG_FOLDER, PG_ROW, PG_CHOSEN, PG_BLUE, PG_YELLOW, PG_RED, PG_GREEN, PG_UP, PG_UNDER, PG_LINE, PG_MARK, PG_NAME, PG_LARGE = PG_NAME + DG_FOLDERS, PG_VALUE = PG_LARGE + DG_FOLDERS };     /* a value has its name on the wheel, then its card */
 #define DG_PICTURES (PG_VALUE + 2 * DG_VALUES)
 struct dg_file { unsigned at, bytes; };                                     /* sectors into GAME.BIN */
 struct dg_part { unsigned to; struct dg_file file; };                       /* the game's memory */

@@ -12,11 +12,12 @@ import text_native as T
 import text_raster as R
 
 FILE = 'skins/menus/sirius/page.bin'
-FOLDERS = 'START GAME', 'RESOLUTION', 'USB CONTROLLERS'
+FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'START GAME'
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
 VALUES = ('480i', ('INTERLACED', '480i', 'WORKS ON EVERY TV')), ('480p', ('PROGRESSIVE SCAN', '480p', 'COMPONENT CABLES, 448 LINES')), \
     ('480p (480 LINES)', ('PROGRESSIVE SCAN', '480p', 'COMPONENT CABLES, ALL 480 LINES'))
-PARTS = 'top', 'folder', 'row', 'chosen', 'lamp', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
+PARTS = 'top', 'folder', 'row', 'chosen', 'blue', 'yellow', 'red', 'green', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
+LAMPS = 'BLUE', 'ORANGE', 'RED', 'GREEN'
 FOLDER_FROM, FOLDER_EMPTY, FOLDER_CAP = 'SO_CLEAR', 230, 14          # the arcade's folder of cleared songs: a column without a letter, its left end
 CELL, EMPTY = 14, 100                                   # of a song's row: its left end, a column beyond the place for its level
 WIDE = 284                                              # rows reach the edge of the screen
@@ -77,7 +78,7 @@ def parts(select):
     top = select.image('IN_FRAME1').convert('RGBA')
     top.alpha_composite(sirius_letters.heading('SETTINGS'), (52, 13))
     return [top, bar(select.image(FOLDER_FROM), FOLDER_CAP, FOLDER_EMPTY), bar(select.image('LISTB'), CELL, EMPTY),
-            added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), added(select.image('CLEARLUMP_BLUE')),
+            added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), *(added(select.image('CLEARLUMP_' + colour)) for colour in LAMPS),
             *(select.image(name).convert('RGBA') for name in ('M_GAUGE_UP', 'M_GAUGE_UNDER', 'M_GAUGE')), added(select.image('Y_GAUGE'))]
 
 

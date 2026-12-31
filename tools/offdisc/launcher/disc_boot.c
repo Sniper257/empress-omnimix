@@ -309,8 +309,8 @@ static void labels(int y)
 }
 
 /* The page as the arcade's song select: a wheel with a folder for each thing there is to do. RESOLUTION opens, and its values are songs:
- * the chosen one shows its title card, the one that is set has a cleared song's light. */
-enum { START_GAME, RESOLUTION, USB_CONTROLLERS };
+ * the chosen one shows its title card, the one that is set has a cleared song's light, in the colour of NORMAL, HYPER or ANOTHER. */
+enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define OPTION 0                                        /* the resolution's, of the disc's options */
 #define PITCH 28                                        /* from row to row */
 #define WHEEL_X 380                                     /* the chosen row is WHEEL_OUT further left */
@@ -320,7 +320,7 @@ enum { START_GAME, RESOLUTION, USB_CONTROLLERS };
 #define GAUGE_X 624
 #define GAUGE_TOP 58
 #define GAUGE_END 384
-static struct { int at, open, opened, turn; } wheel;    /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels */
+static struct { int at, open, opened, turn, frame; } wheel;     /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels */
 
 static int wheel_values(void) { return wheel.open || wheel.opened ? (int)head.option[OPTION].values : 0; }
 static int wheel_rows(void) { return DG_FOLDERS + wheel_values(); }
@@ -341,29 +341,25 @@ static void art_at(int which, int x, int y, int h)
 }
 static int art_h(int which) { return wheel_art[which].Height; }
 
+static int wheel_tall(int row) { int value; return wheel_folder(row, &value) < 0 ? PITCH * wheel.opened / OPENING : PITCH; }
 static void wheel_row(int row, int y, int set)
 {
-    int value, folder = wheel_folder(row, &value), tall = folder < 0 ? PITCH * wheel.opened / OPENING : PITCH;
+    int value, folder = wheel_folder(row, &value), tall = wheel_tall(row);
     int far = y > WHEEL_Y ? y - WHEEL_Y : WHEEL_Y - y, x = WHEEL_X - (far < PITCH ? WHEEL_OUT * (PITCH - far) / PITCH : 0);
-    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder;
+    static const u8 lights[DG_FOLDERS] = { PG_YELLOW, PG_GREEN, PG_RED };
+    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? lights[folder] : value == set ? PG_BLUE + (value < 3 ? value : 0) : 0;
     if (!tall) return;
     art_at(folder < 0 ? PG_ROW : PG_FOLDER, x, y, tall);
     if (tall < PITCH) return;
     art_at(name, x + 17, y + (PITCH - art_h(name)) / 2, art_h(name));
-    if (folder < 0 && value == set) art_at(PG_LAMP, x - 4, y - 4, art_h(PG_LAMP));
+    if (lamp && (folder != RESOLUTION || wheel.frame & 1)) art_at(lamp, x - 4, y - 4, art_h(lamp));       /* the game's of what is not cleared: every other frame */
 }
 
 static void wheel_draw(int set)
 {
     int rows = wheel_rows(), value, folder = wheel_folder(wheel.at, &value), y = WHEEL_Y + wheel.turn, large;
-    for (int k = 0; k < rows; k++) {                    /* as many below the chosen one as above, round and round */
-        int d = k <= rows / 2 ? k : k - rows, row = (wheel.at + k) % rows, top = y, v;
-        for (int i = d < 0 ? d : 0; i < (d < 0 ? 0 : d); i++) {
-            int h = wheel_folder((wheel.at + i + rows) % rows, &v) < 0 ? PITCH * wheel.opened / OPENING : PITCH;
-            top += d < 0 ? -h : h;
-        }
-        wheel_row(row, top, set);
-    }
+    for (int k = 0; k < wheel.at; k++) y -= wheel_tall(k);
+    for (int k = 0; k < rows; k++) { wheel_row(k, y, set); y += wheel_tall(k); }
     if (!wheel.turn) art_at(PG_CHOSEN, WHEEL_X - WHEEL_OUT - 6, WHEEL_Y - 5, art_h(PG_CHOSEN));
     art_at(PG_LINE, GAUGE_X - 5, GAUGE_TOP + 50, GAUGE_END - GAUGE_TOP - 100);
     art_at(PG_UP, GAUGE_X - 9, GAUGE_TOP, art_h(PG_UP));
@@ -374,6 +370,7 @@ static void wheel_draw(int set)
 }
 static void wheel_step(void)
 {
+    wheel.frame++;
     if (wheel.open && wheel.opened < OPENING) wheel.opened++;
     if (!wheel.open && wheel.opened) wheel.opened--;
     if (wheel.turn) wheel.turn -= wheel.turn > 0 ? (wheel.turn + 3) / 4 : (wheel.turn - 3) / 4;
@@ -436,8 +433,8 @@ static void page(u32 *value)
         u32 held = navigation(), press = held & ~old;
         int rows = wheel_rows(), chosen, folder = wheel_folder(wheel.at, &chosen);
         old = held;
-        if (press & PAD_UP) { wheel.at = (wheel.at + rows - 1) % rows; wheel.turn = -PITCH; }
-        else if (press & PAD_DOWN) { wheel.at = (wheel.at + 1) % rows; wheel.turn = PITCH; }
+        if (press & PAD_UP && wheel.at) { wheel.at--; wheel.turn = -PITCH; }
+        else if (press & PAD_DOWN && wheel.at < rows - 1) { wheel.at++; wheel.turn = PITCH; }
         if (press & PAD_START) break;
         if (press & NAV_BACK) {                         /* out of RESOLUTION, then of the page */
             if (folder >= 0) { *set = was; break; }
