@@ -250,7 +250,8 @@ b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h-
         self.assertIn('"/BI%sOPTION/"' % number, read('vdisc.c'))
 
     def test_the_settings_title_breaks_after_its_first_line(self):
-        self.assertLessEqual(len(D.TITLE[0]), D.TITLE_BREAK)
+        self.assertLess(len(D.TITLE[0]), D.TITLE_BREAK)
+        self.assertLessEqual(max(D.TITLE_BREAK, len(D.TITLE[1])), 16)            # what the console's browser has room for
         self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, (OFFDISC / 'launcher' / 'disc_game.h').read_text(encoding='utf-8'))
         self.assertIn("(TITLE[0].ljust(TITLE_BREAK, '\\u3000') + TITLE[1]).encode('shift_jis').ljust(68", Path(D.__file__).read_text(encoding='utf-8'))
 

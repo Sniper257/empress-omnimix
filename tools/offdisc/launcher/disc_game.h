@@ -9,7 +9,7 @@
 #define DG_PADS 3
 #define DG_BUTTONS 7
 #define DG_SAVE "BISLPM-57317OPTION"    /* the page's settings on the memory card */
-#define DG_TITLE_BREAK 16               /* characters of the title's first line */
+#define DG_TITLE_BREAK 13               /* characters of the title's first line */
 #define DG_LOGO_W 440                   /* the art: sirius_launcher.py's logo, then its sky */
 #define DG_LOGO_H 215
 #define DG_SKY_W 320

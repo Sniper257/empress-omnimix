@@ -166,14 +166,14 @@ static int card_folder(void)
     void *shape;
     while (port < 2 && !card_there(port)) port++;
     if (port == 2) return -1;
-    if (card_read(port, SETTINGS_ROOT "icon.sys", had, sizeof had) == sizeof had) return port;
-    mcMkDir(port, 0, "/" DG_SAVE); card_wait();
     memcpy(icon.head, "PS2D", 4);
     icon.nlOffset = DG_TITLE_BREAK * 2; icon.trans = 0x60;
     memcpy(icon.bgCol, colour, sizeof colour); memcpy(icon.lightDir, way, sizeof way); memcpy(icon.lightCol, light, sizeof light);
     memcpy(icon.lightAmbient, ambient, sizeof ambient);
     memcpy(icon.title, head.title, sizeof head.title);
     strcpy((char *)icon.view, "save.ico"); strcpy((char *)icon.copy, "save.ico"); strcpy((char *)icon.del, "save.ico");
+    if (card_read(port, SETTINGS_ROOT "icon.sys", had, sizeof had) == sizeof had && !memcmp(had, &icon, sizeof had)) return port;
+    mcMkDir(port, 0, "/" DG_SAVE); card_wait();
     if ((shape = game_file(head.icon.at, head.icon.bytes)))
         bad = card_write(port, SETTINGS_ROOT "save.ico", shape, head.icon.bytes) || card_write(port, SETTINGS_ROOT "icon.sys", &icon, sizeof icon);
     free(shape);
