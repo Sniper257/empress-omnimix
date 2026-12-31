@@ -1,10 +1,11 @@
-"""The open source projects behind SIRIUS PS2 in the SIRIUS arcade's credits, before its copyright: headings and names like the others,
-of letters taken from their pictures, on the player's machine."""
+"""The open source projects behind SIRIUS PS2, and a disclaimer, in the SIRIUS arcade's credits before its copyright: headings and names
+like the others, of letters taken from their pictures, on the player's machine."""
 from dataclasses import replace
 
 THANKS = (('OPEN SOURCE THANKS TO:', ('EMPRESS MEGAMIX (marysiamzawka)', 'PS2 IIDX ReMOD Patcher (RetroGamerMatsu)', 'MEGAMIX Fix Patcher (saboten731)')),
           ('CONSOLE TOOLS', ('ps2sdk, gsKit (ps2dev)', 'FatFs (ChaN)', 'mmceman (MMCE Authors)', 'ps2-packer (Nicolas Noble)', '2dx-gsm (aixxe)')),
-          ('IMPORT TOOLS', ('bemaniutils (DragonMinded)', 'blowfish (Jashandeep Sohi)')))
+          ('IMPORT TOOLS', ('bemaniutils (DragonMinded)', 'blowfish (Jashandeep Sohi)')),
+          ('', ('Not affiliated with or endorsed by', 'any of these projects', 'Please do not send them your bug reports', 'or your lawyers')))
 ROLL, NEXT, STILL = 'X_STAFF', 'COPYRIGHT', 114         # the names' animation, what comes after them, and how far below the last one
 NAME, ROW, HEADING = 37, 46, 124                        # rows from a heading to its first name, from name to name, from the last to a heading
 # letter: a name's picture, the columns it is in, the row under its line
@@ -148,9 +149,10 @@ def added(arcade, sprite):
         new.append(replace(mould, what=sprite(image), pivot=middle, keys=[[(mould.start, 320, y + middle[1], 0)], *mould.keys[1:]]))
     for title, names in THANKS:
         y += HEADING
-        put(heading(arcade, title), y)
+        if title:
+            put(heading(arcade, title), y)
         for n, text in enumerate(names):
-            y += ROW if n else NAME
+            y += ROW if n else NAME if title else 0
             put(name(letters, text), y)
     more = y + STILL - top(after)
     first = top(after)

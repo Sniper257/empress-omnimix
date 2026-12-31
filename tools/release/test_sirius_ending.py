@@ -32,7 +32,7 @@ class Credits(unittest.TestCase):
         way = N.Animation([N.Record(N.ANIMATION, roll, 0, 180, 5400, (320, 600), [[(180, 320, 1081, 0), (5112, 320, -500, 0)], [], [], []])], 5400)
         arcade = SimpleNamespace(animations={T.ROLL: roll, 'ENDING': way}, image=pictures.__getitem__, named=lambda r: T.NEXT if r.what is last else '')
         T.added(arcade, N.Sprite)
-        lines = sum(1 + len(names) for _, names in T.THANKS)
+        lines = sum(bool(title) + len(names) for title, names in T.THANKS)
         self.assertEqual(len(roll.records), 2 + lines)
         more = next(r for r in roll.records if r.what is last).keys[0][0][2] - 1000
         tops = sorted(r.keys[0][0][2] - r.pivot[1] for r in roll.records)
