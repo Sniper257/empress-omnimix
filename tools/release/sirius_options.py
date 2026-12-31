@@ -228,6 +228,24 @@ def button(*parts):
     return out
 
 
+RIM = .82                                               # of a button's radius: beyond it EMPRESS's are pinkish, and black in the corners
+
+
+def round_only(image):
+    """A button cut out as a circle, its edge grey."""
+    from PIL import Image, ImageChops, ImageDraw
+    image = image.convert('RGBA')
+
+    def disc(size):
+        out = Image.new('L', (image.width * 8, image.height * 8))
+        x, y = (round(n * (1 - size) / 2) for n in out.size)
+        ImageDraw.Draw(out).ellipse((x + 2, y + 2, out.width - x - 3, out.height - y - 3), 255)
+        return out.resize(image.size, Image.BOX)
+    out = Image.composite(image, image.convert('L').convert('RGBA'), disc(RIM))
+    out.putalpha(ImageChops.multiply(image.getchannel('A'), disc(1)))
+    return out
+
+
 def buttons(options, keypads, start, howto):
     """What moves, selects and goes back on the settings pages, of a PlayStation controller and then of a beatmania one, and START:
     options is EMPRESS's container of them, keypads her small ones with the white and the black keys lit."""
@@ -238,7 +256,7 @@ def buttons(options, keypads, start, howto):
     arrow = small(arrow.crop(arrow.getbbox()), 24)
     turn = button(arrow, small(howto.image('TURN_T').convert('RGBA'), BUTTON[1]), ImageOps.flip(ImageOps.mirror(arrow)))
     keys = [button(k.resize((k.width * 2, k.height * 2), Image.NEAREST)) for k in keypads]
-    one = lambda n: button(options.image(n))
+    one = lambda n: button(round_only(options.image(n)))
     way = lambda n: ImageEnhance.Brightness(options.image(n)).enhance(1.7)
     return [button(way(UP), way(DOWN)), one(CIRCLE), one(CROSS), turn, *keys, button(start.resize((19, 27), Image.LANCZOS))]
 
