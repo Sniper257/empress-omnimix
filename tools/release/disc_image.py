@@ -568,11 +568,6 @@ def checked(root, output):
         raise Problem('Not the name of an ISO: %s' % output)
     if root.resolve() in output.resolve().parents:
         raise Problem('The ISO cannot be inside the game folder')
-    if output.exists():
-        try:
-            open(output, 'r+b').close()
-        except OSError:
-            raise Problem('%s is in use: close PCSX2 first' % output) from None
 
 
 def boot_program():
@@ -638,7 +633,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
             progress('Reading the ISO back...')
             written.last = 0
             read_back(image, disc, placed, paths, lambda percent: written(percent * total[0] // 100 * SECTOR))
-        write(output, disc, check)
+        wanted, output = output, write(output, disc, check)
+        if output != wanted:
+            progress('%s is open in PCSX2, so the new ISO has a name of its own: %s' % (wanted.name, output.name))
         burning_note(output, disc)
         progress('How to burn it: ' + output.with_name(output.stem + HOW_TO[0]).name)
     if second:
@@ -683,7 +680,8 @@ def read_back(image, disc, placed, paths, progress):
 
 
 def write(output, disc, check=None):
-    """Beside its place first, so that an ISO with the final name is a whole one that has been read back (check)."""
+    """Where the ISO is. Beside its place first, so that one with the final name is whole and has been read back (check); under another
+    name when the old one was opened (PCSX2) in the meantime."""
     partial = output.with_name(output.name + '.part')
     try:
         with open(partial, 'wb') as out:
@@ -699,7 +697,12 @@ def write(output, disc, check=None):
                     raise Problem('The disc\'s size is wrong')
         if check:
             check(partial)
-        os.replace(partial, output)
+        try:
+            os.replace(partial, output)
+        except PermissionError:
+            output = next(o for o in (output.with_name('%s (%d).iso' % (output.stem, n)) for n in range(2, 1000)) if not o.exists())
+            os.replace(partial, output)
+        return output
     finally:
         partial.unlink(missing_ok=True)
 
@@ -714,6 +717,16 @@ def burning_note(output, disc):
         note.write_text('LayerBreak=%d\r\n%s\r\n' % (disc[1].start, output.name), encoding='utf-8', newline='')
     elif note.is_file() and note.read_bytes()[:11] == b'LayerBreak=':
         note.unlink()
+
+
+def moved(made, wanted):
+    """The ISO under the name that was asked for, now that the old one is closed, with its notes; PermissionError while it is not."""
+    os.replace(made, wanted)
+    for old, new in ((made.with_suffix('.dvd'), wanted.with_suffix('.dvd')), (made.with_name(made.stem + HOW_TO[0]), wanted.with_name(wanted.stem + HOW_TO[0]))):
+        new.unlink(missing_ok=True)
+        if old.is_file():
+            new.write_bytes(old.read_bytes().replace(made.stem.encode(), wanted.stem.encode()))
+            old.unlink()
 
 
 def main(argv=None):

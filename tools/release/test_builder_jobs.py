@@ -153,6 +153,15 @@ class Extras(unittest.TestCase):
             self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
         self.assertIn('sprites', B.MORE['sirius'])
 
+    def test_the_iso_alone(self):
+        o = dict(songs='sirius', disc=False)
+        self.assertEqual((self.plan('iso', o=o), self.rows[-1].text), (dict(image='need'), 'x_iso_remod'))
+        (self.megamix / 'remod').mkdir()
+        (self.megamix / 'remod' / B.REMOD_NAME).write_text('')
+        self.assertEqual(self.plan('iso', o=o), dict(image='run'))
+        self.assertEqual(self.rows[-1].values['path'], str(self.megamix.absolute()) + '.iso')
+        self.assertEqual(self.plan('iso', megamix=str(self.d / 'none'), o=o)['megamix'], 'need')
+
     def test_the_two_tabs_folders_stay_apart(self):
         songs, o = self.megamix / 'songs', dict(songs='sirius', disc=False)
         for style in ('empress', 'sirius', 'red', 'gold'):

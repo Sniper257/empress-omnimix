@@ -439,31 +439,56 @@ RECOLOURED = 195, 198, 298, 310, 312, 438, 447, 450
 
 def recoloured(data, tools, pictures=()):
     colours = lambda c: rosy(tools.blue(c))
+    try:
+        native = tools.N.Native(data)
+        reds = {n: image for n, s in enumerate(native.sprites) for image in [red(native.image(s), tools.blue)] if image}
+    except ValueError:                                  # 198 expects a sheet that it does not hold
+        reds = {}
+    pictures = {**reds, **dict(pictures)}
     return tools.N.repainted(data, colours, pictures) if pictures else tools.N.tinted(data, colours)
 
 
+def warm(colours):
+    """Of each colour whether it is one of rose and maroon, whose hues reach into red, and whether it is a bright red or orange."""
+    import numpy as np
+    c = colours[..., :3].astype(int)
+    high, low = c.max(-1), c.min(-1)
+    r, g, b = (c[..., k] for k in range(3))
+    span = np.maximum(high - low, 1)
+    hue, strength = (g - b) / span / 6, (high - low) / np.maximum(high, 1)
+    lit = (strength >= .6) & (high >= .7 * 255)
+    near = (r == high) & (strength > .06)
+    return near & (hue < .055) & (hue > -.03) & ~lit, near & (hue < .12) & (hue > -.03) & lit
+
+
 def rosy(colours):
-    """What is left of EMPRESS's rose and maroon, whose hues reach into red, in blue; bright red stays."""
+    """What is left of EMPRESS's rose and maroon in blue; bright red stays."""
     import colorsys
     out = colours.copy()
-    for i, (r, g, b, _) in enumerate(colours.tolist()):
-        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-        if s > .06 and (h < .055 or h > .97) and (s < .6 or v < .7):
-            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(.57, s, v)]
+    for i in warm(colours)[0].nonzero()[0]:
+        _, s, v = colorsys.rgb_to_hsv(*(colours[i, :3] / 255))
+        out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(.57, s, v)]
     return out
 
 
-def without_rose(native, blue, kept=()):
-    """All of a container's colours, but for the pictures that are red themselves (the O button, FAILED) and the sheets to keep."""
+def red(image, blue):
+    """A picture that is red itself (the O button, FAILED, a warning), with its dark and soft edges, or None."""
     import numpy as np
     from PIL import Image
+    a = np.asarray(image.convert('RGBA'))
+    rose, bright = (part[a[..., 3] > 100].sum() for part in warm(a))
+    if rose and bright * RED_ITSELF > rose:
+        return Image.fromarray(blue(a.reshape(-1, 4)).reshape(a.shape).astype(np.uint8))
+
+
+RED_ITSELF = 3                                          # as many times its bright points at most are the dark and soft ones
+
+
+def without_rose(native, blue, kept=()):
+    """All of a container's colours, but for the pictures that are red themselves and the sheets to keep."""
     for s in native.sprites:
-        if s.image or s.sheet in kept or s.size[0] > 60 or s.size[1] > 40:
-            continue
-        a = np.asarray(native.image(s)).copy()
-        r, g, b, opacity = (a[:, :, k] for k in range(4))
-        if ((opacity > 100) & (r > 200) & (g < 60) & (b < 60)).mean() > .08:
-            s.image = Image.fromarray(blue(a.reshape(-1, 4)).reshape(a.shape).astype(np.uint8))
+        if not s.image and s.sheet not in kept:
+            s.image = red(native.image(s), blue)
     for n in {*range(len(native.file.sizes))} - {*kept}:
         native.palettes[n] = lambda colours: rosy(blue(colours))
 

@@ -149,6 +149,19 @@ class Disc(unittest.TestCase):
             (self.root / 'bad.iso').write_bytes(bad)
             with self.assertRaisesRegex(D.Problem, what):
                 D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append)
+        replace = D.os.replace
+
+        def opened(a, b):                               # the old one, in PCSX2
+            if b.name == 'x.iso':
+                raise PermissionError
+            replace(a, b)
+        with mock.patch.object(D.os, 'replace', opened):
+            self.assertEqual(D.write(self.root / 'x.iso', layers).name, 'x (2).iso')
+        self.assertEqual(((self.root / 'x (2).iso').read_bytes(), (self.root / 'x.iso').read_bytes()), (disc, disc))
+        D.burning_note(self.root / 'x (2).iso', layers)
+        D.moved(self.root / 'x (2).iso', self.root / 'x.iso')
+        self.assertFalse(list(self.root.glob('x (2)*')))
+        self.assertIn(b'\r\nx.iso\r\n', (self.root / 'x.dvd').read_bytes())
         with self.assertRaises(D.Problem):              # an ISO that does not read back is not left under its name
             D.write(self.root / 'y.iso', layers, lambda image: D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append))
         self.assertFalse(list(self.root.glob('y.iso*')))

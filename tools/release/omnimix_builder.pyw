@@ -1,7 +1,7 @@
 """OMNIMIX Builder: everything the README does, in one window.
 
 Double-click to run (Windows: pythonw). Two tabs, each with a folder of its own. OMNIMIX: a home page with one button for each
-job: update, add songs, settings, copy to the PS2 storage, set up. SIRIUS CS: one job, up to its ISO. A job's page shows its files, what will happen and what is still missing, then its progress. The work
+job: update, add songs, settings, copy to the PS2 storage, set up. SIRIUS CS: one job, up to its ISO, which can also be made alone. A job's page shows its files, what will happen and what is still missing, then its progress. The work
 is done by the command line tools beside this file; builder_core.py decides which, builder_text.py holds the texts.
 """
 import json
@@ -29,6 +29,7 @@ COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arc
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', 'beta_name', *SIRIUS_OWN.values())
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
 TABS = 'omnimix', 'sirius'
+ISO_READY = 'ISO ready: '                # disc_image.py's last line: where it is
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
 MARKS = {'run': ('\u25cb', QUIET), 'skip': ('\u2013', QUIET), 'need': ('!', '#c62828'), 'warn': ('!', '#b26a00'),
          'running': ('\u25b8', ACCENT), 'done': ('\u2713', '#2e7d32'), 'failed': ('\u2717', '#c62828')}
@@ -244,7 +245,7 @@ class Builder:
         job = job or ('sirius' if self.tab == 'sirius' else None)
         for w in self.page.winfo_children():
             w.destroy()
-        self.job, self.result, self.log, self.start_button = job, None, None, None
+        self.job, self.result, self.log, self.start_button, self.rest = job, None, None, None, []
         self.plan_box, self.names_shown = None, []
         if job:
             self.job_page(job)
@@ -321,6 +322,7 @@ class Builder:
         ttk.Label(head, text=self.t('j_' + job), font=(self.family, 13, 'bold')).pack(side='left')
         if job == 'sirius' and is_megamix(self.paths()['megamix']):
             ttk.Button(head, text=self.t('j_settings'), command=self.settings_job).pack(side='right')
+            ttk.Button(head, text=self.t('j_iso'), command=lambda: self.show('iso')).pack(side='right', padx=6)
         self.form = ttk.Frame(page)
         self.form.pack(fill='x')
         if job != 'settings':
@@ -619,7 +621,7 @@ class Builder:
         if self.worker:
             return
         v, o = self.paths(), self.options_of_job()
-        rows = check(self.job, v, o, self.tools)
+        rows = self.rows if self.rest else check(self.job, v, o, self.tools)
         if any(r.state == 'need' for r in rows):
             self.result = None
             return self.plan_now()
@@ -627,8 +629,9 @@ class Builder:
             for key in set(self.flags) & set(o['extras']):
                 self.flags[key].set(True)
         self.save()
-        self.rows, self.done, self.result = rows, {}, 'running'
-        actions = self.actions(rows, v, o)
+        self.rows, self.result, self.image = rows, 'running', ''
+        self.done = {s: x for s, x in self.done.items() if x == 'done'} if self.rest else {}
+        actions, self.rest = self.rest or self.actions(rows, v, o), []
         self.cancel.clear()
         self.lines = []
         self.form.pack_forget()                  # the choices are made: room for the progress
@@ -677,7 +680,7 @@ class Builder:
         steps, result = [s for s, _ in actions if s], 'done'
         with open(self.log_path, 'a', encoding='utf-8', errors='replace') as log:
             self.logfile = log
-            for step, action in actions:
+            for n, (step, action) in enumerate(actions):
                 if step:
                     self.events.put(('step', steps.index(step), len(steps), step))
                     self.emit('== %s' % self.t('s_' + step))
@@ -694,7 +697,7 @@ class Builder:
                     result = 'stopped'
                     break
                 if code:
-                    result = 'failed'
+                    result, self.rest = 'failed', actions[n:]        # what Try again does
                     break
                 if step == 'cache':
                     self.rebuild = False
@@ -720,7 +723,7 @@ class Builder:
         self.back.configure(state='normal')
         if result == 'done':
             self.progress['value'] = 1000
-            self.status.configure(text=self.t('done'))
+            self.status.configure(text=' '.join((self.t('done'), self.image)))
         else:
             self.start_button.configure(text=self.t('again'), state='normal')
             self.start_button.pack(side='left', before=self.status)
@@ -729,6 +732,26 @@ class Builder:
                 self.toggle_log(True)
         self.root.bell()
         self.work_tools()
+        if result == 'failed' and running == 'image':
+            why = next((line for line in reversed(self.lines) if line.strip()), '')
+            if self.retry(self.t('iso_failed', error=why)):
+                self.start()
+        elif result == 'done' and self.image:
+            self.iso_in_place()
+
+    def iso_in_place(self):
+        """The new ISO has a name of its own when the old one was open: in its place, once that is closed."""
+        from disc_image import moved
+        made, wanted = Path(self.image.rpartition(' (')[0]), Path(image_file(self.paths())).absolute()
+        while made != wanted and made.is_file():
+            if not self.retry(self.t('iso_open', name=wanted.name, made=made.name)):
+                return
+            try:
+                moved(made, wanted)
+            except PermissionError:
+                continue
+            self.status.configure(text='%s %s' % (self.t('done'), wanted))
+            return
 
     def work_tools(self):
         """Looked up again: a step may have installed some."""
@@ -1183,6 +1206,10 @@ class Builder:
         from tkinter import messagebox
         return messagebox.askyesno(self.t('title'), text, parent=self.root)
 
+    def retry(self, text):
+        from tkinter import messagebox
+        return messagebox.askretrycancel(self.t('title'), text, parent=self.root)
+
     def tell(self, text, kind='showwarning'):
         from tkinter import messagebox
         getattr(messagebox, kind)(self.t('title'), text, parent=self.root)
@@ -1260,6 +1287,8 @@ class Builder:
                     m = BAR.search(event[0])
                     if not m or not BAR.fullmatch(event[0].strip()):
                         self.write(event[0])
+                    if event[0].startswith(ISO_READY):
+                        self.image = event[0][len(ISO_READY):]
                     if m and int(m.group(2)):
                         part = int(m.group(1)) / int(m.group(2))
                         if self.scan:
@@ -1290,7 +1319,7 @@ class Builder:
             pass
         self.root.after(100, self.pump)
 
-    at, total, waiting = 0, 1, False
+    at, total, waiting, image = 0, 1, False, ''
 
     def part(self, fraction):
         """Overall progress: finished steps plus the share of the running one."""

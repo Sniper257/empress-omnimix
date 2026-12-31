@@ -401,6 +401,7 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'copy': ('copy',),
         'full': ('base', 'update', 'discs', 'remod', 'import', 'cache', 'copy'),
         'sirius': ('release', 'base', 'update', 'remod', 'import', 'cache', 'image', 'copy'),
+        'iso': ('image',),
         'settings': ('cache', 'copy')}
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
@@ -409,6 +410,7 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
           'sirius': ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
+          'iso': ('megamix', 'image'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
 MORE = {'sirius': ('image', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
@@ -527,7 +529,9 @@ def check(job, v, o, tools):
             add(step, 'run')
         elif step == 'image':
             wrong = image_problem(v)
-            if not o['disc']:
+            if job == 'iso' and ready and not (Path(megamix) / 'remod' / REMOD_NAME).is_file():
+                add(step, 'need', 'x_iso_remod', {}, 'megamix')
+            elif not o['disc'] and job != 'iso':
                 add(step, 'skip', 'n_discs_off')
             else:
                 add(step, 'need' if wrong else 'run', wrong or 'n_image', {'path': image_file(v)}, 'image' if wrong == 'x_image' else 'remod')
