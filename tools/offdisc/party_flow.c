@@ -2,7 +2,7 @@
  * select's wheel (select_badges.c, mode_party) and goes on as STANDARD's flow: that plays any chart and its results ask what
  * was played. In here the flow has other scenes to go to. Song select is BEGINNER's, one list without folders, in which every
  * row has a chart of its own. Included by songdb.c. */
-enum { FLOW_STAGE = 0x12, FLOW_PLAY = 0x20, FLOW_PARTY = 0x40, FLOW_LEAVE = 0x7fffffff };     /* scenes; the first of ours */
+enum { FLOW_TOTAL = 0xf, FLOW_STAGE = 0x12, FLOW_PLAY = 0x20, FLOW_PARTY = 0x40, FLOW_LEAVE = 0x7fffffff };     /* scenes; the first of ours */
 #define FLOW_PHASE 0x2c                 /* 2: a scene has ended */
 #define FLOW_SCENE 0x30
 #define FLOW_SCENES 53                  /* the game's */
@@ -16,6 +16,7 @@ extern s32 party_standard_body(u8 *flow, u32 arg);
 #define flow_side() ((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)())
 #define flow_play_as(side) ((void (*)(u8 *, s32))0x1959b0)(((u8 *(*)(void))0x1686f0)(), side)
 #define flow_song (*(s32 *)0x2ad38c)    /* that BEGINNER's song select has chosen */
+#define flow_extra (*(u8 *)0x2ad27c)    /* the total result goes on to the ONE MORE EXTRA STAGE */
 #define play_kind() ((s32 (*)(void))0x1f5830)()
 #define number_put ((void (*)(void *, s32, s32, s32))0x210c10)
 #endif
@@ -97,7 +98,13 @@ s32 party_flow_next(u8 *flow, s32 answer)
 {
     struct party *p = &sdb.event->party;
     s32 screen = party_way.screen, k;
-    if (!party_on() || I32(flow + FLOW_PHASE) != 2) return answer;
+    if (I32(flow + FLOW_PHASE) != 2) return answer;
+    if (!party_on()) {
+        if (answer != FLOW_LEAVE || I32(flow + FLOW_SCENE) != FLOW_LIST || EV_STAGE <= 0) return answer;
+        EV_STAGE--;                                             /* STANDARD left between two songs: the total of what was played */
+        flow_extra = 0;
+        return FLOW_TOTAL;
+    }
     if (answer == FLOW_LEAVE && screen == PARTY_SELECT) {
         party_way.on = 0;
         party_difficulties(0);

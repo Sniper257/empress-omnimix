@@ -678,7 +678,7 @@ static int n_musics;
 static u32 *W(u32 va);
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
-static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's */
+static int exhard_voice, failed_voice;            /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's; FAILED's */
 static int decide_voice[EVENT_FRAMES - 1];        /* .. and the sounds of a chosen song in PARALLEL ROTATION's folders */
 #define OPENING_DECIDE 5                          /* the first event's: a sound of the look's bank (sirius_sounds.py) */
 static int voice_sets;                            /* bit n: variant n has all its banks */
@@ -691,7 +691,7 @@ static void read_voices(void)
 {
     char *b = slurp("voices/voices.txt", 0), *p = b, *l, dir[48];
     int i, set, id, v, banks[VOICE_SETS] = { 0 };
-    voice_sets = exhard_voice = 0;
+    voice_sets = exhard_voice = failed_voice = 0;
     for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     memset(voice_bank, 0, sizeof voice_bank);
     if (!b) return;
@@ -705,13 +705,14 @@ static void read_voices(void)
         } else if (sscanf(l, "style %47s %d", dir, &v) == 2 && v > 0 && v < 0x800) {
             for (i = 0; i < n_styles; i++) if (!strcmp(styles[i].dir, dir)) styles[i].avoice = v;
         } else if (sscanf(l, "folder exhard %d", &v) == 1 && v > 0 && v < 0x800) exhard_voice = v;
+        else if (sscanf(l, "folder failed %d", &v) == 1 && v > 0 && v < 0x800) failed_voice = v;
         else if (sscanf(l, "folder decide%d %d", &i, &v) == 2 && i >= 0 && i < EVENT_FRAMES - 1 && v > 0 && v < 0x800) decide_voice[i] = v;
     }
     free(b);
     for (set = 0; set < VOICE_SETS; set++) if (banks[set] == VOICE_FILES) voice_sets |= 1 << set;
     if (!voices_present) {
         logf_("voices: banks missing, arcade folder voices off\n");
-        voice_sets = exhard_voice = 0;
+        voice_sets = exhard_voice = failed_voice = 0;
         for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     }
 }
@@ -3337,10 +3338,15 @@ static void folder_name(char *path, u32 size, const style_t *s, const char *own,
     if (menu_look != MENU_SIRIUS || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
 }
 
+/* SIRIUS PS2's FAILED, as the arcade has it: its row and name are in song select's container (sirius_menus.py FAILED) */
+#define NO_CLEAR_FOLDER 36
+#define FAILED_BAR 28
+#define FAILED_TITLE 29
+
 static int folders(void)
 {
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
-    u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0;
+    u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0, failed = sirius_ps2;
     for (k = 0; k < 4; k++) {
         t[k] = tab_alloc(NFTAB * 4);
         if (!t[k]) { logf_("block full (folder tables)\n"); return -1; }
@@ -3355,6 +3361,7 @@ static int folders(void)
         style_t *s = &styles[i];
         if (s->game == 1 && !have1) { have1 = 1; if (s->on) seq[n++] = 1; }
         if (s->fold == NOFOLD) continue;
+        if (s->fold == FAILED_FOLDER - FOLD0) failed = 0;
         seq[n++] = FOLD0 + s->fold;
         k = FOLD0 + s->fold;
         t[0][k] = s->bar ? (u32)s->bar : 0x1c;               /* VERSION bar */
@@ -3377,7 +3384,17 @@ static int folders(void)
     skin->home_folder = 0;
     for (i = 0; sirius_ps2 && i < (u32)n_styles; i++)
         if (!strcmp(styles[i].dir, "sirius") && styles[i].fold != NOFOLD && sdb->fold_n[styles[i].fold]) skin->home_folder = FOLD0 + styles[i].fold;
-    for (i = 3; i < 0x2c; i++) if (!sirius_ps2 || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
+    for (i = 3; i < 0x2c; i++) {
+        if (!sirius_ps2 || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
+        if (i == NO_CLEAR_FOLDER && failed) seq[n++] = FAILED_FOLDER;
+    }
+    if (failed) {
+        t[0][FAILED_FOLDER] = 303u << 16 | FAILED_BAR;
+        t[1][FAILED_FOLDER] = 0xffffffffu;
+        t[2][FAILED_FOLDER] = 303u << 16 | FAILED_TITLE;
+        t[3][FAILED_FOLDER] = failed_voice ? (u32)failed_voice : VOICE_SILENT;
+        sdb->fold_n[FAILED_FOLDER - FOLD0] = 1;
+    }
     memset(sdb->next, 0xff, sizeof sdb->next);
     for (i = 0; i + 1 < n; i++) sdb->next[seq[i]] = seq[i + 1];
     for (i = 0; i < sizeof TAB_SITES / sizeof TAB_SITES[0]; i++) {

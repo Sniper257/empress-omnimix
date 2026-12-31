@@ -60,6 +60,7 @@ static void test_lists(void){
  for(i=0;i<10;i++){save[0xb]=i<<4;assert(grade_vf(save)==(i<8?VF_GRADE+i:i==9?VF_NOPLAY:-1));}
  for(i=0;i<8;i++){save[0xf]=i<<5;assert(lamp_vf(save)==VF_LAMP+lamp[i]);}
  save[0xf]=5<<5;save[0x1b]=0x80;assert(lamp_vf(save)==VF_LAMP+1);
+ for(i=0;i<8;i++){save[0xf]=i<<5;assert(failed_save(save)==(i==1));}save[0xf]=5<<5;
  remod=RM_EXHARD;assert(lamp_vf(save)==VF_EXHARD);save[0x1b]=0;assert(lamp_vf(save)==VF_LAMP+1);
 }
 int main(void){

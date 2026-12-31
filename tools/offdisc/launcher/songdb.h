@@ -41,7 +41,9 @@
 #define VF_GRADE (VF_EMPRESS + 1)
 #define VF_LAMP (VF_GRADE + 8)
 #define VF_EXHARD (VF_LAMP + 6)
-#define NVF (VF_EXHARD + 1)
+#define VF_FAILED (VF_EXHARD + 1)       /* SIRIUS PS2: played and not cleared, as the arcade's; NO CLEAR has the unplayed too */
+#define FAILED_FOLDER (FOLD0 + NFOLD - 2)       /* its id: no style's then; in the menu when fold_n has it */
+#define NVF (VF_FAILED + 1)
 
 /* title sprites of added songs (wheel 0x12a, big 0x12b, genre 0x12c, artist 0x12d): loaded on demand into a few
  * slots per container (blank full-width strips the launcher adds, cont_strips) from the sprite bank file */

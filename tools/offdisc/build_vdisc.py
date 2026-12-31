@@ -375,6 +375,11 @@ for va,orig,kind,sym in ((0x1674c0,0x27bdffc0,'j','records_scene_hook'),(0x1674c
                          *((va,JAL(0x165960),'jal','records_bar_hook') for va in (0x165e2c,0x16607c,0x166360,0x1666a4))):
     assert va not in HOOKS
     HOOKS[va]=(orig,kind,sym)
+for va,orig,kind,sym in ((0x1eae10,0x50a00008,'j','auto_set_hook'),(0x1eade0,0x93838850,'j','auto_played_hook'),
+                         (0x1eae00,0x93828850,'j','auto_any_hook'),(0x1eae04,0x03e00008,None,None),
+                         (0x1fe078,JAL(0x1eade0),'jal','auto_keys_hook'),(0x1fe0ec,JAL(0x1eade0),'jal','auto_keys_hook')):      # auto_play.c
+    assert va not in HOOKS
+    HOOKS[va]=(orig,kind,sym)
 # gallery.c
 for va,target,sym in ((0x18803c,0x195e00,'open'),(0x18852c,0x195e00,'open'),(0x188cd8,0x195e00,'open'),(0x187e98,0x195e00,'open'),
                       (0x1880f8,0x195d00,'new'),(0x189490,0x195d00,'new'),(0x187850,0x12fba0,'list'),(0x187b50,0x12fba0,'list'),(0x189530,0x136190,'load')):
@@ -401,6 +406,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
 
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
+        0x18d188: (0x1060ffe0, 0x1000ffe0),             # STANDARD can be left before its last stage too (party_flow.c)
         0x1679bc: (0x24050004, 0x24050005),             # RECORDS' list is no longer the kind of the course editor's (songdb.c KIND_RECORDS)
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)
         # from the record's 0x100 / 0x104 instead of H's 0xe8 / 0xec, BEGINNER (3) from NORMAL's 0xf8 / 0xfc instead

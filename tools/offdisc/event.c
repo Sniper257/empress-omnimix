@@ -176,15 +176,18 @@ static void home_check(void)
     home_won(won);
 }
 /* Codes (mod_menu.c), a letter at a time: SIRIUS opens the home version songs and PARTY MODE's, ROTATION the event's, SNIPER everything; TEST
- * makes everything easy to win, RELOCK takes back all that was won, but not the scores. Which one this letter ended, 0 none. */
+ * makes everything easy to win, RELOCK takes back all that was won, but not the scores, AUTO has every song played (auto_play.c), and no more
+ * when it comes again. Which one this letter ended, 0 none, CODE_OFF for AUTO's end. */
+#define CODES 6
+#define CODE_OFF (CODES + 1)
 static u32 event_code(u32 letter)
 {
-    static const char word[5][9] = { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER" };
-    static u32 at[5];
+    static const char word[CODES][9] = { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER", "AUTO" };
+    static u32 at[CODES];
     u32 i, done = 0;
     if (!rotation_on()) return 0;
     if (letter >= 'a' && letter <= 'z') letter -= 32;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < CODES; i++) {
         at[i] = letter == (u8)word[i][at[i]] ? at[i] + 1 : letter == (u8)word[i][0];
         LOOP_PAD();
         if (word[i][at[i]]) continue;
@@ -199,6 +202,7 @@ static u32 event_code(u32 letter)
         ev_kept[6] = scene;
     }
     if (done == 5) ev_plays |= PLAYS_ALL;
+    if (done == 6) { auto_code = !auto_code; return auto_code ? done : CODE_OFF; }
     if (done) pools_stale = (1u << NPOOL) - 1;
     return done;
 }

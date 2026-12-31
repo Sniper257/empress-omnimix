@@ -30,6 +30,9 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ev_gauge(player) gauge
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
+#define AUTO_PLAY_TEST
+static u8 auto_flags;
+#include "auto_play.c"
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
 static u32 ca_random(u32 n){assert(n==9);return rolled;}
@@ -106,6 +109,12 @@ static void home(void)
     assert(spelt("SSIrIUS")==1&&(ev_home&HOME_ALL)==HOME_ALL&&pools_stale&&!ev_kept[4]);
     assert(spelt("XROTATION")==2);for(k=0;k<EVENT_SONGS;k++)assert(!event_locked(k));
     assert(!spelt("SIRIU")&&spelt("S")==1);
+    /* AUTO: every song is played and nobody is told; the game's own AUTO PLAY stays what it is */
+    auto_set(0,0);auto_begin();assert(!auto_flags&&!auto_any());
+    assert(spelt("AUTO")==6);auto_begin();assert(auto_flags==3&&!auto_any()&&!auto_played(0)&&!auto_played(1)&&auto_keys(0)&&auto_keys(1));
+    auto_set(0,0);auto_set(1,0);assert(!auto_flags&&!auto_any());auto_begin();auto_begin();assert(auto_flags==3&&!auto_played(0));
+    auto_set(0,1);assert(auto_flags==1&&auto_played(0)&&!auto_played(1)&&auto_any());auto_begin();assert(auto_flags==1&&auto_played(0));
+    auto_set(0,0);assert(spelt("AUTO")==CODE_OFF);auto_begin();assert(!auto_flags);
     sdb.event=0;assert(!spelt("SIRIUS"));home_check();sdb.event=&event;
 }
 

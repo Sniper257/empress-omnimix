@@ -139,6 +139,7 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   select: press SELECT on a song that begins with each letter in turn. SIRIUS opens the home version songs and PARTY MODE's, ROTATION the
   event's, SNIPER everything: all songs, the play frames, the gallery and PARTY MODE's events. To try the conditions out: TEST makes one song or course enough for all of them, and a hundredth of PARTY MODE's fans, until
   the PS2 is started again; RELOCK takes back all that was won, but no scores (what they are enough for is won again after the next song).
+  AUTO has every song played for you and counts it as your own play, scores and unlocks too, until you spell it again or the PS2 is started again.
 - **Black ANOTHER:** a fourth chart for some songs (23 on the ordinary DVD, 56 on the dual-layer one), in FREE on a page of its own after
   ANOTHER. A song's opens when its ANOTHER is cleared, and the page appears with the first. Most are in the arcade folder; thirteen are
   only on the home discs, so keep the DJ TROOPERS and PREMIUM BEST ISOs beside the EMPRESS one if you have them.

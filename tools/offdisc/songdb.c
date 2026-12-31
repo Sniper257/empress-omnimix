@@ -35,7 +35,7 @@ void rt_arm(void),rt_select(void);
 #define LIST 1000                      /* the game's song list: +4 count, +8 lamp mask, +9 diff[495], +0x1f8 song[495] */
 #define LIST_MAX 495
 #define OFF(f) __builtin_offsetof(sdb_t, f)
-_Static_assert(OFF(present) == 24 && OFF(next) == 232 && OFF(fold_n) == 488 && OFF(slot_of) == 536 && OFF(summary) == 8416 && OFF(beta) == 8504 &&
+_Static_assert(OFF(present) == 24 && OFF(next) == 232 && OFF(fold_n) == 488 && OFF(slot_of) == 536 && OFF(summary) == 8476 && OFF(beta) == 8564 &&
                SUM_LEVELS == 0 && SUMMARY_BYTES == 20,
                "songdb.S O_* offsets");
 
@@ -149,12 +149,14 @@ static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
     return I32(ctx + CTX_KIND) == KIND_RECORDS && id == EVERY_CHART ? VF_ALL : vf_of(id);
 }
 
+static int failed_on(void) { return skin.sirius_ps2 && sdb.fold_n[FAILED_FOLDER - FOLD0]; }
 /* virtual folder of a music-select folder id, -1 = the game's alone */
 static s32 vf_of(s32 id)
 {
     if (id == 0) return VF_ALL;
     if (id == 0x2a && event_on()) return VF_EVENT;
     if (id == 1 && sdb.all_charts) return VF_EMPRESS;
+    if (id == FAILED_FOLDER && failed_on()) return VF_FAILED;
     if ((u32)(id - FOLD0) < NFOLD) return id - FOLD0;
     if (id >= 3 && id <= 14) return VF_LEVEL + id - 3;
     if (id >= 15 && id <= 21) return VF_ALPHA + id - 15;
@@ -181,6 +183,7 @@ static u8 *game_list(u8 *ctx, s32 vf, s32 d)
     if (vf == VF_NOPLAY) return ctx + 88000;
     if (vf < VF_LAMP) return ctx + 63000 + (vf - VF_GRADE) * LIST;
     if (vf < VF_EXHARD) return ctx + 72000 + (vf - VF_LAMP) * LIST;
+    if (vf == VF_FAILED) return ctx + 89000;            /* made in fold_build, where a rival's was */
     for (d = 0; d < 4; d++) {                           /* ReMOD's own, one a context */
         u8 *l = (u8 *)0xfb000 + d * 0x400;
         if (*(u8 **)(l + LIST) == ctx) return l;
@@ -461,7 +464,7 @@ static u32 in_vf(pool_t *p, s32 k, s32 vf, s32 diff, s32 dp, s32 mode)
         LOOP_PAD();
         if (!(charts >> d & 1)) continue;
         if (vf < VF_ALPHA ? level_vf(k, d, dp) == vf :
-            (vf < VF_LAMP ? grade_vf : lamp_vf)(slot_save(k, mode, d)) == vf) in |= 1u << d;
+            vf == VF_FAILED ? failed_save(slot_save(k, mode, d)) : (vf < VF_LAMP ? grade_vf : lamp_vf)(slot_save(k, mode, d)) == vf) in |= 1u << d;
     }
     return in;
 }
@@ -481,6 +484,21 @@ static void filter(u8 *l, s32 mode)
     }
     I32(l + 4) = k;
     l[8] = mask;
+}
+
+/* FAILED's list of the game's own songs: out of NO CLEAR's */
+static void failed_list(u8 *ctx, s32 mode)
+{
+    const u8 *from = game_list(ctx, VF_LAMP + 5, 0);
+    u8 *to = game_list(ctx, VF_FAILED, 0);
+    s32 i, n = 0;
+    to[8] = 0xff;
+    for (i = 0; i < I32(from + 4); i++) {
+        s32 song = from[0x1f8 + i], d = from[9 + i];
+        if (failed_save(save_rec(song, mode, d))) { to[0x1f8 + n] = song; to[9 + n++] = d; to[8] &= lamp_mask(song, d, mode); }
+        LOOP_PAD();
+    }
+    I32(to + 4) = n;
 }
 
 /* chart e, with its lamp mask, shown in folder vf at the folder's difficulty d */
@@ -578,9 +596,9 @@ void fold_build(u8 *ctx)
             const u8 *save = slot_save(k, mode, d);
             u32 lamps = masks[lamp_kind(mode == 5 ? slot_save(k, 0, d) : mode == 4 ? UNPLAYED : save)];
             s32 own[3] = { style, title, VF_ALL };
-            s32 single[3] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save) };
-            if (locked) own[0] = own[1] = own[2] = single[0] = single[1] = single[2] = NVF;
-            for (i = 0; i < 3; i++) { if (single[i] >= 0 && single[i] < NVF) fold_chart(p, single[i], 0, 0, lamps); LOOP_PAD(); }
+            s32 single[4] = { level_vf(k, d, dp), grade_vf(save), lamp_vf(save), failed_on() && failed_save(save) ? VF_FAILED : NVF };
+            if (locked) own[0] = own[1] = own[2] = single[0] = single[1] = single[2] = single[3] = NVF;
+            for (i = 0; i < 4; i++) { if (single[i] >= 0 && single[i] < NVF) fold_chart(p, single[i], 0, 0, lamps); LOOP_PAD(); }
             for (i = 0; i < 5; i++) {                   /* the folder difficulties this chart is shown for */
                 s32 j;
                 if (shown[i] == d)
@@ -598,6 +616,7 @@ void fold_build(u8 *ctx)
         filter(ctx + 11000 + d * LIST, mode);         /* folder 2 = OLD VERSION (hidden) */
         LOOP_PAD();
     }
+    if (failed_on()) failed_list(ctx, mode);
 #ifdef SELECT_PROFILE
     if(profile_start)sp_note(10,1,sp_span()-profile_start,sdb.n_new,mode,dp,n,0,0,0);
 #endif
@@ -716,6 +735,7 @@ s32 training_black(s32 id, s32 dp, s32 diff)
 #include "option_keys.c"
 #include "courses.c"
 #include "title_demo.c"
+#include "auto_play.c"
 #include "event.c"
 #include "credits.c"
 #include "gallery.c"
@@ -766,9 +786,9 @@ static void fold_tally(u8 *ctx, pool_t *p, s32 id, s32 diff, s32 vf, s32 riv, s3
 {
     s32 d = dix(diff), smode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), i, k, e;
     g_stats(ctx, id, diff, grade, lamp, rv);
-    if (vf < VF_LEVEL || vf == VF_EXHARD || (sdb.all_charts && !one_list(vf)))
+    if (vf < VF_LEVEL || vf >= VF_EXHARD || (sdb.all_charts && !one_list(vf)))
         for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
-    if (vf == VF_EXHARD) {
+    if (vf >= VF_EXHARD) {
         const u8 *l = game_list(ctx, vf, 0);
         for (i = 0; l && i < I32(l + 4); i++) {
             tally(ctx, l[0x1f8 + i], l[9 + i], save_rec(l[0x1f8 + i], smode, l[9 + i]), riv, grade, lamp, rv);
@@ -839,6 +859,7 @@ void frame_select(u8 *play)
 {
     cs_apply();
 #ifndef HOST_TEST
+    auto_begin();
     party_frame_put(0);
     event_frame(0);
     ca_frame(play);

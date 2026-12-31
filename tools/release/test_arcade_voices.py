@@ -157,9 +157,9 @@ class Voices(unittest.TestCase):
         done = V.build(self.contents, self.megamix, [folder.parents[2]], progress=lambda *_: None)
         self.assertEqual(sorted(done), [0, 1, 2, 3])
         slots = self.banks()[0][3, 39]['slots']
-        self.assertEqual(sorted(slots), list(range(1, 69)))
+        self.assertEqual(sorted(slots), list(range(1, 70)))
         bank = self.banks()[0][3, 39]
-        for slot in range(64, 69):                                 # the sounds of a choice, in its own variant alone
+        for slot in range(65, 70):                                 # the sounds of a choice, in its own variant alone
             self.assertTrue(decoded(bank, slot)[1].any())
             self.assertFalse(decoded(self.banks()[0][0, 39], slot)[1][:-28].any())
         self.assertEqual(slots[1]['sample'], slots[3]['sample'])   # OLD VERSION says ALL VERSION

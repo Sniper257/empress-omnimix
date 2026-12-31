@@ -29,8 +29,8 @@
         .equ O_PRESENT, 24
         .equ O_NEXT, 232
         .equ O_SLOT, 536
-        .equ O_SUMMARY, 8416
-        .equ O_BETA, 8504
+        .equ O_SUMMARY, 8476
+        .equ O_BETA, 8564
         .equ O_FOLDN, 488
         .equ FOLD0, 59
         .equ NFOLD, 45
@@ -1745,6 +1745,10 @@ stats_count_hook:
         nop
         ASSET_HOOK training_black_hook, training_black
         ASSET_HOOK gallery_open_hook, gallery_open
+        ASSET_HOOK auto_set_hook, auto_set
+        ASSET_HOOK auto_played_hook, auto_played
+        ASSET_HOOK auto_any_hook, auto_any
+        ASSET_HOOK auto_keys_hook, auto_keys
         ASSET_HOOK gallery_new_hook, gallery_new
         ASSET_HOOK customize_open_hook, customize_open
         ASSET_HOOK customize_chosen_hook, customize_chosen
