@@ -906,6 +906,14 @@ def installed_ids(songs):
     return {arcade_id(t.parent) for t in Path(songs).glob('*/*/song.txt')} - {None}
 
 
+def lowered_songs(megamix, whole):
+    """The installed songs whose music has to be made anew (stream_rate.unlike), also those that still stand in another
+    style's folder, from which they are moved."""
+    from arcade_movie import installed
+    from stream_rate import unlike
+    return {sid for sid, folder in installed(megamix).items() if unlike(folder, whole)}
+
+
 def install(megamix, out, done, fresh=None, drop=None):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
     this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed. Installed
@@ -1179,7 +1187,7 @@ def main(argv=None):
     atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
     jobs = []
-    from stream_rate import unlike
+    lowered = lowered_songs(megamix, a.whole_music)
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
         budget = min(a.bank_budget, PARTY_BUDGET) if s['id'] in party else a.bank_budget
@@ -1198,7 +1206,7 @@ def main(argv=None):
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
                 and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
-        again = done and unlike(megamix / 'songs' / s['style'] / s['folder'], a.whole_music)          # its music from the work files, then lowered anew
+        again = done and s['id'] in lowered          # its music from the work files, then lowered anew
         prev = previous.get(s['id'], {})
         if done and not again or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
