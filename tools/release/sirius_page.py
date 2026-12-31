@@ -14,8 +14,8 @@ import text_raster as R
 FILE = 'skins/menus/sirius/page.bin'
 FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'START GAME'
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
-VALUES = ('480i', ('INTERLACED', '480i', 'WORKS ON EVERY TV')), ('480p', ('PROGRESSIVE SCAN', '480p', 'COMPONENT CABLES, 448 LINES')), \
-    ('480p (480 LINES)', ('PROGRESSIVE SCAN', '480p', 'COMPONENT CABLES, ALL 480 LINES'))
+VALUES = ('480i', ('INTERLACED', '480i', 'CLASSIC VIDEO OUTPUT')), ('480p', ('PROGRESSIVE SCAN', '480p', 'FULL IMAGE COMPONENT OUTPUT')), \
+    ('480p (448 lines)', ('PROGRESSIVE SCAN', '480p', 'CLASSIC IMAGE COMPONENT OUTPUT'))
 PARTS = 'top', 'folder', 'row', 'chosen', 'blue', 'yellow', 'red', 'green', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
 LAMPS = 'BLUE', 'ORANGE', 'RED', 'GREEN'
 FOLDER_FROM, FOLDER_EMPTY, FOLDER_CAP = 'SO_CLEAR', 230, 14          # the arcade's folder of cleared songs: a column without a letter, its left end

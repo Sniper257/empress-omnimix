@@ -25,8 +25,8 @@ class Page(unittest.TestCase):
 
     def test_a_value_has_the_name_of_what_it_sets(self):
         builder = (OFFDISC / 'cache_builder.c').read_text(encoding='utf-8')
-        keys = re.findall(r'image_value\(f,"(\w+)"', builder)
-        self.assertEqual(keys, [''.join(re.findall(r'\d+|[ip]\b', name.lower())) for name, _ in P.VALUES])
+        self.assertEqual([name for _, name in re.findall(r'image_value\(f,"(\w+)","([^"]+)"', builder)], [name for name, _ in P.VALUES])
+        self.assertEqual(re.findall(r'"(\w+)","[^"]+",was,VIDEO_DIR\[(\d)\]', builder), [('480p480', '2'), ('480p', '1')])
         self.assertEqual(builder.count('"option '), 1)
 
     def test_the_file_is_what_the_program_reads(self):
