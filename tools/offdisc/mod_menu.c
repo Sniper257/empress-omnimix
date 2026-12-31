@@ -512,7 +512,7 @@ static __attribute__((noinline)) void menu_lane_preview(void)
 static __attribute__((noinline)) void menu_looks_buttons(void)
 {
  const char *const does[3]={menu.edit?"CHANGE":"MOVE","SELECT","BACK"};
- enum {LEFT=131,STEP=164,Y=400};                       /* the middle of each picture */
+ enum {LEFT=131,STEP=164,Y=376};                       /* the middle of each picture */
  u32 first=MENU_PAD(menu.owner)?0:3,art=ok_button_art();
  for(u32 i=0;i<3;i++){LOOP_PAD();
   s32 x=LEFT+i*STEP;
@@ -561,11 +561,11 @@ static void menu_draw(u8 *scene)
  if(looks)menu_looks_buttons();
  else menu_center(MENU_PAD(menu.owner)?(menu.edit?"D-PAD VALUE   O DONE":"D-PAD MOVE   O EDIT   SQUARE BACK"):menu.edit?(scheme==3?"1/2 VALUE   5 DONE":"1/2 VALUE   6 DONE"):(scheme==3?"1/2 MOVE   5 SELECT":"1/2 MOVE   6 SELECT"),0,80,380,480);
  if(menu.capture){char text[48];unsigned n=0;mm_append(text,47,&n,"PRESS KEY ",10);mm_number(text,47,&n,menu.cap_count+1);mm_append(text,47,&n," OF 7 - START CANCELS",20);menu_center(text,MENU_ACCENT,70,406,500);}
- else if(menu.error)menu_center(menu_save_error(menu.error),4,45,looks?424:406,550);
+ else if(menu.error)menu_center(menu_save_error(menu.error),4,45,looks?410:406,550);
  else if(!looks)menu_center("START SAVE AND EXIT   SELECT DISCARD",0,75,406,490);
  if(!looks){char page[20];unsigned n=0;mm_number(page,19,&n,first/6+1);mm_append(page,19,&n," / ",3);mm_number(page,19,&n,(menu_rows()+5)/6);fs_text(page,0,500,434,100);}
  short border[4]={78,120,484,2};menu_native_rect(border,menu_ink(MENU_EDGE),100,3);
- short panel[4]={72,64,496,386};menu_native_rect(panel,menu_ink(MENU_PANEL),90,3);
+ short panel[4]={72,64,496,!looks?386:menu.error?370:346};menu_native_rect(panel,menu_ink(MENU_PANEL),90,3);
 }
 
 unsigned long long menu_draw_call(FS_ARGS)
