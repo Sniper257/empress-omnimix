@@ -37,7 +37,7 @@ class Page(unittest.TestCase):
     def test_the_menu_in_the_game_keeps_what_is_set(self):
         menu = (OFFDISC / 'mod_menu.c').read_text(encoding='utf-8')
         self.assertIn('if(menu.edit)menu.edit=0;else if(menu.page!=MENU_HOME)menu_back();else menu_close(menu.page==MENU_LOOKS&&!menu.error);', menu)     # after a failed save BACK leaves without
-        self.assertIn('{menu.edit?"CHANGE":"MOVE","SELECT","BACK","SAVE AND EXIT"}', menu)
+        self.assertIn('{menu.edit?"CHANGE":"MOVE","SELECT","BACK"}', menu)
 
     def test_a_value_has_the_name_of_what_it_sets(self):
         builder = (OFFDISC / 'cache_builder.c').read_text(encoding='utf-8')

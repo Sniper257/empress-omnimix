@@ -27,7 +27,7 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
 #define OK_LANE (OK_CELLS+7)            /* the settings menu's lane: sirius_options.py lane() */
-#define OK_BUTTONS (OK_LANE+9)          /* and its buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that */
+#define OK_BUTTONS (OK_LANE+9)          /* and its buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_WIDTH 101                    /* a list */

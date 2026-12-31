@@ -511,15 +511,16 @@ static __attribute__((noinline)) void menu_lane_preview(void)
 /* What the buttons do on MENU_LOOKS, with the pictures of those of the controller in use */
 static __attribute__((noinline)) void menu_looks_buttons(void)
 {
- const char *const does[4]={menu.edit?"CHANGE":"MOVE","SELECT","BACK","SAVE AND EXIT"};
- static const short at[4][2]={{107,371},{361,371},{361,427},{107,427}};      /* the middle of each picture */
+ const char *const does[3]={menu.edit?"CHANGE":"MOVE","SELECT","BACK"};
+ enum {LEFT=131,STEP=164,Y=400};                       /* the middle of each picture */
  u32 first=MENU_PAD(menu.owner)?0:3,art=ok_button_art();
- for(u32 i=0;i<4;i++){LOOP_PAD();
+ for(u32 i=0;i<3;i++){LOOP_PAD();
+  s32 x=LEFT+i*STEP;
   if(art){
-   u32 picture=OK_BUTTONS+(i<3?first+i:first?7:6);short size[4];sprite_size(picture,size);
-   BADGE_DRAW_AT(picture,at[i][0],at[i][1],100,100,size[2]/2,size[3]/2,100,0,2,0,2);
+   u32 picture=OK_BUTTONS+first+i;short size[4];sprite_size(picture,size);
+   BADGE_DRAW_AT(picture,x,Y,100,100,size[2]/2,size[3]/2,100,0,2,0,2);
   }
-  fs_text(does[i],0,at[i][0]+33,at[i][1]-7,100);
+  fs_text(does[i],0,x+33,Y-7,100);
  }
 }
 static void menu_draw(u8 *scene)
