@@ -273,7 +273,8 @@ def mode(native, arcades, tools):
         if r.kind == CALLBACK and r.what in (901, 111):
             what = arcade.sprites['0901' if r.what == 901 else '111']
             out.append(replace(r, kind=SPRITE, what=what))
-    A[MODE_MAIN].records = out + frame
+    title = next(r for r in frame if arcade.named(r) == 'MODE_T' and r.end == A[MODE_MAIN].length)
+    A[MODE_MAIN].records = [sirius_home.flash(title)] + out + frame     # the arcade's stays still here alone; the user's choice
     A[MODE_BACK].records, A[MODE_BACK].length = backdrop(tools), LONG
 
     decided = [r for r in arcade.animations['DECIDE_FREE'].records]
