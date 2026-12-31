@@ -122,6 +122,11 @@ class NativeAnimations(unittest.TestCase):
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class SiriusMenus(unittest.TestCase):
+    def test_anothers_numbers_keep_their_pink(self):
+        import sirius_rest
+        for container, first in ((296, 236), (457, 167), (304, 246)):
+            self.assertLessEqual({*range(first, first + 10)}, {*sirius_rest.ART[container].own}, container)
+
     def test_one_player_has_one_plate_at_the_left(self):
         """EMPRESS dims the plate of the side nobody is on and names a 2P-side player at the right; the arcade does neither."""
         import types

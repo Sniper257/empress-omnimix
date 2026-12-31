@@ -105,7 +105,8 @@ class Art:
     bottom: tuple = ()
     heading: dict = ()
     lit: tuple = ()
-    own: tuple = ()
+    own: tuple = ()                                     # as they are: ANOTHER's numbers are as pink as EMPRESS's screens
+    part: dict = ()                                     # .. but for this box of one
     wiped: dict = ()
     card: dict = ()
     printed: dict = ()
@@ -152,7 +153,7 @@ ART = {
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
     455: Art(none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),
-    457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
+    457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT}, own=range(167, 177),
              course=COURSES_457, taken=modes(40),
              pills=range(239, 276), lit=(), tab={34: 'ANOTHER', 36: 'HYPER', 38: 'NORMAL'}, **players(21)),
     29: Art(),
@@ -164,8 +165,8 @@ ART = {
     194: Art(back={n: ranking('CLASS RANKING' if n < 2 else 'INTERNET RANKING') for n in range(8)}),
     294: Art(bottom=(26,), top=(32,), none=(28, 323)),
     295: Art(lit=(14, 26)),
-    296: Art(button={3: GREEN}, flash=(4,), top=(9,), bottom=(5,), none=(27, 218, 230), own=(6,), wiped={1: (240, (0, 6, 200, 44), (440, 6, 640, 44))}, heading={25: 'ORIGINAL COURSE SETTING'}, **players(11)),
-    304: Art(tab={55: 'ANOTHER', 57: 'HYPER', 59: 'NORMAL'}, back={0: DARK, 1: BLUEPRINT, 2: CLEAR, 3: CLEAR, 4: CLEAR},
+    296: Art(button={3: GREEN}, flash=(4,), top=(9,), bottom=(5,), none=(27, 218, 230), own=(6, *range(236, 256)), part={6: (0, 0, 96, 71)}, wiped={1: (240, (0, 6, 200, 44), (440, 6, 640, 44))}, heading={25: 'ORIGINAL COURSE SETTING'}, **players(11)),
+    304: Art(own=(81, *range(92, 104), *range(246, 256)), tab={55: 'ANOTHER', 57: 'HYPER', 59: 'NORMAL'}, back={0: DARK, 1: BLUEPRINT, 2: CLEAR, 3: CLEAR, 4: CLEAR},
              none=(22, 31, 39, 50, 61, 62, 63, 64, 66, 70, 71), chosen={35: 'ANOTHER', 37: 'HYPER', 38: 'NORMAL'}, wiped={128: (4, (0, 0, 263, 26), (377, 0, 640, 26))}, pills=range(130, 167), player={**players(41)['player'], 47: ('PLAYER02', 1), 48: ('PLAYER01', 1)},
              player_flash=(46, 49)),
     305: Art(top=(22,), heading={26: 'RECORDS'}, back={0: ('hiscore', 'SCO_BG')}, light=(19,), none=(16,)),
@@ -491,6 +492,8 @@ def painted(native, parts, tools, art, ps2=False):
         S[36].image = white_of(S[n].image)
     for n in art.own:
         S[n].image = native.image(n)
+    for n, box in dict(art.part).items():
+        S[n].image.paste(tools.bluer(S[n].image.crop(box)), box)
     for n, (source, *places) in dict(art.wiped).items():
         S[n].image = wiped(native.image(n), source, places, tools)
     entitled(native, dict(art.heading), sirius_home.version(parts))
