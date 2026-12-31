@@ -4,27 +4,24 @@ from dataclasses import replace
 
 THANKS = (('OPEN SOURCE THANKS TO:', ('EMPRESS MEGAMIX (marysiamzawka)', 'PS2 IIDX ReMOD Patcher (RetroGamerMatsu)', 'MEGAMIX Fix Patcher (saboten731)')),
           ('CONSOLE TOOLS', ('ps2sdk, gsKit (ps2dev)', 'FatFs (ChaN)', 'mmceman (MMCE Authors)', 'ps2-packer (Nicolas Noble)', '2dx-gsm (aixxe)')),
-          ('ARCADE DATA', ('bemaniutils (DragonMinded)', 'blowfish (Jashandeep Sohi)')),
-          ('IMPORT TOOLS', ('Python, NumPy, Pillow', 'fontTools, Numba, Wasmtime', 'FFmpeg')),
-          ('COMPILERS', ('LLVM, Zig', 'wasi-libc, musl, cloudlibc')),
-          ('LETTERING', ('Noto CJK, BIZ UDPGothic', 'Arimo, Play, Anton', 'Michroma, Orbitron', 'Electrolize, Bai Jamjuree')))
+          ('IMPORT TOOLS', ('bemaniutils (DragonMinded)', 'blowfish (Jashandeep Sohi)')))
 ROLL, NEXT, STILL = 'X_STAFF', 'COPYRIGHT', 114         # the names' animation, what comes after them, and how far below the last one
 NAME, ROW, HEADING = 37, 46, 124                        # rows from a heading to its first name, from name to name, from the last to a heading
 # letter: a name's picture, the columns it is in, the row under its line
-LETTERS = dict(T=('KAGEYAMA', 1, 11), a=('CS_TEAM', 105, 118), d=('TOMOHIDE_IZUMI', 75, 88), o=('TOMOHIDE_IZUMI', 44, 57), K=('KAGEYAMA', 74, 85), g=('RINA_YUGI', 75, 88),
-            e=('CS_TEAM', 16, 29), y=('TOMOKO_SHINODA_SLC', 419, 430, 21), m=('KAGEYAMA', 154, 172), Y=('RINA_YUGI', 49, 62), s=('ATSUSHI_KONDO', 45, 53), h=('GYO_EGUCHI', 102, 113),
-            i=('KOTERA', 15, 18), t=('CS_TEAM', 45, 52), k=('FUKUTOMI_WAVE', 24, 33), N=('AONISAI', 37, 50), u=('FUKUTOMI_WAVE', 11, 22), r=('KOTERA', 74, 79), H=('KOTERA', 1, 13),
-            n=('BAN', 30, 41), D=('LED', 34, 48), c=('GYO_EGUCHI', 88, 100), W=('WATANABE_D', 71, 91), b=('MANABU_KOMATSU', 62, 75), A=('MAD_CHILD', 20, 35), R=('RINA_YUGI', 1, 12),
-            j=('WATANABE_K', 38, 43), J=('TAKESHI_JONISHI', 80, 89), F=('FUKUTOMI_WAVE', 1, 10), V=('FUKUTOMI_WAVE', 128, 143), E=('LED', 17, 26), G=('GYO_EGUCHI', 1, 18),
-            O=('AONISAI', 18, 35), I=('MAD_CHILD', 89, 92), S=('CS_TEAM', 183, 194), C=('MAD_CHILD', 57, 73), L=('LED', 1, 10), M=('M_PROJECT', 1, 18),
-            P=('M_PROJECT', 27, 38), w=('WAC', 2, 19, 16), X=('CS_TEAM', 147, 160), l=('TOMOKO_SHINODA_SLC', 201, 203, 21), v=('TOMOKO_SHINODA_SLC', 204, 216, 21),
-            p=('TOMOKO_SHINODA_SLC', 378, 391, 21), Z=('TOMOHIDE_IZUMI', 113, 124), z=('TOMOHIDE_IZUMI', 160, 169), B=('BENJAMIN_FRANKLIN', 1, 11), U=('GUHROOVY', 20, 32))
-LETTERS.update({'(': ('TOMOKO_SHINODA_SLC', 176, 183, 21), ')': ('TOMOKO_SHINODA_SLC', 432, 439, 21), '-': ('M_PROJECT', 19, 26), ',': ('SACHIKO_HANAI_YCO', 224, 228, 21),
-                '2': ('COPYRIGHT', 39, 50, 21), '1': ('2DX_STAFF', 166, 171), '7': ('2DX_STAFF', 174, 184)})
-HEADINGS = dict(E=('EXECUTIV', 1, 12), X=('EXECUTIV', 13, 25), C=('EXECUTIV', 38, 49), U=('EXECUTIV', 50, 61), T=('EXECUTIV', 62, 74), I=('EXECUTIV', 75, 77), V=('EXECUTIV', 78, 89),
-             P=('EXECUTIV', 108, 119), R=('EXECUTIV', 120, 131), O=('EXECUTIV', 132, 143), D=('EXECUTIV', 144, 155), S=('S_DESIGN', 1, 12), N=('S_DESIGN', 37, 48), G=('S_DESIGN', 106, 117),
-             A=('PROGRAM', 61, 72), M=('PROGRAM', 73, 85), H=('M_ENGINE', 38, 49), L=('M_ENGINE', 101, 112), K=('SPECIAL', 130, 141))
-HEADINGS[':'] = 'SPECIAL', 185, 187
+LETTERS = {'a': ('CS_TEAM', 105, 118), 'd': ('TOMOHIDE_IZUMI', 75, 88), 'o': ('TOMOHIDE_IZUMI', 44, 57), 'K': ('KAGEYAMA', 74, 85), 'g': ('RINA_YUGI', 75, 88),
+           'e': ('CS_TEAM', 16, 29), 'y': ('TOMOKO_SHINODA_SLC', 419, 430, 21), 'm': ('KAGEYAMA', 154, 172), 's': ('ATSUSHI_KONDO', 45, 53), 'h': ('GYO_EGUCHI', 102, 113),
+           'i': ('KOTERA', 15, 18), 't': ('CS_TEAM', 45, 52), 'k': ('FUKUTOMI_WAVE', 24, 33), 'N': ('AONISAI', 37, 50), 'u': ('FUKUTOMI_WAVE', 11, 22),
+           'r': ('KOTERA', 74, 79), 'n': ('BAN', 30, 41), 'D': ('LED', 34, 48), 'c': ('GYO_EGUCHI', 88, 100), 'b': ('MANABU_KOMATSU', 62, 75), 'A': ('MAD_CHILD', 20, 35),
+           'R': ('RINA_YUGI', 1, 12), 'j': ('WATANABE_K', 38, 43), 'J': ('TAKESHI_JONISHI', 80, 89), 'F': ('FUKUTOMI_WAVE', 1, 10), 'E': ('LED', 17, 26),
+           'G': ('GYO_EGUCHI', 1, 18), 'O': ('AONISAI', 18, 35), 'I': ('MAD_CHILD', 89, 92), 'S': ('CS_TEAM', 183, 194), 'C': ('MAD_CHILD', 57, 73),
+           'M': ('M_PROJECT', 1, 18), 'P': ('M_PROJECT', 27, 38), 'w': ('WAC', 2, 19, 16), 'X': ('CS_TEAM', 147, 160), 'l': ('TOMOKO_SHINODA_SLC', 201, 203, 21),
+           'v': ('TOMOKO_SHINODA_SLC', 204, 216, 21), 'p': ('TOMOKO_SHINODA_SLC', 378, 391, 21), 'z': ('TOMOHIDE_IZUMI', 160, 169),
+           '(': ('TOMOKO_SHINODA_SLC', 176, 183, 21), ')': ('TOMOKO_SHINODA_SLC', 432, 439, 21), '-': ('M_PROJECT', 19, 26), ',': ('SACHIKO_HANAI_YCO', 224, 228, 21),
+           '2': ('COPYRIGHT', 39, 50, 21), '1': ('2DX_STAFF', 166, 171), '7': ('2DX_STAFF', 174, 184)}
+HEADINGS = {'E': ('EXECUTIV', 1, 12), 'C': ('EXECUTIV', 38, 49), 'U': ('EXECUTIV', 50, 61), 'T': ('EXECUTIV', 62, 74), 'I': ('EXECUTIV', 75, 77),
+            'P': ('EXECUTIV', 108, 119), 'R': ('EXECUTIV', 120, 131), 'O': ('EXECUTIV', 132, 143), 'S': ('S_DESIGN', 1, 12), 'N': ('S_DESIGN', 37, 48),
+            'A': ('PROGRAM', 61, 72), 'M': ('PROGRAM', 73, 85), 'H': ('M_ENGINE', 38, 49), 'L': ('M_ENGINE', 101, 112), 'K': ('SPECIAL', 130, 141),
+            ':': ('SPECIAL', 185, 187)}
 SCREEN = 480
 LINE, HIGH = 20, 26                                     # the row under the letters' line in a name's picture, its rows
 SMALL = 6                                               # the first row of letters without anything above
@@ -60,7 +57,7 @@ class Letters:
 
     def __getitem__(self, letter):
         if letter not in self.kept:
-            self.kept[letter] = self.drawn(letter) if letter in 'fx03' else self.taken(*LETTERS[letter])
+            self.kept[letter] = self.drawn(letter) if letter in 'fx3' else self.taken(*LETTERS[letter])
         return self.kept[letter]
 
     def taken(self, name, first, last, line=LINE):

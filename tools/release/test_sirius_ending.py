@@ -19,7 +19,7 @@ class Credits(unittest.TestCase):
 
     def test_every_letter_of_the_thanks_is_there(self):
         self.assertLessEqual({c for _, names in T.THANKS for text in names for c in text} - {' '}, {*T.LETTERS, *'fx3'})
-        self.assertLessEqual({c for title, _ in T.THANKS for c in title} - {' '}, {*T.HEADINGS})
+        self.assertEqual({c for title, _ in T.THANKS for c in title} - {' '}, {*T.HEADINGS})
 
     def test_the_roll_is_longer_and_ends_when_it_did(self):
         from types import SimpleNamespace
@@ -41,6 +41,14 @@ class Credits(unittest.TestCase):
         self.assertEqual([y - r.pivot[1] for _, _, y, _ in r.keys[0]], [481, -1100 - more])          # the last line stands where it did at the end
         self.assertTrue(all(0 <= r.start < r.end and r.end - r.start < 1200 for r in roll.records))
         self.assertGreaterEqual(2 * roll.middle[1], 1200 + more)
+
+    def test_two_letters_of_the_copyright_change_places(self):
+        import numpy as np
+        size, a, m, end = sirius_ending.KONAMI
+        from PIL import Image
+        line = Image.fromarray(np.arange(size[0], dtype='uint16').astype('uint8')[None].repeat(size[1], 0))
+        columns = [int(v) for v in np.asarray(sirius_ending.konmai(line))[0, a:end]]
+        self.assertEqual(columns, [*range(m, end), m - 1, *range(a, m - 1)])
 
     def test_the_windows_words_stand_once(self):
         main = (OFFDISC / 'launcher/main.c').read_text(encoding='utf-8')

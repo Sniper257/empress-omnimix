@@ -12,6 +12,19 @@ LAYERS = 'BG', 'ENDING', 'UP'                           # back to front
 LENGTH = 5400
 SOFT = 'BG', 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', 'BLUEBALL', 'FLARE', 'KIRA', 'S_BREAK'
 SEEN_THROUGH = 'BG'                                     # the sprite that would hide the globe
+KONAMI = (396, 27), 137, 152, 170                       # the copyright's picture: its size, where the name's a and m start, where they end
+
+
+def konmai(image):
+    """The copyright line with the name as its players write it."""
+    size, a, m, end = KONAMI
+    out = image.copy()
+    if image.size == size:
+        letter = lambda first, last: image.crop((first, 0, last, image.height))
+        out.paste(letter(m, end), (a, 0))
+        out.paste(letter(m - 1, m), (a + end - m, 0))
+        out.paste(letter(a, m - 1), (a + end - m + 1, 0))
+    return out
 
 
 def container(native, arcade, halved, globe=True):
@@ -22,6 +35,8 @@ def container(native, arcade, halved, globe=True):
         raise ValueError('unknown staff roll')
     halved(arcade, *SOFT)
     sirius_thanks.added(arcade, Sprite)
+    line = next(r.what for r in arcade.animations[sirius_thanks.ROLL].records if arcade.named(r) == sirius_thanks.NEXT)
+    line.image = konmai(line.image)
     for s in native.sprites:
         s.image = Image.new('RGBA', (1, 1))
     for a in native.animations:
