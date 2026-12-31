@@ -261,6 +261,14 @@ b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h-
 
 
 class Folder(unittest.TestCase):
+    def test_your_readme_is_a_file_for_a_pc(self):
+        with tempfile.TemporaryDirectory() as t:
+            mine, wide = Path(t) / 'SIRIUS PS2.nfo', Path(t) / 'wide.txt'
+            mine.write_bytes(b'one\ntwo\r\nthree')
+            wide.write_bytes('one\ntwo'.encode('utf-16'))
+            self.assertEqual(D.readme_text(mine), b'one\r\ntwo\r\nthree')
+            self.assertEqual(D.readme_text(wide), wide.read_bytes())
+
     def test_the_builder_says_what_is_missing(self):
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t) / 'game'

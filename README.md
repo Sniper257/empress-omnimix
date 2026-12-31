@@ -135,6 +135,7 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   arcade's PARTY MODE (`sirius-ps2-dl.txt`), which then has its own list to the last song, and gives the older songs a folder for each style.
   The same folder can change from one to the other: tick or untick it and press **Start**. To burn it, open the `.dvd` file beside the ISO in
   ImgBurn, not the ISO: it says where the second layer begins.
+- **A readme of your own:** choose a text file under **More files** (or in **Make the ISO**) and it is put on the disc as `README.TXT`.
 - **Unlocks:** eleven home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song
   select: press SELECT on a song that begins with each letter in turn. SIRIUS opens the home version songs and PARTY MODE's, ROTATION the
   event's, SNIPER everything: all songs, the play frames, the gallery and PARTY MODE's events. To try the conditions out: TEST makes one song or course enough for all of them, and a hundredth of PARTY MODE's fans, until

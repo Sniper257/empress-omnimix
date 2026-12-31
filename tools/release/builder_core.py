@@ -410,14 +410,14 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'copy': ('megamix', 'copy_to'),
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
           'sirius': ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
-          'iso': ('megamix', 'image'),
+          'iso': ('megamix', 'image', 'readme'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
-MORE = {'sirius': ('image', 'infinitas', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
+MORE = {'sirius': ('image', 'readme', 'infinitas', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
 NEW = 'full', 'sirius'                          # jobs that can make their folder
 SIRIUS_OWN = {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'}     # the SIRIUS CS tab's own files for these
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'resort', 'infinitas', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'resort', 'infinitas', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image', 'readme'}
 REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), ('sirius', 'contents'), ('sirius', 'older'), ('sirius', 'remod')}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -579,6 +579,10 @@ def image_file(v):
     return v.get('image') or (str(Path(v['megamix']).absolute()) + '.iso' if v['megamix'] else '')
 
 
+def has_readme(v):
+    return bool(v.get('readme')) and Path(v['readme']).is_file()
+
+
 def image_problem(v):
     """Why no ISO can be made of this folder once it is ready; None when it can (disc_image.py looks closer)."""
     megamix, image = Path(v['megamix']), image_file(v)
@@ -640,6 +644,8 @@ def warnings(v, running, room=40):
         out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
         out += [Row('', 'warn', 'w_resort', {'path': v['resort']})] if v.get('resort') and not older_titles.folder([v['resort']]) else []
+    if 'image' in running and v.get('readme') and not has_readme(v):
+        out.append(Row('', 'warn', 'w_readme', {'path': v['readme']}))
     if 'copy' in running:
         fs, _ = drive_info(v['copy_to'])
         if fs and fs.lower() not in ('exfat', 'fat32'):
@@ -707,7 +713,7 @@ def commands(rows, v, o):
              'discs': [py, tool('discs.py'), v['iso'], megamix, '--work', work],
              'update': [py, tool('megamix.py'), 'update', v['iso'], megamix],
              'import': imported, 'extras': extras, 'cache': cache,
-             'image': [py, tool('disc_image.py'), megamix, image_file(v), '--work', work]}
+             'image': [py, tool('disc_image.py'), megamix, image_file(v), '--work', work, *(['--readme', v['readme']] if has_readme(v) else [])]}
     return {s: c for s, c in every.items() if s in running}
 
 

@@ -154,6 +154,19 @@ class Extras(unittest.TestCase):
             self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
         self.assertIn('sprites', B.MORE['sirius'])
 
+    def test_a_readme_of_your_own_for_the_iso(self):
+        (self.megamix / 'remod').mkdir()
+        (self.megamix / 'remod' / B.REMOD_NAME).touch()
+        mine, o = self.d / 'my readme.txt', dict(songs='sirius', disc=True)
+        command = lambda: B.commands(self.rows, dict(self.v, readme=str(mine), release='', copy_to='', work='', names={}), dict(OPTIONS, **o))['image']
+        self.plan('iso', readme=str(mine), o=o)
+        self.assertIn('w_readme', [r.text for r in self.rows])
+        self.assertNotIn('--readme', command())
+        mine.write_text('hello')
+        self.plan('iso', readme=str(mine), o=o)
+        self.assertNotIn('w_readme', [r.text for r in self.rows])
+        self.assertEqual(command()[-2:], ['--readme', str(mine)])
+
     def test_the_iso_alone(self):
         o = dict(songs='sirius', disc=False)
         self.assertEqual((self.plan('iso', o=o), self.rows[-1].text), (dict(image='need'), 'x_iso_remod'))

@@ -587,7 +587,13 @@ def boot_program():
     return data
 
 
-def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
+def readme_text(path):
+    """The user's own text with Windows line ends, as it is read on a PC."""
+    data = Path(path).read_bytes()
+    return data if b'\0' in data else data.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+
+
+def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, readme=None):
     import cache_builder
     root, output = Path(root).absolute(), Path(output).absolute()
     checked(root, output)
@@ -622,6 +628,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         bind = File('BIND.BIN', len(bind), whole(bind))
         files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(BOOT, len(boot), whole(boot)), game,
                  *(File('MODULES/' + m, len(data), whole(data)) for m, data in modules.items()), bind]
+        if readme:
+            text = readme_text(readme)
+            files.append(File('README.TXT', len(text), whole(text)))
         (first, second), placed, paths = data_files(image, root, cache, layout(files)[1], written)
         disc = layers(files + first, second)
         end = disc[-1].end
@@ -744,9 +753,10 @@ def main(argv=None):
     p.add_argument('megamix', type=Path, help='your SIRIUS PS2 folder')
     p.add_argument('output', type=Path, help='the ISO to make')
     p.add_argument('--work', type=Path, help='a folder for temporary files')
+    p.add_argument('--readme', type=Path, help='a text file of your own to put on the disc as README.TXT')
     a = p.parse_args(argv)
     try:
-        build(a.megamix, a.output, a.work)
+        build(a.megamix, a.output, a.work, readme=a.readme)
     except (Problem, ValueError, OSError) as e:
         sys.exit('ISO not made: %s' % e)
 
