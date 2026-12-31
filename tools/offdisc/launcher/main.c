@@ -4868,7 +4868,16 @@ static GSTEXTURE *mui_picture(unsigned type)
     }
     return loaded[type] > 0 ? art + type : 0;
 }
+#define MUI_CHANGES "  (X changes)"
+#define MUI_CHOOSE "Choose a control, then X to bind"
+static void mui_foot(int editing);
 #include "usb_input_ui.h"
+static void mui_foot(int editing)
+{
+    if (!editing) return;
+    if (mui_capture) text(24, gs->Height - 96, mui_cancel ? "> Cancel binding: press gamepad X" : "Gamepad DOWN: select Cancel binding", C_DIM);
+    text(24, gs->Height - 40, "START saves   SQUARE unbinds   SELECT changes navigation", C_DIM);
+}
 #endif
 #include "profile_manager.h"
 #ifdef PORTABLE_LAUNCHER

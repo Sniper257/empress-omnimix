@@ -34,18 +34,18 @@ static u32 game_lba;
 static char pads[2][256] __attribute__((aligned(64)));
 static int start_held;
 static GSGLOBAL *gs;
-static GSTEXTURE font, logo, sky, pad_art[3];
+static GSTEXTURE font, logo, sky, pad_art[DG_PADS + DG_BUTTONS];
+#define ID_BITS (PAD_LEFT | PAD_DOWN | PAD_RIGHT)       /* a pop'n music controller, which some for beatmania pass for, always holds these */
+#define NAV_BACK 0x10000u                               /* usb_input_ui.h MUI_BACK */
+static int keys_used;                                   /* the controller last used is one for beatmania */
 
-static u32 pad_now(void)
+static u32 port_held(int port)
 {
-    u32 held = 0;
-    for (int port = 0; port < 2; port++) {
-        struct padButtonStatus b;
-        int state = padGetState(port, 0);
-        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1) && padRead(port, 0, &b)) held |= 0xffff ^ b.btns;
-    }
-    return held;
+    struct padButtonStatus b;
+    int state = padGetState(port, 0);
+    return (state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1) && padRead(port, 0, &b) ? 0xffff ^ b.btns : 0;
 }
+static u32 pad_now(void) { return port_held(0) | port_held(1); }
 
 static void modules(void)
 {
@@ -56,6 +56,39 @@ static void modules(void)
     for (int port = 0; port < 2; port++) padPortOpen(port, 0, pads[port]);
     sceCdInit(SCECdINIT);
     sceCdMmode(SCECdMmodeDvd);
+}
+
+/* What is held, as a pad's directions with PAD_CROSS to select and NAV_BACK: circle and cross of a pad; the turntable, the white and
+ * the black keys of a beatmania controller. That is one with a pop'n music controller's bits held, or without a DUAL SHOCK's modes. The
+ * keys are where the game has them (0x23c1d0..0x23c2c0). */
+static u32 navigation(void)
+{
+    static const struct keys { u16 up, down, white, black; } keys[3] = {
+        { PAD_UP, PAD_DOWN, PAD_SQUARE | PAD_CROSS | PAD_CIRCLE | PAD_LEFT, PAD_L1 | PAD_R1 | PAD_L2 },
+        { PAD_CIRCLE, PAD_TRIANGLE, PAD_L1 | PAD_R1 | PAD_L2 | PAD_R2, PAD_UP | PAD_CROSS | PAD_SQUARE },
+        { PAD_L2, PAD_UP, PAD_L1 | PAD_R1 | PAD_R2 | PAD_TRIANGLE, PAD_CIRCLE | PAD_CROSS | PAD_SQUARE },
+    };
+    static u32 last[2];
+    u32 all = 0;
+    for (int port = 0; port < 2; port++) {
+        u32 raw = port_held(port), out = raw & PAD_START;
+        int popn = (raw & ID_BITS) == ID_BITS, beatmania = popn || !padInfoMode(port, 0, PAD_MODETABLE, -1);
+        if (beatmania) {
+            const struct keys *k = keys + (popn ? 1 + port : 0);
+            if (raw & k->up) out |= PAD_UP;
+            if (raw & k->down) out |= PAD_DOWN;
+            if (raw & k->white) out |= PAD_CROSS;
+            if (raw & k->black) out |= NAV_BACK;
+        } else {
+            out |= raw & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT | PAD_SQUARE);
+            if (raw & PAD_CIRCLE) out |= PAD_CROSS;
+            if (raw & PAD_CROSS) out |= NAV_BACK;
+        }
+        if (out & ~last[port]) keys_used = beatmania;
+        last[port] = out;
+        all |= out;
+    }
+    return all;
 }
 
 /* sectors of GAME.BIN; a disc that cannot be read is tried again for good, as there is nothing else to do */
@@ -235,7 +268,7 @@ static void page_open(void)
         picture(&sky, DG_SKY_W, DG_SKY_H, art + DG_LOGO_W * DG_LOGO_H * 4, GS_FILTER_LINEAR);
     }
     if ((art = game_file(head.pads.at, head.pads.bytes)))
-        for (int i = 0; i < 3; i++) if (head.pad[i].w) picture(pad_art + i, head.pad[i].w, head.pad[i].h, art + head.pad[i].at, GS_FILTER_LINEAR);
+        for (int i = 0; i < DG_PADS + DG_BUTTONS; i++) if (head.pad[i].w) picture(pad_art + i, head.pad[i].w, head.pad[i].h, art + head.pad[i].at, GS_FILTER_LINEAR);
 }
 
 static void frame_begin(void)
@@ -246,6 +279,28 @@ static void frame_begin(void)
     gsKit_prim_sprite_texture(gs, &sky, 0, 0, 0, 0, gs->Width, gs->Height, sky.Width, sky.Height, 1, LIT);
 }
 static void frame_end(void) { gsKit_queue_exec(gs); gsKit_sync_flip(gs); gsKit_TexManager_nextFrame(gs); }
+
+/* what the buttons do, each with its picture for the controller in use */
+static void labels(int y)
+{
+    static const char *const does[4] = { "MOVE", "SELECT", "BACK", "START SAVE AND EXIT" };
+    GSTEXTURE *art[4];
+    int gap = 22, x = gs->Width + gap;
+    for (int i = 0; i < 4; i++) {
+        art[i] = pad_art + DG_PADS + (i == 3 ? 6 : i + 3 * keys_used);
+        if (!art[i]->Mem) return;
+        x -= art[i]->Width + 6 + width(does[i]) + gap;
+    }
+    x /= 2;
+    for (int i = 0; i < 4; i++) {
+        GSTEXTURE *t = art[i];
+        gsKit_TexManager_bind(gs, t);
+        gsKit_prim_sprite_texture(gs, t, x, y, 0, 0, x + t->Width, y + t->Height, t->Width, t->Height, 1, LIT);
+        x += t->Width + 6;
+        text(x, y + (t->Height - FONT_CELL) / 2, does[i], TEXT);
+        x += width(does[i]) + gap;
+    }
+}
 
 static void page_draw(u32 row, const u32 *value, const char *note)
 {
@@ -267,7 +322,8 @@ static void page_draw(u32 row, const u32 *value, const char *note)
         text(LEFT, y, head.option[i].label, colour);
         text(gs->Width - LEFT - width(v), y, v, colour);
     }
-    text_c(390, note, DIM);
+    text_c(376, note, DIM);
+    labels(400);
     frame_end();
 }
 
@@ -285,6 +341,9 @@ static void row(int y, int sel, const char *s, u64 colour)
     text_c(y, s, sel ? C_SEL : colour);
 }
 static GSTEXTURE *mui_picture(unsigned type) { return pad_art[type].Mem ? pad_art + type : 0; }
+#define MUI_CHANGES ""
+#define MUI_CHOOSE "Choose a control to bind"
+static void mui_foot(int editing) { (void)editing; labels(400); }
 #include "usb_input_ui.h"
 
 static void usb_page(void)
@@ -295,7 +354,7 @@ static void usb_page(void)
     mui_ensure_boot();
     mui_enter();
     for (;;) {
-        u32 held = pad_now(), press = held & ~old;
+        u32 held = navigation(), press = held & ~old;
         int capturing = mui_capture;
         old = held;
         if (mui_ui(press, held)) return;
@@ -309,13 +368,14 @@ static void page(u32 *value)
     memcpy(was, value, sizeof was);
     page_open();
     for (;;) {
-        u32 held = pad_now(), press = held & ~old, rows = head.options + 2;
+        u32 held = navigation(), press = held & ~old, rows = head.options + 2;
         old = held;
         if (press & PAD_UP) row = (row + rows - 1) % rows;
         if (press & PAD_DOWN) row = (row + 1) % rows;
-        if (press & PAD_START || (row == rows - 1 && press & (PAD_CROSS | PAD_CIRCLE))) break;
-        if (row == head.options && press & (PAD_CROSS | PAD_CIRCLE)) { usb_page(); old = ~0u; }
-        if (row < head.options && press & (PAD_LEFT | PAD_RIGHT | PAD_CROSS | PAD_CIRCLE)) {
+        if (press & PAD_START || (row == rows - 1 && press & PAD_CROSS)) break;
+        if (press & NAV_BACK) { memcpy(value, was, sizeof was); break; }
+        if (row == head.options && press & PAD_CROSS) { usb_page(); old = ~0u; }
+        if (row < head.options && press & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) {
             u32 n = head.option[row].values;
             value[row] = (value[row] + (press & PAD_LEFT ? n - 1 : 1)) % n;
         }

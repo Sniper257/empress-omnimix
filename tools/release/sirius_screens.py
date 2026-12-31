@@ -202,15 +202,25 @@ def middle(name, tools, end=120):
     return tools.still(name, *NAME_AT, end=end, pivot=(name.image.width // 2, name.image.height // 2))
 
 
+def rulers(arcade, tools):
+    """The arcade's two rulers come in and pass by for good; here an animation inside another runs once. Each ruler is a piece twice."""
+    N, moving, ruler = tools.N, arcade.animations['X_MEMORI'], arcade.sprites['BG_MEMORI']
+    ruler.image = ruler.image.crop((0, 0, ruler.image.width, RULER))
+    whole = [part for r in moving.records for part in (r, r.moved(*((-RULER, 0) if r.keys[3] else (0, RULER))))]
+    start = max(r.start for r in whole)
+    coming, passing = ([r for r in whole if (r.start == start) == late] for late in (False, True))
+    pass_by = N.Animation([r.later(-start) for r in passing], moving.length - start)
+    many = N.Animation([tools.still(pass_by, 0, 0, t, t + pass_by.length, kind=ANIMATION) for t in range(0, RULERS * pass_by.length, pass_by.length)], RULERS * pass_by.length)
+    return coming + [tools.still(many, 0, 0, t, min(t + many.length, LONG), kind=ANIMATION) for t in range(start, LONG, many.length)]
+
+
 def wheel(arcade, tools, colours):
     """The arcade's wheel as mode_wheel draws it: the bar behind and the rulers, the boxes as they stand and turn, the names."""
     N = tools.N
     of = lambda name: [r for r in arcade.animations[name].records if r.kind != CALLBACK]
-    ruler = arcade.sprites['BG_MEMORI']
-    ruler.image = ruler.image.crop((0, 0, ruler.image.width, 360))
     line = arcade.sprites['BG_MODELINE']
     band = [tools.still(line, 323, 247, 14, LONG, zoom=((14, 100, 0), (24, 100, 100)), blend=2, pivot=(299, 30), alpha=((14, 100 << 8 | 45),)),
-            N.Record(ANIMATION, arcade.animations['X_MEMORI'], 2, 0, LONG, (0, 0), [[(0, 0, 0, 0)], [], [], []], 1)]
+            *rulers(arcade, tools)]
     out = [N.Animation(band, LONG)]
     out += [N.Animation(of(name), arcade.animations[name].length) for name in ('MODE_WAIT', 'MODE_UP', 'MODE_DOWN')]
     names = {(size, word): N.Sprite(wheel_name(mode_name(arcade, word, size, colours), size)) for size in SIZES for word in WHEEL}
@@ -370,6 +380,7 @@ def lit_keys(image):
 
 
 LONG = 32000                                            # frames; the game shows the last one from then on
+RULERS, RULER = 40, 6 * 71                              # how often the rulers pass in one animation; a piece of one, its lines alike every 71
 
 
 def lasting(select, tools):
@@ -559,6 +570,13 @@ def remod_box(size, arcade):
     return out
 
 
+def controls(native, arcades, tools):
+    """The settings pages' buttons: sirius_options.buttons()."""
+    keypads = [tools.hued(tools.keypad(native.own(303).image(n)), .56, 2, .02) for n in tools.KEYPADS]
+    keypads.sort(key=lambda k: k.getpixel((3, 2))[3])   # the white keys first
+    return sirius_options.buttons(native.own(193), keypads, arcades('boss').image('BUTTON'), arcades('howto'))
+
+
 def settings(native, arcades, tools):
     from PIL import Image
     arcade, S = arcades('opt_select'), native.sprites
@@ -582,7 +600,7 @@ def settings(native, arcades, tools):
         S[n].image = bar.resize(S[n].size, Image.BILINEAR)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = yellow
-    S += [tools.Sprite(i) for i in sirius_options.cells(native) + sirius_options.lane(arcades('howto'))]
+    S += [tools.Sprite(i) for i in sirius_options.cells(native) + sirius_options.lane(arcades('howto')) + controls(native, arcades, tools)]
 
 
 OPTIONS_ON = range(65, 109)                             # container 302: the options' names
@@ -620,6 +638,7 @@ def made(originals, arcades, tools, progress, at=lambda name: None):
         begin(number)
         try:
             container = tools.N.Native(originals[number])
+            container.own = lambda n: tools.N.Native(originals[n])
             change(container, arcades, tools)
             out[number] = container.packed()
         except tools.FAILURES as e:

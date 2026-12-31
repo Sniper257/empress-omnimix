@@ -34,12 +34,13 @@ DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 3, 4, 4, 4     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 4, 4, 4, 4, 3 + 7     # launcher/disc_game.h
 TITLE, TITLE_BREAK = ('ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'), 16     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
 ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
 ICON = 'skins/menus/sirius/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
 PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
+BUTTONS = 'skins/menus/sirius/297.if', range(-7, 0)      # and of the buttons its page is used with: sirius_options.buttons()
 USB_ABI = 2                                             # usb_hid/native.h
 # With USB drivers of ours the console's part is started before the game, which must not start it again
 USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}
@@ -474,13 +475,15 @@ def onto_disc(image, placed, paths, bind):
     image.word(note + 4, (end - left) & ~127)
 
 
-def pad_pictures(container):
-    """[(width, height, pixels with the GS's opacity)] of the controllers, as launcher/usb_input_ui.h numbers them."""
+def page_pictures(container, sprites, trim):
+    """[(width, height, pixels with the GS's opacity)]; trim: without what is empty at their sides."""
     import numpy as np
     from native_anim import Native
     native, out = Native(container), []
-    for sprite in PADS[1]:
-        pixels = np.asarray(native.image(sprite)).copy()
+    for sprite in sprites:
+        image = native.image(range(len(native.sprites))[sprite])
+        box = image.getbbox() if trim else None
+        pixels = np.asarray(image.crop((box[0], 0, box[2], image.height)) if box else image).copy()
         pixels[..., 3] = (pixels[..., 3].astype(int) + 1) // 2
         out.append((pixels.shape[1], pixels.shape[0], pixels.tobytes()))
     return out
@@ -538,7 +541,7 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
     change = add(b''.join(struct.pack('<II', *w) for w in words))
     pictures, shape = add(art), add(icon)
     sizes, pixels = b'', b''
-    for w, h, rgba in pads or [(0, 0, b'')] * 3:
+    for w, h, rgba in pads or [(0, 0, b'')] * PICTURES:
         sizes += struct.pack('<3I', w, h, len(pixels))
         pixels += rgba + bytes(-len(rgba) % 128)
     pads = add(pixels)
@@ -561,7 +564,7 @@ def checked(root, output):
         raise Problem("An ISO can be made of a SIRIUS PS2 folder only (the Builder's SIRIUS CS tab makes one)")
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
-    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON, BIND, PADS[0]) if not (root / n).is_file()]
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON, BIND, PADS[0], BUTTONS[0]) if not (root / n).is_file()]
     if missing:
         raise Problem('Missing in the game folder: ' + ', '.join(missing))
     if output.is_dir() or output.suffix.lower() != '.iso':
@@ -603,7 +606,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        extras = art[4:], (root / ICON).read_bytes(), pad_pictures((root / PADS[0]).read_bytes()), usb
+        extras = art[4:], (root / ICON).read_bytes(), [p for name, sprites in (PADS, BUTTONS) for p in page_pictures((root / name).read_bytes(), sprites, name == BUTTONS[0])], usb
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
         modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}

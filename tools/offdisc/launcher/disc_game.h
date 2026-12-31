@@ -2,10 +2,12 @@
 #ifndef DISC_GAME_H
 #define DISC_GAME_H
 #define DG_MAGIC 0x44373153u            /* "S17D" */
-#define DG_VERSION 3u
+#define DG_VERSION 4u
 #define DG_PARTS 4
 #define DG_OPTIONS 4
 #define DG_VALUES 4
+#define DG_PADS 3
+#define DG_BUTTONS 7
 #define DG_SAVE "BISLPM-57317OPTION"    /* the page's settings on the memory card */
 #define DG_TITLE_BREAK 16               /* characters of the title's first line */
 #define DG_LOGO_W 440                   /* the art: sirius_launcher.py's logo, then its sky */
@@ -22,13 +24,13 @@ struct dg_layer { unsigned at, first; };                                    /* t
 struct dg_header {
     unsigned magic, version, entry, parts, options;
     struct dg_file words, art, icon, pads;
-    struct dg_picture pad[3];                                               /* the controllers: MK_7KEY, MK_DUALSHOCK, MK_5KEY */
+    struct dg_picture pad[DG_PADS + DG_BUTTONS];                            /* the controllers MK_7KEY, MK_DUALSHOCK, MK_5KEY, then sirius_options.py buttons() */
     struct dg_usb usb;
     struct dg_layer layer;
     struct dg_part part[DG_PARTS];
     unsigned char title[68];                                                /* Shift-JIS, for the memory card's screen */
     struct dg_option option[DG_OPTIONS];
-    unsigned char rest[2048 - 5 * 4 - 4 * 8 - 3 * 12 - 16 - 8 - DG_PARTS * 12 - 68 - DG_OPTIONS * (40 + DG_VALUES * 40)];
+    unsigned char rest[2048 - 5 * 4 - 4 * 8 - (DG_PADS + DG_BUTTONS) * 12 - 16 - 8 - DG_PARTS * 12 - 68 - DG_OPTIONS * (40 + DG_VALUES * 40)];
 };
 _Static_assert(sizeof(struct dg_header) == 2048, "one sector");
 #endif

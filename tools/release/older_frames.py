@@ -222,6 +222,9 @@ PANES = tuple((x, y, x + 117, y + 179) for x in (17, 505) for y in (28, 220))   
 PANE_BAR = 200, 228                         # rows of the bar between them
 LABEL = 264, 376                            # the gauge's lettering, and where it ends if that is in the lower plates
 LABEL_FEET = {'iidx_red': 409, 'happy_sky': 409, 'distorted': 410, 'gold': 409, 'dj_troopers': 410, 'resort_anthem_silver': 413}
+# SIRIUS's lower plates carry the gauge plate's feet on two raised parts, which go with it: rows, columns with their slopes, an even one;
+# their ends: the first column, that where the slope at the top starts, its row, the last row beside which the borders' feet stood
+SEATS, FEET, EVEN, ENDS = (396, 402), (128, 215, 425, 512), 100, (5, 22, 399, 452)
 # number of a display in 68 and 71: the narrow frame's; 72's: 68's
 DOUBLE = {0: 1, 1: 2, 2: 12, 3: 3, 4: 11, 5: 10, 6: 14, 7: 15, 8: 16, 9: 17, 10: 18, 11: 19, 12: 20, 13: 21}
 DOUBLE_WIDE = {**{n: n for n in DOUBLE}, 1: 2, 2: 1, 6: 7, 7: 8, 8: 9, 9: 6}
@@ -303,7 +306,7 @@ class Index:
 
 def settled(index, picture, name):
     """(picture, {the arcade's callback: (x, y, pivot x, pivot y)}) of an animation at its last frame, without its lanes."""
-    from PIL import Image
+    from PIL import Image, ImageOps
     calls = {}
 
     def draw(number, dx, dy, out):
@@ -323,6 +326,8 @@ def settled(index, picture, name):
                 seen = index.key(alpha, frame, 2)[0] & 255 if alpha else 100
                 left, top, w, h = index.rects[what]
                 piece = picture.crop((left, top, left + w, top + h))
+                if zx < 0:
+                    piece, px, zx = ImageOps.mirror(piece), w - px, -zx
                 if (zx, zy) != (100, 100):
                     piece = piece.resize((max(1, w * zx // 100), max(1, h * zy // 100)))
                 if seen < 100:
@@ -767,6 +772,30 @@ def barless(img):
     return out
 
 
+def seated(out, img, name, left, right):
+    """The gauge plate's feet with what is under them, left and right columns further, and nothing of the borders that are not
+    there beside the lower plates. A foot over their slope at the left has the corner full under it."""
+    if name not in MARKED:
+        return
+    top, bottom = SEATS
+    a, b, c, d = FEET
+    out.paste(img.crop((EVEN, top, EVEN + 1, bottom)).resize((F.SIZE[0] - 2 * EVEN, bottom - top)), (EVEN, top))
+    out.paste(img.crop((b, top, c, bottom)).resize((c + right - b - left, bottom - top), 0), (b + left, top))
+    out.paste(img.crop((a, top, b, bottom)), (a + left, top))
+    out.paste(img.crop((c, top, d, bottom)), (c + right, top))
+    edge, slope, top, bottom = ENDS
+    if a + left < edge:
+        there = SEATS[1], top + slope - edge + 2
+        out.paste(out.crop((slope + 3, there[0], slope + 4, there[1])).resize((slope + 3 - edge, there[1] - there[0])), (edge, there[0]))
+        out.paste(BLACK + (255,), (edge, SEATS[0], edge + 1, there[1]))
+        slope = edge
+    for y in range(SEATS[0], bottom):
+        x = max(edge, slope - max(0, y - top))
+        out.paste(BLACK + (255,), (0, y, x, y + 1))
+        if right > 0:
+            out.paste(BLACK + (255,), (F.SIZE[0] - x, y, F.SIZE[0], y + 1))
+
+
 def double_left(img, name):
     """The lanes and their gauge at the left, one large window at the right."""
     from PIL import Image
@@ -784,6 +813,7 @@ def double_left(img, name):
     if bottom:
         out.paste(img.crop((x0 - 6, seam, x0 - 5, bottom)).resize((x1 - x0, bottom - seam)), (x0, seam))
         out.paste(img.crop((x0, seam, x1, bottom)), (x0 - by, seam))
+    seated(out, img, name, -by, -by)
     return out
 
 
@@ -830,6 +860,7 @@ def double_wide(img, name):
     out.alpha_composite(half(img), (0, 0))
     out.alpha_composite(ImageOps.mirror(half(ImageOps.mirror(img))), (middle, 0))
     out.paste(img.crop((0, seam, *F.SIZE)), (0, seam))
+    seated(out, img, name, 44 - left, left - 44)
     marked(out, name, 418)
     return out
 
