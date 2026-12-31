@@ -16,9 +16,10 @@ FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'START GAME'
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
 VALUES = ('480i', ('INTERLACED', '480i', 'CLASSIC VIDEO OUTPUT')), ('480p', ('PROGRESSIVE SCAN', '480p', 'COMPONENT OUTPUT FULL IMAGE')), \
     ('480p (448 lines)', ('PROGRESSIVE SCAN', '480p', 'COMPONENT OUTPUT CLASSIC IMAGE'))
-PARTS = 'top', 'folder', 'row', 'chosen', 'hyper', 'hard', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
+PARTS = 'top', 'resolution', 'usb', 'start', 'row', 'chosen', 'hyper', 'hard', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
 LAMPS = 'ORANGE', 'RED'
-FOLDER_FROM, FOLDER_EMPTY, FOLDER_CAP = 'SO_CLEAR', 230, 14          # the arcade's folder of cleared songs: a column without a letter, its left end
+PLATES = 'SO_CLEAR', 'SO_B_VERSION', 'SO_DEAD'         # of FOLDERS: the arcade's folders of cleared songs, of the versions, of FAILED
+FOLDER_EMPTY, FOLDER_CAP = 250, 14                      # a column of them without a letter; their left end
 CELL, EMPTY = 14, 100                                   # of a song's row: its left end, a column beyond the place for its level
 WIDE = 284                                              # rows reach the edge of the screen
 CHOSEN = 284, 38
@@ -77,7 +78,7 @@ def parts(select):
     from PIL import Image
     top = select.image('IN_FRAME1').convert('RGBA')
     top.alpha_composite(sirius_letters.heading('SYSTEM  SETTINGS', 400), (52, 13))
-    return [top, bar(select.image(FOLDER_FROM), FOLDER_CAP, FOLDER_EMPTY), bar(select.image('LISTB'), CELL, EMPTY),
+    return [top, *(bar(select.image(name), FOLDER_CAP, FOLDER_EMPTY) for name in PLATES), bar(select.image('LISTB'), CELL, EMPTY),
             added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), *(added(select.image('CLEARLUMP_' + colour)) for colour in LAMPS),
             *(select.image(name).convert('RGBA') for name in ('M_GAUGE_UP', 'M_GAUGE_UNDER', 'M_GAUGE')), added(select.image('Y_GAUGE'))]
 

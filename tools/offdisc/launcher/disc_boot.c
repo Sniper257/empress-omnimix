@@ -355,7 +355,7 @@ static void wheel_row(int row, int y, int set)
     static const u8 lights[DG_FOLDERS] = { PG_HYPER, PG_HYPER, PG_HARD };
     int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? lights[folder] : value == set ? PG_HYPER : 0;
     if (!tall) return;
-    art_at(folder < 0 ? PG_ROW : PG_FOLDER, x, y, tall);
+    art_at(folder < 0 ? PG_ROW : PG_RESOLUTION + folder, x, y, tall);
     if (tall < PITCH) return;
     art_at(name, x + 17, y + (PITCH - art_h(name)) / 2, art_h(name));
     if (lamp && (folder != RESOLUTION || wheel.frame & 1)) art_at(lamp, x - 4, y - 4, art_h(lamp));       /* the game's of what is not cleared: every other frame */
