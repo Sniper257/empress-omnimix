@@ -13,10 +13,11 @@ LENGTH = 5400
 SOFT = 'BG', 'BG_BREAK1', 'BG_BREAK2', 'BG_BREAK3', 'BLUEBALL', 'FLARE', 'KIRA', 'S_BREAK'
 SEEN_THROUGH = 'BG'                                     # the sprite that would hide the globe
 KONAMI = (396, 27), 137, 152, 170                       # the copyright's picture: its size, where the name's a and m start, where they end
+YEAR = '2027', (38, 0, 90, 27), (38, 1)                 # what it says instead of 2009, where that was, where this goes
 
 
-def konmai(image):
-    """The copyright line with the name as its players write it."""
+def konmai(image, year):
+    """The copyright line with the name as its players write it, and another year's picture."""
     size, a, m, end = KONAMI
     out = image.copy()
     if image.size == size:
@@ -24,6 +25,8 @@ def konmai(image):
         out.paste(letter(m, end), (a, 0))
         out.paste(letter(m - 1, m), (a + end - m, 0))
         out.paste(letter(a, m - 1), (a + end - m + 1, 0))
+        out.paste(0, YEAR[1])
+        out.paste(year, YEAR[2])
     return out
 
 
@@ -36,7 +39,7 @@ def container(native, arcade, halved, globe=True):
     halved(arcade, *SOFT)
     sirius_thanks.added(arcade, Sprite)
     line = next(r.what for r in arcade.animations[sirius_thanks.ROLL].records if arcade.named(r) == sirius_thanks.NEXT)
-    line.image = konmai(line.image)
+    line.image = konmai(line.image, sirius_thanks.name(sirius_thanks.Letters(arcade), YEAR[0]))
     for s in native.sprites:
         s.image = Image.new('RGBA', (1, 1))
     for a in native.animations:

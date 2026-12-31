@@ -18,7 +18,7 @@ LETTERS = {'a': ('CS_TEAM', 105, 118), 'd': ('TOMOHIDE_IZUMI', 75, 88), 'o': ('T
            'M': ('M_PROJECT', 1, 18), 'P': ('M_PROJECT', 27, 38), 'w': ('WAC', 2, 19, 16), 'X': ('CS_TEAM', 147, 160), 'l': ('TOMOKO_SHINODA_SLC', 201, 203, 21),
            'v': ('TOMOKO_SHINODA_SLC', 204, 216, 21), 'p': ('TOMOKO_SHINODA_SLC', 378, 391, 21), 'z': ('TOMOHIDE_IZUMI', 160, 169),
            '(': ('TOMOKO_SHINODA_SLC', 176, 183, 21), ')': ('TOMOKO_SHINODA_SLC', 432, 439, 21), '-': ('M_PROJECT', 19, 26), ',': ('SACHIKO_HANAI_YCO', 224, 228, 21),
-           '2': ('COPYRIGHT', 39, 50, 21), '1': ('2DX_STAFF', 166, 171), '7': ('2DX_STAFF', 174, 184)}
+           '2': ('COPYRIGHT', 39, 50, 21), '0': ('COPYRIGHT', 51, 62, 21), '1': ('2DX_STAFF', 166, 171), '7': ('2DX_STAFF', 174, 184)}
 HEADINGS = {'E': ('EXECUTIV', 1, 12), 'C': ('EXECUTIV', 38, 49), 'U': ('EXECUTIV', 50, 61), 'T': ('EXECUTIV', 62, 74), 'I': ('EXECUTIV', 75, 77),
             'P': ('EXECUTIV', 108, 119), 'R': ('EXECUTIV', 120, 131), 'O': ('EXECUTIV', 132, 143), 'S': ('S_DESIGN', 1, 12), 'N': ('S_DESIGN', 37, 48),
             'A': ('PROGRAM', 61, 72), 'M': ('PROGRAM', 73, 85), 'H': ('M_ENGINE', 38, 49), 'L': ('M_ENGINE', 101, 112), 'K': ('SPECIAL', 130, 141),
