@@ -310,7 +310,9 @@ HEADINGS = {64: 'PLAY MODE', 66: 'AUTO PLAY', 72: 'START GAME'}      # EMPRESS's
 FREE_BOXES = {17: 1, 18: .75, 20: .6, 49: .6, 50: 1}    # sprites and how bright; + 1 or 4 is the white shape under it
 FREE_HIGHEST = 52                                       # the chosen box is as high as the others: the light round it is for both
 FREE_SHAPES = {19: 18, 21: 20, 51: 49}
-FREE_CHOSEN = {23: (2, -3), 24: (2, -2)}                # the light round the chosen box, made for EMPRESS's
+FREE_CHOSEN = {23: (2, -3), 24: (2, -3)}                # the light round the chosen box, made for EMPRESS's
+FREE_LIGHT, FREE_WIDER = 32, 3                          # that of the low boxes; it touched them
+FREE_SLIM = 1, 4                                        # rows of the arcade's bars that are left out: names nearly fill the boxes
 FREE_KEYBOARDS = 22, 23, 24, 25, 26, 27, 28, 29, 30
 FREE_HEADER = (-34, -5), (68, 69, 70, 71, 80, 81, 82, 85, 86)
 FREE_HINTS = (-46, 4), (31, 75, 76, 83, 84, 87)
@@ -333,10 +335,19 @@ def glass(box, dark=150):
     return Image.fromarray(a)
 
 
+def by_rows(image, rows):
+    """A picture of these rows of one."""
+    import numpy as np
+    from PIL import Image
+    return Image.fromarray(np.asarray(image.convert('RGBA'))[rows])
+
+
 def free_box(size, lit, dim, tools):
     """In the middle of what EMPRESS's lettering is centred in, whose box has its edge on the left and below."""
     from PIL import Image
     box = glass(tools.shaded(tools.framed(lit, (size[0] - 5, min(size[1], FREE_HIGHEST) * 8 // 9)), dim))
+    rows = [y for y in range(box.height) if min(y, box.height - 1 - y) not in FREE_SLIM]
+    box = by_rows(box, rows[:len(rows) // 2] + [box.height // 2] * 2 * len(FREE_SLIM) + rows[len(rows) // 2:])
     if dim == 1:
         box.paste(Image.alpha_composite(box, Image.new('RGBA', box.size, LIGHT + (70,))), (0, 0), box.getchannel('A').point(lambda v: 255 * (v > 0)))
     out = Image.new('RGBA', size)
@@ -393,6 +404,8 @@ def free(native, arcades, tools):
         S[n].image = name
     for n, dim in FREE_BOXES.items():
         S[n].image = free_box(S[n].size, arcade.image('BIG_WAKU1' if dim == 1 else 'MINI_WAKU1'), dim, tools)
+    light = tools.bluer(native.image(FREE_LIGHT).convert('RGBA'))
+    S[FREE_LIGHT].image = by_rows(light, sorted([*range(light.height), *[light.height // 2] * FREE_WIDER]))
     for n, of in FREE_SHAPES.items():
         S[n].image = Image.new('RGBA', S[n].size, (255, 255, 255, 255))
         S[n].image.putalpha(S[of].image.getchannel('A').point(lambda v: max(0, v - 90) * 255 // 165))      # what the game's code takes away

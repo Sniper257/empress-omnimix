@@ -71,8 +71,8 @@ def container(native, arcade, framed):
 
 
 # What else play shows, in the containers of the notes for narrow and wide lanes: {container: (how many sprites, the stage's sign,
-# FULL COMBO's light, STAGE FAILED's animation)}
-NOTES = {109: (617, 122, 5, 23), 146: (618, 123, 6, 20)}
+# FULL COMBO's light, STAGE FAILED's animation, the orange light in the song's progress bar)}
+NOTES = {109: (617, 122, 5, 23, 145), 146: (618, 123, 6, 20, 148)}
 STAGES = '1ST', '2ND', '3RD', '4TH', 'FINAL', 'EXTRA'
 SOFT = 'BG_MISS_1', 'STAGE_FAILED_BLUE', 'STAGE_FAILED_GLOW_1'
 
@@ -87,16 +87,32 @@ def sign(arcade):
     return out.point(lambda v: v if v < 110 else 40).convert('RGBA')
 
 
-def signs(number, native, arcade, tools):
-    """The stage's sign, FULL COMBO and STAGE FAILED."""
+def undotted(image):
+    """EMPRESS's light for the place in the song without the green and grey points that its few colours left in the red round it."""
+    import numpy as np
     from PIL import Image
-    count, at, light, failed = NOTES[number]
+    a = np.asarray(image.convert('RGBA')).astype(float)
+    red, green = a[:, :, 0], a[:, :, 1]
+    good = (red > 1.2 * green) | (a[:, :, :3].max(2) == 0)
+    out = a.copy()
+    for y, x in np.argwhere(~good):
+        near = [(v, u) for v, u in ((y - 1, x), (y + 1, x), (y, a.shape[1] - 1 - x)) if 0 <= v < a.shape[0] and good[v, u]]
+        lit = a[y, x].max(initial=0, where=[True, True, True, False])
+        out[y, x, :3] = np.mean([a[p][:3] for p in near], axis=0) if near and np.ptp(a[y, x, :3]) > 20 else (lit, lit / 5, 0)
+    return Image.fromarray(out.round().astype(np.uint8))
+
+
+def signs(number, native, arcade, tools):
+    """The stage's sign, FULL COMBO, STAGE FAILED and the light in the progress bar."""
+    from PIL import Image
+    count, at, light, failed, place = NOTES[number]
     S = native.sprites
     if len(S) != count:
         raise ValueError('unknown container %d' % number)
     before = native.used()
     tools.halved(arcade, *SOFT)
     S[at].image = tools.centred(sign(arcade), S[at].size)
+    S[place].image = undotted(native.image(place))
     S[light].image = arcade.image('LIGHT_ORANGE').resize(S[light].size, Image.LANCZOS)
     for a in native.animations:                         # the arcade has the seven lights alone, at the same places; EMPRESS more behind them
         if any(r.what is S[light] for r in a.records):

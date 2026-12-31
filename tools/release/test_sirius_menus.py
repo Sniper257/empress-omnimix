@@ -279,6 +279,14 @@ class SiriusScreens(unittest.TestCase):
         self.assertEqual((sprites[0].image.getpixel((9, 9)), sprites[1].image), ((90, 0, 0, 255), None))
         self.assertGreater(native.palettes[0](np.asarray(rose)[0])[0, 2], 100)
 
+    def test_the_progress_bars_light_loses_its_dots(self):
+        import sirius_play
+        light = Image.new('RGBA', (5, 5), (154, 33, 0, 255))
+        light.putpixel((1, 2), (105, 106, 34, 255))
+        light.putpixel((4, 4), (26, 26, 26, 255))
+        out = sirius_play.undotted(light)
+        self.assertEqual((out.getpixel((1, 2)), out.getpixel((4, 4)), out.getpixel((0, 0))), ((154, 33, 0, 255), (26, 5, 0, 255), (154, 33, 0, 255)))
+
     def test_letters_have_none_of_the_dark_edge_of_the_arcades(self):
         image = Image.new('RGBA', (4, 7), (0, 9, 75, 255))
         image.paste((200, 240, 255, 255), (0, 2, 4, 5))
