@@ -72,7 +72,7 @@ static s32 records_rate(s32 key, s32 dp, s32 mode, s32 diff)
 static s32 records_row(u8 *songs, s32 *chart)
 {
     s32 at;
-    if (!window.rows || window.kind != KIND_RECORDS || window.songs != songs || window.n <= 0) return -1;
+    if (!records.notes || !window.rows || window.kind != KIND_RECORDS || window.songs != songs || window.n <= 0) return -1;
     at = RD_CURSOR;
     if ((u32)at >= (u32)window.view) return -1;
     at = view_global(at);

@@ -758,6 +758,7 @@ window_update_hook:
         .endm
         LIST_SCENE records_scene_hook, 0x27bdffc0, 0xffbf0030, 0x1674c8
         LIST_SCENE training_scene_hook, 0x27bdffb0, 0x24020005, 0x1b5de8
+        LIST_SCENE editor_scene_hook, 0x27bdffc0, 0x24020005, 0x1b26a8
 
         # Before drawing the music-select wheel, move the bounded byte window
         # around the current stable row. Other wheel instances pass through.
@@ -1735,6 +1736,8 @@ event_song_hook:
         .endm
         ASSET_HOOK option_cell_hook, option_cell
         ASSET_HOOK stats_black_hook, stats_black
+        ASSET_HOOK training_made_hook, training_made
+        ASSET_HOOK course_edited_hook, course_edited
         .globl stats_count_hook         # 0x161c10, with $31 as it was: s4 its screen
 stats_count_hook:
         SAVE

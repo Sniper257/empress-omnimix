@@ -51,7 +51,7 @@ class EmpressOff(unittest.TestCase):
         self.assertIn('put(music, 0, 2, TUTORIAL_MUSIC);', main)
 
     def test_the_own_courses_need_the_songs_of_empress(self):
-        self.assertIn('n > 9 ? sdb.courses->own', read('courses.c'))
+        self.assertIn('n >= MADE && !sdb.courses->number ? sdb.courses->own', read('courses.c'))
 
     def test_a_new_game_opens_the_home_folder(self):
         words = json.loads(read('reference-words.json'))['words']

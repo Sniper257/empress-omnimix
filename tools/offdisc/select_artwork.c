@@ -32,7 +32,7 @@ static u32 sa_near_key(s32 focus,s32 step);
 /* the song whose title, genre and artist are shown beside the list */
 static u32 sa_focus(void){
  if(window_records())return NOSLOT;
- if(window_training()){s32 at=sa_near_focus(0);return at<0?NOSLOT:sa_near_key(at,0);}
+ if(window_training()||window_editor()){s32 at=sa_near_focus(0);return at<0?NOSLOT:sa_near_key(at,0);}
  s32 row=MS_STATE?song_catalog_row(I32(MS_STATE+0x24)):-1;
  return row>=FIRST?(u32)row-FIRST:NOSLOT;
 }
@@ -312,9 +312,9 @@ static void sa_select(u8 *scene,u32 modal){
  u32 state=MS_STATE?(u32)I32(MS_STATE+0x3c):~0u;
  sa_step(scene,scene&&MS_STATE&&I32(scene+0x2c)==3&&!sa_word(0x2ad5e8)&&!ui_active&&(state==1||state==3||state==6||state==7||state==8),modal);
 }
-/* TRAINING's and RECORDS' list, before their screen is drawn: until the screen's own files are in memory the titles wait */
+/* TRAINING's, RECORDS' and the course editor's list, before their screen is drawn: until the screen's own files are in memory the titles wait */
 void list_scene(u8 *scene){
- u32 state=I32(scene+0x2c),active=state>=1&&state<=3&&!ui_active&&(window_training()||window_records());
+ u32 state=I32(scene+0x2c),active=state>=1&&state<=3&&!ui_active&&window_plain();
  if(active&&!sa.entered&&(sa_word(0x78af08)||sa_word(0x78b70c))){sa.waiting=1;return;}
  sa_step(0,active,0);
  if(!window_records()||!active)records_close();

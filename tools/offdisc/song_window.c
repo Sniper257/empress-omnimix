@@ -15,17 +15,30 @@ static struct {
 #define TR_STATE (*(u8 **)0x2ad374)
 #define TR_WHEEL (*(u8 **)0x2ad378)
 #endif
+/* the course editor's: five songs of ED_ENTRY bytes, the one in hand, the cursor of the list */
+#define ED_ENTRIES 0x110
+#define ED_ENTRY 0x34
+#define ED_AT 0x250
+#define ED_CURSOR 0x254
+#ifndef HOST_TEST
+#define ED_STATE (*(u8 **)0x2ad368)
+#define ED_WHEEL (*(u8 **)0x2ad36c)
+#endif
+#define ED_SONG(i) I32(ED_STATE+ED_ENTRIES+(i)*ED_ENTRY)
 /* RECORDS' screen, known by its list (0x167920): +0x15c its cursor, +0x198 its wheel */
 #define RD_SONGS 0x1a4
 #define RD_CURSOR (*(s32 *)(window.songs-RD_SONGS+0x15c))
 #define RD_WHEEL ((u8 *)(long)*(u32 *)(window.songs-RD_SONGS+0x198))
 static s32 window_training(void) { return window.active && window.kind==KIND_TRAINING; }
 static s32 window_records(void) { return window.active && window.kind==KIND_RECORDS; }
+static s32 window_editor(void) { return window.active && window.kind==KIND_EDITOR; }
+static s32 window_plain(void) { return window_training() || window_records() || window_editor(); }
 /* the wheel that shows the list, 0 = none */
 static u8 *window_wheel(void)
 {
     if(window_training())return TR_WHEEL;
     if(window_records())return RD_WHEEL;
+    if(window_editor())return ED_WHEEL;
     return MS_STATE?MS_WHEEL:0;
 }
 
@@ -144,6 +157,17 @@ static s32 titles_sorted(void)
     by_title=rows;return 1;
 }
 
+/* the song that comes first by its title of those that are won: where a list begins that nothing was chosen from yet */
+static s32 first_song(void)
+{
+    for (s32 i=0;titles_sorted() && i<FIRST+(s32)sdb.n_new;i++) {
+        s32 row=by_title[i],k=row-FIRST;
+        LOOP_PAD();
+        if (k<0?row<99 && song_there(row):!(sdb.var_main && sdb.var_main[k]!=NOSLOT) && !event_locked(k) && course_fit(k))return row_key(row);
+    }
+    return NOSLOT;
+}
+
 static s32 row_order(u8 *ctx,s32 key,s32 diff,s32 mode,s32 dp,s32 smode)
 {
     u8 *sv;
@@ -225,6 +249,7 @@ static s32 bind_keys(u16 *keys,s32 n)
         LOOP_PAD();
     }
     if (window_training())pin_alias(I32(TR_STATE+0x60),now);
+    else if (window_editor()) {for (i=0;i<5;i++) {pin_alias(ED_SONG(i),now);LOOP_PAD();}}
     else if (!window_records() && MS_STATE) {
         pin_alias(I32(MS_STATE+0x24),now);pin_alias(I32(MS_STATE+0x28),now);
     }
@@ -272,7 +297,8 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #endif
     pool_t *p=pool_live(ctx);u8 *l; s32 vf=folder_vf(ctx,p,id=opened_id(id)),beginner=vf>=0 && !I32(ctx+CTX_KIND),d=dix(diff),i,k,e,n=0,
         dp=I32(ctx+0x20728),smode=I32(ctx+0x20724),mode=I32(ctx+0x20734),
-        kind=I32(ctx+CTX_KIND),every=every_chart(ctx,id),chart=-1,plain=kind==KIND_TRAINING || kind==KIND_RECORDS,keep=kind==KIND_RECORDS?records_row(songs,&chart):kind==KIND_TRAINING?alias_key(I32(TR_STATE+0x60)):MS_STATE?alias_key(I32(MS_STATE+0x24)):-1;
+        kind=I32(ctx+CTX_KIND),every=every_chart(ctx,id),chart=-1,editor=kind==KIND_EDITOR,plain=kind==KIND_TRAINING || kind==KIND_RECORDS || editor,
+        keep=kind==KIND_RECORDS?records_row(songs,&chart):kind==KIND_TRAINING?alias_key(I32(TR_STATE+0x60)):editor?alias_key(ED_SONG(I32(ED_STATE+ED_AT))):MS_STATE?alias_key(I32(MS_STATE+0x24)):-1;
     /* Retail A-Z folders ignore LEVEL/BPM/save sorting. */
     if(vf>=VF_ALPHA && vf<VF_NOPLAY)mode=1;
     window_reset();
@@ -284,6 +310,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         return;
     }
     if (!window_storage(added_rows(ctx,p,vf,id,diff))) {I32(ctx+0x1fb84)=0;return;}
+    s32 opening=kind==KIND_RECORDS && keep<0,start=0;
     if(mode==4 && kind==KIND_RECORDS)records_notes_all();
     if (beginner || every || one_list(vf)) {
         l=beginner?ctx+1000:every?ctx:game_list(ctx,vf,d);
@@ -293,7 +320,8 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     for (i=0;i<FIRST+(s32)sdb.n_new;i++) {
         s32 row=by_title[i];u32 in;
         k=row-FIRST;
-        if (k>=0 && every)in=event_locked(k)?0:p->listed[k];
+        if (k>=0 && editor)in=editor_charts(p,k,diff);
+        else if (k>=0 && every)in=event_locked(k)?0:p->listed[k];
         else if (k>=0)in=!beginner?in_vf(p,k,vf,d,dp,smode):p->listed[k]?1u<<(party_on()?party_chart(k):3):0;
         else if (beginner || every || one_list(vf))in=game_charts[row];
         else in=(e=game_chart(row,d))<0?0:1u<<e;
@@ -303,7 +331,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         }
         LOOP_PAD();
     }
-    window.n=n;window.ctx=ctx;window.kind=kind;window.id=id;window.diff=d;window.mixed=sdb.all_charts && !beginner && !one_list(vf) && d!=3;
+    window.n=n;window.ctx=ctx;window.kind=kind;window.id=id;window.diff=d;window.mixed=sdb.all_charts && !beginner && !editor && !one_list(vf) && d!=3;
 #ifdef SELECT_PROFILE
     if(profile_start)fill_ticks=sp_span()-profile_start;stage=sp_span();
 #endif
@@ -315,7 +343,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     i=n;
     for (k=0;k<2 && i==n && n>SONG_VIEW;k++) {
         /* back from a play the cursor is not set yet: the song just played */
-        if (k){if(kind==KIND_RECORDS)break;keep=alias_key(song_now());}
+        if (k){if(kind==KIND_RECORDS || editor)break;keep=alias_key(song_now());}
         for (i=0;keep>=0 && i<n;i++) {
             if (window.rows[i].key==keep && (!every || chart<0 || window.rows[i].diff==chart)) {
                 /* the kept song where the wheel's first tick centres it (song_window_tick), the view wrapping round
@@ -324,6 +352,12 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
             }
             LOOP_PAD();
         }
+    }
+    if (opening) {                          /* RECORDS begins at the song TRAINING does; its cursor is 0 */
+        s32 first=first_song();
+        while (start<n && window.rows[start].key!=first) {start++;LOOP_PAD();}
+        if (start==n)start=0;
+        if (n>SONG_VIEW)window.initial_base=start;
     }
     sw_note(9,(u32)keep,(u32)id);sw_note(10,(u32)n,(u32)i<<8|(u32)window.initial_base);
     {
@@ -344,6 +378,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     window.header=beginner||plain?0:n>1?2:1;window.songs=songs-window.header;
     window.diffs=diffs-window.header;window.view+=window.header;
     window.initial=1;window.active=1;
+    if (opening && n<=SONG_VIEW)RD_CURSOR=start;
     I32(ctx+0x1fb84)=window.view-window.header;
     memcpy_(ctx+0x1fb80+0x1f8,songs,window.view-window.header);
     memcpy_(ctx+0x1fb80+9,diffs,window.view-window.header);
@@ -423,10 +458,10 @@ void song_count_wide(u8 *params,s32 value)
 void song_window_tick(u8 *wheel)
 {
     s32 i,j,n,focus,physical,delta,changed,menu;u16 keys[SONG_VIEW+2];
-    s32 xpos[SONG_VIEW+2],plain=window_training() || window_records(),*cursor;u8 lamps[SONG_VIEW+2];
+    s32 xpos[SONG_VIEW+2],plain=window_plain(),*cursor;u8 lamps[SONG_VIEW+2];
     if (!window.active || I32(wheel+0x5f4)!=window.view)return;
     if (wheel!=window_wheel())return;
-    cursor=window_training()?&I32(TR_STATE+0xc):window_records()?&RD_CURSOR:&I32(MS_STATE+8);
+    cursor=window_training()?&I32(TR_STATE+0xc):window_records()?&RD_CURSOR:window_editor()?&I32(ED_STATE+ED_CURSOR):&I32(MS_STATE+8);
     n=window.view;physical=I32(wheel+0x5f0);
     if (physical<0 || physical>=n)return;
     if (window.wheel && window.wheel!=wheel) {window_reset();return;}

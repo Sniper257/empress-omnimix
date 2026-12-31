@@ -5,19 +5,90 @@
 #define DAN_ROWS ((u32 *)0x266e00)
 #define DAN_NO_ROW (455u << 16 | 25)      /* an animation without anything in it (sirius_rest.py) */
 #define EXPERT_TABLE ((s32 *)0x267a90)    /* 16 words a course: its name, {song, SP, DP} x 5 */
+#define EXPERT_ROWS ((u32 *)0x266fb0)     /* 4 words a course */
+#define EXPERT_NO_ROW (457u << 16 | 31)
+#define MADE 10                           /* EXPERT's first course of the player's own */
 #define course_side() (((s32 (*)(void))0x1d9de0)())
 
 static s32 course_there(s32 kind, s32 n)
 {
     const u16 *song = sdb.courses->song;
-    return kind ? n > 9 ? sdb.courses->own : song[COURSE_DAN + n * 5] != NOSLOT : song[(course_side() * 18 + n) * 4] != NOSLOT;
+    if (!kind) return song[(course_side() * 18 + n) * 4] != NOSLOT;
+    return n >= MADE && !sdb.courses->number ? sdb.courses->own : song[COURSE_DAN + n * 5] != NOSLOT;
+}
+
+/* The player's own courses (SIRIUS as a PS2 game). The game's object has songs by their ids, which for ours last only as long
+ * as a screen: they are saved by the arcade's numbers instead, and put into the object when EXPERT opens. */
+#define made_course(m) ((struct made_course *)(sdb.courses->made + 4) + (m))
+#define MADE_OBJECT(m) (((u8 *(*)(void))0x168670)() + 4 + (m) * 52)        /* name; {song, SP | DP << 8} x 5 from +12 on */
+static u16 made_key(const u8 *number)
+{
+    u32 want = number[0] | number[1] << 8, k;
+    for (k = 0; want && k < sdb.n_new; k++) {
+        if (sdb.courses->number[k] == want) return event_locked(k) || !course_fit(k) ? NOSLOT : SONG_KEY + k;
+        LOOP_PAD();
+    }
+    return NOSLOT;
+}
+static s32 made_edited(const struct made_course *c) { return c->name[0] != 0; }
+static void made_keys(void)
+{
+    s32 m, i;
+    for (m = 0; m < 6; m++) {
+        const struct made_course *c = made_course(m);
+        u16 *song = sdb.courses->song + COURSE_DAN + COURSE_EXPERT + m * 5;
+        s32 there = 1;
+        for (i = 0; i < 5; i++) { song[i] = made_edited(c) ? made_key(c->song[i].number) : first_song(); there &= song[i] != NOSLOT; LOOP_PAD(); }
+        for (i = 0; !there && i < 5; i++) { song[i] = NOSLOT; LOOP_PAD(); }
+        LOOP_PAD();
+    }
+}
+static void made_open(void)
+{
+    s32 m, i;
+    ((void (*)(u8 *))0x1e4720)(MADE_OBJECT(0) - 4);         /* USER 1 .. USER 6 */
+    for (m = 0; m < 6; m++) {
+        const struct made_course *c = made_course(m);
+        const u16 *song = sdb.courses->song + COURSE_DAN + COURSE_EXPERT + m * 5;
+        u8 *to = MADE_OBJECT(m);
+        EXPERT_ROWS[(MADE + m) * 4] = song[0] == NOSLOT ? EXPERT_NO_ROW : sdb.courses->made_row[m];
+        for (i = 0; i < 5; i++) {
+            I32(to + 12 + i * 8) = song[i] == NOSLOT ? 0 : (signed char)key_alias(song[i]);
+            if (made_edited(c)) { to[16 + i * 8] = c->song[i].charts & 15; to[17 + i * 8] = c->song[i].charts >> 4; }
+            LOOP_PAD();
+        }
+        for (i = 0; made_edited(c) && i < 8; i++) { to[i] = c->name[i]; LOOP_PAD(); }
+        LOOP_PAD();
+    }
+}
+/* 0x14a2f0 where the course editor ends: the course it leaves */
+#define EDIT_NAME 0x214
+#define EDIT_COURSE 0x220
+void course_edited(void)
+{
+    struct made_course *c;
+    s32 i, m;
+    if (sdb.courses && sdb.courses->number && (u32)(m = I32(ED_STATE + EDIT_COURSE) - MADE) < 6) {
+        c = made_course(m);
+        for (i = 0; i < 8; i++) { u8 letter = ED_STATE[EDIT_NAME + i]; c->name[i] = letter ? letter : ' '; LOOP_PAD(); }
+        for (i = 0; i < 5; i++) {
+            const u8 *entry = ED_STATE + ED_ENTRIES + i * ED_ENTRY;
+            s32 key = alias_key(I32(entry));
+            u32 number = key < SONG_KEY ? 0 : sdb.courses->number[key - SONG_KEY];
+            c->song[i].number[0] = number; c->song[i].number[1] = number >> 8;
+            c->song[i].charts = I32(entry + 8) | I32(entry + 0x14) << 4;
+            LOOP_PAD();
+        }
+        window_reset();
+    }
+    ((void (*)(void))0x14a2f0)();
 }
 
 /* the results of a player who has none */
 static void course_reset(u32 kind, u8 *to)
 {
     ((void *(*)(void *, s32, u32))0x12af00)(to, 0, COURSE_BYTES(kind));
-    if (kind == 2) return;
+    if (kind >= 2) return;
     I32(to) = kind ? 0x2ab7d0 : 0x2aaff0;
     ((void (*)(u8 *))(kind ? 0x196fd0 : 0x1694e0))(to);
 }
@@ -26,22 +97,26 @@ static void course_results(void)
 {
     struct courses *c = sdb.courses;
     c->ready = 1;
-    course_reset(0, c->results[0]); course_reset(1, c->results[1]);
+    course_reset(0, c->results[0]); course_reset(1, c->results[1]); course_reset(3, c->made);
 }
 
 static void course_open(s32 kind, u8 *results, u8 *scene)
 {
     struct courses *c = sdb.courses;
-    s32 i, n, at = kind ? COURSE_DAN : 0, all = kind ? COURSE_EXPERT : COURSE_DAN, side = course_side();
+    s32 i, n, at = kind ? COURSE_DAN : 0, all = kind ? COURSE_EXPERT : COURSE_DAN, side = course_side(), made = kind && c->number;
     if (!c->ready) course_results();
-    if (!ensure_saves() || !bind_keys(c->song + at, all)) return;
+    if (!ensure_saves()) return;
+    if (made) made_keys();
+    if (!bind_keys(c->song + at, all + made * COURSE_MADE)) return;
+    if (made) made_open();
     for (i = 0; i < all; i++) {
         s32 key = c->song[at + i], id = key == NOSLOT ? 0 : (signed char)key_alias(key);
         if (kind) EXPERT_TABLE[i / 5 * 16 + 1 + i % 5 * 3] = id;
         else { DAN_TABLE[i * 2] = id; DAN_TABLE[i * 2 + 1] = c->chart[i]; }
     }
     if (kind) {
-        for (n = ((s32 (*)(void))0x1763a0)(); !course_there(1, n); n = (n + 1) & 15) LOOP_PAD();
+        n = ((s32 (*)(void))0x1763a0)();
+        for (i = 0; i < 16 && !course_there(1, n); i++) { n = (n + 1) & 15; LOOP_PAD(); }
         ((void (*)(s32))0x1763b0)(n);
         return;
     }
@@ -59,7 +134,7 @@ static void course_moved(s32 kind, u8 *state)
     s32 *row = (s32 *)(state + (kind ? 0x38 : 0x150)), *slide = (s32 *)(state + (kind ? 0xf4 : 0x148));
     s32 step = row[0] - row[1], more = 0, n = row[0];
     step = step == 1 || step == -15 ? 1 : -1;
-    while (!course_there(kind, n)) {
+    while (!course_there(kind, n) && more != 16 * step) {
         n += step; more += step;
         if (kind) n &= 15;
         else if (n < 2 * course_side() || n >= I32(state + 0xd8)) { more = -step; n = row[1]; break; }

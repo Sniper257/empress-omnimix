@@ -93,6 +93,7 @@ static const u8 UNPLAYED[0x1c] __attribute__((aligned(4))) = { 0, 0, 0, 0x80, 0,
 #define KIND_TRAINING 3
 #define KIND_OWN 4                      /* the player's own courses and the rivals, which keep the game's song numbers: its own songs alone */
 #define KIND_RECORDS 5                  /* RECORDS: the game has it as 4 too (build_vdisc.py) */
+#define KIND_EDITOR 6                   /* the editor of the player's own courses, 4 in the game, where those take added songs (launcher/courses.h) */
 #define EVERY_CHART 0x3a                /* the folder RECORDS opens for every chart of every song */
 /* the pool of a context (make = take a free one, else the one taken longest ago: TRAINING has two contexts after song select's three) */
 static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
@@ -653,10 +654,22 @@ static s32 game_count(u8 *ctx, s32 vf, s32 id, s32 diff)
 
 /* RECORDS: every chart of every song listed */
 static s32 every_chart(u8 *ctx, s32 id) { return I32(ctx + CTX_KIND) == KIND_RECORDS && id == EVERY_CHART; }
+/* a course is played a difficulty lower or higher too, for SP and for DP */
+static s32 course_fit(s32 k)
+{
+    const s8 *level = (const s8 *)slot_summary(k) + SUM_LEVELS;
+    return level[0] > 0 && level[1] > 0 && level[5] > 0 && level[6] > 0;
+}
+/* bit diff = the course editor offers that chart of slot k */
+static u32 editor_charts(pool_t *p, s32 k, s32 diff) { return event_locked(k) || !course_fit(k) ? 0 : p->listed[k] & 1u << diff; }
 static s32 added_rows(u8 *ctx, pool_t *p, s32 vf, s32 id, s32 diff)
 {
     s32 k, n = 0;
     u32 bits;
+    if (I32(ctx + CTX_KIND) == KIND_EDITOR) {
+        for (k = 0; k < (s32)sdb.n_new; k++) { n += editor_charts(p, k, diff) != 0; LOOP_PAD(); }
+        return n;
+    }
     if (!every_chart(ctx, id)) return p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
     for (k = 0; k < (s32)sdb.n_new; k++) {
         for (bits = event_locked(k) ? 0 : p->listed[k]; bits; bits &= bits - 1) { n++; LOOP_PAD(); }
@@ -706,25 +719,36 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, diff, 0)
 s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_id(id), diff, 1); }
 
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
+#define song_there(id) (((s32 (*)(s32))0x1e1970)(id))
+#define chart_open(id, dp, diff) (((s32 (*)(s32, s32, s32))0x1e3b90)(id, dp, diff))
 #include "style_sort.c"
 #include "song_window.c"
 #include "records.c"
 
-/* fb_hook: the lists of a context are asked for. TRAINING makes two at once and shows one: each is built when it is opened */
+/* fb_hook: the lists of a context are asked for. TRAINING and the course editor make two at once and show one: each is built when it is opened */
 void fold_lists(u8 *ctx)
 {
     s32 kind = I32(ctx + CTX_KIND);
     pool_t *p = pool_of(ctx, 0);
-    if (p && (kind == KIND_OWN || kind == KIND_TRAINING)) p->ctx = 0;
-    if (kind == KIND_TRAINING) window_reset();
+    s32 later = kind == KIND_TRAINING || kind == KIND_EDITOR;
+    if (p && (kind == KIND_OWN || later)) p->ctx = 0;
+    if (later) window_reset();
     else if (kind != KIND_OWN) fold_build(ctx);
 }
 
 #include "song_mixed_scene.c"
 
-#define song_there(id) (((s32 (*)(s32))0x1e1970)(id))
-#define chart_open(id, dp, diff) (((s32 (*)(s32, s32, s32))0x1e3b90)(id, dp, diff))
 #include "statistics.c"
+
+/* 0x1686f0 where TRAINING's settings are made: its song is the first of the list, not EMPRESS's 3y3s, which may not even be there */
+#define TR_SETTINGS (*(u8 **)(*(u8 **)0x2ad390 + 0x10))
+u8 *training_made(void)
+{
+    s32 key = ensure_saves() ? first_song() : NOSLOT;
+    u16 keys[1] = { key };
+    if (key != NOSLOT && bind_keys(keys, 1)) I32(TR_SETTINGS + 0x60) = (signed char)key_alias(key);
+    return ((u8 *(*)(void))0x1686f0)();
+}
 
 /* 0x1e3b90 where TRAINING and RECORDS ask whether a chart can be chosen: a black ANOTHER may still be locked */
 s32 training_black(s32 id, s32 dp, s32 diff)

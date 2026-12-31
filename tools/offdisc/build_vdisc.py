@@ -355,6 +355,9 @@ for va,w0,w1,sym in ((0x1e65d0,0x27bdff70,0xffbf0070,'fhs_chart_hook'),(0x1e5b80
 for va,target in ((0x16e85c,0x1686a0),(0x1724d4,0x168690),(0x16df50,0x131040),(0x171744,0x16fed0),(0x171894,0x16fed0)):
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal','course_hook')
+assert 0x1b3ebc not in HOOKS and 0x1cea20 not in HOOKS
+HOOKS[0x1b3ebc]=(JAL(0x14a2f0),'jal','course_edited_hook')
+HOOKS[0x1cea20]=(JAL(0x1686f0),'jal','training_made_hook')                               # songdb.c
 for va in (0x1a2a00,0x1a2bc0):                                                      # title_demo.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1a2c10),'jal','demo_hook')
@@ -371,6 +374,7 @@ for va in (0x210cc8,0x166134,0x166170,0x166468,0x1664a8,0x166724):
 # records.c, select_artwork.c (list_scene)
 for va,orig,kind,sym in ((0x1674c0,0x27bdffc0,'j','records_scene_hook'),(0x1674c4,0xffbf0030,None,None),
                          (0x1b5de0,0x27bdffb0,'j','training_scene_hook'),(0x1b5de4,0x24020005,None,None),
+                         (0x1b26a0,0x27bdffc0,'j','editor_scene_hook'),(0x1b26a4,0x24020005,None,None),
                          (0x2324a8,JAL(0x1e36e0),'jal','records_notes_hook'),
                          *((va,JAL(0x165960),'jal','records_bar_hook') for va in (0x165e2c,0x16607c,0x166360,0x1666a4))):
     assert va not in HOOKS

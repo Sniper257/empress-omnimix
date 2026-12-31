@@ -26,7 +26,7 @@ static struct{int active;struct{u32 key;}*rows;u8*ctx;int n,view,header;}window;
 static u8 ms[256],whl[0x700];
 #define MS_STATE ms
 static int records_shown,opened,closed;static u32 taken;
-static s32 window_records(void){return records_shown;}static s32 window_training(void){return 0;}
+static s32 window_records(void){return records_shown;}static s32 window_training(void){return 0;}static s32 window_editor(void){return 0;}static s32 window_plain(void){return records_shown;}
 static u8 *window_wheel(void){extern u8 *shown_wheel;return shown_wheel;}
 static void records_open(void){opened++;}static void records_close(void){closed++;}static void records_notes_take(void){taken++;}
 #define MS_WHEEL whl

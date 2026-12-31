@@ -250,17 +250,26 @@ typedef struct {
  * game's (at 0x7945c4 and 0x7945c8), which the launcher gives to all but its LOAD and SAVE. */
 #define COURSE_DAN (2 * 18 * 4)
 #define COURSE_EXPERT (10 * 5)
+#define COURSE_MADE (6 * 5)              /* .. then the player's own */
 #define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
-#define COURSE_CELLS(kind) ((kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2: struct event's */
+#define COURSE_CELLS(kind) ((kind) == 3 ? 7u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2: struct event's; 3: struct made_course */
 #define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
 #define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
+/* one of the player's own as it is saved: its songs by the arcade's numbers, which are the same whatever else is installed */
+struct made_course {
+    u8 name[8];                         /* all 0 = never edited */
+    struct { u8 number[2], charts; } song[5];       /* charts: SP | DP << 4 */
+};
 struct courses {
-    u16 song[COURSE_DAN + COURSE_EXPERT];   /* EMPRESS id, or SONG_KEY + slot; NOSLOT = none: a course is all there or not at all */
+    u16 song[COURSE_DAN + COURSE_EXPERT + COURSE_MADE];     /* EMPRESS id, or SONG_KEY + slot; NOSLOT = none: a course is all there or not at all */
     u8 chart[COURSE_DAN];
     u32 row[18];                        /* CLASS SELECT's row of each rank */
     u32 ready;                          /* the results are of this profile */
     u8 *results[2];
-    u32 own;                            /* the player's own courses: made of EMPRESS's songs, so only where those are */
+    u32 own;                            /* the player's own courses as the game has them: made of EMPRESS's songs, so only where those are */
+    u16 *number;                        /* .. or of any added song (SIRIUS as a PS2 game): the arcade's number of each, 0 = none */
+    u32 made_row[6];                    /* their rows in EXPERT */
+    u8 made[COURSE_BYTES(3)] __attribute__((aligned(4)));   /* struct made_course from +4 on, kept in the profile */
 };
 
 /* event.c: the songs and frames of PARALLEL ROTATION and of the event before it */

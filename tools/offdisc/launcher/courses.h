@@ -234,6 +234,21 @@ static int demo_build(void)
     return sdb->demo_n ? apply_word(0x1a2bc8, 0x0c075ea8, 0x00001025, "title demo") : 0;       /* the first of the list first, not any */
 }
 
+/* The player's own courses can have every added song of the disc: the arcade's numbers, by which they are saved, and lists of
+ * their own for the editor's two sides, which ask for the kind of the rivals' in the game (runtime: songdb.c KIND_EDITOR) */
+static int course_made_build(struct courses *c)
+{
+    u32 k;
+    int i;
+    if (!(c->number = tab_alloc(sdb->n_new * sizeof *c->number))) return -1;
+    for (k = 0; k < sdb->n_new; k++) {
+        const catalog_source_t *of = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
+        if (of && !strcmp(of->source, "arcade") && of->sid < NOSLOT) c->number[k] = of->sid;
+    }
+    for (i = 0; i < 6; i++) c->made_row[i] = *W(EXPERT_ROW + (10 + i) * 16);
+    return apply_word(0x1b4018, 0x24050004, 0x24050006, "courses") | apply_word(0x1b4044, 0x24050004, 0x24050006, "courses");
+}
+
 /* the SIRIUS arcade's courses (runtime: courses.c) */
 static int course_build(void)
 {
@@ -272,7 +287,8 @@ static int course_build(void)
         if (c->song[COURSE_DAN + i * 5] == NOSLOT) errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
     }
     c->own = native_files[0] || !experts;               /* never a list without a row */
-    for (i = 10; !c->own && i < 16; i++) errors |= apply_word(EXPERT_ROW + i * 16, *W(EXPERT_ROW + i * 16), 457u << 16 | NO_ROW, "courses");
+    if (sirius_ps2 && !native_files[0]) errors |= course_made_build(c);
+    for (i = 10; !c->own && !c->number && i < 16; i++) errors |= apply_word(EXPERT_ROW + i * 16, *W(EXPERT_ROW + i * 16), 457u << 16 | NO_ROW, "courses");
     if (errors || course_results(c)) return -1;
     sdb->courses = c;
     logf_("courses: SIRIUS's, %d of 18 ranks for SP, %d of 16 for DP, %d of 10 expert\n", ranks[0], ranks[1], experts);

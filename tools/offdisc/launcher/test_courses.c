@@ -57,6 +57,7 @@ static void game(void)
     for (int i = 0; i < 16; i++) *W(EXPERT_ROW + i * 16) = 457u << 16 | (100 + i);
     for (int i = 0; i < 144; i++) { *W(DAN_SONGS + i * 8) = i % 99; *W(DAN_SONGS + i * 8 + 4) = i % 5; }
     *W(0x1a2bc8) = 0x0c075ea8;
+    *W(0x1b4018) = *W(0x1b4044) = 0x24050004;
     db.courses = 0; db.demo = 0; db.demo_n = 0; words = 0;
 }
 
@@ -119,8 +120,13 @@ int main(void)
     CHECK(c->song[72 + 17 * 4] == NOSLOT && c->song[72 + 16 * 4] != NOSLOT && c->song[17 * 4] != NOSLOT);
 
     CHECK(c->own);
-    game(); native_files[0] = 0;                                /* a disc without EMPRESS's songs: no courses of the player's own */
-    CHECK(!course_build() && (c = db.courses) && !c->own && words == 17 && *W(EXPERT_ROW + 10 * 16) == (457u << 16 | NO_ROW) && *W(EXPERT_ROW + 15 * 16) == (457u << 16 | NO_ROW));
+    game(); native_files[0] = 0;                                /* a disc without EMPRESS's songs: the player's own courses are made of the others */
+    CHECK(!course_build() && (c = db.courses) && !c->own && words == 13 && c->number && *W(0x1b4018) == 0x24050006 && *W(0x1b4044) == 0x24050006);
+    CHECK(c->made_row[0] == (457u << 16 | 110) && c->made_row[5] == (457u << 16 | 115) && *W(EXPERT_ROW + 10 * 16) == c->made_row[0]);
+    CHECK(c->number[catalog_find("arcade", 17041)] == 17041);
+    game(); sirius_ps2 = 0;                                     /* .. but not in OMNIMIX */
+    CHECK(!course_build() && (c = db.courses) && !c->own && !c->number && words == 17 && *W(EXPERT_ROW + 10 * 16) == (457u << 16 | NO_ROW) && *W(EXPERT_ROW + 15 * 16) == (457u << 16 | NO_ROW));
+    sirius_ps2 = 1;
 
     game();                                                     /* no song at all: EMPRESS's ranks */
     memset(catalog_rows, 0xff, (FIRST + songs) * sizeof(int));

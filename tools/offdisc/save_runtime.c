@@ -94,17 +94,18 @@ static void ps_course_key(cp_record *r,s32 kind,u32 cell)
     ps_copy(r->id,"SIRIUS COURSE",13);r->id[13]=kind;r->id[14]=cell;r->id[15]=cell>>8;r->rules[0]=1;
 }
 static u32 ps_course_at(u32 i){return i+(i>2)+(i>9)+(i>17)*4;}
-/* CLASS MODE's, EXPERT's, then what the player has of the event */
+/* CLASS MODE's, EXPERT's, what the player has of the event, then his own courses */
 static u8 *ps_course_kept(s32 kind)
 {
     if(kind==2)return sdb.event?sdb.event->state:0;
+    if(kind==3)return sdb.courses && sdb.courses->ready && sdb.courses->number?sdb.courses->made:0;
     return sdb.courses && sdb.courses->ready?sdb.courses->results[kind]:0;
 }
 static s32 ps_gather_courses(ps_candidate *out,u32 *count,u32 capacity)
 {
     s32 kind,ok=1;u32 i,k;cp_record r;
     if(ps_read_packed)return 1;
-    for(kind=0;kind<3 && ok;kind++){
+    for(kind=0;kind<4 && ok;kind++){
         u8 *own=ps_course_kept(kind),*fresh;if(!own)continue;
         fresh=malloc_(COURSE_BYTES(kind));if(!fresh)return 0;
         course_reset(kind,fresh);own+=4;
@@ -123,7 +124,7 @@ static void ps_apply_courses(const cp_record *records,u32 n)
     s32 kind;u32 i,k;cp_record key;const cp_record *r;
     if(sdb.courses)course_results();
     if(sdb.event)course_reset(2,sdb.event->state);
-    for(kind=0;kind<3;kind++){
+    for(kind=0;kind<4;kind++){
         u8 *own=ps_course_kept(kind);if(!own)continue;own+=4;
         for(i=0;i<COURSE_CELLS(kind);i++,own+=COURSE_CELL){
             ps_course_key(&key,kind,i);if(!(r=ps_find(records,n,&key)))continue;
