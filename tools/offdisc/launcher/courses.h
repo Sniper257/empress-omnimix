@@ -343,6 +343,7 @@ static int event_build(void)
     static const u16 arcade[EVENT_SONGS] = { 17048, 17055, 17056, 17017, 17047, 17057, 17058, 17009, 17050, 17059, 17060, 17006,
                                              17049, 17061, 17062, 17044, 17040, 17063, 17064, 17024, 17016, 17041, 17022, 18032 };
     static const u16 home[HOME_SONGS] = { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060 };
+    static const u16 reward[REWARDS] = { 17033, 17030, 17025, 17027, 17000, 17004, 17008, 17013, 17016 };
     struct event *e;
     int found = 0, own = 0, frames = 0;
     if (menu_look != MENU_SIRIUS) return 0;
@@ -356,11 +357,12 @@ static int event_build(void)
     sdb->event = e;
     e->rotation = sirius_ps2;
     if (!sirius_ps2) {                                  /* what the credits and the gallery ask for, no events */
-        memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); e->preview = NOSLOT;
+        memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); memset(e->reward, 0xff, sizeof e->reward); e->preview = NOSLOT;
         return 0;
     }
     for (int i = 0; i < EVENT_SONGS; i++) found += (e->song[i] = event_key_of(arcade[i])) != NOSLOT;
     for (int i = 0; i < HOME_SONGS; i++) own += (e->home[i] = event_key_of(home[i])) != NOSLOT;
+    for (int i = 0; i < REWARDS; i++) e->reward[i] = event_key_of(reward[i]);
     e->preview = event_key_of(18023);                   /* Mermaid girl, with 灼熱Beach Side Bunny: Resort Anthem's, as EMPRESS's home version had SIRIUS's */
     for (int i = 0; i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);

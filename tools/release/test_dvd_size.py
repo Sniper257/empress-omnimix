@@ -66,7 +66,7 @@ class DvdSize(unittest.TestCase):
     def test_a_dual_layer_dvd_and_back(self):
         self.drop()
         self.assertEqual(D.limit(self.root), D.LIMIT)
-        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {'x': 1}), (D.LIMIT, {'x': 1})):    # the movies stay, whichever DVD
+        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {}), (D.LIMIT, {'x': 1})):    # with more room the movies are made better
             D.save(self.root, dict(D.load(self.root), movies={'x': 1}))
             D.drop(self.root, lambda *a: None, limit)
             self.assertEqual((D.limit(self.root), D.load(self.root)['movies']), (limit or D.LIMIT, movies))

@@ -264,7 +264,9 @@ struct courses {
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
 #define EVENT_SCENE 461
-#define POPUPS (HOME_SONGS + EVENT_SONGS + 6)
+#define REWARDS 9                       /* CUSTOMIZE's that a song opens: five lane covers, four select musics */
+#define REWARD_COVERS 5
+#define POPUPS (HOME_SONGS + EVENT_SONGS + 6 + REWARDS)
 #define RESULT_SCENE 0x2ab500           /* popup.c: the scenes whose end waits, by their method tables: a stage's results, the game's and a class's */
 #define TOTAL_SCENE 0x2ab470
 #define CLASS_SCENE 0x2aac00
@@ -309,11 +311,13 @@ struct event {
     u32 decide[EVENT_FRAMES];           /* the sound of a chosen song in them */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
     u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
-    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song; 0 = nothing */
+    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song, the rewards; 0 = nothing */
     u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
+    u16 reward[REWARDS];                /* the songs for them */
+    u32 musics;                         /* CUSTOMIZE has the arcade's select musics */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */
 };
 

@@ -8,6 +8,7 @@ import native_anim as N
 import older_frames
 import sirius_gallery
 import sirius_globe
+import sirius_items
 import sirius_letters as L
 import sirius_menus as M
 import text_native as T
@@ -16,7 +17,7 @@ from wheel_titles import arcade_number
 
 OUT, FILE = 'skins/popups', 'popup%d.if'
 SIZE = 640, 480
-# in the order of launcher/courses.h: the home version's songs, those of the events, the frames
+# in the order of launcher/courses.h: the home version's songs, those of the events, the frames, PARTY MODE's, the rewards
 HOME = {31233: ('life', 'LIFE_MUSIC_BG_5'), 31259: ('life', 'LIFE_MUSIC_BG_4'), 29217: ('life', 'LIFE_MUSIC_BG_3'), 27203: ('hiscore', 'ALL_BG02'),
         30017: ('expert', 'BG'), 21265: ('result', 'FAILEDBG'), 29068: ('tutorial', 'DE_BG'), 28210: ('life', 'LIFE_MUSIC_BG_6'),
         31257: ('life', 'LIFE_MUSIC_BG_1'), 31103: ('tu_total', 'LO_BG'), 33060: ('life', 'LIFE_MUSIC_BG_2')}
@@ -28,6 +29,9 @@ LATE = {17016: 'ONE MORE EXTRA STAGE', 17041: 'EXTRA STAGE', 17022: 'EXTRA STAGE
 # What winning PARTY MODE's last event opens, after the frames: its stage with the two who sing it and others from the story, from the back
 PARTY, PARTY_FOLDER = 17001, 'life_end_ev6'
 PARTY_CAST = ('CHARA_SAYA_1', 20, 60), ('CHARA_SHILOW_NIKKA', 420, 60), ('CHARA_ERIKA_WARAI_RYOME', 300, 40), ('CHARA_CELICA_OWARAI', 130, 40)
+# CUSTOMIZE's that a song opens, last: its lane covers, the select musics
+COVERS = (17033, 9), (17030, 12), (17025, 22), (17027, 23), (17000, 27)
+MUSICS = (17004, 'TAKA'), (17008, 'L.E.D.'), (17013, 'SUPER STAR'), (17016, 'GALDEIRA')
 TOP, SMALL = 322, 13                                    # of the words; the height of the small ones
 CONTAINERS = {'title': 'title', 'artist': 'artist'}
 
@@ -48,10 +52,10 @@ def small(words):
     return L.written(words, [(255, 255, 255)] * L.HEIGHT, SMALL, 1.5).convert('RGBA')
 
 
-def announced(back, lines):
+def announced(back, lines, top=TOP):
     """The picture with lines in the middle, (image, gap above it), a soft shadow behind them."""
     from PIL import Image, ImageFilter
-    layer, y = Image.new('RGBA', SIZE), TOP
+    layer, y = Image.new('RGBA', SIZE), top
     for image, gap in lines:
         if image.width > SIZE[0] - 40:
             image = image.resize((SIZE[0] - 40, image.height), Image.LANCZOS)
@@ -114,6 +118,18 @@ def pictures(source, folders, containers):
         back.paste(shown, (130, 28))
         plain = [(255, 255, 255)] * L.HEIGHT
         yield len(HOME) + len(EVENTS) + k, announced(back, [(small('NEW PLAY FRAME'), 10), (L.written(style, plain, 28).convert('RGBA'), 9), (small('CUSTOMIZE'), 12)])
+    first = len(HOME) + len(EVENTS) + len(STYLES) + 1
+    sky = art('hiscore', 'ALL_BG02')
+    covers = M.Arcade(source / M.PLAY)
+    for k, (number, cover) in enumerate(COVERS):
+        if number in folders:
+            back = sky.copy()
+            back.paste((255, 255, 255), (253, 20, 387, 316))
+            back.paste(covers.image(sirius_items.COVER % cover).convert('RGB').resize((132, 294), Image.LANCZOS), (254, 21))
+            yield first + k, song(back, 'NEW LANE COVER', number)
+    for k, (number, name) in enumerate(MUSICS):
+        if number in folders:
+            yield first + len(COVERS) + k, announced(sky, [(small('NEW SELECT MUSIC'), 0), (L.written(name, [(255, 255, 255)] * L.HEIGHT, 28).convert('RGBA'), 9), (small('CUSTOMIZE'), 12)], 200)
     if PARTY in folders:
         arcade = M.Arcade(source / PARTY_FOLDER)
         yield len(HOME) + len(EVENTS) + len(STYLES), song(sirius_gallery.drawn([(arcade.image('LIFE_DECIDE_BG'), 0, 0), *((arcade.image(name), x, y) for name, x, y in PARTY_CAST)]), 'PARTY MODE', PARTY)
@@ -124,12 +140,12 @@ def build(folder, megamix, progress=print):
     if not source or not title_colours.is_sirius(megamix):
         return
     try:
-        folders = songs(megamix, {*HOME, *EVENTS, PARTY})
+        folders = songs(megamix, {*HOME, *EVENTS, PARTY, *(n for n, _ in COVERS + MUSICS)})
         containers = arcade_text.base_containers(megamix)
         containers = {k: T.Container(containers[arcade_text.SPRITES[name][0]]) for k, name in CONTAINERS.items()}
         mould = M.own_containers(megamix, [sirius_gallery.MOULD])[sirius_gallery.MOULD]
         made = [Path(p) for p in (__file__, N.__file__, L.__file__, sirius_globe.__file__)]
-        made += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + [f for name in ('mselect', 'boss', 'life', PARTY_FOLDER) for f in M.inside(source / name)]
+        made += [f / (k + '.spr') for _, f in sorted(folders.items()) for k in CONTAINERS] + [f for name in ('mselect', 'boss', 'life', M.PLAY, PARTY_FOLDER) for f in M.inside(source / name)]
         stamp = hashlib.sha256(b''.join([repr(sorted(folders)).encode(), *(p.read_bytes() for p in made)])).hexdigest()
         out = megamix / OUT
         known = out / 'source.txt'

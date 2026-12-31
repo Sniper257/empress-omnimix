@@ -27,7 +27,7 @@ except ImportError:
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'infinitas', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', 'beta_name', *SIRIUS_OWN.values())
-FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
+FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'best': False, 'dual': False, 'disc': True}
 TABS = 'omnimix', 'sirius'
 ISO_READY = 'ISO ready: '                # disc_image.py's last line: where it is
 BACK, CARD, HOVER, EDGE, INK, QUIET, ACCENT = '#f4f5f8', '#ffffff', '#eaf1fe', '#d9dde5', '#1f2329', '#667080', '#1d5fd1'
@@ -403,7 +403,7 @@ class Builder:
         if job in ('songs', 'full'):
             ttk.Checkbutton(self.form, text=self.t('discs'), variable=self.flags['discs']).pack(anchor='w', pady=(8, 0))
         if job == 'sirius':
-            for row in (('dual',), ('dvd', 'disc'), ('movies', 'previews')):
+            for row in (('best',), ('dual',), ('dvd', 'disc'), ('movies', 'previews')):
                 ticks = ttk.Frame(self.form)
                 ticks.pack(anchor='w', pady=(6, 0))
                 for key in row:

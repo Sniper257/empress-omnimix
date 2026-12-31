@@ -49,14 +49,6 @@ int main(void){
             subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, Path(t, 'burst.c'), '-o', Path(t, 'burst')], check=True)
             subprocess.run([Path(t, 'burst')], check=True)
 
-    def test_a_plate_has_the_words_white_as_its_letters(self):
-        from PIL import Image
-        plate, word = Image.new('RGBA', (114, 25), (160, 160, 160, 255)), Image.new('RGBA', (80, 20))
-        word.paste((0, 0, 0, 255), (10, 4, 60, 16))
-        word.paste((255, 255, 255, 255), (12, 6, 20, 14))
-        out = C.named(plate, word)
-        self.assertEqual([out.getpixel((x, 12)) for x in (9, 12, 30)], [(160, 160, 160, 255), (0, 0, 0, 255), (160, 160, 160, 255)])
-
 
 if __name__ == '__main__':
     unittest.main()

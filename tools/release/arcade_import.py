@@ -180,6 +180,7 @@ def main(argv=None):
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before SIRIUS PS2\'s title (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
+    p.add_argument('--best', action='store_true', help='SIRIUS as a PS2 game: room for a dual-layer DVD without its additional songs, for whole music and better movies')
     p.add_argument('--dual-layer', action='store_true', help='SIRIUS as a PS2 game: also the songs of sirius-ps2-dl.txt, folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
@@ -198,6 +199,12 @@ def main(argv=None):
         sys.exit('%s is not a MEGAMIX folder (no EMPRESS folder)' % megamix)
     need_packages('numpy', 'PIL', 'fontTools', 'numba')
 
+    import dvd_size
+    from title_colours import is_sirius
+    a.fit_dvd |= a.best
+    limit = dvd_size.DUAL_LAYER if a.dual_layer or a.best else dvd_size.LIMIT
+    lowered = (limit if a.fit_dvd else dvd_size.enabled(megamix) and dvd_size.limit(megamix)) == dvd_size.LIMIT
+
     made = ()
     if not a.skip_songs:
         import arcade_batch
@@ -212,15 +219,15 @@ def main(argv=None):
             batch_args += ['--only-listed', '--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else []) + (['--black-anothers', str(a.disc)] if a.disc else [])
             if a.dual_layer:
                 batch_args += ['--party-list', str(HERE / 'sirius-ps2-dl.txt'), '--style-folders']
+        batch_args += [] if lowered else ['--whole-music']
         made = arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args) or ()
 
-    import dvd_size
-    from title_colours import is_sirius
     if a.fit_dvd or dvd_size.enabled(megamix):
         print('== DVD size')
-        dvd_size.drop(megamix, limit=(dvd_size.DUAL_LAYER if a.dual_layer else dvd_size.LIMIT) if a.fit_dvd else None)
-        import stream_rate
-        stream_rate.lower_all(megamix)
+        dvd_size.drop(megamix, limit=limit if a.fit_dvd else None)
+        if lowered:
+            import stream_rate
+            stream_rate.lower_all(megamix)
 
     sirius, older = is_sirius(megamix), [a.resort] * bool(a.resort) + a.older
     if not a.skip_skins or sirius and not a.only:

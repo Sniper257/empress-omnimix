@@ -26,7 +26,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                          
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays; [6] customize_render.c's; [7] home version songs, then those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays, from bit 8 the rewards popup.c has shown; [6] customize_render.c's; [7] home version songs, then those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
 
 static s32 event_of(s32 k)
 {
@@ -411,8 +411,9 @@ void event_select(u8 *scene, const void *list, s32 option)
     else if (f >= 0) {
         if (f > EV_TROOPERS) f = EVENT_FRAMES - 1;
         file = e->select[f]; music = e->music[f];
-        if (e->decide[f]) { SONG_DECIDE = e->decide[f]; I32(scene + 0x74) = 0; }
+        if (e->decide[f]) SONG_DECIDE = e->decide[f];
     }
+    if (music && music[1]) I32(scene + 0x74) = 0;               /* whatever CUSTOMIZE says */
     if (!file[1]) file = own;
     entry[1] = file[0]; entry[2] = file[1];
     if (e) list_music(music);
@@ -489,6 +490,34 @@ static s32 frame_won(s32 n)
     return !sdb.event || event_all() || n < 2 || n >= (s32)SIRIUS_FRAME_EMPRESS || (ev_kept[4] >> (n - 2) * 4 & 15);
 }
 
+/* A lane cover opens when its song was cleared, by ASSIST too, an artist's select music when one of the artist's was played, as in
+ * EMPRESS; not on a BEGINNER chart. The scores say so. */
+static s32 reward_won(s32 i)
+{
+    s32 k, d;
+    if (!sdb.event || event_all() || sdb.event->reward[i] == NOSLOT) return 1;
+    k = sdb.event->reward[i] - SONG_KEY;
+    for (d = 0; d < 10; d++) {
+        if (d % 5 != 3 && slot_save(k, d / 5 * 2, d % 5)[0xf] >> 5 >= (i < REWARD_COVERS ? 2 : 1)) return 1;
+        LOOP_PAD();
+    }
+    return 0;
+}
+static s32 cover_won(s32 n)
+{
+    n -= SIRIUS_COVER;                                          /* the second is no song's */
+    return n < 0 || n == 1 || n >= (s32)SIRIUS_COVERS || reward_won(n - (n > 1));
+}
+/* RANDOM with all of them */
+static s32 music_won(s32 n)
+{
+    s32 i;
+    if (!sdb.event->musics) return 1;
+    if (n < (s32)SIRIUS_MUSIC_RANDOM) return !n || n == SIRIUS_MUSIC_EMPRESS || reward_won(REWARD_COVERS + n - 1);
+    for (i = REWARD_COVERS; i < REWARDS; i++) { if (!reward_won(i)) return 0; LOOP_PAD(); }
+    return n == SIRIUS_MUSIC_RANDOM;
+}
+
 static s32 event_frame_of(void)
 {
     s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
@@ -502,12 +531,19 @@ static s32 event_frame_of(void)
 }
 
 #ifndef EVENT_TEST
-/* 0x196a90: whether CUSTOMIZE offers a choice (kind 0: the frames) */
+/* 0x196a90: whether CUSTOMIZE offers a choice */
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
-    if (skin.sirius_ps2) return kind || frame_won(n);
+    if (skin.sirius_ps2 && sdb.event) return !kind ? frame_won(n) : kind == 1 ? cover_won(n) : kind != 4 || music_won(n);
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return state[4 + kind * 0x4d + n];
+}
+/* 0x196cb0 for CUSTOMIZE and the select music: what was chosen, the first one for what is not there or not won any more */
+s32 customize_chosen(u8 *state, s32 kind)
+{
+    s32 n = state[0x50 + kind * 0x4d];
+    if (skin.sirius_ps2 && !customize_open(state, kind, n)) ((void (*)(u8 *, s32, s32))0x196d00)(state, kind, n = 0);
+    return n;
 }
 #endif
 

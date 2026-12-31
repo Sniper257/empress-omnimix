@@ -718,9 +718,14 @@ static void read_voices(void)
 
 /* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each voice variant's banks, each
  * select music and the menus' look's own, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
+/* SIRIUS PS2's select musics but the first (sirius_sounds.py): the files of EMPRESS's that each takes the place of, the bank with the
+ * sound of a pick and the loop; the last one's loop is EMPRESS's own */
+#define SELECTS 5
+static const u8 SELECT_FILES[SELECTS][2] = { { 3, 4 }, { 5, 6 }, { 7, 8 }, { 9, 10 }, { 15, 16 } };
+#define select_musics() (sirius_ps2 && sound_ext && sound_ext->select[SELECTS - 1][0][1])
 static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52 };    /* sirius_sounds.py: two banks, song select, the menus, the title */
 #define LOOK_SOUNDS (int)sizeof LOOK_FILES
-typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3]; } sound_ext_t;
+typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3], select[SELECTS][2][3]; } sound_ext_t;
 static sound_ext_t *sound_ext;
 static sdb_t *sdb;
 static void *tab_alloc(u32 n);
@@ -738,7 +743,7 @@ static int sound_file(u32 ext[3], const char *rel, const char *who)
 }
 
 #define CREDITS_SOUND 53                        /* sirius_ending.py: the staff roll's music */
-#define CREDITS_START 0x186150u                 /* the staff roll's frame at which it begins */
+#define CREDITS_START 0x186150u                 /* the staff roll's frame at which it begins: none, credits.c does it */
 
 /* prepared build: every voice variant's banks, every select music and the look's sounds get sectors */
 static int sound_files(void)
@@ -755,6 +760,13 @@ static int sound_files(void)
     for (int i = 0; i < LOOK_SOUNDS; i++)
         if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
     if (menu_look == MENU_SIRIUS && fsize("skins/menus/sirius/53ps2.snd") > 0 && sound_file(sound_ext->credits, "skins/menus/sirius/53ps2.snd", "credits")) return -1;
+    memcpy(sound_ext->select[SELECTS - 1][1], MUSIC_NATIVE, sizeof MUSIC_NATIVE);
+    for (int i = 0, all = sirius_ps2; i < SELECTS * 2 - 1; i++) {
+        char path[48];
+        snprintf(path, sizeof path, "skins/menus/sirius/%s%d.snd", i % 2 ? "select" : "pick", i / 2 + 1);
+        all = all && fsize(path) > 0;
+        if (all && sound_file(sound_ext->select[i / 2][i % 2], path, "select music")) return -1;
+    }
     return 0;
 }
 
@@ -831,8 +843,10 @@ static int look_choose(void)
     }
     if (sdb->event && sdb->event->credits && sound_ext && sound_ext->credits[1]) {
         for (int w = 0; w < 3; w++) { u32 at = FILE_TABLE + CREDITS_SOUND * 12 + w * 4; errs += apply_word(at, *W(at), sound_ext->credits[w], "credits"); }
-        errs += apply_word(CREDITS_START, 0x2402004a, 0x24020001, "credits");
+        errs += apply_word(CREDITS_START, 0x2402004a, 0x2402ffff, "credits");
     }
+    for (int k = 0; select_musics() && k < SELECTS * 2; k++)
+        for (int w = 0; w < 3; w++) { u32 at = FILE_TABLE + SELECT_FILES[k / 2][k % 2] * 12 + w * 4; errs += apply_word(at, *W(at), sound_ext->select[k / 2][k % 2][w], "select music"); }
     if (n) logf_("menus: %d sound files\n", n);
     return errs ? -1 : 0;
 }
@@ -2764,14 +2778,38 @@ static int badges_build(void)
 #define HANDLE(n) (CUSTOMIZE << 16 | (n))
 #define ADDED 630                                   /* its first sprite after EMPRESS's */
 #define ADDED_ANIMATION 122
+#define ADDED_MUSICS 2
 enum { ADDED_EXPLOSION, ADDED_DISC, ADDED_COVERS, ADDED_COVER_ICONS = ADDED_COVERS + SIRIUS_COVERS, ADDED_FRAMES = ADDED_COVER_ICONS + SIRIUS_COVERS,
-       ADDED_FRAME_ICONS = ADDED_FRAMES + SIRIUS_FRAME_EMPRESS };
+       ADDED_FRAME_ICONS = ADDED_FRAMES + SIRIUS_FRAME_EMPRESS, ADDED_PLATES = ADDED_FRAME_ICONS + SIRIUS_FRAME_EMPRESS };
 /* the game's table at `at` with `more` handles from `first` on before its last ones, RANDOM */
 static void customize_added(u32 *now, u32 at, u32 had, u32 random, u32 first, u32 more)
 {
     memmove(now, W(at), had * 4);
     memmove(now + had - random + more, now + had - random, random * 4);
     for (u32 i = 0; i < more; i++) now[had - random + i] = HANDLE(first + i);
+}
+
+/* the select musics: SIRIUS's, TAKA, L.E.D., SUPER STAR, Galdeira, EMPRESS's and RANDOM, with EMPRESS's own plates where there are any.
+ * The first five are where EMPRESS has hers; the sixth takes the seventh's bank and loop. */
+static int music_list(void)
+{
+    static const u32 word[][3] = {
+        { 0x268bc0, 20, SIRIUS_MUSIC_RANDOM + 1 }, { 0x15b648, 0x24060013, 0x24060000 | SIRIUS_MUSIC_RANDOM }, { 0x196828, 0x24020013, 0x24020000 | SIRIUS_MUSIC_RANDOM },
+        { 0x1d84c0, 0x24040013, 0x24040000 | SIRIUS_MUSIC_RANDOM }, { 0x1d868c, 0x24040013, 0x24040000 | SIRIUS_MUSIC_RANDOM },    /* one of them, */
+        { 0x1d84ec, 0x2404000a, 0x24040000 | (SIRIUS_MUSIC_RANDOM - 1) }, { 0x1d86a4, 0x2404000a, 0x24040000 | (SIRIUS_MUSIC_RANDOM - 1) },     /* not the last one again */
+        { 0x1d84f4, 0x2a020013, 0x2a020000 | SIRIUS_MUSIC_RANDOM }, { 0x1d86ac, 0x2a220013, 0x2a220000 | SIRIUS_MUSIC_RANDOM },
+        { 0x1d8504, 0x2610ffed, 0x26100000 | (0x10000 - SIRIUS_MUSIC_RANDOM) }, { 0x1d86b8, 0x2631ffed, 0x26310000 | (0x10000 - SIRIUS_MUSIC_RANDOM) },
+        { 0x265100 + 3 * 4, HANDLE(0x98), HANDLE(ADDED + ADDED_PLATES) }, { 0x265100 + 2 * 4, HANDLE(0x9c), HANDLE(0x98) },     /* the plates */
+        { 0x265100 + 4 * 4, HANDLE(0x91), HANDLE(ADDED + ADDED_PLATES + 1) }, { 0x265100 + 5 * 4, HANDLE(0x94), HANDLE(ADDED + ADDED_PLATES + 2) },
+        { 0x265100 + 6 * 4, HANDLE(0x95), HANDLE(0x9e) },
+        { 0x15c0f8, 0x34450041, 0x34450000 | (ADDED_ANIMATION + ADDED_MUSICS) }, { 0x15c200, 0x34450041, 0x34450000 | (ADDED_ANIMATION + ADDED_MUSICS) },     /* one page, without the arrow to a second */
+        { 0x265150 + 5 * 4, 0xc, 0x10 }, { 0x265150 + 6 * 4, 0xe, 0x2c },                                       /* what they play there, */
+        { 0x25d640 + 5 * 4, 0x13, 0x15 }, { 0x25d6a0 + 5 * 4, 5, 0xf }, { 0x25c5a0 + 5 * 4, 0xd, 0xf } };       /* on song select, the sound of a pick, its bank */
+    int errs = 0;
+    if (!select_musics()) return 0;
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
+    if (sdb->event) sdb->event->musics = 1;
+    return errs;
 }
 
 static int sirius_lists(void)
@@ -2807,6 +2845,7 @@ static int sirius_lists(void)
     }
     for (u32 k = 0; k < 4; k++) customize_added((u32 *)W(one[k].table), one[k].table, one[k].had, one[k].random, one[k].first, 1);
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
+    errs += music_list();
     if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
     return errs ? -1 : 0;
 }

@@ -1,4 +1,4 @@
-"""Arcade songs' music at 32 kHz where everything has to fit on a DVD (dvd_size.py): a quarter smaller, for better movies.
+"""Arcade songs' music at 32 kHz where everything has to fit on a 4.7 GB DVD (dvd_size.py): a quarter smaller, for better movies.
 
 The disc has music at 32 kHz too: the game takes a stream's rate from its header. The sounds that keys play stay.
 The sound chip steps in 1/4096 of 48 kHz: 32 kHz plays at 2730/4096, 31992 Hz, and falls 29 ms behind the keys in two
@@ -28,13 +28,13 @@ def rate(path):
     return struct.unpack_from('<I', head, RATE_AT)[0]
 
 
-def uneven(folder):
-    """Whether a song's music was lowered to RATE without allowing for the rate it plays at."""
+def unlike(folder, whole):
+    """Whether a song's music was lowered to RATE although it is wanted whole, or without allowing for the rate it plays at."""
     for path in Path(folder).glob('stream*.bin'):
         if rate(path) == RATE:
             with open(path, 'rb') as f:
                 f.seek(EVEN_AT)
-                return f.read(len(EVEN)) != EVEN
+                return whole or f.read(len(EVEN)) != EVEN
     return False
 
 

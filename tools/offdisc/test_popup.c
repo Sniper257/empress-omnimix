@@ -12,7 +12,10 @@ static u32 ev_kept[10];
 #define ev_home ev_kept[7]
 #define ev_ranks ev_kept[8]
 #define ev_party ev_kept[9]
+#define ev_plays ev_kept[5]
 #define PARTY_TOLD (1u<<31)
+static u32 rewards;
+#define reward_won(i) (rewards>>(i)&1)
 #define party_there() 1
 #define party_song_won() (ev_party>>23&1)
 static sdb_t sdb;static struct event event;
@@ -68,7 +71,10 @@ int main(void)
     for(i=0;i<POPUPS;i++)event.popup[i][0]=100+i,event.popup[i][1]=7;
     assert(!end()&&checks>0&&plays>0);
     ev_home=1;assert(end()==1&&shown[0]==0&&sounds==1);assert(!end()&&ev_home==(1|1<<HOME_SONGS));
-    ev_party=1u<<23;assert(end()==1&&shown[0]==POPUPS-1&&ev_party>>31&&!end());
+    ev_party=1u<<23;assert(end()==1&&shown[0]==POPUPS-REWARDS-1&&ev_party>>31&&!end());
+    rewards=1u<<1|1u<<REWARD_COVERS;assert(end()==1&&shown[0]==POPUPS-REWARDS+1&&!end());               /* no select musics there */
+    event.musics=1;assert(end()==1&&shown[0]==POPUPS-REWARDS+REWARD_COVERS&&!end());
+    rewards|=1;event.reward[0]=NOSLOT;assert(!end());event.reward[0]=0;assert(end()==1&&shown[0]==POPUPS-REWARDS&&ev_plays==(3u<<8|1u<<(8+REWARD_COVERS)));
     ev_home|=1<<5;ev_kept[4]=1<<6;                                                          /* a song of HAPPY SKY's: its frame comes with the first */
     assert(end()==3&&shown[0]==5&&shown[1]==HOME_SONGS+6&&shown[2]==HOME_SONGS+EVENT_SONGS+1);
     ev_kept[4]|=1<<7|1<<20|1<<21;assert(end()==3&&shown[0]==HOME_SONGS+7&&shown[1]==HOME_SONGS+20&&shown[2]==HOME_SONGS+21&&!end());

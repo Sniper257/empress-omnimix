@@ -1724,6 +1724,7 @@ stats_count_hook:
         ASSET_HOOK gallery_open_hook, gallery_open
         ASSET_HOOK gallery_new_hook, gallery_new
         ASSET_HOOK customize_open_hook, customize_open
+        ASSET_HOOK customize_chosen_hook, customize_chosen
         ASSET_HOOK gallery_place_hook, gallery_place
         ASSET_HOOK gallery_list_hook, gallery_list
         ASSET_HOOK gallery_load_hook, gallery_load

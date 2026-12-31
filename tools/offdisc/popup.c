@@ -13,6 +13,8 @@
 #define SCENE_DRAW 18
 #define popup_told_home (ev_home >> HOME_SONGS & HOME_ALL)
 #define popup_told_event (ev_ranks >> 8 & EVENT_ALL)
+#define POPUP_REWARD (POPUPS - REWARDS)
+#define POPUP_TOLD 8                    /* in ev_plays */
 #ifndef POPUP_TEST
 #define popup_loaded() ((s32 (*)(void))0x12ffa0)()
 #define popup_ask(container) ((void (*)(s32))0x136190)(container)
@@ -32,7 +34,8 @@ static struct { s32 on, tick, leaving, frame; u32 method[SCENE_METHODS], own; } 
 static void popup_tell(s32 i)
 {
     popup.frame = -1;
-    if (i == POPUPS - 1) ev_party |= PARTY_TOLD;
+    if (i >= POPUP_REWARD) ev_plays |= 1u << (POPUP_TOLD + i - POPUP_REWARD);
+    else if (i == POPUP_REWARD - 1) ev_party |= PARTY_TOLD;
     else if (i < HOME_SONGS) ev_home |= 1u << (HOME_SONGS + i);
     else if ((i -= HOME_SONGS) < EVENT_SONGS) {
         if (i < EV_LAST && !(popup_told_event >> (i & ~3) & 15)) popup.frame = i / 4;
@@ -49,7 +52,12 @@ static s32 popup_next(void)
         if (i < HOME_SONGS ? home >> i & 1 : songs >> (i - HOME_SONGS) & 1) return i;
         LOOP_PAD();
     }
-    return party_there() && party_song_won() && !(ev_party & PARTY_TOLD) ? POPUPS - 1 : -1;
+    if (party_there() && party_song_won() && !(ev_party & PARTY_TOLD)) return POPUP_REWARD - 1;
+    for (i = 0; i < REWARDS; i++) {
+        if (sdb.event->reward[i] != NOSLOT && !(ev_plays >> (POPUP_TOLD + i) & 1) && (i < REWARD_COVERS || sdb.event->musics) && reward_won(i)) return POPUP_REWARD + i;
+        LOOP_PAD();
+    }
+    return -1;
 }
 /* .. whose picture is there */
 static s32 popup_there(void)

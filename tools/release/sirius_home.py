@@ -43,6 +43,7 @@ ROWS, ROW, SCORES, SHOWN = 2, 28, 23, 45 << 8 | 55
 ROOM = 66, 382                                          # of the rows' picture: what is between the hints above and the score window
 PAGE, FROM = 'PLAYDATA_PAGE5', 120                      # the arcade's page without a word on it, from where it is dark enough
 FREE_STATS = 399
+PULSE, PULSE_LIGHT = 30, 30                             # DIF_ROOP's: frames from one light to the next; its strength here
 PLATES, NOTICE = {97: 98, 99: 100, 101: 102, 103: 104, 105: 98, 106: 107}, 95
 NOW_SETTING = 9
 
@@ -403,9 +404,17 @@ def setup(native, parts, tools):
         S[dark].image.paste((255, 255, 255, 255), (0, 0), words)
         ImageDraw.Draw(S[dark].image).rectangle((1, 1, size[0] - 2, size[1] - 2), outline=WINDOW)
     S[NOTICE].image = gold(S[NOTICE].size)
-    chosen = {id(S[n]) for n in PLATES}                 # black letters over white ones: no pulse, as in the arcade
+    chosen = {id(S[n]) for n in PLATES}
+    def lit(r):
+        """The plate, and once it is there its own light over it, in the time of the arcade's chosen difficulty: its letters stay black."""
+        whole = all(v & 255 >= 50 for _, v in r.keys[2])
+        since = r.start if whole else max(t for t, _ in r.keys[2])
+        times = range(since, since + (r.end - since) // PULSE * PULSE + 1, PULSE // 2)
+        plate = replace(r, keys=[*r.keys[:2], [], *r.keys[3:]]) if whole else r
+        light = replace(r, start=since, keys=[*r.keys[:2], [(t, 100 << 8 | n % 2 * PULSE_LIGHT) for n, t in enumerate(times)], []])
+        return [plate, light][:len(times)]
     for a in native.animations:
-        a.records = [replace(r, keys=[*r.keys[:2], [], *r.keys[3:]]) if id(r.what) in chosen and r.blend and all(v & 255 >= 50 for _, v in r.keys[2]) else r for r in a.records]
+        a.records = [made for r in a.records for made in (lit(r) if id(r.what) in chosen and r.blend else [r])]
 
 
 def free_window(native, art, tools):

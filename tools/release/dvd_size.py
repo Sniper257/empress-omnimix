@@ -17,7 +17,7 @@ RECORD = '.megamix/dvd.json'
 LIMIT, DUAL_LAYER = 4_700_000_000, 8_500_000_000        # bytes on a DVD; with two layers some room is lost, as no song may lie on both
 SECTOR = 2048
 CACHE = 60_000_000                     # what the launcher's cache takes, made last
-PLAN = 2                                # raised when the room is shared out in another way: the movies are made again
+PLAN = 3                                # raised when the room is shared out in another way: the movies are made again
 QUALITIES = 2, 5, 12, 31                # MPEG-2 quantisers a movie is sampled with
 ASSET = re.compile(r'\ba/[0-9a-f]{2}/[0-9a-f]{2}\b')
 
@@ -78,7 +78,7 @@ def drop(root, progress=print, limit=None):
         return 0
     record, songs = load(root), disc_songs(state)
     if limit and record and record.get('limit', LIMIT) != limit:
-        record = dict(record, limit=limit)                  # the movies stay as they are: arcade_movie.fit
+        record = dict(record, limit=limit, movies={} if limit > record.get('limit', LIMIT) else record.get('movies', {}))    # with more room they are made better
         save(root, record)
     folders = {root / 'songs' / style / name for style, name in songs}
     theirs = set().union(*(assets(f / 'song.txt') for f in folders if (f / 'song.txt').is_file()))

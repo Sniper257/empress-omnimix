@@ -109,6 +109,25 @@ static void home(void)
     sdb.event=0;assert(!spelt("SIRIUS"));home_check();sdb.event=&event;
 }
 
+/* what a song opens in CUSTOMIZE, in slots 510..518 */
+static void rewards(void)
+{
+    s32 i;
+    memset(records,0,sizeof records);memset(event.state,0,sizeof event.state);event.musics=1;
+    for(i=0;i<REWARDS;i++)event.reward[i]=SONG_KEY+510+i;
+    for(i=0;i<SIRIUS_COVERS;i++)assert(cover_won(SIRIUS_COVER+i)==(i==1));                   /* the second is no song's */
+    assert(cover_won(0)&&cover_won(SIRIUS_COVER-1)&&cover_won(SIRIUS_COVER_RANDOM));
+    done(510,3,4,5);assert(!cover_won(SIRIUS_COVER));                                       /* BEGINNER */
+    done(510,0,1,5);assert(!cover_won(SIRIUS_COVER));done(510,0,2,5);assert(cover_won(SIRIUS_COVER)&&!cover_won(SIRIUS_COVER+2));   /* FAILED, ASSIST CLEAR */
+    done(511,4,3,5);assert(cover_won(SIRIUS_COVER+2));done(514,2,3,5);assert(cover_won(SIRIUS_COVER+5)&&!cover_won(SIRIUS_COVER+4));
+    assert(music_won(0)&&music_won(SIRIUS_MUSIC_EMPRESS)&&!music_won(1)&&!music_won(4)&&!music_won(SIRIUS_MUSIC_RANDOM)&&!music_won(12));
+    done(515,3,1,5);assert(!music_won(1));done(515,1,1,5);assert(music_won(1)&&!music_won(2));  /* played is enough */
+    event.reward[6]=event.reward[7]=NOSLOT;assert(music_won(2)&&music_won(3)&&!music_won(SIRIUS_MUSIC_RANDOM));                     /* a song that is not there locks nothing */
+    done(518,0,1,5);assert(music_won(4)&&music_won(SIRIUS_MUSIC_RANDOM)&&!music_won(SIRIUS_MUSIC_RANDOM+1));
+    memset(records,0,sizeof records);event.open=1;assert(cover_won(SIRIUS_COVER)&&music_won(1));event.open=0;
+    event.musics=0;assert(music_won(12));
+}
+
 static void play(s32 stage,s32 slot,s32 d,s32 great,s32 failed)
 {
     EV_STAGE=stage;EV_SONG=SONG_KEY+slot;EV_CHART=d;game_kind=stage==2&&!failed;
@@ -263,6 +282,7 @@ int main(void)
     stages(3,2,10);play(3,61,0,10,0);assert(event.next<0);
     frames();
     home();
+    rewards();
     party();
     return 0;
 }

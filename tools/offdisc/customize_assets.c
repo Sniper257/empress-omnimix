@@ -26,7 +26,8 @@ static void ca_pick(void){
  u32 v=cs_native_asset(2);ca.pick[0]=v==SIRIUS_TURNTABLE_RANDOM?ca_random(v):v;
  v=cs_native_asset(3);ca.pick[1]=v==SIRIUS_EXPLOSION_RANDOM?ca_random(v):v;
  v=cs_native_asset(1);
- if(v==SIRIUS_COVER_RANDOM){v=ca_random(SIRIUS_COVER_RANDOM);if(v==2||v==10||v==15)v=0;}
+ if(v==SIRIUS_COVER_RANDOM)do{v=ca_random(SIRIUS_COVER_RANDOM);if(v==2||v==10||v==15)v=0;LOOP_PAD();}while(!cover_won(v));
+ if(!cover_won(v))v=0;
  ca.pick[2]=v;
 }
 /* S-RANDOM's burst for one hit, where the arcade's own is loaded: it is one of ten then. ca.native = the lanes, a bit each,

@@ -18,6 +18,8 @@
 #define SIRIUS_COVER 36u
 #define SIRIUS_COVERS 6u
 #define SIRIUS_COVER_RANDOM (SIRIUS_COVER + SIRIUS_COVERS)
+#define SIRIUS_MUSIC_EMPRESS 5u         /* select music: the arcade's own, its four artists', EMPRESS's */
+#define SIRIUS_MUSIC_RANDOM 6u
 #define SIRIUS_TURNTABLE 9u
 #define SIRIUS_TURNTABLE_RANDOM 10u
 #define SIRIUS_EXPLOSION 9u

@@ -56,7 +56,7 @@ def test_a_containers_size_in_memory():
 @pytest.mark.skipif(not shutil.which('ffmpeg'), reason='needs ffmpeg')
 def test_a_video_is_read_out_of_a_disc_image(tmp_path):
     movie, iso = tmp_path / 'm.mpg', tmp_path / 'a disc.iso'
-    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=240x240:rate=30:duration=2', *M.VIDEO, *M.SYSTEM, str(movie)], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=240x240:rate=30:duration=2', *M.VIDEO, '-g', '18', *M.SYSTEM, str(movie)], check=True)
     data = movie.read_bytes()
     iso.write_bytes(b'\1' * 5000 + data + b'\1' * 5000)
     part = V.Part(iso, 'a-00-01', 5000, len(data))

@@ -11,6 +11,7 @@ The results' music and ticks are the arcade's own already.
 from pathlib import Path
 
 import arcade_voices
+import keysound_bank
 import older_sounds
 import select_music
 
@@ -32,6 +33,8 @@ PARTY = (13, 15, 16, 17, 18, 19, 20)                    # PARTY MODE's music, fr
 MUSIC = {44: 3, 48: 2}                                  # file: loop. Song select, the menus
 LISTS = {**{'event%d' % i: n for i, n in enumerate((8, 9, 10, 11, 12, 7))}, 'course': 13}     # PARALLEL ROTATION's folders, the first event, COURSE SELECT
 PICKS = 50, 51, 52, 53, 54                              # a song's pick in those folders (arcade_voices.py)
+SELECTS = 61, 62, 63, 64                                # slots: the select music of dj TAKA, L.E.D., SUPER STAR and Galdeira
+PICK_BANK, PICK_SOUND = 3, 1                            # the file with TAKA's pick in EMPRESS, its one sound
 TITLE = {52: 6}                                         # played once; the screen goes on after 26 seconds, the arcade's as EMPRESS's
 FILES = (*BANKS, *MUSIC, *TITLE)
 
@@ -39,6 +42,19 @@ FILES = (*BANKS, *MUSIC, *TITLE)
 def find(data):
     ssp = Path(data) / older_sounds.PLACES[0].split('/', 1)[1] / older_sounds.FILE
     return ssp if ssp.is_file() and older_sounds.table(ssp) else None
+
+
+def picks(ssp, megamix):
+    """{pickN: a bank for the sound of a pick with the select music N, selectN: that music}; the last bank is for EMPRESS's own."""
+    empress = lambda file: select_music.empress(megamix, file).read_bytes()
+    own = select_music.alone(empress(PICK_BANK), PICK_SOUND, empress(select_music.SYSTEM_BANK), select_music.DECIDE_SLOT)
+    room = (select_music.LARGEST_BANK - len(own)) // 2 + keysound_bank.read(own)['samples'][0]['bytes']          # of each of its two channels
+    out = {'pick%d' % (len(SELECTS) + 1): own}
+    for n, slot in enumerate(SELECTS, 1):
+        jingle = older_sounds.sound(ssp, older_sounds.SELECTS[17][slot])
+        out['pick%d' % n] = select_music.with_sounds(own, {PICK_SOUND: jingle}, room, select_music.LARGEST_BANK)
+        out['select%d' % n] = select_music.stream(older_sounds.sound(ssp, slot))
+    return out
 
 
 def made(ssp, megamix):
@@ -63,5 +79,6 @@ def made(ssp, megamix):
         out[file] = bytes(bank)
     out.update((file, select_music.stream(sound(n))) for file, n in {**MUSIC, **LISTS}.items())
     out.update((file, select_music.stream(sound(n), repeats=False)) for file, n in TITLE.items())
+    out.update(picks(ssp, megamix))
     out.update(('party%d' % i, select_music.stream(sound(n))) for i, n in enumerate(PARTY))
     return out

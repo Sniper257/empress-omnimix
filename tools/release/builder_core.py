@@ -672,7 +672,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
-    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer')) if o['songs'] == 'sirius' and o.get(key)]
+    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer'), ('best', '--best')) if o['songs'] == 'sirius' and o.get(key)]
     imported += ['--song-list', tool(SONG_LISTS[o['songs']])] if SONG_LISTS[o['songs']] else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()

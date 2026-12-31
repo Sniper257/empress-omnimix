@@ -23,7 +23,7 @@ class StreamRate(unittest.TestCase):
             self.assertEqual(R.lower_all(folder, lambda *a: None), 1)
             self.assertEqual(R.lower_all(folder, lambda *a: None), 0)
             self.assertEqual(R.rate(music), 32000)
-            self.assertFalse(R.uneven(song))
+            self.assertEqual([R.unlike(song, whole) for whole in (False, True)], [False, True])
             data = music.read_bytes()
             self.assertEqual(data[R.VOLUME_AT], 85)
             raw = np.frombuffer(S.disguise(data[R.HEADER:], S.STREAM_DELTA, reverse=True), np.uint8).reshape(-1, 2, 16)
@@ -37,7 +37,7 @@ class StreamRate(unittest.TestCase):
             data = bytearray(data)
             data[R.EVEN_AT:R.EVEN_AT + 4] = bytes(4)                                 # as lowered before
             music.write_bytes(data)
-            self.assertTrue(R.uneven(song))
+            self.assertTrue(R.unlike(song, False))
 
     def test_long_music_ends_with_the_keys(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -1007,6 +1007,7 @@ def main(argv=None):
     p.add_argument('--song-list', type=Path, action='append', default=[], metavar='FILE', help='only the songs of this text file (repeatable), one id a line '
                    '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle; sirius-ps2.txt: SIRIUS as a PS2 game); '
                    'the older songs it names go into an OLD VERSION folder')
+    p.add_argument('--whole-music', action='store_true', help='music that was lowered to 32 kHz for a DVD is made again at 44.1')
     p.add_argument('--style-folders', action='store_true', help='with --song-list: the older songs go into a folder for each style')
     p.add_argument('--party-list', type=Path, metavar='FILE', help='a --song-list whose songs are in for PARTY MODE: smaller sound banks')
     p.add_argument('--only-listed', action='store_true', help='--install takes out arcade songs that are in no --song-list')
@@ -1172,7 +1173,7 @@ def main(argv=None):
     atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
     jobs = []
-    from stream_rate import uneven
+    from stream_rate import unlike
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
         budget = min(a.bank_budget, PARTY_BUDGET) if s['id'] in party else a.bank_budget
@@ -1191,7 +1192,7 @@ def main(argv=None):
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
                 and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
-        again = done and uneven(megamix / 'songs' / s['style'] / s['folder'])          # its music from the work files, then lowered anew
+        again = done and unlike(megamix / 'songs' / s['style'] / s['folder'], a.whole_music)          # its music from the work files, then lowered anew
         prev = previous.get(s['id'], {})
         if done and not again or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
