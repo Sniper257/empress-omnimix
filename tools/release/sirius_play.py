@@ -13,6 +13,10 @@ GLOW = 0, 131, 255
 EDGE, DARK = (255, 40, 80), (48, 0, 10)                     # of the black ANOTHER's letters
 SPRITES = 129                                               # EMPRESS's; EFFECTOR OFF follows them (launcher/main.c PLAY_NO_EFFECT)
 
+# the score graph's panel beside a wide lane (1P, 2P) and DOUBLE's lanes at the left: from and to where the frames leave room, an even column
+# of its edge, where the dark strip starts, whether it is the other way round; a column of its bevel
+GRAPHS, BEVEL = {189: (275, 603, 314, 316, False), 190: (37, 365, 314, 316, True), 191: (377, 622, 221, 223, False)}, 4
+
 
 def version(arcade):
     """2DX17 of the letters of 2ND, EXTRA and 1ST; the 7 is an N without its left leg."""
@@ -120,4 +124,27 @@ def signs(number, native, arcade, tools):
     animation, own = native.animations[failed], arcade.animations['MISS']
     animation.records, animation.length = own.records, own.length
     tools.screens.trimmed(native, before)
+    return native.packed()
+
+
+def graph(number, native):
+    """The score graph's panel: as wide as the arcade's frames leave room, and its dark strip at the edge gone."""
+    from PIL import Image, ImageOps
+    left, right, even, strip, mirrored = GRAPHS[number]
+    panel, place = native.sprites[0], native.animations[1].records[0].keys[0][0][1]
+    image = native.image(panel).convert('RGBA')
+    if mirrored:                                        # as the first player's
+        image = ImageOps.mirror(image)
+    more = 0 if mirrored else place - left
+    out = Image.new('RGBA', (right - left, image.height))
+    if more:                                            # its bevel is drawn out; what is behind its lower corners
+        out.paste(image.getpixel((even, 200)), (0, 0, out.width, image.height - 1))
+        out.alpha_composite(image.crop((BEVEL, 0, BEVEL + 1, image.height)).resize((more, image.height)), (BEVEL, 0))
+        out.alpha_composite(image.crop((0, 0, BEVEL, image.height)))
+    out.alpha_composite(image.crop((BEVEL if more else 0, 0, strip, image.height)), (BEVEL + more if more else 0, 0))
+    out.alpha_composite(image.crop((even, 0, even + 1, image.height)).resize((out.width - strip - more, image.height)), (strip + more, 0))
+    for r in native.animations[1].records:
+        if r.what is panel:
+            r.keys[0] = [(t, x + left - place, *rest) for t, x, *rest in r.keys[0]]
+    panel.image = ImageOps.mirror(out) if mirrored else out
     return native.packed()

@@ -962,6 +962,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
                     made[number] = sirius_play.signs(number, N.Native(originals[number]), arcades(PLAY), tools)
                 except FAILURES as e:
                     progress('sirius menus: EMPRESS\'s stage signs (%s)' % (str(e) or type(e).__name__))
+        made.update((number, sirius_play.graph(number, N.Native(originals[number]))) for number in sirius_play.GRAPHS)
         if there('title', True):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
         at('sounds')
@@ -989,7 +990,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe), *inside(gems)],
               (*sorted(HERE.glob('sirius_*.py')), sounds.select_music.__file__, older_frames.__file__, style_logos.__file__), models, make, progress,
-              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
+              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, *sirius_play.GRAPHS, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
     return True
 
 
