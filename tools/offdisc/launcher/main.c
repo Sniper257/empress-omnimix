@@ -1370,6 +1370,25 @@ static int apply_word(u32 va, u32 orig, u32 nw, const char *who)
     return 0;
 }
 
+/* What PCSX2 lets pass and a console stops at: pictures of a container that is not loaded are read from address 0. They are left out,
+ * as animations are (asset_anim_guard). And OPTIONS, alone of all screens, waits for the end of a fade that is over by then. */
+static int console_words(void)
+{
+    static const u32 word[][3] = {
+        { 0x134078, 0x0000382d, 0x03e00008 }, { 0x13407c, 0x8ce20214, 0 },
+        { 0x135458, 0x0000382d, 0x03e00008 }, { 0x13545c, 0x8ce20218, 0x24020001 },     /* an animation's length: 1 */
+        { 0x1354d8, 0x0000482d, 0x03e00008 }, { 0x1354dc, 0xad250220, 0 },
+        { 0x135528, 0x0000482d, 0x03e00008 }, { 0x13552c, 0xad25021c, 0 },
+        { 0x1356b0, 0x0000582d, 0x03e00008 }, { 0x1356b4, 0x27a20018, 0x27bd0020 },
+        { 0x135758, 0x0000402d, 0x03e00008 }, { 0x13575c, 0x8d020214, 0 },
+        { 0x1357a8, 0x0000482d, 0x03e00008 }, { 0x1357ac, 0x8d230214, 0xa4c00004 },     /* a picture's place: no width */
+        { 0x1c82b0, 0x14400196, 0 },
+    };
+    int errs = 0;
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "console");
+    return errs;
+}
+
 /* Tables and paths share the reserved block. TAB_HI is the preferred path
  * start for small builds, not a fixed table-capacity limit. Build paths in
  * launcher-only memory, then publish them after the measured final tables. */
@@ -3608,6 +3627,7 @@ static int build_inner(u32 *entry)
         }
     }
     free(vt);
+    errs += console_words();
     if (save_at<RES_LO || save_at+4>RES_LO+(u32)vlen || save_diag_at<RES_LO || save_diag_at+48>RES_LO+(u32)vlen) {logf_("runtime save ABI invalid\n");errs++;}
     else logf_("Memory-card checkpoints: ON\n");
     if (skin_apply(skin_at)) { logf_("skin: settings not applied\n"); errs++; }
