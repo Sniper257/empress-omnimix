@@ -35,11 +35,26 @@ KEYS = 19, 24, 254, 242                                 # its picture of the key
 
 # The console's own window (0x209330), a line for each of its rows: ASSIST's of ours, in its own lettering
 EASY, SCRATCH, KEYS5, BATTLE, GLOW = 27, 24, 23, 25, 38   # container 297
-LETTERS = {'E': (EASY, 31, 42), 'Y': (EASY, 71, 81), 'A-SCR': (SCRATCH, 28, 83), 'A': (SCRATCH, 28, 41), 'C': (SCRATCH, 59, 70),
-           '5KEYS': (KEYS5, 25, 85), 'L': (BATTLE, 68, 79)}                              # where they are there
-DASH = slice(9, 11), slice(12, None)                    # of that A: what is the - after it
-EDGE, SPACE, NARROW = 3, 2, 64                          # of a cell; between two letters; what LEGACY has to fit in
-THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, their edges on each other
+LETTERS = {'L': (BATTLE, 68, 79), 'E': (EASY, 31, 42), 'A': (BATTLE, 31, 43), 'C': (SCRATCH, 59, 70), 'Y': (KEYS5, 60, 74), 'A-SCR': (SCRATCH, 28, 83),
+           '5KEYS': (KEYS5, 25, 85)}                    # where they are there
+G = """
+...+#####+..
+.+########+.
+.##########.
+####+..+####
+###+....+++.
+###.........
+###...######
+###...######
+###...++####
+###+.....###
+####+...+###
+.###########
+.+######+###
+...#####.+##"""                                         # as in TRAINING's REGUL-SPEED, the only one in this lettering, but not narrowed
+EDGE = 3                                                # of a cell
+GAPS = 0, 1, 1, 1, 0                                    # between the letters of LEGACY
+THIRDS = (0, 66), (65, 72), (136, 85)                   # ASSIST's three cells in the place of the game's two, their edges on each other
 
 
 def lit(bar, letters):
@@ -134,20 +149,15 @@ def cut(cell, start, end):
     return np.asarray(cell.convert('L')).astype(float)[EDGE:-EDGE, start:end] / 255
 
 
-def spelled(*letters):
+def legacy(part):
+    """LEGACY, of the letters that there are."""
     import numpy as np
-    gap = np.zeros((letters[0].shape[0], SPACE))
-    return np.concatenate([part for n, letter in enumerate(letters) for part in ((gap, letter) if n else (letter,))], 1)
-
-
-def with_bar(c):
-    """A G: a C with a bar."""
-    import numpy as np
-    out, rows = c.copy(), np.where((c > .5).any(1))[0]
-    middle, right = (rows[0] + rows[-1] + 1) // 2, c.shape[1]
-    out[middle:middle + 2, right // 2:] = 1
-    out[middle:rows[-1] - 1, right - 3:] = 1
-    return out
+    rows = G.split()
+    drawn, top = np.array([['.+#'.index(c) / 2 for c in row] for row in rows]), np.where((part('C') > .5).any(1))[0][0]
+    g = np.zeros((part('C').shape[0], drawn.shape[1]))
+    g[top:top + len(rows)] = drawn
+    letters = [part('L'), part('E'), g, part('A'), part('C'), part('Y')]
+    return np.concatenate([letters[0], *(x for gap, letter in zip(GAPS, letters[1:]) for x in (np.zeros((g.shape[0], gap)), letter))], 1)
 
 
 def cell(like, letters, width, glow=None):
@@ -159,25 +169,23 @@ def cell(like, letters, width, glow=None):
     out.paste(like.crop((like.width - width + room, 0, like.width, like.height)), (room, 0))
     inside = width - 2 * EDGE, like.height - 2 * EDGE
     words = Image.fromarray((letters * 255).astype(np.uint8))
-    words = words.resize((min(words.width, NARROW), words.height), Image.LANCZOS)
-    out.paste(glow.convert('RGBA').resize(inside, Image.BILINEAR) if glow else (0, 0, 0, 255), (EDGE, EDGE, EDGE + inside[0], EDGE + inside[1]))
+    out.paste((0, 0, 0, 255), (EDGE, EDGE, EDGE + inside[0], EDGE + inside[1]))
+    if glow:                                            # as wide as the game's own light
+        out.paste(glow.convert('RGBA').resize((inside[0] + 1, inside[1]), Image.BILINEAR), (EDGE, EDGE))
     out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (EDGE + (inside[0] - words.width) // 2, EDGE), words)
     return out
 
 
 def cells(native):
-    """[ASSIST's line with LEGACY NOTE, an empty cell, its three cells lit]"""
+    """[ASSIST's line with LEGACY NOTE, its three cells without their words, the same lit]"""
     from PIL import Image
     images = {n: native.image(n) for n in (EASY, SCRATCH, KEYS5, BATTLE, GLOW)}
-    part = lambda name: cut(images[LETTERS[name][0]], *LETTERS[name][1:]).copy()
-    a = part('A')
-    a[DASH] = 0
-    legacy = spelled(part('L'), part('E'), with_bar(part('C')), a, part('C'), part('Y'))
-    line, glowing = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], images[SCRATCH].height)), []
-    for word, (x, width) in zip((part('A-SCR'), part('5KEYS'), legacy), THIRDS):
-        line.paste(cell(images[SCRATCH], word, width), (x, 0))
-        glowing.append(cell(images[SCRATCH], word, width, images[GLOW]))
-    return [line, cell(images[SCRATCH], 0 * a, THIRDS[-1][1])] + glowing
+    part = lambda name: cut(images[LETTERS[name][0]], *LETTERS[name][1:])
+    words, like = (part('A-SCR'), part('5KEYS'), legacy(part)), images[SCRATCH]
+    line = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], like.height))
+    for word, (x, width) in zip(words, THIRDS):
+        line.paste(cell(like, word, width), (x, 0))
+    return [line] + [cell(like, 0 * word, width) for word, (_, width) in zip(words, THIRDS)] + [cell(like, word, width, images[GLOW]) for word, (_, width) in zip(words, THIRDS)]
 
 
 def double(arcade):

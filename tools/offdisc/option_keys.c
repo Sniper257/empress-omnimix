@@ -112,7 +112,7 @@ void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn)
 static s32 ok_cell_art(void) { short size[4];sprite_size(OK_CELLS,size);return size[2]==221; }
 static void ok_cells(s32 layer)
 {
-    static const short third[3]={0,74,147};
+    static const short third[3]={0,65,136};
     s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),*o=ok_block(),window,n=0,i,phase=I32(OK_WINDOWS+0x548)%180,light;
     if (phase<0)phase=0;
     light=50+phase*(180-phase)/162;                                                         /* 50 to 100 and back, as the game's */
@@ -125,8 +125,8 @@ static void ok_cells(s32 layer)
         for (i=0;i<3;i++) {
             LOOP_PAD();
             if (!w[OK_SCRATCH+i])continue;
-            ok_draw(OK_CELLS+1,at[0]+third[i],at[1],100,layer-5);                           /* without its white word, which would shine through */
-            ok_draw(OK_CELLS+2+i,at[0]+third[i],at[1],light,layer-6);
+            ok_draw(OK_CELLS+1+i,at[0]+third[i],at[1],100,layer-5);                         /* without its white word, which would shine through */
+            ok_draw(OK_CELLS+4+i,at[0]+third[i],at[1],light,layer-6);
         }
     }
 }
