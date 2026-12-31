@@ -1771,7 +1771,7 @@
   "tools/release/compiled.py": "350d00368718768e1db8f935411f38f6a75ff221f004cc54df4b4cc13cafc7a6",
   "tools/release/coverage_match.py": "71b69b42a1e1670bb39d6ce7aacd07f8a0649238a35ae366bde0a5d24a49b36f",
   "tools/release/deferred_text.py": "ee85032f7132069a8413a9683d54ed088d167ee59996b4924b99e1fa09536966",
-  "tools/release/disc_image.py": "3a6c1384b8cdaf0428bb5e32f68ebcdebf4e8c193df7b698e3bcf74ae65539b3",
+  "tools/release/disc_image.py": "a99d61822d09bd3ca03794b5017527a865a8403d81fff84830a0e6e79f0d6bff",
   "tools/release/disc_movies.py": "9edb092670833f4054265a87fa5f93627f34ba00a6547044396b689a0c78168b",
   "tools/release/discs.py": "e486f38b4ea302d841c081d9a844a359ceddc76b6a9ca4a83d47c19db66da26f",
   "tools/release/dump_record.py": "6191666fe7033418abffe9dbd83736e22c54036c33bea9b0fff1cae2b6d03a8a",

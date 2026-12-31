@@ -65,17 +65,13 @@ BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x1
 # launcher.cfg as the arcade has it; what is not here has its default
 HOW_TO = ' - how to burn.txt', '''{name}
 
-Try it in PCSX2 first: it opens the ISO as it is.
-
 To burn it:
 1. Disc: a {disc}.
 2. In ImgBurn (free): "Write image file to disc", and choose {open}{why}
 3. Write speed: the slowest your burner offers, 4x or less.
 4. Leave "Verify" ticked.
-5. A tip from PS2 burning guides: with a DVD+R, set the book type to DVD-ROM if your burner can
+5. With a DVD+R, set the book type to DVD-ROM if your burner can
    (ImgBurn: Tools > Drive > Change Book Type).
-
-A PlayStation 2 plays burned discs only when it has been prepared for them.
 '''
 SETTINGS = '''gamepath host:
 video 0
