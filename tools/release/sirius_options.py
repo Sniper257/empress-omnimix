@@ -53,8 +53,8 @@ G = """
 .+######+###
 ...#####.+##"""                                         # as in TRAINING's REGUL-SPEED, the only one in this lettering, but not narrowed
 EDGE = 3                                                # of a cell
-GAPS = 0, 1, 1, 1, 0                                    # between the letters of LEGACY
-THIRDS = (0, 66), (65, 72), (136, 85)                   # ASSIST's three cells in the place of the game's two, their edges on each other
+NARROW = (9, 1), (9, 1), (10, 1), (11, 0), (9, 0), (12, 0)     # LEGACY's letters in its cell: how wide, the gap after each
+THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, their edges on each other
 
 
 def lit(bar, letters):
@@ -150,14 +150,19 @@ def cut(cell, start, end):
 
 
 def legacy(part):
-    """LEGACY, of the letters that there are."""
+    """LEGACY, of the letters that there are, narrowed."""
     import numpy as np
+    from PIL import Image
     rows = G.split()
     drawn, top = np.array([['.+#'.index(c) / 2 for c in row] for row in rows]), np.where((part('C') > .5).any(1))[0][0]
     g = np.zeros((part('C').shape[0], drawn.shape[1]))
     g[top:top + len(rows)] = drawn
-    letters = [part('L'), part('E'), g, part('A'), part('C'), part('Y')]
-    return np.concatenate([letters[0], *(x for gap, letter in zip(GAPS, letters[1:]) for x in (np.zeros((g.shape[0], gap)), letter))], 1)
+    out = []
+    for letter, (width, gap) in zip((part('L'), part('E'), g, part('A'), part('C'), part('Y')), NARROW):
+        inked = np.where((letter > .5).any(0))[0]       # its strokes start and end on whole points
+        small = Image.fromarray(letter[:, inked[0]:inked[-1] + 1].astype('float32')).resize((width, len(letter)), Image.BOX)
+        out += [(np.asarray(small) / .85).clip(0, 1), np.zeros((len(letter), gap))]
+    return np.concatenate(out, 1)
 
 
 def cell(like, letters, width, glow=None):
@@ -172,7 +177,7 @@ def cell(like, letters, width, glow=None):
     out.paste((0, 0, 0, 255), (EDGE, EDGE, EDGE + inside[0], EDGE + inside[1]))
     if glow:                                            # as wide as the game's own light
         out.paste(glow.convert('RGBA').resize((inside[0] + 1, inside[1]), Image.BILINEAR), (EDGE, EDGE))
-    out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (EDGE + (inside[0] - words.width) // 2, EDGE), words)
+    out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (EDGE + (inside[0] - words.width + 1) // 2, EDGE), words)
     return out
 
 

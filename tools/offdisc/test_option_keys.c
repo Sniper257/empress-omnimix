@@ -59,7 +59,7 @@ static void test_cells(void){
  option_windows(10);assert(n==1 && drawn[0].sprite==OK_CELLS && drawn[0].x==206 && drawn[0].y==263);
  for(i=0;i<3;i++)assist_line(0);
  assert(!block[7] && !block[8] && block[9]);
- n=0;option_windows(10);assert(n==3 && drawn[1].sprite==OK_CELLS+3 && drawn[2].sprite==OK_CELLS+6 && drawn[2].x==206+136);
+ n=0;option_windows(10);assert(n==3 && drawn[1].sprite==OK_CELLS+3 && drawn[2].sprite==OK_CELLS+6 && drawn[2].x==206+147);
  keys[0]=1;n=0;cells=0;option_windows(10);assert(!n);
  memset(block,0,sizeof block);memset(windows,0,sizeof windows);
 }
