@@ -1,6 +1,6 @@
 /* The title screen's demo plays one of EMPRESS's own songs. SIRIUS as a PS2 game has the arcade's songs for it, one after the
  * other; and with none of EMPRESS's in the game its list would be empty, and it would play song -1: then added songs, picked
- * anew each time. They are bound like a folder's. */
+ * anew each time. They are bound like a folder's. Songs that are still to be won are left out: half of the arcade's list. */
 #define DEMO_SONGS 16
 #define DEMO_SONG (*(s32 *)0x2ad34c)    /* gp - 0x78a4: the one played */
 
@@ -10,7 +10,7 @@ static s32 demo_random(u16 *keys)
     for (i = 0; i < (s32)sdb.n_new && n < DEMO_SONGS; i++) {        /* it plays the HYPER charts, for SP or DP */
         row = (row + 1) % (s32)sdb.n_new;
         const u16 *chart = sdb.chart_index + (FIRST + row) * 10;
-        if (chart[1] != NOSLOT && chart[6] != NOSLOT && !(n && wheel_random(4))) keys[n++] = SONG_KEY + row;
+        if (chart[1] != NOSLOT && chart[6] != NOSLOT && !event_locked(row) && !(n && wheel_random(4))) keys[n++] = SONG_KEY + row;
         LOOP_PAD();
     }
     return n;
@@ -20,10 +20,14 @@ static s32 demo_random(u16 *keys)
 static s32 demo_arcade(u16 *keys)
 {
     static s32 at;
-    s32 i, n = sdb.demo_n, last = DEMO_SONG >= 99 || DEMO_SONG < 0 ? sdb.slot_of[DEMO_SONG & 255] : NOSLOT;
+    s32 i, n = sdb.demo_n, open = 0, last = DEMO_SONG >= 99 || DEMO_SONG < 0 ? sdb.slot_of[DEMO_SONG & 255] : NOSLOT;
     for (i = 0; i < n; i++) { if (last != NOSLOT && sdb.demo[i] == SONG_KEY + last) at = (i + 1) % n; LOOP_PAD(); }
-    for (i = 0; i < n; i++) { keys[i] = sdb.demo[(at + i) % n]; LOOP_PAD(); }
-    return n;
+    for (i = 0; i < n; i++) {
+        u16 key = sdb.demo[(at + i) % n];
+        if (!event_locked(key - SONG_KEY)) keys[open++] = key;
+        LOOP_PAD();
+    }
+    return open;
 }
 
 /* opening: the title screen has just opened, and plays the first of them itself (0x1a2bc8) */
@@ -33,7 +37,8 @@ void title_demo(u8 *scene, u32 opening)
     u16 keys[DEMO_SONGS];
     ((void (*)(u8 *))0x1a2c10)(scene);
     if ((*count && !sdb.demo_n) || !sdb.n_new || !ensure_saves()) return;
-    n = sdb.demo_n ? demo_arcade(keys) : demo_random(keys);
+    n = demo_arcade(keys);
+    if (!n) n = demo_random(keys);
     if (!n || !bind_keys(keys, n)) return;
     for (i = 0; i < n; i++) { songs[i] = (signed char)key_alias(keys[i]); LOOP_PAD(); }
     *count = n;

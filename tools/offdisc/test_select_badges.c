@@ -42,6 +42,7 @@ static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_x;
 #define REMOD_DRAW(s,x,y,l,o,u,c,w) (remod_drawn+=(x)*1000+(y))
 #define REMOD_BOX(...) (remod_drawn=-1)
 static u32 spr_panel_genre(s32 id){return 1000+id;}
+static s32 panel_row(s32 id){return song_catalog_row(id);}
 static u32 spr_panel_big(s32 id){return 2000+id;}
 static u32 spr_panel_artist(s32 id){return 3000+id;}
 typedef struct {u32 sprite;s32 x,y,ax,own,under;} draw_t;

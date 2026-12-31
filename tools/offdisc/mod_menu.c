@@ -387,6 +387,7 @@ static u32 menu_update(u8 *scene)
 unsigned long long menu_update_call(FS_ARGS)
 {
 #ifdef SPR_ASYNC
+    roulette_turn();
     sa_select((u8 *)(unsigned long)a,menu.active);
 #endif
     song_preview_update((u8 *)(unsigned long)a,menu.active);

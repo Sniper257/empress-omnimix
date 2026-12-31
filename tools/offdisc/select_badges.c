@@ -22,6 +22,7 @@ static u32 folder_title(s32 id)
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
 #define score_shown(song,mode,d) remod_score(song,mode,d)
 u32 spr_panel_big(s32),spr_panel_genre(s32),spr_panel_artist(s32);
+s32 panel_row(s32);
 static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has a badge for this row (0xfe080) */
 {
     if (!RM_ACTIVE(RM_DJLEVEL))return 0;
@@ -94,7 +95,7 @@ static s32 logo_with_title(u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
     if (party_on())return 0;                                                                /* the arcade's has its own places and no logo */
-    s32 look=skin.menu_look!=0,row=sdb.logo?song_catalog_row((s8)I32(MS_STATE+0x28)):-1,logo=row<0?0:sdb.logo_of[row];
+    s32 look=skin.menu_look!=0,row=sdb.logo?panel_row((s8)I32(MS_STATE+0x28)):-1,logo=row<0?0:sdb.logo_of[row];
     short size[4];
     u8 copy[64];
     if (!logo)return 0;

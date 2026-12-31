@@ -931,19 +931,6 @@ static const u8 *spr_source(s32 c,s32 k,u32 rows)
     }
     spr_read_bytes=0;return 0;
 }    /* one complete title sprite, bounded by the strip geometry */
-#include "random_title.h"
-
-static void random_title_unpack(void)
-{
-    if(ui_active)return;
-    spr_read_bytes=0;spr_forget_result();
-    u32 i,n=0,j;
-    for(i=0;i<sizeof random_title_rle;i+=2) {
-        for(j=0;j<random_title_rle[i];j++) {spr_buf[n++]=random_title_rle[i+1];LOOP_PAD();}
-        LOOP_PAD();
-    }
-}
-
 #include "result_title.c"
 #ifdef SPR_ASYNC
 #include "select_artwork.c"
@@ -1043,7 +1030,7 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     if(ui_active){spr_diag[5]++;return;} /* A modal overlay owns this scratch until its call returns. */
 #ifdef SPR_ASYNC
     /* A pending miss cannot evict an on-screen owner or issue FILEIO. */
-    if(sa.data && (u32)k<sdb.n_new && !retained){source=sa_source(c,k);if(!source){spr_diag[6]++;return;}}
+    if(sa.data && !retained){source=sa_source(c,k);if(!source){spr_diag[6]++;return;}}
     /* Pages make several cold labels available together. Keep metadata
      * getters from spending the upload budget before visible draws arrive. */
     if(sa.wheel_state==1&&!c){
@@ -1075,9 +1062,8 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     /* Disk cache changes/short reads must never become dimensions or pixels.
      * Keep the stable song handle empty so the next draw can retry safely. */
     if(retained){source=result_title.data;result_title_stats[1]++;}
-    else if(c==1 && (u32)k==sdb.n_new)random_title_unpack();
     #ifdef SPR_ASYNC
-    else if(sa.data && (u32)k<sdb.n_new){} /* already validated worker bundle */
+    else if(sa.data){} /* already validated worker bundle */
 #endif
     else if(!(source=spr_source(c,k,sc->rows)))goto bad_sprite;
     if(spr_u32(source)!=0x31525053u)goto bad_sprite;
@@ -1087,9 +1073,6 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     n = w * h;
     if (n > sizeof spr_buf - 12) goto bad_sprite;
     if(retained){if(12+n>result_title.bytes)goto bad_sprite;}
-    else if(c==1 && (u32)k==sdb.n_new) {
-        if(12+n>RANDOM_TITLE_BYTES)goto bad_sprite;
-    }
     sheet_put(px, sw, y0 & 1023, sc->rows, source + 12, w, h, source[10]);
     *(u16 *)rect = 0; *(u16 *)(rect + 2) = y0; *(u16 *)(rect + 4) = w; *(u16 *)(rect + 6) = h;
     for (i = 0; i < (u32)N_TEX; i++) {                 /* re-upload the sheet */
@@ -1152,8 +1135,7 @@ void spr_draw(s32 cont, s32 idx)
     if ((u32)c >= NSPR) return;
     sc = &sdb.spr[c];
     k = idx - sc->first - sc->n;
-    if (!sc->n || k > sdb.n_new || (k==sdb.n_new && c!=1) ||
-        (k<sdb.n_new && sdb.spr_off[k * NSPR + c] == ~0u)) return;
+    if (!sc->n || k >= sdb.n_new || sdb.spr_off[k * NSPR + c] == ~0u) return;
     if (!(e = spr_cont(sc))) { if (c) spr_diag_missing(); return; }
 #ifdef SPR_ASYNC
     sa_publish();sa.drawing=1;
@@ -1165,38 +1147,31 @@ void spr_draw(s32 cont, s32 idx)
 }
 
 /* FUN_001e3410 / 33d0 / 3390 / 3350 (song id -> wheel title / big title / genre / artist sprite handle) */
+static u32 title_of(s32 row, s32 c)
+{
+    static const u8 field[NSPR] = { 0xb8, 0xb0, 0xac, 0xb4 };
+    s32 k = row - FIRST;
+    u32 h;
+    if (k < 0) return *(u32 *)(rec_of(song_ctx(), row) + field[c]);
+    if (!sdb.spr_off || sdb.spr_off[k * NSPR + c] == ~0u || !sdb.spr[c].n) { if (c) spr_diag[3]++; return 0; }
+    h = spr_get(c, k);
+    if (c) { spr_diag[1]++; spr_diag[2] = h; }
+    return h;
+}
 static u32 title_spr(s32 id, s32 c, s32 field)
 {
-    s32 row=song_catalog_row(id),k=row-FIRST;
-    if(row<0)return 0;
-    if (row >= FIRST && sdb.spr_off && sdb.spr_off[k * NSPR + c] != ~0u &&
-        sdb.spr[c].n) {
-        u32 h = spr_get(c, k);
-        if (c) { spr_diag[1]++; spr_diag[2] = h; }
-        return h;
-    }
-    if (c && row >= FIRST) spr_diag[3]++;
-    return *(u32 *)(rec_of(song_ctx(), id) + field);
+    s32 row = song_catalog_row(id);
+    u32 h;
+    if (row < 0) return 0;
+    h = title_of(row, c);
+    return h ? h : *(u32 *)(rec_of(song_ctx(), id) + field);
 }
 u32 spr_wheel(s32 id) { return title_spr(id, 0, 0xb8); }
 u32 spr_big(s32 id) { return title_spr(id, 1, 0xb0); }
 u32 spr_genre(s32 id) { return title_spr(id, 2, 0xac); }
 u32 spr_artist(s32 id) { return title_spr(id, 3, 0xb4); }
 
-/* Only music-select panel call sites use these wrappers. Leave gameplay,
- * RESULT and native RANDOM's actual choice/difficulty logic untouched. The
- * extra stable rect is a RAM-generated title (big), or an empty rect (others). */
-static u32 panel_spr(s32 id,s32 c,s32 field)
-{
-    if(MS_STATE && I32(MS_STATE+0x24)==124 && I32(MS_STATE+0x28)==id && sdb.spr[c].n) {
-        spr_cache_t *sc=&sdb.spr[c];
-        return c==1?spr_get(c,sdb.n_new):((u32)sc->cont<<16)|(sc->first+sc->n+sdb.n_new);
-    }
-    return title_spr(id,c,field);
-}
-u32 spr_panel_big(s32 id) {return panel_spr(id,1,0xb0);}
-u32 spr_panel_genre(s32 id) {return panel_spr(id,2,0xac);}
-u32 spr_panel_artist(s32 id) {return panel_spr(id,3,0xb4);}
+#include "roulette.c"
 
 /* ---- current folder: never the hidden ALL VERSION ---- */
 
