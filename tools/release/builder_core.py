@@ -413,11 +413,11 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'iso': ('megamix', 'image'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
-MORE = {'sirius': ('image', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
+MORE = {'sirius': ('image', 'infinitas', 'picture', 'sprites', 'copy_to', 'release')}      # shown on request
 NEW = 'full', 'sirius'                          # jobs that can make their folder
 SIRIUS_OWN = {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'}     # the SIRIUS CS tab's own files for these
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'resort', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'resort', 'infinitas', 'picture', 'sprites', 'remod', 'copy_to', 'work', 'image'}
 REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), ('sirius', 'contents'), ('sirius', 'older'), ('sirius', 'remod')}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -636,7 +636,7 @@ def warnings(v, running, room=40):
                 seen.add(drive)
                 out.append(Row('', 'warn', 'w_space', {'free': '%.0f' % free, 'drive': drive}))
     if {'import', 'extras'} & set(running):
-        out += [Row('', 'warn', 'w_picture', {'path': v['picture']})] if v.get('picture') and not Path(v['picture']).is_file() else []
+        out += [Row('', 'warn', 'w_picture', {'path': v[own]}) for own in ('picture', 'infinitas') if v.get(own) and not Path(v[own]).is_file()]
         out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
         out += [Row('', 'warn', 'w_resort', {'path': v['resort']})] if v.get('resort') and not older_titles.folder([v['resort']]) else []
@@ -683,9 +683,10 @@ def commands(rows, v, o):
     for folder in older_folders(v):
         for line in (imported, extras):
             line += ['--older', folder]
-    if v.get('picture'):
-        for line in (imported, extras):
-            line += ['--gallery-picture', v['picture']]
+    for own, flag in ('picture', '--gallery-picture'), ('infinitas', '--infinitas-logo'):
+        if v.get(own):
+            for line in (imported, extras):
+                line += [flag, v[own]]
     if v.get('resort'):
         for line in (imported, extras):
             line += ['--resort', v['resort']]

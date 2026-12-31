@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 NAMES = '1st', 'sub', '2nd', '3rd', *('%dth' % n for n in range(4, 21)), '21st', '22nd', '23rd', *('%dth' % n for n in range(24, 35))
+OWN = 'infinitas'                                       # comes after them: a picture of the player's own, for SIRIUS PS2's home version songs
 SIZE = 100, 25
 FILE = 'skins/logos.bin'                                # 'LOGO', how many; 256 colours as the game stores them; w, h of each; their pixels
 FAINT = 90                                              # less opaque than that is the glow around them
@@ -24,6 +25,12 @@ def fitted(image):
     image = image.crop(image.getchannel('A').point(lambda v: 255 * (v > FAINT)).getbbox())
     by = min(SIZE[0] / image.width, SIZE[1] / image.height)
     return image.resize((max(1, round(image.width * by)), max(1, round(image.height * by))), Image.LANCZOS)
+
+
+def own(path):
+    """The player's picture, or a clear pixel."""
+    from PIL import Image
+    return fitted(Image.open(path)) if path else Image.new('RGBA', (1, 1))
 
 
 def pictures(path):
@@ -56,24 +63,29 @@ def read(data):
     from PIL import Image
     import text_native
     count = struct.unpack_from('<I', data, 4)[0] if data[:4] == b'LOGO' else 0
-    if count != len(NAMES):
+    if count != len(NAMES) + 1:
         raise ValueError('not the logos of the styles')
     colours = np.frombuffer(data, np.uint8, 1024, 8).reshape(256, 4)[[text_native.swizzle(i) for i in range(256)]].astype(int)
     colours[:, 3] = np.minimum(255, colours[:, 3] * 255 // 128)
     out, at = {}, 1032 + 4 * count
-    for n, name in enumerate(NAMES):
+    for n, name in enumerate((*NAMES, OWN)):
         w, h = struct.unpack_from('<2H', data, 1032 + 4 * n)
         out[name] = Image.fromarray(colours.astype(np.uint8)[np.frombuffer(data, np.uint8, w * h, at).reshape(h, w)])
         at += w * h
     return out
 
 
-def build(contents, megamix, progress=print):
+def build(contents, megamix, infinitas=None, progress=print):
     import megamix as M
     found = source(contents)
     try:
+        last = own(infinitas)
+    except (OSError, TypeError, ValueError) as e:           # no picture, or an empty one
+        progress('left out: %s (%s)' % (infinitas, e))
+        last = own(None)
+    try:
         if not found:
             raise ValueError('no data/graphic/*/mselect.ifs')
-        M.write_atomic(Path(megamix) / FILE, packed(pictures(found)))
+        M.write_atomic(Path(megamix) / FILE, packed([*pictures(found), last]))
     except (ImportError, OSError, ValueError, KeyError, struct.error) as e:
         progress('left out: %s' % (str(e) or type(e).__name__))

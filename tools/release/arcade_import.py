@@ -99,7 +99,7 @@ def need_packages(*modules):
                  '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
 
 
-def titles_and_holds(contents, megamix, work, made, older=()):
+def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None):
     """What every installation needs of the skins: its songs' titles (but for those just made; those of the Resort Anthem
     and Lincle arcades where their data is given), the styles' logos and the charge notes."""
     lists = music_lists(contents)
@@ -116,7 +116,7 @@ def titles_and_holds(contents, megamix, work, made, older=()):
     import arcade_batch
     import style_logos
     print('== the styles\' logos')
-    style_logos.build(contents, megamix)
+    style_logos.build(contents, megamix, infinitas)
     print('== charge notes')
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
@@ -175,6 +175,7 @@ def main(argv=None):
                    help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its play frames (older_frames.py) and "
                         "menu music (older_sounds.py); repeatable")
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
+    p.add_argument('--infinitas-logo', type=Path, metavar='FILE', help='a picture of INFINITAS\'s logo, for SIRIUS PS2\'s home version songs on song select (style_logos.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before SIRIUS PS2\'s title (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='SIRIUS as a PS2 game: small enough for a DVD (dvd_size.py)')
@@ -223,7 +224,7 @@ def main(argv=None):
 
     sirius, older = is_sirius(megamix), [a.resort] * bool(a.resort) + a.older
     if not a.skip_skins or sirius and not a.only:
-        titles_and_holds(contents, megamix, work, made, older)
+        titles_and_holds(contents, megamix, work, made, older, a.infinitas_logo)
         if sirius:
             sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         else:

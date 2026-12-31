@@ -26,7 +26,7 @@ except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
-PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', 'beta_name', *SIRIUS_OWN.values())
+PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'infinitas', 'picture', 'sprites', 'work', 'remod', 'copy_to', 'image', 'beta_name', *SIRIUS_OWN.values())
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'dual': False, 'disc': True}
 TABS = 'omnimix', 'sirius'
 ISO_READY = 'ISO ready: '                # disc_image.py's last line: where it is
@@ -163,7 +163,7 @@ class Builder:
         """The chosen paths, quotes and all left out; the work folder's own default stays empty."""
         named = {n: v.get().strip().strip('"') for n, v in self.vars.items()}
         if self.tab != 'sirius':
-            named['sprites'] = named['resort'] = ''     # SIRIUS CS's alone
+            named['sprites'] = named['resort'] = named['infinitas'] = ''     # SIRIUS CS's alone
         named['contents'] = named['contents'] and str(contents_folder(named['contents']))
         return dict({n: named[self.own(n)] for n in named}, names={n: v.get() for n, v in self.names.items()})
 
@@ -439,7 +439,7 @@ class Builder:
         chosen = older_folders(self.paths()) if own == 'older' else []
         start = chosen[-1] if chosen else self.vars[own].get() or self.paths()['megamix'] or str(Path.home())
         start = start if Path(start).is_dir() else str(Path(start).parent)
-        kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png')}
+        kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png'), 'infinitas': ('PNG', '*.png')}
         if name == 'image':
             now = Path(image_file(self.paths()) or 'SIRIUS.iso')
             picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])

@@ -112,6 +112,7 @@ py -m pip install -r requirements-arcade.txt
   イベントクリアとなり、次のイベントが開きます。入っていない AC の曲は別の曲に置き換わります。最後のイベントで 1 曲が全モードに、各イベントで GALLERY の画像が開放されます。
   プレイ画面は AC のステージと専用ゲージで、セリカか士朗が判定に反応します。レーンは常に狭い方で、スコアグラフは出ません。
 - **画像:** GALLERY には SIRIUS の画像が 50 枚あり、内容に応じた条件で開放されます。**SIRIUS ギャラリー 48 番の自分の画像**で、48 番に好きな PNG を入れられます。
+  **INFINITAS のロゴ** (背景が透明な PNG) を選ぶと、家庭用新曲 11 曲の曲名の上に表示されます。選ばない場合は SIRIUS のロゴです。Resort Anthem の 2 曲には同作のロゴが付きます。
   **PARTY MODE の自分の立ち絵**では、イベント 4 のストーリー用に `iroha.png` (228 x 434) と `lilina.png` (160 x 442) の入ったフォルダーを選べます。表情ごとの画像は
   `iroha_` か `lilina_` に `kihon`、`kitanaimono`、`sekimen`、`sugasuga1`、`sugasuga2`、`utagai`、`uwa`、`nannya` (彩葉)、`nani` (リリナ) を付けた名前にします。
 - **ISO:** ディスク 1 枚分の ISO (実在しない番号 SLPM-57317) を作り、

@@ -1,5 +1,6 @@
 /* The styles' logos on song select, and the style each song is from, by its logo's number (tools/release/style_logos.py): 1 = 1st style, 2 = substream, 3 = 2nd
- * style .. 35 = ZINRAI. Its folder says it, else (OLD VERSION) its arcade number. */
+ * style .. 35 = ZINRAI, 36 = INFINITAS, if the player gave a picture of it. Its folder says it, else (OLD VERSION) its arcade number; in
+ * SIRIUS PS2 its folder also has Resort Anthem's two and the home version songs, which are INFINITAS's. */
 static const char *const LOGO_STYLES[] = { "1st_style", "substream", "2nd_style", "3rd_style", "4th_style", "5th_style", "6th_style",
     "7th_style", "8th_style", "9th_style", "10th_style", "red", "happy_sky", "distorted", "gold", "dj_troopers", "empress", "sirius",
     "resort_anthem", "lincle", "tricoro", "spada", "pendual", "copula", "sinobuz", "cannon_ballers", "rootage", "heroic_verse",
@@ -8,6 +9,8 @@ static const char *const LOGO_STYLES[] = { "1st_style", "substream", "2nd_style"
 #define WON_FILE "skins/menus/sirius/unlocked.bin"     /* the light in the row of a song that was won (tools/release/sirius_menus.py) */
 #define LOGO_EMPRESS 17
 #define LOGO_COUNT (sizeof LOGO_STYLES / sizeof *LOGO_STYLES)
+#define LOGO_INFINITAS (LOGO_COUNT + 1)
+#define LOGO_WIDTHS 0x408                               /* w, h of each, after the colours */
 
 /* a style folder's name without the mark of an older style's arcade songs (arcade_batch.py OLDER_STYLES) */
 static const char *plain_dir(const char *dir) { return strncmp(dir, "ac_", 3) ? dir : dir + 3; }
@@ -18,6 +21,15 @@ static u8 logo_of_arcade(u32 sid)
     for (u32 i = 0; i < sizeof substream / sizeof *substream; i++) if (sid == substream[i]) return 2;
     sid /= 1000;
     return sid == 1 ? 1 : sid > 1 && sid < LOGO_COUNT ? sid + 1 : 0;
+}
+
+static int logo_infinitas(void)
+{
+    int size;
+    char *file = slurp(LOGO_FILE, &size);
+    int there = file && size > (int)(LOGO_WIDTHS + 4 * LOGO_INFINITAS) && *(u32 *)(file + 4) == LOGO_INFINITAS && *(u16 *)(file + LOGO_WIDTHS + 4 * LOGO_COUNT) > 1;
+    free(file);
+    return there;
 }
 
 /* the style of each song; while the catalog is there */
@@ -34,20 +46,27 @@ static int logos_find(void)
         const catalog_source_t *c = catalog_rows[row] < 0 ? 0 : catalog + catalog_rows[row];
         sdb->logo_of[row] = logo || !c || strcmp(c->source, "arcade") ? logo : logo_of_arcade(c->sid);
     }
+    if (!sirius_ps2 || !sdb->event) return 0;
+    for (u32 row = FIRST; row < FIRST + sdb->n_new; row++) {
+        const catalog_source_t *c = catalog_rows[row] < 0 ? 0 : catalog + catalog_rows[row];
+        if (c && !strcmp(c->source, "arcade") && c->sid / 1000 == 18) sdb->logo_of[row] = logo_of_arcade(c->sid);
+    }
+    if (logo_infinitas()) for (int i = 0; i < HOME_SONGS; i++)
+        if (sdb->event->home[i] != NOSLOT) sdb->logo_of[FIRST + sdb->event->home[i] - SONG_KEY] = LOGO_INFINITAS;
     return 0;
 }
 
 /* song select's container (malloc'd) with a file's pictures, and the sprite before the first; as it is without */
 static u8 *pictures_added(u8 *data, int *len, const char *path, u32 count, u32 *before)
 {
-    static spr_t s[LOGO_COUNT];
+    static spr_t s[LOGO_INFINITAS];
     int size, out;
     char err[96] = "not as expected";
     u8 *file = data && fsize(path) > 0 ? (u8 *)slurp(path, &size) : 0, *more = 0;
-    const u16 *wide = (const u16 *)(file + 0x408);
-    const u8 *px = file + 0x408 + 4 * count;
+    const u16 *wide = (const u16 *)(file + LOGO_WIDTHS);
+    const u8 *px = file + LOGO_WIDTHS + 4 * count;
     if (!file) return data;
-    if (size > (int)(0x408 + 4 * count) && !memcmp(file, "LOGO", 4) && *(u32 *)(file + 4) == count) {
+    if (size > (int)(LOGO_WIDTHS + 4 * count) && !memcmp(file, "LOGO", 4) && *(u32 *)(file + 4) == count) {
         for (u32 i = 0; i < count; i++) {
             s[i] = (spr_t){ .w = wide[2 * i], .h = wide[2 * i + 1], .px = px, .pal = file + 8 };
             px += s[i].w * s[i].h;
@@ -64,6 +83,6 @@ static u8 *pictures_added(u8 *data, int *len, const char *path, u32 count, u32 *
 
 static u8 *logos_added(u8 *data, int *len)
 {
-    if (sdb->logo_of) data = pictures_added(data, len, LOGO_FILE, LOGO_COUNT, &sdb->logo);
+    if (sdb->logo_of) data = pictures_added(data, len, LOGO_FILE, LOGO_INFINITAS, &sdb->logo);
     return sdb->event ? pictures_added(data, len, WON_FILE, 1, &sdb->won_row) : data;
 }
