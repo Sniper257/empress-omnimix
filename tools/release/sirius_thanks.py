@@ -2,7 +2,7 @@
 like the others, of letters taken from their pictures, on the player's machine."""
 from dataclasses import replace
 
-THANKS = (('OPEN SOURCE THANKS TO:', ('EMPRESS MEGAMIX (marysiamzawka)', 'PS2 IIDX ReMOD Patcher (RetroGamerMatsu)', 'MEGAMIX Fix Patcher (saboten731)')),
+THANKS = (('LAUNCHER & EXTRA FEATURES', ('EMPRESS MEGAMIX (marysiamzawka)', 'PS2 IIDX ReMOD Patcher (RetroGamerMatsu)', 'MEGAMIX Fix Patcher (saboten731)')),
           ('CONSOLE TOOLS', ('ps2sdk, gsKit (ps2dev)', 'FatFs (ChaN)', 'mmceman (MMCE Authors)', 'ps2-packer (Nicolas Noble)', '2dx-gsm (aixxe)')),
           ('IMPORT TOOLS', ('bemaniutils (DragonMinded)', 'blowfish (Jashandeep Sohi)')),
           ('', ('Not affiliated with or endorsed by', 'any of these projects', 'Please do not send them your bug reports', 'or your lawyers')))
@@ -18,11 +18,10 @@ LETTERS = {'a': ('CS_TEAM', 105, 118), 'd': ('TOMOHIDE_IZUMI', 75, 88), 'o': ('T
            'M': ('M_PROJECT', 1, 18), 'P': ('M_PROJECT', 27, 38), 'w': ('WAC', 2, 19, 16), 'X': ('CS_TEAM', 147, 160), 'l': ('TOMOKO_SHINODA_SLC', 201, 203, 21),
            'v': ('TOMOKO_SHINODA_SLC', 204, 216, 21), 'p': ('TOMOKO_SHINODA_SLC', 378, 391, 21), 'z': ('TOMOHIDE_IZUMI', 160, 169),
            '(': ('TOMOKO_SHINODA_SLC', 176, 183, 21), ')': ('TOMOKO_SHINODA_SLC', 432, 439, 21), '-': ('M_PROJECT', 19, 26), ',': ('SACHIKO_HANAI_YCO', 224, 228, 21),
-           '2': ('COPYRIGHT', 39, 50, 21), '0': ('COPYRIGHT', 51, 62, 21), '1': ('2DX_STAFF', 166, 171), '7': ('2DX_STAFF', 174, 184)}
-HEADINGS = {'E': ('EXECUTIV', 1, 12), 'C': ('EXECUTIV', 38, 49), 'U': ('EXECUTIV', 50, 61), 'T': ('EXECUTIV', 62, 74), 'I': ('EXECUTIV', 75, 77),
+           '2': ('COPYRIGHT', 39, 50, 21), '0': ('COPYRIGHT', 51, 62, 21), '1': ('2DX_STAFF', 166, 171)}
+HEADINGS = {'E': ('EXECUTIV', 1, 12), 'X': ('EXECUTIV', 13, 25), 'C': ('EXECUTIV', 38, 49), 'U': ('EXECUTIV', 50, 61), 'T': ('EXECUTIV', 62, 74), 'I': ('EXECUTIV', 75, 77),
             'P': ('EXECUTIV', 108, 119), 'R': ('EXECUTIV', 120, 131), 'O': ('EXECUTIV', 132, 143), 'S': ('S_DESIGN', 1, 12), 'N': ('S_DESIGN', 37, 48),
-            'A': ('PROGRAM', 61, 72), 'M': ('PROGRAM', 73, 85), 'H': ('M_ENGINE', 38, 49), 'L': ('M_ENGINE', 101, 112), 'K': ('SPECIAL', 130, 141),
-            ':': ('SPECIAL', 185, 187)}
+            'A': ('PROGRAM', 61, 72), 'M': ('PROGRAM', 73, 85), 'H': ('M_ENGINE', 38, 49), 'L': ('M_ENGINE', 101, 112), '&': ('NEWSONG_COMP_REMIX_ARRANGE', 323, 330)}
 SCREEN = 480
 LINE, HIGH = 20, 26                                     # the row under the letters' line in a name's picture, its rows
 SMALL = 6                                               # the first row of letters without anything above
@@ -58,7 +57,7 @@ class Letters:
 
     def __getitem__(self, letter):
         if letter not in self.kept:
-            self.kept[letter] = self.drawn(letter) if letter in 'fx3' else self.taken(*LETTERS[letter])
+            self.kept[letter] = self.drawn(letter) if letter in 'fx37' else self.taken(*LETTERS[letter])
         return self.kept[letter]
 
     def taken(self, name, first, last, line=LINE):
@@ -73,9 +72,10 @@ class Letters:
         return out
 
     def drawn(self, letter):
-        """Those that no name has, of others: x is a small X, f a j the other way round with t's bar, 3 the top of 2 twice."""
+        """Those that no name has, of others: x is a small X, f a j the other way round with t's bar, 3 the top of 2 twice,
+        7 the bar of 2 with a line as thick as it."""
         import numpy as np
-        from PIL import Image
+        from PIL import Image, ImageDraw
         if letter == 'x':
             big = self['X'][1:LINE]
             wide = round(big.shape[1] * .8)
@@ -89,6 +89,14 @@ class Letters:
             out[1:20, 1:1 + turned.shape[1]] = turned[:19, :out.shape[1] - 1]
             rows = slice(SMALL - 1, SMALL + 3)
             out[rows, :bar.shape[1]] = np.maximum(out[rows, :bar.shape[1]], bar[rows])
+            return out
+        if letter == '7':
+            bar = self['2'][LINE - 3:LINE][::-1]
+            wide, fine = bar.shape[1], 8
+            shape, right, left = Image.new('L', (wide * fine, HIGH * fine)), wide - 1.3, 3.6
+            ImageDraw.Draw(shape).polygon([(x * fine, y * fine) for x, y in ((right - 2.7, 2), (right, 2), (left + 2.7, LINE - .5), (left, LINE - .5))], fill=255)
+            out = np.asarray(shape.resize((wide, HIGH), Image.BOX)).astype(float)
+            out[1:4] = np.maximum(out[1:4], bar)
             return out
         two, half = self['2'], LINE // 2 + 1
         out = np.zeros_like(two)
@@ -126,11 +134,16 @@ def heading(arcade, text):
         if letter == ' ':
             x += 6
             continue
-        sprite, first, last = HEADINGS[letter]
-        image = arcade.image(sprite).convert('RGBA')
-        parts.append((x, image.crop((first - 1, 0, last + 1, image.height))))
+        sprite, first, last = HEADINGS['E' if letter == 'F' else letter]
+        part = arcade.image(sprite).convert('RGBA').crop((first - 1, 0, last + 1, 12))
+        if letter == 'F':                               # no heading has one: E without its lower line
+            part.paste(0, (0, 8, part.width, 12))
+            for y in 8, 9, 10:
+                part.paste(part.crop((0, 4, 4, 5)), (0, y))
+            part.paste(part.getpixel((3, 3)), (0, 11, 4, 12))
+        parts.append((x, part))
         x += last - first + 1
-    out = Image.new('RGBA', (x + 1, max(p.height for _, p in parts)))
+    out = Image.new('RGBA', (x + 1, 12))
     for at, part in parts:
         out.alpha_composite(part, (at, 0))
     return out

@@ -18,8 +18,8 @@ class Credits(unittest.TestCase):
         self.assertEqual(int(re.search(r'#define CREDITS_SOUND (\d+)', main)[1]), sirius_ending.SOUND)
 
     def test_every_letter_of_the_thanks_is_there(self):
-        self.assertLessEqual({c for _, names in T.THANKS for text in names for c in text} - {' '}, {*T.LETTERS, *'fx3'})
-        self.assertEqual({c for title, _ in T.THANKS for c in title} - {' '}, {*T.HEADINGS})
+        self.assertLessEqual({c for _, names in T.THANKS for text in names for c in text} - {' '}, {*T.LETTERS, *'fx37'})
+        self.assertEqual({c for title, _ in T.THANKS for c in title} - {*' F'}, {*T.HEADINGS})
 
     def test_the_roll_is_longer_and_ends_when_it_did(self):
         from types import SimpleNamespace
@@ -49,7 +49,7 @@ class Credits(unittest.TestCase):
         line = Image.fromarray(np.arange(size[0], dtype='uint16').astype('uint8')[None].repeat(size[1], 0))
         columns = [int(v) for v in np.asarray(sirius_ending.konmai(line, Image.new('L', (50, T.HIGH))))[0, a:end]]
         self.assertEqual(columns, [*range(m, end), m - 1, *range(a, m - 1)])
-        self.assertLessEqual({*sirius_ending.YEAR[0]}, {*T.LETTERS})
+        self.assertLessEqual({*sirius_ending.YEAR[0]}, {*T.LETTERS, '7'})
 
     def test_the_windows_words_stand_once(self):
         main = (OFFDISC / 'launcher/main.c').read_text(encoding='utf-8')
