@@ -35,7 +35,7 @@ KEYS = 19, 24, 254, 242                                 # its picture of the key
 
 # The console's own window (0x209330), a line for each of its rows: ASSIST's of ours, in its own lettering
 EASY, SCRATCH, KEYS5, BATTLE, GLOW = 27, 24, 23, 25, 38   # container 297
-LETTERS = {'L': (BATTLE, 68, 79), 'E': (EASY, 31, 42), 'A': (BATTLE, 31, 43), 'C': (SCRATCH, 59, 70), 'Y': (KEYS5, 60, 74), 'A-SCR': (SCRATCH, 28, 83),
+LETTERS = {'L': (BATTLE, 68, 79), 'E': (EASY, 31, 42), 'A': (SCRATCH, 28, 42), 'C': (SCRATCH, 59, 72), 'Y': (KEYS5, 60, 74), 'A-SCR': (SCRATCH, 28, 83),
            '5KEYS': (KEYS5, 25, 85)}                    # where they are there
 G = """
 ...+#####+..
@@ -53,7 +53,7 @@ G = """
 .+######+###
 ...#####.+##"""                                         # as in TRAINING's REGUL-SPEED, the only one in this lettering, but not narrowed
 EDGE = 3                                                # of a cell
-NARROW = (9, 1), (9, 1), (10, 1), (11, 0), (9, 0), (12, 0)     # LEGACY's letters in its cell: how wide, the gap after each
+NARROW = (9, 1), (9, 1), (10, 1), (11, 0), (10, 0), (11, 0)    # LEGACY's letters in its cell: how wide, the gap after each
 THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, their edges on each other
 
 
@@ -159,7 +159,7 @@ def legacy(part):
     g[top:top + len(rows)] = drawn
     out = []
     for letter, (width, gap) in zip((part('L'), part('E'), g, part('A'), part('C'), part('Y')), NARROW):
-        inked = np.where((letter > .5).any(0))[0]       # its strokes start and end on whole points
+        inked = np.where((letter > .3).any(0))[0]       # its strokes start and end on whole points
         small = Image.fromarray(letter[:, inked[0]:inked[-1] + 1].astype('float32')).resize((width, len(letter)), Image.BOX)
         out += [(np.asarray(small) / .85).clip(0, 1), np.zeros((len(letter), gap))]
     return np.concatenate(out, 1)
