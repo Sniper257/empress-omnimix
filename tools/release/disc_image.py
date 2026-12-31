@@ -447,7 +447,7 @@ def data_files(image, root, cache, used=0, progress=None):
     return files, placed, paths
 
 
-def onto_disc(image, placed, paths, bind):
+def onto_disc(image, placed, paths, bind, second):
     """The game's list of files as sectors of the disc, and the memory it needs for that."""
     note, at, room = image.spare
     end = at + room
@@ -473,7 +473,7 @@ def onto_disc(image, placed, paths, bind):
         image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
     for at in spelling:                                 # a song's folder is called after it, and no name is needed any more
         image.put(at, bytes(image.memory.index(0, at - image.start) + image.start - at))
-    for n, value in enumerate((first, ROOM, bind, 0xffffffff)):
+    for n, value in enumerate((first, ROOM, bind, second or 0xffffffff)):
         image.word(image.vdisc + DISC_WORDS + 4 * n, value)
     image.word(note, left)
     image.word(note + 4, (end - left) & ~127)
@@ -646,8 +646,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
         if end * SECTOR > free:
             raise Problem('The ISO needs %.1f GB on %s; %.1f GB is free' % (end * SECTOR / 1e9, output.parent, free / 1e9))
         total[0] = end
-        onto_disc(image, placed, paths, bind.lba)
-        game.write = whole(game_bin(image, *extras, disc[1].start if second else 0))
+        change = disc[1].start if second else 0
+        onto_disc(image, placed, paths, bind.lba, change)
+        game.write = whole(game_bin(image, *extras, change))
         def check(image):
             progress('Reading the ISO back...')
             written.last = 0

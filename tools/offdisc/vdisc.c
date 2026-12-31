@@ -36,7 +36,7 @@ typedef struct {
                                         * disc, or VD_RESIDENT + its address; this is room for `disc_sectors` sectors */
     u32 disc_sectors;
     u32 disc_bind;                     /* sector of the USB buttons' screen (ui_overlay.c) */
-    u32 disc_layer;                    /* the first sector of a second layer, or ~0; disc_boot.c knows it from the disc */
+    u32 disc_layer;                    /* the first sector of a second layer, or ~0 (release/disc_image.py, disc_boot.c) */
 } vd_conf_t;
 _Static_assert(sizeof(void *) != 4 || __builtin_offsetof(vd_conf_t, disc) == 40, "release/disc_image.py DISC_WORDS");
 #define VD_RESIDENT 0x80000000u
@@ -503,11 +503,11 @@ static s32 payload(s32 fd, u32 off, u8 *buf, u32 n, u32 *done)
 
 #define DISC_TRIES 8
 #define DISC_LAYER_HEAD 16              /* the console's driver counts the second layer with 16 sectors before it that are not on the disc */
-/* Whole sectors from the disc itself; buf as the drive's DMA wants it, on a cache line. */
-static s32 disc_sectors(u32 lba, u32 sectors, void *buf)
+#define DISC_VOLUME 0x30444301u         /* "\1CD0", what a layer's volume starts with */
+static s32 disc_head = -1;              /* what the driver at work counts: those, or as Open PS2 Loader none; -1 = not asked yet */
+static s32 disc_numbered(u32 lba, u32 sectors, void *buf)
 {
     static const u8 mode[4] = { 0, 1, 0, 0 };           /* the drive's own retries, at the speed the disc has, 2048 bytes */
-    if (lba >= vd.disc_layer) lba += DISC_LAYER_HEAD;
     for (u32 i = 0; i < DISC_TRIES; i++) {
         if (sceCdRead(lba, sectors, buf, mode)) {
             sceCdSync(0);
@@ -516,6 +516,24 @@ static s32 disc_sectors(u32 lba, u32 sectors, void *buf)
         DelayThread(4000);
     }
     return -1;
+}
+
+/* The second layer starts with its volume: where that is found tells how the driver counts. */
+static void disc_layer_find(void)
+{
+    disc_head = 0;
+    if (!disc_numbered(vd.disc_layer, 1, vd.disc) && *(volatile u32 *)vd.disc == DISC_VOLUME) return;
+    disc_head = DISC_LAYER_HEAD;
+}
+
+/* Whole sectors from the disc itself; buf as the drive's DMA wants it, on a cache line. */
+static s32 disc_sectors(u32 lba, u32 sectors, void *buf)
+{
+    if (lba >= vd.disc_layer) {
+        if (disc_head < 0) disc_layer_find();
+        lba += disc_head;
+    }
+    return disc_numbered(lba, sectors, buf);
 }
 
 /* n bytes from byte `off` of an extent, with the disc in place of a file */

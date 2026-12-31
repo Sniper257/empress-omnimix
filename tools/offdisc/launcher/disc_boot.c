@@ -112,8 +112,8 @@ static void *game_file(u32 at, u32 bytes)
     return p;
 }
 
-/* On a disc with two layers the console's driver counts the second one with 16 sectors more: the runtime is told from where on. The
- * disc says it, as a burning program may have put the change elsewhere. Open PS2 Loader counts on as the ISO does and shows that by 16 less. */
+/* The runtime has the place of the second layer from the ISO. A burning program may have put the change elsewhere: the disc says so
+ * then. Open PS2 Loader shows the ISO's place by 16 less. */
 static void second_layer(void)
 {
     static u8 toc[4096] __attribute__((aligned(64)));
@@ -122,7 +122,7 @@ static void second_layer(void)
     sceCdSync(0);
     if (!(toc[14] & 0x60)) return;
     first = (toc[21] << 16 | toc[22] << 8 | toc[23]) + 1 - 0x30000;
-    if (!head.layer.first || first != head.layer.first - 16) *(u32 *)head.layer.at = first;
+    if (!head.layer.first || (first != head.layer.first && first != head.layer.first - 16)) *(u32 *)head.layer.at = first;
 }
 
 /* ---- the memory card: a folder of its own, as the game's save may not be there yet ---- */

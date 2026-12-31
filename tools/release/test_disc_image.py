@@ -56,7 +56,7 @@ class Disc(unittest.TestCase):
         (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none')
         layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data], second)
         end = layers[-1].end
-        D.onto_disc(image, placed, paths, 77)
+        D.onto_disc(image, placed, paths, 77, 0)
         D.write(self.root / 'x.iso', layers)
         disc = (self.root / 'x.iso').read_bytes()
         self.assertEqual((second, len(layers), image.word(VDISC + D.LAYER_WORD)), ([], 1, 0xffffffff))
@@ -136,7 +136,7 @@ class Disc(unittest.TestCase):
         with mock.patch.multiple(D, SINGLE=1, split=lambda start, menus, groups, *_: (start + menus, sum(groups, []))):
             (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none')
             layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), *one], two)
-        D.onto_disc(image, placed, paths, 77)
+        D.onto_disc(image, placed, paths, 77, 0)
         seen = []
         D.write(self.root / 'x.iso', layers, lambda image: D.read_back(image, layers, placed, paths, seen.append))
         self.assertEqual(seen[-1], 100)
@@ -198,7 +198,7 @@ class Disc(unittest.TestCase):
         image = game()
         (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none')
         strings = image.word(VDISC + 20)
-        D.onto_disc(image, placed, paths, 77)
+        D.onto_disc(image, placed, paths, 77, 0)
         self.assertNotIn(b'songs', bytes(image.memory[strings - START:TABLE - START if TABLE > strings else None]))
         records = self.root / 'records_1.bin'
         first = int(re.search(r'#define HD_REC_SP (\w+)', (OFFDISC.parent / 'holds' / 'holds_draw.c').read_text())[1], 0)        # what the runtime reads behind a title
@@ -211,7 +211,7 @@ class Disc(unittest.TestCase):
         _, placed, paths = D.data_files(image, self.root, self.root / 'none')
         (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
         with self.assertRaises(D.Problem):
-            D.onto_disc(image, placed, paths, 77)
+            D.onto_disc(image, placed, paths, 77, 0)
 
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
