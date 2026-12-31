@@ -560,7 +560,7 @@ def convert_song(job):
                 rev = old.get('native_revision', 1)
                 if ((rev < 4 and (C.misplaced(old) or max((old.get('voices') or {'': 0}).values()) >= C.BUSY_VOICES))    # at the voice limit: eased now
                         or (rev < 3 and set(job.get('variants', '0')) - {'0'})  # per-chart keysound files: were ignored
-                        or (rev < 2 and C.stream_start(job['source']))):    # its track starts after 0 ms: the stream was late
+                        or (C.stream_start(job['source']) if rev < 2 else any(s.get('start_ms') for s in old.get('streams', {}).values()))):   # its track starts after 0 ms: it was late
                     made.unlink()
                 else:                                       # nothing changed for it
                     old['native_revision'] = C.NATIVE_REVISION
