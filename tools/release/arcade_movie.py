@@ -47,7 +47,7 @@ OLDER_REVISION = 6                    # the same for the Resort Anthem arcade's 
 NAME_AT, NAME_LEN = 0x690, 0x20
 CLIPS = 1.15                    # what layer clips add to their genre movie, whose source is what is sampled
 SYSTEM_BYTES = 1.02             # the program stream's own
-SPARE = .98                     # of the room left: a movie can come out a little over its rate
+SPARE = .98                     # of the room left for new ones: a movie can come out a little over its rate
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
 JOB_MEMORY = .5                 # GB a movie may take
 RATE = 2_300_000                # bits a second; less where everything has to fit on a DVD (dvd_size.py)
@@ -217,12 +217,12 @@ def fit(megamix, jobs, n, going=()):
     kept = {name(j): made[name(j)] for j in jobs if name(j) in made and j['dst'].is_file()}
     new = {k: s for k, s in samples.items() if k not in kept}
     shared = lambda which, room, least: dvd_size.share({k: s[2] for k, s in which.items()}, {k: s[1] for k, s in which.items()}, room, RATE, least)
-    room = (limit - others) * SPARE - sum((megamix / k).stat().st_size for k in kept)
+    room = limit - others - sum((megamix / k).stat().st_size for k in kept)      # these are made: their size is known
     try:
         if room < 0:
             raise ValueError
         as_made = sorted(dvd_size.quantiser(samples[k][2], rate * samples[k][1]) for k, rate in kept.items() if rate < RATE)
-        rates = {**kept, **(shared(new, room, as_made[len(as_made) // 2] if as_made else dvd_size.QUALITIES[0]) if new else {})}
+        rates = {**kept, **(shared(new, room * SPARE, as_made[len(as_made) // 2] if as_made else dvd_size.QUALITIES[0]) if new else {})}
     except ValueError:                                  # too much for this DVD as they are: all of them anew
         rates = shared(samples, (limit - others) * SPARE, dvd_size.QUALITIES[0])
     for job in jobs:

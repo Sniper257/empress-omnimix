@@ -134,6 +134,9 @@ class DvdSize(unittest.TestCase):
             self.assertEqual(sample.call_count, 3)
             with mock.patch.object(D, 'limit', return_value=D.CACHE + 30_000_000):
                 self.assertEqual(V.fit(self.root, jobs, 1), set())                 # they fit as they are
+                others = D.size(self.root, [j['dst'] for j in jobs]) + D.CACHE - D.size(self.root / 'cache')
+                self.put('songs/old_version/one/movie.mpg', b'm' * (D.limit(self.root) - others - 1_000))
+                self.assertEqual(V.fit(self.root, jobs, 1), set())                 # .. to the last of the room
                 self.put('songs/old_version/one/movie.mpg', b'm' * 40_000_000)
                 self.assertEqual(V.fit(self.root, jobs, 1), {j['dst'] for j in jobs})
                 self.assertLess(jobs[0]['rate'], V.RATE)
