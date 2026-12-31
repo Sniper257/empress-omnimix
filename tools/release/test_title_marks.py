@@ -71,11 +71,11 @@ class TitleMarks(unittest.TestCase):
         return passes
 
     def test_the_build_at_the_place_of_the_date_code(self):
-        (black, edges), (white, dots) = self.passes('', '5f691af:2026123100\n', '1')
+        (black, edges), (white, dots) = self.passes('', '5f691af:BETA:2026123100\n', '1')
         self.assertEqual((black, white), (0x80000000, 0x80ffffff))
-        self.assertEqual((min(r[0] for r in dots), min(r[1] for r in dots), max(r[2] for r in dots), max(r[3] for r in dots)), (27, 18, 27 + 17 * 10 + 8, 28))
-        self.assertEqual(self.packet('', '5f691af:2026123100\n', '0'), b'')                  # EMPRESS's title screen stays as it is
-        both = self.passes('A\n', '5f691af:2026123100\n', '1')
+        self.assertEqual((min(r[0] for r in dots), min(r[1] for r in dots), max(r[2] for r in dots), max(r[3] for r in dots)), (27, 18, 27 + 22 * 10 + 8, 28))
+        self.assertEqual(self.packet('', '5f691af:BETA:2026123100\n', '0'), b'')                  # EMPRESS's title screen stays as it is
+        both = self.passes('A\n', '5f691af:BETA:2026123100\n', '1')
         self.assertEqual(both[:2], [(black, edges), (white, dots)])
         self.assertEqual(len(both), 6)
 
@@ -101,10 +101,10 @@ class TitleMarks(unittest.TestCase):
         self.assertEqual(mark.read_text(), '')
         tools = self.d / 'tools'
         tools.mkdir()
-        (tools / B.BUILD).write_text('5f691af:2026123100\n')
+        (tools / B.BUILD).write_text('5f691af:BETA:2026123100\n')
         with mock.patch.object(B, 'HERE', tools):
             B.title_marks(v)
-        self.assertEqual((self.d / B.BUILD_MARK).read_text(), '5f691af:2026123100\n')
+        self.assertEqual((self.d / B.BUILD_MARK).read_text(), '5f691af:BETA:2026123100\n')
 
     def test_the_beta_release_and_who_takes_it(self):
         plain, beta = self.d / 'omnimix.zip', self.d / 'omnimix-beta.zip'
