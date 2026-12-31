@@ -379,7 +379,7 @@ static void page(u32 *value)
             u32 n = head.option[row].values;
             value[row] = (value[row] + (press & PAD_LEFT ? n - 1 : 1)) % n;
         }
-        page_draw(row, value, "Hold START while the game loads to come back here");
+        page_draw(row, value, "");
     }
     if (memcmp(was, value, sizeof was)) {
         page_draw(row, value, "Saving. Do not remove the memory card");

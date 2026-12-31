@@ -220,8 +220,11 @@ DOUBLE_LANES, DOUBLE_KEYS, DOUBLE_LEFT = (153, 343), (138, 331), 128
 WIDE_LANES, WIDE_KEYS = (60, 347), (49, 335)
 PANES = tuple((x, y, x + 117, y + 179) for x in (17, 505) for y in (28, 220))       # the windows for the movie
 PANE_BAR = 200, 228                         # rows of the bar between them
-LABEL = 264, 376                            # the gauge's lettering, and where it ends if that is in the lower plates
-LABEL_FEET = {'iidx_red': 409, 'happy_sky': 409, 'distorted': 410, 'gold': 409, 'dj_troopers': 410, 'resort_anthem_silver': 413}
+LABEL = 264, 376                            # the gauge's lettering, and where it ends if that is in the lower plates; SIRIUS's arcade has it on
+FEET_ENDS = {'iidx_red': 409, 'happy_sky': 409, 'distorted': 410, 'gold': 409, 'dj_troopers': 410}     # a foot of the gauge plate
+LABEL_FEET = {**FEET_ENDS, 'resort_anthem_silver': 413}
+GAUGE_PARTS = 'DP_GG', 'DPGG_', 'DP_JOINT', 'SP_UNIT2'
+UNDER = 12                                  # rows that what stands over the lower plates goes on behind them
 # SIRIUS's lower plates carry the gauge plate's feet on two raised parts, which go with it: rows, columns with their slopes, an even one;
 # their ends: the first column, that where the slope at the top starts, its row, the last row beside which the borders' feet stood
 SEATS, FEET, EVEN, ENDS = (396, 402), (128, 215, 425, 512), 100, (5, 22, 399, 452)
@@ -292,6 +295,12 @@ class Index:
             yield record
             at += 36
 
+    def within(self, kind, what):
+        """The names of the sprites that a record shows."""
+        if kind == 2:
+            return {n for r in self.animation(what) for n in self.within(*r[:2])}
+        return {self.names[what]} if kind == 0 else set()
+
     def key(self, at, frame, size):
         """The values of a key list at a frame; each key is its frame and size - 1 values, 0xffff ends it."""
         value = None
@@ -304,14 +313,15 @@ class Index:
             at += 2 * size
 
 
-def settled(index, picture, name):
-    """(picture, {the arcade's callback: (x, y, pivot x, pivot y)}) of an animation at its last frame, without its lanes."""
+def settled(index, picture, name, gauge=None):
+    """(picture, {the arcade's callback: (x, y, pivot x, pivot y)}) of an animation at its last frame, without its lanes; gauge: only
+    what belongs to the gauge plate, or only the rest."""
     from PIL import Image, ImageOps
     calls = {}
 
-    def draw(number, dx, dy, out):
-        records = list(index.animation(number))
-        frame = max(r[5] for r in records) - 1
+    def draw(number, dx, dy, out, gauge=None):
+        records = [r for r in index.animation(number) if gauge is None or gauge == any(n.startswith(GAUGE_PARTS) for n in index.within(*r[:2]))]
+        frame = max((r[5] for r in records), default=0) - 1
         for kind, what, _, _, start, end, _, px, py, place, zoom, alpha, _ in reversed(records):
             if not start <= frame < end:
                 continue
@@ -337,7 +347,7 @@ def settled(index, picture, name):
                 out = Image.alpha_composite(out, layer)
         return out
 
-    return draw(index.animations[name], 0, 0, Image.new('RGBA', F.SIZE)), calls
+    return draw(index.animations[name], 0, 0, Image.new('RGBA', F.SIZE), gauge), calls
 
 
 def moved(calls, name, table=MOVED):
@@ -346,12 +356,13 @@ def moved(calls, name, table=MOVED):
 
 
 def sirius(files, name):
-    """((picture, displays) for single play, the same for double play)"""
+    """((picture, displays) for single play, the same for double play with [what else there is, the gauge plate] if its foot is moved)"""
     index, picture = Index(files[1]), sheet(files[0])
     single, calls = settled(index, picture, 'SINGLE')
     double, places = settled(index, picture, 'DOUBLE')
+    layers = [settled(index, picture, 'DOUBLE', gauge)[0] for gauge in (False, True)] if name in FEET_ENDS else None
     return ((single, moved({ours: calls[theirs] for theirs, ours in CALLBACKS}, name)),
-            (double, moved({ours: places[theirs] for theirs, ours in DOUBLE_CALLBACKS.items() if theirs in places}, name, DOUBLE_MOVED)))
+            (double, moved({ours: places[theirs] for theirs, ours in DOUBLE_CALLBACKS.items() if theirs in places}, name, DOUBLE_MOVED), layers))
 
 
 def whole_moves(tags):
@@ -407,7 +418,7 @@ def txp2(files, name):
             top = next(row for row in range(h) if line(row).tobytes() == line(100).tobytes())
             for row in range(top):
                 img.paste(line(100), (left, row))
-    return (single, moved(RESORT_CALLS, name)), (double, moved(RESORT_DOUBLE, name, DOUBLE_MOVED))
+    return (single, moved(RESORT_CALLS, name)), (double, moved(RESORT_DOUBLE, name, DOUBLE_MOVED), None)
 
 
 def solid(img, beside=(162, 478)):
@@ -796,7 +807,28 @@ def seated(out, img, name, left, right):
             out.paste(BLACK + (255,), (F.SIZE[0] - x, y, F.SIZE[0], y + 1))
 
 
-def double_left(img, name):
+def rested(out, layers, name, by, across):
+    """What is over the lower plates goes on behind them, between these columns, where they leave room; the gauge plate's foot with its
+    lettering, by columns to the left, lies on them."""
+    from PIL import Image
+    if not layers:
+        return
+    seam, bottom, black = SEAMS.get(name, SEAM)[0], FEET_ENDS[name], BLACK + (255,)
+    px, plates, gauge = out.load(), *(layer.getchannel('A').load() for layer in layers)
+    for x in range(*across):
+        room = next((y for y in range(seam, seam + UNDER) if plates[x, y] > 127 or gauge[x, y] > 127), None)
+        last = next((y for y in range(seam - 1, seam - 6, -1) if max(px[x, y][:3]) > 24), None)      # over its dark edge
+        if room and last and room - seam > 2:
+            for y in range(last + 1, room):
+                px[x, y] = px[x, last]
+    if by:
+        foot = layers[1].crop((by, seam, F.SIZE[0], bottom))
+        mask = foot.getchannel('A').point(lambda v: 255 * (v > 127))
+        out.paste(Image.new('RGBA', foot.size, black), (0, seam + 1), mask)
+        out.paste(foot, (0, seam), mask)
+
+
+def double_left(img, name, layers=None):
     """The lanes and their gauge at the left, one large window at the right."""
     from PIL import Image
     img, seam = barless(img), SEAMS.get(name, SEAM)[0]
@@ -812,12 +844,14 @@ def double_left(img, name):
     (x0, x1), bottom = LABEL, LABEL_FEET.get(name)
     if bottom:
         out.paste(img.crop((x0 - 6, seam, x0 - 5, bottom)).resize((x1 - x0, bottom - seam)), (x0, seam))
-        out.paste(img.crop((x0, seam, x1, bottom)), (x0 - by, seam))
+        if not layers:
+            out.paste(img.crop((x0, seam, x1, bottom)), (x0 - by, seam))
     seated(out, img, name, -by, -by)
+    rested(out, layers, name, by, (6, 383))
     return out
 
 
-def double_wide(img, name):
+def double_wide(img, name, layers=None):
     """EMPRESS's wide lanes in the middle: widened's lane and keys for the left half, mirrored for the right one."""
     from PIL import Image, ImageDraw, ImageOps
     seam = SEAMS.get(name, SEAM)[0]
@@ -861,6 +895,7 @@ def double_wide(img, name):
     out.alpha_composite(ImageOps.mirror(half(ImageOps.mirror(img))), (middle, 0))
     out.paste(img.crop((0, seam, *F.SIZE)), (0, seam))
     seated(out, img, name, 44 - left, left - 44)
+    rested(out, layers, name, 0, (44, 596))
     marked(out, name, 418)
     return out
 
@@ -881,7 +916,7 @@ class Double(NamedTuple):
 
 HALVES = lambda h: ((0, 322, 320, h - 322), (320, 322, 320, h - 322))
 DOUBLES = {
-    'double': Double(lambda img, name: img, DOUBLE_LANES, 144, (299, 341), (DOUBLE_KEYS, 171, 0x10), 2, (18, 19),
+    'double': Double(lambda img, name, layers: img, DOUBLE_LANES, 144, (299, 341), (DOUBLE_KEYS, 171, 0x10), 2, (18, 19),
                      lambda h: ((0, 0, 138, h), (138, 0, 15, 322), (297, 0, 46, 322), (487, 0, 15, 322), (502, 0, 138, h)),
                      lambda h: ((138, 322, 182, h - 322), (320, 322, 182, h - 322)), {n: (n, 0) for n in DOUBLE}),
     'double_left': Double(double_left, (25, 215), 144, (171, 213), ((10, 203), 171, 0x15), 6, (18, 19),
@@ -911,11 +946,11 @@ def double_keys(img, how):
     return [one, one_turned, two, two_turned]
 
 
-def double_container(img, calls, name, file, black=False):
+def double_container(img, calls, name, file, black=False, layers=None):
     come = OPENINGS.get(name, EMPRESS)
     from PIL import Image
     how, seam = DOUBLES[file], SEAMS.get(name, SEAM)[0]
-    img = how.draw(img, name)
+    img = how.draw(img, name, layers)
     _, y, _, h = LANE
     x, at = how.lanes[0], how.keys[2]
     first = [Image.new('RGBA', (1, 1))] * at + double_keys(img, how)
@@ -994,7 +1029,7 @@ def build(folder, megamix, progress=print):
             if (out / F.STAMP).is_file() and (out / F.STAMP).read_text() == stamp and all((out / f).is_file() for f in files_of):
                 progress('%s: unchanged' % name)
                 continue
-            (img, calls), (two, places) = reader(data, name)
+            (img, calls), (two, places, layers) = reader(data, name)
             img, two, made = solid(img), double(two), {}
             if letters:
                 made[LETTERS] = letters
@@ -1007,7 +1042,7 @@ def build(folder, megamix, progress=print):
                 for side in (0, 1):
                     made['%s%s.if' % (FILES[1 + side], mark)] = wide_container(img, calls, name, side, black)
                 for file in DOUBLES:
-                    made['%s%s.if' % (file, mark)] = double_container(two, places, name, file, black)
+                    made['%s%s.if' % (file, mark)] = double_container(two, places, name, file, black, layers)
             made[F.STAMP] = stamp.encode()
         except Exception as e:  # noqa: BLE001 - one frame we cannot read must not stop the others
             progress('%s: skipped (%s)' % (name, e))
