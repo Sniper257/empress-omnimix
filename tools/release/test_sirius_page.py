@@ -34,6 +34,11 @@ class Page(unittest.TestCase):
         self.assertIn('usb_set() && (wheel.usb || wheel.frame & 1) ? PG_CLEAR : 0', boot)
         self.assertNotIn('PG_HYPER', boot + self.header)
 
+    def test_the_menu_in_the_game_keeps_what_is_set(self):
+        menu = (OFFDISC / 'mod_menu.c').read_text(encoding='utf-8')
+        self.assertIn('if(menu.edit)menu.edit=0;else if(menu.page!=MENU_HOME)menu_back();else menu_close(menu.page==MENU_LOOKS&&!menu.error);', menu)     # after a failed save BACK leaves without
+        self.assertIn('{menu.edit?"CHANGE":"MOVE","SELECT","BACK","SAVE AND EXIT"}', menu)
+
     def test_a_value_has_the_name_of_what_it_sets(self):
         builder = (OFFDISC / 'cache_builder.c').read_text(encoding='utf-8')
         self.assertEqual([name for _, name in re.findall(r'image_value\(f,"(\w+)","([^"]+)"', builder)], [name for name, _ in P.VALUES])

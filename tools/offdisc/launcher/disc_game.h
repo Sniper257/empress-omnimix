@@ -2,12 +2,12 @@
 #ifndef DISC_GAME_H
 #define DISC_GAME_H
 #define DG_MAGIC 0x44373153u            /* "S17D" */
-#define DG_VERSION 6u
+#define DG_VERSION 7u
 #define DG_PARTS 4
 #define DG_OPTIONS 4
 #define DG_VALUES 4
 #define DG_PADS 3
-#define DG_BUTTONS 9
+#define DG_BUTTONS 8
 #define DG_BUTTON_H 30
 #define DG_SAVE "BISLPM-57317OPTION"    /* the page's settings on the memory card */
 #define DG_TITLE_BREAK 13               /* characters of the title's first line */

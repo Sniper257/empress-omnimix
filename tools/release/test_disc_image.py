@@ -242,7 +242,7 @@ b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h-
         subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
         with open(self.root / 'GAME.BIN', 'rb') as f:
             said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 8..  800000 800100 2 12f7bc %x 4096 PAG1 1 %d' % (VDISC + D.LAYER_WORD, page_font.letter('A')[1]))
+        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 7..  800000 800100 2 12f7bc %x 4096 PAG1 1 %d' % (VDISC + D.LAYER_WORD, page_font.letter('A')[1]))
 
     def test_an_option_never_changes_what_is_put_in_place_last(self):
         (self.root / 'image.bin').write_bytes(bytes(0x40000))

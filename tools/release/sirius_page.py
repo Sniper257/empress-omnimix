@@ -18,7 +18,8 @@ VALUES = ('480i', ('CLASSIC VIDEO OUTPUT', '480i', 'INTERLACED')), ('480p', ('CO
     ('480p (448 lines)', ('COMPONENT OUTPUT CLASSIC IMAGE', '480p', 'PROGRESSIVE SCAN'))
 PARTS = 'top', 'resolution', 'usb', 'start', 'row', 'chosen', 'clear', 'full1', 'full2', 'full3', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
 LAMPS = ('BLUE',), ('BLUE', 'GREEN'), ('GREEN', 'ORANGE'), ('RED', 'BLUE')         # a cleared NORMAL's; a FULL COMBO's, two at a time as the game adds them
-PLATES = 'SO_CLEAR', 'SO_B_DIFFICULTY', 'SO_DEAD'      # of FOLDERS: the arcade's folders of cleared songs, of the difficulties, of FAILED
+PLATES = 'SO_CLEAR', 'SO_B_DIFFICULTY'                  # of the first FOLDERS: the arcade's folders of cleared songs and of the difficulties
+BOSS = 'SO_BOSS2', 12, 281                              # of START GAME: PARALLEL ROTATION's, its left end, a column without a letter
 FOLDER_EMPTY, FOLDER_CAP = 250, 14                      # a column of them without a letter; their left end
 CELL, EMPTY = 14, 100                                   # of a song's row: its left end, a column beyond the place for its level
 WIDE = 284                                              # rows reach the edge of the screen
@@ -84,12 +85,12 @@ def words(atlas, megamix):
     return out
 
 
-def parts(select):
+def parts(select, boss):
     import sirius_letters
     from PIL import Image
     top = select.image('IN_FRAME1').convert('RGBA')
     top.alpha_composite(sirius_letters.heading('SYSTEM  SETTINGS', 400), (52, 13))
-    return [top, *(bar(select.image(name), FOLDER_CAP, FOLDER_EMPTY) for name in PLATES), bar(select.image('LISTB'), CELL, EMPTY),
+    return [top, *(bar(select.image(name), FOLDER_CAP, FOLDER_EMPTY) for name in PLATES), bar(boss.image(BOSS[0]), *BOSS[1:]), bar(select.image('LISTB'), CELL, EMPTY),
             added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), *(lamp(select, colours) for colours in LAMPS),
             *(select.image(name).convert('RGBA') for name in ('M_GAUGE_UP', 'M_GAUGE_UNDER', 'M_GAUGE')), added(select.image('Y_GAUGE'))]
 
@@ -115,5 +116,5 @@ def build(contents, folder, megamix, work, progress=print):
     atlas = R.Atlas(Path(arcade_font.atlas(contents, X.ATLAS, Path(work) / 'fonts' / 'page', said) or X.ATLAS).read_bytes())
     out = Path(megamix) / FILE
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(packed(parts(M.Arcade(source / 'mselect')) + words(atlas, megamix)))
+    out.write_bytes(packed(parts(M.Arcade(source / 'mselect'), M.Arcade(source / 'boss')) + words(atlas, megamix)))
     progress('page of the ISO: made')

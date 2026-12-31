@@ -27,7 +27,7 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
 #define OK_LANE (OK_CELLS+7)            /* the settings menu's lane: sirius_options.py lane() */
-#define OK_BUTTONS (OK_LANE+9)          /* and its buttons(): move, select, back of a pad, then of a beatmania controller; START of that, of a pad, and with its name (disc_boot.c) */
+#define OK_BUTTONS (OK_LANE+9)          /* and its buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_WIDTH 101                    /* a list */
@@ -112,7 +112,7 @@ void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn)
     ok_cell_native(node,sprite,x,y,wide,high,turn);
 }
 static s32 ok_lane_art(void) { short size[4];sprite_size(OK_LANE,size);return size[2]==166; }
-static s32 ok_button_art(void) { short size[4];sprite_size(OK_BUTTONS,size);return size[2]==46; }
+static s32 ok_button_art(void) { short size[4];sprite_size(OK_BUTTONS,size);return size[3]>46; }
 static s32 ok_cell_art(void) { short size[4];sprite_size(OK_CELLS,size);return size[2]==221; }
 static void ok_cells(s32 layer)
 {

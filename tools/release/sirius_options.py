@@ -212,7 +212,7 @@ def lane(howto):
     return [frame, ImageOps.mirror(frame), howto.image('RED_LINE'), *(howto.image(name) for name in names)]
 
 
-BUTTON = 46, 30                                         # the size of each picture of buttons()
+BUTTON = 46, 30                                         # the size of the pictures of buttons(), but for the first and the last
 CROSS, CIRCLE, UP, DOWN = 274, 275, 150, 140            # EMPRESS's OPTIONS, container 193
 SMALL_START, LETTER = ((327, 0), (327, 10), (324, 0), (324, 10), (327, 10)), 10      # S, T of STEREO, A, R of ARCADE there; from letter to letter
 ARROW = 56                                              # rows of the arcade's TURN arrow above its word
@@ -226,6 +226,16 @@ def button(*parts):
     for p in parts:
         out.alpha_composite(p.convert('RGBA'), (x, (BUTTON[1] - p.height) // 2))
         x += p.width + 2
+    return out
+
+
+def directions(up, down):
+    """Up over down, as they are on the controller."""
+    from PIL import Image
+    up, down = (i.crop(i.getbbox()) for i in (up.convert('RGBA'), down.convert('RGBA')))
+    out = Image.new('RGBA', (BUTTON[0], up.height + 2 + down.height))
+    for i, y in (up, 0), (down, up.height + 2):
+        out.alpha_composite(i, ((out.width - i.width) // 2, y))
     return out
 
 
@@ -287,8 +297,7 @@ def named_start(start, options):
 
 
 def buttons(options, keypads, start, howto):
-    """What moves, selects and goes back on the settings pages, of a PlayStation controller and then of a beatmania one, and START, of a
-    beatmania controller, of a PlayStation one and with its name:
+    """What moves, selects and goes back on the settings pages, of a PlayStation controller and then of a beatmania one, and START of each:
     options is EMPRESS's container of them, keypads her small ones with the white and the black keys lit."""
     from PIL import Image, ImageEnhance, ImageOps
     small = lambda image, height: image.resize((round(image.width * height / image.height), height), Image.LANCZOS)
@@ -299,7 +308,7 @@ def buttons(options, keypads, start, howto):
     keys = [button(k.resize((k.width * 2, k.height * 2), Image.NEAREST)) for k in keypads]
     one = lambda n: button(round_only(options.image(n)))
     way = lambda n: ImageEnhance.Brightness(options.image(n)).enhance(1.7)
-    return [button(way(UP), way(DOWN)), one(CIRCLE), one(CROSS), turn, *keys, button(start.resize((19, 27), Image.LANCZOS)), button(pad_start()), named_start(start.convert('RGBA'), options)]
+    return [directions(way(UP), way(DOWN)), one(CIRCLE), one(CROSS), turn, *keys, button(pad_start()), named_start(start.convert('RGBA'), options)]
 
 
 def double(arcade):

@@ -28,9 +28,9 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #endif
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
-enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_CANCEL,LOOKS_ROWS};
+enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
 #define MENU_HOME (skin.sirius_ps2?MENU_LOOKS:MENU_ROOT)
-static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error,kept;u32 nav_seen[2],hot_held;} menu;
+static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
 static int menu_eligible(u8 *scene)
 {
@@ -344,7 +344,7 @@ static u32 menu_update(u8 *scene)
         if(held && held==menu.held){if(++menu.repeat>=24 && ((menu.repeat-24)%5)==0)press=held&(MENU_UP|MENU_DOWN|MENU_LEFT|MENU_RIGHT);}
         else menu.repeat=0;
         menu.held=held;
-        if(press&MENU_BACK){if(menu.edit){menu.edit=0;if(menu.page==MENU_LOOKS)menu_customize.value[menu.owner][menu.row]=menu.kept;}else if(menu.page!=MENU_HOME)menu_back();else menu_close(0);return 1;}
+        if(press&MENU_BACK){if(menu.edit)menu.edit=0;else if(menu.page!=MENU_HOME)menu_back();else menu_close(menu.page==MENU_LOOKS&&!menu.error);return 1;}
         if(menu.edit){
             if(press&(MENU_UP|MENU_RIGHT))menu_change(1);
             if(press&(MENU_DOWN|MENU_LEFT))menu_change(-1);
@@ -356,7 +356,7 @@ static u32 menu_update(u8 *scene)
             if(press&MENU_RIGHT)menu_change(1);
             if(press&MENU_OK){
                 if(menu.page==MENU_PATTERN)menu_pattern_accept();
-                else if(menu.page==MENU_LOOKS){if(menu.row<LOOKS_USB){menu.edit=1;menu.kept=menu_customize.value[menu.owner][menu.row];}else if(menu.row==LOOKS_USB)lb_open(menu.owner);else menu_close(menu.row==LOOKS_SAVE);}
+                else if(menu.page==MENU_LOOKS){if(menu.row<LOOKS_USB)menu.edit=1;else if(menu.row==LOOKS_USB)lb_open(menu.owner);else menu_close(1);}
                 else if(menu.page){
                  if(menu.row+1==menu_rows())menu_back();
                  else if(menu.page==MENU_PLAYER&&menu.row==3){menu.page=MENU_FHS;menu.row=0;}
@@ -449,7 +449,7 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
 
         if(menu.page==MENU_LOOKS){
          if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
-         else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":i==LOOKS_SAVE?"SAVE AND EXIT":"CANCEL","");
+         else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":"SAVE AND EXIT","");
         }
         else if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_GAME){if(i==0){menu_line(line,"REGUL SPEED: ",menu.native.regul?"ON":"OFF");pink=1;}else if(i==1){const char *v[3]={"OFF","HYPER","ANOTHER"};menu_line(line,"GAMBOL TIMING: ",v[menu.native.gambol]);}else if(i==2)menu_line(line,"HAZARD: ",menu.native.hard[s]==2?"ON":menu.native.hard[s]==1?"OFF":"SELECT HARD FIRST");else if(i==3)menu_line(line,"QUICK RETRY: ",menu.draft.quick_retry[s]?"ON":"OFF");else menu_line(line,"BACK","");}
@@ -511,12 +511,15 @@ static __attribute__((noinline)) void menu_lane_preview(void)
 /* What the buttons do on MENU_LOOKS, with the pictures of those of the controller in use */
 static __attribute__((noinline)) void menu_looks_buttons(void)
 {
- static const char *const does[2][4]={{"MOVE","SELECT","BACK","START SAVE AND EXIT"},{"CHANGE","DONE","CANCEL","START SAVE AND EXIT"}};
- static const short at[4][2]={{84,350},{338,350},{338,388},{84,388}};
+ const char *const does[4]={menu.edit?"CHANGE":"MOVE","SELECT","BACK","SAVE AND EXIT"};
+ static const short at[4][2]={{107,371},{361,371},{361,427},{107,427}};      /* the middle of each picture */
  u32 first=MENU_PAD(menu.owner)?0:3,art=ok_button_art();
  for(u32 i=0;i<4;i++){LOOP_PAD();
-  if(art)BADGE_DRAW_AT(OK_BUTTONS+(i<3?first+i:first?6:7),at[i][0],at[i][1],100,100,0,0,100,0,2,0,2);
-  fs_text(does[menu.edit!=0][i],0,at[i][0]+50,at[i][1]+8,100);
+  if(art){
+   u32 picture=OK_BUTTONS+(i<3?first+i:first?7:6);short size[4];sprite_size(picture,size);
+   BADGE_DRAW_AT(picture,at[i][0],at[i][1],100,100,size[2]/2,size[3]/2,100,0,2,0,2);
+  }
+  fs_text(does[i],0,at[i][0]+33,at[i][1]-7,100);
  }
 }
 static void menu_draw(u8 *scene)

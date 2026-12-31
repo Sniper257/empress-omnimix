@@ -317,7 +317,7 @@ static void labels(int y)
     GSTEXTURE *art[4];
     int gap = 16, x = gs->Width + gap;
     for (int i = 0; i < 4; i++) {
-        art[i] = pad_art + DG_PADS + (i == 3 ? 7 + keys_used : i + 3 * keys_used);
+        art[i] = pad_art + DG_PADS + (i == 3 ? 6 + keys_used : i + 3 * keys_used);
         if (!art[i]->Mem) return;
         x -= art[i]->Width + 6 + width(does[i]) + gap;
     }
@@ -424,7 +424,7 @@ static void page_draw(int set, const char *note)
     wheel_draw(set);
     art_at(PG_TOP, 0, 0, art_h(PG_TOP));
     text_c(374, note, LIT);
-    labels(402);
+    labels(398);
     frame_end();
 }
 
@@ -444,7 +444,7 @@ static void row(int y, int sel, const char *s, u64 colour)
 static GSTEXTURE *mui_picture(unsigned type) { return pad_art[type].Mem ? pad_art + type : 0; }
 #define MUI_CHANGES ""
 #define MUI_CHOOSE "Choose a control to bind"
-static void mui_foot(int editing) { (void)editing; labels(402); }
+static void mui_foot(int editing) { (void)editing; labels(398); }
 #include "usb_input_ui.h"
 
 static void usb_page(void)
