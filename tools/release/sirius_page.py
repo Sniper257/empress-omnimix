@@ -76,7 +76,7 @@ def parts(select):
     import sirius_letters
     from PIL import Image
     top = select.image('IN_FRAME1').convert('RGBA')
-    top.alpha_composite(sirius_letters.heading('SETTINGS'), (52, 13))
+    top.alpha_composite(sirius_letters.heading('SYSTEM  SETTINGS', 400), (52, 13))
     return [top, bar(select.image(FOLDER_FROM), FOLDER_CAP, FOLDER_EMPTY), bar(select.image('LISTB'), CELL, EMPTY),
             added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), *(added(select.image('CLEARLUMP_' + colour)) for colour in LAMPS),
             *(select.image(name).convert('RGBA') for name in ('M_GAUGE_UP', 'M_GAUGE_UNDER', 'M_GAUGE')), added(select.image('Y_GAUGE'))]
