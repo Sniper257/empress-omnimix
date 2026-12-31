@@ -16,8 +16,8 @@ FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'START GAME'
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
 VALUES = ('480i', ('INTERLACED', '480i', 'CLASSIC VIDEO OUTPUT')), ('480p', ('PROGRESSIVE SCAN', '480p', 'FULL IMAGE COMPONENT OUTPUT')), \
     ('480p (448 lines)', ('PROGRESSIVE SCAN', '480p', 'CLASSIC IMAGE COMPONENT OUTPUT'))
-PARTS = 'top', 'folder', 'row', 'chosen', 'blue', 'yellow', 'red', 'green', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
-LAMPS = 'BLUE', 'ORANGE', 'RED', 'GREEN'
+PARTS = 'top', 'folder', 'row', 'chosen', 'hyper', 'hard', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
+LAMPS = 'ORANGE', 'RED'
 FOLDER_FROM, FOLDER_EMPTY, FOLDER_CAP = 'SO_CLEAR', 230, 14          # the arcade's folder of cleared songs: a column without a letter, its left end
 CELL, EMPTY = 14, 100                                   # of a song's row: its left end, a column beyond the place for its level
 WIDE = 284                                              # rows reach the edge of the screen
@@ -64,11 +64,11 @@ def words(atlas, containers):
     song = lambda name, text: coloured(X.sprite(atlas, name, text, containers), T.Container(containers[X.SPRITES[name][0]]))
     out = [of(FT.label(label, name), label) for name in FOLDERS] + [of(FT.caption(caption, name), caption) for name in FOLDERS]
     for name, card in VALUES:
-        picture = Image.new('RGBA', CARD)
+        picture = Image.new('RGBA', (CARD[0] + 16, CARD[1]))
         for part, text, y in zip(('genre', 'title', 'artist'), card, CARD_AT):
             line = song(part, text)
-            picture.alpha_composite(line, ((CARD[0] - line.width) // 2, y))
-        out += [song('wheel', name), picture]
+            picture.alpha_composite(line, (CARD[0] - line.getbbox()[2], y))
+        out += [song('wheel', name), picture.crop((0, 0, *CARD))]
     return out
 
 

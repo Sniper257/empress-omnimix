@@ -309,7 +309,7 @@ static void labels(int y)
 }
 
 /* The page as the arcade's song select: a wheel with a folder for each thing there is to do. RESOLUTION opens, and its values are songs:
- * the chosen one shows its title card, the one that is set has a cleared song's light, in the colour of NORMAL, HYPER or ANOTHER. */
+ * the chosen one shows its title card, the one that is set has the light of a cleared HYPER. */
 enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define OPTION 0                                        /* the resolution's, of the disc's options */
 #define PITCH 28                                        /* from row to row */
@@ -317,9 +317,15 @@ enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define WHEEL_OUT 10
 #define WHEEL_Y 212                                     /* the chosen one's top */
 #define OPENING 8                                       /* frames */
+#define ROW_MIDDLE (WHEEL_Y + PITCH / 2)                /* the chosen row's: the title card's and the gauge's too */
+#define CARD_RIGHT 350                                  /* the logo and the title card end beside the wheel, as the arcade's card */
+#define LOGO_W 168
+#define LOGO_Y 60
+#define LOGO_LEFT 60                                    /* what is seen of its picture */
+#define LOGO_RIGHT 390
 #define GAUGE_X 624
-#define GAUGE_TOP 58
-#define GAUGE_END 384
+#define GAUGE_TOP (ROW_MIDDLE - 164)
+#define GAUGE_END (ROW_MIDDLE + 164)
 static struct { int at, open, opened, turn, frame; } wheel;     /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels */
 
 static int wheel_values(void) { return wheel.open || wheel.opened ? (int)head.option[OPTION].values : 0; }
@@ -346,8 +352,8 @@ static void wheel_row(int row, int y, int set)
 {
     int value, folder = wheel_folder(row, &value), tall = wheel_tall(row);
     int far = y > WHEEL_Y ? y - WHEEL_Y : WHEEL_Y - y, x = WHEEL_X - (far < PITCH ? WHEEL_OUT * (PITCH - far) / PITCH : 0);
-    static const u8 lights[DG_FOLDERS] = { PG_YELLOW, PG_GREEN, PG_RED };
-    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? lights[folder] : value == set ? PG_BLUE + (value < 3 ? value : 0) : 0;
+    static const u8 lights[DG_FOLDERS] = { PG_HYPER, PG_HYPER, PG_HARD };
+    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? lights[folder] : value == set ? PG_HYPER : 0;
     if (!tall) return;
     art_at(folder < 0 ? PG_ROW : PG_FOLDER, x, y, tall);
     if (tall < PITCH) return;
@@ -366,7 +372,7 @@ static void wheel_draw(int set)
     art_at(PG_UNDER, GAUGE_X - 9, GAUGE_END - art_h(PG_UNDER), art_h(PG_UNDER));
     art_at(PG_MARK, GAUGE_X - 8, GAUGE_TOP + 86 + (GAUGE_END - GAUGE_TOP - 172 - art_h(PG_MARK)) * wheel.at / (rows - 1), art_h(PG_MARK));
     large = folder < 0 ? PG_VALUE + 2 * value + 1 : PG_LARGE + folder;
-    art_at(large, 184 - (int)wheel_art[large].Width / 2, 262 - art_h(large) / 2, art_h(large));
+    art_at(large, CARD_RIGHT - (int)wheel_art[large].Width, ROW_MIDDLE - art_h(large) / 2, art_h(large));
 }
 static void wheel_step(void)
 {
@@ -381,7 +387,7 @@ static void page_draw(int set, const char *note)
     frame_begin();
     if (logo.Mem) {
         gsKit_TexManager_bind(gs, &logo);
-        gsKit_prim_sprite_texture(gs, &logo, 44, 66, 0, 0, 324, 203, logo.Width, logo.Height, 1, LIT);
+        gsKit_prim_sprite_texture(gs, &logo, CARD_RIGHT - LOGO_W, LOGO_Y, LOGO_LEFT, 0, CARD_RIGHT, LOGO_Y + LOGO_W * DG_LOGO_H / (LOGO_RIGHT - LOGO_LEFT), LOGO_RIGHT, logo.Height, 1, LIT);
     }
     wheel_draw(set);
     art_at(PG_TOP, 0, 0, art_h(PG_TOP));
