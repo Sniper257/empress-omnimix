@@ -426,5 +426,22 @@ class KeyConfig(unittest.TestCase):
         self.assertEqual(made.getpixel((30, 215)), (255, 0, 0))
 
 
+class MovieAspect(unittest.TestCase):
+    def test_16_9_shows_more_of_the_movie_than_4_3(self):
+        """Both were the same picture, so the setting changed nothing (user, 31 Dec 2026)."""
+        import sirius_traces as T
+        from PIL import Image
+        page = Image.new('RGBA', (640, 480), 'black')
+        page.paste('white', (220, 0, 420, 480))
+        native = mock.Mock(sprites={n: mock.Mock(size=(240, 240)) for n in (T.TITLE, T.WIDE_TITLE)})
+        native.image.side_effect = StopIteration                # the pictures after them are not looked at here
+        logo = Image.new('RGBA', (460, 10))
+        with mock.patch.object(T.sirius_setup, 'backdrop', lambda *_: page), self.assertRaises(StopIteration):
+            T.options(native, {T.sirius_setup.FOLDER: None, 'gameover': mock.Mock(image=lambda _: logo)}, None)
+        wide = {n: sum(native.sprites[n].image.getpixel((x, 20))[0] > 127 for x in range(240)) for n in (T.TITLE, T.WIDE_TITLE)}
+        self.assertEqual(wide[T.TITLE], 100)
+        self.assertAlmostEqual(wide[T.WIDE_TITLE] / wide[T.TITLE], 191 / 240, delta=.02)       # as in EMPRESS's two pictures
+
+
 if __name__ == '__main__':
     unittest.main()

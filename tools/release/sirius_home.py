@@ -17,7 +17,7 @@ AROUND = 7                                              # px from a bar to the o
 FRAMES = {1: ('single', None), 2: ('wide', None), 3: ('double_left', None), 4: ('double_wide', None), 5: ('single', (5, 0)), 6: ('single', (465, 0)),
           20: ('wide', (22, 159)), 29: ('single', (216, 334))}      # sprites: which frame, from where in it
 DRAWN_ON = {11: (1, (5, 112)), 12: (1, (5, 112)), 30: (1, (216, 334))}     # with something of EMPRESS's over it, which stays: her frame, from where
-MOVIE, TORN, TITLE = 13, 15, 14                         # the movie, the one that MISS cuts up; the title that was made for the brightness
+TORN, TITLE = 15, 14                                    # the movie that MISS cuts up; the title, from sirius_traces
 # KEY CONFIG's picture: the lines between the lanes in the arcade's wide frame, and where the game wants them; the lanes' lower end, and the lettering's upper
 KEY_CONFIG, LANE, EDGE, LANES_FOOT, WORDS_TOP = 20, 28, 5, 162, 209
 LANES_FROM, LANES_TO = (68, 96, 120, 148, 172, 200, 224, 252, 253), (*range(73, 270, LANE), 270)
@@ -164,7 +164,7 @@ def options(native, parts, tools):
     for n, (name, at) in FRAMES.items():
         S[n].image = cut(frames[name], at, S[n].size)
     S[KEY_CONFIG].image = nine_lanes(S[KEY_CONFIG].image)
-    S[MOVIE].image, S[TORN].image = S[TITLE].image, torn(S[TITLE].image)
+    S[TORN].image = torn(S[TITLE].image)
     for n, (zoom, side) in KEYS.items():
         S[n].image = option_window(art, S[n].size, zoom, side)
     title, hints = (native.animations[n] for n in OPTIONS_TITLE[:2])         # the title stands still but for a new page; the hints go round before it
