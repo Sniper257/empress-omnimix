@@ -515,7 +515,7 @@ static __attribute__((noinline)) void menu_looks_buttons(void)
  static const short at[4][2]={{84,350},{338,350},{338,388},{84,388}};
  u32 first=MENU_PAD(menu.owner)?0:3,art=ok_button_art();
  for(u32 i=0;i<4;i++){LOOP_PAD();
-  if(art)BADGE_DRAW_AT(OK_BUTTONS+(i<3?first+i:6),at[i][0],at[i][1],100,100,0,0,100,0,2,0,2);
+  if(art)BADGE_DRAW_AT(OK_BUTTONS+(i<3?first+i:first?6:7),at[i][0],at[i][1],100,100,0,0,100,0,2,0,2);
   fs_text(does[menu.edit!=0][i],0,at[i][0]+50,at[i][1]+8,100);
  }
 }

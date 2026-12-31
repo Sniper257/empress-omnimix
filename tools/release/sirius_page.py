@@ -14,11 +14,11 @@ import text_raster as R
 FILE = 'skins/menus/sirius/page.bin'
 FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'START GAME'
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
-VALUES = ('480i', ('INTERLACED', '480i', 'CLASSIC VIDEO OUTPUT')), ('480p', ('PROGRESSIVE SCAN', '480p', 'COMPONENT OUTPUT FULL IMAGE')), \
-    ('480p (448 lines)', ('PROGRESSIVE SCAN', '480p', 'COMPONENT OUTPUT CLASSIC IMAGE'))
-PARTS = 'top', 'resolution', 'usb', 'start', 'row', 'chosen', 'hyper', 'hard', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
-LAMPS = 'ORANGE', 'RED'
-PLATES = 'SO_CLEAR', 'SO_B_VERSION', 'SO_DEAD'         # of FOLDERS: the arcade's folders of cleared songs, of the versions, of FAILED
+VALUES = ('480i', ('CLASSIC VIDEO OUTPUT', '480i', 'INTERLACED')), ('480p', ('COMPONENT OUTPUT FULL IMAGE', '480p', 'PROGRESSIVE SCAN')), \
+    ('480p (448 lines)', ('COMPONENT OUTPUT CLASSIC IMAGE', '480p', 'PROGRESSIVE SCAN'))
+PARTS = 'top', 'resolution', 'usb', 'start', 'row', 'chosen', 'clear', 'full1', 'full2', 'full3', 'up', 'under', 'line', 'mark'          # disc_game.h PG_TOP ..
+LAMPS = ('BLUE',), ('BLUE', 'GREEN'), ('GREEN', 'ORANGE'), ('RED', 'BLUE')         # a cleared NORMAL's; a FULL COMBO's, two at a time as the game adds them
+PLATES = 'SO_CLEAR', 'SO_B_DIFFICULTY', 'SO_DEAD'      # of FOLDERS: the arcade's folders of cleared songs, of the difficulties, of FAILED
 FOLDER_EMPTY, FOLDER_CAP = 250, 14                      # a column of them without a letter; their left end
 CELL, EMPTY = 14, 100                                   # of a song's row: its left end, a column beyond the place for its level
 WIDE = 284                                              # rows reach the edge of the screen
@@ -35,6 +35,16 @@ def added(image):
     light = a[..., :3] * a[..., 3:] / 255
     most = light.max(2, keepdims=True)
     return Image.fromarray(np.concatenate([light * 255 / np.maximum(most, 1), most], 2).round().astype('uint8'), 'RGBA')
+
+
+def lamp(select, colours):
+    from PIL import Image, ImageChops
+    out = None
+    for colour in colours:
+        image = select.image('CLEARLUMP_' + colour).convert('RGBA')
+        light = Image.alpha_composite(Image.new('RGBA', image.size, (0, 0, 0, 255)), image).convert('RGB')
+        out = ImageChops.add(out, light) if out else light
+    return added(out)
 
 
 def bar(image, end, empty):
@@ -80,7 +90,7 @@ def parts(select):
     top = select.image('IN_FRAME1').convert('RGBA')
     top.alpha_composite(sirius_letters.heading('SYSTEM  SETTINGS', 400), (52, 13))
     return [top, *(bar(select.image(name), FOLDER_CAP, FOLDER_EMPTY) for name in PLATES), bar(select.image('LISTB'), CELL, EMPTY),
-            added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), *(added(select.image('CLEARLUMP_' + colour)) for colour in LAMPS),
+            added(select.image('CA_WAKU').resize(CHOSEN, Image.LANCZOS)), *(lamp(select, colours) for colours in LAMPS),
             *(select.image(name).convert('RGBA') for name in ('M_GAUGE_UP', 'M_GAUGE_UNDER', 'M_GAUGE')), added(select.image('Y_GAUGE'))]
 
 

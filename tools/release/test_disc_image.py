@@ -230,7 +230,7 @@ class Disc(unittest.TestCase):
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
         image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
-        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', b'PAG1', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')] + [(1, 1, b'%d.. ' % n) for n in range(7)], (0x800000, 0x800100), 4096))
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', b'PAG1', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')] + [(1, 1, b'%d.. ' % n) for n in range(D.PICTURES - 3)], (0x800000, 0x800100), 4096))
         (self.root / 'read.c').write_text('''#include <stdio.h>
 #include <string.h>
 #include "launcher/disc_game.h"
@@ -242,7 +242,7 @@ b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h-
         subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
         with open(self.root / 'GAME.BIN', 'rb') as f:
             said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 6..  800000 800100 2 12f7bc %x 4096 PAG1 1 %d' % (VDISC + D.LAYER_WORD, page_font.letter('A')[1]))
+        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 8..  800000 800100 2 12f7bc %x 4096 PAG1 1 %d' % (VDISC + D.LAYER_WORD, page_font.letter('A')[1]))
 
     def test_an_option_never_changes_what_is_put_in_place_last(self):
         (self.root / 'image.bin').write_bytes(bytes(0x40000))

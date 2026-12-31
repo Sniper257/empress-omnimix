@@ -37,14 +37,14 @@ DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 5, 4, 4, 4, 3 + 7     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 6, 4, 4, 4, 3 + 9     # launcher/disc_game.h
 TITLE, TITLE_BREAK = ('２ＤＸ１７　Ｓｙｓｔｅｍ', 'Ｃｏｎｆｉｇｕｒａｔｉｏｎ'), 13     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
 ART = 'skins/menus/sirius/launcher.bin'                 # sirius_launcher.py
 ART_BYTES = sum(w * h * 4 for w, h in (sirius_launcher.LOGO, sirius_launcher.SKY))
 ICON = 'skins/menus/sirius/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
 PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
-BUTTONS = 'skins/menus/sirius/297.if', range(-7, 0)      # and of the buttons its page is used with: sirius_options.buttons()
+BUTTONS = 'skins/menus/sirius/297.if', range(-9, 0)      # and of the buttons its page is used with: sirius_options.buttons()
 USB_ABI = 2                                             # usb_hid/native.h
 # With USB drivers of ours the console's part is started before the game, which must not start it again
 USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}

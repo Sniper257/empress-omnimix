@@ -1,5 +1,5 @@
 /* SLPM_573.17, the first program of an ISO made by release/disc_image.py: puts the finished game in memory and starts it, showing nothing.
- * With START held while it loads, a page for what cannot be changed in the game (its resolution, USB controllers) comes
+ * With START held while it loads, on a USB controller too once one is set up, a page for what cannot be changed in the game (its resolution, USB controllers) comes
  * first, always in 480i; the choice is kept on the memory card. What the page's options say and do is in
  * GAME.BIN. With a USB controller set up, the console's drivers for it are started here, and the game leaves them be. */
 #include <tamtypes.h>
@@ -46,6 +46,25 @@ static u32 port_held(int port)
 }
 static u32 pad_now(void) { return port_held(0) | port_held(1); }
 
+/* What is held on a player's USB controller, as navigation() has it */
+static u32 usb_navigation(int player)
+{
+    unsigned held = mui_held(player), type = mui_players[player].profile.type;
+    if (type == MK_DUALSHOCK) return (held & 1 ? PAD_UP : 0) | (held & 2 ? PAD_DOWN : 0) | (held & 1 << 6 ? PAD_SQUARE : 0) | (held & 1 << 7 ? PAD_CROSS : 0) | (held & 1 << 5 ? NAV_BACK : 0) | (held & 1 << 12 ? PAD_START : 0);
+    return (held & 1 << MK_CW ? PAD_UP : 0) | (held & 1 << MK_CCW ? PAD_DOWN : 0) | (held & 0x55 ? PAD_CROSS : 0) | (held & 0x2a ? NAV_BACK : 0) | (held & 1 << MK_START ? PAD_START : 0);
+}
+static int usb_set(void) { return mui_players[0].enabled || mui_players[1].enabled; }
+static void start_seen(void)
+{
+    if (pad_now() & PAD_START) start_held = 1;
+    for (int p = 0; p < 2; p++) if (usb_navigation(p) & PAD_START) start_held = 1;
+}
+static void usb_start(void)
+{
+    sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
+    mui_ensure_boot();
+}
+
 static void modules(void)
 {
     static const char *const name[] = { "rom0:SIO2MAN", "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
@@ -60,14 +79,14 @@ static void modules(void)
 /* What is held, as a pad's directions with PAD_CROSS to select and NAV_BACK: circle and cross of a pad; the turntable, the white and
  * the black keys of a beatmania controller. That is one with a pop'n music controller's bits held, or without a DUAL SHOCK's modes. The
  * keys are where the game has them (0x23c1d0..0x23c2c0). */
-static u32 navigation(void)
+static u32 navigation(int usb)
 {
     static const struct keys { u16 up, down, white, black; } keys[3] = {
         { PAD_UP, PAD_DOWN, PAD_SQUARE | PAD_CROSS | PAD_CIRCLE | PAD_LEFT, PAD_L1 | PAD_R1 | PAD_L2 },
         { PAD_CIRCLE, PAD_TRIANGLE, PAD_L1 | PAD_R1 | PAD_L2 | PAD_R2, PAD_UP | PAD_CROSS | PAD_SQUARE },
         { PAD_L2, PAD_UP, PAD_L1 | PAD_R1 | PAD_R2 | PAD_TRIANGLE, PAD_CIRCLE | PAD_CROSS | PAD_SQUARE },
     };
-    static u32 last[2];
+    static u32 last[4];
     u32 all = 0;
     for (int port = 0; port < 2; port++) {
         u32 raw = port_held(port), out = raw & PAD_START;
@@ -87,6 +106,12 @@ static u32 navigation(void)
         last[port] = out;
         all |= out;
     }
+    for (int player = 0; player < 2; player++) {
+        u32 out = usb ? usb_navigation(player) : 0;
+        if (out & ~last[2 + player]) keys_used = mui_players[player].profile.type != MK_DUALSHOCK;
+        last[2 + player] = out;
+        all |= out;
+    }
     return all;
 }
 
@@ -101,7 +126,7 @@ static void game_read(u32 at, u32 sectors, void *to)
         if (sceCdRead(game_lba + at, n, out, &mode) && !sceCdSync(0) && sceCdGetError() == SCECdErNO) {
             at += n; out += n * SECTOR; sectors -= n;
         }
-        if (pad_now() & PAD_START) start_held = 1;
+        start_seen();
     }
 }
 
@@ -292,23 +317,24 @@ static void labels(int y)
     GSTEXTURE *art[4];
     int gap = 16, x = gs->Width + gap;
     for (int i = 0; i < 4; i++) {
-        art[i] = pad_art + DG_PADS + (i == 3 ? 6 : i + 3 * keys_used);
+        art[i] = pad_art + DG_PADS + (i == 3 ? 7 + keys_used : i + 3 * keys_used);
         if (!art[i]->Mem) return;
         x -= art[i]->Width + 6 + width(does[i]) + gap;
     }
     x /= 2;
     for (int i = 0; i < 4; i++) {
         GSTEXTURE *t = art[i];
+        int top = y + (DG_BUTTON_H - (int)t->Height) / 2;
         gsKit_TexManager_bind(gs, t);
-        gsKit_prim_sprite_texture(gs, t, x, y, 0, 0, x + t->Width, y + t->Height, t->Width, t->Height, 1, LIT);
+        gsKit_prim_sprite_texture(gs, t, x, top, 0, 0, x + t->Width, top + t->Height, t->Width, t->Height, 1, LIT);
         x += t->Width + 6;
-        text(x, y + ((int)t->Height - FONT_CELL) / 2, does[i], TEXT);
+        text(x, y + (DG_BUTTON_H - FONT_CELL) / 2, does[i], TEXT);
         x += width(does[i]) + gap;
     }
 }
 
 /* The page as the arcade's song select: a wheel with a folder for each thing there is to do. RESOLUTION opens, and its values are songs:
- * the chosen one shows its title card, the one that is set has the light of a cleared HYPER. */
+ * the chosen one shows its title card, the one that is set has the light of a cleared NORMAL. */
 enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define OPTION 0                                        /* the resolution's, of the disc's options */
 #define PITCH 28                                        /* from row to row */
@@ -325,7 +351,8 @@ enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define GAUGE_X 624
 #define GAUGE_TOP (ROW_MIDDLE - 164)
 #define GAUGE_END (ROW_MIDDLE + 164)
-static struct { int at, open, opened, turn, frame; } wheel;     /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels */
+static struct { int at, open, opened, turn, frame, usb; } wheel;        /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels; whether the USB controllers are there */
+#define USB_LOOK 16                                     /* frames from one look at them to the next */
 
 static int wheel_values(void) { return wheel.open || wheel.opened ? (int)head.option[OPTION].values : 0; }
 static int wheel_rows(void) { return DG_FOLDERS + wheel_values(); }
@@ -346,18 +373,24 @@ static void art_at(int which, int x, int y, int h)
 }
 static int art_h(int which) { return wheel_art[which].Height; }
 
+/* A folder's lamp: USB CONTROLLERS has a cleared NORMAL's while all that are set up are there, else a failed one's, which the game shows
+ * every other frame; START GAME a FULL COMBO's */
+static int folder_lamp(int folder)
+{
+    if (folder == START_GAME) return PG_FULL1 + wheel.frame / 2 % 3;
+    return folder == USB_CONTROLLERS && usb_set() && (wheel.usb || wheel.frame & 1) ? PG_CLEAR : 0;
+}
 static int wheel_tall(int row) { int value; return wheel_folder(row, &value) < 0 ? PITCH * wheel.opened / OPENING : PITCH; }
 static void wheel_row(int row, int y, int set)
 {
     int value, folder = wheel_folder(row, &value), tall = wheel_tall(row);
     int far = y > WHEEL_Y ? y - WHEEL_Y : WHEEL_Y - y, x = WHEEL_X - (far < PITCH ? WHEEL_OUT * (PITCH - far) / PITCH : 0);
-    static const u8 lights[DG_FOLDERS] = { PG_HYPER, PG_HYPER, PG_HARD };
-    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? lights[folder] : value == set ? PG_HYPER : 0;
+    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? folder_lamp(folder) : value == set ? PG_CLEAR : 0;
     if (!tall) return;
     art_at(folder < 0 ? PG_ROW : PG_RESOLUTION + folder, x, y, tall);
     if (tall < PITCH) return;
     art_at(name, x + 17, y + (PITCH - art_h(name)) / 2, art_h(name));
-    if (lamp && (folder != RESOLUTION || wheel.frame & 1)) art_at(lamp, x - 4, y - 4, art_h(lamp));       /* the game's of what is not cleared: every other frame */
+    if (lamp) art_at(lamp, x - 4, y - 4, art_h(lamp));
 }
 
 static void wheel_draw(int set)
@@ -375,7 +408,7 @@ static void wheel_draw(int set)
 }
 static void wheel_step(void)
 {
-    wheel.frame++;
+    if (!(wheel.frame++ % USB_LOOK)) wheel.usb = usb_set() && mui_present();
     if (wheel.open && wheel.opened < OPENING) wheel.opened++;
     if (!wheel.open && wheel.opened) wheel.opened--;
     if (wheel.turn) wheel.turn -= wheel.turn > 0 ? (wheel.turn + 3) / 4 : (wheel.turn - 3) / 4;
@@ -418,11 +451,10 @@ static void usb_page(void)
 {
     u32 old = ~0u;
     frame_begin(); text_c(210, "Starting USB...", TEXT); frame_end();
-    sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
-    mui_ensure_boot();
+    usb_start();
     mui_enter();
     for (;;) {
-        u32 held = navigation(), press = held & ~old;
+        u32 held = navigation(!mui_capture), press = held & ~old;        /* what is bound is not a way through the page */
         int capturing = mui_capture;
         old = held;
         if (mui_ui(press, held)) return;
@@ -435,7 +467,7 @@ static void page(u32 *value)
     u32 old = ~0u, *set = value + OPTION, was = *set;
     page_open();
     for (;;) {
-        u32 held = navigation(), press = held & ~old;
+        u32 held = navigation(1), press = held & ~old;
         int rows = wheel_rows(), chosen, folder = wheel_folder(wheel.at, &chosen);
         old = held;
         if (press & PAD_UP && wheel.at) { wheel.at--; wheel.turn = -PITCH; }
@@ -467,7 +499,7 @@ static int usb_boot(const u32 *words)
 {
     unsigned gate, token;
     u32 *config = (u32 *)head.usb.config;
-    if (!mui_players[0].enabled && !mui_players[1].enabled) return -1;
+    if (!usb_set()) return -1;
     if (!words || !head.usb.config || config[0] != 2) return -1;
     SifLoadFileExit(); SifExitIopHeap();
     while (!SifIopReset("rom0:UDNL cdrom0:\\MODULES\\IOPRP310.IMG;1", 0));
@@ -492,6 +524,9 @@ int main(void)
     game_read(0, (sizeof head + SECTOR - 1) / SECTOR, &head);
     if (head.magic != DG_MAGIC || head.version != DG_VERSION || head.options > DG_OPTIONS || head.parts > DG_PARTS) SleepThread();
     for (u32 i = 0; i < head.options; i++) value[i] = head.option[i].chosen;
+    mcInit(MC_TYPE_MC);
+    mui_load(SETTINGS_ROOT);
+    if (usb_set()) usb_start();                         /* they are found while the game is read */
     /* ReMOD's part is in the kernel's memory, which this program still needs: last of all */
     for (u32 i = 0; i < head.parts; i++) {
         const struct dg_part *p = head.part + i;
@@ -502,18 +537,16 @@ int main(void)
     words = game_file(head.words.at, head.words.bytes);
     usb_words = game_file(head.usb.words, head.usb.n_words * 8);
     for (int i = 0; i < HOLD_FRAMES && !start_held; i++) {
-        int ready = 1;
+        int ready = !usb_set() || mui_present();
         for (int port = 0; port < 2; port++) {
             int state = padGetState(port, 0);
             ready &= state == PAD_STATE_STABLE || state == PAD_STATE_DISCONN;
         }
-        if (pad_now() & PAD_START) start_held = 1;
+        start_seen();
         if (ready && i > 8) break;
         usleep(16000);
     }
-    mcInit(MC_TYPE_MC);
     settings_read(value);
-    mui_load(SETTINGS_ROOT);
     if (start_held) page(value);
     for (u32 i = 0; words && i < head.options; i++) {
         const struct dg_value *v = head.option[i].value + value[i];

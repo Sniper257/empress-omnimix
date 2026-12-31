@@ -182,9 +182,7 @@ int mui_game_target(unsigned address, unsigned *gate_address, unsigned *token) {
   *gate_address=reply.data.game_gate.address;*token=reply.data.game_gate.token;
   return (*gate_address>=0x1000 && *gate_address<=0x1ffff0 && !(*gate_address&15) && *token)?0:-1;
 }
-unsigned mui_buttons(void) {
-  if (!ready)
-    return 0;
+static mu_frame newest_frame(void) {
   volatile const mu_frame *f = (void *)((unsigned)frame_buffer | 0x20000000);
   mu_frame selected = {0}, copy;
   for (unsigned i = 0; i < 2; i++) {
@@ -192,6 +190,36 @@ unsigned mui_buttons(void) {
         (!selected.head || (int)(copy.head - selected.head) > 0))
       selected = copy;
   }
+  return selected;
+}
+#ifdef DISC_BOOT
+/* what is held on a player's controller, by its own controls (usb_hid/bindings.h) */
+unsigned mui_held(unsigned player) {
+  mu_frame f = {0};
+  if (ready && mui_players[player].enabled)
+    f = newest_frame();
+  return f.connected[player] ? f.logical[player] : 0;
+}
+/* Whether every controller that is set up is plugged in. A frame has one as connected only from its first report on, and some send none
+ * until they are touched. */
+int mui_present(void) {
+  mu_info found[MU_DEVICES];
+  unsigned wanted = 0, there = 0;
+  if (!ready || mui_list(found))
+    return 0;
+  for (unsigned p = 0; p < 2; p++)
+    for (unsigned i = 0; i < MU_DEVICES && mui_players[p].enabled; i++) {
+      wanted |= 1u << p;
+      if (found[i].generation && !memcmp(&found[i].identity, &mui_players[p].identity, sizeof found[i].identity))
+        there |= 1u << p;
+    }
+  return wanted == there;
+}
+#endif
+unsigned mui_buttons(void) {
+  if (!ready)
+    return 0;
+  mu_frame selected = newest_frame();
   if (selected.head != last_head) {
     last_head = selected.head;
     stale_frames = 0;

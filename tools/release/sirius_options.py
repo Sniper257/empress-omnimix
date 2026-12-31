@@ -214,6 +214,7 @@ def lane(howto):
 
 BUTTON = 46, 30                                         # the size of each picture of buttons()
 CROSS, CIRCLE, UP, DOWN = 274, 275, 150, 140            # EMPRESS's OPTIONS, container 193
+SMALL_START, LETTER = ((327, 0), (327, 10), (324, 0), (324, 10), (327, 10)), 10      # S, T of STEREO, A, R of ARCADE there; from letter to letter
 ARROW = 56                                              # rows of the arcade's TURN arrow above its word
 
 
@@ -246,8 +247,48 @@ def round_only(image):
     return out
 
 
+def pad_start():
+    """START of a PlayStation controller, which EMPRESS has no picture of: a triangle, shaded as her others are."""
+    import numpy as np
+    from PIL import Image, ImageChops, ImageDraw
+    size, fine = (22, 24), 8
+    large = size[0] * fine, size[1] * fine
+    corners = [(5 * fine, 6 * fine), (5 * fine, 18 * fine), (16.2 * fine, 12 * fine)]
+
+    def shape(radius):
+        out, r = Image.new('L', large), radius * fine
+        draw = ImageDraw.Draw(out)
+        draw.polygon(corners, 255)
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            draw.line((a, b), 255, round(2 * r))
+            draw.ellipse((a[0] - r, a[1] - r, a[0] + r, a[1] + r), 255)
+        return out
+
+    def shade(top, foot):
+        rows = np.linspace(top, foot, large[1]).astype('uint8')
+        return Image.fromarray(np.repeat(rows[:, None], large[0], 1)).convert('RGBA')
+    out = Image.new('RGBA', large)
+    out.paste((12, 12, 14, 255), (0, 0), shape(4.6))
+    out.paste(shade(236, 150), (0, 0), shape(3.4))
+    out.paste(shade(118, 66), (0, 0), ImageChops.offset(shape(2), -fine // 2, fine // 2))
+    return out.resize(size, Image.LANCZOS)
+
+
+def named_start(start, options):
+    """START of a beatmania controller over its name in the small letters of EMPRESS's OPTIONS."""
+    from PIL import Image
+    letters = [options.image(n).convert('RGBA').crop((x, 0, x + LETTER + 1, 11)) for n, x in SMALL_START]
+    out = Image.new('RGBA', (LETTER * len(letters) + 2, 34))
+    image = start.resize((round(start.width * 22 / start.height), 22), Image.LANCZOS)
+    out.alpha_composite(image, ((out.width - image.width) // 2, 0))
+    for i, letter in enumerate(letters):
+        out.alpha_composite(letter, (i * LETTER, out.height - letter.height))
+    return out
+
+
 def buttons(options, keypads, start, howto):
-    """What moves, selects and goes back on the settings pages, of a PlayStation controller and then of a beatmania one, and START:
+    """What moves, selects and goes back on the settings pages, of a PlayStation controller and then of a beatmania one, and START, of a
+    beatmania controller, of a PlayStation one and with its name:
     options is EMPRESS's container of them, keypads her small ones with the white and the black keys lit."""
     from PIL import Image, ImageEnhance, ImageOps
     small = lambda image, height: image.resize((round(image.width * height / image.height), height), Image.LANCZOS)
@@ -258,7 +299,7 @@ def buttons(options, keypads, start, howto):
     keys = [button(k.resize((k.width * 2, k.height * 2), Image.NEAREST)) for k in keypads]
     one = lambda n: button(round_only(options.image(n)))
     way = lambda n: ImageEnhance.Brightness(options.image(n)).enhance(1.7)
-    return [button(way(UP), way(DOWN)), one(CIRCLE), one(CROSS), turn, *keys, button(start.resize((19, 27), Image.LANCZOS))]
+    return [button(way(UP), way(DOWN)), one(CIRCLE), one(CROSS), turn, *keys, button(start.resize((19, 27), Image.LANCZOS)), button(pad_start()), named_start(start.convert('RGBA'), options)]
 
 
 def double(arcade):

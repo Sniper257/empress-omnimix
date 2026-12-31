@@ -2,12 +2,13 @@
 #ifndef DISC_GAME_H
 #define DISC_GAME_H
 #define DG_MAGIC 0x44373153u            /* "S17D" */
-#define DG_VERSION 5u
+#define DG_VERSION 6u
 #define DG_PARTS 4
 #define DG_OPTIONS 4
 #define DG_VALUES 4
 #define DG_PADS 3
-#define DG_BUTTONS 7
+#define DG_BUTTONS 9
+#define DG_BUTTON_H 30
 #define DG_SAVE "BISLPM-57317OPTION"    /* the page's settings on the memory card */
 #define DG_TITLE_BREAK 13               /* characters of the title's first line */
 #define DG_LOGO_W 440                   /* the art: sirius_launcher.py's logo, then its sky */
@@ -20,7 +21,7 @@
 struct dg_font { int height; short glyph[95][5]; };                         /* x, y, width, where it starts, how far the next one is */
 #define DG_PAGE_MAGIC 0x31474150u       /* "PAG1", sirius_page.py: */
 #define DG_FOLDERS 3                    /* RESOLUTION, USB CONTROLLERS, START GAME */
-enum { PG_TOP, PG_RESOLUTION, PG_USB, PG_START, PG_ROW, PG_CHOSEN, PG_HYPER, PG_HARD, PG_UP, PG_UNDER, PG_LINE, PG_MARK, PG_NAME, PG_LARGE = PG_NAME + DG_FOLDERS, PG_VALUE = PG_LARGE + DG_FOLDERS };     /* a value has its name on the wheel, then its card */
+enum { PG_TOP, PG_RESOLUTION, PG_USB, PG_START, PG_ROW, PG_CHOSEN, PG_CLEAR, PG_FULL1, PG_FULL2, PG_FULL3, PG_UP, PG_UNDER, PG_LINE, PG_MARK, PG_NAME, PG_LARGE = PG_NAME + DG_FOLDERS, PG_VALUE = PG_LARGE + DG_FOLDERS };     /* a value has its name on the wheel, then its card */
 #define DG_PICTURES (PG_VALUE + 2 * DG_VALUES)
 struct dg_file { unsigned at, bytes; };                                     /* sectors into GAME.BIN */
 struct dg_part { unsigned to; struct dg_file file; };                       /* the game's memory */
