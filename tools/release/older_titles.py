@@ -5,6 +5,7 @@ of EMPRESS's home version where a song is in both, and i_<name>.bin a card each.
 file that can be read: a picture is known by its likeness to the title that was drawn for the song, and by its name.
 """
 import re
+from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -84,13 +85,17 @@ def called(name, title):
     return max(SequenceMatcher(None, a, b, False).ratio(), .95 * (len(a) >= 4 and b.startswith(a)), .95 * (len(parts) > 1 and set(parts) <= set(whole)))
 
 
-def matched(shapes, titles, found):
-    """{song: picture's name}: shapes {song: shape}, titles {song: its name in Latin letters}, found {name: shape}. The sure ones first;
-    of the pictures that are left, the rest have to choose less carefully."""
-    out, taken = {}, set()
+def matched(shapes, titles, found, listed=()):
+    """{song: picture's name}: shapes {song: shape}, titles {song: its name in Latin letters}, found {name: shape}; listed: the names of all the
+    arcade's songs. A picture under the very name of one song is that song's, installed or not. Then the sure ones; of the pictures that
+    are left, the rest have to choose less carefully."""
+    known, own = Counter(map(words, listed)), {words(titles[song]): song for song in shapes}
+    named = {n for n, s in found.items() if s and known[words(n)] == 1}
+    out = {own[words(n)]: n for n in sorted(named) if words(n) in own}
+    taken = set(named)
     for least, alike, apart in PASSES:
         free = {n: s for n, s in found.items() if s and n not in taken}
-        scores = [best(own, titles[song], free, least, alike, apart) + (song,) for song, own in shapes.items() if own and song not in out]
+        scores = [best(shape, titles[song], free, least, alike, apart) + (song,) for song, shape in shapes.items() if shape and song not in out]
         for score, name, song in sorted(scores, reverse=True):
             if score and name not in taken:
                 out[song] = name
@@ -212,17 +217,18 @@ def apply(found, megamix, work, songs, progress=print):
         if info and number // 1000 <= last and first.is_file():
             titles[song.parent] = info['texts'].get('ascii_title') or info['title']
             own[song.parent] = shape(drawn(first.read_bytes(), palettes['wheel']))
-    names, every, count = matched(own, titles, shapes['wheel']), cards(file), 0
-    for folder, name in names.items():
-        files = {}
+    listed = [s.get('ascii_title') or s['title'] for n, s in songs['songs'].items() if int(n) // 1000 <= last]
+    names, every, count = matched(own, titles, shapes['wheel'], listed), cards(file), 0
+    for folder in own:                                      # without a picture as it was drawn, also where an earlier import had one
+        name, first, files = names.get(folder), Path(work) / 'songs' / folder.relative_to(megamix / 'songs'), {}
         for kind in palettes:
-            path = Path(work) / 'songs' / folder.relative_to(megamix / 'songs') / (kind + '.spr')
+            path = first / (kind + '.spr')
             if path.is_file():
                 ours = path.read_bytes()
-                picture = name if kind in ('wheel', 'title') else same(shape(drawn(ours, palettes[kind])), shapes[kind])
+                picture = name if kind in ('wheel', 'title') or not name else same(shape(drawn(ours, palettes[kind])), shapes[kind])
                 files[path.name] = picture in found[kind] and sprite_file(kind, found[kind][picture], containers) or ours
-        path = card(name, titles[folder], every)
-        files['card.if'] = card_file(path) if path else None
+        path = card(name, titles[folder], every) if name else None
+        files['card.if'] = card_file(path) if path else (first / 'card.if').read_bytes() if (first / 'card.if').is_file() else None
         count += any([put(megamix, folder / file, made) for file, made in files.items() if made and (folder / file).is_file()])
     progress("the arcade's own titles: %d of %d songs, %d changed%s" % (len(names), len(own), count, '; drawn as before: ' + ', '.join(
         sorted(titles[f] for f in own if f not in names)) if len(names) < len(own) else ''))

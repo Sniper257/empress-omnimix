@@ -34,6 +34,14 @@ class Matching(unittest.TestCase):
         other = O.shape(bars(1, 1, 1, 1, 30, 1, 1))
         self.assertEqual(O.matched({1: other, 2: other}, {1: 'Dominion', 2: 'smile'}, self.found), {1: 'dominion'})
 
+    def test_a_picture_under_another_songs_name_is_not_taken(self):
+        """V2 had the title of G2, which was not installed."""
+        found = {'g2': O.shape(bars(5, 9, 3)), 'v2': O.shape(bars(1, 1, 30)), 'smile': O.shape(bars(5, 5, 20))}
+        own = {1: O.shape(bars(5, 9, 3))}
+        self.assertEqual(O.matched(own, {1: 'V2'}, found), {1: 'g2'})
+        self.assertEqual(O.matched(own, {1: 'V2'}, found, ['G2', 'V2', 'smile']), {1: 'v2'})
+        self.assertEqual(O.matched(own, {1: 'V2'}, {'g2': found['g2'], 'smile': found['smile']}, ['G2', 'V2']), {})
+
     def test_names(self):
         self.assertGreater(O.called('scripted_a_mix', 'Scripted Connection=> A mix'), O.called('scripted_n_mix', 'Scripted Connection=> A mix'))
         self.assertGreater(O.called('voltag', 'Voltage (feat.Hidemaru)'), .9)
