@@ -26,7 +26,9 @@ static int sa_cached(u32 c,u32 k){(void)c;return there[k];}
 static u32 title_of(s32 row,s32 c){(void)c;if(row>=FIRST&&!there[row-FIRST]){asked=row;asks++;}return (u32)row+1;}
 static u32 title_spr(s32 id,s32 c,s32 field){(void)field;return title_of(id,c);}
 static u32 group;static int key_there(u32 key){return key<SONG_KEY||(key-SONG_KEY)/REC_GROUP*REC_GROUP==group;}
+static s32 window_records(void){return 0;}static u32 records_notes_left(void){return NOSLOT;}static struct{u32 reads;}sa;
 #include "roulette.c"
+static u32 (*const listed)(void)=list_records;
 static s32 shown(s32 id){s32 a=(s32)spr_panel_genre(id),b=(s32)spr_panel_big(id);assert(a==b&&a==(s32)spr_panel_artist(id));return b-1;}
 int main(void)
 {

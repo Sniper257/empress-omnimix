@@ -366,7 +366,15 @@ HOOKS[0x161c10]=(0x100000f1,'j','stats_count_hook')                             
 for va in (0x15fe00,0x164c4c,0x164d24,0x164f3c,0x164fe8):
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1e3b90),'jal','stats_black_hook')
-HOOKS[0x210cc8]=(JAL(0x1e3b90),'jal','training_black_hook')                            # songdb.c
+for va in (0x210cc8,0x166134,0x166170,0x166468,0x1664a8,0x166724):
+    HOOKS[va]=(JAL(0x1e3b90),'jal','training_black_hook')                               # songdb.c
+# records.c, select_artwork.c (list_scene)
+for va,orig,kind,sym in ((0x1674c0,0x27bdffc0,'j','records_scene_hook'),(0x1674c4,0xffbf0030,None,None),
+                         (0x1b5de0,0x27bdffb0,'j','training_scene_hook'),(0x1b5de4,0x24020005,None,None),
+                         (0x2324a8,JAL(0x1e36e0),'jal','records_notes_hook'),
+                         *((va,JAL(0x165960),'jal','records_bar_hook') for va in (0x165e2c,0x16607c,0x166360,0x1666a4))):
+    assert va not in HOOKS
+    HOOKS[va]=(orig,kind,sym)
 # gallery.c
 for va,target,sym in ((0x18803c,0x195e00,'open'),(0x18852c,0x195e00,'open'),(0x188cd8,0x195e00,'open'),(0x187e98,0x195e00,'open'),
                       (0x1880f8,0x195d00,'new'),(0x189490,0x195d00,'new'),(0x187850,0x12fba0,'list'),(0x187b50,0x12fba0,'list'),(0x189530,0x136190,'load')):
@@ -393,6 +401,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
 
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
+        0x1679bc: (0x24050004, 0x24050005),             # RECORDS' list is no longer the kind of the course editor's (songdb.c KIND_RECORDS)
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)
         # from the record's 0x100 / 0x104 instead of H's 0xe8 / 0xec, BEGINNER (3) from NORMAL's 0xf8 / 0xfc instead
         # of 0x100 / 0x104. Unset, each falls back to H as before, so disc songs are unchanged (arcade_convert

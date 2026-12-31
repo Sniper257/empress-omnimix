@@ -299,7 +299,7 @@ fb_hook:
         SAVE
         jal 0x213550
         nop
-        jal fold_build
+        jal fold_lists
         ld $a0, 0xa0($sp)
         RESTORE
         jr $ra
@@ -341,6 +341,8 @@ bb_hook:
         CCALL fc_hook, fold_count       # thunk 0x2113b0 (folder song count: ctx, id, diff)
         CCALL fl_hook, fold_lamp        # thunk 0x210d70 (folder lamp: ctx, id, diff)
         CCALL fl_open_hook, fold_lamp_open      # 0x190074 (the opened folder's lamp)
+        CCALL records_bar_hook, records_bar     # 0x165960 (the list's bar: screen, cursor, rows)
+        CCALL records_notes_hook, records_notes # 0x1e36e0 (most EX SCORE of a row: song, dp, difficulty)
         CCALL fo_hook, fold_copy        # thunk 0x2113c0 (open folder: ctx, id, diff, songs out, diffs out = t0)
         CCALL window_random_hook, song_window_random
         CCALL score_lamp_hook, score_lamp       # 0x22b1cc (record, x, y, opacity)
@@ -735,6 +737,27 @@ window_update_hook:
         # One full-width adapter owns both modal and alias synchronization.
         j menu_update_hook
         nop
+
+        # TRAINING's and RECORDS' screens before they are drawn: the reader of their list, then the two displaced words
+        .macro LIST_SCENE name, word0, word1, resume
+        .globl \name
+\name:
+        SAVE
+        sd $5, 0xa8($sp)
+        addiu $sp, $sp, -0x10
+        jal list_scene
+        sd $6, 0($sp)
+        ld $6, 0($sp)
+        addiu $sp, $sp, 0x10
+        ld $4, 0xa0($sp)
+        ld $5, 0xa8($sp)
+        RESTORE
+        .word \word0, \word1
+        j \resume
+        nop
+        .endm
+        LIST_SCENE records_scene_hook, 0x27bdffc0, 0xffbf0030, 0x1674c8
+        LIST_SCENE training_scene_hook, 0x27bdffb0, 0x24020005, 0x1b5de8
 
         # Before drawing the music-select wheel, move the bounded byte window
         # around the current stable row. Other wheel instances pass through.

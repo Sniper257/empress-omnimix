@@ -21,11 +21,16 @@ typedef struct{int n;}spr_cache_t;
 static struct{u32 n_new,spr_lba,rec_lba,clock;u32 *spr_off;u32 *alias_of;u32 rec_key[200];u8 *recs,*rec_buf;spr_cache_t spr[4];}sdb;
 #define REC_GROUP 53
 #define REC_BUF (REC_GROUP*0x134)
-static s32 rec_buf_first=-1,rec_buf_n;static u32 wanted_records=NOSLOT;static u32 roulette_records(void){u32 k=wanted_records;wanted_records=NOSLOT;return k;}
+static s32 rec_buf_first=-1,rec_buf_n;static u32 wanted_records=NOSLOT;static u32 list_records(void){u32 k=wanted_records;wanted_records=NOSLOT;return k;}
 static struct{int active;struct{u32 key;}*rows;u8*ctx;int n,view,header;}window;
 static u8 ms[256],whl[0x700];
 #define MS_STATE ms
+static int records_shown,opened,closed;static u32 taken;
+static s32 window_records(void){return records_shown;}static s32 window_training(void){return 0;}
+static u8 *window_wheel(void){extern u8 *shown_wheel;return shown_wheel;}
+static void records_open(void){opened++;}static void records_close(void){closed++;}static void records_notes_take(void){taken++;}
 #define MS_WHEEL whl
+u8 *shown_wheel=whl;
 static int ui_active;static u8 *file;static u32 fsz;static u32 heap=1812*1024;static int reads,queued;
 static u32 word(u32 a){return a==0x78af08?queued:0;}
 #define sa_word word
@@ -80,5 +85,11 @@ int main(int c,char**v){
   if(queued){u32 q[3]={(u32)(unsigned long)sa_worker,(u32)(unsigned long)&sa,(u32)(unsigned long)sa.data};sa_worker(q);queued=0;}
  }
  assert(rec_buf_first==REC_GROUP&&rec_buf_n==(N-REC_GROUP<REC_GROUP?N-REC_GROUP:REC_GROUP)&&sa.wheel_state==1);
- queued=0;sa.state=0;sa_select(0,0);assert(heap==start);return 0;
+ queued=0;sa.state=0;sa_select(0,0);assert(heap==start);
+ /* RECORDS' list: waits while its screen is loaded, then has its titles and a part of the records; gives all back when it closes */
+ records_shown=1;for(int i=0;i<N;i++)up[i]=0;*(s32*)(whl+0x5f0)=20;
+ queued=1;list_scene(scene);assert(sa.waiting&&!sa.data);queued=0;wanted_records=0;taken=0;
+ for(int t=0;t<400;t++){list_scene(scene);if(queued){u32 q[3]={(u32)(unsigned long)sa_worker,(u32)(unsigned long)&sa,(u32)(unsigned long)sa.data};sa_worker(q);queued=0;}}
+ assert(sa.data&&!sa.waiting&&opened&&taken==1);for(int h=-6;h<=6;h++)assert(up[sa_near_key(20,h)]);
+ *(s32*)(scene+0x2c)=5;for(int t=0;t<3;t++)list_scene(scene);assert(!sa.data&&closed&&heap==start);return 0;
 }

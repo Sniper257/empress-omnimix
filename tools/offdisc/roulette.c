@@ -65,6 +65,9 @@ static u32 roulette_records(void)
     return row<FIRST || key_there((u32)(row-FIRST)+SONG_KEY)?NOSLOT:(u32)(row-FIRST)/REC_GROUP*REC_GROUP;
 }
 
+/* the first of a part of the records to read beside the titles: RECORDS' every other time, or RANDOM's */
+static u32 list_records(void) { return window_records() ? sa.reads & 1 ? records_notes_left() : NOSLOT : roulette_records(); }
+
 /* only for the panel of song select: play, results and the choice itself know nothing of it */
 static u32 panel_spr(s32 id,s32 c,s32 field)
 {

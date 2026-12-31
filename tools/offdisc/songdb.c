@@ -92,6 +92,8 @@ static const u8 UNPLAYED[0x1c] __attribute__((aligned(4))) = { 0, 0, 0, 0x80, 0,
 #define CTX_KIND 0x2072c                /* what a context is for: song select's BEGINNER, STANDARD and FREE; */
 #define KIND_TRAINING 3
 #define KIND_OWN 4                      /* the player's own courses and the rivals, which keep the game's song numbers: its own songs alone */
+#define KIND_RECORDS 5                  /* RECORDS: the game has it as 4 too (build_vdisc.py) */
+#define EVERY_CHART 0x3a                /* the folder RECORDS opens for every chart of every song */
 /* the pool of a context (make = take a free one, else the one taken longest ago: TRAINING has two contexts after song select's three) */
 static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
 {
@@ -130,7 +132,7 @@ static pool_t *pool_live(u8 *ctx)
     pool_t *p = pool_of(ctx, 0);
     u32 bit = p ? 1u << (p - sdb.pools) : 0;
     s32 kind = I32(ctx + CTX_KIND);
-    if (!p && kind > 0 && kind < KIND_OWN) { fold_build(ctx); p = pool_of(ctx, 0); }        /* another context took it */
+    if (!p && kind > 0 && kind != KIND_OWN) { fold_build(ctx); p = pool_of(ctx, 0); }        /* another context took it */
     if (pools_stale & bit) {
         if (kind) fold_build(ctx);
         else if (pools_beginner & bit) fold_beginner(ctx);
@@ -144,7 +146,7 @@ static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 {
     if (!p) return -1;
     if (!I32(ctx + CTX_KIND)) return pools_beginner >> (p - sdb.pools) & 1 ? VF_ALL : -1;
-    return vf_of(id);
+    return I32(ctx + CTX_KIND) == KIND_RECORDS && id == EVERY_CHART ? VF_ALL : vf_of(id);
 }
 
 /* virtual folder of a music-select folder id, -1 = the game's alone */
@@ -538,8 +540,8 @@ void fold_build(u8 *ctx)
 #endif
     s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, vf;
     u8 masks[LAMP_KINDS];
-    pool_t *p = pool_of(ctx, I32(ctx + CTX_KIND) < KIND_OWN);
-    if (I32(ctx + CTX_KIND) >= KIND_OWN) { if (p) p->ctx = 0; return; }
+    pool_t *p = pool_of(ctx, I32(ctx + CTX_KIND) != KIND_OWN);
+    if (!p) return;
     pools_stale &= ~(1u << (p - sdb.pools));
     pools_beginner &= ~(1u << (p - sdb.pools));
     folds_built++;
@@ -630,15 +632,29 @@ static s32 game_count(u8 *ctx, s32 vf, s32 id, s32 diff)
     return sdb.all_charts && !one_list(vf) && diff != 3 ? game_songs(ctx, vf, dix(diff)) : g_count(ctx, id, diff);
 }
 
+/* RECORDS: every chart of every song listed */
+static s32 every_chart(u8 *ctx, s32 id) { return I32(ctx + CTX_KIND) == KIND_RECORDS && id == EVERY_CHART; }
+static s32 added_rows(u8 *ctx, pool_t *p, s32 vf, s32 id, s32 diff)
+{
+    s32 k, n = 0;
+    u32 bits;
+    if (!every_chart(ctx, id)) return p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
+    for (k = 0; k < (s32)sdb.n_new; k++) {
+        for (bits = event_locked(k) ? 0 : p->listed[k]; bits; bits &= bits - 1) { n++; LOOP_PAD(); }
+        LOOP_PAD();
+    }
+    return n;
+}
+
 /* thunk 0x2113b0: songs in the folder */
 s32 fold_count(u8 *ctx, s32 id, s32 diff)
 {
     pool_t *p = pool_live(ctx);
     s32 vf = folder_vf(ctx, p, id = opened_id(id)), n;
     if (vf < 0) return g_count(ctx, id, diff);
-    n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
-    if (vf >= VF_LEVEL) n += game_count(ctx, vf, id, diff);
-    if (!window_storage(p->cnt[vf][one_list(vf) ? 0 : dix(diff)]))return 0;
+    n = added_rows(ctx, p, vf, id, diff);
+    if (!window_storage(n)) return 0;
+    n += every_chart(ctx, id) ? I32(ctx + 4) : vf >= VF_LEVEL ? game_count(ctx, vf, id, diff) : 0;
     return n > SONG_VIEW ? SONG_VIEW : n;
 }
 
@@ -672,17 +688,29 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_
 
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #include "song_window.c"
+#include "records.c"
+
+/* fb_hook: the lists of a context are asked for. TRAINING makes two at once and shows one: each is built when it is opened */
+void fold_lists(u8 *ctx)
+{
+    s32 kind = I32(ctx + CTX_KIND);
+    pool_t *p = pool_of(ctx, 0);
+    if (p && (kind == KIND_OWN || kind == KIND_TRAINING)) p->ctx = 0;
+    if (kind == KIND_TRAINING) window_reset();
+    else if (kind != KIND_OWN) fold_build(ctx);
+}
+
 #include "song_mixed_scene.c"
 
 #define song_there(id) (((s32 (*)(s32))0x1e1970)(id))
 #define chart_open(id, dp, diff) (((s32 (*)(s32, s32, s32))0x1e3b90)(id, dp, diff))
 #include "statistics.c"
 
-/* 0x1e3b90 where TRAINING asks whether a song's black ANOTHER can be chosen */
+/* 0x1e3b90 where TRAINING and RECORDS ask whether a chart can be chosen: a black ANOTHER may still be locked */
 s32 training_black(s32 id, s32 dp, s32 diff)
 {
     s32 key = alias_key(id);
-    return chart_open(id, dp, diff) && !(key >= SONG_KEY && black_locked(key - SONG_KEY, dp));
+    return chart_open(id, dp, diff) && !(diff == 4 && key >= SONG_KEY && black_locked(key - SONG_KEY, dp));
 }
 #include "select_badges.c"
 #include "option_keys.c"
@@ -1041,6 +1069,7 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     if(ui_active){spr_diag[5]++;return;} /* A modal overlay owns this scratch until its call returns. */
 #ifdef SPR_ASYNC
     /* A pending miss cannot evict an on-screen owner or issue FILEIO. */
+    if(sa.waiting && !retained)return;
     if(sa.data && !retained){source=sa_source(c,k);if(!source){spr_diag[6]++;return;}}
     /* Pages make several cold labels available together. Keep metadata
      * getters from spending the upload budget before visible draws arrive. */
