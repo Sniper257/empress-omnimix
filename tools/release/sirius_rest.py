@@ -40,6 +40,7 @@ class Menu:
     line: tuple = (181, 222)
     lines: bool = False                                 # three lines of hints, two of them drawn apart: they stay
     title: tuple = ()                                   # the arcade's own picture of the name
+    still: bool = False                                 # it does not flash
     list: tuple = ()                                    # callbacks of rows that run under the frame
 
 
@@ -49,7 +50,7 @@ MENUS = {
     437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=None, title=('tutorial', 'TUTORIAL_T'), list=(7, 8, 9, 10)),
     454: Menu((10, 14), (), 'RIVAL', gone=(57, 200, 201), gone_animations=(2, 7, 34), line=None),
     455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=None, lines=True),
-    457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE')),
+    457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE'), still=True),
     304: Menu((5, 6), (), 'EMPRESS PLACE', gone=(61, 62, 63, 64, 66), gone_animations=(12,), line=None, lines=True),
 }
 
@@ -534,7 +535,7 @@ def menu(native, parts, tools, look):
     frame = [r.moved(past - (place(r)[0] - r.pivot[0]) if not look.title else max(0, past - (place(r)[0] - r.pivot[0])), 0) if arcade.named(r) == 'IN_FRAME_VER17' else r for r in frame]
     title = [tools.still(name, *at, 15, 180, pivot=pivot,
                          alpha=((15, 0), (23, 100)))]
-    if not look.title:                                  # the arcade's own do not flash
+    if not look.still:                                  # in the arcade TUTORIAL SELECT's does not either; the user's choice
         title.insert(0, sirius_home.flash(title[0]))
     for n in look.main:
         kept, bar = [], None

@@ -79,7 +79,7 @@ def play_frames(parts):
     import older_frames as F
     import sirius_setup
     folder = parts['title'].folder.parent / sirius_setup.FRAME
-    (single, _), (double, _) = F.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], 'sirius')
+    (single, _), (double, *_) = F.sirius([(folder / f).read_bytes() for f in ('0.gcz', 'system.idx')], 'sirius')
     double = F.double(double)
     return {name: image.convert('RGBA') for name, image in (
         ('single', single), ('wide', F.widened(single, 'sirius')), ('double_left', F.double_left(double, 'sirius')), ('double_wide', F.double_wide(double, 'sirius')))}
