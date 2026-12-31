@@ -582,7 +582,7 @@ def settings(native, arcades, tools):
         S[n].image = bar.resize(S[n].size, Image.BILINEAR)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = yellow
-    S += [tools.Sprite(i) for i in sirius_options.cells(native)]
+    S += [tools.Sprite(i) for i in sirius_options.cells(native) + sirius_options.lane(arcades('howto'))]
 
 
 OPTIONS_ON = range(65, 109)                             # container 302: the options' names

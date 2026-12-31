@@ -469,40 +469,46 @@ static __attribute__((noinline)) u32 menu_ink(u32 part)
 }
 #define MENU_HEADING (skin.menu_look?0:3)
 #define MENU_ACCENT (skin.menu_look?5:3)
-/* The lane as brightness and beam length leave it: notes come down as a staircase and each lights its beam. */
-static void menu_lane_preview(void)
+/* The lane as brightness and beam length leave it, on the little play frame of the arcade's HOW TO PLAY: notes come down as
+ * a staircase and each lights its beam. In front of the shade that darkens song select. */
+static __attribute__((noinline)) void menu_lane_preview(void)
 {
- enum {X=374,Y=128,H=212,STEP=12,CYCLE=96,LIT=18,SLICES=12,NATIVE_LANE=321,NATIVE_BEAM=256};
- static const u8 width[8]={40,22,18,22,18,22,18,22},ground[3]={0x18,0x14,0x0c};
- static const u32 note[3]={0x3030e0,0xe0e0e0,0xe07030},beam[3]={0x4040ff,0xffd0a0,0xff6030};
+ enum {X=382,Y=126,W=166,H=216,LANE=144,LINE=153,SIDE=20,STEP=12,CYCLE=96,OPENS=6,LIT=20,NATIVE_LANE=321};
+ static const u8 middle[8]={15,39,55,71,87,103,119,135},half[3]={15,8,6},ground[3]={0x18,0x14,0x0c};
  static u32 tick;
- const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;s32 x=X;
- s32 v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];if(v<0)v=p->value[0][LOOKS_LANE];if(n<0)n=p->value[0][LOOKS_BEAM];
- n=n*H*NATIVE_BEAM/NATIVE_LANE/10;if(n>H)n=H;
- short line[4]={X,Y+H,182,3};menu_native_rect(line,0x2020ff,100,3);
+ const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;
+ s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];
+ const short clip[4]={left,Y,LANE,LINE},back[4]={X,Y,W,H};
+ if(!ok_lane_art())return;
+ if(v<0)v=p->value[0][LOOKS_LANE];
+ if(n<0)n=p->value[0][LOOKS_BEAM];
+ BADGE_DRAW_AT(OK_LANE+2,left,Y+LINE-2,100,100,0,0,100,0,2,0,2);
  for(u32 i=0;i<8;i++){LOOP_PAD();
-  u32 c=owner?(i+1)&7:i,kind=!c?0:c&1?1:2,age=(now+CYCLE-c*STEP)%CYCLE,shade=ground[kind]*v/10;
-  short key[4]={x+1,Y+H-5-(short)((CYCLE-age)%CYCLE*(H-5)/CYCLE),width[c]-2,5};menu_native_rect(key,note[kind],100,3);
-  for(u32 k=0;age<LIT&&k<SLICES;k++){LOOP_PAD();
-   s32 low=n*(s32)k/SLICES,high=n*(s32)(k+1)/SLICES;short part[4]={x+1,Y+H-high,width[c]-2,high-low};
-   if(high>low)menu_native_rect(part,beam[kind],80*(SLICES-k)*(LIT-age)/(SLICES*LIT),3);
+  u32 kind=!i?0:i&1?1:2,age=(now+CYCLE-i*STEP)%CYCLE,shade=ground[kind]*v/10;
+  s32 x=left+(owner?LANE-middle[i]:middle[i]),y=Y+LINE-(s32)((CYCLE-age)%CYCLE*LINE/CYCLE);
+  short lane[4]={x-half[kind],Y,2*half[kind]+(kind!=0),LINE};
+  BADGE_DRAW_AT(OK_LANE+3+kind,x,y,100,100,half[kind],3,100,0,2,clip,2);
+  if(age<LIT){
+   u32 wide=age<OPENS?(age+1)*100/OPENS:(LIT-age)*100/(LIT-OPENS);
+   BADGE_DRAW_AT(OK_LANE+6+kind,x,Y+LINE,wide,n*10*LINE/NATIVE_LANE,half[kind],256,wide,100,2,clip,2);
   }
-  short ground_rect[4]={x+1,Y,width[c]-1,H};menu_native_rect(ground_rect,shade*0x10101,100,3);
-  x+=width[c];
+  menu_native_rect(lane,shade*0x10101,100,3);
  }
- short edge[4]={X-2,Y-2,186,H+7};menu_native_rect(edge,menu_ink(MENU_LINE),100,3);
+ BADGE_DRAW_AT(OK_LANE+owner,X,Y,100,100,0,0,100,100,2,0,2);
+ menu_native_rect(back,0,100,3);
 }
 static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
  if(menu.active!=1||menu.scene!=scene||!menu_eligible(scene)||!fs_font_ready())return;
+ if(menu.page==MENU_LOOKS)menu_lane_preview();
  short shade[4]={0,0,640,480};menu_native_rect(shade,0,70,3);
  if(menu.page==MENU_BIND){lb_draw();return;}
  const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER","","SETTINGS"};
  menu_center(titles[menu.page],MENU_HEADING,80,76,480);
  if(!fs_dp()&&nm_style()>=4){fs_text("P1",4,190,99,100);fs_text("P2",1,430,99,100);menu_center("2 PLAYER",0,240,99,160);}
  else menu_center(fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1",MENU_HEADING,80,99,480);
- s32 wide=460;if(menu.page==MENU_LOOKS){wide=268;menu_lane_preview();}
+ s32 wide=460;if(menu.page==MENU_LOOKS)wide=268;
  u32 first=menu.row/6*6,last=first+6;if(last>menu_rows())last=menu_rows();
  for(u32 i=first,k=0;i<last;i++){LOOP_PAD();if(menu_hidden(menu.page,i))continue;char line[80],label[80];u32 pink,pattern;menu_row_text(i,menu.owner,line,&pink,&pattern);
   s32 y=128+(s32)(k++)*39;u32 hover=i==menu.row,paired=menu_paired(i);char *value=0;

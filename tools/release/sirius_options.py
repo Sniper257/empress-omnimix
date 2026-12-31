@@ -198,6 +198,18 @@ def cells(native):
     return [line] + [cell(sides, 0 * word, width) for sides, word, width in made] + [cell(*one, images[GLOW]) for one in made]
 
 
+LANE = 162, 'OBJ_TURN', 'OBJ_SIRO', 'OBJ_AO', 'BAR_TURN', 'BAR_SIRO', 'BAR_AO'     # the first row of HOW TO PLAY's little play frame that is shown
+
+
+def lane(howto):
+    """For the settings menu (mod_menu.c): the lower part of HOW TO PLAY's play frame for either player, its red line, notes and beams."""
+    from PIL import ImageOps
+    top, *names = LANE
+    frame = howto.image('FLAME')
+    frame = frame.crop((0, top, *frame.size))
+    return [frame, ImageOps.mirror(frame), howto.image('RED_LINE'), *(howto.image(name) for name in names)]
+
+
 def double(arcade):
     """DOUBLE's small letters."""
     small = lambda n: arcade.image('OP_MAIN_' + n)

@@ -279,6 +279,15 @@ class SiriusScreens(unittest.TestCase):
         self.assertEqual((sprites[0].image.getpixel((9, 9)), sprites[1].image), ((90, 0, 0, 255), None))
         self.assertGreater(native.palettes[0](np.asarray(rose)[0])[0, 2], 100)
 
+    def test_the_settings_lane_has_what_the_game_draws_it_with(self):
+        import sirius_options
+        sizes = {'FLAME': (166, 378), 'RED_LINE': (144, 4)}
+        made = sirius_options.lane(mock.Mock(image=lambda name: Image.new('RGBA', sizes.get(name, (17, 6)))))
+        self.assertEqual((len(made), made[0].size, made[1].size), (9, (166, 216), (166, 216)))
+        keys, menu = ((Path(M.__file__).parent.parent / 'offdisc' / n).read_text() for n in ('option_keys.c', 'mod_menu.c'))
+        self.assertIn('OK_LANE (OK_CELLS+7)', keys)
+        self.assertTrue(re.search(r'W=166,H=216', menu))
+
     def test_the_progress_bars_light_loses_its_dots(self):
         import sirius_play
         light = Image.new('RGBA', (5, 5), (154, 33, 0, 255))
@@ -351,7 +360,6 @@ class Courses(unittest.TestCase):
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class KeyWindow(unittest.TestCase):
     def test_the_runtime_counts_the_same_rows_and_pictures(self):
-        import re
         import sirius_options as O
         c = TOOLS.joinpath('offdisc', 'option_keys.c').read_text(encoding='utf-8')
         first = [0]

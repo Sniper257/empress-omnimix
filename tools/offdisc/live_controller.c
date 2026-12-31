@@ -77,7 +77,7 @@ static __attribute__((noinline,minsize)) void lb_open(u32 player){
     menu.page=MENU_BIND;menu.row=0;menu.release=1;
     unsigned n=mm_length(menu_control.path),end=0;for(unsigned i=0;i<n;i++)if(menu_control.path[i]=='/'||menu_control.path[i]=='\\')end=i+1;
     if(!end||end>=sizeof lb->root){lb_error("CONTROLLER SAVE PATH UNAVAILABLE");return;}mm_copy(lb->root,menu_control.path,end);lb->root[end]=0;
-    if(!usb_input_config.owned[player]||!usb_input_config.gate_token){lb_error(vd_on_disc()?"HOLD START WHILE LOADING TO ADD IT":"ENABLE THIS USB PLAYER IN THE LAUNCHER");return;}
+    if(!usb_input_config.owned[player]||!usb_input_config.gate_token){lb_error(vd_on_disc()?"NO USB CONTROLLER CONFIGURED.\nRESTART AND HOLD START ON PS2 CONTROLLER\nWHILE THE DISC LOADS":"ENABLE THIS USB PLAYER IN THE LAUNCHER");return;}
     if(vd_controller_load(lb->root,&lb->saved)){lb_error("COULD NOT READ CONTROLLER FILES - RETRY");return;}
     lb->state=LB_BIND;lb->pending=1;lb->operation=0;
     if(lb_bind(lb->client)<0){lb->pending=0;lb_error("USB SERVICE BIND FAILED - BACK TO RETRY");}
@@ -301,7 +301,14 @@ static __attribute__((noinline,minsize)) void lb_draw(void){
         for(u32 i=0;i<4;i++)fs_text(names[i],lb->cursor==i?1:0,100,205+i*30,100);
         fs_text("START SAVE AND EXIT   SELECT DISCARD",0,75,365,100);return;}
     if(lb->state==LB_TYPE){for(u32 i=0;i<4;i++){if(lb->cursor==i)fs_text(">",1,90,180+i*30,100);fs_text(i<3?mk_type_name(i):"BACK",lb->cursor==i?1:0,110,180+i*30,100);}return;}
-    if(lb->state==LB_ERROR){fs_text(lb->message,4,55,195,100);fs_text("> BACK",1,120,245,100);return;}
+    if(lb->state==LB_ERROR){
+        s32 y=185;
+        for(const char *at=lb->message;*at;y+=22){                                          /* its lines, in the middle */
+            u32 n=0;while(at[n]&&at[n]!='\n'&&n<79){line[n]=at[n];n++;LOOP_PAD();}
+            line[n]=0;fs_text(line,4,320-5*(s32)n,y,100);at+=n+(at[n]=='\n');
+        }
+        fs_text("> BACK",1,290,y+18,100);return;
+    }
     if(lb->state>=LB_SWAP_UNPLUG){
         if(lb->state==LB_TURNTABLE||lb->state==LB_SWAP_PICK){
             const char *names[]={"STICK AXIS","ABSOLUTE / ROTATING AXIS","BUTTONS","CANCEL"};
