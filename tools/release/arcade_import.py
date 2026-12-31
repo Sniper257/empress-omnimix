@@ -233,7 +233,7 @@ def main(argv=None):
         dvd_size.drop(megamix, limit=limit if a.fit_dvd else None)
         if lowered:
             import stream_rate
-            stream_rate.lower_all(megamix)
+            stream_rate.lower_all(megamix, kept=work / 'music at 32 kHz')
 
     sirius, older = is_sirius(megamix), [a.resort] * bool(a.resort) + a.older
     if not a.skip_skins or sirius and not a.only:

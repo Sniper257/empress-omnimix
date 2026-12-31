@@ -907,7 +907,7 @@ def installed_ids(songs):
 
 
 def lowered_songs(megamix, whole):
-    """The installed songs whose music has to be made anew (stream_rate.unlike), also those that still stand in another
+    """The installed songs whose music has to be the converted copy's again (stream_rate.unlike), also those that still stand in another
     style's folder, from which they are moved."""
     from arcade_movie import installed
     from stream_rate import unlike
@@ -1187,6 +1187,7 @@ def main(argv=None):
     atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
     jobs = []
+    from stream_rate import unlike
     lowered = lowered_songs(megamix, a.whole_music)
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
@@ -1206,7 +1207,7 @@ def main(argv=None):
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
                 and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
-        again = done and s['id'] in lowered          # its music from the work files, then lowered anew
+        again = done and s['id'] in lowered and unlike(built.parent, True)          # the converted copy's is whole: copied
         prev = previous.get(s['id'], {})
         if done and not again or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
@@ -1274,7 +1275,7 @@ def main(argv=None):
         # a list with older songs in it says which copy it wants: the arcade's
         revived = revivals(megamix, out, [] if older else ok, songs, a.revived)
         ok = [r for r in ok if r['id'] not in revived]
-        fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')}
+        fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')} | lowered & {r['id'] for r in ok}
         if a.black_anothers:
             fresh |= black_anothers.from_discs({r['id']: out / 'songs' / r['style'] / r['folder'] for r in ok}, a.black_anothers,
                                                 levels={s['id']: s['levels'] for s in songs})
