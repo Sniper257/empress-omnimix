@@ -376,10 +376,10 @@ const u8 *slot_summary(s32 k) { return sdb.summary + k * SUMMARY_BYTES; }
  * launcher numbers together, come from one or two reads). 0 if the file cannot be read. */
 static s32 slot_record_read(s32 k, u8 *dst)
 {
-    s32 per = REC_BUF / 0x134, first, n;
+    s32 first, n;
     if ((u32)k >= sdb.n_new || !sdb.rec_buf || !sdb.rec_lba) return 0;
     if (rec_buf_first < 0 || k < rec_buf_first || k >= rec_buf_first + rec_buf_n) {
-        first = k / per * per;
+        first = k / REC_GROUP * REC_GROUP;
         rec_buf_first = -1;
         n = vd_pread(sdb.rec_lba, (u32)first * 0x134, REC_BUF, sdb.rec_buf);
         if (n < (k - first + 1) * 0x134) return 0;
@@ -387,6 +387,17 @@ static s32 slot_record_read(s32 k, u8 *dst)
     }
     memcpy_(dst, sdb.rec_buf + (k - rec_buf_first) * 0x134, 0x134);
     return 1;
+}
+
+/* whether a wheel row's record is there without a read */
+static int key_there(u32 key)
+{
+    u32 k = key - SONG_KEY, a;
+    if (key < SONG_KEY) return 1;
+    if (k >= sdb.n_new) return 0;
+    if (rec_buf_first >= 0 && k - (u32)rec_buf_first < (u32)rec_buf_n) return 1;
+    a = sdb.alias_of[k];
+    return a >= FIRST && sdb.rec_key[a - FIRST] == k;
 }
 
 /* the PROBE alias's record, built from slot k's summary: chart_listed (FUN_00214f60), which asks the probe about

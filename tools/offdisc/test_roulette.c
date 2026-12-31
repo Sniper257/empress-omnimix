@@ -9,6 +9,9 @@ typedef unsigned char u8;typedef unsigned short u16;typedef unsigned int u32;typ
 #define NSPR 4
 #define SONG_KEY 256
 #define ADDED 100
+#define NOSLOT 0xffffu
+#define REC_GROUP 16
+#define ROULETTE_TRIES 12
 static u8 state[64];
 #define MS_STATE (state)
 #define I32(p) (*(s32 *)(p))
@@ -22,11 +25,12 @@ static s32 song_catalog_row(s32 id){return id;}
 static int sa_cached(u32 c,u32 k){(void)c;return there[k];}
 static u32 title_of(s32 row,s32 c){(void)c;if(row>=FIRST&&!there[row-FIRST]){asked=row;asks++;}return (u32)row+1;}
 static u32 title_spr(s32 id,s32 c,s32 field){(void)field;return title_of(id,c);}
+static u32 group;static int key_there(u32 key){return key<SONG_KEY||(key-SONG_KEY)/REC_GROUP*REC_GROUP==group;}
 #include "roulette.c"
 static s32 shown(s32 id){s32 a=(s32)spr_panel_genre(id),b=(s32)spr_panel_big(id);assert(a==b&&a==(s32)spr_panel_artist(id));return b-1;}
 int main(void)
 {
-    s32 i,turn,seen=0,loads=0;u8 had[FIRST+ADDED]={0};
+    s32 i,turn,seen=0,loads=0,parts[ADDED/REC_GROUP+1]={0};u8 had[FIRST+ADDED]={0};
     for(i=0;i<40;i++)rows[i].key=i<4?(u32)i:SONG_KEY+(u32)i;                  /* four of EMPRESS's own, 36 added */
     I32(state+0x24)=ROULETTE_ROW;
     for(turn=0;turn<3000;turn++) {
@@ -40,12 +44,15 @@ int main(void)
         roulette_turn();
         assert(asks<=NSPR-1);                                                   /* one song is read at a time */
         i=shown(I32(state+0x28));
+        {u32 part=roulette_records();if(part!=NOSLOT){assert(part%REC_GROUP==0&&part!=group);group=part;parts[part/REC_GROUP]++;}}
         assert(row_ready(i));if(!had[i]){had[i]=1;seen++;}
     }
+    assert(parts[0]>10&&parts[1]>10&&parts[2]>10&&!parts[3]);                   /* and the records of all of them: 4 to 39 */
     assert(seen==40 && loads>30);                                               /* all of the list's come round */
     memset(there,0,sizeof there);I32(state+0x28)=FIRST+20;
     for(i=0;i<=ROULETTE_STILL+1;i++)roulette_turn();
     assert(shown(FIRST+20)==FIRST+20 && asked==FIRST+20);                       /* chosen: itself, and asked for */
-    I32(state+0x24)=7;roulette_turn();assert(shown(FIRST+9)==FIRST+9);          /* any other row */
+    assert(roulette_records()==NOSLOT);
+    I32(state+0x24)=7;roulette_turn();assert(roulette_records()==NOSLOT);assert(shown(FIRST+9)==FIRST+9);          /* any other row */
     puts("ok");return 0;
 }

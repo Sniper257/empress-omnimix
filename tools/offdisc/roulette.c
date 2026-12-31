@@ -2,10 +2,10 @@
  * songs have their titles in memory. An added one is shown while its title happens to be there, else another song of the
  * list stands in for it; meanwhile one title after the other is read, so the round always gets new ones. */
 #define ROULETTE_ROW 124
-#define ROULETTE_TRIES 12
 #define ROULETTE_STILL 4                /* frames with one song: it is chosen */
 #define ROULETTE_REST 10                /* and between two titles that are read */
-static struct {s32 id,shown,next;u32 still,rest;} roulette={-1,-1,-1,0,0};
+#define ROULETTE_RECORDS 20             /* and between two parts of the records: only songs whose record is there are held (song_window_random) */
+static struct {s32 id,shown,next;u32 still,rest,records;} roulette={-1,-1,-1,0,0,0};
 
 static int row_ready(s32 row)
 {
@@ -37,7 +37,7 @@ s32 panel_row(s32 id)
 static void roulette_turn(void)
 {
     s32 id=MS_STATE && I32(MS_STATE+0x24)==ROULETTE_ROW?I32(MS_STATE+0x28):-1,row,i;
-    if(id==-1 || !window.rows || window.n<=0){roulette.id=roulette.shown=roulette.next=-1;roulette.still=0;return;}
+    if(id==-1 || !window.rows || window.n<=0){roulette.id=roulette.shown=roulette.next=-1;roulette.still=roulette.records=0;return;}
     if(id==roulette.id){if(roulette.still<ROULETTE_STILL)roulette.still++;}
     else {roulette.id=id;roulette.still=0;}
     if(roulette.still>=ROULETTE_STILL)return;
@@ -53,6 +53,16 @@ static void roulette_turn(void)
     }
     if(row_ready(row))roulette.shown=row;
     else if(!row_ready(roulette.shown))roulette.shown=-1;
+}
+
+/* the first of the records to read next, NOSLOT for none: where a song of the list is, so that each comes up as often */
+static u32 roulette_records(void)
+{
+    s32 row;
+    if(roulette.id==-1 || roulette.still>=ROULETTE_STILL || (roulette.records && roulette.records--))return NOSLOT;
+    roulette.records=ROULETTE_RECORDS;
+    row=roulette_any();
+    return row<FIRST || key_there((u32)(row-FIRST)+SONG_KEY)?NOSLOT:(u32)(row-FIRST)/REC_GROUP*REC_GROUP;
 }
 
 /* only for the panel of song select: play, results and the choice itself know nothing of it */

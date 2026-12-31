@@ -334,7 +334,8 @@ struct event {
 #define START_BPM_KEY(row, chart) ((u32)(row) << 14 | (u32)(chart) << 10)
 
 #define REC_VERSION 1
-#define REC_BUF (53 * 0x134)            /* 16,324 bytes: 53 records per read */
+#define REC_GROUP 53
+#define REC_BUF (REC_GROUP * 0x134)            /* 16,324 bytes: 53 records per read */
 /* per-slot summary: everything music select reads from an added song's record while it is not bound
  * (song_window.c, songdb.c in_vf, song_resources.c imports, the PROBE record for chart_listed) */
 #define SUMMARY_BYTES 20

@@ -412,7 +412,7 @@ def setup(native, parts, tools):
         times = range(since, since + (r.end - since) // PULSE * PULSE + 1, PULSE // 2)
         plate = replace(r, keys=[*r.keys[:2], [], *r.keys[3:]]) if whole else r
         light = replace(r, start=since, keys=[*r.keys[:2], [(t, 100 << 8 | n % 2 * PULSE_LIGHT) for n, t in enumerate(times)], []])
-        return [plate, light][:len(times)]
+        return [light, plate][len(times) < 2:]                      # the first record is the topmost
     for a in native.animations:
         a.records = [made for r in a.records for made in (lit(r) if id(r.what) in chosen and r.blend else [r])]
 

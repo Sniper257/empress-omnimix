@@ -22,6 +22,7 @@ static struct {
  u32 *index;u8 *pages;u32 page_count;u32 page[WC_MOST],page_age[WC_MOST],page_bytes[WC_MOST];
 } sa;
 static int sa_cached(u32,u32);
+static u32 roulette_records(void);
 static u8 *spr_cont(spr_cache_t *);
 static void sa_publish(void);
 static void spr_ensure(s32,u8 *,s32);
@@ -94,6 +95,8 @@ static void sa_wheel_publish(void){
   }
   memcpy_(sa.pages+oldest*WC_PAGE,sa.data,sa.bytes);
   sa.page[oldest]=sa.off;sa.page_bytes[oldest]=sa.bytes;sa.page_age[oldest]=sa.clock;
+ }else if(sa.kind==4){
+  memcpy_(sdb.rec_buf,sa.data,sa.bytes);rec_buf_first=sa.job;rec_buf_n=sa.bytes/0x134;
  }
  sa.published=1;sa.ready++;
 }
@@ -314,13 +317,19 @@ static void sa_select(u8 *scene,u32 modal){
  if(sa.state){
   sa_record_publish();
   if(sa.state==2){if(sa.kind)sa_wheel_publish();else sa_hold_focus();if(!sa.published)return;}
-  else {sa.failed++;if(sa.kind)sa.wheel_state=2;else sa.badkey=sa.job;}
+  else {sa.failed++;if(sa.kind==4);else if(sa.kind)sa.wheel_state=2;else sa.badkey=sa.job;}
   sa.state=sa.show=sa.published=0;
  }
  if(modal)return;
  sa_record_find(scene);
  if(sa.wheel_bank&&!sa.wheel_state){
   sa.kind=1;sa.job=NOSLOT;sa.off=0;sa.bytes=0;sa.read_bank=sa.wheel_bank;
+  sa_start();return;
+ }
+ u32 part=sa.capacity>=REC_BUF&&sdb.rec_buf?roulette_records():NOSLOT;
+ if(part!=NOSLOT){
+  u32 n=sdb.n_new-part;
+  sa.kind=4;sa.job=part;sa.off=part*0x134;sa.bytes=(n<REC_GROUP?n:REC_GROUP)*0x134;sa.read_bank=sdb.rec_lba;
   sa_start();return;
  }
  sa_prime(scene);sa_neighbors(scene);

@@ -18,7 +18,10 @@ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;typedef int32_t s32
 #define I32(p) (*(s32*)(p))
 #define N 179
 typedef struct{int n;}spr_cache_t;
-static struct{u32 n_new,spr_lba,rec_lba,clock;u32 *spr_off;u32 *alias_of;u32 rec_key[200];u8 *recs;spr_cache_t spr[4];}sdb;
+static struct{u32 n_new,spr_lba,rec_lba,clock;u32 *spr_off;u32 *alias_of;u32 rec_key[200];u8 *recs,*rec_buf;spr_cache_t spr[4];}sdb;
+#define REC_GROUP 53
+#define REC_BUF (REC_GROUP*0x134)
+static s32 rec_buf_first=-1,rec_buf_n;static u32 wanted_records=NOSLOT;static u32 roulette_records(void){u32 k=wanted_records;wanted_records=NOSLOT;return k;}
 static struct{int active;struct{u32 key;}*rows;u8*ctx;int n,view,header;}window;
 static u8 ms[256],whl[0x700];
 #define MS_STATE ms
@@ -70,5 +73,12 @@ int main(int c,char**v){
  }
  printf("%u pages, %d reads, %d rows without a title\n",sa.page_count,reads,blank);
  if(atoi(v[1])>=1800)assert(sa.page_count*WC_PAGE>=fsz-WC_PAGE&&!blank);else assert(sa.page_count<=WC_PAGES);
+ /* a part of the records for RANDOM: beside the titles, without a read of the game's own */
+ static u8 part[REC_BUF];sdb.rec_lba=6;sdb.rec_buf=part;sdb.recs=part;wanted_records=REC_GROUP;
+ for(int t=0;t<64&&rec_buf_first<0;t++){
+  sa_select(scene,0);
+  if(queued){u32 q[3]={(u32)(unsigned long)sa_worker,(u32)(unsigned long)&sa,(u32)(unsigned long)sa.data};sa_worker(q);queued=0;}
+ }
+ assert(rec_buf_first==REC_GROUP&&rec_buf_n==(N-REC_GROUP<REC_GROUP?N-REC_GROUP:REC_GROUP)&&sa.wheel_state==1);
  queued=0;sa.state=0;sa_select(0,0);assert(heap==start);return 0;
 }

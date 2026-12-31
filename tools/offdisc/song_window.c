@@ -192,6 +192,7 @@ static void pin_alias(s32 id,u32 stamp)
     if (a!=PROBE && a!=VARIANT && song_catalog_row(id)>=FIRST)sdb.stamp[a]=stamp;
 }
 
+#define ROULETTE_TRIES 12
 #if defined(INPUT_LOG) && !defined(SONG_PREVIEW_TEST)
 static void sp_note(u32 code,u32 a,u32 b);  /* the debug runtime's preview trace (song_preview.c) */
 #define sw_note(code,a,b) sp_note(code,a,b)
@@ -460,7 +461,11 @@ s32 song_window_random(s32 range)
     if (!window.active || window.n<=SONG_VIEW || !MS_STATE || range!=window.view-2)
         return wheel_random(range);
     for (j=0;j<window.view;j++) {k=alias_key((s8)(window.wheel?window.wheel[j]:window.songs[j]));keys[j]=k<0?NOSLOT:k;LOOP_PAD();}
-    k=wheel_random(window.n);keys[window.view]=window.rows[k].key;
+    k=wheel_random(window.n);
+    for (j=0;j<window.n && !key_there(window.rows[k].key);j++) {     /* a read every frame would stop the picture: roulette.c gets others meanwhile */
+        k=j<ROULETTE_TRIES?wheel_random(window.n):(k+1)%window.n;LOOP_PAD();
+    }
+    keys[window.view]=window.rows[k].key;
     if (!bind_keys(keys,window.view+1))return 0;
     window.songs[window.view]=key_alias(keys[window.view]);
     window.diffs[window.view]=window.rows[k].diff;
