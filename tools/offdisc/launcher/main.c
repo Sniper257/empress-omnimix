@@ -2637,7 +2637,7 @@ static void menu_parts(void)
 
 #include "courses.h"
 #include "logos.h"
-#include "beta.h"
+#include "title_marks.h"
 
 static const char *look_sound(int i)
 {
@@ -2903,6 +2903,7 @@ static int gallery_places(void)
 }
 
 #define OPTIONS_FILM 788                          /* one of its songs' */
+#define C_FILES 0x39eu                             /* and from this one on from C_LBA */
 #define GAME_LBA 222701u                          /* where the game's own files from 56 on are counted from */
 static int film_file(const char *path, u32 *fid)
 {
@@ -2935,6 +2936,20 @@ static int films(void)
         if (errs) return -1;
     }
     return errs + apply_word(0x1c57dc, 0x24040000 | OPTIONS_FILM, 0x34040000 | fid, "options film") ? -1 : 0;
+}
+
+/* An added song whose notes play every sound has no music file and keeps the number its record came with, one of an EMPRESS song's.
+ * It is never started, but the game waits for it before the song: without that song's files, TUTORIAL's stands in. */
+#define TUTORIAL_MUSIC 1054
+static void music_there(void)
+{
+    for (u32 k = 0; k < sdb->n_new; k++) {
+        u8 *music = all_recs + k * 0x134 + 0xec;
+        u32 file = music[0] | music[1] << 8;
+        if (file < 56 || file >= FID0 || ext_at((file < C_FILES ? GAME_LBA : C_LBA) + *W(FILE_TABLE + file * 12))) continue;
+        logf_("%s: no music file, and %u is not there: %u\n", slot_dir[k], file, TUTORIAL_MUSIC);
+        put(music, 0, 2, TUTORIAL_MUSIC);
+    }
 }
 
 /* its play screen (sirius_party_play.py, party_play.c); without it the songs are played with the player's own frame */
@@ -3776,7 +3791,8 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || films() || beta_build()) errs++;
+    music_there();
+    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

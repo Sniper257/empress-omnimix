@@ -661,7 +661,7 @@ class Builder:
             out.insert(next(i for i, (s, _) in enumerate(out) if s == 'import') + 1, (None, self.sirius_settings))
         made = next((i for i, (s, _) in enumerate(out) if s in ('cache', 'image', 'copy')), None)
         if made is not None:
-            out.insert(made, (None, lambda: beta_mark(v)))
+            out.insert(made, (None, lambda: title_marks(v)))
         off = megamix_remod_off(megamix)
         if off:
             out.insert(0, (None, lambda: [self.emit(self.t('remod_off', dir=d, name=REMOD_NAME)) for d in off]))

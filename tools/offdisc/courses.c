@@ -10,7 +10,7 @@
 static s32 course_there(s32 kind, s32 n)
 {
     const u16 *song = sdb.courses->song;
-    return kind ? n > 9 || song[COURSE_DAN + n * 5] != NOSLOT : song[(course_side() * 18 + n) * 4] != NOSLOT;
+    return kind ? n > 9 ? sdb.courses->own : song[COURSE_DAN + n * 5] != NOSLOT : song[(course_side() * 18 + n) * 4] != NOSLOT;
 }
 
 /* the results of a player who has none */

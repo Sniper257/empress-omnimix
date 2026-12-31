@@ -241,7 +241,7 @@ typedef struct {
     u32 logo;                           /* song select's sprite before the styles' logos (launcher/logos.h), 0 = none */
     u32 won_row;                        /* .. and before the light in the row of a song that was won, 0 = none */
     u8 *logo_of;                        /* per row (EMPRESS id, or FIRST + slot): the number of its logo, 0 = none */
-    u32 *beta;                          /* a beta Builder's mark on the title screen (launcher/beta.h), 0 = none */
+    u32 *title_marks;                   /* the build and a beta Builder's mark on the title screen (launcher/title_marks.h), 0 = none */
     u8 *style_of;                       /* per row as logo_of: the song's style in their order, INFINITAS last, 0 = not known (launcher/logos.h) */
     u32 style_sort;                     /* song select has the pictures for SORT BY STYLE (style_sort.c) */
 } sdb_t;
@@ -260,6 +260,7 @@ struct courses {
     u32 row[18];                        /* CLASS SELECT's row of each rank */
     u32 ready;                          /* the results are of this profile */
     u8 *results[2];
+    u32 own;                            /* the player's own courses: made of EMPRESS's songs, so only where those are */
 };
 
 /* event.c: the songs and frames of PARALLEL ROTATION and of the event before it */

@@ -44,6 +44,15 @@ class EmpressOff(unittest.TestCase):
             subprocess.run(['gcc', '-w', '-o', exe, OFFDISC / 'test_test_play.c'], check=True)
             subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
 
+    def test_a_song_without_music_names_a_file_that_is_there(self):
+        # its record is an EMPRESS song's, and the game waits for that song's music before it starts
+        main = read('launcher/main.c')
+        self.assertLess(main.index('\n    music_there();'), main.index('cache_publish(rel, sizeof rel, "records", all_recs'))
+        self.assertIn('put(music, 0, 2, TUTORIAL_MUSIC);', main)
+
+    def test_the_own_courses_need_the_songs_of_empress(self):
+        self.assertIn('n > 9 ? sdb.courses->own', read('courses.c'))
+
     def test_a_new_game_opens_the_home_folder(self):
         words = json.loads(read('reference-words.json'))['words']
         self.assertEqual({words['190e1c'], words['191ad8']}, {'%08x' % (3 << 26 | 0x1d8580 >> 2)})

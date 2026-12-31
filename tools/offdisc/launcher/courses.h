@@ -271,6 +271,8 @@ static int course_build(void)
         u32 row = EXPERT_ROW + i * 16;
         if (c->song[COURSE_DAN + i * 5] == NOSLOT) errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
     }
+    c->own = native_files[0] || !experts;               /* never a list without a row */
+    for (i = 10; !c->own && i < 16; i++) errors |= apply_word(EXPERT_ROW + i * 16, *W(EXPERT_ROW + i * 16), 457u << 16 | NO_ROW, "courses");
     if (errors || course_results(c)) return -1;
     sdb->courses = c;
     logf_("courses: SIRIUS's, %d of 18 ranks for SP, %d of 16 for DP, %d of 10 expert\n", ranks[0], ranks[1], experts);

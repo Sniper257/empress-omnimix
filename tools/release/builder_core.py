@@ -23,7 +23,9 @@ import older_titles
 from title_colours import LEFT_GREY, is_sirius
 
 HERE = Path(__file__).resolve().parent
-BETA, BETA_MARK, BETA_NAME = 'beta-builder.txt', 'skins/beta.txt', 20      # makes this a beta Builder; what it leaves (launcher/beta.h); letters of the name
+BETA, BETA_NAME = 'beta-builder.txt', 20      # makes this a beta Builder; letters of the name
+BUILD = 'build.txt'                     # a release's number and date
+BUILD_MARK, BETA_MARK = 'skins/build.txt', 'skins/beta.txt'     # for the title screen (launcher/title_marks.h)
 BUILDER = 'OMNIMIX Builder.pyw'
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
@@ -565,13 +567,15 @@ def beta_name(v):
     return ''.join(c for c in v.get('beta_name', '').upper() if ' ' <= c <= '~').strip()[:BETA_NAME]
 
 
-def beta_mark(v):
-    """The mark of a beta Builder in the MEGAMIX folder. Another Builder empties it: a copy on the PS2 storage loses no files."""
-    mark = Path(v['megamix']) / BETA_MARK
-    text = beta_name(v) + '\n' if is_beta() else ''
-    if (mark.read_text(encoding='ascii') if mark.is_file() else '') != text:
-        mark.parent.mkdir(parents=True, exist_ok=True)
-        mark.write_text(text, encoding='ascii')
+def title_marks(v):
+    """The title screen's lines in the MEGAMIX folder: this build and the mark of a beta Builder, empty without one: a copy on the
+    PS2 storage loses no files."""
+    build = HERE / BUILD
+    for name, text in ((BUILD_MARK, build.read_text(encoding='ascii') if build.is_file() else ''), (BETA_MARK, beta_name(v) + '\n' if is_beta() else '')):
+        mark = Path(v['megamix']) / name
+        if (mark.read_text(encoding='ascii') if mark.is_file() else '') != text:
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_text(text, encoding='ascii')
 
 
 def image_file(v):
