@@ -3,7 +3,7 @@ like the others, of letters taken from their pictures, on the player's machine."
 from dataclasses import replace
 
 THANKS = (('LAUNCHER & EXTRA FEATURES', ('EMPRESS MEGAMIX (marysiamzawka)', 'PS2 IIDX ReMOD Patcher (RetroGamerMatsu)', 'MEGAMIX Fix Patcher (saboten731)')),
-          ('CONSOLE TOOLS', ('ps2sdk, gsKit (ps2dev)', 'FatFs (ChaN)', 'mmceman (MMCE Authors)', 'ps2-packer (Nicolas Noble)', '2dx-gsm (aixxe)')),
+          ('CONSOLE TOOLS', ('ps2sdk, gsKit (ps2dev)', 'FatFs (ChaN)', 'mmceman', 'ps2-packer (Nicolas Noble)', '2dx-gsm (aixxe)')),
           ('IMPORT TOOLS', ('bemaniutils (DragonMinded)', 'blowfish (Jashandeep Sohi)')),
           ('', ('Not affiliated with or endorsed by', 'any of these projects', 'Please do not send them your bug reports', 'or your lawyers')))
 ROLL, NEXT, STILL = 'X_STAFF', 'COPYRIGHT', 114         # the names' animation, what comes after them, and how far below the last one

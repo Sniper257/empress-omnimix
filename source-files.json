@@ -1865,7 +1865,7 @@
   "tools/release/sirius_setup.py": "8b2fa130716392b40c348abc3218551975075db22d5a875cb38241643f921f8c",
   "tools/release/sirius_signs.py": "6bf82ae24df253faf88ea1a5a541959aafc035a2046c9249cc6aca01868de963",
   "tools/release/sirius_sounds.py": "dfa4574c3707c557c1598a478a61ffe8aa965700e7179cc9600c3d3cd3327ccf",
-  "tools/release/sirius_thanks.py": "d86bb32f703146afcdf46fb2638836c09e9a69ef8acb374d7a75c07f53734442",
+  "tools/release/sirius_thanks.py": "6d29ae6cab1684b62ff80057ac55c928827c01460c108cd646be81943927faf8",
   "tools/release/sirius_timing.py": "ec36776d61a993d5f7c7fa1054f41298478afecbf9b8389f54b3181bc142b3f2",
   "tools/release/sirius_traces.py": "696b941ecfaf32613e89bfcbca8df45c4e8527fcf164a4a0e08af31eaac30e7c",
   "tools/release/sirius_warning.py": "4ed52a1f2f5d2f36516ec4223009670f3c9f7d31e69b21f06fcbafc024bd4ac9",
