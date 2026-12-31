@@ -407,5 +407,24 @@ class Evened(unittest.TestCase):
                 self.assertEqual(out[name].image(n).tobytes(), was.image(n).tobytes())
 
 
+class KeyConfig(unittest.TestCase):
+    def test_its_lanes_are_where_the_game_puts_the_buttons(self):
+        """The arcade's keys are 28 and 24 wide: the buttons stood beside them (user, 31 Dec 2026)."""
+        import sirius_home as H
+        from PIL import Image
+        frame = Image.new('RGB', (270, 220), 'black')
+        for x in H.LANES_FROM[:-1]:
+            frame.paste('white', (x, 0, x + 1, 220))
+        frame.paste('red', (19, 208, 60, 220))
+        made = H.nine_lanes(frame)
+        lit = lambda y: [x for x in range(270) if min(made.getpixel((x, y))) > 90]
+        turntable = H.LANES_TO[0] - H.LANE
+        self.assertEqual(made.size, frame.size)
+        self.assertEqual(lit(60), [turntable, *H.LANES_TO[:-1]])
+        self.assertEqual(lit(180), list(H.LANES_TO[:-1]))
+        self.assertEqual({b - a for a, b in zip((turntable, *H.LANES_TO), H.LANES_TO[:-1])}, {H.LANE})
+        self.assertEqual(made.getpixel((30, 215)), (255, 0, 0))
+
+
 if __name__ == '__main__':
     unittest.main()

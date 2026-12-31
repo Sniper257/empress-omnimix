@@ -18,6 +18,9 @@ FRAMES = {1: ('single', None), 2: ('wide', None), 3: ('double_left', None), 4: (
           20: ('wide', (22, 159)), 29: ('single', (216, 334))}      # sprites: which frame, from where in it
 DRAWN_ON = {11: (1, (5, 112)), 12: (1, (5, 112)), 30: (1, (216, 334))}     # with something of EMPRESS's over it, which stays: her frame, from where
 MOVIE, TORN, TITLE = 13, 15, 14                         # the movie, the one that MISS cuts up; the title that was made for the brightness
+# KEY CONFIG's picture: the lines between the lanes in the arcade's wide frame, and where the game wants them; the lanes' lower end, and the lettering's upper
+KEY_CONFIG, LANE, EDGE, LANES_FOOT, WORDS_TOP = 20, 28, 5, 162, 209
+LANES_FROM, LANES_TO = (68, 96, 120, 148, 172, 200, 224, 252, 253), (*range(73, 270, LANE), 270)
 KEYS = {9: (1, None), 22: (.72, 'left'), 23: (.72, 'right')}        # the option window: how large, the side of its name
 WINDOW = 172, 172, 172, 255
 # CUSTOMIZE (453)
@@ -93,6 +96,19 @@ def cut(image, at, size):
     return image.resize(size) if at is None and image.size != size else image if at is None else image.crop((*at, at[0] + size[0], at[1] + size[1]))
 
 
+def nine_lanes(frame):
+    """KEY CONFIG's lanes as the game puts the buttons on them: two of the turntable's, one for each direction, and seven keys, all as wide."""
+    (first, *_, end), (to, *_) = LANES_FROM, LANES_TO
+    out = frame.copy()
+    stretch = lambda box, x, width: out.paste(frame.crop(box).resize((width, box[3] - box[1])), (x, box[1]))
+    for a, b, x, y in zip(LANES_FROM, LANES_FROM[1:], LANES_TO, LANES_TO[1:]):
+        stretch((a, 0, b, WORDS_TOP), x, y - x)
+    stretch((first - EDGE, 0, first, WORDS_TOP), first - EDGE, to - first + EDGE)      # beside the turntable, which stays round
+    out.paste(frame.crop((first, 0, first + 2, LANES_FOOT)), (to - LANE, 0))
+    stretch((end - 1, WORDS_TOP, end, frame.height), end, frame.width - end)
+    return out
+
+
 def carried_over(old, page, new):
     """What EMPRESS's picture has on her frame, on ours."""
     import numpy as np
@@ -147,6 +163,7 @@ def options(native, parts, tools):
         S[n].image = carried_over(native.image(n), cut(hers[of], at, size), cut(frames['single'], at, size))
     for n, (name, at) in FRAMES.items():
         S[n].image = cut(frames[name], at, S[n].size)
+    S[KEY_CONFIG].image = nine_lanes(S[KEY_CONFIG].image)
     S[MOVIE].image, S[TORN].image = S[TITLE].image, torn(S[TITLE].image)
     for n, (zoom, side) in KEYS.items():
         S[n].image = option_window(art, S[n].size, zoom, side)
