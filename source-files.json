@@ -1709,7 +1709,7 @@
   "tools/offdisc/usb_hid/hid_report.h": "917486c9353ecb6dcfae274500fa6c902f36e242d20a8cd1837595819bb10d63",
   "tools/offdisc/usb_hid/imports.lst": "8538dfe19f626338498a8958e417b8e2186aaafde7a81293940d4f288c20cdb1",
   "tools/offdisc/usb_hid/irx_imports.h": "8a2bed29a375cf1e768e6f50d83298b1633e293eaab49fcebbbcd4bc452f09fb",
-  "tools/offdisc/usb_hid/native.c": "040b97aadce26db53ac4222f9cda1b8684fbf3653f6075b2a7a856f583df8324",
+  "tools/offdisc/usb_hid/native.c": "0aeeeb4b734acacfe0bcc64bfeeccb16bf59d215244ce1091e8c3d5a1ef9240c",
   "tools/offdisc/usb_hid/native.h": "2a68f10b6da9d9154806cc2929042c47d4795634192eb10fe7d640ef7f747a13",
   "tools/offdisc/usb_hid/profile_store.h": "57bf162c58dbcbda263eedb2055fbc68b1c620bf3ffd408f526bc8a16447b4be",
   "tools/offdisc/usb_hid/protocol.h": "6a67c7d4b946726b82b71f3b84c8bd2f7c5fa72e61f45571942c77b97fb561c9",

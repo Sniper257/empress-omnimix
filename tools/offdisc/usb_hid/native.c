@@ -77,6 +77,7 @@ void usb_input_setup(void *pad) {
     usb_input_get(); /* one snapshot for both ports */
   unsigned connected = usb_input_seen && usb_input_stale < 4 &&
                        usb_input_snapshot.connected[port];
+  if(!connected)usb_input_turn[port].ready=0,usb_input_moved[port]=0;     /* it is not read then */
   unsigned type=usb_input_snapshot.reserved[3+port];
   if(connected && type<=MK_5KEY && usb_input_type_seen[port]!=type){
     /* A controller-family change is a port setup transition. Only this port's
