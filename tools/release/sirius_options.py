@@ -33,6 +33,14 @@ HALO, GAIN, LIT = 2, 3, .6                              # the light round the le
 HIGH = 18                                               # a yellow picture
 KEYS = 19, 24, 254, 242                                 # its picture of the keys where EMPRESS has its own, which stands there in the window
 
+# The console's own window (0x209330), a line for each of its rows: ASSIST's of ours, in its own lettering
+EASY, SCRATCH, KEYS5, BATTLE, GLOW = 27, 24, 23, 25, 38   # container 297
+LETTERS = {'E': (EASY, 31, 42), 'Y': (EASY, 71, 81), 'A-SCR': (SCRATCH, 28, 83), 'A': (SCRATCH, 28, 41), 'C': (SCRATCH, 59, 70),
+           '5KEYS': (KEYS5, 25, 85), 'L': (BATTLE, 68, 79)}                              # where they are there
+DASH = slice(9, 11), slice(12, None)                    # of that A: what is the - after it
+EDGE, SPACE, NARROW = 3, 2, 64                          # of a cell; between two letters; what LEGACY has to fit in
+THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, their edges on each other
+
 
 def lit(bar, letters):
     """The empty bar with the light that letters have round them."""
@@ -118,6 +126,58 @@ def pictures(arcade):
     both = arcade.image('OP_WINDOW_STYLE_NO_SSR')
     sides = [arcade.image('OP_CW_DP1').crop(SIDES), both.crop((0, 0, both.width, HEAD))]
     return rows + glows + names + [yellow(double(arcade), small)] + [lists[name].crop((0, 0, lists[name].width, HEAD)) for name, _ in GROUPS] + sides
+
+
+def cut(cell, start, end):
+    """A letter or a word of a cell, how much of each point is one."""
+    import numpy as np
+    return np.asarray(cell.convert('L')).astype(float)[EDGE:-EDGE, start:end] / 255
+
+
+def spelled(*letters):
+    import numpy as np
+    gap = np.zeros((letters[0].shape[0], SPACE))
+    return np.concatenate([part for n, letter in enumerate(letters) for part in ((gap, letter) if n else (letter,))], 1)
+
+
+def with_bar(c):
+    """A G: a C with a bar."""
+    import numpy as np
+    out, rows = c.copy(), np.where((c > .5).any(1))[0]
+    middle, right = (rows[0] + rows[-1] + 1) // 2, c.shape[1]
+    out[middle:middle + 2, right // 2:] = 1
+    out[middle:rows[-1] - 1, right - 3:] = 1
+    return out
+
+
+def cell(like, letters, width, glow=None):
+    """A cell of this width that says so, white on black; with the light's picture black on yellow."""
+    import numpy as np
+    from PIL import Image
+    out, room = Image.new('RGBA', (width, like.height)), width // 2
+    out.paste(like.crop((0, 0, room, like.height)), (0, 0))
+    out.paste(like.crop((like.width - width + room, 0, like.width, like.height)), (room, 0))
+    inside = width - 2 * EDGE, like.height - 2 * EDGE
+    words = Image.fromarray((letters * 255).astype(np.uint8))
+    words = words.resize((min(words.width, NARROW), words.height), Image.LANCZOS)
+    out.paste(glow.convert('RGBA').resize(inside, Image.BILINEAR) if glow else (0, 0, 0, 255), (EDGE, EDGE, EDGE + inside[0], EDGE + inside[1]))
+    out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (EDGE + (inside[0] - words.width) // 2, EDGE), words)
+    return out
+
+
+def cells(native):
+    """[ASSIST's line with LEGACY NOTE, an empty cell, its three cells lit]"""
+    from PIL import Image
+    images = {n: native.image(n) for n in (EASY, SCRATCH, KEYS5, BATTLE, GLOW)}
+    part = lambda name: cut(images[LETTERS[name][0]], *LETTERS[name][1:]).copy()
+    a = part('A')
+    a[DASH] = 0
+    legacy = spelled(part('L'), part('E'), with_bar(part('C')), a, part('C'), part('Y'))
+    line, glowing = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], images[SCRATCH].height)), []
+    for word, (x, width) in zip((part('A-SCR'), part('5KEYS'), legacy), THIRDS):
+        line.paste(cell(images[SCRATCH], word, width), (x, 0))
+        glowing.append(cell(images[SCRATCH], word, width, images[GLOW]))
+    return [line, cell(images[SCRATCH], 0 * a, THIRDS[-1][1])] + glowing
 
 
 def double(arcade):

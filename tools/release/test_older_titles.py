@@ -57,6 +57,15 @@ class Files(unittest.TestCase):
         data = b'SPR1' + struct.pack('<HHHBB', 2, 2, 0, 0, 0) + bytes((0, 1, 2, 0))
         self.assertEqual(O.drawn(data, [(9, 9, 9), (5, 200, 3), (7, 8, 90)]).tolist(), [[0, 200], [90, 0]])
 
+    def test_only_hard_edges_are_kept(self):
+        from PIL import Image
+        hard = Image.new('RGBA', (4, 4), (0, 0, 0, 0))
+        hard.paste((255, 255, 255, 255), (1, 1, 3, 3))
+        soft = hard.copy()
+        soft.putpixel((0, 1), (0, 0, 0, 90))
+        self.assertTrue(O.crisp(hard))
+        self.assertFalse(O.crisp(soft))
+
     def test_the_folder(self):
         import tempfile
         from pathlib import Path

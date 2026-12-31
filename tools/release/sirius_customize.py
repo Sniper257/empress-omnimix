@@ -46,10 +46,11 @@ def frame(parts, name):
 
 
 def named(plate, word):
-    """A plate that says SIRIUS: the white of the arcade's word, as its letters have a black edge."""
+    """A plate that says SIRIUS: the white of the arcade's word, without the dark grey edge round it."""
+    from PIL import ImageOps
     word = word.crop(word.getbbox())
     plate.paste(plate.getpixel((100, 12)), (5, 5, 109, 20))
-    plate.paste((0, 0, 0), (8, 12 - word.height // 2), word.convert('L'))
+    plate.paste((0, 0, 0), (8, 12 - word.height // 2), ImageOps.autocontrast(word.convert('L')))
     return plate
 
 

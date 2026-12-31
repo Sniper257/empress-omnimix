@@ -25,11 +25,16 @@ static u32 heard;void assist_sound(u32 sound);
 #define ok_sound(id) (heard=(id))
 static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v&1;w[8]=v>>1;if(v)heard=0x10007;else assist_sound(0x10008);}
 #define ok_assist_native(p) assist_native(p)
+#define ok_assist_line(p) assist_native(p)
+static s32 cells;                       /* whether the window shown is the console's own */
+#define ok_cell_native(node,sprite,x,y,wide,high,turn) ((void)0)
+void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn);
 static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4&&i%14!=9)block[i]=0;}     /* 0x207010 */
 #define ok_class_native() class_native()
-static void sprite_size(u32 sprite,short *size){size[2]=sprite==0x1290000u+78+3*38+1+6?111:101;size[3]=24;}
+static void sprite_size(u32 sprite,short *size){size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
 static s32 windows_seen[3];
-static void windows_native(s32 layer){windows_seen[0]=I32(windows+0x50);windows_seen[1]=I32(windows+0x54);windows_seen[2]=layer;}
+static void windows_native(s32 layer){windows_seen[0]=I32(windows+0x50);windows_seen[1]=I32(windows+0x54);windows_seen[2]=layer;
+    if(cells){option_cell(0,0x1290000u+27,206,176,0,0,0);option_cell(0,0x1290000u+24,206,263,0,0,0);}}
 #define ok_windows_native(layer) windows_native(layer)
 static struct {u32 sprite;s32 x,y;} drawn[64];static s32 n;
 #define BADGE_DRAW_AT(s,x_,y_,a,b,c,d,o,q,m,r,l) (drawn[n].sprite=(s),drawn[n].x=(x_),drawn[n++].y=(y_),(void)(o),(void)(l))
@@ -47,6 +52,17 @@ static void make(u32 count,const hold_def *holds)
 }
 static u32 notes(u32 *kept){u32 k=0,*e=chart;for(;*e!=0x7fff;e+=2)k+=(e[1]&15)<2;*kept=e[3]>>16;assert(e[2]==0x4c484d4du);return k;}
 
+/* the console's own window: LEGACY NOTE in ASSIST's line and its press */
+static void test_cells(void){
+ s32 *shown=(s32 *)(windows+0x50),*keys=(s32 *)(windows+0x48),i;
+ memset(block,0,sizeof block);memset(windows,0,sizeof windows);shown[0]=1;cells=1;mode=0;easy=hard=n=0;
+ option_windows(10);assert(n==1 && drawn[0].sprite==OK_CELLS && drawn[0].x==206 && drawn[0].y==263);
+ for(i=0;i<3;i++)assist_line(0);
+ assert(!block[7] && !block[8] && block[9]);
+ n=0;option_windows(10);assert(n==3 && drawn[1].sprite==OK_CELLS+1 && drawn[2].sprite==OK_CELLS+4 && drawn[2].x==206+147);
+ keys[0]=1;n=0;cells=0;option_windows(10);assert(!n);
+ memset(block,0,sizeof block);memset(windows,0,sizeof windows);
+}
 int main(void)
 {
     static const hold_def holds[3]={{20,40,3,0,0},{50,60,15,1,0},{60,70,15,1,0}};
@@ -106,5 +122,5 @@ int main(void)
         shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
         keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
     }
-    puts("option keys: ok");return 0;
+    puts("option keys: ok");test_cells();return 0;
 }

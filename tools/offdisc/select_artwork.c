@@ -19,7 +19,7 @@ static struct {
  u32 reads,ready,failed,discarded,peak,badkey;
  u32 kind,read_bank,need[SA_DEMAND],wheel_state,wheel_bank,wheel_bytes,page_first,uploads;
  u32 record,records_bad,had_clock;s32 had_focus;volatile u32 record_ok;u32 record_data[0x134/4];
- u32 *index;u8 *pages;u32 page_count;u32 page[WC_PAGES],page_age[WC_PAGES],page_bytes[WC_PAGES];
+ u32 *index;u8 *pages;u32 page_count;u32 page[WC_MOST],page_age[WC_MOST],page_bytes[WC_MOST];
 } sa;
 static int sa_cached(u32,u32);
 static u8 *spr_cont(spr_cache_t *);
@@ -110,6 +110,15 @@ static const u8 *sa_wheel_source(u32 k,u32 touch){
  }LOOP_PAD();}
  return 0;
 }
+/* The first page of a list that fits whole and is not there yet, 0 when there is none. */
+static u32 sa_page_left(void){
+ if(sa.wheel_state!=1||sa.page_count*WC_PAGE<sa.wheel_bytes-sa.page_first)return 0;
+ for(u32 off=sa.page_first;off<sa.wheel_bytes;off+=WC_PAGE){
+  u32 i=0;while(i<sa.page_count&&sa.page[i]!=off){i++;LOOP_PAD();}
+  if(i==sa.page_count)return off;
+ }
+ return 0;
+}
 static int sa_range(u32 k,u32 *off,u32 *bytes){
  if(k>=sdb.n_new)return 0;u32 lo=~0u,hi=0,end=sa.bank_bytes;
  for(u32 c=0;c<NSPR;c++){u32 v=sdb.spr_off[k*NSPR+c];if(v!=~0u){if(v<lo)lo=v;if(v>hi)hi=v;}LOOP_PAD();}
@@ -160,6 +169,13 @@ static void sa_retire(void){
  while(sa.data&&sa.state&&(sa.state==1||sa_word(0x78af08)))sa_yield();
  sa_release();
 }
+/* The buffers with all of the list's titles, where that leaves enough. */
+static u32 sa_whole(u32 least,u32 index){
+ u32 pages=(sa.wheel_bytes-sa.page_first)/WC_PAGE,extra=index+pages*WC_PAGE;void *left;
+ if(pages<=WC_PAGES||pages>WC_MOST||!(sa.data=malloc_(least+extra)))return 0;
+ if((left=malloc_(WC_LEAVE))){free_(left);return extra;}
+ free_(sa.data);sa.data=0;return 0;
+}
 static void sa_enter(void){
  if(sa.entered)return;sa.entered=1;sa.bank=sdb.spr_lba;sa.bank_bytes=vd_extent_size(sa.bank);
  u32 cap=0,off,n;sa_clear_demand();
@@ -174,12 +190,12 @@ static void sa_enter(void){
   sa.wheel_bytes=vd_extent_size(sa.wheel_bank);sa.page_first=(16+sdb.n_new*4+WC_PAGE-1)&~(WC_PAGE-1);
   if(sa.wheel_bytes>=sa.page_first+WC_PAGE&&!(sa.wheel_bytes&(WC_PAGE-1))){
    if(sa.capacity<WC_PAGE)sa.capacity=WC_PAGE;
-   extra=index+WC_PAGES*WC_PAGE;
+   if(!(extra=sa_whole(2*sa.capacity,index)))extra=index+WC_PAGES*WC_PAGE;
   }else sa.wheel_bank=0;
  }else sa.wheel_bank=0;
  RT_STEP(0x54);
  /* A tight heap (back from a large-bank song) keeps fewer cached wheel pages before it gives up the cache. */
- while(!(sa.data=malloc_(2*sa.capacity+extra))&&extra>index+WC_PAGE){extra-=WC_PAGE;LOOP_PAD();}
+ while(!sa.data&&!(sa.data=malloc_(2*sa.capacity+extra))&&extra>index+WC_PAGE){extra-=WC_PAGE;LOOP_PAD();}
  if(!sa.data&&extra){sa.capacity=basic;sa.wheel_bank=0;extra=0;sa.data=malloc_(2*sa.capacity);}
  if(sa.data&&extra){
   sa.index=(u32*)(sa.data+2*sa.capacity);sa.pages=(u8*)sa.index+index;sa.page_count=(extra-index)/WC_PAGE;
@@ -320,14 +336,17 @@ static void sa_select(u8 *scene,u32 modal){
   if(sa.wanted[i]==focus)break;LOOP_PAD();
  }
  if(best==SA_DEMAND){
-  if(sa.record!=NOSLOT){sa.kind=3;sa.job=NOSLOT;sa_start();}
-  return;
+  u32 page=sa_page_left();
+  if(page){sa.kind=2;sa.off=page;sa.bytes=WC_PAGE;sa.read_bank=sa.wheel_bank;}
+  else if(sa.record!=NOSLOT)sa.kind=3;
+  else return;
+  sa.job=NOSLOT;sa_start();return;
  }
  u32 k=sa.wanted[best];sa.wanted[best]=NOSLOT;
  sa.kind=0;sa.read_bank=sa.bank;
  if(sa.wheel_state==1&&sa.need[best]==1&&sa.index[k]!=~0u){
   sa.kind=2;sa.off=sa.index[k]&~(WC_PAGE-1);sa.bytes=WC_PAGE;sa.read_bank=sa.wheel_bank;
-  if(sa_page_useful(scene,k)==1){u32 n=sa_wheel_record_bytes(k);if(n){sa.off=sa.index[k];sa.bytes=n;}}
+  if(!sa_page_left()&&sa_page_useful(scene,k)==1){u32 n=sa_wheel_record_bytes(k);if(n){sa.off=sa.index[k];sa.bytes=n;}}
  }else if(!sa_range(k,&sa.off,&sa.bytes)||sa.bytes>sa.capacity)return;
  sa.job=k;sa_start();
 }

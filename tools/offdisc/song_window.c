@@ -10,6 +10,13 @@ static struct {
     u8 *ctx,*songs,*diffs,*wheel;
 } window;
 
+/* TRAINING's list, the same wheel without special rows: +0xc its cursor, +0x60 the song chosen */
+#ifndef HOST_TEST
+#define TR_STATE (*(u8 **)0x2ad374)
+#define TR_WHEEL (*(u8 **)0x2ad378)
+#endif
+static s32 window_training(void) { return window.active && I32(window.ctx+CTX_KIND)==KIND_TRAINING; }
+
 static void window_reset(void) { window.active=0;window.wheel=0; }
 
 /* Reserve storage before reporting rows to a native caller. An allocation
@@ -201,7 +208,8 @@ static s32 bind_keys(u16 *keys,s32 n)
         if (keys[i]!=NOSLOT && keys[i]>=SONG_KEY && (a=sdb.alias_of[keys[i]-SONG_KEY]))sdb.stamp[a]=now;
         LOOP_PAD();
     }
-    if (MS_STATE) {
+    if (window_training())pin_alias(I32(TR_STATE+0x60),now);
+    else if (MS_STATE) {
         pin_alias(I32(MS_STATE+0x24),now);pin_alias(I32(MS_STATE+0x28),now);
     }
     pin_alias(song_now(),now);  /* back from a play the song select looks for it by this alias */
@@ -246,9 +254,9 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span(),fill_ticks=0,sort_ticks=0,bind_ticks=0,stage;
 #endif
-    pool_t *p=pool_live(ctx);u8 *l; s32 vf=folder_vf(ctx,p,id=opened_id(id)),beginner=vf>=0 && !I32(ctx+0x2072c),d=dix(diff),i,k,e,n=0,
+    pool_t *p=pool_live(ctx);u8 *l; s32 vf=folder_vf(ctx,p,id=opened_id(id)),beginner=vf>=0 && !I32(ctx+CTX_KIND),d=dix(diff),i,k,e,n=0,
         dp=I32(ctx+0x20728),smode=I32(ctx+0x20724),mode=I32(ctx+0x20734),
-        keep=MS_STATE?alias_key(I32(MS_STATE+0x24)):-1;
+        training=I32(ctx+CTX_KIND)==KIND_TRAINING,keep=training?alias_key(I32(TR_STATE+0x60)):MS_STATE?alias_key(I32(MS_STATE+0x24)):-1;
     /* Retail A-Z folders ignore LEVEL/BPM/save sorting. */
     if(vf>=VF_ALPHA && vf<VF_NOPLAY)mode=1;
     window_reset();
@@ -294,7 +302,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
             if (window.rows[i].key==keep) {
                 /* the kept song where the wheel's first tick centres it (song_window_tick), the view wrapping round
                  * the folder: no jump while the song select comes in (the cursor showed another song for a second) */
-                s32 h=beginner?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+h)/2-h),n);break;
+                s32 h=beginner||training?0:2;window.initial_base=wrap_row(i-((SONG_VIEW+h)/2-h),n);break;
             }
             LOOP_PAD();
         }
@@ -315,7 +323,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
         }
     }
     /* Native callers own the one/two special rows preceding these outputs. */
-    window.header=beginner?0:n>1?2:1;window.songs=songs-window.header;
+    window.header=beginner||training?0:n>1?2:1;window.songs=songs-window.header;
     window.diffs=diffs-window.header;window.view+=window.header;
     window.initial=1;window.active=1;
     I32(ctx+0x1fb84)=window.view-window.header;
@@ -397,8 +405,10 @@ void song_count_wide(u8 *params,s32 value)
 void song_window_tick(u8 *wheel)
 {
     s32 i,j,n,focus,physical,delta,changed,menu;u16 keys[SONG_VIEW+2];
-    s32 xpos[SONG_VIEW+2];u8 lamps[SONG_VIEW+2];
-    if (!window.active || !MS_STATE || wheel!=MS_WHEEL || I32(wheel+0x5f4)!=window.view)return;
+    s32 xpos[SONG_VIEW+2],training=window_training(),*cursor;u8 lamps[SONG_VIEW+2];
+    if (!window.active || I32(wheel+0x5f4)!=window.view)return;
+    if (training?wheel!=TR_WHEEL:!MS_STATE || wheel!=MS_WHEEL)return;
+    cursor=training?&I32(TR_STATE+0xc):&I32(MS_STATE+8);
     n=window.view;physical=I32(wheel+0x5f0);
     if (physical<0 || physical>=n)return;
     if (window.wheel && window.wheel!=wheel) {window_reset();return;}
@@ -406,17 +416,17 @@ void song_window_tick(u8 *wheel)
     /* the game writes the row's difficulty over the special rows' */
     for (i=0;window.mixed && window.initial && i<window.header;i++) {window.diffs[i]=window.diff;LOOP_PAD();}
     if (window.n<=SONG_VIEW)return;
-    menu=I32(MS_STATE+0x3c)!=3;
+    menu=!training && I32(MS_STATE+0x3c)!=3;
     /* Several native menu/back paths explicitly use rows0/1 as shortcuts to
      * the folder heading/RANDOM. Keep those scene slots valid offscreen. */
     focus=(!window.initial && physical<window.header)?physical:view_global(physical);
-    if (menu && I32(MS_STATE+8)==0)focus=0;
+    if (menu && *cursor==0)focus=0;
     delta=physical-n/2;
     changed=window.initial || delta!=0 || focus!=view_global(physical);
     if (!window.mixed && !window.initial && window.header && window.diffs[0]!=window.diff) {
         window.diff=window.diffs[0];changed=1;
     }
-    if (!changed) {if (!menu)I32(MS_STATE+8)=physical;return;}
+    if (!changed) {if (!menu)*cursor=physical;return;}
     for (i=0;i<n;i++) {
         j=wrap_row(focus+i-n/2,window.n+window.header);
         keys[i]=j<window.header?NOSLOT:window.rows[j-window.header].key;
@@ -435,10 +445,10 @@ void song_window_tick(u8 *wheel)
     window.origin=wrap_row(focus-n/2,window.n+window.header);window.initial=0;
     if (window.header) {window.songs[0]=125;window.diffs[0]=window.diff;}
     if (window.header>1) {window.songs[1]=124;window.diffs[1]=window.diff;}
-    if (!menu)I32(MS_STATE+8)=n/2;
+    if (!menu)*cursor=n/2;
     I32(wheel+0x5f0)=n/2;
     /* Scrollbar follows the complete canonical folder, not the small view. */
-    if (!menu)wheel_scroll(focus,window.n+window.header);
+    if (!menu && !training)wheel_scroll(focus,window.n+window.header);
 }
 
 /* RANDOM's two native call sites add two to this result and read a row. Use

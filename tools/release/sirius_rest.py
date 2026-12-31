@@ -332,11 +332,13 @@ GALLERY_NAME, GALLERY_AT = (11, 12), (11, 7)            # EMPRESS's name and its
 GALLERY_SIGNS = range(69, 78)                           # her OK and EXIT
 S_SHEET, S_AT, S_IN_ROW, S_ROWS = 1, (356, 301), 7, 4              # free parts of her sheets: for the turning S, for the rest of the corner
 CORNER_SHEET, CORNER_AT = 3, (58, 226)
+CHOSEN, CHOSEN_AT, CHOSEN_AROUND = 2, (248, 445), 6     # the animation round the chosen picture, where its light is on S_SHEET, how far it reaches
+NOWHERE = 1, 100                                        # sprites on a sheet that EMPRESS's file does not hold: they show whatever is in the video memory
 
 
 def gallery(data, parts, tools, signs):
     """Container 199, whose last sheet the game brings: the pictures in it keep their colours. signs: OK and EXIT with their buttons."""
-    from PIL import Image, ImageChops
+    from PIL import Image, ImageChops, ImageOps
     N, mode = tools.N, parts['mode']
     back, top = blueprint((640, 480), parts, .6), bar((640, 64), 'IN_FRAME1', parts, True)
     name = L.heading('GALLERY')                         # on the bar: the place of EMPRESS's is too narrow
@@ -368,6 +370,21 @@ def gallery(data, parts, tools, signs):
     for image in [s.image for s in others] + [images[p] for p in poses[room:]]:
         here.append(((x, CORNER_AT[1]), image))
         x += image.width + 1
+
+    def chosen(sprites, animations):
+        lost, before = {id(sprites[n]) for n in NOWHERE}, None
+        animations[CHOSEN].records = [tools.still(sprites[-1], -CHOSEN_AROUND, -CHOSEN_AROUND, 0, animations[CHOSEN].length, 2, [(0, 100 << 8 | 99)])]
+        while before != len(lost):                      # and what consists of them
+            before = len(lost)
+            for a in animations:
+                a.records = [r for r in a.records if id(r.what) not in lost]
+                if not a.records:
+                    lost.add(id(a))
+
+    frame = sirius_home.light(parts['mselect'], tuple(v + 2 * CHOSEN_AROUND for v in sirius_gallery.THUMB))
+    half = frame.crop((0, 0, frame.width // 2, frame.height))       # the arcade's is open on the right, where its bar leaves the screen
+    frame.paste(ImageOps.mirror(half), (frame.width - half.width, 0))
+    data = N.reanimated(N.extended(data, S_SHEET, {}, [(CHOSEN_AT, frame)]), chosen)
     data = N.extended(data, S_SHEET, {}, [((S_AT[0] + n % S_IN_ROW * wide, S_AT[1] + n // S_IN_ROW * high), images[p]) for n, p in enumerate(poses[:room])])
     data = N.extended(data, CORNER_SHEET, {}, here)
 

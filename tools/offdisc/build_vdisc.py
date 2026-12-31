@@ -359,6 +359,14 @@ for va in (0x1a2a00,0x1a2bc0):                                                  
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1a2c10),'jal','demo_hook')
 
+for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),(0x2088fc,0x20c770,'assist_line'),(0x20c9ec,0x140260,'assist_sound')):      # option_keys.c
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(target),'jal',sym)
+HOOKS[0x161c10]=(0x100000f1,'j','stats_count_hook')                                     # statistics.c
+for va in (0x15fe00,0x164c4c,0x164d24,0x164f3c,0x164fe8):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(0x1e3b90),'jal','stats_black_hook')
+HOOKS[0x210cc8]=(JAL(0x1e3b90),'jal','training_black_hook')                            # songdb.c
 # gallery.c
 for va,target,sym in ((0x18803c,0x195e00,'open'),(0x18852c,0x195e00,'open'),(0x188cd8,0x195e00,'open'),(0x187e98,0x195e00,'open'),
                       (0x1880f8,0x195d00,'new'),(0x189490,0x195d00,'new'),(0x187850,0x12fba0,'list'),(0x187b50,0x12fba0,'list'),(0x189530,0x136190,'load')):

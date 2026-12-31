@@ -89,9 +89,13 @@ u32 cur_tint = 0x808080;               /* vertex colour the game's sprite packet
 static const u8 UNPLAYED[0x1c] __attribute__((aligned(4))) = { 0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0x90, 0xff, 0x7f, 0, 0, 0, 0x40, 0, 0,
                                    0x99, 0x3a, 0, 0, 0x10, 0x67, 0xa6, 0x0e };
 
-/* the pool of a context (make = take a free one, else the first) */
+#define CTX_KIND 0x2072c                /* what a context is for: song select's BEGINNER, STANDARD and FREE; */
+#define KIND_TRAINING 3
+#define KIND_OWN 4                      /* the player's own courses and the rivals, which keep the game's song numbers: its own songs alone */
+/* the pool of a context (make = take a free one, else the one taken longest ago: TRAINING has two contexts after song select's three) */
 static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
 {
+    static u8 oldest;
     s32 i;
     for (i = 0; i < NPOOL; i++) {
         if (sdb.pools[i].ctx == ctx) return &sdb.pools[i];
@@ -102,7 +106,7 @@ static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
         if (!sdb.pools[i].ctx) break;
         LOOP_PAD();
     }
-    if (i == NPOOL) i = 0;
+    if (i == NPOOL) { i = oldest; oldest = (oldest + 1) % NPOOL; }
     sdb.pools[i].ctx = ctx;
     return &sdb.pools[i];
 }
@@ -125,8 +129,10 @@ static pool_t *pool_live(u8 *ctx)
 {
     pool_t *p = pool_of(ctx, 0);
     u32 bit = p ? 1u << (p - sdb.pools) : 0;
+    s32 kind = I32(ctx + CTX_KIND);
+    if (!p && kind > 0 && kind < KIND_OWN) { fold_build(ctx); p = pool_of(ctx, 0); }        /* another context took it */
     if (pools_stale & bit) {
-        if (I32(ctx + 0x2072c)) fold_build(ctx);
+        if (kind) fold_build(ctx);
         else if (pools_beginner & bit) fold_beginner(ctx);
     }
     return p;
@@ -137,7 +143,7 @@ static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_of(s32 k), 
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 {
     if (!p) return -1;
-    if (!I32(ctx + 0x2072c)) return pools_beginner >> (p - sdb.pools) & 1 ? VF_ALL : -1;
+    if (!I32(ctx + CTX_KIND)) return pools_beginner >> (p - sdb.pools) & 1 ? VF_ALL : -1;
     return vf_of(id);
 }
 
@@ -504,7 +510,7 @@ static u32 slot_listed(u8 *ctx, s32 k, s32 dp)
 {
     const u8 *level = slot_summary(k) + SUM_LEVELS + (dp ? 5 : 0);
     u32 bits = 0;
-    s32 d, standard = I32(ctx + 0x2072c) == 1, most = standard ? STAGE_LEVEL : 99;
+    s32 d, standard = I32(ctx + CTX_KIND) == 1, most = standard ? STAGE_LEVEL : 99;
     for (d = 0; d < 5; d++) { LOOP_PAD(); if (d != 3 && (s8)level[d] > 0 && (s8)level[d] <= most) bits |= 1u << d; LOOP_PAD(); }
     if (bits >> 4 && (standard || black_locked(k, dp))) bits &= ~16u;
     if (bits >> 4) ctx[0x26bdc] = 1;                    /* there are some */
@@ -521,7 +527,8 @@ void fold_build(u8 *ctx)
 #endif
     s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, vf;
     u8 masks[LAMP_KINDS];
-    pool_t *p = pool_of(ctx, 1);
+    pool_t *p = pool_of(ctx, I32(ctx + CTX_KIND) < KIND_OWN);
+    if (I32(ctx + CTX_KIND) >= KIND_OWN) { if (p) p->ctx = 0; return; }
     pools_stale &= ~(1u << (p - sdb.pools));
     pools_beginner &= ~(1u << (p - sdb.pools));
     folds_built++;
@@ -629,7 +636,7 @@ static s32 fold_lamp_of(u8 *ctx, s32 id, s32 diff, s32 open)
     pool_t *p = pool_live(ctx);
     s32 vf = vf_of(id), d, n;
     u8 mask, *l;
-    if (vf < 0 || !p || (vf == VF_EMPRESS && !I32(ctx + 0x2072c))) return g_lamp(ctx, id, diff);
+    if (vf < 0 || !p || (vf == VF_EMPRESS && !I32(ctx + CTX_KIND))) return g_lamp(ctx, id, diff);
     d = one_list(vf) ? 0 : dix(diff);
     n = open || d == 3 ? p->cnt[vf][d] : p->own[vf] >> d & 1;
     mask = open ? p->mask[vf][d] : p->closed[vf][d];
@@ -655,6 +662,17 @@ s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
 #include "song_window.c"
 #include "song_mixed_scene.c"
+
+#define song_there(id) (((s32 (*)(s32))0x1e1970)(id))
+#define chart_open(id, dp, diff) (((s32 (*)(s32, s32, s32))0x1e3b90)(id, dp, diff))
+#include "statistics.c"
+
+/* 0x1e3b90 where TRAINING asks whether a song's black ANOTHER can be chosen */
+s32 training_black(s32 id, s32 dp, s32 diff)
+{
+    s32 key = alias_key(id);
+    return chart_open(id, dp, diff) && !(key >= SONG_KEY && black_locked(key - SONG_KEY, dp));
+}
 #include "select_badges.c"
 #include "option_keys.c"
 #include "courses.c"
@@ -744,7 +762,7 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
     static struct { u32 built; u8 *ctx; s32 id, diff, riv, grade[9], lamp[6], rv[3]; } seen;
     pool_t *p = pool_live(ctx);
     s32 vf = vf_of(id), d = dix(diff), riv = rival_idx() - 2;
-    if (vf < 0 || !p || !I32(ctx + 0x2072c)) { g_stats(ctx, id, diff, grade, lamp, rv); return; }
+    if (vf < 0 || !p || !I32(ctx + CTX_KIND)) { g_stats(ctx, id, diff, grade, lamp, rv); return; }
     if (seen.built != folds_built || seen.ctx != ctx || seen.id != id || seen.diff != d || seen.riv != riv) {
 #ifdef SELECT_PROFILE
         unsigned profile_start=sp_span();

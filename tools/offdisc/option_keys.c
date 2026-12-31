@@ -9,6 +9,8 @@
 #define ok_easy(o,p) (((s32 (*)(s32 *,s32))0x1d8090)(o,p))                                   /* through ReMOD: 2 ASSIST EASY */
 #define ok_hard(o,p) (((s32 (*)(s32 *,s32))0x1d8050)(o,p))                                   /* 1 HARD, 2 HAZARD, 3 EX-HARD */
 #define ok_assist_native(p) (((void (*)(s32))0x20ca80)(p))
+#define ok_assist_line(p) (((void (*)(s32))0x20c770)(p))
+#define ok_cell_native(node,sprite,x,y,wide,high,turn) (((void (*)(void *,u32,s32,s32,s32,s32,s32))0x131460)(node,sprite,x,y,wide,high,turn))
 #define ok_class_native() (((void (*)(void))0x207010)())
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
@@ -23,6 +25,8 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_DOUBLES (OK_NAME+OK_ROWS)
 #define OK_HEAD (OK_DOUBLES+1)
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
+#define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
+#define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_WIDTH 101                    /* a list */
 #define OK_FRAMES 90                    /* that a list stays */
@@ -92,13 +96,49 @@ static s32 ok_art(void) { short size[4];sprite_size(OK_SIDES,size);return size[2
 
 /* DOUBLE has one window for both sides, as in the arcade: the second, whose place ReMOD's page takes for both too */
 static u32 ok_shared;
+
+/* The console's own window, a line for each row that its cursor goes to and a press steps through: ASSIST's has no
+ * place for LEGACY NOTE. Ours goes over it, its three cells lit as the game lights its own. */
+static s32 ok_cell_at[2][2],ok_cell_windows;
+/* 0x209930: a cell of it is placed */
+void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn)
+{
+    if (sprite==OK_SCR && ok_cell_windows<2) {
+        ok_cell_at[ok_cell_windows][0]=x;
+        ok_cell_at[ok_cell_windows++][1]=y;
+    }
+    ok_cell_native(node,sprite,x,y,wide,high,turn);
+}
+static s32 ok_cell_art(void) { short size[4];sprite_size(OK_CELLS,size);return size[2]==221; }
+static void ok_cells(s32 layer)
+{
+    static const short third[3]={0,74,147};
+    s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),*o=ok_block(),window,n=0,i,phase=I32(OK_WINDOWS+0x548)%180,light;
+    if (phase<0)phase=0;
+    light=50+phase*(180-phase)/162;                                                         /* 50 to 100 and back, as the game's */
+    for (window=0;window<2;window++) {
+        s32 *w=o+(shown[window]&1?0:OK_WORDS),*at=ok_cell_at[n];
+        LOOP_PAD();
+        if (!shown[window] || keys[window] || n>=ok_cell_windows)continue;
+        n++;
+        ok_draw(OK_CELLS,at[0],at[1],100,layer-4);
+        for (i=0;i<3;i++) {
+            LOOP_PAD();
+            if (!w[OK_SCRATCH+i])continue;
+            ok_draw(OK_CELLS+1,at[0]+third[i],at[1],100,layer-5);                           /* without its white word, which would shine through */
+            ok_draw(OK_CELLS+2+i,at[0]+third[i],at[1],light,layer-6);
+        }
+    }
+}
 void option_windows(s32 layer)
 {
     s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),one=shown[0],two=shown[1];
     ok_shared=skin.menu_look==LOOK_SIRIUS && one && two && keys[0] && keys[1] && (ok_mode()&~1)==2 && ok_art();
     if (ok_shared) {shown[0]=0;shown[1]=3;}                                                   /* the lights of both sides' keys */
+    ok_cell_windows=0;
     ok_windows_native(layer);
     if (ok_shared) {shown[0]=one;shown[1]=two;}
+    if (skin.menu_look==LOOK_SIRIUS && ok_cell_windows && ok_cell_art())ok_cells(layer);
 }
 
 /* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here.
@@ -144,26 +184,30 @@ s32 option_keys(s32 window,s32 left,s32 layer)
 }
 
 static u32 assist_alone;
-/* 0x20cd04, A-SCR and 5KEYS both go off: the sound of `none`, but LEGACY NOTE alone comes next, which is one more step */
+/* 0x20cd04, 0x20c9ec, A-SCR and 5KEYS both go off: the sound of `none`, but LEGACY NOTE alone comes next, which is one more step */
 void assist_sound(u32 sound) { ok_sound(assist_alone?0x10007u:sound); }
 /* the ASSIST key (0x208064): the game's A-SCR, 5KEYS, both, none with LEGACY NOTE in the arcade's order */
-void assist_key(s32 p)
+static void ok_assist_step(s32 p,s32 line)
 {
     static const u8 next[8]={1,2,4,5,3,6,7,0};                                              /* bits: A-SCR, 5KEYS, LEGACY NOTE */
     s32 *o,*w,now,other=p?0:1;
     short size[4];
     sprite_size(OK_ROW,size);
-    if (skin.menu_look!=LOOK_SIRIUS || size[2]!=101) {ok_assist_native(p);return;}
+    if (skin.menu_look!=LOOK_SIRIUS || size[2]!=101 || (line && !ok_cell_art())) {if (line)ok_assist_line(p);else ok_assist_native(p);return;}
     o=ok_block();w=o+p*OK_WORDS;
     now=next[(w[OK_SCRATCH]?1:0)|(w[OK_5KEYS]?2:0)|(w[OK_LEGACY]?4:0)];
     {static const u8 before[4]={3,0,1,2};                                                   /* the game steps 0, A-SCR, 5KEYS, both: with all that hangs on it */
     w[OK_SCRATCH]=before[now&3]&1;w[OK_5KEYS]=before[now&3]>>1;}
     assist_alone=now==4;
-    ok_assist_native(p);
+    if (line)ok_assist_line(p);else ok_assist_native(p);
     assist_alone=0;
     w[OK_LEGACY]=now>>2;
     if (ok_mode()<4 && ok_mode()>1)o[other*OK_WORDS+OK_LEGACY]=now>>2;
 }
+
+void assist_key(s32 p) { ok_assist_step(p,0); }
+/* its line in the console's own window (0x2088fc) */
+void assist_line(s32 p) { ok_assist_step(p,1); }
 
 /* CLASS SELECT opens the window (0x20b278): the game takes back all but speed, HIDDEN and SUDDEN and locks their keys, as the
  * arcade, whose list has LEGACY NOTE too (bm2dx.exe 0x419300). For EXPERT neither takes anything back. */

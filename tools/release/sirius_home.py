@@ -35,8 +35,8 @@ WORDS_FROM = 100                                        # px: boxes further righ
 FAINT, APART = 45, 14                                   # what is no lettering; columns between that and a star beside it
 ORANGE = 153, 156, 76, 100, *range(204, 220), *range(248, 252)
 # RECORDS (305), STATISTICS (306), the first setup (309), FREE (197)
-RECORDS_WORDS = {81: 'BLACK ANOTHER', 82: 'ANOTHER', 83: 'NORMAL', 84: 'HYPER', 85: 'DOUBLE', 86: 'SINGLE', 87: 'ALL'}
-STATISTICS_WORDS = {314: 'BLACK ANOTHER', 316: 'ANOTHER', 317: 'NORMAL', 319: 'HYPER', 323: 'DOUBLE', 325: 'SINGLE', 345: 'TOTAL'}
+RECORDS_WORDS = {81: 'ANOTHER', 82: 'BLACK ANOTHER', 83: 'NORMAL', 84: 'HYPER', 85: 'DOUBLE', 86: 'SINGLE', 87: 'ALL'}
+STATISTICS_WORDS = {314: 'ANOTHER', 316: 'BLACK ANOTHER', 317: 'NORMAL', 319: 'HYPER', 323: 'DOUBLE', 325: 'SINGLE', 345: 'TOTAL'}
 BAR, HANGS = 13, 139                                    # the rows of the bar round OK and EXIT, and from where on something hangs from it
 RECORDS, RECORDS_WINDOW, RIVAL_RECORDS, CHOICE = 305, 10, 55, 166       # the animation of its window; the first name in it, before the others'; from one to the next
 ROWS, ROW, SCORES, SHOWN = 2, 28, 23, 45 << 8 | 55
@@ -346,7 +346,7 @@ def labels(words, places):
             text, out = sirius_letters.label(parts['expert'], word), Image.new('RGBA', native.sprites[n].size)
             out.alpha_composite(text, (0, (out.height - text.height) // 2))
             native.sprites[n].image = out
-            if word != 'ANOTHER' and len(places) > 2:
+            if word != 'BLACK ANOTHER' and len(places) > 2:
                 native.sprites[n + 1].image = white_of(out)
         for a in native.animations:
             a.records = [r.moved(*places[r.what]) if r.kind == CALLBACK and r.what in places and r.keys[0][0][2] < 60 else r for r in a.records]

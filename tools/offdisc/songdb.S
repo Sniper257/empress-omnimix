@@ -1710,6 +1710,17 @@ event_song_hook:
         jr $31
         nop
         .endm
+        ASSET_HOOK option_cell_hook, option_cell
+        ASSET_HOOK stats_black_hook, stats_black
+        .globl stats_count_hook         # 0x161c10, with $31 as it was: s4 its screen
+stats_count_hook:
+        SAVE
+        jal stats_count
+        move $4, $20
+        RESTORE
+        j 0x161fd8
+        nop
+        ASSET_HOOK training_black_hook, training_black
         ASSET_HOOK gallery_open_hook, gallery_open
         ASSET_HOOK gallery_new_hook, gallery_new
         ASSET_HOOK customize_open_hook, customize_open

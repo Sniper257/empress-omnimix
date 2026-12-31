@@ -307,6 +307,7 @@ FREE_BACK, FREE_MAIN, FREE_TEXT, FREE_START, FREE_MORE = 0, 4, 3, (1, 35), 34
 FREE_SPLASH = 82                                        # frames until the songs come
 HEADINGS = {64: 'PLAY MODE', 66: 'AUTO PLAY', 72: 'START GAME'}      # EMPRESS's; the next one is its shadow
 FREE_BOXES = {17: 1, 18: .75, 20: .6, 49: .6, 50: 1}    # sprites and how bright; + 1 or 4 is the white shape under it
+FREE_HIGHEST = 52                                       # the chosen box is as high as the others: the light round it is for both
 FREE_SHAPES = {19: 18, 21: 20, 51: 49}
 FREE_CHOSEN = {23: (2, -3), 24: (2, -2)}                # the light round the chosen box, made for EMPRESS's
 FREE_KEYBOARDS = 22, 23, 24, 25, 26, 27, 28, 29, 30
@@ -334,7 +335,7 @@ def glass(box, dark=150):
 def free_box(size, lit, dim, tools):
     """In the middle of what EMPRESS's lettering is centred in, whose box has its edge on the left and below."""
     from PIL import Image
-    box = glass(tools.shaded(tools.framed(lit, (size[0] - 5, size[1] * 8 // 9)), dim))
+    box = glass(tools.shaded(tools.framed(lit, (size[0] - 5, min(size[1], FREE_HIGHEST) * 8 // 9)), dim))
     if dim == 1:
         box.paste(Image.alpha_composite(box, Image.new('RGBA', box.size, LIGHT + (70,))), (0, 0), box.getchannel('A').point(lambda v: 255 * (v > 0)))
     out = Image.new('RGBA', size)
@@ -542,6 +543,7 @@ def settings(native, arcades, tools):
         S[n].image = bar.resize(S[n].size, Image.BILINEAR)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = yellow
+    S += [tools.Sprite(i) for i in sirius_options.cells(native)]
 
 
 OPTIONS_ON = range(65, 109)                             # container 302: the options' names

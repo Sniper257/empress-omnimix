@@ -136,6 +136,12 @@ def card(name, title, found):
     return found[close] if close and max(called(close, name), called(close, title)) >= .7 else None
 
 
+def crisp(image):
+    """Whether a picture has the hard edges that the home version's titles have. The see-through ones of the others cannot be kept
+    in its palette, and leave dots and cut letters."""
+    return not any(image.getchannel('A').histogram()[1:255])
+
+
 def sprite_file(kind, image, containers):
     """A picture as the game's own sprites are: in the greys of their container; colours come later (title_colours.py)."""
     import arcade_text as X
@@ -144,7 +150,7 @@ def sprite_file(kind, image, containers):
     target = X.opened(containers[size])
     box = image.getchannel('A').getbbox()
     image = image.crop((0, 0, image.width, box[3])) if box else image
-    if not box or image.height > TALLEST[kind]:
+    if not box or not crisp(image) or image.height > TALLEST[kind]:
         return None
     pixels = [(*p[:3], 255 if p[3] >= 128 else 0) for p in image.getdata()]
     sheet = target.rects[reference][1] >> 10
@@ -197,14 +203,13 @@ def apply(found, megamix, work, songs, progress=print):
             own[song.parent] = shape(drawn(first.read_bytes(), palettes['wheel']))
     names, every, count = matched(own, titles, shapes['wheel']), cards(file), 0
     for folder, name in names.items():
-        files = {'wheel.spr': sprite_file('wheel', found['wheel'][name], containers)}
-        if name in found['title']:
-            files['title.spr'] = sprite_file('title', found['title'][name], containers)
-        for kind in ('genre', 'artist'):
+        files = {}
+        for kind in palettes:
             path = Path(work) / 'songs' / folder.relative_to(megamix / 'songs') / (kind + '.spr')
-            if kind in palettes and path.is_file():
-                other = same(shape(drawn(path.read_bytes(), palettes[kind])), shapes[kind])
-                files[kind + '.spr'] = sprite_file(kind, found[kind][other], containers) if other else None
+            if path.is_file():
+                ours = path.read_bytes()
+                picture = name if kind in ('wheel', 'title') else same(shape(drawn(ours, palettes[kind])), shapes[kind])
+                files[path.name] = picture in found[kind] and sprite_file(kind, found[kind][picture], containers) or ours
         path = card(name, titles[folder], every)
         files['card.if'] = card_file(path) if path else None
         count += any([put(megamix, folder / file, made) for file, made in files.items() if made and (folder / file).is_file()])
