@@ -1,5 +1,7 @@
 import struct
 
+import pytest
+
 import arcade_movie as M
 
 
@@ -106,3 +108,65 @@ def test_movies_of_songs_that_left_the_list_are_known(tmp_path):
     (tmp_path / '.megamix').mkdir()
     M.dvd_size.save(tmp_path, {'movies': {'movies/disc-a-00-01.mpg': 1, 'movies/disc-a-00-02.mpg': 1}})
     assert M.unnamed(tmp_path) == {tmp_path / 'movies/disc-a-00-02.mpg'}
+
+
+def test_each_dvd_size_keeps_its_own_movies(tmp_path, capsys):
+    """Going from one size to the other and back makes no movie again."""
+    root, work, large, small = tmp_path / 'm', tmp_path / 'work', M.dvd_size.DUAL_LAYER, M.dvd_size.LIMIT
+    own, shared, party = 'songs/a/one/movie.mpg', 'movies/disc-a.mpg', 'songs/party/two/movie.mpg'
+    make = lambda name, text: ((root / name).parent.mkdir(parents=True, exist_ok=True), (root / name).write_text(text))
+    read = lambda name: (root / name).read_text() if (root / name).is_file() else None
+    for name in (own, shared, party):
+        make(name, 'large')
+    make('songs/a/one/movie.layers', '6')
+    M.write_json(root / M.OLDER, [shared])
+    M.dvd_size.save(root, {'limit': large, 'plan': M.dvd_size.PLAN, 'movies': {own: 3, shared: 2, party: 1, 'movies/gone.mpg': 1}, 'samples': {own: []}})
+
+    M.put_away(root, work, large)                       # the same size: nothing to do
+    assert read(own) == 'large'
+    M.put_away(root, work, small)
+    M.bring_back(root, work)
+    record = M.dvd_size.load(root)
+    assert [read(n) for n in (own, shared, party, 'songs/a/one/movie.layers')] == [None] * 4
+    assert (record['limit'], record['movies'], record['samples']) == (small, {}, {own: []})
+
+    make(own, 'small')
+    M.write_json(root / M.OLDER, [own])
+    M.dvd_size.save(root, dict(record, movies={own: 1}))
+    (root / 'songs/party/two').rmdir()                  # not in the small one's list
+    M.put_away(root, work, large)
+    M.bring_back(root, work)
+    assert [read(n) for n in (own, shared, party, 'songs/a/one/movie.layers')] == ['large', 'large', None, '6']
+    assert M.dvd_size.load(root)['movies'] == {own: 3, shared: 2}
+    assert M.read_json(root / M.OLDER, None) == [shared]
+    (root / 'songs/party/two').mkdir(parents=True)      # there again: its movie waited
+    M.bring_back(root, work)
+    assert read(party) == 'large' and read(own) == 'large' and M.dvd_size.load(root)['movies'] == {own: 3, shared: 2, party: 1}
+    M.put_away(root, work, small)
+    M.bring_back(root, work)
+    assert (read(own), read(shared), M.dvd_size.load(root)['movies']) == ('small', None, {own: 1})
+
+
+def test_a_stopped_move_loses_no_movie(tmp_path, monkeypatch):
+    root, work = tmp_path / 'm', tmp_path / 'work'
+    names = ['movies/%d.mpg' % n for n in range(3)]
+    (root / 'movies').mkdir(parents=True)
+    (root / '.megamix').mkdir()
+    for name in names:
+        (root / name).write_text(name)
+    M.dvd_size.save(root, {'limit': M.dvd_size.DUAL_LAYER, 'plan': M.dvd_size.PLAN, 'movies': dict.fromkeys(names, 1)})
+    move, moved = M.move_movie, []
+
+    def stops(a, b):
+        if moved:
+            raise KeyboardInterrupt
+        moved.append(a)
+        move(a, b)
+    monkeypatch.setattr(M, 'move_movie', stops)
+    with pytest.raises(KeyboardInterrupt):
+        M.put_away(root, work, M.dvd_size.LIMIT)
+    monkeypatch.setattr(M, 'move_movie', move)
+    M.put_away(root, work, M.dvd_size.LIMIT)
+    M.put_away(root, work, M.dvd_size.DUAL_LAYER)
+    M.bring_back(root, work)
+    assert all((root / n).read_text() == n for n in names) and M.dvd_size.load(root)['movies'] == dict.fromkeys(names, 1)

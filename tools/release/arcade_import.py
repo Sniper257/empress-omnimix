@@ -207,6 +207,10 @@ def main(argv=None):
     limit = dvd_size.DUAL_LAYER if a.dual_layer or a.best else dvd_size.LIMIT
     lowered = (limit if a.fit_dvd else dvd_size.enabled(megamix) and dvd_size.limit(megamix)) == dvd_size.LIMIT
 
+    if a.fit_dvd and not a.skip_movies:
+        import arcade_movie
+        arcade_movie.put_away(megamix, work, limit)
+
     made = ()
     if not a.skip_songs:
         import arcade_batch
@@ -262,7 +266,7 @@ def main(argv=None):
         resort = older_titles.folder(older)
         print('== movies')
         arcade_movie.main([str(contents), str(megamix)] + (['--older', str(resort)] if resort else [])
-                          + (['--discs', str(a.disc)] if sirius and a.disc else []))
+                          + (['--discs', str(a.disc)] if sirius and a.disc else []) + ['--sets', str(work)])
 
     print('done: rebuild the launcher cache before playing if you use one')
 
