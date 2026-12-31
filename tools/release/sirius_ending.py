@@ -2,8 +2,9 @@
 (container 1, sound file 53), which the runtime (tools/offdisc/credits.c) plays over the arcade's 3D star globe."""
 import arcade_data
 import select_music
+import sirius_thanks
 import spu_adpcm
-from native_anim import SPRITE
+from native_anim import SPRITE, Sprite
 
 CONTAINER, SOUND = 1, 53
 PLAYED = 4                                              # credits.c: the first of the three; EMPRESS's own code draws 0, 2 and 3
@@ -20,6 +21,7 @@ def container(native, arcade, halved, globe=True):
     if len(native.animations) <= PLAYED + len(LAYERS):
         raise ValueError('unknown staff roll')
     halved(arcade, *SOFT)
+    sirius_thanks.added(arcade, Sprite)
     for s in native.sprites:
         s.image = Image.new('RGBA', (1, 1))
     for a in native.animations:
