@@ -2525,6 +2525,7 @@ input_snapshot_hook:
         CCALL usb_setup_hook, usb_input_setup
         CCALL usb_read_hook, usb_input_read
         CCALL usb_type_hook, usb_input_type
+        CCALL usb_scratch_hook, usb_input_scratch
 #endif
 
         ASSET_HOOK ad_frame_wait_hook, ad_frame_wait

@@ -76,7 +76,7 @@ typedef struct {
  * accesses uncached and selects newest complete snapshot at its native phase.
  * IOP never reuses a source buffer until its prior DMA has completed. */
 typedef struct {
-  uint32_t head, version, connected[2], logical[2], reserved[25], tail;
+  uint32_t head, version, connected[2], logical[2], reserved[5], turn[2], unused[18], tail;    /* turn: mk_turn() */
 } mu_frame;
 /* Named volatile loads avoid aliasing assumptions and copy only live fields.
  * DMA writes head first and tail last. Re-read head to reject a wrap into a
@@ -90,6 +90,8 @@ static inline int mu_snapshot(mu_frame *out, volatile const mu_frame *in) {
   out->logical[1] = in->logical[1];
   out->reserved[3] = in->reserved[3];
   out->reserved[4] = in->reserved[4];
+  out->turn[0] = in->turn[0];
+  out->turn[1] = in->turn[1];
   out->tail = in->tail;
   return out->head && out->head == out->tail && out->head == in->head &&
          out->version == MU_VERSION;

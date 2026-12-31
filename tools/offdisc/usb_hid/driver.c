@@ -316,6 +316,7 @@ static int publish(void *unused) {
             !same(&players[p].identity, &d->info.identity))
           continue;
         f->connected[p] = 1;
+        f->turn[p] = mk_turn(&d->model, &d->values, &players[p].profile);
         /* A device can be assigned to both players intentionally. Consume
          * relative motion only after both samples below. */
         f->logical[p] = mk_scratch_peek(

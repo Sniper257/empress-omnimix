@@ -64,10 +64,50 @@ int main(void){
  for(int i=0;i<200;i++){x-=1100;assert(held(0,(int16_t)x,8)==1u<<MK_CCW);}                  /* the other way from the first step on */
  assert(!held(0,(int16_t)x,81));
  assert(!mh_decode(&m,mouse,5,&v)&&!mh_decode(&m,keys,16,&v)&&v.value[0]==0);                /* its other two reports change nothing */
- bind(MK_CW,0,32767,1);bind(MK_CCW,0,-32767,1);                                              /* its other mode: the turntable as a stick */
+ bind(MK_CW,0,32767,0);bind(MK_CCW,0,-32767,0);                                              /* its other mode: the turntable as a stick */
  assert(held(0,32767,8)==1u<<MK_CW&&!held(0,0,8)&&held(0,-32767,8)==1u<<MK_CCW&&!held(0,0,8));
  return 0;}
 ''', 'usb_hid/hid_report.c', 'usb_hid/bindings.c', 'usb_hid/scratch.c')
+
+    def test_a_turntable_by_its_place(self):
+        """SIRIUS's rules, bm2dx.exe 2009122100: 0x42a710 while playing, 0x4044d0 in the menus."""
+        self.run_c('''#include <assert.h>
+#include <stdint.h>
+#define MU_NATIVE_TEST
+#include "usb_hid/turntable.h"
+static tt_state t;static unsigned at;static int moved,way,row;
+static void frame(int by){at+=by;moved=tt_step(&t,at&255);way=tt_scratch(&t);row=tt_menu(&t);}
+static void rest(void){for(int i=0;i<10;i++)frame(0);assert(!way);}
+int main(void){
+ at=250;frame(0);assert(!moved&&!way&&!row);
+ for(int i=0;i<8;i++){frame(i&1);assert(!way);}                         /* one in two frames is nothing */
+ frame(1);assert(!way||way==1);frame(1);assert(way==1&&moved==1);           /* over the end of the count */
+ for(int i=0;i<7;i++){frame(0);assert(way==1);}
+ frame(0);assert(!way);
+ frame(2);assert(way==1);frame(-3);assert(way==1);frame(-3);assert(way==-1);rest();  /* turned round at once: the same scratch */
+ for(int i=0;i<6;i++)frame(3);
+ frame(-3);frame(-3);assert(!way);frame(-3);assert(way==-1);rest();              /* later: another one, after a frame */
+ t.ready=0;frame(0);
+ int rows=0;for(int i=0;i<64;i++){frame(1);rows+=row;}assert(rows==8);           /* a row each eight, a frame long */
+ for(int i=0;i<16;i++){frame(-4);rows+=row;}assert(rows==0);
+ return 0;}
+''')
+
+    def test_where_a_turntable_is(self):
+        self.run_c('''#include <assert.h>
+#include "usb_hid/bindings.h"
+static mh_model m;static mh_values v;static mk_profile p;
+static int at(int low,int high,int value,int kind){
+ m.field_count=1;m.fields[0].kind=MH_AXIS;m.fields[0].minimum=low;m.fields[0].maximum=high;v.valid[0]=1;v.value[0]=value;m.fields[0].size=high<256?8:high<1024?10:high<65536?16:32;p.control[MK_CW].kind=kind;return mk_turn(&m,&v,&p);}
+int main(void){
+ assert(at(0,255,0,MK_MOTION_POS)==0&&at(0,255,255,MK_MOTION_POS)==0xff00&&at(0,255,1,MK_MOTION_NEG)==0xfeff);        /* PHOENIXWAN, DJ DAO */
+ assert(at(-128,127,0,MK_MOTION_POS)==0x8000&&at(-32768,32767,32767,MK_MOTION_POS)==0xffff);                           /* Arduino's; miniDX */
+ assert(at(0,1023,512,MK_MOTION_POS)==0x8000&&at(-2147483647-1,2147483647,0,MK_MOTION_POS)==0x8000);
+ assert(at(-127,127,127,MK_MOTION_POS)==0xfe00&&at(-127,127,-128,MK_MOTION_POS)==0xff00&&at(-127,127,-127,MK_MOTION_POS)==0);
+ assert(at(0,255,300,MK_MOTION_POS)<0&&at(0,255,9,MK_HIGH)<0&&at(0,3,1,MK_MOTION_POS)<0);
+ m.fields[0].flags=MH_RELATIVE;assert(at(-127,127,5,MK_MOTION_POS)<0);m.fields[0].flags=0;                              /* a mouse only moves */
+ p.type=MK_DUALSHOCK;assert(at(0,255,9,MK_MOTION_POS)<0);return 0;}
+''', 'usb_hid/bindings.c')
 
     def run_c(self, test, *sources):
         with tempfile.TemporaryDirectory() as d:

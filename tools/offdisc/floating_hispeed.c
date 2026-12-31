@@ -79,7 +79,7 @@ static u32 fh_opening_bpm(void){
 }
 static u32 fh_bpm_for(u32 side){return fh_regul(side)?150:fhs.start_bpm&&fs_phase()<5?fhs.start_bpm:fh_bpm();}
 static u32 hid_pair(u32 side),hid_height(u32 side);
-static void hid_cover(void),hid_restore(void);
+static void hid_cover(void),hid_restore(void),covers_line(u32),covers_end(void);static s32 covers_begin(void);
 static u32 fh_distance(u32 side){u32 cover=FH_VISIBLE(side)?(u32)FH_COVER(side):0;if(cover>320)cover=320;if(hid_pair(side))cover+=hid_height(side);else if(FH_VISIBLE(side)&&fh_hidden(side))cover=320-cover;if(cover>=320)return 0;u32 wn=fh_div(fh_mul(cover,1000),320);
 #ifdef PLAY_LIFT
  wn+=fh_div(fh_mul(lift_pixels(side),1000),320);
@@ -250,9 +250,12 @@ unsigned long long fhs_cover_call(FS_ARGS)
  }
  if(fs_dp()&&lift_route_mask&&fh_links(1))lift_route_mask=3;
 #endif
- hid_cover();
- unsigned long long r=fhs_cover_body(FS_PASS);
- hid_masked=0;
+ unsigned long long r=0;u8 moving[2]={FH_HOLD(0),FH_HOLD(1)};
+ for(s32 left=covers_begin(),again=0;left>0;left--,again=1){LOOP_PAD();
+  FH_HOLD(0)=moving[0];FH_HOLD(1)=moving[1];covers_line(again);
+  hid_cover();r=fhs_cover_body(FS_PASS);hid_masked=0;
+ }
+ covers_end();
 #ifdef PLAY_LIFT
  s32 delta[2]={0,0};
  for(u32 s=0;s<2;s++){LOOP_PAD();if(route[s]){

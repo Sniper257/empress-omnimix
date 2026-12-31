@@ -625,7 +625,7 @@ def main():
         if boot_journal:
             for name in ('boot_journal.c','usb_journal/shared.h','usb_journal/main.c'):h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         if usb_hid:
-            for name in ('native.c','native.h','protocol.h','bindings.c','bindings.h','hid_report.h','capture.h','profile_store.h'):
+            for name in ('native.c','native.h','protocol.h','bindings.c','bindings.h','hid_report.h','capture.h','profile_store.h','turntable.h'):
                 h.update(open(os.path.join(HERE,'usb_hid',name),'rb').read())
         h.update(b'EMPRESS original EXE SHA256\0'+reference.digest)
         probe_id=h.digest()[:16]
@@ -782,7 +782,7 @@ def main():
     if usb_hid:
         assert tuple(word(0x10f020+i*4) for i in range(4))==(0x24030077,0xc,0x03e00008,0), 'Unexpected native SIF DMA syscall wrapper'
         lines.append('usb_hid 2 %x %x' % (syms['usb_input_config'],syms['usb_input_frames']))
-        for va,target,symbol in ((0x13bc14,0x13ba60,'usb_setup_hook'),(0x13b764,0x11b9d8,'usb_read_hook'),(0x13bc24,0x13b620,'usb_type_hook')):
+        for va,target,symbol in ((0x13bc14,0x13ba60,'usb_setup_hook'),(0x13b764,0x11b9d8,'usb_read_hook'),(0x13bc24,0x13b620,'usb_type_hook'),(0x1e89c4,0x1e8d50,'usb_scratch_hook')):
             assert word(va)==JAL(target)
             lines.append('W %x %08x %08x' % (va,word(va),JAL(syms[symbol])))
     words = dict(WORDS)

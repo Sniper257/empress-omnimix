@@ -290,6 +290,9 @@ another rebuild.
 
 Choose a player, select DualShock, 7-key or 5-key, then bind the controls.
 Turntables can use buttons, a stick-style axis or a rotating absolute axis.
+With a rotating axis the game follows the turntable itself, by the SIRIUS
+arcade's rules: scratches start and stop as they do there, song select moves by
+how far you turn, and SUDDEN+, HIDDEN+ and LIFT move line by line with your hand.
 Release controls between binding steps and check any missing or duplicate
 bindings before saving.
 
