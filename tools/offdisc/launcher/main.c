@@ -1371,7 +1371,7 @@ static int apply_word(u32 va, u32 orig, u32 nw, const char *who)
 }
 
 /* What PCSX2 lets pass and a console stops at: pictures of a container that is not loaded are read from address 0. They are left out,
- * as animations are (asset_anim_guard). And OPTIONS, alone of all screens, waits for the end of a fade that is over by then. */
+ * as animations are (asset_anim_guard). */
 static int console_words(void)
 {
     static const u32 word[][3] = {
@@ -1382,7 +1382,6 @@ static int console_words(void)
         { 0x1356b0, 0x0000582d, 0x03e00008 }, { 0x1356b4, 0x27a20018, 0x27bd0020 },
         { 0x135758, 0x0000402d, 0x03e00008 }, { 0x13575c, 0x8d020214, 0 },
         { 0x1357a8, 0x0000482d, 0x03e00008 }, { 0x1357ac, 0x8d230214, 0xa4c00004 },     /* a picture's place: no width */
-        { 0x1c82b0, 0x14400196, 0 },
     };
     int errs = 0;
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "console");
@@ -2903,20 +2902,39 @@ static int gallery_places(void)
     return errs ? -1 : 0;
 }
 
-/* TUTORIAL's lessons, the records after the songs', all have one film of EMPRESS's behind them: one of SIRIUS's own that came
- * with the songs, if there is any */
-static int tutorial_film(void)
+#define OPTIONS_FILM 788                          /* one of its songs' */
+#define GAME_LBA 222701u                          /* where the game's own files from 56 on are counted from */
+static int film_file(const char *path, u32 *fid)
+{
+    u32 sec, size, at;
+    if (n_fid + FID0 >= 65535 || grow((void **)&fids, &cap_fid, n_fid, 12) || !(at = vfile(path, &sec, &size, "film"))) return -1;
+    fids[n_fid * 3] = at - C_LBA; fids[n_fid * 3 + 1] = sec; fids[n_fid * 3 + 2] = size;
+    *fid = FID0 + n_fid++;
+    return 0;
+}
+
+/* The films outside of songs, both EMPRESS's: behind TUTORIAL's lessons (the records after the songs') and in OPTIONS' MOVIE BRIGHT.
+ * SIRIUS has one of its own that came with the songs, if there is any. OPTIONS' is a song's, and without that song the screen waits
+ * for it for good: then it is the play scene's. */
+static int films(void)
 {
     static const char *const film[] = { "movies/17ho.mpg", "movies/17te.mpg", "movies/bo17g.mpg", "movies/bo17h.mpg", "movies/bo17r.mpg", "movies/bo17d.mpg", "movies/bo17t.mpg" };
-    u32 i = 0, sec, size, at;
+    u32 i = 0, fid;
     int errs = 0;
+    char *other = 0;
     while (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film && fsize(film[i]) <= 0) i++;
-    if (menu_look != MENU_SIRIUS || i == sizeof film / sizeof *film) return 0;
-    if (grow((void **)&fids, &cap_fid, n_fid, 12) || !(at = vfile(film[i], &sec, &size, "tutorial"))) return -1;
-    fids[n_fid * 3] = at - C_LBA; fids[n_fid * 3 + 1] = sec; fids[n_fid * 3 + 2] = size;
-    for (i = 100; i < 104; i++) errs += apply_word(0x278b70 + i * 0x134 + 0x58, 791, FID0 + n_fid, "tutorial");
-    n_fid++;
-    return errs ? -1 : 0;
+    if (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film) {
+        if (film_file(film[i], &fid)) return -1;
+        for (i = 100; i < 104; i++) errs += apply_word(0x278b70 + i * 0x134 + 0x58, 791, fid, "tutorial");
+    } else {
+        if (ext_at(GAME_LBA + *W(FILE_TABLE + OPTIONS_FILM * 12))) return 0;
+        if (!(other = slurp("launcher/preview/movie.txt", 0))) return -1;
+        other[strcspn(other, "\r\n")] = 0;
+        errs = film_file(other, &fid);
+        free(other);
+        if (errs) return -1;
+    }
+    return errs + apply_word(0x1c57dc, 0x24040000 | OPTIONS_FILM, 0x34040000 | fid, "options film") ? -1 : 0;
 }
 
 /* its play screen (sirius_party_play.py, party_play.c); without it the songs are played with the player's own frame */
@@ -3758,7 +3776,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || tutorial_film() || beta_build()) errs++;
+    if (sirius_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || popup_files() || save_icon() || films() || beta_build()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

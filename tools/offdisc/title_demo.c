@@ -44,3 +44,38 @@ void title_demo(u8 *scene, u32 opening)
     *count = n;
     if (sdb.demo_n && opening) *next = n > 1;
 }
+
+/* OPTIONS' test play for the timing (scene 0x25) is EMPRESS's song 28 on BEGINNER. A disc has none of EMPRESS's songs, and the game
+ * waits for one that is not there for good: then it is an added one. */
+#ifndef TITLE_DEMO_TEST
+#define test_play_song(id) ((void (*)(s32))0x205e10)(id)
+#define test_play_diff(diff) ((void (*)(s32))0x205df0)(diff)
+#define test_song_chart (*(const u16 *)(0x278b70 + TEST_SONG * 0x134 + 0xe0))
+#define game_file_lba(file) (((const u32 *)0x78aee4)[((file) >= 56) + ((file) >= 0x39e)] + ((const u32 *)0x23c2f0)[(file) * 3])
+#endif
+#define TEST_SONG 28
+#define TEST_BEGINNER 3
+extern s32 vd_there(u32 lba);
+static s32 test_difficulty;
+
+static s32 test_song_added(void)
+{
+    static const u8 want[2] = { TEST_BEGINNER, 0 };                 /* or NORMAL, should there be no BEGINNER chart */
+    for (s32 k = 0; k < 2; k++)
+        for (s32 row = 0; row < (s32)sdb.n_new; row++) {
+            u16 key = SONG_KEY + row;
+            LOOP_PAD();
+            if (sdb.chart_index[(FIRST + row) * 10 + want[k]] == NOSLOT || event_locked(row)) continue;
+            if (!bind_keys(&key, 1)) break;
+            test_difficulty = want[k];
+            return (signed char)key_alias(key);
+        }
+    return TEST_SONG;
+}
+/* the scene asks for its song first, then for the difficulty */
+void test_song(void)
+{
+    test_difficulty = TEST_BEGINNER;
+    test_play_song(vd_there(game_file_lba(test_song_chart)) || !sdb.n_new || !ensure_saves() ? TEST_SONG : test_song_added());
+}
+void test_diff(void) { test_play_diff(test_difficulty); }

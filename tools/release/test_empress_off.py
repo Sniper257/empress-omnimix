@@ -33,6 +33,17 @@ class EmpressOff(unittest.TestCase):
         self.assertNotIn('if (!have1) seq[n++] = 1;', main)
         self.assertIn('if (songs[i].id >= 0) { have1 = 1; seq[n++] = 1; }', main)
 
+    def test_options_needs_no_song_of_empress(self):
+        # MOVIE BRIGHT's film and the timing's test play are of songs that a disc leaves out: the game waited for them for good
+        main, look = read('launcher/main.c'), read('title_demo.c')
+        self.assertIn('if (ext_at(GAME_LBA + *W(FILE_TABLE + OPTIONS_FILM * 12))) return 0;', main)
+        self.assertIn('apply_word(0x1c57dc, 0x24040000 | OPTIONS_FILM, 0x34040000 | fid, "options film")', main)
+        self.assertIn('vd_there(game_file_lba(test_song_chart))', look)
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'test_play'
+            subprocess.run(['gcc', '-w', '-o', exe, OFFDISC / 'test_test_play.c'], check=True)
+            subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
+
     def test_a_new_game_opens_the_home_folder(self):
         words = json.loads(read('reference-words.json'))['words']
         self.assertEqual({words['190e1c'], words['191ad8']}, {'%08x' % (3 << 26 | 0x1d8580 >> 2)})
