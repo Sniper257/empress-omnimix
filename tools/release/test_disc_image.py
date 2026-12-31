@@ -244,6 +244,7 @@ b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h-
         number = 'SLPM-%s%s' % number.groups()
         read = lambda *p: OFFDISC.joinpath(*p).read_text(encoding='utf-8')
         self.assertIn('cdrom0:\\\\%s;1' % D.BOOT, read('launcher', 'disc_boot.c'))
+        self.assertNotIn('O_RDONLY', re.sub(r'/\*.*?\*/', '', read('launcher', 'disc_boot.c'), flags=re.S))        # 0 in the SDK: a memory card's file opened so cannot be read
         self.assertIn('"BI%sSIRIUS"' % number, read('launcher', 'main.c'))
         self.assertIn('"BI%sOPTION"' % number, read('launcher', 'disc_game.h'))
         self.assertIn('"/BI%sOPTION/"' % number, read('vdisc.c'))

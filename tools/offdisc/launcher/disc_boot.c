@@ -14,7 +14,6 @@
 #include <malloc.h>
 #include <stdio.h>
 #include <string.h>
-#include <fcntl.h>
 #include <unistd.h>
 #include <gsKit.h>
 #include <dmaKit.h>
@@ -139,7 +138,7 @@ static int card_there(int port)
 static int card_read(int port, const char *path, void *to, int bytes)
 {
     int fd, n = -1;
-    mcOpen(port, 0, path, O_RDONLY);
+    mcOpen(port, 0, path, sceMcFileAttrReadable);         /* fcntl.h's O_RDONLY is 0 here, which cannot read */
     if ((fd = card_wait()) < 0) return -1;
     mcRead(fd, to, bytes); n = card_wait();
     mcClose(fd); card_wait();
@@ -148,7 +147,7 @@ static int card_read(int port, const char *path, void *to, int bytes)
 static int card_write(int port, const char *path, const void *from, int bytes)
 {
     int fd, n;
-    mcOpen(port, 0, path, O_WRONLY | O_CREAT | O_TRUNC);
+    mcOpen(port, 0, path, sceMcFileAttrWriteable | sceMcFileCreateFile);
     if ((fd = card_wait()) < 0) return -1;
     mcWrite(fd, from, bytes); n = card_wait();
     mcClose(fd);
@@ -213,10 +212,10 @@ static void settings_read(u32 *value)
 
 static int settings_write(const u32 *value)
 {
-    static char text[1024] __attribute__((aligned(64)));
+    static char text[1024] __attribute__((aligned(64))), kept[1024] __attribute__((aligned(64)));
     int n = 0;
     for (u32 i = 0; i < head.options; i++) n += snprintf(text + n, sizeof text - n, "%s %s\n", head.option[i].key, head.option[i].value[value[i]].key);
-    return mui_store_write(KEPT, text, n);
+    return mui_store_write(KEPT, text, n) || mui_store_read(KEPT, kept, sizeof kept) != n || memcmp(kept, text, n) ? -1 : 0;
 }
 
 /* ---- the page ---- */
