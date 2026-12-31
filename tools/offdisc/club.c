@@ -9,26 +9,29 @@ typedef unsigned int u32;
 typedef int s32;
 typedef unsigned long long u64;
 
-#define CLUB_MAGIC 0x32424c43u          /* "CLB2" */
-#define CLUB_TURNING 0x33424c43u        /* "CLB3": its parts turn on their own */
-#define CLUB_ROTATION 0x34424c43u       /* "CLB4": PARALLEL ROTATION's (sirius_rotation.py): its last parts are the songs' gems */
+#define CLUB_MAGIC 0x35424c43u          /* "CLB5" */
+#define CLUB_TURNING 0x36424c43u        /* "CLB6": its parts turn on their own */
+#define CLUB_ROTATION 0x37424c43u       /* "CLB7": PARALLEL ROTATION's (sirius_rotation.py): its last parts are the songs' gems */
 #define CLUB_HEAD 64                    /* the game's own header and a frame for its objects */
 typedef struct {
-    u32 magic, points, triangles, frames, span, room;   /* span: frames to a set of visible triangles; room: of the list */
-    u32 at_points, at_triangles, at_colours, at_frames, at_sets, at_stamps, at_moved, at_list;
+    u32 magic, points, quads, frames, span, room;       /* span: frames to a set of visible quads; room: of the list */
+    u32 at_points, at_quads, at_colours, at_frames, at_sets, at_point_sets, at_moved, at_list;
     float near_, depth;
     u32 clear, parts, step;                             /* the GS's test as the screen is cleared; what turns on its own; frames to a matrix */
-    u32 solid, at_faces;                                /* CLB4: 32 triangles each that are not see-through, the first ones; the gems' faces */
+    u32 solid, at_faces;                                /* CLB7: 32 quads each that are not see-through, the first ones; the gems' faces */
+    u32 at_parts, prim;                                 /* where every part's points begin, in 32s, and the end; the GS's, blending only where it is needed */
 } club_t;
-typedef struct { u32 at, step; } turning_t;             /* at_frames of a CLB3: one a part, its rotations w x y z / 32767 every step frames; then the camera's matrices */
+typedef struct { u32 at, step; } turning_t;             /* at_frames of a CLB6: one a part, its rotations w x y z / 32767 every step frames; then the camera's matrices */
 typedef struct { float x, y, z; } point_t;
-typedef struct { u16 p[3], colour; } triangle_t;       /* colour: + PART * its part, + LIFTED for a part of a pattern, in front of what it is on */
+typedef struct { u16 p[4], colour; } quad_t;           /* two triangles, 0 1 2 and 1 2 3, or one: 2 again. colour: + PART * its part, + LIFTED for a part of a pattern, in front of what it is on */
 #define LIFTED 0x8000
 #define PART_BITS 10
 #define PARTS 32
 #define LIFT 3
-typedef struct { u32 xy, z; } moved_t;                  /* as the GS takes them, z less than 1 << DEPTH_BITS; 0: out of the view, the triangle is to be cut. Over it the stamp of the frame it was moved for */
+typedef struct { u32 xy, z; } moved_t;                  /* as the GS takes them; over z's DEPTH_BITS the sides of the screen it is beyond */
 #define DEPTH_BITS 16
+#define BEYOND(side) (1u<<(DEPTH_BITS+(side)))
+enum { BEHIND, LEFT, RIGHT, TOP, BOTTOM, SIDES, FAR = SIDES };  /* FAR: a triangle with it is cut to the screen */
 typedef struct { float x, y, w; } corner_t;             /* x and y before they are divided by the depth, w */
 
 #ifndef CLUB_TEST
@@ -60,10 +63,11 @@ static inline u32 club_lowest(u32 bits)                 /* the number of the low
 #define club_lowest(bits) ((u32)__builtin_ctz(bits))
 #endif
 #define BELOW(a,b) (club_sign((a)-(b))<0)
-#define LEFT 16000.f                    /* 1/16 pixel: what is cut off; the GS's space ends at 65535 */
-#define RIGHT 49000.f
-#define TOP 16000.f
-#define BOTTOM 49000.f
+#define X0 0x6bf0                       /* the screen in the GS's space and a pixel around it, 1/16 pixel each */
+#define X1 0x9410
+#define Y0 0x70f0
+#define Y1 0x8f10
+#define SPARE 0x1800                    /* how far over it a point may be: the GS spends time on what it does not show */
 #define SKY 0x140a02u                   /* beyond the walls */
 
 /* PARALLEL ROTATION: three gems on a ring, one a song, and a red one over them for the secret song. Every way is the arcade's:
@@ -110,45 +114,73 @@ static void rotation_step(const gems_t *g)
 
 static inline void club_corner(const float *m, const point_t *p, corner_t *out)
 {
+#ifdef CLUB_TEST
     out->x=m[0]*p->x+m[1]*p->y+m[2]*p->z+m[3];
     out->y=m[4]*p->x+m[5]*p->y+m[6]*p->z+m[7];
     out->w=m[8]*p->x+m[9]*p->y+m[10]*p->z+m[11];
+#else
+    /* the EE adds up products in its accumulator, one a cycle: mula.s, madda.s twice, madd.s */
+    register float x __asm__("$f0")=p->x,y __asm__("$f1")=p->y,z __asm__("$f2")=p->z,one __asm__("$f3")=1.f;
+    register float a0 __asm__("$f4")=m[0],a1 __asm__("$f5")=m[1],a2 __asm__("$f6")=m[2],a3 __asm__("$f7")=m[3];
+    register float b0 __asm__("$f8")=m[4],b1 __asm__("$f9")=m[5],b2 __asm__("$f10")=m[6],b3 __asm__("$f11")=m[7];
+    register float c0 __asm__("$f12")=m[8],c1 __asm__("$f13")=m[9],c2 __asm__("$f14")=m[10],c3 __asm__("$f15")=m[11];
+    register float to_x __asm__("$f16"),to_y __asm__("$f17"),to_w __asm__("$f18");
+    __asm__(".word 0x4600201a,0x4601281e,0x4602301e,0x46033c1c,"
+                  "0x4600401a,0x4601481e,0x4602501e,0x46035c5c,"
+                  "0x4600601a,0x4601681e,0x4602701e,0x46037c9c"
+        :"=f"(to_x),"=f"(to_y),"=f"(to_w)
+        :"f"(x),"f"(y),"f"(z),"f"(one),"f"(a0),"f"(a1),"f"(a2),"f"(a3),"f"(b0),"f"(b1),"f"(b2),"f"(b3),"f"(c0),"f"(c1),"f"(c2),"f"(c3));
+    out->x=to_x;out->y=to_y;out->w=to_w;
+#endif
 }
 
-/* a point as `stamp`'s frame shows it, if it is not there yet; m: a copy of its part's matrix */
-static inline void club_move(const float *m, const point_t *p, const club_t *c, u32 stamp, moved_t *out)
+static inline void club_move(const float *m, const point_t *p, float near_, float depth, moved_t *out)
 {
     corner_t at;
-    if (out->z>>DEPTH_BITS==stamp)return;
+    u32 beyond=0;
     club_corner(m,p,&at);
-    float x=at.x,y=at.y,w=at.w;
-    out->z=stamp<<DEPTH_BITS;
-    if (!BELOW(c->near_,w))return;
-    float i=1.f/w;
-    x*=i;y*=i;
-    if (!BELOW(LEFT,x) || !BELOW(x,RIGHT) || !BELOW(TOP,y) || !BELOW(y,BOTTOM))return;
-    out->xy=(u32)club_int(x)|(u32)club_int(y)<<16;
-    out->z|=(u32)club_int(c->depth*i)+1;
+    if (BELOW(near_,at.w)) {
+        float i=1.f/at.w;
+        s32 x=club_int(at.x*i),y=club_int(at.y*i);
+        if ((u32)(x-X0)>X1-X0 || (u32)(y-Y0)>Y1-Y0) {
+            beyond=(x<X0?BEYOND(LEFT):0)|(x>X1?BEYOND(RIGHT):0)|(y<Y0?BEYOND(TOP):0)|(y>Y1?BEYOND(BOTTOM):0);
+            if (x<X0-SPARE || x>X1+SPARE || y<Y0-SPARE || y>Y1+SPARE)beyond|=BEYOND(FAR);
+        }
+        out->xy=(u32)x|(u32)y<<16;
+        beyond|=(u32)club_int(depth*i)+1;
+    } else beyond=BEYOND(FAR)|BEYOND(BEHIND)|
+        (BELOW(at.x,X0*at.w)?BEYOND(LEFT):0)|(BELOW(X1*at.w,at.x)?BEYOND(RIGHT):0)|
+        (BELOW(at.y,Y0*at.w)?BEYOND(TOP):0)|(BELOW(Y1*at.w,at.y)?BEYOND(BOTTOM):0);
+    out->z=beyond;
 }
 
-/* how far inside a side of the view: in front, left, right, top, bottom */
+/* how far inside a side of the view */
 static float club_inside(const corner_t *p, u32 side, float near_)
 {
-    if (side==0)return p->w-near_;
-    if (side==1)return p->x-LEFT*p->w;
-    if (side==2)return RIGHT*p->w-p->x;
-    if (side==3)return p->y-TOP*p->w;
-    return BOTTOM*p->w-p->y;
+    if (side==BEHIND)return p->w-near_;
+    if (side==LEFT)return p->x-X0*p->w;
+    if (side==RIGHT)return X1*p->w-p->x;
+    if (side==TOP)return p->y-Y0*p->w;
+    return Y1*p->w-p->y;
 }
 
-/* a triangle that leaves the view: cut to it, as up to six triangles */
-static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 colour, const club_t *c, u64 *out)
+/* the GS list's quads: a strip each, whose first two points draw nothing yet */
+#define CLUB_QUAD 5
+static inline u64 *club_quad(u64 *out, u32 colour, u64 a, u64 b, u64 c, u64 d)
+{
+    out[0]=colour;out[1]=a;out[2]=b;out[3]=c;out[4]=d;
+    return out+CLUB_QUAD;
+}
+
+/* a triangle that leaves the view on the sides `beyond`: cut to it, as up to three quads */
+static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 colour, u32 beyond, const club_t *c, u64 *out)
 {
     corner_t poly[2][9];
     u32 n=3,from=0,side,i;
-    u64 at[9][2];
+    u64 at[9];
     for (i=0;i<3;i++)club_corner(m,points+p3[i],poly[0]+i);
-    for (side=0;side<5;side++) {
+    for (side=0;side<SIDES;side++) {
+        if (!(beyond&BEYOND(side)))continue;
         const corner_t *in=poly[from];
         corner_t *to=poly[from^=1];
         u32 k=0;
@@ -166,12 +198,9 @@ static u64 *club_cut(const float *m, const point_t *points, const u16 *p3, u32 c
     }
     for (i=0;i<n;i++) {
         float w=1.f/poly[from][i].w;
-        at[i][0]=(u32)club_int(poly[from][i].x*w)|(u32)club_int(poly[from][i].y*w)<<16|(u64)(u32)(club_int(c->depth*w)+1)<<32;
+        at[i]=(u32)club_int(poly[from][i].x*w)|(u32)club_int(poly[from][i].y*w)<<16|(u64)(u32)(club_int(c->depth*w)+1)<<32;
     }
-    for (i=1;i+1<n;i++) {
-        out[0]=colour;out[1]=at[0][0];out[2]=at[i][0];out[3]=at[i+1][0];
-        out+=4;
-    }
+    for (i=1;i+1<n;i+=2)out=club_quad(out,colour,at[i],at[0],at[i+1],at[i+2<n?i+2:i+1]);
     return out;
 }
 
@@ -245,23 +274,25 @@ static void club_turn(const u8 *model, const club_t *c, u32 frame, float *out)
     if (c->magic==CLUB_ROTATION)club_gems((const gems_t *)(model+c->at_faces),camera,out-12*GEMS);
 }
 
-/* what a frame shows of the model: its triangles, a bit each, and its points as they will be seen */
+/* what a frame shows of the model: its quads and its points, a bit each, and the points as they will be seen */
 typedef struct {
     float turned[12*PARTS];
     const point_t *points;
-    const triangle_t *triangles;
-    const u32 *set;
+    const quad_t *quads;
+    const u32 *set, *point_set, *parts;
     moved_t *moved;
-    u32 words, stamp;
+    u32 words;
 } view_t;
 static void club_view(u8 *model, const club_t *c, u32 frame, view_t *v)
 {
+    u32 set=frame/c->span;
     v->points=(const point_t *)(model+c->at_points);
-    v->triangles=(const triangle_t *)(model+c->at_triangles);
-    v->words=(c->triangles+31)/32;
-    v->set=(const u32 *)(model+c->at_sets)+v->words*(frame/c->span);
+    v->quads=(const quad_t *)(model+c->at_quads);
+    v->words=(c->quads+31)/32;
+    v->set=(const u32 *)(model+c->at_sets)+v->words*set;
+    v->parts=(const u32 *)(model+c->at_parts);
+    v->point_set=(const u32 *)(model+c->at_point_sets)+v->parts[c->parts]*set;
     v->moved=(moved_t *)(model+c->at_moved);
-    v->stamp=frame+1;
     club_turn(model,c,frame,v->turned);
 }
 #define PART_OF(t) ((t)->colour>>PART_BITS&(PARTS-1))
@@ -269,31 +300,31 @@ static void club_view(u8 *model, const club_t *c, u32 frame, view_t *v)
 /* moves all that a frame shows */
 static void club_points(const club_t *c, const view_t *v)
 {
-    const triangle_t *t=v->triangles;
-    moved_t *moved=v->moved;
-    u32 i,k,bits,part=PARTS;
-    float m[12];
-    for (i=0;i<v->words;i++,t+=32) {
-        for (bits=v->set[i];bits;bits&=bits-1) {
-            const triangle_t *q=t+club_lowest(bits);
-            if (part!=PART_OF(q)) {
-                part=PART_OF(q);
-                for (k=0;k<12;k++) {m[k]=v->turned[12*part+k];LOOP_PAD();}
+    float near_=c->near_,depth=c->depth;
+    u32 part,i,k,bits;
+    for (part=0;part<c->parts;part++) {
+        float m[12];
+        const point_t *points=v->points;
+        moved_t *moved=v->moved;
+        for (k=0;k<12;k++) {m[k]=v->turned[12*part+k];LOOP_PAD();}
+        for (i=v->parts[part];i<v->parts[part+1];i++) {
+            for (bits=v->point_set[i];bits;bits&=bits-1) {
+                k=32*i+club_lowest(bits);
+                club_move(m,points+k,near_,depth,moved+k);
             }
-            club_move(m,v->points+q->p[0],c,v->stamp,moved+q->p[0]);
-            club_move(m,v->points+q->p[1],c,v->stamp,moved+q->p[1]);
-            club_move(m,v->points+q->p[2],c,v->stamp,moved+q->p[2]);
             LOOP_PAD();
         }
-        LOOP_PAD();
     }
 }
 
-static void club_closed(u64 *first, const u64 *out)
+static u64 *club_closed(u64 *first, u64 *out)
 {
-    first[0]=0x4400000000008000ull|(u32)(out-first-2)/4;first[1]=0x5551;        /* REGLIST: RGBAQ, XYZ2 three times */
+    first[0]=0x5400000000008000ull|(u32)(out-first-2)/CLUB_QUAD;first[1]=0x55dd1;       /* REGLIST: RGBAQ, XYZ3 twice, XYZ2 twice */
+    if ((out-first)&1)*out++=0;
+    return out;
 }
-/* the frame's triangles, their points moved, as a GS list: [tag, clear, tag, triangles] */
+#define PLACE(p) ((p)->xy|(u64)(((p)->z&seen)+lift)<<32)
+/* the frame's quads, their points moved, as a GS list: [tag, clear, tag, quads] */
 static void club_build(u8 *model, const club_t *c, const view_t *v)
 {
     static const u64 before[]={
@@ -303,38 +334,39 @@ static void club_build(u8 *model, const club_t *c, const view_t *v)
         0x71006c00ull,5,0x8f009400ull,5,
     };
     u64 *list=(u64 *)(model+c->at_list),*out=list+2,*first,*end;
-    const triangle_t *t=v->triangles;
+    const quad_t *t=v->quads;
     const moved_t *moved=v->moved;
     const u32 *colours=(const u32 *)(model+c->at_colours),seen=(1u<<DEPTH_BITS)-1;
     u32 i,bits;
     for (i=0;i<sizeof before/sizeof *before;i++) {out[i]=before[i];LOOP_PAD();}
     out[2]=c->clear;out+=i;
-    out[0]=0x1000000000008003ull;out[1]=0xe;            /* depth again, and triangles, as opaque as their colours say */
-    out[2]=0x50000;out[3]=0x47;out[4]=0x44;out[5]=0x42;out[6]=0x43;out[7]=0;
+    out[0]=0x1000000000008003ull;out[1]=0xe;            /* depth again, and strips, as opaque as their colours say */
+    out[2]=0x50000;out[3]=0x47;out[4]=0x44;out[5]=0x42;out[6]=c->prim;out[7]=0;
     first=out+8;out=first+2;
-    end=(u64 *)(model+c->at_list+c->room)-4*8;
+    end=(u64 *)(model+c->at_list+c->room)-6*CLUB_QUAD-2;
     for (i=0;i<v->words && out<end;i++,t+=32) {
         if (c->solid && i==c->solid) {                  /* from here on light, added to what is there */
-            club_closed(first,out);
+            out=club_closed(first,out);
             out[0]=0x1000000000008001ull;out[1]=0xe;out[2]=0x48;out[3]=0x42;
             first=out+4;out=first+2;
         }
         for (bits=v->set[i];bits && out<end;bits&=bits-1) {
-            const triangle_t *q=t+club_lowest(bits);
-            const moved_t *a=moved+q->p[0],*b=moved+q->p[1],*d=moved+q->p[2];
-            u32 colour=colours[q->colour&((1<<PART_BITS)-1)],lift=q->colour&LIFTED?LIFT:0,za=a->z&seen,zb=b->z&seen,zd=d->z&seen;
-            if (za && zb && zd) {
-                out[0]=colour;
-                out[1]=a->xy|(u64)(za+lift)<<32;
-                out[2]=b->xy|(u64)(zb+lift)<<32;
-                out[3]=d->xy|(u64)(zd+lift)<<32;
-                out+=4;
-            } else out=club_cut(v->turned+12*PART_OF(q),v->points,q->p,colour,c,out);
+            const quad_t *q=t+club_lowest(bits);
+            const moved_t *a=moved+q->p[0],*b=moved+q->p[1],*d=moved+q->p[2],*e=moved+q->p[3];
+            u32 any=(a->z|b->z|d->z|e->z)&~seen,colour,lift;
+            if (a->z&b->z&d->z&e->z&(BEYOND(SIDES)-BEYOND(0)))continue;          /* beside the screen */
+            colour=colours[q->colour&((1<<PART_BITS)-1)];lift=q->colour&LIFTED?LIFT:0;
+            if (!(any&BEYOND(FAR)))out=club_quad(out,colour,PLACE(a),PLACE(b),PLACE(d),PLACE(e));
+            else {
+                const float *m=v->turned+12*PART_OF(q);
+                out=club_cut(m,v->points,q->p,colour,any,c,out);
+                if (d!=e)out=club_cut(m,v->points,q->p+1,colour,any,c,out);
+            }
             LOOP_PAD();
         }
         LOOP_PAD();
     }
-    club_closed(first,out);
+    out=club_closed(first,out);
     ((u32 *)list)[0]=0x20000000|(u32)(out-list-2)/2;                            /* a NEXT tag in the game's drawing order */
 }
 

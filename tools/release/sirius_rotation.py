@@ -12,7 +12,7 @@ import sirius_club as C
 
 FOLDER = 'model/boss_st'
 FILE = '461event.if'
-MAGIC = b'CLB4'
+MAGIC = b'CLB7'
 SPAN, SAMPLE = 40, 5                                    # views to a set of visible triangles, and of those that are looked at
 EYE, AT, TILT, TILTS = (-.65, .63, 1), (2.3, -1.5, -1), .5, 8       # the camera; how much higher it is for the secret song
 OPACITY = .5                                            # the field's light is added to what is there
@@ -228,7 +228,11 @@ def model(folder):
     shown = np.concatenate([np.ones((len(shown), count + more), bool), shown], 1)
     wave = np.sin(np.arange(257) * 2 * np.pi / 256)
     gems = struct.pack('<257f', *wave) + struct.pack('<4f', *MIDDLE, AROUND) + (normals / 3 ** .5).astype('<f4').tobytes() + greys.astype('<f4').tobytes()
-    return C.written(MAGIC, points[:, 1:], triangles, palette, np.concatenate(numbers) + C.PART * owner, shown, kept, len(rotations[0]) - 1, SPAN, C.NEAR,
+    colour, first = np.concatenate(numbers) + C.PART * owner, count + more
+    quads, colours, seen = C.paired(triangles[first:], colour[first:], shown[:, first:])
+    quads = np.concatenate([triangles[:first][:, [0, 1, 2, 2]], quads])
+    shown = np.concatenate([shown[:, :first], seen], 1)
+    return C.written(MAGIC, points, quads, palette, np.append(colour[:first], colours), shown, kept, len(rotations[0]) - 1, SPAN, C.NEAR,
                      C.ANY_DEPTH, fields + GEMS, 1, (count + more) // 32, gems)
 
 

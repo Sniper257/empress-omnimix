@@ -45,10 +45,10 @@ int main(int n, char **a)
         u32 *list=(u32 *)(memory+slot[0]);
         u64 *q=(u64 *)list;
         u32 words=(list[0]&0xffff)*2+2,at=0;
-        while (at<words && q[at+1]!=0x5551)at+=2;
+        while (at<words && q[at+1]!=0x55dd1)at+=2;
         u32 count=q[at]&0x7fff;
-        printf("%d %x %x %d %d",i,list[0]>>16,list[1],count,at+2+count*4==words);
-        for (u32 t=0;t<count;t++)for (u32 k=1;k<4;k++)printf(" %x,%llu,%llu,%llu",(u32)q[at+2+t*4],q[at+2+t*4+k]&0xffff,q[at+2+t*4+k]>>16&0xffff,q[at+2+t*4+k]>>32);
+        printf("%d %x %x %d %d",i,list[0]>>16,list[1],count,at+2+(count*5+1)/2*2==words);
+        for (u32 t=0;t<count;t++)for (u32 k=1;k<5;k++)printf(" %x,%llu,%llu,%llu",(u32)q[at+2+t*5],q[at+2+t*5+k]&0xffff,q[at+2+t*5+k]>>16&0xffff,q[at+2+t*5+k]>>32);
         puts("");
     }
 }
@@ -79,7 +79,7 @@ class SiriusClub(unittest.TestCase):
     def test_only_what_can_be_seen_is_kept(self):
         made = self.model()
         self.assertEqual(made[C.HEAD:C.HEAD + 4], C.MAGIC)
-        self.assertEqual(struct.unpack_from('<4I', made, C.HEAD + 4), (6, 2, 10, C.SPAN))
+        self.assertEqual(struct.unpack_from('<4I', made, C.HEAD + 4), (32, 2, 10, C.SPAN))
 
     def test_the_island_is_cut_finer(self):
         with mock.patch.object(C, 'ISLAND_NEAR', 1):
@@ -106,7 +106,38 @@ class SiriusClub(unittest.TestCase):
             self.assertGreaterEqual(int(count), 2)       # the wall, and the floor cut at the camera
             for p in points:
                 x, y, z = map(int, p.split(',')[1:])
-                self.assertTrue(15999 <= x <= 49001 and 15999 <= y <= 49001 and 1 <= z <= C.DEPTH + 1 + C.LIFT, p)
+                self.assertTrue(0x53ef <= x <= 0xac11 and 0x58ef <= y <= 0xa711 and 1 <= z <= C.DEPTH + 1 + C.LIFT, p)
+
+    def test_nothing_is_drawn_beside_the_screen(self):
+        # in front of the camera, far to its left, and a wall much larger than the view
+        corners = np.array([[(-1, -1, 9), (0, 1, 9), (1, -1, 9)], [(-31, -1, 9), (-30, 1, 9), (-29, -1, 9)], [(-900, -900, 10), (0, 900, 10), (900, -900, 10)]], float)
+        still = np.tile([(1., 0, 0, 0)], (3, 1))
+        points, triangles = C.together(np.column_stack([np.zeros(9), corners.reshape(-1, 3)]))
+        made = C.written(C.MAGIC, points, triangles[:, [0, 1, 2, 2]], np.full((1, 4), 128), np.zeros(3, int), np.ones((1, 3), bool),
+                         C.views(still[:2], np.zeros((2, 3)), still[:2]).tobytes(), 2, 5, C.NEAR, C.ANY_DEPTH, 1, 1)
+        line = self.drawn(made)[1].split()
+        x = np.array([[int(v) for v in p.split(',')[1:3]] for p in line[5:]]).reshape(-1, 4, 2)
+        self.assertGreaterEqual(len(x), 2)
+        self.assertTrue((x >= (0x6bef, 0x70ef)).all() and (x <= (0x9411, 0x8f11)).all())
+        area = sum(np.abs(np.linalg.det(np.stack([x[:, k + 1] - x[:, k], x[:, k + 2] - x[:, k]], 1))).sum() for k in (0, 1)) / 512
+        self.assertAlmostEqual(area / (642 * 482), 1, delta=.02)       # the wall fills the screen, no more
+
+    def test_two_triangles_of_a_colour_are_a_strip(self):
+        # a square's halves, one more on its side in another colour, and one that is only seen when the square is not
+        triangles = np.array([(0, 1, 2), (2, 1, 3), (3, 1, 4), (2, 0, 5)])
+        shown = np.array([[1, 1, 1, 0], [0, 0, 0, 1]], bool)
+        quads, colour, seen = C.paired(triangles, np.array([7, 7, 8, 7]), shown)
+        self.assertEqual((quads.tolist(), colour.tolist()), ([[0, 1, 2, 3], [3, 1, 4, 4], [2, 0, 5, 5]], [7, 8, 7]))
+        self.assertEqual(seen.tolist(), [[True, True, False], [False, False, True]])
+
+    def test_a_parts_points_begin_at_a_32nd(self):
+        still = np.tile([(1., 0, 0, 0)], (17, 1))
+        corners = np.array([[(-1, -1, 9 + k), (0, 1, 9 + k), (1, -1, 9 + k)] for k in (0, 2, 1)], float) * [[[1]], [[.5]], [[.8]]]
+        made = C.packed(corners, np.full((3, 3), 90, np.uint8), np.zeros(3, bool), (C.views(still, np.zeros((17, 3)), still), [still, still]),
+                        8, C.NEAR, np.array([1, 0, 1]), 16, small=-1)
+        at = struct.unpack_from('<I', made, C.HEAD + 84)[0]
+        self.assertEqual(struct.unpack_from('<3I', made, at), (0, 1, 2))
+        self.assertEqual(struct.unpack_from('<I', made, C.HEAD + 4)[0], 64)
 
     def test_parts_turn_on_their_own_at_their_full_size(self):
         # two triangles in front of the camera: one stands, the other turns by 12 degrees a view
@@ -121,7 +152,7 @@ class SiriusClub(unittest.TestCase):
         points = [[tuple(int(v) for v in p.split(',')[1:3]) for p in line.split()[5:]] for line in self.drawn(made)[1:]]
         exact = C.turned(way, C.turning((still, fast), way[::16])[1])
         for tick, p in enumerate(points):                          # a picture for two frames; right to a pixel (16)
-            p = {tuple(sorted(p[:3])), tuple(sorted(p[3:]))}
+            p = {tuple(sorted(p[:3])), tuple(sorted(p[4:7]))}
             for m in exact[tick // 2]:
                 x, y, w = m[:, :3] @ corner.T + m[:, 3:]
                 there = sorted(zip(x / w, y / w))

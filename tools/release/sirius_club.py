@@ -7,6 +7,7 @@ the picture in the light; where the picture has a pattern (the mirror ball, the 
 """
 import re
 import struct
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -15,13 +16,13 @@ from fast_lzss import lzss
 
 CLUB, ISLAND = 'model/music_bg', 'model/resort_st'
 CONTAINER = 461
-MAGIC, HEAD, OWN = b'CLB2', 64, 128                     # OWN: club.c's header, after the game's
+MAGIC, HEAD, OWN = b'CLB5', 64, 128                     # OWN: club.c's header, after the game's
 WIDTH, HEIGHT, VIEW = 640, 480, 60                      # VIEW: degrees from top to bottom
 WIDE = .75                                              # SIRIUS's 3D is for a 16:9 screen, 640 pixels wide like the rest
 RATE = 2                                                # of its 60 views a second the PS2 shows every second one
 NEAR, DEPTH = .2, 65000
-TURNING, CLOSE = b'CLB3', .25                          # a model whose parts turn on their own; degrees a rotation may be off
-SPAN = 10                                               # frames to a set of visible triangles
+TURNING, CLOSE = b'CLB6', .25                          # a model whose parts turn on their own; degrees a rotation may be off
+SPAN = 6                                                # frames to a set of visible triangles
 ISLAND_SPAN, ISLAND_NEAR = 40, 5                        # it turns slowly, and nothing comes close
 SUN = .92                                               # the island's colours have their light in them
 SIDE, SIDES_BY_NAME = 4, {'sea': 14, 'bech': 9, 'sky': 30}  # the longest side of its triangles, for the pictures on them
@@ -276,27 +277,61 @@ def turned(camera, rotations):
 
 
 def together(points):
-    """A point is moved once: (the different ones, the triangles' numbers of them), and in the order in which they come."""
+    """A point is moved once: (the different ones, the triangles' numbers of them), a part's together (their first number) and in the
+    order in which they come."""
     points, first, order = np.unique(points, axis=0, return_index=True, return_inverse=True)
-    rank = np.argsort(np.argsort(first))
-    return points[np.argsort(first)], rank[order.reshape(-1)].reshape(-1, 3)
+    first = np.lexsort((first, points[:, 0]))
+    rank = np.argsort(first)
+    return points[first], rank[order.reshape(-1)].reshape(-1, 3)
 
 
-def written(magic, points, triangles, palette, colour, shown, ways, frames, span, near, clear, parts, step, solid=0, more=b''):
-    """The model for club.c. shown: which triangles, for every span frames; solid, more: CLB4's."""
+def paired(triangles, colour, shown):
+    """Two triangles of one colour with a side in common are a strip of four points for the PS2, which takes less time; those
+    first that are seen together the most. (quads, a triangle by itself with its last point twice; their colours; when they
+    are shown)"""
+    sides = {}
+    for n, t in enumerate(triangles.tolist()):
+        for k in range(3):
+            sides.setdefault((*sorted((t[k], t[k - 1])), colour[n]), []).append(n)
+    pairs = np.array([(a, b) for on in sides.values() for a, b in combinations(on, 2)], int).reshape(-1, 2)
+    apart = np.count_nonzero(shown[:, pairs[:, 0]] != shown[:, pairs[:, 1]], axis=0)
+    quads, other = np.column_stack([triangles, triangles[:, 2]]), np.full(len(triangles), -1)
+    shown, first = shown.copy(), np.ones(len(triangles), bool)
+    for a, b in pairs[np.argsort(apart, kind='stable')].tolist():
+        if other[a] < 0 > other[b]:
+            own, its = triangles[a].tolist(), triangles[b].tolist()
+            alone, = set(own) - set(its) or {own[0]}
+            at = own.index(alone)
+            quads[a] = alone, own[at - 2], own[at - 1], (set(its) - set(own) or {its[0]}).pop()
+            shown[:, a] |= shown[:, b]
+            other[a], other[b], first[b] = b, a, False
+    return quads[first], colour[first], shown[:, first]
+
+
+def written(magic, points, quads, palette, colour, shown, ways, frames, span, near, clear, parts, step, solid=0, more=b''):
+    """The model for club.c. points: from together; quads: from paired. shown: which of them, for every span frames; solid, more: CLB7's."""
+    owner, points = points[:, 0].astype(int), points[:, 1:]
+    starts = np.append(0, np.cumsum(-(-np.bincount(owner, minlength=parts) // 32)))         # a part's points begin at a 32nd
+    place = 32 * starts[owner] + np.arange(len(points)) - np.searchsorted(owner, owner)
+    points, own = np.zeros((32 * starts[-1], 3)), points
+    points[place], quads = own, place[quads]
+    moved = np.zeros((len(shown), len(points)), bool)
+    for view, seen_now in zip(moved, shown):
+        view[quads[seen_now]] = True
     if len(points) > 0xffff or len(palette) > PART:
         raise ValueError('the 3D background has too many points')
-    bits = np.packbits(shown, axis=1, bitorder='little')
-    bits = np.pad(bits, ((0, 0), (0, -bits.shape[1] % 4)))
-    room = (int(shown.sum(1).max()) + 400) * 32 + 256   # 400 for those cut at the edges
-    data = [points.astype('<f4').tobytes(), np.column_stack([triangles, colour]).astype('<u2').tobytes(), palette.astype(np.uint8).tobytes(),
-            ways, bits.tobytes(), bytes(2 * len(points)), bytes(8 * len(points)), bytes(room), more]
+    shown, count = np.pad(shown, ((0, 0), (0, -shown.shape[1] % 32))), len(quads)
+    sets = lambda what: np.packbits(what, axis=1, bitorder='little').tobytes()
+    room = (int(shown.sum(1).max()) + 400) * 40 + 256   # 400 for those cut at the edges
+    data = [points.astype('<f4').tobytes(), np.column_stack([quads, colour]).astype('<u2').tobytes(), palette.astype(np.uint8).tobytes(),
+            ways, sets(shown), sets(moved), bytes(8 * len(points)), bytes(room), more, starts.astype('<u4').tobytes()]
     at, places, body = HEAD + OWN, [], b''
     for part in data:
         places.append(at + len(body))
         body += part + bytes(-len(part) % 64)
-    head = magic + struct.pack('<5I', len(points), len(triangles), frames, span, room) + struct.pack('<8I', *places[:8]) + \
-        struct.pack('<2f5I', near, DEPTH * near, clear, parts, step, solid, places[8])
+    prim = 0x44 if solid or palette[:, 3].min() < 128 else 4        # strips, blended or not
+    head = magic + struct.pack('<5I', len(points), count, frames, span, room) + struct.pack('<8I', *places[:8]) + \
+        struct.pack('<2f7I', near, DEPTH * near, clear, parts, step, solid, *places[8:], prim)
     # the game's own header: number, points, triangles (none: its objects draw nothing), a second number, frames
     return struct.pack('<5I', 0x63, 0, 0, 0, 1).ljust(HEAD, b'\0') + head.ljust(OWN, b'\0') + body
 
@@ -328,8 +363,9 @@ def packed(corners, colours, lifted, matrices, span=SPAN, near=NEAR, part=None, 
     points, triangles = together(owned.reshape(-1, 3, 4)[kept].reshape(-1, 4))
     palette, colour = np.unique(colours[kept], axis=0, return_inverse=True)
     colour = colour.reshape(-1) + PART * part[kept] + LIFTED * lifted[kept]
-    return written(magic, points[:, 1:], triangles, np.column_stack([palette, np.full(len(palette), round(128 * opacity))]), colour, shown[:, kept],
-                   ways, len(matrices), span, near, clear, matrices.shape[1], step)
+    quads, colour, shown = paired(triangles, colour, shown[:, kept])
+    return written(magic, points, quads, np.column_stack([palette, np.full(len(palette), round(128 * opacity))]), colour, shown, ways,
+                   len(matrices), span, near, clear, matrices.shape[1], step)
 
 
 def container(native, made):
