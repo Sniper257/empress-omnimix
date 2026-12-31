@@ -54,7 +54,7 @@ G = """
 ...#####.+##"""                                         # as in TRAINING's REGUL-SPEED, the only one in this lettering, but not narrowed
 EDGE = 3                                                # of a cell
 NARROW = (9, 1), (9, 1), (10, 1), (11, 0), (10, 0), (11, 0)    # LEGACY's letters in its cell: how wide, the gap after each
-THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, their edges on each other
+THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, one line between two of them
 
 
 def lit(bar, letters):
@@ -165,19 +165,22 @@ def legacy(part):
     return np.concatenate(out, 1)
 
 
-def cell(like, letters, width, glow=None):
-    """A cell of this width that says so, white on black; with the light's picture black on yellow."""
+def cell(sides, letters, width, glow=None):
+    """A cell of this width that says so, white on black; with the light's picture black on yellow. sides: the game's cell that its left
+    half is of and the one that its right half is of. SCRATCH's has the black edge on the left, KEYS5's on the right; the other
+    side ends with the line that it shares with the next cell."""
     import numpy as np
     from PIL import Image
-    out, room = Image.new('RGBA', (width, like.height)), width // 2
-    out.paste(like.crop((0, 0, room, like.height)), (0, 0))
-    out.paste(like.crop((like.width - width + room, 0, like.width, like.height)), (room, 0))
-    inside = width - 2 * EDGE, like.height - 2 * EDGE
+    (left, first), (right, last) = sides
+    out, room, start, stop = Image.new('RGBA', (width, left.height)), width // 2, EDGE - (not first), width - EDGE + (not last)
+    out.paste(left.crop((0, 0, room, left.height)), (0, 0))
+    out.paste(right.crop((right.width - width + room, 0, right.width, right.height)), (room, 0))
+    high = left.height - 2 * EDGE
+    out.paste((0, 0, 0, 255), (start, EDGE, stop, EDGE + high))
+    if glow:
+        out.paste(glow.convert('RGBA').resize((stop - start, high), Image.BILINEAR), (start, EDGE))
     words = Image.fromarray((letters * 255).astype(np.uint8))
-    out.paste((0, 0, 0, 255), (EDGE, EDGE, EDGE + inside[0], EDGE + inside[1]))
-    if glow:                                            # as wide as the game's own light
-        out.paste(glow.convert('RGBA').resize((inside[0] + 1, inside[1]), Image.BILINEAR), (EDGE, EDGE))
-    out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (EDGE + (inside[0] - words.width + 1) // 2, EDGE), words)
+    out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (start + (stop - start - words.width + 1) // 2, EDGE), words)
     return out
 
 
@@ -186,11 +189,13 @@ def cells(native):
     from PIL import Image
     images = {n: native.image(n) for n in (EASY, SCRATCH, KEYS5, BATTLE, GLOW)}
     part = lambda name: cut(images[LETTERS[name][0]], *LETTERS[name][1:])
-    words, like = (part('A-SCR'), part('5KEYS'), legacy(part)), images[SCRATCH]
-    line = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], like.height))
-    for word, (x, width) in zip(words, THIRDS):
-        line.paste(cell(like, word, width), (x, 0))
-    return [line] + [cell(like, 0 * word, width) for word, (_, width) in zip(words, THIRDS)] + [cell(like, word, width, images[GLOW]) for word, (_, width) in zip(words, THIRDS)]
+    left, right = images[SCRATCH], images[KEYS5]
+    made = [(((left, True), (left, False)), part('A-SCR'), THIRDS[0][1]), (((right, False), (left, False)), part('5KEYS'), THIRDS[1][1]),
+            (((right, False), (right, True)), legacy(part), THIRDS[2][1])]
+    line = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], left.height))
+    for (x, _), one in zip(THIRDS, made):
+        line.paste(cell(*one), (x, 0))
+    return [line] + [cell(sides, 0 * word, width) for sides, word, width in made] + [cell(*one, images[GLOW]) for one in made]
 
 
 def double(arcade):
