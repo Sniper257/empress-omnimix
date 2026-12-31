@@ -706,6 +706,7 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, id, diff, 0)
 s32 fold_lamp_open(u8 *ctx, s32 id, s32 diff) { return fold_lamp_of(ctx, opened_id(id), diff, 1); }
 
 #define song_now ((s32 (*)(void))0x205e00)                     /* the song about to be played */
+#include "style_sort.c"
 #include "song_window.c"
 #include "records.c"
 
@@ -736,6 +737,7 @@ s32 training_black(s32 id, s32 dp, s32 diff)
 #include "courses.c"
 #include "title_demo.c"
 #include "auto_play.c"
+#include "options_kept.c"
 #include "event.c"
 #include "credits.c"
 #include "gallery.c"

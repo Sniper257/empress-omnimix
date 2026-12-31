@@ -1,5 +1,6 @@
 /* The SIRIUS arcade's credits in EMPRESS's staff roll (tools/release/sirius_ending.py): the scene stays the
- * game's, with its loading and way out; what it shows is the arcade's three animations over the star globe. */
+ * game's, with its loading and way out; what it shows is the arcade's three animations over the star globe, and their
+ * background behind it. */
 #define CREDITS_FIRST 4                 /* of container 1 */
 #define CREDITS_LENGTH 5400
 #define CREDITS_SKIP 60                 /* from when on a button ends them */
@@ -16,7 +17,7 @@
 /* 0x186174: whether they are over */
 s32 credits_step(u8 *scene)
 {
-    static const u8 layer[3] = { 20, 12, 5 };
+    static const u8 layer[4] = { 20, 12, 5, FREE_LAYER + 2 };
     static s32 waited;
     s32 params[16], i, t;
     if (!credits_on()) return credits_native(scene);
@@ -29,7 +30,7 @@ s32 credits_step(u8 *scene)
     if (t >= CREDITS_LENGTH || (t > CREDITS_SKIP && credits_button())) return 1;
     for (i = 0; i < 16; i++) { params[i] = 0; LOOP_PAD(); }
     params[4] = params[5] = params[6] = 100;
-    for (i = 0; i < 3; i++) { params[13] = layer[i]; ANIMATION_DRAW(1, CREDITS_FIRST + i, t, 0, params); LOOP_PAD(); }
+    for (i = 0; i < 4; i++) { params[13] = layer[i]; ANIMATION_DRAW(1, CREDITS_FIRST + i, t, 0, params); LOOP_PAD(); }
     return 0;
 }
 

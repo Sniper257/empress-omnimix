@@ -49,6 +49,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
+from arcade_style import SORT_FILES  # noqa: E402
 from folder_presentation import VOICES  # noqa: E402
 from megamix import finish_titles  # noqa: E402
 from title_colours import LEFT_GREY, NAMES, OWN  # noqa: E402
@@ -920,6 +921,9 @@ def install(megamix, out, done, fresh=None, drop=None):
         if fresh is None or r['id'] in fresh:
             copy.add((r['style'], r['folder']))
     drop_duplicates(songs, done, drop)
+    for name in SORT_FILES:
+        if (out / 'songs' / name).is_file():
+            shutil.copyfile(out / 'songs' / name, songs / name)
     copied, total = 0, sum(len(f) for f in by_style.values())
     for style, folders in by_style.items():
         src = out / 'songs' / style
@@ -1162,6 +1166,8 @@ def main(argv=None):
     # styles: folder art for versions MEGAMIX has no folder for; one font atlas per style if needed
     import arcade_style as S
     containers = S.base_containers(megamix)
+    if set(containers) == {S.LABEL_BYTES, S.CAPTION_BYTES}:
+        S.write_sort(out, containers)
     texts = {}
     for v in sorted({s['version'] for s in songs}):
         style, label, caption = style_of(v)

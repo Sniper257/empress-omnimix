@@ -1749,8 +1749,17 @@ stats_count_hook:
         ASSET_HOOK auto_played_hook, auto_played
         ASSET_HOOK auto_any_hook, auto_any
         ASSET_HOOK auto_keys_hook, auto_keys
+        ASSET_HOOK sort_there_hook, sort_there
+        ASSET_HOOK sort_rows_hook, sort_rows
+        ASSET_HOOK sort_chosen_hook, sort_chosen
+        ASSET_HOOK options_keep_hook, options_keep
+        ASSET_HOOK options_keep_all_hook, options_keep_all
+        ASSET_HOOK mode_load_hook, mode_load
+        ASSET_HOOK options_back_hook, options_back
         ASSET_HOOK gallery_new_hook, gallery_new
         ASSET_HOOK customize_open_hook, customize_open
+        ASSET_HOOK customize_new_hook, customize_new
+        ASSET_HOOK customize_any_new_hook, customize_any_new
         ASSET_HOOK customize_chosen_hook, customize_chosen
         ASSET_HOOK gallery_place_hook, gallery_place
         ASSET_HOOK gallery_list_hook, gallery_list

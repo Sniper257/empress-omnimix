@@ -33,7 +33,7 @@ static catalog_source_t catalog[] = { { "arcade", 11040 }, { "arcade", 1004 }, {
 static int catalog_rows[FIRST + 7], n_styles = 4, menu_look, sirius_ps2;
 static struct { char dir[48]; u8 fold; } styles[] = { { "sirius", 1 }, { "old_version", 2 }, { "zinrai", NOFOLD }, { "ac_red", 3 } };
 static struct event { u16 home[HOME_SONGS]; } event = { { SONG_KEY + 2, NOSLOT, SONG_KEY + 4 } };
-static struct { u32 n_new, logo, won_row; struct event *event; u8 *logo_of, emp_fold[FIRST], slot_fold[7]; } sdb_, *sdb = &sdb_;
+static struct { u32 n_new, logo, won_row; struct event *event; u8 *logo_of, *style_of, emp_fold[FIRST], slot_fold[7]; } sdb_, *sdb = &sdb_;
 static void *tab_alloc(u32 n) { return calloc(n, 1); }
 static void logf_(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); }
 static char *slurp(const char *path, int *len)
@@ -57,7 +57,7 @@ int main(int n, char **v)
     menu_look = 0;
     if (logos_find()) return 1;
     sdb->event = &event;
-    if (n > 3) { sirius_ps2 = 1; catalog_rows[FIRST + 6] = 6; if (logos_find()) return 1; }
+    if (n > 3) { sirius_ps2 = 1; catalog_rows[FIRST + 6] = 6; if (logos_find() || sdb->style_of[FIRST + 2] != LOGO_INFINITAS) return 1; }
     out = logos_added((u8 *)slurp(v[1], &len), &len);
     f = fopen(v[2], "wb"); fwrite(out, 1, len, f); fclose(f);
     printf("%u %u", sdb->logo, sdb->won_row);

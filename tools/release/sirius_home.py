@@ -23,6 +23,7 @@ WINDOW = 172, 172, 172, 255
 # CUSTOMIZE (453)
 TABS, LIGHTS, OPEN_FROM, CHOSEN_ROW = (52, 53), (49, 50, 51), 272, (286, 176, 640, 226)
 OPTIONS_TITLE = 108, 121, 72                            # the animations of its title and hints; the place that the game fills with the page's title
+CHOICE_ROW, LOWER = 30, 3                                # the light of a choice: from this row on it is lower, under the name
 KEPT = 69, 85                                           # CUSTOMIZE's animation while it is there, in it many times the one with the header
 OPTIONS_CORNER, CORNER, NAME = (109, 42), (81, 48), 56  # an animation, the bar in it; CUSTOMIZE's title
 LONG, TURN, TURNS = 32000, 60, 40                       # frames, those of the S; how many in one
@@ -39,7 +40,9 @@ RECORDS_WORDS = {81: 'ANOTHER', 82: 'BLACK ANOTHER', 83: 'NORMAL', 84: 'HYPER', 
 STATISTICS_WORDS = {314: 'ANOTHER', 316: 'BLACK ANOTHER', 317: 'NORMAL', 319: 'HYPER', 323: 'DOUBLE', 325: 'SINGLE', 345: 'TOTAL'}
 BAR, HANGS = 13, 139                                    # the rows of the bar round OK and EXIT, and from where on something hangs from it
 RECORDS, RECORDS_WINDOW, RIVAL_RECORDS, CHOICE = 305, 10, 55, 166       # the animation of its window; the first name in it, before the others'; from one to the next
-ROWS, ROW, SCORES, SHOWN = 2, 28, 23, 45 << 8 | 55
+PASS = 120                                              # frames of the arcade's rings and rulers until they are as they were
+RINGS = 190, 45                                         # their middle, beside the list; their light
+BEHIND, ROWS, ROW, SCORES, SHOWN = 1, 2, 28, 23, 45 << 8 | 55
 ROOM = 66, 382                                          # of the rows' picture: what is between the hints above and the score window
 PAGE, FROM = 'PLAYDATA_PAGE5', 120                      # the arcade's page without a word on it, from where it is dark enough
 FREE_STATS = 399
@@ -200,6 +203,15 @@ def framed(*numbers, front=False):
     return change
 
 
+def lowered(border, row, by):
+    """A border with all from a row on lower: the row itself fills in."""
+    out = border.copy()
+    out.paste(border.crop((0, row, border.width, border.height - by)), (0, row + by))
+    for y in range(row, row + by):
+        out.paste(border.crop((0, row, border.width, row + 1)), (0, y))
+    return out
+
+
 def customize(native, parts, tools):
     from PIL import Image
     S, bars = native.sprites, parts['tutorial']
@@ -210,6 +222,7 @@ def customize(native, parts, tools):
     bar_light(native, LIGHTS[0], bars, CHOSEN_ROW, 'right')
     for n in LIGHTS[1:]:
         S[n].image = light(bars, S[n].size)
+    S[LIGHTS[2]].image = lowered(S[LIGHTS[2]].image, CHOICE_ROW, LOWER)
     for a in native.animations:                         # hers let the backdrop through
         for r in a.records:
             if any(r.what is S[n] for n in TABS):
@@ -302,6 +315,21 @@ def training(native, parts, tools):
         S[n].image = golden(native.image(n))
 
 
+def moving(back, parts, tools):
+    """Over the arcade's still picture what moves behind its other screens: EXPERT's rings that go off into the distance, mode
+    select's two rulers, the title's stars and their map."""
+    import sirius_screens
+    N, still, title = tools.N, back.records, parts['title']
+    ring = parts['expert'].animations['X_BORDER']       # there in a band 200 high, here on the whole screen
+    ring = N.Animation([r.moved(0, 240 - ring.middle[1]) for r in ring.records], ring.length)
+    rulers = sirius_screens.ruler_pass(parts['mode'], tools)[1]
+    back.length = title.animations['TITLE_TAIKI'].length
+    for r in still:
+        r.end = back.length
+    passes = lambda what, x, light: [tools.still(what, x, 240, t, t + PASS, kind=N.ANIMATION, blend=2, pivot=(320, 240), alpha=((t, 100 << 8 | light),)) for t in range(0, back.length, PASS)]
+    back.records = passes(ring, *RINGS) + passes(rulers, 320, 100) + title.taken('TITLE_TAIKI', 'X_STAR', 'X_STAR_MAP') + still
+
+
 def records(native, parts, tools):
     from PIL import Image
     S, art = native.sprites, parts['mselect']
@@ -318,6 +346,7 @@ def records(native, parts, tools):
         for r in a.records:
             if r.what is S[ROWS]:
                 r.keys[2] = [(t, v if v & 255 == 0 else SHOWN) for t, v in r.keys[2]]
+    moving(native.animations[BEHIND], parts, tools)
     window = tools.framed(art.image('SCO_DATA_W'), S[SCORES].size)
     window.alpha_composite(art.image('SCO_DATA_FONT'), (8, 3))
     S[SCORES].image = window

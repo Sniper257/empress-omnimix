@@ -23,8 +23,8 @@ static __attribute__((always_inline)) inline u32 ca_cover_resolve(u32 v){
 }
 /* SIRIUS PS2 has the game's CUSTOMIZE only, with the arcade's own among the choices: what is played with, RANDOM decided. */
 static void ca_pick(void){
- u32 v=cs_native_asset(2);ca.pick[0]=v==SIRIUS_TURNTABLE_RANDOM?ca_random(v):v;
- v=cs_native_asset(3);ca.pick[1]=v==SIRIUS_EXPLOSION_RANDOM?ca_random(v):v;
+ u32 v=cs_native_asset(2),own=item_won(0);ca.pick[0]=v==SIRIUS_TURNTABLE_RANDOM?ca_random(SIRIUS_TURNTABLE+own):v==SIRIUS_TURNTABLE&&!own?0:v;
+ v=cs_native_asset(3);own=item_won(1);ca.pick[1]=v==SIRIUS_EXPLOSION_RANDOM?ca_random(SIRIUS_EXPLOSION+own):v==SIRIUS_EXPLOSION&&!own?0:v;
  v=cs_native_asset(1);
  if(v==SIRIUS_COVER_RANDOM)do{v=ca_random(SIRIUS_COVER_RANDOM);if(v==2||v==10||v==15)v=0;LOOP_PAD();}while(!cover_won(v));
  if(!cover_won(v))v=0;
@@ -33,7 +33,7 @@ static void ca_pick(void){
 /* S-RANDOM's burst for one hit, where the arcade's own is loaded: it is one of ten then. ca.native = the lanes, a bit each,
  * whose burst is the game's. */
 static s32 ca_burst(u32 side,u32 lane){
- u32 v=ca_random(SIRIUS_EXPLOSION+1);
+ u32 v=ca_random(SIRIUS_EXPLOSION+item_won(1));
  ca.native[side]=(ca.native[side]&~(1u<<lane))|(v<SIRIUS_EXPLOSION)<<lane;
  return v<SIRIUS_EXPLOSION?v:0;
 }

@@ -128,6 +128,7 @@ WHEEL = 'STANDARD EXPERT DANI BEGINNER TUTORIAL FREE TRAINING GALLERY STATISTICS
 MODE_SPRITES, MODE_ANIMATIONS = 241, 89                 # EMPRESS's; then what the runtime draws (select_badges.c, mode_wheel)
 MODE_MAIN, MODE_BACK, MODE_DECIDED, MODE_TEXT, MODE_ARROWS, NAME_AT = 24, 2, 5, 23, 88, (143, 40)
 MODE_PARTY = 'CO_PARTY'                                # what the arcade says about it: the first sprite of ours
+PLATE = 901                                             # the arcade's callback for PLAYER 01
 MODE_LIST = 33, 36, 37, 38                              # EMPRESS's list: its frame, its places
 MODE_BIG = 25, *range(6, 19)                            # the name beside it, the light behind that
 TABS = 113, 114                                         # its small buttons below
@@ -202,14 +203,19 @@ def middle(name, tools, end=120):
     return tools.still(name, *NAME_AT, end=end, pivot=(name.image.width // 2, name.image.height // 2))
 
 
-def rulers(arcade, tools):
-    """The arcade's two rulers come in and pass by for good; here an animation inside another runs once. Each ruler is a piece twice."""
+def ruler_pass(arcade, tools):
+    """The arcade's two rulers: how they come in, one pass of them as an animation, when that begins. Each ruler is a piece twice."""
     N, moving, ruler = tools.N, arcade.animations['X_MEMORI'], arcade.sprites['BG_MEMORI']
     ruler.image = ruler.image.crop((0, 0, ruler.image.width, RULER))
     whole = [part for r in moving.records for part in (r, r.moved(*((-RULER, 0) if r.keys[3] else (0, RULER))))]
     start = max(r.start for r in whole)
     coming, passing = ([r for r in whole if (r.start == start) == late] for late in (False, True))
-    pass_by = N.Animation([r.later(-start) for r in passing], moving.length - start)
+    return coming, N.Animation([r.later(-start) for r in passing], moving.length - start), start
+
+
+def rulers(arcade, tools):
+    """They pass by for good; here an animation inside another runs once."""
+    N, (coming, pass_by, start) = tools.N, ruler_pass(arcade, tools)
     many = N.Animation([tools.still(pass_by, 0, 0, t, t + pass_by.length, kind=ANIMATION) for t in range(0, RULERS * pass_by.length, pass_by.length)], RULERS * pass_by.length)
     return coming + [tools.still(many, 0, 0, t, min(t + many.length, LONG), kind=ANIMATION) for t in range(start, LONG, many.length)]
 
@@ -279,10 +285,7 @@ def mode(native, arcades, tools):
     out = [r for r in old if shown(r, 238)] + [button(r) for r in old if shown(r, *BUTTONS[2])]
     out += [r.moved(*HINTS[0]) for r in old if shown(r, *HINTS[1]) or r.kind == ANIMATION and r.what is A[84]]
     out += arcade.taken('MODE_IN', 'INFORMATION')
-    for r in arcade.animations['MODE_FRAME'].records:   # PLAYER 01 and EFFECTOR OFF
-        if r.kind == CALLBACK and r.what in (901, 111):
-            what = arcade.sprites['0901' if r.what == 901 else '111']
-            out.append(replace(r, kind=SPRITE, what=what))
+    out += [replace(r, kind=SPRITE, what=arcade.sprites['0901']) for r in arcade.animations['MODE_FRAME'].records if r.kind == CALLBACK and r.what == PLATE]
     title = next(r for r in frame if arcade.named(r) == 'MODE_T' and r.end == A[MODE_MAIN].length)
     A[MODE_MAIN].records = [sirius_home.flash(title)] + out + frame     # the arcade's stays still here alone; the user's choice
     A[MODE_BACK].records, A[MODE_BACK].length = backdrop(tools), LONG

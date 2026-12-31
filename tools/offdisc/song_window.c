@@ -153,6 +153,7 @@ static s32 row_order(u8 *ctx,s32 key,s32 diff,s32 mode,s32 dp,s32 smode)
     case 2:sv=row_save(key,smode,diff);miss=(short)(*(u16 *)(sv+12)<<1);miss>>=1;return miss<0?65535:miss;
     case 3:sv=row_save(key,smode,diff);score=(I32(sv+12)&0x1fffffff)>>15;valid=sv[15]>>5;return valid?-score:1;
     case 4:return native?I32(ctx+0x20ef4+diff*0x18c+key*4):records_rate(key,dp,smode,diff);
+    case STYLE_SORT:{u32 style=sdb.style_of?sdb.style_of[key<SONG_KEY?key:FIRST+key-SONG_KEY]:0;return style?style:UNKNOWN_STYLE;}
     case 7:return row_bpm(key);
     case 8:return row_save(key,smode,diff)[11]>>4;
     case 9:

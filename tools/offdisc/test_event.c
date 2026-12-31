@@ -33,6 +33,9 @@ static skin_t skin;static u32 chosen,rolled;
 #define AUTO_PLAY_TEST
 static u8 auto_flags;
 #include "auto_play.c"
+static s32 dj_points[2],dj_class[2];
+#define item_points(side) dj_points[side]
+#define item_class(side) dj_class[side]
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
 static u32 ca_random(u32 n){assert(n==9);return rolled;}
@@ -44,16 +47,16 @@ static void frame(u32 choice,u32 file,u32 pack,u32 theme)
     u8 play[16]={0};
     chosen=choice;event_frame(play);
     assert(ENTRY(67)[1]==file&&skin.frame_pack==pack&&play[9]==theme&&play[4]==(theme==6));
-    assert(ENTRY(183)[1]==((choice==9?rolled:choice)>6?2006:3)&&EFFECT_NONE==(pack?77:~0u));
-    event_frame(0);assert(ENTRY(67)[1]==1&&ENTRY(183)[1]==3&&skin.frame_pack==9&&EFFECT_NONE==77);
+    assert(ENTRY(183)[1]==((choice==9?rolled:choice)>6?2009:3)&&ENTRY(189)[1]==((choice==9?rolled:choice)>6?2006:4)&&EFFECT_NONE==(pack?77:~0u));
+    event_frame(0);assert(ENTRY(67)[1]==1&&ENTRY(183)[1]==3&&ENTRY(189)[1]==4&&skin.frame_pack==9&&EFFECT_NONE==77);
 }
 static void frames(void)
 {
     s32 i,k;
     for(i=0;i<EVENT_FRAMES;i++)for(k=0;k<EVENT_FRAME_FILES;k++)event.frame[i][k][0]=1000+i*10+k,event.frame[i][k][1]=1;
-    for(k=0;k<=EVENT_FRAME_FILES;k++)event.empress[k][0]=2000+k,event.empress[k][1]=1;
+    for(k=0;k<EMPRESS_FILES;k++)event.empress[k][0]=2000+k,event.empress[k][1]=1;
     for(k=67;k<73;k++)ENTRY(k)[1]=k-66;
-    ENTRY(183)[1]=3;EFFECT_NONE=77;skin.frame_pack=9;skin.sirius_ps2=1;event.folder=-1;
+    ENTRY(183)[1]=3;ENTRY(189)[1]=4;EFFECT_NONE=77;skin.frame_pack=9;skin.sirius_ps2=1;event.folder=-1;
     ev_kept[4]=0;frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1,9,0);frame(6,1,9,0);frame(7,2000,0,0);             /* a style's: with a song of its folder */
     ev_kept[4]=1<<2;frame(2,1000,EVENT_FRAME_PACK,0);frame(3,1,9,0);event.open=1;frame(3,1010,EVENT_FRAME_PACK,0);event.open=0;ev_kept[4]=0x11111;
     frame(0,1,9,0);frame(1,1050,EVENT_FRAME_PACK,0);frame(2,1000,EVENT_FRAME_PACK,0);frame(6,1040,EVENT_FRAME_PACK,0);
@@ -116,6 +119,14 @@ static void home(void)
     auto_set(0,1);assert(auto_flags==1&&auto_played(0)&&!auto_played(1)&&auto_any());auto_begin();assert(auto_flags==1&&auto_played(0));
     auto_set(0,0);assert(spelt("AUTO")==CODE_OFF);auto_begin();assert(!auto_flags);
     sdb.event=0;assert(!spelt("SIRIUS"));home_check();sdb.event=&event;
+}
+
+/* SIRIUS's turntable and explosion */
+static void items(void)
+{
+    memset(event.state,0,sizeof event.state);event.open=0;
+    dj_points[0]=299;assert(!item_won(0));dj_points[1]=1;assert(item_won(0)&&!item_won(1));
+    dj_class[0]=7;assert(!item_won(1));dj_class[1]=8;assert(item_won(1));dj_class[1]=0;dj_points[1]=0;event.open=1;assert(item_won(0)&&item_won(1));event.open=0;
 }
 
 /* what a song opens in CUSTOMIZE, in slots 510..518 */
@@ -291,7 +302,7 @@ int main(void)
     stages(3,2,10);play(3,61,0,10,0);assert(event.next<0);
     frames();
     home();
-    rewards();
+    rewards();items();
     party();
     return 0;
 }

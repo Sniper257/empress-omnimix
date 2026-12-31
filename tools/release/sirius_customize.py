@@ -12,6 +12,7 @@ FRAMES = *sirius_frame_icons.LIGHTS, *sirius_frame_icons.PICTURES     # as in ev
 FIRST = 630, 122                                        # EMPRESS's sprites and animations: ours follow, in the order of `changed`
 CHOICES = *range(12), 13, 16                            # the sheets with EMPRESS's choices, in their own colours
 FRAME, COVER = (173, 480), (144, 321)                   # the previews
+LANE_IN = 2                                             # EMPRESS's lane begins that much further in its pictures of the frames than in PLAY
 FRAME_ICON, COVER_ICON, EXPLOSION_ICON, DISC_ICON = 104, 59, 95, 114    # EMPRESS's first of each, for the border
 INSIDE = 4, 4, 50, 29                                   # of an icon
 VIEW_AT = 6, 5                                          # of the picture in a frame's icon
@@ -85,7 +86,7 @@ def changed(native, parts, tools):
     S += map(tools.N.Sprite, [
         framed(native, EXPLOSION_ICON, burst.records[-3].what.image.crop((2, 18, 50, 48))), disc_icon(native, discs[0].image),
         *covers, *(framed(native, COVER_ICON, c.crop((0, 120, 144, 210))) for c in covers),
-        *(Image.alpha_composite(Image.new('RGBA', FRAME, (0, 0, 0, 255)), f.crop((0, 0, *FRAME))) for f in frames),
+        *(Image.alpha_composite(Image.new('RGBA', FRAME, (0, 0, 0, 255)), f.crop((-LANE_IN, 0, FRAME[0] - LANE_IN, FRAME[1]))) for f in frames),
         *(sirius_frame_icons.icon(native.image(FRAME_ICON), VIEW_AT, f, name, parts[sirius_frame_icons.FOLDER], min(burst.records, key=lambda r: r.start).what.image) for f, name in zip(frames, FRAMES)),
         *(plate(native, *p) for p in PLATES)])
     A += [burst, tools.N.Animation([tools.still(s, *DISC_AT, 2 * n, 2 * n + 2, pivot=(8, 10)) for n, s in enumerate(discs)], 2 * len(discs)), tools.N.Animation([r for r in A[MUSICS].records if r.what is not A[ARROW]], A[MUSICS].length, A[MUSICS].middle)]

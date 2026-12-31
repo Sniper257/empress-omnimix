@@ -121,11 +121,12 @@ def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None):
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
 
-def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
+def sirius_look(contents, older, megamix, work, picture=None, sprites=None, disc=None):
     """SIRIUS as a PS2 game: SIRIUS's own menus and play frames, and no other skins."""
     import older_frames
     import sirius_items
     import sirius_menus
+    import sirius_page
     import sirius_popups
     print('== SIRIUS\'s menus and play frames')
     for folder in older:
@@ -133,6 +134,7 @@ def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
             older_frames.build(folder, megamix)
             sirius_items.build(folder, megamix)
             sirius_popups.build(folder, megamix)
+            sirius_page.build(contents, folder, megamix, work)
 
 
 def every_skin(contents, older, megamix, picture=None, sprites=None, disc=None):
@@ -233,7 +235,7 @@ def main(argv=None):
     if not a.skip_skins or sirius and not a.only:
         titles_and_holds(contents, megamix, work, made, older, a.infinitas_logo)
         if sirius:
-            sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
+            sirius_look(a.contents, a.older, megamix, work, a.gallery_picture, a.party_sprites, a.disc)
         else:
             every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         import select_music

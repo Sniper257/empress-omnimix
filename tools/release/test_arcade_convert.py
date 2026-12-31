@@ -212,8 +212,8 @@ class Chart(unittest.TestCase):
         self.assertEqual(C.tick(6000), 360)
         for ms in 0, 51, 676, 107065:                       # the track sounds at its time after the start of a stream that begins with it
             head = C.track_head(ms)
-            self.assertTrue(0 <= head < C.CLOCK / 1000)
-            self.assertAlmostEqual(C.track_tick(ms, head) * C.CLOCK / 1000 + head, ms)
+            self.assertTrue(0 <= head < C.CLOCK / 1000 + C.STREAM_EARLY)
+            self.assertAlmostEqual(C.track_tick(ms, head) * C.CLOCK / 1000 + head, ms + (C.STREAM_EARLY if ms else 0))
         ply, _ = C.empress_events([(676, 7, 0, 1), (676, 7, 0, 2)], bgm_slots=True, head=C.track_head(676))
         self.assertEqual([ply[8 + 8 * i] for i in (0, 1)], [40, 41])
         charts = {0: [(0, 2, 0, 3), (0, 7, 0, 1), (10, 7, 0, 2), (20, 0, 0, 0)],

@@ -32,27 +32,31 @@ static int logo_infinitas(void)
     return there;
 }
 
-/* the style of each song; while the catalog is there */
+/* the style of each song, and its logo; while the catalog is there */
 static int logos_find(void)
 {
     u8 of[NFOLD] = { 0 };
+    int home = sirius_ps2 && sdb->event, shown = menu_look <= MENU_SIRIUS && fsize(LOGO_FILE) > 0;     /* the other arcades' looks have no room for logos */
+    u32 rows = FIRST + sdb->n_new;
     sdb->logo = sdb->won_row = 0; sdb->logo_of = 0;
-    if (menu_look > MENU_SIRIUS || fsize(LOGO_FILE) <= 0) return 0;     /* the other arcades' looks have no room for them */
-    if (!(sdb->logo_of = tab_alloc(FIRST + sdb->n_new))) return -1;
+    if (!(sdb->style_of = tab_alloc(rows))) return -1;
     for (int i = 0; i < n_styles; i++) for (u32 n = 0; styles[i].fold < NFOLD && n < LOGO_COUNT; n++)
         if (!strcmp(plain_dir(styles[i].dir), LOGO_STYLES[n])) of[styles[i].fold] = n + 1;
-    for (u32 row = 0; row < FIRST + sdb->n_new; row++) {
+    for (u32 row = 0; row < rows; row++) {
         u32 fold = row < FIRST ? sdb->emp_fold[row] : sdb->slot_fold[row - FIRST], logo = fold < NFOLD ? of[fold] : row < FIRST ? LOGO_EMPRESS : 0;
         const catalog_source_t *c = catalog_rows[row] < 0 ? 0 : catalog + catalog_rows[row];
-        sdb->logo_of[row] = logo || !c || strcmp(c->source, "arcade") ? logo : logo_of_arcade(c->sid);
+        sdb->style_of[row] = logo || !c || strcmp(c->source, "arcade") ? logo : logo_of_arcade(c->sid);
     }
-    if (!sirius_ps2 || !sdb->event) return 0;
-    for (u32 row = FIRST; row < FIRST + sdb->n_new; row++) {
+    for (u32 row = FIRST; home && row < rows; row++) {
         const catalog_source_t *c = catalog_rows[row] < 0 ? 0 : catalog + catalog_rows[row];
-        if (c && !strcmp(c->source, "arcade") && c->sid / 1000 == 18) sdb->logo_of[row] = logo_of_arcade(c->sid);
+        if (c && !strcmp(c->source, "arcade") && c->sid / 1000 == 18) sdb->style_of[row] = logo_of_arcade(c->sid);
     }
-    if (logo_infinitas()) for (int i = 0; i < HOME_SONGS; i++)
-        if (sdb->event->home[i] != NOSLOT) sdb->logo_of[FIRST + sdb->event->home[i] - SONG_KEY] = LOGO_INFINITAS;
+    if (shown && home && !logo_infinitas()) {           /* without INFINITAS's logo those keep their folder's */
+        if (!(sdb->logo_of = tab_alloc(rows))) return -1;
+        memcpy(sdb->logo_of, sdb->style_of, rows);
+    } else if (shown) sdb->logo_of = sdb->style_of;
+    for (int i = 0; home && i < HOME_SONGS; i++)
+        if (sdb->event->home[i] != NOSLOT) sdb->style_of[FIRST + sdb->event->home[i] - SONG_KEY] = LOGO_INFINITAS;
     return 0;
 }
 

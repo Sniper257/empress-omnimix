@@ -179,6 +179,7 @@ static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP
                                     "IIDX RED", "HAPPY SKY", "DISTORTED", "GOLD", "DJ TROOPERS", "RESORT ANTHEM", "RESORT ANTHEM RED",
                                     "RESORT ANTHEM BLUE", "RESORT ANTHEM SILVER", "LINCLE", "LINCLE SILVER", "LINCLE PURPLE" };
 #define FRAME_COUNT 18
+#define FRAME_SIRIUS(pack) ((pack) >= 4 && (pack) <= 10)
 #define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; before it: P1 wide SP; after it: all SP */
 #define SKIN_LANE_MAX 20
 #define SKIN_BEAM_MIN 1
@@ -2585,6 +2586,7 @@ static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 /* the arcade's courses and credits also in OMNIMIX's SIRIUS menus, whose song select stays its own */
 static int part_ps2(int cont)
 {
+    if (cont == 189 || cont == 190) return menu_part_ps2[cont] && (sirius_ps2 || (menu_look == MENU_SIRIUS && FRAME_SIRIUS(frame_pack)));     /* the score graph's panel at SIRIUS's frames */
     return menu_part_ps2[cont] && (sirius_ps2 || (menu_look == MENU_SIRIUS && cont != 303 && cont != 305 && (cont == 1 || sdb->courses)));
 }
 static const char *menu_file(int look, int cont)
@@ -2740,7 +2742,7 @@ static int badges_build(void)
         u8 *data = (u8 *)slurp(menu_file(menu_look, PLAY_CONT), &len), *out = badge_container(data, len, PLAY_CONT, same, &outlen, err, sizeof err);
         free(data);
         if (!out || cache_publish(rel, sizeof rel, "d0183_empress", out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("lettering for EMPRESS's frame: %s\n", err); errs++; }
-        else { sdb->event->empress[EVENT_FRAME_FILES][0] = at - DATA1_LBA; sdb->event->empress[EVENT_FRAME_FILES][1] = sec; }
+        else { sdb->event->empress[EMPRESS_FILES - 1][0] = at - DATA1_LBA; sdb->event->empress[EMPRESS_FILES - 1][1] = sec; }
         free(out);
     }
     const u32 logo = sdb->logo, won_row = sdb->won_row;
@@ -2826,8 +2828,7 @@ static int sirius_lists(void)
         { 0x268bbc, 11, SIRIUS_EXPLOSION_RANDOM + 2 },
         { 0x15b5ac, 0x24060007, 0x24060000 | SIRIUS_FRAME_RANDOM }, { 0x15b5a4, 0x24060024, 0x24060000 | SIRIUS_COVER_RANDOM },     /* which one says RANDOM */
         { 0x15b598, 0x24060009, 0x24060000 | SIRIUS_TURNTABLE_RANDOM }, { 0x15b58c, 0x24060009, 0x24060000 | SIRIUS_EXPLOSION_RANDOM },
-        { 0x15b5fc, 0x2406000a, 0x24060001 + SIRIUS_EXPLOSION_RANDOM },
-        { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* none is new; which are won: customize_open in event.c */
+        { 0x15b5fc, 0x2406000a, 0x24060001 + SIRIUS_EXPLOSION_RANDOM } };    /* which are won or new: customize_open, customize_new in event.c */
     int errs = 0;
     if (!sirius_ps2 || !menu_part[CUSTOMIZE]) return 0;
     for (u32 k = 0; k < 4; k++) {
@@ -3343,6 +3344,11 @@ static void folder_name(char *path, u32 size, const style_t *s, const char *own,
 #define FAILED_BAR 28
 #define FAILED_TITLE 29
 
+/* SORT BY STYLE's row and title (tools/release/arcade_style.py) */
+#define STYLE_ROW 56                            /* style_sort.c */
+#define SORT_BAR "songs/sort_style_bar.spr"
+#define SORT_TITLE "songs/sort_style_title.spr"
+
 static int folders(void)
 {
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
@@ -3394,6 +3400,14 @@ static int folders(void)
         t[2][FAILED_FOLDER] = 303u << 16 | FAILED_TITLE;
         t[3][FAILED_FOLDER] = failed_voice ? (u32)failed_voice : VOICE_SILENT;
         sdb->fold_n[FAILED_FOLDER - FOLD0] = 1;
+    }
+    sdb->style_sort = fsize(SORT_BAR) > 0 && fsize(SORT_TITLE) > 0;
+    for (k = 0; sdb->style_sort && k < 2; k++) {
+        sq_t *q = sq_new();
+        if (!q) return -1;
+        q->cont = k ? 303 : 0; q->dst = &t[k * 2][STYLE_ROW];
+        strcpy(q->path, k ? SORT_TITLE : SORT_BAR);
+        t[3][STYLE_ROW] = VOICE_SILENT;
     }
     memset(sdb->next, 0xff, sizeof sdb->next);
     for (i = 0; i + 1 < n; i++) sdb->next[seq[i]] = seq[i + 1];

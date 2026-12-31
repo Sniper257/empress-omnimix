@@ -242,6 +242,8 @@ typedef struct {
     u32 won_row;                        /* .. and before the light in the row of a song that was won, 0 = none */
     u8 *logo_of;                        /* per row (EMPRESS id, or FIRST + slot): the number of its logo, 0 = none */
     u32 *beta;                          /* a beta Builder's mark on the title screen (launcher/beta.h), 0 = none */
+    u8 *style_of;                       /* per row as logo_of: the song's style in their order, INFINITAS last, 0 = not known (launcher/logos.h) */
+    u32 style_sort;                     /* song select has the pictures for SORT BY STYLE (style_sort.c) */
 } sdb_t;
 
 /* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the
@@ -265,6 +267,7 @@ struct courses {
 #define HOME_SONGS 11                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
+#define EMPRESS_FILES 10
 #define EVENT_SCENE 461
 #define REWARDS 9                       /* CUSTOMIZE's that a song opens: five lane covers, four select musics */
 #define REWARD_COVERS 5
@@ -312,7 +315,7 @@ struct event {
     u32 music[EVENT_FRAMES + 1][3];     /* the lists' music in those of `select`, and COURSE SELECT's: as in the game's table of sounds; 0 = its own */
     u32 decide[EVENT_FRAMES];           /* the sound of a chosen song in them */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
-    u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
+    u32 empress[EMPRESS_FILES][2];      /* EMPRESS's frame, a choice of CUSTOMIZE, its score graph's panels, and the lettering for it (container 183) */
     u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song, the rewards; 0 = nothing */
     u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
     struct party party;

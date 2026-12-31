@@ -435,6 +435,7 @@ static void mode_words(void)
     MODE_GAME[7]=mode_party?MODE_CONTAINER<<16|MODE_PARTY_TEXT:own[1];
     MODE_FLOW[0]=mode_party?0x2d:own[2];
 }
+#include "mode_name.c"
 void mode_wheel(const u8 *scene)
 {
     static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP: not the middle of the boxes, there neither */
@@ -444,6 +445,7 @@ void mode_wheel(const u8 *scene)
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,rows,far,k;
     if (skin.menu_look!=LOOK_SIRIUS || I32(scene+0x2c)!=3)return;
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
+    mode_name(frame);
     if (open<=0)return;
     if (open>10)open=10;
     mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();

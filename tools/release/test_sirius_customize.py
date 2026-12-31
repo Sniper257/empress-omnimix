@@ -34,13 +34,14 @@ class Customize(unittest.TestCase):
 typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #include "custom_art.h"
 static struct {const struct custom_art_pack *custom_bomb[2];u8 native[2];} ca;
-static u32 next,asked;static u32 ca_random(u32 n){asked=n;return next;}
+static u32 next,asked,own=1;static s32 item_won(s32 explosion){return explosion&&own;}static u32 ca_random(u32 n){asked=n;return next;}
 %s
 int main(void){
  static struct custom_art_pack pack;ca.custom_bomb[0]=ca.custom_bomb[1]=&pack;
  for(u32 lane=0;lane<8;lane++)assert(ca_custom_burst(1,lane)==&pack);          /* chosen for all hits: every lane's */
  for(next=0;next<9;next++)assert(ca_burst(1,7)==(s32)next&&asked==10&&!ca_custom_burst(1,7)&&ca_custom_burst(1,6)&&ca_custom_burst(0,7));
  next=9;assert(ca_burst(1,7)==0&&ca_custom_burst(1,7)==&pack);
+ own=0;next=8;assert(ca_burst(1,7)==8&&asked==9);                                     /* not won yet */
  return 0;
 }
 """ % code

@@ -278,7 +278,7 @@ static int course_build(void)
 }
 
 /* the SIRIUS arcade's events (runtime: event.c), songs in struct event's order */
-static const u8 EMPRESS_FRAME[EVENT_FRAME_FILES] = { 67, 69, 70, 68, 71, 72 };       /* as event_frame has them (event.c) */
+static const u8 EMPRESS_FRAME[EMPRESS_FILES - 1] = { 67, 69, 70, 68, 71, 72, 189, 190, 191 };       /* as event_frame has them (event.c) */
 static u16 event_key_of(int sid)
 {
     int at = catalog_find("arcade", sid);
@@ -349,7 +349,7 @@ static int event_build(void)
     if (menu_look != MENU_SIRIUS) return 0;
     if (!(e = tab_alloc(sizeof *e)) || !(e->version = tab_alloc(sdb->n_new))) return -1;
     e->folder = e->next = -1;
-    for (int i = 0; i < EVENT_FRAME_FILES; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);
+    for (int i = 0; i < EMPRESS_FILES - 1; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);
     for (u32 k = 0; k < sdb->n_new; k++) {
         const catalog_source_t *c = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
         if (c && !strcmp(c->source, "arcade") && c->sid / 1000 < 18) e->version[k] = c->sid / 1000;

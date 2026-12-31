@@ -157,7 +157,7 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).
 - **The ISO:** one disc image, SLPM-57317 (a number no real game has), that
   starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
-  resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB
+  resolution (480i, 480p, 480p with 480 lines) and to set up USB
   controllers (with a PS2 pad the first time); the memory card keeps it all. It plays in
   PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
 

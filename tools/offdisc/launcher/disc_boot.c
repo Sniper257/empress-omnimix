@@ -1,6 +1,6 @@
 /* SLPM_573.17, the first program of an ISO made by release/disc_image.py: puts the finished game in memory and starts it, showing nothing.
- * With START held while it loads, a page for what cannot be changed in the game (its resolution, the event's songs, USB
- * controllers) comes first, always in 480i; the choice is kept on the memory card. What the page's options say and do is in
+ * With START held while it loads, a page for what cannot be changed in the game (its resolution, USB controllers) comes
+ * first, always in 480i; the choice is kept on the memory card. What the page's options say and do is in
  * GAME.BIN. With a USB controller set up, the console's drivers for it are started here, and the game leaves them be. */
 #include <tamtypes.h>
 #include <kernel.h>
@@ -19,7 +19,6 @@
 #include <gsKit.h>
 #include <dmaKit.h>
 #include <sbv_patches.h>
-#include "font.h"
 #include "disc_game.h"
 #include "usb_input.h"
 
@@ -34,7 +33,8 @@ static u32 game_lba;
 static char pads[2][256] __attribute__((aligned(64)));
 static int start_held;
 static GSGLOBAL *gs;
-static GSTEXTURE font, logo, sky, pad_art[DG_PADS + DG_BUTTONS];
+static GSTEXTURE font, logo, sky, wheel_art[DG_PICTURES], pad_art[DG_PADS + DG_BUTTONS];
+static const struct dg_font *letters;
 #define ID_BITS (PAD_LEFT | PAD_DOWN | PAD_RIGHT)       /* a pop'n music controller, which some for beatmania pass for, always holds these */
 #define NAV_BACK 0x10000u                               /* usb_input_ui.h MUI_BACK */
 static int keys_used;                                   /* the controller last used is one for beatmania */
@@ -221,23 +221,22 @@ static int settings_write(const u32 *value)
 
 /* ---- the page ---- */
 #define TEXT RGBA(0x6c, 0x72, 0x78, 0x80)
-#define DIM RGBA(0x40, 0x54, 0x68, 0x80)
+#define DIM RGBA(0x48, 0x5a, 0x6c, 0x80)
 #define LIT RGBA(0x80, 0x80, 0x80, 0x80)
-#define LINE RGBA(0x20, 0x68, 0x80, 0x80)
 #define BAR RGBA(0x0c, 0x48, 0x78, 0x58)
-#define PANE RGBA(0x02, 0x06, 0x12, 0x50)
-#define LEFT 90
-#define PAGE_ROW 34
+#define FONT_CELL DG_FONT_CELL
 
-static int width(const char *s) { int w = 0; for (; *s; s++) if (*s >= 32 && *s < 127) w += glyph[*s - 32][4]; return w; }
+static const short *letter(char c) { return letters->glyph[c >= 32 && c < 127 ? c - 32 : 0]; }
+static int width(const char *s) { int w = 0; for (; letters && *s; s++) w += letter(*s)[4]; return w; }
 static void text_fit(int x, int y, const char *s, u64 colour, int most)
 {
     int w = width(s);
     float scale = w > most && w ? (float)most / w : 1, at = x;
+    if (!letters) return;
     gsKit_TexManager_bind(gs, &font);
     for (; *s; s++) {
-        const short *g = glyph[(*s >= 32 && *s < 127 ? *s : ' ') - 32];
-        if (*s != ' ') gsKit_prim_sprite_texture(gs, &font, at + g[3] * scale, y, g[0], g[1], at + (g[3] + g[2]) * scale, y + FONT_CELL, g[0] + g[2], g[1] + FONT_CELL, 1, colour);
+        const short *g = letter(*s);
+        if (g[2] > 1) gsKit_prim_sprite_texture(gs, &font, at + g[3] * scale, y, g[0], g[1], at + (g[3] + g[2]) * scale, y + FONT_CELL, g[0] + g[2], g[1] + FONT_CELL, 1, colour);
         at += g[4] * scale;
     }
 }
@@ -262,10 +261,17 @@ static void page_open(void)
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     gsKit_set_test(gs, GS_ATEST_OFF);
     gsKit_TexManager_init(gs);
-    picture(&font, FONT_W, FONT_H, (void *)font_px, GS_FILTER_NEAREST);
     if (art && head.art.bytes == DG_LOGO_W * DG_LOGO_H * 4 + DG_SKY_W * DG_SKY_H * 4) {
         picture(&logo, DG_LOGO_W, DG_LOGO_H, art, GS_FILTER_LINEAR);
         picture(&sky, DG_SKY_W, DG_SKY_H, art + DG_LOGO_W * DG_LOGO_H * 4, GS_FILTER_LINEAR);
+    }
+    if ((art = game_file(head.page.at, head.page.bytes))) {
+        const struct dg_page *p = (void *)art;
+        for (u32 i = 0; p->magic == DG_PAGE_MAGIC && i < p->pictures && i < DG_PICTURES; i++) picture(wheel_art + i, p->picture[i].w, p->picture[i].h, art + p->picture[i].at, GS_FILTER_NEAREST);
+    }
+    if ((art = game_file(head.font.at, head.font.bytes))) {
+        letters = (void *)art;
+        picture(&font, DG_FONT_W, letters->height, art + DG_FONT_AT, GS_FILTER_NEAREST);
     }
     if ((art = game_file(head.pads.at, head.pads.bytes)))
         for (int i = 0; i < DG_PADS + DG_BUTTONS; i++) if (head.pad[i].w) picture(pad_art + i, head.pad[i].w, head.pad[i].h, art + head.pad[i].at, GS_FILTER_LINEAR);
@@ -283,9 +289,9 @@ static void frame_end(void) { gsKit_queue_exec(gs); gsKit_sync_flip(gs); gsKit_T
 /* what the buttons do, each with its picture for the controller in use */
 static void labels(int y)
 {
-    static const char *const does[4] = { "MOVE", "SELECT", "BACK", "START SAVE AND EXIT" };
+    static const char *const does[4] = { "MOVE", "SELECT", "BACK", "SAVE AND EXIT" };
     GSTEXTURE *art[4];
-    int gap = 22, x = gs->Width + gap;
+    int gap = 16, x = gs->Width + gap;
     for (int i = 0; i < 4; i++) {
         art[i] = pad_art + DG_PADS + (i == 3 ? 6 : i + 3 * keys_used);
         if (!art[i]->Mem) return;
@@ -297,33 +303,93 @@ static void labels(int y)
         gsKit_TexManager_bind(gs, t);
         gsKit_prim_sprite_texture(gs, t, x, y, 0, 0, x + t->Width, y + t->Height, t->Width, t->Height, 1, LIT);
         x += t->Width + 6;
-        text(x, y + (t->Height - FONT_CELL) / 2, does[i], TEXT);
+        text(x, y + ((int)t->Height - FONT_CELL) / 2, does[i], TEXT);
         x += width(does[i]) + gap;
     }
 }
 
-static void page_draw(u32 row, const u32 *value, const char *note)
+/* The page as the arcade's song select: a wheel with a folder for each thing there is to do. RESOLUTION opens, and its values are songs:
+ * the chosen one shows its title card, the one that is set has a cleared song's light. */
+enum { START_GAME, RESOLUTION, USB_CONTROLLERS };
+#define OPTION 0                                        /* the resolution's, of the disc's options */
+#define PITCH 28                                        /* from row to row */
+#define WHEEL_X 380                                     /* the chosen row is WHEEL_OUT further left */
+#define WHEEL_OUT 10
+#define WHEEL_Y 212                                     /* the chosen one's top */
+#define OPENING 8                                       /* frames */
+#define GAUGE_X 624
+#define GAUGE_TOP 58
+#define GAUGE_END 384
+static struct { int at, open, opened, turn; } wheel;    /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels */
+
+static int wheel_values(void) { return wheel.open || wheel.opened ? (int)head.option[OPTION].values : 0; }
+static int wheel_rows(void) { return DG_FOLDERS + wheel_values(); }
+/* a row's folder; or its value, and -1 */
+static int wheel_folder(int row, int *value)
 {
-    u32 rows = head.options + 2;
-    int y = 190;
+    int values = wheel_values();
+    *value = row - RESOLUTION - 1;
+    return row <= RESOLUTION ? row : *value < values ? -1 : row - values;
+}
+
+static void art_at(int which, int x, int y, int h)
+{
+    GSTEXTURE *t = wheel_art + which;
+    if (!t->Mem) return;
+    gsKit_TexManager_bind(gs, t);
+    gsKit_prim_sprite_texture(gs, t, x, y, 0, 0, x + t->Width, y + h, t->Width, t->Height, 1, LIT);
+}
+static int art_h(int which) { return wheel_art[which].Height; }
+
+static void wheel_row(int row, int y, int set)
+{
+    int value, folder = wheel_folder(row, &value), tall = folder < 0 ? PITCH * wheel.opened / OPENING : PITCH;
+    int far = y > WHEEL_Y ? y - WHEEL_Y : WHEEL_Y - y, x = WHEEL_X - (far < PITCH ? WHEEL_OUT * (PITCH - far) / PITCH : 0);
+    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder;
+    if (!tall) return;
+    art_at(folder < 0 ? PG_ROW : PG_FOLDER, x, y, tall);
+    if (tall < PITCH) return;
+    art_at(name, x + 17, y + (PITCH - art_h(name)) / 2, art_h(name));
+    if (folder < 0 && value == set) art_at(PG_LAMP, x - 4, y - 4, art_h(PG_LAMP));
+}
+
+static void wheel_draw(int set)
+{
+    int rows = wheel_rows(), value, folder = wheel_folder(wheel.at, &value), y = WHEEL_Y + wheel.turn, large;
+    for (int k = 0; k < rows; k++) {                    /* as many below the chosen one as above, round and round */
+        int d = k <= rows / 2 ? k : k - rows, row = (wheel.at + k) % rows, top = y, v;
+        for (int i = d < 0 ? d : 0; i < (d < 0 ? 0 : d); i++) {
+            int h = wheel_folder((wheel.at + i + rows) % rows, &v) < 0 ? PITCH * wheel.opened / OPENING : PITCH;
+            top += d < 0 ? -h : h;
+        }
+        wheel_row(row, top, set);
+    }
+    if (!wheel.turn) art_at(PG_CHOSEN, WHEEL_X - WHEEL_OUT - 6, WHEEL_Y - 5, art_h(PG_CHOSEN));
+    art_at(PG_LINE, GAUGE_X - 5, GAUGE_TOP + 50, GAUGE_END - GAUGE_TOP - 100);
+    art_at(PG_UP, GAUGE_X - 9, GAUGE_TOP, art_h(PG_UP));
+    art_at(PG_UNDER, GAUGE_X - 9, GAUGE_END - art_h(PG_UNDER), art_h(PG_UNDER));
+    art_at(PG_MARK, GAUGE_X - 8, GAUGE_TOP + 86 + (GAUGE_END - GAUGE_TOP - 172 - art_h(PG_MARK)) * wheel.at / (rows - 1), art_h(PG_MARK));
+    large = folder < 0 ? PG_VALUE + 2 * value + 1 : PG_LARGE + folder;
+    art_at(large, 184 - (int)wheel_art[large].Width / 2, 262 - art_h(large) / 2, art_h(large));
+}
+static void wheel_step(void)
+{
+    if (wheel.open && wheel.opened < OPENING) wheel.opened++;
+    if (!wheel.open && wheel.opened) wheel.opened--;
+    if (wheel.turn) wheel.turn -= wheel.turn > 0 ? (wheel.turn + 3) / 4 : (wheel.turn - 3) / 4;
+}
+
+static void page_draw(int set, const char *note)
+{
     frame_begin();
     if (logo.Mem) {
         gsKit_TexManager_bind(gs, &logo);
-        gsKit_prim_sprite_texture(gs, &logo, 190, 40, 0, 0, 450, 167, logo.Width, logo.Height, 1, LIT);
+        gsKit_prim_sprite_texture(gs, &logo, 44, 66, 0, 0, 324, 203, logo.Width, logo.Height, 1, LIT);
     }
-    gsKit_prim_sprite(gs, LEFT - 20, y - 12, gs->Width - LEFT + 20, y + rows * PAGE_ROW + 12, 1, PANE);
-    gsKit_prim_sprite(gs, LEFT - 20, y - 12, gs->Width - LEFT + 20, y - 10, 1, LINE);
-    gsKit_prim_sprite(gs, LEFT - 20, y + rows * PAGE_ROW + 10, gs->Width - LEFT + 20, y + rows * PAGE_ROW + 12, 1, LINE);
-    gsKit_prim_sprite(gs, LEFT - 20, y + row * PAGE_ROW - 2, gs->Width - LEFT + 20, y + (row + 1) * PAGE_ROW - 2, 1, BAR);
-    for (u32 i = 0; i < rows; i++, y += PAGE_ROW) {
-        u64 colour = i == row ? LIT : TEXT;
-        if (i >= head.options) { text_c(y, i == head.options ? "USB CONTROLLERS" : "START GAME", colour); continue; }
-        const char *v = head.option[i].value[value[i]].label;
-        text(LEFT, y, head.option[i].label, colour);
-        text(gs->Width - LEFT - width(v), y, v, colour);
-    }
-    text_c(376, note, DIM);
-    labels(400);
+    wheel_draw(set);
+    art_at(PG_TOP, 0, 0, art_h(PG_TOP));
+    text_c(374, note, LIT);
+    labels(402);
     frame_end();
 }
 
@@ -343,7 +409,7 @@ static void row(int y, int sel, const char *s, u64 colour)
 static GSTEXTURE *mui_picture(unsigned type) { return pad_art[type].Mem ? pad_art + type : 0; }
 #define MUI_CHANGES ""
 #define MUI_CHOOSE "Choose a control to bind"
-static void mui_foot(int editing) { (void)editing; labels(400); }
+static void mui_foot(int editing) { (void)editing; labels(402); }
 #include "usb_input_ui.h"
 
 static void usb_page(void)
@@ -364,26 +430,31 @@ static void usb_page(void)
 
 static void page(u32 *value)
 {
-    u32 row = 0, old = ~0u, was[DG_OPTIONS];
-    memcpy(was, value, sizeof was);
+    u32 old = ~0u, *set = value + OPTION, was = *set;
     page_open();
     for (;;) {
-        u32 held = navigation(), press = held & ~old, rows = head.options + 2;
+        u32 held = navigation(), press = held & ~old;
+        int rows = wheel_rows(), chosen, folder = wheel_folder(wheel.at, &chosen);
         old = held;
-        if (press & PAD_UP) row = (row + rows - 1) % rows;
-        if (press & PAD_DOWN) row = (row + 1) % rows;
-        if (press & PAD_START || (row == rows - 1 && press & PAD_CROSS)) break;
-        if (press & NAV_BACK) { memcpy(value, was, sizeof was); break; }
-        if (row == head.options && press & PAD_CROSS) { usb_page(); old = ~0u; }
-        if (row < head.options && press & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) {
-            u32 n = head.option[row].values;
-            value[row] = (value[row] + (press & PAD_LEFT ? n - 1 : 1)) % n;
+        if (press & PAD_UP) { wheel.at = (wheel.at + rows - 1) % rows; wheel.turn = -PITCH; }
+        else if (press & PAD_DOWN) { wheel.at = (wheel.at + 1) % rows; wheel.turn = PITCH; }
+        if (press & PAD_START) break;
+        if (press & NAV_BACK) {                         /* out of RESOLUTION, then of the page */
+            if (folder >= 0) { *set = was; break; }
+            wheel.at = RESOLUTION; wheel.open = 0;
         }
-        page_draw(row, value, "");
+        if (press & PAD_CROSS) {
+            if (folder == START_GAME) break;
+            if (folder == RESOLUTION) wheel.open = !wheel.open;
+            else if (folder == USB_CONTROLLERS) { usb_page(); old = ~0u; }
+            else *set = chosen;
+        }
+        wheel_step();
+        page_draw(*set, "");
     }
-    if (memcmp(was, value, sizeof was)) {
-        page_draw(row, value, "Saving. Do not remove the memory card");
-        if (settings_write(value)) for (int i = 0; i < 180; i++) page_draw(row, value, "Not saved: no memory card with room. Used this time only");
+    if (*set != was) {
+        page_draw(*set, "Saving. Do not remove the memory card");
+        if (settings_write(value)) for (int i = 0; i < 180; i++) page_draw(*set, "Not saved: no memory card with room. Used this time only");
     }
     for (int i = 0; i < 2; i++) { gsKit_clear(gs, RGBA(0, 0, 0, 0x80)); gsKit_queue_exec(gs); gsKit_sync_flip(gs); }
 }

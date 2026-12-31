@@ -43,6 +43,7 @@ END = 0x7fff
 # --native: the CS disc's own timing. The CS charts put each event at floor(ms * 60/1001 + 1.63) frames (0 stays 0),
 # about one frame later than round(ms / 16.683): the time the console needs to start the stream, which begins at frame 0.
 NATIVE_LEAD = 163   # hundredths of a frame
+STREAM_EARLY = 7.5   # ms, measured in recordings of AUTO PLAY: a stream sounds 11.4 ms after its event, the notes NATIVE_LEAD's 18.9 ms after the arcade's time
 native_timing = False
 
 
@@ -54,12 +55,12 @@ BANK_BUDGET = 15000000
 def track_tick(ms, head=0.0):
     """The frame a stream that begins with `head` ms of silence is started at for its track to sound at ms: without NATIVE_LEAD, which
     allows for that start."""
-    return max(0, round((ms - head) * 1000 / CLOCK))
+    return ms * 1000 // CLOCK if head else round(ms * 1000 / CLOCK)
 
 
 def track_head(ms):
-    """The silence in front of a track that starts at ms, from the frame before it."""
-    return ms - ms * 1000 // CLOCK * CLOCK / 1000
+    """The silence in front of a track that starts at ms, from the frame before it, and what NATIVE_LEAD has more than the stream's start takes."""
+    return ms - ms * 1000 // CLOCK * CLOCK / 1000 + STREAM_EARLY if ms else 0.0
 
 
 def tick(ms):
@@ -418,9 +419,9 @@ def is_hell(events):
 
 
 NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
-NATIVE_REVISION = 5          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
+NATIVE_REVISION = 6          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
                              # 4: a song at the voice limit has its shared BGM in the stream (eased); slot 1 is the stream's start;
-                             # 5: a track that starts after 0 ms is not started NATIVE_LEAD late, nor on the next frame
+                             # 5: a track that starts after 0 ms is not started NATIVE_LEAD late, nor on the next frame; 6: STREAM_EARLY
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
 

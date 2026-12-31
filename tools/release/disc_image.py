@@ -20,6 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import dvd_size
+import page_font
+import sirius_launcher
+import sirius_page
 
 SECTOR = 2048
 VOLUME, BOOT = 'SIRIUS', 'SLPM_573.17'                        # a number no real game has
@@ -34,9 +37,10 @@ DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 4, 4, 4, 4, 3 + 7     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 5, 4, 4, 4, 3 + 7     # launcher/disc_game.h
 TITLE, TITLE_BREAK = ('ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２', 'Ｓｅｔｔｉｎｇｓ'), 16     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
-ART, ART_BYTES = 'skins/menus/sirius/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
+ART = 'skins/menus/sirius/launcher.bin'                 # sirius_launcher.py
+ART_BYTES = sum(w * h * 4 for w, h in (sirius_launcher.LOGO, sirius_launcher.SKY))
 ICON = 'skins/menus/sirius/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
 PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
@@ -482,8 +486,10 @@ def page_pictures(container, sprites, trim):
     native, out = Native(container), []
     for sprite in sprites:
         image = native.image(range(len(native.sprites))[sprite])
-        box = image.getbbox() if trim else None
-        pixels = np.asarray(image.crop((box[0], 0, box[2], image.height)) if box else image).copy()
+        if trim:                                        # but for a clear pixel on each side, which smooth drawing needs
+            box = image.getbbox()
+            image = image.crop((box[0] - 1, 0, box[2] + 1, image.height))
+        pixels = np.asarray(image).copy()
         pixels[..., 3] = (pixels[..., 3].astype(int) + 1) // 2
         out.append((pixels.shape[1], pixels.shape[0], pixels.tobytes()))
     return out
@@ -518,7 +524,7 @@ def for_burned(drivers):
     return bytes(out)
 
 
-def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
+def game_bin(image, art, icon, page=b'', pads=(), usb=(0, 0), second=0):
     """GAME.BIN: launcher/disc_game.h, then the memory, the changes, the page's pictures, the card's icon."""
     out, places = bytearray(SECTOR), []
 
@@ -539,7 +545,7 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
     parts = [(image.start, bytes(image.memory[:0x100000 - image.start])), (0x100000, bytes(image.memory[0x100000 - image.start:]))]
     places_of = [(to, *add(data)) for to, data in parts]
     change = add(b''.join(struct.pack('<II', *w) for w in words))
-    pictures, shape = add(art), add(icon)
+    pictures, shape, wheel, font = add(art), add(icon), add(page), add(page_font.packed())
     sizes, pixels = b'', b''
     for w, h, rgba in pads or [(0, 0, b'')] * PICTURES:
         sizes += struct.pack('<3I', w, h, len(pixels))
@@ -547,7 +553,7 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), second=0):
     pads = add(pixels)
     usb = *usb, add(b''.join(struct.pack('<II', *w) for w in USB_WORDS.items()))[0], len(USB_WORDS)
     head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
-    head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
+    head += struct.pack('<12I', *change, *pictures, *shape, *pads, *wheel, *font) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
     head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
     head += (TITLE[0].ljust(TITLE_BREAK, '\u3000') + TITLE[1]).encode('shift_jis').ljust(68, b'\0') + options
     out[:len(head)] = head
@@ -564,7 +570,7 @@ def checked(root, output):
         raise Problem("An ISO can be made of a SIRIUS PS2 folder only (the Builder's SIRIUS CS tab makes one)")
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
-    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, ICON, BIND, PADS[0], BUTTONS[0]) if not (root / n).is_file()]
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART, sirius_page.FILE, ICON, BIND, PADS[0], BUTTONS[0]) if not (root / n).is_file()]
     if missing:
         raise Problem('Missing in the game folder: ' + ', '.join(missing))
     if output.is_dir() or output.suffix.lower() != '.iso':
@@ -598,6 +604,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         art = (root / ART).read_bytes()
         if art[:4] != b'MLK1' or len(art) != 4 + ART_BYTES:
             raise Problem('Unknown picture: ' + ART)
+        page = (root / sirius_page.FILE).read_bytes()
         total = [1]                                     # sectors of the disc, once known
 
         def written(at):
@@ -606,7 +613,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        extras = art[4:], (root / ICON).read_bytes(), [p for name, sprites in (PADS, BUTTONS) for p in page_pictures((root / name).read_bytes(), sprites, name == BUTTONS[0])], usb
+        extras = art[4:], (root / ICON).read_bytes(), page, [p for name, sprites in (PADS, BUTTONS) for p in page_pictures((root / name).read_bytes(), sprites, name == BUTTONS[0])], usb
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
         modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}

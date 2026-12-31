@@ -967,6 +967,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
                 except FAILURES as e:
                     progress('sirius menus: EMPRESS\'s stage signs (%s)' % (str(e) or type(e).__name__))
         made.update((number, sirius_play.graph(number, N.Native(originals[number]))) for number in sirius_play.GRAPHS)
+        made.update((PS2 % number, sirius_play.graph(number, N.Native(originals[number]), True)) for number in sirius_play.NOTCHED)
         if there('title', True):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
         at('sounds')
