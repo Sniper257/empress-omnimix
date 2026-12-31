@@ -129,6 +129,11 @@ def fitted(job):
     return WHOLE if job.get('older') else FIT
 
 
+def unnamed(megamix):
+    """The movies made for a DVD that no song names any more: of songs that only the other DVD's list has."""
+    return {megamix / name for name in dvd_size.load(megamix).get('movies', {})} - used(megamix, [t.parent for t in megamix.glob('songs/*/*/song.txt')])
+
+
 def installed(megamix):
     """{song id: song folder} of installed arcade songs (song.txt line `arcade <id>`)."""
     out = {}
@@ -521,7 +526,7 @@ def main(argv=None):
     whose = lambda job: job['dst'].relative_to(megamix).as_posix()
     for job in jobs:
         job['older'] = job['kind'] == 'disc' or job['src'] in older.values() or not a.older and whose(job) in before and job['dst'].is_file()
-    going = used(megamix, songs.values()) - {job['dst'] for job in jobs}
+    going = (used(megamix, songs.values()) | unnamed(megamix)) - {job['dst'] for job in jobs}
     n = a.jobs or B.auto_jobs(JOB_MEMORY)[0]
     sized = dvd_size.enabled(megamix) and not a.ids
     if sized:                                           # one from another source is measured and made as a new one

@@ -96,3 +96,13 @@ def test_resort_anthem_movies_go_by_todays_names(tmp_path):
         (folder / name).write_bytes(bytes(size))
     assert M.older_movies(tmp_path) == {'17000': folder / '1700.4', '2000': folder / '0200.4', 'bo17d': folder / 'Bo17d.4'}
     assert M.fitted({'older': True}) == M.WHOLE and M.fitted({}) == M.FIT
+
+
+def test_movies_of_songs_that_left_the_list_are_known(tmp_path):
+    """From the dual-layer DVD's songs to the one-layer one's they stayed, and left no room for the others."""
+    song = tmp_path / 'songs/sirius/one'
+    song.mkdir(parents=True)
+    (song / 'song.txt').write_text('F 58 4 /movies/disc-a-00-01.mpg\n', encoding='utf-8')
+    (tmp_path / '.megamix').mkdir()
+    M.dvd_size.save(tmp_path, {'movies': {'movies/disc-a-00-01.mpg': 1, 'movies/disc-a-00-02.mpg': 1}})
+    assert M.unnamed(tmp_path) == {tmp_path / 'movies/disc-a-00-02.mpg'}
