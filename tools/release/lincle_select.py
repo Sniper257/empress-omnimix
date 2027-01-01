@@ -12,7 +12,7 @@ EVEN = 'decide_bg',
 FROM, THERE, FADED = 122, 80, 120                       # frames from which the frame and the print behind it go round; all of the frame is there
 PLATES = 'player_1p', None, 'player_1p_2p', 'player_dp' # one player's, both, 2P alone (at the left as well), DOUBLE
 NAME_AT = {'player_1p': (175, 434), 'player_2p': (544, 434), 'player_1p_2p': (183, 434), 'player_dp': (175, 434)}
-SIGNS_AT = 306, 30                                      # beside the screen's name: with two players there is no room between the plates
+SIGNS_AT = 297, 17                                      # beside the screen's name, above DOUBLE Play and EXTRA STAGE: with two players there is no room between the plates
 # under INFORMATION, where the arcade has nothing in this version: its own lines for that place, which its files still have, without the keys of its cabinet
 LINES_AT, LINES_APART, EDGE = (36, 80), 22, 3
 KEY_ENDS, KEY_ROOM = 29, 38                             # the columns of the cabinet's key in the line for SELECT, and those for the word in its place

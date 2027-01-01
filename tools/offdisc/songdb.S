@@ -1766,7 +1766,7 @@ class_ground_hook:
         nop
 
         # 0x15db94 (scene in s1), how far that result's numbers have run up, of 15: in the later arcades (1003eb90) nothing for 120 frames
-        # of the screen, then 8 % a frame
+        # of the screen, then 8 % a frame; a key shows them whole (10043204)
         .globl class_counts_hook
 class_counts_hook:
         lui $3, %hi(skin+148)           # home_game
@@ -1774,6 +1774,9 @@ class_counts_hook:
         slti $3, $3, 2                  # GAME_RESORT
         bnez $3, 1f
         lw $18, 0xc($2)
+        lbu $3, 0x14($2)                # a key has ended it: they are there
+        bnez $3, 1f
+        li $18, 15
         lw $18, 0x38($17)
         addiu $18, $18, -120
         sra $3, $18, 31
