@@ -350,18 +350,19 @@ def panel(size, band):
 
 
 # MODE SELECT's window for the style, which slides in over the foot once a mode is chosen: its frames and grounds, its words dark and lit, its arrows
+STYLE_WINDOW = range(26, 30)                            # its animations
 STYLE_FRAMES, STYLE_GROUNDS, STYLE_ARROW = {26: ((374, 86), 19), 25: ((325, 81), 13)}, (78, 79), 233
 STYLE_WORDS = *range(190, 203, 2), 230
 
 
-def play_style(native, home, colour):
-    """The arcade asks for it at its entry; here its box for a score, its letters, what is chosen in colour."""
+def play_style(native, home, colour, ink=(0, 0, 0)):
+    """The arcade asks for it at its entry; here its box for a score, its letters, what is chosen in colour. ink: the title's, or None for its own."""
     from PIL import Image
     S = native.sprites
     for n, shape in STYLE_FRAMES.items():
         S[n].image = home.panel(*shape)
     title = home.titles.written('PLAY', 'STYLE', height=11)
-    S[26].image.paste((0, 0, 0), (12, 4), title.getchannel('A'))
+    S[26].image.paste(ink or title, (12, 4), title.getchannel('A'))
     blank(native, *STYLE_GROUNDS)
     for n in STYLE_WORDS:                               # the arcade's letters have no numbers: hers
         letters = native.image(n + 1).convert('HSV').getchannel('V')

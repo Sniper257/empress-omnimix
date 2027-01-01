@@ -2771,6 +2771,14 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
     { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
+    { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
+    /* which stays there (option_keys.c, ok_shade); */
+    { 0x170344, 0x102000be, 0x1020003a }, { 0x1702f8, 0x24420001, 0x24420000 },     /* COURSE SELECT's rows and their frame too, */
+    { 0x171ed0, 0x0c05c204, 0 }, { 0x172010, 0x0c05c204, 0 },                       /* and no songs of the course slide in after it */
+    { 0x1f5398, 0x2a010097, 0x2a0100ad },                                           /* STAGE FAILED: until it is black (resort_play.py) */
+    { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
+    { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
+    { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
 };
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
@@ -2778,29 +2786,25 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
-    { 0x170344, 0x102000be, 0x1020003a }, { 0x1702f8, 0x24420001, 0x24420000 },     /* its rows and their frame stay behind START's window, */
-    { 0x171ed0, 0x0c05c204, 0 }, { 0x172010, 0x0c05c204, 0 },                       /* and no songs of the course slide in after it */
-    { 0x1f5398, 0x2a010097, 0x2a0100ad },                                           /* STAGE FAILED: until it is black (resort_play.py) */
-    { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
-    { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
-    { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
-    { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
-    /* which stays there (option_keys.c, ok_shade) */
 };
 
 /* the PS2 game Lincle */
 static const u32 LINCLE_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
-    { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: as Resort Anthem's */
     { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */
     { 0x1fd90c, 0x00041900, 0x00041880 }, { 0x1fd910, 0x00641823, 0x00641821 }, { 0x1fd914, 0x00031840, 0x00031880 },    /* 20 %, for 30 (10058340) */
-    { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x1716b0, 0x2403006d, 0x24030067 },                                           /* COURSE SELECT: the difficulties 103 apart */
+    { 0x17cd84, 0x28610079, 0x28610050 }, { 0x17cd94, 0x28610079, 0x28610050 },     /* the result: the letters when the count is over (stage_result.c) */
+    { 0x17eae8, 0x240b0050, 0x240b0064 },                                           /* and the ground behind the gauge's line whole */
+    { 0x2293fc, 0x0c08aa30, 0 }, { 0x229450, 0x0c08aa30, 0 },                       /* song select: no card beside a folder (100267c0) */
+    { 0x172270, 0x28420020, 0x28420001 },                                           /* and a chosen course's screen goes when its clip is over */
+    /* the player's plate behind the card: CLASS, COURSE and song select */
+    { 0x16e000, 0x2405000a, 0x2405000d }, { 0x16e134, 0x2405000a, 0x2405000d }, { 0x171e70, 0x2405000b, 0x2405000f }, { 0x171f90, 0x2405000b, 0x2405000f },
+    { 0x189b90, 0x2407000d, 0x24070012 },
     /* song select: the arrows at the ends of its track, the upper one upside down */
     { 0x1948a0, 0x24050262, 0x2405026c }, { 0x1948a8, 0x24060061, 0x24060063 }, { 0x1948b0, 0x00e0402d, 0x2408ff9c },
     { 0x1948e0, 0x2405025d, 0x2405026c }, { 0x1948e8, 0x2406015e, 0x2406016e },
-    { 0x22aa0c, 0x2470015a, 0x2470015e },                                           /* the folder's card between the ribbons' foot and the player's plate */
 };
 
 /* RECORDS without its first choice, RIVAL RECORDS (sirius_home.py, without_rivals; resort_home.py): the window opens on MY RECORDS, with what
@@ -3114,17 +3118,23 @@ static int film_file(const char *path, u32 *fid)
 }
 
 /* The films outside of songs, both EMPRESS's: behind TUTORIAL's lessons (the records after the songs') and in OPTIONS' MOVIE BRIGHT.
- * SIRIUS has one of its own that came with the songs, if there is any. OPTIONS' is a song's, and without that song the screen waits
- * for it for good: then it is the play scene's. */
+ * The arcades' have one that came with the songs, if there is any of these: the lessons' own (Lincle's music_data.bin; Resort Anthem's
+ * cannot be read), then general ones of their style. OPTIONS' is a song's, and without that song the screen waits for it for good:
+ * then it is the play scene's. */
 static int films(void)
 {
-    static const char *const film[] = { "movies/17ho.mpg", "movies/17te.mpg", "movies/bo17g.mpg", "movies/bo17h.mpg", "movies/bo17r.mpg", "movies/bo17d.mpg", "movies/bo17t.mpg" };
-    u32 i = 0, fid;
+    static const char *const names[LOOKS][8] = { { 0 }, { "17ho", "17te", "bo17g", "bo17h", "bo17r", "bo17d", "bo17t" },
+                                                 { "bo18w", "bo18j", "18eu" }, { "10ho", "19po", "19cy", "bo19_1st", "bo19_2nd" } };
+    const char *const *own = names[look_whole() ? menu_look : 0];
+    u32 i, fid;
     int errs = 0;
-    char *other = 0;
-    while (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film && fsize(film[i]) <= 0) i++;
-    if (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film) {
-        if (film_file(film[i], &fid)) return -1;
+    char *other = 0, film[32] = "";
+    for (i = 0; own[i]; i++) {
+        snprintf(film, sizeof film, "movies/%s.mpg", own[i]);
+        if (fsize(film) > 0) break;
+    }
+    if (own[i]) {
+        if (film_file(film, &fid)) return -1;
         for (i = 100; i < 104; i++) errs += apply_word(0x278b70 + i * 0x134 + 0x58, 791, fid, "tutorial");
     } else {
         if (ext_at(GAME_LBA + *W(FILE_TABLE + OPTIONS_FILM * 12))) return 0;

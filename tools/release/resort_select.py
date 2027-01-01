@@ -33,6 +33,7 @@ GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40:
 CHOSEN, TWO = {30: 'music_decide', 31: 'music_decide_1p2p'}, (31,)
 HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
+SELECT_LINE = 152                                       # EMPRESS's about it
 SIGNS = 161, 160                                        # the PS2's buttons for OK and EXIT
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
 TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
@@ -226,7 +227,7 @@ def screen(native, arts, kind=''):
     track = Sprite(arts('common').image('_mselect_line'))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
-    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(152))
+    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(SELECT_LINE))
 
     def under_all(animation, beginner=False):
         animation = R.stand_in(art, animation, {'stage_extra': STAGE, 'sel_beat1': BEAT})

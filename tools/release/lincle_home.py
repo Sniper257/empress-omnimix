@@ -1,6 +1,6 @@
 """The screens that only the home version has, of the Lincle arcade's parts: the frame of its class select, its two rings, the class select's
 bars for buttons. What is on them, and where, is resort_home.py's."""
-from functools import cached_property
+from functools import cached_property, partial
 
 import lincle_letters
 import lincle_screens
@@ -94,7 +94,8 @@ class Home(H.Home):
         out = self.rest()
         out.alpha_composite(self.window(window), (max(0, window[0]), window[1]))
         out.alpha_composite(self.starred(*title), TITLE_AT)
-        out.alpha_composite(lincle_screens.pill(*buttons), H.PILL_AT)
+        signs = lincle_screens.pill(self.arts, *buttons)
+        out.alpha_composite(signs, self.ending(signs, H.PILL_AT))
         return out
 
     def foot(self, y):
@@ -123,7 +124,13 @@ class Home(H.Home):
         return self.titles.written(*words, height=17)
 
     def pill(self, native, circle, cross, at=H.PILL_AT):
-        return M.still(Sprite(lincle_screens.pill(native, circle, cross)), *at, H.TITLE_FROM, LONG, M.NORMAL, H.fade(H.TITLE_FROM))
+        signs = lincle_screens.pill(self.arts, native, circle, cross)
+        return M.still(Sprite(signs), *self.ending(signs, at), H.TITLE_FROM, LONG, M.NORMAL, H.fade(H.TITLE_FROM))
+
+    @staticmethod
+    def ending(signs, at):
+        """Where Resort Anthem's end, which are less wide."""
+        return at[0] + H.PILL[0] - signs.width, at[1]
 
     def card(self, size, light=1.):
         """The class select's blue bar at another size; for more than one line, or a small one, a plain box in its colours."""
@@ -176,9 +183,10 @@ RANKED = 'rank_in', 100, ('sco_hit_m', 'sco_exp_m', 'waku_top_txt1', 'waku_top_y
 RANKED_AT = 34, 24
 PLACES = {5: 'asc_al_t1', 7: 'asc_al_t2', 9: 'asc_al_t3', 11: 'asc_al4', 13: 'asc_al5'}
 PLACES_AT = 14, 94, 72                                  # the first one's corner, from one to the next
-PLACE = 38                                              # so high, over EMPRESS's DJ
+PLACE = 32                                              # so high, over EMPRESS's DJ
 ONLY_STYLE = {21: 'SINGLE', 17: 'DOUBLE'}               # EMPRESS's two standard courses
 DIFFICULTIES = {235: 'decide_another', 237: 'decide_normal', 239: 'decide_hyper'}
+STYLES, STYLE_MOVES = {233: 'dec_dp', 241: 'dec_sp'}, ((3, 0, -6), (1, 0, 2))       # the course select's words; {animation: how it moves}
 
 
 def ranked(arts):
@@ -212,6 +220,10 @@ def best_of_courses(native, arts):
         S[n].image.alpha_composite(marks[n])
     for n, name in DIFFICULTIES.items():
         S[n].image, S[n + 1].image = H.pair(M.centred(arts('expert').image(name), S[n].size))
+    for n, name in STYLES.items():
+        S[n].image, S[n + 1].image = H.pair(arts('expert').image(name))
+    for n, *by in STYLE_MOVES:
+        A[n].records = [r.moved(*by) for r in A[n].records if r.kind == CALLBACK]
     arts.home().words(native, *H.BEST_LETTERS)
     for (n, those), by in zip(((H.BEST_NAME[0], None), (H.BEST_HEAD[0], {id(S[H.BEST_PLAYERS]), id(S[H.BEST_PLAYERS + 1])})), ((20, 8), (20, -2))):        # beside the arcade's mark
         A[n].records = [r.moved(*by) if those is None or id(r.what) in those else r for r in A[n].records]
@@ -254,18 +266,19 @@ def lessons(native, arts):
     return {'back': 8}
 
 
-RECORDS_WORD, RECORDS_WIDE = (34, 35), 150              # MUSIC RECORDS on its button and what is taken off below it; so wide it ends before the bar's blue
+# {container: {a word on a button (and what is taken off below it): where it stands in its own picture}}: between the bar's arrow and its blue
+WITHIN = {296: {288: (3, 0, 81, 14), 290: (3, 0, 81, 14)}, 307: dict.fromkeys((34, 35), (14, 1, 146, 25))}
 
 
-def records_menu(native, arts):
+def within(number, native, arts):
     from PIL import Image
-    made = H.BUILD[307](native, arts)
-    for n in RECORDS_WORD:
-        word = native.image(n)
-        native.sprites[n].image = Image.new('RGBA', word.size)
-        native.sprites[n].image.paste(word.resize((RECORDS_WIDE, word.height), Image.LANCZOS))
+    made = H.BUILD[number](native, arts)
+    for n, (left, top, right, low) in WITHIN[number].items():
+        word = native.image(n).convert('RGBA')
+        native.sprites[n].image = Image.new('RGBA', word.size, (0, 0, 0, 0 if word.getextrema()[3][0] < 255 else 255))
+        native.sprites[n].image.paste(word.resize((right - left, low - top), Image.LANCZOS), (left, top))
     return made
 
 
 BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 312, 450, 453)}
-BUILD.update({194: rankings, 307: records_menu, 437: lessons, 451: best_of_courses})
+BUILD.update({194: rankings, **{n: partial(within, n) for n in WITHIN}, 437: lessons, 451: best_of_courses})

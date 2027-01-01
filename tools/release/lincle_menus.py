@@ -372,6 +372,7 @@ def home_files(source, originals, megamix, progress, page, own):
     at = lambda step: progress('lincle menus: ' + step)
     out = screens.made(originals, arts, progress, page, 'lincle', lincle_screens.builders, lincle_screens.more)
     out[M.PS2 % MODE_RINGS] = C.container(originals[MODE_RINGS], rings(True))
+    out[M.UNLOCKED] = M.style_logos.packed([M.glowing(M.T.Container(out[M.PS2 % 0]).sprite(M.ROW), R.ROW_LIGHT)])
     ssp, program = lincle_sounds.find(data), data.parent / 'modules' / 'bm2dx.dll'
 
     def title():

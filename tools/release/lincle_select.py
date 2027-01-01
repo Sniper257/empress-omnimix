@@ -12,7 +12,11 @@ EVEN = 'decide_bg',
 FROM, THERE, FADED = 122, 80, 120                       # frames from which the frame and the print behind it go round; all of the frame is there
 PLATES = 'player_1p', None, 'player_1p_2p', 'player_dp' # one player's, both, 2P alone (at the left as well), DOUBLE
 NAME_AT = {'player_1p': (175, 434), 'player_2p': (544, 434), 'player_1p_2p': (183, 434), 'player_dp': (175, 434)}
-SIGNS_AT = 179, 92                                      # the arcade says there which keys ask for its help
+SIGNS_AT = 306, 30                                      # beside the screen's name: with two players there is no room between the plates
+# under INFORMATION, where the arcade has nothing in this version: its own lines for that place, which its files still have, without the keys of its cabinet
+LINES_AT, LINES_APART, EDGE = (36, 80), 22, 3
+KEY_ENDS, KEY_ROOM = 29, 38                             # the columns of the cabinet's key in the line for SELECT, and those for the word in its place
+SAYS, CYAN = (100, 166), (40, 236, 255)                 # the columns that are not black with a white edge; the other line's colour there
 TRACK, TRACK_FROM = (611, 61), 20
 # the runtime's: the corner of the panel's clips, the first frame out of sight, which says that all begins; then the arcade's mark of the
 # chosen difficulty, an animation after EMPRESS's
@@ -23,7 +27,9 @@ ROAD, STEPUP_FILE = 95, '303party0.if'                  # STEP UP's road behind 
 TEXTS = (293, 140, -10, 0, 21), (293, 159, -10, 5, 16), (293, 202, -10, 10, 11)
 DIGITS_FROM, BPM_PITCH, LOW, HIGH, NUMBER = 21, 14, (156, 222), (214, 222), (224, 212)
 AFTER = (152, 186, 65, 15), (189, 214, 65, 10), (231, 267, 65, 5)
+FADE = 30
 NAMES = 'normal', 'hyper', 'another'
+PLAYERS = 'd_player01', 'd_player02'                    # its program asks for decide_player02, which its file has not: one who plays alone there reads 01
 CARD_BAR = 2, 57
 
 
@@ -34,6 +40,43 @@ def marker(arts):
 def wheel(native, arts):
     W.wheel(native, arts, marker)
     native.sprites[ARROW].image = arts('common').image('_lane_yaji')
+
+
+def black(start, frames):
+    """What covers the screen in so many frames."""
+    from PIL import Image
+    shade = Sprite(Image.new('RGBA', (16, 16), (0, 0, 0, 255)))
+    return M.still(shade, 320, 240, start, start + frames + 1, M.NORMAL, ((start, 100 << 8), (start + frames - 1, 100)), ((start, 4000, 3000),), pivot=(8, 8))
+
+
+def into_black(a):
+    """A chosen song's clip ends in white, over the texts too; then the arcade fades to black (10053620)."""
+    a.records.insert(0, a.records.pop(len(AFTER)))
+    for r in a.records:
+        r.end += FADE * (r.end > a.length)
+    a.records.insert(0, black(a.length, FADE))
+    a.length += FADE
+
+
+def told(arts, native, key=None):
+    """START's line, and with the sprite of EMPRESS's line about it SELECT's, in the same colours."""
+    from PIL import Image, ImageFilter, ImageOps
+    art = arts('mselect')
+    lines = [art.image('setsumei2a')]
+    if key:
+        old, letters = art.image('b_vefx'), native.image(key).convert('L').crop(R.KEY_LETTERS)
+        high = old.height
+        letters = letters.crop(letters.point(lambda v: 255 * (v > 60)).getbbox()).resize((KEY_ROOM - 4, high - 4), Image.LANCZOS)
+        word, line = Image.new('L', (KEY_ROOM, high)), Image.new('RGBA', (KEY_ROOM + old.width - KEY_ENDS, high))
+        word.paste(letters.point(lambda v: min(255, v * 3 // 2)), (2, 2))
+        line.paste((0, 0, 0, 255), (0, 0), word.filter(ImageFilter.MaxFilter(EDGE)))
+        line.paste((255, 255, 255, 255), (0, 0), word)
+        for left, right, lit in (KEY_ENDS, SAYS[0], False), (*SAYS, True), (SAYS[1], old.width, False):
+            *rgb, clear = old.crop((left, 0, right, high)).split()
+            rgb = [c.point(lambda v, full=full: v * full // 255) for c, full in zip(rgb, CYAN)] if lit else [*map(ImageOps.invert, rgb)]
+            line.paste(Image.merge('RGBA', [*rgb, clear]), (KEY_ROOM + left - KEY_ENDS, 0))
+        lines.append(line)
+    return [M.still(Sprite(line, alone=R.STAYS), LINES_AT[0], LINES_AT[1] + n * LINES_APART, start=TRACK_FROM, end=R.S.LONG) for n, line in enumerate(lines)]
 
 
 def plates(art, animations, *front):
@@ -93,14 +136,17 @@ def screen(native, arts, kind=''):
     if len(S) != M.FIRST_NEW:
         raise ValueError('unknown container 303')
     before, nested = native.used(), [a for a in A if id(a) in W.shown_in(native)]
-    signs = Sprite(pill(native, *W.SIGNS), alone=R.STAYS)
-    arts.plates([A[n] for n in W.PLATES], M.still(signs, *SIGNS_AT, start=TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in signs.image.size)))
+    signs, lines = Sprite(pill(arts, native, *W.SIGNS), alone=R.STAYS), told(arts, native, W.SELECT_LINE)
+    arts.plates([A[n] for n in W.PLATES], M.still(signs, *SIGNS_AT, start=TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in signs.image.size)), *lines)
     track = Sprite(arts('common').image('_mselect_line'), alone=R.STAYS)
     art = arts('mselect', SOFT, EVEN)
     frame = R.endless(art, 'music_in_under' + ('_ex' if kind == 'ex' else ''), FROM, lambda a: R.stand_in(art, a, {'stage_extra': W.STAGE}),
                       begin=THERE if kind == 'stepup' else 0)
     ground = [M.still(ROAD, 0, 0, 0, R.S.LONG, kind=CALLBACK)] if kind == 'stepup' else R.endless(art, 'music_bg', FADED).records
-    after = W.decided(art, 'stage_decideex', AFTER)
+    after = W.decided(art, 'stage_decideex', AFTER, PLAYERS[:1])
+    for a in after.values():
+        into_black(a)
+    players = [Sprite(art.image(n), alone='after the choice') for n in PLAYERS]
     art = arts('mlist')
     ribbons = R.endless(art, 'diff_base', 120)
     begins = M.still(PANEL, 0, 0, 0, R.S.LONG, kind=CALLBACK)
@@ -123,6 +169,7 @@ def screen(native, arts, kind=''):
     W.titled(native, art, '19th')
     S += map(Sprite, panel_pictures(art))
     W.together(native, S[M.FIRST_NEW:], 'panel')
+    S += players
     W.together(native, [S[n] for n in (W.GROUND, *W.WINDOW, *range(W.NUMBER_DIGITS, W.NUMBER_DIGITS + 10), *M.BUTTON_SPRITES)], R.STAYS)
     W.together(native, [r.what for n in (W.BPM, W.BPMS) for r in A[n].records if r.kind == SPRITE], R.STAYS)
     W.orange(native)

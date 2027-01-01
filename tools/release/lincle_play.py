@@ -78,7 +78,7 @@ def signs(number, native, arts, kind=0):
     art, combo = arts(R.FILE, SOFT), arts(COMBO, SOFT)
     for pictures in art.file.r.textures, art.pictures.textures:
         pictures.setdefault(BORROWED, combo.pictures.textures[BORROWED])
-    R.signs(number, native, art, arts(note_choices.COMBOS[kind], SOFT), kind != WORDLESS and 'fullcombo', R.width)
+    R.signs(number, native, art, arts(note_choices.COMBOS[kind], SOFT), kind != WORDLESS and 'fullcombo', R.width, R.left)
     for n, (name, at) in zip(LIGHTS[number], BOX):
         native.sprites[n].image = light(art, name, at, native.sprites[n].size)
     note_choices.added(native, number, arts)

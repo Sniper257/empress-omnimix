@@ -1,10 +1,11 @@
 """The Lincle arcade's sounds for its PS2 game, made as Resort Anthem's (resort_sounds.py). What plays where is read in its program
-(bm2dx.dll 2012090300). It has no ending and so no music for one."""
+(bm2dx.dll 2012090300). It has no ending and so no music for one: our credits have its title's."""
 from functools import partial
 
 import older_sounds
 import resort_sounds as R
 import select_music
+import sirius_ending
 import sirius_sounds
 
 MODE, SELECT, TITLE, EXTRA, RESULT = 1120, 1121, 1130, 1131, 1133
@@ -18,6 +19,7 @@ STREAMS = {44: SELECT, 48: MODE, 'course': SELECT, 'event5': EXTRA, 'party0': SE
            **{'party%d' % n: sound for n, sound in enumerate((1134, 1135, 1136, 1137, 1127), 1)}}         # LINCLE KINGDOM's (offdisc/kingdom_screens.c)
 # STEP UP: a stage cleared or a prize, the figure walks, the goal; the kingdom's choices; its result
 EFFECTS = (3760, 3680, 3761), (2240, 1606), (3280, 3520, 3764, 3765, 3766, 3768, 3920, 4000, 3440, 3840, 4080, 3767)
+CREDITS = '%dps2' % sirius_ending.SOUND                  # lincle_credits.py
 find = partial(sirius_sounds.find, place=older_sounds.PLACES[1])
 GAME = R.Game(19, BANKS, STREAMS, TITLE, 5, 4160, 64, FOLDER)
 narrator = partial(R.narrator, game=GAME)
@@ -27,4 +29,4 @@ def made(ssp, megamix):
     """resort_sounds.made for Lincle, with STEP UP's and the kingdom's effects."""
     own = select_music.empress(megamix, 2).read_bytes()
     levels = R.Levels(ssp)
-    return {**R.made(ssp, megamix, GAME), **{R.STORY_BANK % n: R.effects(own, slots, levels) for n, slots in enumerate(EFFECTS)}}
+    return {**R.made(ssp, megamix, GAME), CREDITS: R.stream(levels, TITLE, repeats=False), **{R.STORY_BANK % n: R.effects(own, slots, levels) for n, slots in enumerate(EFFECTS)}}

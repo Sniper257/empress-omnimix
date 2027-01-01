@@ -413,7 +413,7 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
           SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'remod'),
           RESORT.key: ('megamix', 'iso', 'contents', 'older', 'lincle_notes', 'remod'),
-          LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'remod'),
+          LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
           'iso': ('megamix', 'image', 'readme'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}

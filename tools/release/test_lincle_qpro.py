@@ -36,7 +36,7 @@ def chunks(data):
 
 class LincleQpro(unittest.TestCase):
     def test_the_runtime(self):
-        for name in 'test_qpro', 'test_dellar', 'test_qpro_screen':
+        for name in 'test_qpro', 'test_dellar', 'test_qpro_screen', 'test_stage_result':
             with self.subTest(name), tempfile.TemporaryDirectory() as t:
                 exe = Path(t) / name
                 subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / (name + '.c'), '-o', exe], check=True)

@@ -13,10 +13,10 @@ FROM, NAME_FROM, BEHIND_FROM = 120, 90, 130             # frames from which the 
 LIGHT = 62                                              # and the light round the row
 
 
-def signs(native, number):
+def signs(arts, native, number, key=None):
     from lincle_screens import pill
-    sprite = Sprite(pill(native, *R.SIGNS[number]), alone=R.STAYS)
-    return M.still(sprite, *lincle_select.SIGNS_AT, start=lincle_select.TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in sprite.image.size))
+    sprite = Sprite(pill(arts, native, *R.SIGNS[number]), alone=R.STAYS)
+    return M.still(sprite, *lincle_select.SIGNS_AT, start=lincle_select.TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in sprite.image.size)), *lincle_select.told(arts, native, key)
 
 
 def behind(art, arts, clip):
@@ -29,7 +29,7 @@ def class_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 52 or len(native.sprites) != 194:
         raise ValueError('unknown container 455')
-    arts.plates([A[n] for n in R.CLASS_PLATES], signs(native, 455))
+    arts.plates([A[n] for n in R.CLASS_PLATES], *signs(arts, native, 455))
     art = arts('dan_select', SOFT, lincle_select.EVEN, FULL)
     frame = R.endless(art, 'dan_in', FROM, lambda a: R.stand_in(art, a, {'dec_dp': 4}), without=('sel_bn_green', *WORDS))
     rows = [r for r in A[R.CLASS_MAIN].records if r.kind == CALLBACK and r.what == R.CLASS_LIST]
@@ -69,7 +69,7 @@ def course_select(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 78 or len(native.sprites) != 378:
         raise ValueError('unknown container 457')
-    arts.plates([A[n] for n in R.COURSE_PLATES], signs(native, 457))
+    arts.plates([A[n] for n in R.COURSE_PLATES], *signs(arts, native, 457, R.SELECT_LINE))
     art = arts('expert', SOFT, lincle_select.EVEN, FULL)
     small, large = CourseLetters(art), CourseLetters(art, small=False)
     frame = R.endless(art, 'expert_in', FROM, without=('cate_hitchart', 'yaji_yellow1', 'yaji_yellow2'))
@@ -113,6 +113,7 @@ def course_select(native, arts):
             decided = R.stand_in(art, art.animation('expert_decide'), {'dec_dp': 12, 'decide_another': 87})
             for r in R.named(art, decided, (NAME,)):
                 r.kind, r.what, r.pivot = (ANIMATION, letters, (79, 23)) if letters else (CALLBACK, 109, (56, 23))
+            decided.records[:0] = art.animation('expert_decide_w').records       # its white end
             R.shown(A[n], decided)
     R.course_cards(art, A)
     for n in R.COURSE_GONE:
@@ -131,7 +132,7 @@ def course_select(native, arts):
 
 # CLASS MODE's results: container 30, and the arcade's two grounds behind each class: what stands as a picture, what moves as two animations
 # after EMPRESS's (offdisc/courses.c, class_ground)
-RESULT_AT, RESULT_AGAIN, MOVING = 200, 30, ('rt_yaji_', 'rt_boll', 'rt_dot_', 'rt_lc_waku', 'gray_text')
+RESULT_AT, RESULT_AGAIN, OPENED, MOVING = 200, 30, 47, ('rt_yaji_', 'rt_boll', 'rt_dot_', 'rt_lc_waku', 'gray_text')
 
 
 def moving(art):
@@ -144,7 +145,10 @@ def class_result(native, arts):
         own = native.animations[n]
         own.records.append(M.still(picture, 0, 0, end=own.length + 1000, kind=CALLBACK))
     art = arts('d_result')
-    native.animations += [R.endless(art, clip, RESULT_AGAIN, only=moving(art)) for clip in ('bg_faild', 'bg_clear')]
+    for clip in 'bg_faild', 'bg_clear':
+        ground = R.endless(art, clip, RESULT_AGAIN, only=moving(art))
+        ground.records += [r for r in art.animation(clip, without=moving(art), hold=False).records if r.end <= OPENED]        # the light in which it comes
+        native.animations.append(ground)
 
 
 def ground(failed):
