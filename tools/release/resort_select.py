@@ -34,7 +34,7 @@ CHOSEN, TWO = {30: 'music_decide', 31: 'music_decide_1p2p'}, (31,)
 DECIDE_TEXTS = (65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)     # genre, title, artist: x, y, when they come and in how many frames
 HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
-SELECT_LINE = 152                                       # EMPRESS's about it
+SELECT_LINE, VEFX = 152, 29                             # EMPRESS's about it; the columns of the arcade's word in its own
 SIGNS = 161, 160                                        # the PS2's buttons for OK and EXIT
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
 TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
@@ -163,10 +163,12 @@ def told(art):
 def decided(art, stage, texts, alone=()):
     """{animation: the arcade's clip after the choice}; stage: its picture of one; alone: the one of who plays alone; x, y of genre, title and artist, when they come and in how many frames."""
     clips = {n: art.animation(clip) for n, clip in CHOSEN.items()}
+    plain = {id(s) for key, s in art.pictures.made.items() if key[0] is None}
     for n, a in clips.items():
         R.stand_in(art, a, {**({} if n in TWO else dict.fromkeys(alone, DECIDE_PLAYER)), 'decide_another': DECIDE_LEVEL, stage: DECIDE_STAGE})
-        a.records[:0] = [M.still(M.LOOK_TEXT + k, x, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + come, 100)))
-                         for k, (x, y, t, come) in enumerate(texts)]
+        first = next(i for i, r in enumerate(a.records) if id(r.what) not in plain)      # behind the black at its end
+        a.records[first:first] = [M.still(M.LOOK_TEXT + k, x, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + come, 100)))
+                                  for k, (x, y, t, come) in enumerate(texts)]
     return clips
 
 
@@ -228,7 +230,7 @@ def screen(native, arts, kind=''):
     track = Sprite(arts('common').image('_mselect_line'))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
-    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(SELECT_LINE))
+    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(SELECT_LINE), VEFX)
 
     def under_all(animation, beginner=False):
         animation = R.stand_in(art, animation, {'stage_extra': STAGE, 'sel_beat1': BEAT})
