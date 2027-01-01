@@ -1,6 +1,7 @@
 """The player's own pictures for the Qpro parts that are left out (lincle_qpro.LEFT_OUT): five PNG files, each with the pieces of
-one part at fixed places. With its file a part is in the game like any other, at its number and won as in the arcade; without one
-its place is hidden. Used by the import and by the Builder, which writes the templates and shows the figure before building:
+one part at fixed places, or a folder called as the file (july-body) with a PNG for each piece, called as in the arcade
+(qp_arm_l.png); the folder goes first. With them a part is in the game like any other, at its number and won as in the arcade;
+without its place is hidden. Used by the import and by the Builder, which writes the templates and shows the figure before building:
 
   lincle_qpro_own.py FOLDER [--write] [--graphic the arcade's data/graphic --out a folder for the figures]
 
@@ -23,6 +24,8 @@ NEEDED = {'body_f', 'arm_r', 'arm_l', 'leg_l', 'leg_r', 'head', 'hair_f', 'hand_
 JOINTS = {'head': (37, 60), 'hair_b': (37, 60), 'hair_f': (37, 60), 'arm_r': (26, 11), 'arm_l': (8, 11), 'hand_r': (48, 48), 'hand_l': (8, 47), 'leg_r': (15, 6), 'leg_l': (14, 5)}
 GUIDE = 255, 0, 255                                     # a template's lines, which are taken out again
 LARGEST = 8                                             # times the size
+SPARE = 10                                              # columns and rows that some of the arcade's pieces have too many: cut off, as in the game
+PIECE = 'qp_%s.png'
 MOTIONS = ('neutral', 0, 60), ('attack', 60, 30), ('neutral', 0, 30), ('damage', 90, 10)        # a figure's, one after the other: its face, first frame, frames
 STEP = 3                                                # frames between two pictures
 
@@ -65,6 +68,39 @@ def without_guides(image):
     return Image.fromarray(a)
 
 
+def loose(folder, name):
+    """{piece: its file} of the folder that stands for a sheet."""
+    there = {p.name.lower(): p for p in (folder / Path(name).stem).glob('*') if p.is_file()}
+    return {piece: there[file] for piece in FILES[name][2] for file in (PIECE % piece,) if file in there}
+
+
+def sources(folder):
+    """The files that are looked at."""
+    return [file for name in FILES for file in (*loose(folder, name).values(), folder / name) if file.is_file()]
+
+
+def read_loose(name, files):
+    """As `read`, of a picture for each piece."""
+    from PIL import Image
+    from lincle_qpro import SHEETS
+    kind, _, pieces = FILES[name]
+    out, stem = {}, Path(name).stem
+    for piece, file in files.items():
+        (w, h), room = pieces[piece][2:], SHEETS[kind][1][piece][2:]
+        says = {'file': '%s/%s' % (stem, file.name)}
+        try:
+            with Image.open(file) as image:
+                image = image.convert('RGBA')
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return None, 'unreadable', says
+        times = min(image.width // w, image.height // h)
+        if not 1 <= times <= LARGEST or image.width > (w + SPARE) * times or image.height > (h + SPARE) * times:
+            return None, 'size', {**says, 'size': '%dx%d' % image.size, 'need': '%dx%d' % (w, h)}
+        image = image.crop((0, 0, room[0] * times, room[1] * times))
+        out[piece] = smaller(image, room) if times > 1 else image
+    return judged(pieces, out, {'file': stem + '/'})
+
+
 def read(file):
     """({piece: picture} or None, 'used' or why it is not, what the words for that need)."""
     from PIL import Image
@@ -81,13 +117,25 @@ def read(file):
         return None, 'unreadable', {}
     if times > 1:
         image = smaller(image, size)
-    out = {name: image.crop((x, y, x + w, y + h)) for name, (x, y, w, h) in pieces.items()}
-    if not image.getchannel('A').getbbox():
-        return None, 'blank', {}
-    empty = [PIECES.index(n) for n in pieces if n in NEEDED and not out[n].getchannel('A').getbbox()]
-    if empty:
-        return None, 'empty', {'pieces': empty}
-    return {n: i for n, i in out.items() if i.getchannel('A').getbbox()}, 'used', {}
+    return judged(pieces, {name: image.crop((x, y, x + w, y + h)) for name, (x, y, w, h) in pieces.items()}, {})
+
+
+def found(folder, name):
+    """As `read`, of what the folder has for a sheet."""
+    files, stem = loose(folder, name), Path(name).stem
+    if files:
+        return read_loose(name, files)
+    if any(p.suffix.lower() == '.png' for p in (folder / stem).glob('*')):
+        return None, 'names', {'file': stem + '/', 'need': ', '.join(PIECE % p for p in FILES[name][2])}
+    return read(folder / name) if (folder / name).is_file() else (None, 'absent', {})
+
+
+def judged(pieces, pictures, says):
+    drawn = {n: i for n, i in pictures.items() if i.getchannel('A').getbbox()}
+    if not drawn:
+        return None, 'blank', says
+    empty = [PIECES.index(n) for n in pieces if n in NEEDED and n not in drawn]
+    return (None, 'empty', {**says, 'pieces': empty}) if empty else (drawn, 'used', says)
 
 
 def smaller(image, size):
@@ -99,8 +147,8 @@ def said(name, state, values, text=TEXT['en']):
     """That of a file in a language of the Builder."""
     words = lambda key: text[key].split('|')
     if 'pieces' in values:
-        values = {'pieces': ', '.join(words('q_pieces')[n] for n in values['pieces'])}
-    return '%s: %s' % (name, text['q_' + state].format(what=words('q_files')[list(FILES).index(name)], **values))
+        values = {**values, 'pieces': ', '.join(words('q_pieces')[n] for n in values['pieces'])}
+    return '%s: %s' % (values.get('file', name), text['q_' + state].format(what=words('q_files')[list(FILES).index(name)], **values))
 
 
 class Own:
@@ -108,12 +156,11 @@ class Own:
     def __init__(self, folder):
         self.parts, self.found = {}, []
         for name, (kind, part, _) in FILES.items():
-            file = folder / name if folder else None
-            if file and file.is_file():
-                pictures, state, values = read(file)
+            pictures, state, values = found(folder, name) if folder else (None, 'absent', {})
+            if state != 'absent':
                 self.found.append((name, state, values))
-                if pictures:
-                    self.parts[kind, part] = pictures
+            if pictures:
+                self.parts[kind, part] = pictures
 
     def __call__(self, kind, name):
         return self.parts.get((kind, name))

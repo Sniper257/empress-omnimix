@@ -16,6 +16,7 @@ import arcade_batch
 import arcade_import
 from arcade_import import home_graphics
 import discs
+import lincle_qpro_own
 import select_music
 from builder_text import TEXT
 import dvd_size
@@ -661,7 +662,8 @@ def warnings(v, running, disc=None):
                 out.append(Row('', 'warn', 'w_space_disc' if disc else 'w_space', {'free': '%.0f' % free, 'drive': drive, **({'room': disc} if disc else {})}))
     if {'import', 'extras'} & set(running):
         out += [Row('', 'warn', 'w_picture', {'path': v[own]}) for own in ('picture', 'infinitas') if v.get(own) and not Path(v[own]).is_file()]
-        out += [Row('', 'warn', 'w_sprites', {'path': v[n]}) for n in ('sprites', 'qpro_pictures') if v.get(n) and not any(Path(v[n]).glob('*.[pP][nN][gG]'))]
+        out += [Row('', 'warn', 'w_sprites', {'path': v['sprites']})] if v.get('sprites') and not any(Path(v['sprites']).glob('*.[pP][nN][gG]')) else []
+        out += [Row('', 'warn', 'w_qpro', {'path': v['qpro_pictures']})] if v.get('qpro_pictures') and not lincle_qpro_own.sources(Path(v['qpro_pictures'])) else []
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
         out += [Row('', 'warn', 'w_resort', {'path': v['resort']})] if v.get('resort') and not older_titles.folder([v['resort']]) else []
         out += [Row('', 'warn', 'w_lincle_notes', {'path': v['lincle_notes']})] if v.get('lincle_notes') and not arcade_import.lincle_graphics(v['lincle_notes']) else []

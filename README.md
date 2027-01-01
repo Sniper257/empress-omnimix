@@ -200,7 +200,8 @@ titles from Lincle's.
   songs and the EXTRA STAGE that have something in common bring a piece of a boss. Beaten bosses can be played in every folder.
 - **QPRO:** CUSTOMIZE has a row to dress your figure. Its parts are won in STEP UP and from the bosses, or bought with the DELLAR that every cleared
   song brings. Two parts are left out on purpose and their places are empty. **Your own Qpro pictures** under **More files** takes pictures of yours for
-  them; **Templates and preview** writes the sheets to draw on.
+  them; **Templates and preview** writes the sheets to draw on. A folder with a PNG
+  for each piece (`july-body/qp_arm_l.png`) does as well.
 - **Unlocks:** 22 songs are won by playing: nine from the bosses, ten from the kingdom's levels, two in the extra stages, one by an outfit. Two of the
   play frames are won from bosses, two narrators by a FULL COMBO. Codes work as in SIRIUS CS: LINCLE opens all months of STEP UP, KINGDOM the
   kingdom's songs and its second map, QPRO everything; TEST makes all of it easy to win, RELOCK takes it back, but not your DELLAR or what it bought;

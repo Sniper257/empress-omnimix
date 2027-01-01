@@ -131,6 +131,42 @@ class OwnPictures(unittest.TestCase):
         self.assertNotIn('body_b', own('body', 'shikiyoku'))
         self.assertEqual(len(Q.sheet('body', own('body', 'shikiyoku'))), Q.BYTES['body'])
 
+    def pieces(self, name, sizes=None):
+        folder = self.folder / name[:-4]
+        folder.mkdir(parents=True)
+        for piece, (_, _, w, h) in W.FILES[name][2].items():
+            size = (sizes or {}).get(piece, (w, h))
+            if size:
+                Image.new('RGBA', size, (20, 160, 40, 255)).save(folder / ('qp_%s.png' % piece))
+
+    def test_a_folder_with_a_picture_for_each_piece(self):
+        self.painted('july-hand.png')
+        self.pieces('july-hand.png', {'hand_l': (50, 100)})             # four of the arcade's are as wide
+        self.pieces('july-head.png', {'head': (160, 180)})              # two of its as high, here twice the size
+        self.pieces('boss-body.png', {'body_b': None})
+        own = W.Own(self.folder)
+        self.assertEqual([W.said(*found) for found in own.found], [
+            "july-head/: used for July's head", "july-hand/: used for July's hands", "boss-body/: used for the second boss's clothes"])
+        self.assertEqual(own('hand', 'bikini1')['hand_l'].size, (46, 100))
+        self.assertEqual(own('hand', 'bikini1')['hand_l'].getpixel((20, 50)), (20, 160, 40, 255))     # not the sheet's
+        self.assertEqual(own('head', 'bikini1')['head'].size, (80, 83))
+        for kind, name in own.parts:
+            self.assertEqual(len(Q.sheet(kind, own(kind, name))), Q.BYTES[kind])
+        self.assertEqual(len(W.sources(self.folder)), 9)                # a change of any of them makes the menus anew
+
+    def test_a_folder_that_does_not_fit_is_said(self):
+        self.pieces('july-head.png', {'head': (120, 120)})
+        self.pieces('july-body.png', {'arm_l': None})
+        (self.folder / 'july-hair').mkdir()
+        Image.new('RGBA', (80, 80)).save(self.folder / 'july-hair' / 'front.png')
+        (self.folder / 'july-hand').mkdir()                             # empty: as if it were not there
+        own = W.Own(self.folder)
+        self.assertFalse(own.parts)
+        self.assertEqual([W.said(*found) for found in own.found], [
+            'july-head/qp_head.png: is 120x120, it must be 80x80 or 2 to 8 times that. Not used',
+            'july-hair/: has no picture with a name the game knows: qp_hair_b.png, qp_hair_f.png. Not used',
+            'july-body/: nothing is drawn for: left arm. Not used'])
+
     def test_what_does_not_fit_is_said(self):
         self.folder.mkdir()
         Image.new('RGBA', (150, 120)).save(self.folder / 'july-hair.png')
@@ -143,7 +179,7 @@ class OwnPictures(unittest.TestCase):
             'july-body.png: nothing is drawn for: left arm. Not used'])
 
     def test_the_builder_has_words_for_all_of_it(self):
-        states = ('used', {}), ('size', {'size': '1x1', 'need': '2x2'}), ('unreadable', {}), ('empty', {'pieces': [0, 10]}), ('blank', {}), ('absent', {})
+        states = ('used', {}), ('size', {'size': '1x1', 'need': '2x2'}), ('unreadable', {}), ('empty', {'pieces': [0, 10]}), ('blank', {}), ('absent', {}), ('names', {'need': 'x'})
         for text in TEXT.values():
             self.assertEqual((len(text['q_files'].split('|')), len(text['q_pieces'].split('|'))), (len(W.FILES), len(W.PIECES)))
             for name in W.FILES:

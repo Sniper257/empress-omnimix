@@ -416,6 +416,7 @@ def build(folder, megamix, progress=print, home=False, disc=None, own=None):
         return made
     files, scripts, numbers, more = [source / f for f in FILES], (__file__, R.__file__, F.__file__), (), b''
     if home:
+        import lincle_qpro_own
         import lincle_screens
         import lincle_stepup
         import resort_gallery
@@ -423,7 +424,7 @@ def build(folder, megamix, progress=print, home=False, disc=None, own=None):
         files += [p for p in sorted(source.glob('*.bin')) if p not in files and not p.name.startswith('i_')]
         scripts += (*sorted(HERE.glob('lincle_*.py')), *sorted(HERE.glob('resort_*.py')), *sorted(HERE.glob('sirius_*.py')))
         numbers = (*lincle_screens.builders(), MODE_RINGS, lincle_stepup.MOULD, resort_gallery.CONTAINER, resort_gallery.MOULD, resort_messages.MESSAGES, *resort_messages.WINDOWS, sirius_warning.CONTAINER)
-        more = b'home' + (page.tobytes() if page else b'') + b''.join(p.read_bytes() for p in (sorted(Path(own).glob('*.png')) if own else ()))
+        more = b'home' + (page.tobytes() if page else b'') + b''.join(str(p.relative_to(own)).encode() + p.read_bytes() for p in (lincle_qpro_own.sources(Path(own)) if own else ()))
     M.converted('lincle', megamix, OUT, files, scripts, {C.CONTAINER: lambda: rings(home)}, make, progress, numbers, more)
     return True
 
