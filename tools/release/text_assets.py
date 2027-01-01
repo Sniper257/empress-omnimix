@@ -39,7 +39,7 @@ class Generator:
             from folder_text import generate
             return generate(self.atlas,spec,target)
         if kind=='native':return extract(self.container(spec['source']),spec['sprite'],target,spec['sheet'],spec.get('grey',False))
-        if kind=='sprite':return render_sprite(self.atlas,spec['text'],spec['role'],target,spec['reference'],spec['max_width'],spec.get('bold',0),spec.get('xscale',1.0))
+        if kind=='sprite':return render_sprite(self.atlas,spec['text'],spec['role'],target,spec['reference'],spec['max_width'],spec.get('bold',0),spec.get('xscale',1.0),released=True)
         raise ValueError('Unsupported text asset operation')
 
 

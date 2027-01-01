@@ -102,11 +102,12 @@ def extract(source,number,target,sheet,grey=False):
     return map_pixels(w,h,pixels,target.palette(sheet),sheet,grey)
 
 
-def style(target,number):
+def style(target,number,released=False):
+    """A sprite's (colour of each row, top, bottom, height). released: as the titles in the release's recipes, whose SHA256 are fixed."""
     w,h,pixels=target.sprite(number);rows=[];gradient=[]
     for y in range(h):
         fill=[p for p in pixels[y*w:(y+1)*w] if p[3] and sum(p[:3])>330]
-        if fill:rows.append(y);gradient.append(max(fill,key=sum)[:3])       # a letter's own colour, not that of its softened edge
+        if fill:rows.append(y);gradient.append(tuple(sum(p[k] for p in fill)/len(fill) for k in range(3)) if released else max(fill,key=sum)[:3])       # a letter's own colour, not that of its softened edge
         else:gradient.append(None)
     if not rows:raise ValueError('Reference sprite has no text fill')
     for y in range(h):
@@ -114,11 +115,11 @@ def style(target,number):
     return gradient,rows[0],rows[-1],h
 
 
-def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1.0,rows=None,condensed=None,even=False):
+def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1.0,rows=None,condensed=None,even=False,released=False):
     """rows: a taller sprite than the reference, for letters that reach below the line (the game draws it from its top), no taller than its
     letters need if it is even: those stand on whole pixels."""
     from text_raster import fitted
-    grad,top,bottom,h=style(target,reference)
+    grad,top,bottom,h=style(target,reference,released)
     if rows:grad,h=grad[:bottom+1]+[grad[bottom]]*(rows-bottom-1),rows
     sheet=target.rects[reference][1]>>10
     m=fitted(atlas,text,role,top,bottom,h,max_width,bold,xscale,condensed,even)
@@ -132,7 +133,7 @@ def render_sprite(atlas,text,role,target,reference,max_width=640,bold=0,xscale=1
             i=y*m.w+x
             if core.p[i]:pixels.append((*[int(c*min(m.p[i]*gain/255,1)) for c in grad[y]],255))
             else:pixels.append((0,0,0,255 if ring.p[i] else 0))
-    return map_pixels(m.w,h,pixels,target.palette(sheet),sheet,only=set(target.sprite(reference)[2]))
+    return map_pixels(m.w,h,pixels,target.palette(sheet),sheet,only=None if released else set(target.sprite(reference)[2]))
 
 
 def card_metadata():

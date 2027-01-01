@@ -506,8 +506,12 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
             raise ValueError('Staging directory is a symlink')
         job = {'schema':SCHEMA, 'iso':fingerprint, 'recipe':hash_bytes(canonical(recipe)), 'output':str(output)}
         if stage.exists():
-            if json.loads((stage/'build-journal.json').read_text(encoding='utf-8')) != job:
-                raise ValueError('Staging directory belongs to a different build')
+            begun=json.loads((stage/'build-journal.json').read_text(encoding='utf-8'))
+            if begun != job:
+                if dict(begun,recipe=job['recipe']) != job:raise ValueError('Staging directory belongs to a different build')
+                # another release began it: what it has in common stays, every file is checked by its SHA256 below
+                for p in [p for p in stage.rglob('*') if p.is_file() and p.relative_to(stage).as_posix() not in recipe['files']]:p.unlink()
+                save_json(stage/'build-journal.json', job)
             progress('Resuming verified staged files…')
         else:
             stage.mkdir()
