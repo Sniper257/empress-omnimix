@@ -35,11 +35,14 @@ def build(root,out,deps,offline=False):
  for n,src in[('hid_bindings.c','bindings.c'),('hid_report.c','hid_report.c')]:shutil.copy2(root/'tools/offdisc/usb_hid'/src,ee/n)
  sys.path.insert(0,str(root/'tools/release'));from text_launcher import font_header
  font=font_header(json.loads((root/'tools/release/text-fonts/open-launcher-font.json').read_text()));(ee/'font.h').write_text(font);gfx=font+'\n#define LOGO_W 440\n#define LOGO_H 215\nstatic const u32 logo_px[440*215] __attribute__((aligned(128),section(".rodata.iso_logo"),used)) = {0};\n';(ee/'gfx.h').write_text(gfx)
- for name,keys in [('usb_modules',dict(zip(['usb_mod_'+str(i)for i in range(6)],['iomanx','filexio','bdm','fatfs','usbd-mini','usbmass']))),('mmce_modules',dict(zip(['mmce_module_'+str(i)for i in range(4)],['iomanx','sio2man','filexio','mmceman']))),('usb_input_modules',dict(mui_usbd='usbd-full',mui_hid='hid')),('loader_usb_module',dict(loader_usbd='usbd-mini'))]:
+ for name,keys in [('usb_modules',dict(zip(['usb_mod_'+str(i)for i in range(6)],['iomanx','filexio','bdm','fatfs','usbd-mini','usbmass']))),('mmce_modules',dict(zip(['mmce_module_'+str(i)for i in range(4)],['iomanx','sio2man','filexio','mmceman']))),('usb_input_modules',dict(mui_usbd='usbd-full',mui_hid='hid'))]:
   s=(HERE/'module-templates'/(name+'.c.in')).read_text()
   for symbol,key in keys.items():s=s.replace('@ARRAY('+symbol+')@',array(symbol,(out/'out'/(key+'.irx')).read_bytes()))
   if '@ARRAY('in s:raise ValueError('Missing IOP embedding')
   (ee/(name+'.c')).write_text(s)
+ full,mini=((out/'out'/('usbd-'+n+'.irx')).read_bytes()for n in('full','mini'))
+ if len(full)!=len(mini):raise ValueError('The two USB hosts differ in more than their sizes of pools and stacks')
+ (ee/'usbd_small.h').write_text('/* where usbd-mini.irx is not usbd-full.irx: {place, byte} */\nstatic const unsigned short usbd_small[][2] = { '+', '.join('{ %d, %d }'%(i,b)for i,(a,b)in enumerate(zip(full,mini))if a!=b)+' };\n')
  shutil.copy2(HERE/'build_ee.sh',ee/'build.sh');run_sdk(out,'ee','build.sh')
  with zipfile.ZipFile(root/'tools/offdisc/licenses/ps2-packer-source.zip')as z:z.extractall(out/'packer-source')
  shutil.copy2(HERE/'build_stub.sh',out/'build-stub.sh');run_sdk(out,'','build-stub.sh')
