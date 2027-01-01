@@ -518,6 +518,10 @@ def finished(native, before):
 # FREE: container 197
 FREE_BACK, FREE_MAIN, FREE_TEXT = 0, 4, 3
 FREE_PITCH, FREE_DOWN = (112, 112), 10                  # of the five boxes: the first one's middle; how much lower all is
+FREE_FIRST = 6                                          # and the first row with its name more, clear of the panel's edge
+FREE_SIZES = {51: (103, 52), 60: (119, 27)}              # the boxes by the middle of their light: the words stand in theirs
+FREE_SIDE, FREE_SIDE_BY = (24, 25), -4                  # callbacks: COUNTER SIDE in its box
+FREE_KEYS = 22, 24, 25, 28, 29, 30                      # NOW SETTING's keys and hand of who plays
 FREE_BOXES = {17: 1, 18: 1, 20: DIM, 49: DIM, 50: 1}    # sprites and how bright; the white shapes under them
 FREE_SHAPES = 19, 21, 51
 FREE_LIGHTS = {13: (77, 26), 14: (51, 26), 32: (60, 13)}        # half the box that each goes round
@@ -530,6 +534,20 @@ FREE_START, FREE_SPLASH = (1, 35), 82                   # what leads to the song
 FREE_GONE = *(('S', n) for n in (8, 31, 33, 34, 65, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 80, 81, 82, 83, 84, 85, 86, 87, 106, 113)), *(('A', n) for n in (2, 5, 34, 38, 46, 47))
 
 
+def free_words(native):
+    """The words in the middle of their boxes: EMPRESS's are slanted, with their middle further to the right."""
+    words = {id(native.sprites[n + k]) for n in FREE_WORDS for k in (0, 1)}
+    for a in native.animations:
+        size = next((FREE_SIZES[r.pivot[0]] for r in a.records if r.kind == CALLBACK and r.pivot[0] in FREE_SIZES), None)
+        if size:
+            for r in a.records:
+                if id(r.what) in words:
+                    at = [(s - i) // 2 + p for s, i, p in zip(size, r.what.size, r.pivot)]
+                    r.keys[0] = [(t, *at, *rest) for t, _, _, *rest in r.keys[0]]
+                elif r.kind == CALLBACK and r.what in FREE_SIDE:
+                    r.keys[0] = r.moved(FREE_SIDE_BY, 0).keys[0]
+
+
 def free(native, arts):
     home, A = arts.home(), native.animations
     if len(A) != 48 or len(native.sprites) != 114:
@@ -537,10 +555,11 @@ def free(native, arts):
     before = begun(native, arts)
     main = A[FREE_MAIN]
     across = [FREE_PITCH[0] + FREE_PITCH[1] * k - 74 - 125 * k for k in range(5)]
-    moves = {('C', 2 + n): (across[n % 5], FREE_DOWN) for n in range(10)}
+    first = FREE_DOWN + FREE_FIRST
+    moves = {('C', 2 + n): (across[n % 5], first) for n in range(10)}
     moves.update({('C', n): (40 + (n - 15) % 3 * -20, FREE_DOWN) for n in range(15, 21)})
-    moves.update({("C", n): (37 if n < 21 else 44, FREE_DOWN) for n in (12, 13, 14, 21, 22, 23)})
-    moves.update({('S', n): (40, FREE_DOWN) for n in FREE_HEADINGS})
+    moves.update({("C", n): (42 if n < 21 else 44, first if n in (12, 21) else FREE_DOWN) for n in (12, 13, 14, 21, 22, 23)})
+    moves.update({('S', n): (40, first if word[0] == 'PLAY' else FREE_DOWN) for n, word in FREE_HEADINGS.items()})
     moves['C', 1] = -6, 0
     which, headings = numbered(native), {}
     records = still_there(moved(native, main, moves, FREE_GONE), main.length)
@@ -554,8 +573,11 @@ def free(native, arts):
     main.length = LONG
     A[FREE_BACK].records = []
     for n, bright in FREE_BOXES.items():
-        native.sprites[n].image = home.card(native.sprites[n].size, bright)
+        size = native.sprites[n].size
+        native.sprites[n].image = home.card((size[0], min(size[1], FREE_SIZES[51][1])), bright).crop((0, 0, *size))
     M.see_through(native, FREE_BOXES, FREE_SHAPES)
+    for n in FREE_KEYS:
+        native.sprites[n].image = M.hued(native.image(n), arts.hue / 360, 2)
     for n, (w, h) in FREE_LIGHTS.items():
         size = native.sprites[n].size
         x, y = size[0] // 2, size[1] // 2
@@ -564,6 +586,7 @@ def free(native, arts):
     native.sprites[shut].image = M.shaded(native.image(plain), .3)
     native.sprites[shut].image.putalpha(255)
     home.words(native, *FREE_WORDS)
+    free_words(native)
     for n in FREE_NOTES:
         native.sprites[n].image = white(native.image(n))
     native.sprites[FREE_MARK].image = M.hued(native.image(FREE_MARK), 30 / 360)

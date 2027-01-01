@@ -140,7 +140,7 @@ def moving(art):
 
 
 def class_result(native, arts):
-    R.class_result(native, arts, {'dn_syo': 0, 'dn_dan': 1})
+    R.class_result(native, arts, {'dn_syo': 0, 'dn_dan': 1}, sign=90)
     for n, picture in (R.CLASS_RESULT_DP, 14), (R.CLASS_RESULT_SP, 25):         # the ground, which Resort Anthem's clips have within them
         own = native.animations[n]
         own.records.append(M.still(picture, 0, 0, end=own.length + 1000, kind=CALLBACK))

@@ -106,6 +106,14 @@ class Records(unittest.TestCase):
         self.assertTrue(all(a[1] == b[0] for a, b in zip(shown, shown[1:])))
         self.assertTrue(V.LONG - 12 * 240 < shown[-1][1] < 32767)
 
+    def test_a_clip_that_goes_round_ends_before_the_frame_that_says_so(self):
+        from types import SimpleNamespace as Some
+        said = lambda action: Some(bytecode=Some(actions=[action]))
+        clip = lambda label, action: Some(labels=label, tags=[Some(), Some(), said(action)], frames=[Some(start_tag_offset=k, num_tags=1) for k in range(3)])
+        self.assertEqual(V.turning(clip({'loop': 1}, "PUSH 'loop' deepGotoAndPlay")), 2)
+        self.assertIsNone(V.turning(clip({'loop': 1}, 'setMask')))
+        self.assertIsNone(V.turning(clip({}, "PUSH 'loop'")))
+
 
 if __name__ == '__main__':
     unittest.main()

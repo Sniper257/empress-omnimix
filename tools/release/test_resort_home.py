@@ -135,6 +135,16 @@ class Items(unittest.TestCase):
             self.assertEqual((len(lines), len(list((Path(d) / sirius_items.X.COMPILED).glob(I.MARK + '*')))), (3, 1))
             self.assertTrue(any('sirius_' in l for l in lines))
 
+    def test_the_words_of_free_stand_in_the_middle_of_their_boxes(self):
+        from types import SimpleNamespace as Some
+        import native_anim as N
+        sprites = [Some(size=(79, 17)) for _ in range(114)]
+        made = lambda kind, what, pivot, x, y: N.Record(kind, what, 2, 0, 180, pivot, [[(0, x, y, 0)], [], [], []])
+        word, light, side = made(N.SPRITE, sprites[88], (40, 8), 55, 24), made(N.CALLBACK, 38, (51, 26), 51, 26), made(N.CALLBACK, 24, (14, 8), 28, 13)
+        H.free_words(Some(sprites=sprites, animations=[Some(records=[word, light]), Some(records=[side, made(N.CALLBACK, 26, (60, 14), 60, 14)])]))
+        self.assertEqual(word.keys[0], [(0, 52, 25, 0)])                # 12 to 91 of 103, 17 to 34 of 52
+        self.assertEqual(side.keys[0], [(0, 24, 13, 0)])
+
 
 if __name__ == '__main__':
     unittest.main()
