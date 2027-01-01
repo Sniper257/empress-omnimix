@@ -9,15 +9,14 @@
 #endif
 #define LU_FROM 0x80000u
 #define LU_END 0x100000u
-#define LU_NAME "USB_driver"                            /* of the SDK's usbd.irx, and of Sony's */
 static struct { unsigned at, was[2]; } lu_theirs;
 
+/* Whether a module brings the library "usbd": its table of exports, whatever the module calls itself */
 static int lu_is_host(unsigned image, unsigned bytes)
 {
     const unsigned *elf = LU_AT(image);
-    const char *p = LU_AT(image);
     if (image & 15 || image < LU_FROM || bytes < 0x1000 || bytes > 0x20000 || image + bytes > LU_END || *elf != 0x464c457f) return 0;
-    for (unsigned i = 0; i + sizeof LU_NAME <= bytes; i++) if (p[i] == LU_NAME[0] && !memcmp(p + i, LU_NAME, sizeof LU_NAME)) return 1;
+    for (unsigned i = 0; i + 5 <= bytes / 4; i++) if (elf[i] == 0x41c00000 && !memcmp(elf + i + 3, "usbd\0\0\0", 8)) return 1;
     return 0;
 }
 /* Whether there is one; then the next restart of the IOP starts ours, which has to stay where it is until loader_usb_back() */

@@ -133,18 +133,18 @@ int main(void){
 static unsigned char ram[0x100000];
 #define LU_AT(a) (ram+((a)&0xfffff))
 #include "launcher/loader_usb.h"
-static void image(unsigned at,const char *name){unsigned magic=0x464c457f;memcpy(ram+at,&magic,4);strcpy((char *)ram+at+0x5000,name);}
+static void image(unsigned at,unsigned table,const char *name){unsigned magic=0x464c457f,t[3]={table,0,0x101};memcpy(ram+at,&magic,4);memcpy(ram+at+0x90,t,12);strcpy((char *)ram+at+0x9c,name);}
 static unsigned *word(unsigned at){return (unsigned *)(ram+at);}
 int main(void){
  static const char ours[]="ours";
  assert(!loader_usb_ours(ours,0x6761));loader_usb_back();
- image(0x98000,"udnl");image(0xa0000,LU_NAME);
+ image(0x98000,0x41e00000,"usbd");image(0xa0000,0x41c00000,"usbd");       /* one that needs it, and the one that is it */
  unsigned *t=word(0x97000);t[0]=0x97008;t[1]=2;t[2]=0x98000;t[3]=1u<<24|0x6000;t[4]=0xa0000;t[5]=6u<<24|0x6681;
  unsigned char before[64];memcpy(before,t,64);
  assert(loader_usb_ours(ours,0x6761)&&t[4]==(unsigned)(unsigned long)ours&&t[5]==(6u<<24|0x6761)&&t[2]==0x98000);
  loader_usb_back();assert(!memcmp(before,t,64));loader_usb_back();assert(!memcmp(before,t,64));
  t[5]=0x6681;assert(loader_usb_ours(ours,0x6761)&&t[5]==0x6761);loader_usb_back();
- t[5]=0x2000;assert(!loader_usb_ours(ours,0x6761));                       /* not a whole image */
+ t[5]=0x800;assert(!loader_usb_ours(ours,0x6761));                       /* not a whole image */
  return 0;}
 ''')
 
