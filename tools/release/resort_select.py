@@ -27,6 +27,7 @@ CAP, PLAIN, LETTERING_Y = 11, 262, 3                    # columns: a bar's left 
 MAINS, BEGINNER = (6, 7, 14, 15, 17), 15
 WHEEL = range(18, 25)                                   # callbacks
 BPM, BPMS, FOLDER, NUMBER, SONG, STAGE_NAME, HINTS, ARROWS, PLATES = 2, 3, 4, 16, 24, 25, (5, 9, 10), 49, (18, 19, 20, 21)
+PLAY_DATA = 181, 237                                    # that bar's own small words, which do not belong there
 EVENT_TITLE, EVENT_BAR = 103, 54                         # the folder of the event's song: its name, its row (launcher/main.c)
 GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40: the program shows them nowhere
 CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
@@ -200,8 +201,11 @@ def titled(native, art, style):
     S = native.sprites
     for k, (n, name) in enumerate(sorted(TITLES.items())):          # one or two of them show at a time
         S[n].image, S[n].alone = art.image('ss_' + name), 'titles %d' % (k // 8)
-    S[EVENT_TITLE].image, S[EVENT_BAR].image = art.image('ss_' + style), art.image('so_b_rival')
-    S[EVENT_BAR].image.alpha_composite(art.image('so_' + style), (16, 9))
+    S[EVENT_TITLE].image, row = art.image('ss_' + style), art.image('so_b_rival')
+    left, right = PLAY_DATA
+    row.paste(row.crop((left, 0, left + 1, row.height)).resize((right - left, row.height)), (left, 0))
+    row.alpha_composite(art.image('so_' + style), (16, 9))
+    S[EVENT_BAR].image = row
     for k in range(10):
         S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
 
