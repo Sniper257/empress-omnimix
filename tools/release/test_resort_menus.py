@@ -17,6 +17,19 @@ TOOLS = Path(__file__).resolve().parents[1]
 
 @unittest.skipIf(R is None, 'Pillow or numpy is not installed')
 class ResortMenus(unittest.TestCase):
+    def test_story_has_the_arcades_files_as_the_other_screens(self):
+        asked = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(R, 'resort_story') as story, mock.patch.object(R, 'resort_story_play') as play, mock.patch.object(R, 'N'):
+            sys = Path(d) / 'graph_data' / 'sys'
+            sys.mkdir(parents=True)
+            (sys / 'st_c1.bin').write_bytes(b'')
+            story.made.side_effect = lambda mould, arts, *_: asked.append(arts) or {}
+            play.made.return_value = {}
+            originals = mock.MagicMock()
+            self.assertEqual(R.story(originals, Path(d), None, None, print), {})
+            self.assertIsInstance(asked[0], R.screens.Arts)
+            self.assertEqual([name for name in ('st_c1', 'st_c2') if asked[0].there(name)], ['st_c1'])
+
     def test_another_arcade_or_a_broken_file_makes_nothing(self):
         said = []
         with tempfile.TemporaryDirectory() as d:

@@ -354,9 +354,9 @@ def remade(originals, recoloured, screen_, window, wheel_, arcade):
 
 def story(originals, data, ssp, megamix, progress):
     """{file: bytes}: STORY's screens, play screen and sounds."""
-    read = lambda name: data / 'graph_data' / 'sys' / (name + '.bin')
-    arts = lambda name, halved=(): screens.Art(read(name).read_bytes(), halved)
-    arts.there, arts.titles = lambda name: read(name).is_file(), screens.Arts(lambda name: read(name).read_bytes()).titles
+    source = data / 'graph_data' / 'sys'
+    arts = screens.Arts.of(source)
+    arts.there = lambda name: (source / (name + '.bin')).is_file()
     told = resort_story.scripts(data)
     made = resort_story.made(originals[resort_story.MOULD], arts, data, told, N.Native(originals[resort_story.KEYS]), lambda step: progress('resort anthem menus: ' + step))
     made.update(resort_story_play.made(originals[resort_story_play.P.PLACE], arts))
