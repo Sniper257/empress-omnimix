@@ -79,7 +79,7 @@ def tutorial(native, arts):
     for n, turn in zip(POINTS, (180, 0)):
         S[n].image = art.image('yaji').rotate(turn)
     for n, plate in zip(PLATES, plates):
-        S[n].image = on(size(n), plate, ((size(n)[0] - plate.width) // 2, (size(n)[1] - plate.height) // 2))
+        S[n].image = on(size(n), plate, ((size(n)[0] - plate.width + 1) // 2, (size(n)[1] - plate.height + 1) // 2))
 
 
 BUILD = {437: tutorial}

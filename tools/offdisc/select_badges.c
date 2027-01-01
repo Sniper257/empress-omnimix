@@ -464,7 +464,7 @@ static s32 row_put(s32 x,s32 y,s32 above,s32 level)
     row_at.level=far>=8*ROW_PITCH?0:level*(512-far*far/ROW_PITCH*far/(ROW_PITCH*ROW_PITCH))/512;
     if (x>370)x=x<380?370:x-10;                                                            /* the game slides the chosen one out by itself */
     x+=6;
-    if (skin.home_game==GAME_RESORT)x+=(far*far+525)/1050-bend*bend/2586250;
+    if (skin.home_game==GAME_RESORT)x+=(far*far*64/1050-bend*bend/40410+32)/64;                /* 100 - 100 cos (far / 4 degrees) */
     return far<ROW_PITCH?x-(5*(ROW_PITCH-far)+ROW_PITCH/2)/ROW_PITCH:x;
 }
 /* the same for what the list of folders draws, by the address it returns to: ReMOD sends other rows this way too */

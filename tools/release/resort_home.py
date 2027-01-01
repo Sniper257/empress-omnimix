@@ -349,6 +349,30 @@ def panel(size, band):
     return out
 
 
+# MODE SELECT's window for the style, which slides in over the foot once a mode is chosen: its frames and grounds, its words dark and lit, its arrows
+STYLE_FRAMES, STYLE_GROUNDS, STYLE_ARROW = {26: ((374, 86), 19), 25: ((325, 81), 13)}, (78, 79), 233
+STYLE_WORDS = *range(190, 203, 2), 230
+
+
+def play_style(native, home, colour):
+    """The arcade asks for it at its entry; here its box for a score, its letters, what is chosen in colour."""
+    from PIL import Image
+    S = native.sprites
+    for n, shape in STYLE_FRAMES.items():
+        S[n].image = home.panel(*shape)
+    title = home.titles.written('PLAY', 'STYLE', height=11)
+    S[26].image.paste((0, 0, 0), (12, 4), title.getchannel('A'))
+    blank(native, *STYLE_GROUNDS)
+    for n in STYLE_WORDS:                               # the arcade's letters have no numbers: hers
+        letters = native.image(n + 1).convert('HSV').getchannel('V')
+        for k, ink in enumerate(((150, 150, 150), colour)):
+            S[n + k].image = Image.new('RGBA', letters.size, (0, 0, 0, 255))
+            S[n + k].image.paste(ink, (0, 0), letters)
+    arrow = native.image(STYLE_ARROW).convert('RGBA')
+    *_, shade = arrow.convert('RGB').convert('HSV').split()
+    S[STYLE_ARROW].image = Image.merge('RGBA', [*(shade.point(lambda v, c=c: v * c // 255) for c in colour), arrow.getchannel('A')])
+
+
 def hint(letters, shape):
     """A line about the buttons as the arcade has it on its white frame: black, the words that count yellow with a black edge."""
     import numpy as np

@@ -205,6 +205,13 @@ def even(image):
     return image.width > STRIP and image.height <= SHEET[1] and abs(rows - rows[:, image.width // 2:][:, :1]).max() <= EVEN
 
 
+def combed(image):
+    """Whether every other row, from the first, is black."""
+    import numpy as np
+    rows = np.asarray(image.convert('RGBA')).astype(int)
+    return image.height % 4 == 0 and rows[..., 3].min() == 255 and rows[::2, :, :3].mean() < 1 and rows[1::2, :, :3].mean() > 8
+
+
 DITHERED = 240                                          # colours left to a picture whose shades are spread
 
 
@@ -218,11 +225,12 @@ def dithered(image, colours=DITHERED):
 
 class Pictures:
     """The file's pictures as sprites, each made once, with what a record cannot do worked in."""
-    def __init__(self, textures, halved=(), smooth=(), full=(), exact=False):
-        """smooth: names of opaque ones with fine shades (dithered). halved: of soft ones that lose nothing by it; what is larger than a sheet always is, but those in full: as large as a sheet. A shade of even rows is a strip of all its rows."""
-        self.textures, self.made, self.smooth, self.exact = textures, {}, smooth, exact
+    def __init__(self, textures, halved=(), smooth=(), full=()):
+        """smooth: names of opaque ones with fine shades (dithered). halved: of soft ones that lose nothing by it; what is larger than a sheet always is, but those in full: as large as a sheet. A shade of even rows is a strip of all its rows; one with black rows is made of the others, and the black ones are a strip over it."""
+        self.textures, self.made, self.smooth = textures, {}, smooth
         self.shrink = {n: min(1 if n in full else .5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
         self.strips = {n for n in self.shrink if even(textures[n])}
+        self.combed = {n for n in self.shrink if combed(textures[n])}
 
     def sprite(self, name, tint=(1, 1, 1), silhouette=None, size=None, crop=None):
         """size: in pixels, where it never changes; crop: of the picture at that size."""
@@ -234,6 +242,8 @@ class Pictures:
             image = self.textures[name].convert('RGBA') if name else Image.new('RGBA', AREA, (255, 255, 255, 255))
             if name in self.strips:
                 image = image.crop((image.width // 2, 0, image.width // 2 + 1, image.height)).resize((STRIP, image.height))
+            elif name in self.combed:
+                image = lit_rows(image).resize((image.width // 2, image.height // 2), Image.LANCZOS)
             elif name in self.shrink:
                 image = image.resize([max(1, round(v * self.shrink[name])) for v in image.size], Image.LANCZOS)
             if size and size != image.size:
@@ -250,6 +260,24 @@ class Pictures:
                 image = dithered(image)
             self.made[key] = Sprite(image, alone=name in self.strips or image.width * image.height >= LARGE and image.getcolors(MANY) is None)
         return self.made[key]
+
+
+    def comb(self, height):
+        """The black rows."""
+        from PIL import Image
+        key = 'comb', height
+        if key not in self.made:
+            strip = Image.new('RGBA', (STRIP, height))
+            for y in range(0, height, 2):
+                strip.paste((0, 0, 0, 255), (0, y, STRIP, y + 1))
+            self.made[key] = Sprite(strip)
+        return self.made[key]
+
+
+def lit_rows(image):
+    from PIL import Image
+    import numpy as np
+    return Image.fromarray(np.asarray(image)[1::2])
 
 
 def seen(d, pictures):
@@ -323,7 +351,7 @@ def made(pictures, part, length, name, tint, light, blend, mask, hold):
     pivot = ow // 2, oh // 2
     flat = size and all(z > 0 for z in zooms[0])
     scale = (w / ow, h / oh) if not size else (1 / abs(zooms[0][0]), 1 / abs(zooms[0][1]))
-    beside = lambda d: aside((ow / 2 - pivot[0], oh / 2 - pivot[1]), d, scale) if pictures.exact else (ow / 2 - pivot[0], oh / 2 - pivot[1])
+    beside = lambda d: aside((ow / 2 - pivot[0], oh / 2 - pivot[1]), d, scale)
     place = lines({t: tuple(v - o for v, o in zip(middle(d), beside(d))) for t, d in part.items()}, CLOSE[0])
     zoom = [] if flat else lines({t: (100 * d.zoom[0] * scale[0], 100 * d.zoom[1] * scale[1]) for t, d in part.items()}, CLOSE[1])
     turns = unwound({t: d.turn for t, d in part.items()})
@@ -340,6 +368,11 @@ def made(pictures, part, length, name, tint, light, blend, mask, hold):
         pairs = [(t, v | 100 - v << 8) for t, v in opacity]
     keys = [[(*k, 0) for k in place], [(*k, 0) for k in zoom], pairs, turn]
     out = [Record(SPRITE, sprite, kind, start, end, pivot, keys)]
+    if name in pictures.combed and not size:
+        wide = lines({t: (100 * d.zoom[0] * w / STRIP, 100 * d.zoom[1]) for t, d in part.items()}, CLOSE[1])
+        comb = Record(SPRITE, pictures.comb(h), kind, start, end, (STRIP // 2, h // 2), [[(*k, 0) for k in lines({t: d.at for t, d in part.items()}, CLOSE[0])], [(*k, 0) for k in wide], pairs, turn])
+        comb.order = (*key, (1 << 20, 0))
+        out.append(comb)
     if any(light):                                      # added light: the picture's shape in that colour over it
         shape = Record(SPRITE, pictures.sprite(name, (1, 1, 1), light, size, crop), MIXED, start, end, pivot,
                        [keys[0], keys[1], [(t, v | 100 << 8) for t, v in opacity], turn])

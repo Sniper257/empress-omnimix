@@ -368,7 +368,7 @@ for va in (0x1a2a00,0x1a2bc0):                                                  
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1a2c10),'jal','demo_hook')
 
-for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),(0x2088fc,0x20c770,'assist_line'),(0x20c9ec,0x140260,'assist_sound')):      # option_keys.c
+for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),*((va,0x131270,'option_frame') for va in (0x209448,0x2094fc,0x20a188,0x20a244)),(0x2088fc,0x20c770,'assist_line'),(0x20c9ec,0x140260,'assist_sound')):      # option_keys.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
 HOOKS[0x161c10]=(0x100000f1,'j','stats_count_hook')                                     # statistics.c

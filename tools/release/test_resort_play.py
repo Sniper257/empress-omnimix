@@ -30,6 +30,15 @@ class Play(unittest.TestCase):
         self.assertEqual(moved[0].keys[1], [(0, 130, 100, 0)])
         self.assertEqual(P.over(lights[:1], (225,), (97,), lambda *_: 1)[0].keys[1], [])
 
+    def test_the_screen_goes_black_over_stage_failed(self):
+        from types import SimpleNamespace as N
+        black = N(start=151, keys=[[], [(151, 4328, 3250, 0)], [(151, 100 << 8), (179, 100)], []])
+        failed = N(records=[N(start=151, keys=[[], [], [(151, 100 << 8)], []]), N(start=31, keys=[[], [(31, 100, 100, 0)], [], []]), black])
+        self.assertIs(P.left(failed), failed)
+        keys = {t: v & 255 for t, v in black.keys[2]}
+        self.assertEqual((min(keys), max(keys), keys[151], keys[152], keys[171]), (151, 171, 0, 8, 100))
+        self.assertEqual(failed.records[0].keys[2], [(151, 100 << 8)])
+
     def test_lane_is_filled(self):
         light = lambda x, zoom: Record(SPRITE, Sprite(Image.new('RGBA', (8, 8))), 2, 0, 9, (4, 4), [[(0, x, 300, 0)], [(0, zoom, 100, 0)], [], []])
         self.assertEqual([round(P.width(light(*a), 97), 2) for a in ((97, 1862), (97, 400), (140, 1862))], [1.61, 1.3, 1.3])

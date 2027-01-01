@@ -61,7 +61,7 @@ def empress_folder(folder):
     """A MEGAMIX folder with those of EMPRESS's banks that the sounds go into."""
     (folder / 'EMPRESS').mkdir(parents=True)
     exe, base = bytearray(M.FILE_TABLE - 0x100000 + 0x80 + 12 * 60), []
-    for file, bank in {1: empress_bank(24, 400), 2: empress_bank(14, 700), R.PICK_BANK: empress_bank(2, 1200)}.items():
+    for file, bank in {0: empress_bank(1, 1300), 1: empress_bank(24, 400), 2: empress_bank(14, 700), R.PICK_BANK: empress_bank(2, 1200)}.items():
         struct.pack_into('<3I', exe, M.FILE_TABLE - 0x100000 + 0x80 + 12 * file, 0x1000 * file, -(-len(bank) // 2048), len(bank))
         (folder / str(file)).write_bytes(bank)
         base.append('E %d 0 %d %d\n' % (M.FILE_LBA0 + 0x1000 * file, len(bank), file))
@@ -85,7 +85,7 @@ class Resort(unittest.TestCase):
         cls.ssp = older_arcade(root / 'JDZ', slots, slots=20000) / 'data/sd_data/sys_sd' / O.FILE
         cls.megamix = root / 'm'
         empress_folder(cls.megamix)
-        cls.own = {file: M.empress(cls.megamix, file).read_bytes() for file in (1, 2, R.PICK_BANK)}
+        cls.own = {file: M.empress(cls.megamix, file).read_bytes() for file in (0, 1, 2, R.PICK_BANK)}
         cls.made = R.made(cls.ssp, cls.megamix)
         cls.banks = {file: K.read(cls.made[file]) for file in R.BANKS}
 
