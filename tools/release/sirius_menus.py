@@ -604,6 +604,7 @@ def see_through(native, boxes, shapes):
 
 
 STAGES = {8: '1ST', 5: '2ND', 4: 'FINAL', 3: 'EXTRA'}
+BPM_DIGITS = 111
 
 
 def score_window(native, arcade):
@@ -615,6 +616,8 @@ def score_window(native, arcade):
         native.sprites[n].image = bluer(native.image(n), screens.lettered)
     for n, name in STAGES.items():
         native.sprites[n].image = centred(arcade.image('MU_' + name), (128, 48))
+    for k in range(10):
+        native.sprites[BPM_DIGITS + k].image = arcade.image('BPM%d' % k)
 
 
 def added(image, under):
