@@ -495,6 +495,21 @@ def test_a_song_in_two_pieces(monkeypatch):
     assert C.eased_events(charts, 1) == {(22334, 2)}
 
 
+def test_a_sound_has_its_own_level_and_place():
+    """Voltage: the arcade takes .375 dB for every step above 1 (bm2dx.exe 0x493d40, 0x493e30)."""
+    import numpy as np
+    wav = lambda ch: struct.pack('<4sI4s4sIHHIIHH4sI', b'RIFF', 36 + 200 * ch, b'WAVE', b'fmt ', 16, 1, ch, 44100, 88200 * ch, 2 * ch, 16,
+                                 b'data', 200 * ch) + np.full(100 * ch, 10000, '<i2').tobytes()
+    level = lambda attenuation, place=64: C.own_level({'attenuation': attenuation, 'place': place})
+    assert level(1) == level(0) == (1, 1) and abs(level(17)[0] - 10 ** -.3) < 1e-9 and level(17)[0] == level(17)[1]
+    assert level(1, 96) == (.5, 1) and level(1, 32) == (1, .5) and level(1, 0) == (1, .02)
+    plain = {'attenuation': 1, 'place': 64, 'wav': wav(2)}
+    assert C.levelled(plain) is plain
+    for channels in (1, 2):
+        rate, pcm = C.A.pcm(C.levelled({'attenuation': 17, 'place': 96, 'wav': wav(channels)})['wav'])
+        assert rate == 44100 and pcm.shape == (2, 100) and set(pcm[0]) == {2506} and set(pcm[1]) == {5012}
+
+
 def test_misplaced_streams():
     ok = {'banks': {'keys.bank': {'files': ['0']}}, 'streams': {'stream.bin': {'sound': 1}}}
     assert not C.misplaced(ok)

@@ -120,12 +120,12 @@ def read_2dx(data):
     for index, at in enumerate(offsets):
         if at + 24 > len(data) or data[at:at + 4] != b'2DX9':
             raise FormatError('.2dx entry %d is not 2DX9 (encrypted or different format?)' % index)
-        hsize, wsize, unk1, track, unk2, attenuation, loop = struct.unpack_from('<IIHhhhi', data, at + 4)
+        hsize, wsize, unknown, track, place, attenuation, loop = struct.unpack_from('<IIHhhhi', data, at + 4)
         start = at + hsize
         if hsize < 24 or start + wsize > len(data):
             raise FormatError('.2dx entry %d exceeds the archive' % index)
         entries.append({'index': index, 'track': track, 'attenuation': attenuation,
-                        'loop': loop, 'unk': (unk1, unk2), 'wav': data[start:start + wsize]})
+                        'place': place, 'loop': loop, 'unk': unknown, 'wav': data[start:start + wsize]})
     return name, entries
 
 
