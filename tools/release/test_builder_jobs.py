@@ -145,7 +145,7 @@ class Extras(unittest.TestCase):
         zipped.write_text('')
         chosen = dict(megamix=new, older=self.arcade(), remod=str(zipped), o=o)
         self.assertEqual(self.plan('sirius', **chosen), dict(release='skip', base='run', remod='run', **{'import': 'run'}, cache='run', image='run', copy='skip'))
-        self.assertEqual(self.rows[-2].values['path'], new + '.iso')
+        self.assertEqual(self.rows[-2].values['path'], str(Path(new).parent / 'SIRIUS.DVD5.ISO'))
         self.assertEqual(self.plan('sirius', **dict(chosen, contents=''))['import'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, older=''))['older'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, older=str(self.d / 'arcade')))['older'], 'need')
@@ -179,7 +179,7 @@ class Extras(unittest.TestCase):
         (self.megamix / 'remod').mkdir()
         (self.megamix / 'remod' / B.REMOD_NAME).write_text('')
         self.assertEqual(self.plan('iso', o=o), dict(image='run'))
-        self.assertEqual(self.rows[-1].values['path'], str(self.megamix.absolute()) + '.iso')
+        self.assertEqual(self.rows[-1].values['path'], str(self.megamix.absolute().parent / 'SIRIUS.DVD5.ISO'))
         self.assertEqual(self.plan('iso', megamix=str(self.d / 'none'), o=o)['megamix'], 'need')
 
     def test_resort_anthem_cs_from_nothing_to_an_iso(self):
@@ -196,6 +196,7 @@ class Extras(unittest.TestCase):
         notes = B.commands(self.rows, dict(v, lincle_notes=jdz), dict(OPTIONS, **chosen['o']))['import']
         self.assertEqual(notes[notes.index('--notes') + 1], jdz)
         self.assertEqual(['lincle_notes' in B.FIELDS[h.key] for h in HOMES], [True, True, False])
+        self.assertEqual(['resort' in B.FIELDS[h.key] for h in HOMES], [True, False, True])
         self.assertEqual([Path(B.work_folder(dict(v, work_name=h.work))).name for h in HOMES], ['arcade-batch', 'arcade-batch-resort', 'arcade-batch-lincle'])
         for wrong in ('', str(self.d / 'IIDX17'), str(self.d / 'arcade')):
             self.assertEqual(self.plan(key, **dict(chosen, older=wrong))['older'], 'need')

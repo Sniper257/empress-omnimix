@@ -177,7 +177,8 @@ class Builder:
         shown = FIELDS[self.tab] + MORE[self.tab] if self.game else ('picture',)
         named.update({n: '' for n in SPECIAL if n not in shown})
         named['contents'] = named['contents'] and str(contents_folder(named['contents']))
-        return dict({n: named[self.own(n)] for n in PATHS}, names={n: v.get() for n, v in self.names.items()}, **({'work_name': self.game.work} if self.game else {}))
+        home = {'work_name': self.game.work, 'images': self.game.images} if self.game else {}
+        return dict({n: named[self.own(n)] for n in PATHS}, names={n: v.get() for n, v in self.names.items()}, dual=self.flags[self.own('dual')].get(), **home)
 
     def options_of_job(self):
         out = dict({n: self.flags[self.own(n)].get() for n in FLAGS}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, songs=self.songs, steps=[n for n, v in self.steps.items() if v.get()])
@@ -460,7 +461,7 @@ class Builder:
         start = start if Path(start).is_dir() else str(Path(start).parent)
         kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png'), 'infinitas': ('PNG', '*.png'), 'readme': ('TXT', '*.txt *.nfo *.md')}
         if name == 'image':
-            now = Path(image_file(self.paths()) or self.game.name + '.iso')
+            now = Path(image_file(self.paths()) or self.game.images[0])
             picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])
         elif name in kinds:
             picked = filedialog.askopenfilename(initialdir=start, title=self.t(name), filetypes=[kinds[name], ('*', '*.*')])

@@ -37,6 +37,7 @@ static s32 luck[8],lucky;
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
 static skin_t skin;static u32 chosen,rolled;
 s32 qpro_locked(s32 k){(void)k;return 0;}
+static s32 outfit_song;void qpro_song_won(s32 won){outfit_song=won;}
 #define AUTO_PLAY_TEST
 static u8 auto_flags;
 #include "auto_play.c"
@@ -374,7 +375,7 @@ static void resort(void)
     stages(11,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10&&EV_CHART==2&&options[0][6]==1&&options[0][0]==7&&options[0][4]==3&&options[1][6]==1&&!options[1][1]&&!options[1][5]&&options[1][3]==4);
     play(4,EV_BONUS,2,60,0);assert(!event_locked(EV_BONUS)&&!options[0][6]);for(i=0;i<14;i++)assert(options[1][i]==i+1);memset(options,0,sizeof options);hard=0;
     assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));
-    assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
+    assert(spelt("TRAVEL")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
     spelt("RELOCK");skin.home_game=GAME_SIRIUS;
 }
 /* Lincle's: SHADE and DIAVOLO by the arcade's own numbers, then LINCLE KINGDOM. Songs: 0..8 the bosses, 100.. the others */
@@ -393,7 +394,7 @@ static void lincle(void)
     for(i=0;i<EVENT_SONGS;i++)event.song[i]=i==14||i==15||i==EV_PREVIEW?NOSLOT:SONG_KEY+i;for(i=0;i<HOME_SONGS;i++)event.home[i]=NOSLOT;
     for(k=100;k<200;k++)for(i=0;i<3;i++)summary[k][i]=11;
     /* SHADE: three stages of AA; DIAVOLO: AAA on ANOTHER with EX-HARD and the notes as written */
-    lplay(0,100,2,0,0);lplay(1,101,2,0,0);lplay(2,102,2,0,0);assert(event.folder==EV_OPENING&&EV_KIND==3);
+    lplay(0,100,2,0,0);lplay(1,101,2,0,0);lplay(2,102,2,0,0);EV_STAGE=3;assert(event.folder==EV_OPENING&&EV_KIND==1&&event_waits()==EV_FIRST);
     #define SHADE(d,great) (event.folder=EV_OPENING,EV_STAGE=3,lplay(3,EV_FIRST,d,great,0),event.next)
     hard=3;assert(SHADE(2,0)==EV_BONUS&&SHADE(1,0)<0&&SHADE(2,30)<0);hard=1;assert(SHADE(2,0)<0);hard=3;options[0][1]=1;assert(SHADE(2,0)<0);options[0][1]=0;
     SHADE(2,0);lplay(4,EV_BONUS,2,0,0);assert(!event_locked(EV_BONUS));lplay(0,100,2,0,0);lplay(1,101,2,0,0);lplay(2,102,2,0,0);assert(event.folder==EV_OPENING);       /* again and again */
@@ -442,6 +443,9 @@ static void lincle(void)
     for(i=4;i<8;i++)lplay(3,i,2,0,0);lplay(4,8,2,0,0);assert(kingdom_feather(8,2)&&kingdom_charts(8)==4&&!event_locked(8));lplay(3,7,2,0,0);assert(event.next<0);
     kept->treasure[TREASURE_RANK]=1;assert(kingdom_judge(0,2,1,1,1,3)&&!kingdom_judge(4,2,1,1,1,3));kept->treasure[TREASURE_RANK]=4;assert(kingdom_judge(4,2,1,1,2,3)&&kingdom_judge(8,2,1,1,1,3)&&!kingdom_judge(8,2,1,1,2,3));kept->treasure[TREASURE_RANK]=5;assert(kingdom_judge(8,2,1,1,7,3));
     n=kd.on;assert(n);kingdom_finish();assert(!kd.on&&!kingdom_bosses());
+    kept->dera=777;ev_kept[4]=0;assert(spelt("RELOCK")==4&&kept->dera==777&&!kept->experience&&!kept->feathers&&!kingdom_map()&&!stepup_place()&&!outfit_song&&event_locked(16)&&kingdom_closed(4)==7&&!spelt("SIRIUS")&&!spelt("RESORT"));
+    assert(spelt("LINCLE")==1&&stepup_place()==STEPUP_GOAL&&outfit_song&&event_locked(16));assert(spelt("KINGDOM")==2&&!event_locked(16)&&!event_locked(8)&&!kingdom_closed(4)&&kingdom_map()==1);
+    spelt("RELOCK");assert(!stepup_place()&&event_locked(8)&&spelt("QPRO")==5&&!event_locked(8)&&!kingdom_closed(4));spelt("RELOCK");
     event.open=1;assert(!kingdom_closed(5));event.open=0;event.kingdom=0;assert(!kingdom_closed(5));skin.home_game=GAME_SIRIUS;
 }
 /* the narrators and frames that are to be won; songs 520, 521 are the narrators', the events' in their places */

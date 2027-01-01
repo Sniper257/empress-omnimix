@@ -7,7 +7,7 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define PARTY_FLOW_TEST
 #define LOOP_PAD()
 #define I32(p) (*(s32 *)(p))
-enum {PARTY_SELECT,PARTY_BEFORE,PARTY_LIST,PARTY_PLAY,PARTY_STAGE,PARTY_RESULT,PARTY_AFTER,PARTY_EXTRA,PARTY_END};
+enum {PARTY_SELECT,PARTY_BEFORE,PARTY_LIST,PARTY_PLAY,PARTY_STAGE,PARTY_RESULT,PARTY_AFTER,PARTY_EXTRA,PARTY_END,PARTY_DECIDE};
 static sdb_t sdb;static struct event event;static s32 mode_party=1,mode=-1,side=1,played_as=-1,difficulty,EV_STAGE=9,EV_SONG,EV_CHART,flow_song,finished,staged,bound=1;
 static u8 state[0x100],*MS_STATE=state;static struct {s32 active,view;u8 *diffs;} window;
 #define party_there() 1
@@ -50,7 +50,7 @@ static s32 party_next(s32 screen)
     case PARTY_STAGE:return ++p->stage<3?PARTY_LIST:p->stage>3?PARTY_END:PARTY_RESULT;case PARTY_RESULT:return PARTY_AFTER;case PARTY_AFTER:return PARTY_EXTRA;}
     return PARTY_END;
 }
-void party_make0_hook(void){}void party_make1_hook(void){}void party_make5_hook(void){}void party_make6_hook(void){}
+void party_make0_hook(void){}void party_make1_hook(void){}void party_make5_hook(void){}void party_make6_hook(void){}void party_make9_hook(void){}
 void party_make16_hook(void){}void party_make17_hook(void){}void party_make18_hook(void){}
 /* LINCLE KINGDOM: its rules and screens stand in; own[] is what the game itself has after each scene */
 enum{KINGDOM_MAP=16,KINGDOM_BOSSES,KINGDOM_RESULT,BOSSES=9,PLACE_BOSSES=6};
@@ -64,6 +64,8 @@ static struct{s32 on,place,stage;}kd;static s32 kingdom_here,own[8],asked,met[5]
 static s32 bosses_chosen(s32 *chart){*chart=2;return 4;}
 static void kingdom_stage_begins(s32 stage,s32 boss){met[stage]=boss;}
 static void kingdom_finish(void){ended++;kd.on=0;}
+static s32 decides;
+#define decide_there() decides
 #include "party_flow.c"
 static u8 flow[0x40],scene[0x60];
 static s32 after(s32 answer){return party_flow_next(flow,answer);}
@@ -96,13 +98,16 @@ int main(void)
     DIFFICULTY_ROW[0]=3;for(i=1;i<5;i++)DIFFICULTY_ROW[i]=6;
     /* the game's scenes and ours */
     for(i=0;i<FLOW_SCENES*3;i++)game[i]=i;assert(party_scenes(game)==game);game[FLOW_SCENES*3]=FLOW_LEAVE;scenes=party_scenes(game);
-    assert(scenes[7]==7&&scenes[FLOW_SCENES*3]==0x40&&scenes[FLOW_SCENES*3+5]==(u32)party_make1_hook&&scenes[FLOW_SCENES*3+9]==0x46&&scenes[(FLOW_SCENES+4)*3]==0x50&&scenes[(FLOW_SCENES+6)*3]==0x52&&scenes[(FLOW_SCENES+FLOW_OURS)*3]==FLOW_LEAVE);
+    assert(scenes[7]==7&&scenes[FLOW_SCENES*3]==0x40&&scenes[FLOW_SCENES*3+5]==(u32)party_make1_hook&&scenes[FLOW_SCENES*3+9]==0x46&&scenes[(FLOW_SCENES+4)*3]==0x49&&scenes[(FLOW_SCENES+5)*3]==0x50&&scenes[(FLOW_SCENES+7)*3]==0x52&&scenes[(FLOW_SCENES+FLOW_OURS)*3]==FLOW_LEAVE);
     /* STANDARD itself stays as it is */
     sdb.event=&event;mode_party=0;assert(party_flow_begin(flow,0)&&!party_on()&&mode<0&&party_flow_first()==FLOW_LIST&&party_kind()==1);
     I32(flow+FLOW_PHASE)=2;assert(after(5)==5&&after(0)==0&&party_sign()==5);party_total(0,9,0,0);assert(put==9);
     /* left between two songs it shows the total of what was played, before the first it just ends */
     I32(flow+FLOW_SCENE)=FLOW_LIST;EV_STAGE=0;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&!EV_STAGE);
     EV_STAGE=2;assert(after(FLOW_LEAVE)==FLOW_TOTAL&&EV_STAGE==1&&!flow_extra);
+    /* the ONE MORE EXTRA STAGE: Resort Anthem has the screen after the choice before it */
+    decides=1;assert(!from(FLOW_TOTAL,0));flow_extra=1;assert(from(FLOW_TOTAL,0)==FLOW_PARTY+PARTY_DECIDE&&from(FLOW_PARTY+PARTY_DECIDE,0)==FLOW_PLAY&&!from(FLOW_PLAY,0));
+    decides=0;assert(!from(FLOW_TOTAL,0));flow_extra=0;
     I32(flow+FLOW_SCENE)=FLOW_TOTAL;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&EV_STAGE==1);I32(flow+FLOW_SCENE)=0;
     mode_party=1;party_flow_begin(flow,0);assert(party_on()&&!mode&&played_as==1&&!EV_STAGE&&DIFFICULTY_ROW[1]==0&&DIFFICULTY_ROW[2]==1);
     assert(party_flow_first()==0x40&&after(0)==0x41&&after(0)==FLOW_LIST&&difficulty==3);
@@ -116,7 +121,7 @@ int main(void)
     flow_song=3;for(i=0;i<3;i++){assert(after(0x24)==FLOW_PLAY&&EV_SONG==3&&EV_CHART==1&&EV_STAGE==i&&p->played[i]==1003);assert(after(0)==FLOW_STAGE&&staged==i+1);assert(after(0)==(i<2?FLOW_LIST:0x45));}
     EV_CHART=3;assert(party_kind()==PARTY_CHART_KIND);
     /* the extra song, or none of it */
-    p->extra[0].key=SONG_KEY+8;p->extra[0].chart=0;assert(after(0)==0x46&&after(0)==FLOW_PLAY&&EV_SONG==8&&!EV_CHART&&EV_STAGE==3&&after(0)==FLOW_STAGE&&after(0)==0x40);
+    p->extra[0].key=SONG_KEY+8;p->extra[0].chart=0;decides=1;assert(after(0)==0x46&&after(0)==FLOW_PARTY+PARTY_DECIDE&&from(FLOW_PARTY+PARTY_DECIDE,0)==FLOW_PLAY&&EV_SONG==8&&!EV_CHART&&EV_STAGE==3&&from(FLOW_PLAY,0)==FLOW_STAGE&&after(0)==0x40);decides=0;
     party_way.screen=PARTY_AFTER;bound=0;assert(after(0)==0x40);
     /* EXIT: to the events, with what was played, and out */
     party_way.screen=PARTY_LIST;p->stage=0;assert(after(FLOW_LEAVE)==0x40&&!finished);

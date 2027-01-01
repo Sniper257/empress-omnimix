@@ -24,6 +24,8 @@ class NewRecord(unittest.TestCase):
             self.assertEqual(R.RECORD_LINES.index(name), at)
         self.assertEqual(R.RESULT.index('new_rec_1p'), int(re.search(r'RECORD_CLIP (\d+)', text)[1]))
 
+        self.assertEqual(len(R.RECORD_LINES), int(re.search(r'RECORD_EXHARD = (\d+)', text)[1]))
+
     def test_the_persons_picture_is_where_the_clip_has_its_own(self):
         """It covered every plate (image of 1 Jan 2027)."""
         from types import SimpleNamespace

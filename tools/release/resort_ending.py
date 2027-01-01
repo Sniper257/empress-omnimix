@@ -71,12 +71,13 @@ SWIMWEAR = 'goli_chara', 'goli_chara_b'                 # not taken; in their pl
 FACE, FACE_COMES = 'bg_title', (60, 100)                 # that one, from the frame on in which they would be seen
 
 
-def how_to_play(native, arts):
-    art, before = arts('howto', ('lens_flare', 'white_ring')), native.used()
-    film = art.animation('howtoplay', without=SWIMWEAR, inside=True)
-    face = min(R.named(art, film, (FACE,)), key=lambda r: r.start)
-    (start, *at), shown = face.keys[0][0], face.keys[2]
-    film.records.append(replace(face, start=FACE_COMES[0], end=shown[-1][0], keys=[[(FACE_COMES[0], *at)], [], [(t, v) for t, (_, v) in zip(FACE_COMES, (shown[0], shown[-1]))], []]))
+def how_to_play(native, arts, file='howto', clip='howtoplay', halved=('lens_flare', 'white_ring'), without=SWIMWEAR):
+    art, before = arts(file, halved), native.used()
+    film = art.animation(clip, without=without, inside=True)
+    face = min(R.named(art, film, (FACE,)), key=lambda r: r.start) if without else None
+    if face:
+        (start, *at), shown = face.keys[0][0], face.keys[2]
+        film.records.append(replace(face, start=FACE_COMES[0], end=shown[-1][0], keys=[[(FACE_COMES[0], *at)], [], [(t, v) for t, (_, v) in zip(FACE_COMES, (shown[0], shown[-1]))], []]))
     for a in native.animations:
         a.records = []
     native.animations[HOW_TO_PLAY] = film

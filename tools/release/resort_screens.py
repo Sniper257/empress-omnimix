@@ -107,6 +107,9 @@ def pictured(native, art, names):
         native.sprites[n].image = image if image.size == size else M.centred(image, size)
 
 
+RESULT_COMBO = 'fullcombo'                              # CLEAR's with a FULL COMBO, after EMPRESS's animations (offdisc/stage_result.c)
+
+
 def behind(art, animation, number, size):
     """The clip's last, plain pictures stand for one that the program chooses: the game's callback of that number, of that size."""
     plain = {id(s) for key, s in art.pictures.made.items() if key[0] is None}
@@ -136,6 +139,7 @@ def result(native, arts, halved=RESULT_HALVED, clips=RESULT, plates=resort_timin
             shown(own, new, calls)
     plates(art, native.animations)
     trimmed(native, before)
+    native.animations.append(art.animation(RESULT_COMBO))
     pictured(native, art, RESULT_SPRITES)
 
 
@@ -145,12 +149,15 @@ RECORD_LINES = [*('ec_' + n for n in ('nplay', 'faile', '5k_ascr_clear', 'easyc'
 RECORD_FIRST = 222
 
 
-def stage_result(native, arts):
-    result(native, arts)
+def record_lines(native, art, lines=RECORD_LINES):
     if len(native.sprites) != RECORD_FIRST:
         raise ValueError('unknown pictures in container 2')
-    art = arts('result', RESULT_HALVED)
-    native.sprites += [Sprite(art.image(n), alone='new record') for n in RECORD_LINES]
+    native.sprites += [Sprite(art.image(n), alone='new record') for n in lines]
+
+
+def stage_result(native, arts):
+    result(native, arts)
+    record_lines(native, arts('result', RESULT_HALVED))
 
 
 # GAME OVER: container 308
@@ -401,6 +408,9 @@ def replaced(animation, old, new):
 KEY_WORD, KEY_LETTERS = 34, (1, 2, 46, 18)              # the arcade's VEFX in the line about the difficulty, and what stands there on the PS2 in EMPRESS's line, whose letters are the same
 
 
+SELECT_LINE = 290                                       # container 457's
+
+
 def select_line(line, own):
     """The arcade's line about the VEFX button with the PS2's SELECT; own: EMPRESS's line, white on black."""
     from PIL import Image
@@ -450,7 +460,7 @@ def course_select(native, arts):
     art = arts('expert', ('decide_bg1', 'decide_bg2', 'orange_waku', 'wave_bottom', 'white_ring', 'bg_black', 'orangeball'))
     pictures = art.pictures
     small = {c: art.image('asc_ori%d' % n) for n, c in enumerate(COURSE_ALPHABET)}
-    pictures.textures['b_vefx'] = select_line(pictures.textures['b_vefx'], native.image(290))
+    pictures.textures['b_vefx'] = select_line(pictures.textures['b_vefx'], native.image(SELECT_LINE))
     pictures.textures['setumei2'] = choosing                # it speaks of black keys that close a folder
     main = endless(art, 'expert_in', COURSE_FROM, lambda a: stand_in(art, a, {'cour_dp': 12}), without=('panel_waku',))
     boxes = course_boxes(art, (94, 301), (71, 74))
@@ -793,7 +803,7 @@ def more(originals, arts, page):
     import resort_gallery
     import resort_messages
     import resort_names
-    return ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts))
+    return ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals))
 
 
 def made(originals, arts, progress, page=None, label='resort anthem', builders=builders, more=more):

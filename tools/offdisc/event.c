@@ -53,6 +53,7 @@ static s32 event_all(void) { return sdb.event->open || ev_plays & PLAYS_ALL; }
 static u32 ev_test;
 #define ev_need(n) (ev_test ? 1 : (n))
 static s32 party_song(s32 k), party_song_won(void), party_first(void);      /* party.c */
+static void lincle_code(u32 done);      /* lincle_event.c */
 static s32 home_locked(s32 k)
 {
     s32 i;
@@ -60,6 +61,7 @@ static s32 home_locked(s32 k)
     return 0;
 }
 s32 qpro_locked(s32 k);                 /* qpro_screen.c */
+void qpro_song_won(s32 won);
 static s32 event_waits(void);
 static s32 event_locked(s32 k)
 {
@@ -111,7 +113,7 @@ static const struct extra_rule {
 } extra_rules[] = {
     { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0, 0, 0 },
     { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0, 1 },
-    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1, 0 },
+    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1, 1 },
 };
 #define extra_asks (&extra_rules[skin.home_game ? skin.home_game - 1 : 0])
 /* The first event is for three stages with the notes as they are written; the sum of their levels says how hard a chart it has */
@@ -203,15 +205,17 @@ static void home_check(void)
     if (combo >= ev_need(3)) won |= 1u << HOME_COMBO;
     home_won(won);
 }
-/* Codes (mod_menu.c), a letter at a time: SIRIUS (Resort Anthem: RESORT) opens the home version songs and PARTY MODE's, ROTATION (TOUR) the
- * event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores, AUTO has
- * every song played (auto_play.c), and no more when it comes again. Which one this letter ended, 0 none, CODE_OFF for AUTO's end. */
+/* Codes (mod_menu.c), a letter at a time: SIRIUS (Resort Anthem: RESORT) opens the home version songs and PARTY MODE's, ROTATION (TRAVEL)
+ * the event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores, AUTO
+ * (DEMO in the later two, whose songs give no U) has every song played (auto_play.c), and no more when it comes again. Lincle's: LINCLE for
+ * STEP UP, KINGDOM, QPRO for everything. Which one this letter ended, 0 none, CODE_OFF for AUTO's end. */
 #define CODES 6
 #define CODE_OFF (CODES + 1)
 static u32 event_code(u32 letter)
 {
-    static const char words[2][CODES][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER", "AUTO" }, { "RESORT", "TOUR", "TEST", "RELOCK", "ANTHEM", "AUTO" } };
-    const char (*word)[9] = words[skin.home_game == GAME_RESORT];
+    static const char words[3][CODES][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER", "AUTO" }, { "RESORT", "TRAVEL", "TEST", "RELOCK", "ANTHEM", "DEMO" },
+                                                { "LINCLE", "KINGDOM", "TEST", "RELOCK", "QPRO", "DEMO" } };
+    const char (*word)[9] = words[skin.home_game ? skin.home_game - 1 : 0];
     static u32 at[CODES];
     u32 i, done = 0;
     if (!rotation_on()) return 0;
@@ -231,6 +235,7 @@ static u32 event_code(u32 letter)
         ev_kept[6] = scene;
     }
     if (done == 5) ev_plays |= PLAYS_ALL;
+    if (done && skin.home_game == GAME_LINCLE) lincle_code(done);
     if (done == 6) { auto_code = !auto_code; return auto_code ? done : CODE_OFF; }
     if (done) pools_stale = (1u << NPOOL) - 1;
     return done;

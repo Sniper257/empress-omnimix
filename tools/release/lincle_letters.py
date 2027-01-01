@@ -48,6 +48,15 @@ class Letters:
         self.of = {c: i.resize((i.width, self.high), Image.BICUBIC) for c, i in self.of.items()}
         self.made()
 
+    def plain(self, word, height):
+        """White, without an edge."""
+        from PIL import Image
+        ink = self.set(word)
+        ink = ink.resize((round(ink.width * height / ink.height), height), Image.LANCZOS)
+        out = Image.new('RGBA', ink.size, (255, 255, 255, 0))
+        out.putalpha(ink)
+        return out
+
     def made(self):
         import numpy as np
         from PIL import Image, ImageDraw, ImageFilter
@@ -74,7 +83,8 @@ class Letters:
         b[:len(loop)] = loop
         b[high - len(loop):] = np.maximum(b[high - len(loop):], loop[::-1])
         put('B', b)
-        for letter, lines in {'V': ((0, 0, .5, 1), (1, 0, .5, 1)), 'Y': ((0, 0, .5, .55), (1, 0, .5, .55), (.5, .5, .5, 1))}.items():
+        for letter, lines in {'V': ((0, 0, .5, 1), (1, 0, .5, 1)), 'Y': ((0, 0, .5, .55), (1, 0, .5, .55), (.5, .5, .5, 1)),
+                              'K': ((0, 0, 0, 1), (1, 0, 0, .62), (.34, .42, 1, 1))}.items():
             wide = round(high * .84)
             image = Image.new('L', (wide, high))
             draw, r = ImageDraw.Draw(image), thick / 2

@@ -3,8 +3,10 @@ from functools import cached_property, partial
 
 import afp_native
 import lincle_courses
+import lincle_credits
 import lincle_play
 import lincle_select
+import resort_ending
 import resort_letters
 import resort_screens as R
 import resort_timing
@@ -17,6 +19,9 @@ TEAL = 176                                              # its hue
 TITLE = dict(halved=('lens_f',), smooth=('bg00',), login='logo_taiki', back=('bg00', 'bg01'),
              without=('txt_e_amu', 'coin', 'start', 'paseli_on', 'paseli_off', 'm_paseli', 'm_ketai', 'm_e_amu', 'event_mark', 'event_mark_open',
                       *('event_mark_p%d' % n for n in range(2, 7))))
+STYLE_UP = -18                                          # the window for the style: over both lines of the text
+LEAVES = 60                                             # frames
+WORDS, COUNTED = (10, 11, 39), 107                       # the result's animations; frames
 RESULT_HALVED = 'light_orange', 'orangeball', 'lostball', 'yellowball2'
 RESULTS = [n.replace('goli', 'expert') for n in R.RESULT]
 OPTIONS = {'EX_HARD': ('EXHARD', 2)}                     # START's window: that this arcade has and the older ones have not
@@ -35,20 +40,20 @@ RING_FROM = 60                                          # select_in stands still
 IDLE_FROM = 68                                          # m_change: all that flashes is over
 NAME_MIDDLE, TEXT_AT, TEXT_SIZE = (320, 296), (122, 357), (397, 68)
 HINT = 'button', 'button_d', 'shiro_decide'             # the arcade's white key; the PS2's signs stand there
-SIGNS_AT = 320, 333
+SIGNS_AT = 320, 341
+NAME_IN = S.NAME_AT[0] + 24, S.NAME_AT[1]               # the big name's middle in the game's window for it, which begins 24 px further left than EMPRESS's: these are wider
 RINGS = {'mode': ('mode_sel_bg', 20), 'music': ('music_sel_bg', 20)}         # the movie, the second at which it stands
 SAID = {99: 'co_ex', 133: 'co_dan', 90: 'co_tuto', 127: 'co_stan7k'}
 FIRST_LINE = {123: ('co_beg1', 0), 124: ('co_free1', 113)}       # without what they say of the number of songs: from this column on
 
 
-def pill(native, circle, cross):
-    """OK and EXIT with the PS2's buttons in one row on black."""
+def pill(arts, native, circle, cross):
+    """OK and EXIT with the PS2's buttons in one row on black, as high as Resort Anthem's."""
     import resort_home
     parts = [resort_home.seen(i) for word, sign, low in (('OK', circle, True), ('EXIT', cross, False))
-             for i in (M.lettering(word, (255,) * 3, (0, 0, 0)), resort_home.hers(native, sign), resort_home.pad(low))]
-    from PIL import Image
-    out = resort_home.bar((sum(i.width + 4 for i in parts) + 14, 20))
-    x = 6
+             for i in (arts.home().letters.plain(word, resort_home.SIGN), resort_home.hers(native, sign), resort_home.pad(low))]
+    out = resort_home.bar((sum(i.width + 4 for i in parts) + 14, resort_home.PILL[1]))
+    x = 7
     for n, image in enumerate(parts):
         out.alpha_composite(image, (x, (out.height - image.height) // 2))
         x += image.width + (10 if n == 2 else 4)
@@ -150,7 +155,9 @@ def decided_oval(art, shape):
 
 
 def mode(native, arts):
+    import lincle_home
     import lincle_letters
+    import resort_home
     art = arts('mode', ('waku_top_grd01', 'grd_bg'), full=('waku_top', 'waku_under'))
     A, before = native.animations, native.used()
     if len(A) != R.MODE_ANIMATIONS or len(native.sprites) != R.MODE_SPRITES:
@@ -159,12 +166,12 @@ def mode(native, arts):
     large = {w: Sprite(art.image('bn_' + MODE_ARCADE[w]) if w in MODE_ARCADE else letters.big(SAYS.get(w, w))) for w in S.WHEEL}
     names = [Sprite(art.image('list_%s_%s' % (LISTED_AS.get(w, MODE_ARCADE[w]), state)) if w in MODE_ARCADE else letters.listed(SAYS.get(w, w).replace(' ', '/'), state))
              for state in ('on', 'of') for w in S.WHEEL]
-    signs = Sprite(pill(native, *R.SIGNS[459]))
+    signs = Sprite(pill(arts, native, *R.SIGNS[459]))
     number = {id(s): n for n, s in enumerate(native.sprites)}
     named = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
     labels = {n + k for n in S.MODE_LABELS for k in (0, 1)} | set(S.TABS)
     middle = lambda s: (s.image.width // 2, s.image.height // 2)
-    big = lambda w: alone(large[w], middle(large[w]), S.NAME_AT, 120)
+    big = lambda w: alone(large[w], middle(large[w]), NAME_IN, 120)
     for a in A:
         there = {number.get(id(r.what)) for r in a.records if r.kind == SPRITE}
         word = next((named[n] for n in there if n in named), None)
@@ -179,7 +186,7 @@ def mode(native, arts):
         """The big name as it moves in this clip, by the game's callback."""
         made = art.animation(clip, only=('bn_standard',))
         for r in made.records:
-            r.kind, r.what, r.pivot = CALLBACK, 0, S.NAME_AT
+            r.kind, r.what, r.pivot = CALLBACK, 0, NAME_IN
         return made.records
     turned = name('title_change')
     turned[0].end = max(turned[0].end, A[S.MODE_BIG[0]].length)
@@ -193,10 +200,16 @@ def mode(native, arts):
     A[S.MODE_BACK].records, A[S.MODE_BACK].length = [afp_native.looped(art.animation('under_maru'))], S.LONG
     decided = art.animation('m_decide', without=HINT)
     shown(A[S.MODE_DECIDED], decided, name('title_decide'))
+    for r in A[S.MODE_DECIDED].records:
+        r.end += (LEAVES - decided.length) * (r.end > decided.length)
+    A[S.MODE_DECIDED].length = LEAVES                   # meanwhile the screen goes to black (offdisc/select_badges.c, mode_ovals)
     ovals = [Sprite(art.image('panel%d_%s' % (n, state))) for state in ('of', 'on', 'on_o', 'on_y') for n in (1, 2)]
     A += [endless(art, 'select_in_stepup', RING_FROM), art.animation('select_out_stepup', hold=False),
           *(alone(s, middle(s), (160, 90)) for s in ovals + names), big('PARTY'),
           alone(signs, middle(signs), SIGNS_AT), art.animation('select_decide_stepup', hold=False), *(decided_oval(art, n) for n in (1, 2))]
+    resort_home.play_style(native, arts.home(), lincle_home.ORANGE, None)
+    for n in resort_home.STYLE_WINDOW:
+        A[n].records = [r.moved(0, STYLE_UP) for r in A[n].records]
     trimmed(native, before)
     text = lambda n, *images: native.sprites.__setitem__(n, native.sprites[n]) or setattr(native.sprites[n], 'image', centred(images, TEXT_SIZE))
     for n, own in SAID.items():
@@ -209,8 +222,24 @@ def mode(native, arts):
     native.sprites.insert(R.MODE_SPRITES, Sprite(centred([art.image('co_stepup')], TEXT_SIZE)))
 
 
-BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS, howto='tutorial'), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE)), 308: partial(R.game_over, **GAME_OVER),
-         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD}
+def title(native, arts):
+    """After START the arcade fades the screen as it is (10063110)."""
+    R.title(native, arts, **TITLE)
+    for a in (native.animations[n] for n in S.LOGIN):
+        a.records, a.length = [lincle_select.black(0, LEAVES), *(r.moved(0, 0, end=min(r.end, LEAVES + 1)) for r in a.records if r.start <= LEAVES)], LEAVES
+
+
+def result(native, arts):
+    """CLEAR, FAILED and FULL COMBO go as the count ends (1005ff3f)."""
+    R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE))
+    for a in (native.animations[n] for n in WORDS):
+        a.records, a.length = [r.moved(0, 0, end=min(r.end, COUNTED + 1)) for r in a.records if r.start <= COUNTED], COUNTED
+    R.record_lines(native, arts('result', RESULT_HALVED), [*R.RECORD_LINES, 'ec_exhcle'])
+
+
+BUILD = {3: title, 459: mode, 297: partial(R.options, there=OPTIONS, howto='tutorial'), 2: result, 308: partial(R.game_over, **GAME_OVER),
+         192: partial(resort_ending.how_to_play, file='tutorial', clip='howto', halved=('lens_f',), without=()),
+         **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD, **lincle_credits.BUILD}
 
 
 def builders():
@@ -224,5 +253,5 @@ def more(originals, arts, page):
     import lincle_play
     import resort_messages
     import resort_names
-    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, {'lincle': '19th'})), \
+    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'})), \
         ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))), ('other song selects', lambda: lincle_select.others(originals[303], arts))

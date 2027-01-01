@@ -1,10 +1,11 @@
-/* NEW RECORD on the stage result, which EMPRESS has the clip for and never shows, as Resort Anthem's arcade has it (its 1005bc60, 1005dd00,
- * 1005be60 to 1005c1f0): in the place of the DJ LEVEL's letters, with the clear, DJ LEVEL, EX SCORE and MISS COUNT; what is better than
+/* NEW RECORD on the stage result, which EMPRESS has the clip for and never shows, as the arcades of Resort Anthem (its 1005bc60, 1005dd00,
+ * 1005be60 to 1005c1f0) and Lincle (1005de20, 1005fbd0, 1005e140 to 1005e410) have it: in the place of the DJ LEVEL's letters, with the clear, DJ LEVEL, EX SCORE and MISS COUNT; what is better than
  * the record stands beside the old one. Its pictures: release/resort_screens.py. Included by fast_slow.c. */
 #define RECORD_BYTES 28
 #define RECORD_CLIP 12                  /* animations of container 2, 1P's and 2P's */
 #define RECORD_PICTURES (2u<<16|222)
-enum { RECORD_LAMPS, RECORD_COMBO = 6, RECORD_LEVELS = 9, RECORD_ARROW = 17, RECORD_SCORE, RECORD_MISS, RECORD_DIGITS };       /* of them */
+enum { RECORD_LAMPS, RECORD_COMBO = 6, RECORD_LEVELS = 9, RECORD_ARROW = 17, RECORD_SCORE, RECORD_MISS, RECORD_DIGITS, RECORD_EXHARD = 30 };       /* of them; the last one is Lincle's */
+enum { LAMP_HARD = 5, LAMP_EXHARD, LAMP_COMBO };                      /* Lincle's numbers */
 enum { RECORD_LETTERS = 5, RECORD_AFTER = 120, RECORD_KEY = 60, RECORD_STAYS = 60, RECORD_OPEN = 25, RECORD_LAYER = 14 };     /* the player's state in the scene; frames */
 #ifndef RECORD_TEST
 #define record_key(side) ((s32 (*)(s32))0x130690)(side)
@@ -23,7 +24,7 @@ static struct {
 static void new_record_before(const u8 *record, s32 chart)
 {
     for (u32 i = 0; i < RECORD_BYTES; i++) { new_record.before[i] = record ? record[i] : 0; LOOP_PAD(); }
-    new_record.played = skin.home_game == GAME_RESORT && chart != 3;
+    new_record.played = skin.home_game >= GAME_RESORT && chart != 3;
     for (u32 i = 0; i < 2; i++) { new_record.tick[i] = new_record.shown[i] = 0; LOOP_PAD(); }
 }
 static void new_record_after(s32 saved) { new_record.played = new_record.played && saved; }
@@ -31,8 +32,13 @@ static s32 record_lamp(const s32 *result, s32 side)
 {
     const s32 *o = (const s32 *)ev_options(side);
     if (result[EV_FAILED]) return 1;
-    if (event_combo(result)) return RECORD_COMBO;
-    return ev_hard(side) ? 5 : ev_easy(side) ? 3 : 4 - 2 * (o[7] || o[8]);
+    if (event_combo(result)) return LAMP_COMBO;
+    return ev_hard(side) ? LAMP_HARD + (skin.home_game == GAME_LINCLE && ev_hard_kind(side) == 3) : ev_easy(side) ? 3 : 4 - 2 * (o[7] || o[8]);
+}
+static s32 record_old_lamp(const u8 *record)
+{
+    s32 lamp = record[15] >> 5;
+    return lamp > LAMP_HARD ? LAMP_COMBO : lamp + (lamp == LAMP_HARD && skin.home_game == GAME_LINCLE && record[27] >> 7);      /* ReMOD's mark */
 }
 /* whether the player has one; not with AUTO SCRATCH or 5KEYS */
 static s32 record_read(s32 side)
@@ -42,7 +48,7 @@ static s32 record_read(s32 side)
     s32 old = *(const u16 *)(was + 8) & 0x3fff, missed = *(const short *)(was + 12), rank = event_rank(result);
     if (!new_record.played || o[7] || o[8] || legacy_used) return 0;
     new_record.score = (struct record_line){ old, result[EV_JUDGED] * 2 + result[EV_JUDGED + 1], 0 };
-    new_record.lamp = (struct record_line){ old ? was[15] >> 5 : 0, record_lamp(result, side), 0 };
+    new_record.lamp = (struct record_line){ old ? record_old_lamp(was) : 0, record_lamp(result, side), 0 };
     new_record.level = (struct record_line){ was[11] >> 4, rank, old && rank < was[11] >> 4 };
     new_record.miss = (struct record_line){ old ? (short)(missed << 1) >> 1 : -1, result[EV_FAILED] ? -1 : result[EV_JUDGED + 3] + result[EV_JUDGED + 4], 0 };
     new_record.score.better = new_record.score.now > old;
@@ -63,6 +69,7 @@ static void record_number(s32 v, s32 x, s32 y)
         LOOP_PAD();
     }
 }
+static s32 record_lamp_picture(s32 lamp, u32 colour) { return lamp == LAMP_EXHARD ? RECORD_EXHARD : lamp == LAMP_COMBO ? RECORD_COMBO + colour : lamp; }
 /* a line's two values, or the new one alone in the middle; digits: numbers, else pictures */
 static void record_values(const struct record_line *line, u32 pictures, s32 digits, s32 x, s32 y, s32 arrow, s32 apart, s32 both)
 {
@@ -79,8 +86,8 @@ static void record_lines(s32 x, u32 tick)
 {
     struct record_line lamp = new_record.lamp;
     s32 played = new_record.score.old > 0;
-    if (lamp.now == RECORD_COMBO) lamp.now += tick / 2 % 3;
-    if (lamp.old > RECORD_COMBO) lamp.old = RECORD_COMBO;
+    lamp.old = record_lamp_picture(lamp.old, tick / 2 % 3);
+    lamp.now = record_lamp_picture(lamp.now, tick / 2 % 3);
     record_values(&lamp, RECORD_LAMPS, 0, x, 58, 58, 58, played);
     record_values(&new_record.level, RECORD_LEVELS, 0, x, 89, 92, 50, played);
     record_mark(RECORD_SCORE, x, 123, 0);
@@ -94,7 +101,7 @@ static void record_lines(s32 x, u32 tick)
 static void new_record_frame(u8 *scene, s32 side, s32 state, s32 *leaving)
 {
     s32 style = ok_mode();
-    if (skin.home_game != GAME_RESORT || state != RECORD_LETTERS || (style < 4 && side != (style == 1)) || !record_read(side)) return;
+    if (skin.home_game < GAME_RESORT || state != RECORD_LETTERS || (style < 4 && side != (style == 1)) || !record_read(side)) return;
     u32 since = new_record.tick[side]++;
     if (!new_record.shown[side]) {
         if (since < RECORD_AFTER && !(since >= RECORD_KEY && record_key(side))) { *leaving = 0; return; }

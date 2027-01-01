@@ -1941,6 +1941,7 @@ party_make\n\()_hook:
         PARTY_MAKE 1
         PARTY_MAKE 5
         PARTY_MAKE 6
+        PARTY_MAKE 9
         PARTY_MAKE 16
         PARTY_MAKE 17
         PARTY_MAKE 18

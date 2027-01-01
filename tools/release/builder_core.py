@@ -413,7 +413,7 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
           SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'remod'),
           RESORT.key: ('megamix', 'iso', 'contents', 'older', 'lincle_notes', 'remod'),
-          LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'remod'),
+          LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
           'iso': ('megamix', 'image', 'readme'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
@@ -588,8 +588,10 @@ def title_marks(v):
 
 
 def image_file(v):
-    """The ISO to make: beside the folder and named like it, unless chosen."""
-    return v.get('image') or (str(Path(v['megamix']).absolute()) + '.iso' if v['megamix'] else '')
+    """The ISO to make: beside the folder unless chosen; under one of the game's two names, the one for the DVD it is made for."""
+    images = v.get('images', SIRIUS.images)
+    image = Path(v.get('image') or (Path(v['megamix']).absolute().parent / images[0] if v['megamix'] else ''))
+    return '' if image == Path() else str(image.with_name(images[bool(v.get('dual'))]) if image.name.upper() in images else image)
 
 
 def has_readme(v):

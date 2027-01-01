@@ -40,6 +40,7 @@ static s32 qpro_has(s32 kind, s32 part)
 
 /* RUSH! PRINCESS GLASS OVER-KNEE! opens for good once a player wears the arcade's outfit for it, with any face */
 s32 qpro_locked(s32 k) { return qpro_there() && sdb.event->qpro->song == SONG_KEY + k && !qp_kept->song; }
+void qpro_song_won(s32 won) { if (qpro_there()) qp_kept->song = won; }
 static s32 qpro_outfit(s32 player)
 {
     const u8 *wears = qp_kept->wears[player];

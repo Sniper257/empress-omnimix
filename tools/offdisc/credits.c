@@ -2,7 +2,7 @@
  * game's, with its loading and way out; what it shows is the arcade's three animations over the star globe, and their
  * background behind it. */
 #define CREDITS_FIRST 4                 /* of container 1 */
-#define CREDITS_LENGTH (skin.home_game == GAME_RESORT ? 6707 : 5400)     /* Resort Anthem's: its music's 111.89 s */
+#define CREDITS_LENGTH (skin.home_game == GAME_RESORT ? 6707 : skin.home_game == GAME_LINCLE ? 2570 : 5400)     /* Resort Anthem's: its music's 111.89 s; Lincle's: lincle_credits.py */
 #define CREDITS_SKIP 60                 /* from when on a button ends them */
 #define CREDITS_PATIENCE 300            /* frames for the music to load */
 #ifndef CREDITS_TEST
@@ -36,4 +36,4 @@ s32 credits_step(u8 *scene)
 
 /* 0x1860f8 and 0x186258, EMPRESS's space behind it: how it begins, and every frame */
 void credits_sky_begin(s32 stars) { if (!credits_on()) ((void (*)(s32))0x14af10)(stars); }
-void credits_sky(s32 light) { if (credits_on()) { if (skin.home_game != GAME_RESORT) club_shown(FREE_LAYER); } else ((void (*)(s32))0x14ae40)(light); }
+void credits_sky(s32 light) { if (credits_on()) { if (skin.home_game < GAME_RESORT) club_shown(FREE_LAYER); } else ((void (*)(s32))0x14ae40)(light); }

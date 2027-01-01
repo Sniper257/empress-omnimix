@@ -364,6 +364,7 @@ def home_files(source, originals, megamix, progress, page, own):
     import lincle_qpro
     import lincle_qpro_own
     import lincle_screens
+    import lincle_select
     import lincle_sounds
     import lincle_stepup
     import resort_home
@@ -371,7 +372,10 @@ def home_files(source, originals, megamix, progress, page, own):
     arts, data = lincle_screens.Arts.of(source), source.parent
     at = lambda step: progress('lincle menus: ' + step)
     out = screens.made(originals, arts, progress, page, 'lincle', lincle_screens.builders, lincle_screens.more)
+    selects = M.PS2 % 303, lincle_select.W.EVENT_FILE, lincle_select.STEPUP_FILE
+    out.update(M.evened({name: out[name] for name in selects if name in out}))
     out[M.PS2 % MODE_RINGS] = C.container(originals[MODE_RINGS], rings(True))
+    out[M.UNLOCKED] = M.style_logos.packed([M.glowing(M.T.Container(out[M.PS2 % 0]).sprite(M.ROW), R.ROW_LIGHT)])
     ssp, program = lincle_sounds.find(data), data.parent / 'modules' / 'bm2dx.dll'
 
     def title():

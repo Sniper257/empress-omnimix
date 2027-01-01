@@ -26,6 +26,11 @@ class Home:
         return self.name + ' CS'
 
     @property
+    def images(self):
+        """The ISO's name for one layer and for two."""
+        return tuple(self.name.split()[0] + '.%s.ISO' % disc for disc in ('DVD5', 'DVD9'))
+
+    @property
     def options(self):
         return ['styleoff empress', 'menus ' + self.menus, 'frame ' + self.frame]
 

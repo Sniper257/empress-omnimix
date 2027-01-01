@@ -16,7 +16,7 @@
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
 #define ok_black(opacity,layer) (((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,opacity,100,0,layer))
-#define OK_SHADED (skin.home_game==GAME_RESORT)
+#define OK_SHADED (skin.home_game>=GAME_RESORT)
 #define ok_packets (*(u32 *volatile *)0x2ad040)         /* the game's drawing list goes on here */
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };

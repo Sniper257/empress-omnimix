@@ -153,7 +153,7 @@ static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
     return I32(ctx + CTX_KIND) == KIND_RECORDS && id == EVERY_CHART ? VF_ALL : vf_of(id);
 }
 
-static int failed_on(void) { return skin.home_game == GAME_SIRIUS && sdb.fold_n[FAILED_FOLDER - FOLD0]; }
+static int failed_on(void) { return skin.home_game && sdb.fold_n[FAILED_FOLDER - FOLD0]; }
 /* virtual folder of a music-select folder id, -1 = the game's alone */
 static s32 vf_of(s32 id)
 {
@@ -1399,6 +1399,7 @@ static void qr_select_clear(void);
 #include "mod_menu.c"
 #include "qpro.c"
 #include "dellar.c"
+#include "stage_result.c"
 #include "qpro_scenes.c"
 #include "party_screens.c"
 #include "party_flow.c"

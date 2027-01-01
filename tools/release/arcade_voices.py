@@ -30,7 +30,7 @@ voices.txt, which the launcher reads:
   bank <variant> <file id> voices/<file>  the launcher puts the file at fresh sectors and points the file table there
   narrators <variant> <number>            of a PS2 game that has several, in the first banks
   style <style folder> <folder voice>     a newer style's added voice
-  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR, SIRIUS PS2's FAILED), or DECIDES
+  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR, the PS2 games' FAILED), or DECIDES
 """
 import argparse
 import hashlib

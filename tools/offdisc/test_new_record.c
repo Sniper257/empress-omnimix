@@ -12,6 +12,7 @@ static s32 results[2][32],options[2][14],mode,level,combo,hard,easy,legacy_used,
 #define ev_result(side) results[side]
 #define ev_options(side) options[side]
 #define ev_hard(side) hard
+#define ev_hard_kind(side) hard
 #define ev_easy(side) easy
 #define event_rank(r) level
 #define event_combo(r) combo
@@ -41,12 +42,15 @@ int main(void)
     record(1100,4,1,8);frames(0,200);assert(sounds==1);                                                        /* one BAD less */
     results[0][EV_FAILED]=1;record(1100,4,1,8);frames(0,200);assert(!sounds);results[0][EV_FAILED]=0;          /* but not of a failed one */
     hard=1;record(1100,4,1,7);frames(0,200);assert(sounds==1&&new_record.lamp.now==5);hard=0;
-    combo=1;record(1100,5,1,7);frames(0,150);assert(new_record.lamp.now==6);combo=0;
+    combo=1;record(1100,5,1,7);frames(0,150);assert(new_record.lamp.now==LAMP_COMBO);combo=0;
     new_record_before(0,2);sounds=0;frames(0,200);assert(sounds==1&&drawn[0]==4&&drawn[1]==RECORD_LEVELS+1&&drawn[2]==RECORD_SCORE&&drawn[3]==RECORD_DIGITS);       /* the first play: no old values */
     options[0][7]=1;record(0,0,0,0);frames(0,200);assert(!sounds);options[0][7]=0;
     new_record_before(0,3);frames(0,200);assert(!sounds);new_record_before(0,2);new_record_after(0);frames(0,200);assert(!sounds);      /* BEGINNER; a lesson, which is not saved */
     mode=1;record(1000,4,2,20);frames(0,200);assert(!sounds);frames(1,200);assert(sounds==1);                 /* 2P alone */
     mode=4;record(1000,4,2,20);frames(0,200);frames(1,200);assert(sounds==2);mode=0;
-    skin.home_game=GAME_LINCLE;record(1000,4,2,20);frames(0,200);assert(!sounds&&leaving);
+    hard=3;record(1100,5,1,7);frames(0,200);assert(!sounds);                                                   /* Resort Anthem knows no EX-HARD */
+    skin.home_game=GAME_LINCLE;record(1100,5,1,7);frames(0,200);assert(sounds==1&&drawn[0]==RECORD_ARROW&&drawn[1]==5&&drawn[2]==RECORD_EXHARD);
+    new_record.before[27]=0x80;new_record.tick[0]=new_record.shown[0]=sounds=0;frames(0,200);assert(!sounds);hard=0;
+    skin.home_game=1;record(1000,4,2,20);frames(0,200);assert(!sounds&&leaving);
     return 0;
 }

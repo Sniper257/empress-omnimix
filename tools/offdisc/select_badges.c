@@ -251,12 +251,14 @@ static void resort_panel(const u8 *params)
 #define RANDOM_ROW 124                  /* a wheel row that is no song: this and above */
 /* Lincle's panel, its callback at the corner of the arcade's clips, by its number_in and select_diff: the names and the levels come one
  * after the other, the chosen one's in colour; the mark behind them begins anew on a change. Its sprites (lincle_select.py) after the
- * levels: the names lit, the black ANOTHER's as the fourth, then dark; BEGINNER's three signs, the charge notes' mark, a folder's three, two for STEP UP's rows */
+ * levels: the names lit, the black ANOTHER's as the fourth, then dark; BEGINNER's three signs, the charge notes' mark, a folder's three, two for STEP UP's rows,
+ * PLAYER 01 and 02 */
 #define LINCLE_PITCH 80
 #define LINCLE_DARK 4
 #define LINCLE_SIGNS (LOOK_BAR+8)
 #define LINCLE_FOLDER (LOOK_BAR+12)
 #define LINCLE_PLAYED (LOOK_BAR+15)      /* on a row of STEP UP: played, cleared */
+#define LINCLE_PLAYERS (LOOK_BAR+17)
 #define LINCLE_MARK 50                  /* 303's animation */
 #define SELECT_CONTAINER 0x12f
 #define MARK_ANEW 90
@@ -659,15 +661,21 @@ static void mode_panels(const u8 *scene)
 #define OVAL_SLIDE 10
 #define OVAL_DECIDED (OVAL_NAMES+2*MODE_NAMED+2)       /* the light, then both shapes: so many frames */
 #define OVAL_FRAMES 50
+#define OVAL_FADE 60                    /* .. and in so many the screen goes to black (0x10047352) */
+#ifndef mode_black
+#define mode_black(level) ((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,level,100,0,0)
+#endif
 static s32 between(s32 tick,s32 from,s32 to) {return tick<=from?0:tick>=to?100:100*(tick-from)/(to-from);}
 static void oval_draw(u32 animation,s32 x,s32 y,s32 own) {mode_draw(animation,0,1,x-160,y-90,100,100,own,PANEL_LAYER);}        /* its middle; they stand at 160, 90 */
 static void mode_ovals(const u8 *scene)
 {
-    static s32 was,first,left,tick,gone,decided;                                                    /* left: how far they still have to go on; gone: the place of the one before */
+    static s32 was,first,left,tick,gone,decided,fade;                                                    /* left: how far they still have to go on; gone: the place of the one before */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),mode,rows,at,k;
     mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
     decided=I32(state)&4?decided+(decided<OVAL_FRAMES-1):0;
+    fade=decided?fade+(fade<OVAL_FADE):0;
+    if (fade)mode_black(fade*100/OVAL_FADE);
     k=(frame-OVAL_SIGNS)*8;
     if (k>0 && !decided)mode_draw(OVAL_NAMES+2*MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);
     if (frame<=OVAL_COME) {
@@ -827,10 +835,10 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     return at;
 }
 
-/* 0x18c5e0 and 0x1952b4, a song was chosen: Resort Anthem's arcade has a clip of its own for two players, with a line for each (0x1004f613) */
+/* 0x18c5e0 and 0x1952b4, a song was chosen: the later arcades have a clip of its own for two players, with a line for each (Resort Anthem's 0x1004f613, Lincle's 0x100536ef) */
 void decide_clip(u8 *part,u32 clip,u32 flag)
 {
-    select_start(part,clip+(skin.home_game==GAME_RESORT && select_style()>=4),flag);
+    select_start(part,clip+(skin.home_game>=GAME_RESORT && select_style()>=4),flag);
 }
 
 /* 0x190180, before the game draws one of the variable sprites after a song was chosen: it has the texts only centred.
@@ -845,7 +853,7 @@ s32 decide_draw(u8 *params)
         if (song>=0)BADGE_DRAW((kind==3?STAGE_ART:STAGE_LEVELS)+song,2,params);
         return 1;
     }
-    if (skin.home_game==GAME_RESORT && kind==5) {BADGE_DRAW(RESORT_PLAYERS+(select_style()&1),2,params);return 1;}
+    if (skin.home_game>=GAME_RESORT && kind==5) {BADGE_DRAW((skin.home_game==GAME_RESORT?RESORT_PLAYERS:LINCLE_PLAYERS)+(select_style()&1),2,params);return 1;}
     if (kind>2)return 0;
     song=I32(MS_STATE+0x28);
     sprite=kind==0?spr_panel_genre(song):kind==1?spr_panel_big(song):spr_panel_artist(song);

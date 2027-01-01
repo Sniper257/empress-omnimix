@@ -44,7 +44,17 @@ LETTERS = {                                             # width and lines
     'u': (13, line((2, 7), (2, 15.4)), arc(6.6, 15.4, 4.6, 4.6, 180, 0), line((11.2, 7), (11.2, 21.9))), 'v': (12, line((1.4, 7), (6, 20.4), (10.6, 7))),
     'w': (20, line((1.4, 7), (5.8, 20.4), (10, 8), (14.2, 20.4), (18.6, 7))),
     'x': (12, line((1.4, 7), (10.6, 21.9)), line((10.6, 7), (1.4, 21.9))), 'y': (13, line((1.4, 7), (7, 19.6)), line((11.8, 7), (3.4, 28))),
-    'z': (11, line((.6, 8.9), (9.4, 8.9), (1.6, 20), (10.4, 20)))}
+    'z': (11, line((.6, 8.9), (9.4, 8.9), (1.6, 20), (10.4, 20))),
+    'H': (17, line((2, .1), (2, 21.9)), line((15, .1), (15, 21.9)), line((2, 10.6), (15, 10.6))), 'J': (11, line((9, .1), (9, 15.4)), arc(5, 15.4, 4, 4.8, 0, 170)),
+    'K': (15, line((2, .1), (2, 21.9)), line((13.4, .1), (2, 12.6)), line((5.6, 9), (13.8, 21.9))),
+    'U': (16, line((2, .1), (2, 14.4)), arc(8, 14.4, 6, 5.8, 180, 0), line((14, .1), (14, 14.4))), 'X': (16, line((1.4, .1), (14.6, 21.9)), line((14.6, .1), (1.4, 21.9))),
+    'f': (9, line((3.6, 3.6), (3.6, 21.9)), arc(7.2, 3.4, 3.6, 3.6, 180, 290), line((0, 8.8), (8.4, 8.8))),
+    'h': (13, line((2, -2), (2, 21.9)), arc(6.6, 13.4, 4.6, 4.6, 180, 360), line((11.2, 13.4), (11.2, 21.9))),
+    '0': (15, arc(7.5, 11, 5.6, 9, 0, 360)), '1': (8, line((1, 4.4), (5.4, 2), (5.4, 21.9))), '7': (13, line((.6, 2), (11.4, 2), (4, 21.9))),
+    '2': (14, arc(6.8, 6.9, 5, 4.9, 190, 375), line((11.6, 8.2), (1.6, 20), (12.6, 20))),
+    '3': (13, arc(6, 6.4, 4.6, 4.4, 200, 440), arc(6, 15.2, 5, 4.9, -80, 160)), '9': (15, arc(7.5, 7.4, 5.4, 5.4, 0, 360), line((12.9, 7.4), (7.6, 21.9))),
+    '(': (7, arc(9, 12, 7, 13.4, 135, 225)), ')': (7, arc(-2, 12, 7, 13.4, -45, 45)), ',': (5, line((3, 19.6), (1.6, 24.4))), '-': (9, line((1, 13.4), (8, 13.4))),
+    '&': (18, line((16, 21.9), (5, 7.6)), arc(7.6, 5.4, 3.6, 3.8, 145, 385), line((10.9, 7.2), (4, 12.4)), arc(7, 16, 5, 4.4, 20, 230))}
 
 
 @lru_cache(None)
@@ -72,8 +82,11 @@ class Titles:
 
     @lru_cache(None)
     def written(self, *words, height=None):
+        return self.set(' '.join(words).replace('& ', '').title(), height)
+
+    def set(self, text, height=None, colour=BLUE):
+        """As it is."""
         from PIL import Image, ImageChops, ImageFilter
-        text = ' '.join(words).replace('& ', '').title()
         wide = sum(SPACE if c == ' ' else LETTERS[c][0] + GAP for c in text)
         ink = Image.new('L', (round((wide + 8) * FINE), (END - TOP) * FINE))
         x = 2.
@@ -89,5 +102,5 @@ class Titles:
         out = Image.new('RGBA', ink.size, (0, 0, 0, 0))
         out.putalpha(shadow)
         out.alpha_composite(Image.merge('RGBA', [Image.new('L', ink.size, 255)] * 3 + [edge]))
-        out.alpha_composite(Image.merge('RGBA', [Image.new('L', ink.size, v) for v in BLUE] + [ink]))
+        out.alpha_composite(Image.merge('RGBA', [Image.new('L', ink.size, v) for v in colour] + [ink]))
         return out

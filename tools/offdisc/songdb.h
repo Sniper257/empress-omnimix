@@ -41,7 +41,7 @@
 #define VF_GRADE (VF_EMPRESS + 1)
 #define VF_LAMP (VF_GRADE + 8)
 #define VF_EXHARD (VF_LAMP + 6)
-#define VF_FAILED (VF_EXHARD + 1)       /* SIRIUS PS2: played and not cleared, as the arcade's; NO CLEAR has the unplayed too */
+#define VF_FAILED (VF_EXHARD + 1)       /* an arcade's PS2 game: played and not cleared, as the arcade's; NO CLEAR has the unplayed too */
 #define FAILED_FOLDER (FOLD0 + NFOLD - 2)       /* its id: no style's then; in the menu when fold_n has it */
 #define NVF (VF_FAILED + 1)
 
@@ -326,6 +326,7 @@ struct party {                          /* party.c */
     u32 result[2];                      /* party_flow.c: a song's result, container 2's in SKIN_ENTRIES */
     u32 music[PARTY_MUSIC][3];          /* party_screens.c: as in the game's table of sounds; 0 = the menus' */
     u32 effects[1 + 2 * STORY_TALES][3];        /* story_screens.c: banks for the puzzles and each story, as `music` */
+    u32 decide[2];                      /* extra_decide.c */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
 #define KINGDOM_FILES 33                /* BOSS SELECT, the maps, the results of both, their seven places each, these during a song */
