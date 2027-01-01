@@ -457,17 +457,32 @@ def keyed_sounds(charts):
     return out
 
 
-def backing_track(charts, keys):
-    """The arcade sound the stream carries: the BGM sound every chart starts once, that no note plays, the longest such. None if
-    none. Left in the bank it would lose its voice, as the oldest sound, where the song is busiest."""
+def music_pieces(charts, keys):
+    """{sound: its frames}: the BGM sounds that every chart starts once and no note plays."""
     keyed = keyed_sounds(charts)
     counts = [Counter(e[3] for e in ev if e[1] == 7 and e[3]) for ev in charts.values()]
     again = {v for c in counts for v, n in c.items() if n > 1}                  # would hang the stream
     common = set.intersection(*(set(c) for c in counts)) - keyed - again if counts else set()
-    if not common:
-        return None
     import keysound_bank as KB
-    return max(sorted(common), key=lambda v: len(KB.stereo(keys[v - 1]['wav'])[1][0]))
+    return {v: len(KB.stereo(keys[v - 1]['wav'])[1][0]) for v in sorted(common)}
+
+
+def backing_track(charts, keys):
+    """The arcade sound the stream carries: the longest of its music_pieces. None if none. Left in the bank it would lose its
+    voice, as the oldest sound, where the song is busiest."""
+    pieces = music_pieces(charts, keys)
+    return max(pieces, key=pieces.get) if pieces else None
+
+
+def opening_track(charts, keys):
+    """(track, long pieces) of a song at the voice limit, whose stream carries more than its track: the first of the long pieces,
+    so that the others come after it (R5: an opening of 18 s, then its main part)."""
+    pieces = music_pieces(charts, keys)
+    if not pieces:
+        return None, []
+    long = [v for v, n in pieces.items() if n >= LONG_PIECE] or [max(pieces, key=pieces.get)]
+    first = next(iter(charts.values()))
+    return min(long, key=lambda v: (track_start(first, v), -pieces[v])), long
 
 
 def track_start(ev, track):
@@ -487,7 +502,7 @@ def track_missed(report, source):
     if max((report.get('voices') or {'': 0}).values()) <= BUSY_VOICES or set((report.get('variants') or {}).values()) - {'0'}:
         return False
     charts, keys, sid = load_song(source)
-    return {backing_track(charts, keys)} - {None} != {s.get('sound') for s in (report.get('streams') or {}).values()}
+    return {opening_track(charts, keys)[0]} - {None} != {s.get('sound') for s in (report.get('streams') or {}).values()}
 
 
 def misplaced(report):
@@ -597,6 +612,7 @@ def native_load(source, variants=''):
 
 
 BUSY_VOICES = 11      # 22 voices, two per stereo sound: above this many sounds at once the game starts losing them
+LONG_PIECE = 5 * 44100
 BUSY_SECONDS = 15     # a chart above BUSY_VOICES this long glitches
 RUSH_STARTS = 70      # sounds started in 1 s above which the game drops them
 RUSH_SECONDS = 3      # ... for this long
@@ -728,12 +744,16 @@ def native(a, charts, keys, sid, too_busy=None):
         groups.setdefault(GROUP_FIELD.get(n[-1], 0xe8), []).append(slot)
     if 0xe8 not in groups:                                   # the fallback group must hold a bank
         groups[0xe8] = []
-    start_of = {field: min((track_start(charts[s], track_of(s)) for s in here if track_of(s)), default=None) for field, here in groups.items()}
-    eased_at = {}                                           # by the track's start: the charts with another have a stream of their own
-    if simple and tracks['0'] and max(peaks.values(), default=0) >= BUSY_VOICES:
-        for start in set(start_of.values()) - {None}:
-            eased_at[start] = eased_events({s: charts[s] for field, here in groups.items() if start_of[field] == start for s in here}, tracks['0'])
-    eased_in = {slot: eased_at.get(start_of[field], set()) for field, here in groups.items() for slot in here}
+    easing, long = simple and tracks['0'] and max(peaks.values(), default=0) >= BUSY_VOICES, []
+    if easing:
+        tracks['0'], long = opening_track(charts, keys)
+    # when a group's music starts, its track first: the groups with other times have a stream of their own
+    starts_of = {field: min((tuple(track_start(charts[s], v) for v in [track_of(s)] + long) for s in here if track_of(s)), default=None)
+                 for field, here in groups.items()}
+    eased_at = {}
+    for starts in set(starts_of.values()) - {None} if easing else ():
+        eased_at[starts] = eased_events({s: charts[s] for field, here in groups.items() if starts_of[field] == starts for s in here}, tracks['0'])
+    eased_in = {slot: eased_at.get(starts_of[field], set()) for field, here in groups.items() for slot in here}
     eased = set().union(*eased_at.values())
     left = {slot: [e for e in ev if not (e[1] == 7 and (e[0], e[3]) in eased_in[slot])] for slot, ev in charts.items()}
     if eased:
@@ -748,7 +768,7 @@ def native(a, charts, keys, sid, too_busy=None):
         used = [codes[names[s]] for s in slots_here] or ['0']
         order = sorted(set(used), key=lambda c: (c != '0', c))
         lead = max(order, key=lambda c: (used.count(c), c == '0'))      # the file whose backing track streams
-        key = (tuple(order), lead, start_of[field])
+        key = (tuple(order), lead, starts_of[field])
         if key not in built or built[key][4] and not eased:    # a stream mixed for its slots is the group's own
             tag = '' if simple else '_' + ''.join(order) + ('' if len(order) == 1 else '-' + lead)
             # one numbering for the group: the files one after another; with several files a sound that is
@@ -769,7 +789,7 @@ def native(a, charts, keys, sid, too_busy=None):
                         for t, k, p, v in charts[s_]] for s_ in slots_here}
             track = index.get((lead, tracks[lead])) if tracks.get(lead) else None
             sounds = list(range(1, len(combined) + 1))
-            mixed = eased_at.get(start_of[field], set())    # (ms, sound) BGM events this group's stream carries
+            mixed = eased_at.get(starts_of[field], set())   # (ms, sound) BGM events this group's stream carries
             if eased:
                 sounds = sorted({v for ev in left.values() for t, k, p, v in ev if v and k in (2, 3, 7)} | {track})
                 if len(sounds) > NATIVE_MAX_SLOTS:
@@ -822,7 +842,7 @@ def native(a, charts, keys, sid, too_busy=None):
                 mix = np.clip(np.round(mix * NATIVE_STREAM_GAIN * volume / heard), -32768, 32767).astype(np.int16)
                 mix = np.hstack([np.zeros((2, NATIVE_STREAM_LEAD + round(head * rate / 1000)), np.int16), mix])
                 stream = 'stream%s.bin' % (('_%x' % field) if mixed and not eased else '' if simple else '_' + lead)
-                if (report.get('streams', {}).get(stream) or {'start_ms': start})['start_ms'] != start:
+                if stream in report.get('streams', {}) and any(k[1] == lead and k[2] != starts_of[field] for k in built):
                     stream = 'stream_%x.bin' % field
                 if not (a.output / stream).is_file():
                     (a.output / stream).write_bytes(S.stream(mix, rate, volume=int(heard)))

@@ -484,6 +484,17 @@ def test_a_track_that_a_chart_starts_at_another_time(monkeypatch):
     assert not C.track_missed({**lost, 'streams': {'stream.bin': {'sound': 1}}}, '')
 
 
+def test_a_song_in_two_pieces(monkeypatch):
+    """R5: the stream starts with its opening, so that its longer main part can come after it."""
+    import keysound_bank as KB
+    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, [range(wav)]))
+    keys = [{'wav': 18 * 44100}, {'wav': 60 * 44100}, {'wav': 400}]
+    chart = [(0, 7, 0, 3), (1667, 7, 0, 1), (22334, 7, 0, 2)]
+    charts = {0: chart, 1: chart}
+    assert C.backing_track(charts, keys) == 2 and C.opening_track(charts, keys) == (1, [1, 2])
+    assert C.eased_events(charts, 1) == {(22334, 2)}
+
+
 def test_misplaced_streams():
     ok = {'banks': {'keys.bank': {'files': ['0']}}, 'streams': {'stream.bin': {'sound': 1}}}
     assert not C.misplaced(ok)
