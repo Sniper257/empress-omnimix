@@ -574,7 +574,8 @@ def convert_song(job):
                 made.unlink()                               # converted with the other audio layout: redo
             elif layout == 'native' and old.get('native_revision', 1) < C.NATIVE_REVISION:
                 rev = old.get('native_revision', 1)
-                if ((rev < 4 and (C.misplaced(old) or max((old.get('voices') or {'': 0}).values()) >= C.BUSY_VOICES))    # at the voice limit: eased now
+                if (C.track_missed(old, job['source'])
+                        or (rev < 4 and (C.misplaced(old) or max((old.get('voices') or {'': 0}).values()) >= C.BUSY_VOICES))    # at the voice limit: eased now
                         or (rev < 3 and set(job.get('variants', '0')) - {'0'})  # per-chart keysound files: were ignored
                         or (C.stream_start(job['source']) if rev < 2 else any(s.get('start_ms') for s in old.get('streams', {}).values()))):   # its track starts after 0 ms: it was late
                     made.unlink()
