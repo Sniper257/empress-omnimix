@@ -19,7 +19,9 @@ static u32 folder_title(s32 id)
 }
 #define ANIMATION_DRAW ((void (*)(u32,u32,u32,u32,const s32 *))0x135210)                       /* flag 1: over and over */
 #define SELECT_WHEEL (*(const u8 **)0x2ad32c)                                                /* gp - 0x78c4 */
-#define select_dp() (((s32 (*)(s32))0x1da1c0)(((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)())))
+#define select_style() (((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)()))                /* 0, 1 SINGLE, 2, 3 DOUBLE, 4, 5 two players */
+#define select_dp() (((s32 (*)(s32))0x1da1c0)(select_style()))
+#define select_start(part,clip,flag) ((void (*)(u8 *,u32,u32))0x130d30)(part,clip,flag)
 #define FOLDER_KIND ((const u32 *)0x25d7e0)
 #define folder_kind(id) (((s32 (*)(s32,s32))0x1d8e80)(((s32 (*)(void))0x168600)(),(id)>=FOLD0?1:(id)))  /* ours: versions, as EMPRESS */
 #define STAGE_SPRITES ((const s32 *)0x25db10)
@@ -215,11 +217,12 @@ static void look_keys(const u8 *params,s32 song)
 }
 /* Resort Anthem's panel, its callback in the middle of the first box: the chosen box alone is lit, its DECIDE? glides below the row
  * and the levels count up when a song comes. Its sprites (resort_select.py) after the levels: six boxes, the black ANOTHER, DECIDE?,
- * BEGINNER's three signs, the charge notes' mark */
+ * BEGINNER's three signs, the charge notes' mark, PLAYER 01 and 02 */
 #define RESORT_PITCH 90
 #define RESORT_BLACK (LOOK_BAR+6)
 #define RESORT_DECIDE (LOOK_BAR+7)
 #define RESORT_SIGNS (LOOK_BAR+8)
+#define RESORT_PLAYERS (LOOK_BAR+12)
 #define RESORT_COUNT 16                 /* frames */
 #define RESORT_SLIDE 20
 static s32 sine(s32 degrees) {s32 at=degrees*(180-degrees);return 400*at/(40500-at);}       /* of 100, to 180 */
@@ -820,6 +823,12 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     return at;
 }
 
+/* 0x18c5e0 and 0x1952b4, a song was chosen: Resort Anthem's arcade has a clip of its own for two players, with a line for each (0x1004f613) */
+void decide_clip(u8 *part,u32 clip,u32 flag)
+{
+    select_start(part,clip+(skin.home_game==GAME_RESORT && select_style()>=4),flag);
+}
+
 /* 0x190180, before the game draws one of the variable sprites after a song was chosen: it has the texts only centred.
  * Returns whether the sprite was one of ours. */
 s32 decide_draw(u8 *params)
@@ -832,6 +841,7 @@ s32 decide_draw(u8 *params)
         if (song>=0)BADGE_DRAW((kind==3?STAGE_ART:STAGE_LEVELS)+song,2,params);
         return 1;
     }
+    if (skin.home_game==GAME_RESORT && kind==5) {BADGE_DRAW(RESORT_PLAYERS+(select_style()&1),2,params);return 1;}
     if (kind>2)return 0;
     song=I32(MS_STATE+0x28);
     sprite=kind==0?spr_panel_genre(song):kind==1?spr_panel_big(song):spr_panel_artist(song);

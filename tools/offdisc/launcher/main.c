@@ -2783,6 +2783,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1f5398, 0x2a010097, 0x2a0100ad },                                           /* STAGE FAILED: until it is black (resort_play.py) */
     { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
+    { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
     { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
     /* which stays there (option_keys.c, ok_shade) */
 };

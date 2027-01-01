@@ -30,7 +30,7 @@ BPM, BPMS, FOLDER, NUMBER, SONG, STAGE_NAME, HINTS, ARROWS, PLATES = 2, 3, 4, 16
 PLAY_DATA = 181, 237                                    # that bar's own small words, which do not belong there
 EVENT_TITLE, EVENT_BAR = 103, 54                         # the folder of the event's song: its name, its row (launcher/main.c)
 GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40: the program shows them nowhere
-CHOSEN = {30: 'music_decide', 31: 'music_decide_1p2p'}
+CHOSEN, TWO = {30: 'music_decide', 31: 'music_decide_1p2p'}, (31,)
 HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
 SIGNS = 161, 160                                        # the PS2's buttons for OK and EXIT
@@ -52,12 +52,13 @@ BOXES = 'normal', 'hyper', 'another', 'veasy', 'easy', 'hard'
 STAGES = 'ex', 'final', '2nd', '3rd', '4th', '1st'      # as the game has them from 3 on
 STAGE_SPRITES = {3: 'extra', 4: 'final', 5: '2nd', 6: '3rd', 7: '4th', 8: '1st'}
 DECIDED = 'normal', 'hyper', 'another', 'beginner'      # then the black ANOTHER's
+PLAYERS = 'decide_player01', 'decide_player02'
 BEATS = 'sel_beat1', 'sel_beat2', 'sel_beat3', 'sel_beatfree'
 BPM_DIGITS = 111
 CARD_BAR = 2, 48                                         # the scale of the score's bar in the card
 # callbacks: the game's for the stage, the runtime's: the mark at the left, the folder's kind and name and the song's genre, title and
-# artist; after the choice the stage and the difficulty
-STAGE, BEAT, LEFT, DECIDE_STAGE, DECIDE_LEVEL = 45, 97, 100, 100, 101
+# artist; after the choice the stage, the difficulty and who plays
+STAGE, BEAT, LEFT, DECIDE_STAGE, DECIDE_LEVEL, DECIDE_PLAYER = 45, 97, 100, 100, 101, 102
 
 
 def bar(own, image):
@@ -157,11 +158,11 @@ def told(art):
     return [M.still(M.PANEL_DRAW, 0, 0, STORY_FROM, R.S.LONG, kind=CALLBACK), *records]
 
 
-def decided(art, stage, texts):
-    """{animation: the arcade's clip after the choice}; stage: its picture of one; x, y of genre, title and artist, when they come and in how many frames."""
+def decided(art, stage, texts, alone=()):
+    """{animation: the arcade's clip after the choice}; stage: its picture of one; alone: the one of who plays alone; x, y of genre, title and artist, when they come and in how many frames."""
     clips = {n: art.animation(clip) for n, clip in CHOSEN.items()}
-    for a in clips.values():
-        R.stand_in(art, a, {'decide_another': DECIDE_LEVEL, stage: DECIDE_STAGE})
+    for n, a in clips.items():
+        R.stand_in(art, a, {**({} if n in TWO else dict.fromkeys(alone, DECIDE_PLAYER)), 'decide_another': DECIDE_LEVEL, stage: DECIDE_STAGE})
         a.records[:0] = [M.still(M.LOOK_TEXT + k, x, y, start=t, end=a.length + 1, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + come, 100)))
                          for k, (x, y, t, come) in enumerate(texts)]
     return clips
@@ -233,7 +234,7 @@ def screen(native, arts, kind=''):
     clip = 'music_in_under' + ('_' + kind if kind else '')
     ground, beginner = (R.endless(art, clip, FROM, lambda a, k=k: under_all(a, k)) for k in (False, True))
     line = R.endless(art, 'vefx_default', HINT_FROM)
-    after = decided(art, 'stage_decidefinal', ((65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)))
+    after = decided(art, 'stage_decidefinal', ((65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)), PLAYERS[:1])
     art = arts('mlist')
     placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']
     panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
@@ -259,7 +260,7 @@ def screen(native, arts, kind=''):
         S.extend(Sprite(M.number(art.image('dif_black_%02d%s' % (k, suffix)))) for k in LEVELS)
     S += [Sprite(art.image('diff_' + n)) for n in BOXES]
     S += [Sprite(M.blackened(art.image('diff_another'))), Sprite(art.image('diff_icon')), *(Sprite(art.image('dif_%s_green' % n)) for n in ('yasu', 'fu', 'nan')),
-          Sprite(art.image('list_cn'))]
+          Sprite(art.image('list_cn')), *(Sprite(arts('mselect').image(n), alone='after the choice') for n in PLAYERS)]
     if kind == 'story':
         for k in range(10):
             S[STORY_DIGITS + k].image = art.image('tassei_%d' % k)
