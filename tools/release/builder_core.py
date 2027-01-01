@@ -578,9 +578,13 @@ def title_marks(v):
             mark.write_text(text, encoding='ascii')
 
 
+IMAGES = 'SIRIUS.DVD5.ISO', 'SIRIUS.DVD9.ISO'            # for one layer and for two
+
+
 def image_file(v):
-    """The ISO to make: beside the folder and named like it, unless chosen."""
-    return v.get('image') or (str(Path(v['megamix']).absolute()) + '.iso' if v['megamix'] else '')
+    """The ISO to make: beside the folder unless chosen; under one of our two names, the one for the DVD it is made for."""
+    image = Path(v.get('image') or (Path(v['megamix']).absolute().parent / IMAGES[0] if v['megamix'] else ''))
+    return '' if image == Path() else str(image.with_name(IMAGES[bool(v.get('dual'))]) if image.name.upper() in IMAGES else image)
 
 
 def has_readme(v):

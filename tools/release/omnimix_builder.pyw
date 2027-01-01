@@ -165,7 +165,7 @@ class Builder:
         if self.tab != 'sirius':
             named['sprites'] = named['resort'] = named['infinitas'] = ''     # SIRIUS CS's alone
         named['contents'] = named['contents'] and str(contents_folder(named['contents']))
-        return dict({n: named[self.own(n)] for n in named}, names={n: v.get() for n, v in self.names.items()})
+        return dict({n: named[self.own(n)] for n in named}, names={n: v.get() for n, v in self.names.items()}, dual=self.flags['dual'].get())
 
     def options_of_job(self):
         out = dict({n: v.get() for n, v in self.flags.items()}, extras=[n for n, v in self.extras.items() if v.get()], revived=self.revived, songs=self.songs, steps=[n for n, v in self.steps.items() if v.get()])
@@ -441,7 +441,7 @@ class Builder:
         start = start if Path(start).is_dir() else str(Path(start).parent)
         kinds = {'iso': ('ISO', '*.iso'), 'remod': ('ReMOD', '*.zip *.pnach'), 'release': ('OMNIMIX', '*.zip'), 'picture': ('PNG', '*.png'), 'infinitas': ('PNG', '*.png'), 'readme': ('TXT', '*.txt *.nfo *.md')}
         if name == 'image':
-            now = Path(image_file(self.paths()) or 'SIRIUS.iso')
+            now = Path(image_file(self.paths()) or IMAGES[0])
             picked = filedialog.asksaveasfilename(initialdir=str(now.parent), initialfile=now.name, title=self.t(name), defaultextension='.iso', filetypes=[('ISO', '*.iso')])
         elif name in kinds:
             picked = filedialog.askopenfilename(initialdir=start, title=self.t(name), filetypes=[kinds[name], ('*', '*.*')])

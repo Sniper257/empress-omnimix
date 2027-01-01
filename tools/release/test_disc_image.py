@@ -154,7 +154,7 @@ class Disc(unittest.TestCase):
         D.write(self.root / 'x.iso', layers, check)
         self.assertEqual(seen[-1], 100)
         D.burning_note(self.root / 'x.iso', layers)
-        how = (self.root / 'x - how to burn.txt').read_text()
+        how = (self.root / 'x.txt').read_text()
         self.assertTrue('DVD+R DL' in how and 'choose x.dvd' in how and '{' not in how)
         disc, change = (self.root / 'x.iso').read_bytes(), layers[1].start
         for at, what in ((two[0].lba * D.SECTOR + 5, 'at songs/a/x/'), ((change - 16 + D.FOLDERS) * D.SECTOR + 70, 'list of files')):
@@ -195,9 +195,18 @@ class Disc(unittest.TestCase):
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
         D.burning_note(self.root / 'x.iso', layers[:1])
         self.assertFalse((self.root / 'x.dvd').exists())
-        how = (self.root / 'x - how to burn.txt').read_text()
+        how = (self.root / 'x.txt').read_text()
         self.assertIn('choose x.iso\n', how)
         self.assertNotIn('book type', how)
+        D.burning_note(self.root / 'SIRIUS.DVD9.ISO', layers)
+        self.assertEqual({p.name for p in self.root.glob('SIRIUS*')}, {'SIRIUS.DVD9.TXT', 'SIRIUS.DVD9.DVD'})
+        self.assertEqual((self.root / 'SIRIUS.DVD9.TXT').read_bytes(), (
+            'SIRIUS.DVD9.ISO\r\n\r\nTo burn:\r\n1. Disc: a DVD+R DL (8.5 GB).\r\n2. In ImgBurn (free): "Write image file to disc", and choose SIRIUS.DVD9.DVD\r\n'
+            '   Open the .DVD file, not the ISO: it tells ImgBurn where the two layers change.\r\n3. Write speed: the slowest your burner offers, 4x or less.\r\n4. Leave "Verify" ticked.\r\n'
+            '5. With a DVD+R, set the book type to DVD-ROM if your burner can\r\n   (ImgBurn: Tools > Drive > Change Book Type).\r\n').encode())
+        (self.root / 'x.txt').write_text('a text of my own')
+        D.burning_note(self.root / 'x.iso', layers[:1])
+        self.assertEqual((self.root / 'x.txt').read_text(), 'a text of my own')
         with mock.patch.object(D, 'LAYER', change - 1), self.assertRaises(D.Problem):
             D.layers(layers[0].files, two)
 
@@ -294,7 +303,8 @@ class Folder(unittest.TestCase):
             (folder / 'remod').mkdir(parents=True)
             (folder / 'remod' / builder_core.REMOD_NAME).touch()
             self.assertIsNone(builder_core.image_problem(v))
-            self.assertEqual(builder_core.image_file(v), str(folder) + '.iso')
+            self.assertEqual([builder_core.image_file(dict(v, **more)) for more in ({}, {'dual': True}, {'dual': True, 'image': str(Path(t) / 'SIRIUS.DVD5.ISO')}, {'dual': True, 'image': str(Path(t) / 'x.iso')})],
+                             [str(Path(t) / n) for n in ('SIRIUS.DVD5.ISO', 'SIRIUS.DVD9.ISO', 'SIRIUS.DVD9.ISO', 'x.iso')])
             for wrong in (str(folder / 'x.iso'), str(Path(t) / 'x.bin')):
                 self.assertEqual(builder_core.image_problem(dict(v, image=wrong)), 'x_image')
 

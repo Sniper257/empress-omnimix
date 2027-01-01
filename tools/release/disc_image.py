@@ -68,9 +68,9 @@ ROOT = 2                                                # sectors of the first f
 BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x14820015),
           (bytes.fromhex('01000224 04006214 00000000 8800828c 00000000 21800202'), 4, 0x14620006))
 # launcher.cfg as the arcade has it; what is not here has its default
-HOW_TO = ' - how to burn.txt', '''{name}
+HOW_TO = '''{name}
 
-To burn it:
+To burn:
 1. Disc: a {disc}.
 2. In ImgBurn (free): "Write image file to disc", and choose {open}{why}
 3. Write speed: the slowest your burner offers, 4x or less.
@@ -680,9 +680,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
         if output != wanted:
             progress('%s is open in PCSX2, so the new ISO has a name of its own: %s' % (wanted.name, output.name))
         burning_note(output, disc)
-        progress('How to burn it: ' + output.with_name(output.stem + HOW_TO[0]).name)
+        progress('How to burn it: ' + beside(output, '.txt').name)
     if second:
-        progress('To burn it on a dual-layer DVD, open %s in ImgBurn' % output.with_suffix('.dvd').name)
+        progress('To burn it on a dual-layer DVD, open %s in ImgBurn' % beside(output, '.dvd').name)
     progress('ISO ready: %s (%.2f GB)' % (output, end * SECTOR / 1e9))
     return output
 
@@ -741,19 +741,31 @@ def write(output, disc, check=None):
         try:
             os.replace(partial, output)
         except PermissionError:
-            output = next(o for o in (output.with_name('%s (%d).iso' % (output.stem, n)) for n in range(2, 1000)) if not o.exists())
+            output = next(o for o in (output.with_name('%s (%d)%s' % (output.stem, n, output.suffix)) for n in range(2, 1000)) if not o.exists())
             os.replace(partial, output)
         return output
     finally:
         partial.unlink(missing_ok=True)
 
 
+def beside(iso, ending):
+    """A note's name: the ISO's with another ending, in capitals if its own is."""
+    return iso.with_suffix(ending.upper() if iso.suffix.isupper() else ending)
+
+
+def made_here(note):
+    """Whether a note may be written: there is none of this name yet, or one of ours and no text of the player's own."""
+    return not note.is_file() or note.read_bytes().split(b'\r\n')[0].lower().endswith(b'.iso') or note.read_bytes()[:11] == b'LayerBreak='
+
+
 def burning_note(output, disc):
-    """NAME.dvd beside NAME.iso: opened in ImgBurn instead of the ISO, it burns that with the layers' change in its place."""
-    note, dual = output.with_suffix('.dvd'), len(disc) > 1
-    output.with_name(output.stem + HOW_TO[0]).write_text(HOW_TO[1].format(
-        name=output.name, open=note.name if dual else output.name, disc='DVD+R DL (8.5 GB)' if dual else 'DVD-R (4.7 GB)',
-        why='\n   Open the .dvd file, not the ISO: it tells ImgBurn where the two layers change.' if dual else '', book=BOOK_TYPE if dual else ''), encoding='utf-8', newline='\r\n')
+    """NAME.TXT beside NAME.ISO: how to burn it; and for two layers NAME.DVD: opened in ImgBurn instead of the ISO, it burns that with
+    the layers' change in its place."""
+    how, note, dual = beside(output, '.txt'), beside(output, '.dvd'), len(disc) > 1
+    if made_here(how):
+        how.write_text(HOW_TO.format(
+            name=output.name, open=note.name if dual else output.name, disc='DVD+R DL (8.5 GB)' if dual else 'DVD-R (4.7 GB)',
+            why='\n   Open the %s file, not the ISO: it tells ImgBurn where the two layers change.' % note.suffix if dual else '', book=BOOK_TYPE if dual else ''), encoding='utf-8', newline='\r\n')
     if dual:
         note.write_text('LayerBreak=%d\r\n%s\r\n' % (disc[1].start, output.name), encoding='utf-8', newline='')
     elif note.is_file() and note.read_bytes()[:11] == b'LayerBreak=':
@@ -763,11 +775,12 @@ def burning_note(output, disc):
 def moved(made, wanted):
     """The ISO under the name that was asked for, now that the old one is closed, with its notes; PermissionError while it is not."""
     os.replace(made, wanted)
-    for old, new in ((made.with_suffix('.dvd'), wanted.with_suffix('.dvd')), (made.with_name(made.stem + HOW_TO[0]), wanted.with_name(wanted.stem + HOW_TO[0]))):
-        new.unlink(missing_ok=True)
-        if old.is_file():
-            new.write_bytes(old.read_bytes().replace(made.stem.encode(), wanted.stem.encode()))
-            old.unlink()
+    for old, new in ((beside(made, ending), beside(wanted, ending)) for ending in ('.dvd', '.txt')):
+        if made_here(new):
+            new.unlink(missing_ok=True)
+            if old.is_file():
+                new.write_bytes(old.read_bytes().replace(made.stem.encode(), wanted.stem.encode()))
+        old.unlink(missing_ok=True)
 
 
 def main(argv=None):
