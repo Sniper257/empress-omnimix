@@ -15,11 +15,12 @@ BEGINNER_SIGNS, QUESTION = 125, 100
 BARS = {22: '5key_ascr_clear', 24: 'b_all', 25: 'b_alphabet', 26: 'b_difficulty', 27: 'b_djlevel', 28: 'b_version', 30: 'clear', 32: 'eclear',
         39: 'fcombo1', 40: 'fcombo2', 41: 'fcombo3', 42: 'hclear', 46: 'nplay'}
 OWN_BARS = {23: 'noscore', 29: '5key_ascr_clear', 31: 'b_alphabet', 33: 'mybest', 34: 'mybest', 35: 'b_djlevel', 36: 'local_win', 37: 'b_version',
-            38: 'b_version', 43: 'eclear', 44: 'dead', 45: 'noscore', 47: 'mybest', 48: 'nplay', 49: 'wvote', 50: 'wvote', 51: 'wvote', 52: 'wvote', 53: 'wvote', 54: 'hclear'}
+            38: 'b_version', 43: 'eclear', 44: 'dead', 47: 'mybest', 48: 'nplay', 49: 'wvote', 50: 'wvote', 51: 'wvote', 52: 'wvote', 53: 'wvote', 54: 'hclear'}
 NAMES = {66: 'q_t', 69: 'djlv_aaa', 70: 'djlv_aa', 71: 'all_v', **{73 + k: 'djlv_' + c for k, c in enumerate('abcdef')}, 80: '16th', 81: 'u_z', 82: 'other',
          83: 'dif12', 84: 'dif10', 85: 'a_d', 86: 'dif11', 87: 'e_h', 88: 'i_l', 89: 'm_p', **{88 + k: 'dif%d' % k for k in range(2, 10)}, 99: 'dif1'}
 CARD = {173: 'ex_score', 210: 'sco_data_bar', 153: 'ec_5k_ascr_clear', 154: 'ec_easyc', 155: 'ec_fcb', 156: 'ec_fcr', 157: 'ec_fcw', 158: 'ec_hdcle', 169: 'ec_nplay',
         174: 'ec_clear', 178: 'ec_faile', **{191 + k: 'ec_num%d' % k for k in range(10)}}     # the score card's
+EX_HARD, EX_E, EX_X, EX_WORD = 45, (104, 118), (45, 59), (13, 147)     # EMPRESS's NO USE, which shows nowhere (launcher/main.c); its letters' columns in so_hclear and so_u_z
 LAMP_AT = 2, 2                                          # the game shows a lamp 4 px beside its row, the arcade 6: what is cut off is black
 CAP, OWN_CAP, PLAIN, LETTERING_Y = 11, 13, 262, 3       # columns: a bar's left end, EMPRESS's, one without lettering; how much lower the lettering is in the higher bar
 
@@ -76,6 +77,25 @@ def bar(own, image):
     return out
 
 
+def ex_hard(art):
+    """HARD CLEAR's bar for ReMOD's EX-HARD CLEAR, which the arcade has not: in the letters of its folders."""
+    from PIL import Image, ImageDraw
+    out, word = art.image('so_hclear').convert('RGBA'), art.image('so_hclear').convert('RGBA').crop((EX_WORD[0], 0, EX_WORD[1], 33))
+    letter, other = (art.image(name).convert('RGBA').crop((columns[0], 0, columns[1], high)) for name, columns, high in (('so_hclear', EX_E, 33), ('so_u_z', EX_X, 14)))
+    edge = out.getpixel((EX_WORD[0], 12))
+    light = other.convert('L').point(lambda v: 255 if v > 150 else 0)
+    out.paste(out.crop((PLAIN, 0, PLAIN + 1, out.height)).resize((EX_WORD[1] - CAP, out.height)), (CAP, 0))
+    left = EX_WORD[0]
+    out.paste(letter, (left, 0))
+    out.paste(edge, (left + 13, 9), other.getchannel('A'))
+    out.paste((255, 255, 255, 255), (left + 13, 9), light)
+    draw = ImageDraw.Draw(out)
+    draw.rectangle((left + 27, 13, left + 33, 18), edge)
+    draw.rectangle((left + 28, 15, left + 32, 16), (255, 255, 255, 255))
+    out.paste(word, (left + 33, 0))
+    return out
+
+
 def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').resize((17, 22))):
     from PIL import Image
     import resort_menus as look
@@ -89,6 +109,7 @@ def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').
         S[n].image = bar(native.image(n), art.image('so_' + name))
     for n, name in {**BARS, **NAMES}.items():
         S[n].image = art.image('so_' + name)
+    S[EX_HARD].image = ex_hard(art)
     for n, name in CARD.items():
         S[n].image = card[name]
     S[0].image, S[21].image = art.image('ca_waku'), art.image('listb')
@@ -103,7 +124,7 @@ def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').
         lamp = Image.new('RGBA', (20, 36), (0, 0, 0, 255))
         lamp.alpha_composite(art.image('clearlump_' + name))
         S[n].image = lamp.crop((*LAMP_AT, 20, 36))
-    together(native, [S[n] for n in (*BARS, *OWN_BARS, *NAMES)], 'folders')
+    together(native, [S[n] for n in (*BARS, *OWN_BARS, EX_HARD, *NAMES)], 'folders')
     orange(native)
 
 

@@ -1934,6 +1934,8 @@ static u32 rm_space(int words)                         /* free (unwritten, zero)
     }
     return 0;
 }
+#define EX_HARD_BAR 0x2d                        /* resort_select.py, EX_HARD */
+#define RM_EXH_PIECES 0xfc1b8                   /* ReMOD's routine for that folder's bar asks here for its number */
 /* ReMOD's EX-HARD CLEAR folder code, fitted to MEGAMIX's folder menu: folder 59 (MEGAMIX's CUSTOM) -> 58; the
  * menu's 88 entries with their lamp bytes at +0x7cc (build_vdisc.py, LAMP_RANGE) instead of 44 at +0x6e8; inserted
  * before HARD CLEAR (32) rather than before the first id >= 32, which in MEGAMIX's order is a style folder */
@@ -2057,8 +2059,9 @@ static int remod_apply(void)
         }
         for (i = 0; i < 4; i++) {                       /* its bar, label, caption and voice: HARD CLEAR's (32) */
             u32 *t = fold_table(i);
-            if (t) t[RM_EXH_FOLDER] = !i ? 0x2a : i == 3 && exhard_voice ? (u32)exhard_voice : i == 3 && voice_fixed() ? VOICE_SILENT : t[32];
+            if (t) t[RM_EXH_FOLDER] = !i ? (home_game >= GAME_RESORT ? EX_HARD_BAR : 0x2a) : i == 3 && exhard_voice ? (u32)exhard_voice : i == 3 && voice_fixed() ? VOICE_SILENT : t[32];
         }
+        if (home_game >= GAME_RESORT && *W(RM_EXH_PIECES) == (0x24010000u | RM_EXH_FOLDER)) *W(RM_EXH_PIECES) = 0x2401ffffu;     /* not out of pieces of EMPRESS's bars */
         logf_("ReMOD: EX-HARD CLEAR folder as id %d (%d words changed)\n", RM_EXH_FOLDER, moved);
     }
     for (i = 0; i < n; i++) {

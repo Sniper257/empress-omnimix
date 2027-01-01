@@ -463,7 +463,7 @@ def free(native, arcades, tools):
 
 
 # These keep EMPRESS's art in blue: texts, small windows
-RECOLOURED = 195, 198, 298, 310, 312, 438, 447, 450
+RECOLOURED = 195, 198, 310, 312, 438, 447, 450
 
 
 def recoloured(data, tools, pictures=()):
@@ -629,7 +629,7 @@ NUMBERS = (*BUILD, *rest.ART, *RECOLOURED)
 NAMES = {2: 'results', 3: 'title', 197: 'FREE', 297: 'settings', 308: 'GAME OVER', 459: 'mode select', 196: 'SAVE & LOAD', 307: 'STATISTICS menu',
          437: 'TUTORIAL', 454: 'RIVAL', 455: 'CLASS SELECT', 457: 'COURSE SELECT', 29: 'total result', 30: 'class result', 199: 'GALLERY', 192: 'HOW TO PLAY',
          193: 'OPTIONS', 194: 'rankings', 294: 'TRAINING', 295: 'EMPRESS PLACE', 296: 'course editor', 304: 'EMPRESS PLACE songs', 305: 'RECORDS', 306: 'STATISTICS',
-         309: 'first setup', 453: 'CUSTOMIZE', 451: 'course ranking', 195: 'option texts', 198: 'memory card messages', 298: 'new record', 312: 'new record windows',
+         309: 'first setup', 453: 'CUSTOMIZE', 451: 'course ranking', 195: 'option texts', 198: 'memory card messages', 312: 'new record windows',
          310: 'pause menu', 450: 'name letters', 438: 'TUTORIAL window', 447: 'messages'}
 PARTS = len(NUMBERS)                                    # `at`'s calls
 

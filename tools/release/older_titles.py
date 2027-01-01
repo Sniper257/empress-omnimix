@@ -57,6 +57,15 @@ def light(image):
     return a[:, :, :3].max(2) * (a[:, :, 3] > 0)
 
 
+def coloured(image):
+    """Which of the Resort Anthem arcade's other colours a title has (title_colours.OTHERS), None for its teal and for grey."""
+    import numpy as np
+    a = np.asarray(image).astype(float)
+    lit = a[(a[:, :, 3] > 200) & (light(image) > 150)][:, :3]
+    r, g, b = lit.mean(0) if len(lit) else (0, 0, 0)
+    return None if r - b < 40 else 'red' if r - g > 70 else 'gold'
+
+
 def shape(lit):
     """(a title's letters in one size for all, how wide they are for their height), None for an empty one."""
     import numpy as np
@@ -253,6 +262,9 @@ def applied(found, megamix, work, songs, progress):
     titles, own = {folder: title for folder, title, _ in known}, {folder: lit for folder, _, lit in known}
     listed = [s.get('ascii_title') or s['title'] for n, s in songs['songs'].items() if int(n) // 1000 <= last]
     names, every = matched(own, titles, shapes['wheel'], listed), cards(file)
+
+    colours = {f.relative_to(megamix / 'songs').as_posix(): coloured(found['wheel'][name]) for f, name in names.items()}
+    put(megamix, megamix / TC.OTHER_SONGS, json.dumps({f: c for f, c in sorted(colours.items()) if c}, indent=1).encode())
 
     def dressed(folder):                                    # without a picture as it was drawn, also where an earlier import had one
         name, first, files = names.get(folder), Path(work) / 'songs' / folder.relative_to(megamix / 'songs'), {}

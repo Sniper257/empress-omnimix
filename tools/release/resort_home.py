@@ -1164,5 +1164,5 @@ def training(native, arts):
 
 
 FILES = 'mode', 'title', 'mlist', 'expert', 'common', 'opt_select', 'name', 'hiscore', 'regist_confirm', 'gmframe0', *resort_customize.FILES
-BUILD = {193: options_screen, 194: rankings, 195: letters_only, 196: save_and_load, 197: free, 294: training, 296: course_editor, 298: letters_only, 305: music_records, 306: statistics,
+BUILD = {193: options_screen, 194: rankings, 195: letters_only, 196: save_and_load, 197: free, 294: training, 296: course_editor, 305: music_records, 306: statistics,
          307: records_menu, 309: first_setup, 312: new_records, 450: letters_only, 451: best_of_courses, 453: customize}

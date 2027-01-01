@@ -12,14 +12,14 @@ under .megamix/title-colours/ (the container's for the tools that need its palet
 so the Builder's option can put them back: .megamix/title-colours.off asks for the grey titles, and
 .megamix/title-colours-styles.json holds the colours chosen in its editor and the styles left grey (redrawn from the originals on a change).
 Where the songs are those of SIRIUS as a PS2 game, SIRIUS's have the blue of the two SIRIUS songs EMPRESS has itself, also
-the large titles of song select, and the older songs' are left grey."""
+the large titles of song select, and the older songs' are left grey; Resort Anthem's in its own have the arcade's teal, red and gold."""
 import hashlib
 import json
 import os
 import struct
 from pathlib import Path
 
-from home_games import SIRIUS, home_of, older
+from home_games import RESORT, SIRIUS, home_of, older
 
 CONTAINER = 'a/40/29'
 CONTAINER_BYTES = 139264
@@ -47,8 +47,24 @@ LARGE_BYTES = 505856
 LARGE_SHA = '3ff0982c8f370388ab837280735f4e41b2e623026b78182cdca7302f365ef275'
 LARGE_SHADES = 12               # entries of its palette for a colour that it does not hold, along the gradient
 PREVIEW = {BLUE: (18, 'resort_anthem')}     # a style's songs from the next arcade version have that one's colour, as EMPRESS's home version gave SIRIUS's its blue
-TEAL = 0x2fd3d8, ((243, 255, 254), (228, 252, 251), (203, 247, 246), (173, 241, 241), (139, 234, 233), (100, 225, 225), (52, 211, 213), (18, 197, 202),
-                  (8, 165, 185), (8, 117, 170), (42, 157, 190), (126, 255, 245))      # that arcade's own: its wheel's, and the rows of its large titles
+# that arcade's own colours: in the editor, the rows of its large titles and of its wheel's. Most of its songs have TEAL, some RED or GOLD
+TEAL = (0x2fd3d8,
+        ((243, 255, 254), (225, 251, 250), (193, 245, 243), (153, 237, 236), (109, 226, 227), (49, 209, 212), (11, 193, 199),
+         (8, 136, 174), (28, 135, 179), (108, 255, 243), (108, 255, 243), (126, 255, 245)),
+        ((243, 255, 254), (225, 252, 251), (200, 248, 246), (169, 242, 241), (137, 236, 234), (96, 228, 226), (61, 217, 217),
+         (46, 200, 207), (48, 166, 194), (70, 183, 204), (129, 255, 246), (127, 255, 245), (130, 255, 246)))
+RED = (0xe84038,
+        ((255, 219, 223), (255, 217, 218), (255, 217, 218), (255, 184, 193), (239, 135, 156), (225, 89, 118), (244, 100, 80),
+         (223, 51, 47), (192, 4, 6), (186, 4, 7), (219, 89, 96), (255, 192, 214)),
+        ((255, 220, 226), (255, 203, 213), (255, 179, 195), (255, 152, 174), (255, 129, 152), (255, 123, 129), (255, 123, 105),
+         (253, 91, 77), (248, 56, 59), (234, 20, 42), (222, 6, 18), (215, 3, 9), (226, 21, 26)))
+GOLD = (0xffd060,
+        ((252, 150, 22), (255, 201, 93), (255, 223, 111), (255, 246, 137), (255, 251, 158), (255, 251, 163), (255, 252, 145),
+         (255, 234, 123), (255, 208, 100), (255, 192, 84), (255, 184, 76), (251, 140, 9)),
+        ((255, 194, 88), (255, 208, 101), (255, 229, 120), (255, 248, 139), (255, 254, 158), (255, 254, 171), (255, 254, 158),
+         (255, 248, 139), (255, 229, 120), (255, 208, 101), (255, 194, 88), (255, 187, 81), (254, 183, 75)))
+OTHERS, OTHER_SONGS = {'red': RED, 'gold': GOLD}, '.megamix/title-colours-arcade.json'      # {<style>/<song>: which of them} (older_titles.py)
+DIM = .6, .35, .15                      # a colour's entries for the soft ends of letters drawn in an arcade's rows
 NATIVE_MIN = 72                 # EMPRESS's own titles keep at least this many; past it each style gets 3 entries
 
 COLOURS = {   # style folder: default colour (a style not listed gets one far from these: auto())
@@ -138,6 +154,20 @@ def is_sirius(root):
 def blue(root):
     """Whether SIRIUS's titles get EMPRESS's own blue."""
     return is_sirius(root) and BLUE not in read_chosen(root) and BLUE not in read_grey(root)
+
+
+def resort(root):
+    """{style: that arcade's colours} for its own songs where they are a PS2 game and the editor has not given them others."""
+    if home_of(root) is not RESORT or RESORT.style in set(read_chosen(root)) | read_grey(root):
+        return {}
+    return {RESORT.style: TEAL, **{'%s %s' % (RESORT.style, name): OTHERS[name] for name in sorted(set(read_others(root).values()))}}
+
+
+def read_others(root):
+    try:
+        return json.loads((Path(root) / OTHER_SONGS).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
 
 
 def read_chosen(root):
@@ -315,7 +345,7 @@ class Large:
             raw, free = bytearray(container.chunk(self.sheet + 1)), sorted(twins)
             raw[1024:] = raw[1024:].translate(self.table)
             for n, (style, colour) in enumerate(sorted(colours.items())):
-                rows = self.stops[style] = TEAL[1] if colour == TEAL[0] else toned(self.stops[BLUE], colour)
+                rows = self.stops[style] = {c[0]: c[1] for c in (TEAL, RED, GOLD)}.get(colour) or toned(self.stops[BLUE], colour)
                 shades[style] = free[n * LARGE_SHADES:(n + 1) * LARGE_SHADES]
                 for k, entry in enumerate(shades[style]):
                     shade = rows[round(k * (len(rows) - 1) / (LARGE_SHADES - 1))]
@@ -377,11 +407,13 @@ def grey_container(original):
 
 
 class Plan:
-    """The new palette of the original container: EMPRESS's colours, then SHADES entries per style."""
-    def __init__(self, original, colours=COLOURS, natives=None, grey=(), blue=()):
+    """The new palette of the original container: EMPRESS's colours, then SHADES entries per style; more for those drawn in an arcade's rows
+    (rows: {style: them})."""
+    def __init__(self, original, colours=COLOURS, natives=None, grey=(), blue=(), rows=None):
         if 255 - 3 * len(colours) < NATIVE_MIN:
             raise ValueError('Too many styles for one wheel palette')
-        self.n = shades_per(len(colours))
+        self.n, self.rows = shades_per(len(colours)), rows or {}
+        made = {k: [*self.rows[k], *(tuple(round(v * d) for v in rgb(c)) for d in DIM)] if k in self.rows else shades(c, self.n) for k, c in colours.items()}
         from text_native import Container
         self.container = Container(original)
         old = self.container.palette(0)
@@ -395,7 +427,7 @@ class Plan:
         for i, p in enumerate(old):
             if i != self.clear:
                 weights[p[:3]] = weights.get(p[:3], 0) + used.get(i, 0) + 1
-        keep = 255 - self.n * len(colours)
+        keep = 255 - sum(map(len, made.values()))
         native = median_cut(weights, keep - 1)
         native = [(0, 0, 0)] + [c for c in native if c != (0, 0, 0)][:keep - 1]
         self.palette = [None] * 256
@@ -405,11 +437,11 @@ class Plan:
         self.style = {}
         rest = free[len(native):]
         self.colours = colours
-        for k, name in enumerate(sorted(colours, key=order)):
-            self.style[name] = rest[k * self.n:(k + 1) * self.n]
-            for i, c in zip(self.style[name], shades(colours[name], self.n)):
+        for name in sorted(colours, key=order):
+            self.style[name], rest = rest[:len(made[name])], rest[len(made[name]):]
+            for i, c in zip(self.style[name], made[name]):
                 self.palette[i] = c
-        for i in rest[len(colours) * self.n:]:
+        for i in rest:
             self.palette[i] = (0, 0, 0)
         self.palette[self.clear] = (0, 0, 0)
         self.old = old
@@ -456,7 +488,8 @@ class Plan:
         entries = self.style.get(style)
         if entries is None:
             return bytes(self.lut[i] for i in px)
-        return redraw(px, w, h, clear, self.old, shades(self.colours[style], self.n)[:2], lambda c: self.near(c, entries + [self.black]))
+        rows = self.rows.get(style)
+        return redraw(px, w, h, clear, self.old, rows or shades(self.colours[style], self.n)[:2], lambda c: self.near(c, entries + [self.black]), even=bool(rows))
 
 
 _record = {}
@@ -503,7 +536,7 @@ def fingerprint(root):
                 if e.is_file():
                     st = e.stat()
                     h.update(b'%s/%s/%s %d %d\n' % (style.encode(), song.encode(), e.name.encode(), st.st_size, st.st_mtime_ns))
-    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED, OFF):
+    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED, OFF, OTHER_SONGS):
         try:
             st = (Path(root) / name).stat()
             h.update(b'%s %d %d\n' % (name.encode(), st.st_size, st.st_mtime_ns))
@@ -668,6 +701,8 @@ def recolour(root, progress=print, batch=64):
     chosen = {k: v for k, v in colours(root).items() if k not in grey | blues}
     if blues:
         chosen.update({k: TEAL[0] for _, k in PREVIEW.values() if chosen.get(k) == COLOURS[k]})
+    own, others = resort(root) if RESORT.style in chosen else {}, read_others(root)
+    chosen.update({k: colour for k, (colour, *_) in own.items()})
     wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, DRAWN))
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
@@ -684,9 +719,9 @@ def recolour(root, progress=print, batch=64):
         return 0
     try:
         natives = native_titles(root)
-        plan = Plan(data, chosen, {k: v for k, v in natives.items() if v != 'empress' or v in grey}, grey, blues)
-        tones = {style: chosen[style] for _, style in PREVIEW.values() if blues and style in chosen}
-        large = large_titles(root, tones) if blues else None
+        plan = Plan(data, chosen, {k: v for k, v in natives.items() if v != 'empress' or v in grey}, grey, blues, {k: rows for k, (*_, rows) in own.items()})
+        tones = {style: chosen[style] for _, style in PREVIEW.values() if blues and style in chosen} or {style: chosen[style] for style in own}
+        large = large_titles(root, tones) if tones or blues else None
     except ImportError:
         progress('Title colours: text_native.py / bga_codec.py missing beside megamix.py; titles left as they are')
         return 0
@@ -702,7 +737,8 @@ def recolour(root, progress=print, batch=64):
     coloured = plan.container_bytes(data)          # new colours, or EMPRESS songs filed under another style
     if sha(coloured) != now:
         jobs.append((CONTAINER, CONTAINER_SHA, coloured))
-    sprites = [(name, style, plan.sprite) for name, style in wheel_sprites(root)]
+    dressed = lambda name, style: next((k for k in own if k == '%s %s' % (style, others.get('/'.join(name.split('/')[1:3])))), style)
+    sprites = [(name, dressed(name, style), plan.sprite) for name, style in wheel_sprites(root)]
     if large:
         if large.data != original(root, LARGE):         # the palette with the other colours: before the titles that use it
             now = sha((root / LARGE).read_bytes()) if (root / LARGE).is_file() else None
@@ -711,7 +747,7 @@ def recolour(root, progress=print, batch=64):
                 large = Large(original(root, LARGE))
             elif now != sha(large.data):
                 jobs.append((LARGE, LARGE_SHA, large.data))
-        sprites += [(name, style, large.sprite) for name, style in wheel_sprites(root, LARGE_LINE) if style in large.stops or large.data != original(root, LARGE)]
+        sprites += [(name, dressed(name, style), large.sprite) for name, style in wheel_sprites(root, LARGE_LINE) if style in large.stops or large.data != original(root, LARGE)]
     done = 0
     for at in range(0, len(sprites) or 1, batch):
         for name, style, draw in sprites[at:at + batch]:
