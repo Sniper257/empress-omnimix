@@ -98,10 +98,20 @@ static void fh_solve_bpm(u32 side,u32 bpm)
  fh_speed(side,fh_div(fh_mul(fh_distance(side),65536000),fh_mul(bpm*301,gn)));
 }
 static void fh_solve(u32 side){fh_solve_bpm(side,fh_bpm_for(side));}
+/* A cover there is none of is not kept: START and the turntable move it all the same */
 static void fh_capture(u32 side)
 {
+ if(!fh_sudden(side)&&!fh_hidden(side))return;
  u32 p=fh_profile(side);s32 h=FH_COVER(side);u32 height=h<0?0:h>320?320:(u32)h;
  fh_store(&menu_control.options.cover[p],height);fh_store(&menu_control.options.visible[p],FH_VISIBLE(side)!=0);
+}
+/* SUD+ as the last song left it. Put away it is off in the options by now (0x1f3930), and START twice brings it out again, which turns
+ * them on; with HIDDEN+ the options stay as they are. */
+static void fh_bring(u32 side)
+{
+ u32 p=fh_profile(side);
+ if(menu_control.options.cover[p]<=320)FH_COVER(side)=menu_control.options.cover[p];
+ FH_VISIBLE(side)=fh_hidden(side)&&menu_control.options.visible[p]<=1?menu_control.options.visible[p]:fh_native_visible(side)!=0;
 }
 static void fh_toggle(u32 side)
 {
@@ -166,16 +176,11 @@ unsigned long long fhs_restore_call(FS_ARGS)
  for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
  unsigned long long r=fhs_restore_body(FS_PASS);
  hid_restore();
- for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s))continue;u32 p=fh_profile(s);if(menu_control.options.cover[p]<=320)FH_COVER(s)=menu_control.options.cover[p];else fh_store(&menu_control.options.cover[p],FH_COVER(s));
-  /* Visibility is initialized by the native caller AFTER restore. The cover
-   * wrapper applies the separate preference on its first actual UI update. */
-  if(menu_control.options.visible[p]<=1)FH_VISIBLE(s)=menu_control.options.visible[p];
-  else FH_VISIBLE(s)=fh_native_visible(s)!=0;
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s)&&!(RM_ACTIVE(RM_DETAIL)&&(fhs.mask&(1u<<s))))continue;u32 p=fh_profile(s);
+  if(fh_enabled(s)&&menu_control.options.cover[p]>320)fh_store(&menu_control.options.cover[p],FH_COVER(s));
+  fh_bring(s);
  }
  if(fhs.dp && fh_links(1) && fh_enabled(0)){FH_COVER(1)=FH_COVER(0);FH_VISIBLE(1)=FH_VISIBLE(0);}
- if(RM_ACTIVE(RM_DETAIL))for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fhs.mask&(1u<<s)))continue;u32 p=fh_profile(s); /* ReMOD: SUD+ kept between songs, as MEGAMIX's FHS kept it */
-  if(menu_control.options.cover[p]<=320)FH_COVER(s)=menu_control.options.cover[p];
-  if(menu_control.options.visible[p]<=1)FH_VISIBLE(s)=menu_control.options.visible[p];}
  /* Chart data is not ready here. Do not seed/solve using catalog metadata.
   * Both the constructor and retry prime have a verified loaded event stream. */
  return r;
@@ -263,7 +268,8 @@ unsigned long long fhs_cover_call(FS_ARGS)
  for(u32 s=0;s<2;s++){LOOP_PAD();if(route[s]){
   s32 value=FH_COVER(s)-16;if(value<0)value=0;if(value>265)value=265;
   delta[s]=value-(s32)old_lift[s];FH_COVER(s)=before[s];FH_VISIBLE(s)=visible[s];
- }if(fs_dp()&&lift_route_mask&&fh_links(1)){FH_COVER(s)=before[s];FH_VISIBLE(s)=visible[s];}fh_byte(0x2ad568+s)=automatic[s];}
+  fh_byte(0x2ad568+s)=automatic[s];
+ }if(fs_dp()&&lift_route_mask&&fh_links(1)){FH_COVER(s)=before[s];FH_VISIBLE(s)=visible[s];}}
  lift_route_mask=0;
  if(fs_dp()){
   /* One DP player owns both fields. The inactive/unchanged second field
@@ -304,8 +310,7 @@ unsigned long long fhs_cover_call(FS_ARGS)
  * not only through the cover update above */
 static void fh_keep(void){
  if(!RM_ACTIVE(RM_DETAIL)||!fhs.live)return;
- for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fhs.mask&(1u<<s)))continue;u32 p=fh_profile(s);
-  if((u32)FH_COVER(s)<=320)fh_store(&menu_control.options.cover[p],(u32)FH_COVER(s));fh_store(&menu_control.options.visible[p],FH_VISIBLE(s)!=0);}
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(fhs.mask&(1u<<s))fh_capture(s);}
 }
 unsigned long long fhs_velocity_call(FS_ARGS){u32 s=(u32)a;fhs.last_side=s;return fh_floating(s)?fh_div(fh_mul((u32)b*1204,fhs.units[s]),400000):fhs_velocity_body(FS_PASS);}
 unsigned long long fhs_ring_call(FS_ARGS){u32 object=(u32)a,s=object==0x79e148;return fhs_ring_body(a,(object==0x79dfa0||object==0x79e148)&&fh_floating(s)?fhs.units[s]:b,c,d,e,f,g,h);}

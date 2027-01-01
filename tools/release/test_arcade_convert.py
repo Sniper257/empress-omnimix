@@ -473,12 +473,12 @@ def test_a_track_started_twice_is_none(monkeypatch):
 def test_a_track_that_a_chart_starts_at_another_time(monkeypatch):
     """Blue Rain: LEGGENDARIA starts its music a frame before the other charts."""
     import keysound_bank as KB
-    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, [wav]))
+    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, __import__('numpy').zeros((2, len(wav)), 'int16')))
     keys = [{'wav': b'longest'}, {'wav': b'long'}]
     chart = lambda at: [(at, 7, 0, 1), (at + 200, 7, 0, 2), (at + 600, 7, 0, 2)]
     charts = {0: chart(1684), 4: chart(1667)}
     assert C.backing_track(charts, keys) == 1
-    monkeypatch.setattr(C, 'load_song', lambda source: (charts, keys, '15004'))
+    monkeypatch.setattr(C, 'load_song', lambda source, variants='': (charts, keys, '15004'))
     stream = {'streams': {'stream.bin': {'sound': 1}}}
     assert C.track_missed({'voices': {'SPN': 9}}, '') and not C.track_missed({'voices': {'SPN': 9}, **stream}, '')
     assert C.track_missed({'voices': {'SPN': 21}, **stream}, '') and not C.track_missed({'voices': {'SPN': 21}, 'eased': {}, **stream}, '')
@@ -491,6 +491,19 @@ def test_music_the_console_cannot_hold():
     unheard = lambda track, v: C.unheard_music({0: [(7, 7, 0, v)]}, lambda slot: keys, lambda slot: track, {'SPH': '0'}, {0: 'SPH'}, {'0': keys}, {'0': track},
                                                {(id(keys), s): (n * 1000 // 44100, n) for s, n in frames.items()})
     assert unheard(None, 1) == ['SPH'] and unheard(1, 1) == [] and unheard(None, 2) == []
+
+
+def test_parts_of_music_that_do_not_fit_together(monkeypatch):
+    """abstract: two parts of 32 s play at once, of which the sound chip's memory takes one; its NORMAL has a keysound file of its own."""
+    import keysound_bank as KB
+    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, __import__('numpy').zeros((2, wav), 'int16')))
+    monkeypatch.setattr(KB, 'adpcm_bytes', lambda n: n * 32 // 28)
+    keys = [{'wav': n * 44100} for n in (32, 32, 34)]
+    both, apart = [(0, 7, 0, 1), (9, 7, 0, 2), (50000, 7, 0, 3)], [(0, 7, 0, 1), (40000, 7, 0, 2), (80000, 7, 0, 3)]
+    monkeypatch.setattr(C, 'load_keys', lambda source, code='0': keys)
+    for chart, missed in ((both, True), (apart, False)):
+        monkeypatch.setattr(C, 'load_song', lambda source, variants='': ({0: chart, 1: chart}, keys, '8000'))
+        assert C.track_missed({'streams': {'s': {'sound': 3}}}, '', '0e00000000') is missed
 
 
 def test_a_song_in_two_pieces(monkeypatch):
