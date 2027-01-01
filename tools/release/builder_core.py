@@ -588,8 +588,10 @@ def title_marks(v):
 
 
 def image_file(v):
-    """The ISO to make: beside the folder and named like it, unless chosen."""
-    return v.get('image') or (str(Path(v['megamix']).absolute()) + '.iso' if v['megamix'] else '')
+    """The ISO to make: beside the folder unless chosen; under one of the game's two names, the one for the DVD it is made for."""
+    images = v.get('images', SIRIUS.images)
+    image = Path(v.get('image') or (Path(v['megamix']).absolute().parent / images[0] if v['megamix'] else ''))
+    return '' if image == Path() else str(image.with_name(images[bool(v.get('dual'))]) if image.name.upper() in images else image)
 
 
 def has_readme(v):

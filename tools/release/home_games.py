@@ -26,6 +26,11 @@ class Home:
         return self.name + ' CS'
 
     @property
+    def images(self):
+        """The ISO's name for one layer and for two."""
+        return self.name + '.DVD5.ISO', self.name + '.DVD9.ISO'
+
+    @property
     def options(self):
         return ['styleoff empress', 'menus ' + self.menus, 'frame ' + self.frame]
 

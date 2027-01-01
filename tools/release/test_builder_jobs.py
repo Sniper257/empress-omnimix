@@ -145,7 +145,7 @@ class Extras(unittest.TestCase):
         zipped.write_text('')
         chosen = dict(megamix=new, older=self.arcade(), remod=str(zipped), o=o)
         self.assertEqual(self.plan('sirius', **chosen), dict(release='skip', base='run', remod='run', **{'import': 'run'}, cache='run', image='run', copy='skip'))
-        self.assertEqual(self.rows[-2].values['path'], new + '.iso')
+        self.assertEqual(self.rows[-2].values['path'], str(Path(new).parent / 'SIRIUS.DVD5.ISO'))
         self.assertEqual(self.plan('sirius', **dict(chosen, contents=''))['import'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, older=''))['older'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, older=str(self.d / 'arcade')))['older'], 'need')
@@ -179,7 +179,7 @@ class Extras(unittest.TestCase):
         (self.megamix / 'remod').mkdir()
         (self.megamix / 'remod' / B.REMOD_NAME).write_text('')
         self.assertEqual(self.plan('iso', o=o), dict(image='run'))
-        self.assertEqual(self.rows[-1].values['path'], str(self.megamix.absolute()) + '.iso')
+        self.assertEqual(self.rows[-1].values['path'], str(self.megamix.absolute().parent / 'SIRIUS.DVD5.ISO'))
         self.assertEqual(self.plan('iso', megamix=str(self.d / 'none'), o=o)['megamix'], 'need')
 
     def test_resort_anthem_cs_from_nothing_to_an_iso(self):

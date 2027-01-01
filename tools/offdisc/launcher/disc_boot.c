@@ -24,6 +24,7 @@
 #define SECTOR 2048u
 #define CHUNK 256u                                      /* sectors between two looks at the controllers */
 #define TRIES 16
+#define VRAM_ROWS 1664                                  /* of 640 pixels: 4 MB and a little more */
 #define HOLD_FRAMES 45                                  /* how long a controller may take to answer after the game is read */
 #define RGBA(r, g, b, a) GS_SETREG_RGBAQ(r, g, b, a, 0)
 
@@ -272,6 +273,20 @@ static void text_c(int y, const char *s, u64 colour)
 }
 static void picture(GSTEXTURE *t, int w, int h, void *data, int filter) { t->Width = w; t->Height = h; t->PSM = GS_PSM_CT32; t->Mem = data; t->Filter = filter; }
 
+/* All of the GS's memory: else what the loader drew is seen between the page's first frames */
+static void black(void)
+{
+    static const struct { u64 value, reg; } packet[] __attribute__((aligned(64))) = {
+        { 10 | 1ull << 15 | 1ull << 60, GIF_AD },                     /* ten registers, the last of the packet */
+        { GS_SETREG_FRAME_1(0, 640 / 64, GS_PSM_CT32, 0), GS_FRAME_1 }, { GS_SETREG_ZBUF_1(0, 0, 1), GS_ZBUF_1 }, { 0, GS_XYOFFSET_1 },
+        { GS_SETREG_SCISSOR_1(0, 639, 0, VRAM_ROWS - 1), GS_SCISSOR_1 }, { GS_SETREG_TEST_1(0, 0, 0, 0, 0, 0, 1, 1), GS_TEST_1 }, { 1, GS_PRMODECONT },
+        { GS_PRIM_PRIM_SPRITE, GS_PRIM }, { 0, GS_RGBAQ }, { 0, GS_XYZ2 }, { GS_SETREG_XYZ2(640 << 4, VRAM_ROWS << 4, 0), GS_XYZ2 },
+    };
+    FlushCache(0);
+    dmaKit_send(DMA_CHANNEL_GIF, (void *)packet, sizeof packet / 16);
+    dmaKit_wait(DMA_CHANNEL_GIF, 0);
+}
+
 static void page_open(void)
 {
     u8 *art = game_file(head.art.at, head.art.bytes);
@@ -280,6 +295,7 @@ static void page_open(void)
     dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC, D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
     dmaKit_chan_init(DMA_CHANNEL_GIF);
     gs->Width = 640; gs->Height = 448; gs->Mode = GS_MODE_NTSC; gs->Interlace = GS_INTERLACED; gs->Field = GS_FIELD;
+    black();
     gsKit_init_screen(gs);
     gsKit_mode_switch(gs, GS_ONESHOT);
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
@@ -510,6 +526,7 @@ int main(void)
     u32 value[DG_OPTIONS] = { 0 }, *words, *usb_words;
     void *part[DG_PARTS] = { 0 };
     sceCdlFILE file;
+    *GS_PMODE = 0;                                      /* the loader's picture goes out at once; who draws next turns the screen on */
     modules();
     while (!sceCdSearchFile(&file, "\\GAME.BIN;1")) sceCdDiskReady(0);
     game_lba = file.lsn;
