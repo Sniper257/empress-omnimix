@@ -64,9 +64,14 @@ class LincleSelect(unittest.TestCase):
         self.assertEqual(where, [[(5, 175)], [(5, 175), (6, 544)], [(6, 183)], [(5, 175)]])
 
     def test_a_chosen_song_ends_in_white_then_black(self):
-        clip = Animation([M.still(n, 0, 0, t, 181) for n, t in [('text', 65)] * len(L.AFTER) + [('white', 151), ('back', 0)]], 180)
+        """The white lies over the game's texts, the black over both."""
+        from types import SimpleNamespace
+        white, back = (Sprite(Image.new('RGBA', (4, 4))) for _ in range(2))
+        art = SimpleNamespace(pictures=SimpleNamespace(made={(None, 1): white, ('bg', 1): back}),
+                              animation=lambda clip: Animation([M.still(white, 0, 0, 151, 181), M.still(back, 0, 0, 0, 181)], 180))
+        clip = W.decided(art, 'stage', L.AFTER)[30]
         L.into_black(clip)
-        self.assertEqual([r.what for r in clip.records[1:3]], ['white', 'text'])
+        self.assertEqual([r.what for r in clip.records[1:]], [white, *(M.LOOK_TEXT + k for k in range(3)), back])
         self.assertEqual({r.end for r in clip.records}, {181 + L.FADE})
         over = clip.records[0]
         self.assertEqual((over.start, clip.length, over.keys[2][-1]), (180, 180 + L.FADE, (179 + L.FADE, 100)))

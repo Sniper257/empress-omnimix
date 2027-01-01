@@ -50,8 +50,7 @@ def black(start, frames):
 
 
 def into_black(a):
-    """A chosen song's clip ends in white, over the texts too; then the arcade fades to black (10053620)."""
-    a.records.insert(0, a.records.pop(len(AFTER)))
+    """A chosen song's clip ends in white; then the arcade fades to black (10053620)."""
     for r in a.records:
         r.end += FADE * (r.end > a.length)
     a.records.insert(0, black(a.length, FADE))
