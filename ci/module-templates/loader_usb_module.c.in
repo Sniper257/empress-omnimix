@@ -1,0 +1,3 @@
+@ARRAY(loader_usbd)@
+
+unsigned loader_usbd_size=sizeof loader_usbd;

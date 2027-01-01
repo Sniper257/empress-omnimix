@@ -110,12 +110,13 @@ class TitleMarks(unittest.TestCase):
         plain, beta = self.d / 'omnimix.zip', self.d / 'omnimix-beta.zip'
         with zipfile.ZipFile(plain, 'w') as z:
             z.writestr('a.py', b'1')
-            z.writestr(B.RELEASE_LIST, json.dumps({'a.py': hashlib.sha256(b'1').hexdigest()}))
+            z.writestr(B.RELEASED, '5')
+            z.writestr(B.RELEASE_LIST, json.dumps({n: hashlib.sha256(t).hexdigest() for n, t in (('a.py', b'1'), (B.RELEASED, b'5'))}))
         pack_release.pack_beta(plain, beta)
         tools = self.d / 'tools'
         tools.mkdir()
         B.apply_release(beta, tools)
-        self.assertEqual({p.name for p in tools.iterdir()}, {'a.py', B.BETA, B.RELEASE_LIST})
+        self.assertEqual({p.name for p in tools.iterdir()}, {'a.py', B.RELEASED, B.BETA, B.RELEASE_LIST})
         with mock.patch.object(B, 'release_problem', lambda p: None):
             self.assertEqual(B.newer_release([self.d], self.d), plain)
             with mock.patch.object(B, 'HERE', tools):

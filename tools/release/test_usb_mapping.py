@@ -86,11 +86,11 @@ int main(void){assert(!fetched(0,0)&&asked==1);assert(!fetched(5,0)&&asked==6);a
         host = code[code.index('static int usb_host('):code.index('static int mui_boot_common(')]
         test = '''#include <assert.h>
 #include <stdio.h>
-static unsigned char mui_usbd[4];static unsigned mui_usbd_size;static char status[128];static int module,left,loader_host;
+static unsigned char mui_usbd[4];static unsigned mui_usbd_size;static char status[128];static int module,left,loader_host,mui_host_ours;
 static int SifExecModuleBuffer(void *p,unsigned n,unsigned a,const char *b,int *r){(void)p;(void)n;(void)a;(void)b;*r=left;return module;}
 %s
 static int host(int id,int result){module=id;left=result;return usb_host();}
-int main(void){assert(!host(40,0)&&!loader_host&&!host(40,2)&&!host(40,1)&&loader_host&&!host(-1,1));assert(host(-400,0)&&host(40,-1));return 0;}
+int main(void){assert(!host(40,0)&&!loader_host&&!host(40,2)&&!host(40,1)&&loader_host&&!host(-1,1));mui_host_ours=1;assert(!host(40,1)&&!loader_host);assert(host(-400,0)&&host(40,-1));return 0;}
 ''' % host
         self.run_c(test)
 
@@ -126,6 +126,27 @@ int main(void){
  assert(held(0,32767,8)==1u<<MK_CW&&!held(0,0,8)&&held(0,-32767,8)==1u<<MK_CCW&&!held(0,0,8));
  return 0;}
 ''', 'usb_hid/hid_report.c', 'usb_hid/bindings.c', 'usb_hid/scratch.c')
+
+    def test_a_loaders_usb_host_gives_way_to_ours(self):
+        """Tables as Open PS2 Loader's {image, number << 24 | size} and Neutrino's {image, size, ..} have them, in a made-up memory."""
+        self.run_c('''#include <assert.h>
+static unsigned char ram[0x100000];
+#define LU_AT(a) (ram+((a)&0xfffff))
+#include "launcher/loader_usb.h"
+static void image(unsigned at,const char *name){unsigned magic=0x464c457f;memcpy(ram+at,&magic,4);strcpy((char *)ram+at+0x5000,name);}
+static unsigned *word(unsigned at){return (unsigned *)(ram+at);}
+int main(void){
+ static const char ours[]="ours";
+ assert(!loader_usb_ours(ours,0x6761));loader_usb_back();
+ image(0x98000,"udnl");image(0xa0000,LU_NAME);
+ unsigned *t=word(0x97000);t[0]=0x97008;t[1]=2;t[2]=0x98000;t[3]=1u<<24|0x6000;t[4]=0xa0000;t[5]=6u<<24|0x6681;
+ unsigned char before[64];memcpy(before,t,64);
+ assert(loader_usb_ours(ours,0x6761)&&t[4]==(unsigned)(unsigned long)ours&&t[5]==(6u<<24|0x6761)&&t[2]==0x98000);
+ loader_usb_back();assert(!memcmp(before,t,64));loader_usb_back();assert(!memcmp(before,t,64));
+ t[5]=0x6681;assert(loader_usb_ours(ours,0x6761)&&t[5]==0x6761);loader_usb_back();
+ t[5]=0x2000;assert(!loader_usb_ours(ours,0x6761));                       /* not a whole image */
+ return 0;}
+''')
 
     def test_which_devices_are_controllers(self):
         """The driver with a host that plays the device: a controller that calls itself a keyboard, a keyboard, both in one, and looser descriptions."""

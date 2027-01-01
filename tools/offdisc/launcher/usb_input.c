@@ -73,8 +73,8 @@ int mui_target(unsigned address) {
   return -1;
 }
 
-/* Open PS2 Loader's USB host is at work: it has one in a game for PADEMU or a USB drive, and resets a controller that answers with a whole
- * packet where 4 bytes are asked (Yuancon's) for ever. Ours asks for a whole one (usb_enum_diag/ep0_config.c.inc). */
+/* A loader's own USB host is at work, not ours, which reads more controllers (loader_usb.h) */
+int mui_host_ours;
 static int loader_host;
 int mui_list(mu_info out[MU_DEVICES]) {
   mu_request r = {0};
@@ -96,7 +96,7 @@ int mui_list(mu_info out[MU_DEVICES]) {
     if(d->probes) snprintf(status,sizeof status,"%04X:%04X %s (%d)",
         (unsigned)d->vendor,(unsigned)d->product,reason,(int)d->result);
     else snprintf(status,sizeof status,"%s",(d->root_ports[0]|d->root_ports[1])&1?
-        loader_host?"Turn PADEMU off in Open PS2 Loader to use this controller":"USB device present; awaiting enumeration":"USB service ready; no USB device detected");
+        loader_host?"The loader's USB driver cannot read this controller":"USB device present; awaiting enumeration":"USB service ready; no USB device detected");
   }
   return 0;
 }
@@ -118,8 +118,8 @@ static int usb_host(void) {
    * requests. Retain full configuration/report limits and native priorities. */
   static const char args[] = "reportd=0\0conf=4128\0dev=8\0ed=16\0gtd=32\0itd=2\0ioreq=24\0hub=1\0port=4";
   int result = -1, id = SifExecModuleBuffer(mui_usbd, mui_usbd_size, sizeof args, args, &result);
-  loader_host = result == 1;
-  if (loader_host || (id >= 0 && (result == 0 || result == 2))) return 0;
+  loader_host = result == 1 && !mui_host_ours;
+  if (result == 1 || (id >= 0 && (result == 0 || result == 2))) return 0;
   snprintf(status, sizeof status, "USB host failed: %d / %d", id, result);
   return -1;
 }
