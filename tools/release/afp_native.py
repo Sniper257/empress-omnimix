@@ -218,9 +218,9 @@ def dithered(image, colours=DITHERED):
 
 class Pictures:
     """The file's pictures as sprites, each made once, with what a record cannot do worked in."""
-    def __init__(self, textures, halved=(), smooth=(), full=()):
+    def __init__(self, textures, halved=(), smooth=(), full=(), exact=False):
         """smooth: names of opaque ones with fine shades (dithered). halved: of soft ones that lose nothing by it; what is larger than a sheet always is, but those in full: as large as a sheet. A shade of even rows is a strip of all its rows."""
-        self.textures, self.made, self.smooth = textures, {}, smooth
+        self.textures, self.made, self.smooth, self.exact = textures, {}, smooth, exact
         self.shrink = {n: min(1 if n in full else .5, SHEET[0] / i.width, SHEET[1] / i.height) for n, i in textures.items() if n in halved or i.width > SHEET[0] or i.height > SHEET[1]}
         self.strips = {n for n in self.shrink if even(textures[n])}
 
@@ -290,6 +290,13 @@ def upright(part):
     return part
 
 
+def aside(half, d, scale):
+    """How far the middle of a picture with odd sides is from its pivot on the screen, where it is drawn larger and turned."""
+    x, y = (v * z * s for v, z, s in zip(half, d.zoom, scale))
+    turn = math.radians(d.turn)
+    return x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn)
+
+
 def made(pictures, part, length, name, tint, light, blend, mask, hold):
     part = upright(part)
     start, end = min(part), max(part) + 1
@@ -315,8 +322,9 @@ def made(pictures, part, length, name, tint, light, blend, mask, hold):
     ow, oh = sprite.image.size
     pivot = ow // 2, oh // 2
     flat = size and all(z > 0 for z in zooms[0])
-    place = lines({t: (middle(d)[0] - (ow / 2 - pivot[0]), middle(d)[1] - (oh / 2 - pivot[1])) for t, d in part.items()}, CLOSE[0])
     scale = (w / ow, h / oh) if not size else (1 / abs(zooms[0][0]), 1 / abs(zooms[0][1]))
+    beside = lambda d: aside((ow / 2 - pivot[0], oh / 2 - pivot[1]), d, scale) if pictures.exact else (ow / 2 - pivot[0], oh / 2 - pivot[1])
+    place = lines({t: tuple(v - o for v, o in zip(middle(d), beside(d))) for t, d in part.items()}, CLOSE[0])
     zoom = [] if flat else lines({t: (100 * d.zoom[0] * scale[0], 100 * d.zoom[1] * scale[1]) for t, d in part.items()}, CLOSE[1])
     turns = unwound({t: d.turn for t, d in part.items()})
     turn = lines({t: (v,) for t, v in turns.items()}, CLOSE[3]) if any(abs(v) > .4 for v in turns.values()) else []

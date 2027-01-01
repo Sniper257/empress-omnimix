@@ -82,7 +82,7 @@ class CourseLetters:
 
 class Arts(R.Arts):
     """Lincle's files, and what is its own in the screens that are made as Resort Anthem's."""
-    key, coins, named, marks = 'lincle', TITLE['without'], '9 LINCLE', ((242, 146, 82), (6, 30, 38))
+    key, coins, named, marks, exact = 'lincle', TITLE['without'], '9 LINCLE', ((242, 146, 82), (6, 30, 38)), True
 
     def home(self):
         import lincle_home
