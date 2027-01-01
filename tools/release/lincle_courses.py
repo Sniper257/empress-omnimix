@@ -102,7 +102,12 @@ def course_select(native, arts):
     for n, clip in CATEGORIES.items():
         R.shown(A[n], art.animation(clip))
     for n in R.COURSE_USERS:
-        R.shown(A[n], art.animation('ori_p1_myori', without=('ori_myori',)), [r.moved(0, OWN_ROW) for r in A[n].records if r.kind == ANIMATION])
+        row = art.animation('ori_p1_myori', without=('ori_myori',))
+        name = next(r for r in A[n].records if r.kind == ANIMATION)
+        R.shown(A[n], row, [name.moved(0, OWN_ROW, end=row.length)])
+        name.what.length = row.length                   # EMPRESS's goes round in 180 frames
+        for r in name.what.records:
+            r.end = row.length
     for numbers, letters in (R.COURSE_DECIDED, None), (R.COURSE_OWN_DECIDED, A[R.COURSE_LETTERS]):
         for n in numbers:
             decided = R.stand_in(art, art.animation('expert_decide'), {'dec_dp': 12, 'decide_another': 87})
