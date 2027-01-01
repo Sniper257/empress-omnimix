@@ -234,6 +234,15 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(old(out,json.loads((out/'megamix-package.json').read_text())['files']),[])
         self.assertEqual(M.verify(out),[])
 
+    def test_what_another_release_began_is_finished(self):
+        bundle=self.bundle(('id',));out=self.root/'base'
+        with patch.object(M,'check_files',side_effect=OSError('simulated read failure')):
+            with self.assertRaises(OSError):M.build(self.root/'id.iso',out,bundle,progress=lambda _:None)
+        stage=out.with_name('.base.megamix-incomplete');journal=json.loads((stage/'build-journal.json').read_text())
+        (stage/'build-journal.json').write_text(json.dumps(dict(journal,recipe='0'*64)));(stage/'songs').mkdir(exist_ok=True);(stage/'songs/gone.spr.building').write_bytes(b'x')
+        M.build(self.root/'id.iso',out,bundle,progress=lambda _:None)
+        self.assertEqual(M.verify(out),[]);self.assertFalse((out/'songs/gone.spr.building').exists())
+
     def test_interrupted_install_resume_preserves_settings(self):
         bundle=self.bundle(('id','red'));base=self.root/'base';pack=self.root/'pack'
         M.build(self.root/'id.iso',base,bundle,progress=lambda _:None);M.build(self.root/'red.iso',pack,bundle,progress=lambda _:None)

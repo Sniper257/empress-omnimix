@@ -109,7 +109,7 @@ def pb_label(cont,text,w,h):
 
 def pb_caption(atlas,cont,text,w,h):
     if not 1<w<=640 or not 1<h<=48:raise ValueError('Invalid folder caption bounds')
-    grad,top,bottom,refh=style(cont,0x6e);m=fitted(atlas,text,'large_title',2,h-3,h,w,1,1.0);pad=(w-m.w)//2
+    grad,top,bottom,refh=style(cont,0x6e,True);m=fitted(atlas,text,'large_title',2,h-3,h,w,1,1.0);pad=(w-m.w)//2
     placed=Mask(w,h);placed.paste(m,pad,0);core=Mask(w,h,bytes(255 if v>38 else 0 for v in placed.p));ring=core.dilate();pixels=[]
     for y in range(h):
         row=grad[min(refh-1,y*refh//h)]
