@@ -1,5 +1,6 @@
 """The runtime's hooks (offdisc/songdb.S) that go on in one of the game's routines."""
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -27,6 +28,14 @@ class Hooks(unittest.TestCase):
                 lost.append((n + 1, lines[leaves]))
         self.assertGreater(checked, 10)
         self.assertEqual(lost, [])
+
+    def test_what_our_code_goes_back_to_is_still_there(self):
+        """A hook's second word may only be emptied where the hook comes back behind it."""
+        sys.path.insert(0, str(SOURCE.parent))
+        import build_vdisc
+        back = {int(va, 16) for va in re.findall(r'^[^#\n]*\bj\s+(0x[0-9a-f]+)', SOURCE.read_text(encoding='utf-8'), re.M)}
+        self.assertGreater(len(back), 10)
+        self.assertEqual([hex(va) for va in back if va in build_vdisc.HOOKS and not build_vdisc.HOOKS[va][1]], [])
 
 
 if __name__ == '__main__':
