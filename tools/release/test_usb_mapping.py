@@ -86,11 +86,11 @@ int main(void){assert(!fetched(0,0)&&asked==1);assert(!fetched(5,0)&&asked==6);a
         host = code[code.index('static int usb_host('):code.index('static int mui_boot_common(')]
         test = '''#include <assert.h>
 #include <stdio.h>
-static unsigned char mui_usbd[4];static unsigned mui_usbd_size;static char status[128];static int module,left;
+static unsigned char mui_usbd[4];static unsigned mui_usbd_size;static char status[128];static int module,left,loader_host;
 static int SifExecModuleBuffer(void *p,unsigned n,unsigned a,const char *b,int *r){(void)p;(void)n;(void)a;(void)b;*r=left;return module;}
 %s
 static int host(int id,int result){module=id;left=result;return usb_host();}
-int main(void){assert(!host(40,0)&&!host(40,2)&&!host(40,1)&&!host(-1,1));assert(host(-400,0)&&host(40,-1));return 0;}
+int main(void){assert(!host(40,0)&&!loader_host&&!host(40,2)&&!host(40,1)&&loader_host&&!host(-1,1));assert(host(-400,0)&&host(40,-1));return 0;}
 ''' % host
         self.run_c(test)
 
