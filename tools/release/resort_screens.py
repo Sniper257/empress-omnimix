@@ -732,6 +732,8 @@ class Arts:
     key, coins, named = 'resort_anthem', COINS, '8 RESORT ANTHEM'       # named: its game in EMPRESS's messages, from their 1 on
     marks = (255, 190, 40), (60, 24, 8)                 # a warning's: the colour of its sign, of what is round its words
 
+    hue = ORANGE                                        # of EMPRESS's pinks
+
     def __init__(self, read, movies=None):
         self.read, self.movies, self.held = read, movies, (None, None)
 

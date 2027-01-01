@@ -577,7 +577,7 @@ def free(native, arts):
         native.sprites[n].image = home.card((size[0], min(size[1], FREE_SIZES[51][1])), bright).crop((0, 0, *size))
     M.see_through(native, FREE_BOXES, FREE_SHAPES)
     for n in FREE_KEYS:
-        native.sprites[n].image = M.hued(native.image(n), R.ORANGE / 360, 2)
+        native.sprites[n].image = M.hued(native.image(n), arts.hue / 360, 2)
     for n, (w, h) in FREE_LIGHTS.items():
         size = native.sprites[n].size
         x, y = size[0] // 2, size[1] // 2

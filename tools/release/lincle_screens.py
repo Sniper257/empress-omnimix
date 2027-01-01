@@ -104,6 +104,8 @@ class Arts(R.Arts):
     def plates(self, animations, *front):
         lincle_select.plates(self('common'), animations, *front)
 
+    hue = TEAL
+
     @staticmethod
     def colours(colours):
         import resort_home
