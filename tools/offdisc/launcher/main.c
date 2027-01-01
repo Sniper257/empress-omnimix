@@ -194,6 +194,7 @@ static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP
                                     "IIDX RED", "HAPPY SKY", "DISTORTED", "GOLD", "DJ TROOPERS", "RESORT ANTHEM", "RESORT ANTHEM RED",
                                     "RESORT ANTHEM BLUE", "RESORT ANTHEM SILVER", "LINCLE", "LINCLE SILVER", "LINCLE PURPLE" };
 #define FRAME_COUNT 18
+#define FRAME_SIRIUS(pack) ((pack) >= 4 && (pack) <= 10)
 #define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; before it: P1 wide SP; after it: all SP */
 #define SKIN_LANE_MAX 20
 #define SKIN_BEAM_MIN 1
@@ -692,7 +693,8 @@ static int n_musics;
 static u32 *W(u32 va);
 static int apply_word(u32 va, u32 orig, u32 nw, const char *who);
 static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who);
-static int exhard_voice;                          /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's */
+static u8 narrators[VOICE_SETS];                  /* voices.txt: how many a PS2 game has, each in the bank of one of EMPRESS's navigators; 0 = one in all of them */
+static int exhard_voice, failed_voice;            /* voices.txt: ReMOD's EX-HARD CLEAR folder's, 0 = HARD CLEAR's; FAILED's */
 static int decide_voice[EVENT_FRAMES - 1];        /* .. and the sounds of a chosen song in PARALLEL ROTATION's folders */
 #define OPENING_DECIDE 5                          /* the first event's: a sound of the look's bank (sirius_sounds.py) */
 static int voice_sets;                            /* bit n: variant n has all its banks */
@@ -705,9 +707,10 @@ static void read_voices(void)
 {
     char *b = slurp("voices/voices.txt", 0), *p = b, *l, dir[48];
     int i, set, id, v, banks[VOICE_SETS] = { 0 };
-    voice_sets = exhard_voice = 0;
+    voice_sets = exhard_voice = failed_voice = 0;
     for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     memset(voice_bank, 0, sizeof voice_bank);
+    memset(narrators, 0, sizeof narrators);
     if (!b) return;
     while ((l = line(&p))) {
         char rel[64];
@@ -719,24 +722,31 @@ static void read_voices(void)
         } else if (sscanf(l, "style %47s %d", dir, &v) == 2 && v > 0 && v < 0x800) {
             for (i = 0; i < n_styles; i++) if (!strcmp(styles[i].dir, dir)) styles[i].avoice = v;
         } else if (sscanf(l, "folder exhard %d", &v) == 1 && v > 0 && v < 0x800) exhard_voice = v;
+        else if (sscanf(l, "folder failed %d", &v) == 1 && v > 0 && v < 0x800) failed_voice = v;
+        else if (sscanf(l, "narrators %d %d", &set, &v) == 2 && set >= 0 && set < VOICE_SETS && v > 1 && v <= VOICE_FILES) narrators[set] = v;
         else if (sscanf(l, "folder decide%d %d", &i, &v) == 2 && i >= 0 && i < EVENT_FRAMES - 1 && v > 0 && v < 0x800) decide_voice[i] = v;
     }
     free(b);
     for (set = 0; set < VOICE_SETS; set++) if (banks[set] == VOICE_FILES) voice_sets |= 1 << set;
     if (!voices_present) {
         logf_("voices: banks missing, arcade folder voices off\n");
-        voice_sets = exhard_voice = 0;
+        voice_sets = exhard_voice = failed_voice = 0;
         for (i = 0; i < n_styles; i++) styles[i].avoice = 0;
     }
 }
 
 /* the game's file table words (sectors from FILE_LBA0, sectors, bytes) of each voice variant's banks, each
  * select music and the menus' look's own, 0 = none; in the reserved block, so the prepared build keeps it (its header points here) */
+/* SIRIUS PS2's select musics but the first (sirius_sounds.py): the files of EMPRESS's that each takes the place of, the bank with the
+ * sound of a pick and the loop; the last one's loop is EMPRESS's own */
+#define SELECTS 5
+static const u8 SELECT_FILES[SELECTS][2] = { { 3, 4 }, { 5, 6 }, { 7, 8 }, { 9, 10 }, { 15, 16 } };
+#define select_musics() (home_game == GAME_SIRIUS && sound_ext && sound_ext->select[SELECTS - 1][0][1])
 static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52,       /* sirius_sounds.py: two banks, song select, the menus, the title */
                                  3, 4, 5, 6, 7, 8, 9, 10, 21, 22, 13, 14, 15, 16, 17, 18, 19, 20 };   /* resort_sounds.py: CUSTOMIZE's music, each with its pick before it */
 #define LOOK_MUSICS 5
 #define LOOK_SOUNDS (int)sizeof LOOK_FILES
-typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3]; } sound_ext_t;
+typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3], select[SELECTS][2][3]; } sound_ext_t;
 static sound_ext_t *sound_ext;
 static sdb_t *sdb;
 static void *tab_alloc(u32 n);
@@ -754,7 +764,7 @@ static int sound_file(u32 ext[3], const char *rel, const char *who)
 }
 
 #define CREDITS_SOUND 53                        /* sirius_ending.py: the staff roll's music */
-#define CREDITS_START 0x186150u                 /* the staff roll's frame at which it begins */
+#define CREDITS_START 0x186150u                 /* the staff roll's frame at which it begins: none, credits.c does it */
 
 /* prepared build: every voice variant's banks, every select music and the look's sounds get sectors */
 static int sound_files(void)
@@ -771,6 +781,13 @@ static int sound_files(void)
     for (int i = 0; i < LOOK_SOUNDS; i++)
         if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
     if (look_whole() && fsize(look_file("53ps2.snd", 0)) > 0 && sound_file(sound_ext->credits, look_file("53ps2.snd", 0), "credits")) return -1;
+    memcpy(sound_ext->select[SELECTS - 1][1], MUSIC_NATIVE, sizeof MUSIC_NATIVE);
+    for (int i = 0, all = home_game == GAME_SIRIUS; i < SELECTS * 2 - 1; i++) {
+        char path[48];
+        snprintf(path, sizeof path, "skins/menus/sirius/%s%d.snd", i % 2 ? "select" : "pick", i / 2 + 1);
+        all = all && fsize(path) > 0;
+        if (all && sound_file(sound_ext->select[i / 2][i % 2], path, "select music")) return -1;
+    }
     return 0;
 }
 
@@ -830,9 +847,9 @@ static int music_choose(void)
 #define MENU_MUSIC 0x13d8a4u             /* the file of the records', statistics' and rivals' music: with a look's own mode select's, which then just goes on */
 #define RESULT_PICK 0x21f834u            /* a pick in the small menu after the results: a sound of its own, */
 #define RESULT_BANK 771600u              /* in the bank that is filled up with it (sirius_sounds.py) */
-static const u32 LINCLE_PICKS[][3] = {   /* a mode's pick (EMPRESS plays a song's) and the way out of the entry: sounds of their own in the system bank (lincle_sounds.py) */
-    { 0x159efc, 0x24040003, 0x2404000d }, { 0x15a0e0, 0x24040003, 0x2404000d }, { 0x15a21c, 0x24040003, 0x2404000d }, { 0x15a764, 0x24040003, 0x2404000d },
-    { 0x1579a0, 0x24040004, 0x2404000e } };
+static const u32 LINCLE_PICKS[][3] = {   /* a mode's pick (EMPRESS plays a song's) and the way out of the entry: sounds of their own in the system bank (lincle_sounds.py); 5 is heard for 7 */
+    { 0x159efc, 0x24040003, 0x24040007 }, { 0x15a0e0, 0x24040003, 0x24040007 }, { 0x15a21c, 0x24040003, 0x24040007 }, { 0x15a764, 0x24040003, 0x24040007 },
+    { 0x1579a0, 0x24040004, 0x2404000e }, { 0x2219fc, 0x24040007, 0x24040005 } };
 static int look_choose(void)
 {
     int errs = 0, n = 0, i = music_index();
@@ -852,8 +869,10 @@ static int look_choose(void)
     }
     if (sdb->event && sdb->event->credits && sound_ext && sound_ext->credits[1]) {
         for (int w = 0; w < 3; w++) { u32 at = FILE_TABLE + CREDITS_SOUND * 12 + w * 4; errs += apply_word(at, *W(at), sound_ext->credits[w], "credits"); }
-        errs += apply_word(CREDITS_START, 0x2402004a, 0x24020001, "credits");
+        errs += apply_word(CREDITS_START, 0x2402004a, 0x2402ffff, "credits");
     }
+    for (int k = 0; select_musics() && k < SELECTS * 2; k++)
+        for (int w = 0; w < 3; w++) { u32 at = FILE_TABLE + SELECT_FILES[k / 2][k % 2] * 12 + w * 4; errs += apply_word(at, *W(at), sound_ext->select[k / 2][k % 2][w], "select music"); }
     if (n) logf_("menus: %d sound files\n", n);
     return errs ? -1 : 0;
 }
@@ -1374,6 +1393,24 @@ static int apply_word(u32 va, u32 orig, u32 nw, const char *who)
     if (*W(va) != orig) { logf_("%s: %x is %08x, expected %08x (conflict?)\n", who, va, *W(va), orig); return -1; }
     *W(va) = nw;
     return 0;
+}
+
+/* What PCSX2 lets pass and a console stops at: pictures of a container that is not loaded are read from address 0. They are left out,
+ * as animations are (asset_anim_guard). */
+static int console_words(void)
+{
+    static const u32 word[][3] = {
+        { 0x134078, 0x0000382d, 0x03e00008 }, { 0x13407c, 0x8ce20214, 0 },
+        { 0x135458, 0x0000382d, 0x03e00008 }, { 0x13545c, 0x8ce20218, 0x24020001 },     /* an animation's length: 1 */
+        { 0x1354d8, 0x0000482d, 0x03e00008 }, { 0x1354dc, 0xad250220, 0 },
+        { 0x135528, 0x0000482d, 0x03e00008 }, { 0x13552c, 0xad25021c, 0 },
+        { 0x1356b0, 0x0000582d, 0x03e00008 }, { 0x1356b4, 0x27a20018, 0x27bd0020 },
+        { 0x135758, 0x0000402d, 0x03e00008 }, { 0x13575c, 0x8d020214, 0 },
+        { 0x1357a8, 0x0000482d, 0x03e00008 }, { 0x1357ac, 0x8d230214, 0xa4c00004 },     /* a picture's place: no width */
+    };
+    int errs = 0;
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "console");
+    return errs;
 }
 
 /* Tables and paths share the reserved block. TAB_HI is the preferred path
@@ -2603,6 +2640,7 @@ static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 /* the arcade's courses and credits also in OMNIMIX's SIRIUS menus, whose song select stays its own */
 static int part_ps2(int cont)
 {
+    if (cont == 189 || cont == 190) return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && FRAME_SIRIUS(frame_pack)));     /* the score graph's panel at SIRIUS's frames */
     return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && cont != 305 && (cont == 1 || sdb->courses)));
 }
 /* whether the look, or its PS2 game, has the container */
@@ -2649,6 +2687,7 @@ static void menu_parts(void)
 
 #include "courses.h"
 #include "logos.h"
+#include "title_marks.h"
 
 static const char *look_sound(int i)
 {
@@ -2800,6 +2839,9 @@ static int badges_build(void)
     if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {
         errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
         errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
+        if (home_game != GAME_LINCLE) errs += apply_word(0x178db4, 0x2412011c, 0x2412011d, "menus");        /* DJ LEVEL: the numbers a point lower, as in the arcades (0x453ce2) */
+        if (menu_look == MENU_SIRIUS)
+            errs += apply_word(0x17a0dc, 0x24030002, 0x24030001, "menus") + apply_word(0x17ce94, 0x2403000c, 0x24030001, "menus");      /* CLEAR and FAILED begin with the numbers, the DJ LEVEL's sound with its letters (the arcade's 0x45f990) */
     }
     if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* START's window (select_badges.c, ARCADE_WINDOW). What is chosen: as bright as in the arcade, without its pulse */
@@ -2844,7 +2886,7 @@ static int badges_build(void)
         u8 *data = (u8 *)slurp(menu_file(menu_look, PLAY_CONT), &len), *out = badge_container(data, len, PLAY_CONT, same, &outlen, err, sizeof err);
         free(data);
         if (!out || cache_publish(rel, sizeof rel, "d0183_empress", out, outlen, 0) || !(at = vfile(rel, &sec, &size, rel))) { logf_("lettering for EMPRESS's frame: %s\n", err); errs++; }
-        else { sdb->event->empress[EVENT_FRAME_FILES][0] = at - DATA1_LBA; sdb->event->empress[EVENT_FRAME_FILES][1] = sec; }
+        else { sdb->event->empress[EMPRESS_FILES - 1][0] = at - DATA1_LBA; sdb->event->empress[EMPRESS_FILES - 1][1] = sec; }
         free(out);
     }
     const u32 logo = sdb->logo, won_row = sdb->won_row;
@@ -2884,6 +2926,18 @@ static int badges_build(void)
     return errs ? -1 : 0;
 }
 
+/* CATEGORY VOICE has the game's own narrators and RANDOM, for EMPRESS's four navigators and it: how many, their names (the plates of
+ * the navigators) and that what is heard of a chosen one ends with them. One alone has nothing beside it. */
+static int narrator_rows(void)
+{
+    static const struct { u32 at, was; } last[] = { { 0x15b63c, 0x24060004 }, { 0x196850, 0x24020004 }, { 0x1d8430, 0x24040004 }, { 0x1d86ec, 0x24040004 }, { 0x15c730, 0x28410004 } };
+    const u32 n = narrators[home->voices];
+    int errs = apply_word(0x268bc4, 5, n > 1 ? n + 1 : 1, "customize");
+    if (n < 2) return errs;
+    for (u32 i = 0; i < sizeof last / sizeof *last; i++) errs += apply_word(last[i].at, last[i].was, last[i].was - 4 + n, "customize");
+    return errs + (n < VOICE_FILES ? apply_word(0x2651a0 + 4 * n, *W(0x2651a0 + 4 * n), *W(0x2651b0), "customize") : 0);
+}
+
 /* CUSTOMIZE's lists for the PS2 game of an arcade (sirius_customize.py, resort_customize.py): the handles of what is in container 453,
  * the game's tables made anew with the arcade's own. Its sprites after EMPRESS's: icons of explosions and of turntables, covers, their
  * icons, frames, their icons, names of music; its animations: explosions, turntables. */
@@ -2891,6 +2945,31 @@ static int badges_build(void)
 #define ADDED 630                                   /* its first sprite after EMPRESS's */
 #define ADDED_ANIMATION 122
 #define CUSTOMIZE_RANDOM 158                        /* RANDOM's name in the music's row */
+#define SIRIUS_PLATES (ADDED + 2 + 2 * OWN_COVERS(GAME_SIRIUS) + 2 * OWN_FRAMES(GAME_SIRIUS))       /* of the select musics, after the explosion, the turntable, the covers and the frames */
+#define ADDED_MUSICS 2
+/* the select musics: SIRIUS's, TAKA, L.E.D., SUPER STAR, Galdeira, EMPRESS's and RANDOM, with EMPRESS's own plates where there are any.
+ * The first five are where EMPRESS has hers; the sixth takes the seventh's bank and loop. */
+static int music_list(void)
+{
+    static const u32 word[][3] = {
+        { 0x268bc0, 20, SIRIUS_MUSIC_RANDOM + 1 }, { 0x15b648, 0x24060013, 0x24060000 | SIRIUS_MUSIC_RANDOM }, { 0x196828, 0x24020013, 0x24020000 | SIRIUS_MUSIC_RANDOM },
+        { 0x1d84c0, 0x24040013, 0x24040000 | SIRIUS_MUSIC_RANDOM }, { 0x1d868c, 0x24040013, 0x24040000 | SIRIUS_MUSIC_RANDOM },    /* one of them, */
+        { 0x1d84ec, 0x2404000a, 0x24040000 | (SIRIUS_MUSIC_RANDOM - 1) }, { 0x1d86a4, 0x2404000a, 0x24040000 | (SIRIUS_MUSIC_RANDOM - 1) },     /* not the last one again */
+        { 0x1d84f4, 0x2a020013, 0x2a020000 | SIRIUS_MUSIC_RANDOM }, { 0x1d86ac, 0x2a220013, 0x2a220000 | SIRIUS_MUSIC_RANDOM },
+        { 0x1d8504, 0x2610ffed, 0x26100000 | (0x10000 - SIRIUS_MUSIC_RANDOM) }, { 0x1d86b8, 0x2631ffed, 0x26310000 | (0x10000 - SIRIUS_MUSIC_RANDOM) },
+        { 0x265100 + 3 * 4, HANDLE(0x98), HANDLE(SIRIUS_PLATES) }, { 0x265100 + 2 * 4, HANDLE(0x9c), HANDLE(0x98) },     /* the plates */
+        { 0x265100 + 4 * 4, HANDLE(0x91), HANDLE(SIRIUS_PLATES + 1) }, { 0x265100 + 5 * 4, HANDLE(0x94), HANDLE(SIRIUS_PLATES + 2) },
+        { 0x265100 + 6 * 4, HANDLE(0x95), HANDLE(0x9e) },
+        { 0x15c0f8, 0x34450041, 0x34450000 | (ADDED_ANIMATION + ADDED_MUSICS) }, { 0x15c200, 0x34450041, 0x34450000 | (ADDED_ANIMATION + ADDED_MUSICS) },     /* one page, without the arrow to a second */
+        { 0x265150 + 5 * 4, 0xc, 0x10 }, { 0x265150 + 6 * 4, 0xe, 0x2c },                                       /* what they play there, */
+        { 0x25d640 + 5 * 4, 0x13, 0x15 }, { 0x25d6a0 + 5 * 4, 5, 0xf }, { 0x25c5a0 + 5 * 4, 0xd, 0xf } };       /* on song select, the sound of a pick, its bank */
+    int errs = 0;
+    if (!select_musics()) return 0;
+    for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "customize");
+    if (sdb->event) sdb->event->musics = 1;
+    return errs;
+}
+
 static int home_lists(void)
 {
     static const u8 in_place[] = COVERS_IN_PLACE;
@@ -2909,8 +2988,7 @@ static int home_lists(void)
         { 0x268bbc, 11, OWN_EXPLOSION_RANDOM(home_game) + 2 },
         { 0x15b5ac, 0x24060007, 0x24060000 | OWN_FRAME_RANDOM(home_game) }, { 0x15b5a4, 0x24060024, 0x24060000 | OWN_COVER_RANDOM(home_game) },     /* which one says RANDOM */
         { 0x15b598, 0x24060009, 0x24060000 | OWN_TURNTABLE_RANDOM(home_game) }, { 0x15b58c, 0x24060009, 0x24060000 | OWN_EXPLOSION_RANDOM(home_game) },
-        { 0x15b5fc, 0x2406000a, 0x24060001 + OWN_EXPLOSION_RANDOM(home_game) },
-        { 0x196a40, 0x27bdffc0, 0x03e00008 }, { 0x196a44, 0xffbf0030, 0x00001021 } };    /* none is new; which are won: customize_open in event.c */
+        { 0x15b5fc, 0x2406000a, 0x24060001 + OWN_EXPLOSION_RANDOM(home_game) } };    /* which are won or new: customize_open, customize_new in event.c */
     const u32 music_words[][3] = {                  /* that many more and RANDOM: where the game knows its number, 19 */
         { 0x268bc0, 20, musics + 2 }, { 0x15b648, 0x24060013, 0x24060001 + musics }, { 0x196828, 0x24020013, 0x24020001 + musics },
         { 0x1d84c0, 0x24040013, 0x24040001 + musics }, { 0x1d84f4, 0x2a020013, 0x2a020001 + musics }, { 0x1d8504, 0x2610ffed, 0x26110000 - 1 - musics },
@@ -2940,7 +3018,8 @@ static int home_lists(void)
         for (u32 i = 0; i < musics; i++) name[1 + i] = HANDLE(music + i);
         name[1 + musics] = HANDLE(CUSTOMIZE_RANDOM);
     }
-    if (voice_fixed()) errs += apply_word(0x268bc4, 5, 1, "customize");       /* one narrator */
+    errs += music_list();
+    if (voice_fixed()) errs += narrator_rows();
     return errs ? -1 : 0;
 }
 
@@ -3013,20 +3092,54 @@ static int gallery_places(void)
     return errs ? -1 : 0;
 }
 
-/* TUTORIAL's lessons, the records after the songs', all have one film of EMPRESS's behind them: one of SIRIUS's own that came
- * with the songs, if there is any */
-static int tutorial_film(void)
+#define OPTIONS_FILM 788                          /* one of its songs' */
+#define C_FILES 0x39eu                             /* and from this one on from C_LBA */
+#define GAME_LBA 222701u                          /* where the game's own files from 56 on are counted from */
+static int film_file(const char *path, u32 *fid)
+{
+    u32 sec, size, at;
+    if (n_fid + FID0 >= 65535 || grow((void **)&fids, &cap_fid, n_fid, 12) || !(at = vfile(path, &sec, &size, "film"))) return -1;
+    fids[n_fid * 3] = at - C_LBA; fids[n_fid * 3 + 1] = sec; fids[n_fid * 3 + 2] = size;
+    *fid = FID0 + n_fid++;
+    return 0;
+}
+
+/* The films outside of songs, both EMPRESS's: behind TUTORIAL's lessons (the records after the songs') and in OPTIONS' MOVIE BRIGHT.
+ * SIRIUS has one of its own that came with the songs, if there is any. OPTIONS' is a song's, and without that song the screen waits
+ * for it for good: then it is the play scene's. */
+static int films(void)
 {
     static const char *const film[] = { "movies/17ho.mpg", "movies/17te.mpg", "movies/bo17g.mpg", "movies/bo17h.mpg", "movies/bo17r.mpg", "movies/bo17d.mpg", "movies/bo17t.mpg" };
-    u32 i = 0, sec, size, at;
+    u32 i = 0, fid;
     int errs = 0;
+    char *other = 0;
     while (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film && fsize(film[i]) <= 0) i++;
-    if (menu_look != MENU_SIRIUS || i == sizeof film / sizeof *film) return 0;
-    if (grow((void **)&fids, &cap_fid, n_fid, 12) || !(at = vfile(film[i], &sec, &size, "tutorial"))) return -1;
-    fids[n_fid * 3] = at - C_LBA; fids[n_fid * 3 + 1] = sec; fids[n_fid * 3 + 2] = size;
-    for (i = 100; i < 104; i++) errs += apply_word(0x278b70 + i * 0x134 + 0x58, 791, FID0 + n_fid, "tutorial");
-    n_fid++;
-    return errs ? -1 : 0;
+    if (menu_look == MENU_SIRIUS && i < sizeof film / sizeof *film) {
+        if (film_file(film[i], &fid)) return -1;
+        for (i = 100; i < 104; i++) errs += apply_word(0x278b70 + i * 0x134 + 0x58, 791, fid, "tutorial");
+    } else {
+        if (ext_at(GAME_LBA + *W(FILE_TABLE + OPTIONS_FILM * 12))) return 0;
+        if (!(other = slurp("launcher/preview/movie.txt", 0))) return -1;
+        other[strcspn(other, "\r\n")] = 0;
+        errs = film_file(other, &fid);
+        free(other);
+        if (errs) return -1;
+    }
+    return errs + apply_word(0x1c57dc, 0x24040000 | OPTIONS_FILM, 0x34040000 | fid, "options film") ? -1 : 0;
+}
+
+/* An added song whose notes play every sound has no music file and keeps the number its record came with, one of an EMPRESS song's.
+ * It is never started, but the game waits for it before the song: without that song's files, TUTORIAL's stands in. */
+#define TUTORIAL_MUSIC 1054
+static void music_there(void)
+{
+    for (u32 k = 0; k < sdb->n_new; k++) {
+        u8 *music = all_recs + k * 0x134 + 0xec;
+        u32 file = music[0] | music[1] << 8;
+        if (file < 56 || file >= FID0 || ext_at((file < C_FILES ? GAME_LBA : C_LBA) + *W(FILE_TABLE + file * 12))) continue;
+        logf_("%s: no music file, and %u is not there: %u\n", slot_dir[k], file, TUTORIAL_MUSIC);
+        put(music, 0, 2, TUTORIAL_MUSIC);
+    }
 }
 
 /* its play screen (sirius_party_play.py, resort_story_play.py; party_play.c); without it the songs are played with the player's own frame */
@@ -3552,10 +3665,20 @@ static void folder_name(char *path, u32 size, const style_t *s, const char *own,
     if (!look_whole() || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
 }
 
+/* SIRIUS PS2's FAILED, as the arcade has it: its row and name are in song select's container (sirius_menus.py FAILED) */
+#define NO_CLEAR_FOLDER 36
+#define FAILED_BAR 28
+#define FAILED_TITLE 29
+
+/* SORT BY STYLE's row and title (tools/release/arcade_style.py) */
+#define STYLE_ROW 56                            /* style_sort.c */
+#define SORT_BAR "songs/sort_style_bar.spr"
+#define SORT_TITLE "songs/sort_style_title.spr"
+
 static int folders(void)
 {
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
-    u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0;
+    u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0, failed = home_game == GAME_SIRIUS;
     for (k = 0; k < 4; k++) {
         t[k] = tab_alloc(NFTAB * 4);
         if (!t[k]) { logf_("block full (folder tables)\n"); return -1; }
@@ -3570,6 +3693,7 @@ static int folders(void)
         style_t *s = &styles[i];
         if (s->game == 1 && !have1) { have1 = 1; if (s->on) seq[n++] = 1; }
         if (s->fold == NOFOLD) continue;
+        if (s->fold == FAILED_FOLDER - FOLD0) failed = 0;
         seq[n++] = FOLD0 + s->fold;
         k = FOLD0 + s->fold;
         t[0][k] = s->bar ? (u32)s->bar : 0x1c;               /* VERSION bar */
@@ -3592,7 +3716,25 @@ static int folders(void)
     skin->home_folder = 0;
     for (i = 0; home && i < (u32)n_styles; i++)
         if (!strcmp(styles[i].dir, home->style) && styles[i].fold != NOFOLD && sdb->fold_n[styles[i].fold]) skin->home_folder = FOLD0 + styles[i].fold;
-    for (i = 3; i < 0x2c; i++) if (!home || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
+    for (i = 3; i < 0x2c; i++) {
+        if (!home || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
+        if (i == NO_CLEAR_FOLDER && failed) seq[n++] = FAILED_FOLDER;
+    }
+    if (failed) {
+        t[0][FAILED_FOLDER] = 303u << 16 | FAILED_BAR;
+        t[1][FAILED_FOLDER] = 0xffffffffu;
+        t[2][FAILED_FOLDER] = 303u << 16 | FAILED_TITLE;
+        t[3][FAILED_FOLDER] = failed_voice ? (u32)failed_voice : VOICE_SILENT;
+        sdb->fold_n[FAILED_FOLDER - FOLD0] = 1;
+    }
+    sdb->style_sort = fsize(SORT_BAR) > 0 && fsize(SORT_TITLE) > 0;
+    for (k = 0; sdb->style_sort && k < 2; k++) {
+        sq_t *q = sq_new();
+        if (!q) return -1;
+        q->cont = k ? 303 : 0; q->dst = &t[k * 2][STYLE_ROW];
+        strcpy(q->path, k ? SORT_TITLE : SORT_BAR);
+        t[3][STYLE_ROW] = VOICE_SILENT;
+    }
     memset(sdb->next, 0xff, sizeof sdb->next);
     for (i = 0; i + 1 < n; i++) sdb->next[seq[i]] = seq[i + 1];
     for (i = 0; i < sizeof TAB_SITES / sizeof TAB_SITES[0]; i++) {
@@ -3794,6 +3936,7 @@ static int build_inner(u32 *entry)
         }
     }
     free(vt);
+    errs += console_words();
     if (save_at<RES_LO || save_at+4>RES_LO+(u32)vlen || save_diag_at<RES_LO || save_diag_at+48>RES_LO+(u32)vlen) {logf_("runtime save ABI invalid\n");errs++;}
     else logf_("Memory-card checkpoints: ON\n");
     if (skin_apply(skin_at)) { logf_("skin: settings not applied\n"); errs++; }
@@ -3924,7 +4067,8 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || tutorial_film()) errs++;
+    music_there();
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {
@@ -3989,7 +4133,7 @@ static int build_inner(u32 *entry)
      * content; older runtimes/launchers simply retain the ordinary art path. */
     if(wheel_at && wheel_labels && wheel_pos){
         char rel[80];u32 sec,size,lba;
-        if(wheel_labels!=sdb->n_new || cache_publish(rel,sizeof rel,"wheel1",0,wheel_pos,"cache/wheel_build.tmp") ||
+        if(wheel_labels!=sdb->n_new || cache_publish(rel,sizeof rel,"wheel2",0,wheel_pos,"cache/wheel_build.tmp") ||
            !(lba=vfile(rel,&sec,&size,"wheel labels"))){logf_("wheel labels: %u of %u songs, page file not published\n",wheel_labels,sdb->n_new);errs++;}
         else {((u32*)wheel_at)[1]=lba;logf_("wheel pages: %u KB, %u labels\n",wheel_pos>>10,sdb->n_new);}
     }
@@ -5127,7 +5271,16 @@ static GSTEXTURE *mui_picture(unsigned type)
     }
     return loaded[type] > 0 ? art + type : 0;
 }
+#define MUI_CHANGES "  (X changes)"
+#define MUI_CHOOSE "Choose a control, then X to bind"
+static void mui_foot(int editing);
 #include "usb_input_ui.h"
+static void mui_foot(int editing)
+{
+    if (!editing) return;
+    if (mui_capture) text(24, gs->Height - 96, mui_cancel ? "> Cancel binding: press gamepad X" : "Gamepad DOWN: select Cancel binding", C_DIM);
+    text(24, gs->Height - 40, "START saves   SQUARE unbinds   SELECT changes navigation", C_DIM);
+}
 #endif
 #include "profile_manager.h"
 #ifdef PORTABLE_LAUNCHER

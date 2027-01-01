@@ -36,10 +36,10 @@ static struct lb_state {
     u32 state,pending,operation,age,divider,player,cursor,clear,stick,capture,wait,revision,head,warn_choice,missing,duplicates,applied,finished,edges,quit;
     const char *message;
 } *lb;
-static u32 lb_nav_held,lb_nav_repeat,lb_nav_state,lb_nav_armed;
+static u32 lb_nav_held,lb_nav_repeat,lb_nav_state,lb_nav_armed[2];     /* armed: the keys let go since the panel opened, by side */
 static __attribute__((noinline,minsize)) void lb_nav_transition(void){
     u32 panel=lb->state|(lb->clear<<8);
-    if(lb_nav_state!=panel){lb_nav_state=panel;lb_nav_armed=lb_nav_repeat=lb->edges=0;lb_nav_held=~0u;}
+    if(lb_nav_state!=panel){lb_nav_state=panel;lb_nav_armed[0]=lb_nav_armed[1]=lb_nav_held=lb_nav_repeat=lb->edges=0;}
 }
 static __attribute__((noinline,minsize)) void lb_error(const char *message){lb->state=lb->applied?LB_SAVE_ERROR:LB_ERROR;lb->cursor=lb->applied?1:0;lb->message=message;}
 static void lb_home(void){menu.page=MENU_HOME;menu.row=MENU_HOME==MENU_LOOKS?LOOKS_USB:4;menu.release=1;}
@@ -73,11 +73,11 @@ static __attribute__((noinline,minsize)) void lb_open(u32 player){
     if(lb){menu.page=MENU_BIND;menu.row=0;menu.release=1;return;}
     void *p=malloc_(sizeof(struct lb_state)+63);
     if(!p){menu.error=-11;return;}
-    lb=(struct lb_state *)(((unsigned long)p+63)&~63ul);lb_clear(lb,0,sizeof *lb);lb->allocation=p;lb->player=player;lb_nav_held=lb_nav_repeat=lb_nav_armed=0;lb_nav_state=~0u;
+    lb=(struct lb_state *)(((unsigned long)p+63)&~63ul);lb_clear(lb,0,sizeof *lb);lb->allocation=p;lb->player=player;lb_nav_state=~0u;
     menu.page=MENU_BIND;menu.row=0;menu.release=1;
     unsigned n=mm_length(menu_control.path),end=0;for(unsigned i=0;i<n;i++)if(menu_control.path[i]=='/'||menu_control.path[i]=='\\')end=i+1;
     if(!end||end>=sizeof lb->root){lb_error("CONTROLLER SAVE PATH UNAVAILABLE");return;}mm_copy(lb->root,menu_control.path,end);lb->root[end]=0;
-    if(!usb_input_config.owned[player]||!usb_input_config.gate_token){lb_error(vd_on_disc()?"HOLD START WHILE LOADING TO ADD IT":"ENABLE THIS USB PLAYER IN THE LAUNCHER");return;}
+    if(!usb_input_config.owned[player]||!usb_input_config.gate_token){lb_error(vd_on_disc()?"NO USB CONTROLLER CONFIGURED.\nRESTART AND HOLD START ON PS2 CONTROLLER\nWHILE THE DISC LOADS":"ENABLE THIS USB PLAYER IN THE LAUNCHER");return;}
     if(vd_controller_load(lb->root,&lb->saved)){lb_error("COULD NOT READ CONTROLLER FILES - RETRY");return;}
     lb->state=LB_BIND;lb->pending=1;lb->operation=0;
     if(lb_bind(lb->client)<0){lb->pending=0;lb_error("USB SERVICE BIND FAILED - BACK TO RETRY");}
@@ -181,14 +181,16 @@ static __attribute__((noinline,minsize)) void lb_update(void){
     lb_nav_transition();
     if(lb->state==LB_CAPTURE&&++lb->wait>1200){lb->capture=0;if(lb->wizard){lb->wait=0;lb->capture=1;}else {lb->state=LB_EDIT;lb->message="CAPTURE TIMED OUT - BINDING UNCHANGED";}}
     if(lb->state==LB_TYPE||lb->state==LB_EDIT||lb->state==LB_WARN||lb->state==LB_ERROR||lb->state==LB_SAVE_ERROR||lb->state>=LB_SWAP_UNPLUG){
-    u32 held=(lb->state==LB_SAVE_ERROR||lb->wizard==2)?lb_old_navigation():menu_navigation(menu.owner);
-    for(u32 s=0;s<2;s++)if(s!=menu.owner&&(menu_scheme(s)==1||menu_scheme(s)==4))held|=menu_navigation(s);
-    if(!lb_nav_armed){lb->edges=lb_nav_repeat=0;if(!held)lb_nav_armed=1;lb_nav_held=held;}
-    else {
+    u32 held=0;
+    for(u32 s=0;s<2;s++){                                     /* a pop'n controller holds three directions for good: each key by itself */
+        u32 keys=s!=menu.owner?MENU_PAD(s)?menu_navigation(s):0:lb->state==LB_SAVE_ERROR||lb->wizard==2?lb_old_navigation():menu_navigation(s);
+        if(lb->state==LB_ERROR)keys|=menu_looks_navigation(s)&(MENU_OK|MENU_BACK);
+        lb_nav_armed[s]|=~keys;held|=keys&lb_nav_armed[s];LOOP_PAD();
+    }
     lb->edges|=held&~lb_nav_held;
     if(held&&held==lb_nav_held){if(++lb_nav_repeat>=24&&(lb_nav_repeat-24)%5==0)lb->edges|=held&(MENU_UP|MENU_DOWN);}
-    else lb_nav_repeat=0;lb_nav_held=held;
-    }
+    else lb_nav_repeat=0;
+    lb_nav_held=held;
     }
     if(lb->wizard&&!lb->applied)for(u32 side=0;side<2;side++)
         if(!usb_input_config.owned[side]&&(menu_scheme(side)==1||menu_scheme(side)==4))lb->edges|=menu_navigation(side)&MENU_BACK;
@@ -202,13 +204,14 @@ static __attribute__((noinline,minsize)) void lb_update(void){
         lb_nav_transition(); /* Async replies may have opened a new panel. */
         if(lb->pending)return;
     }
+    if(lb->quit&&lb->state==LB_ERROR){lb_back();return;}       /* one step, as its own BACK */
     if(lb->quit==2){
         if(!lb->applied){lb_back();if(!lb)menu_close(0);return;}
         if(lb->state!=LB_RESTORE_INFO&&lb->state!=LB_RESTORE&&lb->state!=LB_SWAP_RESTORE&&!(lb->state==LB_ACK&&lb->finished==2)){
             lb->state=lb->swap?LB_SWAP_RESTORE:LB_RESTORE_INFO;lb_request(lb->swap?MU_LIST:MU_LIVE_INFO);return;
         }
-    }else if(lb->quit==1&&!lb->applied&&(lb->state==LB_HOME||lb->state==LB_EDIT||lb->state==LB_TYPE||lb->state==LB_TURNTABLE||lb->state==LB_ERROR)){
-        if(lb->state==LB_ERROR||mu_equal(&lb->draft,&lb->saved.player[lb->player].profile,sizeof lb->draft)){lb_back();if(!lb)menu_close(1);return;}
+    }else if(lb->quit==1&&!lb->applied&&(lb->state==LB_HOME||lb->state==LB_EDIT||lb->state==LB_TYPE||lb->state==LB_TURNTABLE)){
+        if(mu_equal(&lb->draft,&lb->saved.player[lb->player].profile,sizeof lb->draft)){lb_back();if(!lb)menu_close(1);return;}
         lb_checked_apply();return;
     }
     if(lb->wizard&&!lb->applied&&(lb->edges&MENU_BACK)){lb->edges=0;lb_back();return;}
@@ -301,7 +304,14 @@ static __attribute__((noinline,minsize)) void lb_draw(void){
         for(u32 i=0;i<4;i++)fs_text(names[i],lb->cursor==i?1:0,100,205+i*30,100);
         fs_text("START SAVE AND EXIT   SELECT DISCARD",0,75,365,100);return;}
     if(lb->state==LB_TYPE){for(u32 i=0;i<4;i++){if(lb->cursor==i)fs_text(">",1,90,180+i*30,100);fs_text(i<3?mk_type_name(i):"BACK",lb->cursor==i?1:0,110,180+i*30,100);}return;}
-    if(lb->state==LB_ERROR){fs_text(lb->message,4,55,195,100);fs_text("> BACK",1,120,245,100);return;}
+    if(lb->state==LB_ERROR){
+        s32 y=185;
+        for(const char *at=lb->message;*at;y+=22){                                          /* its lines, in the middle */
+            u32 n=0;while(at[n]&&at[n]!='\n'&&n<79){line[n]=at[n];n++;LOOP_PAD();}
+            line[n]=0;fs_text(line,4,320-5*(s32)n,y,100);at+=n+(at[n]=='\n');
+        }
+        fs_text("> BACK",1,290,y+18,100);return;
+    }
     if(lb->state>=LB_SWAP_UNPLUG){
         if(lb->state==LB_TURNTABLE||lb->state==LB_SWAP_PICK){
             const char *names[]={"STICK AXIS","ABSOLUTE / ROTATING AXIS","BUTTONS","CANCEL"};

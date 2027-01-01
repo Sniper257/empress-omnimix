@@ -168,3 +168,29 @@ uint16_t mk_sample(const mh_model *m, const mh_values *v, const mk_profile *p,
 }
 
 #endif /* MK_VALIDATE_ONLY */
+int32_t mk_turn(const mh_model *m, const mh_values *v, const mk_profile *p) {
+  const mk_binding *b = p->control + MK_CW;
+  if (p->type == MK_DUALSHOCK || b->field >= m->field_count ||
+      (b->kind != MK_MOTION_NEG && b->kind != MK_MOTION_POS) || !v->valid[b->field])
+    return -1;
+  const mh_field *f = m->fields + b->field;
+  int32_t value = v->value[b->field];
+  if (f->kind != MH_AXIS || (f->flags & MH_RELATIVE))
+    return -1;
+  uint32_t at = (uint32_t)value - (uint32_t)f->minimum, last = (uint32_t)f->maximum - (uint32_t)f->minimum;
+  uint32_t all = f->size < 32 ? (1u << f->size) - 1 : ~0u;
+  if (last < all && last + 2 >= all) { /* said to end at -127, but -128 comes as well on its way round */
+    last = all;
+    at &= all;
+  }
+  if (at > last)
+    return -1;
+  if (last < 15)
+    return -1; /* too few places to tell a turn from a hat */
+  while (last > 0xffff) {
+    last >>= 1;
+    at >>= 1;
+  }
+  at = last == 0xffff ? at : (at << 16) / (last + 1);
+  return b->kind == MK_MOTION_POS ? at : 0xffff - at;
+}

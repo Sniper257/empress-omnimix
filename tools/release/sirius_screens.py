@@ -128,6 +128,7 @@ WHEEL = 'STANDARD EXPERT DANI BEGINNER TUTORIAL FREE TRAINING GALLERY STATISTICS
 MODE_SPRITES, MODE_ANIMATIONS = 241, 89                 # EMPRESS's; then what the runtime draws (select_badges.c, mode_wheel)
 MODE_MAIN, MODE_BACK, MODE_DECIDED, MODE_TEXT, MODE_ARROWS, NAME_AT = 24, 2, 5, 23, 88, (143, 40)
 MODE_PARTY = 'CO_PARTY'                                # what the arcade says about it: the first sprite of ours
+PLATE = 901                                             # the arcade's callback for PLAYER 01
 MODE_LIST = 33, 36, 37, 38                              # EMPRESS's list: its frame, its places
 MODE_BIG = 25, *range(6, 19)                            # the name beside it, the light behind that
 TABS = 113, 114                                         # its small buttons below
@@ -202,15 +203,30 @@ def middle(name, tools, end=120):
     return tools.still(name, *NAME_AT, end=end, pivot=(name.image.width // 2, name.image.height // 2))
 
 
+def ruler_pass(arcade, tools):
+    """The arcade's two rulers: how they come in, one pass of them as an animation, when that begins. Each ruler is a piece twice."""
+    N, moving, ruler = tools.N, arcade.animations['X_MEMORI'], arcade.sprites['BG_MEMORI']
+    ruler.image = ruler.image.crop((0, 0, ruler.image.width, RULER))
+    whole = [part for r in moving.records for part in (r, r.moved(*((-RULER, 0) if r.keys[3] else (0, RULER))))]
+    start = max(r.start for r in whole)
+    coming, passing = ([r for r in whole if (r.start == start) == late] for late in (False, True))
+    return coming, N.Animation([r.later(-start) for r in passing], moving.length - start), start
+
+
+def rulers(arcade, tools):
+    """They pass by for good; here an animation inside another runs once."""
+    N, (coming, pass_by, start) = tools.N, ruler_pass(arcade, tools)
+    many = N.Animation([tools.still(pass_by, 0, 0, t, t + pass_by.length, kind=ANIMATION) for t in range(0, RULERS * pass_by.length, pass_by.length)], RULERS * pass_by.length)
+    return coming + [tools.still(many, 0, 0, t, min(t + many.length, LONG), kind=ANIMATION) for t in range(start, LONG, many.length)]
+
+
 def wheel(arcade, tools, colours):
     """The arcade's wheel as mode_wheel draws it: the bar behind and the rulers, the boxes as they stand and turn, the names."""
     N = tools.N
     of = lambda name: [r for r in arcade.animations[name].records if r.kind != CALLBACK]
-    ruler = arcade.sprites['BG_MEMORI']
-    ruler.image = ruler.image.crop((0, 0, ruler.image.width, 360))
     line = arcade.sprites['BG_MODELINE']
     band = [tools.still(line, 323, 247, 14, LONG, zoom=((14, 100, 0), (24, 100, 100)), blend=2, pivot=(299, 30), alpha=((14, 100 << 8 | 45),)),
-            N.Record(ANIMATION, arcade.animations['X_MEMORI'], 2, 0, LONG, (0, 0), [[(0, 0, 0, 0)], [], [], []], 1)]
+            *rulers(arcade, tools)]
     out = [N.Animation(band, LONG)]
     out += [N.Animation(of(name), arcade.animations[name].length) for name in ('MODE_WAIT', 'MODE_UP', 'MODE_DOWN')]
     names = {(size, word): N.Sprite(wheel_name(mode_name(arcade, word, size, colours), size)) for size in SIZES for word in WHEEL}
@@ -269,11 +285,9 @@ def mode(native, arcades, tools):
     out = [r for r in old if shown(r, 238)] + [button(r) for r in old if shown(r, *BUTTONS[2])]
     out += [r.moved(*HINTS[0]) for r in old if shown(r, *HINTS[1]) or r.kind == ANIMATION and r.what is A[84]]
     out += arcade.taken('MODE_IN', 'INFORMATION')
-    for r in arcade.animations['MODE_FRAME'].records:   # PLAYER 01 and EFFECTOR OFF
-        if r.kind == CALLBACK and r.what in (901, 111):
-            what = arcade.sprites['0901' if r.what == 901 else '111']
-            out.append(replace(r, kind=SPRITE, what=what))
-    A[MODE_MAIN].records = out + frame
+    out += [replace(r, kind=SPRITE, what=arcade.sprites['0901']) for r in arcade.animations['MODE_FRAME'].records if r.kind == CALLBACK and r.what == PLATE]
+    title = next(r for r in frame if arcade.named(r) == 'MODE_T' and r.end == A[MODE_MAIN].length)
+    A[MODE_MAIN].records = [sirius_home.flash(title)] + out + frame     # the arcade's stays still here alone; the user's choice
     A[MODE_BACK].records, A[MODE_BACK].length = backdrop(tools), LONG
 
     decided = [r for r in arcade.animations['DECIDE_FREE'].records]
@@ -307,8 +321,11 @@ FREE_BACK, FREE_MAIN, FREE_TEXT, FREE_START, FREE_MORE = 0, 4, 3, (1, 35), 34
 FREE_SPLASH = 82                                        # frames until the songs come
 HEADINGS = {64: 'PLAY MODE', 66: 'AUTO PLAY', 72: 'START GAME'}      # EMPRESS's; the next one is its shadow
 FREE_BOXES = {17: 1, 18: .75, 20: .6, 49: .6, 50: 1}    # sprites and how bright; + 1 or 4 is the white shape under it
+FREE_HIGHEST = 52                                       # the chosen box is as high as the others: the light round it is for both
 FREE_SHAPES = {19: 18, 21: 20, 51: 49}
-FREE_CHOSEN = {23: (2, -3), 24: (2, -2)}                # the light round the chosen box, made for EMPRESS's
+FREE_CHOSEN = {23: (2, -3), 24: (2, -3)}                # the light round the chosen box, made for EMPRESS's
+FREE_LIGHT, FREE_WIDER = 32, 3                          # that of the low boxes; it touched them
+FREE_SLIM = 1, 4                                        # rows of the arcade's bars that are left out: names nearly fill the boxes
 FREE_KEYBOARDS = 22, 23, 24, 25, 26, 27, 28, 29, 30
 FREE_HEADER = (-34, -5), (68, 69, 70, 71, 80, 81, 82, 85, 86)
 FREE_HINTS = (-46, 4), (31, 75, 76, 83, 84, 87)
@@ -331,10 +348,19 @@ def glass(box, dark=150):
     return Image.fromarray(a)
 
 
+def by_rows(image, rows):
+    """A picture of these rows of one."""
+    import numpy as np
+    from PIL import Image
+    return Image.fromarray(np.asarray(image.convert('RGBA'))[rows])
+
+
 def free_box(size, lit, dim, tools):
     """In the middle of what EMPRESS's lettering is centred in, whose box has its edge on the left and below."""
     from PIL import Image
-    box = glass(tools.shaded(tools.framed(lit, (size[0] - 5, size[1] * 8 // 9)), dim))
+    box = glass(tools.shaded(tools.framed(lit, (size[0] - 5, min(size[1], FREE_HIGHEST) * 8 // 9)), dim))
+    rows = [y for y in range(box.height) if min(y, box.height - 1 - y) not in FREE_SLIM]
+    box = by_rows(box, rows[:len(rows) // 2] + [box.height // 2] * 2 * len(FREE_SLIM) + rows[len(rows) // 2:])
     if dim == 1:
         box.paste(Image.alpha_composite(box, Image.new('RGBA', box.size, LIGHT + (70,))), (0, 0), box.getchannel('A').point(lambda v: 255 * (v > 0)))
     out = Image.new('RGBA', size)
@@ -357,6 +383,7 @@ def lit_keys(image):
 
 
 LONG = 32000                                            # frames; the game shows the last one from then on
+RULERS, RULER = 40, 6 * 71                              # how often the rulers pass in one animation; a piece of one, its lines alike every 71
 
 
 def lasting(select, tools):
@@ -391,6 +418,8 @@ def free(native, arcades, tools):
         S[n].image = name
     for n, dim in FREE_BOXES.items():
         S[n].image = free_box(S[n].size, arcade.image('BIG_WAKU1' if dim == 1 else 'MINI_WAKU1'), dim, tools)
+    light = tools.bluer(native.image(FREE_LIGHT).convert('RGBA'))
+    S[FREE_LIGHT].image = by_rows(light, sorted([*range(light.height), *[light.height // 2] * FREE_WIDER]))
     for n, of in FREE_SHAPES.items():
         S[n].image = Image.new('RGBA', S[n].size, (255, 255, 255, 255))
         S[n].image.putalpha(S[of].image.getchannel('A').point(lambda v: max(0, v - 90) * 255 // 165))      # what the game's code takes away
@@ -437,31 +466,56 @@ RECOLOURED = 195, 198, 298, 310, 312, 438, 447, 450
 
 def recoloured(data, tools, pictures=()):
     colours = lambda c: rosy(tools.blue(c))
+    try:
+        native = tools.N.Native(data)
+        reds = {n: image for n, s in enumerate(native.sprites) for image in [red(native.image(s), tools.blue)] if image}
+    except ValueError:                                  # 198 expects a sheet that it does not hold
+        reds = {}
+    pictures = {**reds, **dict(pictures)}
     return tools.N.repainted(data, colours, pictures) if pictures else tools.N.tinted(data, colours)
 
 
+def warm(colours):
+    """Of each colour whether it is one of rose and maroon, whose hues reach into red, and whether it is a bright red or orange."""
+    import numpy as np
+    c = colours[..., :3].astype(int)
+    high, low = c.max(-1), c.min(-1)
+    r, g, b = (c[..., k] for k in range(3))
+    span = np.maximum(high - low, 1)
+    hue, strength = (g - b) / span / 6, (high - low) / np.maximum(high, 1)
+    lit = (strength >= .6) & (high >= .7 * 255)
+    near = (r == high) & (strength > .06)
+    return near & (hue < .055) & (hue > -.03) & ~lit, near & (hue < .12) & (hue > -.03) & lit
+
+
 def rosy(colours):
-    """What is left of EMPRESS's rose and maroon, whose hues reach into red, in blue; bright red stays."""
+    """What is left of EMPRESS's rose and maroon in blue; bright red stays."""
     import colorsys
     out = colours.copy()
-    for i, (r, g, b, _) in enumerate(colours.tolist()):
-        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-        if s > .06 and (h < .055 or h > .97) and (s < .6 or v < .7):
-            out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(.57, s, v)]
+    for i in warm(colours)[0].nonzero()[0]:
+        _, s, v = colorsys.rgb_to_hsv(*(colours[i, :3] / 255))
+        out[i, :3] = [round(255 * c) for c in colorsys.hsv_to_rgb(.57, s, v)]
     return out
 
 
-def without_rose(native, blue, kept=()):
-    """All of a container's colours, but for the pictures that are red themselves (the O button, FAILED) and the sheets to keep."""
+def red(image, blue):
+    """A picture that is red itself (the O button, FAILED, a warning), with its dark and soft edges, or None."""
     import numpy as np
     from PIL import Image
+    a = np.asarray(image.convert('RGBA'))
+    rose, bright = (part[a[..., 3] > 100].sum() for part in warm(a))
+    if rose and bright * RED_ITSELF > rose:
+        return Image.fromarray(blue(a.reshape(-1, 4)).reshape(a.shape).astype(np.uint8))
+
+
+RED_ITSELF = 3                                          # as many times its bright points at most are the dark and soft ones
+
+
+def without_rose(native, blue, kept=()):
+    """All of a container's colours, but for the pictures that are red themselves and the sheets to keep."""
     for s in native.sprites:
-        if s.image or s.sheet in kept or s.size[0] > 60 or s.size[1] > 40:
-            continue
-        a = np.asarray(native.image(s)).copy()
-        r, g, b, opacity = (a[:, :, k] for k in range(4))
-        if ((opacity > 100) & (r > 200) & (g < 60) & (b < 60)).mean() > .08:
-            s.image = Image.fromarray(blue(a.reshape(-1, 4)).reshape(a.shape).astype(np.uint8))
+        if not s.image and s.sheet not in kept:
+            s.image = red(native.image(s), blue)
     for n in {*range(len(native.file.sizes))} - {*kept}:
         native.palettes[n] = lambda colours: rosy(blue(colours))
 
@@ -519,6 +573,13 @@ def remod_box(size, arcade):
     return out
 
 
+def controls(native, arcades, tools):
+    """The settings pages' buttons: sirius_options.buttons()."""
+    keypads = [tools.hued(tools.keypad(native.own(303).image(n)), .56, 2, .02) for n in tools.KEYPADS]
+    keypads.sort(key=lambda k: k.getpixel((3, 2))[3])   # the white keys first
+    return sirius_options.buttons(native.own(193), keypads, arcades('boss').image('BUTTON'), arcades('howto'))
+
+
 def settings(native, arcades, tools, there={}):
     from PIL import Image
     arcade, S = arcades('opt_select'), native.sprites
@@ -542,6 +603,7 @@ def settings(native, arcades, tools, there={}):
         S[n].image = bar.resize(S[n].size, Image.BILINEAR)
     for n in range(len(native.file.sizes)):
         native.palettes[n] = yellow
+    S += [tools.Sprite(i) for i in sirius_options.cells(native) + sirius_options.lane(arcades('howto')) + controls(native, arcades, tools)]
 
 
 OPTIONS_ON = range(65, 109)                             # container 302: the options' names
@@ -579,6 +641,7 @@ def made(originals, arcades, tools, progress, at=lambda name: None):
         begin(number)
         try:
             container = tools.N.Native(originals[number])
+            container.own = lambda n: tools.N.Native(originals[n])
             change(container, arcades, tools)
             out[number] = container.packed()
         except tools.FAILURES as e:

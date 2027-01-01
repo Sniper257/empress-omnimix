@@ -15,3 +15,4 @@ static s32 lamp_vf(const u8 *save)
     if (l == 5 && RM_ACTIVE(RM_EXHARD) && save[0x1b] >> 7) return VF_EXHARD;
     return VF_LAMP + (l >= 6 ? 0 : l <= 1 ? 5 : 6 - l);
 }
+static int failed_save(const u8 *save) { return save[0xf] >> 5 == 1; }

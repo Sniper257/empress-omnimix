@@ -9,6 +9,7 @@ from unittest import mock
 
 import builder_core
 import disc_image as D
+import page_font
 
 OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
 START, VDISC, TABLE, STRINGS, RESERVE = 0xd0000, 0x100100, 0x100200, 0x100400, 0x110000
@@ -45,14 +46,26 @@ class Disc(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
-        self.root = Path(d.name)
+        self.root, self.sums = Path(d.name), {}
         for name, data in FILES.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_bytes(data)
 
+    def test_pcsx2_takes_it_for_a_dvd_and_finds_the_second_layer(self):
+        """By its rules (InputIsoFile::tryIsoType, FindLayer1Start): on a CD, which has no second layer, the first folder is one sector."""
+        for second in ([], [D.File('B.BIN', 40 * D.SECTOR, D.whole(bytes(40 * D.SECTOR)))]):
+            disc = D.layers([D.File('A.BIN', 60 * D.SECTOR, D.whole(bytes(60 * D.SECTOR)))], second)
+            D.write(self.root / 'x.iso', disc)
+            data = (self.root / 'x.iso').read_bytes()
+            volume = data[16 * D.SECTOR:][:D.SECTOR]
+            self.assertNotEqual(struct.unpack_from('<H', volume, 166)[0], D.SECTOR)
+            size = struct.unpack_from('<I', volume, 80)[0]
+            self.assertEqual(data[size * D.SECTOR:][:6], b'\1CD001' if second else b'')
+            self.assertEqual(size, disc[-1].start or disc[0].end)
+
     def test_every_file_is_where_the_game_and_the_directory_say(self):
         image = game()
-        (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none')
+        (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
         layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data], second)
         end = layers[-1].end
         D.onto_disc(image, placed, paths, 77)
@@ -133,11 +146,12 @@ class Disc(unittest.TestCase):
         """Each layer is a volume of its own as on pressed discs; the first ends with a whole block; the game's sectors are the ISO's."""
         image = game()
         with mock.patch.multiple(D, SINGLE=1, split=lambda start, menus, groups, *_: (start + menus, sum(groups, []))):
-            (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none')
+            (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
             layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), *one], two)
         D.onto_disc(image, placed, paths, 77)
         seen = []
-        D.write(self.root / 'x.iso', layers, lambda image: D.read_back(image, layers, placed, paths, seen.append))
+        check = lambda image: D.read_back(image, layers, {n: (*at, paths[n].stat().st_size, self.sums[paths[n]]) for n, at in placed.items()}, seen.append)
+        D.write(self.root / 'x.iso', layers, check)
         self.assertEqual(seen[-1], 100)
         D.burning_note(self.root / 'x.iso', layers)
         how = (self.root / 'x - how to burn.txt').read_text()
@@ -148,9 +162,22 @@ class Disc(unittest.TestCase):
             bad[at] ^= 1
             (self.root / 'bad.iso').write_bytes(bad)
             with self.assertRaisesRegex(D.Problem, what):
-                D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append)
+                check(self.root / 'bad.iso')
+        replace = D.os.replace
+
+        def opened(a, b):                               # the old one, in PCSX2
+            if b.name == 'x.iso':
+                raise PermissionError
+            replace(a, b)
+        with mock.patch.object(D.os, 'replace', opened):
+            self.assertEqual(D.write(self.root / 'x.iso', layers).name, 'x (2).iso')
+        self.assertEqual(((self.root / 'x (2).iso').read_bytes(), (self.root / 'x.iso').read_bytes()), (disc, disc))
+        D.burning_note(self.root / 'x (2).iso', layers)
+        D.moved(self.root / 'x (2).iso', self.root / 'x.iso')
+        self.assertFalse(list(self.root.glob('x (2)*')))
+        self.assertIn(b'\r\nx.iso\r\n', (self.root / 'x.dvd').read_bytes())
         with self.assertRaises(D.Problem):              # an ISO that does not read back is not left under its name
-            D.write(self.root / 'y.iso', layers, lambda image: D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append))
+            D.write(self.root / 'y.iso', layers, lambda image: check(self.root / 'bad.iso'))
         self.assertFalse(list(self.root.glob('y.iso*')))
         self.assertEqual((change % 16, len(disc)), (0, layers[1].end * D.SECTOR))
         self.assertGreaterEqual(change, layers[1].end - change)
@@ -168,7 +195,9 @@ class Disc(unittest.TestCase):
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
         D.burning_note(self.root / 'x.iso', layers[:1])
         self.assertFalse((self.root / 'x.dvd').exists())
-        self.assertIn('choose x.iso\n', (self.root / 'x - how to burn.txt').read_text())
+        how = (self.root / 'x - how to burn.txt').read_text()
+        self.assertIn('choose x.iso\n', how)
+        self.assertNotIn('book type', how)
         with mock.patch.object(D, 'LAYER', change - 1), self.assertRaises(D.Problem):
             D.layers(layers[0].files, two)
 
@@ -182,18 +211,19 @@ class Disc(unittest.TestCase):
 
     def test_no_song_is_named_on_the_disc(self):
         image = game()
-        (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none')
+        (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
         strings = image.word(VDISC + 20)
         D.onto_disc(image, placed, paths, 77)
         self.assertNotIn(b'songs', bytes(image.memory[strings - START:TABLE - START if TABLE > strings else None]))
         records = self.root / 'records_1.bin'
-        records.write_bytes(b''.join(t.ljust(64, b'\0') + b'\7' * (D.RECORD - 64) for t in (b'Elisha', b'5.1.1.')))
+        first = int(re.search(r'#define HD_REC_SP (\w+)', (OFFDISC.parent / 'holds' / 'holds_draw.c').read_text())[1], 0)        # what the runtime reads behind a title
+        records.write_bytes(b''.join(t.ljust(first, b'\0') + b'\7' * (D.RECORD - first) for t in (b'Elisha', b'5.1.1.')))
         D.nameless_songs(self.root)
-        self.assertEqual(records.read_bytes(), b''.join(t.ljust(64, b'\0') + b'\7' * (D.RECORD - 64) for t in (b'E', b'5')))
+        self.assertEqual(records.read_bytes(), b''.join(t.ljust(first, b'\0') + b'\7' * (D.RECORD - first) for t in (b'E', b'5')))
 
     def test_a_changed_file_is_not_put_on_the_disc(self):
         image = game()
-        _, placed, paths = D.data_files(image, self.root, self.root / 'none')
+        _, placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
         (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
         with self.assertRaises(D.Problem):
             D.onto_disc(image, placed, paths, 77)
@@ -201,19 +231,19 @@ class Disc(unittest.TestCase):
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
         image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
-        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')], (0x800000, 0x800100), second=4096))
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', b'PAG1', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')] + [(1, 1, b'%d.. ' % n) for n in range(D.PICTURES - 3)], (0x800000, 0x800100), second=4096))
         (self.root / 'read.c').write_text('''#include <stdio.h>
 #include <string.h>
 #include "launcher/disc_game.h"
 int main(void){static unsigned char b[4<<20];fread(b,1,sizeof b,stdin);struct dg_header *h=(void*)b;struct dg_value *v=&h->option[0].value[1];
 unsigned *w=(unsigned*)(b+h->words.at*2048)+v->words*2;
-printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s %u %u %.4s %x %x %u %x %x %u",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
+printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s %u %u %.4s %.4s %x %x %u %x %x %u %.4s %u %d",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
 h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_H+DG_SKY_W*DG_SKY_H)*4,b+h->icon.at*2048,h->pad[0].w,h->pad[0].h,b+h->pads.at*2048+h->pad[2].at,
-h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->layer.at,h->layer.first);return 0;}''')
+b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->layer.at,h->layer.first,b+h->page.at*2048,h->font.bytes==DG_FONT_AT+((struct dg_font*)(b+h->font.at*2048))->height*DG_FONT_W*4,((struct dg_font*)(b+h->font.at*2048))->glyph['A'-32][4]);return 0;}''')
         subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
         with open(self.root / 'GAME.BIN', 'rb') as f:
             said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 800000 800100 2 12f7bc %x 4096' % (VDISC + D.LAYER_WORD))
+        self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 7..  800000 800100 2 12f7bc %x 4096 PAG1 1 %d' % (VDISC + D.LAYER_WORD, page_font.letter('A')[1]))
 
     def test_an_option_never_changes_what_is_put_in_place_last(self):
         (self.root / 'image.bin').write_bytes(bytes(0x40000))
@@ -230,6 +260,7 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
         number = 'SLPM-%s%s' % re.fullmatch(r'SLPM_(\d{3})\.(\d\d)', boot).groups()
         read = lambda *p: OFFDISC.joinpath(*p).read_text(encoding='utf-8')
         self.assertIn('cdrom0:\\\\%s;1' % boot, read('launcher', 'disc_boot.c'))
+        self.assertNotIn('O_RDONLY', re.sub(r'/\*.*?\*/', '', read('launcher', 'disc_boot.c'), flags=re.S))        # 0 in the SDK: a memory card's file opened so cannot be read
         self.assertIn('"BI%sSIRIUS"' % number, read('launcher', 'home.h'))
         self.assertIn('"BI%sOPTION"' % number, read('launcher', 'disc_game.h'))
         self.assertIn('"/BI%sOPTION/"' % number, read('vdisc.c'))
@@ -241,18 +272,19 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
         self.assertEqual(D.numbered(program, homes[1]), b'..cdrom0:\\SLPM_573.18;1..BISLPM-57318OPTION..')
         self.assertEqual(D.numbered(program, homes[2]), b'..cdrom0:\\SLPM_573.19;1..BISLPM-57319OPTION..')
         for h in homes:
-            self.assertTrue(len(h.title) <= D.TITLE_BREAK and len(h.volume) <= 32)
+            self.assertTrue(len(h.volume) <= 32)
         self.assertIn('#define DG_TITLE_BREAK %d ' % D.TITLE_BREAK, read('launcher', 'disc_game.h'))
-        self.assertIn("(title.ljust(TITLE_BREAK, '\\u3000') + SETTINGS_TITLE).encode('shift_jis').ljust(68", Path(D.__file__).read_text(encoding='utf-8'))
+        self.assertLess(len(D.TITLE[0] % '19'), D.TITLE_BREAK)
+        self.assertLessEqual(max(D.TITLE_BREAK, len(D.TITLE[1])), 16)            # what the console's browser has room for
 
     def test_the_controllers_pictures_are_the_looks_or_empresss(self):
         menus = self.root / 'skins' / 'menus'
         with mock.patch('sirius_menus.own_containers', lambda root, numbers: {n: b'own' for n in numbers}):
-            self.assertEqual(D.pad_container(self.root, 'resort_anthem'), b'own')
+            self.assertEqual(D.page_container(self.root, 'resort_anthem', 309), b'own')
             for name in ('309.if', '309ps2.if'):
                 (menus / 'resort_anthem').mkdir(parents=True, exist_ok=True)
                 (menus / 'resort_anthem' / name).write_bytes(name.encode())
-                self.assertEqual(D.pad_container(self.root, 'resort_anthem'), name.encode())
+                self.assertEqual(D.page_container(self.root, 'resort_anthem', 309), name.encode())
 
     def test_what_an_iso_needs_is_said_first(self):
         for home in D.home_games.HOMES:
@@ -260,10 +292,10 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
                 (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / name).touch()
             iso = self.root.parent / 'x.iso'
-            with self.assertRaisesRegex(D.Problem, 'skins/menus/%s/launcher.bin, skins/menus/%s/save.ico' % (home.look, home.look)):
+            with self.assertRaisesRegex(D.Problem, 'skins/menus/%s/launcher.bin, skins/menus/%s/page.bin, skins/menus/%s/save.ico' % (home.look, home.look, home.look)):
                 D.checked(self.root, iso)
             (self.root / 'skins/menus' / home.look).mkdir(parents=True)
-            for name in (D.ART, D.ICON):
+            for name in (D.ART, D.sirius_page.FILE, D.ICON):
                 (self.root / (name % home.look)).touch()
             self.assertIs(D.checked(self.root, iso), home)
             (self.root / 'songs' / home.style / 'index.txt').unlink()
@@ -275,6 +307,14 @@ h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->
 
 
 class Folder(unittest.TestCase):
+    def test_your_readme_is_a_file_for_a_pc(self):
+        with tempfile.TemporaryDirectory() as t:
+            mine, wide = Path(t) / 'SIRIUS PS2.nfo', Path(t) / 'wide.txt'
+            mine.write_bytes(b'one\ntwo\r\nthree')
+            wide.write_bytes('one\ntwo'.encode('utf-16'))
+            self.assertEqual(D.readme_text(mine), b'one\r\ntwo\r\nthree')
+            self.assertEqual(D.readme_text(wide), wide.read_bytes())
+
     def test_the_builder_says_what_is_missing(self):
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t) / 'game'

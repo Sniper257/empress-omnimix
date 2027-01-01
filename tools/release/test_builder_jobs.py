@@ -154,10 +154,33 @@ class Extras(unittest.TestCase):
         self.assertEqual(self.plan('sirius', **dict(chosen, image=str(Path(new) / 'a.iso')))['image'], 'need')
         self.assertEqual(self.plan('sirius', **dict(chosen, megamix=''))['megamix'], 'need')
         commands = lambda **more: B.commands(self.rows, dict(self.v, megamix=new, older='', release='', copy_to='', work='', names={}), dict(OPTIONS, **{**o, **more}))['import']
-        self.assertEqual([('--fit-dvd' in c, '--dual-layer' in c) for c in (commands(dvd=True), commands(dvd=True, dual=True))], [(True, False), (True, True)])
+        self.assertEqual([[f in c for f in ('--fit-dvd', '--dual-layer', '--best')] for c in (commands(dvd=True), commands(dvd=True, dual=True), commands(dvd=True, best=True))],
+                         [[True, False, False], [True, True, False], [True, False, True]])
         for job in ('full', 'update', 'songs', 'custom'):
             self.assertFalse({'image', 'sprites'} & {*B.JOBS.get(job, B.CUSTOM), *B.FIELDS[job]})
         self.assertIn('sprites', B.MORE['sirius'])
+
+    def test_a_readme_of_your_own_for_the_iso(self):
+        (self.megamix / 'remod').mkdir()
+        (self.megamix / 'remod' / B.REMOD_NAME).touch()
+        mine, o = self.d / 'my readme.txt', dict(songs='sirius', disc=True)
+        command = lambda: B.commands(self.rows, dict(self.v, readme=str(mine), release='', copy_to='', work='', names={}), dict(OPTIONS, **o))['image']
+        self.plan('iso', readme=str(mine), o=o)
+        self.assertIn('w_readme', [r.text for r in self.rows])
+        self.assertNotIn('--readme', command())
+        mine.write_text('hello')
+        self.plan('iso', readme=str(mine), o=o)
+        self.assertNotIn('w_readme', [r.text for r in self.rows])
+        self.assertEqual(command()[-2:], ['--readme', str(mine)])
+
+    def test_the_iso_alone(self):
+        o = dict(songs='sirius', disc=False)
+        self.assertEqual((self.plan('iso', o=o), self.rows[-1].text), (dict(image='need'), 'x_iso_remod'))
+        (self.megamix / 'remod').mkdir()
+        (self.megamix / 'remod' / B.REMOD_NAME).write_text('')
+        self.assertEqual(self.plan('iso', o=o), dict(image='run'))
+        self.assertEqual(self.rows[-1].values['path'], str(self.megamix.absolute()) + '.iso')
+        self.assertEqual(self.plan('iso', megamix=str(self.d / 'none'), o=o)['megamix'], 'need')
 
     def test_resort_anthem_cs_from_nothing_to_an_iso(self):
         new, zipped, key = str(self.d / 'pc' / 'NEW'), self.d / B.REMOD_NAME, RESORT.key

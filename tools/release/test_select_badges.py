@@ -88,6 +88,10 @@ class SelectBadges(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run([self.compiled(d, ['-Wno-int-to-pointer-cast', TOOLS / 'offdisc/test_select_badges.c'])], check=True)
 
+    def test_roulette(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([self.compiled(d, ['-Wno-address', TOOLS / 'offdisc/test_roulette.c'])], check=True)
+
     def test_option_keys(self):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run([self.compiled(d, ['-Wno-int-to-pointer-cast', TOOLS / 'offdisc/test_option_keys.c'])], check=True)

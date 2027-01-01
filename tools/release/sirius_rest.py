@@ -40,6 +40,7 @@ class Menu:
     line: tuple = (181, 222)
     lines: bool = False                                 # three lines of hints, two of them drawn apart: they stay
     title: tuple = ()                                   # the arcade's own picture of the name
+    still: bool = False                                 # it does not flash
     list: tuple = ()                                    # callbacks of rows that run under the frame
 
 
@@ -49,7 +50,7 @@ MENUS = {
     437: Menu((5,), (), 'TUTORIAL SELECT', gone=(44, 60, 61), gone_animations=(2,), line=None, title=('tutorial', 'TUTORIAL_T'), list=(7, 8, 9, 10)),
     454: Menu((10, 14), (), 'RIVAL', gone=(57, 200, 201), gone_animations=(2, 7, 34), line=None),
     455: Menu((21,), (), 'CLASS SELECT', gone=(70, 71, 72, 73, 76, 157, 158, 65, 66), gone_animations=(25,), line=None, lines=True),
-    457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE')),
+    457: Menu((14,), (), 'COURSE SELECT', gone=(43, 44, 45, 46, 60, 282, 283), gone_animations=(31,), line=None, lines=True, title=('expert', 'COURSE_TITLE'), still=True),
     304: Menu((5, 6), (), 'EMPRESS PLACE', gone=(61, 62, 63, 64, 66), gone_animations=(12,), line=None, lines=True),
 }
 
@@ -104,7 +105,8 @@ class Art:
     bottom: tuple = ()
     heading: dict = ()
     lit: tuple = ()
-    own: tuple = ()
+    own: tuple = ()                                     # as they are: ANOTHER's numbers are as pink as EMPRESS's screens
+    part: dict = ()                                     # .. but for this box of one
     wiped: dict = ()
     card: dict = ()
     printed: dict = ()
@@ -151,7 +153,7 @@ ART = {
              name={53: 'EDIT ARCADE RIVAL LIST', 55: 'EDIT RIVAL LIST', 60: 'RENAME'}),
     455: Art(none=(3, 8, 10, 25, 26, 27, 78, 79, *HEARTS_455), back={0: BLUEPRINT}, taken=modes(67),
              pills=range(114, 151), **players(17)),
-    457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT},
+    457: Art(none=(8, 13, 16, 29, 43, 44, 45, 46, 60, 108, 109, *HEARTS_457), card={5: (255, 60, 70), 6: (255, 170, 40), 7: (60, 120, 255)}, back={0: DARK, 1: BLUEPRINT}, own=range(167, 177),
              course=COURSES_457, taken=modes(40),
              pills=range(239, 276), lit=(), tab={34: 'ANOTHER', 36: 'HYPER', 38: 'NORMAL'}, **players(21)),
     29: Art(),
@@ -163,8 +165,8 @@ ART = {
     194: Art(back={n: ranking('CLASS RANKING' if n < 2 else 'INTERNET RANKING') for n in range(8)}),
     294: Art(bottom=(26,), top=(32,), none=(28, 323)),
     295: Art(lit=(14, 26)),
-    296: Art(button={3: GREEN}, flash=(4,), top=(9,), bottom=(5,), none=(27, 218, 230), own=(6,), wiped={1: (240, (0, 6, 200, 44), (440, 6, 640, 44))}, heading={25: 'ORIGINAL COURSE SETTING'}, **players(11)),
-    304: Art(tab={55: 'ANOTHER', 57: 'HYPER', 59: 'NORMAL'}, back={0: DARK, 1: BLUEPRINT, 2: CLEAR, 3: CLEAR, 4: CLEAR},
+    296: Art(button={3: GREEN}, flash=(4,), top=(9,), bottom=(5,), none=(27, 218, 230), own=(6, *range(236, 256)), part={6: (0, 0, 96, 71)}, wiped={1: (240, (0, 6, 200, 44), (440, 6, 640, 44))}, heading={25: 'ORIGINAL COURSE SETTING'}, **players(11)),
+    304: Art(own=(81, *range(92, 104), *range(246, 256)), tab={55: 'ANOTHER', 57: 'HYPER', 59: 'NORMAL'}, back={0: DARK, 1: BLUEPRINT, 2: CLEAR, 3: CLEAR, 4: CLEAR},
              none=(22, 31, 39, 50, 61, 62, 63, 64, 66, 70, 71), chosen={35: 'ANOTHER', 37: 'HYPER', 38: 'NORMAL'}, wiped={128: (4, (0, 0, 263, 26), (377, 0, 640, 26))}, pills=range(130, 167), player={**players(41)['player'], 47: ('PLAYER02', 1), 48: ('PLAYER01', 1)},
              player_flash=(46, 49)),
     305: Art(top=(22,), heading={26: 'RECORDS'}, back={0: ('hiscore', 'SCO_BG')}, light=(19,), none=(16,)),
@@ -332,11 +334,13 @@ GALLERY_NAME, GALLERY_AT = (11, 12), (11, 7)            # EMPRESS's name and its
 GALLERY_SIGNS = range(69, 78)                           # her OK and EXIT
 S_SHEET, S_AT, S_IN_ROW, S_ROWS = 1, (356, 301), 7, 4              # free parts of her sheets: for the turning S, for the rest of the corner
 CORNER_SHEET, CORNER_AT = 3, (58, 226)
+CHOSEN, CHOSEN_AT, CHOSEN_AROUND = 2, (248, 445), 6     # the animation round the chosen picture, where its light is on S_SHEET, how far it reaches
+NOWHERE = 1, 100                                        # sprites on a sheet that EMPRESS's file does not hold: they show whatever is in the video memory
 
 
 def gallery(data, parts, tools, signs):
     """Container 199, whose last sheet the game brings: the pictures in it keep their colours. signs: OK and EXIT with their buttons."""
-    from PIL import Image, ImageChops
+    from PIL import Image, ImageChops, ImageOps
     N, mode = tools.N, parts['mode']
     back, top = blueprint((640, 480), parts, .6), bar((640, 64), 'IN_FRAME1', parts, True)
     name = L.heading('GALLERY')                         # on the bar: the place of EMPRESS's is too narrow
@@ -368,6 +372,21 @@ def gallery(data, parts, tools, signs):
     for image in [s.image for s in others] + [images[p] for p in poses[room:]]:
         here.append(((x, CORNER_AT[1]), image))
         x += image.width + 1
+
+    def chosen(sprites, animations):
+        lost, before = {id(sprites[n]) for n in NOWHERE}, None
+        animations[CHOSEN].records = [tools.still(sprites[-1], -CHOSEN_AROUND, -CHOSEN_AROUND, 0, animations[CHOSEN].length, 2, [(0, 100 << 8 | 99)])]
+        while before != len(lost):                      # and what consists of them
+            before = len(lost)
+            for a in animations:
+                a.records = [r for r in a.records if id(r.what) not in lost]
+                if not a.records:
+                    lost.add(id(a))
+
+    frame = sirius_home.light(parts['mselect'], tuple(v + 2 * CHOSEN_AROUND for v in sirius_gallery.THUMB))
+    half = frame.crop((0, 0, frame.width // 2, frame.height))       # the arcade's is open on the right, where its bar leaves the screen
+    frame.paste(ImageOps.mirror(half), (frame.width - half.width, 0))
+    data = N.reanimated(N.extended(data, S_SHEET, {}, [(CHOSEN_AT, frame)]), chosen)
     data = N.extended(data, S_SHEET, {}, [((S_AT[0] + n % S_IN_ROW * wide, S_AT[1] + n // S_IN_ROW * high), images[p]) for n, p in enumerate(poses[:room])])
     data = N.extended(data, CORNER_SHEET, {}, here)
 
@@ -473,6 +492,8 @@ def painted(native, parts, tools, art, ps2=False):
         S[36].image = white_of(S[n].image)
     for n in art.own:
         S[n].image = native.image(n)
+    for n, box in dict(art.part).items():
+        S[n].image.paste(tools.bluer(S[n].image.crop(box)), box)
     for n, (source, *places) in dict(art.wiped).items():
         S[n].image = wiped(native.image(n), source, places, tools)
     entitled(native, dict(art.heading), sirius_home.version(parts))
@@ -517,7 +538,7 @@ def menu(native, parts, tools, look):
     frame = [r.moved(past - (place(r)[0] - r.pivot[0]) if not look.title else max(0, past - (place(r)[0] - r.pivot[0])), 0) if arcade.named(r) == 'IN_FRAME_VER17' else r for r in frame]
     title = [tools.still(name, *at, 15, 180, pivot=pivot,
                          alpha=((15, 0), (23, 100)))]
-    if not look.title:                                  # the arcade's own do not flash
+    if not look.still:                                  # in the arcade TUTORIAL SELECT's does not either; the user's choice
         title.insert(0, sirius_home.flash(title[0]))
     for n in look.main:
         kept, bar = [], None

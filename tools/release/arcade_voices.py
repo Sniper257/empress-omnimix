@@ -18,16 +18,19 @@ This writes up to six variants of each navigator's bank to MEGAMIX/voices, which
               DJ levels, clear lamps, favourites, rival, no score (the game's own stay for the rest)
   3 SIRIUS    the SIRIUS arcade's narrator (--older), always used by SIRIUS PS2: its sys_voice.2dx. OLD VERSION has its ALL
               VERSION, which sounds nearly the same; folders it never names (FAVORITE, later styles, ..) are silent
-  4 RESORT    the Resort Anthem arcade's default narrator (--older), always used by its PS2 game: from its sys_sound.ssp, as
-              loud beside its music as in the arcade (resort_sounds.py); silent as SIRIUS's
+  4 RESORT    the Resort Anthem arcade's (--older), always used by its PS2 game: from its sys_sound.ssp, as loud beside its
+              music as in the arcade (resort_sounds.py); silent as SIRIUS's
   5 LINCLE    the Lincle arcade's, in the same way (lincle_sounds.py); a folder it never names opens with the arcade's sound for one
+A PS2 game can have more than one narrator (HOME_NARRATORS): each has the bank of one of EMPRESS's navigators, so CUSTOMIZE's
+CATEGORY VOICE chooses, and one bank is in memory at a time.
 Newer styles take the same added slots in every variant. Voices are mono (in both channels: the game always plays two), silence and echo tails trimmed, at the
 loudness of EMPRESS's own, at 32 to 20 kHz (most of EMPRESS's own are at 24): the best that
 leaves room for them all, every ADPCM shift tried.
 voices.txt, which the launcher reads:
   bank <variant> <file id> voices/<file>  the launcher puts the file at fresh sectors and points the file table there
+  narrators <variant> <number>            of a PS2 game that has several, in the first banks
   style <style folder> <folder voice>     a newer style's added voice
-  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR), or DECIDES
+  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR, SIRIUS PS2's FAILED), or DECIDES
 """
 import argparse
 import hashlib
@@ -52,28 +55,30 @@ SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the w
 RATES = (32000, 24000, 22050, 20000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
-TAIL_DB = {'0': 36, '1': 27, 'sirius': 30, 'resort': 36, 'lincle': 36}     # an echo tail is cut this far below the voice's peak (the previous's
-                                               # long echoes shorter, so all its voices fit in stereo)...
+TAIL_DB = {'0': 36, '1': 27, 'sirius': 30}     # an echo tail is cut this far below the voice's peak (the previous's long echoes
+                                               # shorter, so all its voices fit in stereo), 36 for others...
 WHOLE_DB = 90                                  # of a sound that is no voice
 FADE = 0.03                                    # ...and faded out over this many seconds
 HOMES = 'sirius', 'resort', 'lincle'                  # the narrators of the arcades that have a PS2 game
+HOME_NARRATORS = {'resort': ('resort', 'resort_makino', 'resort_massive'), 'lincle': ('lincle', 'lincle_mirin', 'lincle_mitsuru')}      # of those with more
+                                               # than one, the default first: at most as many as BANK_IDS; their names on the screen: resort_customize.py, lincle_customize.py
 NARRATORS = '0', '1', *HOMES                   # the current narrator, the previous one
 OLD = {'2dx1': '1st_style', '2dxss': 'substream', '2dx2': '2nd_style', '2dx3': '3rd_style', '2dx4': '4th_style',
        '2dx5': '5th_style', '2dx6': '6th_style', '2dx7': '7th_style', '2dx8': '8th_style', '2dx9': '9th_style',
        '2dx10': '10th_style', '2dxred': 'red', 'happy': 'happy_sky', 'dist': 'distorted', 'gold': 'gold',
        'troopers': 'dj_troopers', 'empress': 'empress'}
 RENAMED = {'resort': 'resort_anthem'}
-# EMPRESS's folders (as in its folder tables) and the arcade's voice for each; OLD VERSION, EMPRESS PLACE and
-# SETTINGS have none
+# EMPRESS's folders (as in its folder tables) and the arcade's voice for each; OLD VERSION, NO CLEAR (the arcade's FAILED is
+# another folder), EMPRESS PLACE and SETTINGS have none
 FOLDERS = {0: 'allver', 1: 'empress', **{3 + k: 'lv%d' % (k + 1) for k in range(12)},
            15: 'a2d', 16: 'e2h', 17: 'i2l', 18: 'm2p', 19: 'q2t', 20: 'u2z', 21: 'others',
            22: 'aaa', 23: 'aa', 24: 'a', 25: 'b', 26: 'c', 27: 'd', 28: 'e', 29: 'f',
-           30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy', 36: 'failed',
+           30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy',
            37: 'favorite', 38: 'favorite', 39: 'rival', 40: 'rival', 41: 'noscore'}
 
 SILENT = ''                                    # the name of a voice that is none
-HOME_FOLDERS = {2: 'allver', 37: SILENT, 38: SILENT, 42: SILENT}     # OLD VERSION, FAVORITE, PARALLEL ROTATION
-ADDED = ('exhard',)                            # folders EMPRESS has no voice for
+HOME_FOLDERS = {2: 'allver', 36: SILENT, 37: SILENT, 38: SILENT, 42: SILENT}     # OLD VERSION, NO CLEAR, FAVORITE, PARALLEL ROTATION
+ADDED = 'exhard', 'failed'                     # folders EMPRESS has no voice for
 DECIDES = tuple('decide%d' % n for n in range(5))      # not voices: a chosen song's sound in each of PARALLEL ROTATION's folders, SIRIUS's only
 DECIDE_SECONDS, DECIDE_GAIN = 4.5, .695        # the song comes then; EMPRESS's own decide sound is as loud as SIRIUS's (26) at this
 
@@ -85,8 +90,9 @@ SIRIUS_CALLS = ('2dx1', '2dxss', '2dx2', '2dx3', '2dx4', '2dx5', '2dx6', '2dx7',
 AFTER_SIRIUS = SIRIUS_CALLS.index('sirius') + 1
 RESORT_CALLS = (*SIRIUS_CALLS[:AFTER_SIRIUS], 'resort', *SIRIUS_CALLS[AFTER_SIRIUS:])
 _FULL = RESORT_CALLS.index('full') + 1
-LINCLE_CALLS = (*RESORT_CALLS[:AFTER_SIRIUS + 1], 'lincle', *RESORT_CALLS[AFTER_SIRIUS + 1:_FULL], 'exhard', *RESORT_CALLS[_FULL:], *[''] * 6)     # BEGINNER, RANKING, RIVAL BEST, ALL CHARGE and two without a sound
-OWN_CALLS = {'resort': (18, 'resort_sounds', RESORT_CALLS), 'lincle': (19, 'lincle_sounds', LINCLE_CALLS)}     # older_sounds.version
+LINCLE_CALLS = (*RESORT_CALLS[:AFTER_SIRIUS + 1], 'lincle', *RESORT_CALLS[AFTER_SIRIUS + 1:_FULL], 'exhard', *RESORT_CALLS[_FULL:])     # then BEGINNER, RANKING, RIVAL BEST, ALL CHARGE
+OWN_CALLS = {name: (*of, n) for game, of in (('resort', (18, 'resort_sounds', RESORT_CALLS)), ('lincle', (19, 'lincle_sounds', LINCLE_CALLS)))
+             for n, name in enumerate(HOME_NARRATORS[game])}     # older_sounds.version, .., which of its narrators
 
 
 def rate_code(rate):
@@ -140,15 +146,15 @@ def sirius_calls(older):
 
 
 def home_calls(older, narrator):
-    """(the narrator of one of OWN_CALLS from the first folder given that has it, {} without one, its rows' volume)."""
+    """(one of OWN_CALLS from the first folder given that has it, {} without one; its rows' volume)."""
     import importlib
     import older_sounds
-    version, module, names = OWN_CALLS[narrator]
+    version, module, names, which = OWN_CALLS[narrator]
     for folder in older:
         found = older_sounds.find(folder)
         if found and older_sounds.version(found[2]) == version:
             try:
-                sounds, silent, volume = importlib.import_module(module).narrator(found[2])
+                sounds, silent, volume = importlib.import_module(module).narrator(found[2], which)
                 return {**dict(zip(names, sounds)), SILENT: silent}, volume
             except (ValueError, struct.error) as e:
                 print("%s's folder voices left out: %s" % (found[1], e))
@@ -370,13 +376,13 @@ def installed_styles(megamix):
 def build(contents, megamix, older=(), progress=print):
     """{variant: voices replaced or added}; the variants' banks and voices.txt go to MEGAMIX/voices."""
     megamix = Path(megamix)
-    own = {n: home_calls(older, n) for n in OWN_CALLS}
-    volumes = {n: volume for n, (_, volume) in own.items()}
-    found = {**sources(contents), 'sirius': sirius_calls(older), **{n: c for n, (c, _) in own.items()}}
+    own_calls = {n: home_calls(older, n) for n in OWN_CALLS}
+    found = {**sources(contents), 'sirius': sirius_calls(older), **{n: calls for n, (calls, _) in own_calls.items()}}
     if not any(found.values()):
         progress('no folder voices under %s/data/sound/system' % contents)
         return {}
-    narrators = {n: Narrator(found[n], TAIL_DB[n], volumes.get(n)) for n in NARRATORS}
+    volumes = {n: volume for n, (_, volume) in own_calls.items()}
+    narrators = {n: Narrator(calls, TAIL_DB.get(n, 36), volumes.get(n)) for n, calls in found.items()}
     exe, banks = native_banks(megamix)
     own = {n: native_slots(exe, HOME_FOLDERS if n in HOMES else ()) for n in NARRATORS}
     newer = [s for s in installed_styles(megamix)
@@ -390,36 +396,50 @@ def build(contents, megamix, older=(), progress=print):
     def size_of(bank, replace, rates):
         return layout(bank, replace, [narrators[k[0]].size(k[1], r) for k, r in rates.items()])[2]
 
+    def appended(name, narrator, game):
+        """Who says an added voice, which keeps its slot in every variant: another narrator when this one has none, in a PS2 game nobody."""
+        others = NARRATORS if game not in HOMES and name not in DECIDES else ()
+        return next(((n, name) for n in (narrator, *others) if name in narrators[n]), (narrator, SILENT))
+
+    def banked(narrator, game, replacing, ids):
+        """({file id: bank}, voices replaced, added and at which rates) of a narrator."""
+        append = [appended(name, narrator, game) for name in added]
+        replace = {s: (narrator, name) for s, name in sorted(own[game].items()) if replacing and name in narrators[narrator]}
+        chosen, rates = fit({i: banks[i] for i in ids}, replace, append, size_of)
+        voices = {k: (frames(k, rates), r) for k, r in rates.items()}
+        return {i: assemble(banks[i], chosen, append, first, voices, narrators[narrator].volume) for i in ids}, replace, chosen, rates
+
     out = megamix / 'voices'
     out.mkdir(exist_ok=True)
     lines, written, done = [], set(), {}
     variants = [(0, NARRATORS[0], False)] + [(1 + k, n, True) for k, n in enumerate(NARRATORS) if found[n]]
-    for variant, narrator, replacing in variants:
-        # an added voice keeps its slot in every variant: the other narrator's when this one has none, SIRIUS's silent
-        append = [next((n, name) for n in (narrator,) + NARRATORS if name in narrators[n]) if narrator not in HOMES and name not in DECIDES or
-                  name in narrators[narrator] else (narrator, SILENT) for name in added]
-        replace = {s: (narrator, name) for s, name in sorted(own[narrator].items()) if replacing and name in narrators[narrator]}
+    for variant, game, replacing in variants:
+        several = HOME_NARRATORS.get(game, (game,))
+        several, made = several if all(found[n] for n in several) else (game,), {}
         try:
-            chosen, rates = fit(banks, replace, append, size_of)
+            for k, narrator in enumerate(several):
+                data, replace, chosen, rates = banked(narrator, game, replacing, BANK_IDS if len(several) == 1 else BANK_IDS[k:k + 1])
+                made.update(data)
+                used = ', '.join('%d at %d kHz' % (n, r // 1000) for r in RATES for n in [list(rates.values()).count(r)] if n)
+                progress('folder voices %d%s: %d replaced, %d added (%s)%s' % (
+                    variant, ' ' + narrator if len(several) > 1 else '', len(chosen), len(added), used,
+                    '; no room for %d more, EMPRESS\'s stay' % (len(replace) - len(chosen)) if len(chosen) < len(replace) else ''))
         except ValueError as e:
             if not variant:
                 raise
             progress('folder voices %d: %s' % (variant, e))
             continue
-        for i, bank in banks.items():
-            data = assemble(bank, chosen, append, first, {k: (frames(k, rates), r) for k, r in rates.items()}, narrators[narrator].volume)
-            name = '%d-%d-%s.bin' % (variant, i, hashlib.sha256(data).hexdigest()[:12])
+        done[variant] = len(chosen) + len(added)
+        for i in BANK_IDS:
+            data = made.get(i, made[BANK_IDS[0]])       # what nobody has cannot be chosen: the first's again
+            name = '%d-%d-%s.bin' % (variant, i if i in made else BANK_IDS[0], hashlib.sha256(data).hexdigest()[:12])
             if not (out / name).is_file() or (out / name).read_bytes() != data:
                 tmp = out / (name + '.tmp')
                 tmp.write_bytes(data)
                 tmp.replace(out / name)
             written.add(name)
             lines.append('bank %d %d voices/%s' % (variant, i, name))
-        done[variant] = len(chosen) + len(append)
-        used = ', '.join('%d at %d kHz' % (n, r // 1000) for r in RATES for n in [list(rates.values()).count(r)] if n)
-        progress('folder voices %d: %d replaced, %d added (%s)%s' % (
-            variant, len(chosen), len(append), used,
-            '; no room for %d more, EMPRESS\'s stay' % (len(replace) - len(chosen)) if len(chosen) < len(replace) else ''))
+        lines += ['narrators %d %d' % (variant, len(several))] * (len(several) > 1)
     lines += ['%s %d' % (what, FIRST_SOUND + first + k)
               for k, what in enumerate(['style ' + s for s in newer] + ['folder ' + n for n in added[len(newer):]])]
     tmp = out / 'voices.txt.tmp'

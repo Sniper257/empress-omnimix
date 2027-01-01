@@ -254,6 +254,21 @@ static int demo_build(void)
     return sdb->demo_n ? apply_word(0x1a2bc8, 0x0c075ea8, 0x00001025, "title demo") : 0;       /* the first of the list first, not any */
 }
 
+/* The player's own courses can have every added song of the disc: the arcade's numbers, by which they are saved, and lists of
+ * their own for the editor's two sides, which ask for the kind of the rivals' in the game (runtime: songdb.c KIND_EDITOR) */
+static int course_made_build(struct courses *c)
+{
+    u32 k;
+    int i;
+    if (!(c->number = tab_alloc(sdb->n_new * sizeof *c->number))) return -1;
+    for (k = 0; k < sdb->n_new; k++) {
+        const catalog_source_t *of = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
+        if (of && !strcmp(of->source, "arcade") && of->sid < NOSLOT) c->number[k] = of->sid;
+    }
+    for (i = 0; i < 6; i++) c->made_row[i] = *W(EXPERT_ROW + (10 + i) * 16);
+    return apply_word(0x1b4018, 0x24050004, 0x24050006, "courses") | apply_word(0x1b4044, 0x24050004, 0x24050006, "courses");
+}
+
 /* the arcade's courses (runtime: courses.c) */
 static int course_build(void)
 {
@@ -292,6 +307,9 @@ static int course_build(void)
         u32 row = EXPERT_ROW + i * 16;
         if (c->song[COURSE_DAN + i * 5] == NOSLOT) errors |= apply_word(row, *W(row), 457u << 16 | NO_ROW, "courses");
     }
+    c->own = native_files[0] || !experts;               /* never a list without a row */
+    if (home_game && !native_files[0]) errors |= course_made_build(c);
+    for (i = 10; !c->own && !c->number && i < 16; i++) errors |= apply_word(EXPERT_ROW + i * 16, *W(EXPERT_ROW + i * 16), 457u << 16 | NO_ROW, "courses");
     if (errors || course_results(c)) return -1;
     sdb->courses = c;
     logf_("courses: %s's, %d of 18 ranks for SP, %d of 16 for DP, %d of 10 expert\n", set->name, ranks[0], ranks[1], experts);
@@ -299,7 +317,7 @@ static int course_build(void)
 }
 
 /* the SIRIUS arcade's events (runtime: event.c), songs in struct event's order */
-static const u8 EMPRESS_FRAME[EVENT_FRAME_FILES] = { 67, 69, 70, 68, 71, 72 };       /* as event_frame has them (event.c) */
+static const u8 EMPRESS_FRAME[EMPRESS_FILES - 1] = { 67, 69, 70, 68, 71, 72, 189, 190, 191 };       /* as event_frame has them (event.c) */
 static u16 event_key_of(int sid)
 {
     int at = catalog_find("arcade", sid);
@@ -445,12 +463,13 @@ static void story_build(void)
 #include "kingdom.h"
 static int event_build(void)
 {
+    static const u16 reward[REWARDS] = { 17033, 17030, 17025, 17027, 17000, 17004, 17008, 17013, 17016 };      /* SIRIUS's */
     struct event *e;
     int found = 0, own = 0, frames = 0;
     if (menu_look != MENU_SIRIUS && home_game != GAME_RESORT && home_game != GAME_LINCLE) return 0;
     if (!(e = tab_alloc(sizeof *e)) || !(e->version = tab_alloc(sdb->n_new))) return -1;
     e->folder = e->next = -1;
-    for (int i = 0; i < EVENT_FRAME_FILES; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);
+    for (int i = 0; i < EMPRESS_FILES - 1; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);
     for (u32 k = 0; k < sdb->n_new; k++) {
         const catalog_source_t *c = catalog_rows[FIRST + k] < 0 ? 0 : catalog + catalog_rows[FIRST + k];
         if (c && !strcmp(c->source, "arcade") && c->sid / 1000 <= (home_game ? 16 + home_game : 17)) e->version[k] = c->sid / 1000;
@@ -458,12 +477,14 @@ static int event_build(void)
     sdb->event = e;
     e->rotation = home_game != 0;
     e->party.story_mode = home_game == GAME_RESORT ? MODE_STORY : home_game == GAME_LINCLE ? MODE_STEPUP : 0;
+    memset(e->reward, 0xff, sizeof e->reward);
     if (!home_game) {                                  /* what the credits and the gallery ask for, no events */
         memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); e->preview = NOSLOT;
         return 0;
     }
     for (int i = 0; i < EVENT_SONGS; i++) found += (e->song[i] = event_key_of(event_songs[home_game - 1][i])) != NOSLOT;
     for (int i = 0; i < HOME_SONGS; i++) own += (e->home[i] = event_key_of(home_songs[home_game - 1][i])) != NOSLOT;
+    for (int i = 0; home_game == GAME_SIRIUS && i < REWARDS; i++) e->reward[i] = event_key_of(reward[i]);
     e->preview = event_key_of(preview_songs[home_game - 1]);
     for (int i = 0; home_game == GAME_SIRIUS && i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);

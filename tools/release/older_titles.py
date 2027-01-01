@@ -4,7 +4,12 @@ Their mdata.bin holds them for every song up to their own: l_ (the wheel's), t_ 
 of EMPRESS's home version where a song is in both, and i_<name>.bin a card each. Which song a picture belongs to is in no
 file that can be read: a picture is known by its likeness to the title that was drawn for the song, and by its name.
 """
+import hashlib
+import json
+import os
 import re
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -12,11 +17,14 @@ RESORT = Path('graph_data') / 'sys' / 'mdata.bin'
 FILES = {Path('graphic') / 'mdata.bin': 19, RESORT: 18}   # in an arcade's data folder: the arcade's version, later songs are not in it
 KINDS = {'wheel': 'l_', 'title': 't_', 'genre': 'g_', 'artist': 'a_'}
 TALLEST = {'wheel': 24, 'title': 48, 'genre': 16, 'artist': 24}     # rows of the launcher's sprite slots
+SOLID = {'wheel': 80, 'title': 60, 'genre': 80, 'artist': 60}         # the light from which a letter has an edge: from the arcade's 1,486 with hard ones, 95 to 98 % of whose edges this gives
 SHAPE = 192, 20                                         # a title's likeness is looked at in this size
 SAME, SAME_LINE = .8, .7                                # as alike as this needs no name
 PASSES = (.65, .2, .05), (.55, .2, .15)                 # likeness and half the names' together, likeness alone, and more than the next picture's by
 LONG = 8                                                # letters of a name that is enough by itself
 CARD = 298, 349
+AT_ONCE = 8                                             # songs: most of the time goes by waiting for the disk
+DONE = '.megamix/older-titles.txt'                      # inputs() of the last time
 
 
 def folder(older, files=(RESORT,)):
@@ -83,13 +91,17 @@ def called(name, title):
     return max(SequenceMatcher(None, a, b, False).ratio(), .95 * (len(a) >= 4 and b.startswith(a)), .95 * (len(parts) > 1 and set(parts) <= set(whole)))
 
 
-def matched(shapes, titles, found):
-    """{song: picture's name}: shapes {song: shape}, titles {song: its name in Latin letters}, found {name: shape}. The sure ones first;
-    of the pictures that are left, the rest have to choose less carefully."""
-    out, taken = {}, set()
+def matched(shapes, titles, found, listed=()):
+    """{song: picture's name}: shapes {song: shape}, titles {song: its name in Latin letters}, found {name: shape}; listed: the names of all the
+    arcade's songs. A picture under the very name of one song is that song's, installed or not. Then the sure ones; of the pictures that
+    are left, the rest have to choose less carefully."""
+    known, own = Counter(map(words, listed)), {words(titles[song]): song for song in shapes}
+    named = {n for n, s in found.items() if s and known[words(n)] == 1}
+    out = {own[words(n)]: n for n in sorted(named) if words(n) in own}
+    taken = set(named)
     for least, alike, apart in PASSES:
         free = {n: s for n, s in found.items() if s and n not in taken}
-        scores = [best(own, titles[song], free, least, alike, apart) + (song,) for song, own in shapes.items() if own and song not in out]
+        scores = [best(shape, titles[song], free, least, alike, apart) + (song,) for song, shape in shapes.items() if shape and song not in out]
         for score, name, song in sorted(scores, reverse=True):
             if score and name not in taken:
                 out[song] = name
@@ -136,12 +148,28 @@ def card(name, title, found):
     return found[close] if close and max(called(close, name), called(close, title)) >= .7 else None
 
 
+def edged(image, solid):
+    """A picture with the hard edge that most of the arcade's titles have: black round every point of a letter lighter than `solid`, corners
+    too. The others' is see-through, which the home version's palettes have no colours for, and is cut off here and there."""
+    from PIL import Image, ImageChops, ImageFilter, ImageOps
+    if not any(image.getchannel('A').histogram()[1:255]):
+        return image
+    letters = Image.alpha_composite(Image.new('RGBA', image.size, (0, 0, 0, 255)), image).convert('RGB')
+    letters = ImageOps.expand(letters, 1)
+    light = ImageChops.lighter(ImageChops.lighter(*letters.split()[:2]), letters.getchannel('B'))
+    edge = light.point(lambda v: 255 * (v > solid)).filter(ImageFilter.MaxFilter(3))
+    letters.putalpha(edge)
+    left, top, right, bottom = edge.getbbox() or (1, 1, 2, 2)
+    return letters.crop((min(left, 1), min(top, 1), max(right, image.width + 1), max(bottom, image.height + 1)))
+
+
 def sprite_file(kind, image, containers):
     """A picture as the game's own sprites are: in the greys of their container; colours come later (title_colours.py)."""
     import arcade_text as X
     import text_native as T
     size, _, reference = X.SPRITES[kind][:3]
     target = X.opened(containers[size])
+    image = edged(image, SOLID[kind])
     box = image.getchannel('A').getbbox()
     image = image.crop((0, 0, image.width, box[3])) if box else image
     if not box or image.height > TALLEST[kind]:
@@ -172,9 +200,35 @@ def put(megamix, path, data):
     return True
 
 
+def inputs(file, last, work, songs):
+    """What the songs' pictures come from, in short: the arcade's files and the drawn titles by size and date, the songs' names, this code."""
+    import arcade_text
+    import text_native
+    h = hashlib.sha256(json.dumps([last, sorted((n, s['title'], s.get('ascii_title')) for n, s in songs['songs'].items())]).encode())
+    for code in (__file__, arcade_text.__file__, text_native.__file__):
+        h.update(Path(code).read_bytes())
+    for folder in (file.parent, *sorted((Path(work) / 'songs').glob('*/*/'))):
+        for f in sorted(os.scandir(folder), key=lambda f: f.name):
+            if f.name.endswith(('.spr', '.if', '.bin')) and f.is_file():
+                h.update(('%s/%s %d %d\n' % (folder.name, f.name, f.stat().st_size, f.stat().st_mtime_ns)).encode())
+    return h.hexdigest()
+
+
 def apply(found, megamix, work, songs, progress=print):
     """The arcade's pictures for the installed songs that it has. found: titles(); songs: the arcade song list; work: its songs folder has the
     titles as they were drawn, which the pictures are known by."""
+    import title_colours as TC
+    done, now = Path(megamix) / DONE, inputs(*found, work, songs)
+    if done.is_file() and done.read_text(encoding='ascii').strip() == now and TC.as_last_coloured(megamix):
+        progress("the arcade's own titles: unchanged")
+        return 0
+    count = applied(found, megamix, work, songs, progress)
+    done.parent.mkdir(parents=True, exist_ok=True)
+    done.write_text(now + '\n', encoding='ascii')
+    return count
+
+
+def applied(found, megamix, work, songs, progress):
     import arcade_batch as B
     import arcade_text as X
     import title_colours as TC
@@ -187,27 +241,33 @@ def apply(found, megamix, work, songs, progress=print):
                 for kind, (size, _, reference, *_) in X.SPRITES.items() if size in containers}
     if not {'wheel', 'title'} <= set(palettes):
         return 0
-    titles, own = {}, {}
-    for song in sorted((megamix / 'songs').glob('*/*/song.txt')):
+    def drawn_as(song):
         number = arcade_number(song)
         info = B.song_info(songs, number) if number else None
         first = Path(work) / 'songs' / song.parent.relative_to(megamix / 'songs') / 'wheel.spr'
         if info and number // 1000 <= last and first.is_file():
-            titles[song.parent] = info['texts'].get('ascii_title') or info['title']
-            own[song.parent] = shape(drawn(first.read_bytes(), palettes['wheel']))
-    names, every, count = matched(own, titles, shapes['wheel']), cards(file), 0
-    for folder, name in names.items():
-        files = {'wheel.spr': sprite_file('wheel', found['wheel'][name], containers)}
-        if name in found['title']:
-            files['title.spr'] = sprite_file('title', found['title'][name], containers)
-        for kind in ('genre', 'artist'):
-            path = Path(work) / 'songs' / folder.relative_to(megamix / 'songs') / (kind + '.spr')
-            if kind in palettes and path.is_file():
-                other = same(shape(drawn(path.read_bytes(), palettes[kind])), shapes[kind])
-                files[kind + '.spr'] = sprite_file(kind, found[kind][other], containers) if other else None
-        path = card(name, titles[folder], every)
-        files['card.if'] = card_file(path) if path else None
-        count += any([put(megamix, folder / file, made) for file, made in files.items() if made and (folder / file).is_file()])
+            return song.parent, info['texts'].get('ascii_title') or info['title'], shape(drawn(first.read_bytes(), palettes['wheel']))
+
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        known = [found for found in pool.map(drawn_as, sorted((megamix / 'songs').glob('*/*/song.txt'))) if found]
+    titles, own = {folder: title for folder, title, _ in known}, {folder: lit for folder, _, lit in known}
+    listed = [s.get('ascii_title') or s['title'] for n, s in songs['songs'].items() if int(n) // 1000 <= last]
+    names, every = matched(own, titles, shapes['wheel'], listed), cards(file)
+
+    def dressed(folder):                                    # without a picture as it was drawn, also where an earlier import had one
+        name, first, files = names.get(folder), Path(work) / 'songs' / folder.relative_to(megamix / 'songs'), {}
+        for kind in palettes:
+            path = first / (kind + '.spr')
+            if path.is_file():
+                ours = path.read_bytes()
+                picture = name if kind in ('wheel', 'title') or not name else same(shape(drawn(ours, palettes[kind])), shapes[kind])
+                files[path.name] = picture in found[kind] and sprite_file(kind, found[kind][picture], containers) or ours
+        path = card(name, titles[folder], every) if name else None
+        files['card.if'] = card_file(path) if path else (first / 'card.if').read_bytes() if (first / 'card.if').is_file() else None
+        return any([put(megamix, folder / file, made) for file, made in files.items() if made and (folder / file).is_file()])
+
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        count = sum(pool.map(dressed, own))
     progress("the arcade's own titles: %d of %d songs, %d changed%s" % (len(names), len(own), count, '; drawn as before: ' + ', '.join(
         sorted(titles[f] for f in own if f not in names)) if len(names) < len(own) else ''))
     return count

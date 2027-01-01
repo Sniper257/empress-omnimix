@@ -34,6 +34,14 @@ class Matching(unittest.TestCase):
         other = O.shape(bars(1, 1, 1, 1, 30, 1, 1))
         self.assertEqual(O.matched({1: other, 2: other}, {1: 'Dominion', 2: 'smile'}, self.found), {1: 'dominion'})
 
+    def test_a_picture_under_another_songs_name_is_not_taken(self):
+        """V2 had the title of G2, which was not installed."""
+        found = {'g2': O.shape(bars(5, 9, 3)), 'v2': O.shape(bars(1, 1, 30)), 'smile': O.shape(bars(5, 5, 20))}
+        own = {1: O.shape(bars(5, 9, 3))}
+        self.assertEqual(O.matched(own, {1: 'V2'}, found), {1: 'g2'})
+        self.assertEqual(O.matched(own, {1: 'V2'}, found, ['G2', 'V2', 'smile']), {1: 'v2'})
+        self.assertEqual(O.matched(own, {1: 'V2'}, {'g2': found['g2'], 'smile': found['smile']}, ['G2', 'V2']), {})
+
     def test_names(self):
         self.assertGreater(O.called('scripted_a_mix', 'Scripted Connection=> A mix'), O.called('scripted_n_mix', 'Scripted Connection=> A mix'))
         self.assertGreater(O.called('voltag', 'Voltage (feat.Hidemaru)'), .9)
@@ -56,6 +64,20 @@ class Files(unittest.TestCase):
     def test_the_light_of_a_sprite(self):
         data = b'SPR1' + struct.pack('<HHHBB', 2, 2, 0, 0, 0) + bytes((0, 1, 2, 0))
         self.assertEqual(O.drawn(data, [(9, 9, 9), (5, 200, 3), (7, 8, 90)]).tolist(), [[0, 200], [90, 0]])
+
+    def test_a_soft_edge_becomes_a_hard_one(self):
+        from PIL import Image
+        hard = Image.new('RGBA', (5, 5), (0, 0, 0, 0))
+        hard.paste((0, 0, 0, 255), (0, 0, 5, 5))
+        hard.putpixel((2, 2), (255, 255, 255, 255))
+        self.assertIs(O.edged(hard, 80), hard)
+        soft = Image.new('RGBA', (5, 5), (0, 0, 0, 0))
+        soft.putpixel((2, 4), (200, 200, 200, 255))                         # the end of a tail, its edge cut off
+        soft.putpixel((4, 0), (0, 0, 0, 200))                               # a dot of a see-through edge
+        out = O.edged(soft, 80)
+        self.assertEqual(out.size, (5, 6))
+        self.assertEqual([[out.getpixel((x, y))[3] for x in range(5)] for y in range(6)], [[0] * 5] * 3 + [[0, 255, 255, 255, 0]] * 3)
+        self.assertEqual(out.getpixel((2, 4)), (200, 200, 200, 255))
 
     def test_the_folder(self):
         import tempfile
@@ -80,6 +102,33 @@ class Files(unittest.TestCase):
                 file.write_bytes(b'TXP2')
                 self.assertEqual(O.titles([Path(d) / 'ra', Path(d) / 'lincle']), (file, last))
             self.assertIsNone(O.folder([Path(d) / 'lincle']))
+
+    def test_unchanged_songs_are_left_alone(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import title_colours as TC
+        with tempfile.TemporaryDirectory() as d:
+            root, work, arcade = (Path(d) / n for n in ('m', 'work', 'arcade'))
+            title, drawn = root / 'songs/a/x/wheel.spr', work / 'songs/a/x/wheel.spr'
+            for f in (title, drawn, arcade / 'mdata.bin', root / TC.SEEN):
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(b'1')
+            songs = {'songs': {'17000': {'title': 'A'}}}
+            with mock.patch.object(O, 'applied', return_value=1) as applied:
+                def times(coloured=True):
+                    O.apply((arcade / 'mdata.bin', 19), root, work, songs, lambda *_: None)
+                    if coloured:                                        # the cache step
+                        (root / TC.SEEN).write_text(TC.fingerprint(root))
+                    return applied.call_count
+                self.assertEqual([times(), times(), times()], [1, 1, 1])
+                title.write_bytes(b'copied again')
+                self.assertEqual([times(False), times(), times()], [2, 3, 3])
+                drawn.write_bytes(b'drawn anew')
+                self.assertEqual([times(), times()], [4, 4])
+                songs['songs']['17000']['title'] = 'B'
+                (arcade / 'i_b.bin').write_bytes(b'card')
+                self.assertEqual([times(), times()], [5, 5])
 
 
 if __name__ == '__main__':

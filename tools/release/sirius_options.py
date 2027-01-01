@@ -33,6 +33,29 @@ HALO, GAIN, LIT = 2, 3, .6                              # the light round the le
 HIGH = 18                                               # a yellow picture
 KEYS = 19, 24, 254, 242                                 # its picture of the keys where EMPRESS has its own, which stands there in the window
 
+# The console's own window (0x209330), a line for each of its rows: ASSIST's of ours, in its own lettering
+EASY, SCRATCH, KEYS5, BATTLE, GLOW = 27, 24, 23, 25, 38   # container 297
+LETTERS = {'L': (BATTLE, 68, 79), 'E': (EASY, 31, 42), 'A': (SCRATCH, 28, 42), 'C': (SCRATCH, 59, 72), 'Y': (KEYS5, 60, 74), 'A-SCR': (SCRATCH, 28, 83),
+           '5KEYS': (KEYS5, 25, 85)}                    # where they are there
+G = """
+...+#####+..
+.+########+.
+.##########.
+####+..+####
+###+....+++.
+###.........
+###...######
+###...######
+###...++####
+###+.....###
+####+...+###
+.###########
+.+######+###
+...#####.+##"""                                         # as in TRAINING's REGUL-SPEED, the only one in this lettering, but not narrowed
+EDGE = 3                                                # of a cell
+NARROW = (9, 1), (9, 1), (10, 1), (11, 0), (10, 0), (11, 0)    # LEGACY's letters in its cell: how wide, the gap after each
+THIRDS = (0, 75), (74, 74), (147, 74)                   # ASSIST's three cells in the place of the game's two, one line between two of them
+
 
 def lit(bar, letters):
     """The empty bar with the light that letters have round them."""
@@ -121,6 +144,174 @@ def pictures(arcade, there={}):
     both = arcade.image('OP_WINDOW_STYLE_NO_SSR')
     sides = [arcade.image('OP_CW_DP1').crop(SIDES), both.crop((0, 0, both.width, HEAD))]
     return rows + glows + names + [yellow(double(arcade), small)] + [lists[name].crop((0, 0, lists[name].width, HEAD)) for name, _ in GROUPS] + sides
+
+
+def cut(cell, start, end):
+    """A letter or a word of a cell, how much of each point is one."""
+    import numpy as np
+    return np.asarray(cell.convert('L')).astype(float)[EDGE:-EDGE, start:end] / 255
+
+
+def legacy(part):
+    """LEGACY, of the letters that there are, narrowed."""
+    import numpy as np
+    from PIL import Image
+    rows = G.split()
+    drawn, top = np.array([['.+#'.index(c) / 2 for c in row] for row in rows]), np.where((part('C') > .5).any(1))[0][0]
+    g = np.zeros((part('C').shape[0], drawn.shape[1]))
+    g[top:top + len(rows)] = drawn
+    out = []
+    for letter, (width, gap) in zip((part('L'), part('E'), g, part('A'), part('C'), part('Y')), NARROW):
+        inked = np.where((letter > .3).any(0))[0]       # its strokes start and end on whole points
+        small = Image.fromarray(letter[:, inked[0]:inked[-1] + 1].astype('float32')).resize((width, len(letter)), Image.BOX)
+        out += [(np.asarray(small) / .85).clip(0, 1), np.zeros((len(letter), gap))]
+    return np.concatenate(out, 1)
+
+
+def cell(sides, letters, width, glow=None, framed=True):
+    """A cell of this width that says so, white on black; with the light's picture black on yellow; not framed: only what is in it, so
+    that the line's own frame and the cursor's round it stay in sight. sides: the game's cell that its left
+    half is of and the one that its right half is of. SCRATCH's has the black edge on the left, KEYS5's on the right; the other
+    side ends with the line that it shares with the next cell."""
+    import numpy as np
+    from PIL import Image
+    (left, first), (right, last) = sides
+    out, room, start, stop = Image.new('RGBA', (width, left.height)), width // 2, EDGE - (not first), width - EDGE + (not last)
+    if framed:
+        out.paste(left.crop((0, 0, room, left.height)), (0, 0))
+        out.paste(right.crop((right.width - width + room, 0, right.width, right.height)), (room, 0))
+    high = left.height - 2 * EDGE
+    out.paste((0, 0, 0, 255), (start, EDGE, stop, EDGE + high))
+    if glow:
+        out.paste(glow.convert('RGBA').resize((stop - start, high), Image.BILINEAR), (start, EDGE))
+    words = Image.fromarray((letters * 255).astype(np.uint8))
+    out.paste((0, 0, 0, 255) if glow else (255, 255, 255, 255), (start + (stop - start - words.width + 1) // 2, EDGE), words)
+    return out
+
+
+def cells(native):
+    """[ASSIST's line with LEGACY NOTE, what is in its three cells without their words, the same lit]"""
+    from PIL import Image
+    images = {n: native.image(n) for n in (EASY, SCRATCH, KEYS5, BATTLE, GLOW)}
+    part = lambda name: cut(images[LETTERS[name][0]], *LETTERS[name][1:])
+    left, right = images[SCRATCH], images[KEYS5]
+    made = [(((left, True), (left, False)), part('A-SCR'), THIRDS[0][1]), (((right, False), (left, False)), part('5KEYS'), THIRDS[1][1]),
+            (((right, False), (right, True)), legacy(part), THIRDS[2][1])]
+    line = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], left.height))
+    for (x, _), one in zip(THIRDS, made):
+        line.paste(cell(*one), (x, 0))
+    return [line] + [cell(sides, 0 * word, width, framed=False) for sides, word, width in made] + [cell(*one, images[GLOW], False) for one in made]
+
+
+LANE = 162, 'OBJ_TURN', 'OBJ_SIRO', 'OBJ_AO', 'BAR_TURN', 'BAR_SIRO', 'BAR_AO'     # the first row of HOW TO PLAY's little play frame that is shown
+
+
+def lane(howto):
+    """For the settings menu (mod_menu.c): the lower part of HOW TO PLAY's play frame for either player, its red line, notes and beams."""
+    from PIL import ImageOps
+    top, *names = LANE
+    frame = howto.image('FLAME')
+    frame = frame.crop((0, top, *frame.size))
+    return [frame, ImageOps.mirror(frame), howto.image('RED_LINE'), *(howto.image(name) for name in names)]
+
+
+BUTTON = 46, 30                                         # the size of the pictures of buttons(), but for the first and the last
+CROSS, CIRCLE, UP, DOWN = 274, 275, 150, 140            # EMPRESS's OPTIONS, container 193
+SMALL_START, LETTER = ((327, 0), (327, 10), (324, 0), (324, 10), (327, 10)), 10      # S, T of STEREO, A, R of ARCADE there; from letter to letter
+ARROW = 56                                              # rows of the arcade's TURN arrow above its word
+
+
+def button(*parts):
+    """Pictures beside each other in the middle of one of BUTTON's size."""
+    from PIL import Image
+    out = Image.new('RGBA', BUTTON)
+    x = (BUTTON[0] - sum(p.width for p in parts) - 2 * (len(parts) - 1)) // 2
+    for p in parts:
+        out.alpha_composite(p.convert('RGBA'), (x, (BUTTON[1] - p.height) // 2))
+        x += p.width + 2
+    return out
+
+
+def directions(up, down):
+    """Up over down, as they are on the controller."""
+    from PIL import Image
+    up, down = (i.crop(i.getbbox()) for i in (up.convert('RGBA'), down.convert('RGBA')))
+    out = Image.new('RGBA', (BUTTON[0], up.height + 2 + down.height))
+    for i, y in (up, 0), (down, up.height + 2):
+        out.alpha_composite(i, ((out.width - i.width) // 2, y))
+    return out
+
+
+RIM = .82                                               # of a button's radius: beyond it EMPRESS's are pinkish, and black in the corners
+
+
+def round_only(image):
+    """A button cut out as a circle, its edge grey."""
+    from PIL import Image, ImageChops, ImageDraw
+    image = image.convert('RGBA')
+
+    def disc(size):
+        out = Image.new('L', (image.width * 8, image.height * 8))
+        x, y = (round(n * (1 - size) / 2) for n in out.size)
+        ImageDraw.Draw(out).ellipse((x + 2, y + 2, out.width - x - 3, out.height - y - 3), 255)
+        return out.resize(image.size, Image.BOX)
+    out = Image.composite(image, image.convert('L').convert('RGBA'), disc(RIM))
+    out.putalpha(ImageChops.multiply(image.getchannel('A'), disc(1)))
+    return out
+
+
+def pad_start():
+    """START of a PlayStation controller, which EMPRESS has no picture of: a triangle, shaded as her others are."""
+    import numpy as np
+    from PIL import Image, ImageChops, ImageDraw
+    size, fine = (22, 24), 8
+    large = size[0] * fine, size[1] * fine
+    corners = [(5 * fine, 6 * fine), (5 * fine, 18 * fine), (16.2 * fine, 12 * fine)]
+
+    def shape(radius):
+        out, r = Image.new('L', large), radius * fine
+        draw = ImageDraw.Draw(out)
+        draw.polygon(corners, 255)
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            draw.line((a, b), 255, round(2 * r))
+            draw.ellipse((a[0] - r, a[1] - r, a[0] + r, a[1] + r), 255)
+        return out
+
+    def shade(top, foot):
+        rows = np.linspace(top, foot, large[1]).astype('uint8')
+        return Image.fromarray(np.repeat(rows[:, None], large[0], 1)).convert('RGBA')
+    out = Image.new('RGBA', large)
+    out.paste((12, 12, 14, 255), (0, 0), shape(4.6))
+    out.paste(shade(236, 150), (0, 0), shape(3.4))
+    out.paste(shade(118, 66), (0, 0), ImageChops.offset(shape(2), -fine // 2, fine // 2))
+    return out.resize(size, Image.LANCZOS)
+
+
+def named_start(start, options):
+    """START of a beatmania controller over its name in the small letters of EMPRESS's OPTIONS."""
+    from PIL import Image
+    letters = [options.image(n).convert('RGBA').crop((x, 0, x + LETTER + 1, 11)) for n, x in SMALL_START]
+    out = Image.new('RGBA', (LETTER * len(letters) + 2, 34))
+    image = start.resize((round(start.width * 22 / start.height), 22), Image.LANCZOS)
+    out.alpha_composite(image, ((out.width - image.width) // 2, 0))
+    for i, letter in enumerate(letters):
+        out.alpha_composite(letter, (i * LETTER, out.height - letter.height))
+    return out
+
+
+def buttons(options, keypads, start, howto):
+    """What moves, selects and goes back on the settings pages, of a PlayStation controller and then of a beatmania one, and START of each:
+    options is EMPRESS's container of them, keypads her small ones with the white and the black keys lit."""
+    from PIL import Image, ImageEnhance, ImageOps
+    small = lambda image, height: image.resize((round(image.width * height / image.height), height), Image.LANCZOS)
+    arrow = howto.image('TURN_R').convert('RGBA')
+    arrow = arrow.crop((0, 0, arrow.width, ARROW))
+    arrow = small(arrow.crop(arrow.getbbox()), 24)
+    turn = button(arrow, small(howto.image('TURN_T').convert('RGBA'), BUTTON[1]), ImageOps.flip(ImageOps.mirror(arrow)))
+    keys = [button(k.resize((k.width * 2, k.height * 2), Image.NEAREST)) for k in keypads]
+    one = lambda n: button(round_only(options.image(n)))
+    way = lambda n: ImageEnhance.Brightness(options.image(n)).enhance(1.7)
+    return [directions(way(UP), way(DOWN)), one(CIRCLE), one(CROSS), turn, *keys, button(pad_start()), named_start(start.convert('RGBA'), options)]
 
 
 def double(arcade):

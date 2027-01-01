@@ -246,6 +246,21 @@ class OlderFrames(unittest.TestCase):
             self.assertFalse(any(clear(left, x, y) for x in (0, 3, 100, 370, 630) for y in (30, 213, 390)), name)
             self.assertEqual(wide.getchannel('A').getextrema()[0], 255, name)
 
+    def test_nothing_is_left_open_over_the_lower_plates(self):
+        whole, plates, gauge = (Image.new('RGBA', F.SIZE) for _ in range(3))
+        name, seam = 'gold', S.SEAMS.get('gold', S.SEAM)[0]
+        plates.paste((0, 0, 200, 255), (0, seam + 6, 640, 480))
+        gauge.paste((200, 0, 0, 255), (270, seam, 370, seam + 20))
+        whole.paste((0, 90, 0, 255), (0, 0, 640, seam))
+        whole.alpha_composite(gauge)
+        whole.alpha_composite(plates)
+        whole = S.double(whole)
+        left, wide = S.double_left(whole, name, (plates, gauge)), S.double_wide(whole, name, (plates, gauge))
+        self.assertEqual([left.getpixel((x, seam + 3)) for x in (8, 100, 380)], [(0, 90, 0, 255)] * 3)
+        self.assertEqual(wide.getpixel((60, seam + 3)), (0, 90, 0, 255))
+        self.assertEqual(left.getpixel((150, seam + 1)), (200, 0, 0, 255))     # the foot goes with the gauge
+        self.assertEqual(left.getpixel((150, S.FEET_ENDS[name] + 4)), (0, 0, 200, 255))
+
     def test_the_displays_of_double_play_keep_to_their_places(self):
         for name in (*S.RESORT, *S.LINCLE):
             calls = S.moved(S.RESORT_DOUBLE, name, S.DOUBLE_MOVED)

@@ -17,6 +17,8 @@ EXPLOSIONS = {9: 'exp09_00', 10: 'exp10_12'}             # and the picture for t
 TURNTABLES = 9, 10
 MUSIC = 'dj_taka', 'led', 'dj_yoshitaka', None, 'mystic_moon', 'seiya_murai', 'wac', 'ryu', 'korsk'     # resort_sounds.choice(1) and on
 CAPACITY_GATE = 'CAPACITY GATE'                         # no name of the staff's, in the same letters
+NAMES = 146, 161                                        # 'Default' of the music and of the voices
+NARRATORS = {162: 'MAKINO', 160: 'MC MASSIVE-G'}            # EMPRESS's navigators' plates (launcher/main.c, narrator_rows)
 TENTH, EIGHTH, ONE, WORD = 138, 143, (6, 11), (5, 5, 109, 20)           # plates that say 10th style and 8th style, the 1 in one; the room for a name
 PLAIN = 100                                             # a column of a plate without lettering
 SKY = 130, 30, 298, 122                                 # of the arcade's sunset, behind a frame's icon
@@ -76,7 +78,8 @@ class Offer(NamedTuple):
     sky: Callable                                       # what is behind a frame in its icon
     names: Callable                                     # the plates for the other loops of song select,
     musics: int                                         # so many, and
-    plate: Callable                                     # for its own
+    plate: Callable                                     # for its own; those of its narrators but the default one, by EMPRESS's navigators' (launcher/main.c, narrator_rows)
+    narrators: Callable
 
     @property
     def files(self):
@@ -109,8 +112,10 @@ def offered(native, arts, titles=None, offer=None):
     S += map(N.Sprite, [*burst_icons, *(sirius.disc_icon(native, d[0].image.convert('RGBA')) for d in turning), *covers, *(sirius.cover_icon(native, c) for c in covers),
                         *(sirius.framed_view(f) for f in frames), *(frame_icon(native, sky, f) for f in frames), *offer.names(native, arts, titles)])
     A += [*bursts, *(sirius.turning(N, M.still, d) for d in turning)]
-    for n in sirius.NAMES:
+    for n in NAMES:
         S[n].image = offer.plate(native)
+    for n, image in offer.narrators(native, titles).items():
+        S[n].image = image
 
 
 def burst(arts, n):
@@ -134,5 +139,9 @@ def on_black(image):
     return Image.alpha_composite(Image.new('RGBA', image.size, (0, 0, 0, 255)), image.convert('RGBA'))
 
 
-RESORT = Offer(EXPLOSIONS, TURNTABLES, COVERS, older_frames.RESORT, sunset, names, len(MUSIC), own_plate)
+def narrators(native, titles):
+    return {n: plate(native, titles.slim(name)) for n, name in NARRATORS.items()}
+
+
+RESORT = Offer(EXPLOSIONS, TURNTABLES, COVERS, older_frames.RESORT, sunset, names, len(MUSIC), own_plate, narrators)
 FILES = 'ending', *RESORT.files

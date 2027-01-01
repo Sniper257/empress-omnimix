@@ -34,6 +34,7 @@ Pillow and fonttools).
 import argparse
 import concurrent.futures
 import contextlib
+import functools
 import hashlib
 import io
 import json
@@ -49,6 +50,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
+from arcade_style import SORT_FILES  # noqa: E402
 import home_games  # noqa: E402
 from folder_presentation import VOICES  # noqa: E402
 from megamix import finish_titles  # noqa: E402
@@ -454,15 +456,29 @@ def auto_jobs(memory=JOB_MEMORY):
     return max(1, jobs), cpus, free
 
 
+def conversion(convert_json):
+    """A song's convert.json, read once for all that is asked about it; None without one."""
+    try:
+        st = os.stat(convert_json)
+    except OSError:
+        return None
+    return _conversion(convert_json, st.st_size, st.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=4)
+def _conversion(path, size, date):
+    return read_json(path)
+
+
 def largest_bank(convert_json):
     """The largest keysound bank of a converted song (its convert.json), in bytes (0: none, or no convert.json)"""
-    banks = (read_json(convert_json) or {}).get('banks', {})
+    banks = (conversion(convert_json) or {}).get('banks', {})
     return max((b.get('bytes', 0) for b in banks.values() if isinstance(b, dict)), default=0)
 
 
 def over_budget(convert_json, budget):
     """Does a converted song (its convert.json) have a keysound bank above budget bytes (0 / None: no limit)?"""
-    if not budget or (read_json(convert_json) or {}).get('bank_budget') == budget:
+    if not budget or (conversion(convert_json) or {}).get('bank_budget') == budget:
         return False                                # converted with this budget already: as small as it gets
     return largest_bank(convert_json) > budget
 
@@ -471,7 +487,7 @@ def old_rates(convert_json):
     """A conversion with sounds below 44.1 kHz, from before the ones to lower were picked by their treble
     (keysound_bank RATES_REVISION)."""
     import keysound_bank as KB
-    made = read_json(convert_json) or {}
+    made = conversion(convert_json) or {}
     lowered = any(b.get('lowered', set(b.get('rates', {})) - {'44100'}) for b in made.get('banks', {}).values() if isinstance(b, dict))
     return lowered and made.get('rates_revision', 1) < KB.RATES_REVISION
 
@@ -480,7 +496,7 @@ def old_split(convert_json, previous=None):
     """A song in the legacy layout from before its BGM went to streams (arcade_convert STREAMED_REVISION). Without its
     convert.json, the last run's report row says so."""
     import arcade_convert as C
-    made = read_json(convert_json) or previous or {}
+    made = conversion(convert_json) or previous or {}
     return made.get('layout', 'split') == 'split' and bool(made) and made.get('streamed_revision', 1) < C.STREAMED_REVISION
 
 
@@ -488,7 +504,7 @@ def old_groups(convert_json):
     """A conversion with BEGINNER or Leggendaria charts from before the runtime moved their banks (arcade_convert
     GROUPS_REV): those charts would play from a group without their sounds."""
     import arcade_convert as C
-    made = read_json(convert_json)
+    made = conversion(convert_json)
     return bool(made and made.get('groups_rev') != C.GROUPS_REV and any(n[-1] in 'BLX' for n in made.get('charts', {})))
 
 
@@ -496,7 +512,7 @@ def legendaria_missing(convert_json, song_txt, previous=None):
     """A song folder built before arcade_songfolder took the converter's SPL / DPL charts as SPX / DPX: its
     Leggendaria (BLACK ANOTHER) charts were converted but never listed. Without the conversion's convert.json, the
     charts the last run measured (its report row's busy counts) say what was converted."""
-    made = read_json(convert_json)
+    made = conversion(convert_json)
     converted = made.get('charts', {}) if made else (previous or {}).get('busy', {})
     if not converted or not song_txt.is_file():
         return False
@@ -561,7 +577,7 @@ def convert_song(job):
                 rev = old.get('native_revision', 1)
                 if ((rev < 4 and (C.misplaced(old) or max((old.get('voices') or {'': 0}).values()) >= C.BUSY_VOICES))    # at the voice limit: eased now
                         or (rev < 3 and set(job.get('variants', '0')) - {'0'})  # per-chart keysound files: were ignored
-                        or (rev < 2 and C.stream_start(job['source']))):    # its track starts after 0 ms: the stream was late
+                        or (C.stream_start(job['source']) if rev < 2 else any(s.get('start_ms') for s in old.get('streams', {}).values()))):   # its track starts after 0 ms: it was late
                     made.unlink()
                 else:                                       # nothing changed for it
                     old['native_revision'] = C.NATIVE_REVISION
@@ -906,6 +922,14 @@ def installed_ids(songs):
     return {arcade_id(t.parent) for t in Path(songs).glob('*/*/song.txt')} - {None}
 
 
+def lowered_songs(megamix, whole):
+    """The installed songs whose music has to be the converted copy's again (stream_rate.unlike), also those that still stand in another
+    style's folder, from which they are moved."""
+    from arcade_movie import installed
+    from stream_rate import unlike
+    return {sid for sid, folder in installed(megamix).items() if unlike(folder, whole)}
+
+
 def install(megamix, out, done, fresh=None, drop=None):
     """Copy the converted songs into MEGAMIX and list them; then megamix.py index. With `fresh` (ids converted in
     this run), only those and songs MEGAMIX does not have yet are copied: the rest are already installed. Installed
@@ -921,6 +945,9 @@ def install(megamix, out, done, fresh=None, drop=None):
         if fresh is None or r['id'] in fresh:
             copy.add((r['style'], r['folder']))
     drop_duplicates(songs, done, drop)
+    for name in SORT_FILES:
+        if (out / 'songs' / name).is_file():
+            shutil.copyfile(out / 'songs' / name, songs / name)
     copied, total = 0, sum(len(f) for f in by_style.values())
     for style, folders in by_style.items():
         src = out / 'songs' / style
@@ -1008,6 +1035,7 @@ def main(argv=None):
     p.add_argument('--song-list', type=Path, action='append', default=[], metavar='FILE', help='only the songs of this text file (repeatable), one id a line '
                    '(song-list.txt: those of SIRIUS, Resort Anthem and Lincle; sirius-ps2.txt: SIRIUS as a PS2 game); '
                    'the older songs it names go into an OLD VERSION folder')
+    p.add_argument('--whole-music', action='store_true', help='music that was lowered to 32 kHz for a DVD is made again at 44.1')
     p.add_argument('--style-folders', action='store_true', help='with --song-list: the older songs go into a folder for each style')
     p.add_argument('--party-list', type=Path, metavar='FILE', help='a --song-list whose songs are in for PARTY MODE or STORY: smaller sound banks')
     p.add_argument('--only-listed', action='store_true', help='--install takes out arcade songs that are in no --song-list')
@@ -1163,6 +1191,8 @@ def main(argv=None):
     # styles: folder art for versions MEGAMIX has no folder for; one font atlas per style if needed
     import arcade_style as S
     containers = S.base_containers(megamix)
+    if set(containers) == {S.LABEL_BYTES, S.CAPTION_BYTES}:
+        S.write_sort(out, containers)
     texts = {}
     for v in sorted({s['version'] for s in songs}):
         style, label, caption = style_of(v)
@@ -1174,7 +1204,8 @@ def main(argv=None):
     atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
     jobs = []
-    from stream_rate import uneven
+    from stream_rate import unlike
+    lowered = lowered_songs(megamix, a.whole_music)
     limits = {'busy_seconds': a.busy_seconds, 'rush_seconds': a.rush_seconds}
     for s in songs:
         budget = min(a.bank_budget, PARTY_BUDGET) if s['id'] in party else a.bank_budget
@@ -1193,7 +1224,7 @@ def main(argv=None):
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
                 and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
-        again = done and uneven(megamix / 'songs' / s['style'] / s['folder'])          # its music from the work files, then lowered anew
+        again = done and s['id'] in lowered and unlike(built.parent, True)          # the converted copy's is whole: copied
         prev = previous.get(s['id'], {})
         if done and not again or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
@@ -1261,7 +1292,7 @@ def main(argv=None):
         # a list with older songs in it says which copy it wants: the arcade's
         revived = revivals(megamix, out, [] if older else ok, songs, a.revived)
         ok = [r for r in ok if r['id'] not in revived]
-        fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')}
+        fresh = {j['id'] for j in jobs if not rows[j['id']].get('unchanged')} | lowered & {r['id'] for r in ok}
         if a.black_anothers:
             fresh |= black_anothers.from_discs({r['id']: out / 'songs' / r['style'] / r['folder'] for r in ok}, a.black_anothers,
                                                 levels={s['id']: s['levels'] for s in songs})

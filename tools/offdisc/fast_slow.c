@@ -172,10 +172,11 @@ static void fs_record(u32 event,u32 lane,u32 side,s32 delta,u32 timed)
         if(late)fs_side[owner].slow++;else fs_side[owner].fast++;
     }
 }
+static u32 scratch_early;                /* sides whose scratches are judged a frame earlier just now (usb_input_scratch) */
 unsigned long long fs_timed(FS_ARGS)
 {
 #ifdef HOLDS
-    if(holds_on_judgement((u32)a&65535,(u32)b&65535,(s32)d,1))return 0; /* a tail note's empty POOR */
+    if(holds_on_judgement((u32)a&65535,(u32)b&65535,(s32)d+(s32)(scratch_early>>((u32)b>>15&1)&1),1))return 0; /* a tail note's empty POOR */
 #endif
     fs_record((u32)a&65535,(u32)b&65535,(u32)c,(s32)d,1);
     return fs_ring_body(a,b,0,0,0,0,0,0);

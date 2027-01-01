@@ -580,3 +580,18 @@ def test_only_listed_songs_are_imported(tmp_path, monkeypatch):
             assert e.args[0] == ids
         else:
             raise AssertionError('nothing chosen')
+
+
+def test_lowered_music_is_found_in_another_styles_folder(tmp_path):
+    """From the one-layer DVD's folders to the dual-layer one's: moved as they were, 96 songs kept their music at 32 kHz."""
+    import stream_rate as R
+    for folder, sid, rate in (('old_version/aa', 11040, R.RATE), ('sirius/bb', 17000, 44100)):
+        song = tmp_path / 'songs' / folder
+        song.mkdir(parents=True)
+        (song / 'song.txt').write_text('arcade %d\n' % sid)
+        head = bytearray(R.HEADER)
+        struct.pack_into('<I', head, 0, R.S.STREAM_MAGIC)
+        struct.pack_into('<I', head, R.RATE_AT, rate)
+        head[R.EVEN_AT:R.EVEN_AT + len(R.EVEN)] = R.EVEN
+        (song / 'stream0.bin').write_bytes(head)
+    assert B.lowered_songs(tmp_path, True) == {11040} and B.lowered_songs(tmp_path, False) == set()

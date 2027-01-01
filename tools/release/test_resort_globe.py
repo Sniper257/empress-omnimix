@@ -131,9 +131,9 @@ class ResortGlobe(unittest.TestCase):
         count, triangles, frames, span = struct.unpack_from('<4I', self.model, C.HEAD + 4)
         self.assertEqual((frames, span), (VIEWS // C.RATE, R.SPAN))
         at, listed = struct.unpack_from('<2I', self.model, C.HEAD + 24)
-        points = np.frombuffer(self.model, '<f4', 3 * count, at).reshape(-1, 3)
-        numbers = np.frombuffer(self.model, '<u2', 4 * triangles, listed).reshape(-1, 4)[:, :3]
-        np.testing.assert_allclose(points[:, 1], .09, atol=1e-6)
+        points = np.frombuffer(self.model, '<f4', 3 * count, at).reshape(-1, 3)        # filled up to 32
+        numbers = np.frombuffer(self.model, '<u2', 5 * triangles, listed).reshape(-1, 5)[:, :3]
+        np.testing.assert_allclose(points[numbers][..., 1], .09, atol=1e-6)
         area = sum(C.area(points[n]) for n in numbers)
         self.assertAlmostEqual(area, .18 * (1 + (100 / 256) ** 2), delta=.01)        # a whole one and the other's part
 

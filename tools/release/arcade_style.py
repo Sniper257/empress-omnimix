@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import struct
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -57,6 +58,50 @@ def caption(containers, text, atlas=None):
     natural = atlas.coverage(text, 'large_title', (CAPTION_H - 4) * 4, 0, 512).bbox()
     width = min(640, (natural[2] - natural[0]) // 4 + 16 if natural else 64)
     return FT.generate(atlas, {'layout': 'pb_caption', 'text': text, 'size': [width, CAPTION_H]}, containers[CAPTION_BYTES])
+
+
+# Song select's row SORT BY STYLE and its title, of the letters of SORT BY ALPHABET and the end of the title for DIFFICULTY
+SORT_BAR, SORT_LETTERS, SORT_WORD = 49, {'S': 16, 'T': 58, 'Y': 91, 'L': 124, 'E': 194}, 'STYLE'
+SORT_AT, SORT_EMPTY, LETTER = 110, 230, 14
+SORT_TITLE, IN_ORDER, SORT_GAP = 0x60, (65, 90), 4
+SORT_FILES = 'sort_style_bar.spr', 'sort_style_title.spr'
+
+
+def sprite(w, h, sheet, clear, data):
+    return b'SPR1' + struct.pack('<3H2B', w, h, sheet, clear, 0) + bytes(data)
+
+
+def on_sheet(cont, sheet, other, data):
+    """What is in another sheet's colours in those of this one, which every look's container keeps."""
+    ours, theirs = cont.palette(sheet), cont.palette(other)
+    clear = next(i for i, c in enumerate(ours) if not c[3])
+    near = {i: clear if theirs[i][3] < 64 else min((sum((a - b) ** 2 for a, b in zip(c, theirs[i])), n) for n, c in enumerate(ours))[1] for i in set(data)}
+    return clear, bytes(near[i] for i in data)
+
+
+def sort_row(cont):
+    w, h, sheet, _ = FT.indexed(cont, SORT_BAR)
+    of = lambda x, wide: FT.cut(cont, SORT_BAR, x, x + wide)
+    parts = [of(0, SORT_AT), *(of(SORT_LETTERS[c], LETTER) for c in SORT_WORD)]
+    parts += [of(SORT_EMPTY, 1)] * (w - SORT_AT - LETTER * len(SORT_WORD))
+    return sprite(w, h, 0, *on_sheet(cont, 0, sheet, bytes(FT.join(parts, h, 0)[2])))
+
+
+def sort_title(cont):
+    """STYLE and the character for "in order of"."""
+    w, h, sheet, clear, letters = FT.caption(cont, SORT_WORD)
+    _, tall, other, _ = FT.indexed(cont, SORT_TITLE)
+    wide, _, last = FT.cut(cont, SORT_TITLE, *IN_ORDER)
+    top, blank = (tall - h) // 2, bytes([clear]) * w
+    parts = (w, tall, blank * top + letters + blank * (tall - h - top)), (wide, tall, on_sheet(cont, sheet, other, last)[1])
+    wide, _, data = FT.join(parts, tall, clear, SORT_GAP)
+    return sprite(wide, tall, sheet, clear, data)
+
+
+def write_sort(out, containers):
+    (Path(out) / 'songs').mkdir(parents=True, exist_ok=True)
+    for name, data in zip(SORT_FILES, (sort_row(containers[LABEL_BYTES]), sort_title(containers[CAPTION_BYTES]))):
+        (Path(out) / 'songs' / name).write_bytes(data)
 
 
 def write_style(out, style, name, label_text, caption_text, songs, containers, custom=False, version=None, voice=None):

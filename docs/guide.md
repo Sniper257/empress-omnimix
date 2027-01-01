@@ -262,7 +262,7 @@ The main menu contains:
   Lincle once that arcade folder was given to the Builder: SIRIUS changes the whole game,
   title to results, with its sounds and menu music. SIRIUS PS2 is that as a PS2 game would have been:
   the arcade's difficulty panel, no LEGGENDARIA and no ReMOD rank badges, its songs in the title
-  screen's demo, and its courses in CLASS MODE and EXPERT, with their own clears. SIRIUS's option window lists what each key can choose, with LEGACY NOTE on the ASSIST key: charge notes
+  screen's demo, and its courses in CLASS MODE and EXPERT, with their own clears. USER 1 to 6 at the end of EXPERT are your own courses, of any song on the disc: open and close the options with START there, then hold SELECT to edit one. SIRIUS's option window lists what each key can choose, with LEGACY NOTE on the ASSIST key: charge notes
   as plain notes, a play counts as with AUTO SCRATCH; the other two change song select) and what
   is under a lifted judge line: the lane cover, or black (classic).
 - Autosave: keep the native save-on-exit behavior, or save after returning
@@ -290,6 +290,9 @@ another rebuild.
 
 Choose a player, select DualShock, 7-key or 5-key, then bind the controls.
 Turntables can use buttons, a stick-style axis or a rotating absolute axis.
+With a rotating axis the game follows the turntable itself, by the SIRIUS
+arcade's rules: scratches start and stop as they do there, song select moves by
+how far you turn, and SUDDEN+, HIDDEN+ and LIFT move line by line with your hand.
 Release controls between binding steps and check any missing or duplicate
 bindings before saving.
 

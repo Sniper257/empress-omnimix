@@ -49,6 +49,7 @@ DECIDE = '_decide'        # a jingle after a pick
 SELECT_DECIDE = 'syssd_music_decide_se'    # the song select loop's (TRACKS): the arcade's own song decide
 LAYERS = ('_l0', '_l1', '_l2')             # the select loop's layers, and itself with its intro
 FILE_TABLE, FILE_LBA0, EMPRESS_FILE = 0x23c2f0, 0x1c7b1, 44    # launcher/main.c: the game's file table, file 44
+LARGEST_BANK = 287712     # of EMPRESS's files with the sound of a pick for one of her select musics (19)
 SYSTEM_BANK, DECIDE_SLOT = 2, 3              # sound 3 of file 2: the decide sound (0x140260 (3) at every pick)
 
 
@@ -247,16 +248,17 @@ def packed(bank, table, samples, most, filled=False):
     return out
 
 
-def with_sounds(bank, sounds):
+def with_sounds(bank, sounds, room=None, most=None):
     """A bank of EMPRESS's with other sounds, {its slot: .sd9}: each as loud as EMPRESS's own, with as many channels, in
     the room its own takes (the bank stays no bigger, so the game's memory holds it as before): at 32 kHz, 24 kHz when that
-    is too long, cut with a short fade past what 24 kHz holds. One that repeats is whole, at 32 kHz, whatever its own takes."""
+    is too long, cut with a short fade past what 24 kHz holds. One that repeats is whole, at 32 kHz, whatever its own takes.
+    room, most: the bytes that a sound and the bank may take instead."""
     import keysound_bank as K
     parsed = K.read(bank)
     samples, table = list(parsed['samples']), bytearray(bank[:K.TABLE])
     for slot, sd9 in sounds.items():
         row = parsed['slots'][slot]
-        sample, ms = fitted(parsed['samples'][row['sample']], sd9)
+        sample, ms = fitted(parsed['samples'][row['sample']], sd9, room)
         at = row['sample']
         if sum(r['sample'] == at for r in parsed['slots'].values()) > 1:
             samples.append(sample)
@@ -264,7 +266,16 @@ def with_sounds(bank, sounds):
         else:
             samples[at] = sample
         struct.pack_into('<iBBH', table, slot * 16 + 4, ms, table[slot * 16 + 8], table[slot * 16 + 9], at)
-    return packed(bank, table, samples, len(bank))
+    return packed(bank, table, samples, most or len(bank))
+
+
+def alone(bank, slot, other, theirs):
+    """A bank with nothing but a sound of another one, its slot `theirs`, in `slot`."""
+    import keysound_bank as K
+    source, table = K.read(other), bytearray(bank[:K.TABLE])
+    table[slot * 16:slot * 16 + 16] = other[theirs * 16:theirs * 16 + 16]
+    struct.pack_into('<H', table, slot * 16 + 10, 0)
+    return packed(bank, table, [source['samples'][source['slots'][theirs]['sample']]], LARGEST_BANK)
 
 
 def with_another(bank, slot, like, sd9, most, own=None, room=None):

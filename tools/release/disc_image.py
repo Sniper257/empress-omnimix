@@ -16,11 +16,18 @@ import struct
 import sys
 import tempfile
 import uuid
+import zlib
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 
 import dvd_size
 import home_games
+import page_font
+import sirius_launcher
+import sirius_page
 
 SECTOR = 2048
 REMOD = 'remod/SLPM-55221_44111A43.pnach'
@@ -28,18 +35,20 @@ DRIVERS = 'IOPRP310.IMG'
 MODULES = DRIVERS, 'LIBSD.IRX', 'SDDRVIOP.IRX', 'SIO2MAN.IRX', 'MCMAN.IRX', 'MCSERV.IRX', 'PADMAN.IRX', 'CDVDSTM.IRX'
 STARTUP = range(0x12f790, 0x12f920)                     # where the game loads its modules: as on its own disc
 RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a time while songs are chosen
-RECORD, NAME = 0x134, 0x40                              # of a song in the first: its size, and its title's room at the start
+RECORD, NAME = 0x134, 0x38                              # of a song in the first: its size, and its title's room before the pictures of its held notes (holds_draw.c HD_REC_SP)
 IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
 DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc_sectors, .disc_bind, .disc_layer
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES = 0x44373153, 3, 4, 4, 4     # launcher/disc_game.h
-SETTINGS_TITLE, TITLE_BREAK = 'Ｓｅｔｔｉｎｇｓ', 16         # its second line; disc_game.h DG_TITLE_BREAK
-ART, ART_BYTES = 'skins/menus/%s/launcher.bin', 440 * 215 * 4 + 320 * 240 * 4
+MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 7, 4, 4, 4, 3 + 8     # launcher/disc_game.h
+TITLE, TITLE_BREAK = ('２ＤＸ%s　Ｓｙｓｔｅｍ', 'Ｃｏｎｆｉｇｕｒａｔｉｏｎ'), 13     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
+ART = 'skins/menus/%s/launcher.bin'                     # sirius_launcher.py
+ART_BYTES = sum(w * h * 4 for w, h in (sirius_launcher.LOGO, sirius_launcher.SKY))
 ICON = 'skins/menus/%s/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
 PADS = 309, (23, 24, 22)                                # container; its pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
+BUTTONS = 297, range(-8, 0)                             # and of the buttons its page is used with: sirius_options.buttons()
 USB_ABI = 2                                             # usb_hid/native.h
 # With USB drivers of ours the console's part is started before the game, which must not start it again
 USB_WORDS = {0x12f7bc: 0x24020001, 0x12f7d8: 0x24020001}
@@ -51,6 +60,7 @@ SINGLE, LAYER = 2_295_104, 2_085_856                    # sectors of a DVD with 
 FAST = 0x128000, 0x165000                               # as far out as older consoles read at full speed, with one layer and with two (cdvdman)
 BLOCK = 16                                              # sectors that a DVD has as one; a layer ends with a whole one
 VOLUME_AT, PATHS, FOLDERS = 16, (257, 259), 261         # a DVD's file system; the console looks for the paths at 257, whatever the volume says
+ROOT = 2                                                # sectors of the first folder: PCSX2 takes a disc on which it has one for a CD, without a second layer
 # cdvdman and cdvdfsv compare each sector's number with the one asked for. Pressed discs count the second layer up again, burned
 # ones count it from the outside in, which they do not know: the numbers of a burned disc's second layer are not compared.
 BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x14820015),
@@ -58,17 +68,14 @@ BURNED = ((bytes.fromhex('04004014 01000224 02008214 00000000 21882302'), 8, 0x1
 # launcher.cfg as the arcade has it; what is not here has its default
 HOW_TO = ' - how to burn.txt', '''{name}
 
-Try it in PCSX2 first: it opens the ISO as it is.
-
 To burn it:
 1. Disc: a {disc}.
 2. In ImgBurn (free): "Write image file to disc", and choose {open}{why}
 3. Write speed: the slowest your burner offers, 4x or less.
 4. Leave "Verify" ticked.
-5. A tip from PS2 burning guides: with a DVD+R, set the book type to DVD-ROM if your burner can
+{book}'''
+BOOK_TYPE = '''5. With a DVD+R, set the book type to DVD-ROM if your burner can
    (ImgBurn: Tools > Drive > Change Book Type).
-
-A PlayStation 2 plays burned discs only when it has been prepared for them.
 '''
 SETTINGS = '''gamepath host:
 video 0
@@ -224,13 +231,13 @@ def record(name, lba, size, folder):
     return (out + bytes((len(name),)) + name).ljust(length, b'\0')
 
 
-def directory(own, parent, entries):
-    data = b''
-    for r in (record(b'\0', own, SECTOR, True), record(b'\1', parent, SECTOR, True), *(record(*e) for e in entries)):
+def directory(own, root, entries):
+    size, data = SECTOR * (ROOT if own == root else 1), b''
+    for r in (record(b'\0', own, size, True), record(b'\1', root, ROOT * SECTOR, True), *(record(*e) for e in entries)):
         data += r
     if len(data) > SECTOR:
         raise Problem('Too many files in a folder of the disc')
-    return data.ljust(SECTOR, b'\0')
+    return data.ljust(size, b'\0')
 
 
 def layout(files, start=0, sectors_in=None, volume=home_games.SIRIUS.volume):
@@ -238,8 +245,8 @@ def layout(files, start=0, sectors_in=None, volume=home_games.SIRIUS.volume):
     (bytes, the sector after its last file). sectors_in: how long it says it is."""
     folders = tree(files)
     order = [''] + sorted(f for f in folders if f)
-    at = {f: FOLDERS + i for i, f in enumerate(order)}
-    end = FOLDERS + len(order)
+    at = {f: FOLDERS + (ROOT - 1 + i if i else 0) for i, f in enumerate(order)}
+    end = FOLDERS + ROOT - 1 + len(order)
     for f in files:
         f.lba, end = start + end, end + sectors(f.size)
     both = lambda v, k='I': struct.pack('<' + k, v) + struct.pack('>' + k, v)
@@ -247,7 +254,7 @@ def layout(files, start=0, sectors_in=None, volume=home_games.SIRIUS.volume):
     tables = [b''.join(bytes((max(1, len(f)), 0)) + struct.pack(e + 'IH', at[f], 1) + (f.encode() or b'\0') + b'\0' * (max(1, len(f)) % 2) for f in order) for e in '<>']
     when = b'2010010100000000\0'
     about = (b'\1CD001\1\0' + text('PLAYSTATION', 32) + text(volume, 32) + bytes(8) + both(sectors_in or end) + bytes(32) + both(1, 'H') + both(1, 'H') + both(SECTOR, 'H') +
-              both(len(tables[0])) + struct.pack('<II', PATHS[0], 0) + struct.pack('>II', PATHS[1], 0) + record(b'\0', at[''], SECTOR, True) +
+              both(len(tables[0])) + struct.pack('<II', PATHS[0], 0) + struct.pack('>II', PATHS[1], 0) + record(b'\0', at[''], ROOT * SECTOR, True) +
               text('', 128) + text('', 128) + text('', 128) + text('PLAYSTATION', 128) + text('', 37) * 3 + when + b'0' * 16 + b'\0' + b'0' * 16 + b'\0' + when + b'\1\0')
     out = bytearray(FOLDERS * SECTOR)
     for where, data in ((VOLUME_AT, about), (VOLUME_AT + 1, b'\xffCD001\1'), *zip(PATHS, tables)):
@@ -286,18 +293,36 @@ def whole(data):
     return lambda out: out.write(data)
 
 
-def copied(paths, progress=None):
-    """The files one after the other, each from a sector on."""
+def ahead(items, most=8):
+    """What a generator gives, made by a thread of its own while the last ones are still used: one drive reads as the other writes."""
+    end = object()
+    with ThreadPoolExecutor(1) as pool:
+        waiting = deque(pool.submit(next, items, end) for _ in range(most))
+        while (item := waiting.popleft().result()) is not end:
+            waiting.append(pool.submit(next, items, end))
+            yield item
+
+
+def blocks(path, size):
+    with open(path, 'rb') as f:
+        while size:
+            block = f.read(min(size, 1 << 22))
+            if not block:
+                raise Problem('%s became shorter while the ISO was made' % path)
+            size -= len(block)
+            yield block
+
+
+def copied(paths, sums, progress=None):
+    """The files one after the other, each from a sector on. sums: gets {path: its CRC}."""
     def write(out):
-        for i, (path, size) in enumerate(paths):
-            left = size
-            with open(path, 'rb') as f:
-                while left:
-                    block = f.read(min(left, 1 << 22))
-                    if not block:
-                        raise Problem('%s became shorter while the ISO was made' % path)
-                    out.write(block)
-                    left -= len(block)
+        crc = 0
+        for path, size, block in ahead((path, size, block) for path, size in paths for block in chain(blocks(path, size), (None,))):
+            if block:
+                out.write(block)
+                crc = zlib.crc32(block, crc)
+                continue
+            sums[path], crc = crc, 0
             out.write(bytes(-size % SECTOR))
             if progress:
                 progress(out.tell())
@@ -420,7 +445,7 @@ def split(start, menus, groups, size, used):
     return start + here[:place] + menus + here[place:], later
 
 
-def data_files(image, root, cache, used=0, progress=None):
+def data_files(image, root, cache, sums, used=0, progress=None):
     """The extents' files as the disc's DATA files, one after the other as they are read:
     ([[File] of each layer], {name: (its File, sector in it)}, {name: path})"""
     start, menus, groups = reading_order(image, root)
@@ -432,7 +457,7 @@ def data_files(image, root, cache, used=0, progress=None):
         for name in names:
             if at + sectors(size[name]) > FILE_MOST // SECTOR:
                 inside, at = [], 0
-                out.append(File('DATA%d.BIN' % number, 0, copied(inside, progress)))
+                out.append(File('DATA%d.BIN' % number, 0, copied(inside, sums, progress)))
                 number += 1
             placed[name] = out[-1], at
             inside.append((paths[name], size[name]))
@@ -473,21 +498,25 @@ def onto_disc(image, placed, paths, bind):
     image.word(note + 4, (end - left) & ~127)
 
 
-def pad_container(root, look):
-    """The first setup's screen as this game has it: its look's, or EMPRESS's own."""
+def page_container(root, look, number):
+    """A container as this game has it: its look's, or EMPRESS's own."""
     import sirius_menus
-    made = (root / 'skins' / 'menus' / look / name for name in (sirius_menus.PS2 % PADS[0], '%d.if' % PADS[0]))
+    made = (root / 'skins' / 'menus' / look / name for name in (sirius_menus.PS2 % number, '%d.if' % number))
     path = next((p for p in made if p.is_file()), None)
-    return path.read_bytes() if path else sirius_menus.own_containers(root, PADS[:1])[PADS[0]]
+    return path.read_bytes() if path else sirius_menus.own_containers(root, [number])[number]
 
 
-def pad_pictures(container):
-    """[(width, height, pixels with the GS's opacity)] of the controllers, as launcher/usb_input_ui.h numbers them."""
+def page_pictures(container, sprites, trim):
+    """[(width, height, pixels with the GS's opacity)]; trim: without what is empty at their sides."""
     import numpy as np
     from native_anim import Native
     native, out = Native(container), []
-    for sprite in PADS[1]:
-        pixels = np.asarray(native.image(sprite)).copy()
+    for sprite in sprites:
+        image = native.image(range(len(native.sprites))[sprite])
+        if trim:                                        # but for a clear pixel on each side, which smooth drawing needs
+            box = image.getbbox()
+            image = image.crop((box[0] - 1, 0, box[2] + 1, image.height))
+        pixels = np.asarray(image).copy()
         pixels[..., 3] = (pixels[..., 3].astype(int) + 1) // 2
         out.append((pixels.shape[1], pixels.shape[0], pixels.tobytes()))
     return out
@@ -522,7 +551,7 @@ def for_burned(drivers):
     return bytes(out)
 
 
-def game_bin(image, art, icon, pads=(), usb=(0, 0), title=home_games.SIRIUS.title, second=0):
+def game_bin(image, art, icon, page=b'', pads=(), usb=(0, 0), version=home_games.SIRIUS.version, second=0):
     """GAME.BIN: launcher/disc_game.h, then the memory, the changes, the page's pictures, the card's icon."""
     out, places = bytearray(SECTOR), []
 
@@ -543,17 +572,18 @@ def game_bin(image, art, icon, pads=(), usb=(0, 0), title=home_games.SIRIUS.titl
     parts = [(image.start, bytes(image.memory[:0x100000 - image.start])), (0x100000, bytes(image.memory[0x100000 - image.start:]))]
     places_of = [(to, *add(data)) for to, data in parts]
     change = add(b''.join(struct.pack('<II', *w) for w in words))
-    pictures, shape = add(art), add(icon)
+    pictures, shape, wheel, font = add(art), add(icon), add(page), add(page_font.packed())
     sizes, pixels = b'', b''
-    for w, h, rgba in pads or [(0, 0, b'')] * 3:
+    for w, h, rgba in pads or [(0, 0, b'')] * PICTURES:
         sizes += struct.pack('<3I', w, h, len(pixels))
         pixels += rgba + bytes(-len(rgba) % 128)
     pads = add(pixels)
     usb = *usb, add(b''.join(struct.pack('<II', *w) for w in USB_WORDS.items()))[0], len(USB_WORDS)
     head = struct.pack('<5I', MAGIC, VERSION, image.entry, len(parts), len(image.options))
-    head += struct.pack('<8I', *change, *pictures, *shape, *pads) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
+    head += struct.pack('<12I', *change, *pictures, *shape, *pads, *wheel, *font) + sizes + struct.pack('<6I', *usb, image.vdisc + LAYER_WORD, second)
     head += b''.join(struct.pack('<3I', *p) for p in places_of) + bytes(12 * (PARTS - len(parts)))
-    head += (title.ljust(TITLE_BREAK, '\u3000') + SETTINGS_TITLE).encode('shift_jis').ljust(68, b'\0') + options
+    title = TITLE[0] % ''.join(chr(0xff10 + int(d)) for d in str(version))
+    head += (title.ljust(TITLE_BREAK, '\u3000') + TITLE[1]).encode('shift_jis').ljust(68, b'\0') + options
     out[:len(head)] = head
     out.extend(bytes(-len(out) % SECTOR))
     return bytes(out)
@@ -568,18 +598,13 @@ def checked(root, output):
         raise Problem("An ISO can be made of a %s folder only (the Builder's tabs of those names make one)" % ' or '.join(h.tab for h in home_games.HOMES))
     if not (root / REMOD).is_file():
         raise Problem('ReMOD is not in this folder yet: choose its zip in the Builder and update the folder first')
-    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART % home.look, ICON % home.look, BIND) if not (root / n).is_file()]
+    missing = [n for n in (*('EMPRESS/MODULES/' + m for m in MODULES), ART % home.look, sirius_page.FILE % home.look, ICON % home.look, BIND) if not (root / n).is_file()]
     if missing:
         raise Problem('Missing in the game folder: ' + ', '.join(missing))
     if output.is_dir() or output.suffix.lower() != '.iso':
         raise Problem('Not the name of an ISO: %s' % output)
     if root.resolve() in output.resolve().parents:
         raise Problem('The ISO cannot be inside the game folder')
-    if output.exists():
-        try:
-            open(output, 'r+b').close()
-        except OSError:
-            raise Problem('%s is in use: close PCSX2 first' % output) from None
     return home
 
 
@@ -598,7 +623,13 @@ def boot_program():
     return data
 
 
-def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
+def readme_text(path):
+    """The user's own text with Windows line ends, as it is read on a PC."""
+    data = Path(path).read_bytes()
+    return data if b'\0' in data else data.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+
+
+def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, readme=None):
     import cache_builder
     root, output = Path(root).absolute(), Path(output).absolute()
     home = checked(root, output)
@@ -616,6 +647,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         art = (root / (ART % home.look)).read_bytes()
         if art[:4] != b'MLK1' or len(art) != 4 + ART_BYTES:
             raise Problem('Unknown picture: ' + ART % home.look)
+        page = (root / (sirius_page.FILE % home.look)).read_bytes()
         total = [1]                                     # sectors of the disc, once known
 
         def written(at):
@@ -624,7 +656,8 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        extras = art[4:], (root / (ICON % home.look)).read_bytes(), pad_pictures(pad_container(root, home.look)), usb, home.title
+        pictures = [p for number, sprites in (PADS, BUTTONS) for p in page_pictures(page_container(root, home.look, number), sprites, number == BUTTONS[0])]
+        extras = art[4:], (root / (ICON % home.look)).read_bytes(), page, pictures, usb, home.version
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % home.boot).encode()
         modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}
@@ -633,7 +666,11 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         bind = File('BIND.BIN', len(bind), whole(bind))
         files = [File('SYSTEM.CNF', len(cnf), whole(cnf)), File(home.boot, len(boot), whole(boot)), game,
                  *(File('MODULES/' + m, len(data), whole(data)) for m, data in modules.items()), bind]
-        (first, second), placed, paths = data_files(image, root, cache, layout(files)[1], written)
+        if readme:
+            text = readme_text(readme)
+            files.append(File('README.TXT', len(text), whole(text)))
+        sums = {}
+        (first, second), placed, paths = data_files(image, root, cache, sums, layout(files)[1], written)
         disc = layers(files + first, second, home.volume)
         end = disc[-1].end
         apart = lambda name: name.startswith(('songs/', 'movies/'))
@@ -653,8 +690,10 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
         def check(image):
             progress('Reading the ISO back...')
             written.last = 0
-            read_back(image, disc, placed, paths, lambda percent: written(percent * total[0] // 100 * SECTOR))
-        write(output, disc, check)
+            read_back(image, disc, {name: (*at, paths[name].stat().st_size, sums[paths[name]]) for name, at in placed.items()}, lambda percent: written(percent * total[0] // 100 * SECTOR))
+        wanted, output = output, write(output, disc, check)
+        if output != wanted:
+            progress('%s is open in PCSX2, so the new ISO has a name of its own: %s' % (wanted.name, output.name))
         burning_note(output, disc)
         progress('How to burn it: ' + output.with_name(output.stem + HOW_TO[0]).name)
     if second:
@@ -663,8 +702,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None):
     return output
 
 
-def read_back(image, disc, placed, paths, progress):
-    """The written ISO read as a console finds its files: each layer's folders, then every byte of every file."""
+def read_back(image, disc, placed, progress):
+    """The written ISO read as a console finds its files: each layer's folders, then every byte of every file.
+    placed: {name: (its File, sector in it, size, CRC)}"""
     def listed(f, base, at, folder=''):
         f.seek((base + at) * SECTOR)
         data, i = f.read(SECTOR), 0
@@ -684,22 +724,20 @@ def read_back(image, disc, placed, paths, progress):
             volume = f.read(SECTOR)
             if volume[:6] != b'\1CD001' or dict(listed(f, base, struct.unpack_from('<I', volume, 158)[0])) != {x.name: (x.lba, x.size) for x in layer.files}:
                 raise Problem('The ISO\'s list of files does not read back right')
-        total, done = sum(paths[name].stat().st_size for name in placed) or 1, 0
-        for name, (file, sector) in placed.items():
+        total, done = sum(size for *_, size, _ in placed.values()) or 1, 0
+        for name, (file, sector, size, wanted) in placed.items():
             f.seek((file.lba + sector) * SECTOR)
-            with open(paths[name], 'rb') as source:
-                while True:
-                    block = source.read(1 << 22)
-                    if not block:
-                        break
-                    if f.read(len(block)) != block:
-                        raise Problem('The ISO does not read back right at %s: the drive it is written to may be failing' % name)
-                    done += len(block)
-                    progress(done * 100 // total)
+            crc, left = 0, size
+            while left and (block := f.read(min(left, 1 << 22))):
+                crc, left, done = zlib.crc32(block, crc), left - len(block), done + len(block)
+                progress(done * 100 // total)
+            if left or crc != wanted:
+                raise Problem('The ISO does not read back right at %s: the drive it is written to may be failing' % name)
 
 
 def write(output, disc, check=None):
-    """Beside its place first, so that an ISO with the final name is a whole one that has been read back (check)."""
+    """Where the ISO is. Beside its place first, so that one with the final name is whole and has been read back (check); under another
+    name when the old one was opened (PCSX2) in the meantime."""
     partial = output.with_name(output.name + '.part')
     try:
         with open(partial, 'wb') as out:
@@ -715,7 +753,12 @@ def write(output, disc, check=None):
                     raise Problem('The disc\'s size is wrong')
         if check:
             check(partial)
-        os.replace(partial, output)
+        try:
+            os.replace(partial, output)
+        except PermissionError:
+            output = next(o for o in (output.with_name('%s (%d).iso' % (output.stem, n)) for n in range(2, 1000)) if not o.exists())
+            os.replace(partial, output)
+        return output
     finally:
         partial.unlink(missing_ok=True)
 
@@ -725,11 +768,21 @@ def burning_note(output, disc):
     note, dual = output.with_suffix('.dvd'), len(disc) > 1
     output.with_name(output.stem + HOW_TO[0]).write_text(HOW_TO[1].format(
         name=output.name, open=note.name if dual else output.name, disc='DVD+R DL (8.5 GB)' if dual else 'DVD-R (4.7 GB)',
-        why='\n   Open the .dvd file, not the ISO: it tells ImgBurn where the two layers change.' if dual else ''), encoding='utf-8', newline='\r\n')
+        why='\n   Open the .dvd file, not the ISO: it tells ImgBurn where the two layers change.' if dual else '', book=BOOK_TYPE if dual else ''), encoding='utf-8', newline='\r\n')
     if dual:
         note.write_text('LayerBreak=%d\r\n%s\r\n' % (disc[1].start, output.name), encoding='utf-8', newline='')
     elif note.is_file() and note.read_bytes()[:11] == b'LayerBreak=':
         note.unlink()
+
+
+def moved(made, wanted):
+    """The ISO under the name that was asked for, now that the old one is closed, with its notes; PermissionError while it is not."""
+    os.replace(made, wanted)
+    for old, new in ((made.with_suffix('.dvd'), wanted.with_suffix('.dvd')), (made.with_name(made.stem + HOW_TO[0]), wanted.with_name(wanted.stem + HOW_TO[0]))):
+        new.unlink(missing_ok=True)
+        if old.is_file():
+            new.write_bytes(old.read_bytes().replace(made.stem.encode(), wanted.stem.encode()))
+            old.unlink()
 
 
 def main(argv=None):
@@ -737,9 +790,10 @@ def main(argv=None):
     p.add_argument('megamix', type=Path, help='your %s folder' % ' or '.join(h.tab for h in home_games.HOMES))
     p.add_argument('output', type=Path, help='the ISO to make')
     p.add_argument('--work', type=Path, help='a folder for temporary files')
+    p.add_argument('--readme', type=Path, help='a text file of your own to put on the disc as README.TXT')
     a = p.parse_args(argv)
     try:
-        build(a.megamix, a.output, a.work)
+        build(a.megamix, a.output, a.work, readme=a.readme)
     except (Problem, ValueError, OSError) as e:
         sys.exit('ISO not made: %s' % e)
 

@@ -66,7 +66,7 @@ class DvdSize(unittest.TestCase):
     def test_a_dual_layer_dvd_and_back(self):
         self.drop()
         self.assertEqual(D.limit(self.root), D.LIMIT)
-        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {'x': 1}), (D.LIMIT, {'x': 1})):    # the movies stay, whichever DVD
+        for limit, movies in ((None, {'x': 1}), (D.DUAL_LAYER, {}), (D.LIMIT, {'x': 1})):    # with more room the movies are made better
             D.save(self.root, dict(D.load(self.root), movies={'x': 1}))
             D.drop(self.root, lambda *a: None, limit)
             self.assertEqual((D.limit(self.root), D.load(self.root)['movies']), (limit or D.LIMIT, movies))
@@ -134,6 +134,9 @@ class DvdSize(unittest.TestCase):
             self.assertEqual(sample.call_count, 3)
             with mock.patch.object(D, 'limit', return_value=D.CACHE + 30_000_000):
                 self.assertEqual(V.fit(self.root, jobs, 1), set())                 # they fit as they are
+                others = D.size(self.root, [j['dst'] for j in jobs]) + D.CACHE - D.size(self.root / 'cache')
+                self.put('songs/old_version/one/movie.mpg', b'm' * (D.limit(self.root) - others - 1_000))
+                self.assertEqual(V.fit(self.root, jobs, 1), set())                 # .. to the last of the room
                 self.put('songs/old_version/one/movie.mpg', b'm' * 40_000_000)
                 self.assertEqual(V.fit(self.root, jobs, 1), {j['dst'] for j in jobs})
                 self.assertLess(jobs[0]['rate'], V.RATE)

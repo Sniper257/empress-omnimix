@@ -41,7 +41,9 @@
 #define VF_GRADE (VF_EMPRESS + 1)
 #define VF_LAMP (VF_GRADE + 8)
 #define VF_EXHARD (VF_LAMP + 6)
-#define NVF (VF_EXHARD + 1)
+#define VF_FAILED (VF_EXHARD + 1)       /* SIRIUS PS2: played and not cleared, as the arcade's; NO CLEAR has the unplayed too */
+#define FAILED_FOLDER (FOLD0 + NFOLD - 2)       /* its id: no style's then; in the menu when fold_n has it */
+#define NVF (VF_FAILED + 1)
 
 /* title sprites of added songs (wheel 0x12a, big 0x12b, genre 0x12c, artist 0x12d): loaded on demand into a few
  * slots per container (blank full-width strips the launcher adds, cont_strips) from the sprite bank file */
@@ -240,23 +242,36 @@ typedef struct {
     u32 logo;                           /* song select's sprite before the styles' logos (launcher/logos.h), 0 = none */
     u32 won_row;                        /* .. and before the light in the row of a song that was won, 0 = none */
     u8 *logo_of;                        /* per row (EMPRESS id, or FIRST + slot): the number of its logo, 0 = none */
+    u32 *title_marks;                   /* the build and a beta Builder's mark on the title screen (launcher/title_marks.h), 0 = none */
+    u8 *style_of;                       /* per row as logo_of: the song's style in their order, INFINITAS last, 0 = not known (launcher/logos.h) */
+    u32 style_sort;                     /* song select has the pictures for SORT BY STYLE (style_sort.c) */
 } sdb_t;
 
 /* CLASS MODE: [SP, DP][7th kyu .. 10th dan, kaiden][stage]; EXPERT: [course][stage]. Their results are objects like the
  * game's (at 0x7945c4 and 0x7945c8), which the launcher gives to all but its LOAD and SAVE. */
 #define COURSE_DAN (2 * 18 * 4)
 #define COURSE_EXPERT (10 * 5)
+#define COURSE_MADE (6 * 5)              /* .. then the player's own */
 #define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
-#define COURSE_CELLS(kind) ((kind) == 5 ? 2u : (kind) == 4 ? 10u : (kind) == 3 ? 15u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2 to 5: struct event's */
-#define COURSE_KINDS 6
+#define COURSE_CELLS(kind) ((kind) == 6 ? 2u : (kind) == 5 ? 10u : (kind) == 4 ? 15u : (kind) == 3 ? 7u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2, 4 to 6: struct event's; 3: struct made_course */
+#define COURSE_KINDS 7
 #define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
 #define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
+/* one of the player's own as it is saved: its songs by the arcade's numbers, which are the same whatever else is installed */
+struct made_course {
+    u8 name[8];                         /* all 0 = never edited */
+    struct { u8 number[2], charts; } song[5];       /* charts: SP | DP << 4 */
+};
 struct courses {
-    u16 song[COURSE_DAN + COURSE_EXPERT];   /* EMPRESS id, or SONG_KEY + slot; NOSLOT = none: a course is all there or not at all */
+    u16 song[COURSE_DAN + COURSE_EXPERT + COURSE_MADE];     /* EMPRESS id, or SONG_KEY + slot; NOSLOT = none: a course is all there or not at all */
     u8 chart[COURSE_DAN];
     u32 row[18];                        /* CLASS SELECT's row of each rank */
     u32 ready;                          /* the results are of this profile */
     u8 *results[2];
+    u32 own;                            /* the player's own courses as the game has them: made of EMPRESS's songs, so only where those are */
+    u16 *number;                        /* .. or of any added song (SIRIUS as a PS2 game): the arcade's number of each, 0 = none */
+    u32 made_row[6];                    /* their rows in EXPERT */
+    u8 made[COURSE_BYTES(3)] __attribute__((aligned(4)));   /* struct made_course from +4 on, kept in the profile */
 };
 
 /* event.c: the songs and frames of PARALLEL ROTATION and of the event before it */
@@ -264,8 +279,11 @@ struct courses {
 #define HOME_SONGS 11                   /* SIRIUS PS2's home version songs, in event.c's order of HOME_* */
 #define EVENT_FRAMES 6                  /* those five, and the last song's */
 #define EVENT_FRAME_FILES 6
+#define EMPRESS_FILES 10
 #define EVENT_SCENE 461
-#define POPUPS (HOME_SONGS + EVENT_SONGS + 6)
+#define REWARDS 9                       /* CUSTOMIZE's that a song opens: five lane covers, four select musics */
+#define REWARD_COVERS 5
+#define POPUPS (HOME_SONGS + EVENT_SONGS + 6 + REWARDS)
 #define RESULT_SCENE 0x2ab500           /* popup.c: the scenes whose end waits, by their method tables: a stage's results, the game's and a class's */
 #define TOTAL_SCENE 0x2ab470
 #define CLASS_SCENE 0x2aac00
@@ -313,7 +331,7 @@ struct party {                          /* party.c */
 struct kingdom {                        /* kingdom.c: LINCLE KINGDOM of Lincle's PS2 game */
     struct kingdom_song { u8 version, genre, artist, length, first, last; } *of;        /* per slot: what the arcade's conditions ask; groups from 1, 0 = none; of its title, the letters small */
     u32 file[KINGDOM_FILES][2];         /* the pictures of kingdom_screens.c, 0 = they are not there */
-    u8 state[COURSE_BYTES(4)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
+    u8 state[COURSE_BYTES(5)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
 };
 #define QPRO_KINDS 5                    /* head, hair, face, hand, body */
 #define QPRO_PLACES 223
@@ -323,7 +341,7 @@ struct qpro {                           /* qpro.c: the players' figures in Lincl
     u32 parts, file[QPRO_FIGURES][2], dellar[2], screen[2];        /* the sector of the file with all parts; the empty sheets of one and of two figures; DELLAR's digits; qpro_screen.c's */
     u16 song;                           /* that an outfit opens: SONG_KEY + slot, NOSLOT = not installed */
     u8 there[(QPRO_PLACES + 7) / 8];    /* the parts that have pictures */
-    u8 state[COURSE_BYTES(5)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
+    u8 state[COURSE_BYTES(6)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */
 };
 #define LINCLE_COMBOS 9
 #define NOTE_KINDS 12
@@ -341,15 +359,17 @@ struct event {
     u32 music[EVENT_FRAMES + 1][3];     /* the lists' music in those of `select`, and COURSE SELECT's: as in the game's table of sounds; 0 = its own */
     u32 decide[EVENT_FRAMES];           /* the sound of a chosen song in them */
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
-    u32 empress[EVENT_FRAME_FILES + 1][2];  /* EMPRESS's frame, a choice of CUSTOMIZE, and the lettering for it (container 183) */
-    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song; 0 = nothing */
+    u32 empress[EMPRESS_FILES][2];      /* EMPRESS's frame, a choice of CUSTOMIZE, its score graph's panels, and the lettering for it (container 183) */
+    u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames, PARTY MODE's song, the rewards; 0 = nothing */
     u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
-    u8 story[COURSE_BYTES(3)] __attribute__((aligned(4)));  /* the same: STORY's */
+    u8 story[COURSE_BYTES(4)] __attribute__((aligned(4)));  /* the same: STORY's */
     u32 combo[LINCLE_COMBOS][2][2];     /* Lincle's other FULL COMBOs (custom_choices.c): containers 109 and 146 with each */
     u16 note_first[2], choice_art, choice_text;        /* the other kinds of notes in 109 and 146, 0 = none; CUSTOMIZE's pictures and sentences of its added rows in 453 */
+    u16 reward[REWARDS];                /* the songs for them */
+    u32 musics;                         /* CUSTOMIZE has the arcade's select musics */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */
     struct kingdom *kingdom;            /* 0 = none */
     struct qpro *qpro;                  /* the same */
@@ -368,7 +388,8 @@ struct event {
 #define START_BPM_KEY(row, chart) ((u32)(row) << 14 | (u32)(chart) << 10)
 
 #define REC_VERSION 1
-#define REC_BUF (53 * 0x134)            /* 16,324 bytes: 53 records per read */
+#define REC_GROUP 53
+#define REC_BUF (REC_GROUP * 0x134)            /* 16,324 bytes: 53 records per read */
 /* per-slot summary: everything music select reads from an added song's record while it is not bound
  * (song_window.c, songdb.c in_vf, song_resources.c imports, the PROBE record for chart_listed) */
 #define SUMMARY_BYTES 20

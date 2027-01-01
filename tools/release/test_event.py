@@ -17,6 +17,12 @@ class Event(unittest.TestCase):
             subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_event.c', '-o', exe], check=True)
             subprocess.run([exe], check=True)
 
+    def test_the_players_own_courses(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'courses'
+            subprocess.run(['gcc', '-m32', '-std=gnu99', '-w', '-fno-pie', '-no-pie', OFFDISC / 'test_made_courses.c', '-o', exe], check=True)
+            subprocess.run([exe], check=True)
+
     def test_the_game_asks_at_these_places(self):
         words = json.loads(read('reference-words.json'))['words']
         self.assertEqual(words['172c54'], '%08x' % (3 << 26 | 0x173520 >> 2))

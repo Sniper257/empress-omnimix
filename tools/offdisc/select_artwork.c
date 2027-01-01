@@ -3,6 +3,7 @@
  * No custom thread, IOP module, read from draw, or PLAY prefetch. */
 #define SA_LIMIT (4u*(12u+SPR_W*48u))
 #define SA_DEMAND SPR_SLOTS
+#define WC_LOOP() LOOP_PAD()
 #include "wheel_cache.h"
 wheel_cache_config wheel_cache={WC_VERSION,0};
 #ifndef SELECT_ART_TEST
@@ -12,21 +13,27 @@ wheel_cache_config wheel_cache={WC_VERSION,0};
 #endif
 extern u32 vd_extent_size(u32);
 static struct {
- u8 *data,*focus_data;u32 capacity,bank,bank_bytes,entered,live,turn,show;
+ u8 *data,*focus_data;u32 capacity,bank,bank_bytes,entered,live,turn,show,waiting;   /* waiting: the list is shown, its reader not there yet */
  volatile u32 state;
  u32 job,off,bytes,wanted[SA_DEMAND],seen[SA_DEMAND],rank[SA_DEMAND],clock;
  u32 focus_key,focus_off,focus_bytes,drawing,published;
  u32 reads,ready,failed,discarded,peak,badkey;
  u32 kind,read_bank,need[SA_DEMAND],wheel_state,wheel_bank,wheel_bytes,page_first,uploads;
  u32 record,records_bad,had_clock;s32 had_focus;volatile u32 record_ok;u32 record_data[0x134/4];
- u32 *index;u8 *pages;u32 page_count;u32 page[WC_PAGES],page_age[WC_PAGES],page_bytes[WC_PAGES];
+ u32 *index;u8 *pages;u32 page_count;u32 page[WC_MOST],page_age[WC_MOST],page_bytes[WC_MOST];
 } sa;
 static int sa_cached(u32,u32);
+static u32 list_records(void);
 static u8 *spr_cont(spr_cache_t *);
 static void sa_publish(void);
 static void spr_ensure(s32,u8 *,s32);
 static u32 sa_owned_queue(void);
+static s32 sa_near_focus(u8 *scene);
+static u32 sa_near_key(s32 focus,s32 step);
+/* the song whose title, genre and artist are shown beside the list */
 static u32 sa_focus(void){
+ if(window_records())return NOSLOT;
+ if(window_training()||window_editor()){s32 at=sa_near_focus(0);return at<0?NOSLOT:sa_near_key(at,0);}
  s32 row=MS_STATE?song_catalog_row(I32(MS_STATE+0x24)):-1;
  return row>=FIRST?(u32)row-FIRST:NOSLOT;
 }
@@ -59,8 +66,6 @@ static int sa_wheel_index(void){
 /* Songlist records ahead of the cursor: the song it comes to is asked for its notes in that very frame, and a read there
  * stops the picture. The nearest row's that is missing goes along with whatever else is read, or alone. */
 #define SA_ROWS 8
-static s32 sa_near_focus(u8 *scene);
-static u32 sa_near_key(s32 focus,s32 step);
 static u32 sa_record_missing(u32 k){
  u32 a=k<sdb.n_new?sdb.alias_of[k]:0;return a>=FIRST&&sdb.rec_key[a-FIRST]!=k;
 }
@@ -94,20 +99,39 @@ static void sa_wheel_publish(void){
   }
   memcpy_(sa.pages+oldest*WC_PAGE,sa.data,sa.bytes);
   sa.page[oldest]=sa.off;sa.page_bytes[oldest]=sa.bytes;sa.page_age[oldest]=sa.clock;
+ }else if(sa.kind==4){
+  memcpy_(sdb.rec_buf,sa.data,sa.bytes);rec_buf_first=sa.job;rec_buf_n=sa.bytes/0x134;records_notes_take();
  }
  sa.published=1;sa.ready++;
 }
-static const u8 *sa_wheel_source(u32 k,u32 touch){
+static const u8 *sa_wheel_source(u32 k,u32 touch){       /* packed: sa_unpacked */
  if(sa.wheel_state!=1||k>=sdb.n_new||ui_active||sa_word(0x78b70c)||
     (sa_word(0x78af08)&&!sa_owned_queue()))return 0;
  u32 off=sa.index[k];if(off==~0u)return 0;
  for(u32 i=0;i<sa.page_count;i++){if(off>=sa.page[i]&&off-sa.page[i]<sa.page_bytes[i]){
   u32 pos=off-sa.page[i];if(sa.page_bytes[i]-pos<12)continue;
   const u8 *p=sa.pages+i*WC_PAGE+pos;
-  u32 w=spr_u16(p+4),h=spr_u16(p+6);
-  if(spr_u32(p)!=0x31525053u||!w||!h||w>SPR_W||h>48||12+w*h>sa.page_bytes[i]-pos){sa.wheel_state=2;return 0;}
+  u32 w=spr_u16(p+4),h=spr_u16(p+6),short_=12+spr_u16(p+8)>sa.page_bytes[i]-pos;
+  if(short_&&sa.page_bytes[i]<WC_PAGE)continue;                       /* only its beginning came with the one before it */
+  if(spr_u32(p)!=WC_PACKED||!w||!h||w>SPR_W||h>48||short_){sa.wheel_state=2;return 0;}
   if(touch)sa.page_age[i]=sa.clock;return p;
  }LOOP_PAD();}
+ return 0;
+}
+/* A title as spr_ensure draws it, in the scratch buffer where it was packed; 0 when it is damaged. */
+static const u8 *sa_unpacked(const u8 *p){
+ if(spr_u32(p)!=WC_PACKED)return p;
+ spr_read_bytes=0;spr_forget_result();
+ memcpy_(spr_buf,p,12);*(u32*)spr_buf=0x31525053u;
+ return wheel_unpack(p+12,spr_u16(p+8),spr_buf+12,spr_u16(p+4)*spr_u16(p+6))?spr_buf:0;
+}
+/* The first page of a list that fits whole and is not there yet, 0 when there is none. */
+static u32 sa_page_left(void){
+ if(sa.wheel_state!=1||sa.page_count*WC_PAGE<sa.wheel_bytes-sa.page_first)return 0;
+ for(u32 off=sa.page_first;off<sa.wheel_bytes;off+=WC_PAGE){
+  u32 i=0;while(i<sa.page_count&&sa.page[i]!=off){i++;LOOP_PAD();}
+  if(i==sa.page_count)return off;
+ }
  return 0;
 }
 static int sa_range(u32 k,u32 *off,u32 *bytes){
@@ -150,7 +174,7 @@ static u32 sa_owned_queue(void){
 static void sa_clear_demand(void){for(u32 i=0;i<SA_DEMAND;i++){sa.wanted[i]=NOSLOT;sa.seen[i]=sa.need[i]=0;LOOP_PAD();}}
 static void sa_release(void){
  if(sa.data)free_(sa.data);sa.data=sa.focus_data=0;sa.focus_key=NOSLOT;
- sa.state=sa.live=sa.entered=sa.show=sa.published=sa.drawing=0;sa_clear_demand();
+ sa.state=sa.live=sa.entered=sa.waiting=sa.show=sa.published=sa.drawing=0;sa_clear_demand();
  sa.index=0;sa.pages=0;sa.wheel_bank=sa.wheel_state=sa.kind=0;
 }
 static void sa_retire(void){
@@ -159,6 +183,19 @@ static void sa_retire(void){
   * dequeue. All loader requests ahead of our one job must finish before free. */
  while(sa.data&&sa.state&&(sa.state==1||sa_word(0x78af08)))sa_yield();
  sa_release();
+}
+/* The buffers with all of the list's titles, or as many as leave enough. */
+static u32 sa_whole(u32 least,u32 index){
+ u32 pages=(sa.wheel_bytes-sa.page_first)/WC_PAGE;void *left;
+ for(pages=pages>WC_MOST?WC_MOST:pages;pages>WC_PAGES;pages--){
+  u32 extra=index+pages*WC_PAGE;
+  if((sa.data=malloc_(least+extra))){
+   if((left=malloc_(WC_LEAVE))){free_(left);return extra;}
+   free_(sa.data);sa.data=0;
+  }
+  LOOP_PAD();
+ }
+ return 0;
 }
 static void sa_enter(void){
  if(sa.entered)return;sa.entered=1;sa.bank=sdb.spr_lba;sa.bank_bytes=vd_extent_size(sa.bank);
@@ -174,12 +211,12 @@ static void sa_enter(void){
   sa.wheel_bytes=vd_extent_size(sa.wheel_bank);sa.page_first=(16+sdb.n_new*4+WC_PAGE-1)&~(WC_PAGE-1);
   if(sa.wheel_bytes>=sa.page_first+WC_PAGE&&!(sa.wheel_bytes&(WC_PAGE-1))){
    if(sa.capacity<WC_PAGE)sa.capacity=WC_PAGE;
-   extra=index+WC_PAGES*WC_PAGE;
+   if(!(extra=sa_whole(2*sa.capacity,index)))extra=index+WC_PAGES*WC_PAGE;
   }else sa.wheel_bank=0;
  }else sa.wheel_bank=0;
  RT_STEP(0x54);
  /* A tight heap (back from a large-bank song) keeps fewer cached wheel pages before it gives up the cache. */
- while(!(sa.data=malloc_(2*sa.capacity+extra))&&extra>index+WC_PAGE){extra-=WC_PAGE;LOOP_PAD();}
+ while(!sa.data&&!(sa.data=malloc_(2*sa.capacity+extra))&&extra>index+WC_PAGE){extra-=WC_PAGE;LOOP_PAD();}
  if(!sa.data&&extra){sa.capacity=basic;sa.wheel_bank=0;extra=0;sa.data=malloc_(2*sa.capacity);}
  if(sa.data&&extra){
   sa.index=(u32*)(sa.data+2*sa.capacity);sa.pages=(u8*)sa.index+index;sa.page_count=(extra-index)/WC_PAGE;
@@ -230,8 +267,8 @@ static const u8 *sa_source(u32 c,u32 k){
  return 0;
 }
 static s32 sa_near_focus(u8 *scene){
- u8 *wheel=MS_WHEEL;
- if(!window.active||!window.rows||!wheel||window.ctx!=(u8*)(unsigned long)I32(scene+0xd4)||window.n<=0)return -1;
+ u8 *wheel=window_wheel();
+ if(!window.active||!window.rows||!wheel||(scene&&window.ctx!=(u8*)(unsigned long)I32(scene+0xd4))||window.n<=0)return -1;
  s32 physical=I32(wheel+0x5f0);if((u32)physical>=(u32)window.view)return -1;
  return view_global(physical);
 }
@@ -267,8 +304,9 @@ static void sa_neighbors(u8 *scene){
 /* A shuffled/level-sorted wheel can place every nearby title in a different
  * source page. Do not pay for32KiB when only one small SPR1 is useful there. */
 static u32 sa_wheel_record_bytes(u32 k){
- u32 bytes=spr_wheel_bytes(k);
- return bytes<=WC_PAGE-(sa.index[k]&(WC_PAGE-1))?bytes:0;
+ u32 bytes=spr_wheel_bytes(k),left=WC_PAGE-(sa.index[k]&(WC_PAGE-1));
+ if(!bytes)return 0;
+ bytes+=bytes/128+1;return bytes<left?bytes:left;
 }
 static u32 sa_page_useful(u8 *scene,u32 k){
  s32 focus=sa_near_focus(scene);if(focus<0)return 2; /* no canonical view: existing page fallback */
@@ -281,13 +319,26 @@ static u32 sa_page_useful(u8 *scene,u32 k){
  }
  return 1;
 }
+static void sa_step(u8 *scene,u32 active,u32 modal);
 static void sa_select(u8 *scene,u32 modal){
  /* Native SELECT opens folders through6/7 and returns through8. Retiring
   * staging there makes spr_ensure fall back to blocking FILEIO during the
   * same animation's draws. Keep the existing worker owner across the whole
   * folder transition; actual scene/modal/PLAY boundaries still retire it. */
  u32 state=MS_STATE?(u32)I32(MS_STATE+0x3c):~0u;
- u32 active=scene&&MS_STATE&&I32(scene+0x2c)==3&&!sa_word(0x2ad5e8)&&!ui_active&&(state==1||state==3||state==6||state==7||state==8);
+ sa_step(scene,scene&&MS_STATE&&I32(scene+0x2c)==3&&!sa_word(0x2ad5e8)&&!ui_active&&(state==1||state==3||state==6||state==7||state==8),modal);
+}
+/* TRAINING's, RECORDS' and the course editor's list, before their screen is drawn: until the screen's own files are in memory the titles wait */
+void list_scene(u8 *scene){
+ u32 state=I32(scene+0x2c),active=state>=1&&state<=3&&!ui_active&&window_plain();
+ if(active&&!sa.entered&&(sa_word(0x78af08)||sa_word(0x78b70c))){sa.waiting=1;return;}
+ sa_step(0,active,0);
+ if(!window_records()||!active)records_close();
+ else records_open();
+}
+/* one frame of the reader; scene: song select's, 0 = another list's */
+static void sa_step(u8 *scene,u32 active,u32 modal){
+ sa.waiting=0;
  if(!active){
   sa.live=0;sa_clear_demand();
   if(!sa.state||(!sa_word(0x78af08)&&sa.state!=1))sa_release();return;
@@ -298,13 +349,19 @@ static void sa_select(u8 *scene,u32 modal){
  if(sa.state){
   sa_record_publish();
   if(sa.state==2){if(sa.kind)sa_wheel_publish();else sa_hold_focus();if(!sa.published)return;}
-  else {sa.failed++;if(sa.kind)sa.wheel_state=2;else sa.badkey=sa.job;}
+  else {sa.failed++;if(sa.kind==4);else if(sa.kind)sa.wheel_state=2;else sa.badkey=sa.job;}
   sa.state=sa.show=sa.published=0;
  }
  if(modal)return;
  sa_record_find(scene);
  if(sa.wheel_bank&&!sa.wheel_state){
   sa.kind=1;sa.job=NOSLOT;sa.off=0;sa.bytes=0;sa.read_bank=sa.wheel_bank;
+  sa_start();return;
+ }
+ u32 part=sa.capacity>=REC_BUF&&sdb.rec_buf?list_records():NOSLOT;
+ if(part!=NOSLOT){
+  u32 n=sdb.n_new-part;
+  sa.kind=4;sa.job=part;sa.off=part*0x134;sa.bytes=(n<REC_GROUP?n:REC_GROUP)*0x134;sa.read_bank=sdb.rec_lba;
   sa_start();return;
  }
  sa_prime(scene);sa_neighbors(scene);
@@ -320,14 +377,17 @@ static void sa_select(u8 *scene,u32 modal){
   if(sa.wanted[i]==focus)break;LOOP_PAD();
  }
  if(best==SA_DEMAND){
-  if(sa.record!=NOSLOT){sa.kind=3;sa.job=NOSLOT;sa_start();}
-  return;
+  u32 page=sa_page_left();
+  if(page){sa.kind=2;sa.off=page;sa.bytes=WC_PAGE;sa.read_bank=sa.wheel_bank;}
+  else if(sa.record!=NOSLOT)sa.kind=3;
+  else return;
+  sa.job=NOSLOT;sa_start();return;
  }
  u32 k=sa.wanted[best];sa.wanted[best]=NOSLOT;
  sa.kind=0;sa.read_bank=sa.bank;
  if(sa.wheel_state==1&&sa.need[best]==1&&sa.index[k]!=~0u){
   sa.kind=2;sa.off=sa.index[k]&~(WC_PAGE-1);sa.bytes=WC_PAGE;sa.read_bank=sa.wheel_bank;
-  if(sa_page_useful(scene,k)==1){u32 n=sa_wheel_record_bytes(k);if(n){sa.off=sa.index[k];sa.bytes=n;}}
+  if(!sa_page_left()&&sa_page_useful(scene,k)==1){u32 n=sa_wheel_record_bytes(k);if(n){sa.off=sa.index[k];sa.bytes=n;}}
  }else if(!sa_range(k,&sa.off,&sa.bytes)||sa.bytes>sa.capacity)return;
  sa.job=k;sa_start();
 }

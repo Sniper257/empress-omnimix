@@ -41,8 +41,9 @@ END = 0x7fff
 
 
 # --native: the CS disc's own timing. The CS charts put each event at floor(ms * 60/1001 + 1.63) frames (0 stays 0),
-# about one frame later than round(ms / 16.683).
+# about one frame later than round(ms / 16.683): the time the console needs to start the stream, which begins at frame 0.
 NATIVE_LEAD = 163   # hundredths of a frame
+STREAM_EARLY = 7.5   # ms, measured in recordings of AUTO PLAY: a stream sounds 11.4 ms after its event, the notes NATIVE_LEAD's 18.9 ms after the arcade's time
 native_timing = False
 
 
@@ -50,6 +51,17 @@ native_timing = False
 # size when a chart starts (asset_memory.c asset_grow); the chart's other assets are taken from what the bank
 # leaves of it, so a bank much past this fails the chart's load.
 BANK_BUDGET = 15000000
+
+def track_tick(ms, head=0.0):
+    """The frame a stream that begins with `head` ms of silence is started at for its track to sound at ms: without NATIVE_LEAD, which
+    allows for that start."""
+    return ms * 1000 // CLOCK if head else round(ms * 1000 / CLOCK)
+
+
+def track_head(ms):
+    """The silence in front of a track that starts at ms, from the frame before it, and what NATIVE_LEAD has more than the stream's start takes."""
+    return ms - ms * 1000 // CLOCK * CLOCK / 1000 + STREAM_EARLY if ms else 0.0
+
 
 def tick(ms):
     if native_timing and ms:
@@ -79,7 +91,7 @@ def tail_tick(start, stop, taken, after=False):
     return stop
 
 
-def empress_events(events, holds=(), keysounds=False, bgm_slots=False, tail_notes=True):
+def empress_events(events, holds=(), keysounds=False, bgm_slots=False, tail_notes=True, head=0.0):
     """Arcade events (ms) -> EMPRESS ply bytes (header, events, terminator, optional hold trailer).
 
     tail_notes=True: every hold also gets a note at its end tick, same lane. The game scrolls and
@@ -89,7 +101,8 @@ def empress_events(events, holds=(), keysounds=False, bgm_slots=False, tail_note
     keysounds=False: type 2/3 values become 0 (no sound; the stream carries everything).
     keysounds=True: the events already hold bank slots (keysound_bank.remap) and are kept.
     bgm_slots=True: BGM is keysounded from the bank as in EMPRESS's own songs: (tick, 0x87, 0, slot)
-    per type-7 event (values already remapped); otherwise one stream start (0, 7, 0, 1)."""
+    per type-7 event (values already remapped); otherwise one stream start (0, 7, 0, 1).
+    head: the silence in ms the stream that slot 1 starts begins with."""
     out = []
     warnings = set()
     end = 0
@@ -115,7 +128,7 @@ def empress_events(events, holds=(), keysounds=False, bgm_slots=False, tail_note
             if value:
                 if not 0 < value <= 0x7ff:
                     raise ValueError('BGM slot %d outside the bank' % value)
-                out.append((k, 7 | 8 << 4, 0, value))
+                out.append((track_tick(t, head) if value == 1 else k, 7 | 8 << 4, 0, value))
         elif kind == 7:
             if not started:                                             # one stream start; the stream has all BGM
                 out.append((0, 7, 0, 1))
@@ -179,9 +192,26 @@ def _song_files(path):
     if path.is_dir():
         sid = path.name
         return (lambda suffix: (path / (sid + suffix)).read_bytes() if (path / (sid + suffix)).is_file() else None), sid
-    files, sid = song_files(path)
-    names = {k.lower().rsplit('/', 1)[-1]: v for k, v in files.items()}
-    return (lambda suffix: names.get((sid + suffix).lower())), sid
+    import ifs
+    names = {}
+    for archive in (path, *later_files(path)):
+        try:
+            with open(archive, 'rb') as file:
+                names.update({k.rsplit('/', 1)[-1]: (archive, *place) for k, place in ifs.places(file).items()})
+        except ValueError:                                  # a few of the later ones are empty
+            if archive == path:
+                raise
+    sid = next((k[:-2] for k in names if k.lower().endswith('.1')), path.stem)
+    names = {k.lower(): place for k, place in names.items()}
+
+    def get(suffix):
+        archive, at, size = names.get((sid + suffix).lower(), (None, 0, 0))
+        if not archive:
+            return None
+        with open(archive, 'rb') as file:
+            file.seek(at)
+            return file.read(size)
+    return get, sid
 
 
 def load_keys(path, code='0'):
@@ -333,7 +363,7 @@ HCN_FLAG = 13  # .1 event type: this chart's holds are HCN/HBSS
 # and 0x1e2be0) and takes SP's when a record has none.
 DIFFICULTY_GROUPS = {'H': (0, 6), 'A': (2, 8), 'N': (1, 7, 3, 9), 'L': (4, 10)}
 DIFFICULTY_FIELDS = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'L': 0x100}
-STREAMED_REVISION = 3       # 2: BGM in a stream each for SP and DP (before: premixed into the banks); 3: at the arcade's volume
+STREAMED_REVISION = 4       # 2: BGM in a stream each for SP and DP (before: premixed into the banks); 3: at the arcade's volume; 4: notes in NATIVE_LEAD's time
 PIECE_TICKS = 30
 # The premixed BGM goes through keysound_bank.soft_limit for what goes over full scale.
 
@@ -406,8 +436,9 @@ def is_hell(events):
 
 
 NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
-NATIVE_REVISION = 4          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
-                             # 4: a song at the voice limit has its shared BGM in the stream (eased); slot 1 is the stream's start
+NATIVE_REVISION = 6          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
+                             # 4: a song at the voice limit has its shared BGM in the stream (eased); slot 1 is the stream's start;
+                             # 5: a track that starts after 0 ms is not started NATIVE_LEAD late, nor on the next frame; 6: STREAM_EARLY
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
 
@@ -626,11 +657,11 @@ def one_numbering(song, charts, keys, variants):
              for slot, ev in charts.items()}, combined)
 
 
-def write_chart(a, report, name, events, played, **more):
+def write_chart(a, report, name, events, played, head=0.0, **more):
     """OUT/<name>.bin and its report row. events: the arcade's; played: the same with the bank's slots."""
     hell = a.hell or is_hell(events)
     holds = H.from_events(events, hell=hell, time=tick, ticks_per_ms=1000 / CLOCK)
-    ply, warnings = empress_events(played, holds, keysounds=True, bgm_slots=True)
+    ply, warnings = empress_events(played, holds, keysounds=True, bgm_slots=True, head=head)
     (a.output / (name + '.bin')).write_bytes(encrypt(ply))
     notes = sum(1 for e in events if e[1] in (0, 1))
     bpms = sorted({round(e[3] / e[2], 2) if e[2] else e[3] for e in events if e[1] == 4})
@@ -758,33 +789,34 @@ def native(a, charts, keys, sid, too_busy=None):
             (a.output / bank).write_bytes(data)
             report['banks'][bank] = dict(info, files=order)
             bank_warning(bank, info)
-            stream = None
+            stream, head = None, 0.0
             if track:
                 # The game starts the stream at the chart's event for the track's slot (the stream replaces that slot),
                 # not at the chart's start: so the stream begins with the track itself (silence in front would make
                 # the backing track late).
                 start = min(t for ev in gev.values() for t, k, p, v in ev if k == 7 and v == track)
+                head = track_head(start)
                 rate, mix, rinfo = render([(0, 7, 0, track)] + [(t - start, 7, 0, v) for t, v in sorted(mixed)],
                                           combined, bgm_only=True)
                 loud, heard = int(np.abs(mix).max()) * NATIVE_STREAM_GAIN, volume
                 if mixed and loud > 32767:                  # more than a sample holds: quieter data, played that much louder
                     heard = min(127, -(-volume * loud // 32767))
                 mix = np.clip(np.round(mix * NATIVE_STREAM_GAIN * volume / heard), -32768, 32767).astype(np.int16)
-                mix = np.hstack([np.zeros((2, NATIVE_STREAM_LEAD), np.int16), mix])
+                mix = np.hstack([np.zeros((2, NATIVE_STREAM_LEAD + round(head * rate / 1000)), np.int16), mix])
                 stream = 'stream%s.bin' % (('_%x' % field) if mixed and not eased else '' if simple else '_' + lead)
                 if not (a.output / stream).is_file():
                     (a.output / stream).write_bytes(S.stream(mix, rate, volume=int(heard)))
-                report.setdefault('streams', {})[stream] = dict(rinfo, file=lead, sound=tracks[lead], start_ms=start,
+                report.setdefault('streams', {})[stream] = dict(rinfo, file=lead, sound=tracks[lead], start_ms=start, head_ms=head,
                                                                 seconds=round(mix.shape[1] / rate, 2), volume=int(heard))
-            built[key] = (bank, stream, slots, index, mixed)
-        bank, stream, slots, index, mixed = built[key]
+            built[key] = (bank, stream, slots, index, mixed, head)
+        bank, stream, slots, index, mixed, head = built[key]
         report['groups']['%#x' % field] = {'bank': bank, 'stream': stream, 'charts': [names[s] for s in slots_here]}
         for slot in slots_here:
             events, name, c = charts[slot], names[slot], codes[names[slot]]
             ev = [(t, k, p, index.get((c, v), 0) if v and k in (2, 3, 7) else v) for t, k, p, v in events]
             if mixed:                                   # these play from the stream
                 ev = [e for e in ev if not (e[1] == 7 and (e[0], e[3]) in mixed)]
-            write_chart(a, report, name, events, KB.remap(ev, slots, bgm=True), keysound_file=c)
+            write_chart(a, report, name, events, KB.remap(ev, slots, bgm=True), head=head, keysound_file=c)
     # the single-file case keeps the earlier report fields
     if simple:
         report['stream'] = next(iter(report.get('streams', {}).values()), None)
@@ -816,6 +848,7 @@ def streamed(a, charts, keys, sid):
     import keysound_bank as KB
     charts, keys = one_numbering(a.song, charts, keys, a.variants)
     names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
+    global native_timing
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'groups_rev': GROUPS_REV, 'layout': 'split',
               'rates_revision': RATES_REVISION,
               'streamed_revision': STREAMED_REVISION, 'groups': {}, 'banks': {},
@@ -831,6 +864,8 @@ def streamed(a, charts, keys, sid):
     start_with = {m: shared for members, shared in streams.values() for m in members}
     rest = {m: [e for e in ev if not (e[1] == 7 and e[3] and (e[0], e[3]) in start_with.get(m, ()))] for m, ev in whole.items()}
     charts, keys = premix_bgm(rest, keys)
+    native_timing = True                                # the notes allow for the stream's start, and so does the premixed BGM, from its first piece on
+    charts = {m: [(max(e[0], 1), *e[1:]) if e[1] == 7 else e for e in ev] for m, ev in charts.items()}
     gain = song_levels.stored(a.volume)                 # as loud as the arcade has the song, all its charts alike
     keys = keys + [{'pcm': (44100, np.zeros((2, 28), np.int16))}]                   # slot 1: the stream's start
     start = len(keys)

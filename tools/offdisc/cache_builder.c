@@ -37,12 +37,10 @@ static long cache_size(const char *p){char b[600];struct stat st;const char *q=m
 #undef fopen
 /* What an ISO is made of (release/disc_image.py): the game's memory as it is when the launcher starts it, and what the
  * disc's own page can still change in it: words of the game's own part, as ReMOD's (below RM_HI) is put in place last. */
-static int image_value(FILE *f,const char *key,const char *label,const u32 *was,const char *mod,u32 *flag,u32 set){
+static int image_value(FILE *f,const char *key,const char *label,const u32 *was,const char *mod){
  fprintf(f,"value %s %s\n",key,label);
  if(mod&&load_mod(mod))return -1;
- if(flag)*flag=set;
  for(u32 at=RM_HI;at<RES_HI;at+=4)if(*W(at)!=was[(at-RM_LO)/4])fprintf(f,"word %x %x\n",at,*W(at));
- if(flag)fprintf(f,"word %x %x\n",(u32)flag,set);
  memcpy((void *)RM_LO,was,RES_HI-RM_LO);return 0;
 }
 static int image_write(u32 entry){
@@ -60,9 +58,7 @@ static int image_write(u32 entry){
  if(bad||!(f=fopen("/output/image.txt","w")))return -1;
  fprintf(f,"image 1 %x %x\nentry %x\nvdisc %x\nspare %x %x %x\nremod %u\n",RM_LO,bytes,entry,vd_at,(u32)(asset_mem+10),asset_mem[10],asset_mem[11],skin->remod);
  fprintf(f,"option resolution Resolution\n");
- bad=image_value(f,"480i","480i",was,0,0,0)|image_value(f,"480p","480p",was,VIDEO_DIR[1],0,0)|image_value(f,"480p480","480p, 480 lines",was,VIDEO_DIR[2],0,0);
- fprintf(f,"option events Unlockable songs\n");
- bad|=image_value(f,"earned","Earned",was,0,&sdb->event->open,0)|image_value(f,"open","All open",was,0,&sdb->event->open,1);
+ bad=image_value(f,"480i","480i",was,0)|image_value(f,"480p480","480p",was,VIDEO_DIR[2])|image_value(f,"480p","480p (448 lines)",was,VIDEO_DIR[1]);
  free(was);
  return fclose(f)||bad?-1:0;
 }

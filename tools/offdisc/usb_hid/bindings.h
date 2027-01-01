@@ -47,6 +47,8 @@ uint16_t mk_peek(const mh_model *, const mh_values *, const mk_profile *,
                  const mk_motion *);
 uint16_t mk_sample(const mh_model *, const mh_values *, const mk_profile *,
                    mk_motion *);
+/* Where a turntable on an axis that goes round is, in 1/65536 of its way round, clockwise upwards; -1 for any other */
+int32_t mk_turn(const mh_model *, const mh_values *, const mk_profile *);
 int mk_validate(const mh_model *, const mk_profile *, uint16_t *missing,
                 uint16_t *duplicates);
 /* EMPRESS native wire order, before its history/delay/type/menu processing.

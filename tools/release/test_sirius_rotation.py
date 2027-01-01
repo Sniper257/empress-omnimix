@@ -47,7 +47,7 @@ int main(int n,char **a)
     u64 *q=(u64 *)(memory+slot[0]);u32 words=((u32)q[0]&0xffff)*2+2,at=2,count[2]={0,0},light=0;
     while (at<words) {
         u32 k=q[at]&0x7fff;
-        if (q[at+1]==0x5551) {count[light]+=k;at+=2+4*k;}
+        if (q[at+1]==0x55dd1) {count[light]+=k;at+=2+(5*k+1)/2*2;}
         else {for (u32 i=0;i<k;i++)if (q[at+3+2*i]==0x42 && q[at+2+2*i]==0x48)light=1;at+=2+2*k;}
     }
     printf("list %u %u %d\n",count[0],count[1],at==words);

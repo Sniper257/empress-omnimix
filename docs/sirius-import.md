@@ -140,9 +140,11 @@ Checked against All My Turn's CS files (arcade 16017; bank, stream and nine char
   10 s window; the residual is high-frequency ADPCM noise), after a 28-sample lead. Its header volume
   is 0x33 for arcade volume 65 (music_data +0x680), taken as volume x 100 / 127.
 - **Stream start**: the game starts the stream at the chart's event for the track's slot, not at the chart's
-  start, so the stream begins with the track itself (plus the 28-sample lead). Light Shine (17026) starts its track
-  at 875 ms: with that silence in front, a PCSX2 capture had the backing track 0.9 s behind every keysound.
-  Songs converted before (`native_revision` 1 in convert.json) are redone by the batch when their track starts after 0.
+  start, so the stream begins with the track itself (plus the 28-sample lead). The console needs about 16 ms for that, and the CS
+  charts' extra frame (below) allows for it: so that event must not have the extra frame itself. A track that starts
+  after 0 is started on the frame before it, the rest is silence in front (`track_tick`, `track_head`). Before `native_revision` 5
+  it had the extra frame: measured in a recording of Elisha (676 ms), the music came 21.7 ms after its notes. The BGM streams of
+  songs without `--native` start at 0, and their notes have the extra frame since `streamed_revision` 4.
 - **Per-chart keysound files** (music_data +0x684, 10 characters SPB SPN SPH SPA SPX DPB DPN DPH DPA DPX; `0` =
   `<id>.2dx`, another character c = `<id>c.2dx`, bm2dx.dll `%05d/%05d%c.2dx`; 74 songs, 13 from SIRIUS on, e.g.
   quell `000a0000a0`, GENE `0123001230`): the record's bank groups are picked by difficulty (0xe8 H, B with N and X on its own at 0x100 since the runtime's patch, and the

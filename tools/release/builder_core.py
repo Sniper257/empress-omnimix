@@ -24,6 +24,9 @@ from home_games import BY_KEY, HOMES, LINCLE, RESORT, SIRIUS, home_of
 from title_colours import LEFT_GREY
 
 HERE = Path(__file__).resolve().parent
+BETA, BETA_NAME = 'beta-builder.txt', 20      # makes this a beta Builder; letters of the name
+BUILD = 'build.txt'                     # a release's number and date
+BUILD_MARK, BETA_MARK = 'skins/build.txt', 'skins/beta.txt'     # for the title screen (launcher/title_marks.h)
 BUILDER = 'OMNIMIX Builder.pyw'
 REMOD_NAME = 'SLPM-55221_44111A43.pnach'
 REMOD_ZIP = 'PS2_IIDX_ReMOD_pnach_PCSX2.zip'
@@ -400,6 +403,7 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
         'copy': ('copy',),
         'full': ('base', 'update', 'discs', 'remod', 'import', 'cache', 'copy'),
         **dict.fromkeys(BY_KEY, ('release', 'base', 'update', 'remod', 'import', 'cache', 'image', 'copy')),
+        'iso': ('image',),
         'settings': ('cache', 'copy')}
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
@@ -410,15 +414,16 @@ FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'
           SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'remod'),
           RESORT.key: ('megamix', 'iso', 'contents', 'older', 'lincle_notes', 'remod'),
           LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'remod'),
+          'iso': ('megamix', 'image', 'readme'),
           'settings': ('megamix', 'copy_to'),
           'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
-MORE = {SIRIUS.key: ('image', 'picture', 'sprites', 'copy_to', 'release'), RESORT.key: ('image', 'copy_to', 'release'), LINCLE.key: ('image', 'qpro_pictures', 'copy_to', 'release')}      # shown on request
+MORE = {SIRIUS.key: ('image', 'readme', 'infinitas', 'picture', 'sprites', 'copy_to', 'release'), RESORT.key: ('image', 'readme', 'copy_to', 'release'), LINCLE.key: ('image', 'readme', 'qpro_pictures', 'copy_to', 'release')}      # shown on request
 NEW = 'full', *BY_KEY                           # jobs that can make their folder
 OWN = {SIRIUS.key: {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'},             # a home game's own settings for these
-       **{h.key: {n: h.key + end for n, end in (('megamix', ''), ('older', '_arcade'), ('copy_to', '_copy'), ('image', '_image'), ('dual', '_dual'))} for h in (RESORT, LINCLE)}}
-SPECIAL = 'picture', 'sprites', 'qpro_pictures', 'resort', 'lincle_notes'        # files that not every tab has
+       **{h.key: {n: h.key + end for n, end in (('megamix', ''), ('older', '_arcade'), ('copy_to', '_copy'), ('image', '_image'), ('dual', '_dual'), ('best', '_best'))} for h in (RESORT, LINCLE)}}
+SPECIAL = 'infinitas', 'picture', 'sprites', 'qpro_pictures', 'resort', 'lincle_notes'        # files that not every tab has
 EXTRAS = {'movies': ('movies',), 'skins': ('skins',), 'previews': ('previews',), 'music': ('music', 'voices')}   # arcade_import --only
-OPTIONAL = {'release', 'contents', 'older', 'resort', 'lincle_notes', 'picture', 'sprites', 'qpro_pictures', 'remod', 'copy_to', 'work', 'image'}
+OPTIONAL = {'release', 'contents', 'older', 'resort', 'lincle_notes', 'infinitas', 'picture', 'sprites', 'qpro_pictures', 'remod', 'copy_to', 'work', 'image', 'readme'}
 REQUIRED = {('copy', 'copy_to'), ('extras', 'contents'), *((key, n) for key in BY_KEY for n in ('contents', 'older', 'remod'))}      # but not here
 # a line of the plan. state: run, skip, need (Start waits for it) or warn; field: what to choose for it
 Row = namedtuple('Row', 'step state text values field', defaults=('', {}, ''))
@@ -459,6 +464,8 @@ def check(job, v, o, tools):
     rows, add = [], lambda *a, **k: rows.append(Row(*a, **k))
     if not steps:
         return [Row('', 'need', 'x_nothing')]
+    if is_beta() and job != 'settings' and not beta_name(v):
+        add('', 'need', 'x_beta_name', {}, 'beta_name')
     if not megamix:
         add('', 'need', 'x_home_folder' if home else 'x_megamix', {'tab': home.tab} if home else {}, 'megamix')
     elif not ready and job not in NEW:
@@ -533,7 +540,9 @@ def check(job, v, o, tools):
             add(step, 'run')
         elif step == 'image':
             wrong = image_problem(v)
-            if not o['disc']:
+            if job == 'iso' and ready and not (Path(megamix) / 'remod' / REMOD_NAME).is_file():
+                add(step, 'need', 'x_iso_remod', {}, 'megamix')
+            elif not o['disc'] and job != 'iso':
                 add(step, 'skip', 'n_discs_off')
             else:
                 add(step, 'need' if wrong else 'run', wrong or 'n_image', {'path': image_file(v)}, 'image' if wrong == 'x_image' else 'remod')
@@ -558,9 +567,33 @@ def check(job, v, o, tools):
     return tool_rows(rows, running, tools, 'import' in running or 'extras' in running and 'movies' in o['extras'])
 
 
+def is_beta():
+    return (HERE / BETA).is_file()
+
+
+def beta_name(v):
+    """The name for the title screen, in the letters that it has."""
+    return ''.join(c for c in v.get('beta_name', '').upper() if ' ' <= c <= '~').strip()[:BETA_NAME]
+
+
+def title_marks(v):
+    """The title screen's lines in the MEGAMIX folder: this build and the mark of a beta Builder, empty without one: a copy on the
+    PS2 storage loses no files."""
+    build = HERE / BUILD
+    for name, text in ((BUILD_MARK, build.read_text(encoding='ascii') if build.is_file() else ''), (BETA_MARK, beta_name(v) + '\n' if is_beta() else '')):
+        mark = Path(v['megamix']) / name
+        if (mark.read_text(encoding='ascii') if mark.is_file() else '') != text:
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_text(text, encoding='ascii')
+
+
 def image_file(v):
     """The ISO to make: beside the folder and named like it, unless chosen."""
     return v.get('image') or (str(Path(v['megamix']).absolute()) + '.iso' if v['megamix'] else '')
+
+
+def has_readme(v):
+    return bool(v.get('readme')) and Path(v['readme']).is_file()
 
 
 def image_problem(v):
@@ -624,11 +657,13 @@ def warnings(v, running, disc=None):
                 seen.add(drive)
                 out.append(Row('', 'warn', 'w_space_disc' if disc else 'w_space', {'free': '%.0f' % free, 'drive': drive, **({'room': disc} if disc else {})}))
     if {'import', 'extras'} & set(running):
-        out += [Row('', 'warn', 'w_picture', {'path': v['picture']})] if v.get('picture') and not Path(v['picture']).is_file() else []
+        out += [Row('', 'warn', 'w_picture', {'path': v[own]}) for own in ('picture', 'infinitas') if v.get(own) and not Path(v[own]).is_file()]
         out += [Row('', 'warn', 'w_sprites', {'path': v[n]}) for n in ('sprites', 'qpro_pictures') if v.get(n) and not any(Path(v[n]).glob('*.[pP][nN][gG]'))]
         out += [Row('', 'warn', 'w_older', {'path': p}) for p in older_folders(v) if not arcade_import.older_graphics(p)]
         out += [Row('', 'warn', 'w_resort', {'path': v['resort']})] if v.get('resort') and not older_titles.folder([v['resort']]) else []
         out += [Row('', 'warn', 'w_lincle_notes', {'path': v['lincle_notes']})] if v.get('lincle_notes') and not arcade_import.lincle_graphics(v['lincle_notes']) else []
+    if 'image' in running and v.get('readme') and not has_readme(v):
+        out.append(Row('', 'warn', 'w_readme', {'path': v['readme']}))
     if 'copy' in running:
         fs, _ = drive_info(v['copy_to'])
         if fs and fs.lower() not in ('exfat', 'fat32'):
@@ -661,7 +696,7 @@ def commands(rows, v, o):
     megamix, work = v['megamix'], work_folder(v)
     imported = [py, tool('arcade_import.py'), v['contents'], megamix, '--out', work, '--revived', o['revived']]
     imported += [flag for key, flag in (('movies', '--skip-movies'), ('previews', '--skip-previews'), ('skins', '--skip-skins')) if not o[key]]
-    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer')) if o['songs'] in BY_KEY and o.get(key)]
+    imported += [flag for key, flag in (('dvd', '--fit-dvd'), ('dual', '--dual-layer'), ('best', '--best')) if o['songs'] in BY_KEY and o.get(key)]
     imported += ['--song-list', tool(SONG_LISTS[o['songs']])] if SONG_LISTS[o['songs']] else []
     for version in new_versions(v['contents'], work):
         name = v['names'].get(version, '').strip()
@@ -672,9 +707,10 @@ def commands(rows, v, o):
     for folder in older_folders(v):
         for line in (imported, extras):
             line += ['--older', folder]
-    if v.get('picture'):
-        for line in (imported, extras):
-            line += ['--gallery-picture', v['picture']]
+    for own, flag in ('picture', '--gallery-picture'), ('infinitas', '--infinitas-logo'):
+        if v.get(own):
+            for line in (imported, extras):
+                line += [flag, v[own]]
     if v.get('resort'):
         for line in (imported, extras):
             line += ['--resort', v['resort']]
@@ -701,7 +737,7 @@ def commands(rows, v, o):
              'discs': [py, tool('discs.py'), v['iso'], megamix, '--work', work],
              'update': [py, tool('megamix.py'), 'update', v['iso'], megamix],
              'import': imported, 'extras': extras, 'cache': cache,
-             'image': [py, tool('disc_image.py'), megamix, image_file(v), '--work', work]}
+             'image': [py, tool('disc_image.py'), megamix, image_file(v), '--work', work, *(['--readme', v['readme']] if has_readme(v) else [])]}
     return {s: c for s, c in every.items() if s in running}
 
 
@@ -726,8 +762,8 @@ def release_problem(path):
 
 
 def newer_release(folders, current=HERE):
-    """The newest omnimix*.zip in the folders, when it is not the release this Builder is."""
-    zips = [p for f in folders if Path(f).is_dir() for p in Path(f).glob('omnimix*.zip')]
+    """The newest omnimix*.zip in the folders, when it is not the release this Builder is; a beta only for a beta Builder."""
+    zips = [p for f in folders if Path(f).is_dir() for p in Path(f).glob('omnimix*.zip') if (BETA in release_list(p)) == is_beta()]
     newest = max(zips, key=lambda p: p.stat().st_mtime, default=None)
     if not newest or release_problem(newest) or release_list(newest) == release_list(current):
         return None
