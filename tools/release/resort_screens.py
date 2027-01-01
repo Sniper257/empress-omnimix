@@ -725,9 +725,10 @@ class Arts:
         return cls(lambda name: (source / (name + '.bin')).read_bytes(), source.parent / 'movie')
 
     def __call__(self, name, halved=(), smooth=(), full=()):
-        if self.held[0] != name:
+        wanted = name, tuple(halved), tuple(smooth), tuple(full)
+        if self.held[0] != wanted:
             self.held = None, None
-            self.held = name, Art(self.read(name), halved, smooth, full, self.exact)
+            self.held = wanted, Art(self.read(name), halved, smooth, full, self.exact)
         return self.held[1]
 
     def still(self, name, second, size):
