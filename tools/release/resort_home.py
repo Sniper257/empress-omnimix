@@ -955,7 +955,7 @@ def options_screen(native, arts):
     keys = option_keys(arts)
     rows = arts('mlist')
     for n in sirius_rest.PAD_BUTTONS:
-        S_[n].image = native.image(n)
+        S_[n].image = hers(native, n)
     S_[OPTIONS_TAB].image = tab(rows, S_[OPTIONS_TAB].size, 'left')
     tab_light(native, OPTIONS_LIGHT, rows, OPTIONS_CHOSEN, 'left')
     sirius_home.framed_previews(native, frames)
