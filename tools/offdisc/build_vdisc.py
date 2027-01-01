@@ -360,7 +360,7 @@ for va,target,sym in ((0x16d41c,0x16d5c0,'resort_row_hook'),(0x1704cc,0x1310a0,'
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
 assert 0x16f870 not in HOOKS and 0x16f874 not in HOOKS
-HOOKS[0x15db94]=(0x8c52000c,'j','class_counts_hook');HOOKS[0x15db98]=(0x2a41000f,None,None)
+HOOKS[0x15db94]=(0x8c52000c,'j','class_counts_hook')
 HOOKS[0x16f870]=(0x8e820a30,'j','course_light_hook');HOOKS[0x16f874]=(0x8c4409e0,None,None)
 assert 0x1b3ebc not in HOOKS and 0x1cea20 not in HOOKS
 HOOKS[0x1b3ebc]=(JAL(0x14a2f0),'jal','course_edited_hook')
