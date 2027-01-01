@@ -117,27 +117,33 @@ static void ok_shade(s32 layer)
  * right of two. Resort Anthem's arcade: 174, 17 and 337, 84 down (1007ba50). */
 static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-16,-6}},{{0,0}}};
 #define OK_PLACE (ok_places[skin.home_game])
-#define OK_VERTEX 5                     /* registers of the GS */
+#define OK_NEXT 0x2000                  /* the game's packets: this over the number of quads, where the next one is; registers of the GS, each with its number */
+#define OK_REGISTERS 14
+#define OK_VERTEX 5
 #define OK_SCISSOR 0x40
 #define OK_HALF (0x6bf8+320*16)         /* the middle of the screen in its sixteenths of a pixel */
 /* the same for all that was drawn of them since list, ReMOD's page too: its corners and what they are cut to, but not at the screen's edges */
 void option_place(u32 *list,s32 two)
 {
     const signed char *by=OK_PLACE[0];
-    u32 *end=ok_packets,corner=0;
+    u32 *end=ok_packets,*to,corner=0;
     if (!OK_PLACE[0][1])return;
-    for (;list<end;list+=4) {
-        u32 x=list[0]&0xffff,y=list[0]>>16;
+    for (;list<end && list[0]>>16==OK_NEXT;list=to) {
+        to=list+4+4*(list[0]&0xffff);
         LOOP_PAD();
-        if (list[3])continue;
-        if (list[2]==OK_VERTEX) {
-            if (two && !(corner++&1))by=OK_PLACE[x<OK_HALF?1:2];
-            list[0]=((x+by[0]*16)&0xffff)|(y+by[1]*16)<<16;
-        } else if (list[2]==OK_SCISSOR) {
-            u32 top=list[1]&0xffff,foot=list[1]>>16;
-            if (two)by=OK_PLACE[x<320?1:2];
-            list[0]=(x?x+by[0]:x)|(y<639?y+by[0]:y)<<16;
-            list[1]=(top?top+by[1]:top)|(foot<479?foot+by[1]:foot)<<16;
+        if (to>end || list[6]!=OK_REGISTERS)continue;
+        for (list+=8;list<to;list+=4) {
+            u32 x=list[0]&0xffff,y=list[0]>>16;
+            LOOP_PAD();
+            if (list[2]==OK_VERTEX) {
+                if (two && !(corner++&1))by=OK_PLACE[x<OK_HALF?1:2];
+                list[0]=((x+by[0]*16)&0xffff)|(y+by[1]*16)<<16;
+            } else if (list[2]==OK_SCISSOR) {
+                u32 top=list[1]&0xffff,foot=list[1]>>16;
+                if (two)by=OK_PLACE[x<320?1:2];
+                list[0]=(x?x+by[0]:x)|(y<639?y+by[0]:y)<<16;
+                list[1]=(top?top+by[1]:top)|(foot<479?foot+by[1]:foot)<<16;
+            }
         }
     }
 }
