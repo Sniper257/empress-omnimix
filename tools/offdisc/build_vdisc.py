@@ -109,7 +109,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          **{va: (JAL(0x1df230), 'jal', 'folder_opening_hook') for va in (0x21a7c4, 0x21ac64)},
          **{va: (JAL(0x1e0050), 'jal', 'folder_lamp_hook') for va in (0x21b038, 0x21b4f0, 0x21b57c, 0x21b650, 0x21b6dc, 0x21b8ac)},
          **{va: (JAL(0x1df550), 'jal', 'folder_lamp_opening_hook') for va in (0x21a78c, 0x21ac24)},
-         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x2093a0: (0x8c630020, 'jal', 'option_window_hook'), 0x20a0b8: (0x8c420020, 'jal', 'option_keys_hook'), 0x20a60c: (JAL(0x1d9730), 'jal', 'option_names_hook'), **{va: (JAL(0x2091d0), 'jal', 'option_windows') for va in (0x16e344, 0x171188, 0x189e80, 0x221250)}, 0x208064: (JAL(0x20ca80), 'jal', 'assist_key'), 0x20cd04: (JAL(0x140260), 'jal', 'assist_sound'), 0x20b278: (JAL(0x207010), 'jal', 'class_options'), 0x13cdf0: (JAL(0x13cb50), 'jal', 'legacy_chart_hook'), 0x174ce4: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x1797dc: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x179614: (JAL(0x178c10), 'jal', 'legacy_lamp_hook'), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x15abbc: (JAL(0x1559e0), 'jal', 'mode_frame_hook'), 0x15b490: (0x3c030026, 'j', 'cover_page_hook'), 0x196a90: (0x27bdffc0, 'j', 'customize_open_hook'), 0x196a94: (0xffbf0030, None, None), 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b1cc: (JAL(0x21c710), 'jal', 'score_lamp_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x2093a0: (0x8c630020, 'jal', 'option_window_hook'), 0x20a0b8: (0x8c420020, 'jal', 'option_keys_hook'), 0x20a60c: (JAL(0x1d9730), 'jal', 'option_names_hook'), **{va: (JAL(0x2091d0), 'jal', 'option_windows') for va in (0x16e344, 0x171188, 0x189e80, 0x221250)}, 0x208064: (JAL(0x20ca80), 'jal', 'assist_key'), 0x20cd04: (JAL(0x140260), 'jal', 'assist_sound'), 0x20b278: (JAL(0x207010), 'jal', 'class_options'), 0x13cdf0: (JAL(0x13cb50), 'jal', 'legacy_chart_hook'), 0x174ce4: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x1797dc: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x179614: (JAL(0x178c10), 'jal', 'legacy_lamp_hook'), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x15abbc: (JAL(0x1559e0), 'jal', 'mode_frame_hook'), 0x15b490: (0x3c030026, 'j', 'cover_page_hook'), 0x196a90: (0x27bdffc0, 'j', 'customize_open_hook'), 0x196a94: (0xffbf0030, None, None), 0x196a40: (0x27bdffc0, 'j', 'customize_new_hook'), 0x196a44: (0xffbf0030, None, None), 0x15ae08: (JAL(0x1968d0), 'jal', 'customize_any_new_hook'), **{va: (JAL(0x196cb0), 'jal', 'customize_chosen_hook') for va in (0x15d88c, 0x1d849c, 0x1d8660)}, 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b1cc: (JAL(0x21c710), 'jal', 'score_lamp_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
          0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
@@ -149,7 +149,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          0x1db4f0: (0x27bdffa0, 'j', 'window_tick_hook'), 0x1db4f4: (0xffbf0050, None, None),
          0x18afd4: (JAL(0x1d7aa0), 'jal', 'window_random_hook'),
          0x18c154: (JAL(0x1d7aa0), 'jal', 'window_random_hook'),
-         # Static RANDOM SELECT panel; native roulette selection remains intact.
+         # RANDOM's panel: titles that are in memory (roulette.c); the game's choice stays
          **{va: (JAL(target), 'jal', sym) for target,sym,sites in
             ((0x1e33d0,'spr_panel_hook_b',(0x19032c,0x190bb8,0x194c5c)),
              (0x1e3390,'spr_panel_hook_g',(0x1902f0,0x190b78)),
@@ -360,10 +360,45 @@ for va,target,sym in ((0x16d41c,0x16d5c0,'resort_row_hook'),(0x1704cc,0x1310a0,'
     HOOKS[va]=(JAL(target),'jal',sym)
 assert 0x16f870 not in HOOKS and 0x16f874 not in HOOKS
 HOOKS[0x16f870]=(0x8e820a30,'j','course_light_hook');HOOKS[0x16f874]=(0x8c4409e0,None,None)
+assert 0x1b3ebc not in HOOKS and 0x1cea20 not in HOOKS
+HOOKS[0x1b3ebc]=(JAL(0x14a2f0),'jal','course_edited_hook')
+HOOKS[0x1cea20]=(JAL(0x1686f0),'jal','training_made_hook')                               # songdb.c
 for va in (0x1a2a00,0x1a2bc0):                                                      # title_demo.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x1a2c10),'jal','demo_hook')
 
+for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),(0x2088fc,0x20c770,'assist_line'),(0x20c9ec,0x140260,'assist_sound')):      # option_keys.c
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(target),'jal',sym)
+HOOKS[0x161c10]=(0x100000f1,'j','stats_count_hook')                                     # statistics.c
+for va in (0x15fe00,0x164c4c,0x164d24,0x164f3c,0x164fe8):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(0x1e3b90),'jal','stats_black_hook')
+for va in (0x210cc8,0x166134,0x166170,0x166468,0x1664a8,0x166724):
+    HOOKS[va]=(JAL(0x1e3b90),'jal','training_black_hook')                               # songdb.c
+# records.c, select_artwork.c (list_scene)
+for va,orig,kind,sym in ((0x1674c0,0x27bdffc0,'j','records_scene_hook'),(0x1674c4,0xffbf0030,None,None),
+                         (0x1b5de0,0x27bdffb0,'j','training_scene_hook'),(0x1b5de4,0x24020005,None,None),
+                         (0x1b26a0,0x27bdffc0,'j','editor_scene_hook'),(0x1b26a4,0x24020005,None,None),
+                         (0x2324a8,JAL(0x1e36e0),'jal','records_notes_hook'),
+                         *((va,JAL(0x165960),'jal','records_bar_hook') for va in (0x165e2c,0x16607c,0x166360,0x1666a4))):
+    assert va not in HOOKS
+    HOOKS[va]=(orig,kind,sym)
+for va,orig,kind,sym in ((0x1eae10,0x50a00008,'j','auto_set_hook'),(0x1eade0,0x93838850,'j','auto_played_hook'),
+                         (0x1eae00,0x93828850,'j','auto_any_hook'),(0x1eae04,0x03e00008,None,None),
+                         (0x1fe078,JAL(0x1eade0),'jal','auto_keys_hook'),(0x1fe0ec,JAL(0x1eade0),'jal','auto_keys_hook')):      # auto_play.c
+    assert va not in HOOKS
+    HOOKS[va]=(orig,kind,sym)
+for va,target,sym in ((0x18bd88,0x1923a0,'sort_rows_hook'),(0x191f7c,0x1923a0,'sort_rows_hook'),(0x18d8d4,0x18f620,'sort_chosen_hook'),
+                      (0x18bd54,0x1d8be0,'sort_there_hook'),(0x191c8c,0x1d8be0,'sort_there_hook')):        # style_sort.c
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(target),'jal',sym)
+assert 0x155c6c not in HOOKS
+HOOKS[0x155c6c]=(JAL(0x136190),'jal','mode_load_hook')                                      # mode_name.c
+for va,orig,kind,sym in ((0x1cbd50,JAL(0x1d8600),'jal','options_keep_hook'),(0x22d010,JAL(0x1d8600),'jal','options_keep_hook'),(0x1a31e0,JAL(0x1686f0),'jal','options_keep_all_hook'),
+                         (0x1cbd20,0x0805cac0,'j','options_back_hook'),(0x22cfe0,0x0805cac0,'j','options_back_hook'),(0x1a3190,JAL(0x172b00),'jal','options_back_hook')):       # options_kept.c
+    assert va not in HOOKS
+    HOOKS[va]=(orig,kind,sym)
 # gallery.c
 for va,target,sym in ((0x18803c,0x195e00,'open'),(0x18852c,0x195e00,'open'),(0x188cd8,0x195e00,'open'),(0x187e98,0x195e00,'open'),
                       (0x1880f8,0x195d00,'new'),(0x189490,0x195d00,'new'),(0x187850,0x12fba0,'list'),(0x187b50,0x12fba0,'list'),(0x189530,0x136190,'load')):
@@ -379,7 +414,9 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
                       (0x18b400,JAL(0x155b80),'jal','event_select_hook'),(0x17be54,JAL(0x155b80),'jal','dellar_stage_load_hook'),*((at,JAL(0x155c40),'jal','dellar_total_load_hook') for at in (0x179ac8,0x15e7c0)),*((at,JAL(0x1559e0),'jal','dellar_frame_hook') for at in (0x17a588,0x1799c0)),(0x15e67c,JAL(0x1559e0),'jal','qpro_class_hook'),(0x15d5f8,JAL(0x1559e0),'jal','qpro_customize_hook'),(0x18ac84,JAL(0x130ec0),'jal','event_gate_hook'),
                       (0x18ce70,0x2402002a,'jal','event_ask_hook'),
                       *((at,JAL(0x155b80),'jal','list_load_hook') for at in (0x17256c,0x15f13c,0x16e8bc)),
+                      (0x1b1260,0x08055674,'j','title_marks_hook'),
                       (0x1558f0,0x27bdffe0,'j','popup_hook'),(0x1558f4,0xffbf0010,None,None),
+                      (0x226930,0x08081784,'j','test_song'),(0x226934,0x2404001c,None,None),(0x226920,0x0808177c,'j','test_diff'),(0x226924,0x24040003,None,None),
                       (0x1fefe0,JAL(0x130b30),'jal','full_combo_hook'),(0x1feffc,JAL(0x130b30),'jal','full_combo_hook'),
                       (0x173248,0x24030061,'j','event_song_hook'),(0x17324c,0x1000fee8,None,None),
                       (0x1860f8,JAL(0x14af10),'jal','credits_begin_hook'),(0x186174,JAL(0x186460),'jal','credits_step_hook'),
@@ -389,6 +426,8 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
 
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
+        0x18d188: (0x1060ffe0, 0x1000ffe0),             # STANDARD can be left before its last stage too (party_flow.c)
+        0x1679bc: (0x24050004, 0x24050005),             # RECORDS' list is no longer the kind of the course editor's (songdb.c KIND_RECORDS)
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)
         # from the record's 0x100 / 0x104 instead of H's 0xe8 / 0xec, BEGINNER (3) from NORMAL's 0xf8 / 0xfc instead
         # of 0x100 / 0x104. Unset, each falls back to H as before, so disc songs are unchanged (arcade_convert
@@ -564,7 +603,7 @@ def main():
     probe_id=None
     if os.environ.get('INPUT_LOG')=='1':
         h=hashlib.sha256()
-        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','club.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
+        for name in ('vdisc.c','songdb.c','songdb.S','roulette.c','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','club.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
             h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         h.update(('FILE_IO_LOG='+os.environ.get('FILE_IO_LOG','0')+' USB_BENCH='+os.environ.get('USB_BENCH','0')+' MMCE_BENCH='+os.environ.get('MMCE_BENCH','0')+' PORTABLE_LAUNCHER='+os.environ.get('PORTABLE_LAUNCHER','0')).encode())
         if holds:
@@ -591,7 +630,7 @@ def main():
         if boot_journal:
             for name in ('boot_journal.c','usb_journal/shared.h','usb_journal/main.c'):h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         if usb_hid:
-            for name in ('native.c','native.h','protocol.h','bindings.c','bindings.h','hid_report.h','capture.h','profile_store.h'):
+            for name in ('native.c','native.h','protocol.h','bindings.c','bindings.h','hid_report.h','capture.h','profile_store.h','turntable.h'):
                 h.update(open(os.path.join(HERE,'usb_hid',name),'rb').read())
         h.update(b'EMPRESS original EXE SHA256\0'+reference.digest)
         probe_id=h.digest()[:16]
@@ -749,7 +788,7 @@ def main():
     if usb_hid:
         assert tuple(word(0x10f020+i*4) for i in range(4))==(0x24030077,0xc,0x03e00008,0), 'Unexpected native SIF DMA syscall wrapper'
         lines.append('usb_hid 2 %x %x' % (syms['usb_input_config'],syms['usb_input_frames']))
-        for va,target,symbol in ((0x13bc14,0x13ba60,'usb_setup_hook'),(0x13b764,0x11b9d8,'usb_read_hook'),(0x13bc24,0x13b620,'usb_type_hook')):
+        for va,target,symbol in ((0x13bc14,0x13ba60,'usb_setup_hook'),(0x13b764,0x11b9d8,'usb_read_hook'),(0x13bc24,0x13b620,'usb_type_hook'),(0x1e89c4,0x1e8d50,'usb_scratch_hook')):
             assert word(va)==JAL(target)
             lines.append('W %x %08x %08x' % (va,word(va),JAL(syms[symbol])))
     words = dict(WORDS)

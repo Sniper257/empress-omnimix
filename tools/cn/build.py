@@ -45,8 +45,8 @@ def run(cmd):
     return r.stdout
 
 
-# add sub mul div abs mov neg cvt.w c.f c.eq c.lt c.le: the EE's in single precision (its sqrt.s is encoded otherwise)
-SINGLE = {0, 1, 2, 3, 5, 6, 7, 0x24, 0x30, 0x32, 0x34, 0x36}
+# add sub mul div abs mov neg mula madd madda cvt.w c.f c.eq c.lt c.le: the EE's in single precision (its sqrt.s is encoded otherwise)
+SINGLE = {0, 1, 2, 3, 5, 6, 7, 0x1a, 0x1c, 0x1e, 0x24, 0x30, 0x32, 0x34, 0x36}
 
 
 def check(code, base):

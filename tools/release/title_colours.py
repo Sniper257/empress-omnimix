@@ -37,7 +37,8 @@ WHEEL = 0x12a                   # the wheel titles' container: a song record's +
 SHADES = 4                      # entries per style: top and bottom of the gradient, then two dimmer ones for edges
 GREY_TOP, GREY_BOTTOM = (234,) * 3, (167,) * 3       # the gradient of the grey titles EMPRESS has itself
 BLUE = 'sirius'                 # the style with EMPRESS's blue (blue())
-DRAWN = 'blue 3'                        # another name when the blue is drawn in another way: installed titles are done again
+DRAWN = 'blue 4'                        # another name when the blue is drawn in another way: installed titles are done again
+FAINT = .7                              # of a title's light: a row with no more has only the soft ends of letters
 LINE = .35                              # of a title's widest row: fewer pixels are the tails of g, p and y
 BLUE_WHEEL, BLUE_LARGE = 0x60, 0x4e     # DOMINION's title in the wheel's container, Bad Maniacs's in the large titles' one
 LARGE_LINE = 'S', '12b', 'b0'   # a large title's line in song.txt
@@ -229,7 +230,8 @@ def redraw(px, w, h, clear, palette, stops, near, even=False):
     cache, out, whole = {}, bytearray(), peak
     for y in range(h):
         if even:
-            peak = max(whole * .5, *lum[y * w:(y + 1) * w])
+            peak = max(lum[y * w:(y + 1) * w])
+            peak = peak if peak > whole * FAINT else whole
         f = max((y - rows[0]) / max(rows[-1] - rows[0], 1), 0)
         if f > 1:                             # tails below the line: its last colour, else back through the gradient
             f = 1 if even else max(2 - f, 0)
@@ -277,7 +279,8 @@ def blue_rows(container, number):
         inside = [p for p in inside if max(p) >= full]
         if inside:
             rows.append(tuple(sorted(c)[len(inside) // 2] for c in zip(*inside)))
-    return rows
+    least = max(map(max, rows)) * FAINT
+    return [row for row in rows if max(row) > least]
 
 
 def toned(stops, colour):
@@ -509,6 +512,15 @@ def fingerprint(root):
     return h.hexdigest()
 
 
+def as_last_coloured(root, now=None):
+    """Whether the song folders are as they were after the last recolour()."""
+    now = now or fingerprint(root)
+    try:
+        return bool(now) and (Path(root) / SEEN).read_text(encoding='utf-8').strip() == now
+    except OSError:
+        return False
+
+
 def wheel_sprites(root, wanted=('S', '12a', 'b8')):
     """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line), or of those another line names."""
     out = []
@@ -646,12 +658,8 @@ def recolour(root, progress=print, batch=64):
     back while the option is off. Each batch's pairs are recorded and its originals kept before its files change, so a
     stopped run never leaves a coloured file unrecorded."""
     root = Path(root)
-    seen = fingerprint(root)
-    try:
-        if seen and (root / SEEN).read_text(encoding='utf-8').strip() == seen:
-            return 0
-    except OSError:
-        pass
+    if as_last_coloured(root):
+        return 0
     progress('Title colours: checking the wheel titles')
     if not enabled(root):
         return all_grey(root, progress)

@@ -22,8 +22,29 @@ static int wheel_begin(u32 count){
  if(wheel_pad(wheel_pos)){fclose(wheel_file);wheel_file=0;free(wheel_offsets);wheel_offsets=0;return -1;}
  return 0;
 }
-static int wheel_add(u32 k,const u8 *data,u32 bytes){
- if(!wheel_file||k>=wheel_count||bytes>WC_PAGE||bytes<12||memcmp(data,"SPR1",4))return -1;
+/* as wheel_unpack reads it; out has room for size + size / 128 + 1 */
+static u32 wheel_pack(const u8 *in,u32 size,u8 *out){
+ static u32 last[4096];u32 at=0,i=0,lit=0;
+ memset(last,0,sizeof last);                                   /* where three pixels stood last, and one more */
+ while(i<size){
+  u32 n=0;
+  if(size-i>=3){
+   u32 *slot=&last[(in[i]*33u^in[i+1]*1031u^in[i+2]*131u)&4095],from=*slot;
+   *slot=i+1;
+   if(from&&i+1-from<=2048)while(n<18&&i+n<size&&in[from-1+n]==in[i+n])n++;
+   if(n>=3){u32 back=i-from;out[at++]=128|(n-3)<<3|back>>8;out[at++]=(u8)back;i+=n;lit=0;continue;}
+  }
+  if(!lit||out[lit-1]==127){lit=++at;out[lit-1]=0;}else out[lit-1]++;
+  out[at++]=in[i++];
+ }
+ return at;
+}
+static int wheel_add(u32 k,const u8 *sprite,u32 size){
+ static u8 data[12+SPR_W*49];
+ if(!wheel_file||k>=wheel_count||size<12||size>12+SPR_W*48||memcmp(sprite,"SPR1",4))return -1;
+ memcpy(data,sprite,12);memcpy(data,"SPRZ",4);
+ u32 bytes=wheel_pack(sprite+12,size-12,data+12);
+ data[8]=(u8)bytes;data[9]=(u8)(bytes>>8);bytes+=12;
  u32 left=WC_PAGE-(wheel_pos&(WC_PAGE-1));
  if(bytes>left){if(wheel_pad(left))return -1;wheel_pos+=left;}
  if(wheel_pos>0x7fffffffu-bytes)return -1;

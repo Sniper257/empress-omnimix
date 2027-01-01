@@ -44,6 +44,52 @@ static void hid_cover(void){
   if(moving&&FH_COVER(s)>=room&&HID_TURN(s)<0)FH_HOLD(s)=0;
  }
 }
+/* A turntable whose place is known moves the covers line by line, as far as it was turned (SIRIUS 0x41e5e0). The game, ReMOD's LIFT and
+ * hid_move go one line each time they are asked while their count is past 24: they are asked once a line. */
+#define COVER_WAY(s,way) (*(volatile u8 *)(unsigned long)(0x724ce1+(s)*0x1c0+((way)?0:2)))       /* clockwise: 0x130710; the other way: 0x1306d0 */
+#define COVER_COUNT(s) fh_short(0x2ad56c+(s)*2)
+#define COVER_REMOD(s) (*(volatile s32 *)(unsigned long)(0xfa7f8+(s)*4))
+#define COVER_LINES 64
+static struct {s32 left[2],count[2],remod[2];u8 known[2],way[2][2],kept;} covers;
+#ifdef USB_HID
+int usb_input_turned(unsigned port,int *lines);
+#else
+static int usb_input_turned(unsigned port,int *lines){(void)port;(void)lines;return 0;}
+#endif
+static s32 covers_begin(void){
+ s32 most=1;covers.kept=0;
+ for(u32 s=0;s<2;s++){LOOP_PAD();
+  covers.known[s]=!FH_PULSE(0)&&!FH_PULSE(1)&&(FH_HOLD(0)||FH_HOLD(1))&&usb_input_turned(s,&covers.left[s]);
+  for(u32 k=0;k<2;k++){LOOP_PAD();covers.way[s][k]=COVER_WAY(s,k);}
+  if(!covers.known[s])continue;
+  if(covers.left[s]>COVER_LINES)covers.left[s]=COVER_LINES;
+  if(covers.left[s]<-COVER_LINES)covers.left[s]=-COVER_LINES;
+  if(covers.left[s]>most)most=covers.left[s];
+  if(-covers.left[s]>most)most=-covers.left[s];
+ }
+ return most;
+}
+/* The next line of both sides; a side whose turntable only says which way it turns moves once */
+static void covers_line(u32 again){
+ for(u32 s=0;s<2;s++){LOOP_PAD();
+  if(!covers.known[s]){
+   if(again){if(!covers.kept){covers.count[s]=hid.count[s];if(RM_ACTIVE(RM_LIFT))covers.remod[s]=COVER_REMOD(s);}FH_HOLD(s)=0;}
+   continue;
+  }
+  s32 way=covers.left[s]>0?1:covers.left[s]<0?-1:0;
+  covers.left[s]-=way;
+  COVER_WAY(s,1)=way>0;COVER_WAY(s,0)=way<0;
+  COVER_COUNT(s)=(short)(way*-24);hid.count[s]=way*24;
+  if(RM_ACTIVE(RM_LIFT))COVER_REMOD(s)=way*24;
+ }
+ covers.kept=again;
+}
+static void covers_end(void){
+ for(u32 s=0;s<2;s++){LOOP_PAD();
+  for(u32 k=0;k<2;k++){LOOP_PAD();COVER_WAY(s,k)=covers.way[s][k];}
+  if(covers.kept&&!covers.known[s]){hid.count[s]=covers.count[s];if(RM_ACTIVE(RM_LIFT))COVER_REMOD(s)=covers.remod[s];}
+ }
+}
 /* The game draws HID+ at the pair's height: its own height meanwhile. Its number is left out for the pair's own two, and
  * with ReMOD's LIFT, which has the number and the green one a few lines further down. */
 static void hid_draw_begin(void){

@@ -15,7 +15,7 @@ import sirius_club as C
 import sirius_globe as G
 
 FOLDER, CONTAINER = G.FOLDER, G.CONTAINER
-MAGIC = b'CLB5'
+MAGIC = b'CLB8'
 CAMERA = 'camera_mode'
 SPAN, NEAR = 25, .25                                    # views to a set of visible triangles; nothing on the screen is nearer
 LIGHT = np.array((1, 1, -1)) / 3 ** .5                  # to where the arcade's one light is; what looks away from it is black
@@ -34,8 +34,8 @@ REPEATED, ONCE = 128, 5                                 # the sea's side in its 
 SEA = {'island_sea%d' % (n + 1): (0, (REPEATED * n, 0), (0, 0, 256, 256), (REPEATED, REPEATED)) for n in range(2)}
 PLACES = {**SEA, 'rainbow': (0, (0, REPEATED + 1), (6, 149, 250, 256), (244, 107)), 'cloud1': (1, (0, 0), (15, 35, 236, 232), (158, 140)),
           'cloud2': (1, (160, 0), (16, 126, 203, 237), (96, 57)), 'cloud3': (1, (0, 142), (26, 59, 235, 220), (148, 114))}
-PICTURE, SMOOTH = 272, 16                               # bytes of the list a picture may take, and a triangle more than one of a single colour
-UNCUT = 400 * 32                                        # of the list, for triangles cut at the edges: here none are
+PICTURE, SMOOTH = 272, 8                                # bytes of the list a picture may take, and a triangle more than one of a single colour
+UNCUT = 400 * 40                                        # of the list, for triangles cut at the edges: here none are
 
 
 def materials(text):
@@ -177,7 +177,8 @@ def model(folder):
     count = len(seen) // 5                              # four corners and the rest
     more = struct.pack('<3f3I', *np.linalg.solve(camera[0][:, :3].T, LIGHT), len(shades), count, 0) + shades.tobytes() + b''.join(seen) + \
         points[:, 0].astype('<u2').tobytes()
-    return C.written(MAGIC, points[:, 1:], triangles, np.zeros((len(shades), 4)), np.zeros(len(kept), int), shown, ways, frames, SPAN, NEAR,
+    points[:, 0] = 0                                    # all of them the island's, in the order they have
+    return C.written(MAGIC, points, np.column_stack([triangles, triangles[:, 2]]), np.zeros((len(shades), 4)), np.zeros(len(kept), int), shown, ways, frames, SPAN, NEAR,
                      C.ANY_DEPTH, 1 + len(others), frames, 0, more, SMOOTH * int(shown.sum(1).max()) + PICTURE * count + 256 - UNCUT)
 
 

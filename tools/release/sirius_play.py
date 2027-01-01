@@ -13,6 +13,11 @@ GLOW = 0, 131, 255
 EDGE, DARK = (255, 40, 80), (48, 0, 10)                     # of the black ANOTHER's letters
 SPRITES = 129                                               # EMPRESS's; EFFECTOR OFF follows them (launcher/main.c PLAY_NO_EFFECT)
 
+# the score graph's panel beside a wide lane (1P, 2P) and DOUBLE's lanes at the left: from and to where the frames leave room, an even column
+# of its edge, where the dark strip starts, whether it is the other way round; a column of its bevel
+GRAPHS, BEVEL = {189: (275, 603, 314, 316, False), 190: (37, 365, 314, 316, True), 191: (377, 622, 221, 223, False)}, 4
+NOTCHED, NOTCH = (189, 190), ((62, 100), (328, 377), 14)  # columns that move, rows, how far
+
 
 def version(arcade):
     """2DX17 of the letters of 2ND, EXTRA and 1ST; the 7 is an N without its left leg."""
@@ -76,8 +81,8 @@ def container(native, arcade, framed):
 
 
 # What else play shows, in the containers of the notes for narrow and wide lanes: {container: (how many sprites, the stage's sign,
-# FULL COMBO's light, STAGE FAILED's animation)}
-NOTES = {109: (617, 122, 5, 23), 146: (618, 123, 6, 20)}
+# FULL COMBO's light, STAGE FAILED's animation, the orange light in the song's progress bar)}
+NOTES = {109: (617, 122, 5, 23, 145), 146: (618, 123, 6, 20, 148)}
 STAGES = '1ST', '2ND', '3RD', '4TH', 'FINAL', 'EXTRA'
 SOFT = 'BG_MISS_1', 'STAGE_FAILED_BLUE', 'STAGE_FAILED_GLOW_1'
 
@@ -92,16 +97,32 @@ def sign(arcade):
     return out.point(lambda v: v if v < 110 else 40).convert('RGBA')
 
 
-def signs(number, native, arcade, tools):
-    """The stage's sign, FULL COMBO and STAGE FAILED."""
+def undotted(image):
+    """EMPRESS's light for the place in the song without the green and grey points that its few colours left in the red round it."""
+    import numpy as np
     from PIL import Image
-    count, at, light, failed = NOTES[number]
+    a = np.asarray(image.convert('RGBA')).astype(float)
+    red, green = a[:, :, 0], a[:, :, 1]
+    good = (red > 1.2 * green) | (a[:, :, :3].max(2) == 0)
+    out = a.copy()
+    for y, x in np.argwhere(~good):
+        near = [(v, u) for v, u in ((y - 1, x), (y + 1, x), (y, a.shape[1] - 1 - x)) if 0 <= v < a.shape[0] and good[v, u]]
+        lit = a[y, x].max(initial=0, where=[True, True, True, False])
+        out[y, x, :3] = np.mean([a[p][:3] for p in near], axis=0) if near and np.ptp(a[y, x, :3]) > 20 else (lit, lit / 5, 0)
+    return Image.fromarray(out.round().astype(np.uint8))
+
+
+def signs(number, native, arcade, tools):
+    """The stage's sign, FULL COMBO, STAGE FAILED and the light in the progress bar."""
+    from PIL import Image
+    count, at, light, failed, place = NOTES[number]
     S = native.sprites
     if len(S) != count:
         raise ValueError('unknown container %d' % number)
     before = native.used()
     tools.halved(arcade, *SOFT)
     S[at].image = tools.centred(sign(arcade), S[at].size)
+    S[place].image = undotted(native.image(place))
     S[light].image = arcade.image('LIGHT_ORANGE').resize(S[light].size, Image.LANCZOS)
     for a in native.animations:                         # the arcade has the seven lights alone, at the same places; EMPRESS more behind them
         if any(r.what is S[light] for r in a.records):
@@ -109,4 +130,42 @@ def signs(number, native, arcade, tools):
     animation, own = native.animations[failed], arcade.animations['MISS']
     animation.records, animation.length = own.records, own.length
     tools.screens.trimmed(native, before)
+    return native.packed()
+
+
+def notched(image):
+    """The panel's lower corner, cut out for the percentage box of EMPRESS's frame, as far in as SIRIUS's boxes go."""
+    (x0, x1), rows, by = NOTCH
+    out, side = image.copy(), image.crop((x0, rows[0], x1, rows[1]))
+    out.paste(image.crop((x1, rows[0], x1 + 1, rows[1])).resize((by, side.height)), (x1 - by, rows[0]))
+    out.paste(side, (x0 - by, rows[0]))
+    return out
+
+
+def graph(number, native, near=False):
+    """The score graph's panel: as wide as the arcade's frames leave room, and its dark strip at the edge gone; near: for SIRIUS's own frames."""
+    from PIL import Image, ImageOps
+    left, right, even, strip, mirrored = GRAPHS[number]
+    panel, place = native.sprites[0], native.animations[1].records[0].keys[0][0][1]
+    image = native.image(panel).convert('RGBA')
+    if mirrored:                                        # as the first player's
+        image = ImageOps.mirror(image)
+    if near:
+        image = notched(image)
+    more = 0 if mirrored else place - left
+    out = Image.new('RGBA', (right - left, image.height))
+    if more:                                            # its bevel is drawn out; what is behind its lower corners
+        out.paste(image.getpixel((even, 200)), (0, 0, out.width, image.height - 1))
+        out.alpha_composite(image.crop((BEVEL, 0, BEVEL + 1, image.height)).resize((more, image.height)), (BEVEL, 0))
+        out.alpha_composite(image.crop((0, 0, BEVEL, image.height)))
+    out.alpha_composite(image.crop((BEVEL if more else 0, 0, strip, image.height)), (BEVEL + more if more else 0, 0))
+    end = image.crop((even, 0, even + 1, image.height))
+    for y in range(1, image.height - 1):                # the axle ends before the edge
+        if max(end.getpixel((0, y))[:3]) < 8 and end.getpixel((0, y))[3]:
+            end.putpixel((0, y), end.getpixel((0, y - 1)))
+    out.alpha_composite(end.resize((out.width - strip - more, image.height)), (strip + more, 0))
+    for r in native.animations[1].records:
+        if r.what is panel:
+            r.keys[0] = [(t, x + left - place, *rest) for t, x, *rest in r.keys[0]]
+    panel.image = ImageOps.mirror(out) if mirrored else out
     return native.packed()

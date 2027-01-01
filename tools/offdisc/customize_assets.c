@@ -23,10 +23,11 @@ static __attribute__((always_inline)) inline u32 ca_cover_resolve(u32 v){
 }
 /* The PS2 game of an arcade has the game's CUSTOMIZE only, with the arcade's own among the choices: what is played with, RANDOM decided. */
 static void ca_pick(void){
- u32 v=cs_native_asset(2),game=skin.home_game;ca.pick[0]=v==OWN_TURNTABLE_RANDOM(game)?ca_random(v):v;
- v=cs_native_asset(3);ca.pick[1]=v==OWN_EXPLOSION_RANDOM(game)?ca_random(v):v;
+ u32 v=cs_native_asset(2),game=skin.home_game,own=item_won(0)?OWN_TURNTABLES(game):0;ca.pick[0]=v==OWN_TURNTABLE_RANDOM(game)?ca_random(OWN_TURNTABLE+own):v==OWN_TURNTABLE&&!own?0:v;
+ v=cs_native_asset(3);own=item_won(1)?OWN_EXPLOSIONS(game):0;ca.pick[1]=v==OWN_EXPLOSION_RANDOM(game)?ca_random(OWN_EXPLOSION+own):v==OWN_EXPLOSION&&!own?0:v;
  v=cs_native_asset(1);
- if(v==OWN_COVER_RANDOM(game)){v=ca_random(v);if(v==2||v==10||v==15)v=0;}
+ if(v==OWN_COVER_RANDOM(game))do{v=ca_random(OWN_COVER_RANDOM(game));if(v==2||v==10||v==15)v=0;LOOP_PAD();}while(!cover_won(v));
+ if(!cover_won(v))v=0;
  ca.pick[2]=v;
 }
 /* which of the arcade's covers a choice is, -1 for one of EMPRESS's */
@@ -39,7 +40,7 @@ static s32 ca_own_cover(u32 v){
 /* S-RANDOM's burst for one hit, where the arcade's own is loaded (its last): it is one of ten then. ca.native = the lanes, a bit each,
  * whose burst is the game's. */
 static s32 ca_burst(u32 side,u32 lane){
- u32 v=ca_random(OWN_EXPLOSION+1);
+ u32 v=ca_random(OWN_EXPLOSION+item_won(1));
  ca.native[side]=(ca.native[side]&~(1u<<lane))|(v<OWN_EXPLOSION)<<lane;
  return v<OWN_EXPLOSION?v:0;
 }

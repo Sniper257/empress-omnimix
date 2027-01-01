@@ -122,6 +122,11 @@ class NativeAnimations(unittest.TestCase):
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class SiriusMenus(unittest.TestCase):
+    def test_anothers_numbers_keep_their_pink(self):
+        import sirius_rest
+        for container, first in ((296, 236), (457, 167), (304, 246)):
+            self.assertLessEqual({*range(first, first + 10)}, {*sirius_rest.ART[container].own}, container)
+
     def test_one_player_has_one_plate_at_the_left(self):
         """EMPRESS dims the plate of the side nobody is on and names a 2P-side player at the right; the arcade does neither."""
         import types
@@ -204,7 +209,7 @@ class SiriusMenus(unittest.TestCase):
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)/\*', launcher)[1].strip(' ,').replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
         build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
-                                                    'if (sound_files())', 'if (home_lists() || badges_build() || home_choices() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || popup_files() || save_icon() || tutorial_film())')]
+                                                    'if (sound_files())', 'if (home_lists() || badges_build() || home_choices() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || popup_files() || save_icon() || films() || title_marks())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens
@@ -279,6 +284,23 @@ class SiriusScreens(unittest.TestCase):
         self.assertEqual((sprites[0].image.getpixel((9, 9)), sprites[1].image), ((90, 0, 0, 255), None))
         self.assertGreater(native.palettes[0](np.asarray(rose)[0])[0, 2], 100)
 
+    def test_the_settings_lane_has_what_the_game_draws_it_with(self):
+        import sirius_options
+        sizes = {'FLAME': (166, 378), 'RED_LINE': (144, 4)}
+        made = sirius_options.lane(mock.Mock(image=lambda name: Image.new('RGBA', sizes.get(name, (17, 6)))))
+        self.assertEqual((len(made), made[0].size, made[1].size), (9, (166, 216), (166, 216)))
+        keys, menu = ((Path(M.__file__).parent.parent / 'offdisc' / n).read_text() for n in ('option_keys.c', 'mod_menu.c'))
+        self.assertIn('OK_LANE (OK_CELLS+7)', keys)
+        self.assertTrue(re.search(r'W=166,H=216', menu))
+
+    def test_the_progress_bars_light_loses_its_dots(self):
+        import sirius_play
+        light = Image.new('RGBA', (5, 5), (154, 33, 0, 255))
+        light.putpixel((1, 2), (105, 106, 34, 255))
+        light.putpixel((4, 4), (26, 26, 26, 255))
+        out = sirius_play.undotted(light)
+        self.assertEqual((out.getpixel((1, 2)), out.getpixel((4, 4)), out.getpixel((0, 0))), ((154, 33, 0, 255), (26, 5, 0, 255), (154, 33, 0, 255)))
+
     def test_letters_have_none_of_the_dark_edge_of_the_arcades(self):
         image = Image.new('RGBA', (4, 7), (0, 9, 75, 255))
         image.paste((200, 240, 255, 255), (0, 2, 4, 5))
@@ -343,7 +365,6 @@ class Courses(unittest.TestCase):
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class KeyWindow(unittest.TestCase):
     def test_the_runtime_counts_the_same_rows_and_pictures(self):
-        import re
         import sirius_options as O
         c = TOOLS.joinpath('offdisc', 'option_keys.c').read_text(encoding='utf-8')
         first = [0]
@@ -384,6 +405,42 @@ class Evened(unittest.TestCase):
             was = N.Native(data)
             for n in range(len(was.sprites)):
                 self.assertEqual(out[name].image(n).tobytes(), was.image(n).tobytes())
+
+
+class KeyConfig(unittest.TestCase):
+    def test_its_lanes_are_where_the_game_puts_the_buttons(self):
+        """The arcade's keys are 28 and 24 wide: the buttons stood beside them (user, 31 Dec 2026)."""
+        import sirius_home as H
+        from PIL import Image
+        frame = Image.new('RGB', (270, 220), 'black')
+        for x in H.LANES_FROM[:-1]:
+            frame.paste('white', (x, 0, x + 1, 220))
+        frame.paste('red', (19, 208, 60, 220))
+        made = H.nine_lanes(frame)
+        lit = lambda y: [x for x in range(270) if min(made.getpixel((x, y))) > 90]
+        turntable = H.LANES_TO[0] - H.LANE
+        self.assertEqual(made.size, frame.size)
+        self.assertEqual(lit(60), [turntable, *H.LANES_TO[:-1]])
+        self.assertEqual(lit(180), list(H.LANES_TO[:-1]))
+        self.assertEqual({b - a for a, b in zip((turntable, *H.LANES_TO), H.LANES_TO[:-1])}, {H.LANE})
+        self.assertEqual(made.getpixel((30, 215)), (255, 0, 0))
+
+
+class MovieAspect(unittest.TestCase):
+    def test_16_9_shows_more_of_the_movie_than_4_3(self):
+        """Both were the same picture, so the setting changed nothing (user, 31 Dec 2026)."""
+        import sirius_traces as T
+        from PIL import Image
+        page = Image.new('RGBA', (640, 480), 'black')
+        page.paste('white', (220, 0, 420, 480))
+        native = mock.Mock(sprites={n: mock.Mock(size=(240, 240)) for n in (T.TITLE, T.WIDE_TITLE)})
+        native.image.side_effect = StopIteration                # the pictures after them are not looked at here
+        logo = Image.new('RGBA', (460, 10))
+        with mock.patch.object(T.sirius_setup, 'backdrop', lambda *_: page), self.assertRaises(StopIteration):
+            T.options(native, {T.sirius_setup.FOLDER: None, 'gameover': mock.Mock(image=lambda _: logo)}, None)
+        wide = {n: sum(native.sprites[n].image.getpixel((x, 20))[0] > 127 for x in range(240)) for n in (T.TITLE, T.WIDE_TITLE)}
+        self.assertEqual(wide[T.TITLE], 100)
+        self.assertAlmostEqual(wide[T.WIDE_TITLE] / wide[T.TITLE], 191 / 240, delta=.02)       # as in EMPRESS's two pictures
 
 
 if __name__ == '__main__':

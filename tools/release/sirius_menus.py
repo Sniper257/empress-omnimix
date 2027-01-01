@@ -514,6 +514,9 @@ def song_select(native, arcade, ps2=False, party=False):
     S += [Sprite(image) for image in (arcade_parts if ps2 else panel_parts)(arcade)]
     sirius_signs.corner(native, 303, sys.modules[__name__])
     only_used(native)
+    if ps2 and not party:
+        for n, name in FAILED.items():
+            native.sprites[n] = Sprite(arcade.image(name))
     for n in range(len(native.file.sizes)):
         native.palettes[n] = blue
 
@@ -522,6 +525,7 @@ NESTED = 11, 35, 36
 PLACE = 1, 8                                            # the question before EMPRESS PLACE, its door: not in SIRIUS PS2
 UNDER = 36                                              # select_badges.c: free for what moves under the menu
 # sprites of EMPRESS's screen that nothing but its animations showed
+FAILED = {28: 'SO_DEAD', 29: 'SS_MISS'}                  # the folder's row and its name when it is open, in places of EMPRESS_ONLY (launcher/main.c)
 PLACE_ONLY = {1, 9, 10, 19, 124, 125, 127, 134, 140, 143}
 EMPRESS_ONLY = {2, 3, 8, 11, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 36, 46, 47, 50, 51, 59, 60, 61, 62, 63, 64, 74, 138, 139,
                 149, 158, 244, 31, 32, 33, 34, 35}
@@ -901,7 +905,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     def make(originals, club):
         def arcades(name):
             arcade = Arcade(source / name)
-            arcade.club = club
+            arcade.club, arcade.logos = club, logos
             return arcade
         tools, made, arcade = sys.modules[__name__], {}, arcades('mselect')
         for number, change in BUILD.items():
@@ -963,6 +967,8 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
                     made[number] = sirius_play.signs(number, N.Native(originals[number]), arcades(PLAY), tools)
                 except FAILURES as e:
                     progress('sirius menus: EMPRESS\'s stage signs (%s)' % (str(e) or type(e).__name__))
+        made.update((number, sirius_play.graph(number, N.Native(originals[number]))) for number in sirius_play.GRAPHS)
+        made.update((PS2 % number, sirius_play.graph(number, N.Native(originals[number]), True)) for number in sirius_play.NOTCHED)
         if there('title', True):
             made[LAUNCHER] = sirius_launcher.picture(arcades('title'))
         at('sounds')
@@ -971,10 +977,15 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         except FAILURES as e:
             progress('sirius menus: EMPRESS\'s sounds (%s)' % (str(e) or type(e).__name__))
         return made
-    ssp = sounds.find(source.parent.parent)
+    ssp, signs = sounds.find(source.parent.parent), Path(megamix) / style_logos.FILE
+    try:
+        logos = style_logos.read(signs.read_bytes())
+    except (OSError, ValueError, struct.error):
+        logos = {}                                      # without the newest arcade's skins
     files = [f for name in ('mselect', 'boss', ENDING, PLAY, *screens.FOLDERS, *sirius_pictures.FOLDERS, *sirius_gallery.FOLDERS, *sirius_party.FOLDERS, *sirius_party_play.FOLDERS) if (source / name).is_dir()
              for f in sorted((source / name).iterdir()) if f.suffix in ('.gcz', '.idx')] + ([ssp] if ssp else [])
     files += [f for f in [source.parent.parent / 'sd_data' / 'sys_sd' / 'sys_ending.2dx'] if f.is_file()]
+    files += [signs] if logos else []
     files += [picture] if picture and Path(picture).is_file() else []
     files += [f for part in sirius_party.own_sprites(sprites)[:2] for _, f in sorted(part.items())]
     club, globe, gems = source.parent / sirius_club.CLUB, source.parent / sirius_globe.FOLDER, source.parent / sirius_rotation.FOLDER
@@ -985,7 +996,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe), *inside(gems)],
               (*sorted(HERE.glob('sirius_*.py')), sounds.select_music.__file__, older_frames.__file__, style_logos.__file__), models, make, progress,
-              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
+              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, *sirius_play.GRAPHS, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
     return True
 
 

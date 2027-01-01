@@ -41,17 +41,19 @@ STARTS = '.megamix/movie-starts.json'       # {song folder: [start, frames cut o
 MOVIE_SIZE = 0x62                           # record byte: bit 1 set for a 480 movie, else 240
 SMALL_RECORD = 'record-240.bin'
 LAYERS = 'movie.layers'               # beside a layered movie: the layer revision it was drawn with, then any error
+SET = 'movies.json'                    # in a set that waits: {plan, movies: {movie: bits a second}, older: those in OLDER}
 LAYER_REVISION = 6                    # raised when drawing layers improves: older layered movies are drawn again
 DRAWN_REVISION = 5                    # ... unless they drew and the changes since only fix clips that failed
 OLDER_REVISION = 6                    # the same for the Resort Anthem arcade's clips: 6 draws those that end a zoom right
 NAME_AT, NAME_LEN = 0x690, 0x20
 CLIPS = 1.15                    # what layer clips add to their genre movie, whose source is what is sampled
 SYSTEM_BYTES = 1.02             # the program stream's own
-SPARE = .98                     # of the room left: a movie can come out a little over its rate
+SPARE = .98                     # of the room left for new ones: a movie can come out a little over its rate
 SIZE = 240                      # EMPRESS movies are 240x240 (a few 192x224)
 JOB_MEMORY = .5                 # GB a movie may take
 RATE = 2_300_000                # bits a second; less where everything has to fit on a DVD (dvd_size.py)
-VIDEO = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-mbd', 'rd', '-trellis', '1', '-g', '18', '-bf', '2']
+VIDEO = ['-an', '-r', '30', '-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-mbd', 'rd', '-trellis', '2', '-g', '36', '-bf', '2',
+         '-cmp', 'satd', '-subcmp', 'satd', '-mbcmp', 'rd', '-dia_size', '4', '-last_pred', '3', '-mpv_flags', '+cbp_rd']      # a sixth smaller than ffmpeg's own at the same quality
 SYSTEM = ['-f', 'svcd', '-packetsize', '16384']
 FIT = 'scale=%d:-2:flags=lanczos,setsar=1,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black' % (SIZE, SIZE, SIZE)
 WHOLE = 'scale=%d:%d:flags=lanczos,setsar=1' % (SIZE, SIZE)      # of an older arcade: its picture has the shape of the pane that shows it
@@ -126,6 +128,87 @@ def used(megamix, folders):
 
 def fitted(job):
     return WHOLE if job.get('older') else FIT
+
+
+def unnamed(megamix):
+    """The movies made for a DVD that no song names any more: of songs that only the other DVD's list has."""
+    return {megamix / name for name in dvd_size.load(megamix).get('movies', {})} - used(megamix, [t.parent for t in megamix.glob('songs/*/*/song.txt')])
+
+
+def set_of(work, limit):
+    """Where the movies made for a DVD of that size wait while the folder is for the other one."""
+    return Path(work) / ('movies for %.1f GB' % (limit / 1e9))
+
+
+def read_json(path, other):
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return other
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(value, sort_keys=True, indent=0) + '\n', encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def move_movie(source, target):
+    """A movie, and the note of its layers beside it."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    for name in (LAYERS, source.name):
+        if source.with_name(name).is_file():
+            target.with_name(name).unlink(missing_ok=True)
+            shutil.move(source.with_name(name), target.with_name(name))
+
+
+def put_away(megamix, work, limit):
+    """Before the folder is made for a DVD of another size: its movies go into their set, for the next time."""
+    record = dvd_size.load(megamix)
+    had = record.get('limit', dvd_size.LIMIT)
+    if not record or had == limit:
+        return
+    place, older = set_of(work, had), set(read_json(megamix / OLDER, []))
+    here = {name: rate for name, rate in record.get('movies', {}).items() if (megamix / name).is_file()}
+    if here:
+        waiting = read_json(place / SET, {})
+        if waiting.get('plan') != record.get('plan'):
+            waiting = {}
+        write_json(place / SET, {'plan': record.get('plan'), 'movies': {**waiting.get('movies', {}), **here},
+                                 'older': sorted(set(waiting.get('older', ())) - set(here) | older & set(here))})
+        for name in here:
+            move_movie(megamix / name, place / name)
+        print('%d movies of the %.1f GB version put away' % (len(here), had / 1e9), flush=True)
+    dvd_size.save(megamix, dict(record, limit=limit, movies={}))
+
+
+def bring_back(megamix, work):
+    """The movies that wait for a DVD of this size, to the songs that are there."""
+    record = dvd_size.load(megamix)
+    place = set_of(work, record.get('limit', dvd_size.LIMIT))
+    waiting = read_json(place / SET, {})
+    if not record or waiting.get('plan') != dvd_size.PLAN:
+        return
+    made, left = record.setdefault('movies', {}), dict(waiting['movies'])
+    back = {}
+    for name, rate in waiting['movies'].items():
+        if name in made and (megamix / name).is_file():                 # made since
+            (place / name).unlink(missing_ok=True)
+        elif not (place / name).is_file():
+            pass
+        elif name.startswith('movies/') or (megamix / name).parent.is_dir():
+            move_movie(place / name, megamix / name)
+            back[name] = rate
+        else:
+            continue
+        del left[name]
+    older = set(read_json(megamix / OLDER, [])) - set(back) | set(waiting['older']) & set(back)
+    write_json(megamix / OLDER, sorted(older))
+    dvd_size.save(megamix, dict(record, plan=dvd_size.PLAN, movies={**made, **back}))
+    write_json(place / SET, dict(waiting, movies=left))
+    if back:
+        print('%d movies made earlier for this size are back' % len(back), flush=True)
 
 
 def installed(megamix):
@@ -211,12 +294,12 @@ def fit(megamix, jobs, n, going=()):
     kept = {name(j): made[name(j)] for j in jobs if name(j) in made and j['dst'].is_file()}
     new = {k: s for k, s in samples.items() if k not in kept}
     shared = lambda which, room, least: dvd_size.share({k: s[2] for k, s in which.items()}, {k: s[1] for k, s in which.items()}, room, RATE, least)
-    room = (limit - others) * SPARE - sum((megamix / k).stat().st_size for k in kept)
+    room = limit - others - sum((megamix / k).stat().st_size for k in kept)      # these are made: their size is known
     try:
         if room < 0:
             raise ValueError
         as_made = sorted(dvd_size.quantiser(samples[k][2], rate * samples[k][1]) for k, rate in kept.items() if rate < RATE)
-        rates = {**kept, **(shared(new, room, as_made[len(as_made) // 2] if as_made else dvd_size.QUALITIES[0]) if new else {})}
+        rates = {**kept, **(shared(new, room * SPARE, as_made[len(as_made) // 2] if as_made else dvd_size.QUALITIES[0]) if new else {})}
     except ValueError:                                  # too much for this DVD as they are: all of them anew
         rates = shared(samples, (limit - others) * SPARE, dvd_size.QUALITIES[0])
     for job in jobs:
@@ -410,8 +493,11 @@ def pack_jobs(megamix):
 def set_movie(folder, path):
     """song.txt: the F line for the movie field replaced by one naming path."""
     txt = folder / 'song.txt'
-    lines = [l for l in txt.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f %x ' % MOVIE_FIELD)]
-    lines.append('F %x 4 %s' % (MOVIE_FIELD, path))
+    had, line = txt.read_text(encoding='utf-8').splitlines(), 'F %x 4 %s' % (MOVIE_FIELD, path)
+    movies = [l for l in had if l.lower().startswith('f %x ' % MOVIE_FIELD)]
+    if movies == [line]:
+        return
+    lines = [l for l in had if l not in movies] + [line]
     tmp = txt.with_name('song.txt.tmp')
     tmp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     os.replace(tmp, txt)
@@ -455,6 +541,7 @@ def main(argv=None):
     p.add_argument('--redo-layers', action='store_true', help='encode the movies of songs with layer clips again')
     p.add_argument('--discs', type=Path, metavar='ISO', help="EMPRESS's first disc, other home versions' beside it: the older songs' own videos (disc_movies.py)")
     p.add_argument('--older', type=Path, help="the Resort Anthem arcade's data folder: its movies where it has the song's")
+    p.add_argument('--sets', type=Path, help='where the movies for a DVD of another size wait')
     a = p.parse_args(argv)
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is not on the PATH')
@@ -464,6 +551,8 @@ def main(argv=None):
     import arcade_layers as L
     import megamix as M
     contents, megamix = a.contents.absolute(), a.megamix.absolute()
+    if a.sets:
+        bring_back(megamix, a.sets)
     entries, files, songs = song_entries(I.music_lists(contents)), movie_files(contents), installed(megamix)
     older = older_movies(a.older) if a.older else {}
     files.update(older)
@@ -477,7 +566,7 @@ def main(argv=None):
     jobs, shared, missing, timed, native = [], {}, [], {}, {}
     if a.discs:
         import disc_movies
-        native = disc_movies.find(songs, a.discs, (megamix / disc_movies.EXE).read_bytes())
+        native = disc_movies.find(songs, a.discs, (megamix / disc_movies.EXE).read_bytes(), megamix / disc_movies.KEPT)
         for sid, folder in songs.items():
             disc_movies.dress(folder, native.get(sid))
     parts = {}
@@ -508,7 +597,7 @@ def main(argv=None):
                          'seconds': song_seconds(sources[sid]) + 2, 'users': [(folder, 'movie.mpg')]})
         else:
             shared.setdefault(name, []).append((sid, folder))
-    before = set(json.loads((megamix / OLDER).read_text(encoding='utf-8'))) if (megamix / OLDER).is_file() else set()
+    before = set(read_json(megamix / OLDER, []))
     pack, pack_record = pack_jobs(megamix)
     jobs += pack
     movies = megamix / 'movies'
@@ -520,7 +609,7 @@ def main(argv=None):
     whose = lambda job: job['dst'].relative_to(megamix).as_posix()
     for job in jobs:
         job['older'] = job['kind'] == 'disc' or job['src'] in older.values() or not a.older and whose(job) in before and job['dst'].is_file()
-    going = used(megamix, songs.values()) - {job['dst'] for job in jobs}
+    going = (used(megamix, songs.values()) | unnamed(megamix)) - {job['dst'] for job in jobs}
     n = a.jobs or B.auto_jobs(JOB_MEMORY)[0]
     sized = dvd_size.enabled(megamix) and not a.ids
     if sized:                                           # one from another source is measured and made as a new one
@@ -550,8 +639,7 @@ def main(argv=None):
             else:
                 name = dst.relative_to(megamix).as_posix()
                 before = before - {name} | ({name} if by[dst]['older'] else set())
-                (megamix / OLDER).parent.mkdir(exist_ok=True)
-                (megamix / OLDER).write_text(json.dumps(sorted(before), indent=0) + '\n', encoding='utf-8')
+                write_json(megamix / OLDER, sorted(before))
                 if sized:
                     record = dvd_size.load(megamix)
                     record['movies'][name] = by[dst].get('rate')

@@ -10,6 +10,7 @@ static mh_values mui_base;
 static mui_player mui_backup;
 static char mui_notice[128];
 static int mui_cancel,mui_axis_mode;
+#define MUI_BACK 0x10000u        /* a way back that the ISO's page has besides its rows */
 /* MU_BUSY: a report came in while the service read the last one, which a fast controller does all the time: asked again */
 static int mui_fetch(int operation,mu_reply *out){
     int result;
@@ -34,7 +35,7 @@ static int mui_arm(int key){
 static void mui_capture_poll(unsigned physical){
     static unsigned old_physical;unsigned fresh=physical&~old_physical;old_physical=physical;
     if(fresh&PAD_DOWN)mui_cancel=1;
-    if(mui_cancel&&(fresh&PAD_CROSS)){mui_capture=0;mui_cancel=0;return;}
+    if(fresh&MUI_BACK||(mui_cancel&&(fresh&PAD_CROSS))){mui_capture=0;mui_cancel=0;return;}
     mu_reply r;int result=mui_fetch(MU_VALUES,&r);if(result==MU_BUSY)return;if(result){mui_capture=0;snprintf(mui_notice,sizeof mui_notice,"Device disconnected; binding cancelled");return;}
     mh_values *v=&r.data.values;
     if(mui_capture==1){
@@ -59,7 +60,7 @@ static void mui_draw(void){
     char line[160];frame_begin();int y=28;
     text_c(y,"USB CONTROLLER",C_HEAD);y+=ROW+8;
     if(!mui_screen){
-        snprintf(line,sizeof line,"Assign to: PLAYER %d  (X changes)",mui_player_slot+1);row(y,mui_cursor==0,line,C_TEXT);y+=ROW;
+        snprintf(line,sizeof line,"Assign to: PLAYER %d" MUI_CHANGES,mui_player_slot+1);row(y,mui_cursor==0,line,C_TEXT);y+=ROW;
         snprintf(line,sizeof line,"Controller type: %s",mk_type_name(mui_kind));row(y,mui_cursor==1,line,C_TEXT);y+=ROW;
         for(unsigned i=0;i<MU_DEVICES;i++){
             const mu_info *d=mui_devices+i;
@@ -83,7 +84,7 @@ static void mui_draw(void){
         }
         row(y+8,!mui_warn_choice,"Return to editing",C_TEXT);row(y+8+ROW,mui_warn_choice,"Save and exit anyway",C_TEXT);
     }else{
-        snprintf(line,sizeof line,"PLAYER %d  -  %s",mui_player_slot+1,mui_capture?"Press the USB input to bind":"Choose a control, then X to bind");text_c(y,line,C_TEXT);y+=ROW;
+        snprintf(line,sizeof line,"PLAYER %d  -  %s",mui_player_slot+1,mui_capture?"Press the USB input to bind":MUI_CHOOSE);text_c(y,line,C_TEXT);y+=ROW;
         unsigned type=mui_players[mui_player_slot].profile.type,count=mk_control_count(type);
         mui_draw_art(mui_capture?mui_capture_target:mui_cursor<(int)count?mk_control_slot(type,mui_cursor):-1);
         int top=mui_cursor>5?mui_cursor-5:0;if(top>(int)count-2)top=count-2;
@@ -95,15 +96,21 @@ static void mui_draw(void){
             if(mui_cursor==i)gsKit_prim_sprite(gs,x-6,y+3,gs->Width-20,y+ROW+1,1,theme->bar);
             text_fit(x,y,line,mui_cursor==i?C_SEL:C_TEXT,gs->Width/2-32);y+=ROW;
         }
-        if(mui_capture)text(24,gs->Height-96,mui_cancel?"> Cancel binding: press gamepad X":"Gamepad DOWN: select Cancel binding",C_DIM);
         text(24,gs->Height-68,mui_capture==1?"Release inputs first":mui_capture?"Waiting for USB input...":mui_notice,C_DIM);
-        text(24,gs->Height-40,"START saves   SQUARE unbinds   SELECT changes navigation",C_DIM);
     }
+    mui_foot(mui_screen&&!mui_warn);
     frame_end();
 }
 /* Returns 1 to leave this submenu. Captured inputs are consumed by caller. */
 static int mui_ui(unsigned nb,unsigned physical){
     unsigned count=mk_control_count(mui_players[mui_player_slot].profile.type);
+    if((nb&MUI_BACK)&&!mui_capture){
+        if(!mui_screen)return 1;
+        if(mui_warn)mui_warn=0;
+        else if(mui_screen==2){mui_screen=1;mui_cursor=0;}
+        else{mui_players[mui_player_slot]=mui_backup;mui_configure(mui_player_slot);mui_screen=0;mui_cursor=0;mui_notice[0]=0;}
+        nb=0;
+    }
     if(!mui_screen){
         if(!(mui_refresh++%60))mui_list(mui_devices);
         if(nb&PAD_UP)mui_cursor=(mui_cursor+7)%8;

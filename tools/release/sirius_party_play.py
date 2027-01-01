@@ -196,6 +196,12 @@ def stage(arcade, native, N):
     return container(native, [*screen.order.values(), *window.order.values()], animations, SIZES, BACK)
 
 
+def turntable_left(lane, side):
+    """A side's lane as the game has it for both: it turns that round where the turntable is at the right."""
+    from PIL import ImageOps
+    return ImageOps.mirror(lane) if side else lane
+
+
 def frame(arcade, native, N, side, black):
     """The arcade's frame of a side with what the game draws itself: the lane as sprite 3, the keys as 12 to 15."""
     from PIL import Image
@@ -204,7 +210,7 @@ def frame(arcade, native, N, side, black):
     left = LANES[side] - 9 - 460 * side                 # the lane's own art stands at 9 or 469 and has borders
     inside = (left, 0, left + LANE[0], LANE[1])
     fixed = [blank] * FIRST + [N.Sprite(light(arcade.animations[name], n * STEP, N)) for name in GAUGE for n in range(STEPS)]
-    fixed[LANE_SPRITE] = N.Sprite(Image.new('RGBA', LANE, (0, 0, 0, 255)) if black else lane.crop(inside))
+    fixed[LANE_SPRITE] = N.Sprite(Image.new('RGBA', LANE, (0, 0, 0, 255)) if black else turntable_left(lane.crop(inside), side))
     lane.paste((0, 0, 0, 0), inside)
     keys, turned = keys_of(arcade, side)
     fixed[12 + 2 * side], fixed[13 + 2 * side] = N.Sprite(keys), N.Sprite(turned)

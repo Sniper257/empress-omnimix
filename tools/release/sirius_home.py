@@ -17,12 +17,16 @@ AROUND = 7                                              # px from a bar to the o
 FRAMES = {1: ('single', None), 2: ('wide', None), 3: ('double_left', None), 4: ('double_wide', None), 5: ('single', (5, 0)), 6: ('single', (465, 0)),
           20: ('wide', (22, 159)), 29: ('single', (216, 334))}      # sprites: which frame, from where in it
 DRAWN_ON = {11: (1, (5, 112)), 12: (1, (5, 112)), 30: (1, (216, 334))}     # with something of EMPRESS's over it, which stays: her frame, from where
-MOVIE, TORN, TITLE = 13, 15, 14                         # the movie, the one that MISS cuts up; the title that was made for the brightness
+TORN, TITLE = 15, 14                                    # the movie that MISS cuts up; the title, from sirius_traces
+# KEY CONFIG's picture: the lines between the lanes in the arcade's wide frame, and where the game wants them; the lanes' lower end, and the lettering's upper
+KEY_CONFIG, LANE, EDGE, LANES_FOOT, WORDS_TOP = 20, 28, 5, 162, 209
+LANES_FROM, LANES_TO = (68, 96, 120, 148, 172, 200, 224, 252, 253), (*range(73, 270, LANE), 270)
 KEYS = {9: (1, None), 22: (.72, 'left'), 23: (.72, 'right')}        # the option window: how large, the side of its name
 WINDOW = 172, 172, 172, 255
 # CUSTOMIZE (453)
 TABS, LIGHTS, OPEN_FROM, CHOSEN_ROW = (52, 53), (49, 50, 51), 272, (286, 176, 640, 226)
 OPTIONS_TITLE = 108, 121, 72                            # the animations of its title and hints; the place that the game fills with the page's title
+CHOICE_ROW, LOWER = 30, 3                                # the light of a choice: from this row on it is lower, under the name
 KEPT = 69, 85                                           # CUSTOMIZE's animation while it is there, in it many times the one with the header
 OPTIONS_CORNER, CORNER, NAME = (109, 42), (81, 48), 56  # an animation, the bar in it; CUSTOMIZE's title
 LONG, TURN, TURNS = 32000, 60, 40                       # frames, those of the S; how many in one
@@ -35,14 +39,17 @@ WORDS_FROM = 100                                        # px: boxes further righ
 FAINT, APART = 45, 14                                   # what is no lettering; columns between that and a star beside it
 ORANGE = 153, 156, 76, 100, *range(204, 220), *range(248, 252)
 # RECORDS (305), STATISTICS (306), the first setup (309), FREE (197)
-RECORDS_WORDS = {81: 'BLACK ANOTHER', 82: 'ANOTHER', 83: 'NORMAL', 84: 'HYPER', 85: 'DOUBLE', 86: 'SINGLE', 87: 'ALL'}
-STATISTICS_WORDS = {314: 'BLACK ANOTHER', 316: 'ANOTHER', 317: 'NORMAL', 319: 'HYPER', 323: 'DOUBLE', 325: 'SINGLE', 345: 'TOTAL'}
+RECORDS_WORDS = {81: 'ANOTHER', 82: 'BLACK ANOTHER', 83: 'NORMAL', 84: 'HYPER', 85: 'DOUBLE', 86: 'SINGLE', 87: 'ALL'}
+STATISTICS_WORDS = {314: 'ANOTHER', 316: 'BLACK ANOTHER', 317: 'NORMAL', 319: 'HYPER', 323: 'DOUBLE', 325: 'SINGLE', 345: 'TOTAL'}
 BAR, HANGS = 13, 139                                    # the rows of the bar round OK and EXIT, and from where on something hangs from it
 RECORDS, RECORDS_WINDOW, RIVAL_RECORDS, CHOICE = 305, 10, 55, 166       # the animation of its window; the first name in it, before the others'; from one to the next
-ROWS, ROW, SCORES, SHOWN = 2, 28, 23, 45 << 8 | 55
+PASS = 120                                              # frames of the arcade's rings and rulers until they are as they were
+RINGS = 190, 45                                         # their middle, beside the list; their light
+BEHIND, ROWS, ROW, SCORES, SHOWN = 1, 2, 28, 23, 45 << 8 | 55
 ROOM = 66, 382                                          # of the rows' picture: what is between the hints above and the score window
 PAGE, FROM = 'PLAYDATA_PAGE5', 120                      # the arcade's page without a word on it, from where it is dark enough
 FREE_STATS = 399
+PULSE, PULSE_LIGHT = 30, 30                             # DIF_ROOP's: frames from one light to the next; its strength here
 PLATES, NOTICE = {97: 98, 99: 100, 101: 102, 103: 104, 105: 98, 106: 107}, 95
 NOW_SETTING = 9
 
@@ -85,7 +92,7 @@ def play_frames(parts):
 def frames_of(read, name):
     """The frame of a reader of older_frames.py in all its widths."""
     import older_frames as F
-    (single, _), (double, _) = read
+    (single, _), (double, *_) = read
     double = F.double(double)
     return {width: image.convert('RGBA') for width, image in (
         ('single', single), ('wide', F.widened(single, name)), ('double_left', F.double_left(double, name)), ('double_wide', F.double_wide(double, name)))}
@@ -93,6 +100,19 @@ def frames_of(read, name):
 
 def cut(image, at, size):
     return image.resize(size) if at is None and image.size != size else image if at is None else image.crop((*at, at[0] + size[0], at[1] + size[1]))
+
+
+def nine_lanes(frame):
+    """KEY CONFIG's lanes as the game puts the buttons on them: two of the turntable's, one for each direction, and seven keys, all as wide."""
+    (first, *_, end), (to, *_) = LANES_FROM, LANES_TO
+    out = frame.copy()
+    stretch = lambda box, x, width: out.paste(frame.crop(box).resize((width, box[3] - box[1])), (x, box[1]))
+    for a, b, x, y in zip(LANES_FROM, LANES_FROM[1:], LANES_TO, LANES_TO[1:]):
+        stretch((a, 0, b, WORDS_TOP), x, y - x)
+    stretch((first - EDGE, 0, first, WORDS_TOP), first - EDGE, to - first + EDGE)      # beside the turntable, which stays round
+    out.paste(frame.crop((first, 0, first + 2, LANES_FOOT)), (to - LANE, 0))
+    stretch((end - 1, WORDS_TOP, end, frame.height), end, frame.width - end)
+    return out
 
 
 def carried_over(old, page, new):
@@ -154,7 +174,8 @@ def options(native, parts, tools):
     S[TAB].image = tab(bars, S[TAB].size, 'left')
     bar_light(native, CHOSEN, bars, CHOSEN_TAB, 'left')
     framed_previews(native, play_frames(parts))
-    S[MOVIE].image, S[TORN].image = S[TITLE].image, torn(S[TITLE].image)
+    S[KEY_CONFIG].image = nine_lanes(S[KEY_CONFIG].image)
+    S[TORN].image = torn(S[TITLE].image)
     for n, (zoom, side) in KEYS.items():
         S[n].image = option_window(art, S[n].size, zoom, side)
     title, hints = (native.animations[n] for n in OPTIONS_TITLE[:2])         # the title stands still but for a new page; the hints go round before it
@@ -210,6 +231,15 @@ def framed(*numbers, front=False):
     return change
 
 
+def lowered(border, row, by):
+    """A border with all from a row on lower: the row itself fills in."""
+    out = border.copy()
+    out.paste(border.crop((0, row, border.width, border.height - by)), (0, row + by))
+    for y in range(row, row + by):
+        out.paste(border.crop((0, row, border.width, row + 1)), (0, y))
+    return out
+
+
 def customize(native, parts, tools):
     from PIL import Image
     S, bars = native.sprites, parts['tutorial']
@@ -220,6 +250,7 @@ def customize(native, parts, tools):
     bar_light(native, LIGHTS[0], bars, CHOSEN_ROW, 'right')
     for n in LIGHTS[1:]:
         S[n].image = light(bars, S[n].size)
+    S[LIGHTS[2]].image = lowered(S[LIGHTS[2]].image, CHOICE_ROW, LOWER)
     for a in native.animations:                         # hers let the backdrop through
         for r in a.records:
             if any(r.what is S[n] for n in TABS):
@@ -312,8 +343,24 @@ def training(native, parts, tools):
         S[n].image = golden(native.image(n))
 
 
+def moving(back, parts, tools):
+    """Over the arcade's still picture what moves behind its other screens: EXPERT's rings that go off into the distance, mode
+    select's two rulers, the title's stars and their map."""
+    import sirius_screens
+    N, still, title = tools.N, back.records, parts['title']
+    ring = parts['expert'].animations['X_BORDER']       # there in a band 200 high, here on the whole screen
+    ring = N.Animation([r.moved(0, 240 - ring.middle[1]) for r in ring.records], ring.length)
+    rulers = sirius_screens.ruler_pass(parts['mode'], tools)[1]
+    back.length = title.animations['TITLE_TAIKI'].length
+    for r in still:
+        r.end = back.length
+    passes = lambda what, x, light: [tools.still(what, x, 240, t, t + PASS, kind=N.ANIMATION, blend=2, pivot=(320, 240), alpha=((t, 100 << 8 | light),)) for t in range(0, back.length, PASS)]
+    back.records = passes(ring, *RINGS) + passes(rulers, 320, 100) + title.taken('TITLE_TAIKI', 'X_STAR', 'X_STAR_MAP') + still
+
+
 def records(native, parts, tools):
     S, art = native.sprites, parts['mselect']
+    moving(native.animations[BEHIND], parts, tools)
     list_rows(native, *(art.image(name).crop((120, 0, 121, ROW)) for name in ('LISTB', 'LISTR')))
     window = tools.framed(art.image('SCO_DATA_W'), S[SCORES].size)
     window.alpha_composite(art.image('SCO_DATA_FONT'), (8, 3))
@@ -366,7 +413,7 @@ def labels(words, places):
             text, out = sirius_letters.label(parts['expert'], word), Image.new('RGBA', native.sprites[n].size)
             out.alpha_composite(text, (0, (out.height - text.height) // 2))
             native.sprites[n].image = out
-            if word != 'ANOTHER' and len(places) > 2:
+            if word != 'BLACK ANOTHER' and len(places) > 2:
                 native.sprites[n + 1].image = white_of(out)
         for a in native.animations:
             a.records = [r.moved(*places[r.what]) if r.kind == CALLBACK and r.what in places and r.keys[0][0][2] < 60 else r for r in a.records]
@@ -423,9 +470,17 @@ def setup(native, parts, tools):
         S[dark].image.paste((255, 255, 255, 255), (0, 0), words)
         ImageDraw.Draw(S[dark].image).rectangle((1, 1, size[0] - 2, size[1] - 2), outline=WINDOW)
     S[NOTICE].image = gold(S[NOTICE].size)
-    chosen = {id(S[n]) for n in PLATES}                 # black letters over white ones: no pulse, as in the arcade
+    chosen = {id(S[n]) for n in PLATES}
+    def lit(r):
+        """The plate, and once it is there its own light over it, in the time of the arcade's chosen difficulty: its letters stay black."""
+        whole = all(v & 255 >= 50 for _, v in r.keys[2])
+        since = r.start if whole else max(t for t, _ in r.keys[2])
+        times = range(since, since + (r.end - since) // PULSE * PULSE + 1, PULSE // 2)
+        plate = replace(r, keys=[*r.keys[:2], [], *r.keys[3:]]) if whole else r
+        light = replace(r, start=since, keys=[*r.keys[:2], [(t, 100 << 8 | n % 2 * PULSE_LIGHT) for n, t in enumerate(times)], []])
+        return [light, plate][len(times) < 2:]                      # the first record is the topmost
     for a in native.animations:
-        a.records = [replace(r, keys=[*r.keys[:2], [], *r.keys[3:]]) if id(r.what) in chosen and r.blend and all(v & 255 >= 50 for _, v in r.keys[2]) else r for r in a.records]
+        a.records = [made for r in a.records for made in (lit(r) if id(r.what) in chosen and r.blend else [r])]
 
 
 def free_window(native, art, tools):

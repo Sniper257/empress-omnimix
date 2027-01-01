@@ -117,7 +117,7 @@ def need_packages(*modules):
                  '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
 
 
-def titles_and_holds(contents, megamix, work, made, older=()):
+def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None):
     """What every installation needs of the skins: its songs' titles (but for those just made; those of the Resort Anthem
     and Lincle arcades where their data is given), the styles' logos and the charge notes."""
     lists = music_lists(contents)
@@ -134,7 +134,7 @@ def titles_and_holds(contents, megamix, work, made, older=()):
     import arcade_batch
     import style_logos
     print('== the styles\' logos')
-    style_logos.build(contents, megamix)
+    style_logos.build(contents, megamix, infinitas)
     print('== charge notes')
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
@@ -166,11 +166,12 @@ def lincle_look(older, megamix, disc=None, own=None):
             lincle_customize.build(folder, megamix)
 
 
-def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
+def sirius_look(contents, older, megamix, work, picture=None, sprites=None, disc=None):
     """SIRIUS as a PS2 game: SIRIUS's own menus and play frames, and no other skins."""
     import older_frames
     import sirius_items
     import sirius_menus
+    import sirius_page
     import sirius_popups
     print('== SIRIUS\'s menus and play frames')
     for folder in older:
@@ -178,6 +179,7 @@ def sirius_look(older, megamix, picture=None, sprites=None, disc=None):
             older_frames.build(folder, megamix)
             sirius_items.build(folder, megamix)
             sirius_popups.build(folder, megamix)
+            sirius_page.build(contents, folder, megamix, work)
 
 
 def every_skin(contents, older, megamix, picture=None, sprites=None, disc=None):
@@ -220,12 +222,14 @@ def main(argv=None):
                    help="the SIRIUS, Resort Anthem or Lincle arcade's folder, for its play frames (older_frames.py) and "
                         "menu music (older_sounds.py); repeatable")
     p.add_argument('--gallery-picture', type=Path, metavar='FILE', help='a picture of your own for place 48 of SIRIUS PS2\'s gallery (sirius_gallery.py)')
+    p.add_argument('--infinitas-logo', type=Path, metavar='FILE', help='a picture of INFINITAS\'s logo, for SIRIUS PS2\'s home version songs on song select (style_logos.py)')
     p.add_argument('--party-sprites', type=Path, metavar='FOLDER', help='PNGs of your own for two characters of SIRIUS PS2\'s PARTY MODE: iroha.png, lilina.png, or by expression, iroha_kihon.png (sirius_party.py)')
     p.add_argument('--qpro-pictures', type=Path, metavar='FOLDER', help='PNGs of your own for the Qpro parts of LINCLE PS2 that have none (lincle_qpro_own.py)')
     p.add_argument('--disc', type=Path, metavar='ISO', help='EMPRESS\'s first disc, for the page about a bright room before the title of an arcade as a PS2 game (sirius_warning.py)')
     p.add_argument('--fit-dvd', action='store_true', help='an arcade as a PS2 game (home_games.py): small enough for a DVD (dvd_size.py)')
     p.add_argument('--resort', type=Path, metavar='FOLDER', help="the Resort Anthem arcade's folder: its movies, titles and title cards for the songs it has (older_titles.py), where --older does not name it")
     p.add_argument('--notes', type=Path, metavar='FOLDER', help="the Lincle arcade's folder, for SIRIUS or Resort Anthem as a PS2 game: its kinds of notes to choose under CUSTOMIZE (note_choices.py)")
+    p.add_argument('--best', action='store_true', help='an arcade as a PS2 game: room for a dual-layer DVD without its additional songs, for whole music and better movies')
     p.add_argument('--dual-layer', action='store_true', help='an arcade as a PS2 game: also the songs of its second list (sirius-ps2-dl.txt, resort-ps2-dl.txt, lincle-ps2-dl.txt), folders by style, room for a dual-layer DVD')
     p.add_argument('--out', type=Path, help='work folder (default MEGAMIX/arcade-batch)')
     a, batch_args = p.parse_known_args(argv)
@@ -244,6 +248,16 @@ def main(argv=None):
         sys.exit('%s is not a MEGAMIX folder (no EMPRESS folder)' % megamix)
     need_packages('numpy', 'PIL', 'fontTools', 'numba')
 
+    import dvd_size
+    import home_games
+    a.fit_dvd |= a.best
+    limit = dvd_size.DUAL_LAYER if a.dual_layer or a.best else dvd_size.LIMIT
+    lowered = (limit if a.fit_dvd else dvd_size.enabled(megamix) and dvd_size.limit(megamix)) == dvd_size.LIMIT
+
+    if a.fit_dvd and not a.skip_movies:
+        import arcade_movie
+        arcade_movie.put_away(megamix, work, limit)
+
     made = ()
     if not a.skip_songs:
         import arcade_batch
@@ -252,7 +266,6 @@ def main(argv=None):
             sys.exit('no music_data.bin under %s/data/info: give --db arcade-songs.json' % contents)
         music = [] if '--db' in batch_args else [x for f in lists for x in ('--music', str(f))]
         print('== songs (%s)' % ', '.join(str(f.relative_to(contents)) for f in lists) if music else '== songs')
-        import home_games
         home = home_games.of_list(batch_args)
         if home:
             batch_args += ['--only-listed'] + (['--black-anothers', str(a.disc)] if a.disc else [])
@@ -261,25 +274,25 @@ def main(argv=None):
             import sirius_charts
             sounds = sirius_charts.folder(a.older)
             batch_args += ['--levels-of-2009'] + (['--charts-of', str(sounds)] if sounds else [])
+        batch_args += [] if lowered else ['--whole-music']
         made = arcade_batch.main([str(contents), str(megamix), '--install'] + music + batch_args) or ()
 
-    import dvd_size
-    import home_games
     if a.fit_dvd or dvd_size.enabled(megamix):
         print('== DVD size')
-        dvd_size.drop(megamix, limit=(dvd_size.DUAL_LAYER if a.dual_layer else dvd_size.LIMIT) if a.fit_dvd else None)
-        import stream_rate
-        stream_rate.lower_all(megamix)
+        dvd_size.drop(megamix, limit=limit if a.fit_dvd else None)
+        if lowered:
+            import stream_rate
+            stream_rate.lower_all(megamix, kept=work / 'music at 32 kHz')
 
     home, older = home_games.home_of(megamix), [a.resort] * bool(a.resort) + a.older
     if not a.skip_skins or home and not a.only:
-        titles_and_holds(contents, megamix, work, made, older)
+        titles_and_holds(contents, megamix, work, made, older, a.infinitas_logo)
         if home is home_games.RESORT:
             resort_look(older, megamix, a.disc)
         elif home is home_games.LINCLE:
             lincle_look(older, megamix, a.disc, a.qpro_pictures)
         elif home:
-            sirius_look(a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
+            sirius_look(a.contents, a.older, megamix, work, a.gallery_picture, a.party_sprites, a.disc)
         else:
             every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
         if home:
@@ -309,7 +322,7 @@ def main(argv=None):
         resort = older_titles.folder(older)
         print('== movies')
         arcade_movie.main([str(contents), str(megamix)] + (['--older', str(resort)] if resort else [])
-                          + (['--discs', str(a.disc)] if home and a.disc else []))
+                          + (['--discs', str(a.disc)] if home and a.disc else []) + ['--sets', str(work)])
 
     print('done: rebuild the launcher cache before playing if you use one')
 

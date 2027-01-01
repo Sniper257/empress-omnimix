@@ -40,6 +40,7 @@ static u32 container[4];static s32 put;
 #define SKIN_ENTRIES 0
 #define skin_word(a) container
 #define play_kind() 5
+static u8 flow_extra=1;
 #define number_put(n,v,x,y) ((void)(n),(void)(x),(void)(y),put=(v))
 static s32 party_chart(s32 k){return k==1000+3-SONG_KEY?1:-1;}
 static s32 party_next(s32 screen)
@@ -99,6 +100,10 @@ int main(void)
     /* STANDARD itself stays as it is */
     sdb.event=&event;mode_party=0;assert(party_flow_begin(flow,0)&&!party_on()&&mode<0&&party_flow_first()==FLOW_LIST&&party_kind()==1);
     I32(flow+FLOW_PHASE)=2;assert(after(5)==5&&after(0)==0&&party_sign()==5);party_total(0,9,0,0);assert(put==9);
+    /* left between two songs it shows the total of what was played, before the first it just ends */
+    I32(flow+FLOW_SCENE)=FLOW_LIST;EV_STAGE=0;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&!EV_STAGE);
+    EV_STAGE=2;assert(after(FLOW_LEAVE)==FLOW_TOTAL&&EV_STAGE==1&&!flow_extra);
+    I32(flow+FLOW_SCENE)=FLOW_TOTAL;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&EV_STAGE==1);I32(flow+FLOW_SCENE)=0;
     mode_party=1;party_flow_begin(flow,0);assert(party_on()&&!mode&&played_as==1&&!EV_STAGE&&DIFFICULTY_ROW[1]==0&&DIFFICULTY_ROW[2]==1);
     assert(party_flow_first()==0x40&&after(0)==0x41&&after(0)==FLOW_LIST&&difficulty==3);
     I32(flow+FLOW_PHASE)=1;assert(after(0)==0);I32(flow+FLOW_PHASE)=2;

@@ -29,7 +29,8 @@
         .equ O_PRESENT, 24
         .equ O_NEXT, 232
         .equ O_SLOT, 536
-        .equ O_SUMMARY, 8416
+        .equ O_SUMMARY, 8476
+        .equ O_TITLE_MARKS, 8564
         .equ O_FOLDN, 488
         .equ FOLD0, 59
         .equ NFOLD, 45
@@ -298,7 +299,7 @@ fb_hook:
         SAVE
         jal 0x213550
         nop
-        jal fold_build
+        jal fold_lists
         ld $a0, 0xa0($sp)
         RESTORE
         jr $ra
@@ -340,6 +341,8 @@ bb_hook:
         CCALL fc_hook, fold_count       # thunk 0x2113b0 (folder song count: ctx, id, diff)
         CCALL fl_hook, fold_lamp        # thunk 0x210d70 (folder lamp: ctx, id, diff)
         CCALL fl_open_hook, fold_lamp_open      # 0x190074 (the opened folder's lamp)
+        CCALL records_bar_hook, records_bar     # 0x165960 (the list's bar: screen, cursor, rows)
+        CCALL records_notes_hook, records_notes # 0x1e36e0 (most EX SCORE of a row: song, dp, difficulty)
         CCALL fo_hook, fold_copy        # thunk 0x2113c0 (open folder: ctx, id, diff, songs out, diffs out = t0)
         CCALL window_random_hook, song_window_random
         CCALL score_lamp_hook, score_lamp       # 0x22b1cc (record, x, y, opacity)
@@ -752,6 +755,28 @@ window_update_hook:
         # One full-width adapter owns both modal and alias synchronization.
         j menu_update_hook
         nop
+
+        # TRAINING's and RECORDS' screens before they are drawn: the reader of their list, then the two displaced words
+        .macro LIST_SCENE name, word0, word1, resume
+        .globl \name
+\name:
+        SAVE
+        sd $5, 0xa8($sp)
+        addiu $sp, $sp, -0x10
+        jal list_scene
+        sd $6, 0($sp)
+        ld $6, 0($sp)
+        addiu $sp, $sp, 0x10
+        ld $4, 0xa0($sp)
+        ld $5, 0xa8($sp)
+        RESTORE
+        .word \word0, \word1
+        j \resume
+        nop
+        .endm
+        LIST_SCENE records_scene_hook, 0x27bdffc0, 0xffbf0030, 0x1674c8
+        LIST_SCENE training_scene_hook, 0x27bdffb0, 0x24020005, 0x1b5de8
+        LIST_SCENE editor_scene_hook, 0x27bdffc0, 0x24020005, 0x1b26a8
 
         # Before drawing the music-select wheel, move the bounded byte window
         # around the current stable row. Other wheel instances pass through.
@@ -1771,9 +1796,36 @@ event_song_hook:
         jr $31
         nop
         .endm
+        ASSET_HOOK option_cell_hook, option_cell
+        ASSET_HOOK stats_black_hook, stats_black
+        ASSET_HOOK training_made_hook, training_made
+        ASSET_HOOK course_edited_hook, course_edited
+        .globl stats_count_hook         # 0x161c10, with $31 as it was: s4 its screen
+stats_count_hook:
+        SAVE
+        jal stats_count
+        move $4, $20
+        RESTORE
+        j 0x161fd8
+        nop
+        ASSET_HOOK training_black_hook, training_black
         ASSET_HOOK gallery_open_hook, gallery_open
+        ASSET_HOOK auto_set_hook, auto_set
+        ASSET_HOOK auto_played_hook, auto_played
+        ASSET_HOOK auto_any_hook, auto_any
+        ASSET_HOOK auto_keys_hook, auto_keys
+        ASSET_HOOK sort_there_hook, sort_there
+        ASSET_HOOK sort_rows_hook, sort_rows
+        ASSET_HOOK sort_chosen_hook, sort_chosen
+        ASSET_HOOK options_keep_hook, options_keep
+        ASSET_HOOK options_keep_all_hook, options_keep_all
+        ASSET_HOOK mode_load_hook, mode_load
+        ASSET_HOOK options_back_hook, options_back
         ASSET_HOOK gallery_new_hook, gallery_new
         ASSET_HOOK customize_open_hook, customize_open
+        ASSET_HOOK customize_new_hook, customize_new
+        ASSET_HOOK customize_any_new_hook, customize_any_new
+        ASSET_HOOK customize_chosen_hook, customize_chosen
         ASSET_HOOK gallery_place_hook, gallery_place
         ASSET_HOOK gallery_list_hook, gallery_list
         ASSET_HOOK gallery_load_hook, gallery_load
@@ -1871,6 +1923,19 @@ party_scenes_hook:
         move $5, $2
         RESTORE
         j 0x14f2e0
+        nop
+
+        # 0x1b1260(scene): the title screen's drawing, with the lines of launcher/title_marks.h before it in layer 3's list
+        .globl title_marks_hook
+title_marks_hook:
+        lui $2, %hi(sdb+O_TITLE_MARKS)
+        lw $2, %lo(sdb+O_TITLE_MARKS)($2)
+        beqz $2, 1f
+        lui $3, 0x39
+        lw $5, -0x2ccc($3)
+        sw $5, 4($2)
+        sw $2, -0x2ccc($3)
+1:      j 0x1559d0
         nop
 
         # 0x1558f0(scene): the scene ends, unless popup.c has something to show first
@@ -2532,6 +2597,7 @@ input_snapshot_hook:
         CCALL usb_setup_hook, usb_input_setup
         CCALL usb_read_hook, usb_input_read
         CCALL usb_type_hook, usb_input_type
+        CCALL usb_scratch_hook, usb_input_scratch
 #endif
 
         ASSET_HOOK ad_frame_wait_hook, ad_frame_wait
