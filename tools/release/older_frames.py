@@ -30,7 +30,7 @@ from arcade_import import older_graphics  # noqa: E402
 
 SIRIUS = {'sirius': 0, 'sirius_black': 6, 'iidx_red': 1, 'happy_sky': 2, 'distorted': 3, 'gold': 4, 'dj_troopers': 5}
 RESORT = {'resort_anthem': 0, 'resort_anthem_red': 1, 'resort_anthem_blue': 2, 'resort_anthem_silver': 3}
-LINCLE = {'lincle': 0, 'lincle_silver': 1, 'lincle_purple': 2}         # its 3 is Resort Anthem's
+LINCLE = {'lincle': 0, 'lincle_silver': 1, 'lincle_purple': 2}         # its gmframe3 is Resort Anthem's silver one, most likely left over
 OUT = 'skins/frames'
 BLACK = 0, 0, 0
 LANE, SIDE = (25, 0, 144, 321), 446         # 1P's lane; 2P's is the same mirrored, 446 to the right
@@ -1000,10 +1000,10 @@ def play(source):
     return lincle_play if source.name == 'graphic' else resort_play
 
 
-def frames(source, home=False):
-    """[(name, reader, its files)] of an arcade's graphics folder. home: also the frame that Lincle has of Resort Anthem's."""
+def frames(source):
+    """[(name, reader, its files)] of an arcade's graphics folder."""
     if (source / 'gmframe0.bin').is_file():
-        style = RESORT if source.name != 'graphic' else {**LINCLE, **play(source).OTHERS} if home else LINCLE
+        style = LINCLE if source.name == 'graphic' else RESORT
         return [(name, txp2, [source / ('gmframe%d.bin' % n)]) for name, n in style.items()]
     return [(name, sirius, [source / ('gmframe%d' % n) / f for f in ('0.gcz', 'system.idx')]) for name, n in SIRIUS.items()]
 
@@ -1041,7 +1041,7 @@ def build(folder, megamix, progress=print, home=False):
     tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'') + (letters or b'')).digest()
     files_of = [f + b + '.if' for f in FILES for b in ('', '_black')] + [LETTERS] * bool(letters)
     narrower = play(source).WIDE_EFFECT if home else {}
-    for name, reader, files in frames(source, home):
+    for name, reader, files in frames(source):
         out = Path(megamix) / OUT / name
         try:
             data = [f.read_bytes() for f in files]

@@ -28,7 +28,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                          
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays, from bit 8 the rewards popup.c has shown, then the two items that were announced; [6] customize_render.c's; [7] home version songs, then those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays, from bit 8 the rewards popup.c has shown, then the two items that were announced; [6] customize_render.c's; [7] home version songs, then those popup.c has shown, then the prizes it has (prizes.c); [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
 
 static s32 event_of(s32 k)
 {
@@ -291,6 +291,7 @@ static u32 ca_random(u32 n);
 #endif
 #include "kingdom.c"
 #include "lincle_event.c"
+#include "prizes.c"
 
 static s32 event_level(s32 key, s32 d) { return key >= SONG_KEY && key != NOSLOT ? slot_summary(key - SONG_KEY)[SUM_LEVELS + (course_side() ? 5 : 0) + d] : 0; }
 /* the arcade's condition for an EXTRA STAGE; the game itself gives one for any cleared final stage */
@@ -555,14 +556,15 @@ static void event_step(u8 *scene)
 #endif
 
 /* The frame for a song: the style's whose folder it is, the black one for the ONE MORE EXTRA STAGE, else what CUSTOMIZE says: 0 the
- * launcher's, the arcade's own; then SIRIUS's black one and the five styles' (sirius_customize.py), or Resort Anthem's or Lincle's other
- * three (resort_customize.py, lincle_customize.py); after them EMPRESS's own and with SIRIUS's its pop'n one, here EVENT_FRAMES + the game's number of them. */
+ * launcher's, the arcade's own; then SIRIUS's black one and the five styles' (sirius_customize.py), or Resort Anthem's other three or Lincle's
+ * other two (resort_customize.py, lincle_customize.py); after them EMPRESS's own and with SIRIUS's its pop'n one, here EVENT_FRAMES + the game's number of them. */
 static u32 cs_native_asset(u32 category), ca_random(u32 n);
 
 /* whether one of its choices was won: a style's frame opens with a song of its folder, as the gallery's picture does */
 static s32 frame_won(s32 n)
 {
-    return !sdb.event || skin.home_game >= GAME_RESORT || event_all() || n < 2 || n >= (s32)OWN_FRAMES(GAME_SIRIUS) || (ev_kept[4] >> (n - 2) * 4 & 15);
+    if (skin.home_game >= GAME_RESORT) return n < 1 || n >= (s32)OWN_FRAMES(skin.home_game) || prize_open(NARRATOR_SONGS + n - 1);
+    return !sdb.event || event_all() || n < 2 || n >= (s32)OWN_FRAMES(GAME_SIRIUS) || (ev_kept[4] >> (n - 2) * 4 & 15);
 }
 
 /* A lane cover opens when its song was cleared, by ASSIST too, an artist's select music when one of the artist's was played, as in
@@ -626,7 +628,7 @@ static s32 event_frame_of(void)
 /* 0x196a90: whether CUSTOMIZE offers a choice */
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
-    if (skin.home_game >= GAME_RESORT) return !kind ? frame_won(n) : kind != 4 || n < (s32)OWN_MUSICS(skin.home_game) + 2;      /* the arrow below the music is there for more */
+    if (skin.home_game >= GAME_RESORT) return !kind ? frame_won(n) : kind == 5 ? narrator_won(n) : kind != 4 || n < (s32)OWN_MUSICS(skin.home_game) + 2;      /* the arrow below the music is there for more */
     if (skin.home_game && sdb.event) return !kind ? frame_won(n) : kind == 1 ? cover_won(n) : kind == 2 ? n != OWN_TURNTABLE || item_won(0) : kind == 3 ? n != OWN_EXPLOSION || item_won(1) : kind != 4 || music_won(n);
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return state[4 + kind * 0x4d + n];

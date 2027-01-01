@@ -2282,7 +2282,7 @@ static int event_frames(u32 file[EVENT_FRAME_FILES][2], int which)
 {
     static const char *const dir[EVENT_FRAMES] = { "iidx_red", "happy_sky", "distorted", "gold", "dj_troopers", "sirius_black" };
     static const char *const resort[EVENT_FRAMES] = { "resort_anthem_red", "resort_anthem_blue", "resort_anthem_silver" };
-    static const char *const lincle[EVENT_FRAMES] = { "lincle_silver", "lincle_purple", "resort_anthem_silver" };
+    static const char *const lincle[EVENT_FRAMES] = { "lincle_silver", "lincle_purple" };
     const char *own = (home_game == GAME_LINCLE ? lincle : home_game == GAME_RESORT ? resort : dir)[which];
     int pack = 0, k;
     u32 sec, size, at;

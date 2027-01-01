@@ -20,8 +20,8 @@
 #define OWN(game,sirius,resort,lincle) ((game)==GAME_LINCLE?(lincle):(game)==GAME_RESORT?(resort):(sirius))
 #define OWN_ART_ID(game) OWN(game,SIRIUS_ART_ID,RESORT_ART_ID,LINCLE_ART_ID)
 #define OWN_COVER_ID(game) OWN(game,SIRIUS_COVER_ID,RESORT_COVER_ID,LINCLE_COVER_ID)
-#define OWN_FRAMES(game) OWN(game,7u,4u,4u)            /* then EMPRESS's own, and with SIRIUS's its pop'n one */
-#define OWN_FRAME_RANDOM(game) OWN(game,9u,5u,5u)
+#define OWN_FRAMES(game) OWN(game,7u,4u,3u)            /* then EMPRESS's own, and with SIRIUS's its pop'n one */
+#define OWN_FRAME_RANDOM(game) OWN(game,9u,5u,4u)
 #define OWN_COVER 36u
 #define OWN_COVERS(game) OWN(game,6u,6u,14u)       /* Resort Anthem and Lincle have four more in place of pictures of EMPRESS's (COVERS_IN_PLACE) */
 #define OWN_COVER_RANDOM(game) (OWN_COVER + OWN_COVERS(game))

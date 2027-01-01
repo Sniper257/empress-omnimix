@@ -89,8 +89,8 @@ int main(void){
             sprites, animations = offer.sprites, offer.animations
             group = lambda name, n, at=0: list(range(sprites[name] + at, sprites[name] + at + n))
             covers, bursts, discs = len(offer.covers) - 4, len(offer.explosions), len(offer.turntables)
-            self.assertEqual(rows[0], [*group('frames', 4), 1000, sprites['frames']])
-            self.assertEqual(rows[1], [*group('frame_icons', 4), 1000, 1007])
+            self.assertEqual(rows[0], [*group('frames', len(offer.frames)), 1000, sprites['frames']])
+            self.assertEqual(rows[1], [*group('frame_icons', len(offer.frames)), 1000, 1007])
             for row, name in (rows[2], 'covers'), (rows[3], 'cover_icons'):
                 self.assertEqual((row[36:], [row[n] for n in (14, 25, 34, 35)], row[13]), ([*group(name, covers), 1036], group(name, 4, covers), 1013))
             self.assertEqual((rows[5][9:9 + discs], rows[7][9:9 + bursts]), (group('disc_icons', discs), group('explosion_icons', bursts)))

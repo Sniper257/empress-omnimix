@@ -388,6 +388,7 @@ static const u16 event_songs[][EVENT_SONGS] = {
 static const u16 home_songs[][HOME_SONGS] = {
     { 31233, 31259, 29217, 27203, 30017, 21265, 29068, 28210, 31257, 31103, 33060 },
     { 31249, 33312, 31234, 31246, 28207, 31104, 33284, 33315, 33302, 33313, 33309 }, { 0 } };
+static const u16 narrator_songs[][NARRATOR_SONGS] = { { 18003, 18007 }, { 19025, 19014 } };      /* DAYDREAMER: MAKINO, ELECTRIC MASSIVE DIVER: MC MASSIVE-G; Drive Me Crazy: Mirin Furukawa, SA.YO.NA.RA. SUPER STAR: Mitsuru */
 static const u16 preview_songs[] = { 18023, 19034, 0 };   /* there from the start: Mermaid girl, with 灼熱Beach Side Bunny: Resort Anthem's, as EMPRESS's home version had SIRIUS's; Miami Sunset Drive with The Sampling Paradise */
 /* What stands for a song of STORY's or STEP UP's that is not installed: one with a chart as hard as the arcade says of that level, of the
  * same difficulty if there is one, that the list has not yet, and no song that has to be won. They are taken in turn, so that every song
@@ -477,7 +478,7 @@ static int event_build(void)
     sdb->event = e;
     e->rotation = home_game != 0;
     e->party.story_mode = home_game == GAME_RESORT ? MODE_STORY : home_game == GAME_LINCLE ? MODE_STEPUP : 0;
-    memset(e->reward, 0xff, sizeof e->reward);
+    memset(e->reward, 0xff, sizeof e->reward); memset(e->narrator, 0xff, sizeof e->narrator);
     if (!home_game) {                                  /* what the credits and the gallery ask for, no events */
         memset(e->song, 0xff, sizeof e->song); memset(e->home, 0xff, sizeof e->home); e->preview = NOSLOT;
         return 0;
@@ -485,6 +486,7 @@ static int event_build(void)
     for (int i = 0; i < EVENT_SONGS; i++) found += (e->song[i] = event_key_of(event_songs[home_game - 1][i])) != NOSLOT;
     for (int i = 0; i < HOME_SONGS; i++) own += (e->home[i] = event_key_of(home_songs[home_game - 1][i])) != NOSLOT;
     for (int i = 0; home_game == GAME_SIRIUS && i < REWARDS; i++) e->reward[i] = event_key_of(reward[i]);
+    for (int i = 0; home_game >= GAME_RESORT && i < NARRATOR_SONGS; i++) e->narrator[i] = event_key_of(narrator_songs[home_game - GAME_RESORT][i]);
     e->preview = event_key_of(preview_songs[home_game - 1]);
     for (int i = 0; home_game == GAME_SIRIUS && i < 5; i++) for (int j = 1; j < 4; j++) if (e->song[i * 4 + j] == NOSLOT) e->song[i * 4] = NOSLOT;     /* a folder is there with its four songs, or not */
     for (int i = 0; i < EVENT_FRAMES; i++) frames += event_frames(e->frame[i], i);

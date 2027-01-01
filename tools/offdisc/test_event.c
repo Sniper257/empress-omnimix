@@ -77,11 +77,14 @@ static void frames(void)
     rolled=0;frame(9,1,9,0);rolled=6;frame(9,1040,EVENT_FRAME_PACK,0);rolled=7;frame(9,2000,0,0);rolled=8;frame(9,2000,0,6);
     event.frame[1][0][1]=0;frame(3,1,9,0);                                                  /* not made: SIRIUS's */
     skin.home_game=0;frame(2,1,9,0);
-    event.frame[1][0][1]=1;ev_kept[4]=0;                                                    /* theirs are open from the start, also inside an event's folder */
+    event.frame[1][0][1]=1;ev_kept[4]=0;                                                    /* theirs are their own also inside an event's folder */
+    event.open=1;
     for(skin.home_game=GAME_RESORT;skin.home_game<=GAME_LINCLE;skin.home_game++){
-        event.folder=0;later(0,1,9);later(1,1000,EVENT_FRAME_PACK);later(2,1010,EVENT_FRAME_PACK);later(3,1020,EVENT_FRAME_PACK);later(4,2000,0);
-        event.folder=-1;rolled=3;later(5,1020,EVENT_FRAME_PACK);
+        s32 own=OWN_FRAMES(skin.home_game);
+        event.folder=0;later(0,1,9);for(i=1;i<own;i++)later(i,990+10*i,EVENT_FRAME_PACK);later(own,2000,0);
+        event.folder=-1;rolled=own-1;later(own+1,980+10*own,EVENT_FRAME_PACK);
     }
+    event.open=0;
     skin.home_game=GAME_SIRIUS;
 }
 
@@ -436,6 +439,30 @@ static void lincle(void)
     n=kd.on;assert(n);kingdom_finish();assert(!kd.on&&!kingdom_bosses());
     event.open=1;assert(!kingdom_closed(5));event.open=0;event.kingdom=0;assert(!kingdom_closed(5));skin.home_game=GAME_SIRIUS;
 }
+/* the narrators and frames that are to be won; songs 520, 521 are the narrators', the events' in their places */
+static void prizes(void)
+{
+    static struct kingdom kingdom;
+    s32 i;
+    memset(records,0,sizeof records);memset(event.state,0,sizeof event.state);memset(kingdom.state,0,sizeof kingdom.state);event.kingdom=0;
+    for(i=0;i<EVENT_SONGS;i++)event.song[i]=SONG_KEY+i;
+    skin.home_game=GAME_SIRIUS;assert(prize_open(0)&&!prize(0)&&!prize(2));
+    event.narrator[0]=SONG_KEY+520;event.narrator[1]=NOSLOT;skin.home_game=GAME_RESORT;
+    assert(narrator_won(0)&&!narrator_won(1)&&narrator_won(2)&&!narrator_won(3)&&prize(1)==0);          /* a song that is not there locks nothing */
+    event.narrator[1]=SONG_KEY+521;assert(!narrator_won(2));
+    done(520,3,6,0);done(520,0,5,0);assert(!narrator_won(1));done(520,4,6,0);assert(narrator_won(1)&&prize(0)==2&&!narrator_won(3));       /* BEGINNER, no FULL COMBO */
+    done(521,2,7,0);assert(narrator_won(2)&&narrator_won(3));
+    assert(frame_won(0)&&!frame_won(1)&&!frame_won(2)&&!frame_won(3)&&frame_won(4)&&frame_won(5));
+    done(4,1,2,0);assert(!frame_won(1));done(4,1,3,0);assert(frame_won(1)&&!frame_won(2));done(12,0,4,0);assert(frame_won(2)&&!frame_won(3));
+    done(EV_BONUS,2,4,0);assert(frame_won(3));
+    records[4][1][15]=0;event.open=1;assert(frame_won(1));event.open=0;assert(!frame_won(1));
+    for(i=0;i<5;i++)event.song[i]=NOSLOT;assert(frame_won(1)&&prize(NARRATOR_SONGS)==0);
+    skin.home_game=GAME_LINCLE;assert(frame_won(1)&&frame_won(2));                          /* without the kingdom */
+    event.kingdom=&kingdom;for(i=0;i<5;i++)event.song[i]=SONG_KEY+i;
+    assert(!frame_won(1)&&!frame_won(2)&&frame_won(3));kd_kept->feathers=FEATHER(BOSS_FIRST,1);assert(frame_won(1)&&!frame_won(2));
+    kd_kept->beaten=FEATHER(BOSS_SECOND,0);assert(frame_won(2)&&prize(NARRATOR_SONGS+1)==2&&prize(NARRATOR_SONGS+2)==0);
+    event.kingdom=0;skin.home_game=GAME_SIRIUS;
+}
 int main(void)
 {
     s32 i,d,f;
@@ -520,5 +547,6 @@ int main(void)
     story();
     step_up();
     resort();lincle();
+    prizes();
     return 0;
 }

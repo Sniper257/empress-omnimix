@@ -16,6 +16,9 @@ static u32 ev_kept[10];
 #define PARTY_TOLD (1u<<31)
 static u32 rewards;
 #define reward_won(i) (rewards>>(i)&1)
+enum { PRIZES = 5 };
+static s32 prizes[PRIZES];
+#define prize(i) prizes[i]
 #define party_there() 1
 #define party_song_won() (ev_party>>23&1)
 static sdb_t sdb;static struct event event;
@@ -86,6 +89,8 @@ int main(void)
     event.popup[1][1]=0;assert(!end()&&ev_home>>(HOME_SONGS+1)&1);                          /* no picture of it */
     ev_home=HOME_ALL|3<<HOME_SONGS|1<<(5+HOME_SONGS);assert(end()==8&&shown[0]==2&&shown[7]==10&&!end());
     ev_home=1|1<<3;room=1000;assert(!end()&&ended);room=0x200000;assert(end()==2&&shown[0]==0&&shown[1]==3);     /* no room: the scene ends, they wait */
+    ev_home=0;memset(prizes,0,sizeof prizes);skin.home_game=GAME_RESORT;prizes[0]=1;assert(!end());              /* the other games': narrators and frames */
+    prizes[0]=prizes[4]=2;ev_home=1;assert(end()==3&&shown[0]==0&&shown[1]==POPUP_PRIZE&&shown[2]==POPUP_PRIZE+4&&!end()&&ev_home==(1|1<<HOME_SONGS|17u<<PRIZE_TOLD));
     sdb.event=0;assert(!popup_hold((u8 *)scene));
     return 0;
 }
