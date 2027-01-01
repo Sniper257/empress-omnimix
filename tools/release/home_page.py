@@ -19,6 +19,7 @@ class Look(NamedTuple):
     head: int                                           # its rows
     title: tuple                                        # the title's corner
     gauge: callable                                     # the upper and the lower part, the line, the mark
+    logo: str                                           # of the title screen
 
 
 def lincle_gauge(arts):
@@ -74,21 +75,30 @@ def head(home, look):
     return out
 
 
+def logo(mark):
+    """As wide as SIRIUS's, in the middle of its place."""
+    from PIL import Image
+    mark = mark.convert('RGBA').crop(mark.getbbox()).convert('RGBa')
+    out, height = Image.new('RGBA', P.LOGO), round(mark.height * P.LOGO[0] / mark.width)
+    out.paste(mark.resize((P.LOGO[0], height), Image.LANCZOS).convert('RGBA'), (0, (P.LOGO[1] - height) // 2))
+    return out
+
+
 def parts(arts, look):
     from PIL import Image
     select = arts('mlist')
     lamps = [P.lamp(select, colours, 'clearlump_') for colours in P.LAMPS]
     rows = [bar(select.image(name), look.cell[0], empty) for name, empty in look.folders]
     plain, chosen = bar(select.image('listb'), *look.cell), select.image('ca_waku').convert('RGBA').resize(CHOSEN, Image.LANCZOS)
-    return [head(arts.home(), look), *rows, plain, chosen, *lamps, *look.gauge(arts)]
+    return [head(arts.home(), look), *rows, plain, chosen, *lamps, *look.gauge(arts), logo(arts('title').image(look.logo))]
 
 
 def looks():
     import lincle_home as L
     resort = 'mode_in', H.R.FRAME_FROM + 1, (*H.BESIDE, *H.ASTERISKS, 'wave_bottom', 'bubble1', 'bubble2', 'information')
     folders = ('so_clear', 150), ('so_b_difficulty', 150), ('so_bemani', 150)
-    return {'lincle': Look(folders, (10, 150), (L.FRAME, L.FRAME_FROM + 1, (*L.TITLED, *L.OTHERS, *L.INFORMATION, *L.MOVING)), HEAD, L.TITLE_AT, lincle_gauge),
-            'resort_anthem': Look(folders, (10, 150), resort, 46, H.TITLE_AT, resort_gauge)}
+    return {'lincle': Look(folders, (10, 150), (L.FRAME, L.FRAME_FROM + 1, (*L.TITLED, *L.OTHERS, *L.INFORMATION, *L.MOVING)), HEAD, L.TITLE_AT, lincle_gauge, 'logo'),
+            'resort_anthem': Look(folders, (10, 150), resort, 46, H.TITLE_AT, resort_gauge, 'rogo')}
 
 
 def build(contents, arts, name, megamix, work, progress=print):

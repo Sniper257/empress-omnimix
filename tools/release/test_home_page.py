@@ -8,7 +8,7 @@ from PIL import Image
 import home_page as H
 import sirius_page as P
 
-SIZES = {'listb': (284, 34), 'ca_waku': (288, 40), '_mselect_line': (19, 342), '_lane_light': (15, 15), 'mini_light': (22, 28)}
+SIZES = {'listb': (284, 34), 'ca_waku': (288, 40), '_mselect_line': (19, 342), '_lane_light': (15, 15), 'mini_light': (22, 28), 'logo': (600, 300), 'rogo': (501, 134)}
 
 
 def image(name):
@@ -35,6 +35,7 @@ class Page(unittest.TestCase):
                 self.assertEqual(made[row].size, (P.WIDE, H.ROW), (name, row))
                 self.assertEqual(made[row].getpixel((200, 0))[3], 255)
             self.assertEqual(made['chosen'].size, H.CHOSEN)
+            self.assertEqual((made['logo'].size, made['logo'].getbbox()[::2]), (P.LOGO, (0, P.LOGO[0])))
             self.assertTrue(all(i.width for i in made.values()))
 
 

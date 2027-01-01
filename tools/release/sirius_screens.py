@@ -331,6 +331,7 @@ FREE_HEADER = (-34, -5), (68, 69, 70, 71, 80, 81, 82, 85, 86)
 FREE_HINTS = (-46, 4), (31, 75, 76, 83, 84, 87)
 FREE_KEEP = 64, 66, 72
 FREE_MARK, FREE_WORDS = 35, (68, 70)                       # beside the row; OK and EXIT
+FREE_SHADE = 55                                         # % of black over the 3D background and what moves before it: the menu is read over them
 UNDERLINES = (98, 0), (203, 38), (312, 80)              # y, frame
 
 
@@ -448,7 +449,8 @@ def free(native, arcades, tools):
     for n, by in FREE_CHOSEN.items():
         A[n].records = [r.moved(*by) for r in A[n].records]
 
-    A[FREE_BACK].records = lasting(select, tools) + ([] if select.club else arcade.animations['X_BG'].records)
+    shade = tools.still(tools.Sprite(Image.new('RGBA', (8, 8), (0, 0, 0, 255))), 320, 240, end=LONG, zoom=((0, 8000, 6000),), alpha=((0, 100 << 8 | FREE_SHADE),), pivot=(4, 4))
+    A[FREE_BACK].records = [shade] + lasting(select, tools) + ([] if select.club else arcade.animations['X_BG'].records)
     A[FREE_BACK].length = LONG
     faster = lambda t: t * FREE_SPLASH // 180
     for n in FREE_START:

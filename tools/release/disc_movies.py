@@ -170,12 +170,12 @@ def find(songs, iso, exe, kept=None, progress=print):
         kept.write_text(json.dumps(now, indent=0) + '\n', encoding='utf-8')
     names = {source: name for source, name, _ in known}
     absent = sorted({names[n.partition('_')[0]] for number, of in wanted.items() if number not in out for n in of} - {names[s] for s in images})
-    progress('videos from your discs: %d songs, %d with what moves over them' % (len(out), sum(bool(v.containers) for v in out.values()))
+    progress('videos from your discs: %d songs, %d with an overlay' % (len(out), sum(bool(v.containers) for v in out.values()))
              + ('; more with these ISOs beside the EMPRESS one: %s' % ', '.join(absent) if absent else ''))
     if crowded:
-        progress('no room beside their sounds for what moves over the disc\'s video, another source instead: %s' % ', '.join(map(str, crowded)))
+        progress('these songs\' videos come from the arcade data, the PS2 has no memory left for the disc version\'s overlay: %s' % ', '.join(map(str, crowded)))
     if unlike:
-        progress('on a disc with other charts, so another source: %s' % ', '.join(map(str, unlike)))
+        progress('these songs\' videos come from the arcade data, as the song on your disc has other charts: %s' % ', '.join(map(str, unlike)))
     return out
 
 

@@ -417,6 +417,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
                       *((at,JAL(0x155b80),'jal','list_load_hook') for at in (0x17256c,0x15f13c,0x16e8bc)),
                       (0x1b1260,0x08055674,'j','title_marks_hook'),
                       (0x1558f0,0x27bdffe0,'j','popup_hook'),(0x1558f4,0xffbf0010,None,None),
+                      (0x1559e0,0x27bdffe0,'j','scene_frame_hook'),(0x1559e4,0xffbf0010,None,None),
                       (0x226930,0x08081784,'j','test_song'),(0x226934,0x2404001c,None,None),(0x226920,0x0808177c,'j','test_diff'),(0x226924,0x24040003,None,None),
                       (0x1fefe0,JAL(0x130b30),'jal','full_combo_hook'),(0x1feffc,JAL(0x130b30),'jal','full_combo_hook'),
                       (0x173248,0x24030061,'j','event_song_hook'),(0x17324c,0x1000fee8,None,None),
