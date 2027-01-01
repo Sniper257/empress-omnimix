@@ -1,6 +1,7 @@
 /* Host test of live_controller.c's message page without a USB controller: every button goes back one step, also beside a pop'n
  * controller, whose three directions are held for good. */
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -20,7 +21,7 @@ enum {MENU_ROOT,MENU_BIND=6,MENU_LOOKS};enum {LOOKS_USB=2};
 #include "menu_settings.h"
 static struct {u32 page,row,release,owner;s32 error;} menu;
 static struct {char path[96];} menu_control={"host:x/launcher.cfg"};
-static u32 scheme[2],raw[2],keys[2],shortcut,closed;
+static u32 scheme[2],raw[2],keys[2],shortcut,closed,drawn,wide;
 #define menu_scheme(s) scheme[s]
 #define menu_raw(s) raw[s]
 #define MENU_PAD(s) (menu_scheme(s)==1||menu_scheme(s)==4)
@@ -32,7 +33,11 @@ static u32 menu_navigation(u32 s){
  if(raw[s]&0x8000)b|=MENU_LEFT;if(raw[s]&0x2000)b|=MENU_RIGHT;return b;
 }
 static u32 menu_looks_navigation(u32 s){return MENU_PAD(s)?(raw[s]&0x20?MENU_OK:0)|(raw[s]&0x40?MENU_BACK:0):(keys[s]&0x55?MENU_OK:0)|(keys[s]&0x2a?MENU_BACK:0);}
-static void fs_text(const char *t,u32 c,s32 x,s32 y,s32 a){(void)t;(void)c;(void)x;(void)y;(void)a;}
+static u32 menu_accent(void){return 5;}
+static void menu_center(const char *t,u32 c,s32 x,s32 y,s32 w){(void)c;(void)x;(void)y;drawn++;if((s32)strlen(t)*10>w)puts(t),wide=1;}
+static void menu_place(s32 y,s32 w,u32 h){(void)y;(void)w;(void)h;}
+static void menu_window(const char *t,const char *who,s32 y,s32 h){(void)t;(void)who;(void)y;(void)h;}
+static void menu_looks_buttons(u32 from){(void)from;}
 #include "usb_hid/native.h"
 #include "usb_hid/profile_store.h"
 static mu_native_config usb_input_config;static mu_frame lb_frames[2];
@@ -43,7 +48,7 @@ static s32 vd_controller_save(const char *p,const mu_saved *s,const mu_saved_pla
 #define lb_call(c,o,q,r) 0
 #define lb_busy(c) 0
 #include "live_controller.c"
-static void frames(int n){while(n--&&menu.page==MENU_BIND)lb_update();}
+static void frames(int n){while(n--&&menu.page==MENU_BIND){lb_update();if(lb)lb_draw();}}
 static void opened(void){lb_open(0);assert(lb&&lb->state==LB_ERROR&&menu.page==MENU_BIND);frames(40);assert(menu.page==MENU_BIND);}
 int main(void){
  for(int pad=0;pad<2;pad++)for(int popn=0;popn<2;popn++){
@@ -59,5 +64,12 @@ int main(void){
   raw[0]=keys[0]=0;
   for(u32 s=1;s<3;s++){opened();shortcut=s;frames(1);assert(menu.page==MENU_LOOKS&&!closed);}
  }
- return 0;
+ /* every page: no line longer than the window */
+ raw[1]=0;lb_open(0);assert(lb);lb->missing=lb->duplicates=0xffff;lb->candidates[1].connected=1;lb->message="RELEASE / RECONNECT USB; RESTORE TO RETRY";
+ for(u32 type=0;type<3;type++)for(lb->state=0;lb->state<=LB_HOME;lb->state++)for(lb->cursor=0;lb->cursor<20;lb->cursor++)for(lb->clear=0;lb->clear<2;lb->clear++){
+  lb->draft.type=type;u32 rows=mk_control_count(type)+(lb->clear?1:6);
+  if(lb->state==LB_EDIT&&lb->cursor>=rows||lb->state==LB_CAPTURE&&(!lb->cursor||lb->cursor>mk_control_count(type)))continue;
+  drawn=0;lb_draw();assert(drawn);
+ }
+ assert(!wide);return 0;
 }

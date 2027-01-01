@@ -1,0 +1,2 @@
+@ARRAY(disc_sio2man)@
+unsigned disc_sio2man_size=sizeof disc_sio2man;

@@ -21,6 +21,9 @@
 #include "disc_game.h"
 #include "usb_input.h"
 
+extern unsigned char disc_sio2man[];                    /* ci/module-templates/disc_modules.c.in */
+extern unsigned disc_sio2man_size;
+
 #define SECTOR 2048u
 #define CHUNK 256u                                      /* sectors between two looks at the controllers */
 #define TRIES 16
@@ -59,16 +62,14 @@ static void start_seen(void)
     if (pad_now() & PAD_START) start_held = 1;
     for (int p = 0; p < 2; p++) if (usb_navigation(p) & PAD_START) start_held = 1;
 }
-static void usb_start(void)
-{
-    sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
-    mui_ensure_boot();
-}
-
+/* The console's own SIO2MAN cannot share the card slot: with the game on a card there (Open PS2 Loader, MMCE) its reads and the
+ * controllers' would run into each other. The SDK's can. */
 static void modules(void)
 {
-    static const char *const name[] = { "rom0:SIO2MAN", "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
+    static const char *const name[] = { "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
     SifInitRpc(0);
+    sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
+    if (SifExecModuleBuffer(disc_sio2man, disc_sio2man_size, 0, 0, 0) < 0) SifLoadModule("rom0:SIO2MAN", 0, 0);
     for (u32 i = 0; i < sizeof name / sizeof *name; i++) SifLoadModule(name[i], 0, 0);
     padInit(0);
     for (int port = 0; port < 2; port++) padPortOpen(port, 0, pads[port]);
@@ -451,7 +452,7 @@ static void usb_page(void)
 {
     u32 old = ~0u;
     frame_begin(); text_c(210, "Starting USB...", TEXT); frame_end();
-    usb_start();
+    mui_ensure_boot();
     mui_enter();
     for (;;) {
         u32 held = navigation(!mui_capture), press = held & ~old;        /* what is bound is not a way through the page */
@@ -526,7 +527,7 @@ int main(void)
     for (u32 i = 0; i < head.options; i++) value[i] = head.option[i].chosen;
     mcInit(MC_TYPE_MC);
     mui_load(SETTINGS_ROOT);
-    if (usb_set()) usb_start();                         /* they are found while the game is read */
+    if (usb_set()) mui_ensure_boot();                         /* they are found while the game is read */
     /* ReMOD's part is in the kernel's memory, which this program still needs: last of all */
     for (u32 i = 0; i < head.parts; i++) {
         const struct dg_part *p = head.part + i;

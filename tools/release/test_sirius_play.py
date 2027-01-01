@@ -1,6 +1,8 @@
+import struct
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     from PIL import Image
@@ -56,6 +58,30 @@ class Letters(unittest.TestCase):
         self.assertIn('#define PLAY_NO_EFFECT %d\n' % P.SPRITES, text)
         self.assertIn('#define PLAY_CONT %d\n' % P.CONTAINER, text)
 
+
+@unittest.skipIf(P is None, 'Pillow or numpy is not installed')
+class FullCombo(unittest.TestCase):
+    def test_entries_without_a_picture_do_not_end_an_animation(self):
+        entry = lambda kind, what: struct.pack('<6HI2h4I', kind, what, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0)
+        data = entry(N.SPRITE, 0) + entry(N.SPRITE, 0xffff) + entry(N.SPRITE, 1) + struct.pack('<2H', 0xffff, 0) + struct.pack('<4H2h', 0, 0, 0, 90, 320, 240) + bytes(16)
+        made = N.records(data, None, ['a', 'b'])(0)
+        self.assertEqual([r.what for r in made.records], ['a', 'b'])
+
+    def test_it_has_the_arcades_pictures_in_empress_places(self):
+        for number, (count, _, failed, _) in P.NOTES.items():
+            native = types.SimpleNamespace(sprites=[N.Sprite(None, 0, (0, 0), (8, 8)) for _ in range(count)], animations=[N.Animation() for _ in range(failed + 1)])
+            native.used, native.packed = (lambda: None), (lambda: native)
+            native.image = lambda n: Image.new('RGBA', (8, 8))
+            shown = [*P.SPLASH[number], P.LINE_GLOW[number]]
+            native.animations[0].records = [types.SimpleNamespace(what=native.sprites[n]) for n in shown]
+            asked = []
+            arcade = types.SimpleNamespace(image=lambda n: asked.append(n) or Image.new('RGBA', (16, 16)), animations={'MISS': N.Animation()})
+            tools = types.SimpleNamespace(halved=lambda *_: None, centred=lambda image, size: image, screens=types.SimpleNamespace(trimmed=lambda *_: None))
+            with mock.patch.object(P, 'sign', lambda _: None), mock.patch.object(P, 'undotted', lambda image: image):
+                P.signs(number, native, arcade, tools)
+            self.assertEqual(asked, [*P.SPLASH[number].values()])
+            self.assertEqual([native.sprites.index(r.what) for r in native.animations[0].records], shown[:-1])
+            self.assertTrue(all(native.sprites[n].image.size == (8, 8) for n in P.SPLASH[number]))
 
 if __name__ == '__main__':
     unittest.main()
