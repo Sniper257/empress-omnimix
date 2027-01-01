@@ -201,3 +201,16 @@ void course_fade(u8 *animation, s32 opacity, s32 light)
     s32 left = 16 - course_away * course_away;
     ((void (*)(u8 *, s32, s32))0x130d10)(animation, left > 0 ? opacity * left / 16 : 0, light);
 }
+/* the light round Lincle's chosen difficulty, a callback's record: flashes as it gets there, and dots run round it (its clip diff_waku_select,
+ * three animations after EMPRESS's for the boxes, lincle_courses.py) */
+#define COURSE_CONTAINER 457
+#define COURSE_LIGHT 78
+#define COURSE_LIGHT_FRAMES 60
+void course_light(const s32 *record, const u8 *state)
+{
+    static s32 was, tick;
+    s32 difficulty = I32(state + 0x48), on = ((s32 (*)(const u8 *))(unsigned long)I32(state + 0x964))(state + 0x7c4);       /* on its way to the chosen one's box */
+    if (was != difficulty) { was = difficulty; tick = 0; }
+    animation_draw(COURSE_CONTAINER, COURSE_LIGHT + difficulty, tick, 1, record[2] + on - 71, record[3] - 84, 100, 100, *(const short *)(record + 8), record[15]);
+    tick = (tick + 1) % COURSE_LIGHT_FRAMES;
+}

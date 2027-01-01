@@ -73,10 +73,16 @@ def course_select(native, arts):
     art = arts('expert', SOFT, lincle_select.EVEN, FULL)
     small, large = CourseLetters(art), CourseLetters(art, small=False)
     frame = R.endless(art, 'expert_in', FROM, without=('cate_hitchart', 'yaji_yellow1', 'yaji_yellow2'))
+    boxed = {name: Sprite(art.image('waku_' + name)) for name in ('normal', 'hyper', 'another')}
     boxes = R.course_boxes(art, LIGHT_AT, LIGHT_PIVOT)
     style = M.still(12, *STYLE_AT, start=STYLE_FROM, end=R.S.LONG, pivot=STYLE_PIVOT, kind=CALLBACK)
     R.shown(A[R.COURSE_MAIN], frame, [style, *boxes])
     A[R.COURSE_MAIN].records += [M.still(R.COURSE_LIST, 357, 204, end=R.S.LONG, kind=CALLBACK), *behind(art, arts, 'expert_bg')]
+    for name in 'normal', 'hyper', 'another':           # offdisc/courses.c, course_light
+        lit = art.animation('diff_waku_select')
+        for r in R.named(art, lit, ('waku_normal',)):
+            r.what = boxed[name]
+        A.append(lit)
     light = R.endless(art, 'expert_change', LIGHT)
     A[R.COURSE_MARK].records, A[R.COURSE_MARK].length = light.records, light.length
 

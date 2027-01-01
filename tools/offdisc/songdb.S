@@ -1763,11 +1763,20 @@ course_light_hook:
         addiu $5, $3, 24
 1:      lw $4, 0($19)
         bne $4, $5, 3f
+        lui $3, %hi(skin+148)
+        lw $3, %lo(skin+148)($3)
+        li $4, 3                        # GAME_LINCLE: its light moves (courses.c)
+        beq $3, $4, 4f
         li $4, 35
         sw $4, 0($19)
 2:      lw $4, 0x9e0($2)
         j 0x16f878
         nop
+4:      SAVE
+        move $4, $19
+        jal course_light
+        move $5, $2
+        RESTORE
 3:      j 0x16fb68
         nop
 
