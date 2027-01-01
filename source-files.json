@@ -1492,7 +1492,7 @@
   "tools/offdisc/kingdom.c": "351f92908e606f94d9db8f066d95ff09c57ad0ce0e5984e0a193dec3229924a8",
   "tools/offdisc/kingdom_flow.c": "3032a712ecffec9d68ec996f2a04a3b0c3c68d89b74da4ec61742b3fe7edc7b2",
   "tools/offdisc/kingdom_play.c": "8167f6071882a99406db544381bbcb4c8aafcff9f4cf1aee124cf7a2ded78799",
-  "tools/offdisc/kingdom_screens.c": "7804196e09a16e40d6a2c8e47db23526612f5427098347504a4e6edd39296149",
+  "tools/offdisc/kingdom_screens.c": "10213ad6c7c62dfc78d36fe00171250fd4ae27fbd1c1549ccc0c162117082300",
   "tools/offdisc/lane_options.c": "1b9b2623e98d69582250c9d46d549b3c1960c94132eb3a84bb78998befaa440f",
   "tools/offdisc/launcher/Makefile": "426ad4c6438855b8d0851a0ed79892f60512ade76ad11b06c06108b5436fd5ab",
   "tools/offdisc/launcher/alphabet_catalog.h": "9f813a566f3fa1d9e148c14e0900d1b7511f6ffce08718123c012214f1abe7ea",

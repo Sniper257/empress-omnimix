@@ -22,8 +22,10 @@ static s32 kingdom_sine(s32 a)
     if (a >= 1800) { a -= 1800; sign = -1; }
     half = a * (1800 - a) / 100;
     p = 40500 - half;
-    return sign * (4000 * half / p);
+    return sign * ((4000 * half + p / 2) / p);
 }
+/* of a length, to the nearest pixel */
+static s32 kingdom_part(s32 length, s32 a) { s32 v = length * kingdom_sine(a); return (v + (v < 0 ? -500 : 500)) / 1000; }
 /* how far a movement of so many frames has come, of 1000: the arcade's, by a sine */
 static s32 kingdom_eased(s32 t, s32 frames) { return t <= 0 ? 0 : t >= frames ? 1000 : kingdom_sine(900 * t / frames); }
 
@@ -116,7 +118,7 @@ static s32 bosses_step(struct party_scene *s, u32 input)
     bosses_middle(BOSS_BACK, 325, 421, 320, 240, 100, i, 100 - i, 11);
     for (i = 0; i < kingdom.n; i++) {
         s32 a = i * 3600 / kingdom.n - bosses_angle(t), of = kingdom.boss[i];
-        bosses_middle(BOSS_MINIS + of * 3 + bosses_chart(of, kingdom.wanted), 78, 94, 320 - 150 * kingdom_sine(a) / 1000, 240 - 200 * kingdom_sine(a + 900) / 1000, 100, 100, 0, 10);
+        bosses_middle(BOSS_MINIS + of * 3 + bosses_chart(of, kingdom.wanted), 78, 94, 320 - kingdom_part(150, a), 240 - kingdom_part(200, a + 900), 100, 100, 0, 10);
         LOOP_PAD();
     }
     at = t - kingdom.changed;
