@@ -19,7 +19,7 @@ class Choices(unittest.TestCase):
             numbers = dict(re.findall(r'#define (LINCLE_COMBOS|NOTE_KINDS) (\d+)', (OFFDISC / header).read_text(encoding='utf-8')))
             self.assertEqual((int(numbers['LINCLE_COMBOS']), int(numbers['NOTE_KINDS'])), (len(C.COMBOS) - 1, C.KINDS))
         runtime = (OFFDISC / 'custom_choices.c').read_text(encoding='utf-8')
-        self.assertIn('ch_count[CH_NOTES] + 4u', runtime)       # a category's two names and two sentences after its icons
+        self.assertIn('2 * ch_count[row] + 3u', runtime)        # a category's icons and as many small names, its name, two sentences
 
     def test_the_launcher_names_the_runtimes_calls_in_their_order(self):
         order = re.search(r"'ch_' \+ n\] for n in \((.+?)\)", (OFFDISC / 'build_vdisc.py').read_text(encoding='utf-8'))[1]
@@ -36,6 +36,18 @@ class Choices(unittest.TestCase):
         native = SimpleNamespace(image=lambda n: Image.new('RGBA', (140, 14), (n - 600, 0, 0, 255)), sprites={n: SimpleNamespace(size=(140, 14)) for n in range(600, 630)})
         self.assertEqual([C.word(native, 'NOTES', small).size[0] for small in (False, True)], [70, 9 + 9 + 8 + 8 + 9 + 4])
         self.assertEqual(C.word(native, 'FULL COMBO', False).size[0], 9 * 14 + 6)
+        self.assertEqual(C.word(native, 'FULL COMBO 10', True).size[0], 100)            # the next label begins after 102
+
+    def test_digits_are_strokes_of_the_small_letters(self):
+        from PIL import Image
+        stroke = Image.new('RGBA', (2, 10))
+        stroke.paste((128, 128, 128, 255), (0, 2, 2, 10))       # Resort Anthem's stand lower
+        shown = {n: C.digit(stroke, n).getchannel('A').point(lambda v: v // 255).tobytes() for n in C.BARS}
+        self.assertEqual(len(set(shown.values())), 10)
+        self.assertEqual(len(shown['1']), 20)
+        rows = [shown['4'][6 * y:6 * y + 6] for y in range(10)]
+        self.assertEqual(rows, [bytes(6)] * 2 + [b'\1\1\0\0\1\1'] * 3 + [b'\1' * 6] * 2 + [b'\0\0\0\0\1\1'] * 3)
+        self.assertEqual(shown['0'][12:18], b'\0\1\1\1\1\0')
 
     def test_without_the_folder_there_is_no_choice(self):
         with tempfile.TemporaryDirectory() as folder:

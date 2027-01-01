@@ -441,19 +441,19 @@ def extended(data, number, drawn, more, first=None):
     return data[:table] + b''.join(struct.pack('<2I', whole, len(part)) for whole, part in chunks) + b''.join(part for _, part in chunks)
 
 
-def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1):
+def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1, high=1024):
     """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets if it has room; of the last of its kind
-    (`alone`) where some are named."""
+    (`alone`) where some are named. high: with a sheet's height fewer are needed, as a wide one is taken where the smallest is too high."""
     out, named = [], any(isinstance(s.alone, str) for s in sprites)
     for s in sprites:
         for group in () if s.alone is True else [g for g in out if g[0].alone == s.alone][-back:] if named else [g for g in out[-back:] if not g[0].alone]:
-            fits = packed(tuple(q.image.size for q in group + [s]))
+            fits = packed(tuple(q.image.size for q in group + [s]), high)
             if fits and fits[1] <= SHEET[1] and fits[0] * fits[1] <= most:
                 group.append(s)
                 break
         else:
             out.append([s])
-    return [((f[0], f[1]), f[2], g) for g in out for f in [packed(tuple(q.image.size for q in g))]]
+    return [((f[0], f[1]), f[2], g) for g in out for f in [packed(tuple(q.image.size for q in g), high)]]
 
 
 def distinct_colours(pixels, **more):

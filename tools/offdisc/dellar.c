@@ -7,7 +7,7 @@
 static const u16 dellar_song[8] = { 500, 400, 300, 250, 200, 200, 150, 150 };
 static const u16 dellar_part[QPRO_KINDS] = { 1200, 1500, 900, 1500, 2400 };
 
-enum { DELLAR_WORD = 10, DELLAR_PLUS, DELLAR_SIGN };                         /* sprites after the digits */
+enum { DELLAR_WORD = 10, DELLAR_PLUS };                         /* sprites after the digits */
 #define DELLAR_DIGIT 10                 /* from one digit to the next */
 #define DELLAR_WIDE 41                  /* the word with its colon */
 #define DELLAR_GAP 10

@@ -1,6 +1,7 @@
 """NOTES as a category of CUSTOMIZE in the PS2 game of an arcade, and in Lincle's FULL COMBO as another (offdisc/custom_choices.c): SIRIUS and
 Resort Anthem have one kind of notes, the Lincle arcade twelve. Lincle's eleven others are added to copies of the game's finished
-containers, so that its own stay as they are and serve where there is no Lincle folder:
+containers, so that its own stay as they are and serve where there is no Lincle folder. Lincle's Qpro has a row there, too, which opens
+offdisc/qpro_screen.c:
 
   skins/menus/<game>/notes/109.if, 146.if     the play screen's, with four pictures for each kind (Lincle's have them already)
                            453.if             CUSTOMIZE, with the categories' names, help and icons
@@ -8,11 +9,13 @@ containers, so that its own stay as they are and serve where there is no Lincle 
 import hashlib
 from pathlib import Path
 
+import lincle_qpro as Q
 import native_anim as N
 import resort_play
 import resort_screens
 import sirius_customize
 import sirius_menus as M
+from older_frames import Txp2
 
 FOLDER, NUMBERS = 'notes', 'numbers.txt'
 PLAY, SCREEN, OPTIONS = (109, 146), 453, 195
@@ -23,16 +26,23 @@ OWN = 606, 610, 601                                     # the game's own in 109
 COMBOS, COMBO_CLIP = tuple('fcombo%02d' % n for n in range(10)), '1p_fullcombo'
 COMBO_FRAMES = {2: 45, 8: 40, 9: 50}                    # the one that shows best which it is, FRAME for the others
 COMBO_FRAME, COMBO_BOX = 25, (25, 195, 169, 275)        # and the part of the screen
+QPRO_BOX = 1, 12, 95, 63                                # the part of a figure's box
 ICON_ROWS = ((0, 1), 5), ((2,), 15)                     # of a kind's pictures, and how far down in the icon
 GAP = 3
 # Letters of CUSTOMIZE's own words: (sprite, first column, last), the lit words and the small ones; None = a space
 LARGE, SMALL = (6, 0), (2, 1)                           # a space, and what is between two letters
 LETTERS = {'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
            'S': ((614, 70, 84), (619, 50, 59)), 'F': ((615, 0, 14), (623, 0, 8)), 'U': ((613, 14, 28), (620, 9, 17)), 'L': ((612, 0, 14), (619, 30, 39)),
-           'C': ((612, 62, 76), (618, 41, 49)), 'M': ((615, 42, 56), (623, 29, 39)), 'B': ((613, 90, 104), (620, 56, 64))}
+           'C': ((612, 62, 76), (618, 41, 49)), 'M': ((615, 42, 56), (623, 29, 39)), 'B': ((613, 90, 104), (620, 56, 64)),
+           'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88))}
+TAIL = (7, 7, 9, 9), (10, 9, 12, 12)                    # what makes a large O a Q, white
+STROKE = 619, 60, 62                                    # an I in the small letters, which have no digits: a digit has its strokes, height and colours
+DIGIT, TURNS = 6, 3                                     # columns; rows from a digit's bar to the next
+BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'AFGCD', '6': 'AFGECD', '7': 'ABC', '8': 'ABCDEFG', '9': 'ABCDFG'}        # as a clock's: from the top round to the left, G in the middle
 # The help: pieces of the game's own sentences, (container, sprite, first column, last, how far it moves down)
 NOTE = (OPTIONS, 5, 390, 421, -1),
 COMBO = (SCREEN, 135, 1, 14, 0), (SCREEN, 129, 88, 104, -1), (OPTIONS, 9, 58, 86, -1), (OPTIONS, 14, 208, 223, -1)
+QPRO = (OPTIONS, 11, 316, 330, -1), (OPTIONS, 12, 167, 182, -1), (OPTIONS, 18, 39, 54, -1)
 CHANGE, CHOOSE = (SCREEN, 137, 32, 131, 0), (SCREEN, 136, 32, 151, 0)
 HELP = 44                                               # FRAME's, whose times the new ones have
 
@@ -69,7 +79,34 @@ def joined(pieces, between, space=0):
 def word(native, text, small):
     space, between = SMALL if small else LARGE
     cut = lambda n, left, right: native.image(n).convert('RGBA').crop((left, 0, right, native.sprites[n].size[1]))
-    return joined([cut(*LETTERS[c][small]) if c != ' ' else None for c in text], between, space)
+    return joined([None if c == ' ' else digit(cut(*STROKE), c) if c in BARS else tailed(cut(*LETTERS['O'][small])) if c == 'Q' else cut(*LETTERS[c][small])
+                   for c in text], between, space)
+
+
+def tailed(letter):
+    from PIL import ImageDraw
+    for box in TAIL:
+        ImageDraw.Draw(letter).rectangle(box, (255, 255, 255, 255))
+    return letter
+
+
+def digit(stroke, n):
+    """One in the manner of the small letters: two pixels thick, its outer corners cut."""
+    from PIL import Image
+    if not BARS[n]:
+        return stroke
+    wide, top, low = stroke.width, *stroke.getbbox()[1::2]
+    out, right, middle = Image.new('RGBA', (DIGIT, stroke.height)), DIGIT - stroke.width, top + TURNS
+    for bar, y in ('A', top), ('G', middle), ('D', low - wide):
+        if bar in BARS[n]:
+            out.paste(stroke.crop((0, y, 1, y + wide)).resize((DIGIT, wide)), (0, y))
+    for bar, x, y, end in ('F', 0, top, middle + wide), ('E', 0, middle, low), ('B', right, top, middle + wide), ('C', right, middle, low):
+        if bar in BARS[n]:
+            out.paste(stroke.crop((0, y, wide, end)), (x, y))
+    for bars, at in ('AF', (0, top)), ('AB', (DIGIT - 1, top)), ('ED', (0, low - 1)), ('CD', (DIGIT - 1, low - 1)):
+        if set(bars) <= set(BARS[n]):
+            out.putpixel(at, (0, 0, 0, 0))
+    return out
 
 
 def sentence(natives, pieces):
@@ -103,16 +140,26 @@ def combo_icon(native, arts, kind):
     return sirius_customize.framed(native, sirius_customize.EXPLOSION_ICON, next(iter(frames)).convert('RGB').crop(COMBO_BOX))
 
 
+def qpro_icon(native, arts):
+    """The face of the arcade's first figure, on black."""
+    from PIL import Image
+    pictures = {name: image for kind in Q.KINDS for name, image in Q.there(kind, Q.PARTS[kind][0], arts.read).items()}
+    figure = Q.drawn(pictures, Q.corners(Txp2(arts.read('qp_main')))[0])
+    return sirius_customize.framed(native, sirius_customize.EXPLOSION_ICON, Image.alpha_composite(Image.new('RGBA', figure.size, (0, 0, 0, 255)), figure).crop(QPRO_BOX))
+
+
 def screen(natives, arts, combos):
-    """CUSTOMIZE: for each category its icons, its name lit and small, two sentences; then for its animations the two again."""
+    """CUSTOMIZE: for each category its icons, its name, the same small with each icon's number, two sentences; then for its animations the
+    two again. The Qpro, one icon, is no choice."""
     native = natives[SCREEN]
     own = [natives[PLAY[0]].image(n).convert('RGBA') for n in OWN]
     kinds = [own] + [[arts(FILE % k).image(name) for name in PICTURES] for k in range(1, KINDS)]
     categories = [('NOTES', NOTE, [note_icon(native, notes) for notes in kinds])]
     if combos:
         categories.append(('FULL COMBO', COMBO, [combo_icon(native, arts, k) for k in range(len(COMBOS))]))
+        categories.append(('QPRO', QPRO, [qpro_icon(native, arts)]))
     for name, about, icons in categories:
-        native.sprites += [N.Sprite(image) for image in (*icons, word(native, name, False), word(native, name, True))]
+        native.sprites += [N.Sprite(image) for image in (*icons, word(native, name, False), *(word(native, '%s %d' % (name, n + 1), True) for n in range(len(icons)) if len(icons) > 1))]
         for what in CHANGE, CHOOSE:
             help_text(native, sentence(natives, (*about, what)))
 
@@ -126,14 +173,14 @@ def build(source, megamix, look, label, progress=print):
     """source: the Lincle arcade's data/graphic, or None; look: the game's folder in skins/menus, whose containers are finished."""
     folder = Path(megamix) / 'skins/menus' / look
     out, lincle = folder / FOLDER, look == 'lincle'
-    files = [source / (name + '.bin') for name in (*(FILE % k for k in range(1, KINDS)), *(COMBOS if lincle else ()))] if source else []
+    files = [source / (name + '.bin') for name in (*(FILE % k for k in range(1, KINDS)), *((*COMBOS, 'qp_main', *('qp_%s_%s' % (Q.PARTS[kind][0], kind) for kind in Q.KINDS)) if lincle else ()))] if source else []
     if not files or not all(f.is_file() for f in files) or not file_of(folder, SCREEN):
         for old in out.glob('*') if out.is_dir() else ():
             old.unlink()
         return False
     empress = M.own_containers(megamix, (*PLAY, SCREEN, OPTIONS))
     data = {n: (f.read_bytes() if (f := file_of(folder, n)) else empress[n]) for n in empress}
-    stamp = hashlib.sha256(b''.join([*(Path(f).read_bytes() for f in (__file__, N.__file__, *files)), *data.values()])).hexdigest()
+    stamp = hashlib.sha256(b''.join([*(Path(f).read_bytes() for f in (__file__, N.__file__, Q.__file__, *files)), *data.values()])).hexdigest()
     done = out / NUMBERS
     if done.is_file() and done.read_text().split()[-1:] == [stamp]:
         progress('%s: notes to choose from: unchanged' % label)

@@ -94,8 +94,8 @@ class Home:
 
     @staticmethod
     def few_sheets(records):
-        """A ground in a container that has room for few sheets."""
-        return records
+        """What may share a sheet in a container that has room for few; the rest is for sheets_for."""
+        return {}
 
     def window(self, box):
         """The arcade's grey rim round a black window, drawn out."""
@@ -1032,7 +1032,7 @@ def customize(native, arts):
     tab_light(native, CUSTOMIZE_LIGHT, rows, CUSTOMIZE_CHOSEN, 'right')
     arts.offered(native)
     home = arts.home()
-    A[CUSTOMIZE_BACK].records, A[CUSTOMIZE_BACK].length = home.few_sheets(home.ground(None, CUSTOMIZE_WINDOW, hints=False, info=False, without=('wave_bottom',))), LONG
+    A[CUSTOMIZE_BACK].records, A[CUSTOMIZE_BACK].length = home.ground(None, CUSTOMIZE_WINDOW, hints=False, info=False, without=('wave_bottom',)), LONG
     low, name = CUSTOMIZE_BAR, Sprite(home.starred('CUSTOMIZE'))
     top, bar_, pill, foot = Sprite(home.top(63)), Sprite(strip(low)), home.pill(native, 170, 169), home.foot(low[3])
     for number, start in (CUSTOMIZE_COMES, 6), (CUSTOMIZE_STAYS, 0):
@@ -1040,6 +1040,7 @@ def customize(native, arts):
         shown_ = [M.still(sprite, x, y, start, LONG, M.NORMAL if start else 0, comes) for sprite, x, y in ((name, *home.title_at), (top, 0, 0), (bar_, *low[:2]))]
         A[number].records = [pill if start else replace(pill, start=0, blend=0, keys=[*pill.keys[:2], [], []]), *shown_, *foot[start > 0:]]
         A[number].length = LONG
+    few = home.few_sheets([*A[CUSTOMIZE_BACK].records[:-1], *A[CUSTOMIZE_COMES].records])      # the last is what turns behind it
     blank(native, *CUSTOMIZE_GONE)
     for n in CUSTOMIZE_LINES:
         S_[n].image = one_line(native.image(n), CUSTOMIZE_WORDS)
@@ -1048,7 +1049,7 @@ def customize(native, arts):
     S_[CUSTOMIZE_CELL].image = taller(native.image(CUSTOMIZE_CELL).convert('RGBA'), CUSTOMIZE_TALLER)
     for n in CUSTOMIZE_UNKNOWN:
         S_[n].image = M.bluer(native.image(n).convert('RGBA'), arts.colours)
-    return finished(native, before)
+    return {**finished(native, before), **few}
 
 
 RECORD_COURSES, CREST = (25, 18, 31, 12, 20, 29, 16, 14, 33, 27), 1    # of 312: the names in the courses' order, each with its shape after it; her gem

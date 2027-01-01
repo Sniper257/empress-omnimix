@@ -43,18 +43,6 @@ def spaced(letters, words):
     return out
 
 
-def sign(arts):
-    """On CUSTOMIZE, black as the arcade's hints: EFFECT for the Qpro."""
-    from PIL import Image
-    from lincle_screens import CourseLetters
-    from resort_home import bar
-    word = spaced(CourseLetters(arts('expert')), 'EFFECT - QPRO')
-    word = word.resize((word.width * 14 // word.height, 14), Image.Resampling.LANCZOS)
-    out = bar((word.width + 16, 20))
-    out.alpha_composite(word, (8, 3))
-    return out
-
-
 def made(mould, arts, parts):
     """mould: CUSTOMIZE's container, of EMPRESS; arts: lincle_screens.Arts; parts: `small` of each place, None = there is none."""
     from PIL import Image

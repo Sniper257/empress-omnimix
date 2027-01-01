@@ -7,7 +7,7 @@ import lincle_screens
 import resort_home as H
 import resort_screens as R
 import sirius_menus as M
-from native_anim import ANIMATION, SPRITE, Sprite
+from native_anim import ANIMATION, SHEET, SPRITE, Sprite
 from sirius_screens import LONG
 
 FRAME, FRAME_FROM = 'dan_in', 130                       # of dan_select; from here on it only goes round
@@ -65,15 +65,14 @@ class Home(H.Home):
 
     @staticmethod
     def few_sheets(records):
-        """Those of the frame share one."""
-        left = list(records[:-1])                       # the last is what turns behind it
+        left = list(records)
         while left:
             r = left.pop()
             if r.kind == ANIMATION:
                 left += r.what.records
             elif r.kind == SPRITE:
                 r.what.alone = 'frame'
-        return records
+        return {'back': 2, 'high': SHEET[1]}
 
     def window(self, box):
         """A dark window with the frame's teal and orange lines round it."""

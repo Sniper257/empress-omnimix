@@ -2957,7 +2957,7 @@ static int home_choices(void)
     static const u32 help[][2] = { { 0x15c81c, 0x51d0 }, { 0x15cadc, 0x51d0 }, { 0x15d09c, 0x51d0 }, { 0x15d348, 0x51d4 } };       /* where their table is read */
     enum { CATEGORIES = 6, SEEN = 6, WHEEL = 0x15b83c, WHEEL_STEP = 0x38, HELP = 0x2651d0, COUNTS = 0x268bb0 };
     const int combos = home_game == GAME_LINCLE && sdb->event && sdb->event->combo[0][0][1];
-    const u32 last = CATEGORIES + combos;
+    const u32 last = CATEGORIES + combos + (combos && sdb->event->qpro && sdb->event->qpro->screen[1]);       /* the Qpro's row has no count */
     const u32 word[][3] = {
         { COUNTS + 4 * CATEGORIES, 0, NOTE_KINDS + 1 }, { COUNTS + 4 * CATEGORIES + 4, 0, combos ? LINCLE_COMBOS + 2 : 0 },
         { 0x15d01c, 0x24020005, 0x24020000 | last }, { 0x15d058, 0x28410005, 0x28410000 | last },                       /* up from the first, down to the last */
@@ -2966,9 +2966,9 @@ static int home_choices(void)
     u32 *text;
     int errs = 0;
     if (!home || !choices_at[0] || !sdb->event) return 0;
-    if (!choice_calls[CLOSE] || !(text = tab_alloc(2 * (CATEGORIES + 2) * 4))) return -1;
-    sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2];
-    for (u32 i = 0; i < 2 * (CATEGORIES + 2); i++) text[i] = i < 2 * CATEGORIES ? *W(HELP + 4 * i) : HANDLE(choices_at[3] + i - 2 * CATEGORIES);
+    if (!choice_calls[CLOSE] || !(text = tab_alloc(2 * (last + 1) * 4))) return -1;
+    sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2]; sdb->event->choice_text = choices_at[3];
+    for (u32 i = 0; i < 2 * (last + 1); i++) text[i] = i < 2 * CATEGORIES ? *W(HELP + 4 * i) : HANDLE(choices_at[3] + i - 2 * CATEGORIES);
     for (u32 i = 0; i < sizeof help / sizeof *help; i++)
         errs += apply_word(help[i][0], 0x3c020026, 0x3c020000 | ((u32)text + (help[i][1] & 4) + 0x8000) >> 16, "choices") +
                 apply_word(help[i][0] + 4, 0x24420000 | help[i][1], 0x24420000 | (((u32)text + (help[i][1] & 4)) & 0xffff), "choices");
@@ -3924,7 +3924,7 @@ static int build_inner(u32 *entry)
     if (read_previews()) errs++;
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
-    if (home_lists() || badges_build() || home_choices() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || popup_files() || save_icon() || tutorial_film()) errs++;
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || tutorial_film()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

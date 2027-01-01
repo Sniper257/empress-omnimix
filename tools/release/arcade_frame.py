@@ -267,16 +267,16 @@ def places(sizes, order, width, height):
 
 
 @lru_cache(None)
-def packed(sizes):
+def packed(sizes, high=1024):
     """(w, h, [(x, y)]) of a small sheet for pictures of these sizes, a pixel apart. The game uploads whole pages (PAGE) only."""
     pages = lambda size, page: -(-size // page) * page
     order = sorted(range(len(sizes)), key=lambda i: (-max(sizes[i]), -min(sizes[i])))
     fast, best = compiled(), None
     for w in range(pages(max(s[0] for s in sizes), PAGE[0]), SIZE[0] + 1, PAGE[0]):
         if fast:
-            at = [tuple(p) for p in fast.places(fast.np.array(sizes, 'i8'), fast.np.array(order, 'i8'), w, 1024).tolist()]
+            at = [tuple(p) for p in fast.places(fast.np.array(sizes, 'i8'), fast.np.array(order, 'i8'), w, high).tolist()]
         else:
-            at = places(sizes, order, w, 1024)
+            at = places(sizes, order, w, high)
         if at:
             h = pages(max(y + size[1] for (_, y), size in zip(at, sizes)), PAGE[1])
             if not best or w * h < best[0] * best[1]:

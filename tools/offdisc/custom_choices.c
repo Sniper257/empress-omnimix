@@ -1,11 +1,11 @@
 /* What the game's CUSTOMIZE has more in the PS2 game of an arcade (tools/release/note_choices.py): the kinds of notes and in LINCLE PS2 its
  * FULL COMBOs, as categories after EMPRESS's six, one choice for both players. The launcher puts the calls in (home_choices) where the
  * containers with the pictures are there. Every kind of notes is in the containers of the notes; a FULL COMBO is another file for
- * each of the two. Included by songdb.c. */
-enum { CH_NOTES, CH_COMBO, CH_ROWS };
+ * each of the two. Below them in LINCLE PS2 is a row that is no choice: OK on it opens qpro_screen.c. Included by songdb.c. */
+enum { CH_NOTES, CH_COMBO, CH_ROWS, CH_QPRO = CH_ROWS };
 enum { CH_FIRST = 6, CH_SCREEN = 453 << 16, CH_RANDOM_ICON = 0x264fa0 + 36 * 4, CH_RANDOM_NAME = CH_SCREEN | 622 };
 enum { CH_ICON, CH_NEW, CH_NEW_PLATE, CH_NAME };        /* the parts of a row (0x15af20) */
-static const u8 ch_count[CH_ROWS] = { NOTE_KINDS, LINCLE_COMBOS + 1 };          /* then RANDOM */
+static const u8 ch_count[CH_ROWS + 1] = { NOTE_KINDS, LINCLE_COMBOS + 1, 1 };   /* then RANDOM; one icon for the Qpro */
 #define ch_state(scene) (*(s32 **)((scene) + 0xd4))     /* 0: 1 the categories, 2 one's choices; 12: the category; 13 and on: what is chosen in each; 30: the cursor */
 
 static u32 ch_there(void)
@@ -46,10 +46,11 @@ static void ch_put(void)
     }
 }
 
-/* the pictures of a category in CUSTOMIZE: its icons, its name, the same small; then two sentences of help */
+/* the pictures of a category in CUSTOMIZE: its icons, its name, the same small with each one's number (not the Qpro's); then two sentences of help */
 static u32 ch_picture(s32 category, u32 n)
 {
-    return CH_SCREEN | (sdb.event->choice_art + (category > CH_FIRST ? ch_count[CH_NOTES] + 4u : 0) + n);
+    for (s32 row = 0; row < category - CH_FIRST; row++) { n += 2 * ch_count[row] + 3u; LOOP_PAD(); }
+    return CH_SCREEN | (sdb.event->choice_art + n);
 }
 
 /* 0x15baa0: the icon of a choice */
@@ -73,15 +74,14 @@ s32 ch_label(u8 *scene, s32 n)
 {
     s32 category = ch_state(scene)[12];
     if (category < CH_FIRST) return -1;
-    return n < ch_count[category - CH_FIRST] ? (s32)ch_picture(category, ch_count[category - CH_FIRST] + 1u) : CH_RANDOM_NAME;
+    return n < ch_count[category - CH_FIRST] ? (s32)ch_picture(category, ch_count[category - CH_FIRST] + 1u + n) : CH_RANDOM_NAME;
 }
 
 /* the screen opens (0x15d8c4) and closes (0x15d820) */
-static const s32 *qpro_sign_with(const s32 *list);      /* qpro_screen.c */
 void ch_open(u8 *scene, u32 table, u32 count)
 {
     for (u32 row = 0; row < CH_ROWS; row++) { ch_state(scene)[13 + CH_FIRST + row] = ch_kept(row); LOOP_PAD(); }
-    ((void (*)(u8 *, u32, u32))0x155b80)(scene, (u32)(unsigned long)qpro_sign_with((const s32 *)(unsigned long)table), count);
+    ((void (*)(u8 *, u32, u32))0x155b80)(scene, table, count);
 }
 
 void ch_close(u8 *scene)
