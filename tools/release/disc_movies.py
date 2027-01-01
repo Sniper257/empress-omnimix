@@ -173,9 +173,9 @@ def find(songs, iso, exe, kept=None, progress=print):
     progress('videos from your discs: %d songs, %d with what moves over them' % (len(out), sum(bool(v.containers) for v in out.values()))
              + ('; more with these ISOs beside the EMPRESS one: %s' % ', '.join(absent) if absent else ''))
     if crowded:
-        progress('no room beside their sounds for what moves over the disc\'s video, another source instead: %s' % ', '.join(map(str, crowded)))
+        progress('these songs\' videos come from the arcade data, as the PS2 has not enough memory for their disc version with its moving graphics: %s' % ', '.join(map(str, crowded)))
     if unlike:
-        progress('on a disc with other charts, so another source: %s' % ', '.join(map(str, unlike)))
+        progress('these songs\' videos come from the arcade data, as the song on your disc has other charts: %s' % ', '.join(map(str, unlike)))
     return out
 
 
