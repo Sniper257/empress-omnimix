@@ -30,7 +30,7 @@ class Page(unittest.TestCase):
     def test_usb_controllers_work_the_page(self):
         boot = (OFFDISC / 'launcher/disc_boot.c').read_text(encoding='utf-8')
         main = boot[boot.index('int main(void)'):]
-        self.assertLess(main.index('mui_load(SETTINGS_ROOT);'), main.index('if (usb_set()) usb_start();'))
+        self.assertLess(main.index('mui_load(SETTINGS_ROOT);'), main.index('controllers_wait(1); usb_start();'))               # the console's own controllers first
         self.assertLess(main.index('usb_start();'), main.index('game_read(p->file.at'))      # they are found while the game is read
         self.assertIn('navigation(!mui_capture)', boot)                                       # a key that is being bound does nothing else
         self.assertIn('usb_set() && (wheel.usb || wheel.frame & 1) ? PG_CLEAR : 0', boot)

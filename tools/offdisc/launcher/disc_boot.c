@@ -27,7 +27,7 @@
 #define CHUNK 256u                                      /* sectors between two looks at the controllers */
 #define TRIES 16
 #define VRAM_ROWS 1664                                  /* of 640 pixels: 4 MB and a little more */
-#define HOLD_FRAMES 45                                  /* how long a controller may take to answer after the game is read */
+#define HOLD_FRAMES 45                                  /* how long a controller may take to answer */
 #define RGBA(r, g, b, a) GS_SETREG_RGBAQ(r, g, b, a, 0)
 
 static struct dg_header head __attribute__((aligned(64)));
@@ -61,6 +61,22 @@ static void start_seen(void)
 {
     if (pad_now() & PAD_START) start_held = 1;
     for (int p = 0; p < 2; p++) if (usb_navigation(p) & PAD_START) start_held = 1;
+}
+/* Time for the controllers to answer. Before the USB drivers start: until one of the console's has, or none does, as those that answer later
+ * can go unseen beside a busy USB one. After the game is read: until all are known. */
+static void controllers_wait(int before_usb)
+{
+    for (int i = 0, seen = 0; i < HOLD_FRAMES && !start_held; i++) {
+        int ready = before_usb || !usb_set() || mui_present();
+        for (int port = 0; port < 2; port++) {
+            int state = padGetState(port, 0);
+            seen += state == PAD_STATE_STABLE;
+            ready &= state == PAD_STATE_STABLE || state == PAD_STATE_DISCONN;
+        }
+        start_seen();
+        if (ready && i > 8 && (!before_usb || seen > 4)) break;
+        usleep(16000);
+    }
 }
 static void usb_start(void)
 {
@@ -454,8 +470,7 @@ static void page_draw(int set, const char *note)
     art_at(PG_LOGO, CARD_RIGHT - (int)wheel_art[PG_LOGO].Width, LOGO_Y, art_h(PG_LOGO));
     wheel_draw(set);
     art_at(PG_TOP, 0, 0, art_h(PG_TOP));
-    text_c(374, note, LIT);
-    labels(398);
+    if (*note) text_c(398, note, LIT); else labels(398);        /* no button does anything meanwhile */
     frame_end();
 }
 
@@ -479,6 +494,19 @@ static void mui_foot(int editing) { (void)editing; labels(398); }
 static void mui_note(const char *s) { text_c(352, s, LIT); }        /* between the rows and the buttons */
 #include "usb_input_ui.h"
 
+/* What is new of what is held; up and down come again while they stay held, at the pace of the game's own settings menu (mod_menu.c) */
+#define REPEAT_AFTER 24
+#define REPEAT_EVERY 5
+static u32 pressed(u32 held, u32 *old)
+{
+    static int still;
+    u32 press = held & ~*old;
+    still = held && held == *old ? still + 1 : 0;
+    *old = held;
+    if (still >= REPEAT_AFTER && !((still - REPEAT_AFTER) % REPEAT_EVERY)) press |= held & (PAD_UP | PAD_DOWN);
+    return press;
+}
+
 static void usb_page(void)
 {
     u32 old = ~0u;
@@ -486,9 +514,8 @@ static void usb_page(void)
     usb_start();
     mui_enter();
     for (;;) {
-        u32 held = navigation(!mui_capture), press = held & ~old;        /* what is bound is not a way through the page */
+        u32 held = navigation(!mui_capture), press = pressed(held, &old);        /* what is bound is not a way through the page */
         int capturing = mui_capture;
-        old = held;
         if (mui_ui(press, held)) return;
         if (capturing || mui_capture) old = ~0u;            /* the key being set does not move the page */
     }
@@ -499,9 +526,8 @@ static void page(u32 *value)
     u32 old = ~0u, *set = value + OPTION, was = *set;
     page_open();
     for (;;) {
-        u32 held = navigation(1), press = held & ~old;
+        u32 press = pressed(navigation(1), &old);
         int rows = wheel_rows(), chosen, folder = wheel_folder(wheel.at, &chosen);
-        old = held;
         if (press & PAD_UP && wheel.at) { wheel.at--; wheel.turn = -PITCH; }
         else if (press & PAD_DOWN && wheel.at < rows - 1) { wheel.at++; wheel.turn = PITCH; }
         if (press & PAD_START) break;
@@ -558,7 +584,7 @@ int main(void)
     for (u32 i = 0; i < head.options; i++) value[i] = head.option[i].chosen;
     mcInit(MC_TYPE_MC);
     mui_load(SETTINGS_ROOT);
-    if (usb_set()) usb_start();                         /* they are found while the game is read */
+    if (usb_set()) { controllers_wait(1); usb_start(); }        /* the USB ones are found while the game is read */
     /* ReMOD's part is in the kernel's memory, which this program still needs: last of all */
     for (u32 i = 0; i < head.parts; i++) {
         const struct dg_part *p = head.part + i;
@@ -568,16 +594,7 @@ int main(void)
     second_layer();
     words = game_file(head.words.at, head.words.bytes);
     usb_words = game_file(head.usb.words, head.usb.n_words * 8);
-    for (int i = 0; i < HOLD_FRAMES && !start_held; i++) {
-        int ready = !usb_set() || mui_present();
-        for (int port = 0; port < 2; port++) {
-            int state = padGetState(port, 0);
-            ready &= state == PAD_STATE_STABLE || state == PAD_STATE_DISCONN;
-        }
-        start_seen();
-        if (ready && i > 8) break;
-        usleep(16000);
-    }
+    controllers_wait(0);
     settings_read(value);
     if (start_held) page(value);
     for (u32 i = 0; words && i < head.options; i++) {

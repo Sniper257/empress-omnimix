@@ -8,6 +8,9 @@ u32 lift_y[2];
 static u32 lift_route_mask;
 static u32 lift_on(u32 side){return side<2&&!RM_ACTIVE(RM_LIFT)&&fs_word(0x2ad5e8)&&(fh_active_mask()&(1u<<side))&&menu_control.options.lift[fs_dp()?0:side];}
 static u32 lift_pixels(u32 side){if(!lift_on(side))return 0;u32 n=menu_control.options.lift_height[fs_dp()?0:side];return n>265?265:n;}
+#define LIFT_SPAN_NONE 321
+/* A new song: SUD+ that was put away comes back at its own height, as the lines noted then were those of another LIFT */
+static void toggle_forget(void){for(u32 i=0;i<4;i++){LOOP_PAD();fh_store(&menu_control.options.lift_span[i],LIFT_SPAN_NONE);}}
 /* The way in: what is under the line comes up from the keys while the lanes do, in this many frames */
 #define LIFT_RISE 12
 #define LIFT_REMOD(side) (*(volatile s32 *)(unsigned long)(0xfa7f0+(side)*4))      /* ReMOD's height, by which it draws all that it lifts */
@@ -15,14 +18,14 @@ static struct {s32 left,remod[2];} lift_way;
 static s32 lift_shown(s32 n){return n-n*lift_way.left*lift_way.left/(LIFT_RISE*LIFT_RISE);}
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=(u32)lift_shown((s32)lift_pixels(s));}}
 void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
-static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();}
+static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(RM_ACTIVE(RM_LIFT))toggle_forget();}
 /* around a frame's cover update, in which ReMOD reads and moves its own */
 static void lift_way_update(u32 after)
 {
  u32 s,rises=lift_way.left>0;
  if(!after){
   if(rises&&RM_ACTIVE(RM_LIFT))for(s=0;s<2;s++){LOOP_PAD();LIFT_REMOD(s)=lift_way.remod[s];}
-  if(fs_phase()<3)lift_way.left=LIFT_RISE;else if(rises)lift_way.left--;
+  if(fs_phase()<3){lift_way.left=LIFT_RISE;if(!rises&&RM_ACTIVE(RM_LIFT))for(s=0;s<2;s++){LOOP_PAD();lift_way.remod[s]=LIFT_REMOD(s);}}else if(rises)lift_way.left--;
  }else if(rises&&RM_ACTIVE(RM_LIFT))for(s=0;s<2;s++){LOOP_PAD();lift_way.remod[s]=LIFT_REMOD(s);LIFT_REMOD(s)=lift_shown(lift_way.remod[s]);}
 }
 /* SUD+ put away and back (START twice) as the arcade does it, for ReMOD's LIFT and floating hi-speed (MEGAMIX's own: fhs_cover_call).
@@ -37,6 +40,7 @@ static void lift_way_update(u32 after)
 #define remod_seen(s) ((u32 (*)(u32))0xf4198)(s)
 #define remod_green(s) ((void (*)(u32))0xf44d4)(s)                                 /* green number from the hi-speed */
 #define remod_speed(s) ((void (*)(u32))0xf4508)(s)                                 /* hi-speed from the green number */
+#define LIFT_ROOM 304                   /* the two covers together, as ReMOD has it (0xfa44c) */
 static struct {u32 speed[2],green[2],away_speed[2],away_green[2];s32 lift[2],cover[2];u8 shown[2];} toggle;
 static void toggle_before(void)
 {
@@ -49,7 +53,7 @@ static void toggle_after(void)
   if(!fhs.live||!(fhs.mask&(1u<<s))||!fh_sudden(s)||shown==toggle.shown[s]||!(lift||floats))continue;
   u32 *span=&menu_control.options.lift_span[fh_profile(s)],fit=shown?toggle.speed[s]==toggle.away_speed[s]&&toggle.away_green[s]&&!lift:lift;
   if(lift&&!shown){s32 lines=320-toggle.cover[s]-toggle.lift[s];fh_store(span,lines<0?0:(u32)lines);}
-  if(lift&&shown&&*span<=320){s32 cover=320-(s32)*span-LIFT_REMOD(s);if(cover>0)FH_COVER(s)=cover;}
+  if(lift&&shown&&*span<=320){s32 cover=320-(s32)*span-LIFT_REMOD(s);if(cover>0)FH_COVER(s)=cover>LIFT_ROOM-LIFT_REMOD(s)?LIFT_ROOM-LIFT_REMOD(s):cover;}
   if(!floats)continue;
   REMOD_SPEED(s)=toggle.speed[s];
   if(fit){REMOD_GREEN(s)=shown?toggle.away_green[s]:toggle.green[s];FH_VISIBLE(s)=1;remod_speed(s);FH_VISIBLE(s)=shown;}
