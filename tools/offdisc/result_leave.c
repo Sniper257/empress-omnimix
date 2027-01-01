@@ -33,16 +33,15 @@ void class_leaves(u8 *scene)
     if (skin.home_game < GAME_RESORT) { leave_black(CLASS_TICK(scene) * 5, 0); return; }
     leave_step(LEAVE_FRAMES, 0);
     CLASS_TICK(scene) = result_dark < LEAVE_FRAMES ? CLASS_LEAVES : CLASS_LEFT;
-    if (result_dark == LEAVE_FRAMES) result_dark = 0;
 }
-/* 0x13e240 as either one is left */
-s32 result_quiet(s32 frames) { return skin.home_game < GAME_RESORT ? leave_quiet(frames) : 0; }
+/* 0x13e240 as either one begins to go */
+s32 result_quiet(s32 frames)
+{
+    result_dark = 0;
+    return skin.home_game < GAME_RESORT ? leave_quiet(frames) : 0;
+}
 /* 0x17a800, the stage's last state: what it still waits for */
 s32 result_waits(void)
 {
-    s32 waits = leave_music();
-    if (skin.home_game < GAME_RESORT) return waits;
-    if (result_dark < LEAVE_FRAMES) return 1;
-    if (!waits) result_dark = 0;
-    return waits;
+    return skin.home_game >= GAME_RESORT && result_dark < LEAVE_FRAMES ? 1 : leave_music();
 }

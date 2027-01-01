@@ -30,7 +30,7 @@ static s32 begins_with=-1;
 #define ev_options(side) options[side]
 #define ev_easy(side) options[side][5]
 #define ev_hard(player) hard
-#define ev_hard_kind(side) ((void)(side),hard)
+#define ev_hard_kind(side) (options[side][6]?options[side][6]:hard)
 static s32 luck[8],lucky;
 #define kingdom_random(n) ((s32)(luck[lucky++&7]%(n)))
 #define ev_gauge(player) gauge
@@ -475,6 +475,7 @@ static void prizes(void)
 }
 int main(void)
 {
+ options[1][5]=2;options[1][6]=3;assert(event_easy_kept(1)==2&&event_hard_kept(1)==3);options[1][5]=options[1][6]=0;
     s32 i,d,f;
     assert(mmap((void *)0x2ad000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x2ad000);
     assert(mmap((void *)0x794000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x794000);
