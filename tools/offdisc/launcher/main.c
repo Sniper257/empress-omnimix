@@ -2004,6 +2004,20 @@ static void remod_speed(void)
     for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] = (colour[i] & 0xff000000u) | (home_game == GAME_RESORT ? 0xfeff00u : 0);
 }
 
+/* ReMOD's gauge on the stage result where it crosses its border, 80 or 60 %: as RESULT_GRAPHS, the green first and the red over it */
+static void remod_border(void)
+{
+    static const u32 word[][3] = {
+        { 0xee5fc, 0x2401003f, 0x2401003d }, { 0xee600, 0x24010061, 0x2401005f }, { 0xee660, 0x0280282d, 0x26670003 }, { 0xee670, 0x8c27ef30, 0x8c25ef30 },
+        { 0xee680, 0x34486000, 0x3408ff00 }, { 0xee68c, 0x26670003, 0x0280282d }, { 0xee694, 0x8c25ef30, 0x8c27ef30 }, { 0xee698, 0x3408ff00, 0x24e70003 },
+        { 0xee69c, 0x0c04bfc0, 0x3c0800ff }, { 0xee6a4, 0x0805fc4e, 0x0c04bfc0 }, { 0xee6ac, 0x26670002, 0x0805fc4e }, { 0xee6b0, 0x2624ffff, 0 },
+    };
+    const u32 n = sizeof word / sizeof *word;
+    for (u32 i = 0; i < n; i++)
+        if (*W(word[i][0]) != word[i][1]) { logf_("result: another ReMOD at %x, left as it is\n", word[i][0]); return; }
+    for (u32 i = 0; i < n; i++) *W(word[i][0]) = word[i][2];
+}
+
 static int remod_apply(void)
 {
     int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
@@ -2133,6 +2147,7 @@ static int remod_apply(void)
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
     if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) remod_yellow();
     if (frame_letters()) remod_speed();
+    if (home_game >= GAME_RESORT) remod_border();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
@@ -2788,6 +2803,34 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x2293fc, 0x0c08aa30, 0 }, { 0x229450, 0x0c08aa30, 0 },                       /* song select: no card beside a folder (10086300, 100267c0) */
 };
 
+/* ... and the two graphs of the stage result, 28 + (whole - value) * 168 / whole, rounded as they do (1005b180 of Resort Anthem, 1005d3b0 of Lincle) */
+static const u32 RESULT_GRAPHS[][3] = {
+    { 0x17ebdc, 0x240300d7, 0x240300da }, { 0x17ed54, 0x02a0282d, 0x26a50001 }, { 0x17ed5c, 0x02a0282d, 0x26a50001 }, { 0x17f894, 0x2a4300d6, 0x2a4300da },   /* 218 wide, the gauge's line 217 (1005b340, 1005b1c0) */
+    { 0x17ef38, 0x3c024c34, 0x3c024b80 }, { 0x17ef3c, 0x34426405, 0x34429702 }, { 0x17ef88, 0x3c024c34, 0x3c024b80 }, { 0x17ef8c, 0x34426405, 0x34429702 },
+    { 0x17fcf0, 0x3c024c34, 0x3c024b27 }, { 0x17fcf4, 0x34426405, 0x3442ed37 }, { 0x17fd24, 0x3c024c34, 0x3c024b27 }, { 0x17fd28, 0x34426405, 0x3442ed37 },
+    { 0x17f570, 0x3c044c34, 0x3c044b27 }, { 0x17f574, 0x34876405, 0x3487ed37 }, { 0x17f9f8, 0x3c024c34, 0x3c024b27 }, { 0x17f9fc, 0x34456405, 0x3445ed37 },
+    { 0x17eca4, 0x24500022, 0x2450001f }, { 0x17ecb8, 0x2612006b, 0x2612006d }, { 0x17ed00, 0x2646006b, 0x2646006d }, { 0x17f004, 0x24860022, 0x24860020 },   /* from 31 */
+    { 0x17f654, 0x24a20022, 0x24a20020 }, { 0x17f658, 0x24a50023, 0x24a50021 }, { 0x17fd78, 0x24640022, 0x24640020 }, { 0x17fd7c, 0x24630023, 0x24630021 },
+    { 0x17ecb4, 0x00021900, 0x00131900 }, { 0x17ecbc, 0x00621821, 0x00731821 }, { 0x17ecc4, 0x00031080, 0x00131040 }, { 0x17ecd4, 0x00021040, 0 },   /* the ranks' lines at 46, 65, 84, and their colour */
+    { 0x17ecd8, 0x240300c7, 0x2403002e }, { 0x17ecdc, 0x0057001a, 0 }, { 0x17ece0, 0x00002812, 0x0040282d }, { 0x17ecec, 0x00658823, 0x00658821 },
+    { 0x17ece4, 0x3c020090, 0x3c020080 }, { 0x17ece8, 0x344890ff, 0x344880ff }, { 0x17ecfc, 0x3c020090, 0x3c020080 }, { 0x17ed18, 0x344890ff, 0x344880ff },
+    { 0x17f144, 0x24100001, 0x24100000 }, { 0x17efd8, 0x24020001, 0x24020000 }, { 0x17efe0, 0x26250001, 0x26250002 }, { 0x17efe8, 0x00101900, 0x001018c0 },   /* the gauge's: 28 + (100 - %) * 168 / 100, every piece two wide */
+    { 0x17efec, 0x00702021, 0x00702023 }, { 0x17eff8, 0x00041880, 0x00041840 }, { 0x17f008, 0x00032040, 0x000320c0 }, { 0x17f01c, 0x00e40018, 0x24840031 },
+    { 0x17f020, 0x000437c2, 0x00e40018 }, { 0x17f044, 0x00862021, 0 }, { 0x17f02c, 0x00021900, 0x000218c0 }, { 0x17f030, 0x00621821, 0x00621823 },
+    { 0x17f038, 0x00031080, 0x00031040 }, { 0x17f048, 0x00021040, 0x000210c0 }, { 0x17f054, 0x00e20018, 0x24420031 }, { 0x17f058, 0x00021fc2, 0x00e20018 },
+    { 0x17f068, 0x00431021, 0 }, { 0x17f034, 0x240500c7, 0x240500c4 },
+    { 0x17fd4c, 0x5aa00001, 0x001528c0 }, { 0x17fd50, 0x24150001, 0x00b5a823 }, { 0x17fd54, 0x58400001, 0x000228c0 }, { 0x17fd58, 0x24020001, 0x00a21023 },   /* the scores' */
+    { 0x17fd8c, 0x00151900, 0x00151840 }, { 0x17fd94, 0x00041880, 0x000418c0 }, { 0x17fd98, 0x00831821, 0x00731821 }, { 0x17fd9c, 0x00031840, 0x2463ffff },
+    { 0x17fdc0, 0x00021900, 0x00021840 }, { 0x17fdc8, 0x00031080, 0x000310c0 }, { 0x17fdcc, 0x00621021, 0x00531021 }, { 0x17fdd0, 0x00021040, 0x2442ffff },
+    { 0x17fdac, 0x240300c7, 0x240300c4 }, { 0x17fdb4, 0x240300c7, 0x240300c4 }, { 0x17fde0, 0x240200c7, 0x240200c4 }, { 0x17fde8, 0x240200c7, 0x240200c4 },
+    { 0x17f798, 0x24110001, 0x24110000 }, { 0x17f7a0, 0x24030001, 0x24030000 }, { 0x17f620, 0x00111100, 0x001110c0 }, { 0x17f628, 0x00512021, 0x00512023 },   /* and their share of each part */
+    { 0x17f630, 0x00041080, 0x00041040 }, { 0x17f63c, 0x00022040, 0x000220c0 }, { 0x17f664, 0x01040018, 0x248403e7 }, { 0x17f668, 0x000437c2, 0x01040018 },
+    { 0x17f68c, 0x00a62821, 0 }, { 0x17f674, 0x00032100, 0x000320c0 }, { 0x17f678, 0x00832021, 0x00832023 }, { 0x17f680, 0x00041880, 0x00041840 },
+    { 0x17f690, 0x00031840, 0x000318c0 }, { 0x17f69c, 0x01030018, 0x246303e7 }, { 0x17f6a0, 0x000327c2, 0x01030018 }, { 0x17f6b0, 0x00641821, 0 },
+    { 0x17f67c, 0x240700c7, 0x240700c4 },
+    { 0x17f184, 0x34484000, 0x3c0800ff },   /* red from the border on (ReMOD's part of it: RESULT_BORDER) */
+};
+
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
 static const u32 RESORT_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
@@ -2850,6 +2893,8 @@ static int badges_build(void)
     skin->home_game = home_game;
     for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof LATER_ARCADES / sizeof *LATER_ARCADES; i++)
         errs += apply_word(LATER_ARCADES[i][0], LATER_ARCADES[i][1], LATER_ARCADES[i][2], "menus");
+    for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof RESULT_GRAPHS / sizeof *RESULT_GRAPHS; i++)
+        errs += apply_word(RESULT_GRAPHS[i][0], RESULT_GRAPHS[i][1], RESULT_GRAPHS[i][2], "result");
     if (home_game == GAME_LINCLE) for (u32 i = 0; i < sizeof LINCLE_SCREENS / sizeof *LINCLE_SCREENS; i++)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
