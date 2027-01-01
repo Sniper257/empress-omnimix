@@ -214,6 +214,38 @@ def _song_files(path):
     return get, sid
 
 
+MIDDLE = 64
+STEP_DB = .375                                      # the arcade's -375 * (attenuation - 1) / 10 (bm2dx.exe 2009122100, 0x493d40)
+
+
+def own_level(entry):
+    """(left, right) gain of a .2dx sound as the arcade plays it: every step of its attenuation above 1 takes STEP_DB, and its place
+    (0 left, 127 right) takes from the side it is away from (0x493e30)."""
+    gain = 10 ** (-STEP_DB * (min(127, max(1, entry['attenuation'])) - 1) / 20)
+    place = entry['place'] * 100 // 128 * 2 - 100
+    away = gain * max(2, 100 - abs(place)) / 100
+    return (away if place > 0 else gain), (away if place < 0 else gain)
+
+
+def levelled(entry):
+    """The sound with its own level and place in its samples, so that all that follows has it."""
+    import numpy as np
+    left, right = own_level(entry)
+    if left == right == 1:
+        return entry
+    rate, pcm = A.pcm(entry['wav'])
+    pcm = np.round(np.vstack([pcm[0] * left, pcm[-1] * right])).astype('<i2').T.tobytes()
+    head = struct.pack('<4sI4s4sIHHIIHH4sI', b'RIFF', 36 + len(pcm), b'WAVE', b'fmt ', 16, 1, 2, rate, rate * 4, 4, 16, b'data', len(pcm))
+    return {**entry, 'wav': head + pcm}
+
+
+def has_levels(path, variants=''):
+    """Whether some sound of a song has a level or a place of its own; until NATIVE_REVISION 8 and STREAMED_REVISION 5 it was as loud as the others."""
+    get, sid = _song_files(path)
+    files = [get(tail + '.2dx') for tail in sorted({'' if c == '0' else c for c in variants or '0'})]
+    return any(own_level(e) != (1, 1) for data in files if data for e in A.read_2dx(data)[1])
+
+
 def load_keys(path, code='0'):
     """The keysound entries of one keysound file: '0' is <id>.2dx (or .s3p), another code c is the
     <id><c>.2dx some charts use instead (music_data +0x684; bm2dx.dll "%05d/%05d%c.2dx")."""
@@ -221,7 +253,7 @@ def load_keys(path, code='0'):
     tail = '' if code == '0' else code
     two = get(tail + '.2dx')
     if two:
-        return A.read_2dx(two)[1]
+        return [levelled(e) for e in A.read_2dx(two)[1]]
     s3p = get(tail + '.s3p')
     if s3p:
         return s3p_keys(s3p)
@@ -313,7 +345,7 @@ def s3p_keys(data):
         while len(_s3p_decoded) >= 3:               # a song's keysound files (charts can use another one)
             del _s3p_decoded[next(iter(_s3p_decoded))]
         _s3p_decoded[digest] = wavs
-    return [{'index': e['index'], 'track': 0, 'attenuation': 0, 'loop': 0, 'unk': (0, 0), 'wav': w}
+    return [{'index': e['index'], 'track': 0, 'attenuation': 1, 'place': MIDDLE, 'loop': 0, 'unk': 0, 'wav': w}
             for e, w in zip(entries, wavs)]
 
 
@@ -363,7 +395,7 @@ HCN_FLAG = 13  # .1 event type: this chart's holds are HCN/HBSS
 # and 0x1e2be0) and takes SP's when a record has none.
 DIFFICULTY_GROUPS = {'H': (0, 6), 'A': (2, 8), 'N': (1, 7, 3, 9), 'L': (4, 10)}
 DIFFICULTY_FIELDS = {'H': 0xe8, 'A': 0xf0, 'N': 0xf8, 'L': 0x100}
-STREAMED_REVISION = 4       # 2: BGM in a stream each for SP and DP (before: premixed into the banks); 3: at the arcade's volume; 4: notes in NATIVE_LEAD's time
+STREAMED_REVISION = 5       # 2: BGM in a stream each for SP and DP (before: premixed into the banks); 3: at the arcade's volume; 4: notes in NATIVE_LEAD's time; 5: own_level
 PIECE_TICKS = 30
 # The premixed BGM goes through keysound_bank.soft_limit for what goes over full scale.
 
@@ -436,10 +468,10 @@ def is_hell(events):
 
 
 NATIVE_MAX_SLOTS = 2047      # keysound_bank.MAX_SLOT: slots of an EMPRESS bank
-NATIVE_REVISION = 7          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
+NATIVE_REVISION = 8          # 2: the stream starts with the track (the game starts it at the track's event); 3: per-chart keysound files;
                              # 4: a song at the voice limit has its shared BGM in the stream (eased); slot 1 is the stream's start;
                              # 5: a track that starts after 0 ms is not started NATIVE_LEAD late, nor on the next frame; 6: STREAM_EARLY;
-                             # 7: a track that some charts start at another time (Blue Rain's LEGGENDARIA) is one, too
+                             # 7: a track that some charts start at another time (Blue Rain's LEGGENDARIA) is one, too; 8: own_level
 NATIVE_STREAM_LEAD = 28      # samples of silence the CS stream starts with (one ADPCM frame), as its bank samples do
 NATIVE_STREAM_GAIN = 0.965    # the CS disc's backing streams against the arcade's
 

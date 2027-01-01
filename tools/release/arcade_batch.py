@@ -557,6 +557,9 @@ def convert_song(job):
         made = work / 'convert.json'
         if job.get('source_changed') and made.is_file():
             made.unlink()                                   # its data changed since: convert again
+        old = read_json(made) or {}
+        if old.get('layout') == 'split' and old.get('streamed_revision') == C.STREAMED_REVISION - 1 and not C.has_levels(job['source'], job.get('variants', '')):
+            write_json(made, {**old, 'streamed_revision': C.STREAMED_REVISION})         # nothing changed for it
         unchanged = not job.get('source_changed') and not job.get('rebuild') and ((Path(job['dest']) / 'song.txt').is_file()   # nothing redone: the installed copy stands
                      and bool((job.get('previous') or {}).get('ok')) and not old_split(made, job['previous'])
                      and not legendaria_missing(made, Path(job['dest']) / 'song.txt', job.get('previous')))
@@ -575,10 +578,11 @@ def convert_song(job):
                 made.unlink()                               # converted with the other audio layout: redo
             elif layout == 'native' and old.get('native_revision', 1) < C.NATIVE_REVISION:
                 rev = old.get('native_revision', 1)
-                if (C.track_missed(old, job['source'])
+                if (C.has_levels(job['source'], job.get('variants', ''))
+                        or (rev < 7 and C.track_missed(old, job['source']))
                         or (rev < 4 and (C.misplaced(old) or max((old.get('voices') or {'': 0}).values()) >= C.BUSY_VOICES))    # at the voice limit: eased now
                         or (rev < 3 and set(job.get('variants', '0')) - {'0'})  # per-chart keysound files: were ignored
-                        or (C.stream_start(job['source']) if rev < 2 else any(s.get('start_ms') for s in old.get('streams', {}).values()))):   # its track starts after 0 ms: it was late
+                        or (C.stream_start(job['source']) if rev < 2 else rev < 6 and any(s.get('start_ms') for s in old.get('streams', {}).values()))):   # its track starts after 0 ms: it was late
                     made.unlink()
                 else:                                       # nothing changed for it
                     old['native_revision'] = C.NATIVE_REVISION
