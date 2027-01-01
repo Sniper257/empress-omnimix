@@ -1,6 +1,6 @@
-/* Lines on the title screen (release/builder_core.py title_marks): the build at the top left with the SIRIUS menus, where the arcade
- * has its date code, and a beta Builder's mark at the foot. They are plain rectangles in one packet of the game's drawing lists,
- * made here; songdb.S title_marks_hook puts it into each frame of that screen. */
+/* Lines on the title screen (release/builder_core.py title_marks): the build at the top left with an arcade's own menus, where
+ * SIRIUS's and Resort Anthem's (1004e030) have their date code, and a beta Builder's mark at the foot. They are plain rectangles in
+ * one packet of the game's drawing lists, made here; songdb.S title_marks_hook puts it into each frame of that screen. */
 #include "../boot_text_font.h"
 #define BETA_FILE "skins/beta.txt"
 #define BUILD_FILE "skins/build.txt"
@@ -83,7 +83,7 @@ static int title_marks(void)
     struct mark marks[3];
     u32 n[3], count = 0, all = 0, *p;
     sdb->title_marks = 0;
-    if (menu_look == MENU_SIRIUS && mark_text(BUILD_FILE, build)) marks[count++] = (struct mark){ build, 27, 18, 10, 1, 10, 0x80ffffff };
+    if (look_whole() && mark_text(BUILD_FILE, build)) marks[count++] = (struct mark){ build, 27, 18, 10, 1, 10, 0x80ffffff };
     if (mark_text(BETA_FILE, name + 11)) {
         const char *line[2] = { "THIS IS BETA SOFTWARE, DO NOT DISTRIBUTE", name[11] ? name : "" };
         for (int i = 0; i < 2; i++) marks[count++] = (struct mark){ line[i], 320 - (int)strlen(line[i]) * 6, 424 + i * 18, 12, 2, 8, 0x801010ff };

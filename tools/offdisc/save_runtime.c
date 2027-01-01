@@ -631,9 +631,10 @@ void save_result(u8 *result)
     EXIT_ARG(result);EXIT_MARK(0x20);
     s32 song=song_now(),mode=ps_mode(),diff=ps_diff();EXIT_MARK(0x70);
     u8 before[28],*record=ps_primary_record(song,mode,diff);s32 had_record=record!=0;EXIT_ARG(record);EXIT_MARK(0x71);
-    EXIT_MARK(0x72);if(record)ps_copy(before,record,28);EXIT_ARG(result);EXIT_MARK(0x73);
+    EXIT_MARK(0x72);if(record)ps_copy(before,record,28);new_record_before(record,diff);EXIT_ARG(result);EXIT_MARK(0x73);
     save_result_body(result);EXIT_MARK(0x21);
     record=ps_primary_record(song,mode,diff);
+    new_record_after(record && !(had_record && ps_equal(before,record,28)));
     if(had_record && record && !ps_equal(before,record,28))ps_share_record(song,mode,diff);
     if(ps_system_object()[0x17])ps_after_play=1;
 #ifdef INPUT_LOG

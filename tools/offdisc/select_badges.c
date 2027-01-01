@@ -608,10 +608,14 @@ static void mode_words(void)
 #define PANEL_COME 60                   /* the screen's frame from which they come in from the right */
 #define PANEL_SIGNS 20                  /* .. and OK and EXIT come */
 #define PANEL_LAYER 7                   /* in front of the screen's frame */
+#define MODE_PLATES (MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+2)      /* the players', for 1P, both, 2P and DOUBLE; the frame in which they come, and their last */
+#define PLATES_COME 71
+#define PLATES_LAST 200
 static void panel_draw(u32 part,s32 x,s32 y,s32 own)
 {
     mode_draw(MODE_ROW_LIGHT+part,0,1,x-160,y-90,100,100,own,PANEL_LAYER);                  /* its pictures stand round 160, 90: an animation ends at 0, 0 */
 }
+#include "mode_name.c"
 static void mode_panels(const u8 *scene)
 {
     static const short place[7][3]={{565,-35,0},{541,44,50},{517,124,100},{493,204,100},{517,316,100},{541,396,50},{565,476,0}};    /* the upper part's middle, opacity */
@@ -622,6 +626,7 @@ static void mode_panels(const u8 *scene)
     mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
     k=(frame-PANEL_SIGNS)*8;
     if (k>0)mode_draw(MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);       /* OK and EXIT, before the panels */
+    mode_plates(frame);
     aside=frame-PANEL_COME;
     if (aside<=0) {was=mode;step=0;return;}
     aside=aside<20?come[aside]:0;
@@ -710,7 +715,6 @@ static void mode_ovals(const u8 *scene)
         oval_draw(shape,70+x,192,own);
     }
 }
-#include "mode_name.c"
 void mode_wheel(const u8 *scene)
 {
     static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP: not the middle of the boxes, there neither */

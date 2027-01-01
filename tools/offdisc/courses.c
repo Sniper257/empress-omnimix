@@ -214,6 +214,12 @@ void course_light(const s32 *record, const u8 *state)
     animation_draw(COURSE_CONTAINER, COURSE_LIGHT + difficulty, tick, 1, record[2] + on - 71, record[3] - 84, 100, 100, *(const short *)(record + 8), record[15]);
     tick = (tick + 1) % COURSE_LIGHT_FRAMES;
 }
+/* 0x15f254, CLASS RANKING has come: Resort Anthem's arcade has the crowd there as in the courses' (1004b4ac) */
+u8 *class_ranking(void)
+{
+    if (skin.home_game == GAME_RESORT) ((void (*)(u32))0x140260)(0x10002);
+    return ((u8 *(*)(void))0x1686e0)();
+}
 /* CLASS MODE's result: what moves on Lincle's ground, before the picture of the class. Animations 6, failed, and 7, cleared (lincle_courses.py) */
 #define CLASS_RESULT 30
 #define CLASS_GROUND 6

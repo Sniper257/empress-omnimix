@@ -47,7 +47,7 @@ class Credits(unittest.TestCase):
         size, a, m, end = sirius_ending.KONAMI
         from PIL import Image
         line = Image.fromarray(np.arange(size[0], dtype='uint16').astype('uint8')[None].repeat(size[1], 0))
-        columns = [int(v) for v in np.asarray(sirius_ending.konmai(line, Image.new('L', (50, T.HIGH))))[0, a:end]]
+        columns = [int(v) for v in np.asarray(sirius_ending.konmai(line, dict.fromkeys(sirius_ending.YEAR[0], np.zeros((T.HIGH, 9)))))[0, a:end]]
         self.assertEqual(columns, [*range(m, end), m - 1, *range(a, m - 1)])
         self.assertLessEqual({*sirius_ending.YEAR[0]}, {*T.LETTERS, '7'})
 

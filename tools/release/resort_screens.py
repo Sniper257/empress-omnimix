@@ -87,7 +87,8 @@ RESULT = ('1p_aa 1p_aaa 1p_abcdef 1p_local_win - 2p_aa 2p_aaa 2p_abcdef 2p_local
 
 # what the game puts into them: the clips have a picture of each to show where
 ROWS = {48: '1p_graph_target', 46: '1p_graph_mybest', 45: '1p_graph_djlevel'}      # of the score graph: those that there are, from the top
-FILLED = 'rank_a', 'win', 'lose', *ROWS.values(), *('re_diff_' + d for d in ('beginner', 'tutorial', 'normal', 'hyper', 'another'))
+LETTER, PERSON = 'rank_a', 21                            # the picture behind a good result: her callback
+FILLED = LETTER, 'win', 'lose', *ROWS.values(), *('re_diff_' + d for d in ('beginner', 'tutorial', 'normal', 'hyper', 'another'))
 RESULT_SPRITES = {
     **ROWS, **{30 + i: 'rank_' + c for i, c in enumerate('abcdef')}, 43: 'lose', 44: 'win', **{117 + i: 'score%d' % i for i in range(10)},
     78: 'bonus11900', 79: 'bonus4620', 80: 'bonus19990', 81: 'bonus5730', 82: 'bonus3110', 99: 'score19990', 100: 'score11900', 101: 'score4620',
@@ -106,6 +107,17 @@ def pictured(native, art, names):
         native.sprites[n].image = image if image.size == size else M.centred(image, size)
 
 
+def behind(art, animation, number, size):
+    """The clip's last, plain pictures stand for one that the program chooses: the game's callback of that number, of that size."""
+    plain = {id(s) for key, s in art.pictures.made.items() if key[0] is None}
+    for r in reversed(animation.records):
+        if id(r.what) not in plain:
+            break
+        w, h = r.what.image.size
+        r.keys[1] = [(t, round(x * w / size[0]), round(y * h / size[1]), z) for t, x, y, z in r.keys[1]]
+        r.kind, r.what, r.pivot = CALLBACK, number, (size[0] // 2, size[1] // 2)
+
+
 RESULT_HALVED = 'light_orange', 'orangeball', 'lostball', 'yellowball2', 'wave_bottom', 'red_wave_bottom', 'blue_wave_bottom'
 
 
@@ -116,10 +128,29 @@ def result(native, arts, halved=RESULT_HALVED, clips=RESULT, plates=resort_timin
     before = native.used()
     for own, clip in zip(native.animations, clips):
         if clip != '-':
-            shown(own, art.animation(clip, without=FILLED), [r for r in own.records if r.kind == CALLBACK])
+            filled = [n for n in FILLED if n != LETTER or not clip.endswith(('_aa', '_aaa'))]      # only one letter is the game's
+            new, calls = art.animation(clip, without=filled), [r for r in own.records if r.kind == CALLBACK]
+            if any(r.what == PERSON for r in calls):
+                calls = [r for r in calls if r.what != PERSON]
+                behind(art, new, PERSON, (640, 480))
+            shown(own, new, calls)
     plates(art, native.animations)
     trimmed(native, before)
     pictured(native, art, RESULT_SPRITES)
+
+
+# NEW RECORD's lines, behind all the others: offdisc/new_record.c has them in this order
+RECORD_LINES = [*('ec_' + n for n in ('nplay', 'faile', '5k_ascr_clear', 'easyc', 'clear', 'hdcle', 'fcr', 'fcb', 'fcw')), *('lv_%ss' % n for n in ('aaa', 'aa', *'abcdef')),
+                'nr_yaji', 'nr_exsco', 'nr_misscount', *('score%d' % k for k in range(10))]
+RECORD_FIRST = 222
+
+
+def stage_result(native, arts):
+    result(native, arts)
+    if len(native.sprites) != RECORD_FIRST:
+        raise ValueError('unknown pictures in container 2')
+    art = arts('result', RESULT_HALVED)
+    native.sprites += [Sprite(art.image(n), alone='new record') for n in RECORD_LINES]
 
 
 # GAME OVER: container 308
@@ -236,6 +267,9 @@ def mode(native, arts):
           alone(Sprite(art.image('mini_kyotai')), (34, 44), (x + 55, y + 35)),
           *(alone(small[w], (0, small[w].image.height // 2), (x - 100, y + 9)) for w in S.WHEEL), big('PARTY'),
           alone(pill.what, at=resort_home.BETWEEN)]
+    plates = [afp_native.Animation() for _ in PLATES]
+    arts.plates(plates)
+    A += plates
     resort_home.play_style(native, arts.home(), resort_home.GOLD)
     trimmed(native, before)
     for n, (text, *boxes) in MODE_TEXTS.items():
@@ -246,26 +280,21 @@ def mode(native, arts):
 
 
 # The bar at the foot with the players' plates, from the arcade's common: EMPRESS's animations for 1P, both, 2P and DOUBLE with the
-# numbers of the callbacks for the two names; front: what stands before the line
-PLATES_AT = (139, 436), (501, 436)
-PLATES = ('player01_panel', 'player_absence'), ('player01_panel', 'player02_panel'), ('player_absence', 'player02_panel'), ('player_dp_panel', 'player_dp_panel')
-NAMES_AT = {'player01_panel': (174, 435), 'player02_panel': (475, 435)}
-DOUBLE_AT = (174, 435), (536, 435)                       # its word is at the left on both sides
+# numbers of the callbacks for the names. One player has one plate, at the left (1007f5c0); front: what stands before the line
+PLATES = ('player01_panel',), ('player01_panel', 'player02_panel'), ('player02_left',), ('player_dp_panel',)
+PLATES_AT, NAMES_AT = ((139, 436), (501, 436)), ((174, 435), (475, 435))
 
 
 def bars(art, animations, *front):
     line, plate = (art.animation('player', only=('_' + n,)) for n in ('player_line', 'player01_panel'))
     come = {r.keys[0][-1][1] > 320: r for r in plate.records}
     for own, plates in zip(animations, PLATES):
-        names = {r.what: r for r in own.records if r.kind == CALLBACK}
+        names = sorted({r.what for r in own.records if r.kind == CALLBACK})
         records = list(front)
         for side, name in enumerate(plates):
             r = come[bool(side)]
-            image = art.image('_' + name)
-            if name != 'player_absence' and len(names) > (side if len(names) == 2 else 0):
-                n = sorted(names)[side if len(names) == 2 else 0]
-                records.append(M.still(n, *NAMES_AT.get(name, DOUBLE_AT[side]), start=r.start, end=line.length + 1, pivot=(1, 1), kind=CALLBACK))
-            records.append(Record(SPRITE, Sprite(image, alone=STAYS), r.blend, r.start, r.end, r.pivot, r.keys))
+            records += [M.still(n, *NAMES_AT[side], start=r.start, end=line.length + 1, pivot=(1, 1), kind=CALLBACK) for n in names[side:side + 1]]
+            records.append(Record(SPRITE, Sprite(art.image('_' + name), alone=STAYS), r.blend, r.start, r.end, r.pivot, r.keys))
         for r in line.records:
             r.what.alone = STAYS
         shown(own, line, records)
@@ -297,8 +326,8 @@ def class_rows(art, A):
     """The ranks' bars, and each player's part of the courses played."""
     for n, banner in CLASS_ROWS.items():
         shown(A[n], art.animation(banner + '_banner'))
-    for (n, first), clip in zip(CLASS_CARDS, ('1p_card_info', '2p_card_info')):
-        card = art.animation(clip)
+    for n, first in CLASS_CARDS:                        # the game's second is for a 2P who plays alone: at the left too (10044e59)
+        card = art.animation('1p_card_info')
         digits = sorted((r for r in card.records if r.what in [s for key, s in art.pictures.made.items() if key[0] in ('ta_00', 'ta_01')]), key=lambda r: r.keys[0][0][1])
         stand_in(art, card, {'sel_no': first})
         for k, r in enumerate(digits):
@@ -403,8 +432,8 @@ def course_boxes(art, light_at, pivot):
 
 def course_cards(art, A):
     """Each player's EX SCORE, clear and the two GREATs of the course."""
-    for (n, first), clip in zip(COURSE_CARDS, ('1p_card_info', '2p_card_info')):
-        card = art.animation(clip)
+    for n, first in COURSE_CARDS:
+        card = art.animation('1p_card_info')
         numbers = sorted(named(art, card, ('ec_num0', 'ec_num1')), key=lambda r: (r.keys[0][-1][1], r.keys[0][-1][2]))     # EX SCORE, the first GREAT, the second
         for r, ids in zip(numbers, (range(first + 8, first + 13), range(first + 4, first + 8), range(first, first + 4))):
             replaced(card, r, [r.moved(10 * k, 0, kind=CALLBACK, what=i) for k, i in enumerate(ids)])
@@ -683,7 +712,7 @@ def lighter(native):
         animation.records = [within_reach(r) for r in records]
 
 
-BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: result, 308: game_over,
+BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: stage_result, 308: game_over,
          **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
 FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', 'tutorial', 'logo', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 

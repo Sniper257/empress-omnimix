@@ -22,7 +22,7 @@ typedef struct { void *source, *destination; unsigned bytes, attributes; } mu_ar
 #define MU_READ(p, s, b) ((int (*)(int, int, void *))0x11b9d8)(p, s, b)
 #define MU_TYPE(p) ((void (*)(void *))0x13b620)(p)
 #define MU_PLAYING() (fs_word(0x2ad5e8) && fs_phase() >= 2 && fs_phase() < 8 && !play_preview_record)
-#define MU_ROLLS() (skin.home_game == GAME_RESORT)
+#define MU_GAME() skin.home_game
 #define MU_DMA_FRAMES                                                          \
   ((volatile mu_frame *)((unsigned)usb_input_frames | 0x20000000))
 #endif
@@ -107,25 +107,29 @@ void usb_input_type(void *pad){
   if(type==MK_7KEY)*(unsigned short *)(p+0x10a)&=0x1fff;
 }
 u32 usb_input_scene;                         /* the method table of the scene that runs: songdb.S scene_frame_hook */
-/* How far a turntable turns for a row, and the frames until the next: as in the same menu of SIRIUS (bm2dx.exe), and as in its mode select
- * where the arcade has no such menu. All others are lists of songs or courses, as song select (0x45af55). Resort Anthem's arcade has the
- * same numbers (calls of 0x10011ac0), but its mode select never waits (0x100442a0). */
+/* How far a turntable turns for a row, and the frames until the next, as the arcades of SIRIUS (bm2dx.exe), Resort Anthem and Lincle
+ * (bm2dx.dll: calls of 0x10011ac0 and of 0x1000fa30) have it in the same menu; a menu that they lack is as their mode select.
+ * All others are lists of songs or courses: 8 lines, without a pause (0x45af55). */
 static void usb_input_pace(unsigned *lines, unsigned *pause) {
-  static const struct { u32 scene; unsigned char lines, pause; } menu[] = {
-      {0x2aaae0, 10, 15},                    /* MODE SELECT: 0x458c7e, and not before MODE_UP has run */
-      {0x2ab140, 6, 0},                      /* CLASS SELECT: 0x451b84 */
-      {0x2aac90, 6, 0},                      /* NAME ENTRY: 0x44c387 */
-      {0x2ab0b0, 10, 15}, {0x2aab70, 10, 15}, {0x2ac280, 10, 15}, {0x2ac040, 10, 15}, {0x2ab620, 10, 15}, {0x2aae40, 10, 15}, {0x2aaa50, 10, 15},
+  enum { MODE, CLASS, NAME };
+  static const unsigned char pace[3][3][2] = {
+      {{10, 15}, {6, 0}, {6, 0}},            /* 0x458c7e, and not before MODE_UP has run; 0x451b84; 0x44c387 */
+      {{10, 0}, {8, 0}, {6, 0}},             /* 0x10046d59, 0x100442a0; 0x1003f876; 0x100674d5 */
+      {{10, 19}, {8, 0}, {6, 0}},            /* 0x10048c91, 0x100482f0; 0x10043d05; 0x10054b55 */
+  };
+  static const struct { u32 scene, as; } menu[] = {
+      {0x2aaae0, MODE}, {0x2ab140, CLASS}, {0x2aac90, NAME},
+      {0x2ab0b0, MODE}, {0x2aab70, MODE}, {0x2ac280, MODE}, {0x2ac040, MODE}, {0x2ab620, MODE}, {0x2aae40, MODE}, {0x2aaa50, MODE},
       /* PLAY MODE, CUSTOMIZE, OPTIONS, SAVE & LOAD, GALLERY, STATISTICS, CONTROLLER SETUP */
   };
+  unsigned arcade = MU_GAME() ? MU_GAME() - GAME_SIRIUS : 0;
   *lines = 8; *pause = 0;
   for (unsigned i = 0; i < sizeof menu / sizeof *menu; i++) {
-    if (menu[i].scene == usb_input_scene) { *lines = menu[i].lines; *pause = menu[i].pause; }
+    if (menu[i].scene == usb_input_scene) { *lines = pace[arcade][menu[i].as][0]; *pause = pace[arcade][menu[i].as][1]; }
 #ifndef MU_NATIVE_TEST
     LOOP_PAD();
 #endif
   }
-  if (MU_ROLLS()) *pause = 0;
 }
 /* The two directions of a turntable; clockwise is down in a menu, as in the arcade, and up in EMPRESS's own */
 static unsigned usb_input_turning(unsigned port, unsigned logical) {

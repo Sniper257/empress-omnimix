@@ -254,5 +254,18 @@ def lessons(native, arts):
     return {'back': 8}
 
 
+RECORDS_WORD, RECORDS_WIDE = (34, 35), 150              # MUSIC RECORDS on its button and what is taken off below it; so wide it ends before the bar's blue
+
+
+def records_menu(native, arts):
+    from PIL import Image
+    made = H.BUILD[307](native, arts)
+    for n in RECORDS_WORD:
+        word = native.image(n)
+        native.sprites[n].image = Image.new('RGBA', word.size)
+        native.sprites[n].image.paste(word.resize((RECORDS_WIDE, word.height), Image.LANCZOS))
+    return made
+
+
 BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 312, 450, 453)}
-BUILD.update({194: rankings, 437: lessons, 451: best_of_courses})
+BUILD.update({194: rankings, 307: records_menu, 437: lessons, 451: best_of_courses})

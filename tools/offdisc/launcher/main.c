@@ -2771,6 +2771,9 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x1db890, 0x245000d4, 0x245000d5 }, { 0x1dbc50, 0x240200d4, 0x240200d5 }, { 0x1dc3a4, 0x244200d4, 0x244200d5 }, { 0x1dc3f8, 0x244200d4, 0x244200d5 },
     { 0x1dd620, 0x26660007, 0x26660009 }, { 0x1df3c0, 0x26620007, 0x26620009 }, { 0x1df4fc, 0x26660007, 0x26660009 },
     { 0x18aa88, 0x2861003d, 0x28610001 },                                           /* a chosen song's screen goes when its clip is over */
+    { 0x17cdc0, 0x2861003d, 0x28610079 }, { 0x17cde0, 0x3c038888, 0x3c03cccc }, { 0x17cde4, 0x34638889, 0x3463cccd },    /* stage result: a bonus waits 120, runs over in 160, */
+    { 0x17ce04, 0x00031943, 0x000319c3 }, { 0x17ce2c, 0x28610079, 0x28610119 }, { 0x17ce64, 0x2861003d, 0x28610001 },    /* and the DJ LEVEL follows at once */
+    { 0x2293fc, 0x0c08aa30, 0 }, { 0x229450, 0x0c08aa30, 0 },                       /* song select: no card beside a folder (10086300) */
 };
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
@@ -2782,6 +2785,8 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x171ed0, 0x0c05c204, 0 }, { 0x172010, 0x0c05c204, 0 },                       /* and no songs of the course slide in after it */
     { 0x1f5398, 0x2a010097, 0x2a0100ad },                                           /* STAGE FAILED: until it is black (resort_play.py) */
     { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
+    { 0x183ab8, 0x3c036666, 0x3c034444 }, { 0x183ac0, 0x34636667, 0x34634445 }, { 0x183af0, 0x00031983, 0x00031943 },    /* stage result: the score counts for 120 frames */
+    { 0x1797cc, 0x10450080, 0x10000080 },                                           /* DJ LEVEL: the crowd after every game */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
     { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */

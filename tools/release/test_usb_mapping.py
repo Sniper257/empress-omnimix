@@ -101,9 +101,10 @@ int main(void){
 #include <stdint.h>
 typedef uint32_t u32;
 #define MU_NATIVE_TEST
-static int in_play,resort;
+static int in_play,game;
+enum {GAME_SIRIUS=1,GAME_RESORT,GAME_LINCLE};
 #define MU_PLAYING() in_play
-#define MU_ROLLS() resort
+#define MU_GAME() game
 #define MU_SETUP(p) ((void)(p))
 #define MU_READ(p,s,b) 0
 #define MU_DMA_FRAMES ((volatile mu_frame *)usb_input_frames)
@@ -117,7 +118,8 @@ static int rows(u32 scene,int by,int frames){int n=0;unsigned at=0;usb_input_sce
 int main(void){
  assert(rows(0x2ab6b0,1,161)==20&&rows(0x2ab6b0,-1,161)==-20);                 /* song select: clockwise down, which is EMPRESS's other way */
  assert(rows(0x2aaae0,1,161)==8&&rows(0x2ab140,1,181)==30);                    /* mode select, class select */
- resort=1;assert(rows(0x2aaae0,1,161)==16&&rows(0x2ab140,1,181)==30);resort=0;
+ game=GAME_RESORT;assert(rows(0x2aaae0,1,161)==16&&rows(0x2ab140,1,161)==20&&rows(0x2aac90,1,181)==30);
+ game=GAME_LINCLE;assert(rows(0x2aaae0,1,161)==8&&rows(0x2aaae0,5,201)==10&&rows(0x2ab140,1,161)==20);game=0;
  in_play=1;assert(rows(0x2ab6b0,2,60)<-50);in_play=0;
  usb_input_snapshot.turn[0]=-1;assert(usb_input_turning(0,1u<<MK_CW|1)==(1u<<MK_CCW|1)&&!usb_input_turn[0].ready);      /* a turntable of two keys too */
  in_play=1;assert(usb_input_turning(0,1u<<MK_CW)==1u<<MK_CW);

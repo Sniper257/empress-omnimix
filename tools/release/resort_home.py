@@ -436,6 +436,15 @@ def hinted(home, native, lines, at=HINTS_AT, pale=False):
     return out
 
 
+def drawn(records):
+    """The sprites that records and the animations in them show."""
+    for r in records:
+        if r.kind == ANIMATION:
+            yield from drawn(r.what.records)
+        elif r.kind == SPRITE:
+            yield r.what
+
+
 def blank(native, *numbers):
     from PIL import Image
     for n in numbers:
@@ -513,7 +522,8 @@ FREE_SHAPES = 19, 21, 51
 FREE_LIGHTS = {13: (77, 26), 14: (51, 26), 32: (60, 13)}        # half the box that each goes round
 FREE_WORDS = 40, 42, 44, 72, 88, 90, 92, 94, 96
 FREE_HEADINGS = {64: ('PLAY', 'MODE'), 66: ('AUTO', 'PLAY'), 72: ('START', 'GAME')}
-FREE_NOTES, FREE_MARK, FREE_NOW = (*range(52, 63),), 35, (9, 14, 107)      # what a choice does; beside the row; NOW SETTING's window, the height of its bar, its name
+FREE_NOTES, FREE_MARK, FREE_NOW = (*range(52, 63),), 35, (9, 11, 107)      # what a choice does; beside the row; NOW SETTING's window, the height of its bar, its name
+FREE_LESS = 6, 5                                        # rows: how much lower the window begins, clear of the boxes above it, and its name
 FREE_SHUT = 98, 96                                      # COUNTER SIDE that cannot be chosen, and that can
 FREE_START, FREE_SPLASH = (1, 35), 82                   # what leads to the songs, for so many frames
 FREE_GONE = *(('S', n) for n in (8, 31, 33, 34, 65, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 80, 81, 82, 83, 84, 85, 86, 87, 106, 113)), *(('A', n) for n in (2, 5, 34, 38, 46, 47))
@@ -556,10 +566,15 @@ def free(native, arts):
     for n in FREE_NOTES:
         native.sprites[n].image = white(native.image(n))
     native.sprites[FREE_MARK].image = M.hued(native.image(FREE_MARK), 30 / 360)
-    native.sprites[FREE_NOW[0]].image = home.panel(native.sprites[FREE_NOW[0]].size, FREE_NOW[1])
-    native.sprites[FREE_NOW[2]].image = inked(native.image(FREE_NOW[2]))
-    for r in (r for a in A for r in a.records if r.what is native.sprites[FREE_NOW[0]]):
-        r.keys[2] = [(r.start, 100)]
+    window, name = (native.sprites[n] for n in (FREE_NOW[0], FREE_NOW[2]))
+    window.image = home.panel((window.size[0], window.size[1] - FREE_LESS[0]), FREE_NOW[1])
+    name.image = inked(native.image(FREE_NOW[2]))
+    for a in A:
+        for r in a.records:
+            if r.what is window or r.what is name:
+                r.keys[0] = r.moved(0, FREE_LESS[r.what is name]).keys[0]
+            if r.what is window:
+                r.keys[2] = [(r.start, 100)]
     for n in FREE_START:
         A[n].records = home.leaving('decide_free', FREE_SPLASH)
     informed(A[FREE_TEXT])
@@ -919,12 +934,15 @@ OPTIONS_HINTS, OPTIONS_LABEL, OPTIONS_LEFT = 119, (100, 167), 48        # the li
 OPTIONS_HEADINGS = {84: ('VIBRATION', 'SETTINGS'), 86: ('CONTROLLER', 'SETUP'), 88: ('DISPLAY', 'SETTINGS'), 90: ('MOVIE', 'SETTINGS'), 92: ('EXTRA', 'SETTINGS'),
                     94: ('SOUND', 'SETTINGS'), 96: ('GAME', 'LEVEL'), 98: ('OPTIONS',)}
 OPTIONS_TAB, OPTIONS_LIGHT, OPTIONS_CHOSEN = 54, 45, (-28, 207, 244, 263)      # the chosen one's place
+OPTIONS_TOGETHER = {'page': (*OPTIONS_LABEL, 41, 42, 45, 54, 55, 74, 98, 99, 127, 164, 165, 166, 280, 281, 298, 315, 321, 322, 323, 326, 327, 328, 330, 336, 339, 364, 372),
+                    'rows': (*range(56, 62), *range(77, 84), 277, 278)}         # what it shows at the same time
 OPTIONS_MOVIE, OPTIONS_TORN, OPTIONS_TITLE, OPTIONS_SMALL = 13, 15, 14, 33
 MOVIE_AT, SMALL_MARK = (200, 25, 440, 265), (64, 68, 134, 112)
 KEYS_AT = 9, 22, 23                                     # the option window's keys: alone, and one for each side
 
 
 def options_screen(native, arts):
+    import resort_select
     import sirius_home
     from PIL import Image
     S_, A = native.sprites, native.animations
@@ -937,6 +955,7 @@ def options_screen(native, arts):
     S_[OPTIONS_TAB].image = tab(rows, S_[OPTIONS_TAB].size, 'left')
     tab_light(native, OPTIONS_LIGHT, rows, OPTIONS_CHOSEN, 'left')
     sirius_home.framed_previews(native, frames)
+    S_[sirius_home.KEY_CONFIG].image = sirius_home.nine_lanes(S_[sirius_home.KEY_CONFIG].image)
     for n in OPTIONS_WHOLE:                             # over the page, which would show between the lanes
         S_[n].image = Image.alpha_composite(Image.new('RGBA', S_[n].size, (0, 0, 0, 255)), S_[n].image)
     home, which = arts.home(), numbered(native)
@@ -970,6 +989,9 @@ def options_screen(native, arts):
     for r in A[OPTIONS_HINTS].records:
         r.keys[0] = [(t, x - OPTIONS_LEFT, y, z) for t, x, y, z in r.keys[0]]
     blank(native, *OPTIONS_LABEL)
+    resort_select.together(native, drawn([pill, *foot, *A[OPTIONS_BACK].records]), 'page')
+    for name, sprites in OPTIONS_TOGETHER.items():
+        resort_select.together(native, [S_[n] for n in sprites], name)
     return finished(native, before)
 
 
@@ -1024,6 +1046,8 @@ CUSTOMIZE_UNKNOWN = 111, 157                            # the question marks
 CUSTOMIZE_LABELS = {**dict.fromkeys((606, 607, *range(618, 624)), 2), **dict.fromkeys(range(610, 616), 1)}      # the names, small and large: how much lower, off the pictures over them
 CUSTOMIZE_CELL, CUSTOMIZE_TALLER = 51, 3                # the light round a picture with its name
 CUSTOMIZE_LINES, CUSTOMIZE_WORDS = (606, 607), 114      # the names below the plates, in two lines there; how wide a plate is
+CUSTOMIZE_PAGE = 8, 49, 52, 123, 125, 135, 161, 610, 612, 613, 614, 615                # what it shows at the same time, whatever is chosen
+CUSTOMIZE_SIGNS = *range(59, 123), *range(141, 604)     # the choices' little pictures, their kinds and numbers
 CUSTOMIZE_TAB, CUSTOMIZE_SHORT, CUSTOMIZE_LIGHT, CUSTOMIZE_CHOSEN, OPEN_FROM = 52, 53, 49, (286, 176, 640, 226), 271
 
 
@@ -1056,6 +1080,7 @@ def one_line(image, width):
 
 
 def customize(native, arts):
+    import resort_select
     from PIL import Image
     S_, A = native.sprites, native.animations
     if (len(S_), len(A)) != resort_customize.FIRST:
@@ -1087,7 +1112,9 @@ def customize(native, arts):
     S_[CUSTOMIZE_CELL].image = taller(native.image(CUSTOMIZE_CELL).convert('RGBA'), CUSTOMIZE_TALLER)
     for n in CUSTOMIZE_UNKNOWN:
         S_[n].image = M.bluer(native.image(n).convert('RGBA'), arts.colours)
-    return {**finished(native, before), **few}
+    resort_select.together(native, [*drawn([pill, *foot, *A[CUSTOMIZE_STAYS].records, *A[CUSTOMIZE_BACK].records]), *(S_[n] for n in CUSTOMIZE_PAGE)], 'page')
+    resort_select.together(native, [S_[n] for n in CUSTOMIZE_SIGNS], 'signs')
+    return {**finished(native, before), 'high': 512, **few}
 
 
 RECORD_COURSES, CREST = (25, 18, 31, 12, 20, 29, 16, 14, 33, 27), 1    # of 312: the names in the courses' order, each with its shape after it; her gem

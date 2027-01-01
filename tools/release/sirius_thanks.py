@@ -52,17 +52,18 @@ def alone(ink, first, last):
 
 
 class Letters:
-    def __init__(self, arcade):
-        self.arcade, self.kept = arcade, {}
+    """picture: gives one of the arcade's by its name; table: LETTERS, or another arcade's."""
+    def __init__(self, picture, table=LETTERS):
+        self.picture, self.table, self.kept = picture, table, {}
 
     def __getitem__(self, letter):
         if letter not in self.kept:
-            self.kept[letter] = self.drawn(letter) if letter in 'fx37' else self.taken(*LETTERS[letter])
+            self.kept[letter] = self.taken(*self.table[letter]) if letter in self.table else self.drawn(letter)
         return self.kept[letter]
 
     def taken(self, name, first, last, line=LINE):
         import numpy as np
-        ink = brightness(self.arcade.image(name))
+        ink = brightness(self.picture(name))
         letter = alone(ink * 255 / np.maximum(ink.max(1, keepdims=True), 110), first, last)     # 2DX_STAFF gets darker further down
         out = np.zeros((HIGH, letter.shape[1]))
         top = LINE - line
@@ -127,15 +128,15 @@ def name(letters, text):
     return Image.fromarray(np.dstack([line] * 3 + [alpha]).round().clip(0, 255).astype(np.uint8))
 
 
-def heading(arcade, text):
+def heading(picture, text, table=HEADINGS):
     from PIL import Image
     parts, x = [], 0
     for letter in text:
         if letter == ' ':
             x += 6
             continue
-        sprite, first, last = HEADINGS['E' if letter == 'F' else letter]
-        part = arcade.image(sprite).convert('RGBA').crop((first - 1, 0, last + 1, 12))
+        sprite, first, last = table['E' if letter == 'F' else letter]
+        part = picture(sprite).convert('RGBA').crop((first - 1, 0, last + 1, 12))
         if letter == 'F':                               # no heading has one: E without its lower line
             part.paste(0, (0, 8, part.width, 12))
             for y in 8, 9, 10:
@@ -149,25 +150,28 @@ def heading(arcade, text):
     return out
 
 
-def added(arcade, sprite):
-    """The roll with them in it, as long as before and so a little faster. sprite: makes one of a picture."""
-    roll, letters = arcade.animations[ROLL], Letters(arcade)
-    top = lambda r: r.keys[0][0][2] - r.pivot[1]
-    after = next(r for r in roll.records if arcade.named(r) == NEXT)
-    mould, y = roll.records[0], top(after) - STILL
-    new = []
-
-    def put(image, y):
-        middle = image.width // 2, image.height // 2
-        new.append(replace(mould, what=sprite(image), pivot=middle, keys=[[(mould.start, 320, y + middle[1], 0)], *mould.keys[1:]]))
+def lines(picture, letters, headings=HEADINGS):
+    """Their pictures, each with how far its first row is below the last name's."""
+    y = 0
     for title, names in THANKS:
         y += HEADING
         if title:
-            put(heading(arcade, title), y)
+            yield heading(picture, title, headings), y
         for n, text in enumerate(names):
             y += ROW if n else NAME if title else 0
-            put(name(letters, text), y)
-    more = y + STILL - top(after)
+            yield name(letters, text), y
+
+
+def added(arcade, sprite):
+    """The roll with them in it, as long as before and so a little faster. sprite: makes one of a picture."""
+    roll = arcade.animations[ROLL]
+    top = lambda r: r.keys[0][0][2] - r.pivot[1]
+    after = next(r for r in roll.records if arcade.named(r) == NEXT)
+    mould, last = roll.records[0], top(after) - STILL
+    new = []
+    for image, more in lines(arcade.image, Letters(arcade.image)):
+        middle = image.width // 2, image.height // 2
+        new.append(replace(mould, what=sprite(image), pivot=middle, keys=[[(mould.start, 320, last + more + middle[1], 0)], *mould.keys[1:]]))
     first = top(after)
     roll.records = [r.moved(0, more) if top(r) >= first else r for r in roll.records] + new
     middle = roll.middle = roll.middle[0], roll.middle[1] + (more + 1) // 2
