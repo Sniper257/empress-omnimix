@@ -26,6 +26,7 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ev_result(player) ((void)(player),(const s32 *)judged_as)
 #define ev_options(side) options[side]
 #define ev_easy(side) options[side][5]
+#define ev_hard_kind(side) options[side][6]
 #define ev_hard(player) hard
 #define ev_gauge(player) gauge
 static u8 *slot_save(s32 k,s32 mode,s32 d){(void)mode;return records[k][d];}
@@ -225,6 +226,7 @@ static void party(void)
 
 int main(void)
 {
+ options[1][5]=2;options[1][6]=3;assert(event_easy_kept(1)==2&&event_hard_kept(1)==3);options[1][5]=options[1][6]=0;
     s32 i,d,f;
     assert(mmap((void *)0x2ad000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x2ad000);
     assert(mmap((void *)0x794000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x794000);

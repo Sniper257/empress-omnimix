@@ -1676,7 +1676,7 @@
   "tools/offdisc/style_sort.c": "02137f1fcaab01c7703aac8bedac780f7104bc4bbd90b62c5db29edccf4cf03e",
   "tools/offdisc/test_arcade_frame.c": "65eacf58a6ccd3866f67d51024dd474d16e6c391c91f28b2a33c45abbb39e53a",
   "tools/offdisc/test_draw_buffer.c": "753b8d014d115e1abb0ed6f5730c5300710675b6781efe8d6cec41cae8e56572",
-  "tools/offdisc/test_event.c": "77e245e2222ffd66f6629caf459db8d240e5783c5a0363d00bdc55ed746b9db2",
+  "tools/offdisc/test_event.c": "42639dc659998e993b76a7ab958810586ec3dd5a5005fef57cf58ed6c8e6ecc7",
   "tools/offdisc/test_gallery.c": "32bc934339292d285d560b36403ef69dcda9ebcc72df7428288ff8e471808aba",
   "tools/offdisc/test_live_controller.c": "dda35037bedf830dd3db1d384b53a42e26a5a4b4ec2d4fb593a3dc415619394b",
   "tools/offdisc/test_made_courses.c": "62b69e8b86fea09a6eb7abd7ad816dd3a7e39302afb9de26bf9df0baa6542477",
