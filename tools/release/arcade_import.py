@@ -139,25 +139,30 @@ def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None):
     arcade_batch.install_holds(megamix, arcade_batch.hold_sprites(megamix, None, contents, work))
 
 
-def resort_look(older, megamix, disc=None):
+def resort_look(contents, older, megamix, work, disc=None):
     """Resort Anthem as a PS2 game: its own menus and play frames, and no other skins."""
+    import home_page
     import older_frames
     import resort_items
     import resort_menus
     import resort_popups
+    import resort_screens
     print('== Resort Anthem\'s menus and play frames')
     for folder in older:
         if resort_menus.build(folder, megamix, home=True, disc=disc):
             older_frames.build(folder, megamix, home=True)
             resort_items.build(folder, megamix)
             resort_popups.build(folder, megamix)
+            home_page.build(contents, resort_screens.Arts.of(resort_menus.resort_graphics(folder)), 'resort_anthem', megamix, work)
 
 
-def lincle_look(older, megamix, disc=None, own=None):
+def lincle_look(contents, older, megamix, work, disc=None, own=None):
     """Lincle as a PS2 game: its own menus and play frames, and no other skins."""
+    import home_page
     import lincle_customize
     import lincle_menus
     import lincle_popups
+    import lincle_screens
     import older_frames
     print('== Lincle\'s menus and play frames')
     for folder in older:
@@ -166,6 +171,7 @@ def lincle_look(older, megamix, disc=None, own=None):
             older_frames.build(folder, megamix, home=True)
             lincle_customize.build(folder, megamix)
             lincle_popups.build(folder, megamix)
+            home_page.build(contents, lincle_screens.Arts.of(lincle_graphics(folder)), 'lincle', megamix, work)
 
 
 def sirius_look(contents, older, megamix, work, picture=None, sprites=None, disc=None):
@@ -290,9 +296,9 @@ def main(argv=None):
     if not a.skip_skins or home and not a.only:
         titles_and_holds(contents, megamix, work, made, older, a.infinitas_logo)
         if home is home_games.RESORT:
-            resort_look(older, megamix, a.disc)
+            resort_look(contents, older, megamix, work, a.disc)
         elif home is home_games.LINCLE:
-            lincle_look(older, megamix, a.disc, a.qpro_pictures)
+            lincle_look(contents, older, megamix, work, a.disc, a.qpro_pictures)
         elif home:
             sirius_look(a.contents, a.older, megamix, work, a.gallery_picture, a.party_sprites, a.disc)
         else:

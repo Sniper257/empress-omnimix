@@ -58,10 +58,7 @@ def icon(title):
 def picture(title, screen):
     """launcher.bin. screen: the arcade's title without its logo, 640 x 480."""
     from PIL import Image
-    logo, mark = Image.new('RGBA', S.LOGO), title.image('logo')
-    mark = mark.resize((S.LOGO[0], round(mark.height * S.LOGO[0] / mark.width)), Image.LANCZOS)
-    logo.alpha_composite(mark, (0, (S.LOGO[1] - mark.height) // 2))
     down = np.linspace(0, 1, screen.height)[:, None, None]
     light = np.array(DUSK[0]) * (1 - down) + np.array(DUSK[1]) * down
     sky = Image.fromarray((np.asarray(screen.convert('RGB')) * light).astype(np.uint8)).resize(S.SKY, Image.LANCZOS)
-    return b'MLK1' + S.ps2(logo) + S.ps2(sky)
+    return b'MLK1' + S.ps2(S.placed(title.image('logo'))) + S.ps2(sky)

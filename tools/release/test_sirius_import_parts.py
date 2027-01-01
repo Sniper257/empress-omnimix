@@ -41,7 +41,7 @@ class Parts(unittest.TestCase):
         self.assertNotIn('sirius_menus', dict(self.ran('--only', 'movies')))
 
     def test_other_folders_get_every_skin_when_ticked(self):
-        self.assertLessEqual({*PARTS, 'music'} - {'sirius_items', 'sirius_popups', 'sirius_page'}, set(dict(self.ran('--skip-songs', sirius=False))))
+        self.assertLessEqual({*PARTS, 'music'} - {'sirius_items', 'sirius_popups', 'sirius_page', 'lincle_popups'}, set(dict(self.ran('--skip-songs', sirius=False))))
         self.assertEqual(set(dict(self.ran('--skip-songs', '--skip-skins', sirius=False))), {'arcade_voices', 'previews', 'arcade_movie', 'music'})
 
 

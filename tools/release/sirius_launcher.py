@@ -4,6 +4,7 @@
 and stars (320 x 240, RGBA, drawn twice as large). Alpha as the PS2 has it, 128 = opaque.
 """
 LOGO, SKY = (440, 215), (320, 240)
+SEEN = 60, 390                                           # columns of the logo on the ISO's page: disc_boot.c LOGO_LEFT, LOGO_RIGHT
 TOP, BOTTOM = (3, 8, 26), (10, 34, 74)
 MAP_AT, MAP_LIGHT, STAR_LIGHT = (214, 12), .32, .8       # in 640 x 480
 
@@ -12,6 +13,16 @@ def ps2(image):
     r, g, b, a = image.convert('RGBA').split()
     from PIL import Image
     return Image.merge('RGBA', (r, g, b, a.point(lambda v: (v + 1) // 2))).tobytes()
+
+
+def placed(mark):
+    """Another arcade's logo, as wide as the ISO's page shows of it."""
+    from PIL import Image
+    out, room = Image.new('RGBA', LOGO), SEEN[1] - SEEN[0]
+    mark = mark.convert('RGBA').crop(mark.getbbox())
+    mark = mark.resize((room, round(mark.height * room / mark.width)), Image.LANCZOS)
+    out.alpha_composite(mark, (SEEN[0], (LOGO[1] - mark.height) // 2))
+    return out
 
 
 def logo(title):

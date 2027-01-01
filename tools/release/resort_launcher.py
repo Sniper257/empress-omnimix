@@ -8,14 +8,6 @@ SCENE = ('title_bg', 0, 0), ('title_grd1', 0, 0), ('yashi1', -55, -34), ('yashi2
 DUSK = (.30, .24, .36), (.46, .31, .30)                 # what is left of its light, at the top and at the sea
 
 
-def logo(title):
-    from PIL import Image
-    out, mark = Image.new('RGBA', S.LOGO), title.image('rogo')
-    mark = mark.resize((S.LOGO[0], round(mark.height * S.LOGO[0] / mark.width)), Image.LANCZOS)
-    out.alpha_composite(mark, (0, (S.LOGO[1] - mark.height) // 2))
-    return out
-
-
 def sky(title):
     from PIL import Image
     out = Image.new('RGBA', (640, 480), (0, 0, 0, 255))
@@ -29,4 +21,4 @@ def sky(title):
 
 
 def picture(title):
-    return b'MLK1' + S.ps2(logo(title)) + S.ps2(sky(title))
+    return b'MLK1' + S.ps2(S.placed(title.image('rogo'))) + S.ps2(sky(title))
