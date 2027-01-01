@@ -80,7 +80,7 @@ FIELDS[6], FIELDS[13] = 'enemybg_boss1_temple', 'enemybg_boss2_relic'
 # the enemies in the order of kingdom.c's table, as the arcade's files have their names
 ENEMIES = ('slimegreen treeman clovergirl slimepink kobold rockeater slimeblue rizaldman kappa koboldload dragongreen foxgirl skeleton zombie cyclops snowman '
            'iceman snowgirl boneknight mummy lavaeater fireman bear lamia woodeater sandman troll anubis ghost poisoneater dragonyellow nereid icetroll blueknight '
-           'nightbear silverknight vampire darkangel seabear dragonred vampireload redknight azazel dragonblue goldknight pumpkin').split()
+           'nightbear silverknight vampire darkangel seabear dragonred vampireload redknight azazel dragonblue goldknight pumpkin wilhelm').split()
 WAITING = [(3 * n, 3) for n in range(6)] + [(18, 4)] + [(22 + 3 * n, 3) for n in range(3)] + [(31 + 4 * n, 4) for n in range(4)]       # those of a place: the first, how many
 MOTIONS = (0, 59), (60, 89), (90, 99)                   # of enemy_motion: it stands, attacks, is hurt; the file's scripts lead back after these
 WINDOW = {'i_nec01': NODE, 'i_ring01': NODE + 1, 'i_trz01': NODE + 2, 'dname_paseli': NODE + 3, 'jewel01': NODE + 4, 'w_gage': NODE + 5, 'try': NODE + 6}
