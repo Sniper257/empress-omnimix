@@ -214,3 +214,19 @@ void course_light(const s32 *record, const u8 *state)
     animation_draw(COURSE_CONTAINER, COURSE_LIGHT + difficulty, tick, 1, record[2] + on - 71, record[3] - 84, 100, 100, *(const short *)(record + 8), record[15]);
     tick = (tick + 1) % COURSE_LIGHT_FRAMES;
 }
+/* CLASS MODE's result: what moves on Lincle's ground, before the picture of the class. Animations 6, failed, and 7, cleared (lincle_courses.py) */
+#define CLASS_RESULT 30
+#define CLASS_GROUND 6
+static s32 class_cleared, class_tick;
+s32 class_result_begins(void)
+{
+    class_cleared = ((s32 (*)(void))0x1773a0)();
+    class_tick = 0;
+    return class_cleared;
+}
+void class_ground(s32 picture, s32 mode, const s32 *record)
+{
+    if (skin.home_game == GAME_LINCLE && (record[0] == 14 || record[0] == 25))         /* what is drawn first lies in front */
+        animation_draw(CLASS_RESULT, CLASS_GROUND + !!class_cleared, class_tick++, 1, 0, 0, 100, 100, 100, record[15]);
+    ((void (*)(s32, s32, const s32 *))0x12f9b0)(picture, mode, record);
+}

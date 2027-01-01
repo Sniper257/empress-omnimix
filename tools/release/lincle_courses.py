@@ -124,8 +124,13 @@ def course_select(native, arts):
         s.image = M.centred(art.image('co_ori%d' % R.COURSE_ALPHABET.index(c)), s.size)
 
 
-# CLASS MODE's results: container 30, and the arcade's two grounds, which move there, standing behind each class
-RESULT_AT, MOVING = 200, ('rt_yaji_', 'rt_boll')
+# CLASS MODE's results: container 30, and the arcade's two grounds behind each class: what stands as a picture, what moves as two animations
+# after EMPRESS's (offdisc/courses.c, class_ground)
+RESULT_AT, RESULT_AGAIN, MOVING = 200, 30, ('rt_yaji_', 'rt_boll', 'rt_dot_', 'rt_lc_waku', 'gray_text')
+
+
+def moving(art):
+    return [n for n in art.pictures.textures if n.startswith(MOVING)]
 
 
 def class_result(native, arts):
@@ -133,14 +138,15 @@ def class_result(native, arts):
     for n, picture in (R.CLASS_RESULT_DP, 14), (R.CLASS_RESULT_SP, 25):         # the ground, which Resort Anthem's clips have within them
         own = native.animations[n]
         own.records.append(M.still(picture, 0, 0, end=own.length + 1000, kind=CALLBACK))
+    art = arts('d_result')
+    native.animations += [R.endless(art, clip, RESULT_AGAIN, only=moving(art)) for clip in ('bg_faild', 'bg_clear')]
 
 
 def ground(failed):
     def picture(native, arts):
         art = arts('d_result')
-        moving = [n for n in art.pictures.textures if n.startswith(MOVING)]
         for sprite in native.sprites:
-            sprite.image = resort_home.picture(art, 'bg_faild' if failed else 'bg_clear', RESULT_AT, moving)
+            sprite.image = resort_home.picture(art, 'bg_faild' if failed else 'bg_clear', RESULT_AT, moving(art))
     return picture
 
 

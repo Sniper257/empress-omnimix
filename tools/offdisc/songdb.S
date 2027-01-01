@@ -1747,6 +1747,24 @@ course_fade_hook:
         jr $31
         nop
 
+        # CLASS MODE's result, both in courses.c: it begins, 0x15df98; its callbacks' pictures, 0x15dae8
+        .globl class_result_hook
+class_result_hook:
+        SAVE
+        jal class_result_begins
+        nop
+        RESTORE
+        jr $31
+        nop
+        .globl class_ground_hook
+class_ground_hook:
+        SAVE
+        jal class_ground
+        nop
+        RESTORE
+        jr $31
+        nop
+
         # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In the later arcades'
         # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
         .globl course_light_hook
