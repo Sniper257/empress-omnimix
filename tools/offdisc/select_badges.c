@@ -505,7 +505,7 @@ void option_box(u32 box,s32 x,s32 y,s32 wide,s32 high,s32 px,s32 py,s32 own,s32 
     sprite_size(OPTION_BOX,size);
     if (size[2]!=211 || size[3]!=85) {REMOD_BOX(box,x,y,wide,high,px,py,own,under,blend,clip,layer);return;}      /* art made before it */
     REMOD_DRAW(REMOD_ART(0xe1c40),x+67,y+2,layer-1,100,0,clip,100);
-    REMOD_DRAW(REMOD_ART(0xe1c30),x+82,y+42,layer-1,100,0,clip,100);
+    REMOD_DRAW(REMOD_ART(0xe1c30),x+69,y+42,layer-1,100,0,clip,100);
     BADGE_DRAW_AT(OPTION_BOX,x,y,100,100,0,0,100,0,2,clip,layer);
 }
 

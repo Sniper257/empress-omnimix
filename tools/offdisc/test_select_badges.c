@@ -202,7 +202,7 @@ int main(void){
   I32(state+0x28)=-9;of[1]=0;n=0;select_draw(params);assert(!n);sdb.logo=0;box_high=85;}
  I32(params)=0xd;assert(!select_draw(params));
  {short clip[4]={0,369,640,128};                            /* ReMOD's box: the arcade's frame, ReMOD's texts over it */
-  n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+429407);
+  n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+416407);
   box_high=17;n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(!n&&remod_drawn==-1);}     /* art without it: ReMOD's own */
  /* Resort Anthem as a PS2 game: one lit box, the others' levels in white, the count up, DECIDE? gliding, the black ANOTHER in ANOTHER's place */
  skin.home_game=GAME_RESORT;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=117;I32(params+12)=307;I32(params+0x10)=100;
