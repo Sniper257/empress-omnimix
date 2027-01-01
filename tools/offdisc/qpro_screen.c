@@ -1,5 +1,5 @@
-/* Where a player dresses the Qpro in Lincle's PS2 game: the EFFECT button in CUSTOMIZE. The arcade has no such screen, its players did
- * that on its web site. CUSTOMIZE makes room as a results scene does for popup.c and is over when this is.
+/* Where a player dresses the Qpro in Lincle's PS2 game: the row QPRO in CUSTOMIZE (custom_choices.c). The arcade has no such screen, its
+ * players did that on its web site. CUSTOMIZE makes room as a results scene does for popup.c and begins anew on that row when this is over.
  * Which part is won how: STEP UP's are the arcade's own (its program 10110750); a boss of LINCLE KINGDOM leaves its looks, and all others
  * are bought with DELLAR (dellar.c), as the program does not say how the arcade gave them. Included by songdb.c. */
 #define QPRO_SCREEN 20                  /* the container, the third of EMPRESS's announcements (release/lincle_qpro_screen.py) */
@@ -50,6 +50,10 @@ static s32 qpro_outfit(s32 player)
 }
 
 #ifndef QPRO_SCREEN_TEST
+#define qpro_customize_closes(scene) ((void (*)(u8 *))0x155b40)(scene)
+#define qpro_customize_frame(scene, a, b) ((void (*)(u8 *, u32, u32))0x1559e0)(scene, a, b)
+#define qpro_customize_helps(text, shown) spr_set((u32 *)(unsigned long)(text), shown, 0x10)
+#define qpro_customize_begins(scene) ((void (*)(u8 *))0x15d850)(scene)
 #define qpro_effect() (((s32 (*)(s32))0x13ad30)(0) || ((s32 (*)(s32))0x13ad30)(1))
 #define qpro_queue_idle() (!*(volatile u32 *)0x78af08)
 #define qpro_enqueue(worker, job, to) ((void (*)(u32, void *, void *, void *))0x14cf90)(0, to, (void *)(worker), job)
@@ -70,7 +74,7 @@ static struct {
     s32 on, tick, leaving, held;
     s32 player, kind, inside, at, count, buys, news;            /* inside: among the parts, not the kinds; buys: OK was pressed once */
     u8 part[64], shown[QPRO_KINDS];                             /* the kind's parts that are there; what the sheets hold */
-    u32 method[SCENE_METHODS], own;
+    u32 method[SCENE_METHODS], table;                           /* CUSTOMIZE's with this screen in it, its own */
 } qs;
 
 static void qs_list(void)
@@ -178,6 +182,20 @@ static void qs_draw(void)
     if (qs.news) qs_word(QS_SONG, x, y + 30, blink);
 }
 
+/* to the row that it was opened from, with what was chosen and is not kept yet */
+static void qs_back(u8 *scene)
+{
+    enum { CHOSEN = CH_FIRST + CH_ROWS };
+    s32 *state = ch_state(scene), chosen[CHOSEN], i;
+    for (i = 0; i < CHOSEN; i++) { chosen[i] = state[13 + i]; LOOP_PAD(); }
+    qs.on = 0; *(u32 *)scene = qs.table;
+    qpro_customize_closes(scene);
+    for (i = 0x2c; i < 0x3c; i += 4) { I32(scene + i) = 0; LOOP_PAD(); }         /* its phase, the next one, their frames */
+    qpro_customize_begins(scene);
+    for (i = 0; i < CHOSEN; i++) { state[13 + i] = chosen[i]; LOOP_PAD(); }
+    state[12] = CH_FIRST + CH_QPRO;
+}
+
 /* CUSTOMIZE's frames from then on */
 extern void qpro_screen_hook(void);
 void qpro_screen(u8 *scene)
@@ -185,16 +203,17 @@ void qpro_screen(u8 *scene)
     static const s32 none[] = { -1 };
     const s32 *more;
     s32 kind;
-    if (qs.on == 1) {                                           /* what it drew last is not needed any more */
+    if (qs.on != 2) {                                           /* what was drawn last is not needed any more */
         popup_black();
         if (++qs.tick < POPUP_CLEARS) return;
+        if (qs.leaving) { qs_back(scene); return; }
         popup_free();
         { u32 *entry = skin_word(SKIN_ENTRIES + QPRO_SCREEN * 16); entry[1] = sdb.event->qpro->screen[0]; entry[2] = sdb.event->qpro->screen[1]; }
         popup_ask(QPRO_SCREEN);
         for (more = dellar_with(qpro_with(none, 1)); *more != -1; more++) { popup_ask(*more); LOOP_PAD(); }
         qpro_fetch.to = malloc_(QPRO_LARGEST);
         qs.on = 2; qs.tick = 0;
-    } else if (qs.on == 2) {
+    } else {
         u32 input = party_input(), effect = qpro_effect();
         s32 pressed = effect && !qs.held;
         qs.held = effect;
@@ -206,33 +225,22 @@ void qpro_screen(u8 *scene)
         qs.tick++;
         if (!qs.leaving || qpro_fetch.state != FETCH_NONE || !qpro_queue_idle()) return;
         free_(qpro_fetch.to); qpro_fetch.to = 0;
-        qs.on = 0; qs.method[SCENE_FRAME] = qs.own;
-        party_quiet();
-        popup_end(scene);
+        qs.on = 3; qs.tick = 0;
     }
 }
-/* CUSTOMIZE's containers (custom_choices.c asks for them): with the sign that names the button */
-static const s32 *qpro_sign_with(const s32 *list) { return qpro_there() && sdb.event->qpro->screen[1] ? dellar_with(list) : list; }
-/* 0x1559e0 in CUSTOMIZE's frame: EFFECT opens it while the kinds of choices are there */
-#define QPRO_SIGN_X 334             /* beside OK and EXIT */
-#define QPRO_SIGN_Y 30
-#define CUSTOMIZE_STATE(scene) (*(s32 **)(unsigned long)((scene) + 0xd4))
+/* 0x1559e0 in CUSTOMIZE's frame: OK on the row opens it; begun anew on that row, it comes with FRAME's help */
 void qpro_customize(u8 *scene, u32 a, u32 b)
 {
-    s32 i, effect;
-    if (qpro_there() && sdb.event->qpro->screen[1] && I32(scene + 0x2c) == 3 && CUSTOMIZE_STATE(scene)[0] == 1 && !qs.on) {
-        effect = qpro_effect();
-        BADGE_DRAW_AT(DELLAR_CONTAINER << 16 | DELLAR_SIGN, QPRO_SIGN_X, QPRO_SIGN_Y, 100, 100, 0, 0, 100, 0, 2, popup_screen, 1);
-        if (effect && !qs.held) {
-            for (i = 0; i < SCENE_METHODS; i++) { qs.method[i] = (*(const u32 *const *)scene)[i]; LOOP_PAD(); }
-            qs.own = qs.method[SCENE_FRAME]; qs.method[SCENE_FRAME] = (u32)(unsigned long)qpro_screen_hook; qs.method[SCENE_DRAW] = SCENE_NOTHING;
-            qs.on = 1; qs.tick = qs.leaving = qs.kind = qs.inside = qs.buys = qs.news = 0;
-            qs.player = qpro_alone() > 0;
-            qs_list();
-            *(u32 *)scene = (u32)(unsigned long)qs.method;
-            party_sound(0x1000a);
-        }
-        qs.held = effect;
+    const s32 *state = ch_state(scene);
+    if (I32(scene + 0x2c) == 1 && state[12] == CH_FIRST + CH_QPRO) qpro_customize_helps(state[3], CH_SCREEN | (sdb.event->choice_text + 2 * CH_QPRO));
+    if (I32(scene + 0x2c) == 3 && state[0] == 2 && state[12] == CH_FIRST + CH_QPRO) {
+        qs.table = *(u32 *)scene;
+        for (s32 i = 0; i < SCENE_METHODS; i++) { qs.method[i] = ((const u32 *)(unsigned long)qs.table)[i]; LOOP_PAD(); }
+        qs.method[SCENE_FRAME] = (u32)(unsigned long)qpro_screen_hook; qs.method[SCENE_DRAW] = SCENE_NOTHING;
+        qs.on = 1; qs.tick = qs.leaving = qs.held = qs.kind = qs.inside = qs.buys = qs.news = 0;
+        qs.player = qpro_alone() > 0;
+        qs_list();
+        *(u32 *)scene = (u32)(unsigned long)qs.method;
     }
-    ((void (*)(u8 *, u32, u32))0x1559e0)(scene, a, b);
+    qpro_customize_frame(scene, a, b);
 }

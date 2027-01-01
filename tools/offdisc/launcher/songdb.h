@@ -368,7 +368,7 @@ struct event {
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
     u8 story[COURSE_BYTES(4)] __attribute__((aligned(4)));  /* the same: STORY's */
     u32 combo[LINCLE_COMBOS][2][2];     /* Lincle's other FULL COMBOs (custom_choices.c): containers 109 and 146 with each */
-    u16 note_first[2], choice_art;      /* the other kinds of notes in 109 and 146, 0 = none, and CUSTOMIZE's pictures of both in 453 */
+    u16 note_first[2], choice_art, choice_text;        /* the other kinds of notes in 109 and 146, 0 = none; CUSTOMIZE's pictures and sentences of its added rows in 453 */
     u16 reward[REWARDS];                /* the songs for them */
     u32 musics;                         /* CUSTOMIZE has the arcade's select musics */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */
