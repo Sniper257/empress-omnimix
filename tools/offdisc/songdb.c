@@ -1318,8 +1318,10 @@ s32 vis_cur(u8 *save, s32 id, s32 mode, s32 x)
 
 #ifndef HOST_TEST
 #define pad_select ((s32 (*)(s32))0x13ad30)                    /* SELECT held (port), NO CRIME J's check */
-#define pad_cw ((s32 (*)(s32))0x13ae50)                        /* turntable clockwise (+0x59 of the pad state) */
-#define pad_ccw ((s32 (*)(s32))0x13ae70)                       /* turntable counter-clockwise (+0x57) */
+static unsigned char usb_input_menu[2];                        /* usb_hid/native.c: a port's turntable is given the menus' way round */
+#define pad_turned(s, cw) ((s32 (*)(s32))(usb_input_menu[s] ? (cw) ^ 0x20 : (cw)))(s)
+#define pad_cw(s) pad_turned(s, 0x13ae50)                      /* turntable clockwise (+0x59 of the pad state) */
+#define pad_ccw(s) pad_turned(s, 0x13ae70)                     /* turntable counter-clockwise (+0x57) */
 #define SONG_OVERRIDE (*(s32 *)0x2ace5c)                       /* -1, or the song loaded instead (99 = NO CRIME J) */
 #define DICE(r) __asm__ volatile("mfc0 %0, $9" : "=r"(r))       /* COP0 Count: random enough for a dice roll */
 static u32 qr_variant_restore(s32 song);

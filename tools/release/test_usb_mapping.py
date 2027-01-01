@@ -75,8 +75,8 @@ int main(void){
 #include <stdint.h>
 #define MU_NATIVE_TEST
 #include "usb_hid/turntable.h"
-static tt_state t;static unsigned at;static int moved,way,row;
-static void frame(int by){at+=by;moved=tt_step(&t,at&255);way=tt_scratch(&t);row=tt_menu(&t);}
+static tt_state t;static unsigned at;static int moved,way,row;static unsigned lines=8,pause;
+static void frame(int by){at+=by;moved=tt_step(&t,at&255);way=tt_scratch(&t);row=tt_menu(&t,lines,pause);}
 static void rest(void){for(int i=0;i<10;i++)frame(0);assert(!way);}
 int main(void){
  at=250;frame(0);assert(!moved&&!way&&!row);
@@ -90,6 +90,35 @@ int main(void){
  t.ready=0;frame(0);
  int rows=0;for(int i=0;i<64;i++){frame(1);rows+=row;}assert(rows==8);           /* a row each eight, a frame long */
  for(int i=0;i<16;i++){frame(-4);rows+=row;}assert(rows==0);
+ lines=10;pause=15;t.ready=0;frame(0);int last=-99;                           /* MODE SELECT: every ten, and not while its wheel moves */
+ for(int i=0;i<200;i++){frame(i%2?5:0);if(row){assert(row==1&&i-last>15);rows++;last=i;}}assert(rows>=9&&rows<=13);
+ return 0;}
+''')
+
+    def test_a_menus_pace_and_direction(self):
+        """Clockwise is down in every menu of the arcade (0x404515, 0x457f8d) and clockwise while playing."""
+        self.run_c('''#include <assert.h>
+#include <stdint.h>
+typedef uint32_t u32;
+#define MU_NATIVE_TEST
+static int in_play;
+#define MU_PLAYING() in_play
+#define MU_SETUP(p) ((void)(p))
+#define MU_READ(p,s,b) 0
+#define MU_DMA_FRAMES ((volatile mu_frame *)usb_input_frames)
+#define MU_ARM_DMA(d) 0
+#define MU_ARM_WORDS usb_input_arm_words
+#define MU_ARM_BARRIER() ((void)0)
+#include "usb_hid/bindings.h"
+#include "usb_hid/native.c"
+static int rows(u32 scene,int by,int frames){int n=0;unsigned at=0;usb_input_scene=scene;usb_input_turn[0].ready=0;
+ for(int i=0;i<frames;i++){usb_input_snapshot.turn[0]=(at&255)<<8;at+=by;unsigned o=usb_input_turning(0,1u);assert(o&1);n+=(int)(o>>MK_CCW&1)-(int)(o>>MK_CW&1);}return n;}
+int main(void){
+ assert(rows(0x2ab6b0,1,161)==20&&rows(0x2ab6b0,-1,161)==-20);                 /* song select: clockwise down, which is EMPRESS's other way */
+ assert(rows(0x2aaae0,1,161)==8&&rows(0x2ab140,1,181)==30);                    /* mode select, class select */
+ in_play=1;assert(rows(0x2ab6b0,2,60)<-50);in_play=0;
+ usb_input_snapshot.turn[0]=-1;assert(usb_input_turning(0,1u<<MK_CW|1)==(1u<<MK_CCW|1)&&!usb_input_turn[0].ready);      /* a turntable of two keys too */
+ in_play=1;assert(usb_input_turning(0,1u<<MK_CW)==1u<<MK_CW);
  return 0;}
 ''')
 

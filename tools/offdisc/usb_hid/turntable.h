@@ -1,10 +1,10 @@
 #ifndef MEGAMIX_TURNTABLE_H
 #define MEGAMIX_TURNTABLE_H
 /* A turntable by its place, 0 to 255 and round again, once a frame, by SIRIUS's own rules (bm2dx.exe 2009122100). */
-#define TT_ROW 8                    /* its place moves this far for a row of song select (0x45af55) */
 typedef struct {
   unsigned char place[8], still[8], at, ready, row_at;
   signed char way, row;             /* 1 clockwise, -1 the other way */
+  unsigned char wait;               /* frames until the next row counts */
   unsigned age;
 } tt_state;
 
@@ -20,7 +20,7 @@ static int tt_step(tt_state *t, unsigned place) {
       LOOP_PAD();
 #endif
     }
-    t->ready = 1; t->at = t->way = t->row = 0; t->row_at = place;
+    t->ready = 1; t->at = t->way = t->row = t->wait = 0; t->row_at = place;
   }
   int moved = tt_between(place, t->place[t->at]);
   t->at = (t->at + 1) & 7;
@@ -51,12 +51,15 @@ static int tt_scratch(tt_state *t) {
   return t->way;
 }
 
-/* Everywhere else (0x4044d0): a row for each TT_ROW, one frame long */
-static int tt_menu(tt_state *t) {
+/* Everywhere else (0x4044d0): a row for each `lines`, one frame long; after one, `pause` frames without, while the menu still moves */
+static int tt_menu(tt_state *t, unsigned lines, unsigned pause) {
   unsigned place = t->place[t->at];
   int far = tt_between(place, t->row_at), before = t->row;
-  t->row = far >= TT_ROW ? 1 : far <= -TT_ROW ? -1 : 0;
+  t->row = far >= (int)lines ? 1 : far <= -(int)lines ? -1 : 0;
   if (t->row) t->row_at = place;
-  return t->row == before ? 0 : t->row;
+  if (t->wait) return t->wait--, 0;
+  if (!t->row || t->row == before) return 0;
+  t->wait = pause;
+  return t->row;
 }
 #endif

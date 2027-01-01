@@ -1890,6 +1890,16 @@ title_marks_hook:
 1:      j 0x1559d0
         nop
 
+        # 0x1559e0(scene), a frame of any scene: which one it is, for the turntable's pace (usb_hid/native.c)
+        .globl scene_frame_hook
+scene_frame_hook:
+        lw $2, 0($4)
+        lui $3, %hi(usb_input_scene)
+        sw $2, %lo(usb_input_scene)($3)
+        addiu $sp, $sp, -0x20
+        j 0x1559e8
+        sd $31, 0x10($sp)
+
         # 0x1558f0(scene): the scene ends, unless popup.c has something to show first
         .globl popup_hook
 popup_hook:

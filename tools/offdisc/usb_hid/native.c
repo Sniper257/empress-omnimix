@@ -8,6 +8,7 @@ static mu_frame usb_input_snapshot;
 static unsigned usb_input_seen, usb_input_stale, usb_input_armed;
 static unsigned usb_input_type_seen[2];
 static tt_state usb_input_turn[2];
+static unsigned char usb_input_menu[2];      /* its directions are a menu's (usb_input_turning) */
 static int usb_input_moved[2];               /* lines a port's turntable turned in this frame */
 /* Dedicated cache lines: cached neighbour writes cannot overwrite uncached arm data. */
 static unsigned usb_input_arm_words[32] __attribute__((aligned(128)));
@@ -20,7 +21,7 @@ typedef struct { void *source, *destination; unsigned bytes, attributes; } mu_ar
 #define MU_ARM_BARRIER() __asm__ volatile("sync" ::: "memory")
 #define MU_READ(p, s, b) ((int (*)(int, int, void *))0x11b9d8)(p, s, b)
 #define MU_TYPE(p) ((void (*)(void *))0x13b620)(p)
-#define MU_PLAYING() (fs_word(0x2ad5e8) && fs_phase() >= 2 && fs_phase() < 8)
+#define MU_PLAYING() (fs_word(0x2ad5e8) && fs_phase() >= 2 && fs_phase() < 8 && !play_preview_record)
 #define MU_DMA_FRAMES                                                          \
   ((volatile mu_frame *)((unsigned)usb_input_frames | 0x20000000))
 #endif
@@ -104,18 +105,42 @@ void usb_input_type(void *pad){
   *(unsigned *)(p+0x11c)=type==MK_DUALSHOCK?4:type==MK_5KEY?3:2;
   if(type==MK_7KEY)*(unsigned short *)(p+0x10a)&=0x1fff;
 }
-/* The two directions of a turntable whose place is known */
+u32 usb_input_scene;                         /* the method table of the scene that runs: songdb.S scene_frame_hook */
+/* How far a turntable turns for a row, and the frames until the next: as in the same menu of SIRIUS (bm2dx.exe), and as in its mode select
+ * where the arcade has no such menu. All others are lists of songs or courses, as song select (0x45af55). */
+static void usb_input_pace(unsigned *lines, unsigned *pause) {
+  static const struct { u32 scene; unsigned char lines, pause; } menu[] = {
+      {0x2aaae0, 10, 15},                    /* MODE SELECT: 0x458c7e, and not before MODE_UP has run */
+      {0x2ab140, 6, 0},                      /* CLASS SELECT: 0x451b84 */
+      {0x2aac90, 6, 0},                      /* NAME ENTRY: 0x44c387 */
+      {0x2ab0b0, 10, 15}, {0x2aab70, 10, 15}, {0x2ac280, 10, 15}, {0x2ac040, 10, 15}, {0x2ab620, 10, 15}, {0x2aae40, 10, 15}, {0x2aaa50, 10, 15},
+      /* PLAY MODE, CUSTOMIZE, OPTIONS, SAVE & LOAD, GALLERY, STATISTICS, CONTROLLER SETUP */
+  };
+  *lines = 8; *pause = 0;
+  for (unsigned i = 0; i < sizeof menu / sizeof *menu; i++) {
+    if (menu[i].scene == usb_input_scene) { *lines = menu[i].lines; *pause = menu[i].pause; }
+#ifndef MU_NATIVE_TEST
+    LOOP_PAD();
+#endif
+  }
+}
+/* The two directions of a turntable; clockwise is down in a menu, as in the arcade, and up in EMPRESS's own */
 static unsigned usb_input_turning(unsigned port, unsigned logical) {
   tt_state *t = usb_input_turn + port;
-  int place = (int)usb_input_snapshot.turn[port], way;
+  int place = (int)usb_input_snapshot.turn[port], playing = MU_PLAYING(), way;
+  unsigned lines, pause;
   if (place < 0) {
     t->ready = 0;
     usb_input_moved[port] = 0;
-    return logical;
+    way = (int)(logical >> MK_CW & 1) - (int)(logical >> MK_CCW & 1);
+  } else {
+    usb_input_moved[port] = tt_step(t, (unsigned)place >> 8);
+    usb_input_pace(&lines, &pause);
+    int scratch = tt_scratch(t), row = tt_menu(t, lines, pause);
+    way = playing ? scratch : row;
   }
-  usb_input_moved[port] = tt_step(t, (unsigned)place >> 8);
-  int scratch = tt_scratch(t), row = tt_menu(t);
-  way = MU_PLAYING() ? scratch : row;
+  usb_input_menu[port] = !playing;
+  if (!playing) way = -way;
   return (logical & ~(1u << MK_CCW | 1u << MK_CW)) | (way > 0 ? 1u << MK_CW : way < 0 ? 1u << MK_CCW : 0);
 }
 int usb_input_turned(unsigned port, int *lines) {
@@ -129,7 +154,9 @@ int usb_input_read(int port, int slot, void *packet) {
       !usb_input_snapshot.connected[port])
     return usb_input_turn[port].ready = 0;
   unsigned type=usb_input_snapshot.reserved[3+port];
-  unsigned logical = usb_input_turning(port, usb_input_snapshot.logical[port] & mk_control_mask(type));
+  unsigned logical = usb_input_snapshot.logical[port] & mk_control_mask(type);
+  if (type == MK_DUALSHOCK) usb_input_turn[port].ready = usb_input_menu[port] = 0;
+  else logical = usb_input_turning(port, logical);
   /* Inverse native KOC tables; kept here allocation/libc free. */
   static const unsigned short map[2][11] = {
       {8, 0x40, 4, 0x80, 2, 0x1000, 1, 0x800, 0x100, 0x10, 0x20},
