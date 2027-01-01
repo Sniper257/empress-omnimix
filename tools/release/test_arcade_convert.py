@@ -479,9 +479,18 @@ def test_a_track_that_a_chart_starts_at_another_time(monkeypatch):
     charts = {0: chart(1684), 4: chart(1667)}
     assert C.backing_track(charts, keys) == 1
     monkeypatch.setattr(C, 'load_song', lambda source: (charts, keys, '15004'))
-    lost = {'voices': {'SPN': 21}}
-    assert C.track_missed(lost, '') and not C.track_missed({'voices': {'SPN': 9}}, '')
-    assert not C.track_missed({**lost, 'streams': {'stream.bin': {'sound': 1}}}, '')
+    stream = {'streams': {'stream.bin': {'sound': 1}}}
+    assert C.track_missed({'voices': {'SPN': 9}}, '') and not C.track_missed({'voices': {'SPN': 9}, **stream}, '')
+    assert C.track_missed({'voices': {'SPN': 21}, **stream}, '') and not C.track_missed({'voices': {'SPN': 21}, 'eased': {}, **stream}, '')
+
+
+def test_music_the_console_cannot_hold():
+    """B4U: 39 s in two channels is what the sound chip's memory takes; a longer sound of the bank is never heard."""
+    frames = {1: 124 * 44100, 2: 30 * 44100}
+    keys = [{'wav': b'a'}, {'wav': b'b'}]
+    unheard = lambda track, v: C.unheard_music({0: [(7, 7, 0, v)]}, lambda slot: keys, lambda slot: track, {'SPH': '0'}, {0: 'SPH'}, {'0': keys}, {'0': track},
+                                               {(id(keys), s): (n * 1000 // 44100, n) for s, n in frames.items()})
+    assert unheard(None, 1) == ['SPH'] and unheard(1, 1) == [] and unheard(None, 2) == []
 
 
 def test_a_song_in_two_pieces(monkeypatch):

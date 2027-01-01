@@ -500,8 +500,7 @@ int main(void)
     options[0][5]=1;stages(3,9,10);assert(event.folder<0);options[0][5]=2;stages(3,9,10);assert(event.folder<0);options[0][5]=0;
     options[0][7]=1;stages(3,9,10);assert(event.folder<0);options[0][7]=0;options[0][8]=1;stages(3,9,10);assert(event.folder<0);options[0][8]=0;
     legacy_used=1;stages(3,9,10);assert(event.folder<0);legacy_used=0;stages(3,9,10);
-    judged_as[EV_JUDGED+4]=0;play(2,25,1,100,0);summary[25][1]=7;EV_STAGE=2;judged_as[EV_JUDGED+1]=99;event_stage(0);assert(EV_KIND==1);   /* level 7 with a full gauge */
-    event.folder=9;gauge=98;EV_STAGE=2;game_kind=1;event_stage(0);assert(event.folder<0);gauge=0;
+    stages(3,4,10);play(0,23,1,10,0);play(1,24,1,10,0);judged_as[EV_JUDGED]--;judged_as[EV_JUDGED+4]=1;EV_STAGE=game_kind=2;event_stage(0);assert(event.folder==EV_OPENING);      /* whatever the third one was */
     style(3,4);assert(EV_KIND==1);judged_as[0]=0;                                              /* every note GREAT or better is enough */
     play(2,25,1,100,0);judged_as[0]=0;EV_STAGE=2;judged_as[EV_JUDGED]=0;judged_as[EV_JUDGED+1]=99;judged_as[EV_JUDGED+4]=1;event_stage(0);assert(EV_KIND==1&&event.folder<0);
     play(2,25,1,100,1);assert(EV_KIND==0&&event.folder<0);

@@ -500,15 +500,14 @@ def music_pieces(charts, keys):
 
 
 def backing_track(charts, keys):
-    """The arcade sound the stream carries: the longest of its music_pieces. None if none. Left in the bank it would lose its
-    voice, as the oldest sound, where the song is busiest."""
+    """The arcade sound the stream carries: the longest of its music_pieces. None if none."""
     pieces = music_pieces(charts, keys)
     return max(pieces, key=pieces.get) if pieces else None
 
 
 def opening_track(charts, keys):
-    """(track, long pieces) of a song at the voice limit, whose stream carries more than its track: the first of the long pieces,
-    so that the others come after it (R5: an opening of 18 s, then its main part)."""
+    """(track, long pieces) of a song whose stream carries more than its track: the first of the long pieces, so that the others
+    come after it (R5: an opening of 18 s, then its main part)."""
     pieces = music_pieces(charts, keys)
     if not pieces:
         return None, []
@@ -530,11 +529,15 @@ def eased_events(charts, track):
 
 
 def track_missed(report, source):
-    """Whether a conversion from before NATIVE_REVISION 7 that loses sounds has another backing track now."""
-    if max((report.get('voices') or {'': 0}).values()) <= BUSY_VOICES or set((report.get('variants') or {}).values()) - {'0'}:
+    """Whether a conversion from before NATIVE_REVISION 8 has music in its bank that belongs in its stream."""
+    if set((report.get('variants') or {}).values()) - {'0'}:
         return False
     charts, keys, sid = load_song(source)
-    return {opening_track(charts, keys)[0]} - {None} != {s.get('sound') for s in (report.get('streams') or {}).values()}
+    track, long = opening_track(charts, keys)
+    had = {s.get('sound') for s in (report.get('streams') or {}).values()}
+    if len(long) > 1 or max((report.get('voices') or {'': 0}).values()) >= BUSY_VOICES:
+        return had != {track} - {None} or 'eased' not in report
+    return had != {backing_track(charts, keys)} - {None}
 
 
 def misplaced(report):
@@ -643,6 +646,8 @@ def native_load(source, variants=''):
     return {names[slot]: v for slot, v in load.items()}
 
 
+SPU_ROOM = 1900000    # bytes: a bank's sound is copied whole into the sound chip's memory before it plays (0x145c10); one that does not fit
+                      # (39 s in two channels) is never heard. B4U's music was one, until its stream began 47 s into the song
 BUSY_VOICES = 11      # 22 voices, two per stereo sound: above this many sounds at once the game starts losing them
 LONG_PIECE = 5 * 44100
 BUSY_SECONDS = 15     # a chart above BUSY_VOICES this long glitches
@@ -738,6 +743,18 @@ def write_report(a, report):
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
 
+def unheard_music(charts, keys_for, track_for, codes, names, files, tracks, lengths):
+    """The charts whose bank would hold BGM beyond SPU_ROOM: their own, or the track of a keysound file that is not their group's stream."""
+    from keysound_bank import adpcm_bytes
+    out = {names[slot] for slot, ev in charts.items()
+           if any(b and adpcm_bytes(n) > SPU_ROOM for t, s, b, ms, n in _bank_plays(ev, keys_for(slot), track_for(slot), lengths))}
+    for field in {GROUP_FIELD.get(n[-1], 0xe8) for n in names.values()}:
+        here = [n for n in names.values() if GROUP_FIELD.get(n[-1], 0xe8) == field]
+        if len({files[codes[n]][tracks[codes[n]] - 1].get('wav') for n in here if tracks.get(codes[n])}) > 1:
+            out |= set(here)
+    return sorted(out)
+
+
 class TooBusy(Exception):
     """A song not for the native layout: ({chart: busy s}, {chart: rush s}), as in its convert.json."""
 
@@ -776,9 +793,12 @@ def native(a, charts, keys, sid, too_busy=None):
         groups.setdefault(GROUP_FIELD.get(n[-1], 0xe8), []).append(slot)
     if 0xe8 not in groups:                                   # the fallback group must hold a bank
         groups[0xe8] = []
-    easing, long = simple and tracks['0'] and max(peaks.values(), default=0) >= BUSY_VOICES, []
+    opening, long = opening_track(charts, keys) if simple else (None, [])
+    easing = opening and (len(long) > 1 or max(peaks.values(), default=0) >= BUSY_VOICES)
     if easing:
-        tracks['0'], long = opening_track(charts, keys)
+        tracks['0'] = opening
+    else:
+        long = []
     # when a group's music starts, its track first: the groups with other times have a stream of their own
     starts_of = {field: min((tuple(track_start(charts[s], v) for v in [track_of(s)] + long) for s in here if track_of(s)), default=None)
                  for field, here in groups.items()}
@@ -788,6 +808,11 @@ def native(a, charts, keys, sid, too_busy=None):
     eased_in = {slot: eased_at.get(starts_of[field], set()) for field, here in groups.items() for slot in here}
     eased = set().union(*eased_at.values())
     left = {slot: [e for e in ev if not (e[1] == 7 and (e[0], e[3]) in eased_in[slot])] for slot, ev in charts.items()}
+    unheard = unheard_music(left, keys_of, track_of, codes, names, files, tracks, lengths)
+    if unheard and too_busy:
+        raise TooBusy(report['busy']['seconds'], report['busy']['rush'])
+    if unheard:
+        print('music too long for the sound memory stays in the bank: ' + ', '.join(unheard))
     if eased:
         after = chart_load(left, keys_of, track_of, lengths=lengths)
         report['eased'] = {'events': len(eased), 'voices': {names[slot]: v['voices'] for slot, v in after.items()}}

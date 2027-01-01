@@ -110,10 +110,11 @@ static const struct extra_rule {
     u8 earned;                          /* the EXTRA STAGE itself has the arcade's condition, not every cleared third stage */
     u8 again;                           /* the first event comes back when its songs are won, too */
     u8 hardest;                         /* that song select begins with its hardest chart that is open, not with what was selected */
+    u8 last;                            /* the first event asks the arcade's condition of the third stage, too */
 } extra_rules[] = {
-    { 1, { 10, 10, 10 }, 0, 1, 0, 0, 0, 0, 0, 0 },
-    { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0, 1 },
-    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1, 1 },
+    { 1, { 10, 10, 10 }, 0, 1, 0, 0, 0, 0, 0, 0, 0 },
+    { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0, 1, 1 },
+    { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1, 1, 1 },
 };
 #define extra_asks (&extra_rules[skin.home_game ? skin.home_game - 1 : 0])
 /* The first event is for three stages with a DJ LEVEL and without what event_fair refuses; the sum of their levels says how hard a chart it has */
@@ -427,7 +428,7 @@ void event_stage(u8 *scene)
         if (extra_asks->earned && !event_extra(level, result, second)) { EV_KIND = 0; EV_EXTRA = 0; return; }
         if (kingdom_bosses()) { EV_KIND = 1; pools_stale = (1u << NPOOL) - 1; return; }
         e->folder = event_folder();
-        if (e->folder < 0 && event_extra(level, result, second)) {
+        if (e->folder < 0 && (!extra_asks->last || event_extra(level, result, second))) {
             if (event_opening() >= 0 && e->song[EV_FIRST] != NOSLOT && first_open()) e->folder = EV_OPENING;
         }
         EV_KIND = e->folder < 0 || e->folder == EV_OPENING ? 1 : 3;
