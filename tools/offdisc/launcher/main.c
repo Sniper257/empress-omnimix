@@ -2793,6 +2793,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
+    { 0x1fd558, 0x10400003, 0x10000003 },                                           /* play: the effect's plate in the title's demo and HOW TO PLAY too (10057520) */
     { 0x18b96c, 0xa04008f8, 0 }, { 0x18ba28, 0x0c04c34c, 0 }, { 0x189dcc, 0x2407000c, 0x2407000d },      /* song select: SELECT's line stays, behind START's window (1004f986) */
     { 0x183ab8, 0x3c036666, 0x3c034444 }, { 0x183ac0, 0x34636667, 0x34634445 }, { 0x183af0, 0x00031983, 0x00031943 },    /* stage result: the score counts for 120 frames */
     { 0x17eab4, 0xffa70000, 0xffa00000 },                                           /* and that ground laid on, not added */
