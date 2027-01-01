@@ -7,6 +7,7 @@ import lincle_screens
 import resort_home as H
 import resort_screens as R
 import sirius_menus as M
+import sirius_page
 from native_anim import ANIMATION, SHEET, SPRITE, Sprite
 from sirius_screens import LONG
 
@@ -169,5 +170,52 @@ class Home(H.Home):
         return H.quicker(made, length)
 
 
+# The rankings, on the ground of the arcade's own: container 194's pages with a password, and 451, the best of each course
+RANKED = 'rank_in', 100, ('sco_hit_m', 'sco_exp_m', 'waku_top_txt1', 'waku_top_yellow', 'waku_top_info_yaji01', 'waku_top_info_yaji02', 'waku_top_kazari01', 'waku_top_kazari02')
+RANKED_AT = 34, 24
+PLACES = {5: 'asc_al_t1', 7: 'asc_al_t2', 9: 'asc_al_t3', 11: 'asc_al4', 13: 'asc_al5'}
+PLACES_AT = 14, 94, 72                                  # the first one's corner, from one to the next
+PLACE = 38                                              # so high, over EMPRESS's DJ
+ONLY_STYLE = {21: 'SINGLE', 17: 'DOUBLE'}               # EMPRESS's two standard courses
+DIFFICULTIES = {235: 'decide_another', 237: 'decide_normal', 239: 'decide_hyper'}
+
+
+def ranked(arts):
+    return H.picture(arts('ranking'), *RANKED)
+
+
+def rankings(native, arts):
+    pages = [ranked(arts) for _ in range(2)]
+    for page, word in zip(pages, ('CLASS', 'INTERNET')):
+        page.alpha_composite(arts.titles.written(word, 'RANKING'), RANKED_AT)
+    H.ranking_pages(native, arts, *pages)
+
+
+def best_of_courses(native, arts):
+    from lincle_screens import COURSES, CourseLetters
+    S, A = native.sprites, native.animations
+    if len(S) != 274 or len(A) != 8:
+        raise ValueError('unknown container 451')
+    before, page = H.begun(native, arts), ranked(arts)
+    S[H.BEST_BACK].image, S[H.BEST_BACK].alone = page, True
+    S[H.BEST_TOP].image = page.crop((0, 0, *S[H.BEST_TOP].size))
+    names = CourseLetters(arts('expert'))
+    words = {**dict(zip(H.BEST_COURSES, COURSES)), **ONLY_STYLE, H.BEST_ORIGINAL: 'ORIGINAL'}
+    marks = {n: sirius_page.added(arts('ranking').image(name)) for n, name in PLACES.items()}
+    marks = {n: i.resize((round(i.width * PLACE / i.height), PLACE), 1) for n, i in marks.items()}
+    for n, image in {**{n: names.written(word) for n, word in words.items()}, **marks, H.BEST_PLAYERS: arts.titles.written('TOP', 'PLAYERS', height=12)}.items():
+        S[n].image, S[n + 1].image = H.pair(image)
+    for k, n in enumerate(PLACES):                      # the game draws these without a hole: on what is behind them
+        x, y = PLACES_AT[0], PLACES_AT[1] + k * PLACES_AT[2]
+        S[n].image = page.crop((x, y, x + marks[n].width, y + PLACE))
+        S[n].image.alpha_composite(marks[n])
+    for n, name in DIFFICULTIES.items():
+        S[n].image, S[n + 1].image = H.pair(M.centred(arts('expert').image(name), S[n].size))
+    arts.home().words(native, *H.BEST_LETTERS)
+    for (n, those), by in zip(((H.BEST_NAME[0], None), (H.BEST_HEAD[0], {id(S[H.BEST_PLAYERS]), id(S[H.BEST_PLAYERS + 1])})), ((20, 8), (20, -2))):        # beside the arcade's mark
+        A[n].records = [r.moved(*by) if those is None or id(r.what) in those else r for r in A[n].records]
+    return H.finished(native, before)
+
+
 BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 312, 450, 453)}
-BUILD.update(dict.fromkeys((194, 437, 451), H.letters_only))       # the arcade has no pages for the rankings and no list of lessons
+BUILD.update({194: rankings, 437: H.letters_only, 451: best_of_courses})       # the arcade has no list of lessons
