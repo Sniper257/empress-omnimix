@@ -454,7 +454,7 @@ static void prizes(void)
     done(521,2,7,0);assert(narrator_won(2)&&narrator_won(3));
     assert(frame_won(0)&&!frame_won(1)&&!frame_won(2)&&!frame_won(3)&&frame_won(4)&&frame_won(5));
     done(4,1,2,0);assert(!frame_won(1));done(4,1,3,0);assert(frame_won(1)&&!frame_won(2));done(12,0,4,0);assert(frame_won(2)&&!frame_won(3));
-    done(EV_BONUS,2,4,0);assert(frame_won(3));
+    done(EV_PREVIEW,2,4,0);assert(!frame_won(3));done(EV_BONUS,2,4,0);assert(frame_won(3));
     records[4][1][15]=0;event.open=1;assert(frame_won(1));event.open=0;assert(!frame_won(1));
     for(i=0;i<5;i++)event.song[i]=NOSLOT;assert(frame_won(1)&&prize(NARRATOR_SONGS)==0);
     skin.home_game=GAME_LINCLE;assert(frame_won(1)&&frame_won(2));                          /* without the kingdom */

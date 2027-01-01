@@ -16,6 +16,7 @@
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
 #define ok_black(opacity,layer) (((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,opacity,100,0,layer))
 #define OK_SHADED (skin.home_game==GAME_RESORT)
+#define ok_packets (*(u32 *volatile *)0x2ad040)         /* the game's drawing list goes on here */
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
 enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
@@ -112,6 +113,41 @@ static void ok_shade(s32 layer)
     if (most)ok_black(50*most/OK_SLIDE,layer);
 }
 
+/* How far the windows stand from EMPRESS's places, 177 and with two players 0 and 353, 90 down, by game: one window, the left and the
+ * right of two. Resort Anthem's arcade: 174, 17 and 337, 84 down (1007ba50). */
+static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-16,-6}},{{0,0}}};
+#define OK_PLACE (ok_places[skin.home_game])
+#define OK_NEXT 0x2000                  /* the game's packets: this over the number of quads, where the next one is; registers of the GS, each with its number */
+#define OK_REGISTERS 14
+#define OK_VERTEX 5
+#define OK_SCISSOR 0x40
+#define OK_HALF (0x6bf8+320*16)         /* the middle of the screen in its sixteenths of a pixel */
+/* the same for all that was drawn of them since list, ReMOD's page too: its corners and what they are cut to, but not at the screen's edges */
+void option_place(u32 *list,s32 two)
+{
+    const signed char *by=OK_PLACE[0];
+    u32 *end=ok_packets,*to,corner=0;
+    if (!OK_PLACE[0][1])return;
+    for (;list<end && list[0]>>16==OK_NEXT;list=to) {
+        to=list+4+4*(list[0]&0xffff);
+        LOOP_PAD();
+        if (to>end || list[6]!=OK_REGISTERS)continue;
+        for (list+=8;list<to;list+=4) {
+            u32 x=list[0]&0xffff,y=list[0]>>16;
+            LOOP_PAD();
+            if (list[2]==OK_VERTEX) {
+                if (two && !(corner++&1))by=OK_PLACE[x<OK_HALF?1:2];
+                list[0]=((x+by[0]*16)&0xffff)|(y+by[1]*16)<<16;
+            } else if (list[2]==OK_SCISSOR) {
+                u32 top=list[1]&0xffff,foot=list[1]>>16;
+                if (two)by=OK_PLACE[x<320?1:2];
+                list[0]=(x?x+by[0]:x)|(y<639?y+by[0]:y)<<16;
+                list[1]=(top?top+by[1]:top)|(foot<479?foot+by[1]:foot)<<16;
+            }
+        }
+    }
+}
+
 /* DOUBLE has one window for both sides, as in the arcade: the second, whose place ReMOD's page takes for both too */
 static u32 ok_shared;
 
@@ -153,17 +189,20 @@ static void ok_cells(s32 layer)
 void option_windows(s32 layer)
 {
     s32 *shown=(s32 *)(OK_WINDOWS+0x50),*keys=(s32 *)(OK_WINDOWS+0x48),one=shown[0],two=shown[1];
+    u32 *list;
     ok_shared=ARCADE_WINDOW && one && two && keys[0] && keys[1] && (ok_mode()&~1)==2 && ok_art();
     if (ok_shared) {shown[0]=0;shown[1]=3;}                                                   /* the lights of both sides' keys */
     ok_cell_windows=0;
     if (OK_SHADED)ok_shade(layer+2);
+    list=ok_packets;
     ok_windows_native(layer);
     if (ok_shared) {shown[0]=one;shown[1]=two;}
     if (ARCADE_WINDOW && ok_cell_windows && ok_cell_art())ok_cells(layer);
+    option_place(list,one && two && !ok_shared);
 }
 
 /* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here.
- * The places are the arcade's (bm2dx.exe 2009122100, 0x4e00c0), its window's top at 84, ours at 90. */
+ * The places are the arcade's (bm2dx.exe 2009122100, 0x4e00c0), its window's top at 84, EMPRESS's at 90. */
 s32 option_keys(s32 window,s32 left,s32 layer)
 {
     static const short at[OK_GROUPS+1][2]={{57,137},{115,137},{173,137},{86,301},{144,301},{202,301},{28,301}};       /* the last: DOUBLE */
@@ -192,7 +231,7 @@ s32 option_keys(s32 window,s32 left,s32 layer)
     if (ok_list[window].left>0) {
         s32 age=OK_FRAMES-ok_list[window].left--,opacity=age>=OK_FADE?100:(age+1)*100/(OK_FADE+1);
         s32 group=ok_list[window].group,row=ok_list[window].row[group],y=lists[group][2];
-        s32 both=shown[0] && shown[1],x=left+lists[group][both]-(both && window?16:0);         /* the arcade's right window stands at 337, ours at 353 */
+        s32 both=shown[0] && shown[1],x=left+lists[group][both]-(both && window?16+OK_PLACE[2][0]:0);         /* the arcade's right window stands at 337, EMPRESS's at 353 */
         layer-=7;
         if (ok_shared && group==OK_STYLE) {
             x=left-87;

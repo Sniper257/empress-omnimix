@@ -13,8 +13,8 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 static u32 remod;
 #define RM_ACTIVE(bit) ((remod&(bit))!=0)
 #define I32(p) (*(s32 *)(p))
-static struct {u32 menu_look;} skin={1};
-static u8 windows[0x100];
+static struct {u32 menu_look,home_game;} skin={1,1};
+static u8 windows[0x600];
 static s32 block[28],mode,easy,hard;
 #define OPTION_KEYS_TEST
 #define OK_WINDOWS windows
@@ -42,6 +42,8 @@ static s32 dark;
 #define OK_SHADED 1
 static struct {u32 sprite;s32 x,y;} drawn[64];static s32 n;
 #define BADGE_DRAW_AT(s,x_,y_,a,b,c,d,o,q,m,r,l) (drawn[n].sprite=(s),drawn[n].x=(x_),drawn[n++].y=(y_),(void)(o),(void)(l))
+static u32 *packets;
+#define ok_packets packets
 #include "option_keys.c"
 
 static u32 chart[128];
@@ -56,6 +58,25 @@ static void make(u32 count,const hold_def *holds)
 }
 static u32 notes(u32 *kept){u32 k=0,*e=chart;for(;*e!=0x7fff;e+=2)k+=(e[1]&15)<2;*kept=e[3]>>16;assert(e[2]==0x4c484d4du);return k;}
 
+/* the windows at the places of the game's arcade: corners and cuts of all that was drawn of them */
+static void test_places(void)
+{
+    #define CORNER(x,y) (0x6bf8+(x)*16)|(0x70f8+(y)*16)<<16,0x13880,5,0
+    #define CUT(x,y,r,b) (x)|(r)<<16,(y)|(b)<<16,0x40,0
+    #define PACKET(quads) 0x20000000|(quads),0x35e990,5,0,0x8000|((quads)-1),0x10ab4000,14,0                    /* the link's last words are left over from before */
+    static u32 list[]={PACKET(5),CORNER(177,90),CORNER(464,367),CUT(241,209,250,226),CUT(0,369,639,479),PACKET(3),CORNER(353,90),CORNER(640,367),0x20000002,5,5,0,0x8001,0,2,0,CORNER(177,90)};
+    static const u32 alone[]={PACKET(5),CORNER(174,84),CORNER(461,361),CUT(238,203,247,220),CUT(0,363,639,479),PACKET(3),CORNER(350,84),CORNER(637,361),0x20000002,5,5,0,0x8001,0,2,0,CORNER(177,90)};
+    u32 as[sizeof list/4],game;
+    memcpy(as,list,sizeof as);packets=as+sizeof as/4;
+    for(game=0;game<4;game++)if(game!=2){skin.home_game=game;option_place(as,0);option_place(as,1);assert(!memcmp(as,list,sizeof as));}
+    skin.home_game=2;option_place(as,0);assert(!memcmp(as,alone,sizeof as));
+    {u32 two[]={PACKET(6),CORNER(0,90),CORNER(330,367),CORNER(353,90),CORNER(640,367),CUT(353,110,639,360)};
+    static const u32 moved[]={PACKET(6),CORNER(17,84),CORNER(347,361),CORNER(337,84),CORNER(624,361),CUT(337,104,639,354)};
+    packets=two+sizeof two/4;option_place(two,1);assert(!memcmp(two,moved,sizeof two));}
+    memset(block,0,sizeof block);memset(ok_list,0,sizeof ok_list);mode=4;I32(windows+0x50)=I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;
+    option_keys(1,353,10);block[OK_SPEED]=3;n=0;option_keys(1,353,10);assert(drawn[n-1].x==353+195);                /* moved with the rest to 337 + 195 */
+    skin.home_game=1;option_keys(1,353,10);n=0;option_keys(1,353,10);assert(drawn[n-1].x==337+195);packets=0;
+}
 /* the console's own window: LEGACY NOTE in ASSIST's line and its press */
 static void test_cells(void){
  s32 *shown=(s32 *)(windows+0x50),*keys=(s32 *)(windows+0x48),i;
@@ -127,5 +148,5 @@ int main(void)
         shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
         keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
     }
-    puts("option keys: ok");test_cells();return 0;
+    test_cells();test_places();puts("option keys: ok");return 0;
 }
