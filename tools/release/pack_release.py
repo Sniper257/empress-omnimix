@@ -86,6 +86,7 @@ def pack(capsule,output,readme):
     missing=left_out(paths)
     if missing:raise ValueError('Not packed but imported: '+', '.join(missing))
     documents=guides(Path(readme).parent)
+    if (HERE/'released.txt').is_file():documents['released.txt']=(HERE/'released.txt').read_bytes()
     if (HERE/'build.txt').is_file():documents['build.txt']=(HERE/'build.txt').read_bytes()     # its number and date, for the title screen
     manifest={}
     for name,p in paths.items():

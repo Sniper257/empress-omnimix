@@ -5,6 +5,7 @@
 typedef mu_saved_player mui_player;
 extern mui_player mui_players[2];
 extern unsigned mui_navigation;
+extern int mui_host_ours;                /* the host that is there already is ours: loader_usb.h */
 int mui_boot(void);
 void mui_trace_enable(int enabled,const char *root);
 void mui_trace_phase(const char *phase,int result);

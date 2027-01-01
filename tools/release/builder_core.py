@@ -25,6 +25,7 @@ from title_colours import LEFT_GREY
 
 HERE = Path(__file__).resolve().parent
 BETA, BETA_NAME = 'beta-builder.txt', 20      # makes this a beta Builder; letters of the name
+RELEASED = 'released.txt'               # when it was made, in seconds
 BUILD = 'build.txt'                     # a release's number and date
 BUILD_MARK, BETA_MARK = 'skins/build.txt', 'skins/beta.txt'     # for the title screen (launcher/title_marks.h)
 BUILDER = 'OMNIMIX Builder.pyw'
@@ -763,13 +764,22 @@ def release_problem(path):
     return None if BUILDER in names and 'release.mmr' in names else 'x_release'
 
 
+def released(source):
+    """When a release was made, from its zip or the tools folder; 0 for one that does not say, as the older ones."""
+    try:
+        if Path(source).is_dir():
+            return int((Path(source) / RELEASED).read_text(encoding='utf-8'))
+        with zipfile.ZipFile(source) as z:
+            return int(z.read(RELEASED))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return 0
+
+
 def newer_release(folders, current=HERE):
-    """The newest omnimix*.zip in the folders, when it is not the release this Builder is; a beta only for a beta Builder."""
-    zips = [p for f in folders if Path(f).is_dir() for p in Path(f).glob('omnimix*.zip') if (BETA in release_list(p)) == is_beta()]
-    newest = max(zips, key=lambda p: p.stat().st_mtime, default=None)
-    if not newest or release_problem(newest) or release_list(newest) == release_list(current):
-        return None
-    return newest
+    """The newest omnimix*.zip in the folders, when it was made after the release this Builder is; a beta only for a beta Builder."""
+    zips = [p for f in folders if Path(f).is_dir() for p in Path(f).glob('omnimix*.zip')
+            if released(p) > released(current) and (BETA in release_list(p)) == is_beta() and not release_problem(p)]
+    return max(zips, key=released, default=None)
 
 
 def apply_release(path, folder=HERE):

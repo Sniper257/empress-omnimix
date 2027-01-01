@@ -20,6 +20,7 @@
 #include <sbv_patches.h>
 #include "disc_game.h"
 #include "usb_input.h"
+#include "loader_usb.h"
 
 #define SECTOR 2048u
 #define CHUNK 256u                                      /* sectors between two looks at the controllers */
@@ -66,10 +67,24 @@ static void usb_start(void)
     mui_ensure_boot();
 }
 
+extern unsigned char loader_usbd[];
+extern unsigned loader_usbd_size;
+static void iop_restart(const char *with)
+{
+    while (!SifIopReset(with, 0));
+    while (!SifIopSync());
+}
+
 static void modules(void)
 {
     static const char *const name[] = { "rom0:SIO2MAN", "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
     SifInitRpc(0);
+    if (loader_usb_ours(loader_usbd, loader_usbd_size)) {
+        FlushCache(0);
+        mui_host_ours = 1;
+        iop_restart("");
+        SifInitRpc(0);
+    }
     for (u32 i = 0; i < sizeof name / sizeof *name; i++) SifLoadModule(name[i], 0, 0);
     padInit(0);
     for (int port = 0; port < 2; port++) padPortOpen(port, 0, pads[port]);
@@ -510,8 +525,7 @@ static int usb_boot(const u32 *words)
     if (!usb_set()) return -1;
     if (!words || !head.usb.config || config[0] != 2) return -1;
     SifLoadFileExit(); SifExitIopHeap();
-    while (!SifIopReset("rom0:UDNL cdrom0:\\MODULES\\IOPRP310.IMG;1", 0));
-    while (!SifIopSync());
+    iop_restart("rom0:UDNL cdrom0:\\MODULES\\IOPRP310.IMG;1");
     SifInitRpc(0);
     sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
     if (mui_boot_game() || mui_game_target(head.usb.frames, &gate, &token)) return -1;
@@ -564,10 +578,8 @@ int main(void)
     for (int port = 0; port < 2; port++) padPortClose(port, 0);
     padEnd();
     mui_quiesce();
-    if (usb_boot(usb_words)) {
-        while (!SifIopReset("", 0));
-        while (!SifIopSync());
-    }
+    if (usb_boot(usb_words)) iop_restart("");
+    loader_usb_back();
     for (u32 i = 0; i < head.parts; i++) if (part[i]) memcpy((void *)head.part[i].to, part[i], head.part[i].file.bytes);
     FlushCache(0);
     FlushCache(2);

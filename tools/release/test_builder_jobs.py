@@ -308,8 +308,8 @@ def release(path, files):
 
 
 class Release(unittest.TestCase):
-    OLD = {B.BUILDER: 'old', 'release.mmr': '1', 'gone.py': 'x', 'vendor/a.py': 'a'}
-    NEW = {B.BUILDER: 'new', 'release.mmr': '2', 'vendor/b.py': 'b'}
+    OLD = {B.BUILDER: 'old', 'release.mmr': '1', B.RELEASED: '1700000000', 'gone.py': 'x', 'vendor/a.py': 'a'}
+    NEW = {B.BUILDER: 'new', 'release.mmr': '2', B.RELEASED: '1700000001', 'vendor/b.py': 'b'}
 
     def test_updates_the_tools_folder_and_keeps_what_is_the_users(self):
         with tempfile.TemporaryDirectory() as d:
@@ -322,6 +322,9 @@ class Release(unittest.TestCase):
             new = release(d / 'omnimix.zip', self.NEW)
             self.assertEqual(B.newer_release([d, d / 'none'], here), new)
             B.apply_release(new, here)
+            for name, files in ('omnimix-old.zip', self.OLD), ('omnimix (3).zip', {B.BUILDER: 'before', 'release.mmr': '0'}):
+                release(d / name, files)                                                 # copied later, made before
+            self.assertIsNone(B.newer_release([d], here))
             self.assertEqual(sorted(p.relative_to(here).as_posix() for p in here.rglob('*') if p.is_file()),
                              sorted([*self.NEW, B.RELEASE_LIST, 'fonts/mine.ttf']))
             self.assertEqual((here / B.BUILDER).read_text(), 'new')

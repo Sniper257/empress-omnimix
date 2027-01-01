@@ -28,6 +28,8 @@ def build(work,output,deps,offline=False):
  for n in('CACHE.txt','CACHE-ja.txt','CACHE-ko.txt','source_versions.json','requirements-fonts.txt','requirements-arcade.txt','folder_recipes.json','text_sprites.json','song-list.txt','sirius-ps2.txt','sirius-ps2-dl.txt','resort-ps2.txt','resort-ps2-dl.txt','lincle-ps2.txt','lincle-ps2-dl.txt','sirius-levels.txt','sirius-discs.txt'):shutil.copy2(ROOT/'tools/release'/n,engine.parent/n)
  stamp=subprocess.run(['git','show','-s','--date=format-local:%Y%m%d','--format=BETA:%h:%cd00'],cwd=ROOT,capture_output=True,text=True).stdout.strip()
  if stamp:(engine.parent/'build.txt').write_text(stamp+'\n')     # the commit and its date, laid out as the arcade's date code
+ made=subprocess.run(['git','show','-s','--format=%ct'],cwd=ROOT,capture_output=True,text=True).stdout.strip()
+ if made:(engine.parent/'released.txt').write_text(made+'\n')     # the commit's time: which of two releases is the newer one
  for directory in('licenses','vendor','fonts','text-fonts'):shutil.copytree(ROOT/'tools/release'/directory,engine.parent/directory,ignore=shutil.ignore_patterns('__pycache__'))
  (work/'holds').mkdir()      # arcade_import's hold, note and judgement skin scripts (pack_release puts them beside it)
  for n in('hold_sprites.py','note_skins.py','judge_skins.py'):shutil.copy2(ROOT/'tools/holds'/n,work/'holds'/n)
