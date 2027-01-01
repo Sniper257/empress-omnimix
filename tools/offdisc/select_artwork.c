@@ -3,6 +3,7 @@
  * No custom thread, IOP module, read from draw, or PLAY prefetch. */
 #define SA_LIMIT (4u*(12u+SPR_W*48u))
 #define SA_DEMAND SPR_SLOTS
+#define WC_LOOP() LOOP_PAD()
 #include "wheel_cache.h"
 wheel_cache_config wheel_cache={WC_VERSION,0};
 #ifndef SELECT_ART_TEST
@@ -103,18 +104,26 @@ static void sa_wheel_publish(void){
  }
  sa.published=1;sa.ready++;
 }
-static const u8 *sa_wheel_source(u32 k,u32 touch){
+static const u8 *sa_wheel_source(u32 k,u32 touch){       /* packed: sa_unpacked */
  if(sa.wheel_state!=1||k>=sdb.n_new||ui_active||sa_word(0x78b70c)||
     (sa_word(0x78af08)&&!sa_owned_queue()))return 0;
  u32 off=sa.index[k];if(off==~0u)return 0;
  for(u32 i=0;i<sa.page_count;i++){if(off>=sa.page[i]&&off-sa.page[i]<sa.page_bytes[i]){
   u32 pos=off-sa.page[i];if(sa.page_bytes[i]-pos<12)continue;
   const u8 *p=sa.pages+i*WC_PAGE+pos;
-  u32 w=spr_u16(p+4),h=spr_u16(p+6);
-  if(spr_u32(p)!=0x31525053u||!w||!h||w>SPR_W||h>48||12+w*h>sa.page_bytes[i]-pos){sa.wheel_state=2;return 0;}
+  u32 w=spr_u16(p+4),h=spr_u16(p+6),short_=12+spr_u16(p+8)>sa.page_bytes[i]-pos;
+  if(short_&&sa.page_bytes[i]<WC_PAGE)continue;                       /* only its beginning came with the one before it */
+  if(spr_u32(p)!=WC_PACKED||!w||!h||w>SPR_W||h>48||short_){sa.wheel_state=2;return 0;}
   if(touch)sa.page_age[i]=sa.clock;return p;
  }LOOP_PAD();}
  return 0;
+}
+/* A title as spr_ensure draws it, in the scratch buffer where it was packed; 0 when it is damaged. */
+static const u8 *sa_unpacked(const u8 *p){
+ if(spr_u32(p)!=WC_PACKED)return p;
+ spr_read_bytes=0;spr_forget_result();
+ memcpy_(spr_buf,p,12);*(u32*)spr_buf=0x31525053u;
+ return wheel_unpack(p+12,spr_u16(p+8),spr_buf+12,spr_u16(p+4)*spr_u16(p+6))?spr_buf:0;
 }
 /* The first page of a list that fits whole and is not there yet, 0 when there is none. */
 static u32 sa_page_left(void){
@@ -175,12 +184,18 @@ static void sa_retire(void){
  while(sa.data&&sa.state&&(sa.state==1||sa_word(0x78af08)))sa_yield();
  sa_release();
 }
-/* The buffers with all of the list's titles, where that leaves enough. */
+/* The buffers with all of the list's titles, or as many as leave enough. */
 static u32 sa_whole(u32 least,u32 index){
- u32 pages=(sa.wheel_bytes-sa.page_first)/WC_PAGE,extra=index+pages*WC_PAGE;void *left;
- if(pages<=WC_PAGES||pages>WC_MOST||!(sa.data=malloc_(least+extra)))return 0;
- if((left=malloc_(WC_LEAVE))){free_(left);return extra;}
- free_(sa.data);sa.data=0;return 0;
+ u32 pages=(sa.wheel_bytes-sa.page_first)/WC_PAGE;void *left;
+ for(pages=pages>WC_MOST?WC_MOST:pages;pages>WC_PAGES;pages--){
+  u32 extra=index+pages*WC_PAGE;
+  if((sa.data=malloc_(least+extra))){
+   if((left=malloc_(WC_LEAVE))){free_(left);return extra;}
+   free_(sa.data);sa.data=0;
+  }
+  LOOP_PAD();
+ }
+ return 0;
 }
 static void sa_enter(void){
  if(sa.entered)return;sa.entered=1;sa.bank=sdb.spr_lba;sa.bank_bytes=vd_extent_size(sa.bank);
@@ -289,8 +304,9 @@ static void sa_neighbors(u8 *scene){
 /* A shuffled/level-sorted wheel can place every nearby title in a different
  * source page. Do not pay for32KiB when only one small SPR1 is useful there. */
 static u32 sa_wheel_record_bytes(u32 k){
- u32 bytes=spr_wheel_bytes(k);
- return bytes<=WC_PAGE-(sa.index[k]&(WC_PAGE-1))?bytes:0;
+ u32 bytes=spr_wheel_bytes(k),left=WC_PAGE-(sa.index[k]&(WC_PAGE-1));
+ if(!bytes)return 0;
+ bytes+=bytes/128+1;return bytes<left?bytes:left;
 }
 static u32 sa_page_useful(u8 *scene,u32 k){
  s32 focus=sa_near_focus(scene);if(focus<0)return 2; /* no canonical view: existing page fallback */

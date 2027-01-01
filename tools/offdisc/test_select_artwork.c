@@ -46,19 +46,22 @@ u32 vd_extent_size(u32 b){return b==7?fsz:4u<<20;}
 static s32 vd_pread(u32 b,u32 o,u32 n,void*d){if(b!=7){memset(d,0,n);return n;}assert(o+n<=fsz);memcpy(d,file+o,n);reads++;return n;}
 static s32 song_catalog_row(s32 x){return 0;}
 static s32 wrap_row(s32 a,s32 n){return (a%n+n)%n;}static s32 view_global(s32 p){return p;}
-static u32 spr_wheel_bytes(u32 k){u32 o=*(u32*)(file+16+4*k);return 12+spr_u16(file+o+4)*spr_u16(file+o+6);}
+static u32 spr_wheel_bytes(u32 k){return 12+200*11;}
+static u32 spr_read_bytes;static void spr_forget_result(void){}static u8 spr_buf[20000];
 static u8 up[N];
 #include "select_artwork.c"
 static int sa_cached(u32 c,u32 k){return up[k];}
 static u8*spr_cont(spr_cache_t*c){return ms;}
-static void spr_ensure(s32 c,u8*e,s32 k){if(sa_source(c,k)){up[k]=1;sa.uploads++;}}
-/* a page file of N titles, 200 x 11 */
+static void spr_ensure(s32 c,u8*e,s32 k){const u8*p=sa_source(c,k);if(p){assert((p=sa_unpacked(p))&&p[12]==(u8)k&&p[12+2199]==(u8)k);up[k]=1;sa.uploads++;}}
+/* a page file of N titles, 200 x 11, each of its own colour and packed no smaller */
 static void make(void){
- u32 at=(16+N*4+WC_PAGE-1)&~(WC_PAGE-1),*h,bytes=12+200*11;file=calloc(1,1<<20);h=(u32*)file;
+ u32 at=(16+N*4+WC_PAGE-1)&~(WC_PAGE-1),*h,bytes=12+200*11+18;file=calloc(1,1<<20);h=(u32*)file;
  h[0]=WC_MAGIC;h[1]=WC_VERSION;h[2]=N;h[3]=WC_PAGE;
  for(u32 k=0;k<N;k++){
   if(WC_PAGE-(at&(WC_PAGE-1))<bytes)at=(at+WC_PAGE-1)&~(WC_PAGE-1);
-  h[4+k]=at;memcpy(file+at,"SPR1",4);file[at+4]=200;file[at+6]=11;at+=bytes;
+  h[4+k]=at;memcpy(file+at,"SPR1",4);file[at+3]='Z';file[at+4]=200;file[at+6]=11;*(u16*)(file+at+8)=bytes-12;
+  for(u32 i=0,n=2200,o=at+12;n;){u32 m=n<128?n:128;file[o++]=m-1;memset(file+o,k,m);o+=m;n-=m;}
+  at+=bytes;
  }
  fsz=(at+WC_PAGE-1)&~(WC_PAGE-1);
 }
@@ -77,7 +80,7 @@ int main(int c,char**v){
    /* 24 strips only */int n=0;for(int i=0;i<N;i++)n+=up[i];if(n>32)for(int i=0;i<N;i++){int near=0;for(int h=-12;h<=12;h++)near|=sa_near_key(at,h)==(u32)i;if(!near)up[i]=0;}}
  }
  printf("%u pages, %d reads, %d rows without a title\n",sa.page_count,reads,blank);
- if(atoi(v[1])>=1800)assert(sa.page_count*WC_PAGE>=fsz-WC_PAGE&&!blank);else assert(sa.page_count<=WC_PAGES);
+ if(atoi(v[1])>=1800)assert(sa.page_count*WC_PAGE>=fsz-WC_PAGE&&!blank);else if(atoi(v[1])>=1200)assert(sa.page_count>WC_PAGES&&sa.page_count*WC_PAGE<fsz-WC_PAGE);else assert(sa.page_count<=WC_PAGES);
  /* a part of the records for RANDOM: beside the titles, without a read of the game's own */
  static u8 part[REC_BUF];sdb.rec_lba=6;sdb.rec_buf=part;sdb.recs=part;wanted_records=REC_GROUP;
  for(int t=0;t<64&&rec_buf_first<0;t++){

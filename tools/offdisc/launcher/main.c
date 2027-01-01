@@ -3857,7 +3857,7 @@ static int build_inner(u32 *entry)
      * content; older runtimes/launchers simply retain the ordinary art path. */
     if(wheel_at && wheel_labels && wheel_pos){
         char rel[80];u32 sec,size,lba;
-        if(wheel_labels!=sdb->n_new || cache_publish(rel,sizeof rel,"wheel1",0,wheel_pos,"cache/wheel_build.tmp") ||
+        if(wheel_labels!=sdb->n_new || cache_publish(rel,sizeof rel,"wheel2",0,wheel_pos,"cache/wheel_build.tmp") ||
            !(lba=vfile(rel,&sec,&size,"wheel labels"))){logf_("wheel labels: %u of %u songs, page file not published\n",wheel_labels,sdb->n_new);errs++;}
         else {((u32*)wheel_at)[1]=lba;logf_("wheel pages: %u KB, %u labels\n",wheel_pos>>10,sdb->n_new);}
     }

@@ -1150,7 +1150,7 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
      * Keep the stable song handle empty so the next draw can retry safely. */
     if(retained){source=result_title.data;result_title_stats[1]++;}
     #ifdef SPR_ASYNC
-    else if(sa.data){} /* already validated worker bundle */
+    else if(sa.data){if(!(source=sa_unpacked(source)))goto bad_sprite;} /* the worker has looked at the rest */
 #endif
     else if(!(source=spr_source(c,k,sc->rows)))goto bad_sprite;
     if(spr_u32(source)!=0x31525053u)goto bad_sprite;

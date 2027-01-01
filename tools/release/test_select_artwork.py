@@ -18,6 +18,15 @@ class SelectArtwork(unittest.TestCase):
             for free in (1812, 1300, 186):
                 subprocess.run([str(exe), str(free)], check=True)
 
+    def test_packed_titles_come_back(self):
+        cc = shutil.which('gcc') or shutil.which('cc')
+        if not cc:
+            self.skipTest('no C compiler')
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d) / 'test'
+            subprocess.run([cc, '-std=gnu99', '-w', '-I', str(OFFDISC), '-I', str(OFFDISC / 'launcher'), str(OFFDISC / 'test_wheel_bank.c'), '-o', str(exe)], check=True)
+            subprocess.run([str(exe)], check=True, cwd=d)
+
 
 if __name__ == '__main__':
     unittest.main()
