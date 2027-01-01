@@ -18,6 +18,7 @@
 #define ok_black(opacity,layer) (((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,opacity,100,0,layer))
 #define OK_SHADED (skin.home_game>=GAME_RESORT)
 #define ok_packets (*(u32 *volatile *)0x2ad040)         /* the game's drawing list goes on here */
+#define ok_graphs (*(const u8 *)0x7a9f31)               /* the choice of a score graph is there, at the foot */
 #endif
 enum { OK_SPEED, OK_RANDOM, OK_MIRROR, OK_HIDDEN, OK_SUDDEN, OK_SCRATCH=7, OK_5KEYS, OK_LEGACY, OK_DOUBLE, OK_BATTLE, OK_FLIP, OK_WORDS=14 };
 enum { OK_STYLE, OK_GAUGE, OK_ASSIST, OK_FLIPS, OK_RANGE, OK_SPEEDS, OK_GROUPS };
@@ -123,11 +124,23 @@ static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-1
 #define OK_REGISTERS 14
 #define OK_VERTEX 5
 #define OK_SCISSOR 0x40
-#define OK_HALF (0x6bf8+320*16)         /* the middle of the screen in its sixteenths of a pixel */
+#define OK_ACROSS(x) (0x6bf8+(x)*16)    /* a corner's place from the screen's, in sixteenths of a pixel */
+#define OK_DOWN(y) (0x70f8+(y)*16)
+/* The boxes at the foot, 85 high: EMPRESS's stand at 82 and 347, or the second alone at 215, 365 down and cut off at 369. The arcades' are
+ * 367 down and whole (10021510, 1006f690). Under the window's middle here, and close enough that OK and EXIT do not look out between them. */
+#define OK_FOOT 365
+#define OK_FOOT_CUT 369
+#define OK_SECOND 347
+static const signed char ok_foot[3][2]={{3,2},{-9,2},{-3,2}};
+static const signed char *ok_moved(s32 x,s32 foot,s32 two)
+{
+    if (foot)return ok_foot[!ok_graphs?2:x<OK_SECOND?0:1];
+    return OK_PLACE[!two?0:x<320?1:2];
+}
 /* the same for all that was drawn of them since list, ReMOD's page too: its corners and what they are cut to, but not at the screen's edges */
 void option_place(u32 *list,s32 two)
 {
-    const signed char *by=OK_PLACE[0];
+    const signed char *by=0;
     u32 *end=ok_packets,*to,corner=0;
     if (!OK_PLACE[0][1])return;
     for (;list<end && list[0]>>16==OK_NEXT;list=to) {
@@ -138,12 +151,13 @@ void option_place(u32 *list,s32 two)
             u32 x=list[0]&0xffff,y=list[0]>>16;
             LOOP_PAD();
             if (list[2]==OK_VERTEX) {
-                if (two && !(corner++&1))by=OK_PLACE[x<OK_HALF?1:2];
+                if (!(corner++&1))by=ok_moved(((s32)x-OK_ACROSS(0))>>4,y>=OK_DOWN(OK_FOOT),two);
                 list[0]=((x+by[0]*16)&0xffff)|(y+by[1]*16)<<16;
             } else if (list[2]==OK_SCISSOR) {
                 u32 top=list[1]&0xffff,foot=list[1]>>16;
-                if (two)by=OK_PLACE[x<320?1:2];
+                by=ok_moved(x,top>=OK_FOOT,two);
                 list[0]=(x?x+by[0]:x)|(y<639?y+by[0]:y)<<16;
+                if (top==OK_FOOT_CUT)top=OK_FOOT;
                 list[1]=(top?top+by[1]:top)|(foot<479?foot+by[1]:foot)<<16;
             }
         }
