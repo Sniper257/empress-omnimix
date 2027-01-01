@@ -245,6 +245,9 @@ static const ext_t *find(u32 lba)
 static const ext_t *find(u32 lba){unsigned long long span=lp_begin();const ext_t *e=find_profile_body(lba);lp_end(LP_LOOKUP,span,0,lba,0);return e;}
 #endif
 
+/* whether a file is behind a sector: one that is not reads as zeros */
+s32 vd_there(u32 lba) { return find(lba) != 0; }
+
 /* next extent start above lba (to know how far a zero gap goes) */
 #ifdef SPR_ASYNC
 /* Immutable extent metadata only; no lock, client call or capture side effect. */

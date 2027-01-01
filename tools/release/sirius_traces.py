@@ -198,7 +198,7 @@ def panels(page):
 
 
 # OPTIONS (193): the picture for the brightness, the play screen, what the vibration moves
-TITLE, PREVIEW, EMBLEM = 14, 33, 34
+TITLE, WIDE_TITLE, PREVIEW, EMBLEM = 14, 13, 33, 34           # MOVIE ASPECT shows the title at 4:3 and, narrower with more beside it, at 16:9
 
 
 def options(native, parts, tools):
@@ -207,7 +207,8 @@ def options(native, parts, tools):
     page, logo = sirius_setup.backdrop(parts[sirius_setup.FOLDER], True), parts['gameover'].image('TITLE1')
     logo = logo.resize((460, logo.height * 460 // logo.width), Image.LANCZOS)
     page.alpha_composite(logo, (90, 240 - logo.height // 2))
-    S[TITLE].image = page.crop((80, 0, 560, 480)).resize(S[TITLE].size, Image.LANCZOS)
+    for n, x in ((TITLE, 80), (WIDE_TITLE, 18)):
+        S[n].image = page.crop((x, 0, 640 - x, 480)).resize(S[n].size, Image.LANCZOS)
     old = native.image(PREVIEW).convert('RGB')
     size, pixel = old.size, old.load()
     view = sirius_setup.previews(parts)[sirius_setup.WIDE].resize(size, Image.LANCZOS).convert('L').convert('RGBA')

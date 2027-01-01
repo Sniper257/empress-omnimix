@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1] / 'offdisc' / 'songdb.S'
-NO_ARGUMENT = {'0x193b0c', '0x192ff4', '0x172df0', '0x21d2d4', '0x13bed0', '0x1143d0',     # the middle of a routine: it reads its own registers
+NO_ARGUMENT = {'0x193b0c', '0x192ff4', '0x172df0', '0x21d2d4', '0x13bed0', '0x1143d0', '0x161fd8',     # the middle of a routine: it reads its own registers
                '\\body', '\\native'}                                            # routines that take none
 
 

@@ -135,10 +135,12 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   arcade's PARTY MODE (`sirius-ps2-dl.txt`), which then has its own list to the last song, and gives the older songs a folder for each style.
   The same folder can change from one to the other: tick or untick it and press **Start**. To burn it, open the `.dvd` file beside the ISO in
   ImgBurn, not the ISO: it says where the second layer begins.
+- **A readme of your own:** choose a text file under **More files** (or in **Make the ISO**) and it is put on the disc as `README.TXT`.
 - **Unlocks:** eleven home version songs and PARALLEL ROTATION's songs are won by playing. To open them with a code, spell a word on song
   select: press SELECT on a song that begins with each letter in turn. SIRIUS opens the home version songs and PARTY MODE's, ROTATION the
   event's, SNIPER everything: all songs, the play frames, the gallery and PARTY MODE's events. To try the conditions out: TEST makes one song or course enough for all of them, and a hundredth of PARTY MODE's fans, until
   the PS2 is started again; RELOCK takes back all that was won, but no scores (what they are enough for is won again after the next song).
+  AUTO has every song played for you and counts it as your own play, scores and unlocks too, until you spell it again or the PS2 is started again.
 - **Black ANOTHER:** a fourth chart for some songs (23 on the ordinary DVD, 56 on the dual-layer one), in FREE on a page of its own after
   ANOTHER. A song's opens when its ANOTHER is cleared, and the page appears with the first. Most are in the arcade folder; thirteen are
   only on the home discs, so keep the DJ TROOPERS and PREMIUM BEST ISOs beside the EMPRESS one if you have them.
@@ -150,11 +152,13 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   The last event opens a song for all modes, each one pictures in GALLERY. The songs are played on the arcade's stage, with its gauge
   and Celica or Shiro reacting to your judgements, always with the narrow lane and without the score graph.
 - **Pictures:** GALLERY has 50 of SIRIUS's own pictures, won by what they show. **Your own SIRIUS gallery picture** puts a PNG of yours in place 48.
+  **INFINITAS logo** (a PNG with a clear background) stands over the titles of the eleven home version songs, which came to IIDX with it; without
+  it they have SIRIUS's. The two songs of Resort Anthem have that game's.
   **Your own PARTY MODE sprites** takes a folder with `iroha.png` (228 x 434) and `lilina.png` (160 x 442) for event 4's story, or one for each
   expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).
 - **The ISO:** one disc image, SLPM-57317 (a number no real game has), that
   starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
-  resolution (480i, 480p, 480p with 480 lines) and whether the unlockable songs are open, and to set up USB
+  resolution (480i, 480p, 480p with the game's own 448 lines) and to set up USB
   controllers (with a PS2 pad the first time); the memory card keeps it all. It plays in
   PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
 

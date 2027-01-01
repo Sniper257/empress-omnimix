@@ -8,6 +8,7 @@ with the event that it is from (SCENES).
 """
 import sirius_pictures
 from native_anim import CALLBACK
+from sirius_moment import moment
 
 FOLDER = 'life_end_ev%d'
 SCENES = (1, 7), (2, 6), (3, 7), (3, 10), (3, 15), (4, 3), (4, 15), (4, None), (5, 22), (6, 27)
@@ -26,6 +27,7 @@ CELLS = 53, 54                                          # what the screen itself
 VERSIONS = range(11, 16)
 RANKS = *range(31, 49), *range(55, 66)                  # the containers of SP's ranks and DP's dans
 BACKGROUND = 'LIFE_DECIDE_BG'
+TITLE = 'TITLE_TAIKI', 165, ('CREDIT', 'X_COIN_BRINK')      # while it waits: the star map over the darkness, a streak behind the logo (user's pick)
 TOGETHER = (                                            # from the back; the last number: how much of it is drawn, from its top
     (BACKGROUND + '2', 0, 0, 480), ('CHARA_IROHA_KIHON', 152, 86, 150), ('CHARA_LILINA_KIHON', 326, 96, 140), ('CHARA_CELICA_WARAI', -2, 112, 480),
     ('CHARA_ERIKA_WARAI_RYOME', 322, 150, 480), ('CHARA_SHILOW_NIKKA', 256, 92, 480), ('CHARA_QJACK_KIHON', 138, 95, 480))
@@ -82,8 +84,7 @@ def pictures(arcades, results, picture=None):
     title, boss = arcades('title'), arcades('boss')
     events = {event: arcades(FOLDER % event) for event in dict.fromkeys(event for event, _ in SCENES)}
     whole = lambda image: drawn([(image, (sirius_pictures.SIZE[0] - image.width) // 2, (sirius_pictures.SIZE[1] - image.height) // 2)])
-    logo = title.image('TITLE1')
-    first = [drawn([(title.image('BG'), 0, 0), (logo, (640 - logo.width) // 2, (480 - logo.height) // 2)]), staff(arcades('howto').image('GOLI_CHARA'))]
+    first = [moment(title, *TITLE), staff(arcades('howto').image('GOLI_CHARA'))]
     first += [whole(boss.image('BG_VER%d' % n)) for n in VERSIONS] + [whole(arcades('mselect').image('EXTRA_BG'))]
     scenes = [scene(events[event], step) if step else together(events[event]) for event, step in SCENES]
     if picture:

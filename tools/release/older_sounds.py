@@ -64,7 +64,9 @@ def file_of(sd9):
 
 
 def read(sd9):
-    """A .sd9's bytes, taken out of its sys_sound.ssp when it is in one."""
+    """A .sd9's bytes, taken out of its sys_sound.ssp when it is in one; bytes as they are."""
+    if isinstance(sd9, bytes):
+        return sd9
     ssp = file_of(sd9)
     if ssp == Path(sd9):
         return ssp.read_bytes()

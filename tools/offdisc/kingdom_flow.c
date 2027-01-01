@@ -1,7 +1,6 @@
 /* LINCLE KINGDOM in STANDARD (kingdom.c has the rules, kingdom_screens.c the screens): the map comes before the first song, BOSS
  * SELECT in the place of the EXTRA STAGE's song select, the kingdom's result before the game's total. For one player alone, as on
  * the arcade. Included by party_flow.c. */
-enum { FLOW_TOTAL = 0xf };
 static struct { s32 after; } kingdom_way;                      /* where the result goes on to */
 static s32 kingdom_plays(void) { return kingdom_there() && kingdom_file(0)[1] && flow_side() != 2 && flow_side() != 3; }
 static s32 kingdom_goes(s32 screen) { return FLOW_PARTY + screen; }

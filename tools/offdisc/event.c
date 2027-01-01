@@ -28,7 +28,7 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                          
 #define EV_NOTES 2
 #define EV_FAILED 22
 #define EV_JUDGED 7
-#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays; [6] customize_render.c's; [7] home version songs, then those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
+#define ev_kept ((u32 *)(sdb.event->state + 4))                 /* [0..3] keys SP, DP; [4] songs won; [5] ev_plays, from bit 8 the rewards popup.c has shown, then the two items that were announced; [6] customize_render.c's; [7] home version songs, then those popup.c has shown; [8] ranks had, bit 0 AAA .. 2 A, from bit 3 the folders whose secret song is open, from bit 8 the songs it has shown; [9] party.c's */
 
 static s32 event_of(s32 k)
 {
@@ -197,17 +197,19 @@ static void home_check(void)
     home_won(won);
 }
 /* Codes (mod_menu.c), a letter at a time: SIRIUS (Resort Anthem: RESORT) opens the home version songs and PARTY MODE's, ROTATION (TOUR) the
- * event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores. Which one
- * this letter ended, 0 none. */
+ * event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores, AUTO has
+ * every song played (auto_play.c), and no more when it comes again. Which one this letter ended, 0 none, CODE_OFF for AUTO's end. */
+#define CODES 6
+#define CODE_OFF (CODES + 1)
 static u32 event_code(u32 letter)
 {
-    static const char words[2][5][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER" }, { "RESORT", "TOUR", "TEST", "RELOCK", "ANTHEM" } };
+    static const char words[2][CODES][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER", "AUTO" }, { "RESORT", "TOUR", "TEST", "RELOCK", "ANTHEM", "AUTO" } };
     const char (*word)[9] = words[skin.home_game == GAME_RESORT];
-    static u32 at[5];
+    static u32 at[CODES];
     u32 i, done = 0;
     if (!rotation_on()) return 0;
     if (letter >= 'a' && letter <= 'z') letter -= 32;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < CODES; i++) {
         at[i] = letter == (u8)word[i][at[i]] ? at[i] + 1 : letter == (u8)word[i][0];
         LOOP_PAD();
         if (word[i][at[i]]) continue;
@@ -222,6 +224,7 @@ static u32 event_code(u32 letter)
         ev_kept[6] = scene;
     }
     if (done == 5) ev_plays |= PLAYS_ALL;
+    if (done == 6) { auto_code = !auto_code; return auto_code ? done : CODE_OFF; }
     if (done) pools_stale = (1u << NPOOL) - 1;
     return done;
 }
@@ -483,8 +486,9 @@ void event_select(u8 *scene, const void *list, s32 option)
     else if (f >= 0) {
         if (f > EV_TROOPERS) f = EVENT_FRAMES - 1;
         file = e->select[f]; music = e->music[f];
-        if (e->decide[f]) { SONG_DECIDE = e->decide[f]; I32(scene + 0x74) = 0; }
+        if (e->decide[f]) SONG_DECIDE = e->decide[f];
     }
+    if (music && music[1]) I32(scene + 0x74) = 0;               /* whatever CUSTOMIZE says */
     if (!file[1]) file = own;
     entry[1] = file[0]; entry[2] = file[1];
     if (e) list_music(music);
@@ -561,6 +565,49 @@ static s32 frame_won(s32 n)
     return !sdb.event || skin.home_game >= GAME_RESORT || event_all() || n < 2 || n >= (s32)OWN_FRAMES(GAME_SIRIUS) || (ev_kept[4] >> (n - 2) * 4 & 15);
 }
 
+/* A lane cover opens when its song was cleared, by ASSIST too, an artist's select music when one of the artist's was played, as in
+ * EMPRESS; not on a BEGINNER chart. The scores say so. */
+static s32 reward_won(s32 i)
+{
+    s32 k, d;
+    if (!sdb.event || event_all() || sdb.event->reward[i] == NOSLOT) return 1;
+    k = sdb.event->reward[i] - SONG_KEY;
+    for (d = 0; d < 10; d++) {
+        if (d % 5 != 3 && slot_save(k, d / 5 * 2, d % 5)[0xf] >> 5 >= (i < REWARD_COVERS ? 2 : 1)) return 1;
+        LOOP_PAD();
+    }
+    return 0;
+}
+static s32 cover_won(s32 n)
+{
+    n -= OWN_COVER;                                             /* the second is no song's */
+    return skin.home_game != GAME_SIRIUS || n < 0 || n == 1 || n >= (s32)OWN_COVERS(GAME_SIRIUS) || reward_won(n - (n > 1));
+}
+/* SIRIUS's turntable and explosion as EMPRESS opens her own: 300 DJ POINT, SINGLE and DOUBLE together; 1st dan on either side */
+#define ITEM_POINTS 300
+#define ITEM_CLASS 8
+#define ITEM_TOLD(i) (1u << (8 + REWARDS + (i)))         /* in ev_plays, behind popup.c's */
+#define ITEMS_TOLD (ITEM_TOLD(0) | ITEM_TOLD(1))
+#ifndef EVENT_TEST
+#define item_player ((u8 *(*)(void))0x168620)()
+#define item_points(side) (((s32 (*)(u8 *, s32))0x1e1bb0)(item_player, side))
+#define item_class(side) (((s32 (*)(u8 *, s32))0x1e1cb0)(item_player, side))
+#endif
+static s32 item_won(s32 explosion)
+{
+    if (!sdb.event || skin.home_game != GAME_SIRIUS || event_all()) return 1;
+    return explosion ? item_class(0) >= ITEM_CLASS || item_class(1) >= ITEM_CLASS : item_points(0) + item_points(1) >= ITEM_POINTS;
+}
+/* RANDOM with all of them */
+static s32 music_won(s32 n)
+{
+    s32 i;
+    if (!sdb.event->musics) return 1;
+    if (n < (s32)SIRIUS_MUSIC_RANDOM) return !n || n == SIRIUS_MUSIC_EMPRESS || reward_won(REWARD_COVERS + n - 1);
+    for (i = REWARD_COVERS; i < REWARDS; i++) { if (!reward_won(i)) return 0; LOOP_PAD(); }
+    return n == SIRIUS_MUSIC_RANDOM;
+}
+
 static s32 event_frame_of(void)
 {
     s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
@@ -576,26 +623,57 @@ static s32 event_frame_of(void)
 }
 
 #ifndef EVENT_TEST
-/* 0x196a90: whether CUSTOMIZE offers a choice (kind 0: the frames) */
+/* 0x196a90: whether CUSTOMIZE offers a choice */
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
-    if (skin.home_game >= GAME_RESORT && kind == 4) return n < (s32)OWN_MUSICS(skin.home_game) + 2;      /* the arrow below the music is there for more */
-    if (skin.home_game) return kind || frame_won(n);
+    if (skin.home_game >= GAME_RESORT) return !kind ? frame_won(n) : kind != 4 || n < (s32)OWN_MUSICS(skin.home_game) + 2;      /* the arrow below the music is there for more */
+    if (skin.home_game && sdb.event) return !kind ? frame_won(n) : kind == 1 ? cover_won(n) : kind == 2 ? n != OWN_TURNTABLE || item_won(0) : kind == 3 ? n != OWN_EXPLOSION || item_won(1) : kind != 4 || music_won(n);
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return state[4 + kind * 0x4d + n];
+}
+/* The game says NEW of CUSTOMIZE on the menu, of the row and of the choice until that was seen: here only of SIRIUS's turntable
+ * and explosion, as the others have pop-ups, and of nothing in the other arcades' games. 0x196a40: whether a choice is new */
+#define customize_mark(state, kind, n) ((state)[0x2a + (kind) * 0x4d + (n)])
+s32 customize_new(u8 *state, s32 kind, s32 n)
+{
+    if (skin.home_game >= GAME_RESORT || (skin.home_game && sdb.event && !(kind == 2 && n == OWN_TURNTABLE) && !(kind == 3 && n == OWN_EXPLOSION))) return 0;
+    ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
+    return customize_mark(state, kind, n);
+}
+/* 0x1968d0 as the menu begins, whether there is one: also when they open */
+s32 customize_any_new(u8 *state)
+{
+    static const u8 own[2] = { OWN_TURNTABLE, OWN_EXPLOSION };
+    s32 i, new = 0;
+    if (skin.home_game >= GAME_RESORT) return 0;
+    if (!skin.home_game || !sdb.event) return ((s32 (*)(u8 *))0x1968d0)(state);
+    if (!event_all() && (ev_plays & ITEMS_TOLD) != ITEMS_TOLD) ((void (*)(u8 *))0x1e1a60)(item_player);        /* counts the DJ POINT anew */
+    for (i = 0; i < 2; i++) {
+        if (!event_all() && !(ev_plays & ITEM_TOLD(i)) && item_won(i)) { ev_plays |= ITEM_TOLD(i); customize_mark(state, 2 + i, own[i]) = 1; }
+        new |= customize_mark(state, 2 + i, own[i]);
+        LOOP_PAD();
+    }
+    return new;
+}
+/* 0x196cb0 for CUSTOMIZE and the select music: what was chosen, the first one for what is not there or not won any more */
+s32 customize_chosen(u8 *state, s32 kind)
+{
+    s32 n = state[0x50 + kind * 0x4d];
+    if (skin.home_game && !customize_open(state, kind, n)) ((void (*)(u8 *, s32, s32))0x196d00)(state, kind, n = 0);
+    return n;
 }
 #endif
 
 /* Before the game asks for the containers of a frame; put: the play object to put one in for, 0 to take it back. */
 static void event_frame(u8 *put)
 {
-    static const u8 container[EVENT_FRAME_FILES + 1] = { 67, 69, 70, 68, 71, 72, 183 };
-    static u32 own[EVENT_FRAME_FILES + 1][2], effect, pack, changed;
+    static const u8 container[EMPRESS_FILES] = { 67, 69, 70, 68, 71, 72, 189, 190, 191, 183 };
+    static u32 own[EMPRESS_FILES][2], effect, pack, changed;
     s32 i, n, empress, f = put ? event_frame_of() : -1;
     u32 (*file)[2] = !put ? own : f < 0 ? 0 : f >= EVENT_FRAMES ? sdb.event->empress : sdb.event->frame[f];
     if (put ? !file || !file[0][1] : !changed) return;
     empress = f >= EVENT_FRAMES;
-    n = put ? EVENT_FRAME_FILES + (empress && file[EVENT_FRAME_FILES][1]) : (s32)changed;
+    n = !put ? (s32)changed : empress ? EMPRESS_FILES - !file[EMPRESS_FILES - 1][1] : EVENT_FRAME_FILES;
     for (i = 0; i < n; i++) {
         u32 *entry = skin_word(SKIN_ENTRIES + container[i] * 16);
         if (put) { own[i][0] = entry[1]; own[i][1] = entry[2]; }

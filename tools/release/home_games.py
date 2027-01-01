@@ -20,7 +20,6 @@ class Home:
     boot: str                                           # a number no real game has
     volume: str
     work: str                                           # the Builder's folder of converted songs; its own where the charts are others than SIRIUS's
-    title: str                                          # of the page behind START, full width, 16 characters at most
 
     @property
     def tab(self):
@@ -31,12 +30,9 @@ class Home:
         return ['styleoff empress', 'menus ' + self.menus, 'frame ' + self.frame]
 
 
-SIRIUS = Home('sirius', 'SIRIUS', 17, 'sirius', 'sirius', 'sirius_ps2', 'sirius', 3, 'sirius-ps2.txt', 'sirius-ps2-dl.txt', 'SLPM_573.17', 'SIRIUS', 'arcade-batch',
-              'ＳＩＲＩＵＳ　ｆｏｒ　ＰＳ２')
-RESORT = Home('resort_anthem', 'RESORT ANTHEM', 18, 'resort_anthem', 'resort_anthem', 'resort_anthem_ps2', 'resort_anthem', 4, 'resort-ps2.txt', 'resort-ps2-dl.txt', 'SLPM_573.18', 'RESORTANTHEM', 'arcade-batch-resort',
-              'ＲＥＳＯＲＴ　ＡＮＴＨＥＭ')
-LINCLE = Home('lincle', 'LINCLE', 19, 'lincle', 'lincle', 'lincle_ps2', 'lincle', 5, 'lincle-ps2.txt', 'lincle-ps2-dl.txt', 'SLPM_573.19', 'LINCLE', 'arcade-batch-lincle',
-              'ＬＩＮＣＬＥ　ｆｏｒ　ＰＳ２')
+SIRIUS = Home('sirius', 'SIRIUS', 17, 'sirius', 'sirius', 'sirius_ps2', 'sirius', 3, 'sirius-ps2.txt', 'sirius-ps2-dl.txt', 'SLPM_573.17', 'SIRIUS', 'arcade-batch')
+RESORT = Home('resort_anthem', 'RESORT ANTHEM', 18, 'resort_anthem', 'resort_anthem', 'resort_anthem_ps2', 'resort_anthem', 4, 'resort-ps2.txt', 'resort-ps2-dl.txt', 'SLPM_573.18', 'RESORTANTHEM', 'arcade-batch-resort')
+LINCLE = Home('lincle', 'LINCLE', 19, 'lincle', 'lincle', 'lincle_ps2', 'lincle', 5, 'lincle-ps2.txt', 'lincle-ps2-dl.txt', 'SLPM_573.19', 'LINCLE', 'arcade-batch-lincle')
 HOMES = SIRIUS, RESORT, LINCLE
 BY_KEY = {h.key: h for h in HOMES}
 

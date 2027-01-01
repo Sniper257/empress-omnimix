@@ -10,6 +10,7 @@ from pathlib import Path
 VERSION = 17
 OLDER = 500
 PLAYED = 0, 1, 2, 3, 7                                  # events: notes of both sides, their sounds, the music's
+MADE = '.made'                                          # in a song's folder: from what
 MOVED = 150                                             # ms, at most by a better timing (119 in earth scape)
 
 
@@ -62,13 +63,19 @@ def merged(data, own):
 def with_charts(source, number, own, folder):
     """The song's files in a folder of their own, with these charts among its charts."""
     import arcade_convert as C
+    source, to = Path(source), Path(folder) / str(number)
+    of = [source, *C.later_files(source)] if source.is_file() else sorted(f for f in source.iterdir() if f.is_file())
+    state = hashlib.sha256(repr([[(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in of], sorted(own.items())]).encode()).hexdigest()
+    made = to / MADE
+    if made.is_file() and made.read_text(encoding='ascii') == state:
+        return to
     files, sid = C.song_files(source)
-    to = Path(folder) / str(number)
     shutil.rmtree(to, ignore_errors=True)
     to.mkdir(parents=True)
     for name, data in files.items():
         end = name.rsplit('/', 1)[-1].lower().removeprefix(sid.lower())
         (to / (str(number) + end)).write_bytes(merged(data, own) if end == '.1' else data)
+    made.write_text(state, encoding='ascii')
     return to
 
 

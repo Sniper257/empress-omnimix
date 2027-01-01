@@ -9,7 +9,7 @@ HERE=Path(__file__).resolve().parent
 ARCADE=('arcade_import.py','arcade_batch.py','arcade_convert.py','arcade_data.py','arcade_layers.py','arcade_movie.py',
         'arcade_songdb.py','arcade_songfolder.py','arcade_style.py','arcade_text.py','afp_blend.py','afp_native.py','bms.py','dump_record.py',
         'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','sirius-ps2.txt','sirius-ps2-dl.txt','resort-ps2.txt','resort-ps2-dl.txt','lincle-ps2.txt','lincle-ps2-dl.txt','song_pack.py','song-list.txt','spu_adpcm.py','stamps.py','revivals.py','previews.py',
-        'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','resort_sounds.py','lincle_sounds.py','lincle_stepup.py','lincle_kingdom.py','clip_places.py','lincle_qpro.py','lincle_qpro_screen.py','lincle_qpro_own.py','fast_lzss.py','compiled.py','resort_menus.py','resort_screens.py','lincle_screens.py','lincle_titles.py','lincle_home.py','lincle_letters.py','lincle_play.py','lincle_select.py','lincle_customize.py','note_choices.py','resort_select.py','resort_play.py','resort_timing.py','resort_popups.py','resort_ending.py','resort_tutorial.py','resort_story.py','resort_story_play.py','resort_letters.py','resort_home.py','resort_customize.py','resort_gallery.py','resort_messages.py','resort_names.py','resort_items.py','resort_globe.py','resort_icon.py','resort_launcher.py','lincle_menus.py','sirius_club.py','sirius_globe.py','sirius_rotation.py','sirius_icon.py','sirius_charts.py','sirius_levels.py','older_titles.py','disc_movies.py','sirius-discs.txt','sirius-levels.txt','black_anothers.py','sirius_play.py','sirius_setup.py','sirius_customize.py','sirius_items.py','sirius_frame_icons.py','sirius_ending.py','sirius_launcher.py','sirius_pictures.py','sirius_gallery.py','sirius_party.py','sirius_warning.py','sirius_party_play.py','sirius_popups.py','sirius_names.py','sirius_home.py','style_logos.py','sirius_traces.py', 'sirius_rows.py', 'sirius_signs.py', 'sirius_timing.py','dvd_size.py','disc_image.py','stream_rate.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
+        'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','resort_sounds.py','lincle_sounds.py','lincle_stepup.py','lincle_kingdom.py','clip_places.py','lincle_qpro.py','lincle_qpro_screen.py','lincle_qpro_own.py','fast_lzss.py','compiled.py','resort_menus.py','resort_screens.py','lincle_screens.py','lincle_titles.py','lincle_home.py','lincle_letters.py','lincle_play.py','lincle_select.py','lincle_customize.py','note_choices.py','resort_select.py','resort_play.py','resort_timing.py','resort_popups.py','resort_ending.py','resort_tutorial.py','resort_story.py','resort_story_play.py','resort_letters.py','resort_home.py','resort_customize.py','resort_gallery.py','resort_messages.py','resort_names.py','resort_items.py','resort_globe.py','resort_icon.py','resort_launcher.py','lincle_menus.py','sirius_club.py','sirius_globe.py','sirius_rotation.py','sirius_icon.py','sirius_charts.py','sirius_levels.py','older_titles.py','disc_movies.py','sirius-discs.txt','sirius-levels.txt','black_anothers.py','sirius_play.py','sirius_setup.py','sirius_customize.py','sirius_items.py','sirius_frame_icons.py','sirius_ending.py','sirius_launcher.py','sirius_page.py','sirius_thanks.py','sirius_moment.py','page_font.py','sirius_pictures.py','sirius_gallery.py','sirius_party.py','sirius_warning.py','sirius_party_play.py','sirius_popups.py','sirius_names.py','sirius_home.py','style_logos.py','sirius_traces.py', 'sirius_rows.py', 'sirius_signs.py', 'sirius_timing.py','dvd_size.py','disc_image.py','stream_rate.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
         'folder_recipes.json','text_sprites.json','vendor/__init__.py','licenses/bemaniutils-Unlicense.txt',
         'chart_transform.py','chart_lz.py','vendor/blowfish.py','licenses/blowfish-GPL-3.0.txt','text_raster.py',
         'text_native.py','text_assets.py','native_sprite.py','bga_codec.py','bga_quantize.py','licenses/QuantOctree.txt')
@@ -71,6 +71,7 @@ def pack(capsule,output,readme):
     paths['requirements-fonts.txt']=HERE/'requirements-fonts.txt'
     for p in sorted((HERE/'fonts').rglob('*.txt')):paths[p.relative_to(HERE).as_posix()]=p
     documents=guides(Path(readme).parent)
+    if (HERE/'build.txt').is_file():documents['build.txt']=(HERE/'build.txt').read_bytes()     # its number and date, for the title screen
     manifest={}
     for name,p in paths.items():
         h=hashlib.sha256()
@@ -87,5 +88,18 @@ def pack(capsule,output,readme):
     print('Normal-user release:',output)
 
 
+def pack_beta(release,output):
+    """The same release as a beta Builder: with its marker (builder_core.is_beta)."""
+    from builder_core import BETA,RELEASE_LIST
+    marker=b'A beta Builder: what it makes says so on the title screen, with the name from its box.\n'
+    with zipfile.ZipFile(release) as source,zipfile.ZipFile(output,'x',zipfile.ZIP_STORED) as archive:
+        for info in source.infolist():
+            if info.filename!=RELEASE_LIST:archive.writestr(info,source.read(info))
+        manifest=dict(json.loads(source.read(RELEASE_LIST)),**{BETA:hashlib.sha256(marker).hexdigest()})
+        for name,data in ((BETA,marker),(RELEASE_LIST,(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode('utf-8'))):
+            info=zipfile.ZipInfo(name,(1980,1,1,0,0,0));info.create_system=3;info.external_attr=0o100644<<16;archive.writestr(info,data)
+    print('Beta release:',output)
+
+
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('capsule',type=Path);p.add_argument('output',type=Path);p.add_argument('readme',type=Path);a=p.parse_args();pack(a.capsule,a.output,a.readme)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('capsule',type=Path);p.add_argument('output',type=Path);p.add_argument('readme',type=Path);a=p.parse_args();pack(a.capsule,a.output,a.readme);pack_beta(a.output,a.output.with_name(a.output.stem+'-beta.zip'))

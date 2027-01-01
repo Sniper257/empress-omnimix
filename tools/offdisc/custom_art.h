@@ -32,6 +32,8 @@
 #define OWN_EXPLOSION 9u
 #define OWN_EXPLOSIONS(game) OWN(game,1u,2u,3u)
 #define OWN_EXPLOSION_RANDOM(game) (OWN_EXPLOSION + OWN_EXPLOSIONS(game))   /* and S-RANDOM */
+#define SIRIUS_MUSIC_EMPRESS 5u         /* select music in SIRIUS: the arcade's own, its four artists', EMPRESS's */
+#define SIRIUS_MUSIC_RANDOM 6u
 #define OWN_MUSICS(game) OWN(game,0u,9u,5u)        /* the row of song select's music: these after the first one (resort_sounds.py, lincle_sounds.py) */
 #define CUSTOM_BOMB_BASE 32u
 struct custom_art_pack {unsigned id,fid,frames;short x,y;char name[28];};

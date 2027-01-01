@@ -20,6 +20,8 @@ int mui_target(unsigned address);
 void mui_load(const char *root);
 int mui_save(const char *root);
 unsigned mui_buttons(void);
+unsigned mui_held(unsigned player);
+int mui_present(void);
 const char *mui_status(void);
 void mui_diagnostic_save(const char *root);
 #endif

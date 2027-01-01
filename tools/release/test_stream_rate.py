@@ -2,6 +2,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -20,10 +21,23 @@ class StreamRate(unittest.TestCase):
             music = song / 'stream_e8.bin'
             music.write_bytes(S.stream([left.astype(int).tolist(), right.astype(int).tolist()], 44100, volume=85))
             (song / 'stream.bin').write_bytes(b'\0' * 4096)                        # not one
+            whole, kept = music.read_bytes(), Path(folder) / 'kept'
             self.assertEqual(R.lower_all(folder, lambda *a: None), 1)
+            made = music.read_bytes()
+            for _ in range(2):                                             # once made, then taken from there
+                music.write_bytes(whole)
+                self.assertEqual(R.lower_all(folder, lambda *a: None, kept), 1)
+                self.assertEqual(music.read_bytes(), made)
+                (kept / 'stale.bin').touch()
+            with mock.patch.object(R, 'lowered', side_effect=AssertionError):
+                music.write_bytes(whole)
+                R.lower(music, kept)
+            music.write_bytes(whole)
+            self.assertEqual(R.lower_all(folder, lambda *a: None, kept), 1)
             self.assertEqual(R.lower_all(folder, lambda *a: None), 0)
             self.assertEqual(R.rate(music), 32000)
-            self.assertFalse(R.uneven(song))
+            self.assertEqual(len(list(kept.iterdir())), 1)
+            self.assertEqual([R.unlike(song, whole) for whole in (False, True)], [False, True])
             data = music.read_bytes()
             self.assertEqual(data[R.VOLUME_AT], 85)
             raw = np.frombuffer(S.disguise(data[R.HEADER:], S.STREAM_DELTA, reverse=True), np.uint8).reshape(-1, 2, 16)
@@ -37,7 +51,7 @@ class StreamRate(unittest.TestCase):
             data = bytearray(data)
             data[R.EVEN_AT:R.EVEN_AT + 4] = bytes(4)                                 # as lowered before
             music.write_bytes(data)
-            self.assertTrue(R.uneven(song))
+            self.assertTrue(R.unlike(song, False))
 
     def test_long_music_ends_with_the_keys(self):
         with tempfile.TemporaryDirectory() as folder:

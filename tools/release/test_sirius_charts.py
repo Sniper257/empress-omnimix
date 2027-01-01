@@ -50,6 +50,18 @@ class Charts(unittest.TestCase):
         S.restored(songs, self.sources, self.db, self.d / 'sd_data', self.d / 'made', self.said.append)
         return songs
 
+    def test_a_folder_with_the_arcades_charts_is_made_once(self):
+        self.song(17042, 'A', charts(s0=1, s1=2))
+        own = {1: charts(s0=5)[96:]}
+        made = S.with_charts(self.sources[17042], 17042, own, self.d / 'made')
+        self.assertEqual(A.read_charts((made / '17042.1').read_bytes()), A.read_charts(charts(s0=1, s1=5)))
+        first = (made / '17042.1').stat().st_mtime_ns
+        self.assertEqual(S.with_charts(self.sources[17042], 17042, own, self.d / 'made'), made)
+        self.assertEqual((made / '17042.1').stat().st_mtime_ns, first)
+        (self.sources[17042] / '17042.2dx').write_bytes(b'other sounds')
+        S.with_charts(self.sources[17042], 17042, own, self.d / 'made')
+        self.assertEqual((made / '17042.2dx').read_bytes(), b'other sounds')
+
     def test_the_older_version_stands_in_under_the_songs_own_name(self):
         self.assertEqual(S.original('x', 4006).as_posix(), 'x/0406/0406.1')
         old = charts(s0=1, s1=2, s2=3)

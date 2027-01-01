@@ -8,7 +8,7 @@ from unittest import mock
 import arcade_import as I
 
 PARTS = {'note_skins': 'main', 'judge_skins': 'main', 'explosion_packs': 'build', 'lane_covers': 'build', 'lane_beams': 'build', 'resort_menus': 'build',
-         'lincle_menus': 'build', 'sirius_menus': 'build', 'older_frames': 'build', 'sirius_items': 'build', 'arcade_voices': 'build', 'previews': 'build', 'arcade_movie': 'main'}
+         'lincle_menus': 'build', 'sirius_menus': 'build', 'older_frames': 'build', 'sirius_items': 'build', 'sirius_popups': 'build', 'sirius_page': 'build', 'arcade_voices': 'build', 'previews': 'build', 'arcade_movie': 'main'}
 
 
 class Parts(unittest.TestCase):
@@ -37,11 +37,11 @@ class Parts(unittest.TestCase):
 
     def test_sirius_gets_its_own_look_only(self):
         for more in ((), ('--skip-skins',)):
-            self.assertEqual(self.ran('--skip-songs', *more)[:6], [('sirius_menus', 'sirius'), ('older_frames', 'sirius'), ('sirius_items', 'sirius'), ('sirius_menus', 'resort'), ('arcade_voices', ''), ('previews', '')])
+            self.assertEqual(self.ran('--skip-songs', *more)[:6], [('sirius_menus', 'sirius'), ('older_frames', 'sirius'), ('sirius_items', 'sirius'), ('sirius_popups', ''), ('sirius_page', ''), ('sirius_menus', 'resort')])
         self.assertNotIn('sirius_menus', dict(self.ran('--only', 'movies')))
 
     def test_other_folders_get_every_skin_when_ticked(self):
-        self.assertLessEqual({*PARTS, 'music'} - {'sirius_items'}, set(dict(self.ran('--skip-songs', sirius=False))))
+        self.assertLessEqual({*PARTS, 'music'} - {'sirius_items', 'sirius_popups', 'sirius_page'}, set(dict(self.ran('--skip-songs', sirius=False))))
         self.assertEqual(set(dict(self.ran('--skip-songs', '--skip-skins', sirius=False))), {'arcade_voices', 'previews', 'arcade_movie', 'music'})
 
 

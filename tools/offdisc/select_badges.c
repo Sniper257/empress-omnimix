@@ -26,6 +26,7 @@ static u32 folder_title(s32 id)
 #define chosen_difficulty() (((s32 (*)(s32))0x1d85a0)(((s32 (*)(void))0x168600)()))        /* N H A B X */
 #define score_shown(song,mode,d) remod_score(song,mode,d)
 u32 spr_panel_big(s32),spr_panel_genre(s32),spr_panel_artist(s32);
+s32 panel_row(s32);
 static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has a badge for this row (0xfe080) */
 {
     if (!RM_ACTIVE(RM_DJLEVEL))return 0;
@@ -108,7 +109,7 @@ static s32 logo_with_title(u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
     if (party_on())return 0;                                                                /* the arcade's has its own places and no logo */
-    s32 look=skin.menu_look!=0,row=sdb.logo?song_catalog_row((s8)I32(MS_STATE+0x28)):-1,logo=row<0?0:sdb.logo_of[row];
+    s32 look=skin.menu_look!=0,row=sdb.logo?panel_row((s8)I32(MS_STATE+0x28)):-1,logo=row<0?0:sdb.logo_of[row];
     short size[4];
     u8 copy[64];
     if (!logo)return 0;
@@ -706,6 +707,7 @@ static void mode_ovals(const u8 *scene)
         oval_draw(shape,70+x,192,own);
     }
 }
+#include "mode_name.c"
 void mode_wheel(const u8 *scene)
 {
     static const short place[9][3]={{240,-54,0},{330,26,0},{415,98,0},{430,149,1},{352,223,2},{430,313,1},{415,379,0},{330,438,0},{235,488,0}};     /* the arcade's MODE_WAIT and MODE_UP: not the middle of the boxes, there neither */
@@ -719,6 +721,7 @@ void mode_wheel(const u8 *scene)
     if (skin.home_game==GAME_LINCLE) {mode_ovals(scene);return;}
     if (skin.menu_look!=LOOK_SIRIUS)return;
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
+    mode_name(frame);
     if (open<=0)return;
     if (open>10)open=10;
     mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();

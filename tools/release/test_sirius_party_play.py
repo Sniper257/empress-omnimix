@@ -59,6 +59,13 @@ class PartyPlay(unittest.TestCase):
         names = re.search(r'enum \{ REACT_FAILED = (\d), REACT_CLEAR, REACT_FULL_COMBO, REACT_WAIT \}', PLAY)
         self.assertEqual(P.REACTIONS[int(names[1]):], ('FAILED', 'CLEAR_1', 'CLEAR_2', 'NEUTRAL'))
 
+    def test_both_lanes_have_the_turntable_at_the_left(self):
+        left, right = picture(P.LANE, GREY), picture(P.LANE, GREY)
+        left.paste(RED, (0, 0, 30, P.LANE[1]))
+        right.paste(RED, (P.LANE[0] - 30, 0, *P.LANE))
+        for side, lane in enumerate((left, right)):
+            self.assertEqual(P.turntable_left(lane, side).tobytes(), left.tobytes())
+
     def test_strips_make_the_picture_again(self):
         from PIL import Image
         image = picture((300, 100), RED, (10, 20, 60, 90))

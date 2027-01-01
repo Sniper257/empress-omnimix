@@ -1,11 +1,14 @@
 /* This adapter is called only at the retail PADMAN setup/read call sites.
  * It doesn't change FUN_0013b710 history, detection, delay or judgement. */
 #include "native.h"
+#include "turntable.h"
 mu_native_config usb_input_config = {MU_NATIVE_VERSION, {0, 0}, 0, 0};
 mu_frame usb_input_frames[2] __attribute__((aligned(128)));
 static mu_frame usb_input_snapshot;
 static unsigned usb_input_seen, usb_input_stale, usb_input_armed;
 static unsigned usb_input_type_seen[2];
+static tt_state usb_input_turn[2];
+static int usb_input_moved[2];               /* lines a port's turntable turned in this frame */
 /* Dedicated cache lines: cached neighbour writes cannot overwrite uncached arm data. */
 static unsigned usb_input_arm_words[32] __attribute__((aligned(128)));
 typedef struct { void *source, *destination; unsigned bytes, attributes; } mu_arm_transfer;
@@ -17,6 +20,7 @@ typedef struct { void *source, *destination; unsigned bytes, attributes; } mu_ar
 #define MU_ARM_BARRIER() __asm__ volatile("sync" ::: "memory")
 #define MU_READ(p, s, b) ((int (*)(int, int, void *))0x11b9d8)(p, s, b)
 #define MU_TYPE(p) ((void (*)(void *))0x13b620)(p)
+#define MU_PLAYING() (fs_word(0x2ad5e8) && fs_phase() >= 2 && fs_phase() < 8)
 #define MU_DMA_FRAMES                                                          \
   ((volatile mu_frame *)((unsigned)usb_input_frames | 0x20000000))
 #endif
@@ -73,6 +77,7 @@ void usb_input_setup(void *pad) {
     usb_input_get(); /* one snapshot for both ports */
   unsigned connected = usb_input_seen && usb_input_stale < 4 &&
                        usb_input_snapshot.connected[port];
+  if(!connected)usb_input_turn[port].ready=0,usb_input_moved[port]=0;     /* it is not read then */
   unsigned type=usb_input_snapshot.reserved[3+port];
   if(connected && type<=MK_5KEY && usb_input_type_seen[port]!=type){
     /* A controller-family change is a port setup transition. Only this port's
@@ -99,14 +104,32 @@ void usb_input_type(void *pad){
   *(unsigned *)(p+0x11c)=type==MK_DUALSHOCK?4:type==MK_5KEY?3:2;
   if(type==MK_7KEY)*(unsigned short *)(p+0x10a)&=0x1fff;
 }
+/* The two directions of a turntable whose place is known */
+static unsigned usb_input_turning(unsigned port, unsigned logical) {
+  tt_state *t = usb_input_turn + port;
+  int place = (int)usb_input_snapshot.turn[port], way;
+  if (place < 0) {
+    t->ready = 0;
+    usb_input_moved[port] = 0;
+    return logical;
+  }
+  usb_input_moved[port] = tt_step(t, (unsigned)place >> 8);
+  int scratch = tt_scratch(t), row = tt_menu(t);
+  way = MU_PLAYING() ? scratch : row;
+  return (logical & ~(1u << MK_CCW | 1u << MK_CW)) | (way > 0 ? 1u << MK_CW : way < 0 ? 1u << MK_CCW : 0);
+}
+int usb_input_turned(unsigned port, int *lines) {
+  *lines = usb_input_moved[port];
+  return usb_input_config.owned[port] && usb_input_turn[port].ready;
+}
 int usb_input_read(int port, int slot, void *packet) {
   if ((unsigned)port >= 2 || !usb_input_config.owned[port])
     return MU_READ(port, slot, packet);
   if (slot || usb_input_stale >= 4 || !usb_input_seen ||
       !usb_input_snapshot.connected[port])
-    return 0;
+    return usb_input_turn[port].ready = 0;
   unsigned type=usb_input_snapshot.reserved[3+port];
-  unsigned logical = usb_input_snapshot.logical[port] & mk_control_mask(type);
+  unsigned logical = usb_input_turning(port, usb_input_snapshot.logical[port] & mk_control_mask(type));
   /* Inverse native KOC tables; kept here allocation/libc free. */
   static const unsigned short map[2][11] = {
       {8, 0x40, 4, 0x80, 2, 0x1000, 1, 0x800, 0x100, 0x10, 0x20},
@@ -142,3 +165,20 @@ int usb_input_read(int port, int slot, void *packet) {
   b[3] = ~buttons;
   return 4;
 }
+#ifndef MU_NATIVE_TEST
+/* 0x1e8d50, a frame's scratches: SIRIUS takes a frame off how late one is (0x42a9e5), as it takes that long to see that the turntable
+ * moves. Not of AUTO PLAY's and A-SCR's. */
+#define MU_LATE(port) (*(volatile s32 *)(unsigned long)(0x79db1c + (port) * 0x40))
+void usb_input_scratch(void) {
+  int lines;
+  scratch_early = 0;
+  for (unsigned port = 0; port < 2; port++) {
+    LOOP_PAD();
+    if (usb_input_turned(port, &lines) && !(fs_auto() >> port & 1)) scratch_early |= 1u << port;
+  }
+  for (unsigned port = 0; port < 2; port++) { LOOP_PAD(); if (scratch_early >> port & 1) MU_LATE(port)--; }
+  ((void (*)(void))0x1e8d50)();
+  for (unsigned port = 0; port < 2; port++) { LOOP_PAD(); if (scratch_early >> port & 1) MU_LATE(port)++; }
+  scratch_early = 0;
+}
+#endif

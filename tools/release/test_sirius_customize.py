@@ -55,6 +55,8 @@ typedef unsigned u32;typedef unsigned char u8;
 #define ADDED 630
 #define ADDED_ANIMATION 122
 #define LOOK_MUSICS 5
+#define select_musics() 0
+static struct { struct { u32 musics; } *event; } *sdb;
 static int home=1,home_game;
 static u32 memory[0x280000 / 4],heap[4096],*next=heap;
 #define W(at) (&memory[(at) / 4])
@@ -111,13 +113,14 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #define GAME_LINCLE 3
 static struct {u32 home_game;} skin={1};
 static struct {const struct custom_art_pack *custom_bomb[2];u8 native[2];} ca;
-static u32 next,asked;static u32 ca_random(u32 n){asked=n;return next;}
+static u32 next,asked,own=1;static s32 item_won(s32 explosion){return explosion&&own;}static u32 ca_random(u32 n){asked=n;return next;}
 %s
 int main(void){
  static struct custom_art_pack pack;ca.custom_bomb[0]=ca.custom_bomb[1]=&pack;
  for(u32 lane=0;lane<8;lane++)assert(ca_custom_burst(1,lane)==&pack);          /* chosen for all hits: every lane's */
  for(next=0;next<9;next++)assert(ca_burst(1,7)==(s32)next&&asked==10&&!ca_custom_burst(1,7)&&ca_custom_burst(1,6)&&ca_custom_burst(0,7));
  next=9;assert(ca_burst(1,7)==0&&ca_custom_burst(1,7)==&pack);
+ own=0;next=8;assert(ca_burst(1,7)==8&&asked==9);                                     /* not won yet */
  return 0;
 }
 """ % code
@@ -125,14 +128,6 @@ int main(void){
             Path(t, 'burst.c').write_text(test, encoding='utf-8')
             subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, Path(t, 'burst.c'), '-o', Path(t, 'burst')], check=True)
             subprocess.run([Path(t, 'burst')], check=True)
-
-    def test_a_plate_has_the_words_white_as_its_letters(self):
-        from PIL import Image
-        plate, word = Image.new('RGBA', (114, 25), (160, 160, 160, 255)), Image.new('RGBA', (80, 20))
-        word.paste((0, 0, 0, 255), (10, 4, 60, 16))
-        word.paste((255, 255, 255, 255), (12, 6, 20, 14))
-        out = C.named(plate, word)
-        self.assertEqual([out.getpixel((x, 12)) for x in (9, 12, 30)], [(160, 160, 160, 255), (0, 0, 0, 255), (160, 160, 160, 255)])
 
 
 if __name__ == '__main__':

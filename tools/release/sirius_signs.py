@@ -22,7 +22,7 @@ SHAPED = {193: (154, 160), 196: (30, 32), 197: (68, 70), 296: (226, 228), 304: (
           453: (164, 166), 454: (187, 189), 455: (151, 153), 457: (276, 278), 459: (128, 130)}
 PLAIN = {303: (141, 142), 305: (67, 68)}
 PLACES = {**SHAPED, **PLAIN}
-AT, SIZE, REACH = (493, 39), 80, 170                    # OK's middle; %; how far right of OK the row goes
+AT, SIZE, REACH = (491, 39), 80, 170                    # OK's middle, two pixels left of song select's own (user); %; how far right of OK the row goes
 
 
 @lru_cache(None)

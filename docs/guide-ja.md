@@ -262,7 +262,7 @@ PS2接続のコントローラーと設定済みのUSBコントローラーは�
   （BuilderにSIRIUS、Resort Anthem、Lincleのフォルダーを指定した場合に選べます。SIRIUSはタイトルから
   リザルトまでの全画面と効果音・メニューBGMが変わります。SIRIUS PS2はPS2版SIRIUS風で、ACと同じ難易度表示になり、
   LEGGENDARIAとReMODのランク表示がなくなり、タイトルのデモと段位認定・EXPERTもSIRIUSのものになります（クリア記録は
-  EMPRESSと別に保存）。オプション画面には各鍵盤で選べる項目の一覧が出て、
+  EMPRESSと別に保存）。EXPERTの最後のUSER 1～6は、ディスク内の曲で自由に作れるコースです。STARTでオプション画面を開いて閉じ、SELECTを長押しすると編集できます。オプション画面には各鍵盤で選べる項目の一覧が出て、
   ASSISTにLEGACY NOTE（チャージノートを通常のノートにする。記録の扱いはAUTO SCRATCHと同じ）が加わります。ほかの2つは選曲画面が変わります）、
   LIFTの下の表示（レーンカバー、または黒 (CLASSIC)）。
 - Autosave：従来の終了時セーブ、または選曲画面に戻った後のセーブを選択します。

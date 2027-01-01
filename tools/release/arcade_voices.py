@@ -27,7 +27,7 @@ leaves room for them all, every ADPCM shift tried.
 voices.txt, which the launcher reads:
   bank <variant> <file id> voices/<file>  the launcher puts the file at fresh sectors and points the file table there
   style <style folder> <folder voice>     a newer style's added voice
-  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR), or DECIDES
+  folder <arcade name> <folder voice>     a folder's that EMPRESS does not have (ReMOD's EX-HARD CLEAR, SIRIUS PS2's FAILED), or DECIDES
 """
 import argparse
 import hashlib
@@ -63,17 +63,17 @@ OLD = {'2dx1': '1st_style', '2dxss': 'substream', '2dx2': '2nd_style', '2dx3': '
        '2dx10': '10th_style', '2dxred': 'red', 'happy': 'happy_sky', 'dist': 'distorted', 'gold': 'gold',
        'troopers': 'dj_troopers', 'empress': 'empress'}
 RENAMED = {'resort': 'resort_anthem'}
-# EMPRESS's folders (as in its folder tables) and the arcade's voice for each; OLD VERSION, EMPRESS PLACE and
-# SETTINGS have none
+# EMPRESS's folders (as in its folder tables) and the arcade's voice for each; OLD VERSION, NO CLEAR (the arcade's FAILED is
+# another folder), EMPRESS PLACE and SETTINGS have none
 FOLDERS = {0: 'allver', 1: 'empress', **{3 + k: 'lv%d' % (k + 1) for k in range(12)},
            15: 'a2d', 16: 'e2h', 17: 'i2l', 18: 'm2p', 19: 'q2t', 20: 'u2z', 21: 'others',
            22: 'aaa', 23: 'aa', 24: 'a', 25: 'b', 26: 'c', 27: 'd', 28: 'e', 29: 'f',
-           30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy', 36: 'failed',
+           30: 'noplay', 31: 'full', 32: 'hard', 33: 'clear', 34: 'easy', 35: 'aeasy',
            37: 'favorite', 38: 'favorite', 39: 'rival', 40: 'rival', 41: 'noscore'}
 
 SILENT = ''                                    # the name of a voice that is none
-HOME_FOLDERS = {2: 'allver', 37: SILENT, 38: SILENT, 42: SILENT}     # OLD VERSION, FAVORITE, PARALLEL ROTATION
-ADDED = ('exhard',)                            # folders EMPRESS has no voice for
+HOME_FOLDERS = {2: 'allver', 36: SILENT, 37: SILENT, 38: SILENT, 42: SILENT}     # OLD VERSION, NO CLEAR, FAVORITE, PARALLEL ROTATION
+ADDED = 'exhard', 'failed'                     # folders EMPRESS has no voice for
 DECIDES = tuple('decide%d' % n for n in range(5))      # not voices: a chosen song's sound in each of PARALLEL ROTATION's folders, SIRIUS's only
 DECIDE_SECONDS, DECIDE_GAIN = 4.5, .695        # the song comes then; EMPRESS's own decide sound is as loud as SIRIUS's (26) at this
 

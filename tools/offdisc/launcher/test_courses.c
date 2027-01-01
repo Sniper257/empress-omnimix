@@ -13,7 +13,7 @@ static sdb_t db, *sdb = &db;
 static int *catalog_rows, home_game, menu_look, save_format = 2, songs;
 #define MENU_SIRIUS 1
 static int look_whole(void) { return home_game || menu_look == MENU_SIRIUS; }
-static u8 menu_part[512];
+static u8 menu_part[512], native_files[FIRST];
 static int menu_there(int cont) { return menu_part[cont]; }
 static u32 words;
 #define W(a) ((u32 *)(a))
@@ -56,9 +56,10 @@ static void game(void)
         { 0x1e1cb0, 0x00051080 }, { 0x1e1cb4, 0x00441021 }, { 0x1e1cbc, 0x8c42000c }, { 0x1e1cc0, 0x00051880 }, { 0x1e1cc4, 0x00641821 }, { 0x1e1ccc, 0xac66000c } };
     for (int i = 0; i < 10; i++) *W(code[i][0]) = code[i][1];
     for (int i = 0; i < 18; i++) *W(DAN_ROW + i * 4) = 455u << 16 | i;
-    for (int i = 0; i < 10; i++) *W(EXPERT_ROW + i * 16) = 457u << 16 | (100 + i);
+    for (int i = 0; i < 16; i++) *W(EXPERT_ROW + i * 16) = 457u << 16 | (100 + i);
     for (int i = 0; i < 144; i++) { *W(DAN_SONGS + i * 8) = i % 99; *W(DAN_SONGS + i * 8 + 4) = i % 5; }
     *W(0x1a2bc8) = 0x0c075ea8;
+    *W(0x1b4018) = *W(0x1b4044) = 0x24050004;
     db.courses = 0; db.demo = 0; db.demo_n = 0; words = 0;
 }
 
@@ -86,6 +87,7 @@ int main(void)
     }
 
     game();
+    native_files[0] = 1;
     CHECK(!course_build() && !db.courses);                      /* no art for them: EMPRESS's stay */
     menu_part[455] = menu_part[457] = 1;
     CHECK(!course_build() && !db.courses && !demo_build() && !db.demo_n && !words);         /* another look */
@@ -185,9 +187,19 @@ int main(void)
     CHECK(*W(EXPERT_ROW + 8 * 16) == (457u << 16 | NO_ROW) && *W(EXPERT_ROW + 7 * 16) == (457u << 16 | 107) && words == 11);
     CHECK(c->song[72 + 17 * 4] == NOSLOT && c->song[72 + 16 * 4] != NOSLOT && c->song[17 * 4] != NOSLOT);
 
+    CHECK(c->own);
+    game(); native_files[0] = 0;                                /* a disc without EMPRESS's songs: the player's own courses are made of the others */
+    CHECK(!course_build() && (c = db.courses) && !c->own && words == 13 && c->number && *W(0x1b4018) == 0x24050006 && *W(0x1b4044) == 0x24050006);
+    CHECK(c->made_row[0] == (457u << 16 | 110) && c->made_row[5] == (457u << 16 | 115) && *W(EXPERT_ROW + 10 * 16) == c->made_row[0]);
+    CHECK(c->number[catalog_find("arcade", 17041)] == 17041);
+    game(); home_game = 0;                                     /* .. but not in OMNIMIX */
+    CHECK(!course_build() && (c = db.courses) && !c->own && !c->number && words == 17 && *W(EXPERT_ROW + 10 * 16) == (457u << 16 | NO_ROW) && *W(EXPERT_ROW + 15 * 16) == (457u << 16 | NO_ROW));
+    home_game = 1;
+
     game();                                                     /* no song at all: EMPRESS's ranks */
     memset(catalog_rows, 0xff, (FIRST + songs) * sizeof(int));
     CHECK(!course_build() && (c = db.courses));
+    CHECK(c->own);                                              /* a list with no row would have no end */
     for (i = 0; i < COURSE_DAN; i++) CHECK(c->song[i] == i % 99 && c->chart[i] == i % 5);
     game(); home_game = 0;
     CHECK(!course_build() && !db.courses && !words);            /* in OMNIMIX the experts too */
