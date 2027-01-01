@@ -46,11 +46,22 @@ def placed(corners, size):
     return ((ax + bx + cx + dx) / 4, (ay + by + cy + dy) / 4), (wide / w, side / h), math.degrees(turn), slant
 
 
+def turning(clip):
+    """A clip that goes round says so in its last frame, which is never seen: its number, or None."""
+    last = len(clip.frames) - 1
+    if last > 0 and 'loop' in clip.labels:
+        frame = clip.frames[last]
+        for tag in clip.tags[frame.start_tag_offset:frame.start_tag_offset + frame.num_tags]:
+            if hasattr(tag, 'bytecode') and any("'loop'" in str(action) for action in tag.bytecode.actions):
+                return last
+    return None
+
+
 class Clips:
     """The clips of a TXP2 file (older_frames.Txp2) taken down as they are drawn, without drawing them."""
     def __init__(self, file):
         self.r, self.frames, self.seen, self.slanted = file.r, {}, None, set()
-        self.lengths = {s.exported_name: len(s.frames) for s in self.r.swfs.values()}
+        self.lengths = {s.exported_name: turning(s) or len(s.frames) for s in self.r.swfs.values()}
 
     def _object(self, thing, transform, projection, mask, tint, light, blend, path):
         from bemani.format.afp.render import PlacedClip, PlacedImage, PlacedShape

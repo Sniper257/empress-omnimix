@@ -2799,6 +2799,7 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x15a834, 0x34440011, 0x34040009 },                                           /* MODE SELECT: PLAY STYLE's window has the arcades' own sound (1004f19c) */
     { 0x17cdc0, 0x2861003d, 0x28610079 }, { 0x17cde0, 0x3c038888, 0x3c03cccc }, { 0x17cde4, 0x34638889, 0x3463cccd },    /* stage result: a bonus waits 120, runs over in 160, */
     { 0x17ce04, 0x00031943, 0x000319c3 }, { 0x17ce2c, 0x28610079, 0x28610119 }, { 0x17ce64, 0x2861003d, 0x28610001 },    /* and the DJ LEVEL follows at once */
+    { 0x17a124, 0x28410097, 0x2841010d }, { 0x17a360, 0x2405001f, 0x2405001e },     /* stage result: behind it frames 30 to 268 go round, not 31 to 150 */
     { 0x17eae8, 0x240b0050, 0x240b0064 },                                           /* stage result: the ground behind the gauge's line whole */
     { 0x2293fc, 0x0c08aa30, 0 }, { 0x229450, 0x0c08aa30, 0 },                       /* song select: no card beside a folder (10086300, 100267c0) */
 };
@@ -2833,6 +2834,7 @@ static const u32 RESULT_GRAPHS[][3] = {
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
 static const u32 RESORT_SCREENS[][3] = {
+    { 0x15e6c4, 0x2405003c, 0x2405004b },                                           /* the class's result goes round from frame 75 on, not 60 */
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
@@ -2845,6 +2847,7 @@ static const u32 RESORT_SCREENS[][3] = {
 
 /* the PS2 game Lincle */
 static const u32 LINCLE_SCREENS[][3] = {
+    { 0x15e6c4, 0x2405003c, 0x2405001e },                                           /* the class's result goes round from frame 30 on */
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
     { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */

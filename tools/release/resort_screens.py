@@ -133,6 +133,9 @@ def result(native, arts, halved=RESULT_HALVED, clips=RESULT, plates=resort_timin
         if clip != '-':
             filled = [n for n in FILLED if n != LETTER or not clip.endswith(('_aa', '_aaa'))]      # only one letter is the game's
             new, calls = art.animation(clip, without=filled), [r for r in own.records if r.kind == CALLBACK]
+            for r in calls:                                 # what stays to the end of hers stays to the end of the arcade's longer clip
+                if r.end >= own.length:
+                    r.end = new.length + 1
             if any(r.what == PERSON for r in calls):
                 calls = [r for r in calls if r.what != PERSON]
                 behind(art, new, PERSON, (640, 480))
@@ -189,7 +192,7 @@ LISTED = 'list_sel_waku', 'panel_active', 'panel_mini', 'list_tutorial', 'icon_p
 PLACED = 'bn_tutorial', 'co_premium_free', *('p_free_ascii_%d' % n for n in range(10)), 'play_time', 'money_credit', 'sel_beatfree'
 FLOWER = 'haibisukasu', 'black_maru1', 'black_maru2', 'black_maru3', 'black_maru4', 'line_blue', 'line_yelow', 'line_pink', 'white_ring', 'mode_close'
 PANEL_AT = 160, 90                                      # select_badges.c, panel_draw
-FLOWER_FROM = 120
+FLOWER_FROM = 60                                       # m_change's `loop`: the lines' light comes and goes
 FRAME_FROM = 120                                       # mode_in: from here on only what goes round for ever
 
 
@@ -326,7 +329,7 @@ CLASS_LIST = 5                                          # the callback that draw
 CLASS_LETTERS = {35: 'dan', 36: '1', 37: '10', 40: '2', 42: '3', 44: '4', 46: '5', 48: '6', 50: '7', 52: '8', 54: '9', 57: 'syo', 59: 'den', 61: 'kai', 63: 'kyu'}
 CLASS_SPRITES = {67: 'dec_2p', 68: 'dec_dp', 69: 'dec_sp', 80: 'sel_fugo', 81: 'sel_go', 82: 'sel_no', **{98 + i: 'ta_%02d' % i for i in range(10)},
                  **{n: 'dn_' + c for n, c in CLASS_LETTERS.items()}}
-CLASS_FROM, CLASS_IDLE, CLASS_LIGHT = 120, 120, 20       # frames: the ground and the name go round from there, the light round the row
+CLASS_FROM, CLASS_IDLE, CLASS_NAMED, CLASS_LIGHT = 120, 120, 60, 19      # frames: the ground, the arrows, the name and the light round the row go round from there
 
 
 def class_rows(art, A):
@@ -354,9 +357,9 @@ def class_select(native, arts):
     fill = lambda animation: stand_in(art, animation, {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 4})
     shown(A[CLASS_MAIN], endless(art, 'dan_in', CLASS_FROM, fill, without=('sel_bn_green',)), [r for r in A[CLASS_MAIN].records if r.kind == CALLBACK and r.what == CLASS_LIST])
     A[CLASS_MAIN].records[0].end = S.LONG
-    name = [fill(art.animation('dan_ani', last=CLASS_IDLE, hold=False)), fill(art.animation('dan_ani', first=CLASS_IDLE))]
+    name = [fill(art.animation('dan_ani', last=CLASS_NAMED, hold=False)), fill(art.animation('dan_ani', first=CLASS_NAMED))]
     light = endless(art, 'dan_change', CLASS_LIGHT)
-    A[CLASS_NAME].records = [afp_native.looped(name[1], CLASS_IDLE), *name[0].records, *light.records]
+    A[CLASS_NAME].records = [afp_native.looped(name[1], CLASS_NAMED), *name[0].records, *light.records]
     A[CLASS_NAME].length = S.LONG
     decided = stand_in(art, art.animation('dan_decide'), {'dn_7': 0, 'dn_kyu': 2, 'dec_dp': 16})
     for r in decided.records:
@@ -553,6 +556,7 @@ def options(native, arts, there={}, howto='howto'):
 
 
 # Results of CLASS MODE: container 30, and the picture behind each class
+CLASS_SIGN = 120
 CLASS_RESULTS = ((0, '1p_failed'), (1, '1p_clear'), (2, '2p_failed'), (3, '2p_clear'))
 CLASS_RESULT_DP, CLASS_RESULT_SP = 4, 5
 CLASS_RESULT_LETTERS = {9: 'dan', 10: '1', 11: '10', 14: '2', 16: '3', 18: '4', 20: '5', 22: '6', 24: '7', 26: '8', 28: '9', 31: 'syo', 33: 'den', 35: 'kai', 37: 'kyu'}
@@ -562,8 +566,8 @@ NUMBERS_NOW = 13                                        # a callback: the game w
 CLASS_NUMBERS = 't_01', 'maxc_00', 'cr_01', 'gg_01'
 
 
-def class_result(native, arts, rank={'dn_7': 0, 'dn_kyu': 1}):
-    """rank: what the clip has where the rank's two letters go."""
+def class_result(native, arts, rank={'dn_7': 0, 'dn_kyu': 1}, sign=CLASS_SIGN):
+    """rank: what the clip has where the rank's two letters go; sign: from which frame on PASSED and FAILED go round."""
     A, before = native.animations, native.used()
     if len(A) != 6 or len(native.sprites) != 98:
         raise ValueError('unknown container 30')
@@ -575,8 +579,9 @@ def class_result(native, arts, rank={'dn_7': 0, 'dn_kyu': 1}):
         shown(A[n], stand_in(art, art.animation(clip, without=CLASS_NUMBERS), {**rank, 'class_bg_dummy': picture}),
               [M.still(NUMBERS_NOW, 0, 0, start=min(r.start for r in named(art, art.animation(clip, only=CLASS_NUMBERS), CLASS_NUMBERS)), end=A[n].length + 1000, kind=CALLBACK)])
         art.pictures.made.clear()
+        A[n].length -= 1                                    # the game shows the frame of that number too
     for n, clip in CLASS_RESULTS:
-        shown(A[n], art.animation(clip))
+        shown(A[n], endless(art, clip, sign))
     trimmed(native, before)
     for n, picture in CLASS_RESULT_SPRITES.items():
         native.sprites[n].image = art.image(picture)
