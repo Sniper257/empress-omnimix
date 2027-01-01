@@ -177,8 +177,8 @@ from the newer game (IIDX 28 or later), the menus, sounds, videos and titles fro
 - **Unlocks:** 29 songs are won by playing. The two tours open song by song for every second song with AA; two songs belong to STORY, three to
   the extra stages. The eleven home version songs came to INFINITAS from other BEMANI games, and each is won by something of its own: a class,
   a course cleared, five clears with MIRROR, a STANDARD game with all three songs cleared, an EXTRA STAGE reached, and more. Codes work as in
-  SIRIUS CS: RESORT opens the home version songs, TOUR the tours and the event's songs, ANTHEM everything; TEST makes all of it easy to win,
-  RELOCK takes it back.
+  SIRIUS CS: RESORT opens the home version songs, TRAVEL the tours and the event's songs, ANTHEM everything; TEST makes all of it easy to win,
+  RELOCK takes it back, DEMO plays every song for you as AUTO does there.
 - **The ISO:** one disc image, SLPM-57318 (a number no real game has), that starts straight in the game, with ReMOD in it. Hold START while it
   loads for the same settings as SIRIUS CS's. It plays in PCSX2, and on a PS2 that can start copied discs. It holds your own games' data: keep
   it to yourself.
@@ -203,7 +203,8 @@ titles from Lincle's.
   them; **Templates and preview** writes the sheets to draw on.
 - **Unlocks:** 22 songs are won by playing: nine from the bosses, ten from the kingdom's levels, two in the extra stages, one by an outfit. Two of the
   play frames are won from bosses, two narrators by a FULL COMBO. Codes work as in SIRIUS CS: LINCLE opens all months of STEP UP, KINGDOM the
-  kingdom's songs and its second map, QPRO everything; TEST makes all of it easy to win, RELOCK takes it back, but not your DELLAR or what it bought.
+  kingdom's songs and its second map, QPRO everything; TEST makes all of it easy to win, RELOCK takes it back, but not your DELLAR or what it bought;
+  DEMO plays every song for you as AUTO does there.
 - **Videos:** **Resort Anthem arcade folder** (optional) gives the older songs their original videos.
 - **The ISO:** one disc image, SLPM-57319 (a number no real game has), that starts straight in the game, with ReMOD in it. Hold START while it
   loads for the same settings as SIRIUS CS's. It plays in PCSX2, and on a PS2 that can start copied discs. It holds your own games' data: keep

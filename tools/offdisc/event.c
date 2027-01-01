@@ -205,15 +205,16 @@ static void home_check(void)
     if (combo >= ev_need(3)) won |= 1u << HOME_COMBO;
     home_won(won);
 }
-/* Codes (mod_menu.c), a letter at a time: SIRIUS (Resort Anthem: RESORT) opens the home version songs and PARTY MODE's, ROTATION (TOUR) the
- * event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores, AUTO has
- * every song played (auto_play.c), and no more when it comes again. Lincle's: LINCLE for STEP UP, KINGDOM, QPRO for everything. Which one this letter ended, 0 none, CODE_OFF for AUTO's end. */
+/* Codes (mod_menu.c), a letter at a time: SIRIUS (Resort Anthem: RESORT) opens the home version songs and PARTY MODE's, ROTATION (TRAVEL)
+ * the event's, SNIPER (ANTHEM) everything; TEST makes everything easy to win, RELOCK takes back all that was won, but not the scores, AUTO
+ * (DEMO in the later two, whose songs give no U) has every song played (auto_play.c), and no more when it comes again. Lincle's: LINCLE for
+ * STEP UP, KINGDOM, QPRO for everything. Which one this letter ended, 0 none, CODE_OFF for AUTO's end. */
 #define CODES 6
 #define CODE_OFF (CODES + 1)
 static u32 event_code(u32 letter)
 {
-    static const char words[3][CODES][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER", "AUTO" }, { "RESORT", "TOUR", "TEST", "RELOCK", "ANTHEM", "AUTO" },
-                                                { "LINCLE", "KINGDOM", "TEST", "RELOCK", "QPRO", "AUTO" } };
+    static const char words[3][CODES][9] = { { "SIRIUS", "ROTATION", "TEST", "RELOCK", "SNIPER", "AUTO" }, { "RESORT", "TRAVEL", "TEST", "RELOCK", "ANTHEM", "DEMO" },
+                                                { "LINCLE", "KINGDOM", "TEST", "RELOCK", "QPRO", "DEMO" } };
     const char (*word)[9] = words[skin.home_game ? skin.home_game - 1 : 0];
     static u32 at[CODES];
     u32 i, done = 0;

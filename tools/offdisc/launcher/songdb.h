@@ -326,6 +326,7 @@ struct party {                          /* party.c */
     u32 result[2];                      /* party_flow.c: a song's result, container 2's in SKIN_ENTRIES */
     u32 music[PARTY_MUSIC][3];          /* party_screens.c: as in the game's table of sounds; 0 = the menus' */
     u32 effects[1 + 2 * STORY_TALES][3];        /* story_screens.c: banks for the puzzles and each story, as `music` */
+    u32 decide[2];                      /* extra_decide.c */
     u32 frame[2][2], stage_file[PARTY_EVENTS][2];   /* party_play.c: the frame for 1P and 2P, the events' stages with their characters */
 };
 #define KINGDOM_FILES 33                /* BOSS SELECT, the maps, the results of both, their seven places each, these during a song */

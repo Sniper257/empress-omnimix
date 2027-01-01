@@ -375,7 +375,7 @@ static void resort(void)
     stages(11,11,10);play(3,EV_FIRST,2,0,0);assert(event.next==EV_BONUS&&EV_KIND==10&&EV_CHART==2&&options[0][6]==1&&options[0][0]==7&&options[0][4]==3&&options[1][6]==1&&!options[1][1]&&!options[1][5]&&options[1][3]==4);
     play(4,EV_BONUS,2,60,0);assert(!event_locked(EV_BONUS)&&!options[0][6]);for(i=0;i<14;i++)assert(options[1][i]==i+1);memset(options,0,sizeof options);hard=0;
     assert(spelt("RELOCK")==4&&event_locked(0)&&event_locked(500)&&!spelt("SIRIUS")&&!spelt("ROTATION")&&!spelt("SNIPER"));
-    assert(spelt("TOUR")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
+    assert(spelt("TRAVEL")==2&&!event_locked(0)&&!event_locked(EV_PREVIEW)&&event_locked(500)&&spelt("RESORT")==1&&!event_locked(500)&&spelt("RELOCK")==4&&spelt("ANTHEM")==5&&!event_locked(3));
     spelt("RELOCK");skin.home_game=GAME_SIRIUS;
 }
 /* Lincle's: SHADE and DIAVOLO by the arcade's own numbers, then LINCLE KINGDOM. Songs: 0..8 the bosses, 100.. the others */

@@ -1,4 +1,4 @@
-/* The code AUTO (event.c): AUTO PLAY plays every song and its results count as the player's own. The play engine and the holds
+/* The code AUTO (DEMO; event.c): AUTO PLAY plays every song and its results count as the player's own. The play engine and the holds
  * read the game's own flags; whatever else asks whether AUTO PLAY played hears no. TRAINING and the title screen's demo, which
  * set the flags themselves, keep theirs. Until the game is started anew or the code is entered again. */
 #ifndef AUTO_PLAY_TEST

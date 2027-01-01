@@ -1048,7 +1048,8 @@ CUSTOMIZE_LABELS = {**dict.fromkeys((606, 607, *range(618, 624)), 2), **dict.fro
 CUSTOMIZE_CELL, CUSTOMIZE_TALLER = 51, 3                # the light round a picture with its name
 CUSTOMIZE_LINES, CUSTOMIZE_WORDS = (606, 607), 114      # the names below the plates, in two lines there; how wide a plate is
 CUSTOMIZE_PAGE = 8, 49, 52, 123, 125, 135, 161, 610, 612, 613, 614, 615                # what it shows at the same time, whatever is chosen
-CUSTOMIZE_SIGNS = *range(59, 123), *range(141, 604)     # the choices' little pictures, their kinds and numbers
+CUSTOMIZE_SIGNS, CUSTOMIZE_LARGE = ((54, 33), (114, 25)), (173, 480)      # sizes: a choice's little picture and its kind; the picture of the chosen one
+CUSTOMIZE_NUMBERS = range(172, 604)
 CUSTOMIZE_TAB, CUSTOMIZE_SHORT, CUSTOMIZE_LIGHT, CUSTOMIZE_CHOSEN, OPEN_FROM = 52, 53, 49, (286, 176, 640, 226), 271
 
 
@@ -1114,7 +1115,10 @@ def customize(native, arts):
     for n in CUSTOMIZE_UNKNOWN:
         S_[n].image = M.bluer(native.image(n).convert('RGBA'), arts.colours)
     resort_select.together(native, [*drawn([pill, *foot, *A[CUSTOMIZE_STAYS].records, *A[CUSTOMIZE_BACK].records]), *(S_[n] for n in CUSTOMIZE_PAGE)], 'page')
-    resort_select.together(native, [S_[n] for n in CUSTOMIZE_SIGNS], 'signs')
+    resort_select.together(native, [s for s in S_ if (s.image.size if s.image else s.size) in CUSTOMIZE_SIGNS], 'signs')
+    resort_select.together(native, [S_[n] for n in CUSTOMIZE_NUMBERS], 'numbers')
+    for s in S_[resort_customize.FIRST[0]:]:
+        s.alone = s.alone or s.image.size == CUSTOMIZE_LARGE
     return {**finished(native, before), 'high': 512, **few}
 
 

@@ -31,6 +31,7 @@ PLAY_DATA = 181, 237                                    # that bar's own small w
 EVENT_TITLE, EVENT_BAR = 103, 54                         # the folder of the event's song: its name, its row (launcher/main.c)
 GROUND, UNSEEN = 0, (38, 39, 40)                          # her third, 38 to 40: the program shows them nowhere
 CHOSEN, TWO = {30: 'music_decide', 31: 'music_decide_1p2p'}, (31,)
+DECIDE_TEXTS = (65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)     # genre, title, artist: x, y, when they come and in how many frames
 HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
 SELECT_LINE = 152                                       # EMPRESS's about it
@@ -237,7 +238,7 @@ def screen(native, arts, kind=''):
     clip = 'music_in_under' + ('_' + kind if kind else '')
     ground, beginner = (R.endless(art, clip, FROM, lambda a, k=k: under_all(a, k)) for k in (False, True))
     line = R.endless(art, 'vefx_default', HINT_FROM)
-    after = decided(art, 'stage_decidefinal', ((65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)), PLAYERS[:1])
+    after = decided(art, 'stage_decidefinal', DECIDE_TEXTS, PLAYERS[:1])
     art = arts('mlist')
     placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']
     panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
