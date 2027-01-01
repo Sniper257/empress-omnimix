@@ -84,7 +84,7 @@ def pack(capsule,output,readme):
     paths['requirements-fonts.txt']=HERE/'requirements-fonts.txt'
     for p in sorted((HERE/'fonts').rglob('*.txt')):paths[p.relative_to(HERE).as_posix()]=p
     missing=left_out(paths)
-    if missing:raise ValueError('Not packed but imported: '+', '.join(missing))
+    if missing and needs_text:raise ValueError('Not packed but imported: '+', '.join(missing))
     documents=guides(Path(readme).parent)
     if (HERE/'released.txt').is_file():documents['released.txt']=(HERE/'released.txt').read_bytes()
     if (HERE/'build.txt').is_file():documents['build.txt']=(HERE/'build.txt').read_bytes()     # its number and date, for the title screen

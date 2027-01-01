@@ -1863,7 +1863,7 @@
   "tools/release/omnimix_builder.pyw": "52b340a9d24366a0bf55ee0641921f50ac33b203d764fc216d436b3cc60c19b1",
   "tools/release/omnimix_preview.py": "24ada73219a48a4c4b7410a7c42051f4a9788e29601fc02dbb6d4c90a63d5bf6",
   "tools/release/optimize_audio.py": "1aee5d1912e207137f3c0839c8d4c9e477fbdc429dd2ccbd24a9d4f3a26db9c7",
-  "tools/release/pack_release.py": "56f826066b837ef3fca539b01291dfa8665e51774f717c3ebacc8c152930de18",
+  "tools/release/pack_release.py": "2484679a77496db02277f13ee1d54be48050b284758102002eaf57ea43668c3f",
   "tools/release/page_font.py": "47f2f4394915cc6414b5144889553d15917b057042c7b5e382ecc47055630f90",
   "tools/release/prepare_folder_art.py": "8e61f3b1b91c6c35a8116a4666fb9baa400c36a27a3ff5139aaff4b3d7e6d686",
   "tools/release/prepare_palette_release.py": "ea2a1e49433c0c1bea2132f598e53b04625d912fe786a22696fe6c0a17aa11f7",
