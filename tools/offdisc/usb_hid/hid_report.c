@@ -4,8 +4,9 @@
 
 typedef struct {
   int32_t minimum, maximum;
+  uint32_t top;
   uint16_t page, size, count;
-  uint8_t id;
+  uint8_t id, top_bytes;
 } globals;
 typedef struct {
   uint32_t usage[MH_USAGES], minimum, maximum;
@@ -115,11 +116,8 @@ int mh_parse(mh_model *m, const uint8_t *p, size_t bytes) {
         g.minimum = signed_value(v, n);
         break;
       case 2:
-        if (g.minimum >= 0 && v > INT32_MAX) {
-          error = MH_LIMIT;
-          goto fail;
-        }
-        g.maximum = g.minimum < 0 ? signed_value(v, n) : (int32_t)v;
+        g.top = v; /* Signed or not is the minimum's to say, which may follow. */
+        g.top_bytes = n;
         break;
       case 7:
         if (v > 32) {
@@ -196,7 +194,19 @@ int mh_parse(mh_model *m, const uint8_t *p, size_t bytes) {
           goto fail;
         app = collections[--cd];
       } else if (tag == 8 || tag == 9 || tag == 11) {
-        if (!g.size || !g.count || g.maximum < g.minimum)
+        int used = tag == 8 && !(v & 1u) && app;
+        if (!g.size || !g.count) {
+          if (used)
+            goto fail;
+          memset(&l, 0, sizeof l);
+          continue;
+        }
+        if (used && g.minimum >= 0 && g.top > INT32_MAX) {
+          error = MH_LIMIT;
+          goto fail;
+        }
+        g.maximum = g.minimum < 0 ? signed_value(g.top, g.top_bytes) : (int32_t)g.top;
+        if (used && g.maximum < g.minimum)
           goto fail;
         unsigned stream = tag == 8 ? 0 : tag == 9 ? 1 : 2;
         int ri = report_index(m, g.id);
@@ -211,7 +221,7 @@ int mh_parse(mh_model *m, const uint8_t *p, size_t bytes) {
           goto fail;
         }
         m->reports[ri].bits[stream] = off + g.count * g.size;
-        if (stream == 0 && !(v & 1u) && app) {
+        if (used) {
           if (v & 2u) {
             for (unsigned i = 0; i < g.count; i++) {
               error = add_field(m, &g, app, ri, off + i * g.size, v,

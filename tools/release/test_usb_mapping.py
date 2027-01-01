@@ -7,6 +7,64 @@ from pathlib import Path
 
 OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
 
+# A USB host and the console's calls for usb_hid/driver.c: what it asks is answered from the_config, about and size, one answer per turn()
+HOST = '''#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+#define MU_DRIVER_TEST
+#define IRX_ID(...)
+#define USB_RC_OK 0
+#define USB_RC_DATAUNDER 9
+#define USB_DT_DEVICE 1
+#define USB_DT_CONFIG 2
+#define USB_DT_INTERFACE 4
+#define USB_DT_ENDPOINT 5
+#define USB_CLASS_HID 3
+#define USB_DIR_IN 0x80
+#define USB_RECIP_INTERFACE 1
+#define USB_REQ_GET_DESCRIPTOR 6
+#define USB_ENDPOINT_XFER_INT 3
+#define TH_C 0
+#define MODULE_NO_RESIDENT_END 1
+#define MODULE_RESIDENT_END 0
+typedef struct {uint32_t lo,hi;} iop_sys_clock_t;
+typedef struct {int attr;void (*thread)(void *);int priority,stacksize;} iop_thread_t;
+typedef struct {void *src,*dest;int size,attr;} SifDmaTransfer_t;
+typedef struct {int x;} SifRpcDataQueue_t;
+typedef struct {int x;} SifRpcServerData_t;
+typedef struct {uint8_t bLength,bDescriptorType,bcdUSB[2],bDeviceClass,a,b,c;uint16_t idVendor,idProduct;} UsbDeviceDescriptor;
+typedef struct {uint8_t bLength,bDescriptorType;uint16_t wTotalLength;uint8_t bNumInterfaces,bConfigurationValue;} UsbConfigDescriptor;
+typedef struct {uint8_t bLength,bDescriptorType,bEndpointAddress;} UsbEndpointDescriptor;
+typedef struct {const char *name;int (*probe)(int),(*connect)(int),(*disconnect)(int);} sceUsbdLddOps;
+typedef void (*answer)(int,int,void *);
+static const uint8_t *the_config,*about[4];static int size[4],lost,protocol;
+static struct {answer f;void *arg,*to;int bytes;} wait[32];
+static UsbDeviceDescriptor the_device={18,1,{0},0,0,0,8,0x1ccf,0x8048};
+static void *sceUsbdScanStaticDescriptor(int d,void *x,int t){return t==USB_DT_DEVICE?(void *)&the_device:(void *)the_config;}
+static int sceUsbdGetDeviceLocation(int d,uint8_t *p){p[0]=1;return 0;}
+static int sceUsbdOpenPipe(int d,UsbEndpointDescriptor *e){return e?e->bEndpointAddress&15:0;}
+static int sceUsbdClosePipe(int p){return 0;}
+static int later(answer f,void *arg,int n){for(int i=16;i<32;i++)if(!wait[i].f){wait[i].f=f;wait[i].arg=arg;wait[i].bytes=n;return 0;}return 1;}
+static int sceUsbdControlTransfer(int p,int type,int request,int value,int index,int n,void *to,answer f,void *arg){
+ if(type==0x21&&request==0x0b){protocol=value;return later(f,arg,0);}
+ assert(type==0x81&&request==6&&value==0x2200&&n==size[index]);memcpy(to,about[index],n-lost);return later(f,arg,n-lost);}
+static int sceUsbdSetConfiguration(int p,int c,answer f,void *arg){return later(f,arg,0);}
+static int sceUsbdInterruptTransfer(int p,void *to,int n,answer f,void *arg){assert(!wait[p].f);wait[p].f=f;wait[p].arg=arg;wait[p].to=to;wait[p].bytes=n;return 0;}
+static int turn(void){for(int i=16;i<32;i++)if(wait[i].f){answer f=wait[i].f;wait[i].f=0;f(lost&&wait[i].bytes?USB_RC_DATAUNDER:0,wait[i].bytes,wait[i].arg);return 1;}return 0;}
+static void send(int face,const void *r,int n){int p=face+1;answer f=wait[p].f;assert(f&&n<=wait[p].bytes);memcpy(wait[p].to,r,n);wait[p].f=0;f(0,n,wait[p].arg);}
+static int GetSystemTime(iop_sys_clock_t *c){c->lo=c->hi=0;return 0;}static void USec2SysClock(int n,iop_sys_clock_t *c){c->lo=n;c->hi=0;}
+static int sceSifDmaStat(int d){return -1;}static int sceSifSetDma(SifDmaTransfer_t *t,int n){return 1;}
+static void CpuSuspendIntr(int *s){}static void CpuResumeIntr(int s){}static void DelayThread(int n){}
+static int GetThreadId(void){return 1;}static int CreateThread(iop_thread_t *t){return 1;}static int StartThread(int i,void *a){return 0;}
+static void DeleteThread(int i){}static void TerminateThread(int i){}
+static int RegisterVblankHandler(int a,int b,int (*f)(void *),void *c){return 0;}static void ReleaseVblankHandler(int a,int (*f)(void *)){}
+static int sceUsbdRegisterLdd(sceUsbdLddOps *d){return 0;}static void sceUsbdUnregisterLdd(sceUsbdLddOps *d){}
+static void sceSifInitRpc(int a){}static void sceSifSetRpcQueue(void *q,int i){}static void sceSifRpcLoop(void *q){}
+static void sceSifRegisterRpc(void *s,int i,void *(*f)(int,void *,int),void *b,void *c,void *d,void *q){}
+#define _start driver_start
+#include "usb_hid/driver.c"
+'''
+
 
 class Mapping(unittest.TestCase):
     def test_a_busy_service_is_asked_again(self):
@@ -66,6 +124,36 @@ int main(void){
  assert(!mh_decode(&m,mouse,5,&v)&&!mh_decode(&m,keys,16,&v)&&v.value[0]==0);                /* its other two reports change nothing */
  bind(MK_CW,0,32767,0);bind(MK_CCW,0,-32767,0);                                              /* its other mode: the turntable as a stick */
  assert(held(0,32767,8)==1u<<MK_CW&&!held(0,0,8)&&held(0,-32767,8)==1u<<MK_CCW&&!held(0,0,8));
+ return 0;}
+''', 'usb_hid/hid_report.c', 'usb_hid/bindings.c', 'usb_hid/scratch.c')
+
+    def test_which_devices_are_controllers(self):
+        """The driver with a host that plays the device: a controller that calls itself a keyboard, a keyboard, both in one, and looser descriptions."""
+        self.run_c(HOST + '''
+static const uint8_t pad[]={5,1,9,4,0xa1,1,0x85,6,5,9,0x19,1,0x29,16,0x15,0,0x25,1,0x75,1,0x95,16,0x81,2,5,1,9,0x30,0x16,0,0x80,0x26,0xff,0x7f,0x75,16,0x95,1,0x81,2,0xc0,
+ 5,1,9,6,0xa1,1,0x85,8,5,7,0x19,0xe0,0x29,0xe7,0x25,1,0x15,0,0x75,1,0x95,8,0x81,2,0xc0};
+static const uint8_t board[]={5,1,9,6,0xa1,1,5,7,0x19,0xe0,0x29,0xe7,0x15,0,0x25,1,0x75,1,0x95,8,0x81,2,0xc0};
+#define DEVICE(...) static const uint8_t config[]={9,2,sizeof((uint8_t[]){__VA_ARGS__})+9,0,1,1,0,0x80,50,__VA_ARGS__}
+#define FACE(n,sub,kind) 9,4,n,0,1,3,sub,kind,0
+#define HID(size) 9,0x21,0x11,1,0,1,0x22,size,0
+#define INPUT(at,packet) 7,5,at,3,packet,0,1
+static int found(void){mu_request r={.version=MU_VERSION};mu_reply *a=rpc(MU_LIST,&r,sizeof r);int n=0;for(int i=0;i<MU_DEVICES;i++)n+=a->data.devices[i].generation!=0;return n;}
+static void plug(const uint8_t *c){the_config=c;protocol=-1;assert(probe(1));assert(!connect(1));while(turn()){}}
+static void unplug(void){disconnect(1);memset(wait,0,sizeof wait);assert(!found());}
+int main(void){
+ about[0]=pad;size[0]=sizeof pad;
+ {DEVICE(FACE(0,0,0),HID(sizeof pad),INPUT(0x81,64));plug(config);assert(found()==1&&protocol==-1);unplug();}
+ {DEVICE(FACE(0,1,1),HID(sizeof pad),INPUT(0x81,16));plug(config);assert(found()==1&&protocol==1);                 /* as a boot keyboard: told to use its description */
+  uint8_t r[5]={6,1,0,0x4c,4},key[2]={8,2},odd[2]={9,1};
+  send(0,r,5);assert(devices[0].info.connected&&devices[0].values.value[0]==1&&devices[0].values.value[16]==1100);
+  send(0,key,2);send(0,odd,2);assert(devices[0].info.connected&&devices[0].values.value[0]==1&&!devices[0].info.errors);  /* what is not its joystick's changes nothing */
+  unplug();}
+ {DEVICE(FACE(0,1,1),INPUT(0x81,4),HID(sizeof pad));plug(config);assert(found()==1&&devices[0].transfer_bytes==8);unplug();}    /* a report of two packets; the older order */
+ lost=3;size[0]=sizeof pad+3;
+ {DEVICE(FACE(0,0,0),HID(sizeof pad+3),INPUT(0x81,64));plug(config);assert(found()==1);unplug();}                     /* fewer bytes than it says */
+ lost=0;about[0]=board;size[0]=sizeof board;about[1]=pad;size[1]=sizeof pad;
+ {DEVICE(FACE(0,1,1),HID(sizeof board),INPUT(0x81,8),FACE(1,0,0),HID(sizeof pad),INPUT(0x82,64));plug(config);assert(found()==1);unplug();}
+ {DEVICE(FACE(0,1,1),HID(sizeof board),INPUT(0x81,8));plug(config);assert(!found()&&diagnostics.stage==MU_REJECTED&&diagnostics.result==MH_NOT_GAMEPAD);}
  return 0;}
 ''', 'usb_hid/hid_report.c', 'usb_hid/bindings.c', 'usb_hid/scratch.c')
 

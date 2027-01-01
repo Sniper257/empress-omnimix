@@ -945,6 +945,7 @@ KEYS_AT = 9, 22, 23                                     # the option window's ke
 def options_screen(native, arts):
     import resort_select
     import sirius_home
+    import sirius_rest
     from PIL import Image
     S_, A = native.sprites, native.animations
     if len(A) != 214 and len(S_) < 376:
@@ -953,6 +954,8 @@ def options_screen(native, arts):
     frames, title = play_frames(arts), title_picture(arts)
     keys = option_keys(arts)
     rows = arts('mlist')
+    for n in sirius_rest.PAD_BUTTONS:
+        S_[n].image = native.image(n)
     S_[OPTIONS_TAB].image = tab(rows, S_[OPTIONS_TAB].size, 'left')
     tab_light(native, OPTIONS_LIGHT, rows, OPTIONS_CHOSEN, 'left')
     sirius_home.framed_previews(native, frames)
