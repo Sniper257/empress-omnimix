@@ -73,7 +73,8 @@ static s32 popup_there(void)
     return on;
 }
 
-/* 0x1558f0, a scene ends: whether it has to wait */
+/* 0x1558f0, a scene ends: whether it has to wait. In STANDARD all waits for the game's own results, which come after the last song, so that
+ * nothing comes between an EXTRA STAGE and ONE MORE */
 s32 popup_hold(u8 *scene)
 {
     struct event *e = sdb.event;
@@ -81,6 +82,7 @@ s32 popup_hold(u8 *scene)
     if (!e || !e->rotation || event_all() || (kind != RESULT_SCENE && kind != TOTAL_SCENE && kind != CLASS_SCENE)) return 0;
     if (kind == RESULT_SCENE) home_play(popup_course(scene));
     home_check();
+    if (kind == RESULT_SCENE && ev_standard() && !party_on()) return 0;
     if ((popup.on = popup_there()) < 0) return 0;
     for (i = 0; i < SCENE_METHODS; i++) { popup.method[i] = ((const u32 *)(unsigned long)kind)[i]; LOOP_PAD(); }
     popup.own = popup.method[SCENE_FRAME];

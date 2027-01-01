@@ -491,9 +491,9 @@ int main(void)
     assert(!event_locked(23));event.open=1;assert(!event_locked(0));event.open=0;
 
     style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* no AA */
-    stages(3,9,10);assert(EV_KIND==3&&event.folder==EV_OPENING);                            /* the first event's: 27 levels */
-    EV_STAGE=3;assert(event_on()&&event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2)&&!event_lists(0,1));standard=0;assert(!event_on());standard=1;
-    stages(3,11,10);assert(event_lists(EV_FIRST,2));stages(3,8,10);assert(event_lists(EV_FIRST,0)&&!event_lists(EV_FIRST,1));
+    begins_with=-1;stages(3,9,10);assert(EV_KIND==1&&event.folder==EV_OPENING);             /* the first event's: 27 levels, among all songs */
+    EV_STAGE=3;assert(event_on()&&event_waits()==EV_FIRST&&!event_locked(EV_FIRST)&&event_opened(EV_FIRST,7)==3&&event_opened(100,7)==7&&!event_lists(0,1)&&begins_with==-1);standard=0;assert(!event_on());standard=1;
+    stages(3,11,10);assert(event_opened(EV_FIRST,7)==7);stages(3,8,10);assert(event_opened(EV_FIRST,7)==1);
     options[0][1]=1;stages(3,11,10);assert(EV_KIND==1&&event.folder<0);options[0][1]=0;     /* RANDOM */
     judged_as[EV_JUDGED+4]=0;play(2,25,1,100,0);summary[25][1]=7;EV_STAGE=2;judged_as[EV_JUDGED+1]=99;event_stage(0);assert(EV_KIND==1);   /* level 7 with a full gauge */
     event.folder=9;gauge=98;EV_STAGE=2;game_kind=1;event_stage(0);assert(event.folder<0);gauge=0;
@@ -530,8 +530,7 @@ int main(void)
     play(3,7,0,100,0);assert(event.next==EV_LAST);ev_test=0;
 
     versions[23]=3;stages(3,11,10);assert(event.folder==EV_OPENING);
-    EV_STAGE=3;assert(event_chart(EV_FIRST,7,4)==2&&event_chart(EV_FIRST,3,2)==1&&event_chart(EV_FIRST,6,0)==1&&event_chart(0,7,2)<0);
-    stages(3,9,10);EV_STAGE=3;assert(event_chart(EV_FIRST,7,2)==1&&event_chart(EV_FIRST,7,0)==0&&event_chart(EV_FIRST,4,2)<0);     /* 27 levels: HYPER, whatever is selected */
+    EV_STAGE=3;assert(event_chart(0,7,2)<0);
     options[0][5]=2;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][5]=0;
     stages(3,9,10);options[0][7]=1;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][7]=0;        /* nor with AUTO SCRATCH */  /* not with ASSIST EASY, 5KEYS or a legacy chart */
     stages(3,9,10);options[0][8]=1;play(3,EV_FIRST,1,60,0);assert(event_locked(EV_FIRST));options[0][8]=0;

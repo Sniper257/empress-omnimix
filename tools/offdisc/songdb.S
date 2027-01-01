@@ -1501,9 +1501,17 @@ wcopy_hook:
         addiu $a0, $a0, 0x1a8
 
         # difficulty change with a folder open (0x18c9ec, replaces `slti at,v1,3`; v1 = folder id): at = 1 ->
-        # re-open the folder with the new difficulty (game: ALL/EMPRESS/OLD; alphabet/favorites below), ours too
+        # re-open the folder with the new difficulty (game: ALL/EMPRESS/OLD; alphabet/favorites below), ours and
+        # PARALLEL ROTATION's too
         .globl reo_hook
 reo_hook:
+        xori $at, $3, 0x2a
+        bne $at, $zero, 2f
+        lui $at, %hi(skin + 148)
+        lw $at, %lo(skin + 148)($at)
+        bne $at, $zero, 1f              # a game of its own, not EMPRESS PLACE
+        nop
+2:
         addiu $at, $3, -FOLD0
         sltiu $at, $at, NFOLD
         bne $at, $zero, 1f

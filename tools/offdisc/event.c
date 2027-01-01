@@ -109,7 +109,7 @@ static const struct extra_rule {
     u8 more_alone;                      /* that song is then played with HARD and no other option */
     u8 earned;                          /* the EXTRA STAGE itself has the arcade's condition, not every cleared third stage */
     u8 again;                           /* the first event comes back when its songs are won, too */
-    u8 among;                           /* its song stands among all others, and the cursor waits at it */
+    u8 hardest;                         /* that song select begins with its hardest chart that is open, not with what was selected */
 } extra_rules[] = {
     { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0, 0, 0 },
     { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0, 1 },
@@ -123,17 +123,18 @@ static s32 event_opening(void) { const u8 *levels = extra_asks->levels; return e
 /* the first event comes back until its song is won, and the one that can follow it */
 static s32 first_open(void) { return extra_asks->again || !(ev_kept[4] >> EV_FIRST & 1) || (sdb.event->song[EV_BONUS] != NOSLOT && !(ev_kept[4] >> EV_BONUS & 1)); }
 
-/* the slot at which the cursor waits on the EXTRA STAGE, -1 none; and which of a slot's charts are there */
-static s32 event_waits(void) { return extra_asks->among && event_on() && sdb.event->folder == EV_OPENING ? sdb.event->song[EV_FIRST] - SONG_KEY : -1; }
+/* the slot of the first event's song, which stands among all others on the EXTRA STAGE, in its style's folder, where the cursor waits
+ * (arcade 0x45ad10); -1 none; and which of a slot's charts are there */
+static s32 event_waits(void) { return event_on() && sdb.event->folder == EV_OPENING ? sdb.event->song[EV_FIRST] - SONG_KEY : -1; }
 static u32 event_opened(s32 k, u32 charts) { return k >= 0 && k == event_waits() && !(ev_kept[4] >> EV_FIRST & 1) ? charts & ((2u << event_opening()) - 1) : charts; }
 
-/* whether chart d of slot k is in the folder of the EXTRA STAGE */
+/* whether chart d of slot k is the EXTRA STAGE's: in its folder, or the first event's */
 static s32 event_lists(s32 k, s32 d)
 {
     s32 i, f, first;
     if (!event_on() || d > 2 || (i = event_of(k)) < 0) return 0;
     f = sdb.event->folder;
-    if (f > EV_TROOPERS) return f == EV_OPENING && i == EV_FIRST && d <= event_opening();
+    if (f > EV_TROOPERS) return f == EV_OPENING && i == EV_FIRST && event_opened(k, 7) >> d & 1;
     first = f * 4;
     return i >= first && i < first + 3 || (i == first + 3 && (event_won(i) || ev_ranks & SECRET(f)));
 }
@@ -425,8 +426,8 @@ void event_stage(u8 *scene)
         if (e->folder < 0 && event_extra(level, result, second)) {
             if (event_opening() >= 0 && e->song[EV_FIRST] != NOSLOT && first_open()) e->folder = EV_OPENING;
         }
-        EV_KIND = e->folder < 0 || extra_asks->among ? 1 : 3;
-        if (e->folder >= 0 && extra_asks->among) ev_difficulty(event_opening());
+        EV_KIND = e->folder < 0 || e->folder == EV_OPENING ? 1 : 3;
+        if (e->folder == EV_OPENING && extra_asks->hardest) ev_difficulty(event_opening());
     } else if (at == 3) {
         e->next = kingdom_bosses() ? lincle_boss(at, key, d, result, second) : !cleared ? -1 : e->folder < 0 ? preview_next(key, result, second) : event_next(key, d, result, second);
         e->folder = e->next < 0 ? -1 : EV_MORE;

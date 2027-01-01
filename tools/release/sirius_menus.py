@@ -656,7 +656,6 @@ NOTES = 'REMIX', 'CS_SONG_CONV', 'CHARGE_NOTE', 'BOSS'     # LOOK_NOTES there: N
 NOTE_LINES = {7001: 250, 7002: 251}                     # the arcade's callbacks for them, and ours
 KEYS = 'KEY_N', 'KEY_H', 'KEY_A'                         # LOOK_KEYS in select_badges.c: after the difficulty panel's
 EVENT_TITLE, EVENT_BAR = 103, 54                        # sprites: an open folder's name, its row in the list
-PLAIN_BAR = 47                                          # of container 0
 EVENT_FRAME, EVENT_PLACE, GATE_LOGO = 5000, 5001, 777   # the arcade's callbacks for a style's pictures
 
 
@@ -688,7 +687,7 @@ def borrowed(arcade, other, name, pictures):
     return animation
 
 
-def event_select(original, bars, arcade, boss, version):
+def event_select(original, arcade, boss, version):
     """SIRIUS PS2's song select on the EXTRA STAGE, all of the arcade's; version: of the folder's style, or None for the first event's."""
     if version:
         place = 'BG_VER%d' % version
@@ -700,14 +699,11 @@ def event_select(original, bars, arcade, boss, version):
         halved(arcade, place)
     else:
         ways = arcade.animations['EXTRA_IN'], arcade.animations['EXTRA_BG']
-        title, name = arcade.image('MU_EXTRA'), screens.L.written('EXTRA STAGE', screens.L.gradient(arcade.image('SO_17TH')))
-        bar = bars.image(PLAIN_BAR)
-        bar.alpha_composite(name, (14, (bar.height - name.height) // 2))
     arcade.animations['MUSIC_IN'], arcade.animations['MUSIC_BG'] = ways
     native = N.Native(original)
     song_select(native, arcade, True)
-    native.sprites[EVENT_TITLE].image, native.sprites[EVENT_BAR].image = title, bar
     if version:
+        native.sprites[EVENT_TITLE].image, native.sprites[EVENT_BAR].image = title, bar
         note_information(native, arcade, boss)
         native.sprites += [Sprite(boss.image(name)) for name in (*KEYS, *('SONG_INFO_' + n for n in NOTES))]
     return native.packed()
@@ -747,13 +743,13 @@ def gate_select(original, arcade, boss, version):
     return native.packed()
 
 
-def event_selects(original, bars, arcades, at):
+def event_selects(original, arcades, at):
     """{file: bytes}: for each of the styles' folders the one that leads to it and the one inside, and the first event's."""
     versions = EVENT_VERSIONS if arcades('boss', True) else ()
     out = {}
     for n, v in enumerate((*versions, None)):
         at('song select on the EXTRA STAGE, %d of %d' % (n + 1, len(versions) + 1))
-        out[EVENT % (n if v else len(EVENT_VERSIONS))] = event_select(original, bars, arcades('mselect'), v and arcades('boss'), v)
+        out[EVENT % (n if v else len(EVENT_VERSIONS))] = event_select(original, arcades('mselect'), v and arcades('boss'), v)
         if v:
             out[GATE % n] = gate_select(original, arcades('mselect'), arcades('boss'), v)
     return out
@@ -922,7 +918,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         song_select(container, arcade, True)
         made[PS2 % 303] = container.packed()
         there = lambda name, ask=False: (source / name / 'system.idx').is_file() if ask else arcades(name)
-        made.update(event_selects(originals[303], N.Native(made[0]), there, at))
+        made.update(event_selects(originals[303], there, at))
         if gems.is_dir():
             at('PARALLEL ROTATION: 3D background')
             try:

@@ -55,6 +55,7 @@ static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_x;
 #define REMOD_DRAW(s,x,y,l,o,u,c,w) (remod_drawn+=(x)*1000+(y))
 #define REMOD_BOX(...) (remod_drawn=-1)
 static u32 spr_panel_genre(s32 id){return 1000+id;}
+static u32 given=31;static u32 event_opened(s32 k,u32 charts){(void)k;return charts&given;}                /* event.c */
 static s32 panel_row(s32 id){return song_catalog_row(id);}
 static u32 spr_panel_big(s32 id){return 2000+id;}
 static u32 spr_panel_artist(s32 id){return 3000+id;}
@@ -179,6 +180,7 @@ int main(void){
  /* SIRIUS as a PS2 game: the arcade's three boxes where it has them, no badges in them, its own mark beside a row */
  skin.menu_look=1;skin.home_game=1;I32(state+0x62c)=5;I32(state+0x38)=2;I32(state+0x2c)=0;I32(params+8)=154;I32(params+12)=278;
  for(s32 k=0;k<20;k++){n=0;assert(select_draw(params)==1&&n==9);}
+ given=1;n=0;select_draw(params);assert(n==8&&drawn[0].sprite==LOOK_LEVELS+12+4);given=31;n=0;select_draw(params);     /* no level for a chart that was not earned */
  assert(drawn[0].sprite==LOOK_LEVELS+12+4&&drawn[0].x==154&&drawn[1].x==154+160&&drawn[7].sprite==LOOK_BAR&&drawn[8].sprite==LOOK_LEFT);
  /* the black ANOTHER in ANOTHER's place, with its own level */
  I32(state+0x62c+8)=10;I32(state+0x62c+12)=12;I32(state+0x2c)=2;for(s32 k=0;k<20;k++){n=0;select_draw(params);}

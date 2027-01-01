@@ -45,6 +45,9 @@ void popup_frame_hook(void){}
 static u32 kind;
 #undef RESULT_SCENE
 #define RESULT_SCENE result_table
+static s32 standard,party;
+#define ev_standard() standard
+#define party_on() party
 static skin_t skin={.home_game=GAME_SIRIUS};
 #include "popup.c"
 static u32 scene[4];
@@ -75,7 +78,7 @@ int main(void)
     sdb.event=&event;event.rotation=1;asked=-1;
     for(i=0;i<POPUPS;i++)event.popup[i][0]=100+i,event.popup[i][1]=7;
     assert(!end()&&checks>0&&plays>0);
-    ev_home=1;assert(end()==1&&shown[0]==0&&sounds==1);assert(!end()&&ev_home==(1|1<<HOME_SONGS));
+    ev_home=1;standard=1;assert(!end()&&ev_home==1);party=1;assert(end()==1&&shown[0]==0&&sounds==1);standard=party=0;assert(!end()&&ev_home==(1|1<<HOME_SONGS));
     ev_party=1u<<23;assert(end()==1&&shown[0]==POPUPS-REWARDS-1&&ev_party>>31&&!end());
     rewards=1u<<1|1u<<REWARD_COVERS;assert(end()==1&&shown[0]==POPUPS-REWARDS+1&&!end());               /* no select musics there */
     event.musics=1;assert(end()==1&&shown[0]==POPUPS-REWARDS+REWARD_COVERS&&!end());

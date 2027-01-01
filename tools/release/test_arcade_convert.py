@@ -470,6 +470,31 @@ def test_a_track_started_twice_is_none(monkeypatch):
     assert C.backing_track({0: chart, 1: chart}, [{'wav': b'longest'}, {'wav': b'long'}]) == 2
 
 
+def test_a_track_that_a_chart_starts_at_another_time(monkeypatch):
+    """Blue Rain: LEGGENDARIA starts its music a frame before the other charts."""
+    import keysound_bank as KB
+    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, [wav]))
+    keys = [{'wav': b'longest'}, {'wav': b'long'}]
+    chart = lambda at: [(at, 7, 0, 1), (at + 200, 7, 0, 2), (at + 600, 7, 0, 2)]
+    charts = {0: chart(1684), 4: chart(1667)}
+    assert C.backing_track(charts, keys) == 1
+    monkeypatch.setattr(C, 'load_song', lambda source: (charts, keys, '15004'))
+    lost = {'voices': {'SPN': 21}}
+    assert C.track_missed(lost, '') and not C.track_missed({'voices': {'SPN': 9}}, '')
+    assert not C.track_missed({**lost, 'streams': {'stream.bin': {'sound': 1}}}, '')
+
+
+def test_a_song_in_two_pieces(monkeypatch):
+    """R5: the stream starts with its opening, so that its longer main part can come after it."""
+    import keysound_bank as KB
+    monkeypatch.setattr(KB, 'stereo', lambda wav: (44100, [range(wav)]))
+    keys = [{'wav': 18 * 44100}, {'wav': 60 * 44100}, {'wav': 400}]
+    chart = [(0, 7, 0, 3), (1667, 7, 0, 1), (22334, 7, 0, 2)]
+    charts = {0: chart, 1: chart}
+    assert C.backing_track(charts, keys) == 2 and C.opening_track(charts, keys) == (1, [1, 2])
+    assert C.eased_events(charts, 1) == {(22334, 2)}
+
+
 def test_misplaced_streams():
     ok = {'banks': {'keys.bank': {'files': ['0']}}, 'streams': {'stream.bin': {'sound': 1}}}
     assert not C.misplaced(ok)

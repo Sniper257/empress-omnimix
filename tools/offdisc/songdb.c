@@ -1296,12 +1296,13 @@ static s32 first_folder(void)
 static s32 home_folder(void) { return skin.home_folder && shown(skin.home_folder); }
 
 /* FUN_001d8580 (saved song; -1 before a game's first, which leaves the folders closed) at song select's two calls: the
- * home folder's own bar, so that folder is open. Not in BEGINNER, whose one list has no folder. */
+ * home folder's own bar, so that folder is open. Not in BEGINNER, whose one list has no folder, nor before PARALLEL ROTATION's
+ * folder, which asks first. */
 s32 saved_song(u8 *save)
 {
     s32 song = I32(save + 0x68), waits = event_waits();
     if (waits >= 0) return event_alias(SONG_KEY + waits, song);
-    return song == -1 && home_folder() && I32(MS_STATE + 0x38) ? ROW_FOLDER : song;
+    return song == -1 && home_folder() && !event_on() && I32(MS_STATE + 0x38) ? ROW_FOLDER : song;
 }
 
 /* FUN_001d85c0 (saved folder; 0 / -1 when none): a folder in the menu */

@@ -142,6 +142,8 @@ static s32 logo_with_title(u8 *params)
 static const signed char LOOK_BOX[4][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}},{{0,0},{38,-25},{23,17},{32,27}}};
 #define LOOK_SIRIUS 1
 #define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT)     /* START's window with the arcade's art: sirius_screens.py, settings */
+/* the song's level on difficulty d as the panel shows it: none, as in the arcade, for a chart of the first event's that was not earned */
+static s32 panel_level(s32 song,s32 d) {return event_opened(song_catalog_row(song)-FIRST,31)>>MIXED_DIFFS[d]&1?I32(MS_STATE+0x62c+d*4):0;}
 /* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
 static void look_draw(const u8 *params,u32 sprite,s32 dx,s32 x,s32 y,s32 own,s32 under)
 {
@@ -238,7 +240,7 @@ static void resort_panel(const u8 *params)
     if (I32(params+0x14)>=100) {
         if (at>=0 && at<3)look_draw(params,RESORT_DECIDE,gliding(from,x,slid,RESORT_SLIDE),19,-18,100,0);
         for (i=0;i<3;i++) {
-            s32 level=begin?0:I32(MS_STATE+0x62c+(black && i==2?3:i)*4);
+            s32 level=begin?0:panel_level(now,black && i==2?3:i);
             if (begin)look_draw(params,RESORT_SIGNS+i,i*RESORT_PITCH,-6,16,90,10);
             else if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?12*(i+1):0)+gliding(1,level,tick,RESORT_COUNT)-1,i*RESORT_PITCH,2,10,90,10);
             LOOP_PAD();
@@ -276,7 +278,7 @@ static void lincle_panel(const u8 *params)
     if (now!=song || begin!=begun) {song=now;begun=begin;tick=0;}
     if (at!=was) {was=at;if (came)mark=MARK_ANEW;}
     for (i=0;i<3 && came>LEVELS_COME;i++) {
-        s32 level=begin || folder?0:party?song_level(now,0,i):I32(MS_STATE+0x62c+(black && i==2?3:i)*4),lit=i==at;
+        s32 level=begin || folder?0:party?song_level(now,0,i):panel_level(now,black && i==2?3:i),lit=i==at;
         u32 sprite=begin?LINCLE_SIGNS+i:folder?lit?LINCLE_FOLDER+i:0:level>0 && level<13?LOOK_LEVELS+(lit?12*(i+1+(black!=0)):0)+gliding(1,level,tick,RESORT_COUNT)-1:0;
         off=came-LEVELS_COME;off=off<10?off:10;
         if (sprite)look_draw(params,sprite,i*LINCLE_PITCH,(begin?-139:-135),(begin?-314:-312)+10-off,off*10,100-off*10);
@@ -360,7 +362,7 @@ static void look_panel(const u8 *params)
     if (event_inside)look_keys(params,song);
     x=at*pitch;
     for (i=0;i<slots;i++) {
-        s32 which=black && i==at?black:i,level=begin?0:I32(MS_STATE+0x62c+which*4);
+        s32 which=black && i==at?black:i,level=begin?0:panel_level(song,which);
         u32 sprite=begin || arcade || song_catalog_row(song)<0?0:chart_badge(song,dp,MIXED_DIFFS[i]);
         if (sprite)look_draw(params,sprite,i*pitch,box[0][0],box[0][1],100,0);
         if (level>0 && level<13)look_draw(params,LOOK_LEVELS+(i==at?(which+1)*12:0)+level-1,i*pitch,box[2][0],box[2][1],100,0);
