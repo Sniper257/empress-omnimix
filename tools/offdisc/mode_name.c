@@ -8,7 +8,7 @@
 void mode_load(s32 container)
 {
     name_ask(container);
-    if (container == MODE_CONTAINER && (skin.menu_look == LOOK_SIRIUS || skin.home_game == GAME_RESORT)) name_ask(NAME_LETTERS);
+    if (container == MODE_CONTAINER && (skin.menu_look == LOOK_SIRIUS || skin.home_game >= GAME_RESORT)) name_ask(NAME_LETTERS);
 }
 static void name_at(s32 x, s32 y, s32 layer)
 {
@@ -18,16 +18,18 @@ static void name_at(s32 x, s32 y, s32 layer)
     I32(node + 0x3c) = layer;
     name_draw(node);
 }
-/* Resort Anthem's foot: one player has one plate, at the left (resort_screens.py, bars) */
+/* The foot in Resort Anthem (resort_screens.py, bars) and Lincle (lincle_select.py, plates): one player has one plate, at the left */
 static void mode_plates(s32 frame)
 {
-    static const u8 plates[8] = {0, 2, 3, 3, 1, 1};     /* by style: 1P, both, 2P alone, DOUBLE */
-    s32 style = select_style() & 7;
-    if (frame >= PLATES_COME) {
-        name_at(174, 435, PANEL_LAYER);
-        if (style >= 4) name_at(475, 435, PANEL_LAYER);
+    static const struct { short first, come, last, y, x[4], second; } own[2] = {      /* its animations for 1P, both, 2P and DOUBLE; when the names come; where they are */
+        {MODE_PLATES, 71, 200, 435, {174, 174, 174, 174}, 475}, {OVAL_PLATES, 80, 239, 434, {175, 175, 183, 175}, 544} };
+    static const u8 plates[8] = {0, 2, 3, 3, 1, 1};     /* by style */
+    s32 style = select_style() & 7, lincle = skin.home_game == GAME_LINCLE, plate = plates[style];
+    if (frame >= own[lincle].come) {
+        name_at(own[lincle].x[plate], own[lincle].y, PANEL_LAYER);
+        if (plate == 1) name_at(own[lincle].second, own[lincle].y, PANEL_LAYER);
     }
-    mode_draw(MODE_PLATES + plates[style], frame < PLATES_LAST ? frame : PLATES_LAST, 0, 0, 0, 100, 100, 100, PANEL_LAYER);
+    mode_draw(own[lincle].first + plate, frame < own[lincle].last ? frame : own[lincle].last, 0, 0, 0, 100, 100, 100, PANEL_LAYER);
 }
 static void mode_name(s32 frame)
 {

@@ -14,6 +14,7 @@ enum { DELLAR_WORD = 10, DELLAR_PLUS };                         /* sprites after
 #define DELLAR_FROM 120                 /* frames: the results have come in */
 #define DELLAR_COUNTS 60
 #define DELLAR_LAYER 8
+#define DELLAR_STAGE_LAYER 16           /* behind what EMPRESS lays over a result for a window */
 static struct { s32 earned, game, tick, told; } dellar;         /* by this song, since the game began; told: the kingdom's result does */
 #define dellar_there() (qpro_there() && sdb.event->kingdom && sdb.event->qpro->dellar[1])
 #define dellar_purse (kd_kept->dera)
@@ -32,17 +33,17 @@ static s32 dellar_number(u32 value, s32 x, s32 y, s32 own, s32 layer)
     return x + n * DELLAR_DIGIT;
 }
 /* the purse, and what has come into it, counting up; x: the middle */
-static void dellar_shown(s32 brought, s32 x, s32 y)
+static void dellar_shown(s32 brought, s32 x, s32 y, s32 layer)
 {
     s32 t = dellar.tick++ - DELLAR_FROM, own = t < 10 ? t * 10 : 100, count;
     if (t <= 0) return;
     t -= 20;
     count = brought * (t < 0 ? 0 : t < DELLAR_COUNTS ? t : DELLAR_COUNTS) / DELLAR_COUNTS;
     x -= (DELLAR_WIDE + dellar_digits(dellar_purse) * DELLAR_DIGIT + (brought ? DELLAR_GAP + (1 + dellar_digits(brought)) * DELLAR_DIGIT : 0)) / 2;
-    dellar_sprite(DELLAR_WORD, x, y - 1, own, DELLAR_LAYER);
-    dellar_number(dellar_purse - brought + count, x + DELLAR_WIDE, y, own, DELLAR_LAYER);
+    dellar_sprite(DELLAR_WORD, x, y - 1, own, layer);
+    dellar_number(dellar_purse - brought + count, x + DELLAR_WIDE, y, own, layer);
     x += DELLAR_WIDE + dellar_digits(dellar_purse) * DELLAR_DIGIT + DELLAR_GAP;
-    if (brought) dellar_number(brought, dellar_sprite(DELLAR_PLUS, x, y, own, DELLAR_LAYER), y, own, DELLAR_LAYER);
+    if (brought) dellar_number(brought, dellar_sprite(DELLAR_PLUS, x, y, own, layer), y, own, layer);
 }
 
 static void dellar_give(s32 sum)
@@ -91,6 +92,6 @@ void dellar_total_load(void *scene, s32 container, s32 music)
 void dellar_frame(u8 *scene, u32 a, u32 b)
 {
     s32 phase = I32(scene + 0x2c), stage = *(u32 *)scene == RESULT_SCENE;
-    if (dellar_there() && phase >= 2 && phase <= 4 && (stage || !dellar.told)) dellar_shown(stage ? dellar.earned : dellar.game, 320, 433);
+    if (dellar_there() && phase >= 2 && phase <= 4 && (stage || !dellar.told)) dellar_shown(stage ? dellar.earned : dellar.game, 320, 433, stage ? DELLAR_STAGE_LAYER : DELLAR_LAYER);
     dellar_goes_on(scene, a, b);
 }

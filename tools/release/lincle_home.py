@@ -4,6 +4,7 @@ from functools import cached_property, partial
 
 import lincle_letters
 import lincle_screens
+import lincle_select
 import resort_home as H
 import resort_screens as R
 import resort_tutorial as T
@@ -233,6 +234,20 @@ def best_of_courses(native, arts):
 
 # TUTORIAL SELECT, container 437, which the arcade has not: EMPRESS's lessons and words in a window, her rows on the class select's bars
 LESSON_WINDOW, LESSON_CARD, LESSON_LIGHT, LESSON_ARROWS = (20, 150, 322, 380), (300, 54), 8, 338
+LESSON_SIGNS = 262                                      # where OK and EXIT begin: beside the plate
+PLAYER_AT, PLAYER_IN = (80, 436), (84, 27)              # PLAYER 01 or 02 on the plate; where it is in the game's picture
+
+
+def lessons_plate(native, arts):
+    """The plate at the foot as class select's, which player's by the game's callback."""
+    art, at = arts('common'), lincle_select.NAME_AT['player_1p']
+    clip = art.animation('player_1p', without=('_player01',))
+    for n, player in zip(T.PLATES, ('_player01', '_player02')):
+        native.sprites[n].image = T.on(native.sprites[n].size, art.image(player), PLAYER_IN)
+    for r in clip.records:
+        r.end = LONG if r.end > clip.length else r.end
+        r.what.alone = 'plate'
+    return [M.still(T.NAME, *at, 80, LONG, kind=CALLBACK, pivot=(1, 1)), M.still(T.PANEL, *PLAYER_AT, 30, LONG, M.NORMAL, kind=CALLBACK, pivot=(124, 32)), *clip.records]
 
 
 def lessons(native, arts):
@@ -246,8 +261,8 @@ def lessons(native, arts):
     light, name, card = (kept[n] for n in T.ROWS)
     for r in name, card:
         r.blend, r.keys[2] = M.NORMAL, [(0, 100)]
-    signs = home.pill(native, *T.SIGNS, H.BETWEEN)
-    A[T.MAIN].records = [signs, light, name, kept[T.HARD], card, *home.ground(('TUTORIAL', 'SELECT'), LESSON_WINDOW, hints=False, info=False)]
+    signs = home.pill(native, *T.SIGNS, (LESSON_SIGNS, H.BETWEEN[1]))
+    A[T.MAIN].records = [signs, light, name, kept[T.HARD], card, *lessons_plate(native, arts), *home.ground(('TUTORIAL', 'SELECT'), LESSON_WINDOW, hints=False, info=False)]
     A[T.MAIN].length = LONG
     title = M.still(T.TITLE, 320, 240, end=A[T.DECIDED].length, kind=CALLBACK, pivot=(136, 23))
     A[T.DECIDED].records = [title, *home.leaving(None, A[T.DECIDED].length)]
