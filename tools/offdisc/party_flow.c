@@ -6,7 +6,7 @@ enum { FLOW_TOTAL = 0xf, FLOW_STAGE = 0x12, FLOW_PLAY = 0x20, FLOW_PARTY = 0x40,
 #define FLOW_PHASE 0x2c                 /* 2: a scene has ended */
 #define FLOW_SCENE 0x30
 #define FLOW_SCENES 53                  /* the game's */
-#define FLOW_OURS 8
+#define FLOW_OURS 7
 #define PARTY_CHART_KIND 6              /* a play that keeps the records of BEGINNER charts */
 #define DIFFICULTY_ROW ((s32 *)0x25d550)        /* song select's difficulties in mode 0, by scene +0x54 */
 #ifndef PARTY_FLOW_TEST
@@ -21,7 +21,6 @@ extern s32 party_standard_body(u8 *flow, u32 arg);
 #define flow_extra (*(u8 *)0x2ad27c)    /* the total result goes on to the ONE MORE EXTRA STAGE */
 #define play_kind() ((s32 (*)(void))0x1f5830)()
 #define number_put ((void (*)(void *, s32, s32, s32))0x210c10)
-#define decide_there() (skin.home_game == GAME_RESORT && sdb.event && sdb.event->party.decide[1])
 #endif
 #define FLOW_RESULT 2                   /* the container of a song's result */
 #define FLOW_COUNTS 120                 /* the frame of a result at which its last number begins to count, and how long it does */
@@ -118,9 +117,7 @@ s32 party_flow_next(u8 *flow, s32 answer)
     struct party *p = &sdb.event->party;
     s32 screen = party_way.screen, k;
     if (I32(flow + FLOW_PHASE) != 2) return answer;
-    if (I32(flow + FLOW_SCENE) == FLOW_PARTY + PARTY_DECIDE) return FLOW_PLAY;
     if (!party_on()) {
-        if (!answer && I32(flow + FLOW_SCENE) == FLOW_TOTAL && flow_extra && decide_there()) return FLOW_PARTY + PARTY_DECIDE;
         if (kingdom_on() || answer != FLOW_LEAVE || I32(flow + FLOW_SCENE) != FLOW_LIST || EV_STAGE <= 0) return kingdom_next(flow, answer);
         EV_STAGE--;                                             /* STANDARD left between two songs: the total of what was played */
         flow_extra = 0;
@@ -157,19 +154,18 @@ s32 party_flow_next(u8 *flow, s32 answer)
     }
     if (screen == PARTY_END) screen = PARTY_SELECT;
     if (screen == PARTY_LIST || screen == PARTY_PLAY || screen == PARTY_EXTRA) EV_STAGE = p->stage;
-    k = party_scene_of(screen);
-    return screen == PARTY_EXTRA && decide_there() ? FLOW_PARTY + PARTY_DECIDE : k;
+    return party_scene_of(screen);
 }
 
 /* 0x1a1b40: what kind of play STANDARD's is */
 s32 party_kind(void) { return party_on() && EV_CHART == 3 ? PARTY_CHART_KIND : 1; }
 
 /* 0x151954, at boot: the game's scenes and ours */
-extern void party_make0_hook(void), party_make1_hook(void), party_make5_hook(void), party_make6_hook(void), party_make9_hook(void), party_make16_hook(void), party_make17_hook(void), party_make18_hook(void);
+extern void party_make0_hook(void), party_make1_hook(void), party_make5_hook(void), party_make6_hook(void), party_make16_hook(void), party_make17_hook(void), party_make18_hook(void);
 const u32 *party_scenes(const u32 *game)
 {
     static u32 table[(FLOW_SCENES + FLOW_OURS) * 3 + 1];
-    static const u8 screen[FLOW_OURS] = { PARTY_SELECT, PARTY_BEFORE, PARTY_RESULT, PARTY_AFTER, PARTY_DECIDE, KINGDOM_MAP, KINGDOM_BOSSES, KINGDOM_RESULT };
+    static const u8 screen[FLOW_OURS] = { PARTY_SELECT, PARTY_BEFORE, PARTY_RESULT, PARTY_AFTER, KINGDOM_MAP, KINGDOM_BOSSES, KINGDOM_RESULT };
     u32 i, *to = table + FLOW_SCENES * 3;
     if (game[FLOW_SCENES * 3] != FLOW_LEAVE) return game;
     for (i = 0; i < FLOW_SCENES * 3; i++) { table[i] = game[i]; LOOP_PAD(); }
@@ -177,8 +173,7 @@ const u32 *party_scenes(const u32 *game)
     to = table + FLOW_SCENES * 3 + 2;
     to[0] = (u32)(unsigned long)party_make0_hook; to[3] = (u32)(unsigned long)party_make1_hook;
     to[6] = (u32)(unsigned long)party_make5_hook; to[9] = (u32)(unsigned long)party_make6_hook;
-    to[12] = (u32)(unsigned long)party_make9_hook;
-    to[15] = (u32)(unsigned long)party_make16_hook; to[18] = (u32)(unsigned long)party_make17_hook; to[21] = (u32)(unsigned long)party_make18_hook;
+    to[12] = (u32)(unsigned long)party_make16_hook; to[15] = (u32)(unsigned long)party_make17_hook; to[18] = (u32)(unsigned long)party_make18_hook;
     table[(FLOW_SCENES + FLOW_OURS) * 3] = FLOW_LEAVE;
     return table;
 }

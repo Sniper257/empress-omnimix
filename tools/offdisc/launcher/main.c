@@ -3217,10 +3217,6 @@ static int party_files(void)
         file[i][0] = at - DATA1_LBA; file[i][1] = sec;
     }
     memcpy(sdb->event->party.file, file, sizeof file);
-    if (home_game == GAME_RESORT && fsize(look_file("decide.if", 0)) > 0) {
-        if (!(at = vfile(look_file("decide.if", 0), &sec, &size, "the choice"))) return -1;
-        sdb->event->party.decide[0] = at - DATA1_LBA; sdb->event->party.decide[1] = sec;
-    }
     if (fsize(look_file("2party.if", 0)) > 0) {
         if (!(at = vfile(look_file("2party.if", 0), &sec, &size, "party mode"))) return -1;
         sdb->event->party.result[0] = at - DATA1_LBA; sdb->event->party.result[1] = sec;

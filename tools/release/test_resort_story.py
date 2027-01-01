@@ -107,11 +107,6 @@ class Numbers(unittest.TestCase):
         self.assertNotIn('18053', str(lists))
         self.assertNotIn('18054', str(lists))
 
-    def test_the_screen_after_the_choice(self):
-        text = (OFFDISC / 'extra_decide.c').read_text(encoding='utf-8')
-        self.assertEqual([int(n) for n in re.findall(r'DECIDE_(?:GENRE|PLAYERS) = (\d+)', text)], [R.DECIDE_CALLBACKS, len(resort_select.DECIDED)])
-        self.assertIn('look_file("%s", 0)' % R.DECIDE, (OFFDISC / 'launcher/main.c').read_text(encoding='utf-8'))
-
     def test_files(self):
         self.assertEqual((constant('STORY_PUZZLES', TABLES), constant('STORY_TALES', TABLES), constant('STORY_LISTS', TABLES)), (len(R.PUZZLES), R.CHAPTERS * R.STAGES, R.LEVELS * R.CHAPTERS * R.STAGES))
         self.assertEqual(len(R.STORIES), 2 * R.CHAPTERS * R.STAGES)

@@ -8,7 +8,7 @@ static u32 party_needs(s32 event)
     static const u32 needs[PARTY_EVENTS] = { 1200, 6000, 26000, 46000, 95000, PARTY_MOST };
     return needs[event] / (ev_test ? 100 : 1);
 }
-enum { PARTY_SELECT, PARTY_BEFORE, PARTY_LIST, PARTY_PLAY, PARTY_STAGE, PARTY_RESULT, PARTY_AFTER, PARTY_EXTRA, PARTY_END, PARTY_DECIDE /* extra_decide.c */ };
+enum { PARTY_SELECT, PARTY_BEFORE, PARTY_LIST, PARTY_PLAY, PARTY_STAGE, PARTY_RESULT, PARTY_AFTER, PARTY_EXTRA, PARTY_END };
 #define ev_party ev_kept[9]             /* fans; from bit 18 the events won, from bit 24 those played; then its song */
 #define party_fans() (ev_party & 0x3ffff)
 #define party_won(event) (ev_party >> (18 + (event)) & 1)

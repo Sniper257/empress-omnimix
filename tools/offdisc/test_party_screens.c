@@ -47,7 +47,7 @@ static u32 pressing;static s32 ended=-1,going,loaded,show,sounds;
 static struct {u32 what,tick,over;s32 x,y,own,under,layer;} drawn[200];static u32 n;static s32 kingdom_scene;
 static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 o,const s32 *p){assert((c==GALLERY_FIRST||c==GALLERY_FIRST+1)&&(s32)t>=0&&p[4]==100);drawn[n].what=c==GALLERY_FIRST?a:LAIR+a;drawn[n].x=p[0];drawn[n].y=p[1];drawn[n].tick=t;drawn[n].over=o;drawn[n].own=-1;drawn[n++].layer=p[13];}
 static void BADGE_DRAW_AT(u32 s,s32 x,s32 y,s32 a,s32 b,s32 c,s32 d,s32 own,s32 under,s32 m,const short *r,s32 l)
-{assert((s>>16==GALLERY_FIRST||(s>>16)-0x12b<3)&&a==b&&((a==100||a==80)||kingdom_scene)&&!c&&!d&&m==2&&(r[2]==640||story_on()||kingdom_scene));drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
+{assert(s>>16==GALLERY_FIRST&&a==b&&((a==100||a==80)||kingdom_scene)&&!c&&!d&&m==2&&(r[2]==640||story_on()||kingdom_scene));drawn[n].what=s&0xffff;drawn[n].x=x;drawn[n].y=y;drawn[n].own=own;drawn[n].under=under;drawn[n++].layer=l;}
 #define party_starts(side) (!(side)&&(pressing&PARTY_SKIP))
 #define party_says_ok(side) (!(side)&&(pressing&PARTY_OK))
 #define party_goes_back(side) ((side)&&(pressing&PARTY_BACK))
@@ -58,7 +58,7 @@ static u32 sound_files[64][3],heard;static s32 quiet,hushed;
 #define SOUND_FILES sound_files
 #define party_quiet() (quiet++)
 #define party_hush(id) (hushed=(id))
-#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(s)->screen==PARTY_DECIDE?(list)[1]==0x12b&&(list)[3]==0x12d&&(list)[4]==-1:(list)[0]==GALLERY_FIRST&&(kingdom_scene?(list)[1]==-1||(list)[1]==GALLERY_FIRST+1:(list)[1]==(story_on()&&(s)->screen==PARTY_SELECT?452:-1))&&(list)[2]==-1?(o):0)
+#define party_load(s,list,o) ((void)(s),heard=sound_files[48][0],loaded=(list)[0]==GALLERY_FIRST&&(kingdom_scene?(list)[1]==-1||(list)[1]==GALLERY_FIRST+1:(list)[1]==(story_on()&&(s)->screen==PARTY_SELECT?452:-1))&&(list)[2]==-1?(o):0)
 #define party_come(s) (I32((s)->game+0x2c)=2)
 #define party_go(s) ((void)(s),going=1)
 #define party_end(s,to) ((void)(s),ended=(to))
@@ -93,11 +93,6 @@ static u32 figures[1][0x8a];static unsigned long long packets[64],*packet=packet
 static s32 figure[2];
 #define qpro_draw_in(cut,p,x,y,z,m,c,l) (assert((cut)[2]-(cut)[0]==52))
 #define qpro_draw(p,x,y,z,m,c,l) (figure[0]=(x),figure[1]=(y))
-static s32 EV_SONG=5,EV_CHART,select_as;
-#define select_style() select_as
-#define spr_genre(id) (0x12c0000+(id))
-#define spr_big(id) (0x12b0000+(id))
-#define spr_artist(id) (0x12d0000+(id))
 #include "party_screens.c"
 
 static struct party_scene scene;
@@ -110,17 +105,6 @@ static u32 small(s32 y){u32 i,v=0,at=1;for(i=0;i<n;i++)if(drawn[i].own>=0&&drawn
 
 static s32 drew(u32 what,s32 sprite){u32 i;for(i=0;i<n;i++)if(drawn[i].what==what&&(drawn[i].own>=0)==sprite)return i;return -1;}
 static void fill(s32 what){s32 node[16]={STORY_NODE+what,0,100,50,100,100,0,0,100,0,2,0,0,0,0,9};n=0;story_fill(node);}
-static void decide(void)
-{
-    s32 i;
-    event.party.decide[0]=77;event.party.decide[1]=3;select_as=1;EV_CHART=2;
-    open_(PARTY_DECIDE);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==77);
-    frames(DECIDE_LENGTH-1);assert(!going&&drew(0,0)>=0);pressing=PARTY_OK;frames(1);pressing=0;assert(going&&drew(0,0)>=0);
-    for(i=0;i<5;i++){fill(DECIDE_GENRE+i);assert(n==1);}
-    fill(DECIDE_LEVEL);assert(has(2,1));fill(DECIDE_PLAYER);assert(has(5,1));
-    select_as=4;frames(1);assert(drew(1,0)>=0);
-    I32(scene.game+0x2c)=5;ended=9;party_scene_run(&scene,0,0);assert(!ended);select_as=0;
-}
 static void story_screens(void)
 {
     static struct party_song songs[STORY_LISTS*STORY_SONGS];struct party *p=&event.party;s32 i,e;
@@ -286,6 +270,6 @@ int main(int argc,char **argv)
     frames(PARTY_PAUSE);press(PARTY_OK);assert(number(276,574)==1730&&has(PARTY_WON,0));press(PARTY_OK);assert(!going);frames(PARTY_READY);quiet=0;press(PARTY_OK);assert(going&&quiet&&hushed==PARTY_BEHIND);
     /* the arcade's music goes in the way of the menus', whose file stays theirs; without it none */
     assert(loaded==PARTY_WITH_NONE);p->music[0][0]=77;p->music[0][1]=1;SOUND_FILES[MENU_FILE][0]=5;open_(PARTY_SELECT);assert(loaded==PARTY_WITH_MUSIC&&heard==77&&SOUND_FILES[MENU_FILE][0]==5);
-    decide();story_screens();step_up();kingdom_screens();
+    story_screens();step_up();kingdom_screens();
     return 0;
 }

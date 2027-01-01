@@ -525,32 +525,12 @@ def files(data):
             data / 'graph_data' / FONT, data.parent / 'modules' / 'bm2dx.dll']
 
 
-DECIDE = 'decide.if'                                    # the screen after the choice without a song select (offdisc/extra_decide.c)
-DECIDE_CALLBACKS = 60                                   # the song's genre, title and artist, the difficulty, who plays
-
-
-def decide(mould, arts):
-    """The arcade's for one and for two players, on its EXTRA STAGE."""
-    import resort_select as L
-    art = arts('mselect', ('yaij_bokashi', 'decide_yaji_line'))
-    clips = L.decided(art, 'stage_decidefinal', L.DECIDE_TEXTS, L.PLAYERS[:1])
-    numbers = {**{M.LOOK_TEXT + k: k for k in range(3)}, L.DECIDE_LEVEL: 3, L.DECIDE_PLAYER: 4}
-    stage = Sprite(art.image('stage_decideex'))
-    for a in clips.values():
-        for r in a.records:
-            if r.kind == CALLBACK and r.what == L.DECIDE_STAGE:
-                r.kind, r.what = SPRITE, stage
-            elif r.kind == CALLBACK:
-                r.what = NODE + DECIDE_CALLBACKS + numbers[r.what]
-    return container(mould, list(clips.values()), [Sprite(art.image(n)) for n in (*('decide_' + d for d in L.DECIDED), *L.PLAYERS)])
-
-
 def made(mould, arts, data, told, keys, at=lambda name: None):
     """{file: bytes}. arts: a file of sys as resort_screens.Art, with `there`; told: scripts(data); keys: container KEYS."""
     program = data.parent / 'modules' / 'bm2dx.dll'
     program, folder = program.read_bytes() if program.is_file() else b'', data / 'graph_data'
     at('STORY: level and stage')
-    out = {FILE % 0: menu(mould, arts, keys), DECIDE: decide(mould, arts)}
+    out = {FILE % 0: menu(mould, arts, keys)}
     for n, (level, chapter) in enumerate(PUZZLES):
         at('STORY: puzzle %d of %d' % (n + 1, len(PUZZLES)))
         out[FILE % (1 + n)] = puzzle(mould, arts, folder, program, level, chapter)
