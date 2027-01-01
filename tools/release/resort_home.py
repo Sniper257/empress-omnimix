@@ -798,9 +798,10 @@ BEST_BACK, BEST_TOP, BEST_PLAYERS, BEST_MARKS = 0, 3, 250, {5: '1st', 7: '2nd', 
 BEST_COURSES, BEST_ORIGINAL = (33, 27, 39, 19, 29, 37, 25, 23, 41, 35), 31
 BEST_NAMES = {21: 'sco_t00', 17: 'sco_t99', BEST_ORIGINAL: 'sco_or', **{n: 'sco_t%02d' % (k + 1) for n, k in zip(BEST_COURSES, R.EXPERTS)}}
 BEST_DIFFICULTIES = {235: 'dif_another', 237: 'dif_normal', 239: 'dif_hyper'}
-BEST_LETTERS, BEST_NAME, BEST_HEAD = range(47, 169, 2), (0, 0, 19), (2, 0, -32)        # animations of the name and of what is above it now: by how much they move
-BEST_STYLE = 440, 14, 634, 76                           # behind the style and the difficulty
-BEST_TOP_AT, BEST_MARK = 16, 55                         # where the arcade's band is in the bar; a mark's height
+BEST_LETTERS, BEST_NAME, BEST_HEAD = range(47, 169, 2), (0, 0, 19), (2, 0, -26)        # animations of the name and of what is above it now: by how much they move
+BEST_STYLES = {233: 'dp_bumon', 241: 'sp_bumon'}
+BEST_SIGNS = (3, 271, 'play_style', (433, 58), (530, 36)), (1, 272, 'difficulty', (552, 58), (616, 56))        # animation, its sign, the arcade's, where that is, where the word's corner is
+BEST_TOP_AT, BEST_MARK = 20, 55                         # where the arcade's band is in the bar; a mark's height
 
 
 def pair(image):
@@ -845,17 +846,24 @@ def best_of_courses(native, arts):
         raise ValueError('unknown container 451')
     before, art = begun(native, arts), arts('hiscore')
     S_[BEST_BACK].image, S_[BEST_BACK].alone = art.image('bg'), True
-    band = Image.new('RGBA', S_[BEST_TOP].size)
-    band.paste(art.image('waku'), (0, BEST_TOP_AT))
-    left, top, right, bottom = BEST_STYLE
-    band.alpha_composite(bar((right - left, bottom - top)), (left, top))
+    top = art.image('waku')
+    band = Image.new('RGBA', (top.width, BEST_TOP_AT + top.height))
+    band.paste(top, (0, BEST_TOP_AT))
     S_[BEST_TOP].image = band
     marks = {n: art.image(name) for n, name in BEST_MARKS.items()}
     marks = {n: i.resize((round(i.width * BEST_MARK / i.height), BEST_MARK), Image.LANCZOS) for n, i in marks.items()}
     for n, image in {**marks, BEST_PLAYERS: art.image('top_player'), **{n: art.image(name) for n, name in BEST_NAMES.items()}}.items():
         S_[n].image, S_[n + 1].image = pair(image)
     for n, name in BEST_DIFFICULTIES.items():
-        S_[n].image, S_[n + 1].image = pair(M.centred(art.image(name), S_[n].size))
+        S_[n].image, S_[n + 1].image = pair(art.image(name))
+    for n, name in BEST_STYLES.items():
+        S_[n].image, S_[n + 1].image = pair(art.image(name))
+    for a, sign, name, at, corner in BEST_SIGNS:
+        S_[sign].image = art.image(name)
+        for r in A[a].records:
+            x, y = at if r.what is S_[sign] else corner
+            _, was, high, _ = r.keys[0][-1]
+            r.keys[0] = [(t, x + left - was, y + top - high, z) for t, left, top, z in r.keys[0]]
     arts.home().words(native, *BEST_LETTERS)
     for (n, *by), those in (BEST_NAME, None), (BEST_HEAD, {id(S_[BEST_PLAYERS]), id(S_[BEST_PLAYERS + 1])}):
         A[n].records = [r.moved(*by) if those is None or id(r.what) in those else r for r in A[n].records]

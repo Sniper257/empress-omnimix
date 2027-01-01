@@ -9,6 +9,7 @@ ROW, CHOSEN = 28, (284, 38)                             # disc_boot.c's PITCH; t
 SEEN, HEAD = 16, 112                                    # the first row of a screen that a television shows; so many of the head from there
 SOLID = 150                                             # opacity: less is the glow beside the frame
 TITLE = 'SYSTEM', 'SETTINGS'
+END, ASIDE = 50, 4                                       # the ends of the gauge's line: how high, how much further to the left they are drawn
 
 
 class Look(NamedTuple):
@@ -29,7 +30,22 @@ def lincle_gauge(arts):
 def resort_gauge(arts):
     track = arts('common').image('_mselect_line').convert('RGBA')
     middle = track.crop((0, track.height // 2, track.width, track.height // 2 + 1))     # a bow in the arcade; here it is straight
-    return nothing(), nothing(), middle.crop(middle.getbbox()), P.added(arts('mselect').image('mini_light').resize((17, 22)))
+    line = middle.crop(middle.getbbox())
+    return *faded(line), line, P.added(arts('mselect').image('mini_light').resize((17, 22)))
+
+
+def faded(line):
+    """Its two ends, above and below it (disc_boot.c): there it goes out of the screen in the arcade, here it goes out."""
+    from PIL import Image, ImageChops
+    end = Image.new('RGBA', (ASIDE + line.width, END))
+    end.paste(line.resize((line.width, END)), (ASIDE, 0))
+    out = []
+    for first, last in (0, 255), (255, 0):
+        shade = Image.new('L', (1, END))
+        shade.putdata([first + (last - first) * y // (END - 1) for y in range(END)])
+        out.append(end.copy())
+        out[-1].putalpha(ImageChops.multiply(end.getchannel('A'), shade.resize(end.size)))
+    return out
 
 
 def nothing():

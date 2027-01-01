@@ -2747,6 +2747,7 @@ static const u32 SCROLL_BAR[][3] = {
 /* what the PS2 games Resort Anthem and Lincle share */
 static const u32 LATER_ARCADES[][3] = {
     { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 },     /* a folder that closes has a sound (resort_sounds.py), */
+    { 0x1c8b74, 0x34440012, 0x34440009 }, { 0x1c8bf4, 0x34440012, 0x34440009 },     /* a cursor in OPTIONS sounds as every other, a changed value as OK */
     { 0x22158c, 0x34440015, 0x34440014 },                                           /* and what had that is silent as before */
     { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },   /* play: from digit to */
     { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
@@ -2780,7 +2781,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x170344, 0x102000be, 0x1020003a }, { 0x1702f8, 0x24420001, 0x24420000 },     /* its rows and their frame stay behind START's window, */
     { 0x171ed0, 0x0c05c204, 0 }, { 0x172010, 0x0c05c204, 0 },                       /* and no songs of the course slide in after it */
     { 0x1f5398, 0x2a010097, 0x2a0100ad },                                           /* STAGE FAILED: until it is black (resort_play.py) */
-    { 0x1fdf08, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
+    { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
     /* which stays there (option_keys.c, ok_shade) */
@@ -2838,7 +2839,7 @@ static int badges_build(void)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
-    if (menu_part[305] && part_ps2(305)) errs += records_window();
+    if (part_ps2(305)) errs += records_window();
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
     const u32 (*card)[3] = home_game >= GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; menu_look && i < (home_game >= GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)

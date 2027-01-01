@@ -200,12 +200,12 @@ def mode(native, arts):
     large = {w: Sprite(art.image('bn_' + name(w, 'bn')) if name(w, 'bn') else letters.written(w)) for w in S.WHEEL}
     small = {w: Sprite(art.image('list_' + name(w, 'list')) if name(w, 'list') else letters.written(w, L.SMALL)) for w in S.WHEEL}
     number = {id(s): n for n, s in enumerate(native.sprites)}
-    named = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
+    said = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
     labels = {n + k for n in S.MODE_LABELS for k in (0, 1)} | set(S.TABS)
     big = lambda w: alone(large[w], (0, large[w].image.height // 2), S.NAME_AT, 120)
     for a in A:
         there = {number.get(id(r.what)) for r in a.records if r.kind == SPRITE}
-        word = next((named[n] for n in there if n in named), None)
+        word = next((said[n] for n in there if n in said), None)
         if word:
             a.records = big(word).records
         elif there & labels:
@@ -222,7 +222,9 @@ def mode(native, arts):
     shown(A[S.MODE_MAIN], main, [afp_native.looped(flower, FRAME_FROM)])
     A[S.MODE_BACK].records = []
     decided = art.animation('decide_standard')
-    word = [r for r in decided.records if r.what is art.pictures.made.get(('bn_standard', (1, 1, 1), None, art.image('bn_standard').size, None))]
+    word = named(art, decided, ('bn_standard',))
+    if not word:
+        raise ValueError('no mode in decide_standard')
     for r in word:
         r.kind, r.what, r.pivot = CALLBACK, 0, S.NAME_AT
         r.keys[0] = [(t, x - 130 + 1, y, z) for t, x, y, z in r.keys[0]]
