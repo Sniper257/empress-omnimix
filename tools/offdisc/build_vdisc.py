@@ -375,6 +375,10 @@ for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),*((va,0x131270,'opt
 for va,target,sym in ((0x17cce8,0x1837c0,'stage_count'),(0x17cd30,0x1837c0,'stage_count'),(0x182b14,0x1310f0,'stage_word')):      # stage_result.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
+for va,target,sym in (*((va,0x12fec0,'result_leaves') for va in (0x17a17c,0x17a218,0x17a28c,0x15e458)),*((va,0x12fec0,'result_behind') for va in (0x17a1a8,0x17a2b8,0x17a2ec,0x15e510,0x15e564)),
+                      (0x15e5dc,0x12fec0,'class_leaves_hook'),(0x17a6f4,0x13e240,'result_quiet'),(0x15e3f0,0x13e240,'result_quiet'),(0x17a800,0x13f420,'result_waits')):      # result_leave.c
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(target),'jal',sym)
 HOOKS[0x161c10]=(0x100000f1,'j','stats_count_hook')                                     # statistics.c
 for va in (0x15fe00,0x164c4c,0x164d24,0x164f3c,0x164fe8):
     assert va not in HOOKS
