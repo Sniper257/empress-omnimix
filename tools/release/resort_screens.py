@@ -405,22 +405,22 @@ def replaced(animation, old, new):
     animation.records[at:at + 1] = new
 
 
-KEY_WORD, KEY_LETTERS = 34, (1, 2, 46, 18)              # the arcade's VEFX in the line about the difficulty, and what stands there on the PS2 in EMPRESS's line, whose letters are the same
+KEY_WORD, KEY_LETTERS = 34, (1, 2, 46, 18)              # how wide the PS2's word is in the line about the difficulty, and where it stands in EMPRESS's line, whose letters are the same
 
 
 SELECT_LINE = 290                                       # container 457's
 
 
-def select_line(line, own):
-    """The arcade's line about the VEFX button with the PS2's SELECT; own: EMPRESS's line, white on black."""
+def select_line(line, own, word=KEY_WORD):
+    """The arcade's line about the VEFX button with the PS2's SELECT; own: EMPRESS's line, white on black; word: how wide the arcade's is."""
     from PIL import Image
-    line = line.convert('RGBA')
-    letters = own.convert('L').crop(KEY_LETTERS)
-    ink = line.getchannel('A').crop((KEY_WORD, 0, 2 * KEY_WORD, line.height)).getbbox()
-    letters = letters.crop(letters.point(lambda v: 255 if v > 60 else 0).getbbox()).resize((KEY_WORD - 2, ink[3] - ink[1]), Image.LANCZOS)
-    line.paste((0, 0, 0, 0), (0, 0, KEY_WORD, line.height))
-    line.paste((0, 0, 0, 255), (0, ink[1]), letters.point(lambda v: min(255, v * 3 // 2)))     # as heavy as the rest
-    return line
+    rest, letters = line.convert('RGBA').crop((word, 0, *line.size)), own.convert('L').crop(KEY_LETTERS)
+    _, top, _, foot = rest.getchannel('A').crop((0, 0, KEY_WORD, rest.height)).getbbox()
+    letters = letters.crop(letters.point(lambda v: 255 if v > 60 else 0).getbbox()).resize((KEY_WORD - 2, foot - top), Image.LANCZOS)
+    out = Image.new('RGBA', (KEY_WORD + rest.width, rest.height))
+    out.paste(rest, (KEY_WORD, 0))
+    out.paste((0, 0, 0, 255), (0, top), letters.point(lambda v: min(255, v * 3 // 2)))     # as heavy as the rest
+    return out
 
 
 def course_boxes(art, light_at, pivot):
