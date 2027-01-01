@@ -17,9 +17,9 @@ from sirius_screens import trimmed
 
 class Art:
     """The pictures and clips of one of the arcade's files."""
-    def __init__(self, data, halved=(), smooth=(), full=()):
+    def __init__(self, data, halved=(), smooth=(), full=(), exact=False):
         self.file = Txp2(data)
-        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth, full)
+        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth, full, exact)
 
     def image(self, name):
         return self.pictures.textures[name].convert('RGBA').copy()
@@ -686,6 +686,7 @@ FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'resu
 class Arts:
     """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
     key, coins, named = 'resort_anthem', COINS, '8 RESORT ANTHEM'       # named: its game in EMPRESS's messages, from their 1 on
+    exact = False                                       # a picture with odd sides stands by its true middle where it is enlarged
     marks = (255, 190, 40), (60, 24, 8)                 # a warning's: the colour of its sign, of what is round its words
 
     def __init__(self, read, movies=None):
@@ -724,7 +725,7 @@ class Arts:
     def __call__(self, name, halved=(), smooth=(), full=()):
         if self.held[0] != name:
             self.held = None, None
-            self.held = name, Art(self.read(name), halved, smooth, full)
+            self.held = name, Art(self.read(name), halved, smooth, full, self.exact)
         return self.held[1]
 
     def still(self, name, second, size):

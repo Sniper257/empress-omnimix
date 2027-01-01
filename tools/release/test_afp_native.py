@@ -58,7 +58,15 @@ class Records(unittest.TestCase):
         added, = V.made(pictures, part, 20, 'a', (1, 1, 1), (0, 0, 0), 8, None, True)
         self.assertEqual((added.end, added.keys[2]), (11, [(0, 100 << 8), (10, 100 | 100 << 8)]))
 
-
+    def test_an_enlarged_picture_with_odd_sides_stands_by_its_middle(self):
+        from PIL import Image
+        for exact, place in (False, (100, 50, 0)), (True, (98, 48, 0)):
+            pictures = V.Pictures({'odd': Image.new('RGBA', (21, 11), (255, 0, 0, 255))}, exact=exact)
+            part = {t: V.Drawn(((1, 1),), 'odd', (100, 50), (4, 4), 0, 1, (1, 1, 1), (0, 0, 0), 0) for t in range(5)}
+            record, = V.made(pictures, part, 5, 'odd', (1, 1, 1), (0, 0, 0), 0, None, True)
+            self.assertEqual((record.pivot, record.keys[0], record.keys[1]), ((10, 5), [(0, *place)], [(0, 400, 400, 0)]))
+            turned, = V.made(pictures, {t: V.replace(d, turn=90.) for t, d in part.items()}, 5, 'odd', (1, 1, 1), (0, 0, 0), 0, None, True)
+            self.assertEqual(turned.keys[0], [(0, 102 if exact else 100, place[1], 0)])
 
     def test_a_shade_of_even_rows_keeps_all_of_them(self):
         from PIL import Image
@@ -69,6 +77,7 @@ class Records(unittest.TestCase):
         made = pictures.sprite('shade')
         self.assertEqual((made.image.size, made.alone), ((V.STRIP, 240), True))
         self.assertEqual([made.image.getpixel((40, y)) for y in (0, 1, 239)], [shade.getpixel((0, y)) for y in (0, 1, 239)])
+
     def test_a_loop_goes_on_without_a_gap(self):
         from native_anim import Animation
         part = Animation(length=240)
