@@ -23,6 +23,7 @@ static s32 event_locked(s32 k) { return (u32)k == locked; }
 static s32 course_fit(s32 k) { return k != 3; }
 static s32 first_song(void) { return SONG_KEY + (locked == 0); }
 static s32 ensure_saves(void) { return 1; }
+#define animation_draw(...) ((void)0)
 static void window_reset(void) {}
 static s32 bind_keys(u16 *keys, s32 n)                          /* other ids each time, as when the screens take turns */
 {

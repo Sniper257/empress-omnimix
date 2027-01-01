@@ -494,12 +494,14 @@ def unnamed(box, high=20):
     return box
 
 
-def options(native, arts, there={}):
-    """START's window, container 297: this arcade has the same pictures as SIRIUS, but for their looks. there: sirius_options.pictures."""
+def options(native, arts, there={}, howto='howto'):
+    """START's window, container 297: this arcade has the same pictures as SIRIUS, but for their looks. there: sirius_options.pictures;
+    howto: the file of HOW TO PLAY's."""
     import sirius_menus
     from PIL import ImageChops
     art = arts('opt_select')
-    S.settings(native, lambda name: Capitals(art, {'SCG_WIND2': unnamed(art.image('scg_wind2'))}), sirius_menus, there)
+    others = {'howto': howto, 'boss': 'mode'}           # the lane and the buttons of the settings pages
+    S.settings(native, lambda name: Capitals(arts(others[name])) if name in others else Capitals(art, {'SCG_WIND2': unnamed(art.image('scg_wind2'))}), sirius_menus, there)
     for n, left in zip((74, 75), MARKS):       # the heading's light, which goes up and down there: its middle
         image = native.sprites[n].image.convert('RGB')
         mark = art.image('op_mark').convert('RGB').point(lambda v: v // 2)
@@ -770,6 +772,7 @@ def made(originals, arts, progress, page=None, label='resort anthem', builders=b
     for number, change in builders().items():
         try:
             native = N.Native(originals[number])
+            native.own = lambda n: N.Native(originals[n])
             how = change(native, arts) or {}            # what it may return: for native_anim.sheets_for
             lighter(native)
             out[M.PS2 % number] = native.packed(**how)

@@ -209,7 +209,7 @@ def mode(native, arts):
     native.sprites.insert(R.MODE_SPRITES, Sprite(centred([art.image('co_stepup')], TEXT_SIZE)))
 
 
-BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE)), 308: partial(R.game_over, **GAME_OVER),
+BUILD = {3: partial(R.title, **TITLE), 459: mode, 297: partial(R.options, there=OPTIONS, howto='tutorial'), 2: partial(R.result, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE)), 308: partial(R.game_over, **GAME_OVER),
          **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD}
 
 
@@ -220,8 +220,9 @@ def builders():
 
 
 def more(originals, arts, page):
+    import lincle_gallery
     import lincle_play
     import resort_messages
     import resort_names
-    return ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, {'lincle': '19th'})), \
+    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, {'lincle': '19th'})), \
         ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))), ('other song selects', lambda: lincle_select.others(originals[303], arts))

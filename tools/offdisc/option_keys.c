@@ -159,7 +159,7 @@ void option_windows(s32 layer)
     if (OK_SHADED)ok_shade(layer+2);
     ok_windows_native(layer);
     if (ok_shared) {shown[0]=one;shown[1]=two;}
-    if (skin.menu_look==LOOK_SIRIUS && ok_cell_windows && ok_cell_art())ok_cells(layer);
+    if (ARCADE_WINDOW && ok_cell_windows && ok_cell_art())ok_cells(layer);
 }
 
 /* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here.

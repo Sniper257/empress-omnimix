@@ -2786,6 +2786,7 @@ static const u32 RESORT_SCREENS[][3] = {
 static const u32 LINCLE_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
     { 0x1b19ac, 0x284105dd, 0x284109b8 },                                           /* the title: as long as its music, 42.54 s with the way out */
+    { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: as Resort Anthem's */
     { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */
     { 0x1fd90c, 0x00041900, 0x00041880 }, { 0x1fd910, 0x00641823, 0x00641821 }, { 0x1fd914, 0x00031840, 0x00031880 },    /* 20 %, for 30 (10058340) */
     { 0x1716b0, 0x2403006d, 0x24030067 },                                           /* COURSE SELECT: the difficulties 103 apart */
@@ -3080,7 +3081,7 @@ static int gallery_places(void)
     if (!sdb->event || fsize(look_file("gallery%d.if", 0)) <= 0) return 0;
     if (!(small = tab_alloc(GALLERY_PLACES * 4))) return -1;
     for (u32 i = 0; i < GALLERY_PLACES; i++) small[i] = 199u << 16 | (i < GALLERY_OWN ? 13 + i : 105 + i - GALLERY_OWN);     /* sprites */
-    for (u32 i = 0; i < GALLERY_FILES; i++) {
+    for (u32 i = 0; i < (home_game == GAME_LINCLE ? LINCLE_FILES : GALLERY_FILES); i++) {
         snprintf(path, sizeof path, "%s", look_file("gallery%d.if", i));
         if (!(at = vfile(path, &sec, &size, "gallery"))) return -1;
         sdb->event->gallery[i][0] = at - DATA1_LBA; sdb->event->gallery[i][1] = sec;

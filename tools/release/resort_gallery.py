@@ -87,7 +87,7 @@ def screen(original, home, buttons):
     return N.reanimated(data, change)
 
 
-def made(originals, arts):
+def made(originals, arts, pictures=pictures):
     """{file or container: bytes}"""
     import native_anim as N
     import resort_home

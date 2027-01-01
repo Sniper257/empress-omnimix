@@ -331,6 +331,14 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     return e->song[EV_LAST] == NOSLOT ? -1 : EV_LAST;
 }
 
+/* in ev_plays of Lincle's: which of its six results was seen, by what was left of the gauge (the arcade's 1005cb60) */
+#define GAUGES_SEEN 8
+static void gallery_gauge(s32 left)
+{
+    s32 n = 0;
+    while (n < 5 && left <= (n ? 100 - 20 * n : 99)) { n++; LOOP_PAD(); }
+    ev_plays |= 1u << (GAUGES_SEEN + n);
+}
 /* A song was played, in any mode (popup.c), course: in EXPERT or CLASS MODE: concon for clears with RANDOM, 雫 for a single BAD or POOR on a
  * chart of level 7 or more; resort_event.c has Resort Anthem's */
 static void home_play(s32 course)
@@ -344,7 +352,7 @@ static void home_play(s32 course)
     turned = ((const s32 *)ev_options(course_side() ? 0 : second))[way] || (course_side() && ((const s32 *)ev_options(1))[way]);
     if (turned && PLAYS_TURNED(ev_plays) < 5) ev_plays++;
     if (skin.home_game == GAME_RESORT) { resort_play(second, course); return; }
-    if (skin.home_game == GAME_LINCLE) return;
+    if (skin.home_game == GAME_LINCLE) { gallery_gauge(ev_gauge(second)); return; }
     key = alias_key(EV_SONG);
     if (result[EV_JUDGED + 3] + result[EV_JUDGED + 4] == 1 && event_level(key < 0 ? NOSLOT : key, EV_CHART) >= ev_need(7)) home_won(1u << HOME_DROP);
 }

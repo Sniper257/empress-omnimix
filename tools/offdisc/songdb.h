@@ -291,7 +291,8 @@ struct courses {
 #define EVENT_FRAME_PACK 4              /* a skin.frame_pack that stands for any of the older arcades' */
 #define GALLERY_PLACES 50               /* of SIRIUS PS2's gallery (gallery.c) */
 #define GALLERY_OWN 40                  /* of EMPRESS's */
-#define GALLERY_FILES 18                /* its pictures that no result has */
+#define GALLERY_FILES 18                /* its pictures that no result has; */
+#define LINCLE_FILES 44                 /* Lincle's */
 #define GALLERY_FIRST 0xe7              /* containers: of EMPRESS's first picture; of results' three characters, SP ranks and DP dans */
 #define GALLERY_CHARACTERS 4
 #define GALLERY_SP_RANKS 31
@@ -362,7 +363,7 @@ struct event {
     u32 credits;                        /* the arcade's are in place of EMPRESS's staff roll (credits.c) */
     u32 empress[EMPRESS_FILES][2];      /* EMPRESS's frame, a choice of CUSTOMIZE, its score graph's panels, and the lettering for it (container 183) */
     u32 popup[POPUPS][2];               /* what is shown when something was won: the home version songs, the others, the frames (Resort Anthem and Lincle: the narrators, the frames), PARTY MODE's song, the rewards; 0 = nothing */
-    u32 gallery[GALLERY_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
+    u32 gallery[LINCLE_FILES][2];      /* the gallery's pictures, 0 = it stays EMPRESS's */
     struct party party;
     int folder, next;                   /* of the extra stage; the song of the one after it; -1 = none */
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */

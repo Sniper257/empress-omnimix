@@ -35,6 +35,10 @@ def class_select(native, arts):
     rows = [r for r in A[R.CLASS_MAIN].records if r.kind == CALLBACK and r.what == R.CLASS_LIST]
     for r in rows:
         r.end = R.S.LONG
+    coming = R.named(art, art.animation('dan_in', first=0, last=FROM, hold=False), WORDS)
+    for r in coming:
+        r.end = WORDS_TO if r.end == FROM else r.end
+    frame.records = coming + frame.records
     R.shown(A[R.CLASS_MAIN], frame)
     A[R.CLASS_MAIN].records += [*rows, *behind(art, arts, 'dan_bg')]
     words, light = R.endless(art, 'dan_ani', NAME_FROM), R.endless(art, 'dan_change', LIGHT)
@@ -49,6 +53,7 @@ def class_select(native, arts):
 
 
 
+WORDS_TO = 123                                          # the frame in which the game begins with dan_ani: until then the words at the left fall in
 WORDS = 'txt_dan', 'txt_i', 'txt_nin', 'txt_tei', 'txt_option'          # dan_ani has them too, from the first frame of a choice on
 
 CATEGORIES = {2: 'cate_ir', 3: 'cate_ir', 4: 'cate_ir', 5: 'cate_original'}
@@ -68,10 +73,16 @@ def course_select(native, arts):
     art = arts('expert', SOFT, lincle_select.EVEN, FULL)
     small, large = CourseLetters(art), CourseLetters(art, small=False)
     frame = R.endless(art, 'expert_in', FROM, without=('cate_hitchart', 'yaji_yellow1', 'yaji_yellow2'))
+    boxed = {name: Sprite(art.image('waku_' + name)) for name in ('normal', 'hyper', 'another')}
     boxes = R.course_boxes(art, LIGHT_AT, LIGHT_PIVOT)
     style = M.still(12, *STYLE_AT, start=STYLE_FROM, end=R.S.LONG, pivot=STYLE_PIVOT, kind=CALLBACK)
     R.shown(A[R.COURSE_MAIN], frame, [style, *boxes])
     A[R.COURSE_MAIN].records += [M.still(R.COURSE_LIST, 357, 204, end=R.S.LONG, kind=CALLBACK), *behind(art, arts, 'expert_bg')]
+    for name in 'normal', 'hyper', 'another':           # offdisc/courses.c, course_light
+        lit = art.animation('diff_waku_select')
+        for r in R.named(art, lit, ('waku_normal',)):
+            r.what = boxed[name]
+        A.append(lit)
     light = R.endless(art, 'expert_change', LIGHT)
     A[R.COURSE_MARK].records, A[R.COURSE_MARK].length = light.records, light.length
 

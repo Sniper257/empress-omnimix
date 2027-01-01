@@ -461,7 +461,8 @@ static void prizes(void)
     event.kingdom=&kingdom;for(i=0;i<5;i++)event.song[i]=SONG_KEY+i;
     assert(!frame_won(1)&&!frame_won(2)&&frame_won(3));kd_kept->feathers=FEATHER(BOSS_FIRST,1);assert(frame_won(1)&&!frame_won(2));
     kd_kept->beaten=FEATHER(BOSS_SECOND,0);assert(frame_won(2)&&prize(NARRATOR_SONGS+1)==2&&prize(NARRATOR_SONGS+2)==0);
-    event.kingdom=0;skin.home_game=GAME_SIRIUS;
+    event.kingdom=0;ev_plays=0;gallery_gauge(100);gallery_gauge(81);gallery_gauge(80);gallery_gauge(2);assert(ev_plays==(1u|2|4|32)<<GAUGES_SEEN);
+    skin.home_game=GAME_SIRIUS;
 }
 int main(void)
 {

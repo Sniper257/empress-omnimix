@@ -38,11 +38,11 @@ def added(image):
     return Image.fromarray(np.concatenate([light * 255 / np.maximum(most, 1), most], 2).round().astype('uint8'), 'RGBA')
 
 
-def lamp(select, colours):
+def lamp(select, colours, name='CLEARLUMP_'):
     from PIL import Image, ImageChops
     out = None
     for colour in colours:
-        image = select.image('CLEARLUMP_' + colour).convert('RGBA')
+        image = select.image(name + (colour.lower() if name.islower() else colour)).convert('RGBA')
         light = Image.alpha_composite(Image.new('RGBA', image.size, (0, 0, 0, 255)), image).convert('RGB')
         out = ImageChops.add(out, light) if out else light
     return added(out)
@@ -105,16 +105,19 @@ def packed(pictures):
     return head.ljust(start, b'\0') + pixels
 
 
-def build(contents, folder, megamix, work, progress=print):
-    """contents: the arcade whose fonts the words are drawn with; folder: SIRIUS's."""
+def write(contents, pictures, look, megamix, work, progress):
+    """contents: the arcade whose fonts the words are drawn with; pictures: gives PARTS."""
     import arcade_font
-    import sirius_menus as M
-    source = M.sirius_graphics(folder)
-    if not source:
-        return
     said = [*FOLDERS, *(t for name, card in VALUES for t in (name, *card))]
     atlas = R.Atlas(Path(arcade_font.atlas(contents, X.ATLAS, Path(work) / 'fonts' / 'page', said) or X.ATLAS).read_bytes())
-    out = Path(megamix) / (FILE % 'sirius')
+    out = Path(megamix) / (FILE % look)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(packed(parts(M.Arcade(source / 'mselect'), M.Arcade(source / 'boss')) + words(atlas, megamix)))
+    out.write_bytes(packed(pictures() + words(atlas, megamix)))
     progress('page of the ISO: made')
+
+
+def build(contents, folder, megamix, work, progress=print):
+    import sirius_menus as M
+    source = M.sirius_graphics(folder)
+    if source:
+        write(contents, lambda: parts(M.Arcade(source / 'mselect'), M.Arcade(source / 'boss')), 'sirius', megamix, work, progress)

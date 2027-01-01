@@ -6,7 +6,14 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define LOOP_PAD()
 #define I32(p) (*(s32 *)(p))
 #define GALLERY_TEST
-enum { EV_FIRST = 21 };
+enum { EV_FIRST = 21, EV_BONUS, PLACE_BOSSES = 6, GAUGES_SEEN = 8, BOSS_SECOND = 7 };
+static struct { u32 experience, feathers, beaten; u8 enemy[8]; } kept;
+static s32 kingdom, level, second_map, guardian;
+#define kd_kept (&kept)
+#define kingdom_there() kingdom
+#define kingdom_map() second_map
+#define kingdom_beaten(boss) ((boss) == BOSS_SECOND && guardian)
+#define kingdom_place_open(at) ((at) <= level)
 #define ev_plays ev_kept[5]
 #define PLAYS_STANDARD (1u << 3)
 #define PLAYS_ALL (1u << 4)
@@ -40,7 +47,7 @@ int main(void)
     won[3]=1;
     assert(gallery_open(0,3)&&!gallery_open(0,4)&&gallery_new(0,3)&&!gallery_new(0,41)&&opened(3)==0x55);           /* EMPRESS's own gallery */
     place(39,440,274);assert(draws==1&&drawn[0][0]==39);place(41,0,0);assert(draws==1&&drawn[0][0]==41);
-    sdb.event=&event;event.rotation=1;for(i=0;i<GALLERY_FILES;i++){event.gallery[i][0]=100+i;event.gallery[i][1]=200+i;}
+    sdb.event=&event;event.rotation=1;for(i=0;i<LINCLE_FILES;i++){event.gallery[i][0]=100+i;event.gallery[i][1]=200+i;}
     /* a new player has the title and, until PARTY MODE is there, its scenes */
     assert(count()==11&&gallery_open(0,GALLERY_TITLE)&&gallery_open(0,40)&&gallery_open(0,49)&&!gallery_open(0,50));
     event.party.file[0][1]=1;assert(count()==1);ev_kept[9]=1u<<20|1u<<23;assert(count()==5&&gallery_open(0,42)&&gallery_open(0,44)&&!gallery_open(0,45)&&gallery_open(0,49));     /* events 3 and 6 */
@@ -73,5 +80,13 @@ int main(void)
     event.party.file[0][1]=1;assert(count()==9&&!gallery_open(0,40));stories=1|1<<4|1<<14;assert(gallery_open(0,42)&&!gallery_open(0,43)&&count()==12);
     event.song[EV_FIRST]=9;assert(!gallery_open(0,GALLERY_EXTRA));ev_kept[4]=1u<<EV_FIRST;assert(gallery_open(0,GALLERY_EXTRA));
     ev_plays=PLAYS_ALL;assert(count()==GALLERY_PLACES);
+    /* Lincle's: results by the gauge, the title, the rings, secret songs, the kingdom's places and enemies */
+    skin.home_game=GAME_LINCLE;ev_plays=ev_kept[4]=0;assert(count()==1+2+14+24+1);          /* without the kingdom its pictures are open; no DIAVOLO there */
+    kingdom=1;assert(count()==2&&gallery_open(0,LINCLE_TITLE)&&gallery_open(0,LINCLE_DIAVOLO)&&!gallery_open(0,LINCLE_SHADE));
+    ev_plays=1u<<(GAUGES_SEEN+5)|PLAYS_STANDARD;ev_kept[4]=1u<<EV_FIRST;assert(count()==5&&gallery_open(0,5)&&gallery_open(0,LINCLE_RINGS)&&gallery_open(0,LINCLE_SHADE));
+    kept.experience=10;level=2;assert(count()==8&&gallery_open(0,LINCLE_PLACES+2)&&!gallery_open(0,LINCLE_PLACES+3));
+    kept.feathers=8;second_map=1;level=0;assert(count()==14&&gallery_open(0,LINCLE_BOSS)&&gallery_open(0,LINCLE_PLACES+7)&&!gallery_open(0,LINCLE_PLACES+8));
+    guardian=1;assert(count()==15);kept.enemy[3]=1<<3;assert(count()==15);kept.enemy[5]=1<<1;assert(count()==16&&gallery_open(0,49));         /* 27 has no picture, 41 the last one */
+    assert(opened(0)==10&&opened(5)==15&&opened(6)==GALLERY_FIRST&&entry[1]==100&&opened(49)==GALLERY_FIRST&&entry[1]==143);
     return 0;
 }

@@ -19,6 +19,7 @@ struct kingdom_kept {
     u32 experience, dera, pieces[BOSSES], feathers, beaten;     /* a bit a chart: boss + 9 * chart; a feather can be lost */
     u16 jewels;
     u8 combo, treasure[TREASURES];
+    u8 enemy[8];                        /* those that were beaten, a bit each: the gallery's */
 };
 #define kd_kept ((struct kingdom_kept *)(sdb.event->kingdom->state + 4))
 /* and what a game brings */
@@ -244,6 +245,7 @@ static void kingdom_finish(void)
     for (i = 0; i < KINGDOM_STAGES; i++) {
         kd.jewel[i] = -1;
         if (!kd.song[i].met || !kd.song[i].won) continue;
+        kept->enemy[kd.song[i].enemy >> 3] |= 1 << (kd.song[i].enemy & 7);
         kd.experience += kingdom_times(kingdom_enemies[kd.song[i].enemy].experience, TREASURE_EXPERIENCE);
         kd.dera += kingdom_times(kingdom_enemies[kd.song[i].enemy].dera, TREASURE_DERA);
         kd.jewel[i] = kingdom_jewel(kd.song[i].enemy);
