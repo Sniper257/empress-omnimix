@@ -2780,6 +2780,7 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
+    { 0x15e1e0, 0x0c04bfb0, 0 },                                                     /* the class's result fades in once, by its own clip */
     { 0x15a834, 0x34440011, 0x34040009 },                                           /* MODE SELECT: PLAY STYLE's window has the arcades' own sound (1004f19c) */
     { 0x17cdc0, 0x2861003d, 0x28610079 }, { 0x17cde0, 0x3c038888, 0x3c03cccc }, { 0x17cde4, 0x34638889, 0x3463cccd },    /* stage result: a bonus waits 120, runs over in 160, */
     { 0x17ce04, 0x00031943, 0x000319c3 }, { 0x17ce2c, 0x28610079, 0x28610119 }, { 0x17ce64, 0x2861003d, 0x28610001 },    /* and the DJ LEVEL follows at once */

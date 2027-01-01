@@ -1786,6 +1786,12 @@ class_counts_hook:
 1:      j 0x15db98
         nop
 
+        # 0x15e5dc (scene in s3)
+        .globl class_leaves_hook
+class_leaves_hook:
+        j class_leaves
+        move $4, $19
+
         # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In the later arcades'
         # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
         .globl course_light_hook
