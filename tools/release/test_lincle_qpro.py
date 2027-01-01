@@ -1,4 +1,5 @@
 """Lincle's Qpros: their sheets and corners (lincle_qpro.py), dressing and drawing (offdisc/qpro.c)."""
+import json
 import re
 import struct
 import subprocess
@@ -15,6 +16,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lincle_qpro as Q  # noqa: E402
 import lincle_qpro_own as W  # noqa: E402
+from builder_text import TEXT  # noqa: E402
 import native_anim as N  # noqa: E402
 from fast_lzss import lzss  # noqa: E402
 
@@ -107,7 +109,7 @@ class OwnPictures(unittest.TestCase):
         self.assertEqual(W.write_templates(self.folder), [])            # never over what is there
         own = W.Own(self.folder)
         self.assertFalse(own.parts)
-        self.assertTrue(all('nothing drawn yet' in m for m in own.messages))
+        self.assertEqual([found[:2] for found in own.found], [(name, 'blank') for name in W.FILES])
 
     def painted(self, name, times=1, but=()):
         image = W.template(name)
@@ -136,9 +138,22 @@ class OwnPictures(unittest.TestCase):
         (self.folder / 'july-head.png').write_text('no picture')
         own = W.Own(self.folder)
         self.assertFalse(own.parts)
-        self.assertIn('july-hair.png is 150x120, it must be 160x120. Not used.', own.messages)
-        self.assertIn('july-body.png: the left arm is empty. Not used.', own.messages)
-        self.assertIn('july-head.png is not a picture that can be read. Not used.', own.messages)
+        self.assertEqual([W.said(*found) for found in own.found], [
+            'july-head.png: is not a picture that can be read. Not used', 'july-hair.png: is 150x120, it must be 160x120 or 2 to 8 times that. Not used',
+            'july-body.png: nothing is drawn for: left arm. Not used'])
+
+    def test_the_builder_has_words_for_all_of_it(self):
+        states = ('used', {}), ('size', {'size': '1x1', 'need': '2x2'}), ('unreadable', {}), ('empty', {'pieces': [0, 10]}), ('blank', {}), ('absent', {})
+        for text in TEXT.values():
+            self.assertEqual((len(text['q_files'].split('|')), len(text['q_pieces'].split('|'))), (len(W.FILES), len(W.PIECES)))
+            for name in W.FILES:
+                for state, values in states:
+                    self.assertIn(name, W.said(name, state, values, text))
+
+    def test_the_builder_asks_by_a_command(self):
+        answer = lambda *more: json.loads(subprocess.run([sys.executable, '-B', W.__file__, self.folder, *more], check=True, capture_output=True, text=True).stdout)
+        self.assertEqual(answer('--write'), {'written': list(W.FILES), 'found': [[name, 'blank', {}] for name in W.FILES], 'figures': []})
+        self.assertEqual(answer()['written'], [])
 
     def test_every_file_is_for_a_part_that_is_left_out(self):
         self.assertEqual({(k, n) for k, n, *_ in W.FILES.values()}, {(k, n) for k, names in Q.LEFT_OUT.items() for n in names})
