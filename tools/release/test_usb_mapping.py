@@ -1,5 +1,6 @@
 """USB controllers: a report that arrives while the last one is read is not a disconnection, a host that is there already is used,
 and Yuancon's miniDX is read, one device for joystick, mouse and keyboard."""
+import re
 import subprocess
 import tempfile
 import unittest
@@ -175,6 +176,20 @@ int main(void){
  lost=0;about[0]=board;size[0]=sizeof board;about[1]=pad;size[1]=sizeof pad;
  {DEVICE(FACE(0,1,1),HID(sizeof board),INPUT(0x81,8),FACE(1,0,0),HID(sizeof pad),INPUT(0x82,64));plug(config);assert(found()==1);unplug();}
  {DEVICE(FACE(0,1,1),HID(sizeof board),INPUT(0x81,8));plug(config);assert(!found()&&diagnostics.stage==MU_REJECTED&&diagnostics.result==MH_NOT_GAMEPAD);}
+ return 0;}
+''', 'usb_hid/hid_report.c', 'usb_hid/bindings.c', 'usb_hid/scratch.c')
+
+    def test_the_minidx_on_a_console(self):
+        """Its configuration as USB TEST 3 showed it on a PS2 (1 Jan 2027): a serial port's two interfaces, then the controller's, reports of 16 bytes."""
+        about = re.search(r'static const uint8_t about\[\]=\{.*?\};', Path(__file__).read_text(encoding='utf-8'), re.S).group(0)
+        self.run_c(HOST + about.replace('about[]', 'joystick[]') + '''
+static const uint8_t config[]={9,2,100,0,3,1,0,160,250,8,11,0,2,2,2,0,0,9,4,0,0,1,2,2,0,0,5,36,0,16,1,4,36,2,6,5,36,6,0,1,5,36,1,1,1,7,5,129,3,16,0,16,9,4,1,0,2,10,0,0,0,7,5,2,2,64,0,0,7,5,131,2,64,0,0,9,4,2,0,1,3,0,0,0,9,33,1,1,0,1,34,177,0,7,5,132,3,64,0,1};
+int main(void){
+ about[2]=joystick;size[2]=sizeof joystick;the_config=config;
+ assert(sizeof joystick==177&&probe(1)&&!connect(1));while(turn()){}
+ assert(devices[0].configured&&devices[0].info.identity.interface==2&&!devices[1].running);
+ uint8_t r[16]={6,1},rest[16]={6};
+ for(int i=0;i<5000;i++){send(3,i&1?rest:r,16);assert(devices[0].info.connected&&!devices[0].info.errors&&devices[0].values.value[0]==!(i&1));}    /* on and on */
  return 0;}
 ''', 'usb_hid/hid_report.c', 'usb_hid/bindings.c', 'usb_hid/scratch.c')
 

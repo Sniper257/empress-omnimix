@@ -21,6 +21,7 @@
 #include "disc_game.h"
 #include "usb_input.h"
 #include "loader_usb.h"
+#include "usbd_small.h"
 
 #define SECTOR 2048u
 #define CHUNK 256u                                      /* sectors between two looks at the controllers */
@@ -67,24 +68,32 @@ static void usb_start(void)
     mui_ensure_boot();
 }
 
-extern unsigned char loader_usbd[];
-extern unsigned loader_usbd_size;
+extern unsigned char mui_usbd[];
+extern unsigned mui_usbd_size;
 static void iop_restart(const char *with)
 {
     while (!SifIopReset(with, 0));
     while (!SifIopSync());
 }
 
+/* The loader's USB host gives way to ours, with the small pools and stacks that the loader's has */
+static void loader_usb(void)
+{
+    static unsigned char host[0x8000] __attribute__((aligned(64)));
+    memcpy(host, mui_usbd, mui_usbd_size);
+    for (u32 i = 0; i < sizeof usbd_small / sizeof *usbd_small; i++) host[usbd_small[i][0]] = usbd_small[i][1];
+    if (!loader_usb_ours(host, mui_usbd_size)) return;
+    FlushCache(0);
+    mui_host_ours = 1;
+    iop_restart("");
+    SifInitRpc(0);
+}
+
 static void modules(void)
 {
     static const char *const name[] = { "rom0:SIO2MAN", "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
     SifInitRpc(0);
-    if (loader_usb_ours(loader_usbd, loader_usbd_size)) {
-        FlushCache(0);
-        mui_host_ours = 1;
-        iop_restart("");
-        SifInitRpc(0);
-    }
+    loader_usb();
     for (u32 i = 0; i < sizeof name / sizeof *name; i++) SifLoadModule(name[i], 0, 0);
     padInit(0);
     for (int port = 0; port < 2; port++) padPortOpen(port, 0, pads[port]);
