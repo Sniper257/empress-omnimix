@@ -44,7 +44,8 @@ static const struct {
 static s32 kingdom_feather(s32 boss, s32 chart) { return (kd_kept->feathers & FEATHER(boss, chart)) != 0; }
 static s32 kingdom_pieces(s32 boss) { return story_ones(kd_kept->pieces[boss]); }
 /* 0 the first map, 1 the second, once the first one's last boss is beaten */
-static s32 kingdom_map(void) { return ((kd_kept->feathers | kd_kept->beaten) & (FEATHER(BOSS_FIRST, 0) | FEATHER(BOSS_FIRST, 1) | FEATHER(BOSS_FIRST, 2))) != 0; }
+static s32 kingdom_beaten(s32 boss) { return ((kd_kept->feathers | kd_kept->beaten) & (FEATHER(boss, 0) | FEATHER(boss, 1) | FEATHER(boss, 2))) != 0; }
+static s32 kingdom_map(void) { return kingdom_beaten(BOSS_FIRST); }
 /* the boss whose pieces a place has, -1 = none */
 static s32 kingdom_boss_of(s32 place)
 {

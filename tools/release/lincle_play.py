@@ -1,4 +1,4 @@
-"""The Lincle arcade's play screen for its PS2 game, as Resort Anthem's (resort_play.py), whose fourth frame it has too. Its FULL COMBO is
+"""The Lincle arcade's play screen for its PS2 game, as Resort Anthem's (resort_play.py). Its FULL COMBO is
 a file of its own, of ten the one that a player starts with."""
 import note_choices
 import resort_play as R
@@ -20,8 +20,7 @@ CELL, WIDE_CELL = (4, 15), 7                            # two percent of the gau
 LIGHTS, BOX = {109: (131, 137), 146: (132, 138)}, (('_sp_bline', (8, 14)), ('_dp_bline', (-6, 14)))      # SINGLE's and DOUBLE's
 ROOM = 712                                              # sprites in each of them
 HIDDEN = 'bpm_min', 'bpm_max'
-WIDE_EFFECT = {'lincle': 86, 'lincle_silver': 86, 'lincle_purple': 86, 'resort_anthem_silver': 80}
-OTHERS = {'resort_anthem_silver': 3}                    # its number here
+WIDE_EFFECT = {'lincle': 86, 'lincle_silver': 86, 'lincle_purple': 86}
 
 
 def gauge(art):
@@ -52,11 +51,8 @@ def framed(native, arts):
 
 
 def placed(calls, places, name):
-    if name in OTHERS:
-        one, two = R.FRAMES[name], R.DOUBLES[name]
-    else:
-        one, two = FRAMES[name], DOUBLES[name]
-        calls, places = ({**c, own[1]: EFFECT} for c, own in ((calls, R.CALLS), (places, R.DOUBLE_CALLS)))
+    one, two = FRAMES[name], DOUBLES[name]
+    calls, places = ({**c, own[1]: EFFECT} for c, own in ((calls, R.CALLS), (places, R.DOUBLE_CALLS)))
     return R.put(calls, R.CALLS, one, PERCENT_STEPS), R.put(places, R.DOUBLE_CALLS, two, DOUBLE_STEPS)
 
 

@@ -3,7 +3,6 @@ and eighteen lane covers that EMPRESS has not, and its five other loops of song 
 custom/catalog.txt."""
 from functools import partial
 
-import lincle_play
 import older_frames
 import resort_customize as R
 import resort_items
@@ -57,7 +56,7 @@ def title(arts):
     return out
 
 
-OFFER = R.Offer({9: 'exp09_00', 10: 'exp10_12', 11: 'exp11_02'}, (9, 10, 11), COVERS, {**older_frames.LINCLE, **lincle_play.OTHERS}, title, names, 5,
+OFFER = R.Offer({9: 'exp09_00', 10: 'exp10_12', 11: 'exp11_02'}, (9, 10, 11), COVERS, older_frames.LINCLE, title, names, 5,
                 partial(R.own_plate, nearest=NINTH), narrators)
 offered = partial(R.offered, offer=OFFER)
 FILES = 'title', *OFFER.files

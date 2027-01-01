@@ -6,6 +6,7 @@
 #define POPUP_ROOM 0x60000              /* bytes in one piece for a picture and to spare */
 #define POPUP_FADE 16
 #define POPUP_READ 30                   /* until then no button ends it */
+#define POPUP_STAYS 180                 /* Lincle's window goes by itself then (its arcade's 1006c840) */
 #define POPUP_LAYER 4
 #define POPUP_CLEARS 2                  /* frames until what the last ones drew is not needed any more */
 #define SCENE_METHODS 36
@@ -15,6 +16,8 @@
 #define popup_told_event (ev_ranks >> 8 & EVENT_ALL)
 #define POPUP_REWARD (POPUPS - REWARDS)
 #define POPUP_TOLD 8                    /* in ev_plays */
+#define POPUP_PRIZE (HOME_SONGS + EVENT_SONGS)      /* prizes.c: in the other arcades' games in place of SIRIUS's frames; */
+#define PRIZE_TOLD (2 * HOME_SONGS)     /* in ev_home */
 #ifndef POPUP_TEST
 #define popup_loaded() ((s32 (*)(void))0x12ffa0)()
 #define popup_ask(container) ((void (*)(s32))0x136190)(container)
@@ -38,6 +41,7 @@ static void popup_tell(s32 i)
     if (i >= POPUP_REWARD) ev_plays |= 1u << (POPUP_TOLD + i - POPUP_REWARD);
     else if (i == POPUP_REWARD - 1) ev_party |= PARTY_TOLD;
     else if (i < HOME_SONGS) ev_home |= 1u << (HOME_SONGS + i);
+    else if (skin.home_game >= GAME_RESORT && i >= POPUP_PRIZE) ev_home |= 1u << (PRIZE_TOLD + i - POPUP_PRIZE);
     else if ((i -= HOME_SONGS) < EVENT_SONGS) {
         if (skin.home_game == GAME_SIRIUS && i < EV_LAST && !(popup_told_event >> (i & ~3) & 15)) popup.frame = i / 4;
         ev_ranks |= 1u << (8 + i);
@@ -53,6 +57,7 @@ static s32 popup_next(void)
         if (i < HOME_SONGS ? home >> i & 1 : songs >> (i - HOME_SONGS) & 1) return i;
         LOOP_PAD();
     }
+    for (i = 0; i < PRIZES; i++) { if (!(ev_home >> (PRIZE_TOLD + i) & 1) && prize(i) == 2) return POPUP_PRIZE + i; LOOP_PAD(); }
     if (party_there() && party_song_won() && !(ev_party & PARTY_TOLD)) return POPUP_REWARD - 1;
     for (i = 0; i < REWARDS; i++) {
         if (sdb.event->reward[i] != NOSLOT && !(ev_plays >> (POPUP_TOLD + i) & 1) && (i < REWARD_COVERS || sdb.event->musics) && reward_won(i)) return POPUP_REWARD + i;
@@ -104,7 +109,7 @@ void popup_frame(u8 *scene)
     } else {
         if (!popup_loaded()) return;
         if (!popup.tick++) popup_sound();
-        if (!popup.leaving && popup.tick > POPUP_READ && popup_button()) popup.leaving = POPUP_FADE;
+        if (!popup.leaving && popup.tick > POPUP_READ && (popup_button() || (skin.home_game == GAME_LINCLE && popup.tick >= POPUP_STAYS))) popup.leaving = POPUP_FADE;
         level = popup.leaving ? popup.leaving * 100 / POPUP_FADE : popup.tick < POPUP_FADE ? popup.tick * 100 / POPUP_FADE : 100;
         popup_draw(POPUP_CONTAINER << 16, level);
         if (!popup.leaving || --popup.leaving) return;

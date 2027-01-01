@@ -15,8 +15,7 @@ import sirius_play  # noqa: E402
 class Play(unittest.TestCase):
     def test_every_frame_has_places(self):
         self.assertEqual((set(P.FRAMES), set(P.DOUBLES)), (set(F.LINCLE), set(F.LINCLE)))
-        self.assertEqual(P.OTHERS, {n: k for n, k in F.RESORT.items() if n in P.OTHERS})
-        for name in (*F.LINCLE, *P.OTHERS):
+        for name in F.LINCLE:
             one, two = F.moved(F.RESORT_CALLS, name), F.moved(F.RESORT_DOUBLE, name, F.DOUBLE_MOVED)
             calls, places = P.placed(one, two, name)
             self.assertEqual((set(calls), set(places)), (set(one), set(two)))
@@ -55,7 +54,7 @@ class Play(unittest.TestCase):
         self.assertIn('CELL=%d<<16|%d,' % (sirius_play.CONTAINER, sirius_play.SPRITES + 1), source)
         main = (offdisc / 'launcher' / 'main.c').read_text(encoding='utf-8')
         names = re.search(r'lincle\[EVENT_FRAMES\] = \{ (.+?) \}', main)[1].replace('"', '').split(', ')
-        self.assertEqual(['lincle', *names], [*F.LINCLE, *P.OTHERS])
+        self.assertEqual(['lincle', *names], [*F.LINCLE])
 
     def test_every_full_combo_leaves_the_same_numbers_free(self):
         from native_anim import SPRITE, Record, Sprite
