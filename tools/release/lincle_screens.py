@@ -231,10 +231,10 @@ def title(native, arts):
 
 def result(native, arts):
     """CLEAR, FAILED and FULL COMBO go as the count ends (1005ff3f)."""
-    made = R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE))
+    R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE))
     for a in (native.animations[n] for n in WORDS):
         a.records, a.length = [r.moved(0, 0, end=min(r.end, COUNTED + 1)) for r in a.records if r.start <= COUNTED], COUNTED
-    return made
+    R.record_lines(native, arts('result', RESULT_HALVED), [*R.RECORD_LINES, 'ec_exhcle'])
 
 
 BUILD = {3: title, 459: mode, 297: partial(R.options, there=OPTIONS, howto='tutorial'), 2: result, 308: partial(R.game_over, **GAME_OVER),

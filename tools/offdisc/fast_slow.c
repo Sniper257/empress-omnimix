@@ -406,6 +406,7 @@ static void fs_result_plates(u32 side)
         }
     }
 }
+#include "new_record.c"
 unsigned long long fs_result(FS_ARGS)
 {
     unsigned long long r=fs_result_body(FS_PASS);
@@ -415,7 +416,7 @@ unsigned long long fs_result(FS_ARGS)
      * Suppress only the leaving-result fade/black states6/7 and scene exit. */
     u32 result=fs_word(0x2ad310),side=(u32)b;
     if(!a || side>1 || !result || fs_word((u32)a+0x2c)!=3 || fs_word(result+0x13c4)>5 || (s32)fs_word(result+0x88+side*4)<=0)return r;
-    if(skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT){fs_result_plates(side);return r;}
+    if(skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT){fs_result_plates(side);new_record_frame((u8 *)(u32)a,side,(s32)fs_word(result+0x88+side*4),(s32 *)(result+0x13c4));return r;}
     if(!fast_slow_enabled || !fs_counters_enabled || !fs_counts_on(side) || !fs_result_font_ready())return r;
     fs_counter(side,106+(s32)side*360,443,70,0);
     return r;

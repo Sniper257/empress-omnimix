@@ -2780,6 +2780,10 @@ static const u32 LATER_ARCADES[][3] = {
     { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
     { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
+    { 0x15a834, 0x34440011, 0x34040009 },                                           /* MODE SELECT: PLAY STYLE's window has the arcades' own sound (1004f19c) */
+    { 0x17cdc0, 0x2861003d, 0x28610079 }, { 0x17cde0, 0x3c038888, 0x3c03cccc }, { 0x17cde4, 0x34638889, 0x3463cccd },    /* stage result: a bonus waits 120, runs over in 160, */
+    { 0x17ce04, 0x00031943, 0x000319c3 }, { 0x17ce2c, 0x28610079, 0x28610119 }, { 0x17ce64, 0x2861003d, 0x28610001 },    /* and the DJ LEVEL follows at once */
+    { 0x2293fc, 0x0c08aa30, 0 }, { 0x229450, 0x0c08aa30, 0 },                       /* song select: no card beside a folder (10086300, 100267c0) */
 };
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
@@ -2787,6 +2791,8 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
+    { 0x183ab8, 0x3c036666, 0x3c034444 }, { 0x183ac0, 0x34636667, 0x34634445 }, { 0x183af0, 0x00031983, 0x00031943 },    /* stage result: the score counts for 120 frames */
+    { 0x1797cc, 0x10450080, 0x10000080 },                                           /* DJ LEVEL: the crowd after every game */
 };
 
 /* the PS2 game Lincle */
@@ -2798,7 +2804,6 @@ static const u32 LINCLE_SCREENS[][3] = {
     { 0x1716b0, 0x2403006d, 0x24030067 },                                           /* COURSE SELECT: the difficulties 103 apart */
     { 0x17cd84, 0x28610079, 0x28610050 }, { 0x17cd94, 0x28610079, 0x28610050 },     /* the result: the letters when the count is over (stage_result.c) */
     { 0x17eae8, 0x240b0050, 0x240b0064 },                                           /* and the ground behind the gauge's line whole */
-    { 0x2293fc, 0x0c08aa30, 0 }, { 0x229450, 0x0c08aa30, 0 },                       /* song select: no card beside a folder (100267c0) */
     { 0x172270, 0x28420020, 0x28420001 },                                           /* and a chosen course's screen goes when its clip is over */
     /* the player's plate behind the card: CLASS, COURSE and song select */
     { 0x16e000, 0x2405000a, 0x2405000d }, { 0x16e134, 0x2405000a, 0x2405000d }, { 0x171e70, 0x2405000b, 0x2405000f }, { 0x171f90, 0x2405000b, 0x2405000f },

@@ -14,8 +14,8 @@ HARNESS = r'''
 #include <string.h>
 typedef unsigned char u8; typedef unsigned u32;
 static struct { u32 *title_marks; } sdb_, *sdb = &sdb_;
-static int menu_look;
-#define MENU_SIRIUS 1
+static int whole;
+static int look_whole(void) { return whole; }
 static u32 taken;
 static void *tab_alloc(u32 n) { taken = n; return calloc(n, 1); }
 static const char *text = "", *build = "";
@@ -26,7 +26,7 @@ static char *slurp(const char *path, int *len) { *len = strlen(file(path)); retu
 int main(int n, char **v)
 {
     if (n > 1) text = v[1];
-    if (n > 2) { build = v[2]; menu_look = atoi(v[3]); }
+    if (n > 2) { build = v[2]; whole = atoi(v[3]); }
     if (title_marks()) return 1;
     if (sdb->title_marks) fwrite(sdb->title_marks, 1, taken, stdout);
     return 0;

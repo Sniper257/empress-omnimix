@@ -1765,6 +1765,27 @@ class_ground_hook:
         jr $31
         nop
 
+        # 0x15db94 (scene in s1), how far that result's numbers have run up, of 15: in the later arcades (1003eb90) nothing for 120 frames
+        # of the screen, then 8 % a frame
+        .globl class_counts_hook
+class_counts_hook:
+        lui $3, %hi(skin+148)           # home_game
+        lw $3, %lo(skin+148)($3)
+        slti $3, $3, 2                  # GAME_RESORT
+        bnez $3, 1f
+        lw $18, 0xc($2)
+        lw $18, 0x38($17)
+        addiu $18, $18, -120
+        sra $3, $18, 31
+        nor $3, $3, $0
+        and $18, $18, $3
+        li $3, 5
+        div $0, $18, $3
+        mflo $3
+        addu $18, $18, $3
+1:      j 0x15db98
+        nop
+
         # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In the later arcades'
         # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
         .globl course_light_hook
