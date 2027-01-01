@@ -2006,7 +2006,7 @@
   "tools/release/test_title_colours.py": "0a51d8ebfc3f677e0a513723af726c28a10f5f6a78567c94bbe61f27646c22ca",
   "tools/release/test_title_fixes.py": "b6b619aa280067eb7aa154e037449c93807f74d983679e8f63091b7600cff106",
   "tools/release/test_title_marks.py": "8053b8c8d9ca32684610fc041f7179baa28a3154bcdeab6a329b4cae2976d29f",
-  "tools/release/test_usb_mapping.py": "5a0b0427697c3fa20cee659aa7c94d4986ea93e66f0e760cf79b7aa5d6ee9fb2",
+  "tools/release/test_usb_mapping.py": "dad0acfc44c817f54e9d091df6d78aa459da23833804b5e488dc25a0955ca31e",
   "tools/release/test_wheel_titles.py": "1c2f2934f4aa8f9d1ec5d25b153c97bdaaae94da0f1b8963a8a074f625adcff0",
   "tools/release/test_xor_delta.py": "ac9fbcd14482390320efeeea7093c8bdf18901072be2b28c1c8b777ee263e5a5",
   "tools/release/text-fonts/arcade-corpus.json": "694346aed737ce8d79752e0c4480365b2c3421c801498f45faee536f591b63f6",
