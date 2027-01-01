@@ -143,7 +143,8 @@ static pool_t *pool_live(u8 *ctx)
     return p;
 }
 
-static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_of(s32 k), event_chart(s32 k, u32 charts, s32 d), event_all(void);          /* event.c */
+static s32 vf_of(s32 id), event_on(void), event_locked(s32 k), event_of(s32 k), event_chart(s32 k, u32 charts, s32 d), event_all(void), event_waits(void), event_alias(s32 key, s32 other);          /* event.c */
+static u32 event_opened(s32 k, u32 charts);
 /* the virtual folder our counts and lists answer for, -1 = the game's alone */
 static s32 folder_vf(u8 *ctx, pool_t *p, s32 id)
 {
@@ -157,7 +158,7 @@ static int failed_on(void) { return skin.home_game && sdb.fold_n[FAILED_FOLDER -
 static s32 vf_of(s32 id)
 {
     if (id == 0) return VF_ALL;
-    if (id == 0x2a && event_on()) return VF_EVENT;
+    if (id == 0x2a && event_on() && event_waits() < 0) return VF_EVENT;
     if (id == 1 && sdb.all_charts) return VF_EMPRESS;
     if (id == FAILED_FOLDER && failed_on()) return VF_FAILED;
     if ((u32)(id - FOLD0) < NFOLD) return id - FOLD0;
@@ -591,7 +592,7 @@ void fold_build(u8 *ctx)
         s8 shown[5], event[5];
         u32 bits = sdb.var_main && sdb.var_main[k] != NOSLOT ? 0 : slot_listed(ctx, k, dp);      /* variants: no folder */
         s32 locked = bits && event_locked(k), style = sdb.slot_fold[k], title = VF_ALPHA + alpha(slot_summary(k)[SUM_TITLE]);
-        p->listed[k] = bits;
+        p->listed[k] = bits = event_opened(k, bits);
         if (!bits) { LOOP_PAD(); continue; }
         s32 in_event = event_on() && event_of(k) >= 0;
         for (d = 0; d < 5; d++) { shown[d] = chart_for(bits, d); event[d] = in_event ? event_chart(k, bits, d) : -1; LOOP_PAD(); }
@@ -1298,15 +1299,18 @@ static s32 home_folder(void) { return skin.home_folder && shown(skin.home_folder
  * home folder's own bar, so that folder is open. Not in BEGINNER, whose one list has no folder. */
 s32 saved_song(u8 *save)
 {
-    s32 song = I32(save + 0x68);
+    s32 song = I32(save + 0x68), waits = event_waits();
+    if (waits >= 0) return event_alias(SONG_KEY + waits, song);
     return song == -1 && home_folder() && I32(MS_STATE + 0x38) ? ROW_FOLDER : song;
 }
 
 /* FUN_001d85c0 (saved folder; 0 / -1 when none): a folder in the menu */
 s32 saved_folder(s32 id)
 {
+    s32 waits = event_waits();
+    if (waits >= 0 && shown(FOLD0 + sdb.slot_fold[waits])) return FOLD0 + sdb.slot_fold[waits];
     if (id == -1 && home_folder()) return skin.home_folder;
-    if (id == 0x2a) return rotation_on() && !event_on() ? first_folder() : id;
+    if (id == 0x2a) return rotation_on() && (!event_on() || waits >= 0) ? first_folder() : id;
     if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD) && shown(id)) return id;
     if (id == RM_EXH_FOLDER && RM_ACTIVE(RM_EXHARD)) return id;        /* ReMOD's EX-HARD CLEAR folder */
     return first_folder();
