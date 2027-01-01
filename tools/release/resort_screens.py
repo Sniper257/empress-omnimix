@@ -764,7 +764,7 @@ def more(originals, arts, page):
     import resort_gallery
     import resort_messages
     import resort_names
-    return ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts))
+    return ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals))
 
 
 def made(originals, arts, progress, page=None, label='resort anthem', builders=builders, more=more):

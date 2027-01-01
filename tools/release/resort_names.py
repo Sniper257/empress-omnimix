@@ -1,7 +1,8 @@
 """The names of the styles' folders in Resort Anthem as a PS2 game, on the wheel's bar and beside it: the arcade's own pictures. OLD VERSION,
-which it has not, is set from the letters of others. They bring their colours with them, as the sheets of these containers are made anew."""
+which it has not, is set from the letters of others; SORT BY STYLE is in EMPRESS's, as her other orders are. They bring their colours with them, as the sheets of these containers are made anew."""
 import struct
 
+import arcade_style
 import sirius_names
 
 FILE, OLD = 'mlist', 'old_version'
@@ -67,11 +68,29 @@ def sprites(images):
     return out
 
 
-def made(arts, own={}):
+def sort_by_style(originals, art):
+    """Its row on the arcade's bar, and its title."""
+    import resort_select
+    from PIL import Image
+    from text_native import Container
+
+    def coloured(cont, data):
+        w, h, sheet = struct.unpack_from('<3H', data, 4)
+        palette = [(*c[:3], min(255, 2 * c[3])) for c in cont.palette(sheet)]
+        image = Image.new('RGBA', (w, h))
+        image.putdata([palette[i] for i in data[12:12 + w * h]])
+        return image
+    wheel, screen = Container(originals[0]), Container(originals[303])
+    row = coloured(wheel, arcade_style.sort_row(wheel))
+    return resort_select.bar(row, art.image('so_' + resort_select.OWN_BARS[arcade_style.SORT_BAR])), coloured(screen, arcade_style.sort_title(screen))
+
+
+def made(arts, originals, own={}):
     """{file: bytes}. own: {a later style: its picture's name}."""
     art, out = arts(FILE), {}
     for kind, prefix in KINDS.items():
         images = {style: art.image(prefix + name) for style, name in {**STYLES, **own}.items()}
         images[OLD] = old_version(art, kind)
         out.update(zip((sirius_names.FILE % (style, kind) for style in images), sprites(list(images.values()))))
+    out.update((name, *sprites([image])) for name, image in zip(arcade_style.SORT_FILES, sort_by_style(originals, art)))
     return out

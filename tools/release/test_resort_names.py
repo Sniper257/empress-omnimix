@@ -2,6 +2,7 @@ import re
 import struct
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     import numpy as np
@@ -33,7 +34,11 @@ class Names(unittest.TestCase):
         class Art:
             def image(self, name):
                 return word(len(words.get(name, 'ABC')))
-        made = N.made(lambda name: Art())
+        art = Art()
+        with mock.patch.object(N, 'sort_by_style', lambda originals, arts: (word(3), word(5))):
+            made = N.made(lambda name: art, {})
+        orders = [made.pop(name) for name in N.arcade_style.SORT_FILES]
+        self.assertEqual([struct.unpack_from('<3H', o, 4) for o in orders], [(34, 14, N.OWN), (54, 14, N.OWN)])
         self.assertEqual(set(made), {sirius_names.FILE % (style, kind) for style in (*N.STYLES, N.OLD) for kind in N.KINDS})
         colours = {}
         for name, data in made.items():

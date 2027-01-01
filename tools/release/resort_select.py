@@ -13,15 +13,15 @@ LEVEL_DIGITS = {'b': 113, 'y': 140, 'a': 101}            # NORMAL, HYPER, ANOTHE
 LEVEL_ORDER = 1, 10, 11, 12, *range(2, 10)
 BEGINNER_SIGNS, QUESTION = 125, 100
 BARS = {22: '5key_ascr_clear', 24: 'b_all', 25: 'b_alphabet', 26: 'b_difficulty', 27: 'b_djlevel', 28: 'b_version', 30: 'clear', 32: 'eclear',
-        39: 'fcombo1', 40: 'fcombo2', 41: 'fcombo3', 42: 'hclear', 44: 'dead', 46: 'nplay'}
+        39: 'fcombo1', 40: 'fcombo2', 41: 'fcombo3', 42: 'hclear', 46: 'nplay'}
 OWN_BARS = {23: 'noscore', 29: '5key_ascr_clear', 31: 'b_alphabet', 33: 'mybest', 34: 'mybest', 35: 'b_djlevel', 36: 'local_win', 37: 'b_version',
-            38: 'b_version', 43: 'eclear', 45: 'noscore', 47: 'mybest', 48: 'nplay', 49: 'wvote', 50: 'wvote', 51: 'wvote', 52: 'wvote', 53: 'wvote', 54: 'hclear'}
+            38: 'b_version', 43: 'eclear', 44: 'dead', 45: 'noscore', 47: 'mybest', 48: 'nplay', 49: 'wvote', 50: 'wvote', 51: 'wvote', 52: 'wvote', 53: 'wvote', 54: 'hclear'}
 NAMES = {66: 'q_t', 69: 'djlv_aaa', 70: 'djlv_aa', 71: 'all_v', **{73 + k: 'djlv_' + c for k, c in enumerate('abcdef')}, 80: '16th', 81: 'u_z', 82: 'other',
          83: 'dif12', 84: 'dif10', 85: 'a_d', 86: 'dif11', 87: 'e_h', 88: 'i_l', 89: 'm_p', **{88 + k: 'dif%d' % k for k in range(2, 10)}, 99: 'dif1'}
 CARD = {173: 'ex_score', 210: 'sco_data_bar', 153: 'ec_5k_ascr_clear', 154: 'ec_easyc', 155: 'ec_fcb', 156: 'ec_fcr', 157: 'ec_fcw', 158: 'ec_hdcle', 169: 'ec_nplay',
         174: 'ec_clear', 178: 'ec_faile', **{191 + k: 'ec_num%d' % k for k in range(10)}}     # the score card's
 LAMP_AT = 2, 2                                          # the game shows a lamp 4 px beside its row, the arcade 6: what is cut off is black
-CAP, PLAIN, LETTERING_Y = 11, 262, 3                    # columns: a bar's left end, one without lettering; how much lower the lettering is in the higher bar
+CAP, OWN_CAP, PLAIN, LETTERING_Y = 11, 13, 262, 3       # columns: a bar's left end, EMPRESS's, one without lettering; how much lower the lettering is in the higher bar
 
 # Container 303
 MAINS, BEGINNER = (6, 7, 14, 15, 17), 15
@@ -37,7 +37,7 @@ SIGNS = 161, 160                                        # the PS2's buttons for 
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
 TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
           121: 'a_d', 122: 'e_h', 123: 'i_l', 120: 'm_p', 73: 'q_t', 106: 'u_z', 110: 'other', **{65 + k: 'lv_' + c for k, c in enumerate(('aaa', 'aa', *'abcdef'))},
-          88: 'nopl', 104: 'fcombo_clear', 99: 'hard_clear', 100: 'clear', 98: 'easy_clear', 75: '5key_ascr_clear', 93: 'miss', 80: 'rival_win', 79: 'rival_lose',
+          88: 'nopl', 104: 'fcombo_clear', 99: 'hard_clear', 100: 'clear', 98: 'easy_clear', 75: '5key_ascr_clear', 80: 'rival_win', 79: 'rival_lose',
           78: 'rival', 145: 'version', 148: 'difficulty', 144: 'alphabet', 146: 'playdata'}
 NUMBER_DIGITS = 174
 WINDOW = 37, 126, 195                                   # the window that waits under the foot of the screen
@@ -69,7 +69,7 @@ def bar(own, image):
     out.paste(out.crop((PLAIN, 0, PLAIN + 1, out.height)).resize((out.width - CAP - 4, out.height)), (CAP, 0))
     pixels = np.asarray(own.convert('RGBA')).astype(int)
     lettering = np.abs(pixels - np.median(pixels[:, PLAIN - 16:PLAIN + 16], axis=1, keepdims=True)).max(2) > 8
-    lettering[:, :CAP] = False
+    lettering[:, :OWN_CAP] = False
     out.paste(own, (0, LETTERING_Y), Image.fromarray(lettering))
     return out
 
@@ -207,6 +207,8 @@ def titled(native, art, style):
     row.paste(row.crop((left, 0, left + 1, row.height)).resize((right - left, row.height)), (left, 0))
     row.alpha_composite(art.image('so_' + style), (16, 9))
     S[EVENT_BAR].image = row
+    for n, name in M.FAILED.items():
+        S[n] = Sprite(art.image(name.lower()))
     for k in range(10):
         S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
 

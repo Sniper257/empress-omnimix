@@ -224,5 +224,5 @@ def more(originals, arts, page):
     import lincle_play
     import resort_messages
     import resort_names
-    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, {'lincle': '19th'})), \
+    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'})), \
         ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))), ('other song selects', lambda: lincle_select.others(originals[303], arts))

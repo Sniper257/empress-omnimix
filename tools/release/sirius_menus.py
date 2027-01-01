@@ -525,7 +525,7 @@ NESTED = 11, 35, 36
 PLACE = 1, 8                                            # the question before EMPRESS PLACE, its door: not in SIRIUS PS2
 UNDER = 36                                              # select_badges.c: free for what moves under the menu
 # sprites of EMPRESS's screen that nothing but its animations showed
-FAILED = {28: 'SO_DEAD', 29: 'SS_MISS'}                  # the folder's row and its name when it is open, in places of EMPRESS_ONLY (launcher/main.c)
+FAILED = {28: 'SO_DEAD', 29: 'SS_MISS'}                  # the folder's row and its name when it is open, in places of EMPRESS_ONLY (launcher/main.c); the later arcades' too
 PLACE_ONLY = {1, 9, 10, 19, 124, 125, 127, 134, 140, 143}
 EMPRESS_ONLY = {2, 3, 8, 11, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 36, 46, 47, 50, 51, 59, 60, 61, 62, 63, 64, 74, 138, 139,
                 149, 158, 244, 31, 32, 33, 34, 35}

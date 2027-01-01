@@ -3674,20 +3674,26 @@ static void folder_name(char *path, u32 size, const style_t *s, const char *own,
     if (!look_whole() || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
 }
 
-/* SIRIUS PS2's FAILED, as the arcade has it: its row and name are in song select's container (sirius_menus.py FAILED) */
+/* A PS2 game's FAILED, as its arcade has it: its row and name are in song select's container (sirius_menus.py FAILED) */
 #define NO_CLEAR_FOLDER 36
 #define FAILED_BAR 28
 #define FAILED_TITLE 29
 
-/* SORT BY STYLE's row and title (tools/release/arcade_style.py) */
+/* SORT BY STYLE's row and title (tools/release/arcade_style.py), or the look's own (resort_names.py) */
 #define STYLE_ROW 56                            /* style_sort.c */
-#define SORT_BAR "songs/sort_style_bar.spr"
-#define SORT_TITLE "songs/sort_style_title.spr"
+static int sort_art(char *path, u32 size, int title)
+{
+    const char *name = title ? "sort_style_title.spr" : "sort_style_bar.spr";
+    snprintf(path, size, "%s", look_file(name, 0));
+    if (!look_whole() || fsize(path) <= 0) snprintf(path, size, "songs/%s", name);
+    return fsize(path) > 0;
+}
 
 static int folders(void)
 {
     static const u32 tabs[4] = { 0x25f050, 0x25f140, 0x25d6f0, 0x25d590 };   /* bar, label, caption, voice */
-    u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0, failed = home_game == GAME_SIRIUS;
+    char sort[2][64];
+    u32 *t[4], i, k, errs = 0, seq[96], n = 0, have1 = 0, failed = home_game != 0;
     for (k = 0; k < 4; k++) {
         t[k] = tab_alloc(NFTAB * 4);
         if (!t[k]) { logf_("block full (folder tables)\n"); return -1; }
@@ -3736,12 +3742,12 @@ static int folders(void)
         t[3][FAILED_FOLDER] = failed_voice ? (u32)failed_voice : VOICE_SILENT;
         sdb->fold_n[FAILED_FOLDER - FOLD0] = 1;
     }
-    sdb->style_sort = fsize(SORT_BAR) > 0 && fsize(SORT_TITLE) > 0;
+    sdb->style_sort = sort_art(sort[0], sizeof *sort, 0) && sort_art(sort[1], sizeof *sort, 1);
     for (k = 0; sdb->style_sort && k < 2; k++) {
         sq_t *q = sq_new();
         if (!q) return -1;
         q->cont = k ? 303 : 0; q->dst = &t[k * 2][STYLE_ROW];
-        strcpy(q->path, k ? SORT_TITLE : SORT_BAR);
+        strcpy(q->path, sort[k]);
         t[3][STYLE_ROW] = VOICE_SILENT;
     }
     memset(sdb->next, 0xff, sizeof sdb->next);

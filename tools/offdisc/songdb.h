@@ -41,7 +41,7 @@
 #define VF_GRADE (VF_EMPRESS + 1)
 #define VF_LAMP (VF_GRADE + 8)
 #define VF_EXHARD (VF_LAMP + 6)
-#define VF_FAILED (VF_EXHARD + 1)       /* SIRIUS PS2: played and not cleared, as the arcade's; NO CLEAR has the unplayed too */
+#define VF_FAILED (VF_EXHARD + 1)       /* an arcade's PS2 game: played and not cleared, as the arcade's; NO CLEAR has the unplayed too */
 #define FAILED_FOLDER (FOLD0 + NFOLD - 2)       /* its id: no style's then; in the menu when fold_n has it */
 #define NVF (VF_FAILED + 1)
 
