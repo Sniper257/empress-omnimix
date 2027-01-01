@@ -60,6 +60,7 @@ ROWS = {196: sirius_rows.buttons({19: ''}, 20, 9, (3,), range(1, 9), {39: 'AUTO 
         437: sirius_rows.tutorials, 454: sirius_rows.buttons({28: 'EDIT ARCADE RIVAL LIST', 29: 'RENAME', 30: 'EDIT RIVAL LIST', 31: ''}, 32, 20, (10, 14), (1, 2),
                                  {123: 'EDIT ARCADE RIVAL LIST', 126: 'EDIT RIVAL LIST', 128: 'RENAME'}),
         455: sirius_rows.classes, 457: sirius_rows.courses}
+PAD_BUTTONS = range(135, 151)                          # of container 193, the console's controller: its own colours
 BACKS = {193: (3,), 294: (0,)}                           # animations that are a backdrop alone
 
 
@@ -161,7 +162,7 @@ ART = {
     GALLERY: Art(),
     HOW_TO_PLAY: Art(),
     193: Art(top=(42,), bottom=(74,), printed={84: 'VIBRATION SETTINGS', 86: 'CONTROLLER SETUP', 88: 'DISPLAY SETTINGS', 90: 'MOVIE SETTINGS',
-             92: 'EXTRA SETTINGS', 94: 'SOUND SETTINGS', 96: 'GAME LEVEL', 98: 'OPTIONS'}, lit=(45, *range(101, 107), *range(169, 248), 304), none=(112,)),
+             92: 'EXTRA SETTINGS', 94: 'SOUND SETTINGS', 96: 'GAME LEVEL', 98: 'OPTIONS'}, lit=(45, *range(101, 107), *range(169, 248), 304), none=(112,), own=(*PAD_BUTTONS,)),
     194: Art(back={n: ranking('CLASS RANKING' if n < 2 else 'INTERNET RANKING') for n in range(8)}),
     294: Art(bottom=(26,), top=(32,), none=(28, 323)),
     295: Art(lit=(14, 26)),

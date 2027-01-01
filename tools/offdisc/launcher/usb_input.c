@@ -88,7 +88,7 @@ int mui_list(mu_info out[MU_DEVICES]) {
         d->stage==MU_DESCRIPTOR?"reading HID descriptor":
         d->stage==MU_CONFIG_ERROR?"configuration failed":
         d->stage==MU_DESCRIPTOR_ERROR?"HID descriptor read failed":
-        d->stage==MU_REJECTED?"unsupported HID report":
+        d->stage==MU_REJECTED?d->result==MH_NOT_GAMEPAD?"keyboard or mouse, no controller":"unsupported HID report":
         d->stage==MU_NO_INTERFACE?"no eligible HID interface":"awaiting USB device";
     if(d->probes) snprintf(status,sizeof status,"%04X:%04X %s (%d)",
         (unsigned)d->vendor,(unsigned)d->product,reason,(int)d->result);

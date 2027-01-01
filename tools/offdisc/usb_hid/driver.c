@@ -24,8 +24,8 @@ typedef struct {
     unsigned char descriptor[4096] __attribute__((aligned(16)));
     struct { mh_values values; mk_motion motion; };
   };
-  int dev, control, input, pending, running, configured;
-  unsigned packet_bytes, descriptor_bytes;
+  int dev, control, input, pending, running, configured, boot;
+  unsigned transfer_bytes, descriptor_bytes;
   volatile unsigned changing;
   unsigned char buffer[64] __attribute__((aligned(16)));
 } device;
@@ -91,7 +91,9 @@ static void input_done(int result, int bytes, void *arg) {
   ++d->changing;
   __asm__ volatile("" ::: "memory");
   int ri = bytes > 0 ? report_index(&d->model, d->buffer) : -1;
-  if (result == USB_RC_OK && ri >= 0 &&
+  if (result == USB_RC_OK && bytes > 0 && ri < 0) {
+    d->info.reports++; /* A report its descriptor does not name. */
+  } else if (result == USB_RC_OK && ri >= 0 &&
       !mh_decode(&d->model, d->buffer, bytes, &d->values)) {
     mk_observe(&d->model, &d->values, ri, &d->motion);
     unsigned scratching = 0;
@@ -124,7 +126,7 @@ static void submit(device *d) {
   if (d->running && d->configured && !d->pending) {
     d->pending = 1;
     if (sceUsbdInterruptTransfer(
-            d->input, d->buffer, d->packet_bytes, input_done,
+            d->input, d->buffer, d->transfer_bytes, input_done,
             (void *)(unsigned long)((d->info.generation << 2) |
                                     (unsigned)(d - devices)))) {
       d->pending = 0;
@@ -144,18 +146,34 @@ static void enumeration_failed(device *d, unsigned stage, int result) {
   if (d->control >= 0) sceUsbdClosePipe(d->control);
   d->input = d->control = -1;
 }
+static void protocol_done(int result, int bytes, void *arg) {
+  (void)result; (void)bytes; /* One that refuses has only the one protocol. */
+  unsigned token = (unsigned long)arg;
+  device *d = devices + (token & 3);
+  if (d->info.generation == (token >> 2)) submit(d);
+}
+/* Every report that has controls must arrive whole; one may take several
+ * packets. 0: one is larger than the buffer. */
+static unsigned transfer_size(const mh_model *m, unsigned packet) {
+  unsigned most = packet;
+  for (unsigned i = 0; i < m->field_count; i++) {
+    unsigned n = (m->reports[m->fields[i].report].bits[0] + 7u) / 8u + m->report_ids;
+    if (n > most) most = n;
+  }
+  most = (most + packet - 1) / packet * packet;
+  return most <= sizeof devices[0].buffer ? most : 0;
+}
 static void descriptor_done(int result, int bytes, void *arg) {
   unsigned token = (unsigned long)arg;
   device *d = devices + (token & 3);
   if (!d->running || d->info.generation != (token >> 2)) return;
-  if (result || bytes != (int)d->descriptor_bytes) {
+  if ((result && result != USB_RC_DATAUNDER) || bytes <= 0 || bytes > (int)d->descriptor_bytes) {
     enumeration_failed(d, MU_DESCRIPTOR_ERROR, result ? result : -bytes-1);
     return;
   }
   result = mh_parse(&d->model, d->descriptor, bytes);
-  if (!result) for (unsigned r = 0; r < d->model.report_count; r++)
-    if ((d->model.reports[r].bits[0]+7u)/8u+d->model.report_ids > d->packet_bytes)
-      result = MH_LIMIT;
+  if (!result && !(d->transfer_bytes = transfer_size(&d->model, d->transfer_bytes)))
+    result = MH_LIMIT;
   if (result) { enumeration_failed(d, MU_REJECTED, result); return; }
   d->info.identity.descriptor_size = bytes;
   d->info.identity.descriptor_hash = mh_fingerprint(d->descriptor, bytes);
@@ -165,7 +183,12 @@ static void descriptor_done(int result, int bytes, void *arg) {
   diagnostics.stage = MU_ACCEPTED;
   diagnostics.result = 0;
   d->configured = 1;
-  submit(d);
+  /* A controller that calls itself a boot keyboard or mouse may still speak
+   * that protocol: HID 1.11 7.2.6, SET_PROTOCOL to the one of its descriptor.
+   * recovery_thread begins reading if no answer comes. */
+  if (!d->boot || sceUsbdControlTransfer(d->control, 0x21, 0x0b, 1,
+        d->info.identity.interface, 0, 0, protocol_done, arg))
+    submit(d);
 }
 static void configured(int result, int bytes, void *arg) {
   (void)bytes;
@@ -189,8 +212,35 @@ static void configured(int result, int bytes, void *arg) {
     if(rc) enumeration_failed(d,MU_DESCRIPTOR_ERROR,rc);
   }
 }
-/* Probe non-boot HID interfaces from descriptors only. Accept into the exposed
- * gamepad list ONLY after configured report-descriptor validation. */
+/* One HID interface with its report descriptor's size and its input. */
+typedef struct {
+  unsigned char *interface;
+  UsbEndpointDescriptor *input;
+  unsigned descriptor_bytes, packet;
+} hid_face;
+static device *claim(int dev, const UsbDeviceDescriptor *dd, const hid_face *face) {
+  device *d=0;
+  for(unsigned i=0;i<MU_DEVICES && !d;i++)
+    if(!devices[i].running && !devices[i].pending) d=devices+i;
+  if(!d) return 0;
+  memset(d,0,sizeof *d);d->dev=dev;d->input=d->control=-1;
+  d->transfer_bytes=face->packet;d->descriptor_bytes=face->descriptor_bytes;
+  d->boot=face->interface[6]==1;
+  d->info.identity.vendor=dd->idVendor;d->info.identity.product=dd->idProduct;
+  d->info.identity.interface=face->interface[2];
+  if(sceUsbdGetDeviceLocation(dev,d->info.identity.path)) return 0;
+  generation=(generation+1)&0x3fffffff;if(!generation) generation=1;
+  d->info.generation=generation;
+  d->input=sceUsbdOpenPipe(dev,face->input);
+  if(d->input<0) return 0;
+  d->control=sceUsbdOpenPipe(dev,0);
+  if(d->control<0) { sceUsbdClosePipe(d->input);d->input=-1;return 0; }
+  d->running=1;
+  return d;
+}
+/* Every HID interface is asked for its report descriptor, those that call
+ * themselves a keyboard or a mouse too: some controllers do. What has no
+ * joystick or gamepad in it is let go in descriptor_done. */
 static int scan(int dev, int install) {
   UsbDeviceDescriptor *dd=sceUsbdScanStaticDescriptor(dev,0,USB_DT_DEVICE);
   UsbConfigDescriptor *cfg=sceUsbdScanStaticDescriptor(dev,0,USB_DT_CONFIG);
@@ -198,42 +248,28 @@ static int scan(int dev, int install) {
   if(!dd || !cfg || cfg->bLength<9 || cfg->wTotalLength<9 || cfg->wTotalLength>4096) return 0;
   diagnostics.vendor=dd->idVendor; diagnostics.product=dd->idProduct;
   unsigned char *p=(unsigned char *)cfg,*end=p+cfg->wTotalLength;
-  unsigned iface=0, descriptor_bytes=0, accepted=0;
-  int eligible=0;
+  unsigned accepted=0;
+  hid_face face={0};
   device *first=0;
-  while(p+2<=end) {
-    unsigned n=p[0],type=p[1];
-    if(n<2 || n>(unsigned)(end-p)) break;
-    if(type==USB_DT_INTERFACE) {
-      eligible=n>=9 && p[3]==0 && p[5]==USB_CLASS_HID &&
-          !(p[6]==1 && (p[7]==1 || p[7]==2));
-      iface=n>=9?p[2]:0; descriptor_bytes=0;
-    } else if(eligible && type==0x21 && n>=6) {
-      for(unsigned at=6; at+3<=n && at<6u+3u*p[5]; at+=3)
-        if(p[at]==0x22) descriptor_bytes=p[at+1]|((unsigned)p[at+2]<<8);
-    } else if(eligible && type==USB_DT_ENDPOINT && n>=7 &&
-        (p[2]&USB_DIR_IN) && (p[3]&3)==USB_ENDPOINT_XFER_INT) {
-      unsigned max=p[4]|((unsigned)p[5]<<8);
-      if(max && max<=64 && descriptor_bytes && descriptor_bytes<=4096) {
+  for(;;) {
+    unsigned n=p+2<=end?p[0]:0;
+    int over=n<2 || n>(unsigned)(end-p);
+    if(over || p[1]==USB_DT_INTERFACE) {
+      if(face.input && face.descriptor_bytes && face.descriptor_bytes<=4096) {
         if(!install) return 1;
-        device *d=0;
-        for(unsigned i=0;i<MU_DEVICES;i++)
-          if(!devices[i].running && !devices[i].pending) { d=devices+i;break; }
-        if(!d) break;
-        memset(d,0,sizeof *d);d->dev=dev;d->input=d->control=-1;
-        d->packet_bytes=max;d->descriptor_bytes=descriptor_bytes;
-        d->info.identity.vendor=dd->idVendor;d->info.identity.product=dd->idProduct;
-        d->info.identity.interface=iface;
-        if(sceUsbdGetDeviceLocation(dev,d->info.identity.path)) break;
-        generation=(generation+1)&0x3fffffff;if(!generation) generation=1;
-        d->info.generation=generation;
-        d->input=sceUsbdOpenPipe(dev,(UsbEndpointDescriptor *)p);
-        if(d->input<0) break;
-        d->control=sceUsbdOpenPipe(dev,0);
-        if(d->control<0) { sceUsbdClosePipe(d->input);break; }
-        d->running=1;if(!first) first=d;accepted++;
+        device *d=claim(dev,dd,&face);
+        if(d) { if(!first) first=d;accepted++; }
       }
-      eligible=0;
+      memset(&face,0,sizeof face);
+      if(over) break;
+      if(n>=9 && p[3]==0 && p[5]==USB_CLASS_HID) face.interface=p;
+    } else if(face.interface && p[1]==0x21 && n>=6) {
+      for(unsigned at=6; at+3<=n && at<6u+3u*p[5]; at+=3)
+        if(p[at]==0x22) face.descriptor_bytes=p[at+1]|((unsigned)p[at+2]<<8);
+    } else if(face.interface && !face.input && p[1]==USB_DT_ENDPOINT && n>=7 &&
+        (p[2]&USB_DIR_IN) && (p[3]&3)==USB_ENDPOINT_XFER_INT) {
+      face.packet=p[4]|((unsigned)p[5]<<8);
+      if(face.packet && face.packet<=64) face.input=(UsbEndpointDescriptor *)p;
     }
     p+=n;
   }
