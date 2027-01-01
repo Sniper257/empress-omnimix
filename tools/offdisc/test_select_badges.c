@@ -64,7 +64,8 @@ static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 static u32 under;
 static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
-static s32 mode_drawn[256],mode_draws;
+static s32 mode_drawn[256],mode_draws,mode_dark;
+#define mode_black(level) (mode_dark=(level))
 static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;under+=c==303&&a==36&&f==1&&p[13]==26;if(c==459)mode_drawn[mode_draws++&255]=a;}
 #undef GEM_LEVELS
 #include "select_badges.c"
@@ -216,7 +217,8 @@ int main(void){
  for(chosen=0;chosen<5;chosen++){I32(params)=LOOK_TEXT+4;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==STAGE_LEVELS+chosen);}
  for(play_style=0;play_style<6;play_style++){decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000cu+(play_style>3));
   I32(params)=LOOK_TEXT+5;n=0;assert(decide_draw(params)&&drawn[0].sprite==RESORT_PLAYERS+play_style%2u);}
- skin.home_game=GAME_LINCLE;decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000c);play_style=0;skin.home_game=GAME_RESORT;
+ skin.home_game=GAME_LINCLE;play_style=5;decide_clip(state,0x12f000c,16);n=0;assert(clip_begun==0x12f000d&&decide_draw(params)&&drawn[0].sprite==LINCLE_PLAYERS+1);
+ skin.home_game=GAME_SIRIUS;decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000c);play_style=0;skin.home_game=GAME_RESORT;
  I32(state+0x34)=4;I32(params)=LOOK_TEXT+3;n=0;assert(decide_draw(params)&&drawn[0].sprite==STAGE_ART+1);
  /* Lincle's: names and levels one after the other, the chosen ones in colour, the mark behind them anew on a change; no level: the folder's letter */
  skin.home_game=GAME_LINCLE;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+0x10)=I32(params+0x14)=100;
@@ -252,7 +254,8 @@ int main(void){
    for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]>=OVAL_RING&&mode_drawn[k]<OVAL_DECIDED+3);
    if(t>200&&t%60==59){lit=right=0;for(s32 k=0;k<mode_draws;k++){lit+=mode_drawn[k]>=OVAL_NAMES&&mode_drawn[k]<OVAL_NAMES+MODE_NAMED;right+=mode_drawn[k]>=OVAL_SHAPES&&mode_drawn[k]<OVAL_SHAPES+2;}assert(lit==1&&right==OVALS);}
   }
-  I32(modes)=4;mode_draws=0;mode_wheel((u8 *)scene);for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]!=OVAL_DECIDED-1&&mode_drawn[k]!=OVAL_RING);}
+  I32(modes)=4;mode_draws=0;mode_wheel((u8 *)scene);for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]!=OVAL_DECIDED-1&&mode_drawn[k]!=OVAL_RING);
+  for(s32 k=1;k<80;k++)mode_wheel((u8 *)scene);assert(mode_dark==100);I32(modes)=0;mode_dark=0;mode_wheel((u8 *)scene);assert(!mode_dark);}
  skin.home_game=0;
  puts("select badges: ok");return 0;
 }

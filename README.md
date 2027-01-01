@@ -100,8 +100,8 @@ To update OMNIMIX later, use **Update** in the Builder, or extract the new relea
 ## The easy way: OMNIMIX Builder
 
 `OMNIMIX Builder.pyw` in that folder does everything on this page in one window. Double-click it. It only needs Python:
-it installs the packages it uses itself, and ffmpeg too on Windows. It has three tabs: **OMNIMIX** for everything below,
-**SIRIUS CS** and **RESORT ANTHEM CS** (further down). Choose a job:
+it installs the packages it uses itself, and ffmpeg too on Windows. It has four tabs: **OMNIMIX** for everything below,
+**SIRIUS CS**, **RESORT ANTHEM CS** and **LINCLE CS** (further down). Choose a job:
 
 - **Full install:** from your ISOs to a playable folder in one go. Choose a new folder, your EMPRESS ISO and, if you have them,
   your arcade `contents` folder and ReMOD's zip. Your other supported PS2 discs are found beside the EMPRESS ISO.
@@ -180,6 +180,32 @@ from the newer game (IIDX 28 or later), the menus, sounds, videos and titles fro
   SIRIUS CS: RESORT opens the home version songs, TOUR the tours and the event's songs, ANTHEM everything; TEST makes all of it easy to win,
   RELOCK takes it back.
 - **The ISO:** one disc image, SLPM-57318 (a number no real game has), that starts straight in the game, with ReMOD in it. Hold START while it
+  loads for the same settings as SIRIUS CS's. It plays in PCSX2, and on a PS2 that can start copied discs. It holds your own games' data: keep
+  it to yourself.
+
+### LINCLE CS
+
+The fourth tab does the same for Lincle: a new folder of its own, your EMPRESS ISO, your arcade `contents` folder, the Lincle arcade's folder and
+ReMOD's zip. Its folder, settings, ISO and save are its own. The songs come from the newer game (IIDX 28 or later), the menus, sounds, videos and
+titles from Lincle's.
+
+- **Songs:** Lincle's own songs in its folder, and in OLD VERSION the older songs that its courses need (`lincle-ps2.txt`). They keep the charts
+  and levels of your newer arcade data. EMPRESS's own songs start switched off; the settings can bring them back.
+- **Which DVD:** without a tick it is made for an ordinary DVD (4.7 GB, 189 songs). **For a dual-layer DVD** (8.5 GB) adds 61 songs of STEP UP
+  (`lincle-ps2-dl.txt`), 250 in all, and gives the older songs a folder for each style. To burn it, open the `.dvd` file beside the ISO in
+  ImgBurn, not the ISO.
+- **STEP UP:** the arcade's road from April to March, for one player. Each of its five levels has songs of its own for every month, and three
+  cleared ones lead one place on. Songs that are not installed have others as hard in their place.
+- **LINCLE KINGDOM:** a STANDARD game for one player begins on the kingdom's map. Cleared songs beat its enemies and bring experience, and three
+  songs and the EXTRA STAGE that have something in common bring a piece of a boss. Beaten bosses can be played in every folder.
+- **QPRO:** CUSTOMIZE has a row to dress your figure. Its parts are won in STEP UP and from the bosses, or bought with the DELLAR that every cleared
+  song brings. Two parts are left out on purpose and their places are empty. **Your own Qpro pictures** under **More files** takes pictures of yours for
+  them; **Templates and preview** writes the sheets to draw on.
+- **Unlocks:** 22 songs are won by playing: nine from the bosses, ten from the kingdom's levels, two in the extra stages, one by an outfit. Two of the
+  play frames are won from bosses, two narrators by a FULL COMBO. Codes work as in SIRIUS CS: LINCLE opens all months of STEP UP, KINGDOM the
+  kingdom's songs and its second map, QPRO everything; TEST makes all of it easy to win, RELOCK takes it back, but not your DELLAR or what it bought.
+- **Videos:** **Resort Anthem arcade folder** (optional) gives the older songs their original videos.
+- **The ISO:** one disc image, SLPM-57319 (a number no real game has), that starts straight in the game, with ReMOD in it. Hold START while it
   loads for the same settings as SIRIUS CS's. It plays in PCSX2, and on a PS2 that can start copied discs. It holds your own games' data: keep
   it to yourself.
 

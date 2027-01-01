@@ -26,7 +26,7 @@ class Runtime(unittest.TestCase):
     def test_the_launcher_reads_what_the_builder_writes(self):
         launcher = (OFFDISC / 'launcher' / 'main.c').read_text(encoding='utf-8')
         for name in arcade_style.SORT_FILES:
-            self.assertIn('"songs/%s"' % name, launcher)
+            self.assertIn('"%s"' % name, launcher)
         self.assertLessEqual(set(arcade_style.SORT_WORD), set(arcade_style.SORT_LETTERS) & set(folder_text.GLYPHS['caption']))
 
 

@@ -196,6 +196,7 @@ class Extras(unittest.TestCase):
         notes = B.commands(self.rows, dict(v, lincle_notes=jdz), dict(OPTIONS, **chosen['o']))['import']
         self.assertEqual(notes[notes.index('--notes') + 1], jdz)
         self.assertEqual(['lincle_notes' in B.FIELDS[h.key] for h in HOMES], [True, True, False])
+        self.assertEqual(['resort' in B.FIELDS[h.key] for h in HOMES], [True, False, True])
         self.assertEqual([Path(B.work_folder(dict(v, work_name=h.work))).name for h in HOMES], ['arcade-batch', 'arcade-batch-resort', 'arcade-batch-lincle'])
         for wrong in ('', str(self.d / 'IIDX17'), str(self.d / 'arcade')):
             self.assertEqual(self.plan(key, **dict(chosen, older=wrong))['older'], 'need')

@@ -1399,6 +1399,7 @@ static void qr_select_clear(void);
 #include "mod_menu.c"
 #include "qpro.c"
 #include "dellar.c"
+#include "stage_result.c"
 #include "qpro_scenes.c"
 #include "party_screens.c"
 #include "party_flow.c"

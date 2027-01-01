@@ -32,9 +32,9 @@ HOW_TO_PLAY = 1                                         # the game plays this on
 SWIMWEAR = 'goli_chara', 'goli_chara_b'                 # not taken
 
 
-def how_to_play(native, arts):
-    art, before = arts('howto', ('lens_flare', 'white_ring')), native.used()
-    film = art.animation('howtoplay', without=SWIMWEAR, inside=True)
+def how_to_play(native, arts, file='howto', clip='howtoplay', halved=('lens_flare', 'white_ring'), without=SWIMWEAR):
+    art, before = arts(file, halved), native.used()
+    film = art.animation(clip, without=without, inside=True)
     for a in native.animations:
         a.records = []
     native.animations[HOW_TO_PLAY] = film

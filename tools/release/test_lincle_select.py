@@ -42,6 +42,7 @@ class LincleSelect(unittest.TestCase):
         self.assertEqual((at['LINCLE_SIGNS'], rest[at['LOOK_CN']]), (2 * dark, 'list_cn'))
         self.assertEqual(at['LOOK_CN'] - at['LINCLE_SIGNS'], len(lincle_menus.KANJI))
         self.assertEqual(rest[at['LINCLE_FOLDER']:], ['n_normal', 'n_hyper', 'n_another', 'su_failed', 'su_clear'])
+        self.assertEqual(constant('LINCLE_PLAYERS') - constant('LOOK_BAR'), len(rest))
         self.assertEqual(at['LINCLE_PLAYED'], len(rest) - 2)
 
     def test_callbacks(self):
@@ -61,6 +62,14 @@ class LincleSelect(unittest.TestCase):
         L.plates(Clips(), own, M.still(plate, 0, 0))
         where = [[(r.what, r.keys[0][0][1]) for r in a.records if r.kind == CALLBACK] for a in own]
         self.assertEqual(where, [[(5, 175)], [(5, 175), (6, 544)], [(6, 183)], [(5, 175)]])
+
+    def test_a_chosen_song_ends_in_white_then_black(self):
+        clip = Animation([M.still(n, 0, 0, t, 181) for n, t in [('text', 65)] * len(L.AFTER) + [('white', 151), ('back', 0)]], 180)
+        L.into_black(clip)
+        self.assertEqual([r.what for r in clip.records[1:3]], ['white', 'text'])
+        self.assertEqual({r.end for r in clip.records}, {181 + L.FADE})
+        over = clip.records[0]
+        self.assertEqual((over.start, clip.length, over.keys[2][-1]), (180, 180 + L.FADE, (179 + L.FADE, 100)))
 
     def test_score_card_is_resort_anthems_a_little_higher(self):
         table = LAUNCHER[LAUNCHER.index('RESORT_CARD[][3]'):]
