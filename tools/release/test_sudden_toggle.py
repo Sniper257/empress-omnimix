@@ -1,7 +1,7 @@
 """SUD+ put away and back: the arcade's rule for LIFT and floating hi-speed (lift.c, toggle_after)."""
 import ctypes, pathlib, subprocess, tempfile, unittest
 
-HERE = pathlib.Path(__file__).parent
+OFFDISC = pathlib.Path(__file__).parents[1] / 'offdisc'
 STUB = r'''
 #include <stdint.h>
 #include <string.h>
@@ -36,7 +36,7 @@ void move(s32 d){toggle_before();raised[0]+=d;if(floating)remod_green(0);toggle_
 class SuddenToggle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        text = (HERE / 'lift.c').read_text()
+        text = (OFFDISC / 'lift.c').read_text()
         rule = text[text.index('static struct {u32 speed[2],green[2]'):text.index('extern unsigned long long lift_hidden_body')]
         cls.dir = tempfile.TemporaryDirectory()
         path = pathlib.Path(cls.dir.name)
