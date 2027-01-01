@@ -2793,6 +2793,7 @@ static const u32 LINCLE_SCREENS[][3] = {
     /* song select: the arrows at the ends of its track, the upper one upside down */
     { 0x1948a0, 0x24050262, 0x2405026c }, { 0x1948a8, 0x24060061, 0x24060063 }, { 0x1948b0, 0x00e0402d, 0x2408ff9c },
     { 0x1948e0, 0x2405025d, 0x2405026c }, { 0x1948e8, 0x2406015e, 0x2406016e },
+    { 0x22aa0c, 0x2470015a, 0x24700164 },                                           /* the folder's card at the height of a song's (357) */
 };
 
 /* RECORDS without its first choice, RIVAL RECORDS (sirius_home.py, without_rivals; resort_home.py): the window opens on MY RECORDS, with what
