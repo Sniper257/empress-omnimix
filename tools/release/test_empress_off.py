@@ -71,7 +71,9 @@ typedef int s32;typedef unsigned u32;typedef unsigned char u8;
 #define RM_ACTIVE(x) 0
 static u8 ms[64], save[0x80], hidden;
 #define MS_STATE ms
-static struct {u32 home_folder;} skin;static struct {u32 event;} sdb;
+#define SONG_KEY 256
+static u8 folds[9]={[7]=3};static struct {u32 home_folder;} skin;static struct {u32 event;u8 *slot_fold;} sdb={0,folds};
+static s32 waits=-1;static s32 event_waits(void){return waits;}static s32 event_alias(s32 key,s32 other){(void)other;return key-SONG_KEY+100;}
 #define rotation_on() (sdb.event!=0)
 static s32 event_on(void){return 0;}
 static s32 shown(s32 id){return id!=1 && !(hidden && id>=FOLD0);}
@@ -84,6 +86,7 @@ int main(void){
  assert(saved_song(save)==ROW_FOLDER&&saved_folder(-1)==60);
  I32(ms+0x38)=0;assert(saved_song(save)==-1);I32(ms+0x38)=1;            /* BEGINNER */
  I32(save+0x68)=42;assert(saved_song(save)==42&&saved_folder(61)==61);  /* later in the game: where it was */
+ waits=7;assert(saved_song(save)==107&&saved_folder(61)==FOLD0+3);waits=-1;     /* on the EXTRA STAGE: at the event's song */
  I32(save+0x68)=-1;hidden=1;assert(saved_song(save)==-1&&saved_folder(-1)==0);
  return 0;}'''
         with tempfile.TemporaryDirectory() as d:

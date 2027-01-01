@@ -24,6 +24,8 @@ static u8 dan[COURSE_BYTES(0)];static u32 pools_stale;
 #define ev_game_stage(scene) ((void)(scene),*(s32 *)0x794710=game_kind)
 #define ev_standard() standard
 #define ev_second() second_only
+static s32 begins_with=-1;
+#define ev_difficulty(d) (begins_with=(d))
 #define ev_result(player) ((void)(player),(const s32 *)judged_as)
 #define ev_options(side) options[side]
 #define ev_easy(side) options[side][5]
@@ -361,6 +363,9 @@ static void resort(void)
     versions[23]=versions[24]=versions[25]=11;options[0][5]=2;stages(11,9,10);assert(event.folder!=EV_OPENING);
     options[0][5]=1;stages(11,9,10);assert(event.folder==EV_OPENING);options[0][5]=0;              /* EASY counts, ASSIST EASY does not; and no folder of a style here */
     EV_STAGE=3;assert(event_lists(EV_FIRST,1)&&!event_lists(EV_FIRST,2));
+    /* not in a folder of its own: among all songs, as far as it is open, where the cursor waits */
+    assert(EV_KIND==1&&begins_with==1&&event_waits()==EV_FIRST&&!event_locked(EV_FIRST)&&event_locked(EV_BONUS)&&event_opened(EV_FIRST,31)==3&&event_opened(100,31)==31);
+    EV_STAGE=2;assert(event_waits()<0&&event_locked(EV_FIRST));EV_STAGE=3;
     /* its second song: only after AAA with HARD on ANOTHER, with the notes as they are written; then with HARD alone, and the options as they were after it */
     play(3,EV_FIRST,1,0,0);assert(event.next<0&&EV_KIND==0&&!event_locked(EV_FIRST));
     stages(11,11,10);assert(event_lists(EV_FIRST,2));play(3,EV_FIRST,2,0,0);assert(event.next<0);
