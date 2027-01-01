@@ -8,7 +8,7 @@ from unittest import mock
 import arcade_import as I
 
 PARTS = {'note_skins': 'main', 'judge_skins': 'main', 'explosion_packs': 'build', 'lane_covers': 'build', 'lane_beams': 'build', 'resort_menus': 'build',
-         'lincle_menus': 'build', 'sirius_menus': 'build', 'older_frames': 'build', 'sirius_items': 'build', 'sirius_popups': 'build', 'sirius_page': 'build', 'arcade_voices': 'build', 'previews': 'build', 'arcade_movie': 'main'}
+         'lincle_menus': 'build', 'sirius_menus': 'build', 'older_frames': 'build', 'sirius_items': 'build', 'sirius_popups': 'build', 'lincle_popups': 'build', 'sirius_page': 'build', 'arcade_voices': 'build', 'previews': 'build', 'arcade_movie': 'main'}
 
 
 class Parts(unittest.TestCase):

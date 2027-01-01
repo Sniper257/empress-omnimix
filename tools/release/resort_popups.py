@@ -1,7 +1,11 @@
 """What Resort Anthem as a PS2 game shows after the results when a song was won (offdisc/popup.c): the arcade's own pictures for its first
-event's two songs, and for the others its landscapes with the song's title and artist over the arcade's SECRET MUSIC UNLOCKED."""
+event's two songs, and for the others its landscapes with the song's title and artist over the arcade's SECRET MUSIC UNLOCKED. Narrators and frames, which the arcade
+leaves to its network, are ours in the same way."""
 from pathlib import Path
 
+import older_frames
+import resort_customize
+import resort_letters
 import resort_menus
 import resort_screens
 import sirius_popups as P
@@ -14,7 +18,8 @@ EVENTS = *JAPAN, *WORLD, *[0] * 8, LANDING, MORE, SAMPLING
 OWN = {LANDING: ('result_boss_extra', 'bg00'), MORE: ('result_boss_onemore_basic', 'bg00')}      # whole, their words are in them
 BACKS = (('tutorial', 'de_bg'), ('mission_result', 'dj_mission_result_bg'), ('tu_total', 'bg'), ('title', 'title_bg'), ('league', 'bg_image2'), ('djlevel', 'bg'))
 GROUPS = {**dict.fromkeys(JAPAN, BACKS[1]), **dict.fromkeys(WORLD, BACKS[4]), SAMPLING: BACKS[0]}
-FILES = sorted({name for name, _ in (*OWN.values(), *BACKS)})
+PRIZE, FRAME, FRAME_AT, NAME, SMALL = BACKS[3], (380, 285), (130, 20), 26, 14        # behind what opens in CUSTOMIZE; the picture of a frame
+FILES = sorted({name for name, _ in (*OWN.values(), *BACKS)} | {'gmframe%d' % n for n in older_frames.RESORT.values()} | {*resort_letters.THICK, *resort_letters.THIN})
 UNLOCKED = 233, 360, 405, 384                           # the words in the picture of ANTHEM LANDING, which is dark there
 WHITE = 150                                             # of their rim: what it goes round is the letters' black
 
@@ -52,6 +57,16 @@ def pictures(source, folders, containers):
             continue
         title, artist = (P.lettering((folders[number] / (name + '.spr')).read_bytes(), containers[name]) for name in P.CONTAINERS)
         yield k, P.announced(art(*GROUPS.get(number, BACKS[k % len(BACKS)])), [(title, 0), (artist, 9), (unlocked, 10)])
+    titles, back = resort_letters.Titles(resort_screens.Arts.of(source)), art(*PRIZE)
+    won = [(titles.slim(name, NAME), None) for name in resort_customize.NARRATORS.values()]
+    won += [(titles.slim('PLAY FRAME', NAME), n) for n in list(older_frames.RESORT.values())[1:]]
+    for k, (name, frame) in enumerate(won):
+        picture = back.copy()
+        if frame:
+            shown = P.whole(older_frames.txp2([(source / ('gmframe%d.bin' % frame)).read_bytes()], '')[0][0]).resize(FRAME, 1)
+            picture.paste((255, 255, 255), (FRAME_AT[0] - 1, FRAME_AT[1] - 1, FRAME_AT[0] + FRAME[0] + 1, FRAME_AT[1] + FRAME[1] + 1))
+            picture.paste(shown, FRAME_AT)
+        yield len(HOME) + len(EVENTS) + k, P.announced(picture, [(name, 0), (titles.slim('CUSTOMIZE', SMALL), 9)])
 
 
 def build(folder, megamix, progress=print):

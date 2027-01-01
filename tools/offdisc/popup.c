@@ -6,6 +6,7 @@
 #define POPUP_ROOM 0x60000              /* bytes in one piece for a picture and to spare */
 #define POPUP_FADE 16
 #define POPUP_READ 30                   /* until then no button ends it */
+#define POPUP_STAYS 180                 /* Lincle's window goes by itself then (its arcade's 1006c840) */
 #define POPUP_LAYER 4
 #define POPUP_CLEARS 2                  /* frames until what the last ones drew is not needed any more */
 #define SCENE_METHODS 36
@@ -108,7 +109,7 @@ void popup_frame(u8 *scene)
     } else {
         if (!popup_loaded()) return;
         if (!popup.tick++) popup_sound();
-        if (!popup.leaving && popup.tick > POPUP_READ && popup_button()) popup.leaving = POPUP_FADE;
+        if (!popup.leaving && popup.tick > POPUP_READ && (popup_button() || (skin.home_game == GAME_LINCLE && popup.tick >= POPUP_STAYS))) popup.leaving = POPUP_FADE;
         level = popup.leaving ? popup.leaving * 100 / POPUP_FADE : popup.tick < POPUP_FADE ? popup.tick * 100 / POPUP_FADE : 100;
         popup_draw(POPUP_CONTAINER << 16, level);
         if (!popup.leaving || --popup.leaving) return;
