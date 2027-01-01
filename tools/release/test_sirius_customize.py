@@ -61,7 +61,7 @@ static int home=1,home_game;
 static u32 memory[0x280000 / 4],heap[4096],*next=heap;
 #define W(at) (&memory[(at) / 4])
 static u32 *tab_alloc(u32 n){u32 *p=next;next+=n/4;return p;}
-static int menu_there(int n){return 1;}static int look_sound(int n){return 1;}static int voice_fixed(void){return 0;}
+static int menu_there(int n){return 1;}static int look_sound(int n){return 1;}static int voice_fixed(void){return 0;}static int narrator_rows(void){return 0;}
 static int apply_word(u32 at,u32 was,u32 now,const char *what){if((at&0xf00000)==0x100000)memory[at/4]=now;return 0;}
 %s
 static void show(u32 *t,int n){for(int i=0;i<n;i++)printf("%%d ",(int)(t[i]&0xffff));puts("");}

@@ -28,7 +28,7 @@ class Lincle(unittest.TestCase):
         slots.update({n: sound(.2, 0x17) for bank in L.EFFECTS for n in bank if n not in slots})
         slots.update({n: sound(.1 * k, 0x17) for k, n in enumerate(L.EFFECTS[0], 2)})
         slots.update({1200: sound(1.2, 0x38, (20000, 50000)), 1280: sound(1.2, 0x3c, (20000, 50000)), L.TITLE: sound(.6, 0x22), L.CHOSEN: sound(.5, 0x24), L.FOLDER: sound(.2, 0x36)})
-        slots.update({L.GAME.narrator + n: sound(.2, 0x26, freq=300 + 10 * n) for n in range(L.GAME.voices)})
+        slots.update({L.GAME.narrator + R.NARRATOR_STEP * k + n: sound(.2, 0x26, freq=300 + 10 * n + k) for k in range(3) for n in range(L.GAME.voices)})
         cls.arcade = older_arcade(root / 'KDZ', slots, 'data/sound/sys_sd', 20000)
         cls.ssp = L.find(cls.arcade / 'data')
         cls.megamix = empress_folder(root / 'm')
@@ -36,7 +36,7 @@ class Lincle(unittest.TestCase):
 
     def test_a_mode_and_a_song_are_chosen_with_sounds_of_their_own(self):
         rows = K.read(self.made[2])['slots']
-        self.assertEqual([round(rows[n]['ms'] / 100) for n in (3, 13)], [3, 5])
+        self.assertEqual([round(rows[n]['ms'] / 100) for n in (3, 7)], [3, 5])
         self.assertEqual([n for n, r in rows.items() if not r['volume']], [6, 8])
         self.assertEqual([n for n, r in K.read(self.made[1])['slots'].items() if not r['volume']], [14, 20, 22])
 
@@ -51,6 +51,10 @@ class Lincle(unittest.TestCase):
         for n in range(1, L.GAME.choices + 1):
             self.assertIn(L.SELECT + n, O.SELECTS[L.GAME.version])
             self.assertLessEqual(set(R.choice_files(n)), set(self.made))
+
+    def test_a_narrator_who_is_chosen_says_lincle(self):
+        for n, name in enumerate(V.HOME_NARRATORS['lincle']):
+            self.assertEqual(V.home_calls([self.arcade], name)[0]['lincle'], O.read(O.sound(self.ssp, L.BANKS[2][11 + n])))
 
     def test_a_folder_without_a_voice_opens_with_the_arcades_sound(self):
         calls, volume = V.home_calls([self.arcade], 'lincle')
