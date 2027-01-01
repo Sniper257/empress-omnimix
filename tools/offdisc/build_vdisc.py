@@ -428,6 +428,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
                       *(((0x1559e0,0x27bdffe0,'j','scene_frame_hook'),(0x1559e4,0xffbf0010,None,None)) if os.environ.get('USB_HID')=='1' else ()),
                       (0x226930,0x08081784,'j','test_song'),(0x226934,0x2404001c,None,None),(0x226920,0x0808177c,'j','test_diff'),(0x226924,0x24040003,None,None),
                       (0x1fefe0,JAL(0x130b30),'jal','full_combo_hook'),(0x1feffc,JAL(0x130b30),'jal','full_combo_hook'),
+                      (0x173188,JAL(0x1d9610),'jal','event_easy_kept'),(0x173194,JAL(0x1d95b0),'jal','event_hard_kept'),
                       (0x173248,0x24030061,'j','event_song_hook'),(0x17324c,0x1000fee8,None,None),
                       (0x1860f8,JAL(0x14af10),'jal','credits_begin_hook'),(0x186174,JAL(0x186460),'jal','credits_step_hook'),
                       (0x186258,JAL(0x14ae40),'jal','credits_sky_hook')):
@@ -436,6 +437,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
 
 # plain words: folder 59 bar graphic = the VERSION bar (sprite 0x1c)
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
+        **{at: (0x24050001, 0x00402821) for at in (0x17325c, 0x173270, 0x1732d0, 0x1732e8)},      # back after ONE MORE: the one that was kept
         0x18d188: (0x1060ffe0, 0x1000ffe0),             # STANDARD can be left before its last stage too (party_flow.c)
         0x1679bc: (0x24050004, 0x24050005),             # RECORDS' list is no longer the kind of the course editor's (songdb.c KIND_RECORDS)
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)

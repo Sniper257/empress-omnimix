@@ -21,8 +21,8 @@ enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                          
 #define ev_result(player) ((const s32 *)(((u8 *(*)(u8 *, s32))0x1e1f70)(((u8 *(*)(void))0x168680)(), player)))
 #define ev_options(side) (((u8 *(*)(u8 *, s32))0x198b30)(((u8 *(*)(void))0x1686d0)(), ((s32 (*)(u8 *))0x1959a0)(((u8 *(*)(void))0x1686f0)())) + (side) * 0x38)
 #define ev_easy(side) (((s32 (*)(u8 *, s32))0x1d8090)(ev_options(0), side))      /* 1 EASY, 2 ASSIST EASY (through ReMOD) */
+#define ev_hard_kind(side) (((s32 (*)(u8 *, s32))0x1d8050)(ev_options(0), side))      /* 1 HARD, 2 HAZARD, 3 EX-HARD (through ReMOD) */
 #define ev_hard(player) hard_option(player)
-#define ev_hard_kind(side) ((s32 (*)(u8 *, s32))0x1d8050)(ev_options(0), side)    /* that is chosen: 1 HARD, 2 HAZARD, 3 EX-HARD (through ReMOD) */
 #define ev_gauge(player) ((s32 (*)(s32))0x204cf0)(player)                                       /* %, of the song just played */
 #endif
 /* of a result: notes, failed, PGREAT .. POOR */
@@ -458,6 +458,9 @@ s32 event_song(void)
 }
 
 /* 0x184080: EMPRESS says something about its own event before song select; not here */
+/* The gauge options that the game keeps over ONE MORE's own: which one, where it keeps whether there is one */
+s32 event_easy_kept(s32 side) { return ev_easy(side); }
+s32 event_hard_kept(s32 side) { return ev_hard_kind(side); }
 s32 event_message(void) { return rotation_on() ? 10 : EV_KIND; }
 
 #define EFFECT_NONE (*skin_word(0x281b70))
