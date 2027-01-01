@@ -528,16 +528,20 @@ def eased_events(charts, track):
     return {(t, v) for t, v in set.intersection(*sets) if v != track and t >= start}
 
 
-def track_missed(report, source):
+def track_missed(report, source, variants=''):
     """Whether a conversion from before NATIVE_REVISION 8 has music in its bank that belongs in its stream."""
-    if set((report.get('variants') or {}).values()) - {'0'}:
-        return False
-    charts, keys, sid = load_song(source)
-    track, long = opening_track(charts, keys)
-    had = {s.get('sound') for s in (report.get('streams') or {}).values()}
-    if len(long) > 1 or max((report.get('voices') or {'': 0}).values()) >= BUSY_VOICES:
-        return had != {track} - {None} or 'eased' not in report
-    return had != {backing_track(charts, keys)} - {None}
+    charts, keys, sid = load_song(source, variants)
+    names, codes, files, tracks = sound_files(source, charts, keys, variants)
+    if set(codes.values()) == {'0'}:
+        track, long = opening_track(charts, keys)
+        easing = track and (len(long) > 1 or max((report.get('voices') or {'': 0}).values()) >= BUSY_VOICES)
+        tracks = {'0': track if easing else tracks['0']}
+        if {s.get('sound') for s in (report.get('streams') or {}).values()} != {tracks['0']} - {None} or easing and 'eased' not in report:
+            return True
+        if easing:
+            eased = eased_events(charts, track)
+            charts = {slot: [e for e in ev if not (e[1] == 7 and (e[0], e[3]) in eased)] for slot, ev in charts.items()}
+    return bool(unheard_music(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]], codes, names, files, tracks, {}))
 
 
 def misplaced(report):
@@ -624,26 +628,13 @@ def voice_peaks(charts, keys_for, track_for=lambda slot: None):
     return {slot: v['voices'] for slot, v in chart_load(charts, keys_for, track_for).items()}
 
 
-def native_load(source, variants=''):
-    """{chart name: chart_load} for the --native layout of a song's source, without converting it."""
-    charts, keys, sid = load_song(source, variants)
+def sound_files(source, charts, keys, variants):
+    """({slot: chart name}, {chart name: keysound file code}, {code: keys}, {code: backing track}) of a song's charts."""
     names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
     codes = chart_codes(variants, names.values())
-    files = {'0': keys}
-    for c in sorted(set(codes.values()) - {'0'}):
-        files[c] = load_keys(source, c)
+    files = {'0': keys, **{c: load_keys(source, c) for c in sorted(set(codes.values()) - {'0'})}}
     by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
-    tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
-    keys_for, track_for = lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]]
-    lengths = {}
-    load = chart_load(charts, keys_for, track_for, lengths=lengths)
-    for slot, v in load.items():
-        line = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 100, lengths)
-        for n in (8, 11, 14):
-            v['over%d_s' % n] = round(sum(1 for r in line if r[1] > n) / 10, 1)
-        v['rush_s'] = round(sum(1 for i in range(len(line)) if sum(r[2] for r in line[i:i + 10]) > RUSH_STARTS) / 10, 1)
-        v['timeline'] = chart_timeline(charts[slot], keys_for(slot), track_for(slot), 5000, lengths)
-    return {names[slot]: v for slot, v in load.items()}
+    return names, codes, files, {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
 
 
 SPU_ROOM = 1900000    # bytes: a bank's sound is copied whole into the sound chip's memory before it plays (0x145c10); one that does not fit
@@ -672,13 +663,7 @@ def busy_load(charts, keys_for, track_for=lambda slot: None, level=BUSY_VOICES, 
 def native_busy(source, variants='', level=BUSY_VOICES, rush=RUSH_STARTS):
     """busy_load by chart name for the --native layout of a song's source, without converting it."""
     charts, keys, sid = load_song(source, variants)
-    names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
-    codes = chart_codes(variants, names.values())
-    files = {'0': keys}
-    for c in sorted(set(codes.values()) - {'0'}):
-        files[c] = load_keys(source, c)
-    by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
-    tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
+    names, codes, files, tracks = sound_files(source, charts, keys, variants)
     busy, rushed = busy_load(charts, lambda slot: files[codes[names[slot]]], lambda slot: tracks[codes[names[slot]]],
                              level, rush)
     return {names[k]: v for k, v in busy.items()}, {names[k]: v for k, v in rushed.items()}
@@ -743,11 +728,23 @@ def write_report(a, report):
     (a.output / 'convert.json').write_text(json.dumps(report, indent=1) + '\n', encoding='utf-8')
 
 
-def unheard_music(charts, keys_for, track_for, codes, names, files, tracks, lengths):
-    """The charts whose bank would hold BGM beyond SPU_ROOM: their own, or the track of a keysound file that is not their group's stream."""
+def most_held(plays):
+    """The most bytes of different sounds that play at once, of _bank_plays' rows."""
     from keysound_bank import adpcm_bytes
+    size = {s: adpcm_bytes(n) for t, s, b, ms, n in plays}
+    playing, held, most = Counter(), 0, 0
+    for t, step, s in sorted([(t, 1, s) for t, s, b, ms, n in plays] + [(t + ms, -1, s) for t, s, b, ms, n in plays]):
+        was = playing[s]
+        playing[s] += step
+        held += size[s] * (bool(playing[s]) - bool(was))
+        most = max(most, held)
+    return most
+
+
+def unheard_music(charts, keys_for, track_for, codes, names, files, tracks, lengths):
+    """The charts whose bank would hold more music at once than SPU_ROOM, or the track of a keysound file that is not their group's stream."""
     out = {names[slot] for slot, ev in charts.items()
-           if any(b and adpcm_bytes(n) > SPU_ROOM for t, s, b, ms, n in _bank_plays(ev, keys_for(slot), track_for(slot), lengths))}
+           if most_held([p for p in _bank_plays(ev, keys_for(slot), track_for(slot), lengths) if p[2]]) > SPU_ROOM}
     for field in {GROUP_FIELD.get(n[-1], 0xe8) for n in names.values()}:
         here = [n for n in names.values() if GROUP_FIELD.get(n[-1], 0xe8) == field]
         if len({files[codes[n]][tracks[codes[n]] - 1].get('wav') for n in here if tracks.get(codes[n])}) > 1:
@@ -768,13 +765,7 @@ def native(a, charts, keys, sid, too_busy=None):
     import spu_adpcm as S
     global native_timing
     native_timing = True
-    names = {slot: SLOTS.get(slot, 'slot%d' % slot) for slot in charts}
-    codes = chart_codes(a.variants, names.values())
-    files = {'0': keys}
-    for c in sorted(set(codes.values()) - {'0'}):
-        files[c] = load_keys(a.song, c)
-    by_code = {c: {slot: ev for slot, ev in charts.items() if codes[names[slot]] == c} for c in files}
-    tracks = {c: backing_track(chs, files[c]) if chs else None for c, chs in by_code.items()}
+    names, codes, files, tracks = sound_files(a.song, charts, keys, a.variants)
     report = {'song': sid, 'keysounds': len(keys), 'charts': {}, 'layout': 'native', 'native_revision': NATIVE_REVISION,
               'variants': {n: c for n, c in codes.items() if c != '0'}, 'banks': {}, 'groups': {}, 'groups_rev': GROUPS_REV,
               'rates_revision': RATES_REVISION}
