@@ -61,13 +61,29 @@ def label(cont,text):
         if not v:idx[i]=ring[i]
     return w,h,0,clear,bytes(idx)
 
+def edged(part,lit,black):
+    """A letter whose cut's first and last column are outline only: light there is the next letter's."""
+    w,h,data=part
+    return w,h,bytes(black if i%w in(0,w-1)and v in lit else v for i,v in enumerate(data))
+
+def trim(w,h,data,lit,clear):
+    """Takes away the outlines of letters that are not there: upright lines further than an outline from any light, and the picture's own ends round its corners."""
+    near=[(x,y)for y in range(-2,3)for x in range(-2,3)];ends=[(x,y)for x,y in near if abs(x)+abs(y)<4]
+    for x in range(w):
+        end=x in(0,w-1);run=[]
+        for y in range(h+1):
+            if y<h and data[y*w+x]!=clear and not any(0<=x+i<w and 0<=y+j<h and data[(y+j)*w+x+i]in lit for i,j in(ends if end else near)):run.append(y*w+x);continue
+            if end or len(run)>2 or run and(y==h or run[0]<w):
+                for i in run:data[i]=clear
+            run=[]
+
 def caption(cont,text):
-    pal=cont.palette(12);clear=next(i for i,p in enumerate(pal)if p[3]==0)
+    pal=cont.palette(12);clear=next(i for i,p in enumerate(pal)if p[3]==0);lit={i for i,p in enumerate(pal)if p[3]and max(p[:3])>60};black=min((i for i,p in enumerate(pal)if p[3]),key=lambda i:(sum(pal[i][:3]),-pal[i][3]))
     w,h,_,data=indexed(cont,0x6e);parts=[cut(cont,0x6e,0,1)]
     for ch in text:
         if ch==' ':parts.append((12,38,bytes([clear])*456));continue
-        sp,a,b=GLYPHS['caption'][ch];parts.append(cut(cont,sp,a-1,b+2))
-    parts.append(cut(cont,0x6e,w-1,w));w,h,out=join(parts,38,clear)
+        sp,a,b=GLYPHS['caption'][ch];parts.append(edged(cut(cont,sp,a-1,b+2),lit,black))
+    parts.append(cut(cont,0x6e,w-1,w));w,h,out=join(parts,38,clear);trim(w,h,out,lit,clear)
     return w,h,12,clear,bytes(out)
 
 def pb_label(cont,text,w,h):
