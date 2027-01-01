@@ -493,8 +493,11 @@ def pack_jobs(megamix):
 def set_movie(folder, path):
     """song.txt: the F line for the movie field replaced by one naming path."""
     txt = folder / 'song.txt'
-    lines = [l for l in txt.read_text(encoding='utf-8').splitlines() if not l.lower().startswith('f %x ' % MOVIE_FIELD)]
-    lines.append('F %x 4 %s' % (MOVIE_FIELD, path))
+    had, line = txt.read_text(encoding='utf-8').splitlines(), 'F %x 4 %s' % (MOVIE_FIELD, path)
+    movies = [l for l in had if l.lower().startswith('f %x ' % MOVIE_FIELD)]
+    if movies == [line]:
+        return
+    lines = [l for l in had if l not in movies] + [line]
     tmp = txt.with_name('song.txt.tmp')
     tmp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     os.replace(tmp, txt)
@@ -563,7 +566,7 @@ def main(argv=None):
     jobs, shared, missing, timed, native = [], {}, [], {}, {}
     if a.discs:
         import disc_movies
-        native = disc_movies.find(songs, a.discs, (megamix / disc_movies.EXE).read_bytes())
+        native = disc_movies.find(songs, a.discs, (megamix / disc_movies.EXE).read_bytes(), megamix / disc_movies.KEPT)
         for sid, folder in songs.items():
             disc_movies.dress(folder, native.get(sid))
     parts = {}

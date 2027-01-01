@@ -10,6 +10,7 @@
 kbinxml (binary XML) is decoded only as far as IFS manifests need:
 node/attribute names, the numeric types, strings and binary blobs.
 """
+import io
 import struct
 
 MAGIC = 0x6cad8f89
@@ -149,21 +150,30 @@ def unescape(name):
     return ''.join(out)
 
 
-def read(data):
-    """{path: bytes} of every file in an IFS archive."""
-    if len(data) < 20 or struct.unpack_from('>I', data, 0)[0] != MAGIC:
+def places(file):
+    """{path: (offset, size)} of every file in an IFS archive that is open; only its list is read."""
+    length = file.seek(0, 2)
+    file.seek(0)
+    head = file.read(20)
+    if len(head) < 20 or struct.unpack_from('>I', head, 0)[0] != MAGIC:
         raise FormatError('Not an IFS archive')
-    version, inverse, _, _, header_end = struct.unpack_from('>HHIII', data, 4)
+    version, inverse, _, _, header_end = struct.unpack_from('>HHIII', head, 4)
     start = 20 + (16 if version > 1 else 0)
-    if version ^ inverse != 0xffff or not start < header_end <= len(data):
+    if version ^ inverse != 0xffff or not start < header_end <= length:
         raise FormatError('Invalid IFS header')
-    manifest = kbinxml(data[start:header_end])
+    file.seek(start)
+    manifest = kbinxml(file.read(header_end - start))
     files = {}
     for path, node in manifest.walk():
         if isinstance(node.value, list) and len(node.value) == 3 and not node.children:
             offset, size, _ = node.value
-            if header_end + offset + size > len(data):
+            if header_end + offset + size > length:
                 raise FormatError('IFS entry exceeds the archive: ' + '/'.join(path))
             key = '/'.join(unescape(p) for p in path[1:])
-            files[key] = data[header_end + offset:header_end + offset + size]
+            files[key] = header_end + offset, size
     return files
+
+
+def read(data):
+    """{path: bytes} of every file in an IFS archive."""
+    return {path: data[at:at + size] for path, (at, size) in places(io.BytesIO(data)).items()}

@@ -192,9 +192,26 @@ def _song_files(path):
     if path.is_dir():
         sid = path.name
         return (lambda suffix: (path / (sid + suffix)).read_bytes() if (path / (sid + suffix)).is_file() else None), sid
-    files, sid = song_files(path)
-    names = {k.lower().rsplit('/', 1)[-1]: v for k, v in files.items()}
-    return (lambda suffix: names.get((sid + suffix).lower())), sid
+    import ifs
+    names = {}
+    for archive in (path, *later_files(path)):
+        try:
+            with open(archive, 'rb') as file:
+                names.update({k.rsplit('/', 1)[-1]: (archive, *place) for k, place in ifs.places(file).items()})
+        except ValueError:                                  # a few of the later ones are empty
+            if archive == path:
+                raise
+    sid = next((k[:-2] for k in names if k.lower().endswith('.1')), path.stem)
+    names = {k.lower(): place for k, place in names.items()}
+
+    def get(suffix):
+        archive, at, size = names.get((sid + suffix).lower(), (None, 0, 0))
+        if not archive:
+            return None
+        with open(archive, 'rb') as file:
+            file.seek(at)
+            return file.read(size)
+    return get, sid
 
 
 def load_keys(path, code='0'):

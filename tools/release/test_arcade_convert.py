@@ -52,6 +52,22 @@ class Ifs(unittest.TestCase):
         with self.assertRaisesRegex(ifs.FormatError, 'exceeds'):
             ifs.read(bytes(raw))
 
+    def test_a_songs_file_is_read_alone_and_a_later_archive_counts(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            song = Path(d) / '23069.ifs'
+            song.write_bytes(tiny_ifs({'_23069_E1': b'chart', '_23069_E2dx': b'sounds' * 99}))
+            (Path(d) / '23069-p0.ifs').write_bytes(tiny_ifs({'_23069_E1': b'later chart'}))
+            (Path(d) / '23069-p1.ifs').write_bytes(b'')
+            get, sid = C._song_files(song)
+            self.assertEqual((sid, get('.1'), get('.2dx'), get('_pre.2dx')), ('23069', b'later chart', b'sounds' * 99, None))
+            files, named = C.song_files(song)
+            self.assertEqual((named, files['song/23069.1']), ('23069', get('.1')))
+            (Path(d) / '1.ifs').write_bytes(bytes(64))
+            with self.assertRaises(ValueError):
+                C._song_files(Path(d) / '1.ifs')
+
 
 def parse(ply):
     off, clock = struct.unpack_from('<II', ply)

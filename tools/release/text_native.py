@@ -1,6 +1,7 @@
 """Bounded native text extraction and EMPRESS palette mapping, stdlib only."""
 import struct
 import sys
+from functools import lru_cache
 from text_raster import Mask
 
 
@@ -28,6 +29,12 @@ def swizzle(i):return i^((((i>>3)^(i>>4))&1)*24)
 def offset(x,y,w):
     xr=x^(4*(((y>>1)^(y>>2))&1))
     return (y>>2)*4*w+(y&1)*2*w+(x>>4)*32+4*(xr&7)+2*((xr>>3)&1)+((y&3)>>1)
+
+
+@lru_cache(None)
+def places(w,h):
+    """Where the points of a sheet are in its chunk, row by row."""
+    return [1024+offset(x,y,w) for y in range(h) for x in range(w)]
 
 
 class Container:
@@ -68,7 +75,8 @@ class Container:
         sw,sh=self.sizes[sheet]
         if not 0<w<=640 or not 0<h<=384 or x+w>sw or y+h>sh:raise ValueError('Native sprite exceeds texture')
         raw=self.chunk(sheet+1);pal=self.palette(sheet)
-        return w,h,[pal[raw[1024+offset(xx,yy,sw)]] for yy in range(y,y+h) for xx in range(x,x+w)]
+        at=places(sw,sh)
+        return w,h,[pal[v] for yy in range(y,y+h) for v in map(raw.__getitem__,at[yy*sw+x:yy*sw+x+w])]
 
 
 def map_pixels(w,h,pixels,palette,sheet,grey=False,only=None):
@@ -151,8 +159,7 @@ def card_container(pixels):
     meta=card_metadata()
     raw=bytearray(1024+CARD_SHEET*CARD_SHEET)
     for i in range(256):raw[swizzle(i)*4:swizzle(i)*4+4]=bytes((i,i,i,128))
-    for y in range(CARD_SHEET):
-        for x in range(CARD_SHEET):raw[1024+offset(x,y,CARD_SHEET)]=pixels[y*CARD_SHEET+x]
+    for at,v in zip(places(CARD_SHEET,CARD_SHEET),pixels):raw[at]=v
     packed=[lzss_encode(meta,48),lzss_encode(bytes(raw),48)]
     header=struct.pack('<HH',20,1)+b''.join(struct.pack('<II',len(r),len(c)) for r,c in zip((meta,raw),packed))
     return header+b''.join(packed)

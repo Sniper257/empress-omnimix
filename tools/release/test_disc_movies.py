@@ -85,3 +85,44 @@ def test_a_square_video_alone_changes_the_record_alone(tmp_path):
     assert [i for i in range(len(after)) if after[i] != before[i]] == [V.SHAPE] and (tmp_path / 'x' / 'song.txt').read_bytes() == text
     V.dress(tmp_path / 'x')
     assert (tmp_path / 'x' / 'record.bin').read_bytes() == before
+
+
+def test_a_disc_song_is_looked_for_once(tmp_path, monkeypatch):
+    """Known from last time until the song's charts or the disc change."""
+    import json
+    import black_anothers
+    import discs
+    folder, iso, kept = tmp_path / 'x', tmp_path / 'a.iso', tmp_path / '.megamix' / 'disc-songs.json'
+    song(folder, 'F c0 1 charts.bin#0+4\n')
+    (folder / 'pack.bin').write_bytes(bytes(900))
+    (folder / 'charts.bin').write_bytes(b'same')
+    iso.write_bytes(b'disc')
+    read = []
+    record = bytes(V.MOVING.stop + 64)
+    disc = SimpleNamespace(source='a', read=lambda name: read.append(name) or name.encode(), part=lambda name: 'part of ' + name)
+    monkeypatch.setattr(V, 'listed', lambda: {2000: ['a_1', 'a_2']})
+    monkeypatch.setattr(discs, 'supported', lambda: [('a', 'A', None)])
+    monkeypatch.setattr(discs, 'beside', lambda iso, known: {'a': (None, iso)})
+    monkeypatch.setattr(black_anothers, 'Disc', lambda path, source: disc)
+    monkeypatch.setattr(V, 'native', lambda disc, name, exe: (record, {V.MOVIE: 'movie' + name, 0xc0: 'same' if name == 'a_2' else 'other'}, {}))
+    monkeypatch.setattr(V, 'notes', lambda raw: {(n, 0, c) for n, c in enumerate(raw)})
+    find = lambda: V.find({2000: folder}, iso, b'', kept, lambda *_: None)[2000].movie
+    assert find() == 'part of moviea_2' and read == ['other', 'same']
+    assert find() == 'part of moviea_2' and len(read) == 2
+    (folder / 'charts.bin').write_bytes(b'same as before, but longer')
+    assert find() == 'part of moviea_2' and len(read) == 4
+    monkeypatch.setattr(V, 'notes', lambda raw: set())
+    iso.write_bytes(b'another disc')
+    for _ in range(2):
+        assert V.find({2000: folder}, iso, b'', kept, lambda *_: None) == {}
+    assert len(read) == 6 and json.loads(kept.read_text())['2000'][1] is None
+
+
+def test_the_movies_line_is_not_written_again(tmp_path):
+    folder = tmp_path / 'x'
+    song(folder, 'D 0 layer_0.bin\n')
+    before = (folder / 'song.txt').stat().st_ino
+    M.set_movie(folder, 'movie.mpg')
+    assert (folder / 'song.txt').stat().st_ino == before
+    M.set_movie(folder, '/movies/b.mpg')
+    assert (folder / 'song.txt').read_text().splitlines()[-1] == 'F 58 4 /movies/b.mpg'

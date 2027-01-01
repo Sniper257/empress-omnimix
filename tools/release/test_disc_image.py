@@ -46,7 +46,7 @@ class Disc(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
-        self.root = Path(d.name)
+        self.root, self.sums = Path(d.name), {}
         for name, data in FILES.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_bytes(data)
@@ -65,7 +65,7 @@ class Disc(unittest.TestCase):
 
     def test_every_file_is_where_the_game_and_the_directory_say(self):
         image = game()
-        (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none')
+        (data, second), placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
         layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), D.File('MODULES/A.IRX', 3, D.whole(b'irx')), *data], second)
         end = layers[-1].end
         D.onto_disc(image, placed, paths, 77)
@@ -146,11 +146,12 @@ class Disc(unittest.TestCase):
         """Each layer is a volume of its own as on pressed discs; the first ends with a whole block; the game's sectors are the ISO's."""
         image = game()
         with mock.patch.multiple(D, SINGLE=1, split=lambda start, menus, groups, *_: (start + menus, sum(groups, []))):
-            (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none')
+            (one, two), placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
             layers = D.layers([D.File('SYSTEM.CNF', 5, D.whole(b'hello')), *one], two)
         D.onto_disc(image, placed, paths, 77)
         seen = []
-        D.write(self.root / 'x.iso', layers, lambda image: D.read_back(image, layers, placed, paths, seen.append))
+        check = lambda image: D.read_back(image, layers, {n: (*at, paths[n].stat().st_size, self.sums[paths[n]]) for n, at in placed.items()}, seen.append)
+        D.write(self.root / 'x.iso', layers, check)
         self.assertEqual(seen[-1], 100)
         D.burning_note(self.root / 'x.iso', layers)
         how = (self.root / 'x - how to burn.txt').read_text()
@@ -161,7 +162,7 @@ class Disc(unittest.TestCase):
             bad[at] ^= 1
             (self.root / 'bad.iso').write_bytes(bad)
             with self.assertRaisesRegex(D.Problem, what):
-                D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append)
+                check(self.root / 'bad.iso')
         replace = D.os.replace
 
         def opened(a, b):                               # the old one, in PCSX2
@@ -176,7 +177,7 @@ class Disc(unittest.TestCase):
         self.assertFalse(list(self.root.glob('x (2)*')))
         self.assertIn(b'\r\nx.iso\r\n', (self.root / 'x.dvd').read_bytes())
         with self.assertRaises(D.Problem):              # an ISO that does not read back is not left under its name
-            D.write(self.root / 'y.iso', layers, lambda image: D.read_back(self.root / 'bad.iso', layers, placed, paths, seen.append))
+            D.write(self.root / 'y.iso', layers, lambda image: check(self.root / 'bad.iso'))
         self.assertFalse(list(self.root.glob('y.iso*')))
         self.assertEqual((change % 16, len(disc)), (0, layers[1].end * D.SECTOR))
         self.assertGreaterEqual(change, layers[1].end - change)
@@ -210,7 +211,7 @@ class Disc(unittest.TestCase):
 
     def test_no_song_is_named_on_the_disc(self):
         image = game()
-        (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none')
+        (_, _), placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
         strings = image.word(VDISC + 20)
         D.onto_disc(image, placed, paths, 77)
         self.assertNotIn(b'songs', bytes(image.memory[strings - START:TABLE - START if TABLE > strings else None]))
@@ -222,7 +223,7 @@ class Disc(unittest.TestCase):
 
     def test_a_changed_file_is_not_put_on_the_disc(self):
         image = game()
-        _, placed, paths = D.data_files(image, self.root, self.root / 'none')
+        _, placed, paths = D.data_files(image, self.root, self.root / 'none', self.sums)
         (self.root / 'songs/a/x/keys.bank').write_bytes(b'k')
         with self.assertRaises(D.Problem):
             D.onto_disc(image, placed, paths, 77)

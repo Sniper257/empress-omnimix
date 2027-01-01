@@ -103,6 +103,33 @@ class Files(unittest.TestCase):
                 self.assertEqual(O.titles([Path(d) / 'ra', Path(d) / 'lincle']), (file, last))
             self.assertIsNone(O.folder([Path(d) / 'lincle']))
 
+    def test_unchanged_songs_are_left_alone(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import title_colours as TC
+        with tempfile.TemporaryDirectory() as d:
+            root, work, arcade = (Path(d) / n for n in ('m', 'work', 'arcade'))
+            title, drawn = root / 'songs/a/x/wheel.spr', work / 'songs/a/x/wheel.spr'
+            for f in (title, drawn, arcade / 'mdata.bin', root / TC.SEEN):
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(b'1')
+            songs = {'songs': {'17000': {'title': 'A'}}}
+            with mock.patch.object(O, 'applied', return_value=1) as applied:
+                def times(coloured=True):
+                    O.apply((arcade / 'mdata.bin', 19), root, work, songs, lambda *_: None)
+                    if coloured:                                        # the cache step
+                        (root / TC.SEEN).write_text(TC.fingerprint(root))
+                    return applied.call_count
+                self.assertEqual([times(), times(), times()], [1, 1, 1])
+                title.write_bytes(b'copied again')
+                self.assertEqual([times(False), times(), times()], [2, 3, 3])
+                drawn.write_bytes(b'drawn anew')
+                self.assertEqual([times(), times()], [4, 4])
+                songs['songs']['17000']['title'] = 'B'
+                (arcade / 'i_b.bin').write_bytes(b'card')
+                self.assertEqual([times(), times()], [5, 5])
+
 
 if __name__ == '__main__':
     unittest.main()

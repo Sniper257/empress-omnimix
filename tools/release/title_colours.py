@@ -515,6 +515,15 @@ def fingerprint(root):
     return h.hexdigest()
 
 
+def as_last_coloured(root, now=None):
+    """Whether the song folders are as they were after the last recolour()."""
+    now = now or fingerprint(root)
+    try:
+        return bool(now) and (Path(root) / SEEN).read_text(encoding='utf-8').strip() == now
+    except OSError:
+        return False
+
+
 def wheel_sprites(root, wanted=('S', '12a', 'b8')):
     """[(name, style)] of every song's wheel title (its song.txt "S 12a b8" line), or of those another line names."""
     out = []
@@ -652,12 +661,8 @@ def recolour(root, progress=print, batch=64):
     back while the option is off. Each batch's pairs are recorded and its originals kept before its files change, so a
     stopped run never leaves a coloured file unrecorded."""
     root = Path(root)
-    seen = fingerprint(root)
-    try:
-        if seen and (root / SEEN).read_text(encoding='utf-8').strip() == seen:
-            return 0
-    except OSError:
-        pass
+    if as_last_coloured(root):
+        return 0
     progress('Title colours: checking the wheel titles')
     if not enabled(root):
         return all_grey(root, progress)

@@ -34,6 +34,7 @@ Pillow and fonttools).
 import argparse
 import concurrent.futures
 import contextlib
+import functools
 import hashlib
 import io
 import json
@@ -454,15 +455,29 @@ def auto_jobs(memory=JOB_MEMORY):
     return max(1, jobs), cpus, free
 
 
+def conversion(convert_json):
+    """A song's convert.json, read once for all that is asked about it; None without one."""
+    try:
+        st = os.stat(convert_json)
+    except OSError:
+        return None
+    return _conversion(convert_json, st.st_size, st.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=4)
+def _conversion(path, size, date):
+    return read_json(path)
+
+
 def largest_bank(convert_json):
     """The largest keysound bank of a converted song (its convert.json), in bytes (0: none, or no convert.json)"""
-    banks = (read_json(convert_json) or {}).get('banks', {})
+    banks = (conversion(convert_json) or {}).get('banks', {})
     return max((b.get('bytes', 0) for b in banks.values() if isinstance(b, dict)), default=0)
 
 
 def over_budget(convert_json, budget):
     """Does a converted song (its convert.json) have a keysound bank above budget bytes (0 / None: no limit)?"""
-    if not budget or (read_json(convert_json) or {}).get('bank_budget') == budget:
+    if not budget or (conversion(convert_json) or {}).get('bank_budget') == budget:
         return False                                # converted with this budget already: as small as it gets
     return largest_bank(convert_json) > budget
 
@@ -471,7 +486,7 @@ def old_rates(convert_json):
     """A conversion with sounds below 44.1 kHz, from before the ones to lower were picked by their treble
     (keysound_bank RATES_REVISION)."""
     import keysound_bank as KB
-    made = read_json(convert_json) or {}
+    made = conversion(convert_json) or {}
     lowered = any(b.get('lowered', set(b.get('rates', {})) - {'44100'}) for b in made.get('banks', {}).values() if isinstance(b, dict))
     return lowered and made.get('rates_revision', 1) < KB.RATES_REVISION
 
@@ -480,7 +495,7 @@ def old_split(convert_json, previous=None):
     """A song in the legacy layout from before its BGM went to streams (arcade_convert STREAMED_REVISION). Without its
     convert.json, the last run's report row says so."""
     import arcade_convert as C
-    made = read_json(convert_json) or previous or {}
+    made = conversion(convert_json) or previous or {}
     return made.get('layout', 'split') == 'split' and bool(made) and made.get('streamed_revision', 1) < C.STREAMED_REVISION
 
 
@@ -488,7 +503,7 @@ def old_groups(convert_json):
     """A conversion with BEGINNER or Leggendaria charts from before the runtime moved their banks (arcade_convert
     GROUPS_REV): those charts would play from a group without their sounds."""
     import arcade_convert as C
-    made = read_json(convert_json)
+    made = conversion(convert_json)
     return bool(made and made.get('groups_rev') != C.GROUPS_REV and any(n[-1] in 'BLX' for n in made.get('charts', {})))
 
 
@@ -496,7 +511,7 @@ def legendaria_missing(convert_json, song_txt, previous=None):
     """A song folder built before arcade_songfolder took the converter's SPL / DPL charts as SPX / DPX: its
     Leggendaria (BLACK ANOTHER) charts were converted but never listed. Without the conversion's convert.json, the
     charts the last run measured (its report row's busy counts) say what was converted."""
-    made = read_json(convert_json)
+    made = conversion(convert_json)
     converted = made.get('charts', {}) if made else (previous or {}).get('busy', {})
     if not converted or not song_txt.is_file():
         return False

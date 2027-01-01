@@ -16,7 +16,11 @@ import struct
 import sys
 import tempfile
 import uuid
+import zlib
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 
 import dvd_size
@@ -292,18 +296,36 @@ def whole(data):
     return lambda out: out.write(data)
 
 
-def copied(paths, progress=None):
-    """The files one after the other, each from a sector on."""
+def ahead(items, most=8):
+    """What a generator gives, made by a thread of its own while the last ones are still used: one drive reads as the other writes."""
+    end = object()
+    with ThreadPoolExecutor(1) as pool:
+        waiting = deque(pool.submit(next, items, end) for _ in range(most))
+        while (item := waiting.popleft().result()) is not end:
+            waiting.append(pool.submit(next, items, end))
+            yield item
+
+
+def blocks(path, size):
+    with open(path, 'rb') as f:
+        while size:
+            block = f.read(min(size, 1 << 22))
+            if not block:
+                raise Problem('%s became shorter while the ISO was made' % path)
+            size -= len(block)
+            yield block
+
+
+def copied(paths, sums, progress=None):
+    """The files one after the other, each from a sector on. sums: gets {path: its CRC}."""
     def write(out):
-        for i, (path, size) in enumerate(paths):
-            left = size
-            with open(path, 'rb') as f:
-                while left:
-                    block = f.read(min(left, 1 << 22))
-                    if not block:
-                        raise Problem('%s became shorter while the ISO was made' % path)
-                    out.write(block)
-                    left -= len(block)
+        crc = 0
+        for path, size, block in ahead((path, size, block) for path, size in paths for block in chain(blocks(path, size), (None,))):
+            if block:
+                out.write(block)
+                crc = zlib.crc32(block, crc)
+                continue
+            sums[path], crc = crc, 0
             out.write(bytes(-size % SECTOR))
             if progress:
                 progress(out.tell())
@@ -424,7 +446,7 @@ def split(start, menus, groups, size, used):
     return start + here[:place] + menus + here[place:], later
 
 
-def data_files(image, root, cache, used=0, progress=None):
+def data_files(image, root, cache, sums, used=0, progress=None):
     """The extents' files as the disc's DATA files, one after the other as they are read:
     ([[File] of each layer], {name: (its File, sector in it)}, {name: path})"""
     start, menus, groups = reading_order(image, root)
@@ -436,7 +458,7 @@ def data_files(image, root, cache, used=0, progress=None):
         for name in names:
             if at + sectors(size[name]) > FILE_MOST // SECTOR:
                 inside, at = [], 0
-                out.append(File('DATA%d.BIN' % number, 0, copied(inside, progress)))
+                out.append(File('DATA%d.BIN' % number, 0, copied(inside, sums, progress)))
                 number += 1
             placed[name] = out[-1], at
             inside.append((paths[name], size[name]))
@@ -629,7 +651,8 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
         if readme:
             text = readme_text(readme)
             files.append(File('README.TXT', len(text), whole(text)))
-        (first, second), placed, paths = data_files(image, root, cache, layout(files)[1], written)
+        sums = {}
+        (first, second), placed, paths = data_files(image, root, cache, sums, layout(files)[1], written)
         disc = layers(files + first, second)
         end = disc[-1].end
         apart = lambda name: name.startswith(('songs/', 'movies/'))
@@ -649,7 +672,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
         def check(image):
             progress('Reading the ISO back...')
             written.last = 0
-            read_back(image, disc, placed, paths, lambda percent: written(percent * total[0] // 100 * SECTOR))
+            read_back(image, disc, {name: (*at, paths[name].stat().st_size, sums[paths[name]]) for name, at in placed.items()}, lambda percent: written(percent * total[0] // 100 * SECTOR))
         wanted, output = output, write(output, disc, check)
         if output != wanted:
             progress('%s is open in PCSX2, so the new ISO has a name of its own: %s' % (wanted.name, output.name))
@@ -661,8 +684,9 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
     return output
 
 
-def read_back(image, disc, placed, paths, progress):
-    """The written ISO read as a console finds its files: each layer's folders, then every byte of every file."""
+def read_back(image, disc, placed, progress):
+    """The written ISO read as a console finds its files: each layer's folders, then every byte of every file.
+    placed: {name: (its File, sector in it, size, CRC)}"""
     def listed(f, base, at, folder=''):
         f.seek((base + at) * SECTOR)
         data, i = f.read(SECTOR), 0
@@ -682,18 +706,15 @@ def read_back(image, disc, placed, paths, progress):
             volume = f.read(SECTOR)
             if volume[:6] != b'\1CD001' or dict(listed(f, base, struct.unpack_from('<I', volume, 158)[0])) != {x.name: (x.lba, x.size) for x in layer.files}:
                 raise Problem('The ISO\'s list of files does not read back right')
-        total, done = sum(paths[name].stat().st_size for name in placed) or 1, 0
-        for name, (file, sector) in placed.items():
+        total, done = sum(size for *_, size, _ in placed.values()) or 1, 0
+        for name, (file, sector, size, wanted) in placed.items():
             f.seek((file.lba + sector) * SECTOR)
-            with open(paths[name], 'rb') as source:
-                while True:
-                    block = source.read(1 << 22)
-                    if not block:
-                        break
-                    if f.read(len(block)) != block:
-                        raise Problem('The ISO does not read back right at %s: the drive it is written to may be failing' % name)
-                    done += len(block)
-                    progress(done * 100 // total)
+            crc, left = 0, size
+            while left and (block := f.read(min(left, 1 << 22))):
+                crc, left, done = zlib.crc32(block, crc), left - len(block), done + len(block)
+                progress(done * 100 // total)
+            if left or crc != wanted:
+                raise Problem('The ISO does not read back right at %s: the drive it is written to may be failing' % name)
 
 
 def write(output, disc, check=None):
