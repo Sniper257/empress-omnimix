@@ -491,21 +491,26 @@ int main(void)
     assert(!event_locked(23));event.open=1;assert(!event_locked(0));event.open=0;
 
     style(3,9);assert(EV_KIND==1&&event.folder<0);                                          /* no AA */
-    begins_with=-1;stages(3,9,10);assert(EV_KIND==1&&event.folder==EV_OPENING);             /* the first event's: 27 levels, among all songs */
-    EV_STAGE=3;assert(event_on()&&event_waits()==EV_FIRST&&!event_locked(EV_FIRST)&&event_opened(EV_FIRST,7)==3&&event_opened(100,7)==7&&!event_lists(0,1)&&begins_with==-1);standard=0;assert(!event_on());standard=1;
-    stages(3,11,10);assert(event_opened(EV_FIRST,7)==7);stages(3,8,10);assert(event_opened(EV_FIRST,7)==1);
-    options[0][1]=1;stages(3,11,10);assert(EV_KIND==1&&event.folder<0);options[0][1]=0;     /* RANDOM */
+    begins_with=-1;stages(3,9,10);assert(EV_KIND==1&&event.folder==EV_OPENING);             /* the first event's: 10 levels give all its charts, among all songs */
+    EV_STAGE=3;assert(event_on()&&event_waits()==EV_FIRST&&!event_locked(EV_FIRST)&&event_opened(EV_FIRST,7)==7&&event_opened(100,7)==7&&!event_lists(0,1)&&begins_with==-1);standard=0;assert(!event_on());standard=1;
+    for(i=0;i<2;i++){                                                                       /* 9 and 10 levels */
+        stages(3,8,10);summary[23][1]=1;summary[24][1]=i;play(0,23,1,10,0);play(1,24,1,10,0);play(2,25,1,10,0);assert((event.folder==EV_OPENING)==i);
+    }
+    options[0][1]=options[0][2]=1;stages(3,9,10);assert(event.folder==EV_OPENING);options[0][1]=options[0][2]=0;            /* RANDOM and MIRROR are fair, EASY, ASSIST, AUTO SCRATCH and 5KEYS are not */
+    options[0][5]=1;stages(3,9,10);assert(event.folder<0);options[0][5]=2;stages(3,9,10);assert(event.folder<0);options[0][5]=0;
+    options[0][7]=1;stages(3,9,10);assert(event.folder<0);options[0][7]=0;options[0][8]=1;stages(3,9,10);assert(event.folder<0);options[0][8]=0;
+    legacy_used=1;stages(3,9,10);assert(event.folder<0);legacy_used=0;stages(3,9,10);
     judged_as[EV_JUDGED+4]=0;play(2,25,1,100,0);summary[25][1]=7;EV_STAGE=2;judged_as[EV_JUDGED+1]=99;event_stage(0);assert(EV_KIND==1);   /* level 7 with a full gauge */
     event.folder=9;gauge=98;EV_STAGE=2;game_kind=1;event_stage(0);assert(event.folder<0);gauge=0;
     style(3,4);assert(EV_KIND==1);judged_as[0]=0;                                              /* every note GREAT or better is enough */
     play(2,25,1,100,0);judged_as[0]=0;EV_STAGE=2;judged_as[EV_JUDGED]=0;judged_as[EV_JUDGED+1]=99;judged_as[EV_JUDGED+4]=1;event_stage(0);assert(EV_KIND==1&&event.folder<0);
     play(2,25,1,100,1);assert(EV_KIND==0&&event.folder<0);
 
-    /* a style's folder: AA three times, ten levels together */
-    for(f=0;f<5;f++){stages(11+f,4,10);assert(event.folder==f&&EV_KIND==3&&event_lists(f*4,2)&&event_lists(f*4+2,0)&&!event_lists(f*4+3,2)&&!event_lists((f*4+4)%20,2));}
-    stages(11,3,10);assert(event.folder<0&&EV_KIND==1);side_dp=1;for(i=0;i<3;i++)summary[23+i][6]=3;stages(11,3,10);assert(event.folder==EV_RED);side_dp=0;    /* DP: one more each */
-    style(11,9);assert(event.folder<0);stages(11,9,10);versions[24]=12;play(0,23,1,10,0);play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder!=EV_RED);
-    stages(11,9,10);play(0,23,1,100,0);versions[24]=11;play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder<0);          /* one without AA */
+    /* a style's folder: 21 levels together, whatever the DJ LEVEL */
+    for(f=0;f<5;f++){stages(11+f,7,60);assert(event.folder==f&&EV_KIND==3&&event_lists(f*4,2)&&event_lists(f*4+2,0)&&!event_lists(f*4+3,2)&&!event_lists((f*4+4)%20,2));}
+    stages(11,6,10);assert(event.folder==EV_OPENING&&EV_KIND==1);side_dp=1;for(i=0;i<3;i++)summary[23+i][6]=6;stages(11,6,10);assert(event.folder==EV_RED);side_dp=0;    /* DP: one more each */
+    style(11,9);assert(event.folder==EV_RED);stages(11,9,10);versions[24]=12;play(0,23,1,10,0);play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder!=EV_RED);
+    stages(11,9,10);play(0,23,1,100,1);versions[24]=11;play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder<0);          /* one that failed */
     options[0][1]=1;stages(11,9,10);assert(event.folder==EV_RED);options[0][1]=0;options[0][5]=2;stages(11,9,10);assert(event.folder<0);options[0][5]=0;       /* RANDOM is fair here, ASSIST is not */
 
     /* keys: a clear is enough */

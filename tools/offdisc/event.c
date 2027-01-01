@@ -1,12 +1,12 @@
 /* SIRIUS's events for STANDARD of SIRIUS PS2. PARALLEL ROTATION, with rules as short as EMPRESS's home version made its own
- * event's: three stages of songs from one older style, each with AA, open its folder on the EXTRA STAGE; a song cleared there
+ * event's: three stages of songs from one older style, hard enough together, open its folder on the EXTRA STAGE; a song cleared there
  * gives its key; the keys of a folder's three songs, and an A or better on the last one, open its secret one; clearing a secret
  * one when all five were cleared leads to the ONE MORE EXTRA STAGE. Without a folder, the first event's extra song, on a chart as hard as the
  * three stages were (the arcade's levels, its program of 2009-12-21); extra_rules says what on it leads to the ONE MORE EXTRA STAGE with its
  * second song on the same chart, until that one is won. Included by songdb.c. */
 enum { EV_RED, EV_HAPPY, EV_DISTORTED, EV_GOLD, EV_TROOPERS, EV_OPENING, EV_MORE };             /* event.folder: a style's; the first event's; ONE MORE */
 enum { EV_LAST = 20, EV_FIRST, EV_BONUS, EV_PREVIEW };                                                      /* event.song after the folders' four each */
-#define EV_LEVELS 10                    /* of the three stages together, DP's one higher each */
+#define EV_LEVELS 21                    /* of the three stages together, DP's one higher each */
 #define EV_KIND (*(s32 *)0x794710)      /* of the stage to come: 1 extra, 3 extra with a folder of its own, 10 one more with a song given */
 #define EV_EXTRA (*(u8 *)0x794714)      /* there is one */
 #define EV_GOES_ON (*(u8 *)0x79471c)
@@ -111,13 +111,14 @@ static const struct extra_rule {
     u8 again;                           /* the first event comes back when its songs are won, too */
     u8 hardest;                         /* that song select begins with its hardest chart that is open, not with what was selected */
 } extra_rules[] = {
-    { 1, { 15, 25, 31 }, 0, 1, 0, 0, 0, 0, 0, 0 },
+    { 1, { 10, 10, 10 }, 0, 1, 0, 0, 0, 0, 0, 0 },
     { 1, { 15, 25, 31 }, 2, 0, 1, 1, 1, 0, 0, 1 },
     { 1, { 15, 25, 31 }, 2, 0, 3, 1, 0, 1, 1, 1 },
 };
 #define extra_asks (&extra_rules[skin.home_game ? skin.home_game - 1 : 0])
-/* The first event is for three stages with the notes as they are written; the sum of their levels says how hard a chart it has */
+/* The first event is for three stages with a DJ LEVEL and without what event_fair refuses; the sum of their levels says how hard a chart it has */
 static s32 opening_levels, folder_levels;                       /* -1: not this time */
+static s32 all_ranked;                  /* every stage so far with that DJ LEVEL */
 static s32 event_opening(void) { const u8 *levels = extra_asks->levels; return ev_test || opening_levels >= levels[2] ? 2 : opening_levels >= levels[1] ? 1 : opening_levels >= levels[0] ? 0 : -1; }
 
 /* the first event comes back until its song is won, and the one that can follow it */
@@ -266,14 +267,14 @@ static s32 event_combo(const s32 *result)
 {
     return result[EV_JUDGED] + result[EV_JUDGED + 1] + result[EV_JUDGED + 2] == result[EV_NOTES] && !result[EV_JUDGED + 3] && !result[EV_JUDGED + 4];
 }
-/* with the player's own hands; as_written: with the notes as they are written too, for which SIRIUS refuses EASY and the others do not */
-static s32 event_fair(s32 second, s32 as_written)
+/* with the player's own hands; strict: SIRIUS refuses EASY too, the others RANDOM and MIRROR */
+static s32 event_fair(s32 second, s32 strict)
 {
     s32 side, last = course_side() ? 1 : second;
     if (legacy_used) return 0;
     for (side = course_side() ? 0 : second; side <= last; side++) {
         const s32 *o = (const s32 *)ev_options(side);           /* +4 RANDOM, +8 MIRROR, +0x1c AUTO SCRATCH, +0x20 5KEYS */
-        if (ev_easy(side) > (!as_written || skin.home_game >= GAME_RESORT) || o[7] || o[8] || (as_written && (o[1] || o[2]))) return 0;
+        if (ev_easy(side) > (!strict || skin.home_game >= GAME_RESORT) || o[7] || o[8] || (strict && skin.home_game >= GAME_RESORT && (o[1] || o[2]))) return 0;
         LOOP_PAD();
     }
     return 1;
@@ -390,7 +391,7 @@ static s32 preview_next(s32 key, const s32 *result, s32 second)
     s32 i;
     if (e->song[EV_PREVIEW] == NOSLOT || key != e->preview || event_won(EV_PREVIEW)) return -1;
     for (i = 0; i < HOME_SONGS && !ev_test; i++) { if (e->home[i] != NOSLOT && !(ev_home >> i & 1)) return -1; LOOP_PAD(); }
-    if (!ev_test && (folder_levels < 0 || event_rank(result) > 1 || !event_fair(second, 0))) return -1;
+    if (!ev_test && (!all_ranked || event_rank(result) > 1 || !event_fair(second, 0))) return -1;
     ev_kept[4] |= 1u << EV_PREVIEW;
     return EV_PREVIEW;
 }
@@ -408,11 +409,12 @@ void event_stage(u8 *scene)
     level = event_level(key, d);
     home_stage(at, d, cleared && event_fair(second, 0));
     if (at < 3) {
-        s32 aa = cleared && event_rank(result) <= extra_asks->rank && event_fair(second, 0);
+        s32 fair = cleared && event_fair(second, 0), ranked = fair && event_rank(result) <= extra_asks->rank;
         e->stage[at] = key;
-        if (!at) opening_levels = folder_levels = 0;
-        folder_levels = folder_levels >= 0 && aa ? folder_levels + level + (course_side() != 0) : -1;
-        opening_levels = opening_levels >= 0 && aa && event_fair(second, 1) ? opening_levels + level + (course_side() != 0) : -1;
+        if (!at) { opening_levels = folder_levels = 0; all_ranked = 1; }
+        all_ranked &= ranked;
+        folder_levels = folder_levels >= 0 && fair ? folder_levels + level + (course_side() != 0) : -1;
+        opening_levels = opening_levels >= 0 && ranked && event_fair(second, 1) ? opening_levels + level + (course_side() != 0) : -1;
     }
     event_inside = 0;
     if (!rotation_on()) return;
