@@ -102,7 +102,12 @@ def course_select(native, arts):
     for n, clip in CATEGORIES.items():
         R.shown(A[n], art.animation(clip))
     for n in R.COURSE_USERS:
-        R.shown(A[n], art.animation('ori_p1_myori', without=('ori_myori',)), [r.moved(0, OWN_ROW) for r in A[n].records if r.kind == ANIMATION])
+        row = art.animation('ori_p1_myori', without=('ori_myori',))
+        name = next(r for r in A[n].records if r.kind == ANIMATION)
+        R.shown(A[n], row, [name.moved(0, OWN_ROW, end=row.length)])
+        name.what.length = row.length                   # EMPRESS's goes round in 180 frames
+        for r in name.what.records:
+            r.end = row.length
     for numbers, letters in (R.COURSE_DECIDED, None), (R.COURSE_OWN_DECIDED, A[R.COURSE_LETTERS]):
         for n in numbers:
             decided = R.stand_in(art, art.animation('expert_decide'), {'dec_dp': 12, 'decide_another': 87})
@@ -124,8 +129,13 @@ def course_select(native, arts):
         s.image = M.centred(art.image('co_ori%d' % R.COURSE_ALPHABET.index(c)), s.size)
 
 
-# CLASS MODE's results: container 30, and the arcade's two grounds, which move there, standing behind each class
-RESULT_AT, MOVING = 200, ('rt_yaji_', 'rt_boll')
+# CLASS MODE's results: container 30, and the arcade's two grounds behind each class: what stands as a picture, what moves as two animations
+# after EMPRESS's (offdisc/courses.c, class_ground)
+RESULT_AT, RESULT_AGAIN, MOVING = 200, 30, ('rt_yaji_', 'rt_boll', 'rt_dot_', 'rt_lc_waku', 'gray_text')
+
+
+def moving(art):
+    return [n for n in art.pictures.textures if n.startswith(MOVING)]
 
 
 def class_result(native, arts):
@@ -133,14 +143,15 @@ def class_result(native, arts):
     for n, picture in (R.CLASS_RESULT_DP, 14), (R.CLASS_RESULT_SP, 25):         # the ground, which Resort Anthem's clips have within them
         own = native.animations[n]
         own.records.append(M.still(picture, 0, 0, end=own.length + 1000, kind=CALLBACK))
+    art = arts('d_result')
+    native.animations += [R.endless(art, clip, RESULT_AGAIN, only=moving(art)) for clip in ('bg_faild', 'bg_clear')]
 
 
 def ground(failed):
     def picture(native, arts):
         art = arts('d_result')
-        moving = [n for n in art.pictures.textures if n.startswith(MOVING)]
         for sprite in native.sprites:
-            sprite.image = resort_home.picture(art, 'bg_faild' if failed else 'bg_clear', RESULT_AT, moving)
+            sprite.image = resort_home.picture(art, 'bg_faild' if failed else 'bg_clear', RESULT_AT, moving(art))
     return picture
 
 

@@ -1747,6 +1747,24 @@ course_fade_hook:
         jr $31
         nop
 
+        # CLASS MODE's result, both in courses.c: it begins, 0x15df98; its callbacks' pictures, 0x15dae8
+        .globl class_result_hook
+class_result_hook:
+        SAVE
+        jal class_result_begins
+        nop
+        RESTORE
+        jr $31
+        nop
+        .globl class_ground_hook
+class_ground_hook:
+        SAVE
+        jal class_ground
+        nop
+        RESTORE
+        jr $31
+        nop
+
         # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In the later arcades'
         # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
         .globl course_light_hook
@@ -1944,12 +1962,30 @@ party_scenes_hook:
         j 0x14f2e0
         nop
 
-        # 0x1b1260(scene): the title screen's drawing, with the lines of launcher/title_marks.h before it in layer 3's list
+        # 0x1b1260(scene): the title screen's drawing, with the lines of launcher/title_marks.h before it in layer 3's list, as long as
+        # the title itself is there: scene +0x4c 3 comes in, 4 stays, 6 goes dark; 5 START's film, which covers all from its second
+        # frame (+0x48) on
         .globl title_marks_hook
 title_marks_hook:
         lui $2, %hi(sdb+O_TITLE_MARKS)
         lw $2, %lo(sdb+O_TITLE_MARKS)($2)
         beqz $2, 1f
+        lw $3, 0x4c($4)
+        sltiu $5, $3, 7
+        beqz $5, 1f
+        li $5, 0x78
+        srlv $5, $5, $3
+        andi $5, $5, 1
+        beqz $5, 1f
+        xori $3, $3, 5
+        bnez $3, 2f
+        lw $5, 0x2c($4)
+        lw $3, 0x48($4)
+        sltiu $3, $3, 2
+        beqz $3, 1f
+        nop
+2:      addiu $5, $5, -3
+        bnez $5, 1f
         lui $3, 0x39
         lw $5, -0x2ccc($3)
         sw $5, 4($2)
@@ -1973,15 +2009,15 @@ popup_hook:
 1:      j 0x1558f8
         nop
 
-        # A side's FULL COMBO, letters and lights ($17 = the side): on the lifted judgement line, two layers nearer
-        # than the game's 11 and 13, so that both are in front of the lane covers' 12
+        # A side's FULL COMBO, letters and lights ($17 = the side): on the lifted judgement line. The game's layers are the arcade's:
+        # the letters in front of the lane covers, the lights behind them
         .globl full_combo_hook
 full_combo_hook:
         SAVE
         move $16,$7
         jal full_combo_lift
         move $5,$17
-        addiu $2,$16,-2
+        move $2,$16                     # its layer
         ld $4,0xa0($sp)                 # its handle
         RESTORE
         li $5,1                         # one step on, shown: both calls' own

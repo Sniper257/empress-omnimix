@@ -114,8 +114,8 @@ static void ok_shade(s32 layer)
 }
 
 /* How far the windows stand from EMPRESS's places, 177 and with two players 0 and 353, 90 down, by game: one window, the left and the
- * right of two. Resort Anthem's arcade: 174, 17 and 337, 84 down (1007ba50). */
-static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-16,-6}},{{0,0}}};
+ * right of two. Resort Anthem's arcade: 174, 17 and 337, 84 down (1007ba50); Lincle's too (10025a80, 1006f470). */
+static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-16,-6}},{{-3,-6},{17,-6},{-16,-6}}};
 #define OK_PLACE (ok_places[skin.home_game])
 #define OK_NEXT 0x2000                  /* the game's packets: this over the number of quads, where the next one is; registers of the GS, each with its number */
 #define OK_REGISTERS 14

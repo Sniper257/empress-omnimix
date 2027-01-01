@@ -68,8 +68,8 @@ static void test_places(void)
     static const u32 alone[]={PACKET(5),CORNER(174,84),CORNER(461,361),CUT(238,203,247,220),CUT(0,363,639,479),PACKET(3),CORNER(350,84),CORNER(637,361),0x20000002,5,5,0,0x8001,0,2,0,CORNER(177,90)};
     u32 as[sizeof list/4],game;
     memcpy(as,list,sizeof as);packets=as+sizeof as/4;
-    for(game=0;game<4;game++)if(game!=2){skin.home_game=game;option_place(as,0);option_place(as,1);assert(!memcmp(as,list,sizeof as));}
-    skin.home_game=2;option_place(as,0);assert(!memcmp(as,alone,sizeof as));
+    for(game=0;game<2;game++){skin.home_game=game;option_place(as,0);option_place(as,1);assert(!memcmp(as,list,sizeof as));}
+    for(game=2;game<4;game++){memcpy(as,list,sizeof as);packets=as+sizeof as/4;skin.home_game=game;option_place(as,0);assert(!memcmp(as,alone,sizeof as));}
     {u32 two[]={PACKET(6),CORNER(0,90),CORNER(330,367),CORNER(353,90),CORNER(640,367),CUT(353,110,639,360)};
     static const u32 moved[]={PACKET(6),CORNER(17,84),CORNER(347,361),CORNER(337,84),CORNER(624,361),CUT(337,104,639,354)};
     packets=two+sizeof two/4;option_place(two,1);assert(!memcmp(two,moved,sizeof two));}
