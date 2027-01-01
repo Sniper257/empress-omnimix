@@ -6,9 +6,10 @@ import lincle_letters
 import lincle_screens
 import resort_home as H
 import resort_screens as R
+import resort_tutorial as T
 import sirius_menus as M
 import sirius_page
-from native_anim import ANIMATION, SHEET, SPRITE, Sprite
+from native_anim import ANIMATION, CALLBACK, SHEET, SPRITE, Sprite
 from sirius_screens import LONG
 
 FRAME, FRAME_FROM = 'dan_in', 130                       # of dan_select; from here on it only goes round
@@ -217,5 +218,41 @@ def best_of_courses(native, arts):
     return H.finished(native, before)
 
 
+
+# TUTORIAL SELECT, container 437, which the arcade has not: EMPRESS's lessons and words in a window, her rows on the class select's bars
+LESSON_WINDOW, LESSON_CARD, LESSON_LIGHT, LESSON_ARROWS = (20, 150, 322, 380), (300, 54), 8, 338
+
+
+def lessons(native, arts):
+    S, A = native.sprites, native.animations
+    if len(A) != 13 or len(S) != 88:
+        raise ValueError('unknown container 437')
+    before, home = H.begun(native, arts), arts.home()
+    kept = {r.what: r for r in A[T.MAIN].records if r.kind == CALLBACK and r.what in (*T.ROWS, T.HARD)}
+    for r in kept.values():
+        r.end = LONG
+    light, name, card = (kept[n] for n in T.ROWS)
+    for r in name, card:
+        r.blend, r.keys[2] = M.NORMAL, [(0, 100)]
+    signs = home.pill(native, *T.SIGNS, H.BETWEEN)
+    A[T.MAIN].records = [signs, light, name, kept[T.HARD], card, *home.ground(('TUTORIAL', 'SELECT'), LESSON_WINDOW, hints=False, info=False)]
+    A[T.MAIN].length = LONG
+    title = M.still(T.TITLE, 320, 240, end=A[T.DECIDED].length, kind=CALLBACK, pivot=(136, 23))
+    A[T.DECIDED].records = [title, *home.leaving(None, A[T.DECIDED].length)]
+    H.trimmed(native, before)
+    size = S[T.CARDS[0]].size
+    bar = T.on(size, home.card(LESSON_CARD), tuple((a - b) // 2 for a, b in zip(size, LESSON_CARD)))
+    for n in T.CARDS:
+        S[n].image = bar
+    wide, high = S[T.LIGHT].size
+    inside = (wide - LESSON_CARD[0]) // 2, (high - LESSON_CARD[1]) // 2
+    S[T.LIGHT].image = H.light((wide, high), (*inside, wide - inside[0], high - inside[1]), LESSON_LIGHT)
+    native.image(T.MARK)
+    S[T.MARK].image = S[T.MARK].image.point(lambda v: 0)
+    for r in A[T.ARROWS].records:
+        r.keys[0] = [(t, LESSON_ARROWS, y, z) for t, _, y, z in r.keys[0]]
+    return {'back': 8}
+
+
 BUILD = {n: H.BUILD[n] for n in (193, 195, 196, 197, 294, 296, 298, 305, 306, 307, 309, 312, 450, 453)}
-BUILD.update({194: rankings, 437: H.letters_only, 451: best_of_courses})       # the arcade has no list of lessons
+BUILD.update({194: rankings, 437: lessons, 451: best_of_courses})
