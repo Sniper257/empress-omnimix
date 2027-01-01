@@ -1,5 +1,5 @@
 """Package the normal-user Python entry point and frozen release capsule."""
-import argparse,hashlib,json,zipfile
+import argparse,ast,hashlib,json,zipfile
 from pathlib import Path
 from readme_text import guides
 
@@ -9,10 +9,23 @@ HERE=Path(__file__).resolve().parent
 ARCADE=('arcade_import.py','arcade_batch.py','arcade_convert.py','arcade_data.py','arcade_layers.py','arcade_movie.py',
         'arcade_songdb.py','arcade_songfolder.py','arcade_style.py','arcade_text.py','afp_blend.py','afp_native.py','bms.py','dump_record.py',
         'holds_format.py','ifs.py','keysound_bank.py','konami_tex.py','sirius_probe.py','sirius-ps2.txt','sirius-ps2-dl.txt','resort-ps2.txt','resort-ps2-dl.txt','lincle-ps2.txt','lincle-ps2-dl.txt','song_pack.py','song-list.txt','spu_adpcm.py','stamps.py','revivals.py','previews.py',
-        'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','resort_sounds.py','lincle_sounds.py','lincle_stepup.py','lincle_kingdom.py','lincle_popups.py','lincle_gallery.py','lincle_credits.py','clip_places.py','lincle_qpro.py','lincle_qpro_screen.py','lincle_qpro_own.py','fast_lzss.py','compiled.py','resort_menus.py','resort_screens.py','lincle_screens.py','lincle_titles.py','lincle_home.py','lincle_letters.py','lincle_play.py','lincle_select.py','lincle_customize.py','note_choices.py','resort_select.py','resort_play.py','resort_timing.py','resort_popups.py','resort_ending.py','resort_tutorial.py','resort_story.py','resort_story_play.py','resort_letters.py','resort_home.py','resort_customize.py','resort_gallery.py','resort_messages.py','resort_names.py','resort_items.py','resort_globe.py','resort_icon.py','resort_launcher.py','lincle_menus.py','sirius_club.py','sirius_globe.py','sirius_rotation.py','sirius_icon.py','sirius_charts.py','sirius_levels.py','older_titles.py','disc_movies.py','sirius-discs.txt','sirius-levels.txt','black_anothers.py','sirius_play.py','sirius_setup.py','sirius_customize.py','sirius_items.py','sirius_frame_icons.py','sirius_ending.py','sirius_launcher.py','sirius_page.py','home_page.py','sirius_thanks.py','sirius_moment.py','page_font.py','sirius_pictures.py','sirius_gallery.py','sirius_party.py','sirius_warning.py','sirius_party_play.py','sirius_popups.py','sirius_names.py','sirius_home.py','style_logos.py','sirius_traces.py', 'sirius_rows.py', 'sirius_signs.py', 'sirius_timing.py','dvd_size.py','disc_image.py','stream_rate.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
+        'fetch_text_fonts.py','requirements-arcade.txt','omnimix_preview.py','arcade_voices.py','explosion_packs.py','lane_covers.py','lane_beams.py','arcade_frame.py','older_frames.py','native_anim.py','sirius_menus.py','sirius_screens.py','sirius_rest.py','sirius_options.py','sirius_letters.py','sirius_sounds.py','resort_sounds.py','lincle_sounds.py','lincle_stepup.py','lincle_kingdom.py','lincle_popups.py','lincle_gallery.py','lincle_credits.py','clip_places.py','lincle_qpro.py','lincle_qpro_screen.py','lincle_qpro_own.py','fast_lzss.py','compiled.py','resort_menus.py','resort_screens.py','lincle_screens.py','lincle_courses.py','lincle_icon.py','lincle_titles.py','lincle_home.py','lincle_letters.py','lincle_play.py','lincle_select.py','lincle_customize.py','note_choices.py','resort_select.py','resort_play.py','resort_timing.py','resort_popups.py','resort_ending.py','resort_tutorial.py','resort_story.py','resort_story_play.py','resort_letters.py','resort_home.py','resort_customize.py','resort_gallery.py','resort_messages.py','resort_names.py','resort_items.py','resort_globe.py','resort_icon.py','resort_launcher.py','lincle_menus.py','sirius_club.py','sirius_globe.py','sirius_rotation.py','sirius_icon.py','sirius_charts.py','sirius_levels.py','older_titles.py','disc_movies.py','sirius-discs.txt','sirius-levels.txt','black_anothers.py','sirius_play.py','sirius_setup.py','sirius_customize.py','sirius_items.py','sirius_frame_icons.py','sirius_ending.py','sirius_launcher.py','sirius_page.py','home_page.py','sirius_thanks.py','sirius_moment.py','page_font.py','sirius_pictures.py','sirius_gallery.py','sirius_party.py','sirius_warning.py','sirius_party_play.py','sirius_popups.py','sirius_names.py','sirius_home.py','style_logos.py','sirius_traces.py', 'sirius_rows.py', 'sirius_signs.py', 'sirius_timing.py','dvd_size.py','disc_image.py','stream_rate.py','arcade_names.py','wheel_titles.py','arcade_font.py','select_music.py','older_sounds.py',
         'folder_recipes.json','text_sprites.json','vendor/__init__.py','licenses/bemaniutils-Unlicense.txt',
         'chart_transform.py','chart_lz.py','vendor/blowfish.py','licenses/blowfish-GPL-3.0.txt','text_raster.py',
         'text_native.py','text_assets.py','native_sprite.py','bga_codec.py','bga_quantize.py','licenses/QuantOctree.txt')
+
+
+def left_out(paths):
+    """Our own modules that a packed file imports and that are not packed."""
+    ours={p.stem for folder in (HERE,HERE.parent/'holds',HERE.parent/'offdisc') for p in folder.glob('*.py')}
+    there={Path(name).stem for name in paths if '/' not in name}
+    wanted=set()
+    for name,path in paths.items():
+        if Path(name).suffix in ('.py','.pyw') and '/' not in name:
+            for node in ast.walk(ast.parse(Path(path).read_text(encoding='utf-8-sig'))):
+                named=[a.name for a in node.names] if isinstance(node,ast.Import) else [node.module] if isinstance(node,ast.ImportFrom) and node.module and not node.level else []
+                wanted|={n.partition('.')[0] for n in named}
+    return sorted(wanted&ours-there)
 
 
 def pack(capsule,output,readme):
@@ -70,6 +83,8 @@ def pack(capsule,output,readme):
     paths['NOTICE.txt']=HERE/'licenses/MEGAMIX-NOTICES.txt'
     paths['requirements-fonts.txt']=HERE/'requirements-fonts.txt'
     for p in sorted((HERE/'fonts').rglob('*.txt')):paths[p.relative_to(HERE).as_posix()]=p
+    missing=left_out(paths)
+    if missing:raise ValueError('Not packed but imported: '+', '.join(missing))
     documents=guides(Path(readme).parent)
     if (HERE/'build.txt').is_file():documents['build.txt']=(HERE/'build.txt').read_bytes()     # its number and date, for the title screen
     manifest={}

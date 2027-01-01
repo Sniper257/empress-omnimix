@@ -20,6 +20,7 @@ import lincle_qpro_own
 import older_sounds
 import select_music
 import title_colours as TC
+from arcade_import import contents_folder, sirius_graphics
 from builder_core import *  # noqa: F401,F403
 from builder_text import FONTS, LANGUAGES, TEXT
 
@@ -28,6 +29,7 @@ try:
 except ImportError:
     winsound = None
 PLAY, STOP = '\u25b6', '\u25a0'
+LABEL_WIDTH = 330                       # of a file's name, so that its box always has room
 COVER_WIDTH = 334                       # omnimix_preview's tall lane cover (arcade 434 x 726), with a little room
 PATHS = ('release', 'megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'infinitas', 'picture', 'sprites', 'qpro_pictures', 'work', 'remod', 'copy_to', 'image', 'readme', 'beta_name')
 FLAGS = {'movies': True, 'skins': True, 'previews': True, 'discs': True, 'dvd': True, 'best': False, 'dual': False, 'disc': True}
@@ -375,7 +377,7 @@ class Builder:
     def path_row(self, parent, row, name):
         ttk = self.ttk
         optional, own = name in OPTIONAL and (self.job, name) not in REQUIRED, self.own(name)
-        ttk.Label(parent, text=self.file_label(name) + (' (%s)' % self.t('optional') if optional else '')).grid(row=2 * row, column=0, sticky='w')
+        ttk.Label(parent, text=self.file_label(name) + (' (%s)' % self.t('optional') if optional else ''), wraplength=LABEL_WIDTH).grid(row=2 * row, column=0, sticky='w')
         ttk.Entry(parent, textvariable=self.vars[own]).grid(row=2 * row, column=1, sticky='ew', padx=8, pady=2)
         ttk.Button(parent, text=self.t('choose'), command=lambda: self.browse(name)).grid(row=2 * row, column=2)
         if name == 'qpro_pictures':
