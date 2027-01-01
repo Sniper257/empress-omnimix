@@ -96,7 +96,7 @@ static void mui_draw(void){
             if(mui_cursor==i)gsKit_prim_sprite(gs,x-6,y+3,gs->Width-20,y+ROW+1,1,theme->bar);
             text_fit(x,y,line,mui_cursor==i?C_SEL:C_TEXT,gs->Width/2-32);y+=ROW;
         }
-        text(24,gs->Height-68,mui_capture==1?"Release inputs first":mui_capture?"Waiting for USB input...":mui_notice,C_DIM);
+        mui_note(mui_capture==1?"Release inputs first":mui_capture?"Waiting for USB input...":mui_notice);
     }
     mui_foot(mui_screen&&!mui_warn);
     frame_end();

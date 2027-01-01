@@ -4995,6 +4995,7 @@ static GSTEXTURE *mui_picture(unsigned type)
 #define MUI_CHANGES "  (X changes)"
 #define MUI_CHOOSE "Choose a control, then X to bind"
 static void mui_foot(int editing);
+static void mui_note(const char *s) { text(24, gs->Height - 68, s, C_DIM); }
 #include "usb_input_ui.h"
 static void mui_foot(int editing)
 {

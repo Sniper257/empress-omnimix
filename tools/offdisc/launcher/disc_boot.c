@@ -445,6 +445,7 @@ static GSTEXTURE *mui_picture(unsigned type) { return pad_art[type].Mem ? pad_ar
 #define MUI_CHANGES ""
 #define MUI_CHOOSE "Choose a control to bind"
 static void mui_foot(int editing) { (void)editing; labels(398); }
+static void mui_note(const char *s) { text_c(352, s, LIT); }        /* between the rows and the buttons */
 #include "usb_input_ui.h"
 
 static void usb_page(void)
