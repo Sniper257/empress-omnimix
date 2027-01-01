@@ -231,14 +231,14 @@ class Disc(unittest.TestCase):
     def test_the_first_program_reads_game_bin_as_it_is_written(self):
         image = game()
         image.options = [('resolution', 'Resolution', [('480i', '480i', []), ('480p', '480p', [(0x100ac0, 7), (0x100ac4, 8)])])]
-        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * D.ART_BYTES, b'icon', b'PAG1', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')] + [(1, 1, b'%d.. ' % n) for n in range(D.PICTURES - 3)], (0x800000, 0x800100), second=4096))
+        (self.root / 'GAME.BIN').write_bytes(D.game_bin(image, b'a' * (D.ART_BYTES - D.ART_SKY), b'icon', b'PAG1', [(3, 2, b'7' * 24), (1, 1, b'dual'), (1, 1, b'five')] + [(1, 1, b'%d.. ' % n) for n in range(D.PICTURES - 3)], (0x800000, 0x800100), second=4096))
         (self.root / 'read.c').write_text('''#include <stdio.h>
 #include <string.h>
 #include "launcher/disc_game.h"
 int main(void){static unsigned char b[4<<20];fread(b,1,sizeof b,stdin);struct dg_header *h=(void*)b;struct dg_value *v=&h->option[0].value[1];
 unsigned *w=(unsigned*)(b+h->words.at*2048)+v->words*2;
 printf("%d %d %x %u %u %x %x %s %s %u %x %x %u %.4s %u %u %.4s %.4s %x %x %u %x %x %u %.4s %u %d",h->magic==DG_MAGIC,h->version==DG_VERSION,h->entry,h->parts,h->options,h->part[0].to,h->part[1].to,
-h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==(DG_LOGO_W*DG_LOGO_H+DG_SKY_W*DG_SKY_H)*4,b+h->icon.at*2048,h->pad[0].w,h->pad[0].h,b+h->pads.at*2048+h->pad[2].at,
+h->option[0].key,v->label,v->n_words,w[0],w[3],h->art.bytes==DG_SKY_W*DG_SKY_H*4,b+h->icon.at*2048,h->pad[0].w,h->pad[0].h,b+h->pads.at*2048+h->pad[2].at,
 b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h->usb.n_words,*(unsigned*)(b+h->usb.words*2048),h->layer.at,h->layer.first,b+h->page.at*2048,h->font.bytes==DG_FONT_AT+((struct dg_font*)(b+h->font.at*2048))->height*DG_FONT_W*4,((struct dg_font*)(b+h->font.at*2048))->glyph['A'-32][4]);return 0;}''')
         subprocess.run(['gcc', '-w', '-I', OFFDISC, self.root / 'read.c', '-o', self.root / 'read'], check=True)
         with open(self.root / 'GAME.BIN', 'rb') as f:

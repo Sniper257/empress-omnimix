@@ -743,7 +743,8 @@ static void read_voices(void)
 static const u8 SELECT_FILES[SELECTS][2] = { { 3, 4 }, { 5, 6 }, { 7, 8 }, { 9, 10 }, { 15, 16 } };
 #define select_musics() (home_game == GAME_SIRIUS && sound_ext && sound_ext->select[SELECTS - 1][0][1])
 static const u8 LOOK_FILES[] = { 1, JINGLE_FILE, MUSIC_FILE, 48, 52,       /* sirius_sounds.py: two banks, song select, the menus, the title */
-                                 3, 4, 5, 6, 7, 8, 9, 10, 21, 22, 13, 14, 15, 16, 17, 18, 19, 20 };   /* resort_sounds.py: CUSTOMIZE's music, each with its pick before it */
+                                 3, 4, 5, 6, 7, 8, 9, 10, 21, 22, 13, 14, 15, 16, 17, 18, 19, 20,     /* resort_sounds.py: CUSTOMIZE's music, each with its pick before it; */
+                                 0 };                                                       /* a song's own bank */
 #define LOOK_MUSICS 5
 #define LOOK_SOUNDS (int)sizeof LOOK_FILES
 typedef struct { u32 voice[VOICE_SETS][VOICE_FILES][3], music[MUSIC_MAX][3], jingle[MUSIC_MAX][3], look[LOOK_SOUNDS][3], credits[3], select[SELECTS][2][3]; } sound_ext_t;
@@ -2746,11 +2747,11 @@ static const u32 SCROLL_BAR[][3] = {
 /* what the PS2 games Resort Anthem and Lincle share */
 static const u32 LATER_ARCADES[][3] = {
     { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 },     /* a folder that closes has a sound (resort_sounds.py), */
+    { 0x1c8b74, 0x34440012, 0x34440009 }, { 0x1c8bf4, 0x34440012, 0x34440009 },     /* a cursor in OPTIONS sounds as every other, a changed value as OK */
     { 0x22158c, 0x34440015, 0x34440014 },                                           /* and what had that is silent as before */
     { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },   /* play: from digit to */
     { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
     { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
-    { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
     { 0x267680, 0x16f700, 0x16f870 }, { 0x267690, 0x16f700, 0x16f870 },             /* COURSE SELECT: a light for each difficulty (course_light_hook) */
     /* CLASS MODE's results: where the numbers are (DOUBLE's first, 2P's last), and the digits of the whole percentage */
@@ -2777,7 +2778,12 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
+    { 0x170344, 0x102000be, 0x1020003a }, { 0x1702f8, 0x24420001, 0x24420000 },     /* its rows and their frame stay behind START's window, */
+    { 0x171ed0, 0x0c05c204, 0 }, { 0x172010, 0x0c05c204, 0 },                       /* and no songs of the course slide in after it */
+    { 0x1f5398, 0x2a010097, 0x2a0100ad },                                           /* STAGE FAILED: until it is black (resort_play.py) */
+    { 0x1fd9f8, 0x2402001e, 0x2402003c },                                           /* play: the light over a gauge that has risen: 30 frames */
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: the number in a smaller picture (resort_gallery.py) */
+    { 0x18812c, 0x8e950014, 0x8e950020 },                                           /* its cursor: as opaque as the picture, not by its height, so light to the end */
     { 0x18b7d8, 0x2442fff7, 0x24420000 }, { 0x18b830, 0x0c077b70, 0 }, { 0x18b838, 0x0c086fb4, 0 }, { 0x18b9d4, 0x0c077b6c, 0 }, { 0x18b9dc, 0x0c086fb0, 0 },   /* START's window comes over the list, */
     /* which stays there (option_keys.c, ok_shade) */
 };
@@ -2789,6 +2795,7 @@ static const u32 LINCLE_SCREENS[][3] = {
     { 0x188210, 0x24710033, 0x24710030 }, { 0x188214, 0x24500023, 0x24500021 },     /* GALLERY: as Resort Anthem's */
     { 0x1fd7fc, 0x00041900, 0x00041880 }, { 0x1fd800, 0x00641823, 0x00641821 }, { 0x1fd804, 0x00031840, 0x00031880 },    /* what is not lit of a gauge: */
     { 0x1fd90c, 0x00041900, 0x00041880 }, { 0x1fd910, 0x00641823, 0x00641821 }, { 0x1fd914, 0x00031840, 0x00031880 },    /* 20 %, for 30 (10058340) */
+    { 0x1f5398, 0x2a010097, 0x2a0100b5 },                                           /* STAGE FAILED: as long as its clip */
     { 0x1716b0, 0x2403006d, 0x24030067 },                                           /* COURSE SELECT: the difficulties 103 apart */
     /* song select: the arrows at the ends of its track, the upper one upside down */
     { 0x1948a0, 0x24050262, 0x2405026c }, { 0x1948a8, 0x24060061, 0x24060063 }, { 0x1948b0, 0x00e0402d, 0x2408ff9c },
@@ -2833,7 +2840,7 @@ static int badges_build(void)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
-    if (menu_part[305] && part_ps2(305)) errs += records_window();
+    if (part_ps2(305)) errs += records_window();
     if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
     const u32 (*card)[3] = home_game >= GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; menu_look && i < (home_game >= GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
@@ -5276,6 +5283,7 @@ static GSTEXTURE *mui_picture(unsigned type)
 #define MUI_CHANGES "  (X changes)"
 #define MUI_CHOOSE "Choose a control, then X to bind"
 static void mui_foot(int editing);
+static void mui_note(const char *s) { text(24, gs->Height - 68, s, C_DIM); }
 #include "usb_input_ui.h"
 static void mui_foot(int editing)
 {

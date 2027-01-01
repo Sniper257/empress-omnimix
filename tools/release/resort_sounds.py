@@ -25,8 +25,9 @@ from sirius_sounds import find  # noqa: F401
 SELECT, MODE, TITLE, EXTRA, STORY = 1121, 1120, 1133, 1134, 1151
 EXTRA_DECIDE = 1610
 OK, BACK = 1920, 2000
-BANKS = {1: {1: 1200, 2: 1280, 3: 1360, 4: 1440, 5: 1520, 6: 1840,      # file: {EMPRESS's sound: the arcade's slot}; crowds, ticks and steps of the results, GAME OVER
-             7: OK, 17: OK, 8: BACK, 15: BACK, 9: 2080, 16: OK, 18: OK, # 16, 18: a value's change
+BANKS = {0: {1: 2800},                                   # during a song: the shutter of STAGE FAILED
+         1: {1: 1200, 2: 1280, 3: 1360, 4: 1440, 5: 1520, 6: 1840,      # file: {EMPRESS's sound: the arcade's slot}; crowds, ticks and steps of the results, GAME OVER
+             7: OK, 17: OK, 8: BACK, 15: BACK, 9: 2080, 16: 2080, 18: OK,   # 16 a cursor of the menus that only the PS2 has, 18 a value's change
              10: 1760, 11: 2240, 12: 2320, 13: 2400, 19: 2560,          # the small menu after the results (launcher, RESULT_PICK), difficulty, a window, the option window, a hidden thing
              21: 3040, 22: 3840, 23: 4240, 24: 3120},                   # a folder closes; a page of a story, a song won (offdisc/popup.c), song select's small window.
                                                                         # Not 20: EMPRESS plays it for much more than that (launcher, RESORT_SCREENS)
@@ -131,6 +132,16 @@ class Sound:
     def lowered(self):
         self.rate = 32000 if self.rate == 44100 else 24000
 
+    def shortened(self):
+        """One channel for two, and no end that is a hundredth as loud as the rest: whether there was anything to save."""
+        import numpy as np
+        if self.first is not None or len(self.pcm) == 1:
+            return False
+        self.pcm, self.volume, self.pan = self.pcm.mean(0, keepdims=True), self.volume / CENTRE, MIDDLE
+        loud = np.abs(self.pcm[0])
+        self.pcm = self.pcm[:, :1 + np.nonzero(loud > loud.max() / 100)[0][-1]]
+        return True
+
     def sample(self):
         """(the bank's sample, its milliseconds, 0 for one that repeats)."""
         if self.first is None:
@@ -176,9 +187,10 @@ def bank(own, slots, levels, crowds=(), filled=True):
     room = len(own) - keysound_bank.TABLE - 16 - 16 * len(sounds)
     while sum(s.size() for s in sounds.values()) > room:
         high = [s for s in sounds.values() if s.rate > 24000]
-        if not high:
+        if high:
+            min(high, key=Sound.lost).lowered()
+        elif not any(s.shortened() for s in sorted(sounds.values(), key=Sound.size, reverse=True)):
             raise ValueError('no room in the bank')
-        min(high, key=Sound.lost).lowered()
     made = {slot: s.sample() for slot, s in sounds.items()}
     order = list(made)
     for n in rows:

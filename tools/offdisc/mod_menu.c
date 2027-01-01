@@ -475,10 +475,10 @@ static u32 menu_paired(u32 row){
  return menu.page==MENU_LOOKS?row<LOOKS_USB:menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
 }
 /* the window's colours, and its text: purple and pink, or black, white and yellow with an arcade's menus */
-enum {MENU_EDGE,MENU_LINE,MENU_RULE,MENU_BAND,MENU_EDIT,MENU_PANEL};
+enum {MENU_EDGE,MENU_LINE,MENU_RULE,MENU_BAND,MENU_EDIT,MENU_PANEL,MENU_FRAME};
 static __attribute__((noinline)) u32 menu_ink(u32 part)
 {
- static const u32 ink[2][6]={{0x603060,0x603060,0x503040,0x302828,0x503050,0x100810},{0xffe040,0x606060,0x484848,0x303030,0x807000,0}};
+ static const u32 ink[2][7]={{0x603060,0x603060,0x503040,0x582850,0x904088,0x100810,0xff70d0},{0xffe040,0x606060,0x484848,0x504000,0xa08000,0,0xffe040}};
  return ink[skin.menu_look!=0][part];
 }
 #define MENU_HEADING (skin.menu_look?0:3)
@@ -529,7 +529,13 @@ static __attribute__((noinline)) void menu_looks_buttons(u32 from)
 /* A row's place: its line, and the band where the cursor is. Like the window, after what stands on it. */
 static __attribute__((noinline)) void menu_place(s32 y,s32 wide,u32 hover)
 {
- if(hover){short band[4]={82,(short)(y-3),wide+16,35};menu_native_rect(band,menu_ink(MENU_BAND),90,3);short edge[4]={82,(short)(y-3),3,35};menu_native_rect(edge,menu_ink(MENU_EDGE),100,3);}
+ if(hover){
+  const short box[4]={82,(short)(y-3),wide+16,35},thick=2;      /* two lines, as one of them is gone in every other field */
+  for(u32 i=0;i<4;i++){LOOP_PAD();
+   short edge[4]={box[0]+(i==1?box[2]-thick:0),box[1]+(i==3?box[3]-thick:0),i<2?thick:box[2],i<2?box[3]:thick};menu_native_rect(edge,menu_ink(MENU_FRAME),100,3);
+  }
+  menu_native_rect(box,menu_ink(MENU_BAND),100,3);
+ }
  short rule[4]={82,(short)(y+33),wide+16,1};menu_native_rect(rule,menu_ink(MENU_RULE),70,3);
 }
 static __attribute__((noinline)) void menu_window(const char *title,const char *who,s32 top,s32 height)
@@ -539,13 +545,14 @@ static __attribute__((noinline)) void menu_window(const char *title,const char *
  short border[4]={78,(short)(top+56),484,2};menu_native_rect(border,menu_ink(MENU_EDGE),100,3);
  short panel[4]={72,(short)top,496,(short)height};menu_native_rect(panel,menu_ink(MENU_PANEL),90,3);
 }
+/* over the screen behind the window, so after it */
+static void menu_shade(void){short all[4]={0,0,640,480};menu_native_rect(all,0,70,3);}
 static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
  if(menu.active!=1||menu.scene!=scene||!menu_eligible(scene)||!fs_font_ready())return;
  if(menu.page==MENU_LOOKS)menu_lane_preview();
- short shade[4]={0,0,640,480};menu_native_rect(shade,0,70,3);
- if(menu.page==MENU_BIND){lb_draw();return;}
+ if(menu.page==MENU_BIND){lb_draw();menu_shade();return;}
  const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER","","SETTINGS"};
  u32 looks=menu.page==MENU_LOOKS,top=looks?67:64;       /* in the middle of the screen */
  const char *who=0;
@@ -564,7 +571,7 @@ static void menu_draw(u8 *scene)
     for(u32 j=0;other[j];j++){LOOP_PAD();if(other[j]==':'){v=other+j+1;while(*v==' '){LOOP_PAD();v++;}break;}}
     s32 xx=paired?90+(s32)side*(wide/2+5):90,ww=paired?(wide-10)/2:wide;
     menu_center(v,unused?menu_accent():pat?((menu.draft.lane[owner]==LQ_COLOUR?menu.seq[i]:(menu.seq[i]&1))?1:0):hover&&menu.edit&&owner==menu.owner?0:paired?(side?1:4):0,xx,y+17,ww-8);
-    if(hover&&menu.edit&&(!paired||owner==menu.owner)){short cell[4]={xx,(short)(y+14),ww-8,19};menu_native_rect(cell,paired?(side?0x602015:0x151560):menu_ink(MENU_EDIT),85,3);}
+    if(hover&&menu.edit&&(!paired||owner==menu.owner)){short cell[4]={xx,(short)(y+14),ww-8,15};menu_native_rect(cell,paired?(side?0x602015:0x151560):menu_ink(MENU_EDIT),85,3);}
    }
    if(paired){short split[4]={89+wide/2,(short)(y+17),1,12};menu_native_rect(split,menu_ink(MENU_LINE),100,3);}
   }else{
@@ -581,6 +588,7 @@ static void menu_draw(u8 *scene)
  else if(!looks)menu_center("START SAVE AND EXIT   SELECT DISCARD",0,75,406,490);
  if(!looks){char page[20];unsigned n=0;mm_number(page,19,&n,first/6+1);mm_append(page,19,&n," / ",3);mm_number(page,19,&n,(menu_rows()+5)/6);fs_text(page,0,500,434,100);}
  menu_window(titles[menu.page],who,top,!looks?386:menu.error?370:346);
+ menu_shade();
 }
 
 unsigned long long menu_draw_call(FS_ARGS)

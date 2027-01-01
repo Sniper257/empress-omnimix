@@ -38,7 +38,7 @@ class Customize(unittest.TestCase):
     def test_the_files_of_the_music_are_the_launchers(self):
         launcher = read('launcher', 'main.c')
         listed = [f.strip() for f in re.sub(r'/\*.*?\*/', '', re.search(r'LOOK_FILES\[\] = \{(.+?)\};', launcher, re.S)[1]).split(',')][number(launcher, 'LOOK_MUSICS'):]
-        self.assertEqual({int(f) for f in listed}, {f for n in range(1, resort_sounds.CHOICES + 1) for f in resort_sounds.choice_files(n)})
+        self.assertEqual({int(f) for f in listed}, {f for n in range(1, resort_sounds.CHOICES + 1) for f in resort_sounds.choice_files(n)} | {0})       # 0: a song's own bank
 
     def test_the_pictures_of_resort_anthem_follow_one_another_in_the_launchers_order(self):
         source = read('launcher', 'main.c')

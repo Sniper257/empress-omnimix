@@ -9,6 +9,7 @@ ROW, CHOSEN = 28, (284, 38)                             # disc_boot.c's PITCH; t
 SEEN, HEAD = 16, 112                                    # the first row of a screen that a television shows; so many of the head from there
 SOLID = 150                                             # opacity: less is the glow beside the frame
 TITLE = 'SYSTEM', 'SETTINGS'
+END, ASIDE = 50, 4                                       # the ends of the gauge's line: how high, how much further to the left they are drawn
 
 
 class Look(NamedTuple):
@@ -18,6 +19,7 @@ class Look(NamedTuple):
     head: int                                           # its rows
     title: tuple                                        # the title's corner
     gauge: callable                                     # the upper and the lower part, the line, the mark
+    logo: str                                           # of the title screen
 
 
 def lincle_gauge(arts):
@@ -29,7 +31,22 @@ def lincle_gauge(arts):
 def resort_gauge(arts):
     track = arts('common').image('_mselect_line').convert('RGBA')
     middle = track.crop((0, track.height // 2, track.width, track.height // 2 + 1))     # a bow in the arcade; here it is straight
-    return nothing(), nothing(), middle.crop(middle.getbbox()), P.added(arts('mselect').image('mini_light').resize((17, 22)))
+    line = middle.crop(middle.getbbox())
+    return *faded(line), line, P.added(arts('mselect').image('mini_light').resize((17, 22)))
+
+
+def faded(line):
+    """Its two ends, above and below it (disc_boot.c): there it goes out of the screen in the arcade, here it goes out."""
+    from PIL import Image, ImageChops
+    end = Image.new('RGBA', (ASIDE + line.width, END))
+    end.paste(line.resize((line.width, END)), (ASIDE, 0))
+    out = []
+    for first, last in (0, 255), (255, 0):
+        shade = Image.new('L', (1, END))
+        shade.putdata([first + (last - first) * y // (END - 1) for y in range(END)])
+        out.append(end.copy())
+        out[-1].putalpha(ImageChops.multiply(end.getchannel('A'), shade.resize(end.size)))
+    return out
 
 
 def nothing():
@@ -58,21 +75,30 @@ def head(home, look):
     return out
 
 
+def logo(mark):
+    """As wide as SIRIUS's, in the middle of its place."""
+    from PIL import Image
+    mark = mark.convert('RGBA').crop(mark.getbbox()).convert('RGBa')
+    out, height = Image.new('RGBA', P.LOGO), round(mark.height * P.LOGO[0] / mark.width)
+    out.paste(mark.resize((P.LOGO[0], height), Image.LANCZOS).convert('RGBA'), (0, (P.LOGO[1] - height) // 2))
+    return out
+
+
 def parts(arts, look):
     from PIL import Image
     select = arts('mlist')
     lamps = [P.lamp(select, colours, 'clearlump_') for colours in P.LAMPS]
     rows = [bar(select.image(name), look.cell[0], empty) for name, empty in look.folders]
     plain, chosen = bar(select.image('listb'), *look.cell), select.image('ca_waku').convert('RGBA').resize(CHOSEN, Image.LANCZOS)
-    return [head(arts.home(), look), *rows, plain, chosen, *lamps, *look.gauge(arts)]
+    return [head(arts.home(), look), *rows, plain, chosen, *lamps, *look.gauge(arts), logo(arts('title').image(look.logo))]
 
 
 def looks():
     import lincle_home as L
     resort = 'mode_in', H.R.FRAME_FROM + 1, (*H.BESIDE, *H.ASTERISKS, 'wave_bottom', 'bubble1', 'bubble2', 'information')
     folders = ('so_clear', 150), ('so_b_difficulty', 150), ('so_bemani', 150)
-    return {'lincle': Look(folders, (10, 150), (L.FRAME, L.FRAME_FROM + 1, (*L.TITLED, *L.OTHERS, *L.INFORMATION, *L.MOVING)), HEAD, L.TITLE_AT, lincle_gauge),
-            'resort_anthem': Look(folders, (10, 150), resort, 46, H.TITLE_AT, resort_gauge)}
+    return {'lincle': Look(folders, (10, 150), (L.FRAME, L.FRAME_FROM + 1, (*L.TITLED, *L.OTHERS, *L.INFORMATION, *L.MOVING)), HEAD, L.TITLE_AT, lincle_gauge, 'logo'),
+            'resort_anthem': Look(folders, (10, 150), resort, 46, H.TITLE_AT, resort_gauge, 'rogo')}
 
 
 def build(contents, arts, name, megamix, work, progress=print):

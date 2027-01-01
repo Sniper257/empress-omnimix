@@ -231,6 +231,7 @@ unsigned long long fhs_cover_call(FS_ARGS)
 {
  u8 hold[2]={FH_HOLD(0),FH_HOLD(1)};u32 lock[2]={0,0},changed[2]={0,0};short before[2];u8 visible[2];
 #ifdef PLAY_LIFT
+ lift_way_update(0);toggle_before();
  u32 route[2]={0,0},old_lift[2]={lift_pixels(0),lift_pixels(1)};
  u8 automatic[2]={fh_byte(0x2ad568),fh_byte(0x2ad569)};lift_route_mask=0;
 #endif
@@ -257,6 +258,7 @@ unsigned long long fhs_cover_call(FS_ARGS)
  }
  covers_end();
 #ifdef PLAY_LIFT
+ toggle_after();lift_way_update(1);
  s32 delta[2]={0,0};
  for(u32 s=0;s<2;s++){LOOP_PAD();if(route[s]){
   s32 value=FH_COVER(s)-16;if(value<0)value=0;if(value>265)value=265;

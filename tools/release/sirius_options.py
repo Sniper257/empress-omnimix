@@ -290,8 +290,8 @@ def pad_start():
 def named_start(start, options):
     """START of a beatmania controller over its name in the small letters of EMPRESS's OPTIONS."""
     from PIL import Image
-    letters = [options.image(n).convert('RGBA').crop((x, 0, x + LETTER + 1, 11)) for n, x in SMALL_START]
-    out = Image.new('RGBA', (LETTER * len(letters) + 2, 34))
+    letters = [options.image(n).convert('RGBA').crop((x, 0, x + LETTER, 11)) for n, x in SMALL_START]
+    out = Image.new('RGBA', (LETTER * len(letters), 34))
     image = start.resize((round(start.width * 22 / start.height), 22), Image.LANCZOS)
     out.alpha_composite(image, ((out.width - image.width) // 2, 0))
     for i, letter in enumerate(letters):

@@ -11,6 +11,7 @@
 #define ok_assist_native(p) (((void (*)(s32))0x20ca80)(p))
 #define ok_assist_line(p) (((void (*)(s32))0x20c770)(p))
 #define ok_cell_native(node,sprite,x,y,wide,high,turn) (((void (*)(void *,u32,s32,s32,s32,s32,s32))0x131460)(node,sprite,x,y,wide,high,turn))
+#define ok_node_native(node,layer) (((void (*)(void *,s32))0x131270)(node,layer))
 #define ok_class_native() (((void (*)(void))0x207010)())
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
@@ -33,6 +34,7 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_BUTTONS (OK_LANE+9)          /* and its buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
+#define OK_FRAME 287                    /* a window's width */
 #define OK_WIDTH 101                    /* a list */
 #define OK_FRAMES 90                    /* that a list stays */
 #define OK_FADE 4
@@ -146,6 +148,22 @@ void option_place(u32 *list,s32 two)
             }
         }
     }
+}
+
+/* One player's window on 1P's side is the left one of two in the arcades (1007bce0), here always the right one: its frame is turned
+ * round and its heading is the left one's. The two are drawn here (0x209448, 0x2094fc; 0x20a188, 0x20a244). */
+typedef struct { u32 sprite[2]; short x,y; u32 more[3]; float wide,high; u32 rest[4]; } ok_node;
+#define OK_HEADED 74                    /* 297: the left window's heading, then the right one's; their places in their frames */
+#define OK_HEADING_MOVES (173-7)
+#define OK_ONE_LEFT (OK_PLACE[0][1] && !I32(OK_WINDOWS+0x50) && !(ok_mode()&1) && ok_mode()<4)
+void option_frame(const ok_node *node,s32 layer)
+{
+    ok_node turned=*node;
+    if (OK_ONE_LEFT) {
+        if ((node->sprite[0]&0xffff)==OK_HEADED+1)turned.sprite[0]--,turned.x+=OK_HEADING_MOVES;
+        else turned.x+=OK_FRAME,turned.wide=-turned.wide;
+    }
+    ok_node_native(&turned,layer);
 }
 
 /* DOUBLE has one window for both sides, as in the arcade: the second, whose place ReMOD's page takes for both too */

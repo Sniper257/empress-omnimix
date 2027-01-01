@@ -26,7 +26,7 @@ enum { PUZZLE_IN, PUZZLE_TURN, PUZZLE_OPEN, PUZZLE_DONE = PUZZLE_OPEN + STORY_PA
 /* its sounds in the banks (release/resort_sounds.py): 2080 a move, 1760 a level, 1600 a stage; the puzzle's own bank has 4000 and 1611 */
 #define STORY_MOVES 0x10009
 #define STORY_LEVEL_CHOSEN 0x1000a
-#define STORY_DECIDES 0x20003
+#define STORY_DECIDES 3
 #define STORY_BACK 0x10008
 #define PUZZLE_LIGHT 0x10007
 #define PUZZLE_STOPS 0x1000a

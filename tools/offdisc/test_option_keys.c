@@ -28,6 +28,8 @@ static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v
 #define ok_assist_native(p) assist_native(p)
 #define ok_assist_line(p) assist_native(p)
 static s32 cells;                       /* whether the window shown is the console's own */
+static u8 node_seen[0x30];
+#define ok_node_native(node,layer) memcpy(node_seen,node,sizeof node_seen)
 #define ok_cell_native(node,sprite,x,y,wide,high,turn) ((void)0)
 void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn);
 static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4&&i%14!=9)block[i]=0;}     /* 0x207010 */
@@ -76,6 +78,17 @@ static void test_places(void)
     memset(block,0,sizeof block);memset(ok_list,0,sizeof ok_list);mode=4;I32(windows+0x50)=I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;
     option_keys(1,353,10);block[OK_SPEED]=3;n=0;option_keys(1,353,10);assert(drawn[n-1].x==353+195);                /* moved with the rest to 337 + 195 */
     skin.home_game=1;option_keys(1,353,10);n=0;option_keys(1,353,10);assert(drawn[n-1].x==337+195);packets=0;
+}
+/* one player's window has the arcade's form for its side */
+static void test_frames(void)
+{
+    ok_node node={.sprite={0x1290000},.x=464,.y=90,.wide=100,.high=100},head={.sprite={0x1290000+OK_HEADED+1},.x=184,.y=90},*seen=(ok_node *)node_seen;
+    memset(windows,0,sizeof windows);skin.home_game=2;mode=0;
+    option_frame(&node,7);assert(seen->x==464+OK_FRAME && seen->wide==-100 && seen->high==100 && node.wide==100);
+    option_frame(&head,7);assert(seen->sprite[0]==0x1290000+OK_HEADED && seen->x==350);
+    for(mode=1;mode<6;mode++)if(mode!=2){option_frame(&head,7);assert(seen->x==184);}
+    mode=0;I32(windows+0x50)=1;option_frame(&head,7);assert(seen->x==184);
+    I32(windows+0x50)=0;skin.home_game=1;option_frame(&node,7);assert(seen->wide==100);
 }
 /* the console's own window: LEGACY NOTE in ASSIST's line and its press */
 static void test_cells(void){
@@ -148,5 +161,5 @@ int main(void)
         shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
         keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
     }
-    test_cells();test_places();puts("option keys: ok");return 0;
+    test_cells();test_places();test_frames();puts("option keys: ok");return 0;
 }

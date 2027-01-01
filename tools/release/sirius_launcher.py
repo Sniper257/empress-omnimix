@@ -4,7 +4,7 @@
 and stars (320 x 240, RGBA, drawn twice as large). Alpha as the PS2 has it, 128 = opaque.
 """
 LOGO, SKY = (440, 215), (320, 240)
-SEEN = 60, 390                                           # columns of the logo on the ISO's page: disc_boot.c LOGO_LEFT, LOGO_RIGHT
+SEEN = 60, 390                                           # columns of the logo that the ISO's page shows (sirius_page.py LOGO_SEEN)
 TOP, BOTTOM = (3, 8, 26), (10, 34, 74)
 MAP_AT, MAP_LIGHT, STAR_LIGHT = (214, 12), .32, .8       # in 640 x 480
 

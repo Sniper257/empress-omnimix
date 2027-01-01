@@ -21,9 +21,6 @@
 #include "disc_game.h"
 #include "usb_input.h"
 
-extern unsigned char disc_sio2man[];                    /* ci/module-templates/disc_modules.c.in */
-extern unsigned disc_sio2man_size;
-
 #define SECTOR 2048u
 #define CHUNK 256u                                      /* sectors between two looks at the controllers */
 #define TRIES 16
@@ -35,7 +32,7 @@ static u32 game_lba;
 static char pads[2][256] __attribute__((aligned(64)));
 static int start_held;
 static GSGLOBAL *gs;
-static GSTEXTURE font, logo, sky, wheel_art[DG_PICTURES], pad_art[DG_PADS + DG_BUTTONS];
+static GSTEXTURE font, sky, wheel_art[DG_PICTURES], pad_art[DG_PADS + DG_BUTTONS];
 static const struct dg_font *letters;
 #define ID_BITS (PAD_LEFT | PAD_DOWN | PAD_RIGHT)       /* a pop'n music controller, which some for beatmania pass for, always holds these */
 #define NAV_BACK 0x10000u                               /* usb_input_ui.h MUI_BACK */
@@ -54,7 +51,7 @@ static u32 usb_navigation(int player)
 {
     unsigned held = mui_held(player), type = mui_players[player].profile.type;
     if (type == MK_DUALSHOCK) return (held & 1 ? PAD_UP : 0) | (held & 2 ? PAD_DOWN : 0) | (held & 1 << 6 ? PAD_SQUARE : 0) | (held & 1 << 7 ? PAD_CROSS : 0) | (held & 1 << 5 ? NAV_BACK : 0) | (held & 1 << 12 ? PAD_START : 0);
-    return (held & 1 << MK_CW ? PAD_UP : 0) | (held & 1 << MK_CCW ? PAD_DOWN : 0) | (held & 0x55 ? PAD_CROSS : 0) | (held & 0x2a ? NAV_BACK : 0) | (held & 1 << MK_START ? PAD_START : 0);
+    return (held & 1 << MK_CCW ? PAD_UP : 0) | (held & 1 << MK_CW ? PAD_DOWN : 0) | (held & 0x55 ? PAD_CROSS : 0) | (held & 0x2a ? NAV_BACK : 0) | (held & 1 << MK_START ? PAD_START : 0);
 }
 static int usb_set(void) { return mui_players[0].enabled || mui_players[1].enabled; }
 static void start_seen(void)
@@ -62,14 +59,16 @@ static void start_seen(void)
     if (pad_now() & PAD_START) start_held = 1;
     for (int p = 0; p < 2; p++) if (usb_navigation(p) & PAD_START) start_held = 1;
 }
-/* The console's own SIO2MAN cannot share the card slot: with the game on a card there (Open PS2 Loader, MMCE) its reads and the
- * controllers' would run into each other. The SDK's can. */
+static void usb_start(void)
+{
+    sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
+    mui_ensure_boot();
+}
+
 static void modules(void)
 {
-    static const char *const name[] = { "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
+    static const char *const name[] = { "rom0:SIO2MAN", "rom0:PADMAN", "rom0:MCMAN", "rom0:MCSERV" };
     SifInitRpc(0);
-    sbv_patch_enable_lmb(); sbv_patch_disable_prefix_check();
-    if (SifExecModuleBuffer(disc_sio2man, disc_sio2man_size, 0, 0, 0) < 0) SifLoadModule("rom0:SIO2MAN", 0, 0);
     for (u32 i = 0; i < sizeof name / sizeof *name; i++) SifLoadModule(name[i], 0, 0);
     padInit(0);
     for (int port = 0; port < 2; port++) padPortOpen(port, 0, pads[port]);
@@ -286,10 +285,7 @@ static void page_open(void)
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     gsKit_set_test(gs, GS_ATEST_OFF);
     gsKit_TexManager_init(gs);
-    if (art && head.art.bytes == DG_LOGO_W * DG_LOGO_H * 4 + DG_SKY_W * DG_SKY_H * 4) {
-        picture(&logo, DG_LOGO_W, DG_LOGO_H, art, GS_FILTER_LINEAR);
-        picture(&sky, DG_SKY_W, DG_SKY_H, art + DG_LOGO_W * DG_LOGO_H * 4, GS_FILTER_LINEAR);
-    }
+    if (art && head.art.bytes == DG_SKY_W * DG_SKY_H * 4) picture(&sky, DG_SKY_W, DG_SKY_H, art, GS_FILTER_LINEAR);
     if ((art = game_file(head.page.at, head.page.bytes))) {
         const struct dg_page *p = (void *)art;
         for (u32 i = 0; p->magic == DG_PAGE_MAGIC && i < p->pictures && i < DG_PICTURES; i++) picture(wheel_art + i, p->picture[i].w, p->picture[i].h, art + p->picture[i].at, GS_FILTER_NEAREST);
@@ -341,17 +337,14 @@ enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define PITCH 28                                        /* from row to row */
 #define WHEEL_X 380                                     /* the chosen row is WHEEL_OUT further left */
 #define WHEEL_OUT 10
-#define WHEEL_Y 212                                     /* the chosen one's top */
+#define WHEEL_Y 228                                     /* the chosen one's top */
 #define OPENING 8                                       /* frames */
-#define ROW_MIDDLE (WHEEL_Y + PITCH / 2)                /* the chosen row's: the title card's and the gauge's too */
+#define ROW_MIDDLE (WHEEL_Y + PITCH / 2)                /* the chosen row's and the title card's */
 #define CARD_RIGHT 350                                  /* the logo and the title card end beside the wheel, as the arcade's card */
-#define LOGO_W 168
-#define LOGO_Y 60
-#define LOGO_LEFT 60                                    /* what is seen of its picture */
-#define LOGO_RIGHT 390
+#define LOGO_Y 54
 #define GAUGE_X 624
-#define GAUGE_TOP (ROW_MIDDLE - 164)
-#define GAUGE_END (ROW_MIDDLE + 164)
+#define GAUGE_TOP 62
+#define GAUGE_END 390
 static struct { int at, open, opened, turn, frame, usb; } wheel;        /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels; whether the USB controllers are there */
 #define USB_LOOK 16                                     /* frames from one look at them to the next */
 
@@ -418,10 +411,7 @@ static void wheel_step(void)
 static void page_draw(int set, const char *note)
 {
     frame_begin();
-    if (logo.Mem) {
-        gsKit_TexManager_bind(gs, &logo);
-        gsKit_prim_sprite_texture(gs, &logo, CARD_RIGHT - LOGO_W, LOGO_Y, LOGO_LEFT, 0, CARD_RIGHT, LOGO_Y + LOGO_W * DG_LOGO_H / (LOGO_RIGHT - LOGO_LEFT), LOGO_RIGHT, logo.Height, 1, LIT);
-    }
+    art_at(PG_LOGO, CARD_RIGHT - (int)wheel_art[PG_LOGO].Width, LOGO_Y, art_h(PG_LOGO));
     wheel_draw(set);
     art_at(PG_TOP, 0, 0, art_h(PG_TOP));
     text_c(374, note, LIT);
@@ -446,13 +436,14 @@ static GSTEXTURE *mui_picture(unsigned type) { return pad_art[type].Mem ? pad_ar
 #define MUI_CHANGES ""
 #define MUI_CHOOSE "Choose a control to bind"
 static void mui_foot(int editing) { (void)editing; labels(398); }
+static void mui_note(const char *s) { text_c(352, s, LIT); }        /* between the rows and the buttons */
 #include "usb_input_ui.h"
 
 static void usb_page(void)
 {
     u32 old = ~0u;
     frame_begin(); text_c(210, "Starting USB...", TEXT); frame_end();
-    mui_ensure_boot();
+    usb_start();
     mui_enter();
     for (;;) {
         u32 held = navigation(!mui_capture), press = held & ~old;        /* what is bound is not a way through the page */
@@ -527,7 +518,7 @@ int main(void)
     for (u32 i = 0; i < head.options; i++) value[i] = head.option[i].chosen;
     mcInit(MC_TYPE_MC);
     mui_load(SETTINGS_ROOT);
-    if (usb_set()) mui_ensure_boot();                         /* they are found while the game is read */
+    if (usb_set()) usb_start();                         /* they are found while the game is read */
     /* ReMOD's part is in the kernel's memory, which this program still needs: last of all */
     for (u32 i = 0; i < head.parts; i++) {
         const struct dg_part *p = head.part + i;

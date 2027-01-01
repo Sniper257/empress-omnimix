@@ -37,6 +37,9 @@ u32 event_inside;static s32 event_key_won(s32 k,s32 d){return d==1;}static s32 e
 static s32 style,score,missing=-1;
 #define song_level(song,dp,d) ((d)==missing?0:7)
 #define select_dp() style
+static s32 play_style;static u32 clip_begun;
+#define select_style() play_style
+#define select_start(part,clip,flag) ((void)(part),(void)(flag),clip_begun=(clip))
 #define score_shown(song,mode,d) score
 static u32 folder_title(s32 id){return id;}
 static const u32 FOLDER_KIND[2]={0,700};
@@ -211,6 +214,9 @@ int main(void){
  I32(state+0x30)=1;I32(params)=RESORT_TEXT;n=0;assert(select_draw(params)==1&&!n);
  for(s32 k=-1;k<6;k++){static const signed char is[7]={3,0,1,2,2,2,-1};I32(state+0x34)=k;I32(params)=RESORT_BEAT;n=0;assert(select_draw(params)==1&&n==(is[k+1]>=0));if(n)assert(drawn[0].sprite==STAGE_BEATS+is[k+1]);}
  for(chosen=0;chosen<5;chosen++){I32(params)=LOOK_TEXT+4;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==STAGE_LEVELS+chosen);}
+ for(play_style=0;play_style<6;play_style++){decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000cu+(play_style>3));
+  I32(params)=LOOK_TEXT+5;n=0;assert(decide_draw(params)&&drawn[0].sprite==RESORT_PLAYERS+play_style%2u);}
+ skin.home_game=GAME_LINCLE;decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000c);play_style=0;skin.home_game=GAME_RESORT;
  I32(state+0x34)=4;I32(params)=LOOK_TEXT+3;n=0;assert(decide_draw(params)&&drawn[0].sprite==STAGE_ART+1);
  /* Lincle's: names and levels one after the other, the chosen ones in colour, the mark behind them anew on a change; no level: the folder's letter */
  skin.home_game=GAME_LINCLE;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+0x10)=I32(params+0x14)=100;

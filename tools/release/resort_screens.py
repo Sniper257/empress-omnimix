@@ -17,9 +17,9 @@ from sirius_screens import trimmed
 
 class Art:
     """The pictures and clips of one of the arcade's files."""
-    def __init__(self, data, halved=(), smooth=(), full=(), exact=False):
+    def __init__(self, data, halved=(), smooth=(), full=()):
         self.file = Txp2(data)
-        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth, full, exact)
+        self.clips, self.pictures = afp_native.Clips(self.file), afp_native.Pictures(self.file.r.textures, halved, smooth, full)
 
     def image(self, name):
         return self.pictures.textures[name].convert('RGBA').copy()
@@ -200,12 +200,12 @@ def mode(native, arts):
     large = {w: Sprite(art.image('bn_' + name(w, 'bn')) if name(w, 'bn') else letters.written(w)) for w in S.WHEEL}
     small = {w: Sprite(art.image('list_' + name(w, 'list')) if name(w, 'list') else letters.written(w, L.SMALL)) for w in S.WHEEL}
     number = {id(s): n for n, s in enumerate(native.sprites)}
-    named = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
+    said = {n: w for w, n in zip(S.MODES, S.MODE_NAMES)}
     labels = {n + k for n in S.MODE_LABELS for k in (0, 1)} | set(S.TABS)
     big = lambda w: alone(large[w], (0, large[w].image.height // 2), S.NAME_AT, 120)
     for a in A:
         there = {number.get(id(r.what)) for r in a.records if r.kind == SPRITE}
-        word = next((named[n] for n in there if n in named), None)
+        word = next((said[n] for n in there if n in said), None)
         if word:
             a.records = big(word).records
         elif there & labels:
@@ -222,7 +222,9 @@ def mode(native, arts):
     shown(A[S.MODE_MAIN], main, [afp_native.looped(flower, FRAME_FROM)])
     A[S.MODE_BACK].records = []
     decided = art.animation('decide_standard')
-    word = [r for r in decided.records if r.what is art.pictures.made.get(('bn_standard', (1, 1, 1), None, art.image('bn_standard').size, None))]
+    word = named(art, decided, ('bn_standard',))
+    if not word:
+        raise ValueError('no mode in decide_standard')
     for r in word:
         r.kind, r.what, r.pivot = CALLBACK, 0, S.NAME_AT
         r.keys[0] = [(t, x - 130 + 1, y, z) for t, x, y, z in r.keys[0]]
@@ -234,6 +236,7 @@ def mode(native, arts):
           alone(Sprite(art.image('mini_kyotai')), (34, 44), (x + 55, y + 35)),
           *(alone(small[w], (0, small[w].image.height // 2), (x - 100, y + 9)) for w in S.WHEEL), big('PARTY'),
           alone(pill.what, at=resort_home.BETWEEN)]
+    resort_home.play_style(native, arts.home(), resort_home.GOLD)
     trimmed(native, before)
     for n, (text, *boxes) in MODE_TEXTS.items():
         native.sprites[n].image = stacked([art.image(text).crop(box) for box in boxes])
@@ -551,7 +554,7 @@ def total(native, arts):
     A, before = native.animations, native.used()
     if len(A) != 13 or len(native.sprites) != 73:
         raise ValueError('unknown container 29')
-    art = arts('djlevel', ('bg', 'djlevel_w1', 'djlevel_w2', 'djlevel_w1_bg', 'djlevel_w2_bg'))
+    art = arts('djlevel', ('djlevel_w1_bg', 'djlevel_w2_bg'))
     for n, clip in TOTAL:
         level = art.animation(clip)
         shown(A[n], stand_in(art, level, {'rank_a': 0 if clip[0] == '1' else 1}) if clip.endswith('f') else level)
@@ -688,7 +691,6 @@ FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'resu
 class Arts:
     """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
     key, coins, named = 'resort_anthem', COINS, '8 RESORT ANTHEM'       # named: its game in EMPRESS's messages, from their 1 on
-    exact = False                                       # a picture with odd sides stands by its true middle where it is enlarged
     marks = (255, 190, 40), (60, 24, 8)                 # a warning's: the colour of its sign, of what is round its words
 
     def __init__(self, read, movies=None):
@@ -728,7 +730,7 @@ class Arts:
         wanted = name, tuple(halved), tuple(smooth), tuple(full)
         if self.held[0] != wanted:
             self.held = None, None
-            self.held = wanted, Art(self.read(name), halved, smooth, full, self.exact)
+            self.held = wanted, Art(self.read(name), halved, smooth, full)
         return self.held[1]
 
     def still(self, name, second, size):

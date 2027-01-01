@@ -60,13 +60,25 @@ class Records(unittest.TestCase):
 
     def test_an_enlarged_picture_with_odd_sides_stands_by_its_middle(self):
         from PIL import Image
-        for exact, place in (False, (100, 50, 0)), (True, (98, 48, 0)):
-            pictures = V.Pictures({'odd': Image.new('RGBA', (21, 11), (255, 0, 0, 255))}, exact=exact)
-            part = {t: V.Drawn(((1, 1),), 'odd', (100, 50), (4, 4), 0, 1, (1, 1, 1), (0, 0, 0), 0) for t in range(5)}
-            record, = V.made(pictures, part, 5, 'odd', (1, 1, 1), (0, 0, 0), 0, None, True)
-            self.assertEqual((record.pivot, record.keys[0], record.keys[1]), ((10, 5), [(0, *place)], [(0, 400, 400, 0)]))
-            turned, = V.made(pictures, {t: V.replace(d, turn=90.) for t, d in part.items()}, 5, 'odd', (1, 1, 1), (0, 0, 0), 0, None, True)
-            self.assertEqual(turned.keys[0], [(0, 102 if exact else 100, place[1], 0)])
+        pictures = V.Pictures({'odd': Image.new('RGBA', (21, 11), (255, 0, 0, 255))})
+        part = {t: V.Drawn(((1, 1),), 'odd', (100, 50), (4, 4), 0, 1, (1, 1, 1), (0, 0, 0), 0) for t in range(5)}
+        record, = V.made(pictures, part, 5, 'odd', (1, 1, 1), (0, 0, 0), 0, None, True)
+        self.assertEqual((record.pivot, record.keys[0], record.keys[1]), ((10, 5), [(0, 98, 48, 0)], [(0, 400, 400, 0)]))
+        turned, = V.made(pictures, {t: V.replace(d, turn=90.) for t, d in part.items()}, 5, 'odd', (1, 1, 1), (0, 0, 0), 0, None, True)
+        self.assertEqual(turned.keys[0], [(0, 102, 48, 0)])
+
+    def test_black_rows_stay_black_when_a_picture_is_halved(self):
+        from PIL import Image
+        ground = Image.new('RGBA', (640, 480), (90, 60, 30, 255))
+        for y in range(0, 480, 2):
+            ground.paste((0, 0, 0, 255), (0, y, 640, y + 1))
+        ground.paste((90, 90, 30, 255), (400, 1, 640, 2))
+        pictures = V.Pictures({'ground': ground}, ('ground',))
+        part = {t: V.Drawn(((1, 1),), 'ground', (320, 240), (1, 1), 0, 1, (1, 1, 1), (0, 0, 0), 0) for t in range(5)}
+        comb, lit = sorted(V.made(pictures, part, 5, 'ground', (1, 1, 1), (0, 0, 0), 0, None, True), key=lambda r: r.order, reverse=True)
+        self.assertEqual((lit.what.image.size, lit.what.image.getpixel((5, 5)), lit.keys[1]), ((320, 240), (90, 60, 30, 255), [(0, 200, 200, 0)]))
+        self.assertEqual((comb.what.image.size, comb.keys[0], comb.keys[1]), ((V.STRIP, 480), [(0, 320, 240, 0)], [(0, 800, 100, 0)]))
+        self.assertEqual([comb.what.image.getpixel((3, y)) for y in (0, 1, 478, 479)], [(0, 0, 0, 255), (0, 0, 0, 0)] * 2)
 
     def test_a_shade_of_even_rows_keeps_all_of_them(self):
         from PIL import Image

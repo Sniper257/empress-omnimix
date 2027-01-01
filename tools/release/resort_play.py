@@ -109,9 +109,21 @@ def over(records, lanes, game, width):
     return out
 
 
-def signs(number, native, art, combo, word='fullcombo', width=None):
+LEAVES, BLACK = 152, 20                                 # STAGE FAILED: the frame from which the arcade darkens the screen over its clip (10059c40), and in how many
+
+
+def left(failed):
+    """Its clip with that in the black that it ends in."""
+    black = max((r for r in failed.records if r.start == LEAVES - 1 and r.keys[1]), key=lambda r: r.keys[1][0][1])
+    start, gone = (black.keys[2][k][0] for k in (0, -1))
+    share = lambda t: 1 - (1 - min(1, max(0, t - start) / (gone - start))) * (1 - min(1, max(0, t - LEAVES + 1) / BLACK))
+    black.keys[2] = [(t, v | 100 - v << 8) for t in range(start, LEAVES + BLACK) for v in (round(100 * share(t)),)]
+    return failed
+
+
+def signs(number, native, art, combo, word='fullcombo', width=None, last=lambda failed: failed):
     """The stage's sign and STAGE FAILED of one file, FULL COMBO of this or another. word: its words' clip, or none if they are in its lights.
-    width: as in `over`, for the wide lanes."""
+    width: as in `over`, for the wide lanes. last: changes the end of STAGE FAILED."""
     count, at, words, failed, by, lights = NOTES[number]
     A, S = native.animations, native.sprites
     if len(S) != count:
@@ -126,7 +138,7 @@ def signs(number, native, art, combo, word='fullcombo', width=None):
         R.shown(A[words], combo.animation(word))
     else:
         A[words].records = []
-    R.shown(A[failed], art.animation('miss'))
+    R.shown(A[failed], last(art.animation('miss')))
     shown = {id(r.what) for a in A for r in a.records if r.kind == ANIMATION}
     for a in A:                                         # EMPRESS's sparks and rays, parts of what is gone
         if id(a) in inside - shown:
@@ -181,4 +193,4 @@ def placed(calls, places, name):
 
 
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(FILE), False),
-         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2, width=width) for n in NOTES}}
+         **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2, width=width, last=left) for n in NOTES}}
