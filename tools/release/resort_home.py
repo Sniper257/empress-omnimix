@@ -771,7 +771,8 @@ RANKING_CLASS, RANKING_SCORE = range(2), range(2, 8)
 RANKING_HEAD, RANKING_FOOT = (0, 0, 300, 84), (400, 412)                # of the arcade's page: its name, and where its address begins, which goes
 RANKING_LINE, RANKING_LINE_AT = (150, 425, 490, 450), (150, 430)        # EMPRESS's line about START
 BEST_BACK, BEST_TOP, BEST_PLAYERS, BEST_MARKS = 0, 3, 250, {5: '1st', 7: '2nd', 9: '3rd', 11: '4th', 13: '5th'}
-BEST_NAMES = {21: 'sco_t00', 17: 'sco_t99', 31: 'sco_or', **{n: 'sco_t%02d' % (k + 1) for n, k in zip((33, 27, 39, 19, 29, 37, 25, 23, 41, 35), R.EXPERTS)}}
+BEST_COURSES, BEST_ORIGINAL = (33, 27, 39, 19, 29, 37, 25, 23, 41, 35), 31
+BEST_NAMES = {21: 'sco_t00', 17: 'sco_t99', BEST_ORIGINAL: 'sco_or', **{n: 'sco_t%02d' % (k + 1) for n, k in zip(BEST_COURSES, R.EXPERTS)}}
 BEST_DIFFICULTIES = {235: 'dif_another', 237: 'dif_normal', 239: 'dif_hyper'}
 BEST_LETTERS, BEST_NAME, BEST_HEAD = range(47, 169, 2), (0, 0, 19), (2, 0, -32)        # animations of the name and of what is above it now: by how much they move
 BEST_STYLE = 440, 14, 634, 76                           # behind the style and the difficulty
@@ -783,6 +784,16 @@ def pair(image):
     from PIL import Image
     alpha = image.getchannel('A')
     return resort_customize.on_black(image), Image.merge('RGBA', [alpha] * 3 + [Image.new('L', image.size, 255)])
+
+
+def ranking_pages(native, arts, page, score):
+    """Both pages with EMPRESS's line about START."""
+    for numbers, picture_ in (RANKING_CLASS, page), (RANKING_SCORE, score):
+        for n in numbers:
+            line = native.image(n).crop(RANKING_LINE).convert('L').point(lambda v: max(0, min(255, (170 - v) * 2)))
+            native.sprites[n].image, native.sprites[n].alone = picture_.copy(), True
+            native.sprites[n].image.paste((255, 255, 255, 255), RANKING_LINE_AT, line)
+    recoloured(native, arts.colours)
 
 
 def rankings(native, arts):
@@ -800,12 +811,7 @@ def rankings(native, arts):
     soft = Image.new('L', RANKING_HEAD[2:])
     soft.paste(255, (0, 0, RANKING_HEAD[2] - 40, RANKING_HEAD[3] - 8))
     score.paste(art.image('expassb1').crop(RANKING_HEAD), (0, 0), soft.filter(ImageFilter.GaussianBlur(6)))
-    for numbers, picture_ in (RANKING_CLASS, page), (RANKING_SCORE, score):
-        for n in numbers:
-            line = native.image(n).crop(RANKING_LINE).convert('L').point(lambda v: max(0, min(255, (170 - v) * 2)))
-            native.sprites[n].image, native.sprites[n].alone = picture_.copy(), True
-            native.sprites[n].image.paste((255, 255, 255, 255), RANKING_LINE_AT, line)
-    recoloured(native, arts.colours)
+    ranking_pages(native, arts, page, score)
 
 
 def best_of_courses(native, arts):
