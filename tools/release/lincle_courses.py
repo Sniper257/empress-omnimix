@@ -35,6 +35,10 @@ def class_select(native, arts):
     rows = [r for r in A[R.CLASS_MAIN].records if r.kind == CALLBACK and r.what == R.CLASS_LIST]
     for r in rows:
         r.end = R.S.LONG
+    coming = R.named(art, art.animation('dan_in', first=0, last=FROM, hold=False), WORDS)
+    for r in coming:
+        r.end = WORDS_TO if r.end == FROM else r.end
+    frame.records = coming + frame.records
     R.shown(A[R.CLASS_MAIN], frame)
     A[R.CLASS_MAIN].records += [*rows, *behind(art, arts, 'dan_bg')]
     words, light = R.endless(art, 'dan_ani', NAME_FROM), R.endless(art, 'dan_change', LIGHT)
@@ -49,6 +53,7 @@ def class_select(native, arts):
 
 
 
+WORDS_TO = 123                                          # the frame in which the game begins with dan_ani: until then the words at the left fall in
 WORDS = 'txt_dan', 'txt_i', 'txt_nin', 'txt_tei', 'txt_option'          # dan_ani has them too, from the first frame of a choice on
 
 CATEGORIES = {2: 'cate_ir', 3: 'cate_ir', 4: 'cate_ir', 5: 'cate_original'}

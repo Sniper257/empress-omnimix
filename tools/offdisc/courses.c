@@ -178,9 +178,11 @@ void resort_row(u8 *scene, s32 n, s32 *x, s32 *y, s32 *wide, s32 *high, s32 *opa
     }
 }
 
+static s32 course_away;                 /* how many rows from the chosen one the last that was placed is */
 /* COURSE SELECT's rows there (Resort Anthem's 0x100445a4): 90 apart; in Lincle (its 100329a0, 10032800) 70, the chosen one 30 px further left */
 void resort_course(u8 *animation, s32 x, s32 y)
 {
+    course_away = 0;
     if (skin.home_game == GAME_RESORT) {
         s32 from = (y - 204) * 90 / 69;
         x = 375 + (from < 0 ? -from : from) * 32 / 90;
@@ -189,6 +191,13 @@ void resort_course(u8 *animation, s32 x, s32 y)
         s32 from = (y - 204) * 70 / 69, far = from < 0 ? -from : from;
         x = 358 + (far < 70 ? far * 30 / 70 : 30);
         y = 202 + from;
+        course_away = (far + 35) / 70;
     }
     ((void (*)(u8 *, s32, s32))0x1310a0)(animation, x, y);
+}
+/* and their opacity: in Lincle (its 10032820) less by a sixteenth for the distance times itself */
+void course_fade(u8 *animation, s32 opacity, s32 light)
+{
+    s32 left = 16 - course_away * course_away;
+    ((void (*)(u8 *, s32, s32))0x130d10)(animation, left > 0 ? opacity * left / 16 : 0, light);
 }

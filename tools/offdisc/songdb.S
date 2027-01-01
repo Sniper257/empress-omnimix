@@ -1737,6 +1737,16 @@ resort_course_hook:
         jr $31
         nop
 
+        # .. and how opaque, for the call of 0x130d10 after it
+        .globl course_fade_hook
+course_fade_hook:
+        SAVE
+        jal course_fade
+        nop
+        RESTORE
+        jr $31
+        nop
+
         # The light round the chosen difficulty, a callback's answer at 0x16f870 (record in s3, scene in s4). In the later arcades'
         # it lies between the boxes: three callbacks, of which the chosen one's answers as 35.
         .globl course_light_hook

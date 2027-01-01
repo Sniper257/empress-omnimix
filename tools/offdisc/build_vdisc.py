@@ -355,7 +355,7 @@ for va,w0,w1,sym in ((0x1e65d0,0x27bdff70,0xffbf0070,'fhs_chart_hook'),(0x1e5b80
 for va,target in ((0x16e85c,0x1686a0),(0x1724d4,0x168690),(0x16df50,0x131040),(0x171744,0x16fed0),(0x171894,0x16fed0)):
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal','course_hook')
-for va,target,sym in ((0x16d41c,0x16d5c0,'resort_row_hook'),(0x1704cc,0x1310a0,'resort_course_hook')):
+for va,target,sym in ((0x16d41c,0x16d5c0,'resort_row_hook'),(0x1704cc,0x1310a0,'resort_course_hook'),(0x170510,0x130d10,'course_fade_hook')):
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
 assert 0x16f870 not in HOOKS and 0x16f874 not in HOOKS
