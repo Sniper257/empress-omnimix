@@ -384,8 +384,8 @@ def home_files(source, originals, megamix, progress, page, own):
             raise FileNotFoundError('no sys_sound.ssp in %s' % data)
         return {'%s.snd' % n: sound for n, sound in lincle_sounds.made(ssp, megamix).items()}
     pictures = lincle_qpro_own.Own(own)
-    for message in pictures.messages:
-        progress(message)
+    for found in pictures.found:
+        progress(lincle_qpro_own.said(*found))
     parts = (("the save file's icon and the START page", title), ("the arcade's sounds", sounds), ('STEP UP', lambda: lincle_stepup.made(originals[lincle_stepup.MOULD], arts, at)),
              ('LINCLE KINGDOM', lambda: lincle_kingdom.made(originals[lincle_stepup.MOULD], arts, program.read_bytes() if program.is_file() else b'', data, at)),
              ('the Qpros', lambda: lincle_qpro.made(arts.read, originals[453], arts, pictures, at)))

@@ -14,7 +14,9 @@ import sys
 import threading
 from pathlib import Path
 
+import arcade_import
 import arcade_voices
+import lincle_qpro_own
 import older_sounds
 import select_music
 import title_colours as TC
@@ -372,9 +374,11 @@ class Builder:
     def path_row(self, parent, row, name):
         ttk = self.ttk
         optional, own = name in OPTIONAL and (self.job, name) not in REQUIRED, self.own(name)
-        ttk.Label(parent, text=self.file_label(name) + (' (%s)' % self.t('optional') if optional else '')).grid(row=row, column=0, sticky='w')
-        ttk.Entry(parent, textvariable=self.vars[own]).grid(row=row, column=1, sticky='ew', padx=8, pady=2)
-        ttk.Button(parent, text=self.t('choose'), command=lambda: self.browse(name)).grid(row=row, column=2)
+        ttk.Label(parent, text=self.file_label(name) + (' (%s)' % self.t('optional') if optional else '')).grid(row=2 * row, column=0, sticky='w')
+        ttk.Entry(parent, textvariable=self.vars[own]).grid(row=2 * row, column=1, sticky='ew', padx=8, pady=2)
+        ttk.Button(parent, text=self.t('choose'), command=lambda: self.browse(name)).grid(row=2 * row, column=2)
+        if name == 'qpro_pictures':
+            ttk.Button(parent, text=self.t('q_open'), command=self.qpro_window).grid(row=2 * row + 1, column=1, columnspan=2, sticky='w', padx=8, pady=(0, 4))
 
     def file_label(self, name):
         if self.game and name in ('megamix', 'older'):
@@ -571,9 +575,7 @@ class Builder:
         index = scanned_index(contents)
         if index:
             return self.options_window(index)
-        cmds = []
-        if any(n in ('numpy', 'PIL') for n in (self.tools or look_up_tools(self.env()))['missing']):
-            cmds.append([python_exe(), '-m', 'pip', 'install', '--disable-pip-version-check', '-r', str(HERE / 'requirements-arcade.txt')])
+        cmds = self.packages_first()
         folder = preview_folder(contents)
         cmds.append([python_exe(), str(HERE / 'omnimix_preview.py'), contents, str(folder)])
         tk, ttk = self.tk, self.ttk
@@ -594,6 +596,12 @@ class Builder:
                 (folder / 'stamp').write_text(scan_stamp(contents))
             self.events.put(('scanned', contents))
         self.work(run)
+
+    def packages_first(self):
+        """The command that installs what pictures need, where something of it is missing."""
+        if not any(n in ('numpy', 'PIL') for n in (self.tools or look_up_tools(self.env()))['missing']):
+            return []
+        return [[python_exe(), '-m', 'pip', 'install', '--disable-pip-version-check', '-r', str(HERE / 'requirements-arcade.txt')]]
 
     def work(self, run):
         self.worker = threading.Thread(target=run, daemon=True)
@@ -1184,6 +1192,86 @@ class Builder:
             self.events.put(('converted',))
         self.work(run)
 
+    def qpro_window(self):
+        """The player's own pictures for the Qpro (lincle_qpro_own.py): templates, what each file is good for, the figure with them."""
+        if not self.paths()['qpro_pictures']:
+            self.browse('qpro_pictures')
+        folder = self.paths()['qpro_pictures']
+        if not folder or self.worker:
+            return
+        tk, ttk = self.tk, self.ttk
+        graphic = next(filter(None, map(arcade_import.lincle_graphics, older_folders(self.paths()))), None)
+        out = config_file().parent / 'previews' / 'qpro'
+        win = tk.Toplevel(self.root, background=BACK)
+        win.title(self.t('q_title'))
+        win.transient(self.root)
+        win.resizable(False, False)
+        body = ttk.Frame(win, padding=14)
+        body.pack()
+        ttk.Label(body, text=self.t('q_note'), wraplength=720, justify='left').pack(anchor='w')
+        ttk.Label(body, text=self.t('q_folder', path=folder), wraplength=720, justify='left').pack(anchor='w', pady=(10, 6))
+        files = ttk.Label(body, wraplength=720, justify='left')
+        files.pack(anchor='w')
+        shown = ttk.Frame(body)
+        shown.pack(pady=10)
+        bar = ttk.Frame(body)
+        bar.pack(fill='x')
+        buttons = [ttk.Button(bar, text=self.t(key), command=lambda write=write: check(write)) for key, write in (('q_write', True), ('q_again', False))]
+        for button in buttons:
+            button.pack(side='left', padx=(0, 6))
+        said = ttk.Label(bar, wraplength=440, justify='left')
+        said.pack(side='left', padx=8)
+        pictures = []                            # [(its label, the figure's pictures)]
+
+        def check(write=False):
+            if self.worker:
+                return
+            for button in buttons:
+                button.state(['disabled'])
+            said.configure(text=self.t('q_busy'))
+            cmd = [python_exe(), str(HERE / 'lincle_qpro_own.py'), folder] + ['--write'] * write + (['--graphic', str(graphic), '--out', str(out)] if graphic else [])
+
+            def run():
+                found = None
+                if not any(self.execute(first, self.env()) for first in self.packages_first()):
+                    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', env=self.env(), creationflags=NO_WINDOW)
+                    if r.returncode:
+                        self.emit(r.stderr)
+                    else:
+                        found = json.loads(r.stdout)
+                self.events.put(('qpro', checked, write, found))
+            self.work(run)
+
+        def checked(write, found):
+            self.work_tools()
+            if not win.winfo_exists():
+                return
+            for button in buttons:
+                button.state(['!disabled'])
+            said.configure(text='' if found else self.t('q_failed'))
+            if not found:
+                return
+            if write:
+                said.configure(text=self.t('q_written', files=', '.join(found['written'])) if found['written'] else self.t('q_kept'))
+            states = {name: (state, values) for name, state, values in found['found']}
+            files.configure(text='\n'.join(lincle_qpro_own.said(name, *states.get(name, ('absent', {})), TEXT[self.lang]) for name in lincle_qpro_own.FILES))
+            for w in shown.winfo_children():
+                w.destroy()
+            pictures[:] = [(ttk.Label(shown), [tk.PhotoImage(master=win, file=f) for f in figure]) for figure in found['figures']]
+            for label, _ in pictures:
+                label.pack(side='left', padx=8)
+            if not pictures:
+                ttk.Label(shown, text=self.t('q_none' if graphic else 'q_no_arcade'), style='Quiet.TLabel').pack()
+            self.place(win)
+
+        def turn(n=0):
+            if win.winfo_exists():
+                for label, figure in pictures:
+                    label.configure(image=figure[n % len(figure)])
+                win.after(50, turn, n + 1)
+        check()
+        turn()
+
     def remod_coming(self, megamix):
         """ReMOD's patch is in MEGAMIX already, or this run installs it: the launcher then shows gauge auto shift."""
         return (Path(megamix) / 'remod' / REMOD_NAME).is_file() or bool(self.vars['remod'].get())
@@ -1327,6 +1415,9 @@ class Builder:
                     if self.waiting:
                         self.waiting = False
                         self.settings_saved()
+                elif kind == 'qpro':
+                    self.worker = None
+                    event[0](*event[1:])
                 elif kind == 'end':
                     self.ended(event[0])
         except queue.Empty:
