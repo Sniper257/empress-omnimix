@@ -23,6 +23,8 @@ class Page(unittest.TestCase):
         names = re.search(r'enum \{ (PG_TOP.*?), PG_NAME', self.header)[1].split(', ')
         self.assertEqual([n[3:].lower() for n in names], list(P.PARTS))
         self.assertEqual(len(P.FOLDERS), self.number['DG_FOLDERS'])
+        self.assertTrue(P.current(P.packed([Image.new('RGBA', (1, 1))] * P.PICTURES)))
+        self.assertFalse(P.current(P.packed([Image.new('RGBA', (1, 1))] * (P.PICTURES - 1))))
         self.assertLessEqual(len(P.VALUES), self.number['DG_VALUES'])
 
     def test_usb_controllers_work_the_page(self):

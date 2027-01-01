@@ -41,10 +41,11 @@ DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 7, 4, 4, 4, 3 + 8     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 8, 4, 4, 4, 3 + 8     # launcher/disc_game.h
 TITLE, TITLE_BREAK = ('２ＤＸ１７　Ｓｙｓｔｅｍ', 'Ｃｏｎｆｉｇｕｒａｔｉｏｎ'), 13     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
 ART = 'skins/menus/sirius/launcher.bin'                 # sirius_launcher.py
-ART_BYTES = sum(w * h * 4 for w, h in (sirius_launcher.LOGO, sirius_launcher.SKY))
+ART_SKY = 4 + 4 * sirius_launcher.LOGO[0] * sirius_launcher.LOGO[1]      # where its sky is, which the page has too
+ART_BYTES = ART_SKY + 4 * sirius_launcher.SKY[0] * sirius_launcher.SKY[1]
 ICON = 'skins/menus/sirius/save.ico'
 BIND = 'launcher/bind-ui-portable.bin'                  # the screen for USB controllers in the settings menu
 PADS = 'skins/menus/sirius/309.if', (23, 24, 22)        # pictures of the 7KEYS, DUAL SHOCK and 5KEYS controllers
@@ -628,9 +629,11 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
         own_startup(image, runtime)
         usb = usb_places(image, runtime)
         art = (root / ART).read_bytes()
-        if art[:4] != b'MLK1' or len(art) != 4 + ART_BYTES:
+        if art[:4] != b'MLK1' or len(art) != ART_BYTES:
             raise Problem('Unknown picture: ' + ART)
         page = (root / sirius_page.FILE).read_bytes()
+        if not sirius_page.current(page):
+            raise Problem('The settings page is an older version\'s: update the game folder in the Builder first')
         total = [1]                                     # sectors of the disc, once known
 
         def written(at):
@@ -639,7 +642,7 @@ def build(root, output, temp_dir=None, progress=print, engine=None, boot=None, r
                 written.last = now
                 progress('[%d/100]' % now)
         written.last = 0
-        extras = art[4:], (root / ICON).read_bytes(), page, [p for name, sprites in (PADS, BUTTONS) for p in page_pictures((root / name).read_bytes(), sprites, name == BUTTONS[0])], usb
+        extras = art[ART_SKY:], (root / ICON).read_bytes(), page, [p for name, sprites in (PADS, BUTTONS) for p in page_pictures((root / name).read_bytes(), sprites, name == BUTTONS[0])], usb
         game = File('GAME.BIN', len(game_bin(image, *extras)), None)
         cnf = ('BOOT2 = cdrom0:\\%s;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' % BOOT).encode()
         modules = {m: (root / 'EMPRESS' / 'MODULES' / m).read_bytes() for m in MODULES}

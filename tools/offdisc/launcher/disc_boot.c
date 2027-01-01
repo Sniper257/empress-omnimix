@@ -32,7 +32,7 @@ static u32 game_lba;
 static char pads[2][256] __attribute__((aligned(64)));
 static int start_held;
 static GSGLOBAL *gs;
-static GSTEXTURE font, logo, sky, wheel_art[DG_PICTURES], pad_art[DG_PADS + DG_BUTTONS];
+static GSTEXTURE font, sky, wheel_art[DG_PICTURES], pad_art[DG_PADS + DG_BUTTONS];
 static const struct dg_font *letters;
 #define ID_BITS (PAD_LEFT | PAD_DOWN | PAD_RIGHT)       /* a pop'n music controller, which some for beatmania pass for, always holds these */
 #define NAV_BACK 0x10000u                               /* usb_input_ui.h MUI_BACK */
@@ -285,10 +285,7 @@ static void page_open(void)
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     gsKit_set_test(gs, GS_ATEST_OFF);
     gsKit_TexManager_init(gs);
-    if (art && head.art.bytes == DG_LOGO_W * DG_LOGO_H * 4 + DG_SKY_W * DG_SKY_H * 4) {
-        picture(&logo, DG_LOGO_W, DG_LOGO_H, art, GS_FILTER_LINEAR);
-        picture(&sky, DG_SKY_W, DG_SKY_H, art + DG_LOGO_W * DG_LOGO_H * 4, GS_FILTER_LINEAR);
-    }
+    if (art && head.art.bytes == DG_SKY_W * DG_SKY_H * 4) picture(&sky, DG_SKY_W, DG_SKY_H, art, GS_FILTER_LINEAR);
     if ((art = game_file(head.page.at, head.page.bytes))) {
         const struct dg_page *p = (void *)art;
         for (u32 i = 0; p->magic == DG_PAGE_MAGIC && i < p->pictures && i < DG_PICTURES; i++) picture(wheel_art + i, p->picture[i].w, p->picture[i].h, art + p->picture[i].at, GS_FILTER_NEAREST);
@@ -340,17 +337,14 @@ enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 #define PITCH 28                                        /* from row to row */
 #define WHEEL_X 380                                     /* the chosen row is WHEEL_OUT further left */
 #define WHEEL_OUT 10
-#define WHEEL_Y 212                                     /* the chosen one's top */
+#define WHEEL_Y 228                                     /* the chosen one's top */
 #define OPENING 8                                       /* frames */
-#define ROW_MIDDLE (WHEEL_Y + PITCH / 2)                /* the chosen row's: the title card's and the gauge's too */
+#define ROW_MIDDLE (WHEEL_Y + PITCH / 2)                /* the chosen row's and the title card's */
 #define CARD_RIGHT 350                                  /* the logo and the title card end beside the wheel, as the arcade's card */
-#define LOGO_W 168
-#define LOGO_Y 60
-#define LOGO_LEFT 60                                    /* what is seen of its picture */
-#define LOGO_RIGHT 390
+#define LOGO_Y 54
 #define GAUGE_X 624
-#define GAUGE_TOP (ROW_MIDDLE - 164)
-#define GAUGE_END (ROW_MIDDLE + 164)
+#define GAUGE_TOP 62
+#define GAUGE_END 390
 static struct { int at, open, opened, turn, frame, usb; } wheel;        /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels; whether the USB controllers are there */
 #define USB_LOOK 16                                     /* frames from one look at them to the next */
 
@@ -417,10 +411,7 @@ static void wheel_step(void)
 static void page_draw(int set, const char *note)
 {
     frame_begin();
-    if (logo.Mem) {
-        gsKit_TexManager_bind(gs, &logo);
-        gsKit_prim_sprite_texture(gs, &logo, CARD_RIGHT - LOGO_W, LOGO_Y, LOGO_LEFT, 0, CARD_RIGHT, LOGO_Y + LOGO_W * DG_LOGO_H / (LOGO_RIGHT - LOGO_LEFT), LOGO_RIGHT, logo.Height, 1, LIT);
-    }
+    art_at(PG_LOGO, CARD_RIGHT - (int)wheel_art[PG_LOGO].Width, LOGO_Y, art_h(PG_LOGO));
     wheel_draw(set);
     art_at(PG_TOP, 0, 0, art_h(PG_TOP));
     text_c(374, note, LIT);
