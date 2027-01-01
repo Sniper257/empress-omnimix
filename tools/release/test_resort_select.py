@@ -24,6 +24,27 @@ def frame():
     return image
 
 
+class Words(unittest.TestCase):
+    def test_ex_hard_is_written_on_the_bar_of_hard(self):
+        import resort_select as L
+        bar, letters = Image.new('RGBA', (284, 33), (200, 90, 20, 255)), Image.new('RGBA', (89, 14), (26, 42, 93, 255))
+        ImageDraw.Draw(bar).rectangle((13, 9, 145, 22), (53, 38, 6, 255))
+        ImageDraw.Draw(letters).line((47, 2, 57, 11), (248, 248, 248, 255), 2)
+        Holder.image = staticmethod({'so_hclear': bar, 'so_u_z': letters}.get)
+        made = L.ex_hard(Holder)
+        self.assertEqual(made.size, bar.size)
+        self.assertEqual(made.crop((181, 0, 284, 33)).tobytes(), bar.crop((181, 0, 284, 33)).tobytes())     # PLAY DATA stays
+        self.assertEqual({made.getpixel(p) for p in ((29, 12), (42, 15))}, {(255, 255, 255, 255)})          # X and the hyphen
+
+    def test_select_has_more_room_than_the_arcades_word(self):
+        line, own = Image.new('RGBA', (206, 18)), Image.new('RGBA', (256, 22), (0, 0, 0, 255))
+        ImageDraw.Draw(line).rectangle((0, 3, 205, 14), (0, 0, 0, 255))
+        ImageDraw.Draw(own).rectangle((4, 4, 40, 15), (255, 255, 255, 255))
+        out = R.select_line(line, own, 29, 8)
+        self.assertEqual((out.size, out.crop((37, 0, 214, 18)).tobytes()), ((214, 18), line.crop((29, 0, 206, 18)).tobytes()))
+        self.assertEqual(out.crop((0, 0, 37, 18)).getbbox(), (0, 3, 35, 15))
+
+
 class Parts(unittest.TestCase):
     def test_nothing_is_lost(self):
         image = frame()

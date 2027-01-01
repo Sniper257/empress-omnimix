@@ -35,7 +35,7 @@ CHOSEN, TWO = {30: 'music_decide', 31: 'music_decide_1p2p'}, (31,)
 DECIDE_TEXTS = (65, 145, 46, 15), (65, 166, 54, 15), (65, 211, 62, 15)     # genre, title, artist: x, y, when they come and in how many frames
 HINT_LINE = 112                                         # between the lines for START and for SELECT
 FROM, PANEL_FROM, HINT_FROM = 120, 60, 80               # frames from which the clips go round
-SELECT_LINE, VEFX = 152, 29                             # EMPRESS's about it; the columns of the arcade's word in its own
+SELECT_LINE, VEFX, WIDER = 152, 29, 8                   # EMPRESS's about it; the columns of the arcade's word in its own, and how many more SELECT has
 SIGNS = 161, 160                                        # the PS2's buttons for OK and EXIT
 PANEL_AT, PANEL_COMES = (117, 307), (36, 50)            # the first box's middle; how it opens
 TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118, 116, 117, 107, 109, 108), ('dif%d' % k for k in LEVELS))),
@@ -251,7 +251,7 @@ def screen(native, arts, kind=''):
     track = Sprite(arts('common').image('_mselect_line'))
     art = arts('mselect', ('orange_waku', 'wave_bottom', 'red_waku', 'wave_bottom_ex', 'yaij_bokashi', 'decide_yaji_line'))
     pictures = art.pictures.textures
-    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(SELECT_LINE), VEFX)
+    pictures['b_vefx'] = R.select_line(pictures['b_vefx'], native.image(SELECT_LINE), VEFX, WIDER)
 
     def under_all(animation, beginner=False):
         animation = R.stand_in(art, animation, {'stage_extra': STAGE, 'sel_beat1': BEAT})
@@ -260,7 +260,11 @@ def screen(native, arts, kind=''):
         return animation
     clip = 'music_in_under' + ('_' + kind if kind else '')
     ground, beginner = (R.endless(art, clip, FROM, lambda a, k=k: under_all(a, k)) for k in (False, True))
-    line = R.endless(art, 'vefx_default', HINT_FROM)
+    def beside_word(a):
+        for r in R.named(art, a, ('b_vefx_flash',)):
+            r.keys[0] = [(t, x + WIDER, *more) for t, x, *more in r.keys[0]]
+        return a
+    line = R.endless(art, 'vefx_default', HINT_FROM, beside_word)
     after = decided(art, 'stage_decidefinal', DECIDE_TEXTS, PLAYERS[:1])
     art = arts('mlist')
     placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']

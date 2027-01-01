@@ -411,16 +411,18 @@ KEY_WORD, KEY_LETTERS = 34, (1, 2, 46, 18)              # how wide the arcade's 
 SELECT_LINE = 290                                       # container 457's
 
 
-def select_line(line, own, word=KEY_WORD):
-    """The arcade's line about the VEFX button with the PS2's SELECT; own: EMPRESS's line, white on black; word: how wide the arcade's is."""
+def select_line(line, own, word=KEY_WORD, wider=0):
+    """The arcade's line about the VEFX button with the PS2's SELECT; own: EMPRESS's line, white on black; word: how wide the arcade's is;
+    wider: so much more room for it, as high as the rest."""
     from PIL import Image
     line = line.convert('RGBA')
     letters = own.convert('L').crop(KEY_LETTERS)
-    ink = line.getchannel('A').crop((word, 0, 2 * word, line.height)).getbbox()
-    letters = letters.crop(letters.point(lambda v: 255 if v > 60 else 0).getbbox()).resize((word - 2, ink[3] - ink[1]), Image.LANCZOS)
-    line.paste((0, 0, 0, 0), (0, 0, word, line.height))
-    line.paste((0, 0, 0, 255), (0, ink[1]), letters.point(lambda v: min(255, v * 3 // 2)))     # as heavy as the rest
-    return line
+    top, bottom = line.getchannel('A').point(lambda v: 255 * (v > 200)).crop((word, 0, 2 * word, line.height)).getbbox()[1::2]
+    letters = letters.crop(letters.point(lambda v: 255 if v > 60 else 0).getbbox()).resize((word + wider - 2, bottom - top), Image.LANCZOS)
+    out = Image.new('RGBA', (line.width + wider, line.height))
+    out.paste(line.crop((word, 0, *line.size)), (word + wider, 0))
+    out.paste((0, 0, 0, 255), (0, top), letters.point(lambda v: min(255, v * 3 // 2)))     # as heavy as the rest
+    return out
 
 
 def course_boxes(art, light_at, pivot):

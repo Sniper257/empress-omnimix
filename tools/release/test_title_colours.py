@@ -287,6 +287,35 @@ class TitleColours(unittest.TestCase):
         self.assertTrue(all(large.palette[i][1] >= large.palette[i][2] >= large.palette[i][0] for i in given))
         self.assertFalse(any(large.near['sirius']((90, 200, 170)) == i for i in given))        # a blue title takes none of them
 
+    def test_resort_anthem_as_a_ps2_game(self):
+        """Its own songs in the arcade's three colours, whatever other styles are there when they are drawn; the older ones' grey."""
+        quiet = lambda *a: None
+        names = 'resort_anthem/teal', 'resort_anthem/red', 'resort_anthem/gold', 'old_version/old'
+        for name in names:
+            folder = self.root / 'songs' / name
+            folder.mkdir(parents=True)
+            (folder / 'wheel.spr').write_bytes(title())
+            (folder / 'song.txt').write_text('S 12a b8 wheel.spr\n')
+            (folder.parent / 'index.txt').write_text('x\n')
+        (self.root / C.OTHER_SONGS).parent.mkdir(exist_ok=True)
+        (self.root / C.OTHER_SONGS).write_text('{"resort_anthem/red": "red", "resort_anthem/gold": "gold"}')
+        C.recolour(self.root, progress=quiet)
+        teal, red, gold, old = (self.colours('songs/%s/wheel.spr' % n)[10] for n in names)
+        self.assertTrue(any(c[2] > c[0] + 60 and c[1] > c[0] + 60 for c in teal), teal)
+        self.assertTrue(any(c[0] > c[1] + 60 and c[0] > c[2] + 60 for c in red), red)
+        self.assertTrue(any(c[0] > c[2] + 60 and c[1] > c[2] + 60 for c in gold), gold)
+        self.assertTrue(all(max(c) - min(c) <= 12 for c in old), old)
+        C.choose(self.root, {**C.colours(self.root), 'resort_anthem': 0x3050ff})            # the editor's goes before
+        self.assertEqual(C.resort(self.root), {})
+
+    def test_no_look_has_the_titles_container(self):
+        """Their colours change after a look is made, so it must not bring this container with others."""
+        import lincle_home
+        import resort_home
+        import sirius_screens
+        for looks in resort_home.BUILD, lincle_home.BUILD, sirius_screens.NUMBERS:
+            self.assertNotIn(C.WHEEL, looks)
+
     def test_the_blue_ends_at_the_line_the_letters_stand_on(self):
         palette = [(0, 0, 0, 0), (255, 255, 255, 128)] + [(v, v, v, 128) for v in range(2, 256)]
         w, stops = 10, [(200,) * 3, (40,) * 3, (120,) * 3]

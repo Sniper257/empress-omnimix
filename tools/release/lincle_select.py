@@ -39,6 +39,7 @@ def marker(arts):
 
 def wheel(native, arts):
     W.wheel(native, arts, marker)
+    native.sprites[W.EX_HARD].image = arts('mlist').image('so_exhclear')
     native.sprites[ARROW].image = arts('common').image('_lane_yaji')
 
 

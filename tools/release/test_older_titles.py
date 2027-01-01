@@ -79,6 +79,11 @@ class Files(unittest.TestCase):
         self.assertEqual([[out.getpixel((x, y))[3] for x in range(5)] for y in range(6)], [[0] * 5] * 3 + [[0, 255, 255, 255, 0]] * 3)
         self.assertEqual(out.getpixel((2, 4)), (200, 200, 200, 255))
 
+    def test_the_arcades_other_colours(self):
+        from PIL import Image
+        colour = lambda *c: O.coloured(Image.new('RGBA', (20, 10), (*c, 255)))
+        self.assertEqual([colour(226, 120, 126), colour(249, 209, 102), colour(70, 210, 212), colour(200, 200, 200)], ['red', 'gold', None, None])
+
     def test_the_folder(self):
         import tempfile
         from pathlib import Path
