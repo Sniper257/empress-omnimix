@@ -11,12 +11,13 @@ SOFT = 'grd_bg', 'waku_top_grd01', 'waku_top_grd02', 'waku_top_grd03', *lincle_s
 FULL = 'waku_top', 'waku_under'
 FROM, NAME_FROM, BEHIND_FROM = 120, 90, 130             # frames from which the frame, the words at the left and the print behind it all go round
 LIGHT = 62                                              # and the light round the row
+SIGNS_AT = 298, 24                                      # OK and EXIT, beside SINGLE or DOUBLE Play
 
 
 def signs(arts, native, number, key=None):
     from lincle_screens import pill
     sprite = Sprite(pill(arts, native, *R.SIGNS[number]), alone=R.STAYS)
-    return M.still(sprite, *lincle_select.SIGNS_AT, start=lincle_select.TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in sprite.image.size)), *lincle_select.told(arts, native, key)
+    return M.still(sprite, *SIGNS_AT, start=lincle_select.TRACK_FROM, end=R.S.LONG, pivot=tuple(v // 2 for v in sprite.image.size)), *lincle_select.told(arts, native, key)
 
 
 def behind(art, arts, clip):

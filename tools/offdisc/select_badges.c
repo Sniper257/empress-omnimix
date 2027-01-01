@@ -610,9 +610,8 @@ static void mode_words(void)
 #define PANEL_COME 60                   /* the screen's frame from which they come in from the right */
 #define PANEL_SIGNS 20                  /* .. and OK and EXIT come */
 #define PANEL_LAYER 7                   /* in front of the screen's frame */
-#define MODE_PLATES (MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+2)      /* the players', for 1P, both, 2P and DOUBLE; the frame in which they come, and their last */
-#define PLATES_COME 71
-#define PLATES_LAST 200
+#define MODE_PLATES (MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+2)      /* the players' */
+#define OVAL_PLATES (OVAL_NAMES+2*MODE_NAMED+5)        /* Lincle's */
 static void panel_draw(u32 part,s32 x,s32 y,s32 own)
 {
     mode_draw(MODE_ROW_LIGHT+part,0,1,x-160,y-90,100,100,own,PANEL_LAYER);                  /* its pictures stand round 160, 90: an animation ends at 0, 0 */
@@ -677,6 +676,7 @@ static void mode_ovals(const u8 *scene)
     fade=decided?fade+(fade<OVAL_FADE):0;
     if (fade)mode_black(fade*100/OVAL_FADE);
     k=(frame-OVAL_SIGNS)*8;
+    mode_plates(frame);
     if (k>0 && !decided)mode_draw(OVAL_NAMES+2*MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);
     if (frame<=OVAL_COME) {
         if (frame<=1 || (mode-first+rows)%rows>=OVALS)first=mode<OVALS?0:mode-OVALS+1;

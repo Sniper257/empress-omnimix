@@ -66,6 +66,10 @@ static u32 under;
 static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
 static s32 mode_drawn[256],mode_draws,mode_dark;
 #define mode_black(level) (mode_dark=(level))
+#define MODE_NAME_TEST
+static s32 named,name_x[2];
+#define name_ask(container) 0
+#define name_draw(node) (name_x[named++&1]=I32((node)+8))
 static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;under+=c==303&&a==36&&f==1&&p[13]==26;if(c==459)mode_drawn[mode_draws++&255]=a;}
 #undef GEM_LEVELS
 #include "select_badges.c"
@@ -250,8 +254,8 @@ int main(void){
    s32 step=t>200&&t%60==0&&t<=860;
    scene[0x38/4]=t;if(step)I32(modes+0x24)=(I32(modes+0x24)+1)%MODES;
    mode_draws=0;mode_wheel((u8 *)scene);
-   if(t<=OVAL_COME)assert(!mode_draws);
-   for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]>=OVAL_RING&&mode_drawn[k]<OVAL_DECIDED+3);
+   assert(named==(t>=80)&&(!named||name_x[0]==175));named=0;assert(mode_drawn[0]==OVAL_PLATES&&(t>OVAL_COME||mode_draws==1));
+   for(s32 k=1;k<mode_draws;k++)assert(mode_drawn[k]>=OVAL_RING&&mode_drawn[k]<OVAL_DECIDED+3);
    if(t>200&&t%60==59){lit=right=0;for(s32 k=0;k<mode_draws;k++){lit+=mode_drawn[k]>=OVAL_NAMES&&mode_drawn[k]<OVAL_NAMES+MODE_NAMED;right+=mode_drawn[k]>=OVAL_SHAPES&&mode_drawn[k]<OVAL_SHAPES+2;}assert(lit==1&&right==OVALS);}
   }
   I32(modes)=4;mode_draws=0;mode_wheel((u8 *)scene);for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]!=OVAL_DECIDED-1&&mode_drawn[k]!=OVAL_RING);

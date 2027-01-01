@@ -12,7 +12,7 @@ import resort_screens as R
 import resort_timing
 import sirius_menus as M
 import sirius_screens as S
-from native_anim import CALLBACK, SPRITE, Animation, Sprite
+from native_anim import ANIMATION, CALLBACK, SPRITE, Animation, Sprite
 from resort_screens import alone, endless, shown, trimmed
 
 TEAL = 176                                              # its hue
@@ -38,6 +38,7 @@ LISTED_AS = {'DANI': 'dani'}
 SAYS = {'SAVE&LOAD': 'SAVE LOAD'}
 RING_FROM = 60                                          # select_in stands still from here on
 IDLE_FROM = 68                                          # m_change: all that flashes is over
+STYLE_PICTURES = 25, 26, 82, *range(180, 204), *range(230, 236)          # PLAY STYLE's, which is always drawn, if not seen
 NAME_MIDDLE, TEXT_AT, TEXT_SIZE = (320, 296), (122, 357), (397, 68)
 HINT = 'button', 'button_d', 'shiro_decide'             # the arcade's white key; the PS2's signs stand there
 SIGNS_AT = 320, 341
@@ -154,6 +155,29 @@ def decided_oval(art, shape):
     return made
 
 
+def drawn(animation):
+    """Its pictures, those of the animations in it too."""
+    return [s for r in animation.records for s in ([r.what] if r.kind == SPRITE else drawn(r.what) if r.kind == ANIMATION else [])]
+
+
+def together(native, large, names, ovals, signs):
+    """What mode select shows at the same time shares its sheets, of which the game sends the whole; of the names and texts it shows one."""
+    import resort_select
+    size = lambda s: s.image.size if s.image else s.size
+    share = lambda sprites, name: resort_select.together(native, sprites, name)
+    for kind, sprites, most in ('name', [*large], 4), ('text', [s for s in native.sprites if size(s) == TEXT_SIZE], 2):
+        for n, s in enumerate(sprites):
+            share([s], '%s %d' % (kind, n // most))
+    share(names, 'list')
+    share([*ovals, *drawn(native.animations[R.MODE_ANIMATIONS])], 'ovals')
+    share(drawn(native.animations[S.MODE_BACK]), 'circles')
+    share([signs, *(s for s in native.sprites if size(s) == (1, 1))], R.STAYS)
+    share([native.sprites[n] for n in STYLE_PICTURES], 'style')
+    share(native.sprites, 'seldom')
+    for s in {id(s): s for a in native.animations for s in drawn(a) if s.alone is True}.values():
+        s.alone = 'frame'
+
+
 def mode(native, arts):
     import lincle_home
     import lincle_letters
@@ -207,6 +231,9 @@ def mode(native, arts):
     A += [endless(art, 'select_in_stepup', RING_FROM), art.animation('select_out_stepup', hold=False),
           *(alone(s, middle(s), (160, 90)) for s in ovals + names), big('PARTY'),
           alone(signs, middle(signs), SIGNS_AT), art.animation('select_decide_stepup', hold=False), *(decided_oval(art, n) for n in (1, 2))]
+    plates = [Animation() for _ in lincle_select.PLATES]
+    arts.plates(plates)
+    A += plates
     resort_home.play_style(native, arts.home(), lincle_home.ORANGE, None)
     for n in resort_home.STYLE_WINDOW:
         A[n].records = [r.moved(0, STYLE_UP) for r in A[n].records]
@@ -220,6 +247,7 @@ def mode(native, arts):
     for n in R.MODE_OWN_TEXTS:
         text(n, *lines(resort_letters.plain(native.image(n))))
     native.sprites.insert(R.MODE_SPRITES, Sprite(centred([art.image('co_stepup')], TEXT_SIZE)))
+    together(native, large.values(), names, ovals, signs)
 
 
 def title(native, arts):
