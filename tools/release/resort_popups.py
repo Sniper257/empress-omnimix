@@ -58,15 +58,15 @@ def pictures(source, folders, containers):
         title, artist = (P.lettering((folders[number] / (name + '.spr')).read_bytes(), containers[name]) for name in P.CONTAINERS)
         yield k, P.announced(art(*GROUPS.get(number, BACKS[k % len(BACKS)])), [(title, 0), (artist, 9), (unlocked, 10)])
     titles, back = resort_letters.Titles(resort_screens.Arts.of(source)), art(*PRIZE)
-    won = [(titles.slim(name, NAME), None) for name in resort_customize.NARRATORS.values()]
-    won += [(titles.slim('PLAY FRAME', NAME), n) for n in list(older_frames.RESORT.values())[1:]]
-    for k, (name, frame) in enumerate(won):
+    won = [(name, 'CATEGORY VOICE', None) for name in resort_customize.NARRATORS.values()]
+    won += [('PLAY FRAME', 'CUSTOMIZE', n) for n in list(older_frames.RESORT.values())[1:]]
+    for k, (name, where, frame) in enumerate(won):
         picture = back.copy()
         if frame:
             shown = P.whole(older_frames.txp2([(source / ('gmframe%d.bin' % frame)).read_bytes()], '')[0][0]).resize(FRAME, 1)
             picture.paste((255, 255, 255), (FRAME_AT[0] - 1, FRAME_AT[1] - 1, FRAME_AT[0] + FRAME[0] + 1, FRAME_AT[1] + FRAME[1] + 1))
             picture.paste(shown, FRAME_AT)
-        yield len(HOME) + len(EVENTS) + k, P.announced(picture, [(name, 0), (titles.slim('CUSTOMIZE', SMALL), 9)])
+        yield len(HOME) + len(EVENTS) + k, P.announced(picture, [(titles.slim(name, NAME), 0), (titles.slim(where, SMALL), 9), (titles.slim('UNLOCKED', SMALL), 6)])
 
 
 def build(folder, megamix, progress=print):
