@@ -29,6 +29,7 @@ static u32 from(u32 v,u32 s){return (u32)((320-raised[s]-(shown_[s]?cover_[s]:0)
 DRIVE = r'''
 void start(u32 f,u32 l,u32 g){floating=f;lifting=l;bpm=150;raised[0]=l?60:0;cover_[0]=100;shown_[0]=1;green[0]=g;remod_speed(0);}
 void twice(void){toggle_before();shown_[0]^=1;toggle_after();}
+void next_song(s32 lift){raised[0]=lift;toggle_forget();}
 void move(s32 d){toggle_before();raised[0]+=d;if(floating)remod_green(0);toggle_after();}
 '''
 
@@ -37,7 +38,7 @@ class SuddenToggle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         text = (OFFDISC / 'lift.c').read_text()
-        rule = text[text.index('static struct {u32 speed[2],green[2]'):text.index('extern unsigned long long lift_hidden_body')]
+        rule = text[text.index('#define LIFT_SPAN_NONE'):text.index('/* The way in: what')] + text[text.index('#define LIFT_ROOM'):text.index('extern unsigned long long lift_hidden_body')]
         cls.dir = tempfile.TemporaryDirectory()
         path = pathlib.Path(cls.dir.name)
         (path / 't.c').write_text(STUB + rule + DRIVE)
@@ -69,6 +70,22 @@ class SuddenToggle(unittest.TestCase):
         self.c.move(110)
         self.c.twice()
         self.assertEqual(self.value('cover_', ctypes.c_int32), 100)
+
+    def test_the_next_song_has_the_height_it_was_put_away_at(self):
+        for forget, cover in ((False, 160), (True, 100)):
+            self.c.start(0, 1, 300)
+            self.c.twice()
+            self.c.next_song(0) if forget else self.c.move(-60)
+            self.c.twice()
+            self.assertEqual(self.value('cover_', ctypes.c_int32), cover)
+
+    def test_the_two_covers_leave_room_for_the_notes(self):
+        self.c.start(0, 1, 300)
+        (ctypes.c_int32 * 2).in_dll(self.c, 'cover_')[0] = 260
+        self.c.twice()
+        self.c.move(-60)
+        self.c.twice()
+        self.assertEqual(self.value('cover_', ctypes.c_int32), 304)
 
     def test_tempo_change_is_fitted_when_put_away_with_lift_and_when_back_without(self):
         for lifts in (0, 1):
