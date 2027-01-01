@@ -72,11 +72,13 @@ def records(data, starts, sprites):
         if at in made:
             return made[at]
         animation = made[at] = Animation()
-        while struct.unpack_from('<H', data, at + 2)[0] != 0xffff:
+        while struct.unpack_from('<H', data, at)[0] != 0xffff:
             kind, what, blend, _, start, end, loop, px, py, *lists = struct.unpack_from('<6HI2h4I', data, at)
+            at += 36
+            if what == 0xffff:                          # a picture that was taken out of an arcade's folder: nothing to draw
+                continue
             what = sprites[what] if kind == SPRITE else read(starts(what)) if kind == ANIMATION else what
             animation.records.append(Record(kind, what, blend, start, end, (px, py), [key_list(data, a, f) for a, f in zip(lists, KEYS)], loop))
-            at += 36
         animation.length = struct.unpack_from('<H', data, at + 10)[0]
         animation.middle = struct.unpack_from('<2h', data, at + 16)
         return animation

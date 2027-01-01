@@ -76,8 +76,12 @@ def container(native, arcade, framed):
 
 
 # What else play shows, in the containers of the notes for narrow and wide lanes: {container: (how many sprites, the stage's sign,
-# FULL COMBO's light, STAGE FAILED's animation, the orange light in the song's progress bar)}
-NOTES = {109: (617, 122, 5, 23, 145), 146: (618, 123, 6, 20, 148)}
+# STAGE FAILED's animation, the orange light in the song's progress bar)}
+NOTES = {109: (617, 122, 23, 145), 146: (618, 123, 20, 148)}
+# FULL COMBO moves in both games alike; the arcade's pictures for it, and EMPRESS's glow on the judgement line, which it has not
+SPLASH = {109: {3: 'LANE_EF', 5: 'LIGHT_ORANGE', 12: 'FL_LASER', 146: 'FL_LENSF', 616: 'Y_GRA'},
+          146: {3: 'LANE_EF', 6: 'LIGHT_ORANGE', 13: 'FL_LASER', 146: 'FL_LENSF', 617: 'Y_GRA'}}
+LINE_GLOW = {109: 95, 146: 96}
 STAGES = '1ST', '2ND', '3RD', '4TH', 'FINAL', 'EXTRA'
 SOFT = 'BG_MISS_1', 'STAGE_FAILED_BLUE', 'STAGE_FAILED_GLOW_1'
 
@@ -110,7 +114,7 @@ def undotted(image):
 def signs(number, native, arcade, tools):
     """The stage's sign, FULL COMBO, STAGE FAILED and the light in the progress bar."""
     from PIL import Image
-    count, at, light, failed, place = NOTES[number]
+    count, at, failed, place = NOTES[number]
     S = native.sprites
     if len(S) != count:
         raise ValueError('unknown container %d' % number)
@@ -118,10 +122,10 @@ def signs(number, native, arcade, tools):
     tools.halved(arcade, *SOFT)
     S[at].image = tools.centred(sign(arcade), S[at].size)
     S[place].image = undotted(native.image(place))
-    S[light].image = arcade.image('LIGHT_ORANGE').resize(S[light].size, Image.LANCZOS)
-    for a in native.animations:                         # the arcade has the seven lights alone, at the same places; EMPRESS more behind them
-        if any(r.what is S[light] for r in a.records):
-            a.records = [r for r in a.records if r.what is S[light]]
+    for n, name in SPLASH[number].items():
+        S[n].image = arcade.image(name).resize(S[n].size, Image.LANCZOS)
+    for a in native.animations:
+        a.records = [r for r in a.records if r.what is not S[LINE_GLOW[number]]]
     animation, own = native.animations[failed], arcade.animations['MISS']
     animation.records, animation.length = own.records, own.length
     tools.screens.trimmed(native, before)

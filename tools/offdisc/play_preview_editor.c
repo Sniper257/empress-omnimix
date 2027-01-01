@@ -249,7 +249,7 @@ static void pv_editor_draw(void){
   * CS battle has small outer movies: keep the compact panel outside lanes. */
  static const short panes[6][4]={{200,60,240,280},{4,64,140,284},{330,60,270,280},{40,60,270,280},{400,60,235,280},{200,90,240,280}};
  u32 layout=fs_word(hud);if(layout>5)return;const short *r=panes[layout];s32 x=r[0],y=r[1],w=r[2];
- fs_text_sized(pv->row<=PR_COVER?"SKIN":pv->row<PR_SAVE?"SCENE":"DONE",MENU_ACCENT,x+8,y+8,100,10,0,2,0,0);
+ fs_text_sized(pv->row<=PR_COVER?"SKIN":pv->row<PR_SAVE?"SCENE":"DONE",menu_accent(),x+8,y+8,100,10,0,2,0,0);
  if(pv->style>=4){fs_text_sized("P1",4,x+56,y+8,100,8,0,2,0,0);fs_text_sized("P2",1,x+76,y+8,100,8,0,2,0,0);}
  pv_editor_rows(x,y+28,w);
  u32 scheme=menu_scheme(menu.owner),pad=scheme==1||scheme==4;
