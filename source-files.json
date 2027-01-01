@@ -1694,7 +1694,7 @@
   "tools/offdisc/test_song_mixed.c": "e96672b3f9e9e32b28526b1a35208cf219c10658cad50ea20f262d46a754ae18",
   "tools/offdisc/test_song_preview.c": "f7700d9be9ef32d354a9ae1d2290fba1058f2c4bc9bc404ac9411de13bf348bc",
   "tools/offdisc/test_style_sort.c": "aa274ea94e2dc367078b96e4b3aa2110a5e4df901fd89b5ac6b49961f581159b",
-  "tools/offdisc/test_sudden_toggle.py": "6ccb47f7a10be2c6123c5f7b49879d75e87fb9c2250d941b4d975b926b73536a",
+  "tools/offdisc/test_sudden_toggle.py": "57b0a3a5d9757f755c434de68531b0f7bce8a967e3a59d68a5d45f6d0861022a",
   "tools/offdisc/test_test_play.c": "22c0cb6a9866145f41603876587020b461dcc7246a721cc360a8a72375ff6eb9",
   "tools/offdisc/test_vdisc_disc.c": "ca1c7d2ae73df22fea730bc1c0868b9f64bc4604a1f7ef10ae9ad2fb27aed257",
   "tools/offdisc/test_wheel_bank.c": "cede6c9b9d8f2d2ced89f8256642d68a8499ed7ef5bca4d61fbf8b3f2efc8f2f",

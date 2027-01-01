@@ -7,8 +7,8 @@ STUB = r'''
 #include <string.h>
 typedef uint32_t u32; typedef int32_t s32; typedef uint8_t u8;
 #define LOOP_PAD()
-#define REMOD_FLOATS(s) floats
-#define REMOD_LIFTS(s) lifts
+#define REMOD_FLOATS(s) floating
+#define REMOD_LIFTS(s) lifting
 #define REMOD_GREEN(s) green[s]
 #define REMOD_SEEN(s) seen[s]
 #define REMOD_SPEED(s) speed[s]
@@ -20,16 +20,16 @@ typedef uint32_t u32; typedef int32_t s32; typedef uint8_t u8;
 #define remod_seen(s) (shown_[s]<<31|(u32)raised[s]<<16|(u32)cover_[s])
 #define remod_green(s) (green[s]=from(speed[s],s))
 #define remod_speed(s) (speed[s]=from(green[s],s))
-u32 floats,lifts,bpm=150,green[2],seen[2],speed[2]; s32 raised[2],cover_[2]; u8 shown_[2];
+u32 floating,lifting,bpm=150,green[2],seen[2],speed[2]; s32 raised[2],cover_[2]; u8 shown_[2];
 static struct {struct {u32 lift_span[4];} options;} menu_control={{{321,321,321,321}}};
 static struct {u32 live,mask;} fhs={1,1};
 static void fh_store(u32 *p,u32 v){*p=v;}
-static u32 from(u32 v,u32 s){return (u32)((320-raised[s]-(shown_[s]?cover_[s]:0))*1e6/bpm/v+.5);}
+static u32 from(u32 v,u32 s){return (u32)((320-raised[s]-(shown_[s]?cover_[s]:0))*1e7/bpm/v+.5);}
 '''
 DRIVE = r'''
-void start(u32 f,u32 l,u32 g){floats=f;lifts=l;bpm=150;raised[0]=l?60:0;cover_[0]=100;shown_[0]=1;green[0]=g;remod_speed(0);}
+void start(u32 f,u32 l,u32 g){floating=f;lifting=l;bpm=150;raised[0]=l?60:0;cover_[0]=100;shown_[0]=1;green[0]=g;remod_speed(0);}
 void twice(void){toggle_before();shown_[0]^=1;toggle_after();}
-void move(s32 d){toggle_before();raised[0]+=d;if(floats)remod_green(0);toggle_after();}
+void move(s32 d){toggle_before();raised[0]+=d;if(floating)remod_green(0);toggle_after();}
 '''
 
 
