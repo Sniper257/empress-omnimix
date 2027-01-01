@@ -279,6 +279,8 @@ static s32 event_fair(s32 second, s32 strict)
     }
     return 1;
 }
+/* .. for an event's folder and its songs */
+static s32 event_counts(s32 second) { return event_fair(second, skin.home_game == GAME_SIRIUS); }
 /* The words of a side's options (option_keys.c): those in `off` are 0 and HARD is as given, until this is called with 0: then as they were */
 enum { OPTION_HARD = 6, OPTION_WORDS = 10 };
 #define STORY_OFF 0x3e0                 /* EASY, HARD, AUTO SCRATCH, 5KEYS, LEGACY */
@@ -329,7 +331,7 @@ static s32 event_next(s32 key, s32 d, const s32 *result, s32 second)
     s32 k = key - SONG_KEY, i = key >= SONG_KEY && key != NOSLOT ? event_of(k) : -1, n;
     u32 bit, *keys;
     if (i < 0 || d > 2 || !event_lists(k, d)) return -1;
-    if (!ev_test && !event_fair(second, 0)) return -1;
+    if (!ev_test && !event_counts(second)) return -1;
     if (i == EV_FIRST) {
         ev_kept[4] |= 1u << i;
         return event_more(d, result, second) ? EV_BONUS : -1;           /* on the chart just played */
@@ -413,7 +415,7 @@ void event_stage(u8 *scene)
         e->stage[at] = key;
         if (!at) { opening_levels = folder_levels = 0; all_ranked = 1; }
         all_ranked &= ranked;
-        folder_levels = folder_levels >= 0 && fair ? folder_levels + level + (course_side() != 0) : -1;
+        folder_levels = folder_levels >= 0 && fair && event_counts(second) ? folder_levels + level + (course_side() != 0) : -1;
         opening_levels = opening_levels >= 0 && ranked && event_fair(second, 1) ? opening_levels + level + (course_side() != 0) : -1;
     }
     event_inside = 0;
@@ -439,7 +441,7 @@ void event_stage(u8 *scene)
         if (e->next >= 0 && skin.home_game == GAME_SIRIUS) home_won(1u << HOME_MORE);                                            /* 3y3s was one itself */
     } else if (at == 4) {
         if (kingdom_bosses()) lincle_boss(at, key, d, result, second);
-        else if (cleared && e->folder == EV_MORE && (ev_test || event_fair(second, 0))) ev_kept[4] |= 1u << e->next;
+        else if (cleared && e->folder == EV_MORE && (ev_test || event_counts(second))) ev_kept[4] |= 1u << e->next;
         e->folder = -1;
         options_away(0, 0);
     }

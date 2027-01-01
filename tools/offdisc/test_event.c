@@ -511,13 +511,13 @@ int main(void)
     stages(11,6,10);assert(event.folder==EV_OPENING&&EV_KIND==1);side_dp=1;for(i=0;i<3;i++)summary[23+i][6]=6;stages(11,6,10);assert(event.folder==EV_RED);side_dp=0;    /* DP: one more each */
     style(11,9);assert(event.folder==EV_RED);stages(11,9,10);versions[24]=12;play(0,23,1,10,0);play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder!=EV_RED);
     stages(11,9,10);play(0,23,1,100,1);versions[24]=11;play(1,24,1,10,0);play(2,25,1,10,0);assert(event.folder<0);          /* one that failed */
-    options[0][1]=1;stages(11,9,10);assert(event.folder==EV_RED);options[0][1]=0;options[0][5]=2;stages(11,9,10);assert(event.folder<0);options[0][5]=0;       /* RANDOM is fair here, ASSIST is not */
+    options[0][1]=1;stages(11,9,10);assert(event.folder==EV_RED);options[0][1]=0;for(i=1;i<3;i++){options[0][5]=i;stages(11,9,10);assert(event.folder<0);}options[0][5]=0;       /* RANDOM is fair here, EASY and ASSIST are not */
 
     /* keys: a clear is enough */
 #define folder(v) stages(v,9,10)
     folder(11);play(3,0,2,100,1);assert(!event_has(0,2)&&EV_KIND==0&&event.folder<0);
     folder(11);play(3,0,2,100,0);assert(event_has(0,2)&&!event_has(0,1)&&!event_locked(0)&&event_locked(1));
-    options[0][5]=2;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));options[0][5]=0;
+    for(i=1;i<3;i++){options[0][5]=i;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));}options[0][5]=0;
     legacy_used=1;event.folder=EV_RED;play(3,1,2,60,0);assert(!event_has(1,2));legacy_used=0;
     folder(11);play(3,1,0,100,0);folder(11);play(3,2,1,100,0);assert(event_has(1,0)&&event_has(2,1));
     folder(11);EV_STAGE=3;assert(!event_lists(3,2));                                        /* the last one without an A */
