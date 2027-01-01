@@ -2793,6 +2793,9 @@ static const u32 LATER_ARCADES[][3] = {
 
 /* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
 static const u32 RESORT_SCREENS[][3] = {
+    /* song select: a folder opens and closes at once, as the arcade's (10083380, 10083680); EMPRESS's rolls the one list over the other in 9 frames */
+    { 0x21adf0, 0x2406001c, 0x24060111 }, { 0x21adf8, 0x2404001e, 0x240400f0 }, { 0x21ae10, 0x2406ffe4, 0x2406feef }, { 0x21ae14, 0x2404ffe2, 0x2404ff10 },
+    { 0x21a268, 0x28630008, 0x28630001 }, { 0x21a294, 0x28630009, 0x28630001 },
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
     { 0x170340, 0x28a1003c, 0x28a10050 }, { 0x1716b0, 0x2403006d, 0x24030060 },     /* COURSE SELECT: its rows' way in, the difficulties 96 apart */
