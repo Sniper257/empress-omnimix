@@ -49,9 +49,10 @@ static s32 chosen;
 #define chosen_difficulty() chosen
 static s32 box_high=85,remod_drawn;
 static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:sprite==0x129004d?211:247;size[3]=box_high;}
-static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_x;
+static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_exhard,lamp_x;
 #define SCORE_LAMP(r,x,y,o) (lamp_x=(x)+(y)-(o))
 #define score_lamp_of(save) ((void)(save),lamp_kind)
+#define score_exhard_of(save) ((void)(save),lamp_exhard)
 #define REMOD_DRAW(s,x,y,l,o,u,c,w) (remod_drawn+=(x)*1000+(y))
 #define REMOD_BOX(...) (remod_drawn=-1)
 static u32 spr_panel_genre(s32 id){return 1000+id;}
@@ -153,7 +154,10 @@ int main(void){
  assert(n==1&&drawn[0].sprite==104&&I32(params+0x10)==93&&drawn[0].x==347-244*93/100&&drawn[0].ax==EX_WIDTH);
  /* the score window's lamp: right as the game has it, left as in the arcades */
  {u8 record[16]={0};lamp_kind=3;LAMP_SPRITES[3]=0x129004d;score_lamp(record,20,5,5);assert(lamp_x==20);
-  skin.menu_look=1;score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH);I32(record)=RANDOM_ROW;score_lamp(record,20,5,5);assert(lamp_x==20);skin.menu_look=0;}
+  skin.menu_look=1;score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH);lamp_kind=5;LAMP_SPRITES[5]=0x129004d;
+  score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH);
+  lamp_exhard=1;score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH+EX_BEFORE);lamp_exhard=0;lamp_kind=3;
+  I32(record)=RANDOM_ROW;score_lamp(record,20,5,5);assert(lamp_x==20);skin.menu_look=0;}
  /* SIRIUS's look: all of the panel from the one callback left, front to back */
  I32(state+0x28)=7;
  for (s32 k=0;k<3;k++) {memset(params,0,64);I32(params)=LOOK_TEXT+k;I32(params+8)=69;I32(params+0x18)=34;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==1000*(k+1)+7&&drawn[0].x==69&&!drawn[0].ax);}
