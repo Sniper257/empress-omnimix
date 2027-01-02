@@ -16,6 +16,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lincle_qpro as Q  # noqa: E402
 import lincle_qpro_own as W  # noqa: E402
+import lincle_qpro_screen as S  # noqa: E402
 from builder_text import TEXT  # noqa: E402
 import native_anim as N  # noqa: E402
 from fast_lzss import lzss  # noqa: E402
@@ -49,6 +50,28 @@ class LincleQpro(unittest.TestCase):
         self.assertEqual([Q.SPRITES[int(n)] for n in shown.split(',')], list(Q.ORDER))
         self.assertEqual(sum(len(p) for p in Q.PARTS.values()), 223)
         self.assertTrue(all(len(p) == len(set(p)) for p in Q.PARTS.values()))
+
+    def test_the_shop_says_what_the_kingdom_does(self):
+        shop, kingdom, screen = ((OFFDISC / name).read_text(encoding='utf-8') for name in ('shop.c', 'kingdom.c', 'qpro_screen.c'))
+        sold = re.findall(r'\{ TREASURE_(\w+), (\d), (\d+) \}', shop)
+        self.assertEqual(len(sold), len(S.DOES))
+        self.assertEqual(len(sold), len(S.ICONS))
+        tenths = [int(n) for n in re.search(r'tenths\[\] = \{([^}]*)\}', kingdom).group(1).split(',')]
+        for (treasure, level, _), does, icon in zip(sold, S.DOES, S.ICONS):
+            self.assertEqual(int(icon[-2:]), int(level))
+            self.assertTrue(icon.startswith({'DERA': 'i_nec', 'EXPERIENCE': 'i_ring', 'RANK': 'i_trz'}[treasure]))
+            if treasure != 'RANK':
+                self.assertTrue(does.endswith(' X %g' % (tenths[int(level)] / 10)))
+        # the sprites after the parts, in qpro_screen.c's order
+        names = dict(QPRO_PLACES=223, SHOP_KINDS=6, QPRO_STARS=3, TREASURES=3, SHOP_TREASURES=11)
+        at = 0
+        for item in re.search(r'enum \{ (QS_KIND.*?) \}', screen, re.S).group(1).split(','):
+            name, _, value = item.strip().partition(' = ')
+            names[name] = at = eval(value, {}, names) if value else at + 1
+        words = [*S.WORDS, *S.ICONS, 'slot', 'chosen']
+        for name, word in ('QS_DIGIT', '0'), ('QS_GOAL', 'GOAL'), ('QS_MISSING', 'MISSING'), ('QS_LEVEL', 'FIRST BUY LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'):
+            self.assertEqual(words[names[name] - names['QS_KIND']], word)
+        self.assertEqual(len(words), names['QS_CHOSEN'] - names['QS_KIND'] + 1)
 
     def test_pictures_lie_beside_each_other(self):
         for size, pictures in Q.SHEETS.values():

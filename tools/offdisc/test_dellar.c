@@ -42,6 +42,7 @@ static const s32 *list_with(const s32 *list, s32 container, const u32 *file)
     return longer;
 }
 #include "dellar.c"
+static void shop_opens(void) {}
 static const void *qpro_beside(const void *list) { return list; }
 
 int main(void)
@@ -50,7 +51,7 @@ int main(void)
     static const s32 own[] = { 2, 304, -1 };
     u8 scene[64] = { 0 };
     s32 i;
-    (void)dellar_part; (void)&dellar_total_load;
+    (void)&dellar_total_load;
     dellar_stage_load(0, own, 0); assert(list_loaded == 2);                      /* another game: nothing */
     sdb.event = &event; event.qpro = &qpro; event.kingdom = &king; qpro.dellar[0] = 9; qpro.dellar[1] = 1;
     play_fresh = 1;

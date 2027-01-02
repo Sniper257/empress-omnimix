@@ -32,8 +32,9 @@ static void lincle_code(u32 done)
     if (done == 2) kd_kept->beaten = (1u << 3 * BOSSES) - 1;
     if (done == 4) {
         u8 *kept = (u8 *)kd_kept;
-        u32 purse = kd_kept->dera;
+        struct kingdom_kept had = *kd_kept;
         for (i = 0; i < (s32)sizeof *kd_kept; i++) { kept[i] = 0; LOOP_PAD(); }
-        kd_kept->dera = purse;
+        kd_kept->dera = had.dera;
+        for (i = 0; i < TREASURES; i++) { kd_kept->treasure[i] = had.treasure[i]; LOOP_PAD(); }
     }
 }

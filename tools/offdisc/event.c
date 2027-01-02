@@ -69,12 +69,18 @@ static s32 event_locked(s32 k)
     if (i >= 0) return !(ev_kept[4] >> i & 1) && k != event_waits();
     return sdb.event && !event_all() && (home_locked(k) || qpro_locked(k) || (party_song(k) && !party_song_won()));
 }
+static s32 song_played(s32 k)
+{
+    s32 i;
+    for (i = 0; i < 10; i++) { if (slot_save(k, i / 5 * 2, i % 5)[0xf] >> 5) return 1; LOOP_PAD(); }
+    return 0;
+}
 /* one that had to be won, was, and has not been played since */
 s32 song_new(s32 k)
 {
     s32 i;
     if (!sdb.event || event_all() || event_locked(k)) return 0;
-    for (i = 0; i < 10; i++) { if (slot_save(k, i / 5 * 2, i % 5)[0xf] >> 5) return 0; LOOP_PAD(); }
+    if (song_played(k)) return 0;
     if (event_of(k) >= 0 || party_song(k)) return 1;
     for (i = 0; i < HOME_SONGS; i++) { if (sdb.event->home[i] == SONG_KEY + k) return 1; LOOP_PAD(); }
     return 0;

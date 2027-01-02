@@ -3306,6 +3306,7 @@ static int kingdom_files(void)
 
 /* Lincle's Qpros (lincle_qpro.py, runtime: qpro.c) */
 #define QPRO_SONG 19046                         /* RUSH! PRINCESS GLASS OVER-KNEE!, for an outfit */
+static const u16 qpro_stars[QPRO_STARS] = { 19001, 19014, 19066 };     /* for the superstar's parts (shop.c): Snake Stick, SA.YO.NA.RA. SUPER STAR, Trust -MATERIAL ver- */
 static int qpro_files(void)
 {
     char path[64], whole[256];
@@ -3328,6 +3329,7 @@ static int qpro_files(void)
         file[0] = at - DATA1_LBA; file[1] = sec;
     }
     q->song = event_key_of(QPRO_SONG);
+    for (int i = 0; i < QPRO_STARS; i++) q->star[i] = event_key_of(qpro_stars[i]);
     snprintf(path, sizeof path, "%s", look_file("qpro.bin", 0));
     snprintf(whole, sizeof whole, "%s%s", DEV, path);
     if (!(f = fopen(whole, "rb"))) return -1;

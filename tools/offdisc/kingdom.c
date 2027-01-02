@@ -3,7 +3,7 @@
  * one beats it, for experience, DERA and at times a jewel. Three songs and the EXTRA STAGE that have something in common, each
  * boss's place its own, give a piece of that boss, and the pieces open its charts. The bosses wait in the seventh place, in the
  * place of the EXTRA STAGE's song select. Included by event.c.
- * What the arcade had from its network is not here: other players' helpers and the levels of the three treasures, which stay 0.
+ * What the arcade had from its network is not here: other players' helpers. The levels of the three treasures are bought (shop.c).
  * Ours: a beaten boss's chart is open in every folder (the arcade sold that for DERA on its site). */
 enum { BOSS_VERSION, BOSS_GENRE, BOSS_ARTIST, BOSS_FIRST, BOSS_LENGTH, BOSS_NOTES, BOSS_LETTERS, BOSS_SECOND, BOSS_LAST, BOSSES };     /* what its four songs have in common; the three that are opened by others */
 #define PLACE_BOSSES 6                  /* of the map's; the tower after it needs PASELI */

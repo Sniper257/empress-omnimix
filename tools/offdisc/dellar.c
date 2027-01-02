@@ -1,11 +1,10 @@
-/* DELLAR in Lincle's PS2 game. The arcade gave it for playing and took it on its web site for parts of the Qpros; the program only
- * counts it, for LINCLE KINGDOM. Here there is one purse, the kingdom's, and every cleared song brings some too. What the results
+/* DELLAR in Lincle's PS2 game. The arcade gave it for playing and took it on its web site (shop.c); the program only counts it, for
+ * LINCLE KINGDOM. Here there is one purse, the kingdom's, and every cleared song brings some too. What the results
  * say of it is in the arcade's word and digits from the kingdom's map (release/lincle_qpro.py), in the free place below the title
  * of the song, in the middle, so for either player, both and DOUBLE. Included by songdb.c. */
 #define DELLAR_CONTAINER 21             /* the fourth of EMPRESS's announcements */
-/* THE TABLE, ours: for a cleared song, by its DJ LEVEL from AAA to F; what a part costs, by its kind (head, hair, face, hand, body) */
+/* Ours: for a cleared song, by its DJ LEVEL from AAA to F */
 static const u16 dellar_song[8] = { 500, 400, 300, 250, 200, 200, 150, 150 };
-static const u16 dellar_part[QPRO_KINDS] = { 1200, 1500, 900, 1500, 2400 };
 
 enum { DELLAR_WORD = 10, DELLAR_PLUS };                         /* sprites after the digits */
 #define DELLAR_DIGIT 10                 /* from one digit to the next */
@@ -57,8 +56,9 @@ static s32 dellar_of(s32 player)
     const s32 *result = ev_result(player);
     return result[EV_FAILED] || !event_fair(player, 0) ? 0 : dellar_song[event_rank(result)];
 }
+static void shop_opens(void);            /* shop.c */
 /* MODE SELECT: a game is over */
-void dellar_begin(void) { dellar.game = dellar.told = 0; }
+void dellar_begin(void) { dellar.game = dellar.told = 0; shop_opens(); }
 
 static const void *qpro_beside(const void *list);        /* qpro_scenes.c */
 static const s32 *dellar_with(const s32 *list) { dellar.tick = 0; return dellar_there() ? list_with(list, DELLAR_CONTAINER, sdb.event->qpro->dellar) : list; }

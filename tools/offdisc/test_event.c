@@ -443,7 +443,7 @@ static void lincle(void)
     for(i=4;i<8;i++)lplay(3,i,2,0,0);lplay(4,8,2,0,0);assert(kingdom_feather(8,2)&&kingdom_charts(8)==4&&!event_locked(8));lplay(3,7,2,0,0);assert(event.next<0);
     kept->treasure[TREASURE_RANK]=1;assert(kingdom_judge(0,2,1,1,1,3)&&!kingdom_judge(4,2,1,1,1,3));kept->treasure[TREASURE_RANK]=4;assert(kingdom_judge(4,2,1,1,2,3)&&kingdom_judge(8,2,1,1,1,3)&&!kingdom_judge(8,2,1,1,2,3));kept->treasure[TREASURE_RANK]=5;assert(kingdom_judge(8,2,1,1,7,3));
     n=kd.on;assert(n);kingdom_finish();assert(!kd.on&&!kingdom_bosses());
-    kept->dera=777;ev_kept[4]=0;assert(spelt("RELOCK")==4&&kept->dera==777&&!kept->experience&&!kept->feathers&&!kingdom_map()&&!stepup_place()&&!outfit_song&&event_locked(16)&&kingdom_closed(4)==7&&!spelt("SIRIUS")&&!spelt("RESORT"));
+    kept->dera=777;kept->treasure[1]=2;ev_kept[4]=0;assert(spelt("RELOCK")==4&&kept->dera==777&&kept->treasure[1]==2&&!kept->experience&&!kept->feathers&&!kingdom_map()&&!stepup_place()&&!outfit_song&&event_locked(16)&&kingdom_closed(4)==7&&!spelt("SIRIUS")&&!spelt("RESORT"));
     assert(spelt("LINCLE")==1&&stepup_place()==STEPUP_GOAL&&outfit_song&&event_locked(16));assert(spelt("KINGDOM")==2&&!event_locked(16)&&!event_locked(8)&&!kingdom_closed(4)&&kingdom_map()==1);
     spelt("RELOCK");assert(!stepup_place()&&event_locked(8)&&spelt("QPRO")==5&&!event_locked(8)&&!kingdom_closed(4));spelt("RELOCK");
     event.open=1;assert(!kingdom_closed(5));event.open=0;event.kingdom=0;assert(!kingdom_closed(5));skin.home_game=GAME_SIRIUS;

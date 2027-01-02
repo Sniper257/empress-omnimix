@@ -36,6 +36,7 @@ LETTERS = {'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40,
            'C': ((612, 62, 76), (618, 41, 49)), 'M': ((615, 42, 56), (623, 29, 39)), 'B': ((613, 90, 104), (620, 56, 64)),
            'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88))}
 TAIL = (7, 7, 9, 9), (10, 9, 12, 12)                    # what makes a large O a Q, white
+CROSSED = (612, 14, 28), 4                              # a large A, whose rows from here on make a U an H
 STROKE = 619, 60, 62                                    # an I in the small letters, which have no digits: a digit has its strokes, height and colours
 DIGIT, TURNS = 6, 3                                     # columns; rows from a digit's bar to the next
 BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'AFGCD', '6': 'AFGECD', '7': 'ABC', '8': 'ABCDEFG', '9': 'ABCDFG'}        # as a clock's: from the top round to the left, G in the middle
@@ -79,7 +80,8 @@ def joined(pieces, between, space=0):
 def word(native, text, small):
     space, between = SMALL if small else LARGE
     cut = lambda n, left, right: native.image(n).convert('RGBA').crop((left, 0, right, native.sprites[n].size[1]))
-    return joined([None if c == ' ' else digit(cut(*STROKE), c) if c in BARS else tailed(cut(*LETTERS['O'][small])) if c == 'Q' else cut(*LETTERS[c][small])
+    return joined([None if c == ' ' else digit(cut(*STROKE), c) if c in BARS else tailed(cut(*LETTERS['O'][small])) if c == 'Q' else
+                   crossed(cut(*LETTERS['U'][0]), cut(*CROSSED[0])) if c == 'H' else cut(*LETTERS[c][small])
                    for c in text], between, space)
 
 
@@ -87,6 +89,11 @@ def tailed(letter):
     from PIL import ImageDraw
     for box in TAIL:
         ImageDraw.Draw(letter).rectangle(box, (255, 255, 255, 255))
+    return letter
+
+
+def crossed(letter, legs):
+    letter.paste(legs.crop((0, CROSSED[1], *legs.size)), (0, CROSSED[1]))
     return letter
 
 
@@ -157,7 +164,7 @@ def screen(natives, arts, combos):
     categories = [('NOTES', NOTE, [note_icon(native, notes) for notes in kinds])]
     if combos:
         categories.append(('FULL COMBO', COMBO, [combo_icon(native, arts, k) for k in range(len(COMBOS))]))
-        categories.append(('QPRO', QPRO, [qpro_icon(native, arts)]))
+        categories.append(('QPRO SHOP', QPRO, [qpro_icon(native, arts)]))
     for name, about, icons in categories:
         native.sprites += [N.Sprite(image) for image in (*icons, word(native, name, False), *(word(native, '%s %d' % (name, n + 1), True) for n in range(len(icons)) if len(icons) > 1))]
         for what in CHANGE, CHOOSE:

@@ -1,42 +1,12 @@
-/* Where a player dresses the Qpro in Lincle's PS2 game: the row QPRO in CUSTOMIZE (custom_choices.c). The arcade has no such screen, its
- * players did that on its web site. CUSTOMIZE makes room as a results scene does for popup.c and begins anew on that row when this is over.
- * Which part is won how: STEP UP's are the arcade's own (its program 10110750); a boss of LINCLE KINGDOM leaves its looks, and all others
- * are bought with DELLAR (dellar.c), as the program does not say how the arcade gave them. Included by songdb.c. */
+/* Where a player dresses the Qpro in Lincle's PS2 game and buys with DELLAR: the row QPRO SHOP in CUSTOMIZE (custom_choices.c). The arcade
+ * has no such screen, its players did both on its web site. CUSTOMIZE makes room as a results scene does for popup.c and begins anew
+ * on that row when this is over. What there is, its prices and what has to be done before: shop.c. Included by songdb.c. */
 #define QPRO_SCREEN 20                  /* the container, the third of EMPRESS's announcements (release/lincle_qpro_screen.py) */
-enum { WAY_FIRST, WAY_STEPUP, WAY_BOSS, WAY_SHOP };
 #define QPRO_CELLS 20                   /* of a page: five in a row */
-enum { QS_KIND = QPRO_PLACES, QS_DIGIT = QS_KIND + QPRO_KINDS, QS_STEPUP = QS_DIGIT + 10, QS_MONTH, QS_GOAL = QS_MONTH + 12, QS_BOSS, QS_PRICE, QS_YOURS, QS_WORN, QS_PLAYER, QS_SONG, QS_SLOT, QS_CHOSEN };
-#define QPRO_DARK 0x801c1814u           /* a part that is to be won */
+enum { QS_KIND = QPRO_PLACES, QS_DIGIT = QS_KIND + SHOP_KINDS, QS_STEPUP = QS_DIGIT + 10, QS_MONTH, QS_GOAL = QS_MONTH + 12, QS_BOSS, QS_PRICE, QS_YOURS, QS_WORN, QS_PLAYER, QS_SONG,
+       QS_MISSING, QS_BUYS, QS_BEAT, QS_PLAY, QS_LEVEL = QS_PLAY + QPRO_STARS, QS_TREASURE, QS_DOES = QS_TREASURE + TREASURES, QS_ICON = QS_DOES + SHOP_TREASURES, QS_SLOT = QS_ICON + SHOP_TREASURES, QS_CHOSEN };
+#define QPRO_DARK 0x801c1814u           /* something has to be done for it first */
 #define QPRO_FOR_SALE 0x80505050u
-
-static const u8 qpro_bosses[][3] = {    /* kind, part, boss by the program's order */
-    { QPRO_HEAD, 21, 0 }, { QPRO_HEAD, 22, 2 }, { QPRO_HEAD, 26, 4 }, { QPRO_HEAD, 27, 5 }, { QPRO_HEAD, 28, 8 },
-    { QPRO_HAIR, 23, 1 }, { QPRO_HAIR, 24, 0 }, { QPRO_HAIR, 25, 3 }, { QPRO_HAIR, 32, 4 }, { QPRO_HAIR, 33, 4 }, { QPRO_HAIR, 34, 6 }, { QPRO_HAIR, 35, 6 }, { QPRO_HAIR, 36, 7 },
-    { QPRO_HAIR, 37, 8 }, { QPRO_HAIR, 38, 8 },
-    { QPRO_FACE, 10, 1 }, { QPRO_FACE, 11, 0 }, { QPRO_FACE, 18, 4 }, { QPRO_FACE, 19, 6 }, { QPRO_FACE, 20, 8 },
-    { QPRO_HAND, 25, 1 }, { QPRO_HAND, 26, 0 }, { QPRO_HAND, 27, 2 }, { QPRO_HAND, 28, 3 }, { QPRO_HAND, 34, 5 }, { QPRO_HAND, 35, 6 }, { QPRO_HAND, 36, 7 }, { QPRO_HAND, 37, 8 }, { QPRO_HAND, 38, 8 },
-    { QPRO_BODY, 23, 1 }, { QPRO_BODY, 24, 0 }, { QPRO_BODY, 25, 2 }, { QPRO_BODY, 26, 3 }, { QPRO_BODY, 33, 4 }, { QPRO_BODY, 34, 5 }, { QPRO_BODY, 35, 6 }, { QPRO_BODY, 36, 7 },
-    { QPRO_BODY, 37, 8 }, { QPRO_BODY, 38, 8 }
-};
-/* how a part is won; of: STEP UP's month from January on, 12 = the goal; the boss; the price */
-static s32 qpro_way(s32 kind, s32 part, s32 *of)
-{
-    u32 i;
-    if (!part) return WAY_FIRST;
-    if (kind == QPRO_FACE ? part == 1 : part < 13 + (kind != QPRO_HEAD)) { *of = kind == QPRO_FACE ? 12 : part - (kind != QPRO_HEAD); return WAY_STEPUP; }
-    for (i = 0; i < sizeof qpro_bosses / sizeof *qpro_bosses; i++) {
-        if (qpro_bosses[i][0] == kind && qpro_bosses[i][1] == part) { *of = qpro_bosses[i][2]; return WAY_BOSS; }
-        LOOP_PAD();
-    }
-    *of = dellar_part[kind];
-    return WAY_SHOP;
-}
-static s32 qpro_has(s32 kind, s32 part)
-{
-    u32 place = qpro_place(kind, part);
-    s32 of, way = qpro_way(kind, part, &of);
-    return way == WAY_FIRST || event_all() || QPRO_BIT(qp_kept->won, place) || (way == WAY_BOSS && kingdom_there() && kd_kept->beaten >> of & (1u | 1u << BOSSES | 1u << 2 * BOSSES));
-}
 
 /* RUSH! PRINCESS GLASS OVER-KNEE! opens for good once a player wears the arcade's outfit for it, with any face */
 s32 qpro_locked(s32 k) { return qpro_there() && sdb.event->qpro->song == SONG_KEY + k && !qp_kept->song; }
@@ -80,18 +50,15 @@ static struct {
 
 static void qs_list(void)
 {
-    s32 part, worn = qpro_wears(qs.player, qs.kind);
-    for (part = qs.count = qs.at = 0; part < qpro_count[qs.kind]; part++) {
-        if (qpro_made(qs.kind, part)) { if (part == worn) qs.at = qs.count; qs.part[qs.count++] = part; }
+    s32 part, items = qs.kind == SHOP_ITEMS, worn = items ? 0 : qpro_wears(qs.player, qs.kind);
+    for (part = qs.count = qs.at = 0; part < shop_count(qs.kind); part++) {
+        if (items || qpro_made(qs.kind, part)) { if (part == worn) qs.at = qs.count; qs.part[qs.count++] = part; }
         LOOP_PAD();
     }
 }
-/* what the figure has on: the part under the cursor, too, if it is to be had */
-static s32 qs_wants(s32 kind)
-{
-    s32 of, part = qs.part[qs.at];
-    return qs.inside && kind == qs.kind && (qpro_has(kind, part) || qpro_way(kind, part, &of) == WAY_SHOP) ? part : qpro_wears(qs.player, kind);
-}
+static s32 qs_shown(s32 kind, s32 part) { return shop_has(kind, part) || shop_price(kind, part); }
+/* what the figure has on: the part under the cursor, too, if it is the player's or for sale */
+static s32 qs_wants(s32 kind) { return qs.inside && kind == qs.kind && qs_shown(kind, qs.part[qs.at]) ? qs.part[qs.at] : qpro_wears(qs.player, kind); }
 /* one part after the other comes to the figure, read by the loader */
 static void qs_dress(void)
 {
@@ -112,25 +79,25 @@ static void qs_dress(void)
 }
 static void qs_wear(s32 part)
 {
-    qp_kept->wears[qs.player][qs.kind] = part; qs.buys = 0;
-    qpro_play(0, QPRO_ATTACK); qpro_changed();
+    if (qs.kind != SHOP_ITEMS) qp_kept->wears[qs.player][qs.kind] = part;
     qs.news = qpro_outfit(qs.player);
-    party_sound(qs.news ? 0x10017 : 0x1000a);
+    qpro_play(0, QPRO_ATTACK); qpro_changed();
+    party_sound(qs.news || qs.buys ? 0x10017 : 0x1000a);
+    qs.buys = 0;
 }
 static void qs_choose(void)
 {
-    s32 part = qs.part[qs.at], of, way = qpro_way(qs.kind, part, &of);
-    if (qpro_has(qs.kind, part)) qs_wear(part);
-    else if (way == WAY_SHOP && kingdom_there() && (s32)dellar_purse >= of) {
-        if (!qs.buys) { qs.buys = 1; party_sound(0x10009); return; }
-        dellar_purse -= of; qpro_win(qs.kind, part); qs_wear(part);
-    } else { qpro_play(0, QPRO_DAMAGE); qs.buys = 0; }
+    s32 part = qs.part[qs.at], of;
+    if (shop_has(qs.kind, part)) { if (qs.kind != SHOP_ITEMS) qs_wear(part); }
+    else if (shop_lacks(qs.kind, part, &of) != LACKS_NOTHING) { qpro_play(0, QPRO_DAMAGE); party_sound(0x1000f); }
+    else if (!qs.buys) { qs.buys = 1; party_sound(0x10009); }
+    else { shop_buy(qs.kind, part); qs_wear(part); }
 }
 static void qs_input(u32 input, s32 effect)
 {
     s32 turn = (input & PARTY_RIGHT ? 1 : 0) - (input & PARTY_LEFT ? 1 : 0);
     if (turn) {
-        s32 *at = qs.inside ? &qs.at : &qs.kind, n = qs.inside ? qs.count : QPRO_KINDS;
+        s32 *at = qs.inside ? &qs.at : &qs.kind, n = qs.inside ? qs.count : SHOP_KINDS - !kingdom_there();
         *at = (*at + turn + n) % n; qs.buys = qs.news = 0;
         if (!qs.inside) qs_list();
         party_sound(0x10009);
@@ -152,35 +119,49 @@ static s32 qs_number(u32 value, s32 x, s32 y, s32 own)
     for (i = n - 1; i >= 0; i--) { qs_word(QS_DIGIT + value % 10, x + i * 14, y, own); value /= 10; LOOP_PAD(); }
     return x + n * 14;
 }
+/* a word and the number behind it */
+static void qs_line(u32 word, s32 value, s32 y, s32 own) { qs_word(word, 240, y, own); qs_number(value, 240 + qs_wide(word) + 10, y, own); }
+/* a place of the list, its picture and, by its light, whether it is the player's, for sale or to be won */
+static void qs_cell(const u32 *entry, s32 i, s32 cell)
+{
+    s32 part = qs.part[i], items = qs.kind == SHOP_ITEMS, x = 236 + cell % 5 * 76, y = 98 + cell / 5 * 64, at[6], of, lacks = shop_lacks(qs.kind, part, &of);
+    u32 sprite = items ? QS_ICON + part : qpro_place(qs.kind, part);
+    const u16 *rect = (const u16 *)(unsigned long)(entry[0x85] + sprite * 8);
+    BADGE_DRAW_AT(QPRO_SCREEN << 16 | (qs.inside && i == qs.at ? QS_CHOSEN : QS_SLOT), x, y, 100, 100, 0, 0, 100, 0, 2, popup_screen, 11);
+    at[0] = at[4] = (x + 5) * 16; at[1] = at[3] = (y + 4) * 16; at[2] = at[0] + rect[2] * 16; at[5] = at[1] + rect[3] * 16;
+    qpro_quad(entry, QPRO_SCREEN << 16 | sprite, at, popup_screen, shop_has(qs.kind, part) ? QPRO_PLAIN : lacks == LACKS_NOTHING || lacks == LACKS_DELLAR ? QPRO_FOR_SALE : QPRO_DARK, 10);
+}
+/* what the chosen one is, costs, and lacks */
+static void qs_tell(s32 blink)
+{
+    enum { NAME = 296, DOES = 322, PRICE = 366, LACKS = 396 };
+    s32 part = qs.part[qs.at], items = qs.kind == SHOP_ITEMS, of = 0, lacks = shop_lacks(qs.kind, part, &of);
+    if (items) {
+        qs_line(QS_TREASURE + shop_treasures[part].treasure, shop_treasures[part].level, NAME, 100);
+        qs_word(QS_DOES + part, 240, DOES, 100);
+    } else qs_number(qs.at + 1, 560, PRICE, 60);
+    if (qs.news) qs_word(QS_SONG, 240, LACKS, blink);
+    if (shop_has(qs.kind, part)) { qs_word(!items && part == qpro_wears(qs.player, qs.kind) ? QS_WORN : QS_YOURS, 240, PRICE, 100); return; }
+    if (lacks == LACKS_STEPUP) { qs_word(QS_STEPUP, 240, PRICE, 100); qs_word(QS_MONTH + of, 240 + qs_wide(QS_STEPUP) + 12, PRICE, 100); return; }
+    if (lacks == LACKS_BOSS) { qs_line(QS_BOSS, of + 1, PRICE, 100); return; }
+    qs_line(QS_PRICE, shop_price(qs.kind, part), PRICE, lacks == LACKS_NOTHING ? 100 : 40);
+    if (lacks == LACKS_NOTHING) { if (qs.buys) qs_word(QS_BUYS, 240, LACKS, blink); }
+    else if (lacks == LACKS_SONG) qs_word(QS_PLAY + of, 240, LACKS, 100);
+    else if (lacks == LACKS_KNIGHT) qs_line(QS_BEAT, of + 1, LACKS, 100);
+    else qs_line(lacks == LACKS_LEVEL ? QS_LEVEL : QS_MISSING, of, LACKS, 100);
+}
 static void qs_draw(void)
 {
-    s32 t = qs.tick, first = qs.at / QPRO_CELLS * QPRO_CELLS, i, x, y, of = 0, part = qs.part[qs.at], way = qpro_way(qs.kind, part, &of), blink = t % 40 < 24 ? 100 : 40;
-    u32 *entry = container_loaded(QPRO_SCREEN);
+    s32 t = qs.tick, first = qs.at / QPRO_CELLS * QPRO_CELLS, i, x, blink = t % 40 < 24 ? 100 : 40;
+    const u32 *entry = container_loaded(QPRO_SCREEN);
     animation_draw(QPRO_SCREEN, 0, t, 0, 0, 0, 100, 100, 100, 14);
     if (t < 18 || !entry) return;
     x = 34; qs_word(QS_PLAYER, x, 74, 100); qs_number(qs.player + 1, x + qs_wide(QS_PLAYER) + 8, 74, 100);
     qpro_draw(0, 20, 128, 220, 0, QPRO_PLAIN, 10);
     if (kingdom_there()) dellar_number(dellar_purse, dellar_sprite(DELLAR_WORD, 48, 423, 100, 9), 424, 100, 9);
-    for (i = 0; i < QPRO_KINDS; i++) { x = 236 + i * 76; qs_word(QS_KIND + i, x + (66 - qs_wide(QS_KIND + i)) / 2, 72, i == qs.kind ? qs.inside ? 100 : blink : 40); LOOP_PAD(); }
-    for (i = first; i < first + QPRO_CELLS && i < qs.count; i++) {
-        u32 place = qpro_place(qs.kind, qs.part[i]);
-        const u16 *rect = (const u16 *)(unsigned long)(entry[0x85] + place * 8);
-        s32 like, chosen = qs.inside && i == qs.at, at[6], mine = qpro_has(qs.kind, qs.part[i]);
-        x = 236 + (i - first) % 5 * 76; y = 98 + (i - first) / 5 * 64;
-        BADGE_DRAW_AT(QPRO_SCREEN << 16 | (chosen ? QS_CHOSEN : QS_SLOT), x, y, 100, 100, 0, 0, 100, 0, 2, popup_screen, 11);
-        at[0] = at[4] = (x + 5) * 16; at[1] = at[3] = (y + 4) * 16; at[2] = at[0] + rect[2] * 16; at[5] = at[1] + rect[3] * 16;
-        like = mine ? QPRO_PLAIN : qpro_way(qs.kind, qs.part[i], &(s32){ 0 }) == WAY_SHOP ? QPRO_FOR_SALE : QPRO_DARK;
-        qpro_quad(entry, QPRO_SCREEN << 16 | place, at, popup_screen, like, 10);
-        LOOP_PAD();
-    }
-    x = 240; y = 366;
-    if (part == qpro_wears(qs.player, qs.kind)) qs_word(QS_WORN, x, y, 100);
-    else if (qpro_has(qs.kind, part)) qs_word(QS_YOURS, x, y, 100);
-    else if (way == WAY_SHOP) { qs_word(QS_PRICE, x, y, qs.buys ? blink : 100); qs_number(of, x + qs_wide(QS_PRICE) + 12, y, qs.buys ? blink : (s32)dellar_purse >= of ? 100 : 40); }
-    else if (way == WAY_BOSS) { qs_word(QS_BOSS, x, y, 100); qs_number(of + 1, x + qs_wide(QS_BOSS) + 8, y, 100); }
-    else { qs_word(QS_STEPUP, x, y, 100); qs_word(QS_MONTH + of, x + qs_wide(QS_STEPUP) + 12, y, 100); }
-    qs_number(qs.at + 1, 560, y, 60);
-    if (qs.news) qs_word(QS_SONG, x, y + 30, blink);
+    for (i = 0; i < SHOP_KINDS - !kingdom_there(); i++) { qs_word(QS_KIND + i, 236 + i * 64 + (54 - qs_wide(QS_KIND + i)) / 2, 72, i == qs.kind ? qs.inside ? 100 : blink : 40); LOOP_PAD(); }
+    for (i = first; i < first + QPRO_CELLS && i < qs.count; i++) { qs_cell(entry, i, qs.kind == SHOP_ITEMS ? shop_treasures[i].treasure * 5 + shop_treasures[i].level - 1 : i - first); LOOP_PAD(); }
+    qs_tell(blink);
 }
 
 /* to the row that it was opened from, with what was chosen and is not kept yet */
