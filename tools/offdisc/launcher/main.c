@@ -3291,6 +3291,7 @@ static int party_files(void)
     return mode == MODE_STEPUP ? 0 : party_play_files(&sdb->event->party);
 }
 
+#include "modes.h"
 /* LINCLE KINGDOM's screens and fights (lincle_kingdom.py, runtime: kingdom_screens.c, kingdom_play.c): all of them or none */
 static int kingdom_files(void)
 {
@@ -4168,7 +4169,7 @@ static int build_inner(u32 *entry)
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
     music_there();
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || modes_build() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

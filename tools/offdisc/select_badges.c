@@ -540,12 +540,8 @@ void free_background(void)
  * (the container's own list is empty). After the container's own animations (sirius_screens.py): the band behind it, the
  * boxes as they stand, as they turn up and down, then the names, small, middling and big. */
 #define MODE_CONTAINER 459
-#define MODES 13                        /* the game's; SIRIUS PS2's wheel is without RIVAL */
-#define MODE_RIVAL 11
-#define MODE_BEGINNER 3
-#define MODE_PARTY MODES                /* SIRIUS PS2's own, after BEGINNER; to the game it is BEGINNER with other words and another flow */
 #define MODE_NAMED (MODES+1)
-#define MODE_ROWS (skin.home_game?MODES-1+party_there():MODES)
+#define MODE_ROWS ((s32)skin.modes[15])
 #define MODE_BAND 89
 #define MODE_ROW_LIGHT 89               /* resort_screens.py: the parts of the list, then the names */
 #define PANEL_PARTS 4                   /* the light round the chosen one, the upper and the lower part, the machine on it; then the names */
@@ -561,50 +557,52 @@ void free_background(void)
 #define MODE_STEP 60                    /* the way there */
 #define MODE_OPEN 22                    /* the screen's frame from which it opens */
 static s32 mode_party;                  /* it is the chosen one */
+u32 mode_now;                           /* the chosen mode as the game numbers them (songdb.S mode_hook) */
 static s32 party_there(void) {return skin.home_game && sdb.event && sdb.event->party.file[0][1]!=0;}
+/* The game's list goes by rows, which the launcher has put in place of all its modes (launcher/modes.h) */
+static s32 row_mode(s32 row) {return skin.modes[row];}
 static s32 mode_row(s32 mode)
 {
-    if (!skin.home_game)return mode;
-    return mode==MODE_PARTY?MODE_BEGINNER+1:mode-(mode>MODE_RIVAL)+(mode>MODE_BEGINNER && party_there());
+    s32 row;
+    for (row=0;row<MODE_ROWS;row++) {if (skin.modes[row]==mode)return row;LOOP_PAD();}
+    return -1;
 }
-static s32 row_mode(s32 row)
+/* 0x1958d0 as mode select starts after a game or a save's: the mode played last, FREE where that one is gone */
+s32 mode_start(const u8 *save)
 {
-    if (!skin.home_game)return row;
-    if (row>MODE_BEGINNER && party_there()) {if (row==MODE_BEGINNER+1)return MODE_PARTY;row--;}
-    return row+(row>=MODE_RIVAL);
+    s32 row=mode_row(save[4]==MODE_BEGINNER && mode_party?MODE_PARTY:save[4]);
+    return row<0?mode_row(MODE_FREE):row;
 }
-static s32 mode_moved(u8 *state,s32 step)
-{
-    I32(state+0x24)=(I32(state+0x24)+step+MODES)%MODES;
-    return (I32(state+0x24)+I32(state+0x28))%MODES;
-}
-/* the chosen mode's row. The game has just moved by one: from a mode that is not in the wheel on to the next, and to
- * PARTY MODE and from it without the game */
-static s32 mode_chosen(u8 *state,s32 was)
-{
-    s32 mode=mode_moved(state,0),party=mode_party;
-    if (!skin.home_game)return mode;
-    if (mode==MODE_RIVAL)mode=mode_moved(state,was==mode_row(mode+1)?-1:1);
-    if (!party_there())mode_party=0;
-    else if (party) {
-        mode_party=mode==MODE_BEGINNER;
-        if (mode==MODE_BEGINNER-1)mode=mode_moved(state,1);
-    } else if (was==mode_row(MODE_BEGINNER) && mode==MODE_BEGINNER+1) {mode=mode_moved(state,-1);mode_party=1;}
-    else mode_party=mode==MODE_BEGINNER && was==mode_row(MODE_BEGINNER+1);
-    return mode_row(mode_party?MODE_PARTY:mode);
-}
-/* What the game has of the chosen mode: the animation of its name, the sprite of what it says about it, the flow */
+/* What the game has of PARTY MODE: the animation of its name, the sprite of what it says about it, the flow */
 #ifndef MODE_GAME
-#define MODE_GAME ((u32 *)(0x25c3e0+MODE_BEGINNER*32))
+#define MODE_GAME(row) ((u32 *)(0x25c3e0+(row)*32))
 #define MODE_FLOW ((u32 *)(0x264d70+MODE_BEGINNER*4))
 #endif
-static void mode_words(void)
+static s32 mode_chosen(const u8 *state)
 {
-    static u32 own[3];
-    if (!own[2]) {own[0]=MODE_GAME[2];own[1]=MODE_GAME[7];own[2]=MODE_FLOW[0];}
-    MODE_GAME[2]=mode_party?MODE_CONTAINER<<16|MODE_PARTY_NAME:own[0];
-    MODE_GAME[7]=mode_party?MODE_CONTAINER<<16|MODE_PARTY_TEXT:own[1];
-    MODE_FLOW[0]=mode_party?0x2d:own[2];
+    static u32 flow;
+    s32 row=(I32(state+0x24)+I32(state+0x28))%MODE_ROWS,own=mode_row(MODE_PARTY);
+    mode_party=row==own;
+    mode_now=mode_party?MODE_BEGINNER:row_mode(row);
+    if (own<0)return row;
+    if (!flow)flow=*MODE_FLOW;
+    MODE_GAME(own)[2]=MODE_CONTAINER<<16|MODE_PARTY_NAME;
+    MODE_GAME(own)[7]=MODE_CONTAINER<<16|MODE_PARTY_TEXT;
+    *MODE_FLOW=mode_party?0x2d:flow;
+    return row;
+}
+/* EMPRESS's small signs along the foot: as many as there are modes, in the middle */
+#define MODE_SIGN 45
+#ifndef mode_sign_draw
+#define mode_sign_draw ((void (*)(const u8 *,s32,u8 *))0x158d60)
+#endif
+void mode_sign(const u8 *scene,s32 row,u8 *params)
+{
+    s32 x=I32(params+8);
+    if (row>=MODE_ROWS)return;
+    I32(params+8)=x+(MODES-MODE_ROWS)*MODE_SIGN/2;
+    mode_sign_draw(scene,row,params);
+    I32(params+8)=x;
 }
 /* Resort Anthem's list of modes (its mode_wait, mode_up, mode_down and mode_in): five panels, the chosen one open. They go on to the next
  * place in 15 frames, evenly; in the first 10 of them the one that leaves closes and the one that comes opens. A panel is its
@@ -626,7 +624,7 @@ static void mode_panels(const u8 *scene)
     static s32 was,step,tick;
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),mode,rows,aside,k;
-    mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
+    mode=mode_chosen(state);rows=MODE_ROWS;
     k=(frame-PANEL_SIGNS)*8;
     if (k>0)mode_draw(MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);       /* OK and EXIT, before the panels */
     mode_plates(frame);
@@ -673,7 +671,7 @@ static void mode_ovals(const u8 *scene)
     static s32 was,first,left,tick,gone,decided,fade;                                                    /* left: how far they still have to go on; gone: the place of the one before */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
     s32 frame=I32(scene+0x38),mode,rows,at,k;
-    mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
+    mode=mode_chosen(state);rows=MODE_ROWS;
     decided=I32(state)&4?decided+(decided<OVAL_FRAMES-1):0;
     fade=decided?fade+(fade<OVAL_FADE):0;
     if (fade)mode_black(fade*100/OVAL_FADE);
@@ -734,6 +732,7 @@ void mode_wheel(const u8 *scene)
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,rows,far,k;
     dellar_begin();
     if (I32(scene+0x2c)!=3)return;
+    mode_chosen(state);
     if (skin.home_game==GAME_RESORT) {mode_panels(scene);return;}
     if (skin.home_game==GAME_LINCLE) {mode_ovals(scene);return;}
     if (skin.menu_look!=LOOK_SIRIUS)return;
@@ -741,7 +740,7 @@ void mode_wheel(const u8 *scene)
     mode_name(frame);
     if (open<=0)return;
     if (open>10)open=10;
-    mode=mode_chosen(state,was);rows=MODE_ROWS;mode_words();
+    mode=mode_chosen(state);rows=MODE_ROWS;
     if (frame<=MODE_OPEN+1) {was=mode;left=rest=0;}
     if (was!=mode) {                                                                        /* what is left of the turn before goes on in this one */
         left+=(mode-was+rows)%rows==rows-1?-MODE_STEP:MODE_STEP;

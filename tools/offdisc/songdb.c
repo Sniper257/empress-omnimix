@@ -1400,6 +1400,7 @@ static u32 fh_wait_field(void);
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"
+#include "lane_option.c"
 #include "qpro.c"
 #include "dellar.c"
 #include "shop.c"

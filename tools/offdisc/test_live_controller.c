@@ -16,7 +16,7 @@ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;typedef int32_t s32
 #define MENU_BACK 8u
 #define MENU_LEFT 16u
 #define MENU_RIGHT 32u
-enum {MENU_ROOT,MENU_BIND=6,MENU_LOOKS};enum {LOOKS_USB=2};
+enum {MENU_ROOT,MENU_BIND=6,MENU_LOOKS};enum {LOOKS_USB=1};
 #define MENU_HOME MENU_LOOKS
 #include "menu_settings.h"
 static struct {u32 page,row,release,owner;s32 error;} menu;

@@ -209,11 +209,12 @@ class SiriusMenus(unittest.TestCase):
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)/\*', launcher)[1].strip(' ,').replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
         build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
-                                                    'if (sound_files())', 'if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks())')]
+                                                    'if (sound_files())', 'if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || modes_build() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens
-        self.assertEqual([number(n) for n in ('MODES', 'MODE_PARTY_TEXT', 'MODE_BAND', 'MODE_BOXES', 'MODE_NAMES')], [len(S.MODES), S.MODE_SPRITES, S.MODE_ANIMATIONS, S.MODE_ANIMATIONS + 1, S.MODE_ANIMATIONS + 4])
+        modes = re.search(r'enum \{ (MODE_STANDARD.*?), MODES,', (TOOLS / 'offdisc' / 'songdb.h').read_text(encoding='utf-8'), re.S)[1].split(',')
+        self.assertEqual([len(modes), *(number(n) for n in ('MODE_PARTY_TEXT', 'MODE_BAND', 'MODE_BOXES', 'MODE_NAMES'))], [len(S.MODES), S.MODE_SPRITES, S.MODE_ANIMATIONS, S.MODE_ANIMATIONS + 1, S.MODE_ANIMATIONS + 4])
         self.assertEqual((sorted(S.WHEEL[:-1]), S.WHEEL[-1]), (sorted(S.MODES), 'PARTY'))
         self.assertEqual([S.SIZES[n][1] // 2 for n in S.SIZES], [int(n) for n in re.search(r'half\[3\]=\{([\d,]+)', c)[1].split(',')])
 
