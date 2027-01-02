@@ -1928,6 +1928,14 @@ stats_count_hook:
         ASSET_HOOK sort_chosen_hook, sort_chosen
         ASSET_HOOK options_keep_hook, options_keep
         ASSET_HOOK options_keep_all_hook, options_keep_all
+        .globl options_block_hook       # 0x198b84, the end of 0x198b30
+options_block_hook:
+        SAVE
+        jal options_block
+        move $4, $2
+        RESTORE
+        jr $31
+        nop
         ASSET_HOOK mode_load_hook, mode_load
         ASSET_HOOK options_back_hook, options_back
         ASSET_HOOK gallery_new_hook, gallery_new

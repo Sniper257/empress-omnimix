@@ -259,9 +259,9 @@ def title(native, arts):
         a.records, a.length = [lincle_select.black(0, LEAVES), *(r.moved(0, 0, end=min(r.end, LEAVES + 1)) for r in a.records if r.start <= LEAVES)], LEAVES
 
 
-def result(native, arts):
+def result(native, arts, plates=partial(resort_timing.plates, where=resort_timing.LINCLE)):
     """CLEAR, FAILED and FULL COMBO go as the count ends (1005ff3f)."""
-    R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE))
+    R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=plates)
     for a in (native.animations[n] for n in WORDS):
         a.records, a.length = [r.moved(0, 0, end=min(r.end, COUNTED + 1)) for r in a.records if r.start <= COUNTED], COUNTED
     R.record_lines(native, arts('result', RESULT_HALVED), [*R.RECORD_LINES, 'ec_exhcle'])
@@ -285,5 +285,5 @@ def more(originals, arts, page, home=True):
     import resort_messages
     import resort_names
     shared = ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'}))
-    return shared if not home else (*shared, ('gallery', lambda: lincle_gallery.made(originals, arts)), ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))),
+    return shared if not home else (*shared, ('results of ACCURACY MODE', lambda: R.accurate_result(originals, arts, result)), ('gallery', lambda: lincle_gallery.made(originals, arts)), ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))),
                                     ('other song selects', lambda: lincle_select.others(originals[303], arts)))

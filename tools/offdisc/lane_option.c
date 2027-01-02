@@ -1,6 +1,6 @@
 /* LANE BRIGHT, the sixth row of OPTIONS' EXTRA SETTINGS: how bright the lanes are, for both players, -10 to +10 with 0 the game's own
  * (launcher.cfg lanebright: 0 to 20 tenths). The row, its page and its words are put together from the page's own art; the page opens, changes
- * and closes as MOVIE BRIGHT's does. */
+ * and closes as MOVIE BRIGHT's does. ACCURACY MODE is without it (launcher/main.c, accurate_apply). */
 #define OPT_ART 193                     /* the container of OPTIONS, and of its help lines */
 #define OPT_HELP 195
 #define OPT(n) (OPT_ART<<16|(n))
@@ -92,6 +92,7 @@ void extra_row(u8 *params)
 {
     s32 id=I32(params),x=I32(params+8),y=I32(params+12);
     extra_part(params);
+    if (gone(AC_LANE))return;
     if (id==0x41) {
         if (EXTRA_ROW==LANE_ROW)opt_word(params,LANE_LIT,OPT_ART,x,y+ROW_NOW,20);
         return;
@@ -109,7 +110,7 @@ void extra_sheet(u32 sprite,s32 blend,u8 *params)
 {
     s32 x=I32(params+8),y=I32(params+12)+SHEET_ROW;
     BADGE_DRAW(sprite,blend,params);
-    if (sprite!=OPT(26))return;
+    if (sprite!=OPT(26) || gone(AC_LANE))return;
     opt_word(params,LANE_SMALL,OPT_ART,x+7,y,20);
     opt_number(params,lane_value()-10,x+270,y+14,1,0);
     opt_piece(params,OPT(127),x,y,0,255,28,34);
@@ -171,6 +172,7 @@ static void lane_keep(void)
 void options_reset(void)
 {
     options_default();
+    if (gone(AC_LANE))return;
     lane_chosen=10;
     lane_keep();
 }
@@ -178,6 +180,7 @@ void options_reset(void)
 s32 extra_settings(u8 *page)
 {
     s32 state=EXTRA_STATE,tick=EXTRA_TICK,step,result;
+    if (gone(AC_LANE))return extra_page(page);
     rows_closer();
     if (state==EXTRA_LIST)cs_kept();
     if (EXTRA_ROW!=LANE_ROW || state<EXTRA_OPENS || state>EXTRA_CLOSES) {

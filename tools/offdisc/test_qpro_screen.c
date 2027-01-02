@@ -61,6 +61,7 @@ static s32 all, heard, saved, ended, pressed, effect, drawn, words[400];
 #define qpro_customize_begins(s) (ended = 1, wheel[0] = wheel[12] = wheel[13] = 0)
 #define ch_state(s) wheel
 enum { CH_FIRST = 6, CH_ROWS = 2, CH_QPRO = CH_ROWS, CH_SHOP = CH_FIRST + 3, CH_SCREEN = 453 << 16 };
+#define ch_shop() CH_SHOP
 #define CL_ON 0
 #define cl_load() ((void)0)
 static s32 helped;

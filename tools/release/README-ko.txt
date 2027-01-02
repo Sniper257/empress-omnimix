@@ -241,6 +241,9 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   게임 내 AUTOSAVE도 켜야 합니다.
 - Autoboot: 이 메뉴 없이 바로 게임을 시작합니다. "Autoboot enabled"가
   표시되는 동안 START(어느 컨트롤러든)를 누르고 있으면 메뉴가 나옵니다.
+- Accuracy mode(SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): 그 아케이드에 있는
+  플레이 옵션만 남습니다. 끄면 골라 둔 것이 돌아오고 EX-HARD 클리어 기록도
+  지워지지 않습니다.
 - Bind USB controller: 각 플레이어의 USB 컨트롤러를 지정하고 설정합니다.
 - Change game file location: 다른 설치 위치를 선택합니다. 변경 후 런처를 다시 실행하세요.
 

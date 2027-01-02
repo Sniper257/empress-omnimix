@@ -4,6 +4,9 @@
 #ifndef CS_NATIVE
 #define CS_NATIVE(at,type) ((type)(at))
 #endif
+#ifndef gone
+#define gone(what) 0                    /* host tests: no ACCURACY MODE */
+#endif
 struct cs_preferences customize=CS_INITIALIZER;
 static struct cs_preferences *cs_live;
 static u32 cs_initialized;
@@ -26,7 +29,7 @@ static void cs_kept(void){
 /* An owner's keybeams: 0 normal, 1 short, 2 very short. launcher.cfg keeps tenths, as it did when any length could be set: the nearest of the three */
 static const u8 cs_beam_percents[3]={100,80,33},cs_beam_tenths[3]={10,8,3};
 static u32 cs_beam_nearest(s32 tenths){return tenths>=9?0:tenths>=6?1:2;}
-static u32 cs_beam_length(u32 owner){const struct cs_preferences *p=cs_live?cs_live:&customize;s32 v=p->value[owner][1];return cs_beam_nearest(v<0?p->value[0][1]:v);}
+static u32 cs_beam_length(u32 owner){if(gone(AC_LANE))return 0;const struct cs_preferences *p=cs_live?cs_live:&customize;s32 v=p->value[owner][1];return cs_beam_nearest(v<0?p->value[0][1]:v);}
 static u32 cs_beam_percent(u32 length){return cs_beam_percents[length];}
 static void cs_beam_choose(u32 owner,u32 length){customize.value[owner][1]=cs_beam_tenths[length];}
 static void cs_apply(void){
@@ -35,6 +38,7 @@ static void cs_apply(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();u32 owner=dp?0:s;
   int lane=p->value[0][0],beam=p->value[owner][1],note=p->value[owner][2],judge=p->value[owner][3];
   if(beam<0)beam=p->value[0][1];if(note<0)note=p->value[0][2];if(judge<0)judge=cs_native_judge();
+  if(gone(AC_LANE))lane=beam=10;
   u32 v=lane*128/10;if(v>255)v=255;
   skin.field[s].tint=v*0x10101;skin.field[s].zoom=note*10;skin.field[s].zoom_skin=note*60/rows;
   beam=cs_beam_percents[cs_beam_nearest(beam)];skin.field[s].beam_dy=256*(100-beam)/100;skin.field[s].beam_zoom=beam;skin.field[s].judge=judge;

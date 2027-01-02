@@ -125,6 +125,7 @@ RESULT_HALVED = 'light_orange', 'orangeball', 'lostball', 'yellowball2', 'wave_b
 
 
 def result(native, arts, halved=RESULT_HALVED, clips=RESULT, plates=resort_timing.plates):
+    """plates: what adds FAST and SLOW, or None, as in the arcade."""
     art = arts('result', halved)
     if len(native.animations) != 39:
         raise ValueError('unknown container 2')
@@ -140,7 +141,8 @@ def result(native, arts, halved=RESULT_HALVED, clips=RESULT, plates=resort_timin
                 calls = [r for r in calls if r.what != PERSON]
                 behind(art, new, PERSON, (640, 480))
             shown(own, new, calls)
-    plates(art, native.animations)
+    if plates:
+        plates(art, native.animations)
     trimmed(native, before)
     native.animations.append(art.animation(RESULT_COMBO))
     pictured(native, art, RESULT_SPRITES)
@@ -817,13 +819,20 @@ def builders(home=True):
     return made if home else in_omnimix(made, resort_select, resort_play)
 
 
+def accurate_result(originals, arts, change):
+    native = N.Native(originals[2])
+    change(native, arts, plates=None)
+    lighter(native)
+    return {M.ACCURATE_RESULT: native.packed()}
+
+
 def more(originals, arts, page, home=True):
     """(what it is, what makes its files) beside the screens of `builders`."""
     import resort_gallery
     import resort_messages
     import resort_names
-    return (*[('gallery', lambda: resort_gallery.made(originals, arts))] * home, ('messages', lambda: resort_messages.made(originals, arts, page)),
-            ('names', lambda: resort_names.made(arts, originals)))
+    only_ps2 = ('results of ACCURACY MODE', lambda: accurate_result(originals, arts, result)), ('gallery', lambda: resort_gallery.made(originals, arts))
+    return (*only_ps2 * home, ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals)))
 
 
 SELECT = 303                                            # OMNIMIX's is a file of its own: the launcher offers the PS2 game where that one's is

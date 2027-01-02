@@ -758,6 +758,7 @@ def event_selects(original, arcades, at):
 # fans, whose digits select_badges.c puts in
 PARTY_EVENT = '303party%d.if'
 PARTY_RESULT = '2party.if'                              # a song's result
+ACCURATE_RESULT, ACCURATE_PARTY = '2accurate.if', '2partyaccurate.if'     # both as the arcade has them, for ACCURACY MODE (offdisc/launcher/main.c)
 PARTY_CHARACTER, PARTY_TITLE = 132, 231
 LEVEL_BLACK = FIRST_NEW + 48                            # the black ANOTHER's levels, which PARTY MODE has not
 LOOK_BAR = FIRST_NEW + 60
@@ -947,9 +948,10 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
                 signs = screens.rest.sirius_signs.corner(N.Native(originals[305]), 305, tools)
                 made.update(sirius_party.made(originals[sirius_party.MOULD], arcades, tools, signs, sprites, progress, at))
                 made.update(party_selects(originals[303], arcades, at))
-                container = N.Native(originals[2])
-                screens.result(container, arcades, tools, True)
-                made[PARTY_RESULT] = container.packed()
+                for name, counts in (PARTY_RESULT, True), (ACCURATE_PARTY, False):
+                    container = N.Native(originals[2])
+                    screens.result(container, arcades, tools, True, counts)
+                    made[name] = container.packed()
             except FAILURES as e:
                 progress('sirius menus: without PARTY MODE (%s)' % (str(e) or type(e).__name__))
             if play:

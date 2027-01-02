@@ -3,6 +3,10 @@
 #ifndef RM_ACTIVE
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
+#ifndef accurate
+#define accurate() 0
+#define gone(what) 0
+#endif
 #include "menu_settings.h"
 struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,{0}};
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
@@ -49,8 +53,8 @@ static void menu_apply(void)
     fs_counters_enabled=mm_any_counters(&menu_control.options);
 }
 /* ReMOD's DETAIL OPTION turns the game's own offset off (0x1e7c3c) and applies the same byte itself, one for both
- * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. */
-#define MENU_TIMING_REMOD RM_ACTIVE(RM_DETAIL)
+ * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. The page for it stays so in ACCURACY MODE (launcher/main.c). */
+#define MENU_TIMING_REMOD (RM_ACTIVE(RM_DETAIL)||accurate())
 static s32 menu_timing_clamp(s32 v){s32 most=MENU_TIMING_REMOD?100:50;return v>most?most:v<-most?-most:v;}
 static s32 menu_timing(const struct mm_options *p,u32 side){return mm_timing(p,MENU_TIMING_REMOD?0:side);}
 static void menu_timing_text(char *line,s32 v){
@@ -70,10 +74,11 @@ static void menu_seed(void)
 }
 /* Only retail1e7720's offset lookup is replaced. Native clocks, +10 bias,
  * 0.1 conversion, windows and F/S signed hit deltas stay native. */
+static s32 note_timing(s32 v){return accurate()?v/2:v;}        /* in the game's steps */
 unsigned long long player_note_timing(FS_ARGS){
- u32 node=(u32)b,side;if(!menu.seeded||node<0x100000||node>0x2000000-32)return (unsigned long long)(s32)(signed char)menu_get_timing((u8 *)(unsigned long)a);
- side=*(u8 *)(unsigned long)(node+10);if(side>1)return (unsigned long long)(s32)(signed char)menu_get_timing((u8 *)(unsigned long)a);
- return (unsigned long long)(long long)mm_timing(&menu_control.options,fs_dp()?0:side);
+ u32 node=(u32)b,side;if(!menu.seeded||node<0x100000||node>0x2000000-32)return (unsigned long long)note_timing((signed char)menu_get_timing((u8 *)(unsigned long)a));
+ side=*(u8 *)(unsigned long)(node+10);if(side>1)return (unsigned long long)note_timing((signed char)menu_get_timing((u8 *)(unsigned long)a));
+ return (unsigned long long)(long long)note_timing(mm_timing(&menu_control.options,fs_dp()?0:side));
 }
 static void menu_sync_timing(void){
  if(menu.active)return;u8 *system=menu_system();if(!system)return;s32 v=(signed char)menu_get_timing(system);

@@ -26,8 +26,11 @@ static u32 ch_there(void)
 static s32 ch_kind(s32 category)
 {
     s32 row = category - CH_FIRST, rows = ch_there() ? 1 + (sdb.event->combo[0][0][1] != 0) : 0;
-    return row < rows ? row : row == rows ? CH_LENGTH : CH_QPRO;
+    return row < rows ? row : row == rows && !gone(AC_LANE) ? CH_LENGTH : CH_QPRO;
 }
+
+/* where the row to the shop is in the list: ACCURACY MODE has no BEAM LENGTH before it */
+static s32 ch_shop(void) { return CH_SHOP - gone(AC_LANE); }
 
 /* kept beside customize_render.c's (cs_keep), 0 = the usual ones */
 static u32 ch_kept(u32 row)
@@ -48,7 +51,7 @@ static void ch_put(void)
 {
     static u32 file[2][2];
     if (!ch_there()) return;
-    u32 notes = ch_kept(CH_NOTES), combo = ch_kept(CH_COMBO), w, i;
+    u32 notes = gone(AC_NOTES) ? 0 : ch_kept(CH_NOTES), combo = ch_kept(CH_COMBO), w, i;
     if (notes == ch_count[CH_NOTES]) notes = ca_random_of(CH_FIRST + CH_NOTES, notes);
     if (combo == ch_count[CH_COMBO]) combo = ca_random_of(CH_FIRST + CH_COMBO, combo);
     for (w = 0; w < 2; w++) {

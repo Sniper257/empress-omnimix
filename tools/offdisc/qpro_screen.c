@@ -233,7 +233,7 @@ static void qs_back(u8 *scene)
     for (i = 0x2c; i < 0x3c; i += 4) { I32(scene + i) = 0; LOOP_PAD(); }         /* its phase, the next one, their frames */
     qpro_customize_begins(scene);
     for (i = 0; i < CHOSEN; i++) { state[13 + i] = chosen[i]; LOOP_PAD(); }
-    state[12] = CH_SHOP;
+    state[12] = ch_shop();
 }
 
 /* CUSTOMIZE's frames from then on */
@@ -274,8 +274,8 @@ void qpro_customize(u8 *scene, u32 a, u32 b)
 {
     const s32 *state = ch_state(scene);
     if (!skin.home_game) { if (CL_ON) cl_load(); qpro_customize_frame(scene, a, b); return; }
-    if (I32(scene + 0x2c) == 1 && state[12] == CH_SHOP) qpro_customize_helps(state[3], CH_SCREEN | (sdb.event->choice_text + 2 * CH_QPRO));
-    if (I32(scene + 0x2c) == 3 && state[0] == 2 && state[12] == CH_SHOP) {
+    if (I32(scene + 0x2c) == 1 && state[12] == ch_shop()) qpro_customize_helps(state[3], CH_SCREEN | (sdb.event->choice_text + 2 * CH_QPRO));
+    if (I32(scene + 0x2c) == 3 && state[0] == 2 && state[12] == ch_shop()) {
         qs.table = *(u32 *)scene;
         for (s32 i = 0; i < SCENE_METHODS; i++) { qs.method[i] = ((const u32 *)(unsigned long)qs.table)[i]; LOOP_PAD(); }
         qs.method[SCENE_FRAME] = (u32)(unsigned long)qpro_screen_hook; qs.method[SCENE_DRAW] = SCENE_NOTHING;

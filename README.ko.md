@@ -135,8 +135,12 @@ SIRIUS 아케이드 폴더, ReMOD zip을 고르고 **시작**을 누르면 ISO �
   `iroha_` 또는 `lilina_` 뒤에 `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya`(이로하), `nani`(리리나)를 붙인 이름으로 넣습니다.
 - **ISO:** 디스크 한 장짜리 ISO(실제 게임에 없는 번호 SLPM-57317)를 만들며,
   런처 없이 바로 게임이 시작됩니다. ReMOD, SIRIUS 프레임, 기존 LIFT가 들어 있습니다. 불러오는 동안 START를 누르고 있으면 해상도
-  (480i, 480p, 480라인 480p)와 해금곡 개방을 고르고 USB 컨트롤러를 설정할 수 있습니다(처음에는 PS2 패드로). 모두 메모리 카드에 남습니다. PCSX2와 복사 디스크를 실행할 수 있는 PS2
+  (480i, 480p, 448라인 480p)를 고르고 USB 컨트롤러를 설정하고(처음에는 PS2 패드로) ACCURACY MODE를 켤 수 있습니다. 모두 메모리 카드에 남습니다. PCSX2와 복사 디스크를 실행할 수 있는 PS2
   (FreeDVDBoot, MechaPwn, 모드칩)에서 플레이할 수 있습니다. 가지고 있는 게임의 데이터가 들어 있으니 배포하지 마세요.
+- **ACCURACY MODE:** 같은 START 화면의 폴더이며, 켜져 있는 동안 램프가 들어옵니다. 플레이 옵션이 그 아케이드에 있는 것만 남습니다.
+  플로팅 하이스피드, R-RANDOM, EX-HARD, ASSIST EASY, ReMOD 옵션 화면, 레인 밝기, 빔 길이, 노트 종류, 결과 화면의 FAST / SLOW가 없어지고
+  EX-HARD 클리어는 HARD CLEAR로 표시됩니다. 골라 둔 것은 기본 옵션(EX-HARD는 HARD, R-RANDOM은 RANDOM)으로 작동하고, 끄면 그대로 돌아옵니다.
+  새 HARD CLEAR가 EX-HARD CLEAR를 지우는 일은 없습니다. RESORT ANTHEM CS와 LINCLE CS에도 각 아케이드에 맞게 들어 있습니다. LINCLE에는 EX-HARD와 노트 종류가 남습니다.
 
 ### RESORT ANTHEM CS
 

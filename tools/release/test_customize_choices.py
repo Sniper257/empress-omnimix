@@ -66,7 +66,7 @@ class Numbers(unittest.TestCase):
 
     def test_the_launcher_patches_the_calls_that_the_runtime_names(self):
         names = re.search(r"syms\['ch_' \+ n\] for n in \(([^)]+)\)", read('build_vdisc.py'))[1]
-        launcher = cut(read('launcher', 'main.c'), 'static int customize_rows(void)', ';')
+        launcher = cut(read('launcher', 'main.c'), 'static int customize_rows(int less)\n', ';')
         self.assertEqual([n.replace('_hook', '').upper() for n in re.findall(r"'(\w+)'", names)], re.search(r'enum \{ ([\w, ]+) \}', launcher)[1].split(', '))
 
     def test_the_lengths_are_the_nearest_of_three_everywhere(self):
