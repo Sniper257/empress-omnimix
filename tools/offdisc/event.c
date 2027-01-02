@@ -610,7 +610,7 @@ static void event_step(u8 *scene)
 }
 #endif
 
-/* The frame for a song: the style's whose folder it is, the black one for the ONE MORE EXTRA STAGE, else what CUSTOMIZE says: 0 the
+/* The frame for a song: the style's for one chosen behind its gate (arcade 0x4673e9, 0x477651), the black one for the ONE MORE EXTRA STAGE, else what CUSTOMIZE says: 0 the
  * launcher's, the arcade's own; then SIRIUS's black one and the five styles' (sirius_customize.py), or Resort Anthem's other three or Lincle's
  * other two (resort_customize.py, lincle_customize.py); after them EMPRESS's own and with SIRIUS's its pop'n one, here EVENT_FRAMES + the game's number of them. */
 static u32 cs_native_asset(u32 category), ca_random(u32 n);
@@ -670,8 +670,8 @@ static s32 music_won(s32 n)
 
 static s32 event_frame_of(void)
 {
-    s32 f = event_on() ? EV_STAGE == 4 ? 5 : sdb.event->folder : -1;
-    if (skin.home_game < GAME_RESORT && f >= 0 && f <= 5 && (f < 5 || sdb.event->next == EV_LAST) && sdb.event->frame[f][0][1]) return f;
+    s32 f = !event_on() ? -1 : EV_STAGE == 4 ? sdb.event->next == EV_LAST ? 5 : -1 : event_inside ? sdb.event->folder : -1;
+    if (skin.home_game < GAME_RESORT && f >= 0 && f <= 5 && sdb.event->frame[f][0][1]) return f;
     if (!sdb.event || !skin.home_game) return -1;
     s32 own = OWN_FRAMES(skin.home_game), random = OWN_FRAME_RANDOM(skin.home_game);
     f = cs_native_asset(0);

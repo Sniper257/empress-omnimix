@@ -6,7 +6,8 @@
  * + PSMT8 (GS-swizzled) indices.
  * The new sheet gets the palette of the sheet the sprites were drawn for; the rect table is copied to the end of the
  * metadata with the new rects appended (nothing else in the metadata moves, the header points at the copy).
- * Packed data is written as literal-only LZSS (+12.5%). Also built on the PC by test_cont.c. */
+ * What changes is packed anew on the PC (CONT_PACK, release/build_cache_engine.py); on the console, where that takes too long,
+ * it is written as literal-only LZSS (+12.5%). */
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -41,8 +42,50 @@ int lzss_dec(const u8 *in, int inlen, u8 *out, int outlen)
     return o;
 }
 
-/* literal-only LZSS; out needs n + n/8 + 1 bytes */
-static int lzss_lit(const u8 *in, int n, u8 *out)
+/* out needs n + n/8 + 1 bytes */
+#ifdef CONT_PACK
+/* the fewest bytes, as bga_codec.py's: the longest match at each place, then the cheapest way through them */
+#define MATCH_MOST 18
+#define MATCH_TRIES 1024
+#define MATCH_KEY(p) ((((p)[0] << 8 ^ (p)[1] << 4 ^ (p)[2]) * 40503u >> 4) & 0xffff)
+static int lzss_pack(const u8 *in, int n, u8 *out)
+{
+    struct step { int before, place, cost; u8 length, take; } *at = malloc((n + 1) * sizeof *at);
+    int *last = malloc(0x10000 * sizeof *last), i, o = 0, bit = 0, flags = 0;
+    if (!at || !last) { fputs("out of memory (packing)\n", stderr); exit(1); }
+    memset(last, 0xff, 0x10000 * sizeof *last);
+    for (i = 0; i < n; i++) {
+        int most = n - i < MATCH_MOST ? n - i : MATCH_MOST, best = 2, tries = MATCH_TRIES, j, k, key;
+        at[i].length = 0;
+        if (most < 3) continue;
+        key = MATCH_KEY(in + i);
+        for (j = last[key]; j >= 0 && i - j <= 4095 && best < most && tries--; j = at[j].before) {
+            if (in[j + best] != in[i + best]) continue;
+            for (k = 0; k < most && in[j + k] == in[i + k]; k++) ;
+            if (k > best) { best = at[i].length = k; at[i].place = j; }
+        }
+        at[i].before = last[key]; last[key] = i;
+    }
+    at[n].cost = 0;
+    for (i = n - 1; i >= 0; i--) {
+        int k;
+        at[i].cost = at[i + 1].cost + 9; at[i].take = 1;
+        for (k = 3; k <= at[i].length; k++)
+            if (at[i + k].cost + 17 < at[i].cost) { at[i].cost = at[i + k].cost + 17; at[i].take = k; }
+    }
+    for (i = 0; i < n; i += at[i].take, bit = (bit + 1) & 7) {
+        if (!bit) { flags = o++; out[flags] = 0; }
+        if (at[i].take == 1) { out[flags] |= 1 << bit; out[o++] = in[i]; }
+        else {
+            int ring = (0xfee + at[i].place) & 0xfff;
+            out[o++] = ring; out[o++] = (ring >> 4 & 0xf0) | (at[i].take - 3);
+        }
+    }
+    free(at); free(last);
+    return o;
+}
+#else
+static int lzss_pack(const u8 *in, int n, u8 *out)
 {
     int o = 0, i = 0;
     while (i < n) {
@@ -53,6 +96,7 @@ static int lzss_lit(const u8 *in, int n, u8 *out)
     }
     return o;
 }
+#endif
 
 /* GS memory swizzle for an 8-bit sheet: indices (row-major) -> the byte order the game uploads as PSMCT32
  * (inverse of iidx-ps2tools' decode: write PSMT8, read back PSMCT32). w % 128 == 0, h % 64 == 0. */
@@ -210,7 +254,7 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
     memcpy(out, data, start);
     wr16(out, start + (cnt + 1 + ns) * 8); wr16(out + 2, cnt + ns);
     o = out + start + (cnt + 1 + ns) * 8;
-    mpk = lzss_lit(meta2, new_meta_len, o); o += mpk;
+    mpk = lzss_pack(meta2, new_meta_len, o); o += mpk;
     wr32(out + start, new_meta_len); wr32(out + start + 4, mpk);
     p = data + data_off + RD32(tab + 4);
     for (i = 1; i <= cnt; i++) {
@@ -233,7 +277,7 @@ static u8 *build(const u8 *data, int len, int idx, spr_t *s, int n, int W, int s
         }
         memcpy(sheet, pal, 0x400);
         swizzle8(lin, sheet + 0x400, W, H[k]);
-        spk = lzss_lit(sheet, sheet_len, o);
+        spk = lzss_pack(sheet, sheet_len, o);
         wr32(out + start + 8 * (cnt + 1 + k), sheet_len); wr32(out + start + 8 * (cnt + 1 + k) + 4, spk);
         o += spk;
         free(lin); free(sheet);
@@ -414,7 +458,7 @@ u8 *cont_paint(const u8 *data, int len, const spr_t *s, int n, int *outlen, char
                 snprintf(err, errlen, "sheet %d unpack", sheet); free(raw); free(out); out = 0; goto done;
             }
             sheet_paint(raw, w, h, rects, s, n, sheet);
-            wr32(out + start + k * 8 + 4, i = lzss_lit(raw, size, o));
+            wr32(out + start + k * 8 + 4, i = lzss_pack(raw, size, o));
             o += i;
             free(raw);
         } else { memcpy(o, in, packed); o += packed; }
