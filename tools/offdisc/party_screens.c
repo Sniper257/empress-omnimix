@@ -239,6 +239,7 @@ s32 party_scene_begin(struct party_scene *s)
 void party_scene_run(struct party_scene *s, u32 a, u32 b)
 {
     s32 phase = I32(s->game + 0x2c), done;
+    story_bank_step();
     if (phase == 1) {
         party_input(); party_come(s);
         if (kingdom_screen(s) || stepup_on()) stepup_scene_there(s);
