@@ -87,9 +87,11 @@ NOTES = {109: (617, 122, 23, 145), 146: (618, 123, 20, 148)}
 SPLASH = {109: {3: 'LANE_EF', 5: 'LIGHT_ORANGE', 12: 'FL_LASER', 146: 'FL_LENSF', 616: 'Y_GRA'},
           146: {3: 'LANE_EF', 6: 'LIGHT_ORANGE', 13: 'FL_LASER', 146: 'FL_LENSF', 617: 'Y_GRA'}}
 LINE_GLOW = {109: 95, 146: 96}
-# The plate under a lifted judgement line, for ACCURACY MODE (offdisc/lift.c): its left half, as it is the same mirrored, in three parts
-# from the top, in place of sprites that nothing shows any more
-PLATE, PLATE_SIZE, PLATE_PART = {109: (143, 144, 581), 146: (144, 145, 582)}, (144, 321), (72, 107)
+# The plate under a lifted judgement line and the covers' digits for ACCURACY MODE (offdisc/arcade_covers.c), in place of sprites that nothing
+# shows any more: the plate's left half, as it is the same mirrored, in six parts from the top, as far as LIFT shows it; the white digits, the green
+PLATE, DIGITS = {109: (26, 33, 34, 36, 77, 112), 146: (27, 34, 35, 37, 78, 113)}, {109: (143, 144), 146: (144, 145)}
+PLATE_SIZE, PLATE_PART, DIGIT = (144, 321), (72, 51), (6, 8)
+COVER_COLOURS, PLATE_GREYS = 32, 24
 STAGES = '1ST', '2ND', '3RD', '4TH', 'FINAL', 'EXTRA'
 SOFT = 'BG_MISS_1', 'STAGE_FAILED_BLUE', 'STAGE_FAILED_GLOW_1'
 
@@ -119,13 +121,36 @@ def undotted(image):
     return Image.fromarray(out.round().astype(np.uint8))
 
 
-def plated(number, native, picture):
-    if picture.size != PLATE_SIZE:
-        raise ValueError('the plate under LIFT is %d x %d' % picture.size)
-    w, h = PLATE_PART
-    for n, part in enumerate(PLATE[number]):
-        sprite = native.sprites[part]
-        sprite.image, sprite.sheet, sprite.alone = picture.crop((0, n * h, w, n * h + h)), None, 'plate'        # greys of its own
+def greys(picture, count):
+    """A picture in so few greys, what each pixel is off by given on to the next ones."""
+    import numpy as np
+    from PIL import Image
+    left = np.asarray(picture.convert('L')).astype(float)
+    shades = np.linspace(left.min(), left.max(), count).round()
+    left = np.pad(left, 1)
+    for y in range(1, picture.height + 1):
+        for x in range(1, picture.width + 1):
+            shade = shades[np.abs(shades - left[y, x]).argmin()]
+            off, left[y, x] = left[y, x] - shade, shade
+            for dy, dx, share in (0, 1, 7), (1, -1, 3), (1, 0, 5), (1, 1, 1):
+                left[y + dy, x + dx] += off * share / 16
+    return Image.fromarray(left[1:-1, 1:-1].astype(np.uint8)).convert('RGBA')
+
+
+def covered(number, native, picture, plate, digits):
+    """picture(name): one of the arcade's; plate, digits: what they are called, '..%d' for both colours."""
+    from PIL import Image
+    whole, (w, h), (dw, dh) = picture(plate), PLATE_PART, DIGIT
+    drawn = [picture(name % n) for name in digits for n in range(10)]
+    if whole.size != PLATE_SIZE or any(d.size != DIGIT for d in drawn):
+        raise ValueError('unknown plate or digits of the covers')
+    half, made = greys(whole.crop((0, 0, w, h * len(PLATE[number]))), PLATE_GREYS), {}
+    made.update((n, half.crop((0, k * h, w, k * h + h))) for k, n in enumerate(PLATE[number]))
+    for k, n in enumerate(DIGITS[number]):
+        made[n] = Image.new('RGBA', (10 * dw, dh))
+        for d, digit in enumerate(drawn[10 * k:10 * k + 10]):
+            made[n].paste(digit, (d * dw, 0))
+    native.tuck = made, COVER_COLOURS
 
 
 def signs(number, native, arcade, tools):
@@ -146,9 +171,8 @@ def signs(number, native, arcade, tools):
     animation, own = native.animations[failed], arcade.animations['MISS']
     animation.records, animation.length = own.records, own.length
     tools.screens.trimmed(native, before)
-    if 'LIFT' in arcade.sprites:                        # beside the high glow, whose sheet has that room
-        S[max(SPLASH[number])].alone = 'plate'
-        plated(number, native, arcade.image('LIFT'))
+    if 'LIFT' in arcade.sprites:
+        covered(number, native, arcade.image, 'LIFT', ('HIDSUD_%d', 'HIDSUD_G_%d'))
     return native.packed()
 
 

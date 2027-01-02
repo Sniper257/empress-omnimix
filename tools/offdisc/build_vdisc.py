@@ -342,6 +342,7 @@ HOOKS[0x2059d4]=(0x00441821,None,None)
 #1FF2E8 positions the red fake-key flashes below the judge line. Keep native.
 # It is not a main explosion/spark producer and must NOT follow LIFT.
 HOOKS[0x1fc464]=(JAL(0x1e1730),'jal','fhs_gn_text_hook')
+HOOKS[0x1fc08c]=(JAL(0x12fdd0),'jal','hid_cover_draw')
 HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')

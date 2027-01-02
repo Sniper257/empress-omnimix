@@ -154,33 +154,63 @@ static void ac_update(void)
  }
  if(!fhs.need_start)ac.fit=0;
 }
-static void ac_digits(u32 v,u32 colour,s32 x,s32 y)
+#ifndef ARCADE_COVERS_TEST
+/* The arcade's own pictures in the notes' container, where the Builder found them (sirius_play.py PLATE, DIGITS): one half of the plate
+ * under LIFT in six parts, the ten white digits and the ten green ones */
+static u32 ac_picture(u32 n,s32 w,s32 h)
 {
- char text[12];unsigned n=0;
- if(v<100)mm_append(text,11,&n,"00",v<10?2:1);
- mm_number(text,11,&n,(int)v);HID_NUMBER(text,colour,x,y);
+ static const u16 pictures[2][8]={{27,34,35,37,78,113,144,145},{26,33,34,36,77,112,143,144}};
+ u32 narrow=*(u8 *)(unsigned long)(fs_word(0x2ad5e8)+5)!=0,id=(narrow?109u:146u)<<16|pictures[narrow][n];short size[4];
+ ((void (*)(u32,short *))0x12fe80)(id,size);
+ return size[2]==w&&size[3]==h?id:0;
+}
+static u32 ac_plate(s32 y,s32 blend,const short *clip,s32 layer)
+{
+ u32 parts[6];s32 width=clip[2],zoom=(width*100+143)/144;
+ if(!accurate())return 0;
+ for(u32 k=0;k<6;k++){LOOP_PAD();if(!(parts[k]=ac_picture(k,72,51)))return 0;}
+ for(s32 k=0;k<12;k++){LOOP_PAD();s32 right=k&1;
+  fs_native_glyph(parts[k>>1],clip[0]+right*width,y+(k>>1)*51,right?-zoom:zoom,100,0,0,100,0,blend,clip,layer);
+ }
+ return 1;
+}
+#define AC_LAYER 11
+static void ac_digits(u32 v,u32 green,s32 x,s32 y)
+{
+ u32 strip=ac_picture(6+green,60,8),places=v<1000?3:4;
+ for(u32 k=places;k--;v/=10){LOOP_PAD();
+  short clip[4]={(short)(x+(s32)k*5),(short)y,6,8};
+  if(strip)fs_native_glyph(strip,clip[0]-(s32)(v%10)*6,y,100,100,0,0,100,0,0,clip,AC_LAYER);
+  else {char digit[2]={(char)('0'+v%10),0};HID_NUMBER(digit,green*2,x-2+(s32)green*15+(s32)k*10,y+2);}
+ }
 }
 static void ac_row(u32 s,s32 height,s32 lines,s32 x,s32 y)
 {
  u32 white=(u32)height*1000/AC_FULL;
- ac_digits(white>999?999:white,0,x,y);ac_digits(ac_green(s,lines),2,x+40,y);
+ ac_digits(white>999?999:white,0,x,y);ac_digits(ac_green(s,lines),1,x+25,y);
 }
 /* while START is held, at every cover that is out */
 static void ac_numbers(const u8 *held)
 {
- u32 hud=fs_word(0x2ad5e8),layout=hud?fs_word(hud):6,wide=hud?*(u8 *)(unsigned long)(hud+5):0;if(layout>5)return;
+ u32 hud=fs_word(0x2ad5e8),layout=hud?fs_word(hud):6;if(layout>5)return;
  for(u32 s=0;s<2;s++){LOOP_PAD();
   if(!held[s]||!(fh_active_mask()&(1u<<s)))continue;
   u32 o=ac_owner(s),kinds=ac_kinds(s),out=ac.out[o]?kinds:kinds&AC_LIFT;
-  s32 lane=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),x=lane+(wide?62:107),lines=ac_lines(s,out);
-  if(out&AC_SUD){
-   ac_row(s,ac.sud[o],lines,x,ac.sud[o]-7);
-   if(AC_KEEPS())HID_NUMBER(menu_control.options.ac_follow[o]==1?"B":"A",0,x-(wide?45:80),ac.sud[o]-7);
-  }
-  if(out&AC_HID)ac_row(s,ac.hid[o],lines,x,328-ac.hid[o]);
-  if(out&AC_LIFT)ac_row(s,ac.lift[o],lines,x,328-ac.lift[o]);
+  s32 x=*(short *)(unsigned long)(0x2815a0+layout*4+s*2)+(*(u8 *)(unsigned long)(hud+5)?64:109),lines=ac_lines(s,out);
+  if(out&AC_SUD)ac_row(s,ac.sud[o],lines,x,ac.sud[o]-9);
+  if(out&AC_HID)ac_row(s,ac.hid[o],lines,x,323-ac.hid[o]);
+  if(out&AC_LIFT)ac_row(s,ac.lift[o],lines,x,323-ac.lift[o]);
  }
 }
+/* HIDDEN+'s picture: the arcades turn five of their covers upside down there, 0, 16, 21, 22 and 23 (SIRIUS 0x4fb39c, lane%03d in the
+ * others' tables), by the number that the choice has there too or that of the arcade's own (customize_assets.c) */
+s32 hid_cover_draw(u32 sprite,s32 x,s32 y,s32 zoom_x,s32 zoom_y,s32 px,s32 py,s32 seen,s32 under,s32 blend,const short *clip,s32 layer)
+{
+ s32 own=skin.home_game?ca_own_cover(ca.pick[2]):-1,late=own-(AC_SIRIUS()?3:1);u32 n=(u32)ca.cover[cs_style()==1];
+ if(ac_on()&&(own>=0?late==0||late==1:n==0||n==16||(n>=21&&n<=23))){y+=AC_FULL+1;zoom_y=-zoom_y;}
+ return fs_native_glyph(sprite,x,y,zoom_x,zoom_y,px,py,seen,under,blend,clip,layer);
+}
+#endif
 /* The forms chosen in the two modes are kept apart: the save has those of the mode that is on, the settings the other's (four play
  * styles a player, each SUDDEN's value and HIDDEN's). They change places in select music, where the settings are written at once. */
 static void ac_forms(void)

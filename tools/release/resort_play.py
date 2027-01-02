@@ -145,7 +145,7 @@ def signs(number, native, art, combo, word='fullcombo', width=None, last=lambda 
             a.records = []
     R.trimmed(native, before)
     if '_lift' in art.pictures.textures:
-        sirius_play.plated(number, native, art.image('_lift'))
+        sirius_play.covered(number, native, art.image, '_lift', ('_hidsud_%d', '_hidsud_g_%d'))
 
 
 class Numbers(NamedTuple):
