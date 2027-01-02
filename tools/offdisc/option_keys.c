@@ -16,7 +16,7 @@
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
 #define ok_black(opacity,layer) (((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,opacity,100,0,layer))
-#define OK_SHADED (skin.home_game>=GAME_RESORT)
+#define OK_SHADED look_later()
 #define ok_packets (*(u32 *volatile *)0x2ad040)         /* the game's drawing list goes on here */
 #define ok_graphs (*(const u8 *)0x7a9f31)               /* the choice of a score graph is there, at the foot */
 #endif
@@ -116,10 +116,10 @@ static void ok_shade(s32 layer)
     if (most)ok_black(50*most/OK_SLIDE,layer);
 }
 
-/* How far the windows stand from EMPRESS's places, 177 and with two players 0 and 353, 90 down, by game: one window, the left and the
+/* How far the windows stand from EMPRESS's places, 177 and with two players 0 and 353, 90 down, by look: one window, the left and the
  * right of two. Resort Anthem's arcade: 174, 17 and 337, 84 down (1007ba50); Lincle's too (10025a80, 1006f470). */
 static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-16,-6}},{{-3,-6},{17,-6},{-16,-6}}};
-#define OK_PLACE (ok_places[skin.home_game])
+#define OK_PLACE (ok_places[LOOK_NOW])
 #define OK_NEXT 0x2000                  /* the game's packets: this over the number of quads, where the next one is; registers of the GS, each with its number */
 #define OK_REGISTERS 14
 #define OK_VERTEX 5

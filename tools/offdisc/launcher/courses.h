@@ -185,7 +185,7 @@ static const struct course_set {
     { "Lincle", lincle_songs, lincle_dan, lincle_expert, lincle_demo, sizeof lincle_demo / sizeof *lincle_demo },
 };
 /* of the look: 0 = it has none */
-static const struct course_set *course_set(void) { return look_whole() ? course_sets + (home_game ? home_game - 1 : 0) : 0; }
+static const struct course_set *course_set(void) { return look_courses() ? course_sets + (home_game ? home_game - 1 : 0) : 0; }
 
 /* the installed copy of a song for the runtime (songdb.h struct courses), NOSLOT if there is none with the chart asked for */
 static u16 course_song(int song, int dp, int chart)
@@ -467,7 +467,7 @@ static int event_build(void)
     static const u16 reward[REWARDS] = { 17033, 17030, 17025, 17027, 17000, 17004, 17008, 17013, 17016 };      /* SIRIUS's */
     struct event *e;
     int found = 0, own = 0, frames = 0;
-    if (menu_look != MENU_SIRIUS && home_game != GAME_RESORT && home_game != GAME_LINCLE) return 0;
+    if (!look_courses()) return 0;
     if (!(e = tab_alloc(sizeof *e)) || !(e->version = tab_alloc(sdb->n_new))) return -1;
     e->folder = e->next = -1;
     for (int i = 0; i < EMPRESS_FILES - 1; i++) memcpy(e->empress[i], (u32 *)(DATA1_TAB + EMPRESS_FRAME[i] * 16) + 1, sizeof e->empress[i]);

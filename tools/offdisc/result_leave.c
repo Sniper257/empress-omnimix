@@ -20,17 +20,17 @@ static void leave_step(s32 most, s32 layer)
 /* both results' calls of 0x12fec0 on the way out, without a window .. */
 void result_leaves(s32 x, s32 y, s32 w, s32 h, s32 level, s32 over, s32 z, s32 layer)
 {
-    if (skin.home_game < GAME_RESORT) leave_black(level, layer); else leave_step(LEAVE_FRAMES, 0);
+    if (!look_later()) leave_black(level, layer); else leave_step(LEAVE_FRAMES, 0);
 }
 /* .. and with one */
 void result_behind(s32 x, s32 y, s32 w, s32 h, s32 level, s32 over, s32 z, s32 layer)
 {
-    if (skin.home_game < GAME_RESORT) leave_black(level, layer); else leave_step(LEAVE_FRAMES / 2, layer);
+    if (!look_later()) leave_black(level, layer); else leave_step(LEAVE_FRAMES / 2, layer);
 }
 /* 0x15e5dc, the class's last state, which its tick ends */
 void class_leaves(u8 *scene)
 {
-    if (skin.home_game < GAME_RESORT) { leave_black(CLASS_TICK(scene) * 5, 0); return; }
+    if (!look_later()) { leave_black(CLASS_TICK(scene) * 5, 0); return; }
     leave_step(LEAVE_FRAMES, 0);
     CLASS_TICK(scene) = result_dark < LEAVE_FRAMES ? CLASS_LEAVES : CLASS_LEFT;
 }
@@ -38,10 +38,10 @@ void class_leaves(u8 *scene)
 s32 result_quiet(s32 frames)
 {
     result_dark = 0;
-    return skin.home_game < GAME_RESORT ? leave_quiet(frames) : 0;
+    return !look_later() ? leave_quiet(frames) : 0;
 }
 /* 0x17a800, the stage's last state: what it still waits for */
 s32 result_waits(void)
 {
-    return skin.home_game >= GAME_RESORT && result_dark < LEAVE_FRAMES ? 1 : leave_music();
+    return look_later() && result_dark < LEAVE_FRAMES ? 1 : leave_music();
 }

@@ -12,7 +12,7 @@ typedef int s32;
 static sdb_t db, *sdb = &db;
 static int *catalog_rows, home_game, menu_look, save_format = 2, songs;
 #define MENU_SIRIUS 1
-static int look_whole(void) { return home_game || menu_look == MENU_SIRIUS; }
+static int look_courses(void) { return home_game || menu_look == MENU_SIRIUS; }
 static u8 menu_part[512], native_files[FIRST];
 static int menu_there(int cont) { return menu_part[cont]; }
 static u32 words;
@@ -109,7 +109,7 @@ int main(void)
 
     catalog = calloc(songs, sizeof *catalog);
     for (i = 0; i < songs; i++) { strcpy(catalog[i].source, "arcade"); catalog[i].sid = atoi(strstr(course_songs[i], "arcade:") + 7); }
-    db.event = 0; menu_look = 0;
+    db.event = 0; menu_look = home_game = 0;
     CHECK(!event_build() && !db.event);
     menu_look = MENU_SIRIUS; home_game = 0;
     CHECK(!event_build() && db.event && !db.event->rotation && db.event->song[21] == NOSLOT && db.event->home[10] == NOSLOT);

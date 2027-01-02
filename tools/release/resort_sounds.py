@@ -216,12 +216,18 @@ def stream(levels, slot, repeats=True):
     return spu_adpcm.stream(pcm, rate, volume=min(127, round(levels.stream(slot))), loop=first)
 
 
-def made(ssp, megamix, game=RESORT):
-    """{file, or the name of a list's or story's music: bytes}."""
+MENUS = 44, 48                                          # of a Game's streams: what every menu has
+
+
+def made(ssp, megamix, game=RESORT, home=True):
+    """{file, or the name of a list's or story's music: bytes}. home: with what only the PS2 game has: the lists' and events' music, the choices
+    of CUSTOMIZE, the ending's."""
     levels = Levels(ssp)
     out = {file: bank(select_music.empress(megamix, file).read_bytes(), slots, levels, CROWDS if file == 1 else ()) for file, slots in game.banks.items()}
-    out.update((file, stream(levels, slot)) for file, slot in game.streams.items())
+    out.update((file, stream(levels, slot)) for file, slot in game.streams.items() if home or file in MENUS)
     out[52] = stream(levels, game.title, repeats=False)
+    if not home:
+        return out
     if select_music.empress(megamix, PICK_BANK).is_file():
         for n in range(1, game.choices + 1):
             out.update(zip(choice_files(n), choice(levels, megamix, n, game)))

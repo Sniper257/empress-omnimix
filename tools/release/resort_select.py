@@ -1,6 +1,8 @@
 """EMPRESS's song select and the screen after the choice as the Resort Anthem arcade's (resort_screens.py builds them): the wheel's bars
 (container 0), the screen (303), what the game puts into both (302). The runtime places the rows and draws the difficulty panel
 (offdisc/select_badges.c, resort_put and resort_panel)."""
+from functools import partial
+
 import sirius_menus as M
 import resort_home
 import resort_screens as R
@@ -44,12 +46,16 @@ TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118
           78: 'rival', 145: 'version', 148: 'difficulty', 144: 'alphabet', 146: 'playdata'}
 NUMBER_DIGITS = 174
 WINDOW = 37, 126, 195                                   # the window that waits under the foot of the screen
-PITCH = 17
+PITCH, BPM_PITCH = 17, 14                                # from digit to digit: MUSIC NUMBER, BPM (1008234f, 100815c8)
 # STORY: whose stage it is, and how much of its list was cleared
 STORY_PERSON, STORY_LINES, STORY_FROM, STORY_SHEET = 'c%d_%d_chara', ('txt_clear_made', 'txt_allclear_made', 'tassei_slash', 'tassei_kyoku'), 60, 'person'
 EVENT_FILE, STORY_FILE = '303event5.if', '303party%d.if'
 STORY_DIGITS, STORY_STAGES = M.LEVEL_BLACK, (3, 6)       # chapters, stages in each
 BOXES = 'normal', 'hyper', 'another', 'veasy', 'easy', 'hard'
+# OMNIMIX's four difficulties (resort_menus.py, panel), where its panel is in every look: BPM and MUSIC NUMBER stand over it. What the launcher
+# paints for LEGGENDARIA (launcher/badges.h) is as large as what it is made from
+FOUR, BARS_OF_THREE, NUMBER_OVER = ('normal', 'hyper', 'another', 'leggendaria'), ('dif_bg', 'dif_bg_begin', 'diff_tex'), 225
+LEGGENDARIA = {6: 1, 11: 8, 17: 14, **{128 + k: 101 + k for k in range(12)}}
 
 # Container 302, after its own pictures (select_badges.c, STAGE_ART)
 STAGES = 'ex', 'final', '2nd', '3rd', '4th', '1st'      # as the game has them from 3 on
@@ -96,7 +102,7 @@ def ex_hard(art):
     return out
 
 
-def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').resize((17, 22))):
+def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').resize((17, 22)), four=False):
     from PIL import Image
     import resort_menus as look
     S = native.sprites
@@ -124,15 +130,16 @@ def wheel(native, arts, marker=lambda arts: arts('mselect').image('mini_light').
         lamp = Image.new('RGBA', (20, 36), (0, 0, 0, 255))
         lamp.alpha_composite(art.image('clearlump_' + name))
         S[n].image = lamp.crop((*LAMP_AT, 20, 36))
+    for n, like in LEGGENDARIA.items() if four else ():
+        S[n].image = S[like].image
     together(native, [S[n] for n in (*BARS, *OWN_BARS, EX_HARD, *NAMES)], 'folders')
     orange(native)
 
 
 def orange(native):
     """What stays of EMPRESS's pictures: her pinks in the arcade's orange."""
-    import resort_menus as look
     for n in range(len(native.file.sizes)):
-        native.palettes[n] = look.orange
+        native.palettes[n] = R.orange
 
 
 def together(native, sprites, name):
@@ -142,17 +149,17 @@ def together(native, sprites, name):
             s.image, s.alone = s.image or native.image(s), name
 
 
-def texts(native, art):
-    """The song's and the folder's texts, where the arcade has them."""
+def texts(native, art, number=250):
+    """The song's and the folder's texts, where the arcade has them; number: MUSIC NUMBER's row."""
     A = native.animations
     calls = lambda clip, records: R.shown(A[clip], R.Animation(length=60), records)
     come = lambda number, x, y, t: M.still(number, x, y, start=t, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + 8, 100)))
-    three = lambda first, x: [come(first + k, x + PITCH * k, 225, 8 + 2 * k) for k in range(3)]
+    three = lambda first, x: [come(first + k, x + BPM_PITCH * k, 225, 8 + 2 * k) for k in range(3)]
     label = R.named(art, art.animation('bpm'), ('bpm',))
     dash = R.named(art, art.animation('bpm'), ('bpm_kara',))
     calls(BPM, [*three(M.LOOK_OWN + 2, 128), *label])
     calls(BPMS, [*three(M.LOOK_OWN + 2, 128), *three(M.LOOK_OWN + 5, 187), *dash, *label])
-    calls(NUMBER, [come(M.LOOK_OWN + 26 + k, 289 + PITCH * k, 250, 14) for k in range(3)])
+    calls(NUMBER, [come(M.LOOK_OWN + 26 + k, 289 + PITCH * k, number, 14) for k in range(3)])
     calls(FOLDER, [come(LEFT, 65, 139, 0), come(LEFT + 1, 67, 164, 4)])
     own = [r for r in A[SONG].records if r.kind == CALLBACK and r.what == 41]
     calls(SONG, [*own, come(LEFT + 2, 87, 140, 0), come(LEFT + 3, 87, 160, 4), come(LEFT + 4, 87, 204, 10), *art.animation('sound_info').records])
@@ -167,7 +174,7 @@ def story_texts(native, art):
     """A STORY song's, further to the right: the person whose stage it is stands at the left."""
     A = native.animations
     come = lambda number, x, y: M.still(number, x, y, end=61, kind=CALLBACK)
-    three = lambda first, x: [come(M.LOOK_OWN + first + k, x + PITCH * k, 233) for k in range(3)]
+    three = lambda first, x: [come(M.LOOK_OWN + first + k, x + BPM_PITCH * k, 233) for k in range(3)]
     label, dash = (R.named(art, art.animation('bpm_story'), (name,)) for name in ('bpm', 'bpm_kara'))
     for n, records in (BPM, [*three(2, 241), *label]), (BPMS, [*three(2, 241), *three(5, 300), *dash, *label]), \
                       (SONG, [come(LEFT + 2, 160, 152), come(LEFT + 3, 87, 170), come(LEFT + 4, 141, 214)]):
@@ -238,8 +245,22 @@ def titled(native, art, style):
         S[NUMBER_DIGITS + k].image = art.image('mn_%d' % k)
 
 
-def screen(native, arts, kind=''):
-    """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'story' in STORY."""
+def four_bar(art, draw, names, start, **more):
+    """OMNIMIX's panel with these difficulties, and before it what the runtime draws into it, as it is there from `start` on. draw: the arcade's
+    (bar, its left top corner)."""
+    image, (x, y) = draw(art, names)
+    middle = M.PANEL[1] + 31
+    return [M.still(M.PANEL_DRAW, M.FIRST + M.BOX // 2, middle, start, R.S.LONG, kind=CALLBACK, **more), M.still(Sprite(image), x, middle, start, R.S.LONG, pivot=(0, middle - y), **more)]
+
+
+def four_lit(native, look, art):
+    """Its lit boxes, in the places of EMPRESS's gems."""
+    for n, name in {**look.PLATES, M.LEGGENDARIA: 'leggendaria'}.items():
+        native.sprites[n].image = look.lit(art, name)
+
+
+def screen(native, arts, kind='', four=False):
+    """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'story' in STORY; four: OMNIMIX's, with four difficulties."""
     import resort_menus as look
     A, S = native.animations, native.sprites
     if len(S) != M.FIRST_NEW:
@@ -267,18 +288,20 @@ def screen(native, arts, kind=''):
     line = R.endless(art, 'vefx_default', HINT_FROM, beside_word)
     after = decided(art, 'stage_decidefinal', DECIDE_TEXTS, PLAYERS[:1])
     art = arts('mlist')
-    placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green']
+    placed = [*('diff_' + n for n in BOXES), 'dif_black_12_w', 'dif_yasu_green', 'dif_fu_green', 'dif_nan_green', *BARS_OF_THREE * four]
     panels = {clip: R.endless(art, clip, PANEL_FROM, without=placed) for clip in ('diff_in', 'diff_begin_in')}
     a, b = PANEL_COMES
-    changing = M.still(M.PANEL_DRAW, *PANEL_AT, a, R.S.LONG, zoom=((a, 100, 7), (b, 100, 100)), kind=CALLBACK)
+    opening = {'zoom': ((a, 100, 7), (b, 100, 100))}
+    changing = [M.still(M.PANEL_DRAW, *PANEL_AT, a, R.S.LONG, kind=CALLBACK, **opening)]
+    begins, chooses = (four_bar(art, look.panel_at, names, a, **opening) for names in (look.BEGINS, FOUR)) if four else (changing, changing)
     beside = told(art) if kind == 'story' else []
     for n in MAINS:
         rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in WHEEL]
-        panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [changing, *panels['diff_begin_in' if n == BEGINNER else 'diff_in'].records]
+        panel = [] if n not in (6, 14, 15) else beside if kind == 'story' else [*begins, *panels['diff_begin_in'].records] if n == BEGINNER else [*chooses, *panels['diff_in'].records]
         for r in rows:
             r.end = R.S.LONG
         R.shown(A[n], beginner if n == BEGINNER else ground, [M.still(track, *look.TRACK, 20, R.S.LONG, alpha=((20, 100 << 8), (34, 100))), *rows, *panel])
-    texts(native, art)
+    texts(native, art, *[NUMBER_OVER] * four)
     if kind == 'story':
         story_texts(native, art)
     for n in HINTS:
@@ -289,9 +312,13 @@ def screen(native, arts, kind=''):
     titled(native, art, '18th')
     for suffix in ('', '_w', '_w', '_w', '_w'):
         S.extend(Sprite(M.number(art.image('dif_black_%02d%s' % (k, suffix)))) for k in LEVELS)
-    S += [Sprite(art.image('diff_' + n)) for n in BOXES]
-    S += [Sprite(M.blackened(art.image('diff_another'))), Sprite(art.image('diff_icon')), *(Sprite(art.image('dif_%s_green' % n)) for n in ('yasu', 'fu', 'nan')),
-          Sprite(art.image('list_cn')), *(Sprite(arts('mselect').image(n), alone='after the choice') for n in PLAYERS)]
+    boxes = [*(art.image('diff_' + n) for n in BOXES), M.blackened(art.image('diff_another')), art.image('diff_icon'), *(art.image('dif_%s_green' % n) for n in ('yasu', 'fu', 'nan')),
+             art.image('list_cn')]
+    S += map(Sprite, unseen(boxes) if four else boxes)
+    if four:
+        four_lit(native, look, art)
+        S[M.DECIDE].image = look.decide(art)
+    S += [Sprite(arts('mselect').image(n), alone='after the choice') for n in PLAYERS]
     if kind == 'story':
         for k in range(10):
             S[STORY_DIGITS + k].image = art.image('tassei_%d' % k)
@@ -303,8 +330,14 @@ def screen(native, arts, kind=''):
     orange(native)
 
 
-def shown_in_both(native, arts, beats=BEATS, bar_at=CARD_BAR):
-    """Container 302: the score card, the stages, the chosen difficulty."""
+def unseen(images):
+    """Places for what OMNIMIX does without, so that all after them keeps its number (select_badges.c)."""
+    from PIL import Image
+    return [Image.new('RGBA', (1, 1)) for _ in images]
+
+
+def shown_in_both(native, arts, beats=BEATS, bar_at=CARD_BAR, four=None):
+    """Container 302: the score card, the stages, the chosen difficulty. four: of OMNIMIX, the look's module (resort_menus.py)."""
     import resort_menus as look
     art = arts('mlist')
     look.score_window(native, art)
@@ -318,7 +351,8 @@ def shown_in_both(native, arts, beats=BEATS, bar_at=CARD_BAR):
     for n, name in STAGE_SPRITES.items():
         native.sprites[n].image = art.image('stage_' + name)
     native.sprites += [Sprite(art.image(n)) for n in (*('stage_decide' + s for s in STAGES), *('decide_' + d for d in DECIDED))]
-    native.sprites += [Sprite(M.blackened(art.image('decide_another'))), *(Sprite(art.image(n)) for n in beats)]
+    another = art.image('decide_another')
+    native.sprites += [Sprite(four.chosen_word(arts, another.size) if four else M.blackened(another)), *(Sprite(art.image(n)) for n in beats)]
     S = native.sprites
     together(native, [S[0], S[1], S[2], *(S[n] for n in STAGE_SPRITES), *(S[BPM_DIGITS + k] for k in range(10)), *S[len(S) - len(beats):]], R.STAYS)
     together(native, S[-len(beats) - len(DECIDED) - 1 - len(STAGES):], 'after the choice')
@@ -343,4 +377,10 @@ def others(original, arts):
     return out
 
 
+def in_omnimix(native, arts):
+    import resort_menus
+    shown_in_both(native, arts, four=resort_menus)
+
+
 BUILD = {0: wheel, 303: screen, 302: shown_in_both}
+OMNIMIX = {0: partial(wheel, four=True), 303: partial(screen, four=True), 302: in_omnimix}

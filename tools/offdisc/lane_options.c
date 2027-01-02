@@ -79,7 +79,8 @@ static void lq_draw_pattern(u32 packed,u32 colour,s32 x,s32 y){u8 a[7];char glyp
 static void lq_commands(void){
  if(skin.home_game||!nm_available()||!fs_font_ready())return;struct nm_state n;nm_capture(&n);u32 style=nm_style(),both=style>=4,dp=fs_dp(),first=style==1?1:0,last=both?2:first+1;
  u32 blocked=0;for(u32 s=first;s<last;s++){LOOP_PAD();blocked|=lq_no_score(&menu_control.options,&n,s);}
- for(u32 s=first;s<last;s++){LOOP_PAD();s32 x=both?365+s*140:378,y=8;u32 mode=lq_selected(&menu_control.options,&n,s);
+ for(u32 s=first;s<last;s++){LOOP_PAD();s32 x=look_is(GAME_LINCLE)?394+s*124*(s32)both:both?365+s*140:378,y=8;       /* beside OK and EXIT, which Lincle has in the middle */
+  u32 mode=lq_selected(&menu_control.options,&n,s);
   if(both){fs_text(s?"PLAYER 2":"PLAYER 1",0,x,y,100);y+=12;}
   if(mode>=4&&mode<9){fs_text("CMD: ",0,x,y,100);if(mode>=7){lq_draw_pattern(menu_control.options.lanep[dp?2:s],mode==8,x+50,y);if(dp){y+=12;fs_text("CMD: ",0,x,y,100);lq_draw_pattern(menu_control.options.lanep[3],mode==8,x+50,y);}}else fs_text(mode==4?"H-RAN":mode==5?"ALL-SCR":"R-RAN",0,x+50,y,100);y+=12;}
   if(n.regul){fs_text("CMD: REGUL",3,x,y,100);y+=12;}

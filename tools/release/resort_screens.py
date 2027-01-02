@@ -730,13 +730,16 @@ def lighter(native):
 
 
 BUILD = {3: title, 459: mode, 455: class_select, 457: course_select, 30: class_result, 29: total, 297: options, 2: stage_result, 308: game_over,
-         **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}     # containers of the PS2 game alone
+         **{n: whole(name) for n, name in sorted(WHOLE.items(), key=lambda w: w[1])}}
+# the containers of what OMNIMIX has not: EXPERT and CLASS MODE with their editor, results and pictures, TUTORIAL, the staff roll
+ONLY_PS2 = {1, 30, 296, 437, 455, 457, *range(10, 16), *sirius_pictures.CLASS}
 FILES = 'gameparts', 'mlist', 'mselect', 'status_window', 'title', 'mode', 'result', 'gameover', 'dan_select', 'expert', 'common', 'd_result', 'djlevel', 'opt_select', 'ending', 'howto', 'tutorial', 'logo', *sorted({name for name, _ in WHOLE.values()})           # of the arcade's sys
 
 
 class Arts:
     """The arcade's files by their names, one at a time: they are large. read: a file's bytes; movies: its folder of them."""
     key, coins, named = 'resort_anthem', COINS, '8 RESORT ANTHEM'       # named: its game in EMPRESS's messages, from their 1 on
+    offers = True                                       # CUSTOMIZE has the arcade's own choices: in its PS2 game
     marks = (255, 190, 40), (60, 24, 8)                 # a warning's: the colour of its sign, of what is round its words
 
     hue = ORANGE                                        # of EMPRESS's pinks
@@ -797,39 +800,52 @@ class Arts:
         return resort_letters.Titles(self)
 
 
-def builders():
-    """{container: what changes it}"""
+def in_omnimix(builders, *parts):
+    """A PS2 game's builders for OMNIMIX: without what that has not, and with the OMNIMIX of these parts."""
+    own = {n: change for part in parts for n, change in part.OMNIMIX.items()}
+    return {n: change for n, change in {**builders, **own}.items() if n not in ONLY_PS2}
+
+
+def builders(home=True):
+    """{container: what changes it}; home: of the PS2 game, else of OMNIMIX"""
     import resort_ending
     import resort_home
     import resort_play
     import resort_select
     import resort_tutorial
-    return {**resort_select.BUILD, **resort_tutorial.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
+    made = {**resort_select.BUILD, **resort_tutorial.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
+    return made if home else in_omnimix(made, resort_select, resort_play)
 
 
-def more(originals, arts, page):
+def more(originals, arts, page, home=True):
     """(what it is, what makes its files) beside the screens of `builders`."""
     import resort_gallery
     import resort_messages
     import resort_names
-    return ('gallery', lambda: resort_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals))
+    return (*[('gallery', lambda: resort_gallery.made(originals, arts))] * home, ('messages', lambda: resort_messages.made(originals, arts, page)),
+            ('names', lambda: resort_names.made(arts, originals)))
 
 
-def made(originals, arts, progress, page=None, label='resort anthem', builders=builders, more=more):
+SELECT = 303                                            # OMNIMIX's is a file of its own: the launcher offers the PS2 game where that one's is
+
+
+def made(originals, arts, progress, page=None, label='resort anthem', builders=builders, more=more, home=True):
     """{file: bytes}, a screen each; one whose art is missing or unknown stays EMPRESS's. arts: the arcade's; page: the
-    disc's about a bright room (sirius_warning.py)."""
-    out = {}
+    disc's about a bright room (sirius_warning.py); home: for the PS2 game, else for OMNIMIX."""
+    out, arts.offers = {}, home
     failed = lambda what, e: progress("%s menus: EMPRESS's %s (%s)" % (label, what, str(e) or type(e).__name__))
-    for number, change in builders().items():
+    for number, change in builders(home).items():
         try:
             native = N.Native(originals[number])
             native.own = lambda n: N.Native(originals[n])
             how = change(native, arts) or {}            # what it may return: for native_anim.sheets_for
             lighter(native)
-            out[M.PS2 % number] = native.packed(**how)
+            out['%d.if' % number if number == SELECT and not home else M.PS2 % number] = native.packed(**how)
         except M.FAILURES as e:
             failed(S.NAMES.get(number, number), e)
-    for what, make in more(originals, arts, page):
+            if number == SELECT:                        # without it there is no look
+                raise
+    for what, make in more(originals, arts, page, home):
         try:
             out.update((name if isinstance(name, str) else M.PS2 % name, data) for name, data in make().items())
         except M.FAILURES as e:

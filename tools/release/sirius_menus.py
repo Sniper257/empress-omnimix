@@ -422,7 +422,7 @@ FOLDER_PICTURE = 41                                     # the game's alone, in S
 
 
 def texts(native, arcade):
-    """All where the arcade has them."""
+    """All where the arcade has them; in OMNIMIX the runtime moves them to the left (select_badges.c, info_shift)."""
     own, done = {number: n for n, number in TEXT_CALLS.items()}, {}
 
     def taken(animation):
@@ -485,8 +485,7 @@ def song_select(native, arcade, ps2=False, party=False):
     for n in MAINS:
         A[n].records = screen(native, arcade, A[n].records, n == 15, ps2, party)
     own_places(native, bluer)
-    if ps2:
-        texts(native, arcade)
+    texts(native, arcade)
     A[ARROWS].records, A[ARROWS].length = arcade.animations['YAJI_LOOP'].records, arcade.animations['YAJI_LOOP'].length
     for n, shown in ((30, 12), (31, 13)):                   # one player, two; without EMPRESS's flash, zooms and fade over it
         A[n].records = chosen(arcade, n == 31)

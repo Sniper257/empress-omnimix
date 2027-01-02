@@ -15,7 +15,7 @@ HARNESS = r'''
 typedef unsigned char u8; typedef unsigned u32;
 static struct { u32 *title_marks; } sdb_, *sdb = &sdb_;
 static int whole;
-static int look_whole(void) { return whole; }
+#define look_any() whole
 static u32 taken;
 static void *tab_alloc(u32 n) { taken = n; return calloc(n, 1); }
 static const char *text = "", *build = "";

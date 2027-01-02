@@ -272,16 +272,18 @@ BUILD = {3: title, 459: mode, 297: partial(R.options, there=OPTIONS, howto='tuto
          **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD, **lincle_credits.BUILD}
 
 
-def builders():
-    """{container: what changes it}"""
+def builders(home=True):
+    """{container: what changes it}; home: of the PS2 game, else of OMNIMIX"""
     import lincle_home
-    return {**lincle_home.BUILD, **BUILD}
+    made = {**lincle_home.BUILD, **BUILD}
+    return made if home else R.in_omnimix(made, lincle_select, lincle_play)
 
 
-def more(originals, arts, page):
+def more(originals, arts, page, home=True):
     import lincle_gallery
     import lincle_play
     import resort_messages
     import resort_names
-    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'})), \
-        ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))), ('other song selects', lambda: lincle_select.others(originals[303], arts))
+    shared = ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'}))
+    return shared if not home else (*shared, ('gallery', lambda: lincle_gallery.made(originals, arts)), ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))),
+                                    ('other song selects', lambda: lincle_select.others(originals[303], arts)))

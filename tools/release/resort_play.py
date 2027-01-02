@@ -192,5 +192,18 @@ def placed(calls, places, name):
     return put(calls, CALLS, FRAMES[name], PERCENT_STEPS), put(places, DOUBLE_CALLS, DOUBLES[name], PERCENT_STEPS)
 
 
+def on_empress(make):
+    """A maker of `lettering` for OMNIMIX, whose frames without an arcade's letters have their digits where EMPRESS's are: in the middle of hers,
+    the score's and the gauge's."""
+    def made(native, arts):
+        digits = [*range(sirius_play.SCORE, sirius_play.SCORE + 10), *range(sirius_play.PERCENT, sirius_play.PERCENT + 10)]
+        sizes = {n: native.sprites[n].size for n in digits}
+        make(native, arts)
+        for n, size in sizes.items():
+            native.sprites[n].image = M.centred(native.sprites[n].image, size)
+    return made
+
+
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(FILE), False),
          **{n: lambda native, arts, n=n: signs(n, native, *[arts(FILE, SOFT)] * 2, width=width, last=left) for n in NOTES}}
+OMNIMIX = {sirius_play.CONTAINER: on_empress(BUILD[sirius_play.CONTAINER])}

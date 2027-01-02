@@ -706,7 +706,7 @@ def recolour(root, progress=print, batch=64):
     own, others = resort(root) if RESORT.style in chosen else {}, read_others(root)
     chosen.update({k: colour for k, (colour, *_) in own.items()})
     made = arcade_titles.Made(root)
-    if set(read_chosen(root)) | grey & {h.style for h in HOMES}:       # colours of the player's own
+    if home_of(root) and set(read_chosen(root)) | grey & {h.style for h in HOMES}:       # colours of the player's own; OMNIMIX's are the wheel's alone
         made.id = ''
     wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, DRAWN), **{arcade_titles.FOLDER: made.id} if made.id else {})
     try:

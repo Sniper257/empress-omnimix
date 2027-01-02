@@ -421,8 +421,6 @@ club_hook:
         nop
         beq $2, $zero, 1f
         nop
-        jal look_under
-        nop
         RESTORE
         jr $ra
         nop
@@ -430,19 +428,16 @@ club_hook:
         j club_body
         nop
 
-        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe, in an arcade's PS2 game its own or none.
+        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): in an arcade's look its own or none.
         .macro SIRIUS_3D name, body, resume, instead:vararg
         GSM_BODY \body, 0x27bdffd0, 0xffbf0020, \resume
         .globl \name
 \name:
-        lui $2, %hi(skin+148)           # home_game
-        lw $3, %lo(skin+148)($2)
-        bnez $3, 1f
+        lui $2, %hi(skin+140)           # menu_look
         lw $2, %lo(skin+140)($2)
-        li $3, 1
-        bne $2, $3, \body
+        beqz $2, \body
         nop
-1:      \instead
+        \instead
         nop
         .endm
         SIRIUS_3D globe_hook, globe_body, 0x14b0d8, j globe_draw
@@ -1788,8 +1783,8 @@ class_ground_hook:
         # of the screen, then 8 % a frame; a key shows them whole (10043204)
         .globl class_counts_hook
 class_counts_hook:
-        lui $3, %hi(skin+148)           # home_game
-        lw $3, %lo(skin+148)($3)
+        lui $3, %hi(skin+140)           # menu_look
+        lw $3, %lo(skin+140)($3)
         slti $3, $3, 2                  # GAME_RESORT
         bnez $3, 1f
         lw $18, 0xc($2)

@@ -251,6 +251,8 @@ def build(contents, megamix, progress=print):
         progress('no note explosions under %s' % graphic)
         return []
     keep = read_catalog(megamix)
+    if (graphic / HOLDS).is_file():                     # no older arcade's in its place
+        keep = [l for l in keep if l.split()[:2] != ['0', str(HOLD_ID)]]
     taken = {tuple(map(int, l.split()[:2])) for l in keep}
     names = arcade_names.names(contents, 'bombs', [int(p.stem[3:]) for p in sources], 'Arcade %02d')
     jobs = [(1, int(p.stem[3:]) + 1, p, build_pack, names[int(p.stem[3:])])   # the customize setting stores the id: the same art keeps its own

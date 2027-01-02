@@ -150,7 +150,7 @@ def resort_look(contents, older, megamix, work, disc=None):
     print('== Resort Anthem\'s menus and play frames')
     for folder in older:
         if resort_menus.build(folder, megamix, home=True, disc=disc):
-            older_frames.build(folder, megamix, home=True)
+            older_frames.build(folder, megamix)
             resort_items.build(folder, megamix)
             resort_popups.build(folder, megamix)
             home_page.build(contents, resort_screens.Arts.of(resort_menus.resort_graphics(folder)), 'resort_anthem', megamix, work)
@@ -168,7 +168,7 @@ def lincle_look(contents, older, megamix, work, disc=None, own=None):
     for folder in older:
         if lincle_graphics(folder):
             lincle_menus.build(folder, megamix, home=True, disc=disc, own=own)
-            older_frames.build(folder, megamix, home=True)
+            older_frames.build(folder, megamix)
             lincle_customize.build(folder, megamix)
             lincle_popups.build(folder, megamix)
             home_page.build(contents, lincle_screens.Arts.of(lincle_graphics(folder)), 'lincle', megamix, work)

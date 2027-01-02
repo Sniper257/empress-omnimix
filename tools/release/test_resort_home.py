@@ -32,6 +32,17 @@ class Home(unittest.TestCase):
         plain = np.array([(0, 0, 0, 0), (255, 255, 255, 255), (128, 128, 128, 90), (255, 160, 0, 255)], np.uint8)
         self.assertEqual(H.own_colours(plain.copy())[[0, 1, 3]].tolist(), plain[[0, 1, 3]].tolist())
 
+    def test_the_rings_greys_stay_as_she_has_them(self):
+        greys = np.array([(v, v, v + 1 + v // 24, 255) for v in range(16, 200)], np.uint8)     # as dark blue as her letters' edges
+        self.assertTrue((H.own_colours(greys.copy()) != greys).any())
+        native = mock.Mock(palettes={0: H.own_colours}, sprites=[mock.Mock(image=None) for _ in range(300)])
+        native.image = lambda n: Image.fromarray(native.palettes.get(0, lambda c: c)(greys.copy())[None])
+        H.kept_hers(native, *H.STATISTICS_RING)
+        for n in H.STATISTICS_RING:
+            self.assertEqual(np.asarray(native.sprites[n].image)[0].tolist(), greys.tolist())
+        self.assertIsNone(native.sprites[7].image)
+        self.assertEqual(list(native.palettes), [0])
+
     def test_black_words_have_no_edge(self):
         word = Image.new('RGBA', (20, 9))
         word.paste((0, 0, 0, 255), (2, 1, 18, 8))

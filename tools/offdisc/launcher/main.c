@@ -46,6 +46,7 @@
 #include "input_probe.h"
 #include "save_probe.h"
 #include "song_resources.h"
+#define LOOK_NOW menu_look
 #include "songdb.h"                               /* copy of tools/offdisc/songdb.h (build_launcher.sh) */
 #include "path_names.h"                           /* copy of tools/offdisc/path_names.h */
 
@@ -184,8 +185,8 @@ static const char *look_file(const char *name, int n)
     snprintf(path + at, sizeof path - at, name, n);
     return path;
 }
-/* the arcade's courses, credits and gallery: in SIRIUS's look also without being its PS2 game */
-static int look_whole(void) { return home || menu_look == MENU_SIRIUS; }
+/* whether the look has the arcade's courses, credits and gallery: of OMNIMIX's SIRIUS's alone */
+static int look_courses(void) { return home || menu_look == MENU_SIRIUS; }
 static int lift_classic;                      /* under a lifted judge line: 0 the lane cover, 1 black */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
                                    "happy_sky", "distorted", "gold", "dj_troopers", "resort_anthem", "resort_anthem_red",
@@ -781,7 +782,7 @@ static int sound_files(void)
             (music_jingle(i)[0] && sound_file(sound_ext->jingle[i], music_jingle(i), "select music"))) return -1;
     for (int i = 0; i < LOOK_SOUNDS; i++)
         if (look_sound(i) && sound_file(sound_ext->look[i], look_sound(i), "menus")) return -1;
-    if (look_whole() && fsize(look_file("53ps2.snd", 0)) > 0 && sound_file(sound_ext->credits, look_file("53ps2.snd", 0), "credits")) return -1;
+    if (look_any() && fsize(look_file("53ps2.snd", 0)) > 0 && sound_file(sound_ext->credits, look_file("53ps2.snd", 0), "credits")) return -1;
     memcpy(sound_ext->select[SELECTS - 1][1], MUSIC_NATIVE, sizeof MUSIC_NATIVE);
     for (int i = 0, all = home_game == GAME_SIRIUS; i < SELECTS * 2 - 1; i++) {
         char path[48];
@@ -862,8 +863,8 @@ static int look_choose(void)
             u32 at = FILE_TABLE + file * 12 + w * 4;
             errs += apply_word(at, *W(at), ext[w], "menus");
         }
-        if (file == 1 && look_whole() && ext[2] >= RESULT_BANK) errs += apply_word(RESULT_PICK, 0x34440011, 0x3444000a, "menus");
-        for (u32 j = 0; file == JINGLE_FILE && home_game == GAME_LINCLE && j < sizeof LINCLE_PICKS / sizeof *LINCLE_PICKS; j++)
+        if (file == 1 && look_any() && ext[2] >= RESULT_BANK) errs += apply_word(RESULT_PICK, 0x34440011, 0x3444000a, "menus");
+        for (u32 j = 0; file == JINGLE_FILE && look_is(GAME_LINCLE) && j < sizeof LINCLE_PICKS / sizeof *LINCLE_PICKS; j++)
             errs += apply_word(LINCLE_PICKS[j][0], LINCLE_PICKS[j][1], LINCLE_PICKS[j][2], "menus");
         if (file == 48) errs += apply_word(MODE_MUSIC, 0x24060001, 0x2406000a, "menus") + apply_word(MENU_MUSIC, 0x24120031, 0x24120030, "menus");
         n++;
@@ -1998,12 +1999,13 @@ static void remod_yellow(void)
 }
 
 static const char *frame_letters(void);
+static int play_letters(void);
 
 /* ReMOD's floating hi-speed in the colour of the arcade's own, SIRIUS's black: its digits have a colour of their own in this palette */
 static void remod_speed(void)
 {
     u32 *colour = W(0xefc00);
-    for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] = (colour[i] & 0xff000000u) | (home_game == GAME_RESORT ? 0xfeff00u : 0);
+    for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] = (colour[i] & 0xff000000u) | (play_letters() == GAME_RESORT ? 0xfeff00u : 0);
 }
 
 /* ReMOD's gauge on the stage result where it crosses its border, 80 or 60 %: as RESULT_GRAPHS, the green first and the red over it */
@@ -2073,15 +2075,15 @@ static int remod_apply(void)
         }
         for (i = 0; i < 4; i++) {                       /* its bar, label, caption and voice: HARD CLEAR's (32) */
             u32 *t = fold_table(i);
-            if (t) t[RM_EXH_FOLDER] = !i ? (home_game >= GAME_RESORT ? EX_HARD_BAR : 0x2a) : i == 3 && exhard_voice ? (u32)exhard_voice : i == 3 && voice_fixed() ? VOICE_SILENT : t[32];
+            if (t) t[RM_EXH_FOLDER] = !i ? (look_later() ? EX_HARD_BAR : 0x2a) : i == 3 && exhard_voice ? (u32)exhard_voice : i == 3 && voice_fixed() ? VOICE_SILENT : t[32];
         }
-        if (home_game >= GAME_RESORT && *W(RM_EXH_PIECES) == (0x24010000u | RM_EXH_FOLDER)) *W(RM_EXH_PIECES) = 0x2401ffffu;     /* not out of pieces of EMPRESS's bars */
+        if (look_later() && *W(RM_EXH_PIECES) == (0x24010000u | RM_EXH_FOLDER)) *W(RM_EXH_PIECES) = 0x2401ffffu;     /* not out of pieces of EMPRESS's bars */
         logf_("ReMOD: EX-HARD CLEAR folder as id %d (%d words changed)\n", RM_EXH_FOLDER, moved);
     }
     for (i = 0; i < n; i++) {
         u32 at = pw[i].at, val = pw[i].val, cur, o, x, x2 = 0, c;
         if (at < RM_HI || at >= 0x2000000u || (at & 3)) continue;
-        if (at == RM_TIMING_PANEL && (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT)) continue;     /* its numbers are on plates of the look (fast_slow.c) */
+        if (at == RM_TIMING_PANEL && look_any()) continue;     /* its numbers are on plates of the look (fast_slow.c) */
         if (pw[i].sec == RM_EXHARD && (at == 0x19190c || at == 0x192eb8 ||
                                        at == 0x210d70 || at == 0x2113b0 || at == 0x2113c0))
             continue;                                   /* the runtime answers for its folder (songdb.c vf_of) */
@@ -2146,11 +2148,11 @@ static int remod_apply(void)
     }
     /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
     if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
-    if ((flags & RM_EXHARD) && home_game == GAME_LINCLE && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
+    if ((flags & RM_EXHARD) && look_is(GAME_LINCLE) && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
-    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) remod_yellow();
+    if (look_any()) remod_yellow();
     if (frame_letters()) remod_speed();
-    if (home_game >= GAME_RESORT) remod_border();
+    if (look_later()) remod_border();
     if (skin) skin->remod = RM_ON | flags;
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
@@ -2285,6 +2287,14 @@ static const char *frame_letters(void)
     return path && fsize(path) > 0 ? path : 0;
 }
 
+/* GAME_* whose letters and digits the play screen has where its arcade has them: with a frame that brings them, or in its PS2 game. OMNIMIX's
+ * other frames have the look's in the places of EMPRESS's (resort_play.py, on_empress) */
+static int play_letters(void)
+{
+    if (!frame_letters()) return home_game;
+    return frame_pack >= LINCLE_FRAME_PACK ? GAME_LINCLE : frame_pack >= RESORT_FRAME_PACK ? GAME_RESORT : GAME_SIRIUS;
+}
+
 static void read_frames(void)
 {
     frame_available = 1;                            /* original frame is always available */
@@ -2335,7 +2345,7 @@ static int frame_build(void)
     skin->speed_colour = SPEED_ORANGE;
     if (frame_letters()) {
         errs = apply_word(0x1fd588, 0x5200003d, 0, "frame") | apply_word(PLAY_EFFECTS, 0xffffffff, PLAY_CONT << 16 | PLAY_NO_EFFECT, "frame");
-        skin->speed_colour = home_game >= GAME_RESORT ? SPEED_TEAL : 0;
+        skin->speed_colour = play_letters() >= GAME_RESORT ? SPEED_TEAL : 0;
     }
     logf_("frame: %s%s\n", FRAME_NAME[frame_pack], mods_on("blacklane") ? ", black lane" : "");
     return errs ? -1 : 0;
@@ -2657,13 +2667,16 @@ static int read_charge_notes(void)
 #define CONTAINERS 463
 static u8 menu_part[CONTAINERS];                /* the containers that the chosen arcade's look has */
 #define LOGOS 311
+#define MODE_SELECT 459
 static u8 menu_part_ps2[CONTAINERS];            /* those that it has a second one of (part_ps2) */
 static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
-/* the arcade's courses and credits also in OMNIMIX's SIRIUS menus, whose song select stays its own */
+/* in OMNIMIX song select is its own; of SIRIUS's look, which was there before the arcades' PS2 games and has all else twice, it has the courses, the
+ * credits, RECORDS without rivals and the score graph's panel at the arcade's frames */
 static int part_ps2(int cont)
 {
+    if (look_later()) return menu_part_ps2[cont];
     if (cont == 189 || cont == 190) return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && FRAME_SIRIUS(frame_pack)));     /* the score graph's panel at SIRIUS's frames */
-    return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && cont != 305 && (cont == 1 || sdb->courses)));
+    return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && (cont == 1 || cont == 305 || sdb->courses)));
 }
 /* whether the look, or its PS2 game, has the container */
 static int menu_there(int cont) { return menu_part[cont] || part_ps2(cont); }
@@ -2720,13 +2733,14 @@ static void read_menus(void)
 {
     char path[48];
     for (int i = 1; i < LOOKS; i++) {
-        if (fsize(menu_file(i, 0)) > 0 && fsize(menu_file(i, 302)) > 0 && fsize(menu_file(i, 303)) > 0) menu_looks |= 1 << i;
+        snprintf(path, sizeof path, "skins/menus/%s/%dps2.if", LOOK_DIR[i], MODE_SELECT);
+        if (fsize(menu_file(i, 303)) > 0 && (i == MENU_SIRIUS || fsize(path) > 0)) menu_looks |= 1 << i;      /* an older import of the others has song select alone */
         snprintf(path, sizeof path, "skins/menus/%s/%d.snd", LOOK_DIR[i], MUSIC_FILE);
         if (fsize(path) > 0) menu_music |= 1 << i;
     }
     for (int i = 0; i < HOME_COUNT; i++) {
         snprintf(path, sizeof path, "skins/menus/%s/303ps2.if", LOOK_DIR[HOMES[i].look]);
-        if (menu_looks >> HOMES[i].look & 1 && fsize(path) > 0) menu_looks |= 1 << (LOOKS + i);
+        if (fsize(path) > 0) menu_looks |= 1 << (LOOKS + i);
     }
 }
 
@@ -2765,15 +2779,19 @@ static const u32 SCROLL_BAR[][3] = {
     { 0x1948e0, 0x2405025d, 0x24050264 }, { 0x1948e8, 0x2406015e, 0x24060168 },
 };
 
-/* what the PS2 games Resort Anthem and Lincle share */
+/* from digit to digit of the score, in all six forms of the frame, and of the combo: with the letters of Resort Anthem or Lincle */
+static const u32 LATER_DIGITS[][3] = {
+    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },
+    { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },
+    { 0x1fde34, 0x2406000f, 0x2406000e },
+};
+
+/* what the looks of Resort Anthem and Lincle share */
 static const u32 LATER_ARCADES[][3] = {
     { 0x18c7b0, 0x34440014, 0x34440015 }, { 0x18c91c, 0x34440014, 0x34440015 },     /* a folder that closes has a sound (resort_sounds.py), */
     { 0x1c8b74, 0x34440012, 0x34440009 }, { 0x1c8bf4, 0x34440012, 0x34440009 },     /* a cursor in OPTIONS sounds as every other, a changed value as OK */
     { 0x278b64, 0x7336, 0x73 },                                                     /* a player's plate: `DJ %s` in its middle, for `DJ %6s` (1007f6a0) */
     { 0x22158c, 0x34440015, 0x34440014 },                                           /* and what had that is silent as before */
-    { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },   /* play: from digit to */
-    { 0x20124c, 0x2406000f, 0x2406000e }, { 0x200d0c, 0x2406000f, 0x2406000e }, { 0x2007cc, 0x2406000f, 0x2406000e },   /* digit of the score, */
-    { 0x1fde34, 0x2406000f, 0x2406000e },                                           /* in all six forms of the frame, and of the combo */
     { 0x16e4d0, 0x28410030, 0x28410078 }, { 0x16e5b8, 0x2841012c, 0x284100b4 },     /* CLASS SELECT: the way in, the chosen class */
     { 0x267680, 0x16f700, 0x16f870 }, { 0x267690, 0x16f700, 0x16f870 },             /* COURSE SELECT: a light for each difficulty (course_light_hook) */
     /* CLASS MODE's results: where the numbers are (DOUBLE's first, 2P's last), and the digits of the whole percentage */
@@ -2838,7 +2856,7 @@ static const u32 RESULT_GRAPHS[][3] = {
     { 0x17f184, 0x34484000, 0x3c0800ff },   /* red from the border on (ReMOD's part of it: RESULT_BORDER) */
 };
 
-/* the PS2 game Resort Anthem: its screens' times (resort_screens.py) */
+/* Resort Anthem's: its screens' times (resort_screens.py) */
 static const u32 RESORT_SCREENS[][3] = {
     /* song select: a folder opens and closes at once, as the arcade's (10083380, 10083680); EMPRESS's rolls the one list over the other in 9 frames */
     { 0x21adf0, 0x2406001c, 0x24060111 }, { 0x21adf8, 0x2404001e, 0x240400f0 }, { 0x21ae10, 0x2406ffe4, 0x2406feef }, { 0x21ae14, 0x2404ffe2, 0x2404ff10 },
@@ -2856,7 +2874,7 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x1798c4, 0x3c0251eb, 0x3c025b05 }, { 0x1798cc, 0x3442851f, 0x3442b05b }, { 0x179900, 0x00021143, 0x00021103 }, { 0x17991c, 0x28410065, 0x2841002e },     /* not 100 */
 };
 
-/* the PS2 game Lincle */
+/* Lincle's */
 static const u32 LINCLE_SCREENS[][3] = {
     { 0x15e6c4, 0x2405003c, 0x2405001e },                                           /* the class's result goes round from frame 30 on */
     { 0x282a84, 0x3631, 0x3931 }, { 0x2acd64, 0x3631, 0x3931 },                     /* the DJ NAME without one entered: IIDX19 */
@@ -2905,27 +2923,30 @@ static int badges_build(void)
     if (!home || !menu_part_ps2[LOGOS])
         errs += apply_word(0x1bde34, 0x50600005, 0x10000005, "logos");  /* from KONAMI's straight to BEMANI's: no page of ours between them (sirius_warning.py's stays) */
     skin->home_game = home_game;
-    for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof LATER_ARCADES / sizeof *LATER_ARCADES; i++)
+    for (u32 i = 0; play_letters() >= GAME_RESORT && i < sizeof LATER_DIGITS / sizeof *LATER_DIGITS; i++)
+        errs += apply_word(LATER_DIGITS[i][0], LATER_DIGITS[i][1], LATER_DIGITS[i][2], "play");
+    skin->letters = play_letters();
+    for (u32 i = 0; look_later() && i < sizeof LATER_ARCADES / sizeof *LATER_ARCADES; i++)
         errs += apply_word(LATER_ARCADES[i][0], LATER_ARCADES[i][1], LATER_ARCADES[i][2], "menus");
-    for (u32 i = 0; home_game >= GAME_RESORT && i < sizeof RESULT_GRAPHS / sizeof *RESULT_GRAPHS; i++)
+    for (u32 i = 0; look_later() && i < sizeof RESULT_GRAPHS / sizeof *RESULT_GRAPHS; i++)
         errs += apply_word(RESULT_GRAPHS[i][0], RESULT_GRAPHS[i][1], RESULT_GRAPHS[i][2], "result");
-    if (home_game == GAME_LINCLE) for (u32 i = 0; i < sizeof LINCLE_SCREENS / sizeof *LINCLE_SCREENS; i++)
+    for (u32 i = 0; look_is(GAME_LINCLE) && i < sizeof LINCLE_SCREENS / sizeof *LINCLE_SCREENS; i++)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
-    if (home_game == GAME_RESORT) for (u32 i = 0; i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
+    for (u32 i = 0; look_is(GAME_RESORT) && i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
     if (part_ps2(305)) errs += records_window();
-    if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
-    const u32 (*card)[3] = home_game >= GAME_RESORT ? RESORT_CARD : SCORE_WINDOW;
-    for (u32 i = 0; menu_look && i < (home_game >= GAME_RESORT ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
-        errs += apply_word(card[i][0], card[i][1], card[i][2] + (home_game == GAME_LINCLE ? LINCLE_CARD[i] : 0), "score window");
-    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {
+    if (look_any()) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");         /* a new save's option window: the arcade's, not the list */
+    const u32 (*card)[3] = look_later() ? RESORT_CARD : SCORE_WINDOW;
+    for (u32 i = 0; look_any() && i < (look_later() ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
+        errs += apply_word(card[i][0], card[i][1], card[i][2] + (look_is(GAME_LINCLE) ? LINCLE_CARD[i] : 0), "score window");
+    if (look_any()) {
         errs += apply_word(0x1914f0, 0x10400007, 0x10000007, "menus") + apply_word(0x18c03c, 0x10400008, 0x10000008, "menus");    /* FREE and BEGINNER: one player's plate alone, as in every other mode */
         errs += apply_word(0x185658, 0x0002102b, 0x24020001, "menus");                      /* one player's result: the report on their side and the score graph on the other, also without a rival (the arcade's 0x45c3d0) */
-        if (home_game != GAME_LINCLE) errs += apply_word(0x178db4, 0x2412011c, 0x2412011d, "menus");        /* DJ LEVEL: the numbers a point lower, as in the arcades (0x453ce2) */
-        if (menu_look == MENU_SIRIUS)
+        if (!look_is(GAME_LINCLE)) errs += apply_word(0x178db4, 0x2412011c, 0x2412011d, "menus");        /* DJ LEVEL: the numbers a point lower, as in the arcades (0x453ce2) */
+        if (look_is(GAME_SIRIUS))
             errs += apply_word(0x17a0dc, 0x24030002, 0x24030001, "menus") + apply_word(0x17ce94, 0x2403000c, 0x24030001, "menus");      /* CLEAR and FAILED begin with the numbers, the DJ LEVEL's sound with its letters (the arcade's 0x45f990) */
     }
-    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {
+    if (look_any()) {
         errs += apply_word(0x209a38, 0x24420032, 0x24020064, "menus");                      /* START's window (select_badges.c, ARCADE_WINDOW). What is chosen: as bright as in the arcade, without its pulse */
         {   /* the option window's keys, the second window's too, and their lights where the arcade has them (sirius_options.py KEYS) */
             static const u32 keys[][3] = { { 0x20ad34, 0x2406016f, 0x24060174 }, { 0x20ac20, 0x24a5fffb, 0x24a50000 }, { 0x20abdc, 0x2442003e, 0x24420047 },
@@ -2934,13 +2955,13 @@ static int badges_build(void)
         }
         errs += apply_word(0x20da1c, 0x1260001c, 0x1000001c, "menus");                      /* DOUBLE: the STYLE key changes its own half only (the arcade's STYLE-L, STYLE-R) */
     }
-    if (menu_look == MENU_SIRIUS) {
+    if (look_is(GAME_SIRIUS)) {
         for (u32 i = 0; i < sizeof SCROLL_BAR / sizeof *SCROLL_BAR; i++)
             errs += apply_word(SCROLL_BAR[i][0], SCROLL_BAR[i][1], SCROLL_BAR[i][2], "menus");
         errs += apply_word(0x282a84, 0x3631, 0x3731, "menus") + apply_word(0x2acd64, 0x3631, 0x3731, "menus");     /* the DJ NAME without one entered: IIDX17 */
         errs += apply_word(0x18aa88, 0x2861003d, 0x28610024, "menus");                      /* a chosen song's screen ends in white: how long, as in the arcade */
     }
-    if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) {     /* the logos' pages: 30 frames in, 180 there, 30 out, as in SIRIUS's and Resort Anthem's arcades (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
+    if (look_any()) {     /* the logos' pages: 30 frames in, 180 there, 30 out, as in SIRIUS's and Resort Anthem's arcades (EMPRESS: 60, 120, 60); a button goes to the same share of the way out */
         static const u32 logos[][3] = { { 0x1bdd78, 0x2882003c, 0x2882001e }, { 0x1bdd84, 0x288200b4, 0x288200d2 }, { 0x1bdd98, 0x2484ff4c, 0x2484ff2e },
                                         { 0x1bdeec, 0x00032080, 0x000320c0 }, { 0x1bdf38, 0x00032880, 0x000328c0 },
                                         { 0x1bde14, 0x286100b4, 0x286100d2 }, { 0x1bde20, 0x240300be, 0x240300d7 } };
@@ -3194,7 +3215,7 @@ static int films(void)
 {
     static const char *const names[LOOKS][8] = { { 0 }, { "17ho", "17te", "bo17g", "bo17h", "bo17r", "bo17d", "bo17t" },
                                                  { "bo18w", "bo18j", "18eu" }, { "10ho", "19po", "19cy", "bo19_1st", "bo19_2nd" } };
-    const char *const *own = names[look_whole() ? menu_look : 0];
+    const char *const *own = names[menu_look];
     u32 i, fid;
     int errs = 0;
     char *other = 0, film[32] = "";
@@ -3252,7 +3273,7 @@ static int party_play_files(struct party *p)
 static int event_sounds(void)
 {
     char path[48];
-    if (!look_whole() || !sdb->event) return 0;
+    if (!sdb->event) return 0;
     for (int i = home ? 0 : EVENT_FRAMES; i <= EVENT_FRAMES; i++) {
         snprintf(path, sizeof path, "%s", look_file(i < EVENT_FRAMES ? "event%d.snd" : "course.snd", i));
         if (fsize(path) > 0 && sound_file(sdb->event->music[i], path, "events")) return -1;
@@ -3758,7 +3779,7 @@ static const u32 TAB_SITES[][5] = {               /* table, lui va, lui word, ad
 static void folder_name(char *path, u32 size, const style_t *s, const char *own, const char *kind)
 {
     snprintf(path, size, "skins/menus/%s/%s_%s.spr", LOOK_DIR[menu_look], plain_dir(s->dir), kind);
-    if (!look_whole() || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
+    if (!look_any() || fsize(path) <= 0) snprintf(path, size, "songs/%s/%s", s->dir, own);
 }
 
 /* A PS2 game's FAILED, as its arcade has it: its row and name are in song select's container (sirius_menus.py FAILED) */
@@ -3772,7 +3793,7 @@ static int sort_art(char *path, u32 size, int title)
 {
     const char *name = title ? "sort_style_title.spr" : "sort_style_bar.spr";
     snprintf(path, size, "%s", look_file(name, 0));
-    if (!look_whole() || fsize(path) <= 0) snprintf(path, size, "songs/%s", name);
+    if (!look_any() || fsize(path) <= 0) snprintf(path, size, "songs/%s", name);
     return fsize(path) > 0;
 }
 

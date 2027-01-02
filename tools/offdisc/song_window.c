@@ -445,7 +445,7 @@ void song_count_wide(u8 *params,s32 value)
     do {digits++;n/=10;LOOP_PAD();} while(n);
     memcpy_(copy,params,sizeof copy);
     right=I32(params+8)+(17-I32(params+0x18))*zoom/100;
-    if (skin.home_game!=GAME_RESORT || digits>4)zoom=zoom*3/digits;                      /* its arcade has room for four */
+    if (!look_is(GAME_RESORT) || digits>4)zoom=zoom*3/digits;                      /* its arcade has room for four */
     I32(copy+0x10)=zoom;I32(copy+0x18)=0;
     I32(copy+0x38)=0;                       /* not cut to the native digit's place */
     for (i=0;i<digits;i++) {
