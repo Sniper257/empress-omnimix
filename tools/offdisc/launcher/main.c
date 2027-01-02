@@ -2839,6 +2839,18 @@ static const u32 SCROLL_BAR[][3] = {
     { 0x1948e0, 0x2405025d, 0x24050264 }, { 0x1948e8, 0x2406015e, 0x24060168 },
 };
 
+/* SIRIUS's wheel, which is EMPRESS's but for these (004694d0, 00468bd0, 00417010 of its program) */
+static const u32 SIRIUS_WHEEL[][3] = {
+    /* the chosen row's frame once and steady: among the songs and the folders, and from the first frame on, where EMPRESS's comes with its row */
+    { 0x1dc3b4, 0x0c04bf74, 0 }, { 0x21a570, 0x0c04bf74, 0 }, { 0x21aa8c, 0x0c04bf74, 0 }, { 0x21b154, 0x0c04bf74, 0 }, { 0x21b7dc, 0x0c04bf74, 0 },
+    { 0x1db8e0, 0x0c04bf74, 0 }, { 0x1db890, 0x245000d4, 0x241000d4 }, { 0x1db8f4, 0x0220402d, 0x24080064 }, { 0x1db8fc, 0x0240582d, 0x240b0064 },
+    { 0x21a520, 0x245000d4, 0x241000d4 }, { 0x21a584, 0x0220402d, 0x24080064 }, { 0x21a58c, 0x0240582d, 0x240b0064 },
+    { 0x1dc230, 0x244b0032, 0x240b005a },                                           /* the light in it: 90 of 100 */
+    /* a folder opens and closes row by row, 28 px a frame for EMPRESS's 30, from whole rows; nothing shakes */
+    { 0x21adf8, 0x2404001e, 0x2404001c }, { 0x21ae14, 0x2404ffe2, 0x2404ffe4 }, { 0x21bf18, 0x240300f5, 0x240300d9 },
+    { 0x21bee0, 0x2403ffc8, 0x2403ffc1 }, { 0x21bee8, 0x240301e5, 0x2403020d }, { 0x21addc, 0x14200002, 0 },
+};
+
 /* from digit to digit of the score, in all six forms of the frame, and of the combo: with the letters of Resort Anthem or Lincle */
 static const u32 LATER_DIGITS[][3] = {
     { 0x2017b0, 0x2406000f, 0x2406000e }, { 0x200450, 0x2406000f, 0x2406000e }, { 0x2000f0, 0x2406000f, 0x2406000e },
@@ -2921,6 +2933,7 @@ static const u32 RESORT_SCREENS[][3] = {
     /* song select: a folder opens and closes at once, as the arcade's (10083380, 10083680); EMPRESS's rolls the one list over the other in 9 frames */
     { 0x21adf0, 0x2406001c, 0x24060111 }, { 0x21adf8, 0x2404001e, 0x240400f0 }, { 0x21ae10, 0x2406ffe4, 0x2406feef }, { 0x21ae14, 0x2404ffe2, 0x2404ff10 },
     { 0x21a268, 0x28630008, 0x28630001 }, { 0x21a294, 0x28630009, 0x28630001 },
+    { 0x157e5c, 0x28a1000a, 0x28a10000 },                                           /* MODE SELECT: the new mode's name comes at once (10046684), not the old one's for 10 frames */
     { 0x15e6c4, 0x2405003c, 0x2405004b },                                           /* the class's result goes round from frame 75 on, not 60 */
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
@@ -2990,6 +3003,8 @@ static int badges_build(void)
         errs += apply_word(LATER_ARCADES[i][0], LATER_ARCADES[i][1], LATER_ARCADES[i][2], "menus");
     for (u32 i = 0; look_later() && i < sizeof RESULT_GRAPHS / sizeof *RESULT_GRAPHS; i++)
         errs += apply_word(RESULT_GRAPHS[i][0], RESULT_GRAPHS[i][1], RESULT_GRAPHS[i][2], "result");
+    for (u32 i = 0; look_is(GAME_SIRIUS) && i < sizeof SIRIUS_WHEEL / sizeof *SIRIUS_WHEEL; i++)
+        errs += apply_word(SIRIUS_WHEEL[i][0], SIRIUS_WHEEL[i][1], SIRIUS_WHEEL[i][2], "menus");
     for (u32 i = 0; look_is(GAME_LINCLE) && i < sizeof LINCLE_SCREENS / sizeof *LINCLE_SCREENS; i++)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     for (u32 i = 0; look_is(GAME_RESORT) && i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
