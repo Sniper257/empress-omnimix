@@ -155,7 +155,7 @@ static void pa_failed(u32 job){
  struct pv_art_state *a=&pv->art;
  a->error=120;*pa_choice(job)=a->shown[job];a->delay[job]=0;a->want[job]=a->shown[job];
  if(job==PA_FRAME&&pa_hud())a->want[job]=pa_hud()[9];
- if(job==PA_JUDGE)skin_judge_file(skin.set,a->shown[job]);
+ if(job==PA_JUDGE)skin_judge_file(skin.set,a->shown[job]<(s32)skin.set->judges?a->shown[job]:0);
  if(job==PA_BEAM){pv->cs_draft.value[0][1]=pv->cs_draft.value[1][1]=cs_beam_tenths[a->length];cs_apply();}
  if(pv->exit&&pv->accept)pv->exit=pv->accept=0;
 }

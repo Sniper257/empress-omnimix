@@ -77,7 +77,7 @@ static u8 *play_preview_record;
 enum {PV_FADE=1,PV_PUSH,PV_PLAY,PV_RETURN,PV_DONE};
 static struct pv_state {
  u32 phase,exit,armed,style,reload,quit_menu;struct cs_preferences cs_draft;struct mm_options display_draft;
- struct pv_skins {s32 cover,note,judge,beam;} skins,skins_was;u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide;
+ struct pv_skins skins,skins_was;u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide;
  struct {u32 on,option[2];short cover[2];u8 visible[2];} peek;struct pv_art_state art;
 } *pv;
 static u32 arcade_frame_on;
@@ -168,7 +168,7 @@ int main(int argc,char **argv){
  for(u32 w=0;w<2;w++){
   /* the game's own notes to every skin and back round, each drawn as its own container draws it */
   open_menu(0,w);go(PR_NOTES);assert(strstr(screen,"NOTES 1/")&&strstr(screen,"NOTES 0|"));
-  for(u32 k=1;k<=notes;k++){press(MENU_RIGHT);frames(40,0);u32 c=k%notes,f=c&&n[c].file[w][1]?c:0;assert(pv->skins.note==(s32)c&&set.note==c);same_notes(f,f,w);assert(skin.note_rows==n[c].rows);}
+  for(u32 k=1;k<=notes+1;k++){press(MENU_RIGHT);frames(40,0);u32 v=k%(notes+1),c=v==notes?1:v,f=c&&n[c].file[w][1]?c:0;assert(pv->skins.note==(s32)v&&set.note==c&&(v!=notes||strstr(screen,"|RANDOM")));same_notes(f,f,w);assert(skin.note_rows==n[c].rows);}
   /* quick presses load only the last */
   for(u32 k=1;k<notes;k++)press(MENU_RIGHT);frames(60,0);assert(set.note==notes-1);if(n[notes-1].file[w][1])same_notes(notes-1,notes-1,w);
   /* cancelled: the launcher's choice again */
@@ -181,10 +181,11 @@ int main(int argc,char **argv){
  press(MENU_LEFT);assert(pv->skins.cover==39);frames(40,0);assert(ca.custom_cover==913&&strstr(screen,"COVER C")&&strstr(screen,"40/40"));
  press(MENU_LEFT);frames(40,0);assert(ca.custom_cover==912);
  go(PR_BOMB);assert(fs_word(0x7a32b0)==0&&*(u8 *)0x2ad564==0);press(MENU_LEFT);frames(40,0);assert(ca.custom_bomb[0]&&ca.custom_bomb[0]->fid==900);
- go(PR_BEAM);assert(strstr(screen,"KEYBEAMS 1/3")&&strstr(screen,"EMPRESS")&&!beam_art[0][0].animation);
+ go(PR_BEAM);assert(strstr(screen,"KEYBEAMS 1/4")&&strstr(screen,"EMPRESS")&&!beam_art[0][0].animation);
  u32 records=fs_word(0x2ad030);press(MENU_RIGHT);frames(40,0);assert(beam_art[0][0].animation==914u<<16&&beam_art[1][2].animation==(914u<<16|2)&&beam_art[0][1].width==65&&beam_art[0][0].height==100&&strstr(screen,"TEAL"));
- press(MENU_RIGHT);press(MENU_RIGHT);frames(40,0);assert(!pv->skins.beam&&!beam_art[0][1].animation);
- press(MENU_LEFT);frames(40,0);assert(beam_art[0][1].animation==(915u<<16|1)&&fs_word(0x2ad030)==records+1);      /* one record for all of them */
+ press(MENU_RIGHT);press(MENU_RIGHT);frames(40,0);assert(pv->skins.beam==3&&beam_art[0][0].animation==914u<<16&&strstr(screen,"|RANDOM"));
+ press(MENU_RIGHT);frames(40,0);assert(!pv->skins.beam&&!beam_art[0][1].animation);
+ press(MENU_LEFT);press(MENU_LEFT);frames(40,0);assert(beam_art[0][1].animation==(915u<<16|1)&&fs_word(0x2ad030)==records+1);      /* one record for all of them */
  /* its lengths: the arcade's own short one, the whole one lower where it has none, a failed load */
  go(PR_BEAMLEN);assert(strstr(screen,"NORMAL"));
  press(MENU_RIGHT);frames(40,0);assert(beam_art[1][1].animation==(917u<<16|1)&&beam_art[1][1].height==100&&!beam_art[1][1].dy&&skin.field[0].beam_zoom==80&&strstr(screen,"|SHORT"));

@@ -34,12 +34,12 @@ OMNIMIX는 아케이드 IIDX 곡을 실제 PS2에서 플레이할 수 있게 해
 - BEGINNER 채보와 LEGGENDARIA 채보(LEGGENDARIA는 BLACK ANOTHER로 플레이)
 - 곡 제목, 아티스트, 장르 이미지
 - 곡 선택 휠의 곡 제목을 해당 곡의 스타일 색으로 표시 (PS2판·아케이드판 모든 스타일, EMPRESS 곡은 원래 색 그대로). 빌더의 '곡 제목 색...'에서 끄거나, 색을 입힐 스타일과 그 색을 고를 수 있습니다
-- 아케이드 레인 커버(SUDDEN+ / LIFT): 런처 스킨 설정의 'Lane cover'에서 선택
+- 아케이드 레인 커버(SUDDEN+ / LIFT): 게임 내 CUSTOMIZE의 'LANE COVER'에서 선택
 - 배경 영상(아케이드에서 영상 위에 겹쳐 그리는 애니메이션 레이어 포함)
-- 아케이드 노트 스킨과 판정 스킨(MEGAMIX의 스킨 옵션에서 선택)
+- 아케이드 노트 스킨과 판정 스킨(CUSTOMIZE의 'NOTES'와 'JUDGEMENT'에서 선택)
 - 롱노트: 누르고 있는 동안 판정선에서 아케이드의 빛이 반복되고(CN / BSS용과 HCN / HBSS용), 그 판정이 계속 깜박입니다
-- 아케이드 폭발 이펙트(아케이드 이름으로. EMPRESS에도 있는 것은 (AC) 표시): 런처 Skin settings의 **Explosion**에서 고르면
-  "in-game setting"으로 되돌릴 때까지 두 플레이어 모두 게임 내 설정보다 우선합니다
+- 아케이드 폭발 이펙트(아케이드 이름으로. EMPRESS에도 있는 것은 (AC) 표시): CUSTOMIZE의 **EXPLOSION**에서
+  고릅니다(CUSTOMIZE PLAY SCENE에서는 플레이어마다)
 - 아케이드 폴더 보이스: 모든 스타일 폴더가 열릴 때 이름을 읽어 줍니다. 런처의 **Folder voices** 설정으로 모든 폴더(스타일·
   레벨·알파벳·DJ 레벨·클리어 램프 등)를 아케이드의 두 내레이터(ARCADE 1 / ARCADE 2) 중 하나로 바꿀 수도 있습니다.
 - 아케이드 메뉴 BGM을 선곡 화면에: Builder의 **선곡 BGM 루프...**에서 루프(선곡·시즌·이벤트·BPL·STEP UP 등, ▶로 미리 듣기)를

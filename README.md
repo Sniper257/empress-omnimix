@@ -36,16 +36,15 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Song wheel titles coloured by the style each song comes from, for every PS2 and arcade style (EMPRESS's own
   titles keep their colours). Turn it off, or pick which styles are coloured and
   in what colour under **Title colours...** in the Builder
-- Arcade lane covers for SUDDEN+ / LIFT: pick one under **Lane cover** in the launcher's Skin settings
-- Arcade lane beams: pick a set under **Keybeams** in the launcher's Skin settings or in CUSTOMIZE PLAY SCENE. **Keybeam
-  length** works with them too
+- Arcade lane covers for SUDDEN+ / LIFT: pick one under **LANE COVER** in the game's CUSTOMIZE
+- Arcade lane beams: pick a set and its length (very short, short, normal) under **KEYBEAMS** in CUSTOMIZE, or in
+  CUSTOMIZE PLAY SCENE
 - Background movies, including the animated layers that the arcade draws over them
-- Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
+- Arcade note skins and judgement skins, which you can pick under **NOTES** and **JUDGEMENT** in CUSTOMIZE
 - Held notes: the arcade's looping light at the judge line (one look for charge notes and scratches, another for hell
   charge notes), and its judgement flashes for as long as the note is held
 - Arcade note explosions under their arcade names (the ones EMPRESS also has are marked (AC)): pick one under
-  **Explosion** in the launcher's Skin settings, which overrides the in-game choice for both players until set back to
-  "in-game setting"
+  **EXPLOSION** in CUSTOMIZE, or for each player in CUSTOMIZE PLAY SCENE
 - Arcade folder voices: every style folder says its name when you open it. The launcher's **Folder voices**
   setting can also switch every folder (styles, levels, alphabet, DJ levels, clear lamps...) to either of the
   arcade's two narrators: ARCADE 1 or ARCADE 2.

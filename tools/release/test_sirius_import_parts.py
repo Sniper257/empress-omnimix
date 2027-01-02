@@ -8,7 +8,7 @@ from unittest import mock
 import arcade_import as I
 import note_choices  # noqa: F401 - before the modules that it takes from are replaced
 
-PARTS = {'note_skins': 'main', 'judge_skins': 'main', 'explosion_packs': 'build', 'lane_covers': 'build', 'lane_beams': 'build', 'resort_menus': 'build',
+PARTS = {'note_skins': 'main', 'judge_skins': 'main', 'explosion_packs': 'build', 'lane_covers': 'build', 'lane_beams': 'build', 'choice_art': 'build', 'resort_menus': 'build',
          'lincle_menus': 'build', 'sirius_menus': 'build', 'older_frames': 'build', 'sirius_items': 'build', 'sirius_popups': 'build', 'lincle_popups': 'build', 'sirius_page': 'build', 'arcade_voices': 'build', 'previews': 'build', 'arcade_movie': 'main'}
 
 
@@ -42,7 +42,7 @@ class Parts(unittest.TestCase):
         self.assertNotIn('sirius_menus', dict(self.ran('--only', 'movies')))
 
     def test_other_folders_get_every_skin_when_ticked(self):
-        self.assertLessEqual({*PARTS, 'music'} - {'sirius_items', 'sirius_popups', 'sirius_page', 'lincle_popups'}, set(dict(self.ran('--skip-songs', sirius=False))))
+        self.assertLessEqual({*PARTS, 'music'} - {'choice_art', 'sirius_items', 'sirius_popups', 'sirius_page', 'lincle_popups'}, set(dict(self.ran('--skip-songs', sirius=False))))
         self.assertEqual(set(dict(self.ran('--skip-songs', '--skip-skins', sirius=False))), {'arcade_voices', 'previews', 'arcade_movie', 'music'})
 
 

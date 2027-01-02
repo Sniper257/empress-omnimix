@@ -42,7 +42,7 @@ class Customize(unittest.TestCase):
 
     def test_the_pictures_of_resort_anthem_follow_one_another_in_the_launchers_order(self):
         source = read('launcher', 'main.c')
-        code = source[source.index('#define CUSTOMIZE_RANDOM'):source.index('/* NOTES, and in Lincle')]
+        code = source[source.index('#define CUSTOMIZE_RANDOM'):source.index('/* The rows of CUSTOMIZE beside')]
         test = """#include <stdio.h>
 #include <string.h>
 typedef unsigned u32;typedef unsigned char u8;

@@ -61,6 +61,8 @@ static s32 all, heard, saved, ended, pressed, effect, drawn, words[400];
 #define qpro_customize_begins(s) (ended = 1, wheel[0] = wheel[12] = wheel[13] = 0)
 #define ch_state(s) wheel
 enum { CH_FIRST = 6, CH_ROWS = 2, CH_QPRO = CH_ROWS, CH_SHOP = CH_FIRST + 3, CH_SCREEN = 453 << 16 };
+#define CL_ON 0
+#define cl_load() ((void)0)
 static s32 helped;
 static s32 wheel[40];
 static const short popup_screen[4] = { 0, 0, 640, 480 };
@@ -177,7 +179,7 @@ int main(void)
     dellar_purse = 5000; frames(4, 0); for (part = 0; part < 4; part++) frames(1, PARTY_RIGHT); frames(3, 0); assert(qs.shown[QPRO_KINDS] == 4 + 50 + 4);
     frames(1, PARTY_OK); frames(1, PARTY_OK); assert(dellar_purse == 1000 && wheel[13 + GOODS_DISC] == 4 && shop_open(GOODS_DISC, 4) && !shop_open(GOODS_DISC, 5));
     frames(1, PARTY_LEFT); frames(2, PARTY_OK); assert(dellar_purse == 1000 && wheel[13 + GOODS_DISC] == 4);
-    frames(1, PARTY_BACK); assert(!qs.inside && !ended); frames(4, PARTY_BACK); frames(3, 0); assert(ended && !qs.on && *(u32 *)scene == (u32)methods && !I32(scene + 0x2c) && wheel[12] == 8 && wheel[13] == 4 && wheel[20] == 9);
+    frames(1, PARTY_BACK); assert(!qs.inside && !ended); frames(4, PARTY_BACK); frames(3, 0); assert(ended && !qs.on && *(u32 *)scene == (u32)methods && !I32(scene + 0x2c) && wheel[12] == CH_SHOP && wheel[13] == 4 && wheel[20] == 9);
     event.choice_text = 131; I32(scene + 0x2c) = 1; qpro_customize(scene, 0, 0); assert(helped == (CH_SCREEN | 135) && !qs.on);
     puts("ok");
     return 0;

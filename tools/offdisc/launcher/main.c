@@ -198,8 +198,6 @@ static const char *FRAME_NAME[] = { "EMPRESS", "DJT P1 wide SP", "8th P1 wide SP
 #define FRAME_SIRIUS(pack) ((pack) >= 4 && (pack) <= 10)
 #define FRAME_ARCADE 3                        /* two files, for the standard and the arcade display mode; before it: P1 wide SP; after it: all SP */
 #define SKIN_LANE_MAX 20
-#define SKIN_BEAM_MIN 1
-#define SKIN_BEAM_MAX 20
 static const char *VIDEO[] = { "480i (original)", "480p (448 lines)", "480p (all 480 lines)" };
 static const char *VIDEO_DIR[] = { 0, "480p", "480p480" };
 static char pad_buf[2][256] __attribute__((aligned(64)));
@@ -1236,7 +1234,7 @@ static void cfg_load(void)
     if (beam_pack == (int)RANDOM_BEAMS) skin_random |= RANDOM_BEAM;
     cover_paired();
     if (lane_b < 0 || lane_b > SKIN_LANE_MAX) lane_b = 10;
-    if (beam_len < SKIN_BEAM_MIN || beam_len > SKIN_BEAM_MAX) beam_len = 10;
+    beam_len = beam_len >= 9 ? 10 : beam_len >= 6 ? 8 : 3;      /* the nearest of CUSTOMIZE's three (cs_beam_tenths) */
     if (note_h < SKIN_NOTE_MIN || note_h > SKIN_NOTE_MAX) note_h = 10;
     menu_chosen();
 }
@@ -3155,7 +3153,7 @@ static int customize_rows(void)
     const u32 omnimix_word[][3] = {
         { 0x15b564, 0x8e6200d4, rm_make(0x08000000u, choice_calls[LABEL]) }, { 0x15b568, 0x0c0659b8, 0 },               /* all labels are choice_list.c's */
         { 0x15d71c, 0x2a210006, 0x2a210000 } };                                                                        /* and it keeps what was chosen */
-    u32 *text, art;
+    u32 *text, art = 0;
     int errs = 0;
     if (home ? !choices_at[4] || !sdb->event : !(art = custom_art_fid(CHOICE_PAGE_KIND, CHOICE_LOOKS + menu_look))) return 0;
     if (!choice_calls[ROWS] || !(text = tab_alloc(2 * (last + 1) * 4))) return -1;
@@ -4353,6 +4351,7 @@ static int build_inner(u32 *entry)
         asset_mem[10]=asset_mem[11]=asset_mem[12]=0;
         if(!input_mode||input_mode==3){
             u32 lo=((u32)str_cur+127u)&~127u,hi=(RES_HI-0x41c80u)&~127u;
+            if(hi<(u32)str_cur)hi=RES_HI&~127u;                 /* the movie work does not fit: all of it */
             if(hi>lo && hi-lo>(end>at?end-at:0)){at=lo;end=hi;from="path";}
         }
         if(at<end) {
@@ -4778,8 +4777,7 @@ static void draw_main(int cur)
     for (i = on = 0; i < n_vis; i++) on += styles[vis_style[i]].on;
     snprintf(b, sizeof b, "Songs  (%d of %d folders on)  >", on, n_vis);
     row(y, cur == 1, b, C_TEXT); y += step;
-    snprintf(b, sizeof b, "Skin settings  (lane %d.%d, keybeam %d.%d)  >", lane_b / 10, lane_b % 10,
-             beam_len / 10, beam_len % 10);
+    snprintf(b, sizeof b, "Skin settings  (lane %d.%d)  >", lane_b / 10, lane_b % 10);
     row(y, cur == 2, b, C_TEXT); y += step;
     snprintf(b,sizeof b,"Autosave: < %s >",save_batch?"after play":"native exits");
     row(y,cur==3,b,C_TEXT); y+=step;

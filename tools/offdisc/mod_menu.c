@@ -131,10 +131,11 @@ static int menu_skin_line(char *out,unsigned cap,unsigned *n,u32 key,const char 
 }
 static int menu_skin_emit(char *out,unsigned cap){
  unsigned n=0;const struct skin_set *t=skin.set;int bomb=menu_customize.art[0][1],bad=0;
- if(t&&t->note)bad|=menu_skin_line(out,cap,&n,0,t->n[t->note].dir,0);
- if(t&&t->judge)bad|=menu_skin_line(out,cap,&n,1,t->j[t->judge].dir,0);
+ const char *note=skin.random&RANDOM_NOTES?"*":t&&t->note?t->n[t->note].dir:0,*judge=skin.random&RANDOM_JUDGE?"*":t&&t->judge?t->j[t->judge].dir:0;
+ if(note)bad|=menu_skin_line(out,cap,&n,0,note,0);
+ if(judge)bad|=menu_skin_line(out,cap,&n,1,judge,0);
  if(skin.cover_pack)bad|=menu_skin_line(out,cap,&n,2,0,skin.cover_pack);
- if(skin.beam_pack)bad|=menu_skin_line(out,cap,&n,4,0,skin.beam_pack);
+ u32 beam=skin.random&RANDOM_BEAM?RANDOM_BEAMS:skin.beam_pack;if(beam)bad|=menu_skin_line(out,cap,&n,4,0,beam);
  if(bomb>(int)CUSTOM_BOMB_BASE&&bomb==menu_customize.art[1][1])bad|=menu_skin_line(out,cap,&n,3,0,bomb-CUSTOM_BOMB_BASE);
  return bad?-1:(int)n;
 }
