@@ -23,6 +23,7 @@ BANKS = {1: {6: 27, 7: 29, 8: 30, 15: 30, 19: 37,       # file: {EMPRESS's sound
          2: {1: 4, 2: 5,                                # the menus' two loops, picked by ear by the project's owner
              3: 26, 4: 28,                              # a song's pick and the mode's; the start from FREE's menu
              5: 42, 6: 40, 7: 53}}                         # the first event's pick, PARALLEL ROTATION's gate; by length and tone: a jingle
+ONCE = {2: (6,)}                                        # EMPRESS's sound of her gate goes on until PLACE is there, the arcade's ends by itself
 CHOSEN = 2, 11, 'sirius'                                # file, slot: what CUSTOMIZE's voice says when it is chosen (0x2651c0), its call
 ROOM = 1 << 16
 SAME = {1: ((7, 17), (8, 15), (16, 18))}                # {file: slots with the same sound: kept once}
@@ -60,7 +61,7 @@ def picks(ssp, megamix):
 def made(ssp, megamix):
     """{file, or partyN for PARTY MODE's music: bytes}."""
     sound = lambda n: older_sounds.sound(ssp, n * PER_SOUND)
-    out = {file: select_music.with_sounds(select_music.empress(megamix, file).read_bytes(), {a: sound(b) for a, b in slots.items()})
+    out = {file: select_music.with_sounds(select_music.empress(megamix, file).read_bytes(), {a: sound(b) for a, b in slots.items()}, once=ONCE.get(file, ()))
            for file, slots in BANKS.items()}
     file, slot, call = CHOSEN
     voices = Path(ssp).with_name('sys_voice.2dx')

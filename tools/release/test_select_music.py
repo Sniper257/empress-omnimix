@@ -301,6 +301,24 @@ class Build(unittest.TestCase):
         steps = np.abs(np.diff(np.asarray(twice, float)))
         self.assertLess(steps[len(twice) // 2 - 1], steps.max() * 1.05)
 
+    def test_one_that_ends_where_empress_s_repeats(self):
+        import keysound_bank as K
+        import sirius_sounds
+        bank = bytearray(system_bank(decide_bytes=8000))
+        frames = K.read(bytes(bank))['samples'][0]['frames']
+        body = len(bank) - sum(2 * n for n in (800, 8000, 1600))
+        for side in range(len(frames)):
+            bank[body + 800 * (side + 1) - 15] = S.FLAG_REPEAT | S.FLAG_END
+        with tempfile.TemporaryDirectory() as d:
+            gate = Path(d, 'gate.sd9')
+            gate.write_bytes(sd9([(i * 37 % 200 - 100) * 10 for i in range(1300)], 32000))
+            got = K.read(M.with_sounds(bytes(bank), {1: gate}, most=len(bank) + 2000, once=(1,)))
+        row = got['slots'][1]
+        sample = got['samples'][row['sample']]
+        self.assertEqual(row['ms'], round(1300 * 1000 / 32000))
+        self.assertFalse([f for side in sample['frames'] for f in side[1:-16:16] if f & (S.FLAG_REPEAT | S.FLAG_START)])
+        self.assertEqual(sirius_sounds.ONCE, {2: (6,)})                # PARALLEL ROTATION's gate
+
     def test_a_look_keeps_its_sounds_and_has_the_jingle(self):
         import keysound_bank as K
         with tempfile.TemporaryDirectory() as d:

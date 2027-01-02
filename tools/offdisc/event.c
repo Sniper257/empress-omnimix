@@ -100,7 +100,8 @@ static s32 event_has(s32 i, s32 d)
 }
 /* PARALLEL ROTATION's folder stands in the ordinary song select, which asks before it opens; behind its gate song select begins
  * anew with nothing else in it. */
-u32 event_inside;                       /* 1 through the gate, 2 its folder was opened, 3 at its first song */
+u32 event_inside;                       /* through the gate */
+static struct { s32 song, row, on; } event_cursor;      /* there: which of the folder's four it is at, -1 none yet; the last way was on */
 u32 event_asks = 0x2a;                  /* songdb.S: the folder that asks first, ~0 none; EMPRESS PLACE's number */
 /* whether the key of a song there was won */
 static s32 event_key_won(s32 k, s32 d) { s32 i = event_inside ? event_of(k) : -1; return i >= 0 && event_has(i, d); }
@@ -505,6 +506,9 @@ static void event_scene(s32 inside)
     entry[1] = file[0]; entry[2] = file[1];
 }
 
+/* Whether the screen and its depth are not cleared between frames. Song select stops that as it leaves for EMPRESS PLACE, which
+ * clears them again; PLAY shows nothing behind its layer 27 over an old depth. */
+#define screen_kept(kept) ((void (*)(s32))0x1365c0)(kept)
 /* 0x18b400, song select asks for its containers: the arcade's screens, music and sounds for the EXTRA STAGE */
 static const void *stepup_with_road(const void *list);   /* stepup_screens.c */
 static const void *qpro_beside(const void *list);        /* qpro_scenes.c */
@@ -516,6 +520,7 @@ void event_select(u8 *scene, const void *list, s32 option)
     u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
     s32 f = event_on() ? e->folder : -1;
     if (!party_on()) options_away(0, 0);
+    screen_kept(0);
     home_check();
     list = qpro_beside(stepup_with_road(list));
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
@@ -545,6 +550,7 @@ s32 event_gate(u8 *shown, u8 *scene)
     if (!rotation_on()) return frame;
     if (frame >= GATE_FRAMES && !event_inside) {
         event_inside = 1;
+        event_cursor.song = -1; event_cursor.row = 0;
         I32(scene + 0x90) = FLOW_LIST;
         I32(scene + 0x2c) = I32(scene + 0x30) = 5;
     }
@@ -565,33 +571,38 @@ static void event_row(u8 *scene, s32 to, s32 way)
     ((void (*)(u8 *, s32, s32))0x1dee50)((u8 *)(unsigned long)I32(0x2ad32c), to, way);
     ((void (*)(s32, s32))0x194970)(to, I32(scene + 0xd8));
 }
-/* the gems that stand for the songs go where the cursor does; the folder's own row, 0, is passed over */
+/* after song select's update: the gems that stand for the songs go where the cursor does; the folder's own row, 0, is passed over
+ * before it is seen */
 static void event_turn(u8 *scene)
 {
     extern void rotation_go(u32);       /* club.c: 1 without and 2 with the secret song's gem, 3 on, 4 back, 5 up to that one, 6 down */
-    static s32 was = -1, at;
     s32 now = I32(MS_STATE + 8), rows = I32(scene + 0xd8), row, i;
-    if (event_inside != 3) { was = -1; return; }
-    if (!now && rows > 1) { event_row(scene, at == 1 && rows > 2 ? rows - 1 : 1, at == 1 ? -1 : 1); now = I32(MS_STATE + 8); }
+    if (!event_inside || !MS_STATE) return;
+    if (rows < 2) { event_cursor.song = -1; event_cursor.row = 0; return; }
+    if (!now) {
+        s32 back = event_cursor.row == 1;
+        event_row(scene, back ? rows - 1 : 1, back ? -1 : 1);
+        now = I32(MS_STATE + 8);
+    }
+    if (now != event_cursor.row) event_cursor.on = now == event_cursor.row + 1 || now < event_cursor.row - 1;     /* past the end to the first */
+    event_cursor.row = now;
     row = song_catalog_row((s8)I32(MS_STATE + 0x28));
     i = row < FIRST ? -1 : event_of(row - FIRST);
-    at = now;
     if (i < 0 || i >= EV_LAST) return;
     i %= 4;
-    if (was < 0) rotation_go(rows > 4 ? 2 : 1);
-    else if (i != was) rotation_go(i == 3 ? 5 : was == 3 ? 6 : (i - was + 3) % 3 == 1 ? 3 : 4);
-    was = i;
+    if (event_cursor.song < 0) rotation_go(rows > 4 ? 2 : 1);
+    else if (i != event_cursor.song) rotation_go(i == 3 ? 5 : event_cursor.song == 3 ? 6 : event_cursor.on ? 3 : 4);
+    event_cursor.song = i;
 }
-/* before song select's update: its only folder (ReMOD puts EX-HARD CLEAR's behind it) opens by itself, and goes on to the first song */
+/* before song select's update: its only folder (ReMOD puts EX-HARD CLEAR's behind it) opens by itself, where it is
+ * not open from the start for the song played last */
 static void event_step(u8 *scene)
 {
     extern void event_open(u8 *);       /* songdb.S */
     if (!event_inside || !MS_STATE) return;
     I32(I32(0x2ad32c) + 0xdf8) = 640 + 370;                     /* the list's frame is beside the screen, as its rows are (row_x) */
     if (I32(scene + 0x6b8) > 1) I32(scene + 0x6b8) = I32((u32)I32(0x2ad330) + 0x5c) = 1;
-    if (event_inside == 1 && I32(MS_STATE + 0x3c) == 1) { event_inside = 2; event_open(scene); }
-    else if (event_inside == 2 && I32(MS_STATE + 0x3c) == 3) event_inside = 3;
-    event_turn(scene);
+    if (I32(MS_STATE + 0x3c) == 1) event_open(scene);           /* among the folders */
 }
 #endif
 

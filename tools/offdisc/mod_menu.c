@@ -414,6 +414,7 @@ unsigned long long menu_update_call(FS_ARGS)
     event_step((u8 *)(unsigned long)a);
     select_layout((u8 *)(unsigned long)a);
     unsigned long long result=menu_update_body(FS_PASS);
+    event_turn((u8 *)(unsigned long)a);
 #ifdef SELECT_PROFILE
     sp_after_update();
 #endif
