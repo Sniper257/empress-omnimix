@@ -39,6 +39,16 @@ u32 event_inside;static s32 event_key_won(s32 k,s32 d){return d==1;}static s32 e
 static s32 style,score,missing=-1;
 #define song_level(song,dp,d) ((d)==missing?0:7)
 #define select_dp() style
+#define WHEEL_MIXED mixed
+#define WHEEL_MOTION_TEST
+#define WHEEL_OPENS(wheel) (opened++,0)
+#define WHEEL_STANDS(wheel) ((void)(wheel),stood++)
+#define LIST_OPENS(list) (opened++,0)
+#define LIST_STANDS(list) ((void)(list),stood++)
+#define LIST_TURNS(list,way) ((void)(way),I32((list)+0x158)=0)
+#define LIST_CLOSES(list,way) ((void)(list),(void)(way),closed=1)
+#define LIST_SHOWN(list,way) ((void)(list),(void)(way),closed=2)
+static s32 mixed,opened,stood,closed;
 static s32 play_style;static u32 clip_begun;
 #define select_style() play_style
 #define select_start(part,clip,flag) ((void)(part),(void)(flag),clip_begun=(clip))
@@ -79,7 +89,7 @@ static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;if(c==4
 static s32 signs,sign_x;
 #define mode_sign_draw(scene,row,params) (signs++,sign_x=I32((params)+8))
 #include "select_badges.c"
-#define row_x(wheel,x,y) row_put(x,y,I32((wheel)+0x620),100)
+#define row_x(wheel,x,y) row_put(x,y,I32((wheel)+0x620),100,0)
 static u8 params[64];
 static s32 draw(s32 type,s32 x){memset(params,0,64);I32(params)=type;I32(params+8)=x;I32(params+12)=284;I32(params+0x18)=36;I32(params+0x38)=1;n=0;select_draw(params);assert(!I32(params+0x38)==(I32(params+8)!=x));return I32(params+8);}
 int main(void){
@@ -110,18 +120,42 @@ int main(void){
  assert(folder_x(380,-19,0x21b8b4,100)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500,100)==380);
  /* Resort Anthem's as in its arcade: 34 px apart, on an arc, fading; a badge goes along */
  skin.menu_look=GAME_RESORT;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_at.level==100);
- assert(row_x(wheel,380,217+28)==377&&row_at.y==249&&row_at.level==99&&row_x(wheel,380,217-84)==386&&row_at.y==113&&row_at.level==94);
- assert(row_x(wheel,380,217+8*28)&&!row_at.level&&row_x(wheel,380,217-7*28)>424&&row_at.level==33);
+ assert(row_x(wheel,380,217+28)==377&&row_at.y==249&&row_at.level==100&&row_x(wheel,380,217-84)==386&&row_at.y==113&&row_at.level==100);
+ assert(row_x(wheel,380,217+8*28)&&!row_at.level&&row_x(wheel,380,217-7*28)>424&&row_at.level==46);
  for(s32 y=1,last=371;y<=196;y++){s32 x=row_x(wheel,y<11?370+y:380,217+y);assert(x>=last&&x-last<=2);last=x;}
  skin.home_game=GAME_RESORT;n=0;{s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-20&&drawn[0].y==254);n=0;}
  /* Lincle's the same without the arc */
- skin.home_game=0;skin.menu_look=GAME_LINCLE;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_x(wheel,380,217+28)==376&&row_at.y==249&&row_x(wheel,380,217-7*28)==376&&row_at.level==33);
+ skin.home_game=0;skin.menu_look=GAME_LINCLE;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_x(wheel,380,217+28)==376&&row_at.y==249&&row_x(wheel,380,217-7*28)==376&&row_at.level==46);
 
  {s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==at-25&&drawn[0].y==255);n=0;}      /* OMNIMIX's signs, as far from every row */
  {s32 at=select_row(wheel,3,0,370,217,100,100);assert(n==1&&drawn[0].x==at-25);n=0;}
  skin.home_game=GAME_LINCLE;
  {s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-28&&drawn[0].y==254);n=0;}
- skin.home_game=0;skin.menu_look=2;
+ skin.home_game=0;
+ /* the wheel comes in, glides and turns as both arcades' (wheel_motion.c), no other look's does */
+ {static u8 w[0xe20],list[0x200];
+ const s32 at=ROW_ANCHOR,step=ROW_NATIVE;
+ SELECT_WHEEL=w;I32(w+0x618)=at;I32(w+0xe10)=60;I32(w+0x5f0)=0;w[0]=5;I32(w+0x5dc)=1;
+ skin.menu_look=GAME_SIRIUS;assert(!wheel_opens(w)&&opened==1&&!stood);skin.menu_look=GAME_LINCLE;
+ assert(!wheel_opens(w)&&stood==1&&!I32(w+0x604)&&row_x(w,370,at)==371+26+26&&row_at.level==25);
+ assert(row_x(w,380,at+step)==376+30&&row_at.level==39&&row_x(w,380,at-step)==406);
+ for(s32 t=1;t<12;t++){I32(w+0xe00)=I32(w+0xe04)=t;assert(!wheel_opens(w));}
+ assert(row_x(w,370,at)==371&&row_at.level==100&&row_x(w,380,at+step)==376&&row_x(w,380,at+5*step)==376+21&&row_x(w,380,at-6*step)==376+30);
+ I32(w+0xe04)=60;assert(wheel_opens(w));I32(w+0x604)=1;for(s32 t=0;t<20;t++)wheel_stands(w);
+ /* two steps: the second adds to what is left of the first; 12 frames after it all stands */
+ I32(w+0xe14)=1;I32(w+0xe00)=0;I32(w+0x618)=at+step;wheel_stands(w);row_x(w,370,at+step);assert(row_at.y==215+30);
+ for(s32 t=1;t<4;t++){I32(w+0xe00)=t;wheel_stands(w);}row_x(w,370,at+step);assert(row_at.y==215+17);
+ I32(w+0xe00)=0;wheel_stands(w);row_x(w,370,at+step);assert(row_at.y==215+51-6);
+ for(s32 t=1;t<12;t++){I32(w+0xe00)=t;I32(w+0x618)=at;wheel_stands(w);}row_x(w,370,at);assert(row_at.y==215);
+ /* a new difficulty: the rows come again; where each has its own, the chosen one */
+ I32(w+0xe14)=0;I32(w+0x5dc)=2;wheel_stands(w);assert(row_x(w,380,at+step)==406&&row_x(w,370,at)==371+26);
+ for(s32 t=0;t<40;t++)wheel_stands(w);mixed=1;I32(w+0x5dc)=0;wheel_stands(w);assert(row_x(w,380,at+step)==376&&row_x(w,370,at)==371+26);mixed=0;
+ /* the folders come as one; one that opens or closes does it at once */
+ I32(list+0x70)=at;opened=0;assert(!folders_open(list)&&!opened&&folder_x(380,at+3*step,0x21b8b4,100)==376+52&&folder_x(370,at,0x21b8b4,100)==371+52);
+ folders_turn(list,0);assert(I32(list+0x148)==-56&&I32(list+0x158)==9);folders_close(list,1);assert(closed==2);
+ skin.menu_look=0;I32(list+0x148)=7;folders_turn(list,0);folders_close(list,1);assert(I32(list+0x148)==7&&!I32(list+0x158)&&closed==1);
+ rows.frames=rows.own=ROWS_STAND;rows.from=rows.left=rows.glide=rows.native=0;SELECT_WHEEL=wheel;}
+ skin.menu_look=2;
  /* mode select's list: the modes the launcher gives a game (launcher/modes.h), both ways round; a mode that is gone: FREE */
  {static const u16 has[3]={0x1768,0x17ff,0x17ff};
  sdb.event=&event;

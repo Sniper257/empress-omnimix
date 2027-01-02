@@ -106,6 +106,11 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          0x14cb78: (JAL(0x13bed0), 'jal', 'asset_queue_hook'),
          **{va: (JAL(0x194d30), 'jal', 'mixed_step_hook') for va in (0x18c9d4, 0x18d1e8, 0x18e2c0, 0x18ef5c)},
          0x1f631c: (JAL(0x1e3460), 'jal', 'start_bpm_hook'),
+         # the wheel's rows as Resort Anthem's and Lincle's arcades move them (wheel_motion.c)
+         0x1db564: (JAL(0x1db740), 'jal', 'wheel_opens'), 0x1db678: (JAL(0x1dbfe0), 'jal', 'wheel_stands'),
+         0x21a13c: (JAL(0x21a330), 'jal', 'folders_open'), 0x21a248: (JAL(0x21b230), 'jal', 'folders_stand'),
+         **{va: (JAL(0x21bf10), 'jal', 'folders_turn') for va in (0x18a8e8, 0x18d028, 0x18fac4, 0x18fb90, 0x18fbe0, 0x18fc98)},
+         **{va: (JAL(0x21bee0), 'jal', 'folders_close') for va in (0x18ae44, 0x18ae54, 0x18c7a0, 0x18c8ac, 0x18c8c0, 0x18dc20, 0x18dc9c)},
          **{va: (JAL(0x1df410), 'jal', 'folder_bar_hook') for va in (0x21b064, 0x21b51c, 0x21b5a8, 0x21b67c, 0x21b708, 0x21b8d8)},
          **{va: (JAL(0x1df230), 'jal', 'folder_opening_hook') for va in (0x21a7c4, 0x21ac64)},
          **{va: (JAL(0x1e0050), 'jal', 'folder_lamp_hook') for va in (0x21b038, 0x21b4f0, 0x21b57c, 0x21b650, 0x21b6dc, 0x21b8ac)},
