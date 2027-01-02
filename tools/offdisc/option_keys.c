@@ -246,7 +246,7 @@ s32 lift_step(u32 hidden,u32 sudden)
     return hidden==2 && sudden==2?3:-1;
 }
 /* HIDDEN's cell of the console's own window says LIFT, and its name in EMPRESS's key window (0x20aaa0), which the arcades' looks draw anew */
-#define OK_EMPRESS_LIFT (0x1290000u+77)
+#define OK_EMPRESS_LIFT (0x1290000u+81)            /* behind the boxes at the foot (sirius_menus.py, empress) */
 u32 lift_cell(void) { u32 cell=ARCADE_WINDOW?OK_LIFT:OK_EMPRESS_LIFT;short size[4];sprite_size(cell,size);return size[2]==111 && size[3]==26?cell:0; }
 u32 lift_name(void) { short size[4];sprite_size(OK_EMPRESS_LIFT+1,size);return size[2]==51 && size[3]==18?OK_EMPRESS_LIFT+1:0; }
 #ifndef OPTION_KEYS_TEST

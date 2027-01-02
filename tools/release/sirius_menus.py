@@ -1013,19 +1013,27 @@ EMPRESS_COLOURS = 48                                    # of a sheet, for the wo
 
 
 def empress(megamix, progress=print):
-    """EMPRESS's own look: the words for LIFT in START's windows and TRAINING, of her letters, in the free room of her sheets."""
+    """EMPRESS's own look, of her pictures: the boxes at the foot of START's window; the words for LIFT there and in TRAINING, in the free
+    room of her sheets."""
+    import sirius_boxes
     import sirius_options
 
     def make(originals, _):
         made = {}
         for number, words in (294, sirius_options.training_lift), (297, sirius_options.window_lift):
             native = N.Native(originals[number])
-            first, pictures = len(native.sprites), words(native)
+            pictures = words(native)
+            if number == sirius_boxes.CONTAINER:
+                sirius_boxes.added(native, N.Native(originals[sirius_boxes.SENTENCES]))
+            first = len(native.sprites)
             native.sprites += [Sprite(None, 0, (0, 0), (1, 1)) for _ in pictures]
             native.tuck = dict(enumerate(pictures, first)), EMPRESS_COLOURS
             made[number] = native.packed()
         return made
-    converted('empress', megamix, EMPRESS, (), (sirius_options.__file__,), {}, make, progress, (294, 297))
+    try:
+        converted('empress', megamix, EMPRESS, (), (sirius_options.__file__, sirius_boxes.__file__), {}, make, progress, (294, sirius_boxes.CONTAINER, sirius_boxes.SENTENCES))
+    except FAILURES as e:                               # without them her windows stay as they are
+        progress('empress menus: skipped (%s)' % (str(e) or type(e).__name__))
 
 
 def main(argv=None):

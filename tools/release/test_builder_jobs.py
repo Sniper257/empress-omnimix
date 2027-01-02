@@ -261,7 +261,7 @@ class Extras(unittest.TestCase):
         """The import runs its parts, and no others, for the command of each job."""
         import arcade_batch
         import arcade_import
-        modules = dict(arcade_batch='songs', note_skins='skins', judge_skins='skins', explosion_packs='skins', lane_covers='skins', lane_beams='skins', choice_art='skins', sirius_boxes='skins', wheel_titles='skins', arcade_songdb='skins',
+        modules = dict(arcade_batch='songs', note_skins='skins', judge_skins='skins', explosion_packs='skins', lane_covers='skins', lane_beams='skins', choice_art='skins', wheel_titles='skins', arcade_songdb='skins',
                        arcade_voices='voices', select_music='music', previews='previews', arcade_movie='movies')
         ran, args = set(), []
 

@@ -2,9 +2,7 @@
 SELECT's with the ghost score or without words for ReMOD's, and the third for FAST and SLOW, which SELECT pressed twice steps through
 (offdisc/timing_box.c). SIRIUS, Resort Anthem and Lincle have a picture of each (SCG_WIND2, SCG_WIND3, their headings name the
 arcade's buttons); EMPRESS's own look has hers made of her wider one and of a sentence of her OPTIONS (container 195)."""
-from pathlib import Path
-
-CONTAINER, SENTENCES, FOLDER = 297, 195, 'skins/menus/empress'
+CONTAINER, SENTENCES = 297, 195
 GHOST, WIDTH = 4, 177
 PHOTO, SEAM = (19, 30, 49, 70), 21                      # the two buttons; the row between them
 WORDS, FRAMED = (50, 29, 164, 71), (53, 51)             # the room beside the photo; where the plates stand there
@@ -166,15 +164,8 @@ def empress(native, sentences):
     return ghost, blank(empty), timing(native, box, empty.crop(PHOTO), twice(native, own), edge)
 
 
-def build(megamix, progress=print):
-    """Her look's, in OMNIMIX."""
-    import native_anim as N
-    import sirius_menus as M
-
-    def make(originals, _):
-        native = N.Native(originals[CONTAINER])
-        ghost, remod, third = empress(native, N.Native(originals[SENTENCES]))
-        native.sprites[GHOST].image = ghost
-        native.sprites += [N.Sprite(i) for i in (remod, *third)]
-        return {CONTAINER: native.packed()}
-    M.converted('EMPRESS', megamix, FOLDER, (), (Path(__file__),), {}, make, progress, (CONTAINER, SENTENCES))
+def added(native, sentences):
+    """Her look's into her container: ReMOD's box and the third's three behind her own pictures."""
+    from native_anim import Sprite
+    native.sprites[GHOST].image, remod, third = empress(native, sentences)
+    native.sprites += [Sprite(i) for i in (remod, *third)]
