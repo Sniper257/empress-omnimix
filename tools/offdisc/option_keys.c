@@ -32,7 +32,8 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
 #define OK_RED (OK_CELLS+7)             /* HAZARD's light in ACCURACY MODE: in the console's own window, in the list, its small name (sirius_screens.py) */
-#define OK_BUTTONS (OK_RED+3)           /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
+#define OK_BOXES (OK_RED+3)             /* the third box at the foot (timing_box.c) */
+#define OK_BUTTONS (OK_BOXES+3)         /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
 #define OK_HAZARD (0x1290000u+39)       /* its light of HAZARD */
 #define OK_HARD 2                       /* HARD's row in its list */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
@@ -122,16 +123,12 @@ static void ok_draw_rows(s32 p,s32 group,s32 chosen,s32 also,s32 x,s32 y,s32 opa
 
 static s32 ok_art(void) { short size[4];sprite_size(OK_SIDES,size);return size[2]==111; }     /* not made before all of this */
 
+#include "timing_box.c"
+
 /* what is behind the windows goes dark while they come, as in Resort Anthem's arcade, where the list stays there (launcher/main.c) */
 static void ok_shade(s32 layer)
 {
-    s32 i,most=0;
-    for (i=0;i<2;i++) {
-        s32 slid=I32(OK_WINDOWS+0x50+4*i)?I32(OK_WINDOWS+0x28+4*i):0;
-        LOOP_PAD();
-        if (slid>most)most=slid;
-    }
-    if (most>OK_SLIDE)most=OK_SLIDE;
+    s32 most=tb_slid();
     if (most)ok_black(50*most/OK_SLIDE,layer);
 }
 
@@ -145,15 +142,18 @@ static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-1
 #define OK_SCISSOR 0x40
 #define OK_ACROSS(x) (0x6bf8+(x)*16)    /* a corner's place from the screen's, in sixteenths of a pixel */
 #define OK_DOWN(y) (0x70f8+(y)*16)
-/* The boxes at the foot, 85 high: EMPRESS's stand at 82 and 347, or the second alone at 215, 365 down and cut off at 369. The arcades' are
- * 367 down and whole (10021510, 1006f690). Under the window's middle here, and close enough that OK and EXIT do not look out between them. */
+/* The boxes at the foot, 85 high: EMPRESS's stand at 82 and 347, or the second alone at 215, 365 down and cut off at 369. The arcades' three are
+ * at 11, 273 and 451, or the two at 141 and 319, 367 down and whole; the plate in the second is nearer to its edge. EMPRESS's own
+ * look has theirs across, too, as three find no room otherwise. */
 #define OK_FOOT 365
 #define OK_FOOT_CUT 369
 #define OK_SECOND 347
-static const signed char ok_foot[3][2]={{3,2},{-9,2},{-3,2}};
+#define OK_PLATE (ok_graphs?431:299)
 static const signed char *ok_moved(s32 x,s32 foot,s32 two)
 {
-    if (foot)return ok_foot[!ok_graphs?2:x<OK_SECOND?0:1];
+    static const signed char by[2][3][2]={{{11-82,0},{273-347,0},{326-431,0}},{{11-82,2},{273-347,2},{326-431,2}}};
+    static const signed char stays[2]={0,0};
+    if (foot)return !tb_art()?stays:by[ARCADE_WINDOW?1:0][x==OK_PLATE?2:ok_graphs && x<OK_SECOND?0:1];
     return OK_PLACE[!two?0:x<320?1:2];
 }
 /* the same for all that was drawn of them since list, ReMOD's page too: its corners and what they are cut to, but not at the screen's edges */
@@ -161,7 +161,7 @@ void option_place(u32 *list,s32 two)
 {
     const signed char *by=0;
     u32 *end=ok_packets,*to,corner=0;
-    if (!OK_PLACE[0][1])return;
+    if (!OK_PLACE[0][1] && !tb_art())return;
     for (;list<end && list[0]>>16==OK_NEXT;list=to) {
         to=list+4+4*(list[0]&0xffff);
         LOOP_PAD();
@@ -176,7 +176,7 @@ void option_place(u32 *list,s32 two)
                 u32 top=list[1]&0xffff,foot=list[1]>>16;
                 by=ok_moved(x,top>=OK_FOOT,two);
                 list[0]=(x?x+by[0]:x)|(y<639?y+by[0]:y)<<16;
-                if (top==OK_FOOT_CUT)top=OK_FOOT;
+                if (top==OK_FOOT_CUT && ARCADE_WINDOW)top=OK_FOOT;
                 list[1]=(top?top+by[1]:top)|(foot<479?foot+by[1]:foot)<<16;
             }
         }
@@ -249,6 +249,7 @@ void option_windows(s32 layer)
     if (ok_shared) {shown[0]=one;shown[1]=two;}
     if (ARCADE_WINDOW && ok_cell_windows && ok_cell_art())ok_cells(layer);
     option_place(list,one && two && !ok_shared);
+    timing_box(layer-2);
 }
 
 /* what the game draws in the window after its picture of the keys: left the window's left edge. Whether it is drawn here.

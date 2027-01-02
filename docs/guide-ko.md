@@ -342,7 +342,9 @@ R-RANDOM과 Trainer는 7키 플레이용입니다.
 - Floating Hi-Speed: FHS를 켭니다. Lock cover / START reset은 별도로 설정할 수 있습니다.
   조작법은 '플레이'를 참고하세요.
 - LIFT: 아래쪽 커버와 판정선 올리기를 켭니다.
-- FAST/SLOW: OFF, TYPE A / B / C. 빠르게/늦게 친 것을 표시합니다.
+- FAST/SLOW: OFF, TYPE A / B / C. 빠르게/늦게 친 것을 표시합니다. 선곡 화면에서도
+  START 옵션 창에서 SELECT를 빠르게 두 번 누르면 바뀌며, 아래 세 번째 상자에
+  표시됩니다. ReMOD 상세 옵션이 있으면 TYPE C는 없습니다.
 - F/S counters: 판정 카운터 옆에 FAST/SLOW 수를 표시합니다.
 - BPM change notice: OFF, TYPE A / B / C / D.
 

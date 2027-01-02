@@ -48,9 +48,9 @@ static int menu_eligible(u8 *scene)
 }
 static void menu_apply(void)
 {
-    gauge_shift_enabled=mm_any_gas(&menu_control.options);fast_slow_enabled=!RM_ACTIVE(RM_ON); /* ReMOD draws its own */
+    gauge_shift_enabled=mm_any_gas(&menu_control.options);fast_slow_enabled=!RM_ACTIVE(RM_DETAIL); /* ReMOD draws its own */
     fs_type[0]=menu_control.options.type[0];fs_type[1]=menu_control.options.type[1];
-    fs_counters_enabled=mm_any_counters(&menu_control.options);
+    fs_counters_enabled=!RM_ACTIVE(RM_ON)&&mm_any_counters(&menu_control.options);
 }
 /* ReMOD's DETAIL OPTION turns the game's own offset off (0x1e7c3c) and applies the same byte itself, one for both
  * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. The page for it stays so in ACCURACY MODE (launcher/main.c). */

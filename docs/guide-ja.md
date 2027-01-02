@@ -355,7 +355,9 @@ R-RANDOMとTrainerは7鍵プレイ用です。
 - Floating Hi-Speed：FHSを有効にします。Lock cover / START resetは別途設定できます。
   操作は「プレイ」を参照してください。
 - LIFT：下側のカバーと判定ラインの引き上げを有効にします。
-- FAST/SLOW：OFF、TYPE A / B / C。早押し・遅押しを表示します。
+- FAST/SLOW：OFF、TYPE A / B / C。早押し・遅押しを表示します。選曲画面でも、
+  START のオプション画面で SELECT をすばやく2回押すと切り替わり、下の3つ目の枠に
+  表示されます。ReMOD の詳細オプションがある時は TYPE C はありません。
 - F/S counters：判定カウンターの横にFAST/SLOWの数を表示します。
 - BPM change notice：OFF、TYPE A / B / C / D。
 

@@ -126,7 +126,7 @@ static int bc_key(u32 key[2])
     bc_file("skins/popups/source.txt", key, key + 1, 0);
     char path[96];
     snprintf(path, sizeof path, "skins/menus/%s/source.txt", LOOK_DIR[menu_look]);
-    if (menu_look) bc_file(path, key, key + 1, 0);
+    bc_file(path, key, key + 1, 0);
                                                         /* every skin is prepared: its skin.txt carries its sprites' hash */
     for (int i = 0; i < n_nskins; i++) {
         bc_hash(key, key + 1, nskins + i, sizeof nskins[i]);

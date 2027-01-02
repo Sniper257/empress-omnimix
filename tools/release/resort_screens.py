@@ -538,7 +538,7 @@ class Capitals:
 
 
 def unnamed(box, high=20):
-    """The box for the ghost score without its heading, whose place the PS2's own takes."""
+    """A box at the foot without its heading, whose place the PS2's own takes."""
     edge = 10
     box.paste(box.crop((edge, 0, edge + 1, high)).resize((box.width - 2 * edge, high)), (edge, 0))
     return box
@@ -551,7 +551,7 @@ def options(native, arts, there={}, howto='howto'):
     from PIL import ImageChops
     art = arts('opt_select')
     others = {'howto': howto, 'boss': 'mode'}           # the lane and the buttons of the settings pages
-    S.settings(native, lambda name: Capitals(arts(others[name])) if name in others else Capitals(art, {'SCG_WIND2': unnamed(art.image('scg_wind2'))}), sirius_menus, there)
+    S.settings(native, lambda name: Capitals(arts(others[name])) if name in others else Capitals(art, {n.upper(): unnamed(art.image(n)) for n in ('scg_wind2', 'scg_wind3')}), sirius_menus, there)
     for n, left in zip((74, 75), MARKS):       # the heading's light, which goes up and down there: its middle
         image = native.sprites[n].image.convert('RGB')
         mark = art.image('op_mark').convert('RGB').point(lambda v: v // 2)

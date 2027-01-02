@@ -131,6 +131,7 @@ static void fs_reset(void)
  * 205200 prologue. GAS restores its temporary gauge before native reset. */
 void play_mods_reset(void){gsm_reset();fs_reset();
 #ifndef FAST_SLOW_TEST
+ for(u32 s=0;s<2;s++){fs_type[s]=(timing_type(s)+3)&3;LOOP_PAD();}
  bn_reset();
 #endif
 }
@@ -234,8 +235,9 @@ static u32 fs_result_font_ready(void)
 unsigned long long fs_input(FS_ARGS)
 {
     unsigned long long r=fs_input_body(FS_PASS);
-    /* Shortcut ownership moved to the song-select modal. Native polling and
-     * all decoded history remain untouched in every scene. */
+#ifndef FAST_SLOW_TEST
+    timing_taps();
+#endif
     return r;
 }
 static void fs_counter(u32 side,s32 x,s32 y,s32 dx,s32 dy)
@@ -255,8 +257,24 @@ static void fs_counter(u32 side,s32 x,s32 y,s32 dx,s32 dy)
         line[n]=0;fs_text(line,k?4:1,x+(s32)k*dx,y+(s32)k*dy,100);LOOP_PAD();
     }
 }
+/* ACCURACY MODE: the three arcades' places, by type, SINGLE and DOUBLE (SIRIUS 0x41d3c0, whose B and C do not follow the judgement;
+ * Resort Anthem 0x10058b70, Lincle 0x1005a210) */
+#define FS_ARCADE_PAIR 29               /* TYPE A beside the ghost score's TYPE A, which goes the other way */
+#define FS_ARCADE_GHOST 22
+static u32 fs_arcade_position(u32 hud,u32 side,u32 type,s32 *x,s32 *y)
+{
+    static const short at[3][2][3]={{{77,523,222},{205,395,222}},{{178,424,244},{85,507,224}},{{178,424,306},{299,322,291}}};
+    u32 layout=fs_word(hud);
+    if(!accurate()||layout>1||side>1)return 0;
+    *x=at[type][layout][side];*y=at[type][layout][2];
+    if(type==0||!look_is(GAME_SIRIUS))*y+=fs_judge_y(hud,side)-235;
+    return 1;
+}
+/* there START's list beside the lane takes the room of B and C */
+static u32 fs_arcade_list(u32 side,u32 type){return accurate()&&type&&!fs_dp()&&(!look_is(GAME_SIRIUS)||type==1)&&(*(volatile unsigned short *)(unsigned long)(0x724c8a+side*0x1c0)&0x800);}
 static void fs_word_position(u32 hud,u32 side,u32 type,s32 *x,s32 *y)
 {
+    if(fs_arcade_position(hud,side,type,x,y))return;
     s32 judge_y=fs_judge_y(hud,side);
     /*2815A0 origin -25 (+44 for wide): +97 reaches the native lane/
      * judgement center, exact in144px fields and rounded in233px fields. */
@@ -279,6 +297,7 @@ static void fs_word_position(u32 hud,u32 side,u32 type,s32 *x,s32 *y)
     u32 step;fs_outside(hud,side,4,0,x,&step);
     *y=(type==1?by[layout]:cy[layout])-14+judge_y-235;
 }
+static u32 fs_shows(u32 side){return !(fs_auto()&(1u<<side))&&(fs_lanes()&(1u<<side))&&fs_shown(side)&&fs_phase()>=5&&fs_phase()<8&&fs_font_ready();}
 /* Only native1fb950's ghost text call is interposed. Native eligibility,
  * values, formatting, colour, alpha and nine draw arguments remain native. */
 unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long long side)
@@ -302,13 +321,17 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
         if(mode==1&&fast_slow_enabled&&fs_type[fs_dp()?0:(u32)side]==0){
             const char *text=(const char *)(unsigned long)a;u32 n=0;
             while(n<16&&text[n]){n++;LOOP_PAD();}
-            if(n&&n<16){
+            if(accurate()){
+                s32 x,y;fs_word_position(hud,(u32)side,0,&x,&y);c-=FS_ARCADE_GHOST;
+                if(fs_shows((u32)side))fs_text(fs_side[side].late?"SLOW":"FAST",fs_side[side].late?4:1,x+FS_ARCADE_PAIR,y,100);
+                fs_pair_drawn|=1u<<side;
+            }else if(n&&n<16){
                 /* Empirical LDJ comparison: center the complete text pair.
                  * Native small text subtracts5 fromX. */
                 s32 center=(s32)fs_word(hud+0x104+(u32)side*4)+97;
                 s32 left=center-((s32)n*10+4+40)/2;
                 c=(unsigned long long)(s32)(left+5);
-                if(!(fs_auto()&(1u<<side))&&(fs_lanes()&(1u<<side))&&fs_shown((u32)side)&&fs_phase()>=5&&fs_phase()<8&&fs_font_ready())
+                if(fs_shows((u32)side))
                     fs_text(fs_side[side].late?"SLOW":"FAST",fs_side[side].late?4:1,left+(s32)n*10+4,fs_judge_y(hud,(u32)side)-13,100);
                 fs_pair_drawn|=1u<<side;
             }
@@ -337,7 +360,7 @@ unsigned long long fs_play(FS_ARGS)
         if(fs_auto()&(1u<<s)){LOOP_PAD();continue;}
         if(!(fs_lanes()&(1u<<s))){LOOP_PAD();continue;}
         u32 type=fs_type[is_dp?0:s];
-        if(type<3 && !(type==0&&fs_player_ghost(s)==1) && fs_shown(s)){
+        if(type<3 && !(type==0&&fs_player_ghost(s)==1) && fs_shown(s) && !fs_arcade_list(s,type)){
             s32 gap=(s32)fs_word(hud+0x108)-(s32)fs_word(hud+0x104);
             u32 short_word=gap>=100 && gap<400 && (type==2 || (type==1 && fs_word(hud)==4));
             const char *word=fs_side[s].late?(short_word?"SL":"SLOW"):(short_word?"FA":"FAST");

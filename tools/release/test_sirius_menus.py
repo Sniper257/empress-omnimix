@@ -376,6 +376,43 @@ class KeyWindow(unittest.TestCase):
 
 
 @unittest.skipIf(M is None, 'Pillow or numpy is not installed')
+class Boxes(unittest.TestCase):
+    def test_the_runtime_draws_on_them_where_their_pictures_leave_room(self):
+        import sirius_boxes as B
+        offdisc = lambda name: TOOLS.joinpath('offdisc', name).read_text(encoding='utf-8')
+        c, keys = offdisc('timing_box.c'), offdisc('option_keys.c')
+        self.assertIn('#define TB_BOX_WIDE %d\n' % B.WIDTH, c)
+        self.assertIn('#define TB_BOX (ARCADE_WINDOW?OK_BOXES:0x1290000u+%d)' % (M.screens.REMOD_BOX + 1), c)
+        self.assertIn('BADGE_DRAW_AT(TB_BOX+2,x+%d,y+%d,' % B.PHOTO[:2], c)
+        (x, y), (_, lower) = B.TWO
+        self.assertIn('x+%d,y+%d+%d*(s32)s,%d,%d,' % (x, y, lower - y, *(round(100 * s) for s in B.SMALL)), c)
+        self.assertIn('x+%d,y+%d,100,100,0,0,100,0,2,clip,layer-1);' % (B.PLATE[0], B.PLATE[1] - 1), c)
+        self.assertIn('#define OK_BOXES (OK_RED+3) ', keys)
+        self.assertIn('#define OK_BUTTONS (OK_BOXES+3) ', keys)
+
+    def test_both_buttons_are_dark_and_only_what_was_red_changes(self):
+        import sirius_boxes as B
+        left, top, right, bottom = B.PHOTO
+        def box(lit):
+            image = Image.new('RGBA', (B.WIDTH, 85), (0, 0, 0, 255))
+            image.paste((180, 190, 180, 255), B.PHOTO)
+            for n, y in enumerate((36, 55)):
+                image.paste((255, 90, 90, 255) if n == lit else (120, 120, 120, 255), (30, y, 42, y + 8))
+            return image
+        out = B.both_dark(box(0), box(1))
+        seen = {out.getpixel((x, y)) for x in range(left, right) for y in range(top, bottom)}
+        self.assertEqual(seen, {(180, 190, 180, 255), (120, 120, 120, 255)})
+        self.assertEqual(B.dark(box(0).crop(B.PHOTO)).getpixel((15, 10)), (90, 90, 90, 255))
+
+    def test_words_are_in_the_middle_of_the_bar(self):
+        import sirius_boxes as B
+        out = B.headed(Image.new('RGBA', (B.WIDTH, 85), (90, 90, 90, 255)), Image.new('L', (41, 12), 255))
+        white = [x for x in range(B.WIDTH) if out.getpixel((x, 8)) == (255, 255, 255, 255)]
+        self.assertEqual((white[0], white[-1]), (68, 108))
+        self.assertEqual(out.getpixel((67, 8)), B.NAVY)
+
+
+@unittest.skipIf(M is None, 'Pillow or numpy is not installed')
 class Headings(unittest.TestCase):
     def test_a_printed_heading_is_whole_and_clear_of_the_buttons(self):
         import sirius_rest as rest
