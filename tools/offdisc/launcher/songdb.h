@@ -79,6 +79,8 @@ typedef struct {                       /* per music-select context */
     u8 own[NVF];                       /* bit d = the folder has charts of difficulty d itself */
 } pool_t;
 
+enum { RANDOM_NOTES = 1, RANDOM_JUDGE = 2, RANDOM_BEAM = 4 };
+#define RANDOM_BEAMS 100u              /* launcher.cfg's `beampack` */
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
 #include "looks.h"
 #define OMNIMIX_RIVAL 0                 /* 1: OMNIMIX has RIVAL and all that shows one again (launcher/modes.h, launcher/rivals.h, rivals.c) */
@@ -101,7 +103,7 @@ typedef struct {
     u16 cover_fid[2];                  /* +104 launcher Lane cover: its narrow and wide data1 containers, 0 = in-game */
     u32 cover_pack;                    /* +108 ... its id (launcher.cfg coverpack), 0 = in-game */
     struct skin_set *set;              /* +112 the Notes and Judgement choices */
-    u32 beam_fid;                      /* +116 lane beams: their data1 container, 0 = EMPRESS's */
+    u32 beam_fid;                      /* +116 lane beams: their data1 container at normal length, 0 = EMPRESS's */
     u32 beam_pack;                     /* +120 ... their id (launcher.cfg beampack), 0 = EMPRESS's */
     u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, wide / whole */
     u32 menu_look;                     /* +140 GAME_* whose look the menus have, 0 EMPRESS's (*_menus.py): look_is() */
@@ -112,6 +114,7 @@ typedef struct {
     u8 modes[16];                      /* +160 mode select's rows, MODE_*; the last byte: how many (launcher/modes.h) */
     u32 rivals;                        /* +176 0: nothing of them is there (launcher/rivals.h) */
     u32 letters;                       /* +180 GAME_* whose letters and digits the play screen has at its arcade's places; 0: at EMPRESS's */
+    u32 random;                        /* +184 OMNIMIX: another one for each song, RANDOM_* (launcher.cfg: `*` for the name, RANDOM_BEAMS for the number) */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
@@ -380,7 +383,8 @@ struct event {
     u8 state[COURSE_BYTES(2)] __attribute__((aligned(4)));  /* kept in the profile like a course's results */
     u8 story[COURSE_BYTES(4)] __attribute__((aligned(4)));  /* the same: STORY's */
     u32 combo[LINCLE_COMBOS][2][2];     /* Lincle's other FULL COMBOs (custom_choices.c): containers 109 and 146 with each */
-    u16 note_first[2], choice_art, choice_text;        /* the other kinds of notes in 109 and 146, 0 = none; CUSTOMIZE's pictures and sentences of its added rows in 453 */
+    u16 note_first[2], choice_art, choice_text;        /* the other kinds of notes in 109 and 146, 0 = none; CUSTOMIZE's pictures and sentences of its added rows in 453, */
+    u16 length_art, length_text;        /* and of BEAM LENGTH */
     u16 reward[REWARDS];                /* the songs for them */
     u32 musics;                         /* CUSTOMIZE has the arcade's select musics */
     u16 preview;                        /* the next version's song that is there from the start (event.c), NOSLOT = not installed */

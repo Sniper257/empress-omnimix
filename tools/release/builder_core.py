@@ -119,6 +119,11 @@ TENTHS = {'lanebright': (0, 20), 'beamlen': (1, 20), 'noteh': (5, 30)}     # ten
 SHOWN_ONLY = ('remodgas',) + tuple(TENTHS)      # written only when the window had them: else their lines stay
 
 
+def tenths_text(key, n):
+    """As the launcher and the game show it: lane brightness from -10 to +10, 0 is the game's own."""
+    return '%.1f' % (n / 10) if key != 'lanebright' else '%+d' % (n - 10) if n != 10 else '0'
+
+
 def named(folder, listing, info):
     """(dir, name) for each line of a launcher list file; the name from the entry's own 'name ...' line."""
     out = []

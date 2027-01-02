@@ -259,8 +259,8 @@ The main menu contains:
   31 kHz-capable display and component cables, or an RGB connection that
   supports Sync-on-Green.
 - Songs: enable or disable installed song folders.
-- Skin settings: initial lane brightness, keybeam length, note artwork,
-  note height, frame pack, score display, the menus' look (SIRIUS, Resort Anthem or
+- Skin settings (lane cover, explosion, notes, judgement, keybeams and their length are in the game's CUSTOMIZE):
+  lane brightness, note height, frame pack, score display, the menus' look (SIRIUS, Resort Anthem or
   Lincle once that arcade folder was given to the Builder: SIRIUS changes the whole game,
   title to results, with its sounds and menu music. SIRIUS PS2 is that as a PS2 game would have been:
   the arcade's difficulty panel, no LEGGENDARIA and no ReMOD rank badges, its songs in the title
@@ -389,8 +389,8 @@ For a player already assigned to USB:
 ## Customize play scene
 
 Changes the look of the play screen while a demo plays, so you see every
-change as you make it. These are the launcher's Skin settings under the same
-names: what you save here shows in the launcher, and the other way round.
+change as you make it. What you save here shows in the game's CUSTOMIZE, and
+the other way round.
 
 - Skin: lane brightness, keybeam length, notes, note height, judgement,
   explosion and lane cover. The lane cover drops into view on its row.

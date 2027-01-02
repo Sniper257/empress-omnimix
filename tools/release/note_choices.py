@@ -1,11 +1,12 @@
 """NOTES as a category of CUSTOMIZE in the PS2 game of an arcade, and in Lincle's FULL COMBO as another (offdisc/custom_choices.c): SIRIUS and
 Resort Anthem have one kind of notes, the Lincle arcade twelve. Lincle's eleven others are added to copies of the game's finished
 containers, so that its own stay as they are and serve where there is no Lincle folder. Lincle's Qpro has a row there, too, which opens
-offdisc/qpro_screen.c:
+offdisc/qpro_screen.c. In each of the three the length of the keybeams is a row, which needs no Lincle folder:
 
   skins/menus/<game>/notes/109.if, 146.if     the play screen's, with four pictures for each kind (Lincle's have them already)
                            453.if             CUSTOMIZE, with the categories' names, help and icons
-                           numbers.txt        where the added ones begin: sprites in 109 and in 146, sprites and animations in 453"""
+                           numbers.txt        where the added ones begin: sprites in 109 and in 146 (0 without a Lincle folder), sprites and animations in
+                                              453, sprites and animations of BEAM LENGTH there"""
 import hashlib
 from pathlib import Path
 
@@ -31,12 +32,16 @@ ICON_ROWS = ((0, 1), 5), ((2,), 15)                     # of a kind's pictures, 
 GAP = 3
 # Letters of CUSTOMIZE's own words: (sprite, first column, last), the lit words and the small ones; None = a space
 LARGE, SMALL = (6, 0), (2, 1)                           # a space, and what is between two letters
-LETTERS = {'A': ((612, 14, 28), None), 'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
+LETTERS = {'A': ((612, 14, 28), (618, 9, 18)), 'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
            'S': ((614, 70, 84), (619, 50, 59)), 'F': ((615, 0, 14), (623, 0, 8)), 'U': ((613, 14, 28), (620, 9, 17)), 'L': ((612, 0, 14), (619, 30, 39)),
            'C': ((612, 62, 76), (618, 41, 49)), 'M': ((615, 42, 56), (623, 29, 39)), 'B': ((613, 90, 104), (620, 56, 64)),
-           'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88))}
+           'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88)), 'G': ((610, 56, 70), None), 'D': (None, (622, 30, 39)),
+           'V': ((612, 90, 104), (618, 60, 69)), 'X': ((614, 14, 28), (619, 9, 19)), 'Y': ((610, 98, 112), None)}
 TAIL = (7, 7, 9, 9), (10, 9, 12, 12)                    # what makes a large O a Q, white
-JOINED = {'H': ('U', 'A', (0, 4, 14, 28)), 'D': ('O', 'B', (0, 0, 3, 28))}        # large letters that none of the words has: one with a part of another
+JOINED = {'H': ('U', 'A', (0, 4, 14, 28)), 'D': ('O', 'B', (0, 0, 3, 28)), 'K': ('X', 'L', (0, 0, 5, 14))}      # large letters that none of the words has: one with a part of another,
+JOINED_SMALL = {'H': ('U', 'A', (0, 3, 8, 8)), 'G': ('C', 'O', (6, 4, 9, 8)), 'K': ('X', 'L', (0, 0, 3, 6))}    # and small ones, from their first row on
+SMALL_Y = 'FGBCD'                                       # bars of a small Y, as the game's own in CATEGORY, which the looks have drawn anew
+TURNED = {'J': 'L'}                                     # one seen in a mirror
 STROKE = 619, 60, 62                                    # an I in the small letters, which have no digits: a digit has its strokes, height and colours
 DIGIT, TURNS = 6, 3                                     # columns; rows from a digit's bar to the next
 BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'AFGCD', '6': 'AFGECD', '7': 'ABC', '8': 'ABCDEFG', '9': 'ABCDFG'}        # as a clock's: from the top round to the left, G in the middle
@@ -44,6 +49,7 @@ BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'A
 NOTE = (OPTIONS, 5, 390, 421, -1),
 COMBO = (SCREEN, 135, 1, 14, 0), (SCREEN, 129, 88, 104, -1), (OPTIONS, 9, 58, 86, -1), (OPTIONS, 14, 208, 223, -1)
 QPRO = (OPTIONS, 11, 316, 330, -1), (OPTIONS, 12, 167, 182, -1), (OPTIONS, 18, 39, 54, -1)
+BEAM = (OPTIONS, 14, 170, 200, -1), (OPTIONS, 24, 0, 29, -1), (OPTIONS, 42, 0, 16, -1)
 CHANGE, CHOOSE = (SCREEN, 137, 32, 131, 0), (SCREEN, 136, 32, 151, 0)
 HELP = 44                                               # FRAME's, whose times the new ones have
 
@@ -80,9 +86,27 @@ def joined(pieces, between, space=0):
 def word(native, text, small):
     space, between = SMALL if small else LARGE
     cut = lambda n, left, right: native.image(n).convert('RGBA').crop((left, 0, right, native.sprites[n].size[1]))
-    return joined([None if c == ' ' else digit(cut(*STROKE), c) if c in BARS else tailed(cut(*LETTERS['O'][small])) if c == 'Q' else
-                   patched(*(cut(*LETTERS[k][0]) for k in JOINED[c][:2]), JOINED[c][2]) if c in JOINED else cut(*LETTERS[c][small])
-                   for c in text], between, space)
+    lent = JOINED_SMALL if small else JOINED
+
+    def letter(c):
+        if c in BARS:
+            return digit(cut(*STROKE), BARS[c])
+        if c == 'Y' and small:
+            return digit(cut(*STROKE), SMALL_Y)
+        if c == 'Q':
+            return tailed(cut(*LETTERS['O'][small]))
+        if c in TURNED:
+            from PIL import ImageOps
+            return ImageOps.mirror(letter(TURNED[c]))
+        if c not in lent:
+            return cut(*LETTERS[c][small])
+        one, other = (cut(*LETTERS[k][small]) for k in lent[c][:2])
+        top = one.getbbox()[1] if small else 0
+        left, first, right, last = lent[c][2]
+        if right > one.width:
+            one = one.crop((0, 0, right, one.height))
+        return patched(one, other, (left, first + top, right, last + top))
+    return joined([None if c == ' ' else letter(c) for c in text], between, space)
 
 
 def patched(letter, other, box):
@@ -97,21 +121,21 @@ def tailed(letter):
     return letter
 
 
-def digit(stroke, n):
+def digit(stroke, bars):
     """One in the manner of the small letters: two pixels thick, its outer corners cut."""
     from PIL import Image
-    if not BARS[n]:
+    if not bars:
         return stroke
     wide, top, low = stroke.width, *stroke.getbbox()[1::2]
     out, right, middle = Image.new('RGBA', (DIGIT, stroke.height)), DIGIT - stroke.width, top + TURNS
     for bar, y in ('A', top), ('G', middle), ('D', low - wide):
-        if bar in BARS[n]:
+        if bar in bars:
             out.paste(stroke.crop((0, y, 1, y + wide)).resize((DIGIT, wide)), (0, y))
     for bar, x, y, end in ('F', 0, top, middle + wide), ('E', 0, middle, low), ('B', right, top, middle + wide), ('C', right, middle, low):
-        if bar in BARS[n]:
+        if bar in bars:
             out.paste(stroke.crop((0, y, wide, end)), (x, y))
-    for bars, at in ('AF', (0, top)), ('AB', (DIGIT - 1, top)), ('ED', (0, low - 1)), ('CD', (DIGIT - 1, low - 1)):
-        if set(bars) <= set(BARS[n]):
+    for corner, at in ('AF', (0, top)), ('AB', (DIGIT - 1, top)), ('ED', (0, low - 1)), ('CD', (DIGIT - 1, low - 1)):
+        if set(corner) <= set(bars):
             out.putpixel(at, (0, 0, 0, 0))
     return out
 
@@ -165,6 +189,15 @@ def icons(native, arts, combos=True, own=None):
     return [note_icon(native, notes) for notes in kinds], [combo_icon(native, arts, k) for k in range(len(COMBOS) if combos else 0)]
 
 
+def length_row(natives, native):
+    """BEAM LENGTH: an icon, its name, the game's own keybeams at each length and their names; the two sentences."""
+    import beam_pictures as B
+    columns = [B.beam_column(natives[PLAY[0]], n) for n in B.OWN]
+    native.sprites += [N.Sprite(image) for image in (B.beam_icon(native, columns), word(native, 'BEAM LENGTH', False), *B.lengths([columns, None, None]), *(word(native, n, True) for n in B.LENGTH_NAMES))]
+    for what in CHANGE, CHOOSE:
+        help_text(native, sentence(natives, (*BEAM, what)))
+
+
 def screen(natives, arts, combos):
     """CUSTOMIZE: for each category its icons, its name, the same small with each icon's number, two sentences; then for its animations the
     two again. The Qpro, one icon, is no choice."""
@@ -187,32 +220,42 @@ def file_of(folder, number):
 
 
 def build(source, megamix, look, label, progress=print):
-    """source: the Lincle arcade's data/graphic, or None; look: the game's folder in skins/menus, whose containers are finished."""
+    """source: the Lincle arcade's data/graphic, or None: no notes to choose; look: the game's folder in skins/menus, whose containers are finished."""
+    import beam_pictures
     folder = Path(megamix) / 'skins/menus' / look
     out, lincle = folder / FOLDER, look == 'lincle'
     files = [source / (name + '.bin') for name in (*(FILE % k for k in range(1, KINDS)), *((*COMBOS, 'qp_main', *('qp_%s_%s' % (Q.PARTS[kind][0], kind) for kind in Q.KINDS)) if lincle else ()))] if source else []
-    if not files or not all(f.is_file() for f in files) or not file_of(folder, SCREEN):
+    files = files if all(f.is_file() for f in files) else []
+    if not file_of(folder, SCREEN):
         for old in out.glob('*') if out.is_dir() else ():
             old.unlink()
         return False
     empress = M.own_containers(megamix, (*PLAY, SCREEN, OPTIONS))
     data = {n: (f.read_bytes() if (f := file_of(folder, n)) else empress[n]) for n in empress}
-    stamp = hashlib.sha256(b''.join([*(Path(f).read_bytes() for f in (__file__, N.__file__, Q.__file__, *files)), *data.values()])).hexdigest()
+    stamp = hashlib.sha256(b''.join([*(Path(f).read_bytes() for f in (__file__, beam_pictures.__file__, N.__file__, Q.__file__, *files)), *data.values()])).hexdigest()
     done = out / NUMBERS
     if done.is_file() and done.read_text().split()[-1:] == [stamp]:
-        progress('%s: notes to choose from: unchanged' % label)
+        progress('%s: rows of CUSTOMIZE: unchanged' % label)
         return True
-    arts, natives = resort_screens.Arts.of(source), {n: N.Native(d) for n, d in data.items()}
-    first = [resort_play.NOTES[n][0] if lincle else len(natives[n].sprites) for n in PLAY] + [len(natives[SCREEN].sprites), len(natives[SCREEN].animations)]
-    screen(natives, arts, lincle)
-    if not lincle:
-        for n in PLAY:
-            added(natives[n], n, arts)
-    made = {n: natives[n].packed() for n in ((SCREEN,) if lincle else (*PLAY, SCREEN))}
+    natives = {n: N.Native(d) for n, d in data.items()}
+    native = natives[SCREEN]
+    end = lambda: [len(native.sprites), len(native.animations)]
+    first = [resort_play.NOTES[n][0] if lincle else len(natives[n].sprites) for n in PLAY] if files else [0, 0]
+    first += end()
+    if files:
+        arts = resort_screens.Arts.of(source)
+        screen(natives, arts, lincle)
+        if not lincle:
+            for n in PLAY:
+                added(natives[n], n, arts)
+    first += end()
+    length_row(natives, native)
+    made = {n: natives[n].packed() for n in (*(PLAY if files and not lincle else ()), SCREEN)}
     out.mkdir(exist_ok=True)
-    done.unlink(missing_ok=True)
+    for old in out.glob('*'):
+        old.unlink()
     for n, d in made.items():
         (out / ('%d.if' % n)).write_bytes(d)
     done.write_text(' '.join(map(str, [*first, stamp])))
-    progress('%s: notes to choose from: made' % label)
+    progress('%s: rows of CUSTOMIZE: made%s' % (label, '' if files else ', without kinds of notes: they need the Lincle arcade\'s folder'))
     return True

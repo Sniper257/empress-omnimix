@@ -924,13 +924,13 @@ static int asset_same_chunk(u32 lba,u32 a,u32 b,u32 bytes)
  * Imported normal large animations alone bypass the whole-packed-file buffer.
  * This also handles a packed file larger than 708000, which native a590 waits
  * forever to allocate. No source-name, chart, frame or difficulty exceptions. */
-int qpro_worker(u32 *q);                /* qpro_screen.c */
+int qpro_worker(u32 *q), cl_worker(u32 *q);     /* qpro_screen.c, choice_list.c */
 int asset_queue(u32 *q)
 {
 #ifdef SPR_ASYNC
     if(sa_worker(q))return 1;
 #endif
-    if(qpro_worker(q))return 1;
+    if(qpro_worker(q)||cl_worker(q))return 1;
 #ifdef ASSET_PREVIEW_QUEUE
     if(ASSET_PREVIEW_QUEUE(q))return 1;
 #endif

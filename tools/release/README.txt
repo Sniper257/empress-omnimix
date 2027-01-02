@@ -243,8 +243,9 @@ The main menu contains:
   31 kHz-capable display and component cables, or an RGB connection that
   supports Sync-on-Green.
 - Songs: enable or disable installed song folders.
-- Skin settings: initial lane brightness, keybeam length, note artwork,
-  note height and frame pack.
+- Skin settings: lane brightness, note height, frame pack, music and menus.
+  Lane cover, explosion, notes, judgement, keybeams and their length are in
+  the game's CUSTOMIZE.
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START
@@ -370,8 +371,8 @@ Customize play scene
 --------------------
 
 Changes the look of the play screen while a demo plays, so you see every
-change as you make it. These are the launcher's Skin settings under the same
-names: what you save here shows in the launcher, and the other way round.
+change as you make it. What you save here shows in the game's CUSTOMIZE, and
+the other way round.
 
 - Skin: lane brightness, keybeam length, notes, note height, judgement,
   explosion and lane cover. The lane cover drops into view on its row.

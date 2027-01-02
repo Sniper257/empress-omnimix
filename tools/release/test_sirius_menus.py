@@ -209,7 +209,7 @@ class SiriusMenus(unittest.TestCase):
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)/\*', launcher)[1].strip(' ,').replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
         build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
-                                                    'if (sound_files())', 'if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || modes_build() || rivals_build() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks())')]
+                                                    'if (sound_files())', 'if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || modes_build() || rivals_build() || kingdom_files() || qpro_files() || (home && customize_rows()) || popup_files() || save_icon() || films() || title_marks())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens
@@ -284,15 +284,6 @@ class SiriusScreens(unittest.TestCase):
         M.screens.without_rose(native, M.blue)
         self.assertEqual((sprites[0].image.getpixel((9, 9)), sprites[1].image), ((90, 0, 0, 255), None))
         self.assertGreater(native.palettes[0](np.asarray(rose)[0])[0, 2], 100)
-
-    def test_the_settings_lane_has_what_the_game_draws_it_with(self):
-        import sirius_options
-        sizes = {'FLAME': (166, 378), 'RED_LINE': (144, 4)}
-        made = sirius_options.lane(mock.Mock(image=lambda name: Image.new('RGBA', sizes.get(name, (17, 6)))))
-        self.assertEqual((len(made), made[0].size, made[1].size), (9, (166, 216), (166, 216)))
-        keys, menu = ((Path(M.__file__).parent.parent / 'offdisc' / n).read_text() for n in ('option_keys.c', 'mod_menu.c'))
-        self.assertIn('OK_LANE (OK_CELLS+7)', keys)
-        self.assertTrue(re.search(r'W=166,H=216', menu))
 
     def test_the_progress_bars_light_loses_its_dots(self):
         import sirius_play

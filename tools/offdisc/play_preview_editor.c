@@ -14,8 +14,8 @@ static void pv_editor_update(void){u32 held=menu_navigation(menu.owner),press=he
 enum {PR_LANE,PR_BEAMLEN,PR_BEAM,PR_NOTES,PR_NOTEH,PR_JUDGE,PR_BOMB,PR_COVER,PR_BOMBSIZE,PR_JUDGEH,PR_TURN,PR_FRAME,
  PR_SCORE,PR_FASTSLOW,PR_COUNTERS,PR_BPM,PR_GHOST,PR_LAYOUT,PR_DPTYPE,PR_SAVE,PR_CANCEL,PR_ROWS};
 #define PR_BIT(r) (1u<<(r))
-#define PR_SHARED (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_SCORE)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
-#define PR_ART (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
+#define PR_SHARED (PR_BIT(PR_LANE)|PR_BIT(PR_BEAMLEN)|PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_SCORE)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
+#define PR_ART (PR_BIT(PR_BEAMLEN)|PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
 #define PR_PAGE 4u
 static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","KEYBEAMS","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","SCORE DISPLAY","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
 static int pr_value_row(u32 row){return row<=PR_BEAMLEN?(int)row:row==PR_NOTEH?2:row==PR_JUDGEH?3:-1;}
@@ -23,27 +23,19 @@ static int pr_value_row(u32 row){return row<=PR_BEAMLEN?(int)row:row==PR_NOTEH?2
 /* The skins in use: while the menu is open the note container is some skin's even for EMPRESS's own notes, which
  * every skin's container has too (preview_artwork.c) */
 static void pv_skins_use(const struct pv_skins *k,u32 open){
- struct skin_set *t=skin.set;
- if(t){
-  skin_note_files(t,k->note);
-  for(u32 w=0;open&&w<2;w++){LOOP_PAD();if(k->note&&t->n[k->note].file[w][1])continue;
-   for(u32 i=1;i<t->notes;i++){LOOP_PAD();const u32 *f=t->n[i].file[w];if(!f[1])continue;
-    u32 *entry=skin_word(SKIN_ENTRIES+skin_note_cont[w]*16);entry[1]=f[0];entry[2]=f[1];break;}
-  }
-  skin_note_sprites(&skin,k->note);skin_judge_file(t,k->judge);skin_judge_sprites(&skin,k->judge);
+ struct skin_set *t=skin.set;skins_use(k);
+ for(u32 w=0;t&&open&&w<2;w++){LOOP_PAD();if(t->note&&t->n[t->note].file[w][1])continue;
+  for(u32 i=1;i<t->notes;i++){LOOP_PAD();const u32 *f=t->n[i].file[w];if(!f[1])continue;
+   u32 *entry=skin_word(SKIN_ENTRIES+skin_note_cont[w]*16);entry[1]=f[0];entry[2]=f[1];break;}
  }
- const struct custom_art_pack *wide=pc_pack(k->cover),*narrow=wide?cs_pack(3,wide->id):0;
- skin.cover_pack=narrow?wide->id:0;skin.cover_fid[0]=narrow?narrow->fid:0;skin.cover_fid[1]=narrow?wide->fid:0;
- const struct custom_art_pack *beam=pb_pack(k->beam);skin.beam_pack=beam?beam->id:0;skin.beam_fid=beam?beam->fid:0;
- cs_apply();
 }
-static u32 pv_ready(u32 row,u32 k){return row==PR_NOTES?skin_note_ready(skin.set,k):skin_judge_ready(skin.set,k);}
+static u32 pv_ready(u32 row,u32 k){return k==(row==PR_NOTES?skin.set->notes:skin.set->judges)||(row==PR_NOTES?skin_note_ready(skin.set,k):skin_judge_ready(skin.set,k));}
 static u32 pv_choices(u32 row){
  if(row==PR_COVER)return pc_count();
- if(row==PR_BEAM)return pb_count();
+ if(row==PR_BEAM)return pb_count()+1;
  if(row==PR_FRAME)return 8;
  if(row!=PR_NOTES&&row!=PR_JUDGE)return 0;
- return !skin.set?1:row==PR_NOTES?skin.set->notes:skin.set->judges;
+ return !skin.set?1:1+(row==PR_NOTES?skin.set->notes:skin.set->judges);
 }
 static void pv_editor_display(void);
 static void pv_editor_begin(void){
@@ -58,10 +50,7 @@ static void pv_editor_begin(void){
   pv->nav_held[s]=pv->nav_repeat[s]=0;
  }
  cs_players(d);pv->display_draft=menu.draft;
- struct pv_skins *k=&pv->skins_was;k->note=skin.set?skin.set->note:0;k->judge=skin.set?skin.set->judge:0;
- k->cover=d->art[0][2]>=0?d->art[0][2]:cs_native_asset(1);
- for(u32 i=PC_RANDOM+1;skin.cover_pack&&i<pc_count();i++){LOOP_PAD();if(pc_pack(i)->id==skin.cover_pack){k->cover=i;break;}}
- k->beam=0;for(u32 i=1;skin.beam_pack&&i<pb_count();i++){LOOP_PAD();if(pb_pack(i)->id==skin.beam_pack){k->beam=i;break;}}
+ struct pv_skins *k=&pv->skins_was;skins_now(k,d);
  pv->skins=*k;
  pv->hide=RM_ACTIVE(RM_DETAIL)?PR_BIT(PR_FASTSLOW)|PR_BIT(PR_COUNTERS)|PR_BIT(PR_GHOST):0;     /* ReMOD's DETAIL OPTION */
  if(!skin.set||skin.set->notes<2)pv->hide|=PR_BIT(PR_NOTES);
@@ -97,14 +86,15 @@ static s32 pv_step(s32 v,u32 n,s32 delta){return (s32)(((u32)v+n*8+delta)%n);}
 static void pv_editor_change(u32 side,s32 delta){
  struct cs_preferences *d=&pv->cs_draft;struct mm_options *o=&pv->display_draft;s32 one=delta<0?-1:1,*v;int k=pr_value_row(pv->row);
  if(PR_BIT(pv->row)&PR_ART&&pv->art.attached!=1)return;
- if(k>=0){v=&d->value[k?side:0][k];*v+=one;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];cs_apply();}
+ if(k==1){d->value[0][1]=d->value[1][1]=cs_beam_tenths[(cs_beam_length(0)+3+one)%3];cs_apply();pv_art_change(PA_BEAM);}
+ else if(k>=0){v=&d->value[k?side:0][k];*v+=one;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];cs_apply();}
  else switch(pv->row){
  case PR_NOTES:case PR_JUDGE:
   v=pv->row==PR_NOTES?&pv->skins.note:&pv->skins.judge;
   do{LOOP_PAD();*v=pv_step(*v,pv_choices(pv->row),one);}while(!pv_ready(pv->row,*v));
   pv_art_change(pv->row==PR_NOTES?PA_NOTES:PA_JUDGE);break;
  case PR_COVER:pv->skins.cover=pv_step(pv->skins.cover,pc_count(),delta);pv_art_change(PA_COVER);break;
- case PR_BEAM:pv->skins.beam=pv_step(pv->skins.beam,pb_count(),one);pv_art_change(PA_BEAM);break;
+ case PR_BEAM:pv->skins.beam=pv_step(pv->skins.beam,pb_count()+1,one);pv_art_change(PA_BEAM);break;
  case PR_BOMB:
   v=&d->art[side][1];do{LOOP_PAD();*v=pv_step(*v,CUSTOM_BOMB_BASE+CUSTOM_ART_MAX+1,one);}while(*v>10&&!cs_pack(1,(u32)*v-CUSTOM_BOMB_BASE));
   pv_art_change(PA_BOMB+side);break;
@@ -159,15 +149,17 @@ static void pv_editor_value(char *text,u32 row,u32 side){
  static const char *const kinds[]={"A","B","C","D"};
  const struct cs_preferences *d=&pv->cs_draft;unsigned n=0;text[0]=0;int k=pr_value_row(row);
  if(k>=0){u32 v=d->value[k?side:0][k];
+  if(k==1){static const char *const lengths[]={"NORMAL","SHORT","VERY SHORT"};pv_text(text,&n,lengths[cs_beam_nearest(v)]);return;}
+  if(!k){if(v!=10)pv_text(text,&n,v>10?"+":"-");mm_number(text,39,&n,v>10?v-10:10-v);return;}        /* as in OPTIONS (lane_option.c) */
   if(k==3){if(v)mm_number(text,39,&n,v);else pv_text(text,&n,"OFF");}
   else{mm_number(text,39,&n,v/10);pv_text(text,&n,".");mm_number(text,39,&n,v%10);}
   return;
  }
  u32 type=~0u,off=0; /* TYPE A..: `off` is OFF */
  switch(row){
- case PR_NOTES:pv_text(text,&n,skin.set->n[pv->skins.note].name);return;
- case PR_JUDGE:pv_text(text,&n,skin.set->j[pv->skins.judge].name);return;
- case PR_BEAM:{const struct custom_art_pack *p=pb_pack(pv->skins.beam);pv_text(text,&n,p?p->name:"EMPRESS");return;}
+ case PR_NOTES:pv_text(text,&n,pv->skins.note==(s32)skin.set->notes?"RANDOM":skin.set->n[pv->skins.note].name);return;
+ case PR_JUDGE:pv_text(text,&n,pv->skins.judge==(s32)skin.set->judges?"RANDOM":skin.set->j[pv->skins.judge].name);return;
+ case PR_BEAM:{const struct custom_art_pack *p=pb_pack(pv->skins.beam);pv_text(text,&n,p?p->name:pv->skins.beam?"RANDOM":"EMPRESS");return;}
  case PR_BOMB:pv_text(text,&n,cs_bomb_name(d->art[side][1]));return;
  case PR_BOMBSIZE:mm_number(text,39,&n,d->bomb_size[side]);pv_text(text,&n,"%");return;
  case PR_COUNTERS:pv_text(text,&n,mm_counters(&pv->display_draft,side)?"ON":"OFF");return;

@@ -1,18 +1,19 @@
+enum {UI_BIND=1,UI_PREVIEW,UI_CHOICES,UI_KINDS=UI_CHOICES};     /* the settings menu's controllers, CUSTOMIZE PLAY SCENE, OMNIMIX's CUSTOMIZE (choice_list.c) */
 /* Mutually exclusive UI text shares the existing title read scratch.
- * Entry/exit occur only while native SELECT actions are held. No relocation,
+ * Entry/exit occur only while native SELECT actions are held, or as the scene CUSTOMIZE begins and ends. No relocation,
  * heap carveout, IOP reset or background loader. Exact build CRC is resident. */
 extern s32 vd_ui_read(const char *,void *,u32);
 extern u32 vd_on_disc(void);
 #ifndef UI_OVERLAY_TEST
 #define ui_flush(kind) (((void (*)(u32))0x10eee0)(kind))
 #endif
-volatile struct {u32 bytes,crc;} ui_specs[2]; /* Build fills the matching images. */
+volatile struct {u32 bytes,crc;} ui_specs[UI_KINDS]; /* Build fills the matching images. */
 static __attribute__((noinline,minsize)) void ui_release(void){
     ui_active=0;spr_read_bytes=0;spr_forget_result();
 }
 static __attribute__((noinline,minsize)) int ui_load(u32 kind){
     if(ui_active)return ui_active==kind;
-    if(kind<1||kind>2)return 0;
+    if(kind<1||kind>UI_KINDS)return 0;
 #ifdef SPR_ASYNC
     sa_retire();
 #endif
@@ -27,10 +28,11 @@ static __attribute__((noinline,minsize)) int ui_load(u32 kind){
     if(!end||end>90)return 0;
 #endif
 #ifdef PORTABLE_RUNTIME
-    const char *name=kind==1?"launcher/bind-ui-portable":"launcher/preview-ui-portable";
+    static const char *const names[UI_KINDS]={"launcher/bind-ui-portable","launcher/preview-ui-portable","launcher/choices-ui-portable"};
 #else
-    const char *name=kind==1?"launcher/bind-ui":"launcher/preview-ui";
+    static const char *const names[UI_KINDS]={"launcher/bind-ui","launcher/preview-ui","launcher/choices-ui"};
 #endif
+    const char *name=names[kind-1];
     mm_copy(path,root,end);n=end;path[n]=0;
     if(mm_append(path,127,&n,name,mm_length(name)))return 0;
 #ifdef PREP_WATCH

@@ -867,10 +867,10 @@ class Builder:
         def number(form, key):
             row = form.grid_size()[1]
             ttk.Label(form, text=self.t(key)).grid(row=row, column=0, sticky='w', pady=2)
-            tenths[key] = tk.StringVar(value='%.1f' % (current[key] / 10))
-            ttk.Spinbox(form, textvariable=tenths[key], from_=TENTHS[key][0] / 10, to=TENTHS[key][1] / 10,
-                        increment=0.1, format='%.1f', state='readonly', width=6).grid(row=row, column=1, sticky='w',
-                                                                                     padx=8, pady=2)
+            low, high = TENTHS[key]
+            names = [tenths_text(key, n) for n in range(low, high + 1)]
+            tenths[key] = tk.StringVar(value=names[current[key] - low]), names
+            ttk.Spinbox(form, textvariable=tenths[key][0], values=names, state='readonly', width=6).grid(row=row, column=1, sticky='w', padx=8, pady=2)
 
         # in the launcher's own order: its main menu, then its Skin settings
         pick(main, 'video', 'video', list(enumerate(VIDEO)), current['video'])
@@ -941,7 +941,7 @@ class Builder:
 
         def save():
             o = {k: next(x[0] for x in items if x[1] == box.get()) for k, (box, items) in boxes.items()}
-            o.update({k: round(float(v.get()) * 10) for k, v in tenths.items()})
+            o.update({k: TENTHS[k][0] + names.index(v.get()) for k, (v, names) in tenths.items()})
             o['styleoff'] = [d for d, v in styles.items() if not v.get()]
             titles = TC.enabled(megamix)
             TC.enable(megamix, o.pop('titles'))      # a PC-side choice: the cache takes it up

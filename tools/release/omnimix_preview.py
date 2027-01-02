@@ -186,13 +186,12 @@ def beam_preview(path):
     """The held beams of a turntable, a white and a blue lane above the judgement line."""
     import lane_beams as B
     from PIL import Image
-    held = [next(f for f in clip if f[2] <= 4 < f[3]) for clip in B.clips(path)[0]]
     out = Image.new('RGB', (246, 154), BACK[:3])
     x = (out.width - sum(round(part[1] * 1.5) + 2 for part in B.PARTS)) // 2
-    for (art, x0, _, _), part in zip(held, B.PARTS):
-        cell = Image.new('RGB', (part[1], B.HEIGHT))
-        cell.paste(Image.fromarray(art), (x0, B.HEIGHT - art.shape[0]))
-        cell = cell.resize((round(part[1] * 1.5), 150), Image.LANCZOS)
+    for lane, part in zip(B.held(B.container(B.Beam(path))), B.PARTS):
+        cell = Image.new('RGBA', lane.size, (0, 0, 0, 255))
+        cell.alpha_composite(lane)
+        cell = cell.convert('RGB').resize((round(part[1] * 1.5), 150), Image.LANCZOS)
         out.paste(cell, (x, 0))
         out.paste((200, 30, 30), (x, cell.height, x + cell.width, cell.height + 3))
         x += cell.width + 2
