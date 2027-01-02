@@ -68,13 +68,13 @@ static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
 
 static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
-static s32 mode_drawn[256],mode_draws,mode_dark;
+static s32 mode_drawn[256],mode_y[256],mode_draws,mode_dark;
 #define mode_black(level) (mode_dark=(level))
 #define MODE_NAME_TEST
 static s32 named,name_x[2];
 #define name_ask(container) 0
 #define name_draw(node) (name_x[named++&1]=I32((node)+8))
-static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;if(c==459)mode_drawn[mode_draws++&255]=a;}
+static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;if(c==459){mode_y[mode_draws&255]=p[1];mode_drawn[mode_draws++&255]=a;}}
 #undef GEM_LEVELS
 static s32 signs,sign_x;
 #define mode_sign_draw(scene,row,params) (signs++,sign_x=I32((params)+8))
@@ -257,6 +257,19 @@ int main(void){
  n=0;lincle_marker(1,0,MARKER_TOP,100,100,0,0,100,0,2,edge,3);assert(drawn[0].x+8==626&&drawn[0].y+11==66);
  for(s32 y=MARKER_TOP,was=0;y<=MARKER_TOP+MARKER_WAY;y++){n=0;lincle_marker(1,0,y,100,100,0,0,100,0,2,edge,3);assert(drawn[0].x+8>=619&&drawn[0].x+8<=626&&drawn[0].y>=was);was=drawn[0].y;if(y==MARKER_TOP+MARKER_WAY)assert(was+11==396&&drawn[0].x+8==626);}
  I32(params)=0x2d;assert(!select_draw(params));skin.home_game=skin.menu_look=0;
+ /* Resort Anthem's panels: none jumps, also when the next key comes on the way, there or back; then the chosen one stands in the middle */
+ {u32 scene[0xc0]={0};u8 modes[0x30]={0},*own=modes;s32 at[MODE_NAMED];
+  skin.home_game=skin.menu_look=GAME_RESORT;scene[0x2c/4]=3;memcpy((u8 *)scene+0x2d4,&own,sizeof own);
+  for(s32 k=0;k<MODE_NAMED;k++)at[k]=-999;
+  for(s32 t=0;t<400;t++){
+   s32 step=t>100&&t<300&&t%7==0?t%5?1:MODES-1:0,now[MODE_NAMED];
+   scene[0x38/4]=t;I32(modes+0x24)=(I32(modes+0x24)+step)%MODES;
+   mode_draws=0;mode_wheel((u8 *)scene);
+   for(s32 k=0;k<MODE_NAMED;k++)now[k]=-999;
+   for(s32 k=0;k<mode_draws;k++){s32 name=mode_drawn[k]-MODE_ROW_LIGHT-PANEL_PARTS;if(name>=0&&name<MODE_NAMED)now[name]=mode_y[k]+90;}
+   for(s32 k=0;k<MODE_NAMED;k++){if(t>90&&at[k]>-999&&now[k]>-999)assert(now[k]-at[k]<=16&&at[k]-now[k]<=16);at[k]=now[k];}
+   if(t>350)assert(now[skin.modes[I32(modes+0x24)%MODES]]==204);
+  }named=0;}
  /* Lincle's ovals: six places, one chosen; past the last one they go on by one and stand still again; the signs go as a mode is decided */
  {u32 scene[0xc0]={0};u8 modes[0x30]={0},*own=modes;s32 lit=0,right=-99;
   skin.home_game=skin.menu_look=GAME_LINCLE;scene[0x2c/4]=3;memcpy((u8 *)scene+0x2d4,&own,sizeof own);

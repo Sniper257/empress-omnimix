@@ -643,8 +643,9 @@ void mode_sign(const u8 *scene,s32 row,u8 *params)
     I32(params+8)=x;
 }
 /* Resort Anthem's list of modes (its mode_wait, mode_up, mode_down and mode_in): five panels, the chosen one open. They go on to the next
- * place in 15 frames, evenly; in the first 10 of them the one that leaves closes and the one that comes opens. A panel is its
- * upper and its lower part; what is drawn first is in front. */
+ * place in 15 frames, evenly; in the first 10 of them the one that leaves closes and the one that comes opens. The arcade takes no key
+ * meanwhile, the game does: what is left of the way is then added to the new one. A panel is its upper and its lower part; what is drawn
+ * first is in front. */
 #define PANEL_COME 60                   /* the screen's frame from which they come in from the right */
 #define PANEL_SIGNS 20                  /* .. and OK and EXIT come */
 #define PANEL_LAYER 7                   /* in front of the screen's frame */
@@ -659,28 +660,36 @@ static void mode_panels(const u8 *scene)
 {
     static const short place[7][3]={{565,-35,0},{541,44,50},{517,124,100},{493,204,100},{517,316,100},{541,396,50},{565,476,0}};    /* the upper part's middle, opacity */
     static const short come[20]={262,247,230,213,195,178,160,143,127,111,95,80,66,53,41,30,20,12,6,2};
-    static s32 was,step,tick;
+    static s32 was,left;                                                                    /* left: how far they still have to go, MODE_TURN to a place; + up */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
-    s32 frame=I32(scene+0x38),mode,rows,aside,k;
+    s32 frame=I32(scene+0x38),mode,rows,aside,far,k;
     mode=mode_chosen(state);rows=MODE_ROWS;
     k=(frame-PANEL_SIGNS)*8;
     if (k>0)mode_draw(MODE_ROW_LIGHT+PANEL_PARTS+MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);       /* OK and EXIT, before the panels */
     mode_plates(frame);
     aside=frame-PANEL_COME;
-    if (aside<=0) {was=mode;step=0;return;}
+    if (aside<=0) {was=mode;left=0;return;}
     aside=aside<20?come[aside]:0;
-    if (was!=mode) {step=(mode-was+rows)%rows==rows-1?-1:1;was=mode;tick=0;}
-    if (step && ++tick>=MODE_TURN)step=0;
+    if (was!=mode) {
+        left+=(mode-was+rows)%rows==rows-1?-MODE_TURN:MODE_TURN;
+        was=mode;
+        if (left>3*MODE_TURN)left-=MODE_TURN;
+        if (left<-3*MODE_TURN)left+=MODE_TURN;
+    }
+    far=left<0?-left:left;
+    k=far>MODE_TURN?2:far?1:0;                                                              /* faster to catch up */
+    left-=left<0?-k:k;
     if (frame>PANEL_COME+20)panel_draw(0,494,233,100);
-    for (k=0;k<7;k++) {
-        s32 from=step?k+step:k,part=step?tick:0,open=k==3?10:0,x,y,own;                     /* on the way from the place where it was */
-        if (from<0 || from>6) {LOOP_PAD();continue;}
-        if (step && k==3)open=part<10?part:10;
-        if (step && from==3)open=part<10?10-part:0;
-        x=place[from][0]+(place[k][0]-place[from][0])*part/MODE_TURN+aside;
-        y=place[from][1]+(place[k][1]-place[from][1])*part/MODE_TURN;
-        own=place[from][2]+(place[k][2]-place[from][2])*part/MODE_TURN;
-        if (!step)x=place[k][0]+aside,y=place[k][1],own=place[k][2];
+    for (k=-2;k<9;k++) {
+        s32 at=k*MODE_TURN+left,to=at/MODE_TURN,part=at%MODE_TURN,next=part?to+1:to,open,x,y,own;     /* between two places */
+        if (at<0 || at>6*MODE_TURN) {LOOP_PAD();continue;}
+        open=at-3*MODE_TURN;                                                                /* how far past the middle, or still to go there: */
+        if (left<0)open=-open;
+        open=open>0?MODE_TURN-open:MODE_TURN-5+open;
+        open=open<0?0:open<10?open:10;
+        x=place[to][0]+(place[next][0]-place[to][0])*part/MODE_TURN+aside;
+        y=place[to][1]+(place[next][1]-place[to][1])*part/MODE_TURN;
+        own=place[to][2]+(place[next][2]-place[to][2])*part/MODE_TURN;
         if (own>0) {
             panel_draw(PANEL_PARTS+row_mode((mode+k-3+2*rows)%rows),x,y,own);
             if (open)panel_draw(3,x,y,own/10);
