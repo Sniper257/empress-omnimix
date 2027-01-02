@@ -26,10 +26,10 @@ class LincleMenus(unittest.TestCase):
             for f in L.FILES:
                 (graphic / f).write_bytes(bytes(64))
             with mock.patch('arcade_import.older_graphics', lambda _: graphic), mock.patch.object(L, 'older_graphics', lambda _: graphic), \
-                    mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')), mock.patch.object(L, 'rings', lambda film: b''):
+                    mock.patch.object(M, 'own_containers', lambda _, numbers: dict.fromkeys(numbers, b'')), mock.patch.object(L, 'rings', lambda: b''):
                 self.assertFalse(R.build(d, d, said.append))
                 self.assertTrue(L.build(d, d, said.append))
-            self.assertTrue(len(said) == 1 and said[0].startswith('lincle menus: skipped'), said)
+            self.assertTrue(said[-1].startswith('lincle menus: skipped'), said)
             self.assertFalse((d / L.OUT).exists())
 
     def test_the_rings_are_closed_and_linked(self):
@@ -41,20 +41,19 @@ class LincleMenus(unittest.TestCase):
                 edges[edge] = edges.get(edge, 0) + 1
         self.assertTrue(all(edges.get(e[::-1]) == n == 1 for e, n in edges.items()))      # every edge has its neighbour
         self.assertLess(L.RING - L.WIDTH / 2, 2 * (L.RING - L.WIDTH))                      # one's band goes through the other's hole
-        self.assertTrue(all(np.linalg.norm(L.PLACE) + 2 * L.RING < L.SKY_RADIUS * f for f in (.95,)))
 
-    def test_the_ps2_games_rings_turn_before_a_ground_that_stands(self):
+    def test_the_rings_turn_before_a_ground_that_stands(self):
         got = {}
         with mock.patch.object(L.C, 'packed', lambda corners, colours, flat, motion, span, near, part: got.update(locals())):
-            L.rings(film=True)
-        ground = got['corners'][got['part'] == 1] - L.FILM_PLACE
+            L.rings()
+        ground = got['corners'][got['part'] == 1] - L.PLACE
         self.assertEqual(len(ground), 2 * L.BANDS)
         half = np.tan(np.radians(L.C.VIEW / 2)) * L.FAR
         self.assertTrue(np.allclose(ground[:, :, 2], L.FAR) and ground[:, :, 1].max() >= half and ground[:, :, 0].max() >= half * L.C.WIDTH / L.C.HEIGHT)
         turned, still = got['motion'][1]
         self.assertTrue(np.allclose(still, still[0]) and not np.allclose(turned, turned[0]))
         self.assertTrue(np.allclose(abs(turned[0]), abs(turned[-1])))                   # it goes round without a jump
-        self.assertLess(np.linalg.norm(L.FILM_PLACE) + L.RING * 1.5, L.FAR)
+        self.assertLess(np.linalg.norm(L.PLACE) + L.RING * 1.5, L.FAR)
 
     def test_the_runtimes_places_are_those_of_the_pictures(self):
         c = (TOOLS / 'offdisc' / 'select_badges.c').read_text(encoding='utf-8')

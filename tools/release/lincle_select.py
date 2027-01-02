@@ -27,7 +27,7 @@ QPRO = 94                                               # the player's figure
 ROAD, STEPUP_FILE = 95, '303party0.if'                  # STEP UP's road behind it all
 # the texts: right ends, tops, where they come from, when they come, in how many frames
 TEXTS = (293, 140, -10, 0, 21), (293, 159, -10, 5, 16), (293, 202, -10, 10, 11)
-DIGITS_FROM, BPM_PITCH, LOW, HIGH, NUMBER = 21, 14, (156, 222), (214, 222), (224, 212)
+DIGITS_FROM, LOW, HIGH, NUMBER = 21, (156, 222), (214, 222), (224, 212)
 AFTER = (152, 186, 65, 15), (189, 214, 65, 10), (231, 267, 65, 5)
 FADE = 30
 RIBBONS_COME, LEVELS = (16, 30), 60                  # OMNIMIX's panel opens; the pictures of levels among panel_pictures
@@ -103,13 +103,13 @@ def texts(native, art):
         r = M.still(number, x, y, start=t, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + frames, 100)))
         r.keys[0] = [(t, x + dx, y, 0), (t + frames, x, y, 0)]
         return r
-    digits = lambda first, at, pitch: [M.still(M.LOOK_OWN + first + k, at[0] + pitch * k, at[1], start=DIGITS_FROM, end=61, kind=CALLBACK) for k in range(3)]
+    digits = lambda first, at, pitch: [M.still(M.LOOK_OWN + first + k, at[0] + pitch * k, at[1], start=DIGITS_FROM, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((DIGITS_FROM, 100),)) for k in range(3)]
     shown = lambda n, records: R.shown(A[n], R.Animation(length=60), records)
     word, dash = (R.named(art, art.animation('bpm'), (name,)) for name in ('bpm', 'bpm_kara'))
     for r in (*word, *dash):
         r.end = 61
-    shown(W.BPM, [*digits(2, HIGH, BPM_PITCH), *word])
-    shown(W.BPMS, [*digits(2, LOW, BPM_PITCH), *digits(5, HIGH, BPM_PITCH), *dash, *word])
+    shown(W.BPM, [*digits(2, HIGH, W.BPM_PITCH), *word])
+    shown(W.BPMS, [*digits(2, LOW, W.BPM_PITCH), *digits(5, HIGH, W.BPM_PITCH), *dash, *word])
     shown(W.NUMBER, digits(26, NUMBER, W.PITCH))
     folder = art.animation('category_change')
     for n, name in enumerate(('ss_playdata', 'ss_lv_aaa')):

@@ -276,7 +276,7 @@ def builders(home=True):
     """{container: what changes it}; home: of the PS2 game, else of OMNIMIX"""
     import lincle_home
     made = {**lincle_home.BUILD, **BUILD}
-    return made if home else R.in_omnimix(made, lincle_select)
+    return made if home else R.in_omnimix(made, lincle_select, lincle_play)
 
 
 def more(originals, arts, page, home=True):

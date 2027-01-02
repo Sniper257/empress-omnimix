@@ -46,7 +46,7 @@ TITLES = {101: 'all', 105: '16th', **dict(zip((119, 112, 113, 111, 114, 115, 118
           78: 'rival', 145: 'version', 148: 'difficulty', 144: 'alphabet', 146: 'playdata'}
 NUMBER_DIGITS = 174
 WINDOW = 37, 126, 195                                   # the window that waits under the foot of the screen
-PITCH = 17
+PITCH, BPM_PITCH = 17, 14                                # from digit to digit: MUSIC NUMBER, BPM (1008234f, 100815c8)
 # STORY: whose stage it is, and how much of its list was cleared
 STORY_PERSON, STORY_LINES, STORY_FROM, STORY_SHEET = 'c%d_%d_chara', ('txt_clear_made', 'txt_allclear_made', 'tassei_slash', 'tassei_kyoku'), 60, 'person'
 EVENT_FILE, STORY_FILE = '303event5.if', '303party%d.if'
@@ -154,7 +154,7 @@ def texts(native, art, number=250):
     A = native.animations
     calls = lambda clip, records: R.shown(A[clip], R.Animation(length=60), records)
     come = lambda number, x, y, t: M.still(number, x, y, start=t, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + 8, 100)))
-    three = lambda first, x: [come(first + k, x + PITCH * k, 225, 8 + 2 * k) for k in range(3)]
+    three = lambda first, x: [come(first + k, x + BPM_PITCH * k, 225, 8 + 2 * k) for k in range(3)]
     label = R.named(art, art.animation('bpm'), ('bpm',))
     dash = R.named(art, art.animation('bpm'), ('bpm_kara',))
     calls(BPM, [*three(M.LOOK_OWN + 2, 128), *label])
@@ -174,7 +174,7 @@ def story_texts(native, art):
     """A STORY song's, further to the right: the person whose stage it is stands at the left."""
     A = native.animations
     come = lambda number, x, y: M.still(number, x, y, end=61, kind=CALLBACK)
-    three = lambda first, x: [come(M.LOOK_OWN + first + k, x + PITCH * k, 233) for k in range(3)]
+    three = lambda first, x: [come(M.LOOK_OWN + first + k, x + BPM_PITCH * k, 233) for k in range(3)]
     label, dash = (R.named(art, art.animation('bpm_story'), (name,)) for name in ('bpm', 'bpm_kara'))
     for n, records in (BPM, [*three(2, 241), *label]), (BPMS, [*three(2, 241), *three(5, 300), *dash, *label]), \
                       (SONG, [come(LEFT + 2, 160, 152), come(LEFT + 3, 87, 170), come(LEFT + 4, 141, 214)]):

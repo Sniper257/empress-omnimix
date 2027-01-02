@@ -2287,10 +2287,11 @@ static const char *frame_letters(void)
     return path && fsize(path) > 0 ? path : 0;
 }
 
-/* GAME_* whose letters and digits the play screen has: the chosen frame brings its arcade's, else they are the look's */
+/* GAME_* whose letters and digits the play screen has where its arcade has them: with a frame that brings them, or in its PS2 game. OMNIMIX's
+ * other frames have the look's in the places of EMPRESS's (resort_play.py, on_empress) */
 static int play_letters(void)
 {
-    if (!frame_letters()) return menu_look;
+    if (!frame_letters()) return home_game;
     return frame_pack >= LINCLE_FRAME_PACK ? GAME_LINCLE : frame_pack >= RESORT_FRAME_PACK ? GAME_RESORT : GAME_SIRIUS;
 }
 
@@ -2669,12 +2670,12 @@ static u8 menu_part[CONTAINERS];                /* the containers that the chose
 static u8 menu_part_ps2[CONTAINERS];            /* those that it has a second one of (part_ps2) */
 static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 /* in OMNIMIX song select is its own; of SIRIUS's look, which was there before the arcades' PS2 games and has all else twice, it has the courses, the
- * credits and the score graph's panel at the arcade's frames */
+ * credits, RECORDS without rivals and the score graph's panel at the arcade's frames */
 static int part_ps2(int cont)
 {
     if (look_later()) return menu_part_ps2[cont];
     if (cont == 189 || cont == 190) return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && FRAME_SIRIUS(frame_pack)));     /* the score graph's panel at SIRIUS's frames */
-    return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && cont != 305 && (cont == 1 || sdb->courses)));
+    return menu_part_ps2[cont] && (home || (menu_look == MENU_SIRIUS && cont != 303 && (cont == 1 || cont == 305 || sdb->courses)));
 }
 /* whether the look, or its PS2 game, has the container */
 static int menu_there(int cont) { return menu_part[cont] || part_ps2(cont); }

@@ -113,7 +113,7 @@ typedef struct {
     u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
-    u32 letters;                       /* +160 GAME_* whose letters and digits the play screen has, its frame's or the look's; 0 EMPRESS's */
+    u32 letters;                       /* +160 GAME_* whose letters and digits the play screen has at its arcade's places; 0: at EMPRESS's */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

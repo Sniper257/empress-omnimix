@@ -47,7 +47,10 @@ static void animation_draw(u32 container,u32 animation,s32 tick,u32 over,s32 x,s
     ANIMATION_DRAW(container,animation,tick,over,params);
 }
 #define SLOT_STEP 75                    /* from one gem to the next */
-#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in a PS2 game, where they are at the arcade's places, nor in Lincle's look, whose end as far left */
+/* genre, title, artist, BPM and MUSIC NUMBER stand so much further left than the look has them: room for the wheel's badges. Resort Anthem's
+ * move only as far as a long one needs (text_step); Lincle's end as far left already; a PS2 game has them at its arcade's places */
+static const u8 info_shift[]={33,50,0,0};
+#define INFO_SHIFT (skin.home_game?0:info_shift[LOOK_NOW])
 #define BADGE_W 23
 #define BADGE_H 17
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
@@ -106,7 +109,7 @@ static void shade_gem(const u8 *params,s32 slot)
  * SIRIUS's at the left beside it. It comes with the title, whose params these are: from the same side, with its flashes, and
  * behind it: the game shows what it is given first over the rest. Returns whether the title was drawn */
 #define SONG_TITLE 0x2a
-#define TITLE_X (skin.home_game?346:346-INFO_SHIFT)
+#define TITLE_X (346-INFO_SHIFT)
 static s32 logo_with_title(u8 *params)
 {
     static const short place[2][3]={{296,136,176},{18,152,161}};                            /* its right or left end, its middle, the title's y */
@@ -314,6 +317,25 @@ static s32 stage_sprite(void)
     s32 stage=I32(MS_STATE+0x34),n=stage<0?-1:(s32)(STAGE_SPRITES[stage]&0xffff)-STAGE_FIRST;
     return n>5?-1:n;
 }
+/* In OMNIMIX the signs stand where the arcade's longest titles end: how far a song's texts, all three, go to the left for them, which keeps
+ * them off the dial under their place where it can be */
+#define TEXT_LEFT 87
+#define TEXT_END (RM_ACTIVE(RM_DJLEVEL)?308:343)
+#define TEXT_STEP 33
+static s32 text_step(s32 song)
+{
+    const u32 sprite[3]={spr_panel_genre(song),spr_panel_big(song),spr_panel_artist(song)};
+    s32 i,most=0;
+    if (skin.home_game)return 0;
+    for (i=0;i<3;i++) {
+        short size[4];
+        LOOP_PAD();
+        if ((s32)sprite[i]<=0)continue;
+        sprite_size(sprite[i],size);
+        if (TEXT_LEFT+size[2]-TEXT_END>most)most=TEXT_LEFT+size[2]-TEXT_END;
+    }
+    return most<TEXT_STEP?most:TEXT_STEP;
+}
 static s32 resort_text(u8 *params,s32 kind)
 {
     static const signed char beat[6]={-1,2,1,2,2,0};
@@ -332,6 +354,7 @@ static s32 resort_text(u8 *params,s32 kind)
     if ((s32)sprite<=0)return 1;
     I32(params+0x18)=I32(params+0x38)=0;
     if (look_is(GAME_LINCLE)) {short size[4];sprite_size(sprite,size);I32(params+0x18)=size[2];}
+    else if (kind>1)I32(params+8)-=text_step(song);
     BADGE_DRAW(sprite,2,params);
     return 1;
 }
@@ -843,17 +866,16 @@ s32 decide_draw(u8 *params)
     return 1;
 }
 
-/* the song's or folder's text beside the wheel, by its animations (container 303): BPM, song, MUSIC NUMBER, folder title. The last two are no
- * longer than they were in Resort Anthem's look */
+/* the song's or folder's text beside the wheel, by its animations (container 303): BPM, folder title, MUSIC NUMBER, song */
 static void select_layout(u8 *scene)
 {
-    static const u8 info[]={2,3,0x18,4,0x10};
-    u32 at,i,moved=look_is(GAME_RESORT)?3:sizeof info;
-    if (skin.home_game || look_is(GAME_LINCLE))return;
+    static const u8 info[]={2,3,4,0x10,0x18};
+    u32 at,i;
+    if (!INFO_SHIFT)return;
     for (at=0x9c;at<0xc0;at+=4) {
         u8 *part=*(u8 **)(scene+at);
         if (!part || (*(u32 *)part>>16)!=0x12f)continue;
-        for (i=0;i<moved;i++) {if (*(u16 *)part==info[i])*(short *)(part+8)=-INFO_SHIFT;LOOP_PAD();}
+        for (i=0;i<sizeof info;i++) {if (*(u16 *)part==info[i])*(short *)(part+8)=-INFO_SHIFT;LOOP_PAD();}
         LOOP_PAD();
     }
 }

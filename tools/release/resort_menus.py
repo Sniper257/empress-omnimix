@@ -67,14 +67,18 @@ def lit_box(arcade, name):
     return arcade.image('diff_' + name).crop(LIT_BOX)
 
 
+LARGE_L = 20, 43, 5                                      # LEGGENDARIA's first letter: its width, height and stroke, as the N's of NORMAL
+
+
 def chosen_word(arts, size):
     """LEGGENDARIA as the arcade writes a difficulty after the choice: a large letter and small ones, from black to its colour."""
     import numpy as np
     from PIL import Image
-    (wide, high), first, rest = size, arts.titles.slim('L', size[1] - 1), arts.titles.slim('EGGENDARIA', 15)
-    mask, room = Image.new('L', size), wide - first.width - 1
-    mask.paste(first.getchannel('A'), (0, high - 1 - first.height))
-    mask.paste(rest.getchannel('A').resize((min(room, rest.width), rest.height), Image.LANCZOS), (first.width + 1, high - 1 - rest.height))
+    (wide, high), rest = size, arts.titles.slim('EGGENDARIA', 15)
+    mask, (across, down, stroke) = Image.new('L', size), LARGE_L
+    mask.paste(255, (0, 0, stroke, down))
+    mask.paste(255, (0, down - stroke, across, down))
+    mask.paste(rest.getchannel('A').resize((min(wide - across - 1, rest.width), rest.height), Image.LANCZOS), (across + 1, down - rest.height))
     share = np.linspace(0, 1, high)[:, None, None]
     out = Image.fromarray(np.broadcast_to(np.array((84, 0, 112)) * share, (high, wide, 3)).astype(np.uint8)).convert('RGBA')
     out.putalpha(mask)
@@ -92,8 +96,8 @@ def dark(arcade, name):
 
 
 def panel(arcade, names):
-    """The black bar with the boxes that are not chosen."""
-    x = M.FIRST - M.PANEL[0]
+    """The black bar with the boxes that are not chosen, as far round them as the arcade's."""
+    x = BAR_BOXES['normal']
     out = sliced(arcade.image('dif_bg').crop((0, 0, 200, 16)).resize((200, 62)), (x + M.PITCH * (len(names) - 1) + M.BOX + 9, 62), 8)
     for name in names:
         if name == 'leggendaria':
@@ -105,7 +109,7 @@ def panel(arcade, names):
 
 
 def panel_at(arcade, names):
-    return panel(arcade, names), M.PANEL
+    return panel(arcade, names), (M.FIRST - BAR_BOXES['normal'], M.PANEL[1])
 
 
 def score_window(native, arcade):

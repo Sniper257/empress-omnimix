@@ -800,9 +800,10 @@ class Arts:
         return resort_letters.Titles(self)
 
 
-def in_omnimix(builders, select):
-    """A PS2 game's builders for OMNIMIX: without what that has not, and with its own wheel and song select."""
-    return {n: change for n, change in {**builders, **select.OMNIMIX}.items() if n not in ONLY_PS2}
+def in_omnimix(builders, *parts):
+    """A PS2 game's builders for OMNIMIX: without what that has not, and with the OMNIMIX of these parts."""
+    own = {n: change for part in parts for n, change in part.OMNIMIX.items()}
+    return {n: change for n, change in {**builders, **own}.items() if n not in ONLY_PS2}
 
 
 def builders(home=True):
@@ -813,7 +814,7 @@ def builders(home=True):
     import resort_select
     import resort_tutorial
     made = {**resort_select.BUILD, **resort_tutorial.BUILD, **resort_home.BUILD, **BUILD, **resort_play.BUILD, **resort_ending.BUILD}
-    return made if home else in_omnimix(made, resort_select)
+    return made if home else in_omnimix(made, resort_select, resort_play)
 
 
 def more(originals, arts, page, home=True):
@@ -842,6 +843,8 @@ def made(originals, arts, progress, page=None, label='resort anthem', builders=b
             out['%d.if' % number if number == SELECT and not home else M.PS2 % number] = native.packed(**how)
         except M.FAILURES as e:
             failed(S.NAMES.get(number, number), e)
+            if number == SELECT:                        # without it there is no look
+                raise
     for what, make in more(originals, arts, page, home):
         try:
             out.update((name if isinstance(name, str) else M.PS2 % name, data) for name, data in make().items())

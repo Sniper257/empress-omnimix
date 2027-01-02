@@ -96,8 +96,12 @@ def build(folder, megamix, progress=print):
 
 
 def catalogued(megamix, mark, made):
-    """Packs [(kind, number, label, (container, ticks, middle))] as files that begin with `mark`, and their lines in the catalogue."""
+    """Packs [(kind, number, label, (container, ticks, middle))] as files that begin with `mark`, and their lines in the catalogue. The light
+    of held notes is a PS2 game's: OMNIMIX has the newest arcade's (explosion_packs.build_holds) in every look."""
+    from home_games import home_of
     out, lines = Path(megamix) / X.COMPILED, []
+    if not home_of(megamix):
+        made = [pack for pack in made if pack[:2] != (0, X.HOLD_ID)]
     out.mkdir(parents=True, exist_ok=True)
     for kind, pack, label, (data, ticks, (x, y)) in made:
         name = '%s%d_%d-%s.bin' % (mark, kind, pack, hashlib.sha256(data).hexdigest()[:12])
