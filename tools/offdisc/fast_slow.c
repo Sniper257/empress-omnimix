@@ -63,8 +63,6 @@ static struct {u32 fast,slow,stamp,shown,late;} fs_side[2];
 static u32 fs_fresh=1; /* the counts are of the play before, which its result shows: they go with the next one's first judgement */
 /* TYPE survives the per-song counter reset, matching the supplied mod. */
 static u32 fs_type[2];
-/* ACCURACY MODE: the arcades show them during a song where the ghost score is, and only with that (bm2dx.exe 2009122100, 0x41d3c0) */
-static u32 fs_type_of(u32 side){side=fs_dp()?0:side;if(accurate()){u32 ghost=fs_player_ghost(side);return ghost?ghost-1:3;}return fs_type[side];}
 static u32 fs_pair_drawn;
 static void fs_pair_fallback(void);
 #if !defined(FAST_SLOW_TEST) || defined(FS_GHOST_DRIVER_TEST)
@@ -289,7 +287,9 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
 #if !defined(FAST_SLOW_TEST) || defined(FS_GHOST_DRIVER_TEST)
     if(fs_ghost_side<2&&side!=fs_ghost_side)return 0;
 #endif
-    if(hud&&mode&&side<2){
+    /* ACCURACY MODE: EMPRESS's own places, which are the three arcades' (Lincle's 10111850) */
+    if(hud&&mode>1&&side<2&&accurate())d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-235);
+    else if(hud&&mode&&side<2){
         if(mode>1){s32 fx,fy;fs_word_position(hud,(u32)side,mode-1,&fx,&fy);d=(unsigned long long)(s32)(fy+27);}
         else d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-*(short *)(unsigned long)(hud+0x10c));
         if(mode>1){
@@ -299,7 +299,7 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
                 c=(unsigned long long)(s32)(x+5);
             }
         }
-        if(mode==1&&fast_slow_enabled&&fs_type_of((u32)side)==0){
+        if(mode==1&&fast_slow_enabled&&fs_type[fs_dp()?0:(u32)side]==0){
             const char *text=(const char *)(unsigned long)a;u32 n=0;
             while(n<16&&text[n]){n++;LOOP_PAD();}
             if(n&&n<16){
@@ -332,10 +332,11 @@ unsigned long long fs_play(FS_ARGS)
     if(!fast_slow_enabled || !fs_font_ready())return r;
     u32 hud=fs_word(0x2ad5e8),p=fs_phase();
     if(!hud || p<5 || p>=8)return r;
+    u32 is_dp=fs_dp();
     for(u32 s=0;s<2;s++){
         if(fs_auto()&(1u<<s)){LOOP_PAD();continue;}
         if(!(fs_lanes()&(1u<<s))){LOOP_PAD();continue;}
-        u32 type=fs_type_of(s);
+        u32 type=fs_type[is_dp?0:s];
         if(type<3 && !(type==0&&fs_player_ghost(s)==1) && fs_shown(s)){
             s32 gap=(s32)fs_word(hud+0x108)-(s32)fs_word(hud+0x104);
             u32 short_word=gap>=100 && gap<400 && (type==2 || (type==1 && fs_word(hud)==4));
@@ -352,7 +353,7 @@ unsigned long long fs_play(FS_ARGS)
 static void fs_pair_fallback(void){
  if(!fast_slow_enabled||!fs_font_ready()||fs_phase()<5||fs_phase()>=8)return;
  u32 hud=fs_word(0x2ad5e8);if(!hud)return;
- for(u32 s=0;s<2;s++){LOOP_PAD();if((fs_pair_drawn&(1u<<s))||fs_type_of(s)||fs_player_ghost(s)!=1||(fs_auto()&(1u<<s))||!(fs_lanes()&(1u<<s))||!fs_shown(s))continue;
+ for(u32 s=0;s<2;s++){LOOP_PAD();if((fs_pair_drawn&(1u<<s))||fs_type[fs_dp()?0:s]||fs_player_ghost(s)!=1||(fs_auto()&(1u<<s))||!(fs_lanes()&(1u<<s))||!fs_shown(s))continue;
   s32 x,y;fs_word_position(hud,s,0,&x,&y);fs_text(fs_side[s].late?"SLOW":"FAST",fs_side[s].late?4:1,x,y,100);
  }
 }

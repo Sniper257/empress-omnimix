@@ -247,6 +247,9 @@ The main menu contains:
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START
   (on any controller) while "Autoboot enabled" shows to get the menu back.
+- Accuracy mode (SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): only the play
+  options that the arcade has. What you had chosen is back when it is off,
+  and no EX-HARD clear is lost.
 - Bind USB controller: assign and configure a USB controller for either player.
 - Change game file location: select another installation, then restart
   the launcher.
