@@ -1025,7 +1025,10 @@ def empress(megamix, progress=print):
             native.tuck = dict(enumerate(pictures, first)), EMPRESS_COLOURS
             made[number] = native.packed()
         return made
-    converted('empress', megamix, EMPRESS, (), (sirius_options.__file__,), {}, make, progress, (294, 297))
+    try:
+        converted('empress', megamix, EMPRESS, (), (sirius_options.__file__,), {}, make, progress, (294, 297))
+    except FAILURES as e:                               # without them her windows stay as they are
+        progress('empress menus: skipped (%s)' % (str(e) or type(e).__name__))
 
 
 def main(argv=None):
