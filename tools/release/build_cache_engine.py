@@ -13,7 +13,7 @@ def build(capsule,output):
         z_release=z.read('release.json')
         for target in ('console','host'):
             wasm=output/(target+'.wasm');flags=['-DPORTABLE_LAUNCHER','-DUSB_HID']if target=='console'else[]
-            cmd=['zig','cc','-target','wasm32-wasi','-O2',*flags,'-I'+str(ROOT/'tools/offdisc'),'-Wl,--global-base=33554432','-Wl,-z,stack-size=851968','-Wl,--initial-memory=67108864','-Wl,--max-memory=268435456',str(ROOT/'tools/offdisc/cache_builder.c'),str(ROOT/'tools/offdisc/launcher/cont.c'),'-o',str(wasm)]
+            cmd=['zig','cc','-target','wasm32-wasi','-O2','-DCONT_PACK',*flags,'-I'+str(ROOT/'tools/offdisc'),'-Wl,--global-base=33554432','-Wl,-z,stack-size=851968','-Wl,--initial-memory=67108864','-Wl,--max-memory=268435456',str(ROOT/'tools/offdisc/cache_builder.c'),str(ROOT/'tools/offdisc/launcher/cont.c'),'-o',str(wasm)]
             subprocess.run(cmd,check=True)
             recipe=json.loads(z.read('recipes/id-'+target+'.json'));package=recipe['package'];stem='vdisc-portable'if target=='console'else'vdisc'
             names=['MEGAMIX.ELF','EMPRESS/SLPM_552.21','catalog/charts.txt','catalog/sort.txt','launcher/'+stem+'.bin','launcher/'+stem+'.txt']

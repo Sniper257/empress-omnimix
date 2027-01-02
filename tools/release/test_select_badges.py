@@ -1,4 +1,5 @@
 import json
+import random
 import shutil
 import struct
 import subprocess
@@ -11,6 +12,7 @@ import charge_notes as C
 import explosion_packs as X
 import holds_format as H
 import text_native as T
+from bga_codec import lzss_encode
 from test_explosion_packs import frames
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -74,6 +76,17 @@ int main(int n, char **v)
 }
 '''
 
+PACK = r'''
+#include "cont.c"
+int main(int n, char **v)
+{
+    static u8 in[1 << 20], out[9 << 17]; FILE *f = fopen(v[n - 1], "rb");
+    int len = fread(in, 1, sizeof in, f);
+    fclose(f); fwrite(out, 1, lzss_pack(in, len, out), stdout);
+    return 0;
+}
+'''
+
 
 class SelectBadges(unittest.TestCase):
     def compiled(self, d, args):
@@ -131,6 +144,33 @@ class SelectBadges(unittest.TestCase):
         for n in (0, 2, 3):
             for p, q in zip(before.sprite(n)[2], after.sprite(n)[2]):
                 self.assertLess(max(abs(a - b) for a, b in zip(p, q)), 16)
+
+    def test_what_changes_is_packed_on_the_pc_and_unpacks_to_the_same(self):
+        data = X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])
+        w, h = T.Container(data).rects[1][2:]
+        launcher = TOOLS / 'offdisc/launcher'
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'in').write_bytes(data)
+            (d / 'main.c').write_text(PACK)
+            exe = self.compiled(d, ['-DCONT_PACK', '-I', launcher, d / 'main.c'])
+            noise = random.Random(7)
+            for raw in (b'', b'a', b'ab', bytes(9000), bytes(noise.randrange(256) for _ in range(5000)), bytes(noise.randrange(3) for _ in range(20000)),
+                        b'some of it again ' * 900, bytes(range(256)) * 40 + bytes(4200) + bytes(range(256)) * 3):
+                (d / 'raw').write_bytes(raw)
+                packed = subprocess.run([exe, str(d / 'raw')], check=True, capture_output=True).stdout
+                self.assertEqual(T.lzss(packed, len(raw)) if raw else b'', raw)
+                self.assertLessEqual(len(packed), len(lzss_encode(raw, 48)) * 1.02)
+            out = {}
+            for name, more in (ADD, ()), (PAINT, (str(w), str(h))):
+                for pack in (), ('-DCONT_PACK',):
+                    (d / 'main.c').write_text(name)
+                    exe = self.compiled(d, [*pack, '-I', launcher, d / 'main.c', launcher / 'cont.c'])
+                    subprocess.run([exe, str(d / 'in'), str(d / 'out'), *more], check=True)
+                    out[pack] = (d / 'out').read_bytes()
+                plain, packed = (T.Container(x) for x in out.values())
+                self.assertEqual([plain.chunk(n) for n in range(len(plain.sizes) + 1)], [packed.chunk(n) for n in range(len(plain.sizes) + 1)])
+                self.assertLess(len(packed.data), len(plain.data))
 
     def test_added_sheets_are_no_larger_than_their_sprites_need(self):
         data = X.container([[(X.trimmed(frames()[:4], (20, 20)), (20, 20), 1)]])

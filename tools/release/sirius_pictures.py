@@ -17,7 +17,9 @@ RANKS = [('SP', 31, 38), ('DP', 50, 55)]                            # 1st kyu's 
 CLASS = {**{first + k: '%s%dKYU' % (style, k + 1) for style, first, _ in RANKS for k in range(KYU[style])},
          **{dan + k: '%sSYODAN' % style if not k else '%s%dDAN' % (style, k + 1) for style, _, dan in RANKS for k in range(11)},
          49: 'SP_FAILE', 66: 'DP_FAILE'}
-FOLDERS = *RESULTS, *('d%02d' % n for n in range(1, 10))
+# behind the EXTRA STAGE's result when the ONE MORE EXTRA STAGE was reached (0x45ec70): the first event's, PARALLEL ROTATION's (offdisc/stage_result.c)
+BEHIND, BEHIND_FILE = (('ex09', 'ONEMORE'), ('ex10', 'ONEMORE2')), 'behind%d.if'
+FOLDERS = *RESULTS, *('d%02d' % n for n in range(1, 10)), *(folder for folder, _ in BEHIND)
 
 
 def pictures(folder, tools):

@@ -180,3 +180,10 @@ const u32 *party_scenes(const u32 *game)
 
 /* 0x2025ec, 0x202678 and 0x2029ec: what the sign and the frame of a song go by; a BEGINNER chart has a stage here too */
 s32 party_sign(void) { return party_on() ? 1 : play_kind(); }
+/* 0x202d20, whether a song has the sign at all: none on the ONE MORE EXTRA STAGE, as the arcades (SIRIUS 0x41e1b2, Resort Anthem 0x10057f84, Lincle 0x100591db) */
+#define KIND_NO_SIGN 8
+s32 stage_sign(void)
+{
+    s32 kind = play_kind();
+    return skin.home_game && kind == 1 && !party_on() && EV_STAGE == 4 ? KIND_NO_SIGN : kind;
+}

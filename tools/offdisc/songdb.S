@@ -2118,6 +2118,7 @@ event_open:
         ASSET_HOOK party_lane_hook, party_lane
         ASSET_HOOK party_movie_hook, party_movie
         ASSET_HOOK party_sign_hook, party_sign
+        ASSET_HOOK stage_sign_hook, stage_sign
         ASSET_HOOK party_total_hook, party_total
         ASSET_HOOK story_fill_hook, story_fill
         GSM_BODY party_standard_body, 0x27bdffd0, 0xffbf0020, 0x173378

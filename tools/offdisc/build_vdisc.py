@@ -84,7 +84,7 @@ J = lambda t: 2 << 26 | t >> 2
 JAL = lambda t: 3 << 26 | t >> 2
 # song database hooks (songdb.S): va -> (orig word, kind, symbol) with kind 'j' / 'jal' / None (= NOP)
 MODE_SIGNS = range(0x1581dc, 0x158300, 24)                   # mode select's foot, a sign for each of the game's modes
-HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0x202678, 0x2029ec)}, 0x17e73c: (JAL(0x210c10), 'jal', 'party_total_hook'), 0x151954: (JAL(0x14f2e0), 'jal', 'party_scenes_hook'), 0x1a1b40: (0x0807d610, 'j', 'party_kind_hook'), 0x1a1b44: (0x24040001, None, None),
+HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0x202678, 0x2029ec)}, 0x202d20: (JAL(0x1f5830), 'jal', 'stage_sign_hook'), 0x17e73c: (JAL(0x210c10), 'jal', 'party_total_hook'), 0x151954: (JAL(0x14f2e0), 'jal', 'party_scenes_hook'), 0x1a1b40: (0x0807d610, 'j', 'party_kind_hook'), 0x1a1b44: (0x24040001, None, None),
          0x1fa5ac: (JAL(0x16a470), 'jal', 'party_lane_hook'), 0x1f9f78: (JAL(0x131cd0), 'jal', 'party_movie_hook'), 0x173320: (0x03e00008, 'j', 'party_first_hook'), 0x173324: (0x24020013, None, None), 0x173340: (0x0805ca60, 'j', 'party_next_hook'),
          0x173370: (0x27bdffd0, 'j', 'party_begin_flow_hook'), 0x173374: (0xffbf0020, None, None),
          0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, None, None),
@@ -377,7 +377,7 @@ for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),*((va,0x131270,'opt
     HOOKS[va]=(JAL(target),'jal',sym)
 assert 0x2099d0 not in HOOKS and 0x2099d4 not in HOOKS
 HOOKS[0x2099d0]=(0x3c020129,'jal','option_hazard');HOOKS[0x2099d4]=(0x34420027,None,None)
-for va,target,sym in ((0x17cce8,0x1837c0,'stage_count'),(0x17cd30,0x1837c0,'stage_count'),(0x182b14,0x1310f0,'stage_word')):      # stage_result.c
+for va,target,sym in ((0x17cce8,0x1837c0,'stage_count'),(0x17cd30,0x1837c0,'stage_count'),(0x182b14,0x1310f0,'stage_word'),(0x183a44,0x183c60,'result_picture')):      # stage_result.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
 for va,target,sym in (*((va,0x12fec0,'result_leaves') for va in (0x17a17c,0x17a218,0x17a28c,0x15e458)),*((va,0x12fec0,'result_behind') for va in (0x17a1a8,0x17a2b8,0x17a2ec,0x15e510,0x15e564)),

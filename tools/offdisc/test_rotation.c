@@ -88,6 +88,13 @@ int rotation(void)
             assert(turned(-1) == 4 && turned(-1) == 5 && turned(-1) == 6 && turned(-1) == 4);
         }
     }
+    chosen = 0; event.frame[EV_GOLD][0][1] = event.frame[5][0][1] = 1;
+    assert(event_frame_of() == EV_GOLD);                                                        /* behind the gate the style's frame, */
+    event_inside = 0; assert(event_frame_of() == -1);                                           /* for a song of the ordinary song select the player's */
+    EV_STAGE = 4; event.folder = EV_MORE;
+    event.next = EV_LAST; assert(event_frame_of() == 5);                                        /* the black one where the event goes on, not the first event */
+    event.next = EV_BONUS; assert(event_frame_of() == -1);
+    EV_STAGE = 3;
     event.folder = EV_OPENING; event_select(scene, 0, 0); assert(!event_inside);                /* not where there is no such folder */
     for (i = 0; i < 3; i++) { I32(MS_STATE + 0x38) = i; assert(event_back() == (i == 1 ? 1 : 2)); }
     event.rotation = 0; answer = 60; assert(event_gate(0, scene) == 60);                        /* EMPRESS PLACE as it was */
