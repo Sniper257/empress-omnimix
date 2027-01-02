@@ -207,6 +207,8 @@ def every_skin(contents, older, megamix, sprites=None, disc=None):
     for name, part, more in ('note explosions', explosion_packs, {}), ('lane covers', lane_covers, {'older': older}), ('lane beams', lane_beams, {}):
         print('== ' + name)
         part.build(contents, megamix, **more)
+    print('== menus of EMPRESS')
+    sirius_menus.empress(megamix)
     for folder in older:
         print('== play frames')
         older_frames.build(folder, megamix)

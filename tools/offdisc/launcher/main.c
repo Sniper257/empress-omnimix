@@ -167,7 +167,7 @@ static int frame_pack, frame_available;       /* bitmask of installed frame pack
  * courses and title demo; a bit for each choice there is art for, for each look with its own music */
 static int menu_choice, menu_look, menu_looks = 1, menu_music;
 static const char *const LOOK_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM", "LINCLE" };
-static const char *const LOOK_DIR[] = { "", "sirius", "resort_anthem", "lincle" };       /* *_menus.py */
+static const char *const LOOK_DIR[] = { "empress", "sirius", "resort_anthem", "lincle" };       /* *_menus.py */
 #define LOOKS (int)(sizeof LOOK_NAME / sizeof *LOOK_NAME)
 #define MENU_COUNT (LOOKS + HOME_COUNT)
 #define MENU_SIRIUS 1
@@ -1939,16 +1939,13 @@ static void rm_sort(rm_word *w, int n)               /* shell sort by address */
 }
 /* DETAIL OPTION's finer steps of the note timing: the game's check of a save and its page. In ACCURACY MODE too, as the save has them */
 static int rm_timing_step(u32 at) { return at == 0x16a8cc || at == 0x16a8d8 || (at >= 0x1bf208 && at < 0x1bf490) || (at >= 0x26a168 && at < 0x26a178); }
-/* LIFT's choice in the windows is ours with the pictures that the Builder makes for the arcades' looks; in EMPRESS's own it is ReMOD's */
-static int lift_choice(void) { return home || look_any(); }
 /* ReMOD's LIFT and floating hi-speed: our own (arcade_covers.c, lift.c, lift_words; how the speed is shown, fh_hud). The choices on the page
  * of detail options are ReMOD's */
 static int rm_covers_play(u32 sec, u32 at)
 {
     static const u32 detail[] = { 0x1e5aa4, 0x1e5aa8, 0x1e5bb0, 0x1e60c0, 0x1e6c48, 0x1f0770, 0x1f3d70, 0x1f3d74, 0x1f3d78, 0x1f3df0, 0x1f3df4, 0x1f3df8,
                                   0x1f3dfc, 0x1f3e20, 0x1f4598, 0x1f45a0, 0x1f45f4, 0x1f4ca8, 0x1f5940, 0x1f5c18, 0x1f6114, 0x1f6350, 0x1fc21c, 0x1fc4dc, 0x204fcc };
-    if (sec == RM_LIFT) return lift_choice() || (at >= 0x1e7000 && at < 0x200000) || at == 0x20362c;
-    if (sec == RM_DETAIL && (at == 0x1ffaf0 || (at >= 0x200174 && at <= 0x2018b4))) return 1;
+    if (sec == RM_LIFT || (sec == RM_DETAIL && (at == 0x1ffaf0 || (at >= 0x200174 && at <= 0x2018b4)))) return 1;
     for (u32 i = 0; sec == RM_DETAIL && i < sizeof detail / sizeof *detail; i++) if (at == detail[i]) return 1;
     return 0;
 }
@@ -2066,11 +2063,11 @@ static void accurate_apply(void)
     if (e->accurate[1][1]) memcpy(e->party.result, e->accurate[1], sizeof e->accurate[1]);
 }
 
-/* The words of the game for LIFT's choice where it is ours (songdb.S) */
+/* The words of the game for LIFT's choice (songdb.S) */
 static int lift_words(void)
 {
     const u32 *w = (const u32 *)lift_words_at;
-    if (!w || (!lift_choice() && skin && skin->remod & RM_LIFT)) return 0;
+    if (!w) return 0;
     for (; *w; w += 3) if (*W(w[0]) != w[1]) { logf_("LIFT: %x has %08x; not changed\n", w[0], *W(w[0])); return 1; }
     for (w = (const u32 *)lift_words_at; *w; w += 3) *W(w[0]) = w[2] ? rm_make(w[2] & 1 ? 0x0c000000u : 0x08000000u, w[2] & ~1u) : 0;
     return 0;
@@ -2762,7 +2759,6 @@ static void menu_parts(void)
     memset(menu_part_ps2, 0, sizeof menu_part_ps2);
     memset(menu_sound, 0, sizeof menu_sound);
     memset(choices_at, 0, sizeof choices_at);
-    if (!menu_look) return;
     snprintf(path, sizeof path, "skins/menus/%s/notes/numbers.txt", LOOK_DIR[menu_look]);
     if (home && (b = slurp(path, 0))) {
         if (sscanf(b, "%d %d %d %d %d %d", choices_at, choices_at + 1, choices_at + 2, choices_at + 3, choices_at + 4, choices_at + 5) != 6) memset(choices_at, 0, sizeof choices_at);

@@ -213,8 +213,10 @@ def cells(native):
 
 # LIFT in TRAINING's cells (container 294), of the letters of their FLIP
 TRAINING = 340                                          # sprites there, after which ours come (option_keys.c, training_cover)
-FLIP, F, L, I = 77, (36, 47), (47, 58), (58, 62)
-BAR, STEM = 3, 4                                        # of a T: how high F's upper stroke is; where I's stands under it
+FLIP = 77
+LIFT = (36, 47), (47, 58), (58, 62), 3, 4               # F, L, I; of a T: how high F's upper stroke is, where I's stands under it
+NAMES, SMALL_FLIP = 77, 61                              # container 297: its sprites; FLIP among the keys' names
+SMALL_LIFT = (8, 17), (19, 28), (29, 32), 2, 3
 COVERS = (53, 57, 101, 1), (77, 82, 47, 1), (204, 207, 37, .8)      # large, small, NOW SETTING: a cell, HIDDEN+ / SUDDEN+, from where its second half, how wide LIFT beside it
 GAP = 1                                                 # between two letters that do not bring their own, and the two halves
 INSIDE = 4                                              # columns of a cell that are its edge
@@ -231,16 +233,25 @@ def inked(cell):
     return ground, own[ink], away / away[ink]
 
 
-def lift(flip):
-    """How much of each point of LIFT is letter, its 14 rows alone."""
+def lift(flip, letters=LIFT):
+    """How much of each point of LIFT is letter, its own rows alone."""
     import numpy as np
     own = inked(flip)[2]
-    f, l, i = (own[:, a:b] for a, b in (F, L, I))
+    (f, l, i), (bar, stem) = (own[:, a:b] for a, b in letters[:3]), letters[3:]
     rows = np.where((f > .5).any(1))[0]
     t = np.zeros(f.shape)
-    t[:rows[0] + BAR] = f[:rows[0] + BAR]
-    t[rows[0] + BAR:, STEM:STEM + i.shape[1]] = i[rows[0] + BAR:]
-    return np.concatenate([l, i, f, np.zeros((len(f), 1)), t], 1)[rows[0]:rows[-1] + 1]
+    t[:rows[0] + bar] = f[:rows[0] + bar]
+    t[rows[0] + bar:, stem:stem + i.shape[1]] = i[rows[0] + bar:]
+    gap = np.zeros((len(f), GAP))
+    return np.concatenate([l, i, gap, f, gap, t], 1)[rows[0]:rows[-1] + 1]
+
+
+def window_lift(native):
+    """EMPRESS's own windows, container 297: LIFT for HIDDEN's cell and among the names of the keys."""
+    if len(native.sprites) != NAMES:
+        raise ValueError('unknown container 297')
+    small = native.image(SMALL_FLIP)
+    return cells(native)[-1:] + [relettered(small, lift(small, SMALL_LIFT))]
 
 
 def relettered(cell, letters):

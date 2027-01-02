@@ -1006,6 +1006,28 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     return True
 
 
+EMPRESS = 'skins/menus/empress'
+
+
+EMPRESS_COLOURS = 48                                    # of a sheet, for the words
+
+
+def empress(megamix, progress=print):
+    """EMPRESS's own look: the words for LIFT in START's windows and TRAINING, of her letters, in the free room of her sheets."""
+    import sirius_options
+
+    def make(originals, _):
+        made = {}
+        for number, words in (294, sirius_options.training_lift), (297, sirius_options.window_lift):
+            native = N.Native(originals[number])
+            first, pictures = len(native.sprites), words(native)
+            native.sprites += [Sprite(None, 0, (0, 0), (1, 1)) for _ in pictures]
+            native.tuck = dict(enumerate(pictures, first)), EMPRESS_COLOURS
+            made[number] = native.packed()
+        return made
+    converted('empress', megamix, EMPRESS, (), (sirius_options.__file__,), {}, make, progress, (294, 297))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('arcade', type=Path)

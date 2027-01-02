@@ -47,6 +47,7 @@ static u32 ac_page_lift(u32 s){u8 *page=ac_page(s);u32 height=page[-3];page[-3]=
 #define AC_PAGE_LIFT(s) ac_page_lift(s)
 #define AC_PAGE(s) ((u32)*ac_page(s))
 #define AC_PAGE_FLOATS(s,on) (*ac_page(s)=(u8)((*ac_page(s)&~4u)|((on)?4u:0u)))
+#define AC_PAGE_LOCKS(s,on) (*ac_page(s)=(u8)((*ac_page(s)&~16u)|((on)?16u:0u)))
 #define AC_SET_STEP(s,n) ((void)fhs_index_set_body(s,n,0,0,0,0,0,0))
 #define AC_LEAVES() fh_byte(0x2ad544)
 #endif

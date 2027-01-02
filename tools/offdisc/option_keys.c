@@ -245,8 +245,10 @@ s32 lift_step(u32 hidden,u32 sudden)
     if (hidden==3)return sudden?0:3|2<<16;
     return hidden==2 && sudden==2?3:-1;
 }
-/* HIDDEN's cell of the console's own window says LIFT */
-u32 lift_cell(void) { short size[4];sprite_size(OK_LIFT,size);return size[2]==111 && size[3]==26?OK_LIFT:0; }
+/* HIDDEN's cell of the console's own window says LIFT, and its name in EMPRESS's key window (0x20aaa0), which the arcades' looks draw anew */
+#define OK_EMPRESS_LIFT (0x1290000u+77)
+u32 lift_cell(void) { u32 cell=ARCADE_WINDOW?OK_LIFT:OK_EMPRESS_LIFT;short size[4];sprite_size(cell,size);return size[2]==111 && size[3]==26?cell:0; }
+u32 lift_name(void) { short size[4];sprite_size(OK_EMPRESS_LIFT+1,size);return size[2]==51 && size[3]==18?OK_EMPRESS_LIFT+1:0; }
 #ifndef OPTION_KEYS_TEST
 #define OK_TRAINING ((const u32 *)0x25e730)
 #endif

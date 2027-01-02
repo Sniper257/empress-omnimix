@@ -615,6 +615,26 @@ lift_cell_hook:                         # $2 HIDDEN
 2:      j 0x209a68
         nop
 
+        .globl lift_name_hook
+lift_name_hook:                         # as lift_cell_hook; $19 points to HIDDEN
+        lw $2, 0($19)
+        li $8, 3
+        bne $2, $8, 1f
+        li $8, 2
+        jal lift_name
+        nop
+        beqz $2, 2f
+        move $5, $2
+        lw $6, 0($18)
+        j 0x20aabc
+        nop
+1:      bne $2, $8, 2f
+        nop
+        j 0x20aab0
+        nop
+2:      j 0x20a788
+        nop
+
         LIFT_PANEL lift_panel_hook, 0x1906e8, 0x190490
         LIFT_PANEL lift_panel2_hook, 0x222bc8, 0x222970
 
@@ -3198,7 +3218,7 @@ exhard_cell_hook:
 1:      j 0x12fd20
         nop
 
-# The game's words that the launcher changes where LIFT's choice is ours (main.c, lift_words): where, what is there, where it jumps to, 1 more
+# The game's words that the launcher changes for LIFT's choice (main.c, lift_words): where, what is there, where it jumps to, 1 more
 # for a call; 0 nothing
         .section .rodata.lift_words,"a",@progbits
         .balign 4
@@ -3207,6 +3227,7 @@ lift_words:
         .word 0x20cdf0, 0x0040902d, lift_key_hook + 1
         .word 0x209d78, 0x24080002, lift_cell_hook
         .word 0x209d7c, 0x1448ff3a, 0
+        .word 0x20aaa0, 0x8e620000, lift_name_hook
         .word 0x190484, 0x0240202d, lift_panel_hook
         .word 0x190488, 0x0c07650c, 0
         .word 0x222964, 0x0240202d, lift_panel2_hook
