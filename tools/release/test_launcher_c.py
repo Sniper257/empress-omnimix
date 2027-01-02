@@ -68,6 +68,12 @@ class LauncherC(unittest.TestCase):
         self.assertNotIn('0x18b4e0', text)
         self.assertIn('if (badge_black && !b->badge) return 0;', (LAUNCHER / 'badges.h').read_text(encoding='utf-8'))
 
+    def test_an_iso_gets_the_same_words_as_a_boot(self):
+        main = (LAUNCHER / 'main.c').read_text(encoding='utf-8')
+        builder = (LAUNCHER.parent / 'cache_builder.c').read_text(encoding='utf-8')
+        self.assertEqual((builder.count('game_words()'), builder.count('remod_apply()'), builder.count('lift_words()')), (2, 0, 0))
+        self.assertEqual((main.count('game_words()'), main.count('remod_apply()'), main.count('lift_words()')), (1, 1, 1))
+
     def test_what_remod_needs_is_read_at_every_boot(self):
         """build_inner is skipped with a prepared cache; what it reads of the runtime's addresses is gone then."""
         text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')

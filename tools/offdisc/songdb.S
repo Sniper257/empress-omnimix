@@ -610,8 +610,9 @@ lift_cell_hook:                         # $2 HIDDEN
         nop
         beqz $2, 2f
         move $5, $2
-        j 0x209d90
         lw $3, 0($17)
+        j 0x209d90
+        li $8, 2                        # the blend, as for her own
 2:      j 0x209a68
         nop
 
@@ -627,7 +628,7 @@ lift_name_hook:                         # as lift_cell_hook; $19 points to HIDDE
         move $5, $2
         lw $6, 0($18)
         j 0x20aabc
-        nop
+        li $8, 2
 1:      bne $2, $8, 2f
         nop
         j 0x20aab0

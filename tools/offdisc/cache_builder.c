@@ -60,7 +60,7 @@ static int image_write(u32 entry){
  if(!home_game||!sdb->event){fputs("The settings are not a PS2 game's\n",stderr);return -1;}
  if(video||accurate){fputs("The image's own resolution must be 480i, its ACCURACY MODE off\n",stderr);return -1;}
  if(!remod_present()){fputs("ReMOD is missing: remod/ has no patch file\n",stderr);return -1;}
- if(!(before=image_copy())||remod_apply())return -1;
+ if(!(before=image_copy())||game_words())return -1;
  if(skin->remod&RM_DJLEVEL){fputs("ReMOD's rank plates are in the image\n",stderr);return -1;}
  while(*W(vd_at)!=0x4b534456u&&vd_at<RES_HI)vd_at+=4;
  if(!(was=image_copy()))return -1;
@@ -72,7 +72,7 @@ static int image_write(u32 entry){
  bad=image_mode(f,"480i","480i",was,0)|image_mode(f,"480p480","480p",was,VIDEO_DIR[2])|image_mode(f,"480p","480p (448 lines)",was,VIDEO_DIR[1]);
  image_option(f,"accuracy","Accuracy mode");
  image_mode(f,"off","OFF",was,0);
- image_back(before);accurate=1;bad|=remod_apply();accurate=0;
+ image_back(before);accurate=1;bad|=game_words();accurate=0;
  image_mode(f,"on","ON",was,0);
  free(before);free(was);
  return fclose(f)||bad?-1:0;

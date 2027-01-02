@@ -2225,6 +2225,9 @@ static int remod_apply(void)
     return 0;
 }
 
+/* All that goes into the game's memory just before it starts, for an ISO too (cache_builder.c) */
+static int game_words(void) { return (remod_present() && remod_apply()) || lift_words(); }
+
 static int same_colours(const spr_t *a, const spr_t *b)
 {
     return a->pal && b->pal ? !memcmp(a->pal, b->pal, 0x400) : !a->pal && !b->pal && a->sheet == b->sheet;
@@ -5745,8 +5748,7 @@ int main(int argc,char **argv)
 #endif
     log_start();
     i = build(&entry);
-    if (!i && remod_present() && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
-    if (!i && lift_words()) i = 1;
+    if (!i && game_words()) i = 1;                              /* the error screen offers START = boot anyway */
     if (!i && megamix_remod[0]) {
         logf_("mods/%s is ReMOD for the original MEGAMIX and is not loaded.\n", megamix_remod);
         if (!remod_present()) { logf_("For OMNIMIX, put %s in MEGAMIX/remod (see the README).\n", remod_file + 6); i = 1; }
