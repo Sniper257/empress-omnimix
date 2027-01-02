@@ -254,15 +254,15 @@ u8 *cont_replace(const u8 *data, int len, int idx, spr_t *s, int n, void (*edit)
     return build(data, len, idx, s, n, 256, 0, 0, edit, outlen, err, errlen);
 }
 
-u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, int strip, int n, int songs,
-                u32 *first, int *outlen, char *err, int errlen)
+u8 *cont_strips(const u8 *data, int len, int idx, int sheet, const u8 *pal, int clear, int W, int strip, int n,
+                int songs, u32 *first, int *outlen, char *err, int errlen)
 {
     spr_t *s = calloc(n + songs, sizeof(spr_t));
     u8 *out;
     int i;
     if (!s) { snprintf(err, errlen, "out of memory (strips)"); return 0; }
     for (i = 0; i < n + songs; i++) {
-        s[i].w = i < n ? W : 0; s[i].h = i < n ? strip : 0; s[i].sheet = sheet; s[i].clear = clear;
+        s[i].w = i < n ? W : 0; s[i].h = i < n ? strip : 0; s[i].sheet = sheet; s[i].pal = pal; s[i].clear = clear;
     }
     out = build(data, len, idx, s, n + songs, W, strip, n, 0, outlen, err, errlen);
     if (out) *first = s[0].handle & 0xffff;

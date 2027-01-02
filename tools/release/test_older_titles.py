@@ -134,7 +134,7 @@ class Files(unittest.TestCase):
             songs = {'songs': {'17000': {'title': 'A'}}}
             with mock.patch.object(O, 'applied', return_value=1) as applied:
                 def times(coloured=True):
-                    O.apply((arcade / 'mdata.bin', 19), root, work, songs, lambda *_: None)
+                    O.apply((arcade / 'mdata.bin', 19), root, work, songs, progress=lambda *_: None)
                     if coloured:                                        # the cache step
                         (root / TC.SEEN).write_text(TC.fingerprint(root))
                     return applied.call_count
