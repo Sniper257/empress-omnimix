@@ -20,6 +20,7 @@ static u32 folder_title(s32 id)
 }
 #define ANIMATION_DRAW ((void (*)(u32,u32,u32,u32,const s32 *))0x135210)                       /* flag 1: over and over */
 #define SELECT_WHEEL (*(const u8 **)0x2ad32c)                                                /* gp - 0x78c4 */
+#define WHEEL_MIXED window.mixed                                                            /* each row of the list has a difficulty of its own */
 #define select_style() (((s32 (*)(s32))0x1959a0)(((s32 (*)(void))0x1686f0)()))                /* 0, 1 SINGLE, 2, 3 DOUBLE, 4, 5 two players */
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(select_style()))
 #define select_start(part,clip,flag) ((void (*)(u8 *,u32,u32))0x130d30)(part,clip,flag)
@@ -507,27 +508,26 @@ s32 select_draw(u8 *params)
 /* Where a row goes and how much of it shows, for the hooks (songdb.S). In the looks of Resort Anthem and Lincle the rows are
  * 34 px apart where the game's are 28, and fade towards the ends; the chosen one is 5 px further left. Resort Anthem's are on a circle */
 struct {s32 y,level;} row_at;
-#define LOOK_MIDDLE 217                 /* the chosen row's y */
-#define ROW_NATIVE 28
-#define ROW_PITCH 34
+#include "wheel_motion.c"
 #define ROW_MIDDLE 215
-static s32 row_put(s32 x,s32 y,s32 above,s32 level)
+static s32 row_put(s32 x,s32 y,s32 above,s32 level,s32 folders)
 {
-    s32 d=(above+y-LOOK_MIDDLE)*ROW_PITCH/ROW_NATIVE,far=d<0?-d:d,bend=far*far/16;
+    s32 from_chosen,d,far,bend;
     row_at.y=y;row_at.level=level;
     if (event_inside)return x+640;                                                          /* gems stand for the songs there */
     if (!look_later())return x;
+    if (x>370)x=x<380?370:x-10;                                                            /* the game slides the chosen one out by itself */
+    d=row_place(above+y,&from_chosen);far=d<0?-d:d;bend=far*far/16;
     row_at.y=ROW_MIDDLE+d-above;
     row_at.level=far>=8*ROW_PITCH?0:level*(512-far*far/ROW_PITCH*far/(ROW_PITCH*ROW_PITCH))/512;
-    if (x>370)x=x<380?370:x-10;                                                            /* the game slides the chosen one out by itself */
-    x+=6;
+    x+=6+row_comes(from_chosen,folders,&row_at.level);
     if (look_is(GAME_RESORT))x+=(far*far*64/1050-bend*bend/40410+32)/64;                /* 100 - 100 cos (far / 4 degrees) */
     return far<ROW_PITCH?x-(5*(ROW_PITCH-far)+ROW_PITCH/2)/ROW_PITCH:x;
 }
 /* the same for what the list of folders draws, by the address it returns to: ReMOD sends other rows this way too */
 s32 folder_x(s32 x,s32 y,u32 from,s32 level)
 {
-    if (from>=0x21a330 && from<0x21b914)return row_put(x,y,0,level);
+    if (from>=0x21a330 && from<0x21b914)return row_put(x,y,0,level,1);
     row_at.y=y;row_at.level=level;
     return x;
 }
@@ -833,7 +833,7 @@ s32 row_bar(const u8 *wheel,s32 x,s32 y,s32 shown)
         LOOP_PAD();
     }
     won_n=0;
-    if (wheel==SELECT_WHEEL)return row_put(x,y,I32(wheel+0x620),shown);
+    if (wheel==SELECT_WHEEL)return row_put(x,y,I32(wheel+0x620),shown,0);
     row_at.y=y;row_at.level=shown;
     return x;
 }
@@ -857,7 +857,7 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     s32 song=(s8)wheel[row];
     u32 sprite;
     s32 slid=look_later() || x>=380?0:x<=370?10:380-x,at;                                   /* in the later arcades' looks its frame is in the row's own picture */
-    if (wheel==SELECT_WHEEL)x=row_put(x,y,I32(wheel+0x620),level);
+    if (wheel==SELECT_WHEEL)x=row_put(x,y,I32(wheel+0x620),level,0);
     else {row_at.y=y;row_at.level=level;}
     if (look_is(GAME_RESORT))row_at.y+=3*(100-tall)/100;                             /* its bars are 6 px higher */
     at=x;y=row_at.y;level=row_at.level;
