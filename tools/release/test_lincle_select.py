@@ -51,6 +51,11 @@ class LincleSelect(unittest.TestCase):
         self.assertEqual(W.LEFT, constant('RESORT_TEXT'))
         self.assertLess(L.PANEL_BEGINS, 0)
 
+    def test_step_up_has_no_ribbons(self):
+        # the arcade's list there is another one than song select's, without them (bm2dx.dll 10023da0); they would lie over the road's words
+        source = Path(L.__file__).read_text(encoding='utf-8')
+        self.assertIn("if kind != 'stepup' else []", source)
+
     def test_plates_carry_the_games_names(self):
         plate = Sprite(Image.new('RGBA', (4, 4)))
 

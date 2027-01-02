@@ -158,7 +158,7 @@ def screen(native, arts, kind='', four=False):
     else:
         drawn = M.still(PANEL, 0, 0, 0, R.S.LONG, kind=CALLBACK)
         drawn.keys[0] = [(0, PANEL_BEGINS, 0, 0), (1, 0, 0, 0)]
-        begins = chooses = [drawn, *R.endless(art, 'diff_base', 120).records]
+        begins = chooses = [drawn, *R.endless(art, 'diff_base', 120).records] if kind != 'stepup' else []   # the arcade's list there has none (10023da0)
     for n in W.MAINS:
         rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in W.WHEEL]
         for r in rows:
