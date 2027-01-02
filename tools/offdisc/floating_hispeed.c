@@ -64,9 +64,13 @@ static u32 fh_fixed_test;
 #define RM_FLOATING ((u32 *)0xf7f00)     /* ReMOD's floating hi-speed per side, set just before (0xf453c) */
 #endif
 static u32 fh_enabled(u32 side){return side<2 && !accurate() && !RM_ACTIVE(RM_DETAIL) && fhs.live && (fhs.mask&(1u<<side)) && (menu_control.options.fhs[fh_owner(side)]&FH_MASTER);}
-static u32 fh_floating(u32 side){return fh_enabled(side) && !fh_fixed() && (menu_control.options.fhs[fh_owner(side)]&FH_FLOAT);}
+static u32 ac_floats(u32);
+#define FH_KEY 100000                   /* 0.25, a hi-speed key with floating hi-speed */
+static u32 fh_floating(u32 side){return ac_floats(side)||(fh_enabled(side) && !fh_fixed() && (menu_control.options.fhs[fh_owner(side)]&FH_FLOAT));}
 static void fh_store(u32 *p,u32 v){if(*p!=v){*p=v;fhs.dirty=1;}}
-static u32 fh_step(u32 side){u32 n=fhs_index_body(side,0,0,0,0,0,0,0);static const u32 values[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};return values[n<=10?n:0];}
+static const u32 fh_steps[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};
+static u32 fh_step(u32 side){u32 n=fhs_index_body(side,0,0,0,0,0,0,0);return fh_steps[n<=10?n:0];}
+static u32 fh_nearest(u32 units){u32 best=0,diff=~0u;for(u32 i=0;i<11;i++){LOOP_PAD();u32 d=fh_steps[i]>units?fh_steps[i]-units:units-fh_steps[i];if(d<diff){diff=d;best=i;}}return best;}
 /* Called at loaded1e65d0, NOT pre-load1e5e80. Catalog1e3460 is the default/display BPM (OOSANBASHI168), not necessarily
  * the opening chart event (84). Constructor runs only after chart read/unpack.
  * Read the selected native event stream, stop at the first positive tick, and
@@ -120,8 +124,7 @@ static void fh_toggle(u32 side)
  if(fhs.need_start)return;u32 owner=fh_owner(side),flags=menu_control.options.fhs[owner];
  if(flags&FH_FLOAT){
   for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s)||fh_owner(s)!=owner)continue;
-   u32 best=0,diff=~0u;for(u32 i=0;i<11;i++){LOOP_PAD();static const u32 steps[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};u32 x=steps[i],v=x>fhs.units[s]?x-fhs.units[s]:fhs.units[s]-x;if(v<diff){diff=v;best=i;}}
-   fhs_index_set_body(s,best,0,0,0,0,0,0);
+   fhs_index_set_body(s,fh_nearest(fhs.units[s]),0,0,0,0,0,0);
   }
  }else{
   for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s)||fh_owner(s)!=owner)continue;
@@ -219,15 +222,15 @@ if(a<2&&(lift_route_mask&(1u<<(u32)a)))return 0;
 #endif
 if(ac_on())return 0;
 if(!fh_enabled((u32)a)){u32 masked=hid_masked;hid_masked=0;unsigned long long r=fhs_commit_body(FS_PASS);hid_masked=masked;return r;}fh_capture((u32)a);return 0;}
-unsigned long long fhs_ab_call(FS_ARGS){if(ac_on())return ac_type_b((u32)c);return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
-unsigned long long fhs_ab_set_call(FS_ARGS){if(ac_on()){ac_set_type((u32)c,(u32)d);return 0;}return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
+unsigned long long fhs_ab_call(FS_ARGS){if(ac_on())return ac_type_b((u32)c);return accurate()||fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
+unsigned long long fhs_ab_set_call(FS_ARGS){if(ac_on()){ac_set_type((u32)c,(u32)d);return 0;}return accurate()||fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
 unsigned long long fhs_index_call(FS_ARGS){return fhs.scope && fh_floating((u32)a)?5:fhs_index_body(FS_PASS);}
 unsigned long long fhs_index_set_call(FS_ARGS)
 {
  u32 s=(u32)a;
  if(!fhs.scope||!fh_floating(s))return fhs_index_set_body(FS_PASS);
  if(fhs.paired==s+1 && fhs.paired_value==(u32)b){fhs.paired=0;return 0;}
- s32 delta=(s32)b-5;if(delta){fhs.adjusted[s]=1;if(fhs.dp&&fh_links(0))fhs.adjusted[1-s]=1;}s32 units=(s32)fhs.units[s]+delta*200000;fh_speed(s,units<200000?200000:(u32)units);
+ s32 delta=(s32)b-5;if(delta){fhs.adjusted[s]=1;if(fhs.dp&&fh_links(0))fhs.adjusted[1-s]=1;}s32 units=(s32)fhs.units[s]+delta*FH_KEY;fh_speed(s,units<200000?200000:(u32)units);
  if(fhs.dp&&fh_links(0)){fhs.paired=2-s;fhs.paired_value=(u32)b;}return 0;
 }
 unsigned long long fhs_speed_call(FS_ARGS)
@@ -315,7 +318,7 @@ unsigned long long fhs_cover_call(FS_ARGS)
 /* ReMOD: SUD+ kept between songs (fh_start's restore), read every play frame: ReMOD moves it in its own code,
  * not only through the cover update above */
 static void fh_keep(void){
- if(!RM_ACTIVE(RM_DETAIL)||!fhs.live)return;
+ if(!RM_ACTIVE(RM_DETAIL)||!fhs.live||ac_on())return;
  for(u32 s=0;s<2;s++){LOOP_PAD();if(fhs.mask&(1u<<s))fh_capture(s);}
 }
 unsigned long long fhs_velocity_call(FS_ARGS){u32 s=(u32)a;fhs.last_side=s;return fh_floating(s)?fh_div(fh_mul((u32)b*1204,fhs.units[s]),400000):fhs_velocity_body(FS_PASS);}
@@ -368,7 +371,7 @@ static void fh_small_number(u32 hundred,s32 *node)
 }
 static u32 fh_hud(u32 side,s32 *node)
 {
- if(!fh_floating(side))return 0;if(!fh_side_visible(side)||!fs_font_ready())return 1;
+ if(!fh_floating(side)||(ac_on()&&RM_ACTIVE(RM_DETAIL)))return 0;if(!fh_side_visible(side)||!fs_font_ready())return 1;
  if(node[8]<=0)return 1;
  char text[12];unsigned n=0;u32 hundred=fh_div((unsigned long long)fhs.units[side]+2000,4000);
  if(skin.frame_pack>3){fh_small_number(hundred,node);return 1;}
@@ -413,6 +416,5 @@ unsigned long long fhs_hud5_call(FS_ARGS)
 unsigned long long fhs_bar_index(FS_ARGS)
 {
  u32 side=(u32)a;if(!fh_floating(side))return fhs_index_body(FS_PASS);
- static const u32 steps[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};
- u32 best=0,diff=~0u;for(u32 i=0;i<11;i++){LOOP_PAD();u32 value=steps[i],delta=value>fhs.units[side]?value-fhs.units[side]:fhs.units[side]-value;if(delta<diff){diff=delta;best=i;}}return best;
+ return fh_nearest(fhs.units[side]);
 }

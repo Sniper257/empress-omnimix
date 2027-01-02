@@ -16,9 +16,10 @@ typedef uint32_t u32; typedef int32_t s32; typedef uint8_t u8; typedef uint16_t 
 enum {GAME_SIRIUS=1,GAME_RESORT,GAME_LINCLE};
 static struct {u32 home_game;} skin;
 static struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,""};
-static struct {u32 live,mask,start_bpm,need_start;} fhs={1,1,150,0};
-u32 form_sud[2],form_hid[2],start_[2],hold[2],double_,players=1,stage=5,tempo_=150,steps[2]={800000,800000},fixed,saved[1+8*14],normal,song_=1;
-int turned[2]; u32 links=3; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
+static struct {u32 live,mask,start_bpm,need_start,units[2];} fhs={1,1,150,0};
+u32 form_sud[2],form_hid[2],start_[2],hold[2],double_,players=1,stage=5,tempo_=150,steps[2]={800000,800000},fixed,saved[1+8*14],normal,links=3,song_=1,select_[2],page[2],game_type[2],regul;
+s32 game_green[2];
+int turned[2]; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
 #define AC_FORM_SUD(s) form_sud[s]
 #define AC_FORM_HID(s) form_hid[s]
 #define AC_SAVE() (saved+1)
@@ -29,9 +30,27 @@ int turned[2]; u32 links=3; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pul
 #define fh_fixed() fixed
 #define fh_bpm() ((s32)tempo_)
 #define fh_bpm_for(s) tempo_
-#define fh_step(s) steps[s]
-#define fh_start(s) start_[s]
 #define fh_links(bit) (links>>(bit)&1u)
+#define fh_step(s) steps[s]
+#define fh_regul(s) regul
+#define fh_select(s) select_[s]
+#define fh_profile(s) (double_?2+(s):(s))
+#define FH_TAP_FRAMES 12
+#define QUIT_AT_ONCE 0
+#define AC_LEAVES() 0
+#define AC_GAME_TYPE(s) game_type[s]
+#define AC_GAME_SET_TYPE(s,b) (game_type[s]=(b))
+#define AC_GAME_GREEN(s) game_green[s]
+#define AC_GAME_SET_GREEN(s,v) (game_green[s]=(v))
+#define AC_PAGE_LIFT(s) remod[s]
+#define AC_PAGE(s) page[s]
+#define AC_PAGE_FLOATS(s,on) (page[s]=(page[s]&~4u)|((on)?4u:0u))
+#define AC_SET_STEP(s,n) (steps[s]=fh_steps[n])
+static const u32 fh_steps[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};
+static u32 fh_nearest(u32 units){u32 best=0,diff=~0u;for(u32 i=0;i<11;i++){u32 d=fh_steps[i]>units?fh_steps[i]-units:units-fh_steps[i];if(d<diff){diff=d;best=i;}}return best;}
+static u32 fh_speed_clamp(u32 v){v=v<200000?200000:v>4000000?4000000:v;return v-v%100;}
+static void fh_speed(u32 s,u32 v){fhs.units[s]=fh_speed_clamp(v);if(double_&&links&1)fhs.units[1-s]=fhs.units[s];}
+#define fh_start(s) start_[s]
 #define fh_byte(a) own[(a)&1]
 #define fh_store(p,v) (*(p)=(v))
 #define fh_mul(a,b) ((unsigned long long)(a)*(b))
@@ -63,6 +82,10 @@ u32 is_b(u32 s){return ac_type_b(s);}
 u32 *heights(void){return kept_[song_];}
 s32 height(u32 kind){return kind==1?ac.sud[0]:kind==2?ac.hid[0]:ac.lift[0];}
 u32 out(void){return ac.out[0];}
+void mode(u32 accurate_mode){normal=!accurate_mode;}
+u32 units(u32 s){return ac_units(s);}
+u32 floats(void){return ac.floats[0];}
+void key(u32 s,s32 n){fh_speed(s,(u32)((s32)fhs.units[s]+n*100000));}
 u32 green(u32 all){u32 k=ac_kinds(0);return ac_green(0,ac_lines(0,all?k:k&AC_LIFT));}
 struct mm_options *kept(void){return &menu_control.options;}
 void forms(u32 accurate_mode){normal=!accurate_mode;skin.home_game=1;ac_forms();normal=0;}
@@ -320,6 +343,82 @@ class ArcadeCovers(unittest.TestCase):
         self.ours.frame(0, 0)
         self.assertAlmostEqual(self.ours.see()[2], sud, delta=1)
         self.assertAlmostEqual(self.ours.green(), green, delta=5)
+
+    def float_(self, kinds, game=SIRIUS, page=4):
+        self.c.mode(0)
+        self.ours.set('page', page, page)
+        self.start(game, kinds)
+
+    def tap(self, frames, up=3):
+        for select, n in ((0, 2), (1, frames), (0, up)):
+            self.ours.set('select_', select)
+            for _ in range(n):
+                self.ours.frame(1, 0)
+        self.ours.frame(0, 0)
+
+    def test_floating_hi_speed_keeps_the_green_number(self):
+        for kinds in (SUD, SUD | HID, LIFT, LIFT | SUD):
+            self.float_(kinds)
+            green, speed = self.ours.green(), self.c.units(0)
+            self.turn(-20)
+            self.assertAlmostEqual(self.ours.green(), green, delta=1)
+            self.assertNotEqual(self.c.units(0), speed)
+            self.c.key(0, 1)                                # a hi-speed key: 0.25, until the next turn
+            self.assertGreater(green - self.ours.green(), 3)
+            self.turn(-1)
+            self.assertAlmostEqual(self.ours.green(), green, delta=1)
+            self.ours.set('tempo_', 300)
+            self.ours.frame(0, 0)
+            self.assertAlmostEqual(self.ours.green(), green / 2, delta=2)
+            self.turn(1)
+            self.assertAlmostEqual(self.ours.green(), green, delta=1)
+            self.ours.set('tempo_', 150)
+
+    def test_without_a_cover_the_turntable_sets_speed_and_green_number(self):
+        self.float_(0)
+        speed = self.c.units(0)
+        self.turn(25)
+        self.assertEqual(self.c.units(0) - speed, 25 * 4000)
+        green = self.ours.green()
+        self.twice()                                        # SUD+ comes, the green number stays
+        self.assertEqual(self.ours.see()[:2], (SUD, 1))
+        self.assertAlmostEqual(self.ours.green(), green, delta=1)
+
+    def test_select_tapped_with_start_held_switches(self):
+        for frames in range(1, 49):
+            self.float_(SUD, page=0)
+            self.tap(frames)
+            self.assertEqual(self.c.floats(), int(frames <= 12), frames)
+        self.float_(SUD, page=0)
+        self.tap(5, up=2)                                   # a contact that bounces on the way out of the song
+        self.assertEqual(self.c.floats(), 0)
+        self.tap(5)
+        self.assertEqual((self.c.floats(), (ctypes.c_uint32 * 2).in_dll(self.c, 'page')[0] & 4), (1, 4))
+        self.tap(5)
+        self.assertEqual((self.c.floats(), (ctypes.c_uint32 * 2).in_dll(self.c, 'page')[0] & 4), (0, 0))
+        self.c.mode(1)
+        self.start(LINCLE, SUD)
+        self.tap(5)
+        self.assertEqual(self.c.floats(), 0)
+
+    def test_the_lock_holds_the_covers_and_gives_the_first_green_number_back(self):
+        self.float_(SUD, page=4 | 16)
+        before, green = self.ours.see(), self.ours.green()
+        self.turn(-20)
+        self.assertEqual(self.ours.see(), before)
+        self.c.key(0, 4)
+        self.twice()
+        self.assertEqual(self.ours.see(), before)
+        self.assertAlmostEqual(self.ours.green(), green, delta=1)
+
+    def test_normal_mode_has_a_height_a_player_and_takes_remods_lift(self):
+        self.ours.set('remod', 77, 0)
+        self.float_(LIFT | SUD, page=0)
+        self.assertEqual(self.ours.see()[3], 77)
+        self.turn(-10)
+        self.ours.set('song_', 99)
+        self.start(SIRIUS, LIFT | SUD)
+        self.assertEqual(self.ours.see()[2:], (50, 77))
 
     def test_each_song_has_its_heights(self):
         for song, turn in ((1, -30), (2, -70)):

@@ -1937,8 +1937,16 @@ static void rm_sort(rm_word *w, int n)               /* shell sort by address */
 }
 /* DETAIL OPTION's finer steps of the note timing: the game's check of a save and its page. In ACCURACY MODE too, as the save has them */
 static int rm_timing_step(u32 at) { return at == 0x16a8cc || at == 0x16a8d8 || (at >= 0x1bf208 && at < 0x1bf490) || (at >= 0x26a168 && at < 0x26a178); }
-/* What LIFT does in a song: our own in ACCURACY MODE (arcade_covers.c, lift.c). Its choice in the windows is ReMOD's */
-static int rm_lift_play(u32 at) { return (at >= 0x1e7000 && at < 0x200000) || at == 0x20362c; }
+/* What ReMOD's LIFT and floating hi-speed do in a song: our own in the PS2 games (arcade_covers.c, lift.c). LIFT's choice in the windows, the
+ * page of detail options and how a floating hi-speed is shown are ReMOD's */
+static int rm_covers_play(u32 sec, u32 at)
+{
+    static const u32 detail[] = { 0x1e5aa4, 0x1e5aa8, 0x1e5bb0, 0x1e60c0, 0x1e6c48, 0x1f0770, 0x1f3d70, 0x1f3d74, 0x1f3d78, 0x1f3df0, 0x1f3df4, 0x1f3df8,
+                                  0x1f3dfc, 0x1f3e20, 0x1f4598, 0x1f45a0, 0x1f45f4, 0x1f4ca8, 0x1f5940, 0x1f5c18, 0x1f6114, 0x1f6350, 0x1fc21c, 0x1fc4dc, 0x204fcc };
+    if (sec == RM_LIFT) return (at >= 0x1e7000 && at < 0x200000) || at == 0x20362c;
+    for (u32 i = 0; sec == RM_DETAIL && i < sizeof detail / sizeof *detail; i++) if (at == detail[i]) return 1;
+    return 0;
+}
 /* ReMOD's jump to `a` or `b` nearest after `from` (1 KB on), else just before it (256 bytes back: shared tails) */
 static int rm_to(u32 at, u32 a, u32 b) { u32 w = *W(at); return rm_jump(w) && (rm_target(w) == a || (b && rm_target(w) == b)); }
 static u32 rm_chain(u32 from, u32 a, u32 b)
@@ -2084,7 +2092,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at)) && !(sec == RM_LIFT && home && accurate && rm_lift_play(at))) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
+            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at)) && !(home && rm_covers_play(sec, at))) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
