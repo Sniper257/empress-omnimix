@@ -220,7 +220,7 @@ static __attribute__((noinline)) void menu_close(u32 save)
  * floating hi-speed; LIFT), and in ACCURACY MODE what neither EMPRESS nor the arcade has. Row numbers stay; drawing and stepping skip them. */
 static u32 menu_hidden(u32 page,u32 row){
  if(page!=MENU_PLAYER)return 0;
- return row==5?RM_ACTIVE(RM_LIFT):row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);
+ return row==5?LIFT_THERE:row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);
 }
 static u32 menu_rows(void){return menu.page==MENU_LOOKS?LOOKS_ROWS:menu.page==MENU_FHS?3:menu.page==MENU_GAME?5:menu.page==MENU_PLAYER?7:menu.page==MENU_PATTERN?11:menu.page==MENU_ROOT?7+MENU_PREVIEW_ROW:6;}
 static void menu_back(void){

@@ -34,9 +34,9 @@ HIGH = 18                                               # a yellow picture
 KEYS = 19, 24, 254, 242                                 # its picture of the keys where EMPRESS has its own, which stands there in the window
 
 # The console's own window (0x209330), a line for each of its rows: ASSIST's of ours, in its own lettering
-EASY, SCRATCH, KEYS5, BATTLE, GLOW = 27, 24, 23, 25, 38   # container 297
+EASY, SCRATCH, KEYS5, BATTLE, FLIPPED, GLOW = 27, 24, 23, 25, 28, 38   # container 297
 LETTERS = {'L': (BATTLE, 68, 79), 'E': (EASY, 31, 42), 'A': (SCRATCH, 28, 42), 'C': (SCRATCH, 59, 72), 'Y': (KEYS5, 60, 74), 'A-SCR': (SCRATCH, 28, 83),
-           '5KEYS': (KEYS5, 25, 85)}                    # where they are there
+           '5KEYS': (KEYS5, 25, 85), 'LIFT': ((FLIPPED, 47, 59), (FLIPPED, 59, 63), (FLIPPED, 37, 47), (BATTLE, 55, 67))}                    # where they are there
 G = """
 ...+#####+..
 .+########+.
@@ -190,9 +190,10 @@ def cell(sides, letters, width, glow=None, framed=True):
 
 
 def cells(native):
-    """[ASSIST's line with LEGACY NOTE, what is in its three cells without their words, the same lit]"""
+    """[ASSIST's line with LEGACY NOTE, what is in its three cells without their words, the same lit, LIFT for HIDDEN's cell]"""
+    import numpy as np
     from PIL import Image
-    images = {n: native.image(n) for n in (EASY, SCRATCH, KEYS5, BATTLE, GLOW)}
+    images = {n: native.image(n) for n in (EASY, SCRATCH, KEYS5, BATTLE, GLOW, FLIPPED)}
     part = lambda name: cut(images[LETTERS[name][0]], *LETTERS[name][1:])
     left, right = images[SCRATCH], images[KEYS5]
     made = [(((left, True), (left, False)), part('A-SCR'), THIRDS[0][1]), (((right, False), (left, False)), part('5KEYS'), THIRDS[1][1]),
@@ -200,7 +201,69 @@ def cells(native):
     line = Image.new('RGBA', (THIRDS[-1][0] + THIRDS[-1][1], left.height))
     for (x, _), one in zip(THIRDS, made):
         line.paste(cell(*one), (x, 0))
-    return [line] + [cell(sides, 0 * word, width, framed=False) for sides, word, width in made] + [cell(*one, images[GLOW], False) for one in made]
+    return [line] + [cell(sides, 0 * word, width, framed=False) for sides, word, width in made] + [cell(*one, images[GLOW], False) for one in made] + \
+        [relettered(images[FLIPPED], np.concatenate([np.pad(cut(images[n], a, b), ((0, 0), (0, GAP))) for n, a, b in LETTERS['LIFT']], 1))]
+
+
+# LIFT in TRAINING's cells (container 294), of the letters of their FLIP
+TRAINING = 340                                          # sprites there, after which ours come (option_keys.c, training_cover)
+FLIP, F, L, I = 77, (36, 47), (47, 58), (58, 62)
+BAR, STEM = 3, 4                                        # of a T: how high F's upper stroke is; where I's stands under it
+COVERS = (53, 57, 101, 1), (77, 82, 47, 1), (204, 207, 37, .8)      # large, small, NOW SETTING: a cell, HIDDEN+ / SUDDEN+, from where its second half, how wide LIFT beside it
+GAP = 1                                                 # between two letters that do not bring their own, and the two halves
+INSIDE = 4                                              # columns of a cell that are its edge
+
+
+def inked(cell):
+    """(a cell's ground, its letters' colour, how much of each point is letter)"""
+    import numpy as np
+    own = np.asarray(cell.convert('RGBA')).astype(float)
+    ground = np.repeat(own[:, INSIDE - 1:INSIDE], own.shape[1], 1)
+    away = np.abs(own - ground).sum(2)
+    away[:EDGE - 1] = away[1 - EDGE:] = away[:, :INSIDE - 1] = away[:, 1 - INSIDE:] = 0
+    ink = np.unravel_index(away.argmax(), away.shape)
+    return ground, own[ink], away / away[ink]
+
+
+def lift(flip):
+    """How much of each point of LIFT is letter, its 14 rows alone."""
+    import numpy as np
+    own = inked(flip)[2]
+    f, l, i = (own[:, a:b] for a, b in (F, L, I))
+    rows = np.where((f > .5).any(1))[0]
+    t = np.zeros(f.shape)
+    t[:rows[0] + BAR] = f[:rows[0] + BAR]
+    t[rows[0] + BAR:, STEM:STEM + i.shape[1]] = i[rows[0] + BAR:]
+    return np.concatenate([l, i, f, np.zeros((len(f), 1)), t], 1)[rows[0]:rows[-1] + 1]
+
+
+def relettered(cell, letters):
+    """A cell with other letters in its middle, in its own colours."""
+    import numpy as np
+    from PIL import Image
+    ground, ink, _ = inked(cell)
+    out, (high, wide) = np.asarray(cell.convert('RGBA')).astype(float), letters.shape
+    top, left = (out.shape[0] - high) // 2, (out.shape[1] - wide) // 2
+    out[EDGE - 1:1 - EDGE, INSIDE - 1:1 - INSIDE] = ground[EDGE - 1:1 - EDGE, INSIDE - 1:1 - INSIDE]
+    part = out[top:top + high, left:left + wide]
+    part += (ink - part) * letters[:, :, None]
+    return Image.fromarray(out.round().astype(np.uint8))
+
+
+def training_lift(native):
+    """TRAINING's LIFT and LIFT / SUDDEN+, large, small and in NOW SETTING, as this look has the others."""
+    import numpy as np
+    from PIL import Image
+    if len(native.sprites) != TRAINING:
+        raise ValueError('unknown container 294')
+    word, out = lift(native.image(FLIP)), []
+    for cell, both, start, wide in COVERS:
+        cell, rest = native.image(cell), inked(native.image(both))[2][:, start:1 - INSIDE]
+        rest = rest[:, :np.where((rest > .1).any(0))[0][-1] + 1]
+        rest = rest[len(rest) // 2 - 8:len(rest) // 2 + 8]      # the stroke is a row higher and lower than the letters
+        first = word if wide == 1 else (np.asarray(Image.fromarray(word.astype('float32')).resize((round(word.shape[1] * wide), len(word)), Image.BOX)) / .85).clip(0, 1)
+        out += [relettered(cell, word), relettered(cell, np.concatenate([np.pad(first, ((1, 1), (0, GAP))), rest], 1))]
+    return out
 
 
 BUTTON = 46, 30                                         # the size of the pictures of buttons(), but for the first and the last

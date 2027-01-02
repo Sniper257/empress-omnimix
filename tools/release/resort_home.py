@@ -8,6 +8,7 @@ import resort_customize
 import resort_letters
 import resort_screens as R
 import sirius_menus as M
+import sirius_options
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
 from resort_screens import sliced
@@ -1179,6 +1180,7 @@ def training(native, arts):
     for n in TRAINING_LISTS:
         S[n].image = M.hued(hers(native, n), R.ORANGE / 360)
     S[TRAINING_BACK].image = arts.home().decided()
+    S += [Sprite(i) for i in sirius_options.training_lift(native)]
     finished(native, before)
 
 

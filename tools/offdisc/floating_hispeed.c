@@ -371,7 +371,7 @@ static void fh_small_number(u32 hundred,s32 *node)
 }
 static u32 fh_hud(u32 side,s32 *node)
 {
- if(!fh_floating(side)||(ac_on()&&RM_ACTIVE(RM_DETAIL)))return 0;if(!fh_side_visible(side)||!fs_font_ready())return 1;
+ if(!fh_floating(side))return 0;if(!fh_side_visible(side)||!fs_font_ready())return 1;
  if(node[8]<=0)return 1;
  char text[12];unsigned n=0;u32 hundred=fh_div((unsigned long long)fhs.units[side]+2000,4000);
  if(skin.frame_pack>3){fh_small_number(hundred,node);return 1;}

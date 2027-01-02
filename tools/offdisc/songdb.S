@@ -483,6 +483,52 @@ globe_draw:
         jr $ra
         nop
 
+        .macro LIFT_STEP hidden, sudden, instead:vararg
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        move $4, \hidden
+        jal lift_step
+        move $5, \sudden
+        ld $ra, 0($sp)
+        bgez $2, 1f
+        addiu $sp, $sp, 0x10
+        jr $ra
+        \instead
+1:      andi \hidden, $2, 0xffff
+        srl \sudden, $2, 16
+        .endm
+        .macro LIFT_PANEL name, chosen, back       # $17 whether it is lit
+        .globl \name
+\name:
+        move $4, $18
+        jal 0x1d9430
+        li $5, 3
+        beqz $2, 1f
+        sltiu $19, $17, 1
+        lui $1, 0x12e
+        ori $1, $1, 96
+        j \chosen
+        addu $19, $19, $1
+1:      move $4, $18
+        jal 0x1d9430
+        li $5, 1
+        j \back
+        nop
+        .endm
+        .macro TRAINING_COVER name, kind           # $3 four times the row
+        .globl \name
+\name:
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        srl $4, $3, 2
+        jal training_cover
+        li $5, \kind
+        ld $ra, 0($sp)
+        move $3, $0
+        jr $ra
+        addiu $sp, $sp, 0x10
+        .endm
+
         # Song select's option windows slide to the middle of the screen, x 468 instead of 292, when only one is shown: where
         # the game reads their x (0x2093a0 with the record's address in v1, 0x20a0b8 in v0). ReMOD puts x back
         # to 0 as its own page comes in from the same side: then on to the other side, in front of that page. EMPRESS's stay.
@@ -536,6 +582,59 @@ option_names_hook:
 1:      move $17, $23
         j 0x20ab0c
         addiu $16, $sp, 0x150
+
+        # LIFT among the choices of the PS2 games (option_keys.c, lift_step to training_cover)
+        .globl lift_key_hook
+lift_key_hook:                          # $2 and $18 SUDDEN, $19 HIDDEN, $17 whether a cover is chosen
+        move $18, $2
+        LIFT_STEP $19, $18, nop
+        sltu $17, $0, $2
+        j 0x20ce5c
+        nop
+        .globl training_step_hook
+training_step_hook:                     # $17 HIDDEN, $16 SUDDEN
+        LIFT_STEP $17, $16, lui $6, 0x26
+        j 0x1b9900
+        nop
+
+        .globl lift_cell_hook
+lift_cell_hook:                         # $2 HIDDEN
+        li $8, 2
+        bne $2, $8, 1f
+        li $8, 3
+        j 0x209d84
+        nop
+1:      bne $2, $8, 2f
+        nop
+        jal lift_cell
+        nop
+        beqz $2, 2f
+        move $5, $2
+        j 0x209d90
+        lw $3, 0($17)
+2:      j 0x209a68
+        nop
+
+        LIFT_PANEL lift_panel_hook, 0x1906e8, 0x190490
+        LIFT_PANEL lift_panel2_hook, 0x222bc8, 0x222970
+
+        .globl training_row_hook
+training_row_hook:                      # $16 HIDDEN; its row in the tables: 7 LIFT, 8 with SUD+
+        addiu $sp, $sp, -0x10
+        sd $ra, 0($sp)
+        jal 0x1ce3c0
+        nop
+        li $1, 3
+        bne $16, $1, 1f
+        sltu $1, $0, $2
+        addiu $17, $1, 7
+1:      ld $ra, 0($sp)
+        jr $ra
+        addiu $sp, $sp, 0x10
+
+        TRAINING_COVER training_wide_hook, 0
+        TRAINING_COVER training_small_hook, 1
+        TRAINING_COVER training_now_hook, 2
 
         # A chart just loaded, before the game counts its notes (0x13cdf0: jal 0x13cb50)
         .globl legacy_chart_hook
@@ -3099,3 +3198,25 @@ exhard_cell_hook:
         move $9, $s5
 1:      j 0x12fd20
         nop
+
+# The game's words that the launcher changes for a PS2 game alone (main.c, home_words): where, what is there, where it jumps to, 1 more
+# for a call; 0 nothing
+        .section .rodata.home_words,"a",@progbits
+        .balign 4
+        .globl home_words
+home_words:
+        .word 0x20cdf0, 0x0040902d, lift_key_hook + 1
+        .word 0x209d78, 0x24080002, lift_cell_hook
+        .word 0x209d7c, 0x1448ff3a, 0
+        .word 0x190484, 0x0240202d, lift_panel_hook
+        .word 0x190488, 0x0c07650c, 0
+        .word 0x222964, 0x0240202d, lift_panel2_hook
+        .word 0x222968, 0x0c07650c, 0
+        .word 0x1b9888, 0x3c060026, training_step_hook + 1
+        .word 0x1bc7ec, 0x0c0738f0, training_row_hook + 1
+        .word 0x1bb460, 0x3c020026, training_wide_hook + 1
+        .word 0x1bc358, 0x3c020026, training_small_hook + 1
+        .word 0x1bc394, 0x3c020026, training_small_hook + 1
+        .word 0x1bb330, 0x3c020026, training_now_hook + 1
+        .word 0x1bb3c0, 0x3c020026, training_now_hook + 1
+        .word 0

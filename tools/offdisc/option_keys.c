@@ -31,7 +31,8 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_HEAD (OK_DOUBLES+1)
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
-#define OK_BUTTONS (OK_CELLS+7)         /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
+#define OK_LIFT (OK_CELLS+7)
+#define OK_BUTTONS (OK_LIFT+1)          /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_FRAME 287                    /* a window's width */
@@ -74,7 +75,7 @@ static s32 ok_there(s32 group,s32 row)
 {
     if (group==OK_STYLE)return row==1 || row==5?RM_ACTIVE(RM_RRAN):row==2 || row==6?OK_WINDOWS[0xb]:1;
     if (group==OK_GAUGE)return row==0?RM_ACTIVE(RM_ASSIST):row==3?RM_ACTIVE(RM_EXHARD):1;
-    if (group==OK_RANGE)return row>=6?RM_ACTIVE(RM_LIFT):row>=3?OK_WINDOWS[7]:1;
+    if (group==OK_RANGE)return row>=6?LIFT_THERE:row>=3?OK_WINDOWS[7]:1;
     return 1;
 }
 
@@ -215,6 +216,33 @@ static void ok_cells(s32 layer)
             ok_draw(OK_CELLS+4+i,at[0]+third[i],at[1],light,layer-6);
         }
     }
+}
+/* LIFT and LIFT & SUD+ in the PS2 games come after HIDDEN+ and SUDDEN+ together: on the key, in the console's own window, where the choices
+ * are shown once a song is chosen, and in TRAINING (songdb.S, home_words). hidden and sudden: 1 the option, 2 with plus, 3 LIFT.
+ * What is next, sudden in the upper half, 0 no cover; -1 = the game's own order */
+s32 lift_step(u32 hidden,u32 sudden)
+{
+    if (hidden==3)return sudden?0:3|2<<16;
+    return hidden==2 && sudden==2?3:-1;
+}
+/* HIDDEN's cell of the console's own window says LIFT */
+u32 lift_cell(void) { short size[4];sprite_size(OK_LIFT,size);return size[2]==111 && size[3]==26?OK_LIFT:0; }
+#ifndef OPTION_KEYS_TEST
+#define OK_TRAINING ((const u32 *)0x25e730)
+#endif
+#define OK_TRAINING_ROWS 7
+#define OK_TRAINING_LIFT (0x1260000u+340)
+/* TRAINING's picture of the covers chosen; kind: 0 one player's row, 1 each of two players', 2 in NOW SETTING. The game's tables have
+ * seven, LIFT's two follow in its container (sirius_options.py, training_lift) */
+const u32 *training_cover(u32 row,u32 kind)
+{
+    static const u8 wide[3]={220,108,83};
+    static u32 sprite;
+    short size[4];
+    if (row<OK_TRAINING_ROWS)return OK_TRAINING+kind*8+row;
+    sprite=OK_TRAINING_LIFT+kind*2+row-OK_TRAINING_ROWS;
+    sprite_size(sprite,size);
+    return size[2]==wide[kind]?&sprite:OK_TRAINING+kind*8;
 }
 void option_windows(s32 layer)
 {

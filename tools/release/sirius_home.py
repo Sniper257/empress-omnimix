@@ -341,6 +341,7 @@ def training(native, parts, tools):
         S[n].image = boxed(native.image(n), [(0, 0, *S[n].size)], parts, tools)
     for n in ORANGE:
         S[n].image = golden(native.image(n))
+    S += [tools.Sprite(i) for i in sirius_options.training_lift(native)]
 
 
 def moving(back, parts, tools):

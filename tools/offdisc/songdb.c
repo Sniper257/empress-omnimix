@@ -47,6 +47,7 @@ _Static_assert(OFF(rec_version) == OFF(sort_rank) + 4, "records-off-block fields
 const u32 chart_identity_layout[] = {OFF(identity_version),OFF(identity_count),OFF(chart_index),OFF(chart_ids),sizeof(sdb_t)};
 skin_t skin = { 0x808080, 100, 100, { 0xffff, 0xffff }, 0, 0 };
 #define RM_ACTIVE(bit) ((skin.remod & (bit)) != 0)   /* ReMOD section applied: its MEGAMIX equivalent is off */
+#define LIFT_THERE (skin.home_game || RM_ACTIVE(RM_LIFT))    /* to choose in START's windows */
 #define accurate() (skin.accurate != 0)              /* ACCURACY MODE */
 #define gone(what) ((skin.accurate & (what)) != 0)   /* .. and whether it takes away AC_* */
 _Static_assert(__builtin_offsetof(skin_t, note_zoom) == 4 && __builtin_offsetof(skin_t, note_zoom_skin) == 8 &&

@@ -64,7 +64,7 @@ static struct mm_control *remod_ctl;                    /* runtime MOD MENU sett
 /* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
  * shift flag words, lift_cover, option_lit_panel, option_box, exhard_cell_hook */
 static u32 choice_calls[8];                         /* custom_choices.c: icon, row, label, view, open, close, choose, rows */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at, exhard_cell_at;
+static u32 remod_fs_at, remod_gsm_at, lift_cover_at, home_words_at, option_lit_at, option_box_at, exhard_cell_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
 #define RES_HI 0x994700u                          /* 1,856 KB (docs/omnimix-capacity.md) */
@@ -1146,6 +1146,7 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"gsm ",4))gas=strtoul(l+4,0,16);
         if(!strncmp(l,"fast_slow ",10))fs=strtoul(l+10,0,16);
         if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
+        if(!strncmp(l,"home_words ",11))home_words_at=strtoul(l+11,0,16);
         if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
         if(!strncmp(l,"exhard_cell ",12))exhard_cell_at=strtoul(l+12,0,16);
         if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
@@ -1937,13 +1938,13 @@ static void rm_sort(rm_word *w, int n)               /* shell sort by address */
 }
 /* DETAIL OPTION's finer steps of the note timing: the game's check of a save and its page. In ACCURACY MODE too, as the save has them */
 static int rm_timing_step(u32 at) { return at == 0x16a8cc || at == 0x16a8d8 || (at >= 0x1bf208 && at < 0x1bf490) || (at >= 0x26a168 && at < 0x26a178); }
-/* What ReMOD's LIFT and floating hi-speed do in a song: our own in the PS2 games (arcade_covers.c, lift.c). LIFT's choice in the windows, the
- * page of detail options and how a floating hi-speed is shown are ReMOD's */
+/* ReMOD's LIFT and floating hi-speed: our own in the PS2 games (arcade_covers.c, lift.c, home_words; how the speed is shown, fh_hud). Their
+ * choices on the page of detail options are ReMOD's */
 static int rm_covers_play(u32 sec, u32 at)
 {
     static const u32 detail[] = { 0x1e5aa4, 0x1e5aa8, 0x1e5bb0, 0x1e60c0, 0x1e6c48, 0x1f0770, 0x1f3d70, 0x1f3d74, 0x1f3d78, 0x1f3df0, 0x1f3df4, 0x1f3df8,
                                   0x1f3dfc, 0x1f3e20, 0x1f4598, 0x1f45a0, 0x1f45f4, 0x1f4ca8, 0x1f5940, 0x1f5c18, 0x1f6114, 0x1f6350, 0x1fc21c, 0x1fc4dc, 0x204fcc };
-    if (sec == RM_LIFT) return (at >= 0x1e7000 && at < 0x200000) || at == 0x20362c;
+    if (sec == RM_LIFT || (sec == RM_DETAIL && (at == 0x1ffaf0 || (at >= 0x200174 && at <= 0x2018b4)))) return 1;
     for (u32 i = 0; sec == RM_DETAIL && i < sizeof detail / sizeof *detail; i++) if (at == detail[i]) return 1;
     return 0;
 }
@@ -2066,6 +2067,16 @@ static void accurate_apply(void)
     if (e->length_art) customize_rows(1);
     if (e->accurate[0][1]) memcpy(result + 1, e->accurate[0], sizeof e->accurate[0]);
     if (e->accurate[1][1]) memcpy(e->party.result, e->accurate[1], sizeof e->accurate[1]);
+}
+
+/* The words of the game that only a PS2 game has changed (songdb.S) */
+static int home_words(void)
+{
+    const u32 *w = (const u32 *)home_words_at;
+    if (!home || !w) return 0;
+    for (; *w; w += 3) if (*W(w[0]) != w[1]) { logf_("LIFT: %x has %08x; not changed\n", w[0], *W(w[0])); return 1; }
+    for (w = (const u32 *)home_words_at; *w; w += 3) *W(w[0]) = w[2] ? rm_make(w[2] & 1 ? 0x0c000000u : 0x08000000u, w[2] & ~1u) : 0;
+    return 0;
 }
 
 static int remod_apply(void)
@@ -5728,6 +5739,7 @@ int main(int argc,char **argv)
     log_start();
     i = build(&entry);
     if (!i && remod_present() && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
+    if (!i && home_words()) i = 1;
     if (!i && megamix_remod[0]) {
         logf_("mods/%s is ReMOD for the original MEGAMIX and is not loaded.\n", megamix_remod);
         if (!remod_present()) { logf_("For OMNIMIX, put %s in MEGAMIX/remod (see the README).\n", remod_file + 6); i = 1; }

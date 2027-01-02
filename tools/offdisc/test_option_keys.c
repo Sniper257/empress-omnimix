@@ -10,8 +10,9 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #define RM_RRAN 8u
 #define RM_EXHARD 16u
 #define RM_ASSIST 32u
-static u32 remod;
+static u32 remod,home;
 #define RM_ACTIVE(bit) ((remod&(bit))!=0)
+#define LIFT_THERE (home || RM_ACTIVE(RM_LIFT))
 #define I32(p) (*(s32 *)(p))
 static struct {u32 menu_look;} skin={GAME_SIRIUS};
 static u8 windows[0x600];
@@ -34,7 +35,10 @@ static u8 node_seen[0x30];
 void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn);
 static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4&&i%14!=9)block[i]=0;}     /* 0x207010 */
 #define ok_class_native() class_native()
-static void sprite_size(u32 sprite,short *size){size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
+static short lift_art;                  /* whether the Builder made LIFT's pictures */
+static u32 training[3][8];
+#define OK_TRAINING (&training[0][0])
+static void sprite_size(u32 sprite,short *size){if(sprite>>16==0x126||sprite==0x1290000u+208){size[2]=lift_art;size[3]=26;return;}size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
 static s32 windows_seen[3];
 static void windows_native(s32 layer){windows_seen[0]=I32(windows+0x50);windows_seen[1]=I32(windows+0x54);windows_seen[2]=layer;
     if(cells){option_cell(0,0x1290000u+27,206,176,0,0,0);option_cell(0,0x1290000u+24,206,263,0,0,0);}}
@@ -61,6 +65,24 @@ static void make(u32 count,const hold_def *holds)
     e[0]=0x4c484d4du;e[1]=count<<16|1;memcpy(e+2,holds,count*sizeof *holds);
 }
 static u32 notes(u32 *kept){u32 k=0,*e=chart;for(;*e!=0x7fff;e+=2)k+=(e[1]&15)<2;*kept=e[3]>>16;assert(e[2]==0x4c484d4du);return k;}
+
+/* LIFT among the covers of a PS2 game: after HIDDEN+ and SUDDEN+ together, with its own pictures */
+static void test_lift(void)
+{
+    static const s32 next[9][3]={{0,0,-1},{1,0,-1},{0,1,-1},{1,1,-1},{2,0,-1},{0,2,-1},{2,2,3},{3,0,3|2<<16},{3,2,0}};
+    static const short wide[3]={220,108,83};
+    s32 i,kind;
+    for(i=0;i<9;i++)assert(lift_step(next[i][0],next[i][1])==next[i][2]);
+    remod=0;assert(!ok_there(OK_RANGE,6)&&!ok_there(OK_RANGE,7));home=1;assert(ok_there(OK_RANGE,6)&&ok_there(OK_RANGE,7));home=0;
+    lift_art=0;assert(!lift_cell());lift_art=111;assert(lift_cell()==OK_LIFT&&OK_LIFT==0x1290000u+208);
+    for(kind=0;kind<3;kind++){
+        for(i=0;i<7;i++)training[kind][i]=100*kind+i;
+        lift_art=wide[kind];
+        for(i=0;i<7;i++)assert(*training_cover(i,kind)==(u32)(100*kind+i));
+        assert(*training_cover(7,kind)==0x1260000u+340+2*kind&&*training_cover(8,kind)==0x1260000u+341+2*kind);
+        lift_art=0;assert(*training_cover(8,kind)==(u32)(100*kind));                                     /* a game folder from before */
+    }
+}
 
 /* the windows at the places of the game's arcade: corners and cuts of all that was drawn of them */
 static void test_places(void)
@@ -170,5 +192,5 @@ int main(void)
         shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
         keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
     }
-    test_cells();test_places();test_frames();puts("option keys: ok");return 0;
+    test_cells();test_lift();test_places();test_frames();puts("option keys: ok");return 0;
 }

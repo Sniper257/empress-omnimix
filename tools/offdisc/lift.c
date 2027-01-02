@@ -18,10 +18,8 @@ static void toggle_forget(void){for(u32 i=0;i<4;i++){LOOP_PAD();fh_store(&menu_c
 #define LIFT_REMOD(side) (*(volatile s32 *)(unsigned long)(0xfa7f0+(side)*4))      /* ReMOD's height, by which it draws all that it lifts */
 static struct {s32 left,remod[2];} lift_way;
 static s32 lift_shown(s32 n){return n-n*lift_way.left*lift_way.left/(LIFT_RISE*LIFT_RISE);}
-#define DETAIL_FLOATS(s) fs_word(0xf7f00+(s)*4)                  /* what of ReMOD still shows a speed and the judgement's place by */
-#define DETAIL_SPEED(s) fs_word(0xf7f08+(s)*4)
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=(u32)lift_shown((s32)lift_pixels(s));
- if(ac_on()&&RM_ACTIVE(RM_DETAIL)){LIFT_REMOD(s)=(s32)lift_y[s];DETAIL_FLOATS(s)=ac_floats(s);DETAIL_SPEED(s)=ac_floats(s)?fhs.units[s]/400:0;}}}
+ if(ac_on()&&RM_ACTIVE(RM_DETAIL))LIFT_REMOD(s)=(s32)lift_y[s];}}      /* its FAST/SLOW goes by it */
 void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
 static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(LIFT_BY_REMOD())toggle_forget();}
 /* around a frame's cover update, in which ReMOD reads and moves its own */
