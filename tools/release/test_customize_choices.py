@@ -107,5 +107,33 @@ int main(void) {
             self.assertIn(line, launcher)
 
 
+class Sliding(unittest.TestCase):
+    def test_a_row_is_the_same_from_the_first_frame_of_a_slide_to_the_last(self):
+        """The game's clips have rows 50 apart, the category at 203 before a slide and after it; six places ask, a seventh row is one of them twice."""
+        code = cut(read('custom_choices.c'), 'static s32 ch_slid(', '\n}\n') + '\n}\n'
+        out = run('''#include <stdio.h>
+#include <stdint.h>
+typedef int s32;typedef uint16_t u16;
+static u16 rows;
+%s
+int main(void) {
+    for (rows = 6; rows < 10; rows++) for (s32 was = 0; was < rows; was++) for (s32 way = -1; way < 2; way++) {
+        s32 state[40] = { 0 };
+        state[12] = (was - way + rows) %% rows; state[35] = way;
+        printf("%%d %%d %%d", rows, was, way);
+        for (s32 at = way == 1 ? -3 : -2; at <= (way == -1 ? 4 : 3); at++) {
+            s32 place[4] = { 0, 0, 377, 203 + 50 * at + 7 * way * 5 }, asked = at == 4 ? -2 : at == -3 ? 3 : at;          /* the twin of the other end */
+            printf(" %%d", ch_slid(state, (was + asked + 2 * rows) %% rows, place));
+        }
+        puts("");
+    }
+    return 0;
+}''' % code.replace('*(const u16 *)0x15b83c', 'rows'))
+        for line in out.splitlines():
+            rows, was, way, *shown = map(int, line.split())
+            first = was - (3 if way == 1 else 2)
+            self.assertEqual(shown, [(first + k) % rows for k in range(6 + (way != 0))], line)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -180,6 +180,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          # every sprite draw (FUN_00135540: addiu sp,-0x20 ; sd ra,0(sp)): lane brightness for the skins' lane sprites
          0x135540: (0x27bdffe0, 'j', 'tint_hook'), 0x135544: (0xffbf0000, None, None),
          # keybeam draws: y shift for the keybeam length (zoomY itself = launcher words at 0x1fe26c / 0x1fe3d4)
+         0x15bc08: (JAL(0x130a70), 'jal', 'ch_list'),
          0x1fe284: (JAL(0x12fae0), 'jal', 'beam_hook'), 0x1fe3ec: (JAL(0x12fae0), 'jal', 'beam_scratch_hook'),
          0x1fa880: (JAL(0x1fa3e0), 'jal', 'frame_setup_hook'),
          0x22c83c: (JAL(0x22c9a0), 'jal', 'arcade_layers_hook'),

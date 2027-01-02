@@ -82,10 +82,22 @@ s32 ch_icon(u8 *scene, s32 category, s32 n)
     return n < ch_count[ch_kind(category)] ? (s32)ch_picture(ch_kind(category), n) : *(s32 *)CH_RANDOM_ICON;
 }
 
+/* The list has six places, from two before the category to three after it, and while it slides (state[35]: 1 up, -1 down) a seventh row, one of
+ * them drawn at the other end: the same category there only with EMPRESS's six. */
+static s32 ch_slid(const s32 *state, s32 category, const s32 *place)
+{
+    enum { PLACES = 6, MIDDLE = 228 };
+    s32 count = *(const u16 *)0x15b83c, from = (category - state[12] - state[35] + count) % count, below = place[3] > MIDDLE;
+    if (below && from == count - 2) category += PLACES;
+    if (!below && from == PLACES / 2) category += count - PLACES;
+    return category % count;
+}
+
 /* 0x15af20: what a row of the categories shows */
 s32 ch_row(u8 *scene, s32 category, s32 part, u8 *place)
 {
     const s32 *state = ch_state(scene);
+    category = ch_slid(state, category, (const s32 *)place);
     if (CL_ON && (category >= CH_FIRST - 1 || part == CH_ICON)) return cl_row(category, part);
     if (category < CH_FIRST) return ((s32 (*)(u8 *, s32, s32, u8 *))0x15af20)(scene, category, part, place);
     if (part == CH_ICON) return ch_icon(scene, category, state[0] == 2 && state[12] == category ? state[30] : state[13 + category]);
@@ -216,6 +228,17 @@ void ch_close(u8 *scene)
         ((void (*)(u8 *, s32))0x1959f0)(((u8 *(*)(void))0x1686f0)(), 1);        /* there is something to save */
     }
     ((void (*)(u8 *))0x155b40)(scene);
+}
+
+/* The list's own clip (0x15bc08, as 0x130a70): a row that comes in or goes at the bottom is under EMPRESS's INFORMATION bar, and SIRIUS's can be seen through. */
+void ch_list(u32 *list, u32 layer)
+{
+    static const short above[4] = { 0, 0, 640, 390 };
+    const s32 *speed = (const s32 *)list + 4, *frame = (const s32 *)list + 3;
+    const short *at = (const short *)list;
+    if (skin.menu_look != LOOK_SIRIUS) { ((void (*)(u32 *, u32))0x130a70)(list, layer); return; }
+    ch_clip(list[0], *frame / (*speed ? *speed : 1), at[4], at[5], 100, 100, at[14], at[15], at[16], at[17], (u16)at[18], (u16)at[19], above, layer, 0);
+    list[3]++;
 }
 
 /* the picture of the play screen beside the list (0x15bbc0), with notes that come down its lanes */
