@@ -208,9 +208,8 @@ static s32 cl_label(s32 row, s32 n)
     if (n == cl_random(row)) return CH_RANDOM_NAME;
     return row < CL_NOTES ? CH_SCREEN | own[row] : cl_row_art(CL_LABEL + row - CL_NOTES);
 }
-enum { CL_NONE = 9999 };                                /* the keybeams' page draws its own */
 /* a cell of the list (its callbacks 152 to 311, twenty for each of two pages) -> the choice in it */
-static s32 cl_cell(s32 cell) { return ch_state(cl.scene)[12] == CL_BEAMS ? CL_NONE : cl.base[cell / CL_ICONS] + cell % CL_ICONS; }
+static s32 cl_cell(s32 cell) { return ch_state(cl.scene)[12] == CL_BEAMS ? CH_NONE : cl.base[cell / CL_ICONS] + cell % CL_ICONS; }
 
 /* ---- the lanes at the side */
 enum { CL_LANES = 56, CL_HIT = 319, CL_LAYER = 10 };
@@ -266,15 +265,20 @@ static void cl_beams(s32 n)
     const s32 *state = ch_state(cl.scene);
     const struct custom_art_pack *p = pb_pack(n >= cl_random(CL_BEAMS) ? 0 : n);
     s32 on = state[0] == 2 ? state[30] - cl.count[CL_BEAMS] : -1;
-    if (!p || cl_there(p->fid, 0)) ch_beams(p, cs_beam_percent(on < 0 ? cl.length : CL_LENGTHS - 1 - on), cl.tick);
+    u32 length = on < 0 ? cl.length : CL_LENGTHS - 1 - on, k;
+    if (!p || cl_there(ca_beam_fid(p->fid, length), 0)) ch_beams(p ? p->fid : 0, length, cl.tick);
+    for (k = 0; p && state[0] == 2 && k < CL_LENGTHS; k++) { cl_there(ca_beam_fid(p->fid, k), 4); LOOP_PAD(); }           /* for the cursor's next steps */
 }
-/* after the game's own picture of the play screen */
-static void cl_view(void)
+/* before (under = 0) and after the game's own picture of the play screen: what is drawn later lies under the lane cover */
+static void cl_view(u32 under)
 {
     s32 *state = ch_state(cl.scene), row = state[12], n = state[0] == 2 ? state[30] : state[13 + row], burst = row == CL_BURST ? n : state[13 + CL_BURST];
-    if (row == CL_NOTES) cl_notes(n);
-    else if (row == CL_JUDGE) cl_judge(n);
-    else if (row == CL_BEAMS) cl_beams(n < cl.count[row] ? n : state[13 + row]);
+    if (under) {
+        if (row == CL_NOTES) cl_notes(n);
+        else if (row == CL_BEAMS) cl_beams(n < cl.count[row] ? n : state[13 + row]);
+        return;
+    }
+    if (row == CL_JUDGE) cl_judge(n);
     else if (row == CL_BURST) cl_burst(n);
     if (cl_chosen_pack(CL_BURST, burst) || row >= CL_NOTES) state[32] = -1;            /* not the game's own explosion */
     else state[33] = *(const s32 *)(unsigned long)(0x2650a0 + 4 * (burst < CL_OWN_BURSTS ? burst : burst - cl_random(CL_BURST) + CL_OWN_BURSTS));

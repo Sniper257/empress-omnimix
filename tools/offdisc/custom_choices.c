@@ -5,12 +5,13 @@
  * choice_list.c's. Included by songdb.c. */
 enum { CH_NOTES, CH_COMBO, CH_ROWS, CH_QPRO = CH_ROWS, CH_LENGTH };            /* by their pictures; in the list the last two change places: ch_kind */
 enum { CH_FIRST = 6, CH_SHOP = CH_FIRST + 3, CH_SCREEN = 453 << 16, CH_LOCKED = CH_SCREEN | 111, CH_RANDOM_ICON = 0x264fa0 + 36 * 4, CH_RANDOM_NAME = CH_SCREEN | 622 };
+enum { CH_NONE = 9999 };                                /* a place with nothing in it: the page draws its own */
 enum { CH_ICON, CH_NEW, CH_NEW_PLATE, CH_NAME };        /* the parts of a row (0x15af20) */
 static const u8 ch_count[CH_ROWS + 1] = { NOTE_KINDS, LINCLE_COMBOS + 1, 1 };   /* then RANDOM; one icon for the Qpro */
 #define ch_state(scene) (*(s32 **)((scene) + 0xd4))     /* 0: 1 the categories, 2 one's choices; 12: the category; 13 and on: what is chosen in each; 30: the cursor */
 
 /* choice_list.c: OMNIMIX's, there while CL_ON */
-static __attribute__((noinline)) void cl_begin(u8 *scene), cl_end(u8 *scene), cl_view(void), cl_load(void), cl_choose(u8 *scene), cl_rows(u8 *scene);
+static __attribute__((noinline)) void cl_begin(u8 *scene), cl_end(u8 *scene), cl_view(u32 under), cl_load(void), cl_choose(u8 *scene), cl_rows(u8 *scene);
 static __attribute__((noinline)) s32 cl_icon(s32 row, s32 n), cl_row(s32 row, s32 part), cl_label(s32 row, s32 n), cl_cell(s32 cell), cl_cover(void);
 static int ui_load(u32 kind);
 static void ui_release(void);
@@ -76,7 +77,7 @@ s32 ch_icon(u8 *scene, s32 category, s32 n)
 {
     if (CL_ON) return cl_icon(category, n);
     if (category < CH_FIRST) return ((s32 (*)(u8 *, s32, s32))0x15baa0)(scene, category, n);
-    if (ch_kind(category) == CH_LENGTH) return (s32)ch_picture(CH_LENGTH, 0);
+    if (ch_kind(category) == CH_LENGTH) return n == CH_NONE ? -1 : (s32)ch_picture(CH_LENGTH, 0);
     if (!shop_open(category, n)) return CH_LOCKED;
     return n < ch_count[ch_kind(category)] ? (s32)ch_picture(ch_kind(category), n) : *(s32 *)CH_RANDOM_ICON;
 }
@@ -122,16 +123,19 @@ static void ch_lengths(u32 pictures, u32 names, s32 top, u32 chosen, s32 on, u32
         LOOP_PAD();
     }
 }
-/* a hand that plays in the lanes at the side; pack: 0 = the game's own keybeams */
-static void ch_beams(const struct custom_art_pack *pack, s32 percent, u32 tick)
+/* a hand that plays in the lanes at the side; fid: a kind of keybeams (skin.beam_fid's numbers), 0 = the game's own. Ticks as beam_hook has them: the
+ * game's stand at 3 while a key is held, the arcade's begin there and stand at 5, and the turntable's run on */
+static void ch_beams(u32 fid, u32 length, u32 tick)
 {
-    enum { EVERY = 64, HELD = 26, UP = 3, GONE = 20, LINE = 321 };
-    static const u8 own[3] = { 0x19, 0x1a, 0x18 }, narrow[3] = { 61, 65, 59 }, from[8] = { 0, 0, 32, 16, 48, 0, 32, 16 };
+    enum { EVERY = 48, HELD = 14, LINE = 321 };
+    static const u8 own[3] = { 0x19, 0x1a, 0x18 }, narrow[3] = { 61, 65, 59 }, from[8] = { 0, 0, 24, 12, 36, 0, 24, 12 };
     static const short room[4] = { 56, 0, 144, LINE };
+    u32 cut = ca_beam_cut(fid, length), high = cut ? 100 : cs_beam_percent(length), first = fid ? 3 : 0, stands = fid ? 5 : 3;
     for (u32 i = 0; i < 8; i++) {
-        u32 kind = !i ? 0 : 2 - (i & 1), at = (tick + from[i]) % EVERY, t = at < UP ? at : at < HELD ? UP : at - HELD + UP;
+        u32 kind = !i ? 0 : 2 - (i & 1), t = (tick + from[i]) % EVERY + first;
         LOOP_PAD();
-        if (t < GONE) ch_clip(pack ? pack->fid << 16 | kind : (u32)skin_note_cont[0] << 16 | own[kind], t, ch_lane[i], LINE - 256 * percent / 100, pack ? narrow[kind] : 100, percent, 0, 0, 100, 90, 0, 2, room, 10, 0);
+        if ((i || !fid) && t > stands) t = t < stands + HELD ? stands : t - HELD;
+        ch_clip(fid ? (cut ? cut : fid) << 16 | kind : (u32)skin_note_cont[0] << 16 | own[kind], t, ch_lane[i], LINE - 256 * (s32)high / 100, fid ? narrow[kind] : 100, high, 0, 0, 100, 90, 0, 2, room, 11, 0);
     }
 }
 static struct { u32 tick, was; } ch_beam;
@@ -160,6 +164,7 @@ static void ch_length_page(u8 *scene)
 s32 ch_cell(u8 *scene, s32 cell)
 {
     if (CL_ON) return ch_state(scene)[12] == 4 ? cell : cl_cell(cell);
+    if (ch_state(scene)[12] >= CH_FIRST && ch_kind(ch_state(scene)[12]) == CH_LENGTH) return CH_NONE;
     return cell >= 20 && ch_state(scene)[30] >= 40 ? cell + 20 : cell;
 }
 /* 30: the lane cover at the side, in OMNIMIX */
@@ -222,10 +227,11 @@ void ch_view(u8 *scene)
     static u32 tick;
     const s32 *state = ch_state(scene);
     u32 kind = state[0] == 2 && state[12] == CH_FIRST ? state[30] : state[13 + CH_FIRST];
-    if (CL_ON) cl_view();
+    if (CL_ON) cl_view(0);
     ((void (*)(u8 *))0x15bbc0)(scene);
+    if (CL_ON) cl_view(1);
     if (!skin.home_game) return;
-    if (state[12] >= CH_FIRST && ch_kind(state[12]) == CH_LENGTH) { ch_beams(0, cs_beam_percent(state[0] == 2 ? state[30] : state[13 + state[12]]), ch_beam.tick++); return; }
+    if (state[12] >= CH_FIRST && ch_kind(state[12]) == CH_LENGTH) { ch_beams(0, state[0] == 2 ? state[30] : state[13 + state[12]], ch_beam.tick++); return; }
     if (!ch_there()) return;
     if (kind == ch_count[CH_NOTES]) kind = 0;
     tick = (tick + 1) % (HIGH / SPEED);

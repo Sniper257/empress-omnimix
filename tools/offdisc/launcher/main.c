@@ -5069,6 +5069,7 @@ static int beam_f[8];
 
 /* Clip destination and UVs together: tall beams and incoming notes must stay
  * inside the preview without stretching their visible portion. */
+static u64 preview_colour;
 static void preview_sprite_to(GSTEXTURE *tx, float x, float y, float w, float h, int x0, int y0, int bottom)
 {
     float l = x, r = x + w, top = y, b = y + h;
@@ -5080,7 +5081,7 @@ static void preview_sprite_to(GSTEXTURE *tx, float x, float y, float w, float h,
     if (l >= r || top >= b) return;
     gsKit_TexManager_bind(gs, tx);
     gsKit_prim_sprite_texture(gs, tx, l, top, (l - x) * tx->Width / w, (top - y) * tx->Height / h,
-                              r, b, (r - x) * tx->Width / w, (b - y) * tx->Height / h, 2, WHITE);
+                              r, b, (r - x) * tx->Width / w, (b - y) * tx->Height / h, 2, preview_colour ? preview_colour : WHITE);
 }
 static void preview_sprite(GSTEXTURE *tx, float x, float y, float w, float h, int x0, int y0)
 {
@@ -5092,10 +5093,31 @@ static void preview_sprite(GSTEXTURE *tx, float x, float y, float w, float h, in
 #define BOMB_FRAMES 64
 #define RD32L(p) ((u32)(p)[0] | (u32)(p)[1] << 8 | (u32)(p)[2] << 16 | (u32)(p)[3] << 24)
 static GSTEXTURE t_bomb[BOMB_FRAMES];
-typedef struct { u16 first, end; short ax, ay; } rec_t;
+#define REC_KEYS 8
+typedef struct { u16 first, end; short ax, ay; u8 n_zoom, n_level; short zoom[REC_KEYS][3], level[REC_KEYS][3]; } rec_t;    /* keys: tick, two values */
 static rec_t bomb_rec[BOMB_FRAMES];
 static int bomb_n, bomb_ticks, bomb_for = -1, bomb_t[8];
-/* the frames of a custom container's animation: each record's sprite, ticks and anchor; returns how many */
+/* a record's key list: {tick, width %, height %, 0} of s16, or for its level {s16 tick, u8 opacity, u8 what is added of it} */
+static int rec_keys(short (*out)[3], const u8 *meta, u32 mlen, u32 at, int level)
+{
+    int n = 0;
+    for (; at && n < REC_KEYS && at + 8 <= mlen && (meta[at] & meta[at + 1]) != 0xff; n++, at += level ? 4 : 8) {
+        out[n][0] = meta[at] | meta[at + 1] << 8;
+        out[n][1] = level ? meta[at + 2] : meta[at + 2] | meta[at + 3] << 8;
+        out[n][2] = level ? meta[at + 3] : meta[at + 4] | meta[at + 5] << 8;
+    }
+    return n;
+}
+/* value v (1 or 2) of a key list at a tick, 100 without one */
+static float rec_at(const short (*key)[3], int n, int tick, int v)
+{
+    int k = 0;
+    if (!n) return 100.0f;
+    while (k < n && key[k][0] <= tick) k++;
+    if (!k || k == n) return key[k ? n - 1 : 0][v];
+    return key[k - 1][v] + (float)(key[k][v] - key[k - 1][v]) * (tick - key[k - 1][0]) / (key[k][0] - key[k - 1][0]);
+}
+/* the frames of a custom container's animation: each record's sprite, ticks, anchor and keys; returns how many */
 static int clip_load(const u8 *d, int len, int clip, GSTEXTURE *t, rec_t *rec, int max, int filter)
 {
     int mlen, n = 0;
@@ -5108,6 +5130,7 @@ static int clip_load(const u8 *d, int len, int clip, GSTEXTURE *t, rec_t *rec, i
         if (sprite == 0xffff || sprite_tex(&t[n], d, len, sprite, filter)) break;
         rec[n].first = r[8] | r[9] << 8; rec[n].end = r[10] | r[11] << 8;
         rec[n].ax = r[16] | r[17] << 8; rec[n].ay = r[18] | r[19] << 8;
+        rec[n].n_zoom = rec_keys(rec[n].zoom, meta, mlen, RD32L(r + 24), 0); rec[n].n_level = rec_keys(rec[n].level, meta, mlen, RD32L(r + 28), 1);
     }
     free(meta);
     return n;
@@ -5158,7 +5181,7 @@ static void cover_preview(int x, int y)
 }
 
 /* the chosen lane beams (lane_beams.py): turntable, white, blue, in the wide lanes' size */
-#define BEAM_FRAMES 8
+#define BEAM_FRAMES 16
 static GSTEXTURE t_beam_pack[3][BEAM_FRAMES];
 static rec_t beam_rec[3][BEAM_FRAMES];
 static int beam_for = -1, beam_n[3];
@@ -5172,15 +5195,19 @@ static void beam_load(void)
 }
 static void beam_draw(int k, int tick, float x, int lane, int x0, int y0)
 {
-    static const int width[3] = { 48, 26, 22 }, anchor[3] = { 24, 12, 12 };
+    static const int width[3] = { 48, 26, 22 }, anchor[3] = { 24, 13, 11 };
     float narrow = (float)lane / width[k];
     for (int n = 0; n < beam_n[k]; n++) {
         const rec_t *r = &beam_rec[k][n];
         GSTEXTURE *tx = &t_beam_pack[k][n];
         if (tick < r->first || tick >= r->end) continue;
-        float h = tx->Height * beam_len / 10.0f * (beam_n[k] == 1 && tick < 4 ? 0.5f : 1.0f);      /* a still one grows */
-        preview_sprite(tx, x + (anchor[k] - r->ax) * narrow, y0 + 321 - h, tx->Width * narrow, h, x0, y0);
+        float w = rec_at(r->zoom, r->n_zoom, tick, 1) / 100.0f, h = rec_at(r->zoom, r->n_zoom, tick, 2) * beam_len / 1000.0f;
+        gsKit_set_primalpha(gs, r->level[0][1] + r->level[0][2] > 100 ? GS_SETREG_ALPHA(0, 2, 0, 1, 0) : GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);    /* added to the lane, or over it */
+        preview_colour = RGBA(0x80, 0x80, 0x80, (int)(rec_at(r->level, r->n_level, tick, 1) * 1.28f));
+        preview_sprite(tx, x + (anchor[k] - r->ax * w) * narrow, y0 + 321 - r->ay * h, tx->Width * w * narrow, tx->Height * h, x0, y0);
     }
+    preview_colour = 0;
+    gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
 }
 
 static void preview_draw(int x0, int y0, int t)
@@ -5209,13 +5236,12 @@ static void preview_draw(int x0, int y0, int t)
     }
     if (beam_for != beam_pack) beam_load();
     int arcade = beam_n[0] && beam_n[1] && beam_n[2];
-    if (arcade) gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);        /* additive */
     for (i = 0; i < 8; i++) {
         int k = i == 0 ? 0 : (i & 1) ? 1 : 2, f;
         float sx, sy, w, h, x;                       /* sub-pixel like the game (no 1-px jitter while narrowing) */
         GSTEXTURE *tx = &t_beam[k];
         if ((held & ~held_old) >> i & 1) beam_f[i] = 2;                   /* press */
-        if ((held >> i & 1) && beam_f[i] > 3) beam_f[i] = 3;               /* held */
+        if ((held >> i & 1) && beam_f[i] > (arcade ? 2 : 3)) beam_f[i] = arcade ? 4 : 3;       /* held: as beam_hook */
         f = ++beam_f[i];
         if (f > 1000) beam_f[i] = f = 1000;
         if (arcade) { beam_draw(k, f, x0 + lane_x[i], lane_w[i], x0, y0); continue; }
@@ -5228,7 +5254,6 @@ static void preview_draw(int x0, int y0, int t)
             preview_sprite(tx, x, y0 + 321 - h, w, h, x0, y0);
         }
     }
-    if (arcade) gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     if (bomb_for != bomb_pack) bomb_load();
     if (bomb_n) {
         gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 2, 1, 0x80), 0);    /* additive, as the game draws them */

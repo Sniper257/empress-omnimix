@@ -107,8 +107,14 @@ def joined(boxes):
 
 
 class Native:
-    """A container's sprites and animations; sheets stay as they are until a sprite of theirs gets an image."""
-    def __init__(self, data):
+    """A container's sprites and animations; sheets stay as they are until a sprite of theirs gets an image. No data: an empty one."""
+    def __init__(self, data=None):
+        self.file, self.sprites, self.animations = None, [], []
+        self.palettes = {}                              # sheet: a function from colours to colours
+        self.lent = ()                                  # sheets others' sprites take their colours from, by number
+        self.more = b''                                 # what comes after the table of animations, for the runtime
+        if not data:
+            return
         self.file = T.Container(data)
         meta = self.file.meta
         count, at = struct.unpack_from('<H', meta, 4)[0], struct.unpack_from('<I', meta, 12)[0]
@@ -116,9 +122,6 @@ class Native:
         starts = struct.unpack_from('<%dI' % count, meta, at)
         read = records(meta, lambda n: starts[n], self.sprites)
         self.animations = [read(at) for at in starts]
-        self.palettes = {}                              # sheet: a function from colours to colours
-        self.lent = ()                                  # sheets others' sprites take their colours from, by number
-        self.more = b''                                 # what comes after the table of animations, for the runtime
 
     @lru_cache(None)
     def sheet(self, n):

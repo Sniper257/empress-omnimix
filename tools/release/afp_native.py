@@ -32,6 +32,7 @@ class Drawn:
     blend: int
     mask: tuple = None
     corners: tuple = field(default=None, compare=False, repr=False)     # 0,0  w,0  0,h  w,h, slanted or not
+    shift: tuple = field(default=None, compare=False, repr=False)       # of hue, saturation and lightness; lane_beams.py's only
 
 
 def placed(corners, size):
@@ -63,7 +64,7 @@ class Clips:
         self.r, self.frames, self.seen, self.slanted = file.r, {}, None, set()
         self.lengths = {s.exported_name: turning(s) or len(s.frames) for s in self.r.swfs.values()}
 
-    def _object(self, thing, transform, projection, mask, tint, light, blend, path):
+    def _object(self, thing, transform, projection, mask, tint, light, blend, path, shift=None):
         from bemani.format.afp.render import PlacedClip, PlacedImage, PlacedShape
         from bemani.format.afp.types import Color, Point
         if not thing.visible:
@@ -73,6 +74,8 @@ class Clips:
         light = (thing.add_color or Color(0., 0., 0., 0.)).multiply(tint).add(light)
         tint = (thing.mult_color or Color(1., 1., 1., 1.)).multiply(tint)
         own = thing.blend or 0
+        if thing.hsl_shift:
+            shift = thing.hsl_shift.add(shift) if shift else thing.hsl_shift
         blend = blend if blend not in (0, 1, 2) and own in (0, 1, 2) else own
         if thing.mask:
             b = thing.mask.bounds
@@ -81,23 +84,23 @@ class Clips:
             mask = tuple(f(p, q) for f, p, q in zip((max, max, min, min), mask, box)) if mask else box
         if isinstance(thing, PlacedClip):
             for n, part in sorted(enumerate(thing.placed_objects), key=lambda p: (p[1].depth, p[0])):
-                self._object(part, transform, projection, mask, tint, light, blend, path + ((part.depth, part.object_id),))
+                self._object(part, transform, projection, mask, tint, light, blend, path + ((part.depth, part.object_id),), shift)
         elif isinstance(thing, PlacedShape):
             for n, part in enumerate(thing.source.draw_params):
                 if not part.flags & 1:
                     return
                 if part.flags & 2:
-                    self._picture(part.region, self.r.textures[part.region].size, transform, projection, mask, tint, light, blend, path + ((n, 0),))
+                    self._picture(part.region, self.r.textures[part.region].size, transform, projection, mask, tint, light, blend, path + ((n, 0),), shift)
                 elif part.flags & 8 and part.blend and part.blend.a:
                     points = thing.source.vertex_points
                     x, y = min(p.x for p in points), min(p.y for p in points)
                     size = max(p.x for p in points) - x, max(p.y for p in points) - y
-                    self._picture(None, size, transform.translate(Point(x, y)), projection, mask, tint.multiply(part.blend), light, blend, path + ((n, 0),))
+                    self._picture(None, size, transform.translate(Point(x, y)), projection, mask, tint.multiply(part.blend), light, blend, path + ((n, 0),), shift)
         elif isinstance(thing, PlacedImage):
             name = thing.source.reference
-            self._picture(name, self.r.textures[name].size, transform, projection, mask, tint, light, blend, path + ((0, 0),))
+            self._picture(name, self.r.textures[name].size, transform, projection, mask, tint, light, blend, path + ((0, 0),), shift)
 
-    def _picture(self, name, size, transform, projection, mask, tint, light, blend, path):
+    def _picture(self, name, size, transform, projection, mask, tint, light, blend, path, shift=None):
         from bemani.format.afp.types import Point
         camera = getattr(self.r, '_AFPRenderer__camera', None) if projection == 2 else None
         corners = []
@@ -115,7 +118,8 @@ class Clips:
         if tint.a <= .004 or not zoom[0] or not zoom[1]:
             return
         shade = lambda c: tuple(min(1, max(0, round(v * SHADES) / SHADES)) for v in (c.r, c.g, c.b))
-        self.seen.append(Drawn(path, name, at, zoom, turn, min(1, tint.a), shade(tint), shade(light), blend, mask and tuple(round(v) for v in mask), tuple(corners)))
+        self.seen.append(Drawn(path, name, at, zoom, turn, min(1, tint.a), shade(tint), shade(light), blend, mask and tuple(round(v) for v in mask), tuple(corners),
+                               shift and (shift.h, shift.s, shift.l)))
 
     def traced(self, clip):
         """[the pictures of each frame, back to front]"""

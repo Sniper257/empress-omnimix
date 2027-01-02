@@ -303,6 +303,9 @@ def main(argv=None):
             sirius_look(a.contents, a.older, megamix, work, a.gallery_picture, a.party_sprites, a.disc)
         else:
             every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
+            import choice_art
+            print('== the pictures of CUSTOMIZE')
+            choice_art.build(megamix)
         if home:
             import note_choices
             note_choices.build(next(filter(None, map(lincle_graphics, [a.notes] * bool(a.notes) + older)), None), megamix, home.look, home.name)

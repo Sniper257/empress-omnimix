@@ -34,6 +34,9 @@ static void pc_show(u32 v){
  ca.cover[0]=ca.cover[1]=hud[12]=v;hud[13]=v==10||v==12;*(u32 *)(hud+0x228)=pc_container(v)<<16;
 }
 
+/* A choice that is not the one on screen */
+static __attribute__((noinline)) u32 pa_changed(u32 job){return pv->art.shown[job]!=*pa_choice(job)||(job==PA_BEAM&&pv->art.length!=cs_beam_length(0));}
+
 static u32 pn_hand(u32 i){return skin.set->n[pv->art.want[PA_NOTES]].hand[pa_width()][i]&0xffff;}
 /* A note skin differs from the others in the last sheet of the note container and its four sprites' places in it, so
  * only those are read. The scene is loaded with some skin's container (pv_skins_use), which has the sheet. */
@@ -86,7 +89,7 @@ static void pv_art_clear(void){
 static int pv_art_idle(void){
  struct pv_art_state *a=&pv->art;if(a->state!=PA_IDLE)return 0;
  if(a->attached==1&&pv->exit&&pv->accept&&!pv->reload&&!a->finished)
-  for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();if(a->shown[j]!=*pa_choice(j))return 0;}
+  for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();if(pa_changed(j))return 0;}
  return 1;
 }
 static u32 pa_mask(void){return pv->style==0?1:pv->style==1?2:cs_dp()?1:3;}
@@ -97,7 +100,8 @@ static u32 pa_container(u32 job){
  if(job==PA_FRAME)return pf_id(v);
  if(job==PA_JUDGE)return SKIN_JUDGE_CONT;
  if(job==PA_NOTES)return v&&skin.set->n[v].file[pa_width()][1]?skin_note_cont[pa_width()]:0;
- const struct custom_art_pack *p=job==PA_BEAM?pb_pack(v):cs_pack(1,v-CUSTOM_BOMB_BASE);return p?p->fid:0;
+ if(job==PA_BEAM)return ca_beam_fid(pb_pack(v)?pb_pack(v)->fid:0,cs_beam_length(0));
+ const struct custom_art_pack *p=cs_pack(1,v-CUSTOM_BOMB_BASE);return p?p->fid:0;
 }
 /* a record of its own for art the scene was loaded without */
 static u32 pa_append(void){
@@ -124,6 +128,7 @@ static u32 pa_target(u32 job){
 static int pa_attach(void){
  struct pv_art_state *a=&pv->art;u32 first=pa_width()?147:110;
  for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();a->shown[j]=*pa_choice(j);a->want[j]=a->shown[j];a->slot[j]=PA_NONE;}
+ a->length=cs_beam_length(0);
  if(pa_count>PA_NONE)return 0;
  a->want[PA_FRAME]=pa_hud()[9];
  a->slot[PA_FRAME]=pa_find(pf_id(a->want[PA_FRAME]));
@@ -139,7 +144,9 @@ static void pa_show(u32 job){
  if(job==PA_COVER)pc_show(v);
  else if(job==PA_NOTES){skin_note_sprites(&skin,v);if(a->slot[job]!=PA_NONE)pn_draw();cs_apply();}
  else if(job==PA_JUDGE)skin_judge_sprites(&skin,v);
- else if(job==PA_BEAM)ca_beam_show(pa_container(job));
+ else if(job==PA_BEAM){
+  const struct custom_art_pack *p=pb_pack(v);a->length=cs_beam_length(0);ca_beams_show(p?p->fid:0,a->length);
+ }
  else if(job>=PA_BOMB)ca_show_effect(job-PA_BOMB,1,v);
  a->shown[job]=*pa_choice(job);if(job==PA_BOMB&&cs_dp())a->shown[PA_BOMB+1]=*pa_choice(PA_BOMB+1);
 }
@@ -149,6 +156,7 @@ static void pa_failed(u32 job){
  a->error=120;*pa_choice(job)=a->shown[job];a->delay[job]=0;a->want[job]=a->shown[job];
  if(job==PA_FRAME&&pa_hud())a->want[job]=pa_hud()[9];
  if(job==PA_JUDGE)skin_judge_file(skin.set,a->shown[job]);
+ if(job==PA_BEAM){pv->cs_draft.value[0][1]=pv->cs_draft.value[1][1]=cs_beam_tenths[a->length];cs_apply();}
  if(pv->exit&&pv->accept)pv->exit=pv->accept=0;
 }
 /* The draft's choice for `job` changed */
@@ -202,7 +210,7 @@ static void pv_art_tick(void){
  if(closing||fs_phase()!=5)return;
  for(u32 j=0;j<PA_JOBS;j++){LOOP_PAD();if(saving)a->delay[j]=0;else if(a->delay[j])a->delay[j]--;}
  for(u32 i=0;i<PA_JOBS;i++){LOOP_PAD();u32 job=(a->turn+i)%PA_JOBS;
-  if(a->delay[job]||a->shown[job]==*pa_choice(job))continue;
+  if(a->delay[job]||!pa_changed(job))continue;
   if(job>=PA_BOMB&&!(pa_mask()>>(job-PA_BOMB)&1)){a->shown[job]=*pa_choice(job);continue;}
   u32 id=pa_container(job);
   if(!id||((job==PA_COVER||job>=PA_BEAM)&&pa_find(id)!=PA_NONE)){

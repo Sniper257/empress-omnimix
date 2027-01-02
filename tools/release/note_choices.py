@@ -1,11 +1,12 @@
 """NOTES as a category of CUSTOMIZE in the PS2 game of an arcade, and in Lincle's FULL COMBO as another (offdisc/custom_choices.c): SIRIUS and
 Resort Anthem have one kind of notes, the Lincle arcade twelve. Lincle's eleven others are added to copies of the game's finished
 containers, so that its own stay as they are and serve where there is no Lincle folder. Lincle's Qpro has a row there, too, which opens
-offdisc/qpro_screen.c:
+offdisc/qpro_screen.c. In each of the three the length of the keybeams is a row, which needs no Lincle folder:
 
   skins/menus/<game>/notes/109.if, 146.if     the play screen's, with four pictures for each kind (Lincle's have them already)
                            453.if             CUSTOMIZE, with the categories' names, help and icons
-                           numbers.txt        where the added ones begin: sprites in 109 and in 146, sprites and animations in 453"""
+                           numbers.txt        where the added ones begin: sprites in 109 and in 146 (0 without a Lincle folder), sprites and animations in
+                                              453, sprites and animations of BEAM LENGTH there"""
 import hashlib
 from pathlib import Path
 
@@ -48,6 +49,7 @@ BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'A
 NOTE = (OPTIONS, 5, 390, 421, -1),
 COMBO = (SCREEN, 135, 1, 14, 0), (SCREEN, 129, 88, 104, -1), (OPTIONS, 9, 58, 86, -1), (OPTIONS, 14, 208, 223, -1)
 QPRO = (OPTIONS, 11, 316, 330, -1), (OPTIONS, 12, 167, 182, -1), (OPTIONS, 18, 39, 54, -1)
+BEAM = (OPTIONS, 14, 170, 200, -1), (OPTIONS, 24, 0, 29, -1), (OPTIONS, 42, 0, 16, -1)
 CHANGE, CHOOSE = (SCREEN, 137, 32, 131, 0), (SCREEN, 136, 32, 151, 0)
 HELP = 44                                               # FRAME's, whose times the new ones have
 
@@ -187,6 +189,15 @@ def icons(native, arts, combos=True, own=None):
     return [note_icon(native, notes) for notes in kinds], [combo_icon(native, arts, k) for k in range(len(COMBOS) if combos else 0)]
 
 
+def length_row(natives, native):
+    """BEAM LENGTH: an icon, its name, the game's own keybeams at each length and their names; the two sentences."""
+    import beam_pictures as B
+    columns = [B.beam_column(natives[PLAY[0]], n) for n in B.OWN]
+    native.sprites += [N.Sprite(image) for image in (B.beam_icon(native, columns), word(native, 'BEAM LENGTH', False), *B.lengths([columns, None, None]), *(word(native, n, True) for n in B.LENGTH_NAMES))]
+    for what in CHANGE, CHOOSE:
+        help_text(native, sentence(natives, (*BEAM, what)))
+
+
 def screen(natives, arts, combos):
     """CUSTOMIZE: for each category its icons, its name, the same small with each icon's number, two sentences; then for its animations the
     two again. The Qpro, one icon, is no choice."""
@@ -209,32 +220,42 @@ def file_of(folder, number):
 
 
 def build(source, megamix, look, label, progress=print):
-    """source: the Lincle arcade's data/graphic, or None; look: the game's folder in skins/menus, whose containers are finished."""
+    """source: the Lincle arcade's data/graphic, or None: no notes to choose; look: the game's folder in skins/menus, whose containers are finished."""
+    import beam_pictures
     folder = Path(megamix) / 'skins/menus' / look
     out, lincle = folder / FOLDER, look == 'lincle'
     files = [source / (name + '.bin') for name in (*(FILE % k for k in range(1, KINDS)), *((*COMBOS, 'qp_main', *('qp_%s_%s' % (Q.PARTS[kind][0], kind) for kind in Q.KINDS)) if lincle else ()))] if source else []
-    if not files or not all(f.is_file() for f in files) or not file_of(folder, SCREEN):
+    files = files if all(f.is_file() for f in files) else []
+    if not file_of(folder, SCREEN):
         for old in out.glob('*') if out.is_dir() else ():
             old.unlink()
         return False
     empress = M.own_containers(megamix, (*PLAY, SCREEN, OPTIONS))
     data = {n: (f.read_bytes() if (f := file_of(folder, n)) else empress[n]) for n in empress}
-    stamp = hashlib.sha256(b''.join([*(Path(f).read_bytes() for f in (__file__, N.__file__, Q.__file__, *files)), *data.values()])).hexdigest()
+    stamp = hashlib.sha256(b''.join([*(Path(f).read_bytes() for f in (__file__, beam_pictures.__file__, N.__file__, Q.__file__, *files)), *data.values()])).hexdigest()
     done = out / NUMBERS
     if done.is_file() and done.read_text().split()[-1:] == [stamp]:
-        progress('%s: notes to choose from: unchanged' % label)
+        progress('%s: rows of CUSTOMIZE: unchanged' % label)
         return True
-    arts, natives = resort_screens.Arts.of(source), {n: N.Native(d) for n, d in data.items()}
-    first = [resort_play.NOTES[n][0] if lincle else len(natives[n].sprites) for n in PLAY] + [len(natives[SCREEN].sprites), len(natives[SCREEN].animations)]
-    screen(natives, arts, lincle)
-    if not lincle:
-        for n in PLAY:
-            added(natives[n], n, arts)
-    made = {n: natives[n].packed() for n in ((SCREEN,) if lincle else (*PLAY, SCREEN))}
+    natives = {n: N.Native(d) for n, d in data.items()}
+    native = natives[SCREEN]
+    end = lambda: [len(native.sprites), len(native.animations)]
+    first = [resort_play.NOTES[n][0] if lincle else len(natives[n].sprites) for n in PLAY] if files else [0, 0]
+    first += end()
+    if files:
+        arts = resort_screens.Arts.of(source)
+        screen(natives, arts, lincle)
+        if not lincle:
+            for n in PLAY:
+                added(natives[n], n, arts)
+    first += end()
+    length_row(natives, native)
+    made = {n: natives[n].packed() for n in (*(PLAY if files and not lincle else ()), SCREEN)}
     out.mkdir(exist_ok=True)
-    done.unlink(missing_ok=True)
+    for old in out.glob('*'):
+        old.unlink()
     for n, d in made.items():
         (out / ('%d.if' % n)).write_bytes(d)
     done.write_text(' '.join(map(str, [*first, stamp])))
-    progress('%s: notes to choose from: made' % label)
+    progress('%s: rows of CUSTOMIZE: made%s' % (label, '' if files else ', without kinds of notes: they need the Lincle arcade\'s folder'))
     return True

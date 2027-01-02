@@ -15,7 +15,7 @@ enum {PR_LANE,PR_BEAMLEN,PR_BEAM,PR_NOTES,PR_NOTEH,PR_JUDGE,PR_BOMB,PR_COVER,PR_
  PR_SCORE,PR_FASTSLOW,PR_COUNTERS,PR_BPM,PR_GHOST,PR_LAYOUT,PR_DPTYPE,PR_SAVE,PR_CANCEL,PR_ROWS};
 #define PR_BIT(r) (1u<<(r))
 #define PR_SHARED (PR_BIT(PR_BEAMLEN)|PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_FRAME)|PR_BIT(PR_SCORE)|PR_BIT(PR_LAYOUT)|PR_BIT(PR_DPTYPE))
-#define PR_ART (PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
+#define PR_ART (PR_BIT(PR_BEAMLEN)|PR_BIT(PR_BEAM)|PR_BIT(PR_NOTES)|PR_BIT(PR_JUDGE)|PR_BIT(PR_COVER)|PR_BIT(PR_BOMB)|PR_BIT(PR_FRAME))
 #define PR_PAGE 4u
 static const char *const pr_names[PR_ROWS]={"LANE BRIGHTNESS","KEYBEAM LENGTH","KEYBEAMS","NOTES","NOTE HEIGHT","JUDGEMENT","EXPLOSION","LANE COVER","EXPLOSION SIZE","JUDGE HEIGHT","TURNTABLE","FRAME","SCORE DISPLAY","FAST/SLOW","F/S COUNTERS","BPM NOTICE","GHOST","PLAY LAYOUT","DP TYPE","SAVE AND EXIT","CANCEL"};
 static int pr_value_row(u32 row){return row<=PR_BEAMLEN?(int)row:row==PR_NOTEH?2:row==PR_JUDGEH?3:-1;}
@@ -86,7 +86,7 @@ static s32 pv_step(s32 v,u32 n,s32 delta){return (s32)(((u32)v+n*8+delta)%n);}
 static void pv_editor_change(u32 side,s32 delta){
  struct cs_preferences *d=&pv->cs_draft;struct mm_options *o=&pv->display_draft;s32 one=delta<0?-1:1,*v;int k=pr_value_row(pv->row);
  if(PR_BIT(pv->row)&PR_ART&&pv->art.attached!=1)return;
- if(k==1){d->value[0][1]=d->value[1][1]=cs_beam_tenths[(cs_beam_length(0)+3+one)%3];cs_apply();}
+ if(k==1){d->value[0][1]=d->value[1][1]=cs_beam_tenths[(cs_beam_length(0)+3+one)%3];cs_apply();pv_art_change(PA_BEAM);}
  else if(k>=0){v=&d->value[side][k];*v+=one;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];cs_apply();}
  else switch(pv->row){
  case PR_NOTES:case PR_JUDGE:

@@ -9,7 +9,8 @@
 #define CUSTOM_COVER_MAX 511u   /* lane cover ids, wide (kind 2) and narrow (3): the launcher's Lane cover setting */
 #define LANE_BEAM_KIND 4u       /* lane beams: animations turntable, white key, blue key, for both lane widths */
 #define TURNTABLE_KIND 5u        /* sirius_items.py: 48 pictures of a turn for narrow lanes, then 48 for wide ones */
-/* 6, 7: free for the keybeams' other lengths */
+#define LANE_BEAM_SHORT_KIND 6u /* the same beams at the arcade's two shorter lengths, by the same ids */
+#define LANE_BEAM_VERY_SHORT_KIND 7u
 #define CHOICE_PAGE_KIND 8u     /* OMNIMIX's CUSTOMIZE (release/choice_art.py, choice_list.c): the small pictures of its rows by pages, */
 #define CHOICE_VIEW_KIND 9u     /* and what the lanes beside them show */
 #define CHOICE_STEP 100u        /* numbers of a row's pages, of a kind's views */
@@ -45,5 +46,5 @@
 #define CUSTOM_BOMB_BASE 32u
 struct custom_art_pack {unsigned id,fid,frames;short x,y;char name[28];};
 struct custom_art_catalog {unsigned version,count[CUSTOM_ART_KINDS];struct custom_art_pack packs[];};
-_Static_assert(sizeof(struct custom_art_pack)==44 && __builtin_offsetof(struct custom_art_catalog,packs)==44,"custom artwork catalog4 layout");
+_Static_assert(sizeof(struct custom_art_pack)==44 && __builtin_offsetof(struct custom_art_catalog,packs)==44,"custom artwork catalog5 layout");
 #endif
