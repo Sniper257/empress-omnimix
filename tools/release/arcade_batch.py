@@ -508,6 +508,12 @@ def old_groups(convert_json):
     return bool(made and made.get('groups_rev') != C.GROUPS_REV and any(n[-1] in 'BLX' for n in made.get('charts', {})))
 
 
+def untitled(folder):
+    """A song folder made while the titles' containers were not whole: one of its title pictures is missing."""
+    import arcade_text as X
+    return not all((folder / (name + '.spr')).is_file() for name in X.SPRITES)
+
+
 def legendaria_missing(convert_json, song_txt, previous=None):
     """A song folder built before arcade_songfolder took the converter's SPL / DPL charts as SPX / DPX: its
     Leggendaria (BLACK ANOTHER) charts were converted but never listed. Without the conversion's convert.json, the
@@ -1208,6 +1214,8 @@ def main(argv=None):
         texts[style] = [s['texts'] for s in members]
     atlases = style_atlases(out, texts, a.arcade)
     import arcade_convert as C
+    import arcade_text
+    titled = len(arcade_text.base_containers(megamix)) == len(arcade_text.SPRITES)
     jobs = []
     from stream_rate import unlike
     lowered = lowered_songs(megamix, a.whole_music)
@@ -1229,7 +1237,8 @@ def main(argv=None):
                 and not old_split(out / 'work' / str(s['id']) / 'convert.json', previous[s['id']])
                 and not old_groups(out / 'work' / str(s['id']) / 'convert.json')
                 and not old_rates(out / 'work' / str(s['id']) / 'convert.json'))
-        again = done and s['id'] in lowered and unlike(built.parent, True)          # the converted copy's is whole: copied
+        again = done and (s['id'] in lowered and unlike(built.parent, True)          # the converted copy's is whole: copied
+                          or titled and untitled(built.parent))
         prev = previous.get(s['id'], {})
         if done and not again or (prev.get('too_big') == budget and prev.get('fit') == FIT_REVISION):
             continue                                 # too big at this budget: converting again cannot help
