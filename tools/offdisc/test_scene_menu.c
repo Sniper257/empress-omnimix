@@ -42,7 +42,6 @@ static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct
 static u32 ca_random(u32 n){return 1;}
 static u32 ca_cover_resolve(u32 v){return v==36?5:v;}
 static u32 ca_cover_id(u8 *hud,u32 s){return ca.custom_cover?ca.custom_cover:*(u32 *)(unsigned long)(0x281e00+ca.cover[s]*8+(hud[5]?0:4));}
-static u32 beam_art[3][2];
 #include "beam_show.inc"                                         /* customize_assets.c's, cut out by the test */
 static void ca_show_effect(u32 side,u32 kind,u32 v){if(kind){ca.bomb[side]=v;ca.custom_bomb[side]=cs_pack(1,v-CUSTOM_BOMB_BASE);}else ca.turn[side]=v;}
 
@@ -160,7 +159,7 @@ int main(int argc,char **argv){
  n[2].file[1][1]=0;                                                /* not prepared for wide lanes */
  for(u32 k=0;k<judges;k++){sprintf(j[k].name,"judge %u",k);sprintf(j[k].dir,"j%u",k);j[k].step=k?0x10101010*k:0;j[k].file[0]=notes+k;j[k].file[1]=sectors(notes+k);for(u32 i=0;i<47;i++)j[k].hand[i]=183u<<16|(100+i);for(u32 i=0;i<12;i++)j[k].place[i]=k*16+i;}
  for(u32 i=0;i<50;i++)set.judge_tab[i]=183u<<16|i;
- struct {struct custom_art_catalog c;struct custom_art_pack p[9];} cat={{CUSTOM_ART_VERSION,{0,1,3,3,2}},{{4,900,9,0,0,"Bomb"},{1,901,1,0,0,"Cover A"},{2,902,1,0,0,"Cover B"},{9,903,1,0,0,"Cover C"},{1,911,1},{2,912,1},{9,913,1},{1,914,60,0,0,"Teal"},{10,915,60,0,0,"Flame"}}};
+ struct {struct custom_art_catalog c;struct custom_art_pack p[12];} cat={{CUSTOM_ART_VERSION,{0,1,3,3,2,0,2,1}},{{4,900,9,0,0,"Bomb"},{1,901,1,0,0,"Cover A"},{2,902,1,0,0,"Cover B"},{9,903,1,0,0,"Cover C"},{1,911,1},{2,912,1},{9,913,1},{1,914,60,0,0,"Teal"},{10,915,60,0,0,"Flame"},{1,916,60},{10,917,60},{1,918,60}}};
  skin.custom_art=&cat.c;for(u32 id=100;id<920;id++){u32 *e=skin_word(0x500000+id*16);e[1]=cover_file;e[2]=sectors(cover_file);}
  cs_defaults(&customize);menu_customize=customize;
  skin_note_files(&set,0);skin_note_sprites(&skin,0);skin_judge_file(&set,0);skin_judge_sprites(&skin,0);
@@ -182,10 +181,16 @@ int main(int argc,char **argv){
  press(MENU_LEFT);assert(pv->skins.cover==39);frames(40,0);assert(ca.custom_cover==913&&strstr(screen,"COVER C")&&strstr(screen,"40/40"));
  press(MENU_LEFT);frames(40,0);assert(ca.custom_cover==912);
  go(PR_BOMB);assert(fs_word(0x7a32b0)==0&&*(u8 *)0x2ad564==0);press(MENU_LEFT);frames(40,0);assert(ca.custom_bomb[0]&&ca.custom_bomb[0]->fid==900);
- go(PR_BEAM);assert(strstr(screen,"KEYBEAMS 1/3")&&strstr(screen,"EMPRESS")&&!beam_art[0][0]);
- u32 records=fs_word(0x2ad030);press(MENU_RIGHT);frames(40,0);assert(beam_art[0][0]==914u<<16&&beam_art[2][0]==(914u<<16|2)&&beam_art[1][1]==65&&strstr(screen,"TEAL"));
- press(MENU_RIGHT);press(MENU_RIGHT);frames(40,0);assert(!pv->skins.beam&&!beam_art[1][0]);
- press(MENU_LEFT);frames(40,0);assert(beam_art[1][0]==(915u<<16|1)&&fs_word(0x2ad030)==records+1);      /* one record for all of them */
+ go(PR_BEAM);assert(strstr(screen,"KEYBEAMS 1/3")&&strstr(screen,"EMPRESS")&&!beam_art[0][0].animation);
+ u32 records=fs_word(0x2ad030);press(MENU_RIGHT);frames(40,0);assert(beam_art[0][0].animation==914u<<16&&beam_art[1][2].animation==(914u<<16|2)&&beam_art[0][1].width==65&&beam_art[0][0].height==100&&strstr(screen,"TEAL"));
+ press(MENU_RIGHT);press(MENU_RIGHT);frames(40,0);assert(!pv->skins.beam&&!beam_art[0][1].animation);
+ press(MENU_LEFT);frames(40,0);assert(beam_art[0][1].animation==(915u<<16|1)&&fs_word(0x2ad030)==records+1);      /* one record for all of them */
+ /* its lengths: the arcade's own short one, the whole one lower where it has none, a failed load */
+ go(PR_BEAMLEN);assert(strstr(screen,"NORMAL"));
+ press(MENU_RIGHT);frames(40,0);assert(beam_art[1][1].animation==(917u<<16|1)&&beam_art[1][1].height==100&&!beam_art[1][1].dy&&skin.field[0].beam_zoom==80&&strstr(screen,"|SHORT"));
+ press(MENU_RIGHT);frames(40,0);assert(beam_art[0][0].animation==915u<<16&&beam_art[0][0].height==33&&beam_art[0][0].dy==171&&strstr(screen,"VERY SHORT")&&fs_word(0x2ad030)==records+1);
+ fail_reads=1;press(MENU_LEFT);frames(40,0);assert(beam_art[0][0].animation==915u<<16&&cs_beam_length(0)==2&&pv->art.error);fail_reads=0;
+ press(MENU_RIGHT);frames(40,0);assert(beam_art[0][0].animation==915u<<16&&beam_art[0][0].height==100&&skin.field[1].beam_zoom==100);
  go(PR_NOTES);press(MENU_RIGHT);shortcut=1;frame(0);                /* saved before it has loaded */
  for(u32 i=0;!pv_art_idle();i++){assert(i<60);frame(0);}
  assert(pv->exit&&pv->accept);unload();pv_editor_adopt();

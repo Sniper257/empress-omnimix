@@ -1230,8 +1230,17 @@ judge_pos_hook:
         # keybeam draws in FUN_001fe040 (`jal FUN_0012fae0` at 0x1fe284 keys / 0x1fe3ec turntable; a3 = y): the
         # beam anims grow from their top (y 0x41), so a shorter keybeam (zoomY < 100) is moved down by
         # skin.beam_dy = 256 * (1 - length) to keep its end on the judge line
+        # The arcade's beams (beam_art, customize_assets.c; release/lane_beams.py) have their own length, and a held key
+        # shows the third tick after its press, where EMPRESS holds the second: $19 = its counter's place, $23 = the
+        # held keys, $20 = where this key's bit is. What nobody holds, auto play and the turntable, runs through.
         .globl beam_hook
 beam_hook:
+        li $2,4
+        bne $5,$2,3f
+        move $15,$0
+        lw $15,0($20)
+        and $15,$15,$23
+3:
         andi $14,$21,1                 # key 0-6: white, blue, white ..
         addiu $14,$14,1
         b 1f
@@ -1239,17 +1248,29 @@ beam_hook:
         .globl beam_scratch_hook
 beam_scratch_hook:
         move $14,$0
+        move $15,$0
         sll $12,$18,5                  # native scratch loop field
 1:
-        sll $14,$14,3
+        sll $14,$14,4
+        srl $1,$12,1
+        addu $14,$14,$1
+        addu $14,$14,$12               # 48 for a field, 16 for a kind of lane
         lui $1,%hi(beam_art)
         addiu $1,$1,%lo(beam_art)
-        addu $1,$1,$14
-        lw $13,0($1)
+        addu $14,$14,$1
+        lui $1,%hi(skin + 24 + 12)
+        addiu $1,$1,%lo(skin + 24 + 12)
+        addu $24,$1,$12                # EMPRESS's: y shift and zoomY of the field
+        lw $13,0($14)
         beqz $13,2f
         nop
-        move $4,$13                    # the chosen beams' animation and width
-        lw $8,4($1)
+        move $4,$13
+        lw $8,4($14)
+        addiu $24,$14,8
+        beqz $15,2f
+        nop
+        li $5,5
+        sw $5,0x110($19)
 2:
 #ifdef PLAY_LIFT
         srl $13,$12,3
@@ -1259,11 +1280,8 @@ beam_scratch_hook:
         lw $13,0($1)
         subu $7,$7,$13
 #endif
-        lui $1,%hi(skin + 24)
-        addiu $1,$1,%lo(skin + 24)
-        addu $1,$1,$12
-        lw $12,12($1)
-        lw $9,16($1)                   # independently selected zoomY
+        lw $12,0($24)
+        lw $9,4($24)                   # independently selected zoomY
         j 0x12fae0
         addu $7,$7,$12
 

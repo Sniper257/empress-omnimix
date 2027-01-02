@@ -2,13 +2,24 @@
  * the preview may explicitly change resident effect families without I/O. */
 static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2],*custom_turn;u32 pick[3];u8 native[2];} ca;
 u32 ca_particle_scale=100;
-/* the chosen lane beams for beam_hook (songdb.S): {animation, width %} of turntable, white key, blue key; 0 = the game's */
-u32 beam_art[3][2];
-static void ca_beam_show(u32 fid){
- static const u8 narrow[3]={61,65,59};                        /* narrow lanes' width for the wide art */
- u32 wide=!(*(u8 **)0x2ad5e8)[5];
- for(u32 k=0;k<3;k++){LOOP_PAD();beam_art[k][0]=fid?fid<<16|k:0;beam_art[k][1]=wide?100:narrow[k];}
+/* the chosen lane beams for beam_hook (songdb.S), of each field's turntable, white key and blue key; animation 0 = the game's */
+struct beam_art {u32 animation,width;s32 dy;u32 height;} beam_art[2][3];
+/* A kind's container (skin.beam_fid's numbers) at an owner's length: the arcade's own for it, or 0 */
+static u32 ca_beam_cut(u32 fid,u32 length){
+ static const u8 kind[3]={LANE_BEAM_KIND,LANE_BEAM_SHORT_KIND,LANE_BEAM_VERY_SHORT_KIND};
+ const struct custom_art_catalog *c=skin.custom_art;const struct custom_art_pack *p;u32 at=0;if(!length||!fid||!c||c->version!=CUSTOM_ART_VERSION)return fid;
+ for(u32 k=0;k<LANE_BEAM_KIND;k++){LOOP_PAD();at+=c->count[k];}
+ for(u32 i=0;i<c->count[LANE_BEAM_KIND];i++){LOOP_PAD();if(c->packs[at+i].fid==fid)return (p=cs_pack(kind[length],c->packs[at+i].id))?p->fid:0;}
+ return 0;
 }
+static __attribute__((noinline)) u32 ca_beam_fid(u32 fid,u32 length){u32 cut=ca_beam_cut(fid,length);return cut?cut:fid;}
+static void ca_beam_show(u32 field,u32 fid,u32 length){
+ static const u8 narrow[3]={61,65,59};                        /* narrow lanes' width for the wide art */
+ u32 wide=!(*(u8 **)0x2ad5e8)[5],cut=ca_beam_cut(fid,length),height=cut?100:cs_beam_percent(length);if(!cut)cut=fid;
+ for(u32 k=0;k<3;k++){LOOP_PAD();beam_art[field][k]=(struct beam_art){cut?cut<<16|k:0,wide?100:narrow[k],256*(100-(s32)height)/100,height};}
+}
+static __attribute__((noinline)) void ca_beams_show(u32 fid,u32 length){for(u32 s=0;s<2;s++){LOOP_PAD();ca_beam_show(s,fid,length);}}
+static u32 ca_beam_length(u32 field){return cs_beam_length(cs_dp()?0:field);}
 #ifdef PLAY_LIFT
 u32 lift_particle_y;
 #endif
@@ -58,6 +69,21 @@ static s32 ca_choice(u32 owner,u32 kind){
  }
  return ca_prefs()->art[owner][kind];
 }
+/* Lane cover choices, one for both players: the game's 0-35, RANDOM, then the launcher's covers */
+#define PC_RANDOM 36u
+static const struct custom_art_pack *pc_pack(u32 v){
+ const struct custom_art_catalog *c=skin.custom_art;
+ return v>PC_RANDOM&&c&&c->version==CUSTOM_ART_VERSION&&v-PC_RANDOM-1<c->count[2]?c->packs+c->count[0]+c->count[1]+v-PC_RANDOM-1:0;
+}
+static u32 pc_count(void){const struct custom_art_catalog *c=skin.custom_art;return PC_RANDOM+1+(c&&c->version==CUSTOM_ART_VERSION?c->count[2]:0);}
+
+/* Lane beam choices, one for both players: 0 EMPRESS's own, then the launcher's */
+static u32 pb_count(void){const struct custom_art_catalog *c=skin.custom_art;return 1+(c&&c->version==CUSTOM_ART_VERSION?c->count[LANE_BEAM_KIND]:0);}
+static const struct custom_art_pack *pb_pack(u32 v){
+ const struct custom_art_catalog *c=skin.custom_art;if(!v||v>=pb_count())return 0;
+ for(u32 k=0;k<LANE_BEAM_KIND;k++){LOOP_PAD();v+=c->count[k];}return c->packs+v-1;
+}
+
 static void ca_frame(u8 *play){const struct cs_preferences *p=ca_prefs();if(skin.home_game)play[9]=play[4]=0;else if(p->frame>=0){u32 v=p->frame;if(v==7){v=ca_random(7);if(v==6)v=0;}play[9]=v;play[4]=v==6;}}
 static void ca_prepare(u8 *play){
  u32 dp=cs_dp();ca.filter=2;if(skin.home_game)ca_pick();
@@ -96,7 +122,10 @@ static void ca_custom_load(u8 *hud){
  ca.custom_turn=game&&ca.pick[0]>=OWN_TURNTABLE?cs_pack(TURNTABLE_KIND,OWN_ART_ID(game)+ca.pick[0]-OWN_TURNTABLE):0;
  if(ca.custom_turn&&!ca_custom_queue(ca.custom_turn->fid))ca.custom_turn=0;
 ca.custom_cover=cover&&ca_custom_queue(cover)?cover:0;
-ca_beam_show(skin.beam_fid&&ca_custom_queue(skin.beam_fid)?skin.beam_fid:0);
+ for(u32 s=0;s<2;s++){LOOP_PAD();u32 length=ca_beam_length(s),beams=skin.beam_fid;
+  if(beams&&(style>1||s==style)&&!ca_custom_queue(ca_beam_fid(beams,length)))beams=0;
+  ca_beam_show(s,beams,length);
+ }
 #ifdef HOLDS
  /* the held notes' light, for songs with hold sprites only */
  hold_art=hd_last(109)||hd_last(146)?cs_pack(0,HOLD_ART_ID):0;if(hold_art&&!ca_custom_queue(hold_art->fid))hold_art=0;
