@@ -82,7 +82,7 @@ ENEMIES = ('slimegreen treeman clovergirl slimepink kobold rockeater slimeblue r
            'iceman snowgirl boneknight mummy lavaeater fireman bear lamia woodeater sandman troll anubis ghost poisoneater dragonyellow nereid icetroll blueknight '
            'nightbear silverknight vampire darkangel seabear dragonred vampireload redknight azazel dragonblue goldknight pumpkin wilhelm').split()
 WAITING = [(3 * n, 3) for n in range(6)] + [(18, 4)] + [(22 + 3 * n, 3) for n in range(3)] + [(31 + 4 * n, 4) for n in range(4)]       # those of a place: the first, how many
-MOTIONS = (0, 59), (60, 89), (90, 99)                   # of enemy_motion: it stands, attacks, is hurt; the file's scripts lead back after these
+MOTIONS = (0, 59), (60, 89), (90, 99)                   # of enemy_motion: it stands, attacks, is hurt; the file's scripts lead back after these. During a song it only stands (lair)
 WINDOW = {'i_nec01': NODE, 'i_ring01': NODE + 1, 'i_trz01': NODE + 2, 'dname_paseli': NODE + 3, 'jewel01': NODE + 4, 'w_gage': NODE + 5, 'try': NODE + 6}
 PIECES = {'ly_n_of': NODE + 7, 'ly_h_of': NODE + 8, 'ly_a_of': NODE + 9, 'g_normal': NODE + 10, 'g_hyper': NODE + 11, 'g_another': NODE + 12}
 
@@ -143,7 +143,7 @@ def world(arts, words, letters, n):
     say = lambda line: Sprite(letters.drawn(line) if line else art.image('try').crop((0, 0, 1, 1)))
     animations = [R.endless(art, 'map_select_' + MAPS[n], IN), R.endless(art, 'title_map', IN), R.endless(art, 'window_p1', IN, fill), R.endless(art, 'window_linlcel', 30, fill),
                   R.endless(art, 'select_waku', 79), art.animation('select_decide'),
-                  R.endless(art, 'select_txt', 30, without=NETWORK), art.animation('select_txt', first=151), R.endless(art, 'q_window_off', IN)]
+                  R.endless(art, 'select_txt', 30, without=NETWORK), art.animation('select_txt', first=151, without=NETWORK, through=True), R.endless(art, 'q_window_off', IN)]
     names = [Sprite(cornered(art.image('dn%d_%s' % (n + 1, p)), art.image('dname_paseli').size)) for p in PLACES]
     lines = [words.by(ABOUT + 4 * (2 * (8 * n + p) + k)) for p in range(len(PLACES)) for k in (0, 1)]
     size = lambda p: art.pictures.textures[name(p, 'of')].size
@@ -161,9 +161,9 @@ def outcome(arts, words, letters, n):
     crest = next(d.name for d in art.clips.traced('boss_crest')[120] if d.name.startswith('c_'))
     fill = filled(art, {**WINDOW, **PIECES, crest: NODE + 13, 'combo_n0': NODE + 14})
     animations = [R.endless(art, 'title_result', IN), R.endless(art, 'window_p1', IN, fill), R.endless(art, 'window_linlcel', 30, fill), art.animation('bocoboco'),
-                  fill(art.animation('combo')), R.endless(art, 'boss_crest', 90, fill), fill(art.animation('boss_crest', first=151, last=172)), fill(art.animation('boss_crest', first=172)),
+                  fill(art.animation('combo')), R.endless(art, 'boss_crest', 90, fill), fill(art.animation('boss_crest', first=151, last=172, through=True)), fill(art.animation('boss_crest', first=172, through=True)),
                   fill(art.animation('crest_get')), art.animation('level_up'), R.endless(art, 'lincle_get', 150), art.animation('quartz_complete'), R.endless(art, 'q_window_off', IN),
-                  *(R.endless(art, 'jewel%02d' % k, 60) for k in range(1, 13)), *(art.animation('jewel%02d' % k, first=180) for k in range(1, 13))]
+                  *(R.endless(art, 'jewel%02d' % k, 60) for k in range(1, 13)), *(art.animation('jewel%02d' % k, first=180, through=True) for k in range(1, 13))]
     names = [Sprite(cornered(art.image('dn%d_%s' % (n + 1, p)), art.image('dname_paseli').size)) for p in PLACES]
     said = [words.at(a) for a in SAYS]
     before = [line.partition('%d')[0] if '%d' in line else '' for line in said]
@@ -179,7 +179,7 @@ def outcome(arts, words, letters, n):
 
 def lair(arts, n, fight=False):
     """One of the fourteen places: its ground, for the result, or the piece of it that is shown during a song; then for each of its
-    enemies the three motions. More: their middles."""
+    enemies the three motions, which during a song all are the first one: the others take up to three sheets more there. More: their middles."""
     first, count = WAITING[n]
     if fight:
         ground = R.alone(Sprite(arts(FIELDS[n]).image('bg')))
@@ -192,7 +192,7 @@ def lair(arts, n, fight=False):
         boxes = [(d.at[k] - reach(d, k), d.at[k] + reach(d, k)) for k in (0, 1) for d in art.clips.traced('enemy_motion')[0] if d.name]
         half = len(boxes) // 2
         middles += [round((min(b[0] for b in part) + max(b[1] for b in part)) / 2) for part in (boxes[:half], boxes[half:])]
-        animations += [art.animation('enemy_motion', first=a, last=b + 1) for a, b in MOTIONS]
+        animations += [art.animation('enemy_motion', first=a, last=b + 1, through=not fight) for a, b in MOTIONS]
     return animations, [], struct.pack('<%dh' % len(middles), *middles)
 
 

@@ -121,8 +121,10 @@ class Clips:
         self.seen.append(Drawn(path, name, at, zoom, turn, min(1, tint.a), shade(tint), shade(light), blend, mask and tuple(round(v) for v in mask), tuple(corners),
                                shift and (shift.h, shift.s, shift.l)))
 
-    def traced(self, clip):
-        """[the pictures of each frame, back to front]"""
+    def traced(self, clip, through=False):
+        """[the pictures of each frame, back to front]. through: without the clip's own jumps and stops, so also what only the program goes to ('finish')"""
+        if through:
+            return self._through(clip)
         if clip not in self.frames:
             from bemani.format.afp.types import Color
             hook, frames = '_AFPRenderer__render_object', []
@@ -142,6 +144,24 @@ class Clips:
             assert getattr(type(self.r), hook) is before
             self.frames[clip] = frames
         return self.frames[clip]
+
+    def _through(self, clip):
+        if (clip, True) not in self.frames:
+            again = self.frames.pop(clip, None)
+            jumps = [t.bytecode for s in self.r.swfs.values() if s.exported_name == clip for f in s.frames[1:]      # the first one's hides what is never shown
+                     for t in s.tags[f.start_tag_offset:f.start_tag_offset + f.num_tags] if getattr(t, 'bytecode', None)]
+            actions = [b.actions for b in jumps]
+            for b in jumps:
+                b.actions = []
+            try:
+                self.frames[clip, True] = self.traced(clip)
+            finally:
+                for b, had in zip(jumps, actions):
+                    b.actions = had
+                self.frames.pop(clip, None)
+                if again is not None:
+                    self.frames[clip] = again
+        return self.frames[clip, True]
 
 
 STILL = 4                                               # frames
@@ -302,10 +322,10 @@ def seen(d, pictures):
     return -reach < d.at[0] < SCREEN[0] + reach and -reach < d.at[1] < SCREEN[1] + reach
 
 
-def animation(clips, pictures, clip, first=0, last=None, without=(), only=None, hold=True, inside=False):
+def animation(clips, pictures, clip, first=0, last=None, without=(), only=None, hold=True, inside=False, through=False):
     """The frames first..last of a clip as a native animation that starts at 0. without, only: picture names. hold: the last frame stays.
     inside: without what is off the screen, for long rolls."""
-    frames = clips.traced(clip)[first:last]
+    frames = (clips.traced(clip, True) if through else clips.traced(clip))[first:last]
     order, runs = {}, {}
     for t, drawn in enumerate(frames):
         for place, d in enumerate(drawn):
