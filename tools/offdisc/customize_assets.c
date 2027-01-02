@@ -189,19 +189,19 @@ static unsigned long long ca_cover_draw(u32 top,FS_ARGS){
  }
  *(u32 *)(hud+0x228)=saved;hud[13]=flag;ca.filter=2;return r;
 }
-static void hid_draw_begin(void),hid_draw_end(void),hid_mask(void);
+static void hid_draw_begin(void),hid_draw_end(void),hid_alone(void),hid_unmask(void);
 static u32 hid_masked;
 unsigned long long ca_cover_top_call(FS_ARGS){hid_draw_begin();unsigned long long r=ca_cover_draw(1,FS_PASS);hid_draw_end();return r;}
 /* The judge line pass, where ReMOD's LIFT draws the cover handle under the lane: a custom cover there too.
  * ReMOD's own HID+ numbers belong to the game's one height: hidden.c draws them for SUD+ with HID+. */
 unsigned long long ca_lift_call(FS_ARGS){
- hid_mask();
- if(!ca.custom_cover){unsigned long long r=CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);hid_masked=0;return r;}
+ hid_alone();
+ if(!ca.custom_cover){unsigned long long r=CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);hid_unmask();return r;}
  u8 *hud=*(u8 **)0x2ad5e8;u32 saved=*(u32 *)(hud+0x228);u8 flag=hud[13];*(u32 *)(hud+0x228)=ca.custom_cover<<16;hud[13]=0;
  unsigned long long r=CS_NATIVE(0x1fb360,unsigned long long (*)(FS_ARGS))(FS_PASS);
- *(u32 *)(hud+0x228)=saved;hud[13]=flag;hid_masked=0;return r;
+ *(u32 *)(hud+0x228)=saved;hud[13]=flag;hid_unmask();return r;
 }
-unsigned long long ca_cover_bottom_call(FS_ARGS){hid_mask();unsigned long long r=ca_cover_draw(0,FS_PASS);hid_masked=0;return r;}
+unsigned long long ca_cover_bottom_call(FS_ARGS){hid_alone();unsigned long long r=ca_cover_draw(0,FS_PASS);hid_unmask();return r;}
 
 /* Apply native system options BEFORE1FA3E0, so the whole geometry/BGA and
  * dependent native option readers agree. Battle retains its forced layout.

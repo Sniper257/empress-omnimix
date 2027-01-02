@@ -306,6 +306,7 @@ for va,w0,w1,sym in (
     (0x1f06f0,0x27bdffb0,0x27828978,'fhs_commit_hook'),
     (0x1f4230,0x27bdfe40,0x3c020026,'fhs_speed_hook'),
     (0x1f3cc0,0x27bdff50,0x24030010,'fhs_cover_hook'),
+    (0x1f3930,0x27bdffb0,0xffbf0040,'covers_end_hook'),
     (0x2058b0,0x00041080,0x00441821,'fhs_index_hook'),
     (0x2058e0,0x00041880,0x00643021,'fhs_index_set_hook'),
     (0x19b0d0,0x2ca10008,0x1020000d,'fhs_ab_hook'),

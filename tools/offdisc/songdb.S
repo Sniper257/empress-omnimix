@@ -2800,6 +2800,8 @@ ca_turn_hook:
         GSM_BODY fhs_commit_body, 0x27bdffb0, 0x27828978, 0x1f06f8
         ASSET_HOOK fhs_speed_hook, fhs_speed_call
         GSM_BODY fhs_speed_body, 0x27bdfe40, 0x3c020026, 0x1f4238
+        ASSET_HOOK covers_end_hook, covers_end_call
+        GSM_BODY covers_end_body, 0x27bdffb0, 0xffbf0040, 0x1f3938
         ASSET_HOOK fhs_cover_hook, fhs_cover_call
         GSM_BODY fhs_cover_body, 0x27bdff50, 0x24030010, 0x1f3cc8
         ASSET_HOOK fhs_index_hook, fhs_index_call

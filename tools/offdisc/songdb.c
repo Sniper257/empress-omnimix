@@ -1398,6 +1398,7 @@ static u32 fh_wait_field(void);
 #ifdef PLAY_LIFT
 #include "lift.c"
 #include "hidden.c"
+#include "arcade_covers.c"
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"

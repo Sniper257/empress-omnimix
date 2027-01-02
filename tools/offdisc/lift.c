@@ -18,7 +18,7 @@ static struct {s32 left,remod[2];} lift_way;
 static s32 lift_shown(s32 n){return n-n*lift_way.left*lift_way.left/(LIFT_RISE*LIFT_RISE);}
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=(u32)lift_shown((s32)lift_pixels(s));}}
 void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
-static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(RM_ACTIVE(RM_LIFT))toggle_forget();}
+static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(RM_ACTIVE(RM_LIFT)&&!accurate())toggle_forget();}
 /* around a frame's cover update, in which ReMOD reads and moves its own */
 static void lift_way_update(u32 after)
 {
