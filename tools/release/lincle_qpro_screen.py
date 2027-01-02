@@ -12,12 +12,12 @@ LEFT, RIGHT = (20, 60, 218, 452), (228, 60, 622, 452)   # the windows: the figur
 BUTTONS = 170, 169                                      # CUSTOMIZE's circle and cross
 MONTHS = 'JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER'.split()        # STEP UP's rows of prizes
 SONGS = 'SNAKE STICK', 'SA.YO.NA.RA. SUPER STAR', 'TRUST -MATERIAL VER-'           # that the shop asks for (shop.c)
-DOES = (*(what + ' X ' + times for what in ('KINGDOM DELLAR', 'KINGDOM EXPERIENCE') for times in ('1.1', '1.5', '3')),       # a treasure's levels (kingdom.c)
+DOES = (*(what + ' X' + times for what in ('DELLAR', 'EXPERIENCE') for times in ('1.1', '1.5', '3')),        # a treasure's levels (kingdom.c)
         'DJ LEVEL -1', 'ANY DJ LEVEL', 'DJ LEVEL -1', 'DJ LEVEL -2', 'ANY DJ LEVEL')        # an amulet's with the crests of the bosses it is for
 GOODS = 'FRAME', 'LANE COVER', 'TURNTABLE', 'EXPLOSION', 'MUSIC', 'VOICE', 'NOTES', 'FULL COMBO'          # CUSTOMIZE's categories in its order
-OR = 'OR BEAT', 'OR FULL COMBO DRIVE ME CRAZY', 'OR FULL COMBO SA.YO.NA.RA.'       # how a frame and a voice are won, too (prizes.c)
-WORDS = ('HEAD', 'HAIR', 'FACE', 'HAND', 'BODY', 'ITEMS', *GOODS, *'0123456789', 'STEP UP', *MONTHS, 'GOAL', 'BEAT', 'PRICE', 'YOURS', 'WORN', 'PLAYER', 'NEW SONG', 'MISSING',
-         'PRESS OK TO BUY', 'FIRST BEAT', *('FIRST PLAY ' + song for song in SONGS), 'FIRST BUY LEVEL', 'NECKLACE', 'RING', 'AMULET', *DOES)
+OR = 'OR DEFEAT', 'OR FULL COMBO DRIVE ME CRAZY', 'OR FULL COMBO SA.YO.NA.RA.'       # how a frame and a voice are won, too (prizes.c)
+WORDS = ('HEAD', 'HAIR', 'FACE', 'HAND', 'BODY', 'ITEMS', *GOODS, *'0123456789', *('STEP UP - ' + month for month in MONTHS), 'STEP UP - GOAL', 'PRICE', 'OWNED', 'EQUIPPED', 'PLAYER',
+         'NEW SONG!', 'NOT ENOUGH DELLAR', 'BUY THIS ITEM?', 'DEFEAT', *('PLAY ' + song for song in SONGS), 'REQUIRES LEVEL', 'NECKLACE', 'RING', 'AMULET', *DOES)
 ICONS = [name + '%02d' % level for name, levels in (('i_nec', 3), ('i_ring', 3), ('i_trz', 5)) for level in range(1, levels + 1)]
 CELL, EDGE = (66, 58), 2
 SUBTITLE, ARROW = 'waku_top_kazari02', 'yaji_yellow2'     # the small mark of the line under the arcade's title, which is not here; of its class select's hints
@@ -92,7 +92,7 @@ def made(mould, arts, parts, goods=()):
     treasures = [arts('boss_phase1').image(name).convert('RGBA') for name in ICONS]
     native.sprites += [Sprite(icon(image), alone='words') for image in (*(unmarked(t, name.startswith('i_nec')) for t, name in zip(treasures, ICONS)), *treasures)]
     native.sprites += [Sprite(slot(*colours), alone='words') for colours in (SLOT, CHOSEN)]
-    native.sprites += [Sprite(spaced(letters, word), alone='words') for word in ('IN USE', *OR)]
+    native.sprites += [Sprite(spaced(letters, word), alone='words') for word in OR]
     bosses, arrow = arts('boss_select'), arts('dan_select').image(ARROW).convert('RGBA')
     crests = [bosses.image('c_%s_mini_n' % name).convert('RGBA') for name in BOSSES]
     native.sprites += [Sprite(image, alone='words') for image in (*(bosses.image('n_%s_n' % name if name != BOSSES[-1] else 'n_' + name) for name in BOSSES),

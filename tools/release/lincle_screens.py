@@ -157,6 +157,17 @@ def decided_oval(art, shape):
     return made
 
 
+def listed(art, names):
+    """The names on the ovals, lit and dark, as list_change moves them: a dark one turns away in 20 frames, a lit one springs in."""
+    def moving(name, first, last, stands):
+        clip = art.animation('list_change', first=first, last=last, only=(name,))
+        (record,), (_, x, y, _) = clip.records, clip.records[0].keys[0][stands]
+        record = record.moved(160 - x, 90 - y)
+        return lambda s: Animation([record.moved(0, 0, what=s, pivot=(s.image.width // 2, s.image.height // 2))], clip.length)
+    lit, dark = moving('list_free_on', 40, None, -1), moving('list_standard_of', 0, 20, 0)
+    return [(lit if n < len(names) // 2 else dark)(s) for n, s in enumerate(names)]
+
+
 def drawn(animation):
     """Its pictures, those of the animations in it too."""
     return [s for r in animation.records for s in ([r.what] if r.kind == SPRITE else drawn(r.what) if r.kind == ANIMATION else [])]
@@ -231,7 +242,7 @@ def mode(native, arts):
     A[S.MODE_DECIDED].length = LEAVES                   # meanwhile the screen goes to black (offdisc/select_badges.c, mode_ovals)
     ovals = [Sprite(art.image('panel%d_%s' % (n, state))) for state in ('of', 'on', 'on_o', 'on_y') for n in (1, 2)]
     A += [endless(art, 'select_in_stepup', RING_FROM), art.animation('select_out_stepup', hold=False),
-          *(alone(s, middle(s), (160, 90)) for s in ovals + names), big('PARTY'),
+          *(alone(s, middle(s), (160, 90)) for s in ovals), *listed(art, names), big('PARTY'),
           alone(signs, middle(signs), SIGNS_AT), art.animation('select_decide_stepup', hold=False), *(decided_oval(art, n) for n in (1, 2))]
     plates = [Animation() for _ in lincle_select.PLATES]
     arts.plates(plates)

@@ -69,15 +69,15 @@ class LincleQpro(unittest.TestCase):
             self.assertEqual(int(icon[-2:]), int(level))
             self.assertTrue(icon.startswith({'DERA': 'i_nec', 'EXPERIENCE': 'i_ring', 'RANK': 'i_trz'}[treasure]))
             if treasure != 'RANK':
-                self.assertTrue(does.endswith(' X %g' % (tenths[int(level)] / 10)))
+                self.assertTrue(does.endswith(' X%g' % (tenths[int(level)] / 10)))
         # the sprites after the parts, in qpro_screen.c's order
         names = dict(QPRO_PLACES=223, SHOP_KINDS=14, QPRO_STARS=3, TREASURES=3, SHOP_TREASURES=11, NARRATOR_SONGS=2, BOSSES=9)
         at = 0
         for item in re.search(r'enum \{ (QS_KIND.*?) \}', screen, re.S).group(1).split(','):
             name, _, value = item.strip().partition(' = ')
             names[name] = at = eval(value, {}, names) if value else at + 1
-        words = [*S.WORDS, *S.ICONS, *S.ICONS, 'slot', 'chosen', 'IN USE', *S.OR, *range(9), *range(9), 'left', 'right', '-1', 'goods']
-        for name, word in ('QS_DIGIT', '0'), ('QS_GOAL', 'GOAL'), ('QS_MISSING', 'MISSING'), ('QS_LEVEL', 'FIRST BUY LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'), ('QS_USED', 'IN USE'), ('QS_OR_COMBO', S.OR[1]), ('QS_LEFT', 'left'), ('QS_LESS', '-1'), ('QS_GOODS', 'goods'):
+        words = [*S.WORDS, *S.ICONS, *S.ICONS, 'slot', 'chosen', *S.OR, *range(9), *range(9), 'left', 'right', '-1', 'goods']
+        for name, word in ('QS_DIGIT', '0'), ('QS_MONTH', 'STEP UP - JANUARY'), ('QS_PRICE', 'PRICE'), ('QS_WORN', 'EQUIPPED'), ('QS_MISSING', 'NOT ENOUGH DELLAR'), ('QS_BUYS', 'BUY THIS ITEM?'), ('QS_BEAT', 'DEFEAT'), ('QS_LEVEL', 'REQUIRES LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'), ('QS_OR_COMBO', S.OR[1]), ('QS_LEFT', 'left'), ('QS_LESS', '-1'), ('QS_GOODS', 'goods'):
             self.assertEqual(words[names[name] - names['QS_KIND']], word)
         self.assertEqual(len(words), names['QS_GOODS'] - names['QS_KIND'] + 1)
 
