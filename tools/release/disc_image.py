@@ -37,6 +37,7 @@ STARTUP = range(0x12f790, 0x12f920)                     # where the game loads i
 RESIDENT = 'cache/records_', 'cache/chart_ids_'         # read a little at a time while songs are chosen
 RECORD, NAME = 0x134, 0x38                              # of a song in the first: its size, and its title's room before the pictures of its held notes (holds_draw.c HD_REC_SP)
 IN_MEMORY = 0x80000000                                  # vdisc.c VD_RESIDENT
+EXTENT = 12                                             # vdisc.c ext_t
 DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc_sectors, .disc_bind, .disc_layer
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
@@ -180,14 +181,14 @@ def spelled(image, strings, offset, names):
 
 
 def extents(image):
-    """[(address of the entry, its virtual sector, sectors, bytes, file)]"""
+    """[(address of the entry, its virtual sector, bytes, file)]"""
     n_base, n_mod, base, mod, strings = (image.word(image.vdisc + 4 * i) for i in range(1, 6))
     names, out = path_names(), []
     for table, count in ((base, n_base), (mod, n_mod)):
         for i in range(count):
-            at = table + 16 * i
-            lba, size, exact, path = (image.word(at + 4 * k) for k in range(4))
-            out.append((at, lba, size, exact, spelled(image, strings, path, names)))
+            at = table + EXTENT * i
+            lba, size, path = (image.word(at + 4 * k) for k in range(3))
+            out.append((at, lba, size, spelled(image, strings, path, names)))
     return out
 
 
@@ -361,7 +362,7 @@ def reading_order(image, root):
     what else the menus and PLAY load, then groups of songs in their folders' order). A song is keys, title card, music and movie
     side by side. Songs that share a movie are one group with the movie halfway, so that it is near all of them and on their layer."""
     first = {}
-    for _, lba, _, _, name in extents(image):
+    for _, lba, _, name in extents(image):
         first[name] = min(lba, first.get(name, lba))
     numbers = [(image.word(CONTAINERS + 16 * i + 4) + FIRST_CONTAINER, i) for i in range(CONTAINER_COUNT)]
     numbers = sorted(n for n in numbers if n[0] < ADDED)
@@ -485,12 +486,12 @@ def onto_disc(image, placed, paths, bind):
     for name, to in kept.items():
         image.put(to, paths[name].read_bytes())
     files, strings = extents(image), image.word(image.vdisc + 20)
-    spelling = {at for entry, *_ in files for at in strings_of(image, strings + image.word(entry + 12))}
-    for entry, _, size, exact, name in files:
+    spelling = {at for entry, *_ in files for at in strings_of(image, strings + image.word(entry + 8))}
+    for entry, _, size, name in files:
         file, sector = placed[name]
-        if exact > paths[name].stat().st_size or exact > size * SECTOR:
+        if size > paths[name].stat().st_size:
             raise Problem('Changed since the game was put together: ' + name)
-        image.word(entry + 12, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
+        image.word(entry + 8, IN_MEMORY | kept[name] if name in kept else file.lba + sector)
     for at in spelling:                                 # a song's folder is called after it, and no name is needed any more
         image.put(at, bytes(image.memory.index(0, at - image.start) + image.start - at))
     for n, value in enumerate((first, ROOM, bind, 0xffffffff)):

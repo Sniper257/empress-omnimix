@@ -4,7 +4,7 @@
  * every published chart ID is indexed; retain hidden original IDs and files. */
 static int cm_fid(unsigned fid){return fid>=FID0 && fid-FID0<(unsigned)n_fid;}
 static int cm_same_file(unsigned a,unsigned b){
- return cm_fid(a)&&cm_fid(b)&&!memcmp(fids+(a-FID0)*3,fids+(b-FID0)*3,12);
+ return cm_fid(a)&&cm_fid(b)&&!memcmp(fids[a-FID0],fids[b-FID0],sizeof *fids);
 }
 static unsigned cm_workspace(unsigned plan,unsigned big){
  if(plan&ASSET_WORKSPACE_ABSOLUTE)return plan&ASSET_WORKSPACE_MASK;

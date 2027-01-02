@@ -86,7 +86,8 @@ static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_a
 #include "gfx.h"
 #endif
 
-typedef struct { u32 lba, sectors, size, path; } ext_t;
+typedef struct { u32 lba, size, path; } ext_t;
+#define SECTORS(bytes) (((u32)(bytes) + 2047) / 2048)
 
 
 typedef struct { char dir[64], name[64]; int on; } item_t;
@@ -1588,12 +1589,12 @@ static int nxb, nxm;
 #define MAXEXT 32768                              /* launcher heap; the block keeps only those used */
 #define MAXMEXT 512
 
-static int add_ext(ext_t *arr, int *n, int max, u32 lba, u32 sec, u32 size, const char *rel, const char *who)
+static int add_ext(ext_t *arr, int *n, int max, u32 lba, u32 size, const char *rel, const char *who)
 {
     u32 s;
     if (*n >= max) { logf_("%s: too many extents\n", who); return -1; }
     if (!(s = new_str(rel))) { logf_("%s: string area full\n", who); return -1; }
-    arr[*n].lba = lba; arr[*n].sectors = sec; arr[*n].size = size; arr[*n].path = s;
+    arr[*n].lba = lba; arr[*n].size = size; arr[*n].path = s;
     (*n)++;
     return 0;
 }
@@ -1603,7 +1604,8 @@ static int ext_line(char *l, ext_t *arr, int *n, int max, const char *who)
     char *q;
     u32 lba = strtoul(l + 2, &q, 10), sec = strtoul(q, &q, 10), size = strtoul(q, &q, 10);
     while (*q == ' ') q++;
-    return add_ext(arr, n, max, lba, sec, size, q, who);
+    if (sec != SECTORS(size)) { logf_("%s: %s is not %u sectors long\n", who, q, sec); return -1; }        /* the tables have the size only */
+    return add_ext(arr, n, max, lba, size, q, who);
 }
 
 static int cmp_ext(const void *a, const void *b)
@@ -1616,7 +1618,7 @@ static int cmp_ext(const void *a, const void *b)
 static const ext_t *ext_at(u32 lba)
 {
     int i;
-    for (i = 0; i < nxb; i++) if (lba >= xb[i].lba && lba < xb[i].lba + xb[i].sectors) return &xb[i];
+    for (i = 0; i < nxb; i++) if (lba >= xb[i].lba && lba < xb[i].lba + SECTORS(xb[i].size)) return &xb[i];
     return 0;
 }
 
@@ -2359,7 +2361,7 @@ static int frame_build(void)
 static u32 *asset_mem; /* runtime count, per-row trim pointer, diagnostics */
 static u32 vcur = VBASE;
 static int n_fid, n_card, n_sq, cap_fid, cap_card, cap_sq;
-static u32 *fids;                                 /* {offset from BM2DX16C.DAT, sectors, size} per added file */
+static u32 (*fids)[2];                            /* {offset from BM2DX16C.DAT, size} per added file */
 static u32 *cards;                                /* {offset from DATA1, sectors} per added data1 container */
 
 /* queued sprite; set: 1 + the song slot that queued it (0 = not shareable, e.g. folder labels) */
@@ -2444,13 +2446,13 @@ static u32 vfile(const char *rel, u32 *sec, u32 *size, const char *who)
         unsigned k=(hash+i)&32767u,index=vfile_index[k];
         if(!index){slot=k;break;}
         ext_t *e=xb+index-1;
-        if(!strcmp((char *)(RES_LO+e->path)+strlen(DEV),rel)){*size=e->size;*sec=e->sectors;return e->lba;}
+        if(!strcmp((char *)(RES_LO+e->path)+strlen(DEV),rel)){*size=e->size;*sec=SECTORS(e->size);return e->lba;}
     }
     long n = fsize(rel);
     u32 at = vcur;
     if (n < 0) { logf_("%s: missing %s\n", who, rel); return 0; }
-    *size = n; *sec = (n + 2047) / 2048;
-    if (add_ext(xb, &nxb, MAXEXT, at, *sec, *size, rel, who)) return 0;
+    *size = n; *sec = SECTORS(n);
+    if (add_ext(xb, &nxb, MAXEXT, at, *size, rel, who)) return 0;
     if(slot!=~0u)vfile_index[slot]=nxb;
     vcur += *sec + VGAP;
     return at;
@@ -3218,8 +3220,8 @@ static int gallery_places(void)
 static int film_file(const char *path, u32 *fid)
 {
     u32 sec, size, at;
-    if (n_fid + FID0 >= 65535 || grow((void **)&fids, &cap_fid, n_fid, 12) || !(at = vfile(path, &sec, &size, "film"))) return -1;
-    fids[n_fid * 3] = at - C_LBA; fids[n_fid * 3 + 1] = sec; fids[n_fid * 3 + 2] = size;
+    if (n_fid + FID0 >= 65535 || grow((void **)&fids, &cap_fid, n_fid, sizeof *fids) || !(at = vfile(path, &sec, &size, "film"))) return -1;
+    fids[n_fid][0] = at - C_LBA; fids[n_fid][1] = size;
     *fid = FID0 + n_fid++;
     return 0;
 }
@@ -3542,25 +3544,24 @@ static int add_song(const song_t *sg, int fold)
                 if (!strcmp(fpath[j], path)) break;
             if (j == nf) {
                 if (nf == 64) { logf_("%s: too many files\n", sg->dir); errs++; continue; }
-                if (grow((void **)&fids, &cap_fid, n_fid, 12)) return -1;
+                if (grow((void **)&fids, &cap_fid, n_fid, sizeof *fids)) return -1;
                 if ((q = strchr(path, '#'))) {        /* a member of a song pack (song_pack.py): <file>#<sector>+<size> */
                     u32 m = strtoul(q + 1, &q2, 10), msize = *q2 == '+' ? strtoul(q2 + 1, 0, 10) : 0;
                     *q = 0;
                     at = vfile(path, &sec, &size, sg->dir);
                     *q = '#';
                     if (!at) { errs++; continue; }
-                    if (!msize || m + (msize + 2047) / 2048 > sec) { logf_("%s: bad pack member %s\n", sg->dir, path); errs++; continue; }
-                    at += m; sec = (msize + 2047) / 2048; size = msize;
+                    if (!msize || m + SECTORS(msize) > sec) { logf_("%s: bad pack member %s\n", sg->dir, path); errs++; continue; }
+                    at += m; size = msize;
                 } else if (!(at = vfile(path, &sec, &size, sg->dir))) { errs++; continue; }
-                fids[n_fid * 3] = at - C_LBA;
-                fids[n_fid * 3 + 1] = sec;
-                fids[n_fid * 3 + 2] = size;
+                fids[n_fid][0] = at - C_LBA;
+                fids[n_fid][1] = size;
                 strncpy(fpath[nf], path, sizeof fpath[0] - 1);
                 fno[nf++] = n_fid++;
             }
             put(rec, field, bytes, FID0 + fno[j]);
-            if(field>=0xe8 && field<0x108 && ((field-0xe8)&7)<4 && fids[fno[j]*3+2]>max_bank)
-                max_bank=fids[fno[j]*3+2];
+            if(field>=0xe8 && field<0x108 && ((field-0xe8)&7)<4 && fids[fno[j]][1]>max_bank)
+                max_bank=fids[fno[j]][1];
         } else if (!strncmp(l, "card ", 5)) {
             u32 idx;
             song_path(path, sizeof path, base, l + 5);
@@ -4236,16 +4237,16 @@ static int build_inner(u32 *entry)
         u32 *spec=(u32 *)preview_at;spec[0]=0;
         for(unsigned i=0;i<5;i++){
             u32 sec,bytes,at;
-            if(n_fid+FID0>=65535 || grow((void **)&fids,&cap_fid,n_fid,12) || !(at=vfile(paths[i],&sec,&bytes,"play preview"))){free(movie);return -1;}
-            fids[n_fid*3]=at-C_LBA;fids[n_fid*3+1]=sec;fids[n_fid*3+2]=bytes;spec[i+1]=FID0+n_fid++;
+            if(n_fid+FID0>=65535 || grow((void **)&fids,&cap_fid,n_fid,sizeof *fids) || !(at=vfile(paths[i],&sec,&bytes,"play preview"))){free(movie);return -1;}
+            fids[n_fid][0]=at-C_LBA;fids[n_fid][1]=bytes;spec[i+1]=FID0+n_fid++;
         }
         spec[0]=2;free(movie);
     }
     if(custom_art_build())return -1;
     if(!home&&customize_rows())errs++;
     /* added files and data1 containers into the block */
-    if (!(sdb->fid_tab = tab_alloc(n_fid * 12 + 4))) { logf_("block full (%d files)\n", n_fid); return -1; }
-    memcpy(sdb->fid_tab, fids, n_fid * 12);
+    if (!(sdb->fid_tab = tab_alloc(n_fid * sizeof *fids + 4))) { logf_("block full (%d files)\n", n_fid); return -1; }
+    memcpy(sdb->fid_tab, fids, n_fid * sizeof *fids);
     if (n_card) {                                   /* data1 loader -> the relocated pointer table */
         u32 *ptrs = tab_alloc((DATA1_N + n_card) * 4), *ents = tab_alloc(n_card * 16), a = (u32)ptrs;
         if (!ptrs || !ents) { logf_("block full (%d data1 containers)\n", n_card); return -1; }
@@ -4320,8 +4321,8 @@ static int build_inner(u32 *entry)
     {
         int k = 0;
         for (i = 0; i < nxb; i++) {
-            if (k && xb[i].lba == xb[k - 1].lba && xb[i].sectors == xb[k - 1].sectors) continue;
-            if (k && xb[i].lba < xb[k - 1].lba + xb[k - 1].sectors) {
+            if (k && xb[i].lba == xb[k - 1].lba && SECTORS(xb[i].size) == SECTORS(xb[k - 1].size)) continue;
+            if (k && xb[i].lba < xb[k - 1].lba + SECTORS(xb[k - 1].size)) {
                 logf_("overlap: %s / %s\n", (char *)RES_LO + xb[k - 1].path + 5, (char *)RES_LO + xb[i].path + 5);
                 errs++;
             }

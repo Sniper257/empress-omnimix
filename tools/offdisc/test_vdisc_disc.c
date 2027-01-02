@@ -20,7 +20,7 @@ static unsigned char room[4*2048] __attribute__((aligned(64))),to[40*2048+64] __
 int main(void)
 {
     unsigned i,k,done;
-    static ext_t base[]={{100,3,5000,10},{103,30,30*2048,20},{200,2,3000,0}};
+    static ext_t base[]={{100,5000,10},{103,30*2048,20},{200,3000,0}};
     for(i=0;i<sizeof disc;i++)disc[i]=i*7+(i>>11);
     for(i=0;i<sizeof kept;i++)kept[i]=i*3;
     base[2].path=VD_RESIDENT|(unsigned)(unsigned long)kept;
@@ -39,5 +39,17 @@ int main(void)
     assert(!vread(100,2,to,&done)&&!memcmp(to,disc+10*2048,4096));vd.disc_layer=~0u;
     fail=3;waited=0;assert(!vread(100,1,to,&done)&&waited==3&&!vd_error());           /* a scratch: again */
     fail=99;assert(vread(103,2,to,&done)&&!done&&vd_error()==VD_READ_ERROR);
+    /* which file a sector is of: by its size alone, one of nothing has none, as many as the last part needs */
+    static const unsigned sizes[]={0,1,2047,2048,2049,4096,4097,0,5*2048-1,5*2048};
+    static ext_t some[10];unsigned at=50;
+    for(k=0;k<2;k++,at=50){                                                           /* with a gap between them, and without */
+        for(i=0;i<10;i++){some[i]=(ext_t){at,sizes[i],0};at+=(sizes[i]?(sizes[i]-1)/2048+1:0)+(k||!sizes[i]);}
+        vd.n_base=10;vd.base=some;
+        for(unsigned lba=49;lba<=at;lba++){
+            const ext_t *want=0;
+            for(i=0;i<10;i++)for(unsigned part=0;part*2048<sizes[i];part++)if(some[i].lba+part==lba)want=some+i;
+            assert(find(lba)==want&&vd_there(lba)==(want!=0));
+        }
+    }
     return 0;
 }

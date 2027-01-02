@@ -189,7 +189,7 @@ typedef struct {
     u32 n_new;                         /* added songs (slots) */
     u8 *recs;                          /* n_new * 0x134 songlist records */
     u8 *saves;                         /* NSAVE * 20 * 0x1c dummy save records (style 0-3 x diff 0-4) per alias */
-    u32 *fid_tab;                      /* added files, fid 1062..: {offset from BM2DX16C.DAT, sectors, size} */
+    u32 *fid_tab;                      /* added files, fid 1062..: {offset from BM2DX16C.DAT, size} */
     u32 custom_n;                      /* songs in the CUSTOM folder */
     u8 present[FIRST];                 /* +24  EMPRESS ids 0..103: 1 = song folder present */
     u8 emp_fold[FIRST];                /* +128 EMPRESS id -> our folder index (id - FOLD0), NOFOLD = game folders */
