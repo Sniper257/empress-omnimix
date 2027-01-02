@@ -318,7 +318,9 @@ Player options (플레이어 옵션)
 
 - Gauge Auto Shift: 하드 게이지가 소진돼도 더 쉬운 게이지로 계속 플레이할 수 있습니다.
   RESULT에서 SELECT를 누르면 표시할 게이지 결과를 전환합니다.
-- FAST/SLOW: OFF, TYPE A / B / C. 빠르게/늦게 친 것을 표시합니다.
+- FAST/SLOW: OFF, TYPE A / B / C. 빠르게/늦게 친 것을 표시합니다. 선곡 화면에서도
+  START 옵션 창에서 SELECT를 빠르게 두 번 누르면 바뀌며, 아래 세 번째 상자에
+  표시됩니다. ReMOD 상세 옵션이 있으면 TYPE C는 없습니다.
 - F/S counters: 판정 카운터 옆에 FAST/SLOW 수를 표시합니다.
 - BPM change notice: OFF, TYPE A / B / C / D.
 

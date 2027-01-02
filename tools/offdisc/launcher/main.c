@@ -167,7 +167,7 @@ static int frame_pack, frame_available;       /* bitmask of installed frame pack
  * courses and title demo; a bit for each choice there is art for, for each look with its own music */
 static int menu_choice, menu_look, menu_looks = 1, menu_music;
 static const char *const LOOK_NAME[] = { "EMPRESS", "SIRIUS", "RESORT ANTHEM", "LINCLE" };
-static const char *const LOOK_DIR[] = { "empress", "sirius", "resort_anthem", "lincle" };       /* *_menus.py */
+static const char *const LOOK_DIR[] = { "empress", "sirius", "resort_anthem", "lincle" };       /* *_menus.py; sirius_boxes.py */
 #define LOOKS (int)(sizeof LOOK_NAME / sizeof *LOOK_NAME)
 #define MENU_COUNT (LOOKS + HOME_COUNT)
 #define MENU_SIRIUS 1
@@ -2202,12 +2202,13 @@ static int remod_apply(void)
     if ((flags & RM_EXHARD) && look_is(GAME_LINCLE) && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
     if (look_any()) remod_yellow();
+    else if (option_box_at && *W(0x20f088) == rm_make(0x0c000000u, 0xe19e8)) *W(0x20f088) = rm_make(0x0c000000u, option_box_at);      /* EMPRESS's own, as narrow as the arcades' (sirius_boxes.py) */
     if (look_later()) remod_border();
     if (skin) { skin->remod = RM_ON | flags; skin->accurate = home && accurate ? home->accurate : 0; }
     if (home && accurate) accurate_apply();
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
-    if (remod_fs_at) *W(remod_fs_at) = 0;
+    if (remod_fs_at) *W(remod_fs_at) = !(flags & RM_DETAIL);       /* its FAST and SLOW */
     const u32 gas = remod_gas && !(home && accurate);
     if (remod_gsm_at) *W(remod_gsm_at) = gas;          /* the launcher's switch: ReMOD-aware (gauge_shift.c) */
     if (remod_ctl) {

@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import sirius_letters as L
 import sirius_home
+import sirius_boxes
 import sirius_options
 import sirius_rest as rest
 import sirius_signs
@@ -528,8 +529,8 @@ def without_rose(native, blue, kept=()):
 # whose lettering ReMOD's texts among them have; option_lit in select_badges.c turns them black on the yellow
 SETTINGS = {1: 'OP_BG', 3: 'SCG_WIND', 5: 'B_GLOW', 6: 'SCG_WAKU', 42: 'GHOST_ON_TYPE_A', 43: 'GHOST_ON_TYPE_B', 44: 'GHOST_ON_TYPE_C',
             73: 'SG_KAGE', 76: 'SCG_YAJI'}
-REMOD_BOX, REMOD_TEXT = 77, (53, 28, 199, 68)           # a sprite of our own behind EMPRESS's; the room for ReMOD's text
-FRAME, KEYS, GHOST, LIT = 0, 2, 4, (37, 38, 39, 45, 56, 57, 58, 63, 64)
+REMOD_BOX = 77                                          # the first sprite of our own behind EMPRESS's (sirius_boxes.py)
+FRAME, KEYS, LIT = 0, 2, (37, 38, 39, 45, 56, 57, 58, 63, 64)
 HARD = 39                                               # of these HAZARD's, a held key's HARD, in the console's own window
 TITLES = {74: ('OP_W1', (170, 276)), 75: ('OP_W2', (7, 125))}  # the frame's own heading, for the left window (whose frame is
 BAR, HEADING, EMPTY = 20, (12, 280), 150                # mirrored) and the right one; the bar's height, what has none, its look
@@ -554,37 +555,6 @@ def reddened(image):
     return Image.merge('RGBA', (r, *2 * [b.point(lambda v: v * 3 // 4)], a))
 
 
-def widened(box, size):
-    """The arcade's box beside the score graph's, as wide as EMPRESS's."""
-    from PIL import Image
-    out, more, split, end = Image.new('RGBA', size), size[0] - box.width, 51, 165
-    middle = more - 3                                   # EMPRESS's GHOST OFF, under the game's TYPE A ON
-    out.paste(box.crop((0, 0, split, box.height)), (0, 0))
-    out.paste(box.crop((split, 0, split + 1, box.height)).resize((middle, box.height)), (split, 0))
-    out.paste(box.crop((split, 0, end, box.height)), (split + middle, 0))
-    out.paste(box.crop((end, 0, end + 1, box.height)).resize((3, box.height)), (end + middle, 0))
-    out.paste(box.crop((end, 0, box.width, box.height)), (end + more, 0))
-    return out
-
-
-def ghost_box(own, arcade):
-    """The ghost score's, whose heading names the PS2's button."""
-    from PIL import ImageFilter
-    out = widened(arcade.image('SCG_WIND2'), own.size)
-    letters = own.crop((12, 3, own.width - 12, 19)).convert('L').point(lambda v: min(255, max(0, v - 120) * 2))
-    around = letters.filter(ImageFilter.MaxFilter(3))
-    out.paste((0, 24, 56), (12, 3), around)
-    out.paste((255, 255, 255), (12, 3), letters)
-    return out
-
-
-def remod_box(size, arcade):
-    """The same without its texts, for ReMOD's (option_box in select_badges.c)."""
-    out = widened(arcade.image('SCG_WIND2'), size)
-    out.paste((0, 0, 0, 255), REMOD_TEXT)
-    return out
-
-
 def controls(native, arcades, tools):
     """The settings pages' buttons: sirius_options.buttons()."""
     keypads = [tools.hued(tools.keypad(native.own(303).image(n)), .56, 2, .02) for n in tools.KEYPADS]
@@ -606,8 +576,8 @@ def settings(native, arcades, tools, there={}):
         S[n].image = arcade.image(name).crop((left, 0, right, BAR))
     if len(S) != REMOD_BOX:
         raise ValueError('unknown START window')
-    S.append(tools.Sprite(remod_box(S[GHOST].size, arcade)))
-    S[GHOST].image = ghost_box(native.image(GHOST), arcade)
+    S[sirius_boxes.GHOST].image, remod, third = sirius_boxes.arcade(native, arcade.image('SCG_WIND2'), arcade.image('SCG_WIND3'))
+    S.append(tools.Sprite(remod))
     S[KEYS].image = sirius_options.keys(arcade)
     pictures = sirius_options.pictures(arcade, there)
     S += [tools.Sprite(i) for i in pictures]
@@ -617,7 +587,7 @@ def settings(native, arcades, tools, there={}):
     for n in range(len(native.file.sizes)):
         native.palettes[n] = yellow
     hazard = [S[HARD].image] + [pictures[n] for n in sirius_options.hard()]
-    S += [tools.Sprite(i) for i in sirius_options.cells(native) + [reddened(i) for i in hazard] + controls(native, arcades, tools)]
+    S += [tools.Sprite(i) for i in sirius_options.cells(native) + [reddened(i) for i in hazard] + third + controls(native, arcades, tools)]
 
 
 OPTIONS_ON = range(65, 109)                             # container 302: the options' names

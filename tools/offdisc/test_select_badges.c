@@ -50,7 +50,7 @@ static s32 chosen;
 #define folder_kind(id) ((id)==32)
 #define chosen_difficulty() chosen
 static s32 box_high=85,remod_drawn;
-static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:sprite==0x129004d?211:247;size[3]=box_high;}
+static void sprite_size(u32 sprite,short *size){size[2]=sprite==35?304:sprite==0x129004d?177:247;size[3]=box_high;}
 static u32 LAMP_SPRITES[9];static s32 lamp_kind,lamp_exhard,lamp_x;
 #define SCORE_LAMP(r,x,y,o) (lamp_x=(x)+(y)-(o))
 #define score_lamp_of(save) ((void)(save),lamp_kind)
@@ -155,9 +155,9 @@ int main(void){
  assert(n==1&&drawn[0].sprite==104&&I32(params+0x10)==93&&drawn[0].x==347-244*93/100&&drawn[0].ax==EX_WIDTH);
  /* the score window's lamp: right as the game has it, left as in the arcades */
  {u8 record[16]={0};lamp_kind=3;LAMP_SPRITES[3]=0x129004d;score_lamp(record,20,5,5);assert(lamp_x==20);
-  skin.menu_look=1;score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH);lamp_kind=5;LAMP_SPRITES[5]=0x129004d;
-  score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH);
-  lamp_exhard=1;score_lamp(record,20,5,5);assert(lamp_x==20+211-LAMP_WIDTH+EX_BEFORE);lamp_exhard=0;lamp_kind=3;
+  skin.menu_look=1;score_lamp(record,20,5,5);assert(lamp_x==20+177-LAMP_WIDTH);lamp_kind=5;LAMP_SPRITES[5]=0x129004d;
+  score_lamp(record,20,5,5);assert(lamp_x==20+177-LAMP_WIDTH);
+  lamp_exhard=1;score_lamp(record,20,5,5);assert(lamp_x==20+177-LAMP_WIDTH+EX_BEFORE);lamp_exhard=0;lamp_kind=3;
   I32(record)=RANDOM_ROW;score_lamp(record,20,5,5);assert(lamp_x==20);skin.menu_look=0;}
  /* SIRIUS's look: all of the panel from the one callback left, front to back */
  I32(state+0x28)=7;
@@ -207,7 +207,7 @@ int main(void){
   I32(state+0x28)=-9;of[1]=0;n=0;select_draw(params);assert(!n);sdb.logo=0;box_high=85;}
  I32(params)=0xd;assert(!select_draw(params));
  {short clip[4]={0,369,640,128};                            /* ReMOD's box: the arcade's frame, ReMOD's texts over it */
-  n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+416407);
+  n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==397367+399407);
   box_high=17;n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(!n&&remod_drawn==-1);}     /* art without it: ReMOD's own */
  /* Resort Anthem as a PS2 game: one lit box, the others' levels in white, the count up, DECIDE? gliding, the black ANOTHER in ANOTHER's place */
  skin.home_game=skin.menu_look=GAME_RESORT;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=117;I32(params+12)=307;I32(params+0x10)=100;

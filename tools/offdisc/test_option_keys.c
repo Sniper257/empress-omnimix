@@ -6,6 +6,9 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #define LOOP_PAD()
 #include "looks.h"
 #define ARCADE_WINDOW look_any()
+#define RM_ON 1u
+#define RM_LIFT 2u
+#define RM_DETAIL 4u
 #define RM_RRAN 8u
 #define RM_EXHARD 16u
 #define RM_ASSIST 32u
@@ -22,6 +25,11 @@ static s32 block[28],mode,easy,hard;
 #define ok_block() block
 #define ok_easy(o,p) easy
 #define ok_hard(o,p) hard
+static u8 pads[2][0x1c0];static u32 clock_now,types[2];
+#define TB_PAD(s) pads[s]
+#define tb_clock() clock_now
+#define tb_store(at,value) (*(at)=(value))
+#define tb_types types
 static u32 heard;void assist_sound(u32 sound);
 #define ok_sound(id) (heard=(id))
 static void assist_native(s32 p){s32 *w=block+p*14,v=((w[7]|w[8]<<1)+1)&3;w[7]=v&1;w[8]=v>>1;if(v)heard=0x10007;else assist_sound(0x10008);}
@@ -38,7 +46,9 @@ static short lift_art;                  /* whether the Builder made LIFT's pictu
 static u32 training[3][8];
 #define OK_TRAINING (&training[0][0])
 static s32 red_art=1;
+static s32 box_art=1;
 static void sprite_size(u32 sprite,short *size){
+    if(sprite==(skin.menu_look?OK_BOXES:0x1290000u+78)){size[2]=box_art?177:30;size[3]=85;return;}
     if(sprite>>16==0x126||sprite==0x1290000u+208){size[2]=lift_art;size[3]=26;return;}
     if(sprite==0x1290000u+209){size[2]=red_art?106:46;size[3]=red_art?20:52;return;}
     size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
@@ -102,12 +112,17 @@ static void test_places(void)
     {u32 two[]={PACKET(6),CORNER(0,90),CORNER(330,367),CORNER(353,90),CORNER(640,367),CUT(353,110,639,360)};
     static const u32 moved[]={PACKET(6),CORNER(17,84),CORNER(347,361),CORNER(337,84),CORNER(624,361),CUT(337,104,639,354)};
     packets=two+sizeof two/4;option_place(two,1);assert(!memcmp(two,moved,sizeof two));}
-    for(game=0;game<2;game++){              /* the boxes at the foot: both, the second alone */
-        u32 foot[]={PACKET(9),CUT(0,369,639,479),CORNER(game?215:82,365),CORNER(game?426:343,450),CUT(168,391,639,440),CORNER(game?297:185,408),CORNER(game?407:267,424),CORNER(game?297:347,365),CORNER(game?407:558,450)};
-        static const u32 there[2][sizeof foot/4]={
-            {PACKET(9),CUT(0,367,639,479),CORNER(85,367),CORNER(346,452),CUT(171,393,639,442),CORNER(188,410),CORNER(270,426),CORNER(338,367),CORNER(549,452)},
-            {PACKET(9),CUT(0,367,639,479),CORNER(212,367),CORNER(423,452),CUT(165,393,639,442),CORNER(294,410),CORNER(404,426),CORNER(294,367),CORNER(404,452)}};
-        graphs=!game;packets=foot+sizeof foot/4;option_place(foot,game);assert(!memcmp(foot,there[game],sizeof foot));}
+    for(game=0;game<4;game++){              /* the boxes at the foot: both, the second alone with its plate; in an arcade's look and in EMPRESS's, which are neither lower nor whole */
+        u32 alone=game&1,arcade=game<2;
+        u32 foot[]={PACKET(9),CUT(0,369,639,479),CORNER(alone?215:82,365),CORNER(alone?426:343,450),CUT(168,391,639,440),CORNER(alone?299:185,415),CORNER(alone?408:267,433),CORNER(alone?215:347,365),CORNER(alone?426:558,450)};
+        s32 down=arcade?2:0,top=arcade?367:369,x=alone?141:11,by=alone?-105:-71,last=alone?141:273;
+        u32 there[]={PACKET(9),CUT(0,top,639,479),CORNER(x,365+down),CORNER(x+(alone?211:261),450+down),CUT(168+(alone?-74:-71),391+down,639,440+down),
+            CORNER((alone?299:185)+by,415+down),CORNER((alone?408:267)+by,433+down),CORNER(last,365+down),CORNER(last+211,450+down)};
+        skin.menu_look=arcade?1+alone:0;graphs=!alone;packets=foot+sizeof foot/4;option_place(foot,0);assert(!memcmp(foot,there,sizeof foot));
+    }
+    {u32 plate[]={PACKET(3),CORNER(431,415),CORNER(540,433)};static const u32 there[]={PACKET(3),CORNER(326,417),CORNER(435,435)};
+    skin.menu_look=3;graphs=1;packets=plate+sizeof plate/4;option_place(plate,0);assert(!memcmp(plate,there,sizeof plate));
+    box_art=0;skin.menu_look=1;{u32 old[]={PACKET(3),CORNER(431,415),CORNER(540,433)},same[sizeof old/4];memcpy(same,old,sizeof old);packets=old+sizeof old/4;option_place(old,0);assert(!memcmp(old,same,sizeof old));}box_art=1;skin.menu_look=3;}
     graphs=1;
     memset(block,0,sizeof block);memset(ok_list,0,sizeof ok_list);mode=4;I32(windows+0x50)=I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;
     option_keys(1,353,10);block[OK_SPEED]=3;n=0;option_keys(1,353,10);assert(drawn[n-1].x==353+195);                /* moved with the rest to 337 + 195 */
@@ -134,6 +149,45 @@ static void test_cells(void){
  n=0;option_windows(10);assert(n==3 && drawn[1].sprite==OK_CELLS+3 && drawn[2].sprite==OK_CELLS+6 && drawn[2].x==206+147);
  keys[0]=1;n=0;cells=0;option_windows(10);assert(!n);
  memset(block,0,sizeof block);memset(windows,0,sizeof windows);
+}
+/* SELECT pressed twice steps through FAST and SLOW; once it reaches the game late, and only once */
+static u32 taps(u32 ticks,u32 s,u32 press)      /* one read of the controllers: what the game gets of SELECT */
+{
+    clock_now+=ticks;memset(pads,0,sizeof pads);pads[s][TB_PRESSED]=(u8)press;tb_shown=2;timing_taps();return pads[s][TB_PRESSED];
+}
+static void test_taps(void)
+{
+    const u32 frame=TB_SECOND/60;u32 i,got;
+    memset(block,0,sizeof block);memset(windows,0,sizeof windows);memset(tb_tap,0,sizeof tb_tap);
+    I32(windows+0x50)=1;I32(windows+0x54)=2;I32(windows+0x38)=I32(windows+0x3c)=4;mode=4;
+    remod=RM_ON;                                                            /* ACCURACY MODE: OFF, A, B, C, in the save */
+    assert(timing_type(0)==0);
+    for(i=1;i<6;i++){got=taps(frame,0,1);got|=taps(frame*13,0,0);got|=taps(frame,0,1);for(u32 k=0;k<30;k++)got|=taps(frame,0,0);assert(!got&&timing_type(0)==i%4&&!timing_type(1));assert(heard==(i%4?0x10007u:0x10008u));}
+    for(i=1;i<4;i++){clock_now=0u-frame*i;got=taps(0,1,1);for(u32 k=0;k<14;k++)assert(!taps(frame,1,0)&&!got);assert(taps(frame,1,0)==1);for(u32 k=0;k<30;k++)assert(!taps(frame,1,0));}      /* also over the clock's end */
+    assert(!timing_type(1));
+    assert(!taps(0,0,1));assert(taps(frame*20,0,1)==1);assert(!taps(frame,0,0)&&taps(frame*15,0,0)==1&&timing_type(0)==1);      /* a slow second one is another */
+    assert(!taps(0,0,1)&&!taps(frame,1,1)&&timing_type(0)==1&&!timing_type(1));clock_now+=frame*60;taps(0,0,0);taps(0,1,0);     /* two players' do not count together */
+    mode=3;taps(0,1,1);taps(frame,1,1);assert(timing_type(0)==2&&!timing_type(1));mode=4;                                 /* DOUBLE has one, on either side */
+    I32(windows+0x38)=3;assert(taps(0,0,1)==1);I32(windows+0x38)=4;                                                         /* the window is on its way: as ever */
+    memset(pads,0,sizeof pads);pads[0][TB_PRESSED]=1;tb_shown=0;timing_taps();assert(pads[0][TB_PRESSED]==1);              /* no window */
+    remod=RM_ON|RM_DETAIL;*tb_kept(0)=3;assert(!timing_type(0));for(i=1;i<5;i++){timing_step(0);assert(timing_type(0)==i%3);}         /* ReMOD's OFF, A, B */
+    remod=0;types[0]=types[1]=3;assert(!timing_type(0));for(i=1;i<5;i++){timing_step(1);assert(timing_type(1)==i%4&&types[1]==((i+3)&3)&&types[0]==3);}     /* ours, in the settings */
+    types[1]=3;memset(block,0,sizeof block);
+}
+static void test_box(void)
+{
+    static const struct {s32 mode,boxed,x;} at[]={{0,1,451},{1,1,451},{2,1,451},{3,0,451},{4,0,231},{5,1,319}};
+    u32 i,k;
+    memset(windows,0,sizeof windows);memset(block,0,sizeof block);remod=RM_ON;graphs=1;I32(windows+0x50)=1;
+    for(k=0;k<4;k++)for(i=0;i<6;i++){
+        skin.menu_look=k;mode=at[i].mode;OK_WINDOWS[0x1c]=(u8)at[i].boxed;I32(windows+0x28)=30;I32(windows+0x548)=30;
+        *tb_kept(0)=0;*tb_kept(1)=2;n=0;tb_shown=0;timing_box(8);
+        assert(tb_shown==2&&drawn[0].sprite==TB_BOX+(mode>3)&&drawn[0].x==at[i].x&&drawn[0].y==(k?367:365));
+        assert(n==(mode==1||mode>3?2:1));if(n==2)assert(drawn[1].sprite==TB_PLATE+1&&drawn[1].x==at[i].x+(mode>3?70:53)&&drawn[1].y==drawn[0].y+(mode>3?57:50));
+    }
+    mode=0;for(i=0;i<TB_CYCLE;i++){I32(windows+0x548)=(s32)i;n=0;timing_box(8);assert(n==(i<6||(i>=12&&i<18)?2:1));}                 /* two flashes */
+    I32(windows+0x28)=0;n=0;timing_box(8);assert(!n);I32(windows+0x28)=30;box_art=0;tb_shown=0;timing_box(8);assert(!n&&!tb_shown);box_art=1;
+    remod=0;skin.menu_look=1;memset(windows,0,sizeof windows);memset(block,0,sizeof block);
 }
 /* HAZARD's light is red in ACCURACY MODE alone, in both windows, and no other option's is */
 static void test_hazard(void){
@@ -212,5 +266,5 @@ int main(void)
         shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
         keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
     }
-    test_hazard();test_cells();test_lift();test_places();test_frames();puts("option keys: ok");return 0;
+    test_hazard();test_taps();test_box();test_cells();test_lift();test_places();test_frames();puts("option keys: ok");return 0;
 }

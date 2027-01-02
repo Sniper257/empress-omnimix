@@ -333,7 +333,9 @@ Player options
 
 - Gauge Auto Shift: keeps you playing on an easier gauge if HARD runs out.
   Press SELECT on RESULT to switch the displayed gauge result.
-- FAST/SLOW: OFF or TYPE A / B / C, shown when you hit early or late.
+- FAST/SLOW: OFF or TYPE A / B / C, shown when you hit early or late. Also on song
+  select: hold START for the option window and press SELECT twice quickly. The
+  third box below it shows your choice. With ReMOD's detail options there is no TYPE C.
 - F/S counters: show or hide the FAST/SLOW counts beside the judge counters.
 - BPM change notice: OFF or TYPE A / B / C / D.
 

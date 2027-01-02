@@ -308,6 +308,8 @@ def main(argv=None):
             import choice_art
             print('== the pictures of CUSTOMIZE')
             choice_art.build(megamix)
+            import sirius_boxes
+            sirius_boxes.build(megamix)
         if home:
             import note_choices
             note_choices.build(next(filter(None, map(lincle_graphics, [a.notes] * bool(a.notes) + older)), None), megamix, home.look, home.name)

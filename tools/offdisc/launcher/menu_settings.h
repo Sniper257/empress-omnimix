@@ -17,10 +17,11 @@
 #define MM_LANE_UNSET 9u
 #define MM_LANE_PATTERN_DEFAULT (42u<<13)
 #define MM_ARCADE_COVER 40u             /* arcade_covers.c AC_FIRST */
+#define MM_TIMING_OFF 3              /* FAST and SLOW: TYPE A, B, C, OFF */
 /* All are words, in the order of mm_keys */
 struct mm_options {unsigned version,gas,type[2],counters;int timing;unsigned nativecmd,variant[2],cover[4],lane[2],lanep[4],gas2,counters2;int timing2;unsigned bpm_notice[2],quick_retry[2],lift_height[2],hid_height[4],ac_lift[2],ac_time[2],ac_follow[2],ac_forms[2],ac_mode,speed[2];};
 typedef char mm_all_keys[sizeof(struct mm_options)==4*MM_KEY_COUNT?1:-1];
-#define MM_OPTIONS_INITIALIZER {1,1,{0,0},1,MM_TIMING_UNSET,MM_NATIVE_UNSET,{MM_VARIANT_UNSET,MM_VARIANT_UNSET},{321,321,321,321},{9,9},{344064,344064,344064,344064},2,2,51,{0,0},{1,1},{321,321},{321,321,321,321},{40,40},{0,0},{0,0},{0,0},0,{0,0}}
+#define MM_OPTIONS_INITIALIZER {1,1,{MM_TIMING_OFF,MM_TIMING_OFF},1,MM_TIMING_UNSET,MM_NATIVE_UNSET,{MM_VARIANT_UNSET,MM_VARIANT_UNSET},{321,321,321,321},{9,9},{344064,344064,344064,344064},2,2,51,{0,0},{1,1},{321,321},{321,321,321,321},{40,40},{0,0},{0,0},{0,0},0,{0,0}}
 struct mm_control {unsigned schema;struct mm_options options;char path[80];};
 struct mm_cfg_io {void *ctx;int (*read)(void *,const char *,void *,unsigned);int (*write)(void *,const char *,const void *,unsigned);};
 static unsigned mm_length(const char *s){unsigned n=0;while(s[n]){MM_PAD();n++;}return n;}
@@ -30,7 +31,7 @@ static unsigned mm_crc(const void *p,unsigned n){const unsigned char *b=p;unsign
 static unsigned mm_get(const void *p){const unsigned char *b=p;return b[0]|(unsigned)b[1]<<8|(unsigned)b[2]<<16|(unsigned)b[3]<<24;}
 static void mm_put(void *p,unsigned v){unsigned char *b=p;for(unsigned i=0;i<4;i++){MM_PAD();b[i]=(unsigned char)(v>>(i*8));}}
 /* Keys of a kind in their order: how many, from, to, as they are at first, and whether that is not written */
-static const struct {unsigned char keys,silent;int least,most,first;} mm_kinds[]={{1,0,1,1,1},{1,0,0,1,1},{2,0,0,3,0},{1,0,0,1,1},{1,1,-50,50,MM_TIMING_UNSET},{1,1,0,31,MM_NATIVE_UNSET},{2,1,0,7,MM_VARIANT_UNSET},{4,1,0,320,321},
+static const struct {unsigned char keys,silent;int least,most,first;} mm_kinds[]={{1,0,1,1,1},{1,0,0,1,1},{2,0,0,3,MM_TIMING_OFF},{1,0,0,1,1},{1,1,-50,50,MM_TIMING_UNSET},{1,1,0,31,MM_NATIVE_UNSET},{2,1,0,7,MM_VARIANT_UNSET},{4,1,0,320,321},
  {2,1,0,8,MM_LANE_UNSET},{4,0,0,0xfffff,MM_LANE_PATTERN_DEFAULT},{2,1,0,1,2},{1,1,-50,50,MM_TIMING_UNSET},{2,0,0,4,0},{2,0,0,1,1},{2,1,0,304,321},{4,1,0,320,321},{2,1,0,304,MM_ARCADE_COVER},{2,1,0,999999,0},{2,1,0,1,0},{2,1,0,65535,0},{1,1,0,1,0},{2,1,0,1000,0}};
 static unsigned mm_kind(unsigned k){unsigned i=0;while(k>=mm_kinds[i].keys){MM_PAD();k-=mm_kinds[i++].keys;}return i;}
 static void mm_defaults(struct mm_options *p){for(unsigned k=0;k<MM_KEY_COUNT;k++){MM_PAD();((int *)p)[k]=mm_kinds[mm_kind(k)].first;}}
