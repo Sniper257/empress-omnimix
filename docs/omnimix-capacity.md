@@ -82,6 +82,10 @@ So a 20-byte summary per song is enough until a song is bound.
    card.if, streams) are one byte: 3 <distance> <0x80 + index>. vdisc.c vd_extent_path follows at most
    VD_PATH_HOPS strings. A synthetic 2,400-song set: 604 KB of paths to 132 KB.
 
+9. Sizes only (Jan 2027): a file's sectors are its size in whole sectors, in every one of the lists, so both tables keep the
+   size alone: 8 bytes for a file (songdb.S FILE_ENTRY), 12 for an extent (vdisc.c ext_t). A 2,496-song set: 129 KB less.
+   A mod's extent whose sectors are not its size's is refused.
+
 Measured on the next build: the launcher logs `records: ... KB in a file, ... KB in the block`.
 
 Estimated per song after 3-5: about 130 bytes of block (2,600 songs: about 340 KB) and about 320 bytes of heap

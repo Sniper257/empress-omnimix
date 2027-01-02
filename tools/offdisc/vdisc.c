@@ -1,7 +1,7 @@
 /* Virtual disc for EMPRESS (SLPM_552.21) off-disc play: answers the game's libcdvd calls from loose files.
  *
  * The game keeps its own LBA world (DAT bases + file tables untouched); every read is mapped through an
- * extent list {lba, sectors, size, path} to a file opened with the game's own fileio client (sceOpen/
+ * extent list {lba, size, path} to a file opened with the game's own fileio client (sceOpen/
  * sceLseek/sceRead/sceClose -> host:, mass:, ... whatever the IOP can open). Mod extents are searched first
  * (they may cover part of a base file), then the sorted base extents. Sectors no extent covers read as zeros.
  *
@@ -22,8 +22,9 @@ static u32 lp_io_key;
 #endif
 
 typedef struct {
-    u32 lba, sectors, size, path;      /* path = offset into the string pool */
+    u32 lba, size, path;               /* path = offset into the string pool */
 } ext_t;
+#define SECTORS(bytes) (((bytes) + 2047) >> 11)
 
 typedef struct {
     u32 magic;                         /* 'VDSK' */
@@ -228,7 +229,7 @@ static const ext_t *find(u32 lba)
     u32 i, lo, hi;
     for (i = 0; i < vd.n_mod; i++) {
         const ext_t *e = &vd.mod[i];
-        if (lba >= e->lba && lba < e->lba + e->sectors) return e;
+        if (lba >= e->lba && lba < e->lba + SECTORS(e->size)) return e;
         LOOP_PAD();
     }
     lo = 0; hi = vd.n_base;
@@ -236,7 +237,7 @@ static const ext_t *find(u32 lba)
         u32 mid = (lo + hi) >> 1;
         if (vd.base[mid].lba <= lba) lo = mid + 1; else hi = mid;
     }
-    if (lo && lba < vd.base[lo - 1].lba + vd.base[lo - 1].sectors) return &vd.base[lo - 1];
+    if (lo && lba < vd.base[lo - 1].lba + SECTORS(vd.base[lo - 1].size)) return &vd.base[lo - 1];
     return 0;
 }
 
@@ -586,7 +587,7 @@ static s32 vread(u32 lba, u32 sectors, u8 *buf, u32 *completed)
         } else {
             u32 off = (lba - e->lba) * 2048, avail = 0, want;
             u32 got = 0;
-            n = e->lba + e->sectors - lba;
+            n = e->lba + SECTORS(e->size) - lba;
             if (n > sectors) n = sectors;
             want = n * 2048;
             if (off < e->size) avail = e->size - off;

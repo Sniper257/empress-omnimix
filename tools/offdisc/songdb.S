@@ -243,19 +243,35 @@ sv_dummy:                               # saves + ((id & 0xff) - FIRST)*0x230 + 
         jr $ra
         addu $v0, $v0, $v1
 
+        # An added file's entry, {offset, size}: r = fid*12 to its address; *0x15555556 makes eight of each twelve (mod 2^32)
+        .macro FILE_ENTRY r, t
+        addiu \r, \r, -TAB_END
+        lui \t, 0x1555
+        ori \t, \t, 0x5556
+        multu \r, \t
+        SDB \t
+        lw \t, O_FIDS(\t)
+        mflo \r
+        addu \r, \r, \t
+        .endm
+        .macro SECTORS r                # bytes to sectors
+        addiu \r, \r, 2047
+        srl \r, \r, 11
+        .endm
+
         # FUN_0014ced0 at 0x14cf18: a1 = fid*12, a2 = DAT base LBA, v1 = slot record
         .globl st_hook
 st_hook:
-        lui $a0, 0x24
-        addiu $a0, $a0, -0x3d10
         sltiu $t0, $a1, TAB_END
         bne $t0, $zero, 1f
-        addu $a0, $a0, $a1
-        SDB $a0
-        lw $a0, O_FIDS($a0)
-        addiu $a0, $a0, -TAB_END
-        addu $a0, $a0, $a1
-1:      lw $a0, 0($a0)
+        nop
+        FILE_ENTRY $a1, $t0
+        b 2f
+        nop
+1:      lui $a0, 0x24
+        addiu $a0, $a0, -0x3d10
+        addu $a1, $a1, $a0
+2:      lw $a0, 0($a1)
         addu $a0, $a2, $a0
         jr $ra
         sw $a0, 0xc($v1)
@@ -263,22 +279,25 @@ st_hook:
         # FUN_0014d0c0 at 0x14d15c: a2 = fid*12, v1 = queue entry + 0xc; out a3 off, a1 sectors, a0 size
         .globl ld_hook
 ld_hook:
-        lui $a0, 0x24
-        addiu $a0, $a0, -0x3d10
         sltiu $t1, $a2, TAB_END
         bne $t1, $zero, 1f
-        addu $a1, $a0, $a2
-        SDB $a1
-        lw $a1, O_FIDS($a1)
-        addiu $a1, $a1, -TAB_END
-        addu $a1, $a1, $a2
-1:      lw $a3, 0($a1)
-        lw $a0, 8($a1)
-        lw $a2, 0x10($v1)
+        nop
+        FILE_ENTRY $a2, $t1
+        lw $a0, 4($a2)
+        move $a1, $a0
+        SECTORS $a1
+        b 2f
+        nop
+1:      lui $a0, 0x24
+        addiu $a0, $a0, -0x3d10
+        addu $a2, $a2, $a0
+        lw $a1, 4($a2)
+        lw $a0, 8($a2)
+2:      lw $a3, 0($a2)
         j 0x14d190
-        lw $a1, 4($a1)
+        lw $a2, 0x10($v1)
 
-        # FUN_00132050 at 0x132080 (replaces lw v0,0(v0)): v1 = fid*12, v0 = &table[fid].sectors
+        # FUN_00132050 at 0x132080 (replaces lw v0,0(v0)): a0 = fid, v1 = fid*12, v0 = &table[fid].sectors
         .globl mv_hook
 mv_hook:
         sltiu $at, $v1, TAB_END
@@ -286,8 +305,12 @@ mv_hook:
         nop
         SDB $v0
         lw $v0, O_FIDS($v0)
-        addiu $v0, $v0, 4 - TAB_END
-        addu $v0, $v0, $v1
+        sll $at, $a0, 3
+        addu $v0, $v0, $at
+        lw $v0, 4-FID0*8($v0)
+        SECTORS $v0
+        jr $ra
+        nop
 1:      jr $ra
         lw $v0, 0($v0)
 

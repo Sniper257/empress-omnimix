@@ -28,7 +28,7 @@ def game(files=tuple((1000 * i, name) for i, name in enumerate(FILES))):
     image.put(STRINGS, strings)
     for i, (lba, name) in enumerate(files):
         data = FILES.get(name, b'')
-        image.put(TABLE + 16 * i, struct.pack('<4I', lba, D.sectors(len(data)), len(data), at[i]))
+        image.put(TABLE + D.EXTENT * i, struct.pack('<3I', lba, len(data), at[i]))
     image.put(VDISC, struct.pack('<6I', 0x4b534456, len(files), 0, TABLE, 0, STRINGS))
     return image
 
@@ -75,7 +75,7 @@ class Disc(unittest.TestCase):
         self.assertEqual((second, len(layers), image.word(VDISC + D.LAYER_WORD)), ([], 1, 0xffffffff))
         self.assertEqual(len(disc), end * D.SECTOR)
         for i, (name, want) in enumerate(FILES.items()):
-            path = image.word(TABLE + 16 * i + 12)
+            path = image.word(TABLE + D.EXTENT * i + 8)
             if name.startswith(D.RESIDENT):
                 self.assertTrue(path & D.IN_MEMORY)
                 at = (path & ~D.IN_MEMORY) - START
@@ -190,7 +190,7 @@ class Disc(unittest.TestCase):
         (name, (at, size)), = listed(disc[base * D.SECTOR:], struct.unpack_from('<I', second, 156 + 2)[0]).items()
         self.assertEqual((name, base + at, size), (b'DATA1.BIN;1', two[0].lba, two[0].size))
         for i, (name, want) in enumerate(FILES.items()):
-            path = image.word(TABLE + 16 * i + 12)
+            path = image.word(TABLE + D.EXTENT * i + 8)
             if not name.startswith(D.RESIDENT):
                 self.assertGreater(path, change)
                 self.assertEqual(disc[path * D.SECTOR:][:len(want)], want)
@@ -359,6 +359,16 @@ class Folder(unittest.TestCase):
             self.assertEqual(builder_core.image_file(dict(v, dual=True, images=home_games.LINCLE.images)), str(Path(t) / 'LINCLE.DVD9.ISO'))
             for wrong in (str(folder / 'x.iso'), str(Path(t) / 'x.bin')):
                 self.assertEqual(builder_core.image_problem(dict(v, image=wrong)), 'x_image')
+
+
+
+class FileTable(unittest.TestCase):
+    def test_the_games_number_finds_every_added_files_entry(self):
+        """The game comes with twelve times a file's number; an added file has eight bytes (songdb.S FILE_ENTRY)."""
+        source = (Path(__file__).resolve().parent.parent / 'offdisc' / 'songdb.S').read_text(encoding='utf-8')
+        macro = source[source.index('.macro FILE_ENTRY'):]
+        high, low = (int(re.search(r'%s [^#\n]*(0x\w+)' % op, macro)[1], 16) for op in ('lui', 'ori'))
+        self.assertTrue(all(12 * n * (high << 16 | low) % 2 ** 32 == 8 * n for n in range(65536)))
 
 
 if __name__ == '__main__':
