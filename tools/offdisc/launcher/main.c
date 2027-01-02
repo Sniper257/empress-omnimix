@@ -2935,7 +2935,7 @@ static int badges_build(void)
     for (u32 i = 0; look_is(GAME_RESORT) && i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
     if (part_ps2(305)) errs += records_window();
-    if (home) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");          /* a new save's option window: the arcade's, not the list */
+    if (look_any()) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");         /* a new save's option window: the arcade's, not the list */
     const u32 (*card)[3] = look_later() ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; look_any() && i < (look_later() ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
         errs += apply_word(card[i][0], card[i][1], card[i][2] + (look_is(GAME_LINCLE) ? LINCLE_CARD[i] : 0), "score window");
