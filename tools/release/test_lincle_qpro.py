@@ -20,6 +20,8 @@ import lincle_qpro_screen as S  # noqa: E402
 import lincle_shop as G  # noqa: E402
 from builder_text import TEXT  # noqa: E402
 import native_anim as N  # noqa: E402
+import resort_timing  # noqa: E402
+import sirius_timing  # noqa: E402
 from fast_lzss import lzss  # noqa: E402
 
 OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
@@ -43,6 +45,11 @@ class LincleQpro(unittest.TestCase):
                 exe = Path(t) / name
                 subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / (name + '.c'), '-o', exe], check=True)
                 subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
+
+    def test_the_runtime_knows_the_plates_of_fast_and_slow_by_their_size(self):
+        text = (OFFDISC / 'stage_result.c').read_text(encoding='utf-8')
+        wide = [int(n) for n in re.search(r'wide = look_is\(GAME_SIRIUS\) \? (\d+) : (\d+)', text).groups()]
+        self.assertEqual(wide, [sirius_timing.WIDTH, resort_timing.WIDTH])
 
     def test_both_sides_have_the_same_numbers(self):
         self.assertEqual(numbers('qpro_count[QPRO_KINDS]'), [len(Q.PARTS[k]) for k in Q.KINDS])

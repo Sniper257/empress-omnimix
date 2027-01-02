@@ -35,6 +35,11 @@ static u32 table[40][2], entries[GALLERY_FIRST + 1][4];
 #define SKIN_ENTRIES 0
 #define skin_word(at) (entries[0] + (at) / 4)
 #define result_native(scene) native
+#define LOOP_PAD()
+static s32 plate_y(u32 side) { return skin.menu_look == GAME_SIRIUS ? 321 : skin.menu_look == GAME_LINCLE || !side ? 298 : 344; }
+static u32 loaded[2][0x8a];
+#define LOADED 2
+#define LOADED_AT(n) loaded[n]
 #include "stage_result.c"
 
 /* the arcade's picture behind the stage that reached one more, and everything as it was behind the next */
@@ -67,10 +72,55 @@ static void behind(void)
     EV_STAGE = 3; EV_KIND = 0; assert(result_picture(0) == -1 && table[BEHIND][0] == 15); bosses = 0;
 }
 
+/* the plates of FAST and SLOW beside the words of an event's picture, and where else they stand */
+static void plates(u32 look, s32 which, const s32 *want)
+{
+    static struct { u16 none, sheets, animations, sprites; u32 sprites_at, animations_at; u16 size[3][4]; struct plate_part *of[2]; } data;
+    static struct plate_part parts[2][6];
+    static short places[5][3][4];
+    u32 middle = look == GAME_SIRIUS ? 0 : 11, n, k, side;
+    skin.menu_look = look; behind_shown = which;
+    memset(parts, 0, sizeof parts);
+    data.animations = 2; data.sprites_at = (u32)data.size - (u32)&data; data.animations_at = (u32)data.of - (u32)&data;
+    data.size[0][2] = look == GAME_SIRIUS ? 130 : 112; data.size[0][3] = data.size[1][3] = 23; data.size[1][2] = 157;
+    for (n = 0; n < 5; n++) {                           /* FAST and SLOW of both sides, a judgement's own plate */
+        struct plate_part *p = parts[0] + n;
+        side = n / 2 % 2;
+        p->what = n == 4; p->middle[1] = middle; p->place = places[n];
+        for (k = 0; k < 2; k++) { places[n][k][0] = k; places[n][k][1] = side ? k ? 325 : 506 : k ? 186 : 4; places[n][k][2] = plate_y(side) + n % 2 * 23 + middle; }
+        places[n][2][0] = -1;
+    }
+    parts[0][5].kind = 0xffff;
+    memcpy(parts[1], parts[0], sizeof parts[0]);        /* another animation has the same places */
+    for (k = 0; k < 2; k++) data.of[k] = parts[k];
+    loaded[0][0x84] = 452; loaded[1][0x84] = 2; loaded[1][0] = (u32)&data;
+    stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0);
+    for (n = 0; n < 5; n++) for (k = 0; k < 2; k++) {
+        s32 rows = n < 4 ? want[n] : 0;
+        side = n / 2 % 2;
+        assert(places[n][k][2] == plate_y(side) + (s32)(n % 2) * 23 + (s32)middle + rows * 23);
+        if (n < 4) assert(plate_rows(side, n % 2) == rows);     /* the numbers go with them */
+    }
+    behind_shown = -1;
+}
+static void clear_of_the_words(void)
+{
+    static const s32 none[4], sirius[4] = { -1, 1, -1, 1 }, resort[4] = { 0, 0, -2, -2 }, lincle[4] = { 1, 2, 1, 2 };
+    u32 look;
+    for (look = GAME_SIRIUS; look <= GAME_LINCLE; look++) plates(look, -1, none);
+    plates(GAME_SIRIUS, BEHIND_MORE, sirius); plates(GAME_SIRIUS, BEHIND_MORE_OTHER, sirius); plates(GAME_SIRIUS, BEHIND_EXTRA, sirius);
+    plates(GAME_RESORT, BEHIND_MORE, resort); plates(GAME_RESORT, BEHIND_EXTRA, resort);
+    plates(GAME_LINCLE, BEHIND_MORE, lincle); plates(GAME_LINCLE, BEHIND_EXTRA, lincle);
+    plates(GAME_LINCLE, BEHIND_MORE_OTHER, none); plates(GAME_LINCLE, BEHIND_BOSSES, none);
+    skin.menu_look = GAME_LINCLE;
+}
+
 int main(void)
 {
     s32 shown[2], p, f, last, before, total = 187650;
     behind();
+    assert(behind_shown == -1);                         /* the next result has them where they were */
+    clear_of_the_words();
     for (s32 again = 0; again < 2; again++) {
         memset(shown, 0, sizeof shown);
         LEFT(0) = total; LEFT(1) = 999;
