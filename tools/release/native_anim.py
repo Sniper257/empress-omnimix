@@ -113,6 +113,7 @@ class Native:
         self.palettes = {}                              # sheet: a function from colours to colours
         self.lent = ()                                  # sheets others' sprites take their colours from, by number
         self.more = b''                                 # what comes after the table of animations, for the runtime
+        self.tuck = None                                # what goes into its sheets' free room, if they have it: tucked's pictures and colours
         if data is None:
             return
         self.file = T.Container(data)
@@ -234,8 +235,12 @@ class Native:
             chunks = list(pool.map(lambda c: c if len(c) == 2 else packed_sheet(*c), chunks))
         meta = self.meta(sizes, [rects[id(s)] for s in self.sprites], order, self.more)
         chunks.insert(0, (meta, encoded_chunk(meta)))
-        return (struct.pack('<HH', 4 + 8 * len(chunks), len(chunks) - 1) +
+        made = (struct.pack('<HH', 4 + 8 * len(chunks), len(chunks) - 1) +
                 b''.join(struct.pack('<II', len(raw), len(p)) for raw, p in chunks) + b''.join(p for _, p in chunks))
+        try:
+            return tucked(made, *self.tuck) if self.tuck else made
+        except ValueError:
+            return made
 
     def meta(self, sizes, rects, order, more=b''):
         number = {id(s): n for n, s in enumerate(self.sprites)}
@@ -533,3 +538,88 @@ def sheet(size, places, images):
     raw[:1024].reshape(256, 4)[[T.swizzle(i) for i in range(256)]] = colours
     raw[1024:][X.layout(w, h)] = index
     return raw.tobytes()
+
+
+def rooms(taken, size):
+    """Places for pictures of that size, a pixel around each, where `taken` has nothing."""
+    out, (w, h) = [], (size[0] + 2, size[1] + 2)
+    y = 0
+    while y + h <= taken.shape[0]:
+        x = 0
+        while x + w <= taken.shape[1]:
+            there = taken[y:y + h, x:x + w].any(0).nonzero()[0]
+            if len(there):
+                x += int(there.max()) + 1
+            else:
+                taken[y:y + h, x:x + w] = True
+                out.append((x + 1, y + 1))
+                x += w
+        y += 1
+    return out
+
+
+LAST = 6                                                # sheets, the builder's own: it puts them after those that it left as they were
+
+
+def tucked(data, pictures, colours):
+    """A container with pictures {number of a sprite that shows nothing: an image} in the free room of its last sheets, of the smallest ones
+    that have it: no sheet gets larger. colours: how many of a sheet's are kept for them, what else is on it has the others."""
+    import numpy as np
+    from itertools import combinations
+    native, (end, held) = Native(data), struct.unpack_from('<2H', data)
+    if any(max(native.sprites[n].size) > 1 for n in pictures):
+        raise ValueError('a sprite that shows something')
+    order = sorted(pictures, key=lambda n: -pictures[n].width * pictures[n].height)
+    free, sizes = {}, native.file.sizes
+
+    def places(n):
+        w, h = sizes[n]
+        taken, out = np.zeros((h, w), bool), {}
+        for s in native.sprites:
+            if s.sheet == n and max(s.size) > 1:
+                (x, y), (a, b) = s.at, s.size
+                taken[max(y - 1, 0):y + b + 1, max(x - 1, 0):x + a + 1] = True
+        for size in dict.fromkeys(pictures[k].size for k in order):
+            out[size] = rooms(taken, size)
+        return out
+    last = range(max(0, len(sizes) - LAST), len(sizes))
+    free = {n: places(n) for n in last}
+    enough = lambda some: all(sum(len(free[n][size]) for n in some) >= sum(pictures[k].size == size for k in order) for size in {p.size for p in pictures.values()})
+    chosen = min((some for k in (1, 2, 3) for some in combinations(last, k) if enough(some)), key=lambda some: sum(sizes[n][0] * sizes[n][1] for n in some), default=None)
+    if not chosen:
+        raise ValueError('no free room')
+    at = {}
+    for n in sorted(chosen, key=lambda n: sizes[n][0] * sizes[n][1]):
+        for k in order:
+            if k not in at and free[n][pictures[k].size]:
+                at[k] = n, free[n][pictures[k].size].pop(0)
+    whole = np.concatenate([np.asarray(pictures[k].convert('RGBA')).reshape(-1, 4) for k in order])
+    own, index = quantized(whole, colours)
+    index = dict(zip(order, np.split(index, np.cumsum([pictures[k].width * pictures[k].height for k in order])[:-1])))
+
+    def make(n, part):
+        mine = [k for k in order if at[k][0] == n]
+        if not mine:
+            return part
+        w, h = sizes[n]
+        old, pixels = native.sheet(n)
+        kept, new = quantized(old[pixels.reshape(-1)], 256 - colours)
+        new = new.reshape(h, w)
+        for k in mine:
+            x, y = at[k][1]
+            new[y:y + pictures[k].height, x:x + pictures[k].width] = 256 - colours + index[k].reshape(pictures[k].height, -1)
+        palette = np.vstack([kept, own]).astype(int)
+        palette[:, 3] = (palette[:, 3] * 128 + 127) // 255
+        raw = np.empty(1024 + w * h, np.uint8)
+        raw[:1024].reshape(256, 4)[[T.swizzle(i) for i in range(256)]] = palette
+        raw[1024:][X.layout(w, h)] = new.reshape(-1)
+        return encoded_chunk(raw.tobytes())
+    out = rebuilt(data, make)
+    first = end - 8 * (held + 1)
+    whole, packed_ = struct.unpack_from('<2I', out, first)
+    meta = bytearray(lzss(out[end:end + packed_], whole))
+    rects = struct.unpack_from('<I', meta, 8)[0]
+    for k, (n, (x, y)) in at.items():
+        struct.pack_into('<4H', meta, rects + 8 * k, x, n * 1024 + y, *pictures[k].size)
+    chunk = encoded_chunk(bytes(meta))
+    return out[:first] + struct.pack('<2I', whole, len(chunk)) + out[first + 8:end] + chunk + out[end + packed_:]

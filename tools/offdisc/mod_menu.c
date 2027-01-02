@@ -321,6 +321,7 @@ static u32 menu_update(u8 *scene)
     menu_seed();menu_sync_timing();if(!menu.seeded || menu_control.schema!=1)return 0;
     /* Seed optional native preferences only at the first real FREE select.
      * Later leaving-mode clears and original command shortcuts stay native. */
+    ac_forms();
     if(!menu.native_seeded && nm_available()){
         lq_restore(&menu_control.options);nm_restore_preferences(&menu_control.options);menu.native_seeded=1;
     }

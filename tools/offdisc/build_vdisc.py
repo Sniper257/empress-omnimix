@@ -308,6 +308,7 @@ for va,w0,w1,sym in (
     (0x1f06f0,0x27bdffb0,0x27828978,'fhs_commit_hook'),
     (0x1f4230,0x27bdfe40,0x3c020026,'fhs_speed_hook'),
     (0x1f3cc0,0x27bdff50,0x24030010,'fhs_cover_hook'),
+    (0x1f3930,0x27bdffb0,0xffbf0040,'covers_end_hook'),
     (0x2058b0,0x00041080,0x00441821,'fhs_index_hook'),
     (0x2058e0,0x00041880,0x00643021,'fhs_index_set_hook'),
     (0x19b0d0,0x2ca10008,0x1020000d,'fhs_ab_hook'),
@@ -343,6 +344,7 @@ HOOKS[0x2059d4]=(0x00441821,None,None)
 #1FF2E8 positions the red fake-key flashes below the judge line. Keep native.
 # It is not a main explosion/spark producer and must NOT follow LIFT.
 HOOKS[0x1fc464]=(JAL(0x1e1730),'jal','fhs_gn_text_hook')
+HOOKS[0x1fc08c]=(JAL(0x12fdd0),'jal','hid_cover_draw')
 HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
