@@ -2098,6 +2098,7 @@ static int remod_apply(void)
     }
     if (conflicts > 40) { logf_("ReMOD: %d words differ from what it expects; another game version? not applied\n", conflicts); free(pw); free(ow); return -1; }
     for (i = 0; i < n; i++) pw[i].was = pw[i].at >= RM_HI && pw[i].at < 0x2000000u && !(pw[i].at & 3) ? *W(pw[i].at) : 0;
+    memset((void *)RM_LO, 0, RM_HI - RM_LO);           /* its code keeps values between its words, and takes what is not 0 for set */
     memset(rm_used, 0, sizeof rm_used);
     for (i = 0; i < n; i++) if (pw[i].at >= RM_LO && pw[i].at < RM_HI && !(pw[i].at & 3)) {
         u32 k = (pw[i].at - RM_LO) / 4;
