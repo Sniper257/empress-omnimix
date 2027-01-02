@@ -104,12 +104,12 @@ class Arcade:
         self.kept = {SUD: 0, HID: 0, LIFT: 0}
 
     def begin(self, game, kinds):
-        self.game, self.kinds, self.state, self.since, self.held = game, kinds, 1, 0, True      # START may be held from before
+        self.game, self.kinds, self.state, self.since, self.held, self.shade, self.turned = game, kinds, 1, 0, True, 0, 0      # START may be held from before
         for kind in self.kept:
-            if not kinds & kind or not self.kept[kind]:
+            if not kinds & kind and not (kind == LIFT and game == LINCLE) or not self.kept[kind]:
                 self.kept[kind] = 41
         if kinds & SUD and kinds & HID:
-            self.kept[SUD] = self.kept[HID] = min(self.kept[SUD], self.kept[HID], 161)
+            self.kept[SUD] = self.kept[HID] = min(self.kept[SUD], self.kept[HID] if game == SIRIUS else 161, 161)
 
     def frame(self, start, turn):
         v = self.kept
@@ -120,12 +120,15 @@ class Arcade:
                 if self.kinds & SUD and self.kinds & LIFT:
                     if self.state < 0:
                         self.seen = 321 - v[LIFT] - v[SUD]
-                    else:
+                    elif self.seen >= 0 or self.game == SIRIUS:
                         v[SUD] = max(321 - v[LIFT] - self.seen, 0)
                 if not self.kinds & (SUD | HID):
                     self.kinds, self.state = self.kinds | SUD, 1
         self.since = max(self.since - 1, 0)
-        if start and self.held:
+        self.turned = self.turned + turn if self.shade else 0
+        self.shade = min(self.shade + 2, 15) if start else max(self.shade - 2, 0)
+        if start:
+            turn, self.turned = self.turned, 0
             if self.kinds & SUD and self.state > 0:
                 v[SUD] -= turn
             elif self.kinds & LIFT:
@@ -137,7 +140,8 @@ class Arcade:
         if self.kinds & SUD and self.kinds & HID:
             v[SUD], v[HID] = min(v[SUD], 161), min(v[HID], 161)
         elif self.kinds & SUD and self.kinds & LIFT:
-            v[SUD] = min(v[SUD], 322 - v[LIFT])
+            if self.state > 0 or self.game == SIRIUS:       # the others leave it alone while it is away
+                v[SUD] = min(v[SUD], 322 - v[LIFT])
 
     def see(self):
         return self.kinds, int(self.state > 0 or self.kinds == LIFT), *(self.kept[k] - 1 for k in (SUD, HID, LIFT) if self.kinds & k)

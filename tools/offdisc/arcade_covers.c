@@ -4,11 +4,12 @@
  * lines of the lane, the arcades' number less one. All that is kept is apart from normal mode's. */
 enum {AC_SUD=1,AC_HID=2,AC_LIFT=4};
 #define AC_FULL 320
-#define AC_FIRST 40                     /* of a cover that the last song was played without */
+#define AC_FIRST 40                     /* of a cover that the last song was played without; Lincle keeps LIFT's */
 #define AC_LEAST 16                     /* of SUD+ and HID+ */
 #define AC_PAIR 160                     /* most of each, SUD+ and HID+ together */
 #define AC_LIFT_MOST 304
 #define AC_TWICE 15                     /* frames from START to START */
+#define AC_SHADE 15                     /* START darkens the lanes by two a frame. Until they are light again a turn counts with START let go too */
 #ifndef ARCADE_COVERS_TEST
 #define AC_FORM_SUD(s) ((u32 (*)(u32))0x205970)(s)                                  /* 1 SUDDEN, 2 SUDDEN+ */
 #define AC_FORM_HID(s) ((u32 (*)(u32))0x205a30)(s)                                  /* 1 HIDDEN, 2 HIDDEN+, 3 LIFT */
@@ -22,9 +23,9 @@ static void ac_choose(u32 s)
 }
 #endif
 #define AC_SIRIUS() (skin.home_game==GAME_SIRIUS)
-#define AC_KEEPS() (skin.home_game==GAME_LINCLE)                                     /* SUD+ that follows the hi-speed */
+#define AC_KEEPS() (skin.home_game==GAME_LINCLE)                                     /* SUD+ that follows the hi-speed, LIFT's height */
 /* bpm, tempo: the song's first, and whether it has changed */
-static struct {s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2];u32 speed[2],tap[2],bpm,tempo,fit;u8 out[2],held[2],start[2],select[2];} ac;
+static struct {s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2],shade[2],turned[2];u32 speed[2],tap[2],bpm,tempo,fit;u8 out[2],start[2],select[2];} ac;
 static u32 ac_on(void){return accurate()&&fhs.live&&fhs.mask;}
 static u32 ac_owner(u32 s){return fs_dp()?0:s;}                                      /* DOUBLE has one cover for both halves */
 static u32 ac_kinds(u32 s){return (AC_FORM_SUD(s)==2?AC_SUD:0u)|(AC_FORM_HID(s)==2?AC_HID:AC_FORM_HID(s)==3?AC_LIFT:0u);}
@@ -52,14 +53,15 @@ static void ac_keep(u32 o,u32 kinds)
 static void ac_follow(u32 o,u32 kinds)
 {
  if(menu_control.options.ac_follow[o]!=1||(kinds&(AC_SUD|AC_HID))!=AC_SUD||!menu_control.options.ac_time[o])return;
- ac.sud[o]=ac_lines(o,kinds&AC_LIFT)-1-(s32)fh_div(fh_mul(menu_control.options.ac_time[o],ac_pace(o)),AC_SCALE);
+ s32 lines=ac_lines(o,kinds&AC_LIFT)-1-(s32)fh_div(fh_mul(menu_control.options.ac_time[o],ac_pace(o)),AC_SCALE);
+ ac.sud[o]=lines<AC_LEAST?AC_LEAST:lines;
 }
 static void ac_limits(u32 o,u32 kinds)
 {
  s32 most=(kinds&(AC_SUD|AC_HID))==(AC_SUD|AC_HID)?AC_PAIR:AC_FULL;
  ac.lift[o]=ac_between(ac.lift[o],0,AC_LIFT_MOST);
  ac.hid[o]=ac_between(ac.hid[o],AC_LEAST,most);
- if(kinds&AC_SUD)ac.sud[o]=ac_between(ac.sud[o],AC_LEAST,kinds&AC_LIFT?AC_FULL-ac.lift[o]:most);
+ if(kinds&AC_SUD&&(ac.out[o]||AC_SIRIUS()))ac.sud[o]=ac_between(ac.sud[o],AC_LEAST,kinds&AC_LIFT?AC_FULL-ac.lift[o]:most);
 }
 /* what the game and ReMOD draw by, and what is kept */
 static void ac_show(u32 s,u32 kinds)
@@ -71,7 +73,7 @@ static void ac_show(u32 s,u32 kinds)
  if(RM_ACTIVE(RM_LIFT))LIFT_REMOD(s)=kinds&AC_LIFT?ac.lift[o]:0;
  if(s!=o)return;
  fh_store(&menu_control.options.ac_cover[o],kinds&AC_SUD?(u32)ac.sud[o]:AC_FIRST);
- fh_store(&menu_control.options.ac_lift[o],kinds&AC_LIFT?(u32)ac.lift[o]:AC_FIRST);
+ if(kinds&AC_LIFT||!AC_KEEPS())fh_store(&menu_control.options.ac_lift[o],kinds&AC_LIFT?(u32)ac.lift[o]:AC_FIRST);
 }
 static s32 ac_hidden(u32 s){return ac.hid[ac_owner(s)];}
 static void ac_start(void)
@@ -80,10 +82,10 @@ static void ac_start(void)
   u32 o=ac_owner(s),kinds=ac_kinds(s);
   if(s==o){
    ac.sud[o]=kinds&AC_SUD?(s32)menu_control.options.ac_cover[o]:AC_FIRST;
-   ac.lift[o]=kinds&AC_LIFT?(s32)menu_control.options.ac_lift[o]:AC_FIRST;
+   ac.lift[o]=kinds&AC_LIFT||AC_KEEPS()?(s32)menu_control.options.ac_lift[o]:AC_FIRST;
    if(!(kinds&AC_HID)||!ac.hid[o])ac.hid[o]=AC_FIRST;
-   if((kinds&(AC_SUD|AC_HID))==(AC_SUD|AC_HID)){if(ac.sud[o]>ac.hid[o])ac.sud[o]=ac.hid[o];ac.hid[o]=ac.sud[o];}
-   ac.out[o]=1;ac.twice[o]=ac.seen[o]=0;ac.held[o]=1;ac.speed[o]=fh_step(o);
+   if((kinds&(AC_SUD|AC_HID))==(AC_SUD|AC_HID)){if(AC_SIRIUS()&&ac.sud[o]>ac.hid[o])ac.sud[o]=ac.hid[o];ac.hid[o]=ac.sud[o];}
+   ac.out[o]=1;ac.twice[o]=ac.seen[o]=ac.shade[o]=ac.turned[o]=0;ac.speed[o]=fh_step(o);
   }
   ac.pace[s]=0;ac.tap[s]=0;ac.start[s]=ac.select[s]=1;
   ac_limits(o,kinds);ac_show(s,kinds);
@@ -94,7 +96,11 @@ static u32 ac_twice(u32 o,u32 kinds)
 {
  ac.out[o]^=1;
  if((kinds&(AC_SUD|AC_LIFT))==(AC_SUD|AC_LIFT)){
-  if(ac.out[o]){ac.sud[o]=ac.seen[o]-ac.lift[o];ac_limits(o,kinds);ac_keep(o,kinds);}
+  if(ac.out[o]){
+   /* with no line between them before, the others leave SUD+ where it was */
+   if(AC_SIRIUS()||ac.seen[o]<AC_FULL)ac.sud[o]=ac.seen[o]>=ac.lift[o]?ac.seen[o]-ac.lift[o]:-1;
+   ac_keep(o,kinds);
+  }
   else ac.seen[o]=ac.sud[o]+ac.lift[o];
  }
  if(AC_FORM_SUD(o)||(AC_FORM_HID(o)&&!(kinds&AC_LIFT))||fh_fixed())return kinds;
@@ -123,7 +129,9 @@ static void ac_update(void)
    else ac.twice[o]+=AC_TWICE;
   }
   if(ac.twice[o])ac.twice[o]--;
-  if(held&&ac.held[o]&&turn){
+  turn=ac.shade[o]?ac.turned[o]+turn:0;ac.turned[o]=held?0:turn;
+  ac.shade[o]=ac_between(ac.shade[o]+(held?2:-2),0,AC_SHADE);
+  if(held&&turn){
    /* SIRIUS turns a HID+ on that is put away */
    if(kinds&AC_SUD&&ac.out[o])ac.sud[o]-=turn;
    else if(kinds&AC_LIFT)ac.lift[o]+=turn;
@@ -141,7 +149,7 @@ static void ac_update(void)
    ac.speed[o]=speed;
   }
   ac_limits(o,kinds);
-  ac.held[o]=held!=0;ac.start[o]=start!=0;ac.select[o]=select!=0;
+  ac.start[o]=start!=0;ac.select[o]=select!=0;
   for(u32 s=o;s<(dp?2u:o+1);s++){LOOP_PAD();FH_PULSE(s)=0;ac_show(s,ac_kinds(s));}
  }
  if(!fhs.need_start)ac.fit=0;
