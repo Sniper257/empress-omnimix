@@ -48,7 +48,7 @@ static u32 training[3][8];
 static s32 red_art=1;
 static s32 box_art=1;
 static void sprite_size(u32 sprite,short *size){
-    if(sprite==(skin.menu_look?OK_BOXES:0x1290000u+78)){size[2]=box_art?177:30;size[3]=85;return;}
+    if(sprite==0x1290000u+(skin.menu_look?212:78)){size[2]=box_art?177:30;size[3]=85;return;}
     if(sprite>>16==0x126||sprite==0x1290000u+208){size[2]=lift_art;size[3]=26;return;}
     if(sprite==0x1290000u+209){size[2]=red_art?106:46;size[3]=red_art?20:52;return;}
     size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
