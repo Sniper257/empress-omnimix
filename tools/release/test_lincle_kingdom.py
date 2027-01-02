@@ -55,8 +55,8 @@ class Art:
         Art.asked.append(name)
         return Image.new('RGBA', (20, 10))
 
-    def animation(self, clip, first=0, last=None):
-        return SimpleNamespace(clip=clip, first=first, last=last)
+    def animation(self, clip, first=0, last=None, through=False, **more):
+        return SimpleNamespace(clip=clip, first=first, last=last, through=through)
 
 
 class Letters:
@@ -124,6 +124,14 @@ class Numbers(unittest.TestCase):
             places = struct.unpack('<28h', more)
             self.assertEqual(places[14:18], (100 * (n + 1), 0, 100 * (n + 1), 10))
             self.assertEqual(places[:2], (100 * (n + 1) - 10, -5))
+
+    def test_what_goes_is_past_the_loop(self):
+        # these clips jump back before their end; the arcade's program goes to `finish` and `escape` by itself
+        map_, *_ = screen(lambda arts: L.world(arts, L.Words(program()), Letters(), 0))
+        result, *_ = screen(lambda arts: L.outcome(arts, L.Words(program()), Letters(), 0))
+        for animations in map_, result:
+            for a in animations:
+                self.assertEqual(getattr(a, 'through', False), (a.clip, a.first) in {('select_txt', 151), ('boss_crest', 151), ('boss_crest', 172), *(('jewel%02d' % k, 180) for k in range(1, 13))}, a)
 
     def test_the_results(self):
         animations, sprites, more = screen(lambda arts: L.outcome(arts, L.Words(program()), Letters(), 0))

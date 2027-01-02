@@ -115,5 +115,26 @@ class Records(unittest.TestCase):
         self.assertIsNone(V.turning(clip({}, "PUSH 'loop'")))
 
 
+
+class Through(unittest.TestCase):
+    def test_what_only_the_program_goes_to_is_read_without_the_clips_jumps(self):
+        from types import SimpleNamespace as O
+        script = lambda *actions: O(bytecode=O(actions=list(actions)))
+        hide, jump = script('hide the guide'), script("goto 'loop'")
+        clip = O(exported_name='a', labels={'loop': 1, 'finish': 3}, tags=[hide, O(), jump, O()], frames=[O(start_tag_offset=k, num_tags=1) for k in range(4)])
+        clips = V.Clips.__new__(V.Clips)
+        clips.r, clips.frames = O(swfs={'a': clip}), {}
+
+        def traced(name, through=False, own=V.Clips.traced):
+            if through:
+                return own(clips, name, True)
+            clips.frames[name] = [hide.bytecode.actions[:], jump.bytecode.actions[:]]
+            return clips.frames[name]
+        clips.traced = traced
+        before = clips.traced('a')
+        self.assertEqual(clips.traced('a', True), [['hide the guide'], []])
+        self.assertEqual((jump.bytecode.actions, clips.frames['a']), (["goto 'loop'"], before))
+
+
 if __name__ == '__main__':
     unittest.main()
