@@ -7,7 +7,7 @@ typedef unsigned int u32;
 typedef int s32;
 #include "songdb.h"
 #include "looks.h"
-static struct { u32 menu_look; } skin = { GAME_LINCLE };
+static struct { u32 menu_look, home_game; } skin = { GAME_LINCLE };
 #define I32(p) (*(s32 *)(p))
 #define RESULT_TEST
 static u8 memory[0x100];
@@ -21,11 +21,47 @@ static s32 results[2], chosen;
 /* the game's: a step, or the rest */
 static void result_count(u8 *scene, s32 player) { s32 by = STEP(player) < LEFT(player) ? STEP(player) : LEFT(player); assert(!LEFT(player) || by >= 0); LEFT(player) -= by; I32(scene + 4 * player) += by; }
 #define result_part(a, clip, c, d, e, f, g) (clip)
+#define rotation_on() (skin.home_game != 0)
+#define ev_standard() standard
+#define party_on() party
+enum { EV_LAST = 20, EV_BONUS = 22, EV_PREVIEW };
+static sdb_t sdb;
+static struct event event;
+static s32 standard = 1, party, EV_STAGE, EV_KIND, native = 5;
+static u32 table[40][2], entries[GALLERY_FIRST + 1][4];
+#define BEHIND_TABLE table[0]
+#undef SKIN_ENTRIES
+#define SKIN_ENTRIES 0
+#define skin_word(at) (entries[0] + (at) / 4)
+#define result_native(scene) native
 #include "stage_result.c"
+
+/* the arcade's picture behind the stage that reached one more, and everything as it was behind the next */
+static void behind(void)
+{
+    u32 *entry = entries[GALLERY_FIRST], game, stage, kind;
+    sdb.event = &event;
+    event.behind[0][0] = 100; event.behind[0][1] = 10; event.behind[1][0] = 200;
+    table[BEHIND][0] = 15; table[BEHIND][1] = 15 << 16;
+    for (game = 0; game < 2; game++) for (stage = 0; stage < 5; stage++) for (kind = 0; kind < 11; kind += 5) {
+        s32 ours = game && stage == 3 && kind == 10;
+        skin.home_game = game; EV_STAGE = stage; EV_KIND = kind; event.next = EV_BONUS;
+        assert(result_picture(0) == (ours ? BEHIND : 5) && table[BEHIND][0] == (ours ? GALLERY_FIRST : 15) && table[BEHIND][1] == table[BEHIND][0] << 16);
+    }
+    EV_STAGE = 3; EV_KIND = 10;
+    assert(result_picture(0) == BEHIND && entry[1] == 100 && entry[2] == 10);
+    standard = 0; assert(result_picture(0) == 5); standard = 1;
+    party = 1; assert(result_picture(0) == 5); party = 0;
+    event.next = EV_PREVIEW; assert(result_picture(0) == 5);
+    event.next = EV_LAST; assert(result_picture(0) == 5 && table[BEHIND][0] == 15);         /* its picture is not there */
+    event.behind[1][1] = 20; assert(result_picture(0) == BEHIND && entry[1] == 200 && entry[2] == 20);
+    event.next = -1; native = -1; assert(result_picture(0) == -1 && table[BEHIND][0] == 15);
+}
 
 int main(void)
 {
     s32 shown[2], p, f, last, before, total = 187650;
+    behind();
     for (s32 again = 0; again < 2; again++) {
         memset(shown, 0, sizeof shown);
         LEFT(0) = total; LEFT(1) = 999;

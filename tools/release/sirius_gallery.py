@@ -126,17 +126,20 @@ def made(gallery, mould, arcades, results, tools, picture=None):
     return filled(gallery, mould, *pictures(arcades, results, picture), tools.N, tools.bluer)
 
 
+def pictured(mould, image, N):
+    """A container that is this picture of the whole screen."""
+    native = N.Native(mould)
+    for sprite in native.sprites:
+        if sprite.size != sirius_pictures.SIZE:
+            raise ValueError('unknown picture %d' % MOULD)
+        sprite.image = image
+    return native.packed()
+
+
 def filled(gallery, mould, files, places, N, edge):
     """The same of (those that no result has, all by their places); edge: what changes the colours of a cell's."""
     from PIL import Image
-    out = {}
-    for n, image in enumerate(files):
-        native = N.Native(mould)
-        for sprite in native.sprites:
-            if sprite.size != sirius_pictures.SIZE:
-                raise ValueError('unknown picture %d' % MOULD)
-            sprite.image = image
-        out[FILE % n] = native.packed()
+    out = {FILE % n: pictured(mould, image, N) for n, image in enumerate(files)}
     small = [image.convert('RGB').resize(THUMB, Image.Resampling.LANCZOS).convert('RGBA') for image in places]
     room = UNUSED.start - len(CELLS) - SMALL
     drawn_there = {**{SMALL + n: image for n, image in enumerate(small[:room])}, **{LAST + n: image for n, image in enumerate(small[room:])}, **dict.fromkeys(CELLS, edge), **dict.fromkeys(UNUSED)}

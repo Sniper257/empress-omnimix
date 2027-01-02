@@ -154,10 +154,7 @@ def made(megamix, numbers, files, scripts, pictures, progress):
             old.unlink(missing_ok=True)
         count = 0
         for count, (number, picture) in enumerate(pictures(folders, containers), 1):
-            native = N.Native(mould)
-            for sprite in native.sprites:
-                sprite.image = picture
-            (out / (FILE % number)).write_bytes(native.packed())
+            (out / (FILE % number)).write_bytes(sirius_gallery.pictured(mould, picture, N))
         known.write_text(stamp)
         progress('unlock pop-ups: %d pictures' % count)
     except M.FAILURES as e:

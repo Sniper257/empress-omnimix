@@ -398,6 +398,7 @@ struct event {
     struct kingdom *kingdom;            /* 0 = none */
     struct qpro *qpro;                  /* the same */
     u16 narrator[NARRATOR_SONGS];
+    u32 behind[2][2];                   /* behind the EXTRA STAGE's result when one more was reached (stage_result.c): the first event's, the other event's; 0 = not there */
     u32 accurate[2][2];                 /* container 2, the result, and party.result without FAST and SLOW, for ACCURACY MODE; 0 = not there */
 };
 

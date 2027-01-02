@@ -376,7 +376,7 @@ for va in (0x1a2a00,0x1a2bc0):                                                  
 for va,target,sym in ((0x209930,0x131460,'option_cell_hook'),*((va,0x131270,'option_frame') for va in (0x209448,0x2094fc,0x20a188,0x20a244)),(0x2088fc,0x20c770,'assist_line'),(0x20c9ec,0x140260,'assist_sound')):      # option_keys.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
-for va,target,sym in ((0x17cce8,0x1837c0,'stage_count'),(0x17cd30,0x1837c0,'stage_count'),(0x182b14,0x1310f0,'stage_word')):      # stage_result.c
+for va,target,sym in ((0x17cce8,0x1837c0,'stage_count'),(0x17cd30,0x1837c0,'stage_count'),(0x182b14,0x1310f0,'stage_word'),(0x183a44,0x183c60,'result_picture')):      # stage_result.c
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
 for va,target,sym in (*((va,0x12fec0,'result_leaves') for va in (0x17a17c,0x17a218,0x17a28c,0x15e458)),*((va,0x12fec0,'result_behind') for va in (0x17a1a8,0x17a2b8,0x17a2ec,0x15e510,0x15e564)),

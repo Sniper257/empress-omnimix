@@ -938,6 +938,8 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
             made.update(sirius_pictures.made(originals, results, tools))
             if gallery:
                 at('gallery pictures')
+                made.update({sirius_pictures.BEHIND_FILE % n: sirius_gallery.pictured(originals[sirius_gallery.MOULD], results[name], N)
+                             for n, (_, name) in enumerate(sirius_pictures.BEHIND) if name in results})
             if gallery and all(there(name, True) for name in sirius_gallery.FOLDERS):
                 made.update(sirius_gallery.made(made[sirius_gallery.CONTAINER], originals[sirius_gallery.MOULD], arcades, results, tools, picture))
         except FAILURES as e:

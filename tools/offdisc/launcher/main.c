@@ -3477,6 +3477,25 @@ static int popup_files(void)
     return 0;
 }
 
+/* The arcade's pictures behind the result that reached the ONE MORE EXTRA STAGE. Resort Anthem's is the song's pop-up, Lincle's are in its gallery */
+static int behind_files(void)
+{
+    static const u8 lincle[2] = { 5, 3 };               /* DIAVOLO, the guardian (lincle_gallery.py SECRETS) */
+    struct event *e = sdb->event;
+    char path[48];
+    u32 sec, size, at;
+    if (!home || !e) return 0;
+    if (home_game == GAME_RESORT) memcpy(e->behind[0], e->popup[HOME_SONGS + 22], sizeof e->behind[0]);       /* event_songs' 18032 */
+    for (int i = 0; home_game == GAME_LINCLE && i < 2; i++) memcpy(e->behind[i], e->gallery[lincle[i]], sizeof e->behind[i]);
+    for (int i = 0; home_game == GAME_SIRIUS && i < 2; i++) {
+        snprintf(path, sizeof path, "%s", look_file("behind%d.if", i));
+        if (fsize(path) <= 0) continue;
+        if (!(at = vfile(path, &sec, &size, "result"))) return -1;
+        e->behind[i][0] = at - DATA1_LBA; e->behind[i][1] = sec;
+    }
+    return 0;
+}
+
 /* the icon of SIRIUS PS2's own save (sirius_icon.py), in place of EMPRESS's, which the program holds */
 static int save_icon(void)
 {
@@ -4282,7 +4301,7 @@ static int build_inner(u32 *entry)
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
     music_there();
-    if (home_lists() || badges_build() || accurate_files() || gallery_places() || event_sounds() || party_files() || modes_build() || rivals_build() || kingdom_files() || qpro_files() || (home && customize_rows(0)) || popup_files() || save_icon() || films() || title_marks()) errs++;
+    if (home_lists() || badges_build() || accurate_files() || gallery_places() || event_sounds() || party_files() || modes_build() || rivals_build() || kingdom_files() || qpro_files() || (home && customize_rows(0)) || popup_files() || behind_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {
