@@ -24,7 +24,7 @@ static struct {
 static void new_record_before(const u8 *record, s32 chart)
 {
     for (u32 i = 0; i < RECORD_BYTES; i++) { new_record.before[i] = record ? record[i] : 0; LOOP_PAD(); }
-    new_record.played = skin.home_game >= GAME_RESORT && chart != 3;
+    new_record.played = look_later() && chart != 3;
     for (u32 i = 0; i < 2; i++) { new_record.tick[i] = new_record.shown[i] = 0; LOOP_PAD(); }
 }
 static void new_record_after(s32 saved) { new_record.played = new_record.played && saved; }
@@ -33,12 +33,12 @@ static s32 record_lamp(const s32 *result, s32 side)
     const s32 *o = (const s32 *)ev_options(side);
     if (result[EV_FAILED]) return 1;
     if (event_combo(result)) return LAMP_COMBO;
-    return ev_hard(side) ? LAMP_HARD + (skin.home_game == GAME_LINCLE && ev_hard_kind(side) == 3) : ev_easy(side) ? 3 : 4 - 2 * (o[7] || o[8]);
+    return ev_hard(side) ? LAMP_HARD + (look_is(GAME_LINCLE) && ev_hard_kind(side) == 3) : ev_easy(side) ? 3 : 4 - 2 * (o[7] || o[8]);
 }
 static s32 record_old_lamp(const u8 *record)
 {
     s32 lamp = record[15] >> 5;
-    return lamp > LAMP_HARD ? LAMP_COMBO : lamp + (lamp == LAMP_HARD && skin.home_game == GAME_LINCLE && record[27] >> 7);      /* ReMOD's mark */
+    return lamp > LAMP_HARD ? LAMP_COMBO : lamp + (lamp == LAMP_HARD && look_is(GAME_LINCLE) && record[27] >> 7);      /* ReMOD's mark */
 }
 /* whether the player has one; not with AUTO SCRATCH or 5KEYS */
 static s32 record_read(s32 side)
@@ -101,7 +101,7 @@ static void record_lines(s32 x, u32 tick)
 static void new_record_frame(u8 *scene, s32 side, s32 state, s32 *leaving)
 {
     s32 style = ok_mode();
-    if (skin.home_game < GAME_RESORT || state != RECORD_LETTERS || (style < 4 && side != (style == 1)) || !record_read(side)) return;
+    if (!look_later() || state != RECORD_LETTERS || (style < 4 && side != (style == 1)) || !record_read(side)) return;
     u32 since = new_record.tick[side]++;
     if (!new_record.shown[side]) {
         if (since < RECORD_AFTER && !(since >= RECORD_KEY && record_key(side))) { *leaving = 0; return; }

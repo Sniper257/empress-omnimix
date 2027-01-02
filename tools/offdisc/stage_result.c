@@ -22,7 +22,7 @@ static s32 result_sine(s32 total, s32 frame)
 void stage_count(u8 *scene, s32 player)
 {
     static s32 total[2], frame[2], left[2];
-    if (skin.home_game == GAME_LINCLE && RESULT_LEFT(player) > 0) {
+    if (look_is(GAME_LINCLE) && RESULT_LEFT(player) > 0) {
         if (RESULT_LEFT(player) != left[player]) { total[player] = RESULT_LEFT(player); frame[player] = 0; }
         frame[player]++;
         RESULT_STEP(player) = result_sine(total[player], frame[player]) - (total[player] - RESULT_LEFT(player));
@@ -40,5 +40,5 @@ static s32 result_combo(void)
 /* 0x182b14: a stage was cleared; with a FULL COMBO of either player the arcades say so instead (Resort Anthem's 0x1005c4e0, Lincle's 0x1005e7c0) */
 u32 stage_word(u32 a, u32 clip, u32 c, u32 d, u32 e, u32 f, u32 g)
 {
-    return result_part(a, skin.home_game >= GAME_RESORT && clip == RESULT_CLEAR && result_combo() ? RESULT_COMBO : clip, c, d, e, f, g);
+    return result_part(a, look_later() && clip == RESULT_CLEAR && result_combo() ? RESULT_COMBO : clip, c, d, e, f, g);
 }

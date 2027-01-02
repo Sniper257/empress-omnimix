@@ -12,7 +12,7 @@ typedef int s32;
 static sdb_t db, *sdb = &db;
 static int *catalog_rows, home_game, menu_look, save_format = 2, songs;
 #define MENU_SIRIUS 1
-static int look_whole(void) { return home_game || menu_look == MENU_SIRIUS; }
+static int look_courses(void) { return home_game || menu_look == MENU_SIRIUS; }
 static u8 menu_part[512], native_files[FIRST];
 static int menu_there(int cont) { return menu_part[cont]; }
 static u32 words;

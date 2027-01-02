@@ -81,6 +81,14 @@ typedef struct {                       /* per music-select context */
 
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
 enum { GAME_SIRIUS = 1, GAME_RESORT, GAME_LINCLE };   /* launcher/home.h HOMES */
+/* Two questions that are never mixed. Whose LOOK the screens have, in OMNIMIX too: look_is, look_later (Resort Anthem's and Lincle's), look_any.
+ * And which arcade's PS2 GAME it is, with its modes, events and saves: home_game, 0 in OMNIMIX */
+#ifndef LOOK_NOW
+#define LOOK_NOW skin.menu_look
+#endif
+#define look_is(game) (LOOK_NOW == (game))
+#define look_later() (LOOK_NOW >= GAME_RESORT)
+#define look_any() (LOOK_NOW != 0)
 typedef struct {
     u32 lane_tint;                     /* lane sprites' vertex colour 0x00BBGGRR, 0x80 = 1.0 (draw_hook, songdb.S) */
     u32 note_zoom;                     /* +4  note zoomY % for the game's own note sprites (note_hook) */
@@ -100,11 +108,12 @@ typedef struct {
     u32 beam_fid;                      /* +116 lane beams: their data1 container, 0 = EMPRESS's */
     u32 beam_pack;                     /* +120 ... their id (launcher.cfg beampack), 0 = EMPRESS's */
     u32 frame_file[2][2];              /* +124 frame_pack 3: its containers {offset, sectors}, wide / whole */
-    u32 menu_look;                     /* +140 0 EMPRESS, 1 SIRIUS, 2 Resort Anthem, 3 Lincle (*_menus.py) */
+    u32 menu_look;                     /* +140 GAME_* whose look the menus have, 0 EMPRESS's (*_menus.py): look_is() */
     u32 lift_classic;                  /* +144 under a lifted judge line: 0 the lane cover, 1 black */
     u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
+    u32 letters;                       /* +160 GAME_* whose letters and digits the play screen has, its frame's or the look's; 0 EMPRESS's */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
@@ -288,6 +297,8 @@ struct courses {
 #define RESULT_SCENE 0x2ab500           /* popup.c: the scenes whose end waits, by their method tables: a stage's results, the game's and a class's */
 #define TOTAL_SCENE 0x2ab470
 #define CLASS_SCENE 0x2aac00
+#define RESORT_FRAME_PACK 11            /* .. the first of Resort Anthem's and of Lincle's: launcher/main.c FRAME_DIR */
+#define LINCLE_FRAME_PACK 15
 #define EVENT_FRAME_PACK 4              /* a skin.frame_pack that stands for any of the older arcades' */
 #define GALLERY_PLACES 50               /* of SIRIUS PS2's gallery (gallery.c) */
 #define GALLERY_OWN 40                  /* of EMPRESS's */

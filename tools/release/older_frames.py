@@ -994,7 +994,9 @@ def worded(img, words, place):
 
 
 def play(source):
-    """The maker of the play screen for the PS2 game of this folder's arcade."""
+    """The maker of the play screen of this folder's arcade; None for SIRIUS's."""
+    if not (source / 'gmframe0.bin').is_file():
+        return None
     import lincle_play
     import resort_play
     return lincle_play if source.name == 'graphic' else resort_play
@@ -1008,17 +1010,15 @@ def frames(source):
     return [(name, sirius, [source / ('gmframe%d' % n) / f for f in ('0.gcz', 'system.idx')]) for name, n in SIRIUS.items()]
 
 
-def lettering(source, megamix, home=False):
-    """The SIRIUS arcade's own letters for its frames, Resort Anthem's and Lincle's for those of their PS2 games; None without them or EMPRESS's container."""
-    if not home and not (source / 'gameparts' / 'system.idx').is_file():
-        return None
+def lettering(source, megamix):
+    """The arcade's own letters for its frames; None without them or EMPRESS's container."""
     import native_anim
     import sirius_menus
     import sirius_play
     try:
         own = sirius_menus.own_containers(megamix, (sirius_play.CONTAINER,))[sirius_play.CONTAINER]
         native = native_anim.Native(own)
-        if home:
+        if play(source):
             import resort_screens
             play(source).framed(native, lambda name: resort_screens.Art((source / (name + '.bin')).read_bytes()))
             return native.packed()
@@ -1027,8 +1027,8 @@ def lettering(source, megamix, home=False):
         return None
 
 
-def build(folder, megamix, progress=print, home=False):
-    """home: for Resort Anthem or Lincle as a PS2 game, with its own letters."""
+def build(folder, megamix, progress=print):
+    """The frames of an arcade's folder, with its letters."""
     source = older_graphics(folder)
     if not source:
         progress('no SIRIUS, Resort Anthem or Lincle play frames in %s' % folder)
@@ -1037,10 +1037,10 @@ def build(folder, megamix, progress=print, home=False):
         words = effect_off(source).convert('RGBA')
     except (OSError, StopIteration, TypeError, ValueError, struct.error):
         words = None
-    letters = lettering(source, megamix, home)
+    letters, maker = lettering(source, megamix), play(source)
     tools = hashlib.sha256(Path(__file__).read_bytes() + Path(F.__file__).read_bytes() + (words.tobytes() if words else b'') + (letters or b'')).digest()
     files_of = [f + b + '.if' for f in FILES for b in ('', '_black')] + [LETTERS] * bool(letters)
-    narrower = play(source).WIDE_EFFECT if home else {}
+    narrower = maker.WIDE_EFFECT if maker and letters else {}
     for name, reader, files in frames(source):
         out = Path(megamix) / OUT / name
         try:
@@ -1049,12 +1049,12 @@ def build(folder, megamix, progress=print, home=False):
             if (out / F.STAMP).is_file() and (out / F.STAMP).read_text() == stamp and all((out / f).is_file() for f in files_of):
                 progress('%s: unchanged' % name)
                 continue
-            (img, calls), (two, places, layers) = reader(data, name, play(source).HIDDEN) if home else reader(data, name)
+            (img, calls), (two, places, layers) = reader(data, name, maker.HIDDEN) if maker and letters else reader(data, name)
             img, two, made = solid(img), double(two), {}
             if letters:
                 made[LETTERS] = letters
-                if home:
-                    calls, places = play(source).placed(calls, places, name)
+                if maker:
+                    calls, places = maker.placed(calls, places, name)
             else:
                 dark = name in SIRIUS                       # its hi-speed boxes are white
                 img = worded(readable(img, BRIGHT.get(name, ()), [calls[n] for n in (3, 13) if dark]), words, calls[21])

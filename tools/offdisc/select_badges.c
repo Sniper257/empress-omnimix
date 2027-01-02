@@ -47,7 +47,7 @@ static void animation_draw(u32 container,u32 animation,s32 tick,u32 over,s32 x,s
     ANIMATION_DRAW(container,animation,tick,over,params);
 }
 #define SLOT_STEP 75                    /* from one gem to the next */
-#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in a PS2 game, where they are at the arcade's places */
+#define INFO_SHIFT 33                   /* genre, title, artist, BPM and MUSIC NUMBER: room for the wheel's badges; not in a PS2 game, where they are at the arcade's places, nor in Lincle's look, whose end as far left */
 #define BADGE_W 23
 #define BADGE_H 17
 #define TITLE_WIDTH 276                 /* from the song info's right edge to the screen's */
@@ -140,8 +140,7 @@ static s32 logo_with_title(u8 *params)
 /* where a box of SIRIUS's, Resort Anthem's and Lincle's has them, from its middle back: badge, DECIDE?, level, lit plate; then as in
  * SIRIUS's arcade, whose panel has no badges */
 static const signed char LOOK_BOX[4][4][2]={{{33,30},{40,-23},{23,18},{28,26}},{{33,30},{40,-23},{23,18},{28,27}},{{7,16},{18,-34},{13,-1},{45,27}},{{0,0},{38,-25},{23,17},{32,27}}};
-#define LOOK_SIRIUS 1
-#define ARCADE_WINDOW (skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT)     /* START's window with the arcade's art: sirius_screens.py, settings */
+#define ARCADE_WINDOW look_any()   /* START's window with the arcade's art: sirius_screens.py, settings */
 /* the song's level on difficulty d as the panel shows it: none, as in the arcade, for a chart of the first event's that was not earned */
 static s32 panel_level(s32 song,s32 d) {return event_opened(song_catalog_row(song)-FIRST,31)>>MIXED_DIFFS[d]&1?I32(MS_STATE+0x62c+d*4):0;}
 /* a sprite dx px beside the callback's place, its corner x, y back from there; of 100: how much of it, how much of what is there */
@@ -332,7 +331,7 @@ static s32 resort_text(u8 *params,s32 kind)
     sprite=kind==0?FOLDER_KIND[folder_kind(id)]:kind==1?folder_title(id):kind==2?spr_panel_genre(song):kind==3?spr_panel_big(song):spr_panel_artist(song);
     if ((s32)sprite<=0)return 1;
     I32(params+0x18)=I32(params+0x38)=0;
-    if (skin.home_game==GAME_LINCLE) {short size[4];sprite_size(sprite,size);I32(params+0x18)=size[2];}
+    if (look_is(GAME_LINCLE)) {short size[4];sprite_size(sprite,size);I32(params+0x18)=size[2];}
     BADGE_DRAW(sprite,2,params);
     return 1;
 }
@@ -370,7 +369,7 @@ static void look_panel(const u8 *params)
     }
     if (at<0 || at>=slots)return;
     lit=begin?4+at:at+(black!=0);
-    if (skin.menu_look!=LOOK_SIRIUS) {
+    if (!look_is(GAME_SIRIUS)) {
         look_draw(params,LOOK_DECIDE,x,box[1][0],box[1][1],100,0);
         look_draw(params,LOOK_SPRITE+plate[lit],x,box[3][0],box[3][1],100,0);
         return;
@@ -418,7 +417,7 @@ s32 select_draw(u8 *params)
     if (type==LOOK_PANEL && MS_STATE){look_panel(params);return 1;}
     if (type==LOOK_QPRO){qpro_select(I32(params+0x3c));return 1;}
     if (type==LOOK_ROAD){stepup_behind(I32(params+0x3c));return 1;}
-    if (skin.home_game>=GAME_RESORT)return MS_STATE && resort_text(params,type);
+    if (look_later())return MS_STATE && resort_text(params,type);
     if ((type==LOOK_NOTE || type==LOOK_NOTE+1) && MS_STATE) {
         s32 row=song_catalog_row((s8)I32(MS_STATE+0x28)),note=row<FIRST?-1:event_note(row-FIRST,type-LOOK_NOTE);
         if (note>=0)BADGE_DRAW(LOOK_NOTES+note,2,params);
@@ -446,19 +445,10 @@ s32 select_draw(u8 *params)
     return 0;
 }
 
-/* a wheel row's x: Resort Anthem's wheel is bent, a circle of LOOK_CURVE px */
-#define LOOK_BENT 2
-#define LOOK_CURVE 650
-#define LOOK_MIDDLE 217                 /* the chosen row's y */
-static s32 bent(s32 x,s32 y)
-{
-    s32 d=y-LOOK_MIDDLE,q=d*d/16;
-    if (event_inside)return x+640;                                                          /* gems stand for the songs there */
-    return skin.menu_look!=LOOK_BENT?x:x+(d*d+q*q/(LOOK_CURVE*LOOK_CURVE/64)+LOOK_CURVE)/(2*LOOK_CURVE);
-}
-/* Where a row goes and how much of it shows, for the hooks (songdb.S). As PS2 games of their own Resort Anthem's and Lincle's rows are
+/* Where a row goes and how much of it shows, for the hooks (songdb.S). In the looks of Resort Anthem and Lincle the rows are
  * 34 px apart where the game's are 28, and fade towards the ends; the chosen one is 5 px further left. Resort Anthem's are on a circle */
 struct {s32 y,level;} row_at;
+#define LOOK_MIDDLE 217                 /* the chosen row's y */
 #define ROW_NATIVE 28
 #define ROW_PITCH 34
 #define ROW_MIDDLE 215
@@ -466,12 +456,13 @@ static s32 row_put(s32 x,s32 y,s32 above,s32 level)
 {
     s32 d=(above+y-LOOK_MIDDLE)*ROW_PITCH/ROW_NATIVE,far=d<0?-d:d,bend=far*far/16;
     row_at.y=y;row_at.level=level;
-    if (skin.home_game<GAME_RESORT || event_inside)return bent(x,above+y);
+    if (event_inside)return x+640;                                                          /* gems stand for the songs there */
+    if (!look_later())return x;
     row_at.y=ROW_MIDDLE+d-above;
     row_at.level=far>=8*ROW_PITCH?0:level*(512-far*far/ROW_PITCH*far/(ROW_PITCH*ROW_PITCH))/512;
     if (x>370)x=x<380?370:x-10;                                                            /* the game slides the chosen one out by itself */
     x+=6;
-    if (skin.home_game==GAME_RESORT)x+=(far*far*64/1050-bend*bend/40410+32)/64;                /* 100 - 100 cos (far / 4 degrees) */
+    if (look_is(GAME_RESORT))x+=(far*far*64/1050-bend*bend/40410+32)/64;                /* 100 - 100 cos (far / 4 degrees) */
     return far<ROW_PITCH?x-(5*(ROW_PITCH-far)+ROW_PITCH/2)/ROW_PITCH:x;
 }
 /* the same for what the list of folders draws, by the address it returns to: ReMOD sends other rows this way too */
@@ -482,7 +473,6 @@ s32 folder_x(s32 x,s32 y,u32 from,s32 level)
     return x;
 }
 
-/* the scenery an arcade has in motion behind the wheel: 303's animation 36, under the menu and over the 3D background */
 /* the light over a chosen option, in SIRIUS's look: its yellow less what is under it instead of added to it, so that white
  * lettering on black turns black on yellow. list: the game's drawing list before it */
 void option_lit(u32 *list)
@@ -509,17 +499,6 @@ void option_box(u32 box,s32 x,s32 y,s32 wide,s32 high,s32 px,s32 py,s32 own,s32 
     BADGE_DRAW_AT(OPTION_BOX,x,y,100,100,0,0,100,0,2,clip,layer);
 }
 
-#define LOOK_UNDER 36
-#define LOOK_UNDER_LAYER 26
-void look_under(void)
-{
-    static u32 tick;
-    static s32 params[16];
-    if (skin.menu_look<2)return;
-    params[4]=params[5]=params[6]=100;params[13]=LOOK_UNDER_LAYER;
-    ANIMATION_DRAW(303,LOOK_UNDER,tick++,1,params);
-}
-
 /* the menu of FREE has no 3D of its own */
 #define MODEL_LOAD ((void (*)(s32))0x14c530)
 #define FREE_MODEL 461
@@ -527,13 +506,13 @@ void look_under(void)
 extern u32 club_shown(s32 layer);
 void free_model(void)
 {
-    if(skin.menu_look!=LOOK_SIRIUS)return;
+    if(!look_is(GAME_SIRIUS))return;
     event_scene(0);
     MODEL_LOAD(FREE_MODEL);
 }
 void free_background(void)
 {
-    if(skin.menu_look==LOOK_SIRIUS)club_shown(FREE_LAYER);
+    if(look_is(GAME_SIRIUS))club_shown(FREE_LAYER);
 }
 
 /* Mode select in SIRIUS's look: the arcade's wheel, whose middle is the chosen mode, where EMPRESS moves a frame along a list
@@ -734,9 +713,9 @@ void mode_wheel(const u8 *scene)
     s32 frame=I32(scene+0x38),open=frame-MODE_OPEN,mode,rows,far,k;
     dellar_begin();
     if (I32(scene+0x2c)!=3)return;
-    if (skin.home_game==GAME_RESORT) {mode_panels(scene);return;}
-    if (skin.home_game==GAME_LINCLE) {mode_ovals(scene);return;}
-    if (skin.menu_look!=LOOK_SIRIUS)return;
+    if (look_is(GAME_RESORT)) {mode_panels(scene);return;}
+    if (look_is(GAME_LINCLE)) {mode_ovals(scene);return;}
+    if (!look_any())return;
     mode_draw(MODE_BAND,frame,0,0,0,100,100,100,MODE_LAYER+2);
     mode_name(frame);
     if (open<=0)return;
@@ -819,10 +798,10 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
     static const short screen[4]={0,0,640,480};
     s32 song=(s8)wheel[row];
     u32 sprite;
-    s32 slid=x>=380?0:x<=370?10:380-x,at;
+    s32 slid=look_later() || x>=380?0:x<=370?10:380-x,at;                                   /* in the later arcades' looks its frame is in the row's own picture */
     if (wheel==SELECT_WHEEL)x=row_put(x,y,I32(wheel+0x620),level);
     else {row_at.y=y;row_at.level=level;}
-    if (skin.home_game==GAME_RESORT)row_at.y+=3*(100-tall)/100;                             /* its bars are 6 px higher */
+    if (look_is(GAME_RESORT))row_at.y+=3*(100-tall)/100;                             /* its bars are 6 px higher */
     at=x;y=row_at.y;level=row_at.level;
     if (level>0 && !I32(wheel+0x5d4) && skin.home_game==GAME_LINCLE)row_played(wheel,song,d,x,y,level,tall);
     if (level>0 && !I32(wheel+0x5d4))won_row(wheel,song,x,y,level,tall);
@@ -840,7 +819,7 @@ s32 select_row(u8 *wheel,s32 row,s32 d,s32 x,s32 y,s32 level,s32 tall)
 /* 0x18c5e0 and 0x1952b4, a song was chosen: the later arcades have a clip of its own for two players, with a line for each (Resort Anthem's 0x1004f613, Lincle's 0x100536ef) */
 void decide_clip(u8 *part,u32 clip,u32 flag)
 {
-    select_start(part,clip+(skin.home_game>=GAME_RESORT && select_style()>=4),flag);
+    select_start(part,clip+(look_later() && select_style()>=4),flag);
 }
 
 /* 0x190180, before the game draws one of the variable sprites after a song was chosen: it has the texts only centred.
@@ -850,12 +829,12 @@ s32 decide_draw(u8 *params)
     u32 kind=(u32)I32(params)-LOOK_TEXT,sprite;
     s32 song;
     if (!MS_STATE)return 0;
-    if (skin.home_game>=GAME_RESORT && (kind==3 || kind==4)) {
+    if (look_later() && (kind==3 || kind==4)) {
         song=kind==3?stage_sprite():chosen_difficulty();
         if (song>=0)BADGE_DRAW((kind==3?STAGE_ART:STAGE_LEVELS)+song,2,params);
         return 1;
     }
-    if (skin.home_game>=GAME_RESORT && kind==5) {BADGE_DRAW((skin.home_game==GAME_RESORT?RESORT_PLAYERS:LINCLE_PLAYERS)+(select_style()&1),2,params);return 1;}
+    if (look_later() && kind==5) {BADGE_DRAW((look_is(GAME_RESORT)?RESORT_PLAYERS:LINCLE_PLAYERS)+(select_style()&1),2,params);return 1;}
     if (kind>2)return 0;
     song=I32(MS_STATE+0x28);
     sprite=kind==0?spr_panel_genre(song):kind==1?spr_panel_big(song):spr_panel_artist(song);
@@ -864,16 +843,17 @@ s32 decide_draw(u8 *params)
     return 1;
 }
 
-/* the song's or folder's text beside the wheel, by its animations (container 303): BPM, folder title, MUSIC NUMBER, song */
+/* the song's or folder's text beside the wheel, by its animations (container 303): BPM, song, MUSIC NUMBER, folder title. The last two are no
+ * longer than they were in Resort Anthem's look */
 static void select_layout(u8 *scene)
 {
-    static const u8 info[]={2,3,4,0x10,0x18};
-    u32 at,i;
-    if (skin.home_game)return;
+    static const u8 info[]={2,3,0x18,4,0x10};
+    u32 at,i,moved=look_is(GAME_RESORT)?3:sizeof info;
+    if (skin.home_game || look_is(GAME_LINCLE))return;
     for (at=0x9c;at<0xc0;at+=4) {
         u8 *part=*(u8 **)(scene+at);
         if (!part || (*(u32 *)part>>16)!=0x12f)continue;
-        for (i=0;i<sizeof info;i++) {if (*(u16 *)part==info[i])*(short *)(part+8)=-INFO_SHIFT;LOOP_PAD();}
+        for (i=0;i<moved;i++) {if (*(u16 *)part==info[i])*(short *)(part+8)=-INFO_SHIFT;LOOP_PAD();}
         LOOP_PAD();
     }
 }

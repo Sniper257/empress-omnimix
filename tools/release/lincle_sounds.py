@@ -25,8 +25,10 @@ GAME = R.Game(19, BANKS, STREAMS, TITLE, 5, 4160, 64, FOLDER)
 narrator = partial(R.narrator, game=GAME)
 
 
-def made(ssp, megamix):
-    """resort_sounds.made for Lincle, with STEP UP's and the kingdom's effects."""
+def made(ssp, megamix, home=True):
+    """resort_sounds.made for Lincle; home: with STEP UP's and the kingdom's effects."""
+    if not home:
+        return R.made(ssp, megamix, GAME, home)
     own = select_music.empress(megamix, 2).read_bytes()
     levels = R.Levels(ssp)
     return {**R.made(ssp, megamix, GAME), CREDITS: R.stream(levels, TITLE, repeats=False), **{R.STORY_BANK % n: R.effects(own, slots, levels) for n, slots in enumerate(EFFECTS)}}

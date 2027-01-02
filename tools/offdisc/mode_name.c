@@ -8,7 +8,7 @@
 void mode_load(s32 container)
 {
     name_ask(container);
-    if (container == MODE_CONTAINER && (skin.menu_look == LOOK_SIRIUS || skin.home_game >= GAME_RESORT)) name_ask(NAME_LETTERS);
+    if (container == MODE_CONTAINER && look_any()) name_ask(NAME_LETTERS);
 }
 static void name_at(s32 x, s32 y, s32 layer)
 {
@@ -24,7 +24,7 @@ static void mode_plates(s32 frame)
     static const struct { short first, come, last, y, x[4], second; } own[2] = {      /* its animations for 1P, both, 2P and DOUBLE; when the names come; where they are */
         {MODE_PLATES, 71, 200, 435, {174, 174, 174, 174}, 475}, {OVAL_PLATES, 80, 239, 434, {175, 175, 183, 175}, 544} };
     static const u8 plates[8] = {0, 2, 3, 3, 1, 1};     /* by style */
-    s32 style = select_style() & 7, lincle = skin.home_game == GAME_LINCLE, plate = plates[style];
+    s32 style = select_style() & 7, lincle = look_is(GAME_LINCLE), plate = plates[style];
     if (frame >= own[lincle].come) {
         name_at(own[lincle].x[plate], own[lincle].y, PANEL_LAYER);
         if (plate == 1) name_at(own[lincle].second, own[lincle].y, PANEL_LAYER);

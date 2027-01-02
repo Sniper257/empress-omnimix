@@ -1121,7 +1121,8 @@ def customize(native, arts):
     S_[CUSTOMIZE_SHORT].image = Image.new('RGBA', S_[CUSTOMIZE_SHORT].size)
     S_[CUSTOMIZE_SHORT].image.paste(S_[CUSTOMIZE_TAB].image.crop((OPEN_FROM, 0, *S_[CUSTOMIZE_TAB].size)), (OPEN_FROM, 0))
     tab_light(native, CUSTOMIZE_LIGHT, rows, CUSTOMIZE_CHOSEN, 'right')
-    arts.offered(native)
+    if arts.offers:
+        arts.offered(native)
     home = arts.home()
     A[CUSTOMIZE_BACK].records, A[CUSTOMIZE_BACK].length = home.ground(None, CUSTOMIZE_WINDOW, hints=False, info=False, without=('wave_bottom',)), LONG
     low, name = CUSTOMIZE_BAR, Sprite(home.starred('CUSTOMIZE'))

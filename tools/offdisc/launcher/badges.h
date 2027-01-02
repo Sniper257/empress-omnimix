@@ -99,13 +99,17 @@ static u32 *badge_image(const u8 *data, int len, const badge_t *b, int k, int *w
             free(px);
             if (!(px = gem)) return 0;
         }
+    } else if (b->count) {                                                 /* a later arcade's word has a larger picture: in its middle */
+        if (!(px = cont_sprite_rgba(data, len, b->sprite + k, w, h))) return 0;
+        memset(px, 0, *w * *h * 4);
     } else {
         *w = b->over->w; *h = b->over->h;
         if (!(px = calloc(*w * *h, 4))) return 0;
     }
-    for (i = 0; b->over && i < *w * *h; i++) {
+    if (b->over && (*w < b->over->w || *h < b->over->h)) { free(px); return 0; }
+    for (i = 0; b->over && i < b->over->w * b->over->h; i++) {
         u32 c = b->over->pal[b->over->px[i]];
-        if (c >> 24) px[i] = c;
+        if (c >> 24) px[(i / b->over->w + (*h - b->over->h) / 2) * *w + i % b->over->w + (*w - b->over->w) / 2] = c;
     }
     return px;
 }
