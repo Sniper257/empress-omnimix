@@ -109,7 +109,7 @@ int main(void)
 
     catalog = calloc(songs, sizeof *catalog);
     for (i = 0; i < songs; i++) { strcpy(catalog[i].source, "arcade"); catalog[i].sid = atoi(strstr(course_songs[i], "arcade:") + 7); }
-    db.event = 0; menu_look = 0;
+    db.event = 0; menu_look = home_game = 0;
     CHECK(!event_build() && !db.event);
     menu_look = MENU_SIRIUS; home_game = 0;
     CHECK(!event_build() && db.event && !db.event->rotation && db.event->song[21] == NOSLOT && db.event->home[10] == NOSLOT);

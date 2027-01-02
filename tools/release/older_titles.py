@@ -339,13 +339,15 @@ def applied(sources, megamix, work, songs, progress):
 
 
 def as_they_are(home, megamix, of, numbers, palettes):
-    """The pictures for arcade_titles.build: a PS2 game's that is this arcade's, its drawn wheel titles in its colour among them. In
-    SIRIUS's only the next arcade's large titles: of its own songs the arcades have no blue ones."""
+    """The pictures for arcade_titles.build: a PS2 game's that is this arcade's, its drawn wheel titles in its colour among them. Of SIRIUS's
+    own songs the arcades have no blue ones: in its PS2 game only the next arcade's large titles, in OMNIMIX all others. OMNIMIX's wheel
+    keeps its colours by style, since the wheel's titles share one palette."""
     from home_games import SIRIUS
     import title_colours as TC
     grey = lambda folder, kind: TC.uncoloured(megamix, (folder / (kind + '.spr')).relative_to(megamix).as_posix())
     picture = lambda folder, kind: (of[folder][0][kind][of[folder][3]], grey(folder, kind))
-    large = {f: picture(f, 'title') for f in of if home and (home is not SIRIUS or numbers[f] // 1000 > SIRIUS.version)}
+    large = {f: picture(f, 'title') for f in of
+             if home not in (None, SIRIUS) or numbers[f] // 1000 > SIRIUS.version or not home and numbers[f] // 1000 < SIRIUS.version}
     if not home or home is SIRIUS:
         return {}, large
     wheel = {f: picture(f, 'wheel') for f in of}

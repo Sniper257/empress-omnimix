@@ -2667,6 +2667,7 @@ static int read_charge_notes(void)
 #define CONTAINERS 463
 static u8 menu_part[CONTAINERS];                /* the containers that the chosen arcade's look has */
 #define LOGOS 311
+#define MODE_SELECT 459
 static u8 menu_part_ps2[CONTAINERS];            /* those that it has a second one of (part_ps2) */
 static u8 menu_sound[LOOK_SOUNDS];              /* and sound files */
 /* in OMNIMIX song select is its own; of SIRIUS's look, which was there before the arcades' PS2 games and has all else twice, it has the courses, the
@@ -2732,7 +2733,8 @@ static void read_menus(void)
 {
     char path[48];
     for (int i = 1; i < LOOKS; i++) {
-        if (fsize(menu_file(i, 303)) > 0) menu_looks |= 1 << i;
+        snprintf(path, sizeof path, "skins/menus/%s/%dps2.if", LOOK_DIR[i], MODE_SELECT);
+        if (fsize(menu_file(i, 303)) > 0 && (i == MENU_SIRIUS || fsize(path) > 0)) menu_looks |= 1 << i;      /* an older import of the others has song select alone */
         snprintf(path, sizeof path, "skins/menus/%s/%d.snd", LOOK_DIR[i], MUSIC_FILE);
         if (fsize(path) > 0) menu_music |= 1 << i;
     }

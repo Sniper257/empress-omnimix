@@ -6,7 +6,8 @@ typedef unsigned short u16;
 typedef unsigned int u32;
 typedef int s32;
 #include "songdb.h"
-static struct { u32 home_game; } skin = { GAME_LINCLE };
+#include "looks.h"
+static struct { u32 menu_look; } skin = { GAME_LINCLE };
 #define I32(p) (*(s32 *)(p))
 #define RESULT_TEST
 static u8 memory[0x100];
@@ -36,11 +37,11 @@ int main(void)
         }
         assert(shown[0] == total && shown[1] == 999);
     }
-    skin.home_game = GAME_RESORT; LEFT(0) = 100; STEP(0) = 7; stage_count((u8 *)shown, 0); assert(LEFT(0) == 93);
+    skin.menu_look = GAME_RESORT; LEFT(0) = 100; STEP(0) = 7; stage_count((u8 *)shown, 0); assert(LEFT(0) == 93);
     assert(stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0) == RESULT_CLEAR);
     results[1] = 1; chosen = 0; assert(stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0) == RESULT_CLEAR);
     chosen = 1; assert(stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0) == RESULT_COMBO && stage_word(0, 0x2000b, 0, 0, 0, 0, 0) == 0x2000b);
     chosen = 4; assert(stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0) == RESULT_COMBO);
-    skin.home_game = GAME_SIRIUS; assert(stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0) == RESULT_CLEAR);
+    skin.menu_look = GAME_SIRIUS; assert(stage_word(0, RESULT_CLEAR, 0, 0, 0, 0, 0) == RESULT_CLEAR);
     return 0;
 }

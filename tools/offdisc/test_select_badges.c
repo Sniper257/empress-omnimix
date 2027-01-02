@@ -28,7 +28,7 @@ static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
 static struct {u32 menu_look,home_game;} skin;
-enum {GAME_SIRIUS=1,GAME_RESORT,GAME_LINCLE};
+#include "looks.h"
 static const u8 *SELECT_WHEEL;
 static s32 song_catalog_row(s32 id){return id==-9||id==9?1:-1;}
 #define FIRST 1
@@ -63,7 +63,7 @@ typedef struct {u32 sprite;s32 x,y,ax,own,under;} draw_t;
 static draw_t drawn[16];static s32 n;
 #define BADGE_DRAW(s,b,p) (drawn[n++]=(draw_t){s,I32((p)+8),I32((p)+12),I32((p)+0x18),I32((p)+0x20),I32((p)+0x24)})
 #define BADGE_DRAW_AT(s,x,y,a,b,c,d,o,q,m,r,l) (drawn[n++]=(draw_t){s,x,y,(s32)(r)[2]+(l)*0+(o)+(q)-100})
-static u32 under;
+
 static void select_draw_body(u8 *p){BADGE_DRAW(1,2,p);}                                     /* the title */
 static s32 mode_drawn[256],mode_draws,mode_dark;
 #define mode_black(level) (mode_dark=(level))
@@ -71,7 +71,7 @@ static s32 mode_drawn[256],mode_draws,mode_dark;
 static s32 named,name_x[2];
 #define name_ask(container) 0
 #define name_draw(node) (name_x[named++&1]=I32((node)+8))
-static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;under+=c==303&&a==36&&f==1&&p[13]==26;if(c==459)mode_drawn[mode_draws++&255]=a;}
+static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;if(c==459)mode_drawn[mode_draws++&255]=a;}
 #undef GEM_LEVELS
 #include "select_badges.c"
 #define row_x(wheel,x,y) row_put(x,y,I32((wheel)+0x620),100)
@@ -100,20 +100,21 @@ int main(void){
  {s32 last=355;for(s32 x=380;x>=370;x--){n=0;select_row(wheel,3,0,x,200,100,100);assert(last-drawn[0].x<=2&&drawn[0].x<=last);last=drawn[0].x;}assert(last==339);}
  n=0;select_row(wheel,3,0,380,200,100,300);assert(drawn[0].y==206-17);    /* a list opening: the middle stays */
  n=0;select_row(wheel,3,1,380,200,100,100);select_row(wheel,4,0,380,200,100,100);select_row(wheel,3,0,380,200,0,100);assert(!n);
- /* Resort Anthem's wheel, bent; no other wheel is */
+ /* the game's own wheel, and SIRIUS's */
  SELECT_WHEEL=wheel;skin.menu_look=1;assert(row_x(wheel,380,-19)==380&&row_at.y==-19&&row_at.level==100);
- skin.menu_look=2;for(s32 y=-40;y<=480;y++){s32 d=y-217,left=650-row_x(wheel,380,y)+380;assert((left-1)*(left-1)+d*d<=650*650&&(left+1)*(left+1)+d*d>=650*650);}
- assert(row_x(wheel,370,217)==370);
- n=0;{s32 at=select_row(wheel,3,0,380,413,100,100);assert(at==row_x(wheel,380,413)&&at>400&&drawn[0].x==355+at-380);n=0;}
- assert(folder_x(380,-19,0x21b8b4,100)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500,100)==380);look_under();assert(under==1);
- /* its PS2 game's as in the arcade: 34 px apart, on the same arc, fading; a badge goes along */
- skin.home_game=GAME_RESORT;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_at.level==100);
+ assert(folder_x(380,-19,0x21b8b4,100)==row_x(wheel,380,-19)&&folder_x(380,-19,0x1dd500,100)==380);
+ /* Resort Anthem's as in its arcade: 34 px apart, on an arc, fading; a badge goes along */
+ skin.menu_look=GAME_RESORT;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_at.level==100);
  assert(row_x(wheel,380,217+28)==377&&row_at.y==249&&row_at.level==99&&row_x(wheel,380,217-84)==386&&row_at.y==113&&row_at.level==94);
  assert(row_x(wheel,380,217+8*28)&&!row_at.level&&row_x(wheel,380,217-7*28)>424&&row_at.level==33);
  for(s32 y=1,last=371;y<=196;y++){s32 x=row_x(wheel,y<11?370+y:380,217+y);assert(x>=last&&x-last<=2);last=x;}
- n=0;{s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-20&&drawn[0].y==254);n=0;}
+ skin.home_game=GAME_RESORT;n=0;{s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-20&&drawn[0].y==254);n=0;}
  /* Lincle's the same without the arc */
- skin.home_game=GAME_LINCLE;skin.menu_look=3;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_x(wheel,380,217+28)==376&&row_at.y==249&&row_x(wheel,380,217-7*28)==376&&row_at.level==33);
+ skin.home_game=0;skin.menu_look=GAME_LINCLE;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_x(wheel,380,217+28)==376&&row_at.y==249&&row_x(wheel,380,217-7*28)==376&&row_at.level==33);
+
+ {s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==101&&drawn[0].x==at-25&&drawn[0].y==255);n=0;}      /* OMNIMIX's signs, as far from every row */
+ {s32 at=select_row(wheel,3,0,370,217,100,100);assert(n==1&&drawn[0].x==at-25);n=0;}
+ skin.home_game=GAME_LINCLE;
  {s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-28&&drawn[0].y==254);n=0;}
  skin.home_game=0;skin.menu_look=2;
  /* mode select's wheel: the game's modes, SIRIUS PS2's without RIVAL, both ways round, wherever the game has its list */
@@ -205,7 +206,7 @@ int main(void){
   n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(n==1&&drawn[0].sprite==OPTION_BOX&&drawn[0].x==347&&remod_drawn==414367+416407);
   box_high=17;n=0;option_box(0,347,365,100,100,0,0,100,0,0,clip,8);assert(!n&&remod_drawn==-1);}     /* art without it: ReMOD's own */
  /* Resort Anthem as a PS2 game: one lit box, the others' levels in white, the count up, DECIDE? gliding, the black ANOTHER in ANOTHER's place */
- skin.home_game=GAME_RESORT;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=117;I32(params+12)=307;I32(params+0x10)=100;
+ skin.home_game=skin.menu_look=GAME_RESORT;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+8)=117;I32(params+12)=307;I32(params+0x10)=100;
  I32(state+0x28)=9;I32(state+0x38)=2;I32(state+0x2c)=0;I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=10;I32(state+0x638)=12;
  I32(params+0x14)=50;n=0;assert(select_draw(params)==1&&n==1&&drawn[0].sprite==LOOK_BAR&&drawn[0].x==117&&drawn[0].ax==68);        /* it opens */
  I32(params+0x14)=100;n=0;select_draw(params);
@@ -218,16 +219,19 @@ int main(void){
  /* its texts from the left, the stage's mark, the pictures after the choice */
  I32(state+0x30)=32;
  for(s32 k=0;k<5;k++){static const u32 is[5]={700,32,1009,2009,3009};I32(params)=RESORT_TEXT+k;I32(params+0x18)=99;n=0;assert(select_draw(params)==1&&n==1&&drawn[0].sprite==is[k]&&!drawn[0].ax);}
+ /* OMNIMIX's: a song's as far to the left as its longest needs for the signs, not more than its panel's own way; a folder's stay */
+ skin.home_game=0;for(s32 k=0;k<5;k++){I32(params)=RESORT_TEXT+k;I32(params+8)=TEXT_LEFT;n=0;assert(select_draw(params)==1&&n==1&&drawn[0].x==TEXT_LEFT-(k>1?TEXT_LEFT+247-TEXT_END:0));}
+ I32(params+8)=117;skin.home_game=GAME_RESORT;
  I32(state+0x30)=1;I32(params)=RESORT_TEXT;n=0;assert(select_draw(params)==1&&!n);
  for(s32 k=-1;k<6;k++){static const signed char is[7]={3,0,1,2,2,2,-1};I32(state+0x34)=k;I32(params)=RESORT_BEAT;n=0;assert(select_draw(params)==1&&n==(is[k+1]>=0));if(n)assert(drawn[0].sprite==STAGE_BEATS+is[k+1]);}
  for(chosen=0;chosen<5;chosen++){I32(params)=LOOK_TEXT+4;n=0;assert(decide_draw(params)&&n==1&&drawn[0].sprite==STAGE_LEVELS+chosen);}
  for(play_style=0;play_style<6;play_style++){decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000cu+(play_style>3));
   I32(params)=LOOK_TEXT+5;n=0;assert(decide_draw(params)&&drawn[0].sprite==RESORT_PLAYERS+play_style%2u);}
- skin.home_game=GAME_LINCLE;play_style=5;decide_clip(state,0x12f000c,16);n=0;assert(clip_begun==0x12f000d&&decide_draw(params)&&drawn[0].sprite==LINCLE_PLAYERS+1);
- skin.home_game=GAME_SIRIUS;decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000c);play_style=0;skin.home_game=GAME_RESORT;
+ skin.home_game=skin.menu_look=GAME_LINCLE;play_style=5;decide_clip(state,0x12f000c,16);n=0;assert(clip_begun==0x12f000d&&decide_draw(params)&&drawn[0].sprite==LINCLE_PLAYERS+1);
+ skin.home_game=skin.menu_look=GAME_SIRIUS;decide_clip(state,0x12f000c,16);assert(clip_begun==0x12f000c);play_style=0;skin.home_game=skin.menu_look=GAME_RESORT;
  I32(state+0x34)=4;I32(params)=LOOK_TEXT+3;n=0;assert(decide_draw(params)&&drawn[0].sprite==STAGE_ART+1);
  /* Lincle's: names and levels one after the other, the chosen ones in colour, the mark behind them anew on a change; no level: the folder's letter */
- skin.home_game=GAME_LINCLE;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+0x10)=I32(params+0x14)=100;
+ skin.home_game=skin.menu_look=GAME_LINCLE;memset(params,0,64);I32(params)=LOOK_PANEL;I32(params+0x10)=I32(params+0x14)=100;
  I32(state+0x28)=9;I32(state+0x38)=2;I32(state+0x2c)=1;I32(state+0x62c)=5;I32(state+0x630)=0;I32(state+0x634)=10;I32(state+0x638)=12;
  I32(params+8)=-640;n=0;assert(select_draw(params)==1&&!n);I32(params+8)=0;
  for(s32 k=0;k<=LEVELS_COME+10;k++){n=0;select_draw(params);if(k<=NAMES_COME)assert(!n);}
@@ -248,10 +252,10 @@ int main(void){
  static const short edge[4]={0,0,640,480};
  n=0;lincle_marker(1,0,MARKER_TOP,100,100,0,0,100,0,2,edge,3);assert(drawn[0].x+8==626&&drawn[0].y+11==66);
  for(s32 y=MARKER_TOP,was=0;y<=MARKER_TOP+MARKER_WAY;y++){n=0;lincle_marker(1,0,y,100,100,0,0,100,0,2,edge,3);assert(drawn[0].x+8>=619&&drawn[0].x+8<=626&&drawn[0].y>=was);was=drawn[0].y;if(y==MARKER_TOP+MARKER_WAY)assert(was+11==396&&drawn[0].x+8==626);}
- I32(params)=0x2d;assert(!select_draw(params));skin.home_game=0;
+ I32(params)=0x2d;assert(!select_draw(params));skin.home_game=skin.menu_look=0;
  /* Lincle's ovals: six places, one chosen; past the last one they go on by one and stand still again; the signs go as a mode is decided */
  {u32 scene[0xc0]={0};u8 modes[0x30]={0},*own=modes;s32 lit=0,right=-99;
-  skin.home_game=GAME_LINCLE;scene[0x2c/4]=3;memcpy((u8 *)scene+0x2d4,&own,sizeof own);
+  skin.home_game=skin.menu_look=GAME_LINCLE;scene[0x2c/4]=3;memcpy((u8 *)scene+0x2d4,&own,sizeof own);
   for(s32 t=0;t<900;t++){
    s32 step=t>200&&t%60==0&&t<=860;
    scene[0x38/4]=t;if(step)I32(modes+0x24)=(I32(modes+0x24)+1)%MODES;
@@ -262,6 +266,6 @@ int main(void){
   }
   I32(modes)=4;mode_draws=0;mode_wheel((u8 *)scene);for(s32 k=0;k<mode_draws;k++)assert(mode_drawn[k]!=OVAL_DECIDED-1&&mode_drawn[k]!=OVAL_RING);
   for(s32 k=1;k<80;k++)mode_wheel((u8 *)scene);assert(mode_dark==100);I32(modes)=0;mode_dark=0;mode_wheel((u8 *)scene);assert(!mode_dark);}
- skin.home_game=0;
+ skin.home_game=skin.menu_look=0;
  puts("select badges: ok");return 0;
 }
