@@ -18,8 +18,10 @@ up the virtual memory card file.
 - LIFT shares its graphic with the lane cover.
 - Launcher settings may not persist correctly when the ELF is outside the
   MEGAMIX folder.
-- STATISTICS and RIVAL menus are probably broken, as no changes were made to them
-- Global unlock supplied by MEGAMIX doesn't apply to GALLERY
+- Mode select has BEGINNER, FREE, TRAINING, STATISTICS (with MUSIC RECORDS), OPTIONS,
+  CUSTOMIZE and SAVE & LOAD. STANDARD, EXPERT, CLASS, TUTORIAL, GALLERY, RIVAL and
+  EMPRESS PLACE are left out. Results in your save from those modes stay there.
+  SIRIUS PS2, Resort Anthem PS2 and Lincle PS2 have their own modes.
 
 ## Reporting bugs
 
@@ -308,6 +310,9 @@ you cannot switch between physical and USB input during a game.
 
 The main flow is the same as EMPRESS. Most additions are in FREE mode.
 Songs and native CUSTOMIZE items are unlocked from the start.
+OPTIONS -> EXTRA SETTINGS -> LANE BRIGHT makes the lanes darker or brighter, from -10 to
++10 with a preview. 0 is the game's own brightness. It counts for both players, from the
+next song on, and is the launcher's initial lane brightness.
 
 ## MOD MENU
 

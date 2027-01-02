@@ -891,15 +891,15 @@ def counted(progress, total):
     return lambda name: progress('[%d/%d] %s' % (min(next(numbers), total), total, name))
 
 
-def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None):
-    """Whether the folder is SIRIUS's. picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py);
+def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None, gallery=True):
+    """Whether the folder is SIRIUS's. gallery: also its pictures; picture: the player's own for the gallery (sirius_gallery.py); sprites: a folder of them for PARTY MODE (sirius_party.py);
     disc: the image of EMPRESS's first disc (sirius_warning.py)."""
     source = sirius_graphics(folder)
     if not source:
         return False
     warning = sirius_warning.page(disc) if disc else None
     party, play = (all((source / name / 'system.idx').is_file() for name in part.FOLDERS) for part in (sirius_party, sirius_party_play))
-    at = counted(progress, 2 + len(BUILD) + 1 + len(EVENT_VERSIONS) + 1 + 1 + screens.PARTS + 2 + (sirius_party.PARTS + len(sirius_party.EVENTS)) * party + sirius_party_play.PARTS * (party and play) + 2 + (source.parent / sirius_rotation.FOLDER).is_dir())
+    at = counted(progress, 2 + len(BUILD) + 1 + len(EVENT_VERSIONS) + 1 + 1 + screens.PARTS + 1 + gallery + (sirius_party.PARTS + len(sirius_party.EVENTS)) * party + sirius_party_play.PARTS * (party and play) + 2 + (source.parent / sirius_rotation.FOLDER).is_dir())
 
     def make(originals, club):
         def arcades(name):
@@ -935,11 +935,14 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
         try:
             results = sirius_pictures.every(source, tools)
             made.update(sirius_pictures.made(originals, results, tools))
-            at('gallery pictures')
-            if all(there(name, True) for name in sirius_gallery.FOLDERS):
+            if gallery:
+                at('gallery pictures')
+            if gallery and all(there(name, True) for name in sirius_gallery.FOLDERS):
                 made.update(sirius_gallery.made(made[sirius_gallery.CONTAINER], originals[sirius_gallery.MOULD], arcades, results, tools, picture))
         except FAILURES as e:
             progress('sirius menus: EMPRESS\'s pictures for results or the gallery (%s)' % (str(e) or type(e).__name__))
+        if not gallery:
+            made.pop(sirius_gallery.CONTAINER, None)
         if party:
             try:
                 signs = screens.rest.sirius_signs.corner(N.Native(originals[305]), 305, tools)
@@ -995,7 +998,7 @@ def build(folder, megamix, progress=print, picture=None, sprites=None, disc=None
     models = {sirius_club.CONTAINER: lambda: model('song select', sirius_club, club), sirius_globe.CONTAINER: lambda: model('mode select', sirius_globe, globe)}
     converted('sirius', megamix, OUT, [*files, *inside(club), *inside(globe), *inside(gems)],
               (*sorted(HERE.glob('sirius_*.py')), sounds.select_music.__file__, older_frames.__file__, style_logos.__file__), models, make, progress,
-              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, *sirius_play.GRAPHS, sirius_party_play.PLACE, sirius_warning.CONTAINER), warning.tobytes() if warning else b'')
+              (*screens.NUMBERS, *sirius_pictures.CHARACTERS, *sirius_pictures.CLASS, sirius_ending.CONTAINER, sirius_play.CONTAINER, *sirius_play.NOTES, *sirius_play.GRAPHS, sirius_party_play.PLACE, sirius_warning.CONTAINER), (b'' if gallery else b'no gallery') + (warning.tobytes() if warning else b''))
     return True
 
 

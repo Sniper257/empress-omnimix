@@ -190,7 +190,7 @@ def sirius_look(contents, older, megamix, work, picture=None, sprites=None, disc
             sirius_page.build(contents, folder, megamix, work)
 
 
-def every_skin(contents, older, megamix, picture=None, sprites=None, disc=None):
+def every_skin(contents, older, megamix, sprites=None, disc=None):
     import explosion_packs
     import judge_skins
     import lane_beams
@@ -210,7 +210,7 @@ def every_skin(contents, older, megamix, picture=None, sprites=None, disc=None):
     for folder in older:
         print('== play frames')
         older_frames.build(folder, megamix)
-        sirius_menus.build(folder, megamix, picture=picture, sprites=sprites, disc=disc)
+        sirius_menus.build(folder, megamix, sprites=sprites, disc=disc, gallery=False)       # OMNIMIX has no GALLERY (offdisc/launcher/modes.h)
         for menus in resort_menus, lincle_menus:
             menus.build(folder, megamix)
 
@@ -302,7 +302,7 @@ def main(argv=None):
         elif home:
             sirius_look(a.contents, a.older, megamix, work, a.gallery_picture, a.party_sprites, a.disc)
         else:
-            every_skin(contents, a.older, megamix, a.gallery_picture, a.party_sprites, a.disc)
+            every_skin(contents, a.older, megamix, a.party_sprites, a.disc)
         if home:
             import note_choices
             note_choices.build(next(filter(None, map(lincle_graphics, [a.notes] * bool(a.notes) + older)), None), megamix, home.look, home.name)

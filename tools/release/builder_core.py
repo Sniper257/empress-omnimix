@@ -410,15 +410,15 @@ JOBS = {'update': ('release', 'update', 'remod', 'import', 'cache', 'copy'),
 CUSTOM = ('update', 'discs', 'remod', 'import', 'cache', 'copy')
 FIELDS = {'update': ('release', 'megamix', 'iso', 'contents', 'remod', 'copy_to'),
           'songs': ('megamix', 'contents', 'iso', 'copy_to'),
-          'extras': ('megamix', 'contents', 'older', 'picture', 'copy_to'),
+          'extras': ('megamix', 'contents', 'older', 'copy_to'),
           'copy': ('megamix', 'copy_to'),
-          'full': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to'),
+          'full': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to'),
           SIRIUS.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'lincle_notes', 'remod'),
           RESORT.key: ('megamix', 'iso', 'contents', 'older', 'lincle_notes', 'remod'),
           LINCLE.key: ('megamix', 'iso', 'contents', 'older', 'resort', 'remod'),
           'iso': ('megamix', 'image', 'readme'),
           'settings': ('megamix', 'copy_to'),
-          'custom': ('megamix', 'iso', 'contents', 'older', 'picture', 'remod', 'copy_to', 'work')}
+          'custom': ('megamix', 'iso', 'contents', 'older', 'remod', 'copy_to', 'work')}
 MORE = {SIRIUS.key: ('image', 'readme', 'infinitas', 'picture', 'sprites', 'copy_to', 'release'), RESORT.key: ('image', 'readme', 'copy_to', 'release'), LINCLE.key: ('image', 'readme', 'qpro_pictures', 'copy_to', 'release')}      # shown on request
 NEW = 'full', *BY_KEY                           # jobs that can make their folder
 OWN = {SIRIUS.key: {'megamix': 'sirius', 'older': 'sirius_arcade', 'copy_to': 'sirius_copy'},             # a home game's own settings for these

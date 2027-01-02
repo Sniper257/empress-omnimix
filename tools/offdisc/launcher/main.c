@@ -3159,7 +3159,7 @@ static int gallery_places(void)
     char path[48];
     u32 sec, size, at, *small;
     int errs = 0;
-    if (!sdb->event || fsize(look_file("gallery%d.if", 0)) <= 0) return 0;
+    if (!home || !sdb->event || fsize(look_file("gallery%d.if", 0)) <= 0) return 0;
     if (!(small = tab_alloc(GALLERY_PLACES * 4))) return -1;
     for (u32 i = 0; i < GALLERY_PLACES; i++) small[i] = 199u << 16 | (i < GALLERY_OWN ? 13 + i : 105 + i - GALLERY_OWN);     /* sprites */
     for (u32 i = 0; i < (home_game == GAME_LINCLE ? LINCLE_FILES : GALLERY_FILES); i++) {

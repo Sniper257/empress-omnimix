@@ -17,8 +17,10 @@ PCSX2를 사용한다면 가상 메모리 카드 파일을 백업하세요.
   녹숫(GN) 조절이 잘 안 되면 Lock Cover를 꺼 주세요.
 - LIFT는 레인 커버와 같은 이미지를 사용합니다.
 - ELF가 MEGAMIX 폴더 밖에 있으면 런처 설정이 제대로 저장되지 않을 수 있습니다.
-- STATISTICS와 RIVAL 메뉴는 수정하지 않아 정상적으로 동작하지 않을 가능성이 있습니다.
-- MEGAMIX의 전체 해금은 GALLERY에는 적용되지 않습니다.
+- 모드 선택에는 BEGINNER, FREE, TRAINING, STATISTICS(MUSIC RECORDS 포함), OPTIONS,
+  CUSTOMIZE, SAVE & LOAD가 있습니다. STANDARD, EXPERT, CLASS, TUTORIAL, GALLERY, RIVAL,
+  EMPRESS PLACE는 없습니다. 이 모드들의 기록은 세이브에 그대로 남습니다.
+  SIRIUS PS2, Resort Anthem PS2, Lincle PS2의 모드는 각각 따로 있습니다.
 
 버그 제보
 ---------
@@ -270,6 +272,9 @@ USB 컨트롤러
 
 기본 흐름은 EMPRESS와 같습니다. 추가 기능은 대부분 FREE 모드에 있습니다.
 곡과 기존 CUSTOMIZE 아이템은 처음부터 해금되어 있습니다.
+OPTIONS → EXTRA SETTINGS → LANE BRIGHT에서 레인 밝기를 -10~+10으로 바꿀 수 있습니다.
+미리보기로 확인하며 고릅니다. 0은 게임 원래의 밝기입니다. 두 플레이어 공통이며 다음 곡부터
+적용됩니다. 런처의 레인 밝기와 같은 설정입니다.
 
 MOD MENU
 --------
