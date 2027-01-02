@@ -101,7 +101,8 @@ static s32 event_has(s32 i, s32 d)
 /* PARALLEL ROTATION's folder stands in the ordinary song select, which asks before it opens; behind its gate song select begins
  * anew with nothing else in it. */
 u32 event_inside;                       /* through the gate */
-static struct { s32 song, row, on; } event_cursor;      /* there: which of the folder's four it is at, -1 none yet; the last way was on */
+static struct { s32 song, row, on, titled; } event_cursor;      /* there: which of the folder's four it is at, -1 none yet; the last way was on */
+#define event_cursor_new() (event_cursor.song = -1, event_cursor.row = event_cursor.titled = 0)
 u32 event_asks = 0x2a;                  /* songdb.S: the folder that asks first, ~0 none; EMPRESS PLACE's number */
 /* whether the key of a song there was won */
 static s32 event_key_won(s32 k, s32 d) { s32 i = event_inside ? event_of(k) : -1; return i >= 0 && event_has(i, d); }
@@ -477,7 +478,7 @@ s32 event_hard_kept(s32 side) { return ev_hard_kind(side); }
 s32 event_message(void) { return rotation_on() ? 10 : EV_KIND; }
 
 #define EFFECT_NONE (*skin_word(0x281b70))
-#ifndef EVENT_TEST
+#if !defined(EVENT_TEST) || defined(EVENT_SCREENS)
 #define SONG_DECIDE (*skin_word(0x25d6a0))              /* the sound of a chosen song, with the first of the game's own musics */
 #define GATE_FRAMES 0xb3
 /* what the lists play from now on: a file as in the game's table, 0 = its own */
@@ -550,7 +551,7 @@ s32 event_gate(u8 *shown, u8 *scene)
     if (!rotation_on()) return frame;
     if (frame >= GATE_FRAMES && !event_inside) {
         event_inside = 1;
-        event_cursor.song = -1; event_cursor.row = 0;
+        event_cursor_new();
         I32(scene + 0x90) = FLOW_LIST;
         I32(scene + 0x2c) = I32(scene + 0x30) = 5;
     }
@@ -578,7 +579,7 @@ static void event_turn(u8 *scene)
     extern void rotation_go(u32);       /* club.c: 1 without and 2 with the secret song's gem, 3 on, 4 back, 5 up to that one, 6 down */
     s32 now = I32(MS_STATE + 8), rows = I32(scene + 0xd8), row, i;
     if (!event_inside || !MS_STATE) return;
-    if (rows < 2) { event_cursor.song = -1; event_cursor.row = 0; return; }
+    if (rows < 2) { event_cursor_new(); return; }
     if (!now) {
         s32 back = event_cursor.row == 1;
         event_row(scene, back ? rows - 1 : 1, back ? -1 : 1);
@@ -586,6 +587,7 @@ static void event_turn(u8 *scene)
     }
     if (now != event_cursor.row) event_cursor.on = now == event_cursor.row + 1 || now < event_cursor.row - 1;     /* past the end to the first */
     event_cursor.row = now;
+    if (!event_cursor.titled && I32(MS_STATE + 0x3c) == 3) { event_cursor.titled = 1; I32(MS_STATE + 0x624) = -2; }       /* the row that has its title: the game marked it while the folder opened and made none */
     row = song_catalog_row((s8)I32(MS_STATE + 0x28));
     i = row < FIRST ? -1 : event_of(row - FIRST);
     if (i < 0 || i >= EV_LAST) return;

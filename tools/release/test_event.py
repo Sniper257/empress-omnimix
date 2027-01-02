@@ -17,6 +17,12 @@ class Event(unittest.TestCase):
             subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_event.c', '-o', exe], check=True)
             subprocess.run([exe], check=True)
 
+    def test_parallel_rotation_s_gate_and_list(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'rotation'
+            subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-fno-pie', '-no-pie', '-I', OFFDISC, OFFDISC / 'test_rotation.c', '-o', exe], check=True)
+            subprocess.run([exe], check=True)
+
     def test_the_players_own_courses(self):
         with tempfile.TemporaryDirectory() as t:
             exe = Path(t) / 'courses'
