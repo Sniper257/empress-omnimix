@@ -28,7 +28,7 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #endif
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
-enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
+enum {LOOKS_LANE,LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
 #define MENU_HOME (skin.home_game?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
@@ -451,7 +451,7 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  u32 pink=0,pattern=0;
 
         if(menu.page==MENU_LOOKS){
-         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
+         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,"LANE BRIGHTNESS: ",value);}
          else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":"SAVE AND EXIT","");
         }
         else if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
@@ -483,7 +483,7 @@ static __attribute__((noinline)) u32 menu_ink(u32 part)
 }
 #define MENU_HEADING (skin.menu_look?0:3)
 static u32 menu_accent(void){return skin.menu_look?5:3;}
-/* The lane as brightness and beam length leave it, on the little play frame of the arcade's HOW TO PLAY: notes come down as
+/* The lane as its brightness and the length of CUSTOMIZE leave it, on the little play frame of the arcade's HOW TO PLAY: notes come down as
  * a staircase and each lights its beam. In front of the shade that darkens song select. */
 static __attribute__((noinline)) void menu_lane_preview(void)
 {
@@ -491,11 +491,10 @@ static __attribute__((noinline)) void menu_lane_preview(void)
  static const u8 middle[8]={15,39,55,71,87,103,119,135},half[3]={15,8,6},ground[3]={0x18,0x14,0x0c};
  static u32 tick;
  const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;
- s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];
+ s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[owner][LOOKS_LANE],n=cs_beam_percent(cs_beam_length(owner));
  const short clip[4]={left,Y,LANE,LINE},back[4]={X,Y,W,H};
  if(!ok_lane_art())return;
  if(v<0)v=p->value[0][LOOKS_LANE];
- if(n<0)n=p->value[0][LOOKS_BEAM];
  BADGE_DRAW_AT(OK_LANE+2,left,Y+LINE-2,100,100,0,0,100,0,2,0,2);
  for(u32 i=0;i<8;i++){LOOP_PAD();
   u32 kind=!i?0:i&1?1:2,age=(now+CYCLE-i*STEP)%CYCLE,shade=ground[kind]*v/10;
@@ -504,7 +503,7 @@ static __attribute__((noinline)) void menu_lane_preview(void)
   BADGE_DRAW_AT(OK_LANE+3+kind,x,y,100,100,half[kind],3,100,0,2,clip,2);
   if(age<LIT){
    u32 wide=age<OPENS?(age+1)*100/OPENS:(LIT-age)*100/(LIT-OPENS);
-   BADGE_DRAW_AT(OK_LANE+6+kind,x,Y+LINE,wide,n*10*LINE/NATIVE_LANE,half[kind],256,wide,100,2,clip,2);
+   BADGE_DRAW_AT(OK_LANE+6+kind,x,Y+LINE,wide,n*LINE/NATIVE_LANE,half[kind],256,wide,100,2,clip,2);
   }
   menu_native_rect(lane,shade*0x10101,100,3);
  }

@@ -157,6 +157,7 @@ static nskin_t nskins[32];
 static int n_nskins;
 typedef struct { char dir[16], name[40]; int placed; u8 step[4]; short place[12]; } jskin_t;     /* skins/judge/<dir>/ (judge_skins.py) */
 static jskin_t jskins[32];
+static int skin_random;                          /* launcher.cfg `noteskin *`, `judgeskin *`, `beampack 100`: another one for each song, RANDOM_* (songdb.h) */
 static int n_jskins, judge_skin;                 /* judgement skin: 0 = EMPRESS's own, k = jskins[k - 1] */
 static int frame_pack, frame_available;       /* bitmask of installed frame packs */
 /* the choice of menus: a look, or after those one of HOMES, an arcade as a PS2 game: its look with the arcade's difficulties,
@@ -953,6 +954,17 @@ static void read_beam_packs(void)
 }
 
 static int beam_index(void) { for (int i = 0; i < n_beams; i++) if (beams[i].id == beam_pack) return i; return -1; }
+/* custom/covers.txt (lane_covers.py): an imported cover that is not made any more, as EMPRESS has the picture: the choice of it becomes hers */
+static void cover_paired(void)
+{
+    char *b = cover_pack ? slurp("custom/covers.txt", 0) : 0, *p = b, *l;
+    int pack, own;
+    while (b && (l = line(&p))) if (sscanf(l, "%d %d", &pack, &own) == 2 && pack == cover_pack && own >= 0 && own < (int)COVER_RANDOM) {
+        cover_pack = 0;
+        shared_customize.art[0][2] = shared_customize.art[1][2] = own;
+    }
+    free(b);
+}
 static int cover_index(void) { for (int i = 0; i < n_covers; i++) if (covers[i].id == cover_pack) return i; return -1; }
 
 static void read_styles(void)
@@ -1211,6 +1223,8 @@ static void cfg_load(void)
             if (!strncmp(l, "frame ", 6) && !strcmp(l + 6, FRAME_DIR[i]) && (frame_available & (1 << i))) frame_pack = i;
         for (i = 1; i < MENU_COUNT; i++) if (!strncmp(l, "menus ", 6) && !strcmp(l + 6, menu_config(i)) && (menu_looks >> i & 1)) menu_choice = i;
         if (!strcmp(l, "liftclassic 1")) lift_classic = 1;
+        if (!strcmp(l, "noteskin *")) skin_random |= RANDOM_NOTES;
+        if (!strcmp(l, "judgeskin *")) skin_random |= RANDOM_JUDGE;
         for (i = 0; i < n_nskins; i++) if (!strncmp(l, "noteskin ", 9) && !strcmp(l + 9, nskins[i].dir)) note_skin = i + 1;
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
@@ -1219,6 +1233,8 @@ static void cfg_load(void)
     }
     free(b);
     if(selected_profile.managed){memcpy(selected_profile.uuid,save_create_uuid,16);if(!ml_valid(&selected_profile))save_config_error=1;}
+    if (beam_pack == (int)RANDOM_BEAMS) skin_random |= RANDOM_BEAM;
+    cover_paired();
     if (lane_b < 0 || lane_b > SKIN_LANE_MAX) lane_b = 10;
     if (beam_len < SKIN_BEAM_MIN || beam_len > SKIN_BEAM_MAX) beam_len = 10;
     if (note_h < SKIN_NOTE_MIN || note_h > SKIN_NOTE_MAX) note_h = 10;
@@ -1259,8 +1275,8 @@ static int cfg_save(void)
     {unsigned any=0;for(unsigned j=0;j<16;j++)any|=save_create_uuid[j];if(any){EMIT("saveuuid ");for(unsigned j=0;j<16;j++)EMIT("%02x",save_create_uuid[j]);EMIT("\n");}}
     shared_customize.value[0][0]=lane_b;shared_customize.value[0][1]=beam_len;shared_customize.value[0][2]=note_h;cs_players(&shared_customize);
     {int size=cs_emit(&shared_customize,fields+n,MM_CFG_MAX-n-1);if(size<0)goto done;n+=size;}
-    if(note_skin)EMIT("noteskin %s\n",nskins[note_skin-1].dir);
-    if(judge_skin)EMIT("judgeskin %s\n",jskins[judge_skin-1].dir);
+    if(note_skin||skin_random&RANDOM_NOTES)EMIT("noteskin %s\n",skin_random&RANDOM_NOTES?"*":nskins[note_skin-1].dir);
+    if(judge_skin||skin_random&RANDOM_JUDGE)EMIT("judgeskin %s\n",skin_random&RANDOM_JUDGE?"*":jskins[judge_skin-1].dir);
     if(frame_pack)EMIT("frame %s\n",FRAME_DIR[frame_pack]);
     if(menu_choice)EMIT("menus %s\n",menu_config(menu_choice));
     if(lift_classic)EMIT("liftclassic 1\n");
@@ -2495,7 +2511,7 @@ static int custom_art_build(void)
     
     while((l=line(&p)))if(*l)n++;
     free(b);b=slurp("custom/catalog.txt",0);if(!b)return -1;
-    if(n>3*CUSTOM_ART_MAX+2*CUSTOM_COVER_MAX){free(b);return -1;}
+    if(n>5*CUSTOM_ART_MAX+2*CUSTOM_COVER_MAX+5*CHOICE_STEP){free(b);return -1;}
     struct custom_art_catalog *cat=tab_alloc(sizeof *cat+n*sizeof cat->packs[0]);
     if(!cat){free(b);return -1;}cat->version=CUSTOM_ART_VERSION;
     p=b;line(&p);n=0;unsigned last=0;
@@ -2676,12 +2692,12 @@ static int part_ps2(int cont)
 }
 /* whether the look, or its PS2 game, has the container */
 static int menu_there(int cont) { return menu_part[cont] || part_ps2(cont); }
-static int choices_at[4];                       /* note_choices.py: its first sprites in 109, 146 and 453, its first animation there; 0 = not made */
+static int choices_at[6];                       /* note_choices.py: its first sprites in 109 and 146, 0 = no notes to choose; its first sprite and animation in 453; BEAM LENGTH's there, 0 = not made */
 #define CUSTOMIZE 453
 static const char *menu_file(int look, int cont)
 {
     static char path[48];
-    if (look == menu_look && choices_at[0] && (cont == CUSTOMIZE || cont == (int)skin_note_cont[0] || cont == (int)skin_note_cont[1])) {
+    if (look == menu_look && choices_at[4] && (cont == CUSTOMIZE || cont == (int)skin_note_cont[0] || cont == (int)skin_note_cont[1])) {
         snprintf(path, sizeof path, "skins/menus/%s/notes/%d.if", LOOK_DIR[look], cont);
         if (fsize(path) > 0) return path;
     }
@@ -2701,7 +2717,7 @@ static void menu_parts(void)
     if (!menu_look) return;
     snprintf(path, sizeof path, "skins/menus/%s/notes/numbers.txt", LOOK_DIR[menu_look]);
     if (home && (b = slurp(path, 0))) {
-        if (sscanf(b, "%d %d %d %d", choices_at, choices_at + 1, choices_at + 2, choices_at + 3) != 4) choices_at[0] = 0;
+        if (sscanf(b, "%d %d %d %d %d %d", choices_at, choices_at + 1, choices_at + 2, choices_at + 3, choices_at + 4, choices_at + 5) != 6) memset(choices_at, 0, sizeof choices_at);
         free(b);
     }
     snprintf(path, sizeof path, "skins/menus/%s/source.txt", LOOK_DIR[menu_look]);
@@ -3114,7 +3130,7 @@ static int home_lists(void)
     return errs ? -1 : 0;
 }
 
-/* The rows of CUSTOMIZE beside the game's six (custom_choices.c): NOTES, in Lincle FULL COMBO and its shop (note_choices.py); in OMNIMIX, which has
+/* The rows of CUSTOMIZE beside the game's six (custom_choices.c): NOTES, in Lincle FULL COMBO, BEAM LENGTH and Lincle's shop (note_choices.py); in OMNIMIX, which has
  * no narrators to choose and so five of them, NOTES, JUDGEMENT and KEYBEAMS (choice_art.py, choice_list.c). Their places in its wheel, how many
  * choices they have, their help, and the runtime where the game knows no more than six. */
 static int customize_rows(void)
@@ -3127,26 +3143,31 @@ static int customize_rows(void)
         { 0x15d8c4, 0x155b80, OPEN }, { 0x15d820, 0x155b40, CLOSE }, { 0x15d5a8, 0x15bff0, CHOOSE }, { 0x15d598, 0x15cea0, ROWS } };
     static const u32 help[][2] = { { 0x15c81c, 0x51d0 }, { 0x15cadc, 0x51d0 }, { 0x15d09c, 0x51d0 }, { 0x15d348, 0x51d4 } };       /* where their table is read */
     enum { CATEGORIES = 6, SEEN = 6, WHEEL = 0x15b83c, WHEEL_STEP = 0x38, HELP = 0x2651d0, COUNTS = 0x268bb0, OMNIMIX_ROWS = 3 };
-    const int combos = home_game == GAME_LINCLE && sdb->event && sdb->event->combo[0][0][1];
-    const u32 own = home ? CATEGORIES : CATEGORIES - 1,
-              last = home ? CATEGORIES + combos + (combos && sdb->event->qpro && sdb->event->qpro->screen[1]) : own + OMNIMIX_ROWS - 1;       /* the Qpro's row has no count */
+    const int notes = choices_at[0] != 0, combos = notes && home_game == GAME_LINCLE && sdb->event && sdb->event->combo[0][0][1],
+              shop = combos && sdb->event->qpro && sdb->event->qpro->screen[1];
+    const u32 own = home ? CATEGORIES : CATEGORIES - 1, last = own - 1 + (home ? notes + combos + 1 + shop : OMNIMIX_ROWS);     /* BEAM LENGTH and the shop have no count */
     const u32 word[][3] = {
         { 0x15d01c, 0x24020005, 0x24020000 | last }, { 0x15d058, 0x28410005, 0x28410000 | last },                       /* up from the first, down to the last */
         { 0x15d384, 0xac65004c, 0 }, { 0x15d734, 0x8c42004c, 0x00001021 } };         /* which ones were opened, for NEW: the chosen of the seventh and eighth are there */
     const u32 home_word[][3] = {
-        { COUNTS + 4 * CATEGORIES, 0, NOTE_KINDS + 1 }, { COUNTS + 4 * CATEGORIES + 4, 0, combos ? LINCLE_COMBOS + 2 : 0 },
+        { COUNTS + 4 * CATEGORIES, 0, notes ? NOTE_KINDS + 1 : 0 }, { COUNTS + 4 * CATEGORIES + 4, 0, combos ? LINCLE_COMBOS + 2 : 0 },
         { 0x15b5b0, 0x100000f4, rm_make(0x08000000u, choice_calls[LABEL]) } };
     const u32 omnimix_word[][3] = {
         { 0x15b564, 0x8e6200d4, rm_make(0x08000000u, choice_calls[LABEL]) }, { 0x15b568, 0x0c0659b8, 0 },               /* all labels are choice_list.c's */
         { 0x15d71c, 0x2a210006, 0x2a210000 } };                                                                        /* and it keeps what was chosen */
     u32 *text, art;
     int errs = 0;
-    if (home ? !choices_at[0] || !sdb->event : !(art = custom_art_fid(CHOICE_PAGE_KIND, CHOICE_LOOKS + menu_look))) return 0;
+    if (home ? !choices_at[4] || !sdb->event : !(art = custom_art_fid(CHOICE_PAGE_KIND, CHOICE_LOOKS + menu_look))) return 0;
     if (!choice_calls[ROWS] || !(text = tab_alloc(2 * (last + 1) * 4))) return -1;
     if (home) {
         sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2]; sdb->event->choice_text = choices_at[3];
+        sdb->event->length_art = choices_at[4]; sdb->event->length_text = choices_at[5];
     }
-    for (u32 i = 0; i < 2 * (last + 1); i++) text[i] = i < 2 * own ? *W(HELP + 4 * i) : home ? HANDLE(choices_at[3] + i - 2 * own) : art << 16 | (i - 2 * own);
+    for (u32 i = 0; i < 2 * (last + 1); i++) {
+        const u32 added = i - 2 * own, length = 2 * (notes + combos);          /* its sentences, which are behind the others' */
+        text[i] = i < 2 * own ? *W(HELP + 4 * i) : !home ? art << 16 | added : added < length ? HANDLE(choices_at[3] + added) :
+                  added < length + 2 ? HANDLE(choices_at[5] + added - length) : HANDLE(choices_at[3] + added - 2);
+    }
     for (u32 i = 0; i < sizeof help / sizeof *help; i++)
         errs += apply_word(help[i][0], 0x3c020026, 0x3c020000 | ((u32)text + (help[i][1] & 4) + 0x8000) >> 16, "choices") +
                 apply_word(help[i][0] + 4, 0x24420000 | help[i][1], 0x24420000 | (((u32)text + (help[i][1] & 4)) & 0xffff), "choices");
@@ -4445,7 +4466,8 @@ static void beam_choose(void)
     const struct custom_art_catalog *c = skin->custom_art;
     unsigned at = 0;
     skin->beam_fid = skin->beam_pack = 0;
-    if (!beam_pack || !c || c->version != CUSTOM_ART_VERSION) return;
+    skin->random = skin_random;
+    if (!beam_pack || skin_random & RANDOM_BEAM || !c || c->version != CUSTOM_ART_VERSION) return;
     for (unsigned k = 0; k < LANE_BEAM_KIND; k++) at += c->count[k];
     for (unsigned i = 0; i < c->count[LANE_BEAM_KIND]; i++)
         if (c->packs[at + i].id == (unsigned)beam_pack) { skin->beam_fid = c->packs[at + i].fid; skin->beam_pack = beam_pack; return; }
@@ -5221,30 +5243,19 @@ static void preview_draw(int x0, int y0, int t)
     judge_preview(x0, y0, t);
 }
 
-/* the settings rows: value, range, SQUARE default; BOMB_SKIN_ROW / COVER_SKIN_ROW / BEAM_SKIN_ROW / MUSIC_SKIN_ROW
- * (only with packs or music) cycle bomb_pack / cover_pack / beam_pack / select_music */
-#define SKIN_ROWS 13
-#define FRAME_SKIN_ROW 4
-#define BOMB_SKIN_ROW 7
-#define COVER_SKIN_ROW 8
-#define BEAM_SKIN_ROW 9
-#define MUSIC_SKIN_ROW 10
-#define MENU_SKIN_ROW 11
-#define LIFT_SKIN_ROW 12
-/* rows with nothing to choose: Frame without an installed frame pack, Explosion / Lane cover / Keybeams without packs */
+/* the settings rows: value, range, SQUARE default; MUSIC_SKIN_ROW (only with music) cycles select_music. Notes, judgement, explosion,
+ * lane cover and keybeams with their length are chosen in the game's own CUSTOMIZE (choice_list.c); the preview beside the rows shows them. */
+enum { LANE_SKIN_ROW, NOTE_HEIGHT_SKIN_ROW, FRAME_SKIN_ROW, SCORE_SKIN_ROW, MUSIC_SKIN_ROW, MENU_SKIN_ROW, LIFT_SKIN_ROW, SKIN_ROWS };
+/* rows with nothing to choose: Frame without an installed frame pack */
 static int skin_hidden(int k)
 {
-    return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == BOMB_SKIN_ROW && !n_bombs) ||
-           (k == COVER_SKIN_ROW && !n_covers) || (k == BEAM_SKIN_ROW && !n_beams) || (k == MUSIC_SKIN_ROW && !n_musics) || (k == MENU_SKIN_ROW && menu_looks == 1);
+    return (k == FRAME_SKIN_ROW && frame_available == 1) || (k == MUSIC_SKIN_ROW && !n_musics) || (k == MENU_SKIN_ROW && menu_looks == 1);
 }
 static void skin_row(int k, int **v, int *lo, int *hi, int *def)
 {
-    static int *const val[SKIN_ROWS] = { &lane_b, &beam_len, &note_skin, &note_h, &frame_pack, &judge_skin, &shared_customize.ex_score,
-                                            [MENU_SKIN_ROW] = &menu_choice, [LIFT_SKIN_ROW] = &lift_classic };
-    static const int l[SKIN_ROWS] = { 0, SKIN_BEAM_MIN, 0, SKIN_NOTE_MIN }, d[SKIN_ROWS] = { 10, 10, 0, 10 };
-    *v = val[k]; *lo = l[k]; *def = d[k];
-    *hi = k == 0 ? SKIN_LANE_MAX : k == 1 ? SKIN_BEAM_MAX : k == 2 ? n_nskins : k == 3 ? SKIN_NOTE_MAX :
-          k == 4 ? FRAME_COUNT - 1 : k == 5 ? n_jskins : k == MENU_SKIN_ROW ? MENU_COUNT - 1 : 1;
+    static int *const val[SKIN_ROWS] = { &lane_b, &note_h, &frame_pack, &shared_customize.ex_score, [MENU_SKIN_ROW] = &menu_choice, [LIFT_SKIN_ROW] = &lift_classic };
+    static const int l[SKIN_ROWS] = { 0, SKIN_NOTE_MIN }, d[SKIN_ROWS] = { 10, 10 }, h[SKIN_ROWS] = { SKIN_LANE_MAX, SKIN_NOTE_MAX, FRAME_COUNT - 1, 1, 0, MENU_COUNT - 1, 1 };
+    *v = val[k]; *lo = l[k]; *def = d[k]; *hi = h[k];
 }
 
 static void draw_skin(int cur, int t)
@@ -5259,28 +5270,13 @@ static void draw_skin(int cur, int t)
     y = (gs->Height - lines * step) / 2;
     text(x, y, "SKIN SETTINGS", C_HEAD); y += step;
     for (i = 0; i < SKIN_ROWS; i++) {
-        if (i == 0) snprintf(b, sizeof b, "Lane brightness      < %d.%d >", lane_b / 10, lane_b % 10);
-        if (i == 1) snprintf(b, sizeof b, "Keybeam length       < %d.%d >", beam_len / 10, beam_len % 10);
-        if (i == 2) snprintf(b, sizeof b, "Notes   < %s >", note_skin ? nskins[note_skin - 1].name : "EMPRESS");
-        if (i == 3) snprintf(b, sizeof b, "Note height          < %d.%d >", note_h / 10, note_h % 10);
-        if (i == 4) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
-        if (i == 5) snprintf(b, sizeof b, "Judgement  < %s >", judge_skin ? jskins[judge_skin - 1].name : "EMPRESS");
-        if (i == 6) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
+        if (i == LANE_SKIN_ROW) snprintf(b, sizeof b, "Lane brightness      < %d.%d >", lane_b / 10, lane_b % 10);
+        if (i == NOTE_HEIGHT_SKIN_ROW) snprintf(b, sizeof b, "Note height          < %d.%d >", note_h / 10, note_h % 10);
+        if (i == FRAME_SKIN_ROW) snprintf(b, sizeof b, "Frame  < %s >", FRAME_NAME[frame_pack]);
+        if (i == SCORE_SKIN_ROW) snprintf(b, sizeof b, "Score display  < %s >", shared_customize.ex_score ? "EX SCORE" : "SCORE");
         if (i == MENU_SKIN_ROW) snprintf(b, sizeof b, "Menus  < %s >", menu_name(menu_choice));
         if (i == LIFT_SKIN_ROW) snprintf(b, sizeof b, "Under LIFT  < %s >", lift_classic ? "BLACK (CLASSIC)" : "LANE COVER");
         if (skin_hidden(i)) continue;
-        if (i == BOMB_SKIN_ROW) {
-            int n = bomb_index();
-            snprintf(b, sizeof b, "Explosion  < %s >", n < 0 ? "in-game setting" : bombs[n].name);
-        }
-        if (i == COVER_SKIN_ROW) {
-            int n = cover_index();
-            snprintf(b, sizeof b, "Lane cover  < %s >", n < 0 ? "in-game setting" : covers[n].name);
-        }
-        if (i == BEAM_SKIN_ROW) {
-            int n = beam_index();
-            snprintf(b, sizeof b, "Keybeams  < %s >", n < 0 ? "EMPRESS" : beams[n].name);
-        }
         if (i == MUSIC_SKIN_ROW) {
             int n = music_index();
             snprintf(b, sizeof b, "Select music  < %s >", n < 0 ? LOOK_NAME[menu_music >> menu_look & 1 ? menu_look : 0] : musics[n].name);
@@ -5291,8 +5287,7 @@ static void draw_skin(int cur, int t)
     if (cur == SKIN_ROWS) gsKit_prim_sprite(gs, x - 10, y + 1, x + w, y + (step < ROW ? step : ROW) + 1, 1, theme->bar);
     text(x, y, "Exit", cur == SKIN_ROWS ? C_SEL : C_TEXT); y += step;
     text(x, y, "LEFT / RIGHT  change", C_DIM); y += step;
-    text(x, y, cur == BOMB_SKIN_ROW || cur == COVER_SKIN_ROW ? "SQUARE  in-game setting (customize menu)" :
-         "SQUARE  back to default", C_DIM); y += step;
+    text(x, y, "SQUARE  back to default", C_DIM); y += step;
     text(x, y, "O  back     START  play", C_DIM);
     if (frame_pack) text(px - 15, py - ROW, frame_pack > FRAME_ARCADE ? "SP AND DP IN GAME" : "P1 WIDE SP IN GAME", C_DIM);
     if (n_covers) cover_preview(px - 84, py + 80);
@@ -5560,37 +5555,11 @@ int main(int argc,char **argv)
             if (nb & PAD_UP) do k = (k + SKIN_ROWS) % (SKIN_ROWS+1); while (skin_hidden(k));
             if (nb & PAD_DOWN) do k = (k + 1) % (SKIN_ROWS+1); while (skin_hidden(k));
             if(k==SKIN_ROWS){if(nb&PAD_CROSS){sub=0;continue;}draw_skin(k,tick++);continue;}
-            if (k == BOMB_SKIN_ROW) {                /* 0 = in-game, n = bombs[n-1] */
-                int n = bomb_index() + 1;
-                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_bombs : 1)) % (n_bombs + 1);
-                if (nb & PAD_SQUARE) n = 0;
-                if (!n && bomb_pack) for (int s = 0; s < 2; s++)     /* not a pack chosen in game either */
-                    if (shared_customize.art[s][1] > (int)CUSTOM_BOMB_BASE) shared_customize.art[s][1] = -1;
-                bomb_pack = n ? bombs[n - 1].id : 0;
-                draw_skin(k, tick++);
-                continue;
-            }
             if (k == MUSIC_SKIN_ROW) {               /* 0 = EMPRESS's own, n = musics[n-1] */
                 int n = music_index() + 1;
                 if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_musics : 1)) % (n_musics + 1);
                 if (nb & PAD_SQUARE) n = 0;
                 snprintf(select_music, sizeof select_music, "%s", n ? musics[n - 1].name : "");
-                draw_skin(k, tick++);
-                continue;
-            }
-            if (k == BEAM_SKIN_ROW) {                /* 0 = EMPRESS's own, n = beams[n-1] */
-                int n = beam_index() + 1;
-                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_beams : 1)) % (n_beams + 1);
-                if (nb & PAD_SQUARE) n = 0;
-                beam_pack = n ? beams[n - 1].id : 0;
-                draw_skin(k, tick++);
-                continue;
-            }
-            if (k == COVER_SKIN_ROW) {               /* 0 = in-game, n = covers[n-1] */
-                int n = cover_index() + 1;
-                if (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)) n = (n + ((nb & PAD_LEFT) ? n_covers : 1)) % (n_covers + 1);
-                if (nb & PAD_SQUARE) n = 0;
-                cover_pack = n ? covers[n - 1].id : 0;
                 draw_skin(k, tick++);
                 continue;
             }

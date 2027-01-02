@@ -528,10 +528,11 @@ def main():
     out = args.outdir
     os.makedirs(out, exist_ok=True)
     o, elf, lds, binp = (os.path.join(out, n) for n in ('vdisc.o', 'vdisc.elf', 'vdisc.ld', 'vdisc.bin'))
-    open(lds, 'w').write('PROVIDE(memcpy = 0x12ad48);\nPHDRS { resident PT_LOAD FLAGS(7); binding PT_LOAD FLAGS(7); preview PT_LOAD FLAGS(7); }\nSECTIONS {\n  . = 0x%x;\n  .blob : { *(.text*) __text_end = .; *(.rodata*) *(.data*) '
+    open(lds, 'w').write('PROVIDE(memcpy = 0x12ad48);\nPHDRS { resident PT_LOAD FLAGS(7); binding PT_LOAD FLAGS(7); preview PT_LOAD FLAGS(7); choices PT_LOAD FLAGS(7); }\nSECTIONS {\n  . = 0x%x;\n  .blob : { *(.text*) __text_end = .; *(.rodata*) *(.data*) '
                          '*(.got*) *(.sdata*) *(.sbss*) *(.bss*) *(COMMON) __blob_end = .; } :resident\n'
                          ' .ui_bind spr_buf : AT(LOADADDR(.blob)+SIZEOF(.blob)) { *(.ui_bind.text*) __ui_bind_text_end = .; *(.ui_bind.rodata*) *(.ui_bind.data*) *(.ui_bind.bss*) } :binding\n'
                          ' .ui_preview spr_buf : AT(LOADADDR(.ui_bind)+SIZEOF(.ui_bind)) { *(.ui_preview.text*) __ui_preview_text_end = .; *(.ui_preview.rodata*) *(.ui_preview.data*) *(.ui_preview.bss*) } :preview\n'
+                         ' .ui_choices spr_buf : AT(LOADADDR(.ui_preview)+SIZEOF(.ui_preview)) { *(.ui_choices.text*) __ui_choices_text_end = .; *(.ui_choices.rodata*) *(.ui_choices.data*) *(.ui_choices.bss*) } :choices\n'
                          ' /DISCARD/ : { *(.MIPS.*) *(.reginfo) *(.pdr) '
                          '*(.comment) *(.note*) *(.gnu*) }\n}\n' % RES_LO)
     o2, o3 = os.path.join(out, 'songdb.o'), os.path.join(out, 'songdb_s.o')
@@ -675,7 +676,7 @@ def main():
     if play_preview:
         import zlib
         raw=bytearray(open(binp,'rb').read())
-        for index,kind in enumerate(('bind','preview')):
+        for index,kind in enumerate(('bind','preview','choices')):
             if kind=='bind' and not usb_hid:continue
             module=os.path.join(out,kind+'-ui.bin')
             run(['llvm-objcopy','-O','binary','-j','.ui_'+kind,elf,module])

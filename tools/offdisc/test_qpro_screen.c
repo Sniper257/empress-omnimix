@@ -60,7 +60,7 @@ static s32 all, heard, saved, ended, pressed, effect, drawn, words[400];
 #define qpro_customize_frame(s, a, b) ((void)0)
 #define qpro_customize_begins(s) (ended = 1, wheel[0] = wheel[12] = wheel[13] = 0)
 #define ch_state(s) wheel
-enum { CH_FIRST = 6, CH_ROWS = 2, CH_QPRO = CH_ROWS, CH_SCREEN = 453 << 16 };
+enum { CH_FIRST = 6, CH_ROWS = 2, CH_QPRO = CH_ROWS, CH_SHOP = CH_FIRST + 3, CH_SCREEN = 453 << 16 };
 static s32 helped;
 static s32 wheel[40];
 static const short popup_screen[4] = { 0, 0, 640, 480 };
@@ -154,7 +154,7 @@ int main(void)
     entries[0][1] = 5;
     static u32 methods[SCENE_METHODS];
     *(u32 *)scene = (u32)methods; I32(scene + 0x2c) = 3; wheel[0] = 2; wheel[12] = 7; qpro.shop[1] = 1; wheel[13] = 4; wheel[20] = 9;
-    qpro_customize(scene, 0, 0); assert(!qs.on); wheel[12] = 8; qpro_customize(scene, 0, 0); assert(qs.on && *(u32 *)scene != (u32)methods && qs.count == 36 && !qs.at);
+    qpro_customize(scene, 0, 0); assert(!qs.on); wheel[12] = CH_SHOP; qpro_customize(scene, 0, 0); assert(qs.on && *(u32 *)scene != (u32)methods && qs.count == 36 && !qs.at);
     frames(24, 0); assert(qs.on == 2 && drawn);
     frames(1, PARTY_RIGHT); assert(qs.kind == QPRO_HAIR && qs.count == 51 && heard == 0x10009);
     frames(1, PARTY_LEFT); frames(1, PARTY_OK); assert(qs.inside);

@@ -1,7 +1,8 @@
 /* CUSTOMIZE in OMNIMIX: beside EMPRESS's own choices the imported lane covers, explosions, notes, judgements and keybeams, hundreds of them.
  * Their small pictures are pages of twenty (release/choice_art.py), containers that are read while the screen is open, by the game's own
  * loader and one at a time, and kept in the order of their last use; what is not there yet is left out. What is chosen is what CUSTOMIZE
- * PLAY SCENE and launcher.cfg have: struct pv_skins, struct cs_preferences. Included by songdb.c. */
+ * PLAY SCENE and launcher.cfg have: struct pv_skins, struct cs_preferences. All but what the loader's thread runs is read when the screen
+ * begins (ui_overlay.c). Included by songdb.c. */
 enum { CL_FRAME, CL_COVER, CL_TURN, CL_BURST, CL_MUSIC, CL_NOTES, CL_JUDGE, CL_BEAMS, CL_ROWS };
 enum { CL_ICONS = 20, CL_HELD = 12, CL_OWN_COVERS = 36, CL_OWN_BURSTS = 9, CL_LENGTHS = 3 };
 enum { CL_OPENS = 0x1d, CL_TO_FIRST = 0x1b, CL_TO_SECOND, CL_CLOSES = 0x1f, CL_ALONE = 0x21, CL_PAGE, CL_COVER_DOWN = 0x15, CL_COVER_UP };   /* the list's animations in 453: with a page before or after it is the first or the second of two */
@@ -11,6 +12,24 @@ enum { CL_MOVE = 0x10010, CL_OK, CL_BACK = 0x1000f };
 #define CL_ENTRIES (*(volatile u32 *)0x2ad030)
 #define CL_IDLE() ((s32 (*)(void))0x14cf70)()
 #define CL_PAGE_ID(row, page) ((row) * CHOICE_STEP + (page) + 1)
+static s32 ch_save(void) { menu.draft = menu_control.options; menu_customize = customize; return menu_save(); }
+/* stays: on the loader's thread, for asset_queue, whether the request was ours */
+static struct { volatile u32 state; u32 staged[0x228 / 4]; } cl_read;         /* 1 asked for, 2 read, 3 refused */
+static int asset_preview_decode(u32 *q, u32 *staged);
+void asset_release(void *base);
+int cl_worker(u32 *q)
+{
+    u32 read;
+    if (q[0] != 0x1359d0 || q[1] != (u32)(unsigned long)cl_read.staged || cl_read.state != 1) return 0;
+    read = asset_preview_decode(q, cl_read.staged) ? 2 : 3;
+    __asm__ volatile("" ::: "memory");
+    cl_read.state = read;
+    return 1;
+}
+
+#if defined(__mips__)
+#pragma clang section text=".ui_choices.text" rodata=".ui_choices.rodata" data=".ui_choices.data" bss=".ui_choices.bss"
+#endif
 static struct {
     u8 *scene;
     u32 open, tick, font, rows;                     /* rows: the container of the rows' names */
@@ -20,12 +39,9 @@ static struct {
     u32 chance;                                     /* of an explosion for show */
     struct { u32 fid, entry, used; } held[CL_HELD];
     u32 want, urgent;                               /* the container that is asked for most */
-    volatile u32 loading;                           /* 1 asked for, 2 read, 3 refused */
-    u32 victim, staged[0x228 / 4];
+    u32 victim;
 } cl;
 
-static int asset_preview_decode(u32 *q, u32 *staged);
-void asset_release(void *base);
 static u32 cl_packs(u32 kind) { const struct custom_art_catalog *c = skin.custom_art; return c && c->version == CUSTOM_ART_VERSION ? c->count[kind] : 0; }
 static const struct custom_art_pack *cl_pack(u32 kind, u32 n)
 {
@@ -38,13 +54,6 @@ static const struct custom_art_pack *cl_pack(u32 kind, u32 n)
 static u32 cl_fid(u32 kind, u32 id) { const struct custom_art_pack *p = cs_pack(kind, id); return p ? p->fid : 0; }
 
 /* ---- the containers */
-/* on the loader's thread, for asset_queue: whether the request was ours */
-int cl_worker(u32 *q)
-{
-    if (q[0] != 0x1359d0 || q[1] != (u32)(unsigned long)cl.staged || cl.loading != 1) return 0;
-    { u32 read = asset_preview_decode(q, cl.staged) ? 2 : 3; __asm__ volatile("" ::: "memory"); cl.loading = read; }
-    return 1;
-}
 /* whether it is there; if not, it is asked for: the lowest `urgent` first */
 static u32 cl_there(u32 fid, u32 urgent)
 {
@@ -60,17 +69,17 @@ static u32 cl_there(u32 fid, u32 urgent)
 static void cl_load(void)
 {
     u32 i, *entry;
-    if (cl.loading > 1 && CL_IDLE()) {
+    if (cl_read.state > 1 && CL_IDLE()) {
         entry = CL_ENTRY(cl.held[cl.victim].entry);
-        if (cl.loading == 2) {
+        if (cl_read.state == 2) {
             if (entry[0]) asset_release((void *)(unsigned long)entry[0]);
-            mm_copy(entry, cl.staged, sizeof cl.staged);
+            mm_copy(entry, cl_read.staged, sizeof cl_read.staged);
         }                                           /* one that cannot be read stays empty under its number, and is not asked for again */
-        cl.staged[0] = 0;
-        cl.loading = 0;
+        cl_read.staged[0] = 0;
+        cl_read.state = 0;
     }
     if (!cl.font && CL_IDLE()) for (i = 0; i < CL_ENTRIES; i++) { if (CL_ENTRY(i)[0x84] == 452 && CL_ENTRY(i)[0]) cl.font = 1; LOOP_PAD(); }
-    if (cl.want && cl.open == 1 && !cl.loading && CL_IDLE()) {
+    if (cl.want && cl.open == 1 && !cl_read.state && CL_IDLE()) {
         for (cl.victim = 0, i = 1; i < CL_HELD; i++) { if (cl.held[i].used < cl.held[cl.victim].used) cl.victim = i; LOOP_PAD(); }
         if (cl.held[cl.victim].used < cl.tick) {
             if (!cl.held[cl.victim].entry) {
@@ -82,10 +91,10 @@ static void cl_load(void)
             if (entry[0]) { asset_release((void *)(unsigned long)entry[0]); entry[0] = 0; }
             entry[0x84] = 0xffff;
             cl.held[cl.victim].fid = cl.want; cl.held[cl.victim].used = cl.tick;
-            for (i = 0; i < 0x228 / 4; i++) { cl.staged[i] = 0; LOOP_PAD(); }
-            cl.staged[0x84] = cl.want;
-            cl.loading = 1;
-            ((void (*)(u32, u32, u32, u32))0x14d1c0)(cl.want, 0, 0x1359d0, (u32)(unsigned long)cl.staged);
+            for (i = 0; i < 0x228 / 4; i++) { cl_read.staged[i] = 0; LOOP_PAD(); }
+            cl_read.staged[0x84] = cl.want;
+            cl_read.state = 1;
+            ((void (*)(u32, u32, u32, u32))0x14d1c0)(cl.want, 0, 0x1359d0, (u32)(unsigned long)cl_read.staged);
         }
     }
     cl.want = 0; cl.urgent = ~0u;
@@ -133,7 +142,7 @@ static void cl_begin(u8 *scene)
     cl.length = cl.length_was = cs_beam_length(0);
     for (row = 0; row < CL_ROWS; row++) { cl.was[row] = chosen[row]; LOOP_PAD(); }
     for (row = 0; row < CL_HELD; row++) { cl.held[row].fid = cl.held[row].entry = cl.held[row].used = 0; LOOP_PAD(); }
-    cl.scene = scene; cl.open = 1; cl.tick = 1; cl.font = cl.slot = cl.top = cl.want = cl.loading = 0; cl.urgent = ~0u;
+    cl.scene = scene; cl.open = 1; cl.tick = 1; cl.font = cl.slot = cl.top = cl.want = cl_read.state = 0; cl.urgent = ~0u;
     cl.rows = cl_fid(CHOICE_PAGE_KIND, CHOICE_LOOKS + skin.menu_look);
     if (cl.rows) ((void (*)(u32))0x136190)(cl.rows);
     ((void (*)(u32))0x136190)(452);                 /* the font of the names */
@@ -165,8 +174,8 @@ static void cl_end(u8 *scene)
     if (!changed) return;
     cs_beam_choose(0, cl.length); cs_beam_choose(1, cl.length);
     skins_use(&now);
-    menu.draft = menu_control.options; menu_customize = customize; menu.skins = 1;
-    if (!menu_save()) menu.skins = 0;
+    menu.skins = 1;
+    if (!ch_save()) menu.skins = 0;
 }
 
 /* ---- its pictures */
@@ -205,12 +214,6 @@ static s32 cl_cell(s32 cell) { return ch_state(cl.scene)[12] == CL_BEAMS ? CL_NO
 
 /* ---- the lanes at the side */
 enum { CL_LANES = 56, CL_HIT = 319, CL_LAYER = 10 };
-static const u8 cl_lane[8] = { 57, 88, 106, 120, 138, 152, 170, 184 };
-static void cl_clip(u32 handle, s32 tick, s32 x, s32 y, s32 wide, s32 high)
-{
-    static const short room[4] = { CL_LANES, 0, 144, CL_HIT + 2 };
-    ((void (*)(u32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, const short *, s32, s32))0x12fae0)(handle, tick, x, y, wide, high, 0, 0, 100, 90, 0, 2, room, CL_LAYER, 0);
-}
 /* the cover of the lanes, for the scene's callback 30 */
 static s32 cl_cover(void)
 {
@@ -232,12 +235,11 @@ static void cl_notes(s32 n)
     if (n >= cl_random(CL_NOTES)) n = 0;
     fid = cl_fid(CHOICE_VIEW_KIND, n + 1);
     if (!cl_there(fid, 0)) return;
-    for (i = 0; i < 8; i++) { E8_DRAW(fid << 16 | (i ? ~i & 1 : 2), cl_lane[i], TOP + (from[i] + cl.tick * SPEED) % HIGH, 100, n ? skin.field[0].zoom_skin : skin.field[0].zoom, 0, 0, 100, 0, 2, (u32)room, CL_LAYER + 1); LOOP_PAD(); }
+    for (i = 0; i < 8; i++) { E8_DRAW(fid << 16 | (i ? ~i & 1 : 2), ch_lane[i], TOP + (from[i] + cl.tick * SPEED) % HIGH, 100, n ? skin.field[0].zoom_skin : skin.field[0].zoom, 0, 0, 100, 0, 2, (u32)room, CL_LAYER + 1); LOOP_PAD(); }
 }
 /* P-GREAT as it flashes, then GREAT, with a combo of one to four digits */
 static void cl_judge(s32 n)
 {
-    static const short screen[4] = { 0, 0, 640, 480 };
     static const u16 combo[4] = { 7, 58, 371, 1234 };
     const judge_choice_t *choice;
     u32 phase = cl.tick / 90 % 8, colour = phase < 4 ? cl.tick / 4 % 3 : 3, fid, digits = phase % 4 + 1, value = combo[phase % 4], i;
@@ -246,30 +248,25 @@ static void cl_judge(s32 n)
     if (n >= cl_random(CL_JUDGE)) n = 0;
     choice = &skin.set->j[n]; fid = cl_fid(CHOICE_VIEW_KIND, CHOICE_STEP + n + 1);
     if (!cl_there(fid, 0)) return;
-    E8_DRAW(fid << 16 | colour, x + choice->place[digits - 1], y, 100, 100, 0, 0, 100, 0, 2, (u32)screen, CL_LAYER);
-    for (i = digits; i--; value /= 10) { E8_DRAW(fid << 16 | (4 + 4 * (value % 10) + colour), x + choice->place[8 + digits - 1] + (s32)i * (choice->step ? (s32)(choice->step >> 8 * (digits - 1) & 255) : 16), y, 100, 100, 0, 0, 100, 0, 2, (u32)screen, CL_LAYER); LOOP_PAD(); }
+    E8_DRAW(fid << 16 | colour, x + choice->place[digits - 1], y, 100, 100, 0, 0, 100, 0, 2, (u32)ch_screen, CL_LAYER);
+    for (i = digits; i--; value /= 10) { E8_DRAW(fid << 16 | (4 + 4 * (value % 10) + colour), x + choice->place[8 + digits - 1] + (s32)i * (choice->step ? (s32)(choice->step >> 8 * (digits - 1) & 255) : 16), y, 100, 100, 0, 0, 100, 0, 2, (u32)ch_screen, CL_LAYER); LOOP_PAD(); }
 }
 static void cl_burst(s32 n)
 {
     enum { EVERY = 60, KEY = 4 };
     const struct custom_art_pack *p = cl_chosen_pack(CL_BURST, n);
     if (!p || !cl_there(p->fid, 0)) return;
-    if (cl.tick % EVERY < p->frames) cl_clip(p->fid << 16, cl.tick % EVERY, cl_lane[KEY] + 8, CL_HIT, 75, 100);
+    if (cl.tick % EVERY < p->frames) {
+        static const short room[4] = { CL_LANES, 0, 144, CL_HIT + 2 };
+        ch_clip(p->fid << 16, cl.tick % EVERY, ch_lane[KEY] + 8, CL_HIT, 75, 100, 0, 0, 100, 90, 0, 2, room, CL_LAYER, 0);
+    }
 }
-/* a hand that plays: each lane is held for a while */
 static void cl_beams(s32 n)
 {
-    enum { EVERY = 64, HELD = 26, UP = 3, GONE = 20 };
-    static const u8 own[3] = { 0x19, 0x1a, 0x18 }, narrow[3] = { 61, 65, 59 }, from[8] = { 0, 0, 32, 16, 48, 0, 32, 16 };
+    const s32 *state = ch_state(cl.scene);
     const struct custom_art_pack *p = pb_pack(n >= cl_random(CL_BEAMS) ? 0 : n);
-    s32 percent = cs_beam_percent(ch_state(cl.scene)[0] == 2 && ch_state(cl.scene)[12] == CL_BEAMS && ch_state(cl.scene)[30] >= cl.count[CL_BEAMS] ? CL_LENGTHS - 1 - (ch_state(cl.scene)[30] - cl.count[CL_BEAMS]) : cl.length);
-    if (p && !cl_there(p->fid, 0)) return;
-    for (u32 i = 0; i < 8; i++) {
-        u32 kind = !i ? 0 : 2 - (i & 1), at = (cl.tick + from[i]) % EVERY, tick = at < UP ? at : at < HELD ? UP : at - HELD + UP;
-        LOOP_PAD();
-        if (tick >= GONE) continue;
-        cl_clip(p ? p->fid << 16 | kind : 109u << 16 | own[kind], tick, cl_lane[i], CL_HIT + 2 - 256 * percent / 100, p ? narrow[kind] : 100, percent);
-    }
+    s32 on = state[0] == 2 ? state[30] - cl.count[CL_BEAMS] : -1;
+    if (!p || cl_there(p->fid, 0)) ch_beams(p, cs_beam_percent(on < 0 ? cl.length : CL_LENGTHS - 1 - on), cl.tick);
 }
 /* after the game's own picture of the play screen */
 static void cl_view(void)
@@ -285,7 +282,6 @@ static void cl_view(void)
 
 /* ---- a list */
 #define cl_sprite(n) ((u32 *)(unsigned long)ch_state(cl.scene)[n])
-enum { CL_WIDE_LIGHT = 92, CL_TALL_LIGHT = 180 };      /* round one of the lengths, % */
 enum { CL_HELP = 3, CL_LIST = 8, CL_LANE_COVER = 10, CL_LIGHT };
 #define cl_done(sprite) ((s32 (*)(u32 *))0x130dd0)(sprite)
 #define cl_sound(n) ((void (*)(u32))0x140260)(n)
@@ -297,20 +293,13 @@ static void cl_light(s32 x, s32 y)
     if (state[25] == x && state[27] == y) return;
     state[26] = state[25]; state[28] = state[27]; state[25] = x; state[27] = y; state[29] = 0;
 }
-static void cl_light_tall(s32 x, s32 y)
-{
-    enum { LIGHT = 0x24, TURN = 60 };
-    static const short screen[4] = { 0, 0, 640, 480 };
-    ((void (*)(u32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, const short *, s32, s32))0x12fae0)(CH_SCREEN | LIGHT, cl.tick % TURN, x, y, CL_WIDE_LIGHT, CL_TALL_LIGHT, 0, 0, 100, 100, 0, 2, screen, 5, 0);
-}
 /* as the game does it: a quarter of a sine in ten frames */
-static void cl_light_moves(s32 tall)
+static void cl_light_moves(void)
 {
     s32 *state = ch_state(cl.scene), t = state[29] < 10 ? state[29]++ : 10, way = 200 * t - 10 * t * t;          /* of 1000 */
     short x = state[26] + (state[25] - state[26]) * way / 1000, y = state[28] + (state[27] - state[28]) * way / 1000;
     ((short *)cl_sprite(CL_LIGHT))[4] = x; ((short *)cl_sprite(CL_LIGHT))[5] = y;
-    if (!tall) { ((void (*)(u32 *, u32))0x130a70)(cl_sprite(CL_LIGHT), 5); return; }
-    cl_light_tall(x, y);
+    ((void (*)(u32 *, u32))0x130a70)(cl_sprite(CL_LIGHT), 5);
 }
 static s32 cl_pressed(void)
 {
@@ -355,7 +344,7 @@ static void cl_list(void)
     if (cl_done(cl_sprite(CL_LIST))) spr_set(cl_sprite(CL_LIST), CH_SCREEN | (count <= CL_ICONS ? CL_ALONE : CL_PAGE + cl.slot), 1);
     cl_title(row, state[30], 284, 90);
     if (now == CL_OPENS || now == CL_TO_FIRST || now == CL_TO_SECOND) return;
-    cl_light_moves(0);
+    cl_light_moves();
     for (n = state[30] / CL_ICONS, step = -1; step < 2; step += 2) { cl_picture(row, (n + step) * CL_ICONS, 3); LOOP_PAD(); }          /* the pages before and after it */
     if ((step = cl_pressed()) || (step = cl_leaf())) {
         n = state[30] + step;
@@ -376,16 +365,9 @@ static void cl_list(void)
 
 /* ---- the keybeams with their length below them, one cursor for both; OK takes one of a part and stays */
 enum { CL_LINES = 3, CL_LENGTH_TOP = 292 };
-enum { CL_MARK = 54 };                                  /* the game's own sprite beside what is chosen */
-static void cl_mark(s32 x, s32 y, s32 high)
-{
-    static const short screen[4] = { 0, 0, 640, 480 };
-    E8_DRAW(CH_SCREEN | CL_MARK, x, y, 100, high, 0, 0, 100, 0, 2, (u32)screen, 7);
-}
 static void cl_beam_page(void)
 {
-    static const short screen[4] = { 0, 0, 640, 480 };
-    s32 *state = ch_state(cl.scene), count = cl.count[CL_BEAMS], now = cl_sprite(CL_LIST)[0] & 0xffff, n, k, on = state[30], beam, step;
+    s32 *state = ch_state(cl.scene), count = cl.count[CL_BEAMS], now = cl_sprite(CL_LIST)[0] & 0xffff, n, on = state[30], beam, step;
     u32 lengths = cl_fid(CHOICE_PAGE_KIND, CHOICE_LENGTHS);
     ch_view(cl.scene);
     if (cl_done(cl_sprite(CL_LIST))) spr_set(cl_sprite(CL_LIST), CH_SCREEN | CL_ALONE, 1);
@@ -395,45 +377,36 @@ static void cl_beam_page(void)
     if (on < count) { if (on / 4 < cl.top) cl.top = on / 4; if (on / 4 >= cl.top + CL_LINES) cl.top = on / 4 - CL_LINES + 1; }
     for (n = 4 * cl.top; n < count && n < 4 * (cl.top + CL_LINES); n++) {
         s32 x = 230 + 102 * (n % 4), y = 140 + 45 * (n / 4 - cl.top), icon = cl_picture(CL_BEAMS, n, 1);
-        if (icon != -1) E8_DRAW(icon, x, y, 100, 100, 0, 0, 100, 0, 2, (u32)screen, 7);
-        E8_DRAW(n == cl_random(CL_BEAMS) ? CH_RANDOM_NAME : cl_row_art(CL_LABEL + CL_BEAMS - CL_NOTES), x + 2, y + 33, 100, 100, 0, 0, 100, 0, 2, (u32)screen, 7);
-        if (n == state[13 + CL_BEAMS]) cl_mark(x - 10, y - 3, 100);
+        if (icon != -1) E8_DRAW(icon, x, y, 100, 100, 0, 0, 100, 0, 2, (u32)ch_screen, 7);
+        E8_DRAW(n == cl_random(CL_BEAMS) ? CH_RANDOM_NAME : cl_row_art(CL_LABEL + CL_BEAMS - CL_NOTES), x + 2, y + 33, 100, 100, 0, 0, 100, 0, 2, (u32)ch_screen, 7);
+        if (n == state[13 + CL_BEAMS]) ch_mark(x - 10, y - 3, 100);
         LOOP_PAD();
     }
-    E8_DRAW(cl_row_art(CL_LENGTH), 226, 275, 100, 100, 0, 0, 100, 0, 2, (u32)screen, 7);
-    for (s32 place = 0; place < CL_LENGTHS; place++) {
-        s32 x = 230 + 136 * place;
-        k = CL_LENGTHS - 1 - place;                     /* the shortest first */
-        if (cl_there(lengths, 1)) E8_DRAW(lengths << 16 | ((beam == cl_random(CL_BEAMS) ? 0 : beam) * CL_LENGTHS + k), x, CL_LENGTH_TOP, 100, 100, 0, 0, 100, 0, 2, (u32)screen, 7);
-        E8_DRAW(cl_row_art(CL_LENGTH_LABEL + k), x, CL_LENGTH_TOP + 60, 100, 100, 0, 0, 100, 0, 2, (u32)screen, 7);
-        if (k == cl.length) cl_mark(x - 10, CL_LENGTH_TOP - 3, 130);
-        LOOP_PAD();
-    }
-    cl_light_moves(on >= count);
+    E8_DRAW(cl_row_art(CL_LENGTH), 226, 275, 100, 100, 0, 0, 100, 0, 2, (u32)ch_screen, 7);
+    ch_lengths(cl_there(lengths, 1) ? lengths << 16 | (beam == cl_random(CL_BEAMS) ? 0 : beam) * CL_LENGTHS : 0, cl_row_art(CL_LENGTH_LABEL), CL_LENGTH_TOP, cl.length, on - count, cl.tick);
+    if (on < count) cl_light_moves();
     if ((step = cl_pressed()) || (step = cl_leaf() / 5)) {
         n = on + step;
         state[30] = n = step * step > 1 && (n < 0 || n >= count + CL_LENGTHS) ? on : (n + count + CL_LENGTHS) % (count + CL_LENGTHS);
         if (n < count) { s32 line = n / 4, top = line < cl.top ? line : line >= cl.top + CL_LINES ? line - CL_LINES + 1 : cl.top; cl_light(216 + 102 * (n % 4), 133 + 45 * (line - top)); }
-        else cl_light(216 + 136 * (n - count), CL_LENGTH_TOP - 9);
         cl_sound(CL_MOVE);
     } else if (((s32 (*)(void))0x130490)()) { cl_sound(CL_OK); if (on < count) state[13 + CL_BEAMS] = on; else cl.length = CL_LENGTHS - 1 - (on - count); }
     else if (((s32 (*)(void))0x130450)()) { cl_sound(CL_BACK); cl_leave(); }
 }
 
-/* a list, and the rows before one is opened: in place of the scene's calls to 0x15bff0 and 0x15cea0 */
-void ch_choose(u8 *scene)
+/* in place of 0x15bff0 and 0x15cea0 */
+static __attribute__((noinline)) void cl_choose(u8 *scene)
 {
-    if (skin.home_game || ch_state(scene)[12] == CL_MUSIC) ((void (*)(u8 *))0x15bff0)(scene);
+    if (ch_state(scene)[12] == CL_MUSIC) ((void (*)(u8 *))0x15bff0)(scene);
     else if (ch_state(scene)[12] == CL_BEAMS) cl_beam_page();
     else cl_list();
 }
-void ch_rows(u8 *scene)
+static __attribute__((noinline)) void cl_rows(u8 *scene)
 {
     s32 *state = ch_state(scene), n;
-    if (!skin.home_game && cl.open == 2) { ch_view(scene); if (!cl.loading) state[0] = 3; return; }
+    if (cl.open == 2) { ch_view(scene); if (!cl_read.state) state[0] = 3; return; }
     ((void (*)(u8 *))0x15cea0)(scene);
-    if (skin.home_game) return;
-    if (state[0] == 3) { cl.open = 2; if (cl.loading) state[0] = 1; }        /* not while the loader writes */
+    if (state[0] == 3) { cl.open = 2; if (cl_read.state) state[0] = 1; }         /* not while the loader writes */
     if (state[0] != 2 || state[12] == CL_MUSIC) return;
     n = state[30]; cl.slot = 0; cl.base[0] = cl.base[1] = n / CL_ICONS * CL_ICONS;
     spr_set(cl_sprite(CL_LIST), CH_SCREEN | CL_OPENS, 0x10);
@@ -441,3 +414,6 @@ void ch_rows(u8 *scene)
     cl.top = n / 4 < CL_LINES ? 0 : n / 4 - CL_LINES + 1;
     state[26] = state[25] = 216 + 102 * (n % 4); state[28] = state[27] = 133 + 45 * (n / 4 - cl.top);
 }
+#if defined(__mips__)
+#pragma clang section text="" rodata="" data="" bss=""
+#endif
