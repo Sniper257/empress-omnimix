@@ -367,6 +367,10 @@ class KeyWindow(unittest.TestCase):
         number = lambda name: int(re.search(r'#define %s (\d+)' % name, c)[1])
         self.assertEqual((number('OK_ROWS'), number('OK_HEADING'), number('OK_PITCH'), number('OK_LIGHT')), (O.ROWS, O.HEAD, O.ROW, O.LIGHT))
         self.assertIn('#define OK_ROW (0x1290000u+%d)' % (M.screens.REMOD_BOX + 1), c)
+        names = [name for _, options in O.GROUPS for name, *_ in options]
+        self.assertEqual(names[first[1] + number('OK_HARD')], 'HARD')
+        self.assertEqual([n % O.ROWS for n in O.hard()], [names.index('HARD')] * 2)
+        self.assertIn('#define OK_HAZARD (0x1290000u+%d) ' % M.screens.HARD, c)
         for names in O.LONG, O.SHORT:
             self.assertLessEqual({n for _, options in O.GROUPS for n, place, small in options if small is None}, set(names))
 
