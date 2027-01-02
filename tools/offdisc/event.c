@@ -599,11 +599,13 @@ static void event_step(u8 *scene)
  * launcher's, the arcade's own; then SIRIUS's black one and the five styles' (sirius_customize.py), or Resort Anthem's other three or Lincle's
  * other two (resort_customize.py, lincle_customize.py); after them EMPRESS's own and with SIRIUS's its pop'n one, here EVENT_FRAMES + the game's number of them. */
 static u32 cs_native_asset(u32 category), ca_random(u32 n);
+static s32 shop_open(s32 category, s32 n);       /* shop.c: 1 but for what Lincle sells and the player has not */
 
 /* whether one of its choices was won: a style's frame opens with a song of its folder, as the gallery's picture does */
 static s32 frame_won(s32 n)
 {
-    if (skin.home_game >= GAME_RESORT) return n < 1 || n >= (s32)OWN_FRAMES(skin.home_game) || prize_open(NARRATOR_SONGS + n - 1);
+    if (skin.home_game == GAME_LINCLE) return shop_open(0, n);
+    if (skin.home_game == GAME_RESORT) return n < 1 || n >= (s32)OWN_FRAMES(skin.home_game) || prize_open(NARRATOR_SONGS + n - 1);
     return !sdb.event || event_all() || n < 2 || n >= (s32)OWN_FRAMES(GAME_SIRIUS) || (ev_kept[4] >> (n - 2) * 4 & 15);
 }
 
@@ -623,6 +625,7 @@ static s32 reward_won(s32 i)
 static s32 cover_won(s32 n)
 {
     n -= OWN_COVER;                                             /* the second is no song's */
+    if (skin.home_game == GAME_LINCLE) return shop_open(1, n + OWN_COVER);
     return skin.home_game != GAME_SIRIUS || n < 0 || n == 1 || n >= (s32)OWN_COVERS(GAME_SIRIUS) || reward_won(n - (n > 1));
 }
 /* SIRIUS's turntable and explosion as EMPRESS opens her own: 300 DJ POINT, SINGLE and DOUBLE together; 1st dan on either side */
@@ -668,7 +671,9 @@ static s32 event_frame_of(void)
 /* 0x196a90: whether CUSTOMIZE offers a choice */
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
-    if (skin.home_game >= GAME_RESORT) return !kind ? frame_won(n) : kind == 5 ? narrator_won(n) : kind != 4 || n < (s32)OWN_MUSICS(skin.home_game) + 2;      /* the arrow below the music is there for more */
+    if (skin.home_game >= GAME_RESORT && kind == 4 && n >= (s32)OWN_MUSICS(skin.home_game) + 2) return 0;       /* the arrow below the music is there for more */
+    if (skin.home_game == GAME_LINCLE) return shop_open(kind, n);
+    if (skin.home_game == GAME_RESORT) return !kind ? frame_won(n) : kind != 5 || narrator_won(n);
     if (skin.home_game && sdb.event) return !kind ? frame_won(n) : kind == 1 ? cover_won(n) : kind == 2 ? n != OWN_TURNTABLE || item_won(0) : kind == 3 ? n != OWN_EXPLOSION || item_won(1) : kind != 4 || music_won(n);
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return state[4 + kind * 0x4d + n];

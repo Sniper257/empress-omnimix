@@ -1,7 +1,7 @@
 /* What CUSTOMIZE of Resort Anthem's and Lincle's PS2 games has locked at first. Two of their narrators: each with a FULL COMBO on a song of
  * its own, NORMAL or more, SINGLE or DOUBLE, as EMPRESS opens hers. The frames but the first: in Resort Anthem by clearing a song of the JAPAN
  * TOUR, of the WORLD TOUR, ANTHEM LANDING or Beach Side Bunny; in Lincle by the kingdom's Beridzebeth, then by the last boss of its second map. What
- * cannot be won here, as its song is not installed, is open. Included by event.c; popup.c shows what was won. */
+ * cannot be won here, as its song is not installed, is open. In Lincle the shop sells them, too (shop.c). Included by event.c; popup.c shows what was won. */
 enum { PRIZES = NARRATOR_SONGS + OWN_FRAMES(GAME_RESORT) - 1 };
 static s32 prize_lamp(s32 key, s32 need)
 {

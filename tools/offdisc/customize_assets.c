@@ -14,6 +14,8 @@ u32 lift_particle_y;
 #endif
 static const struct cs_preferences *ca_prefs(void){return cs_live?cs_live:&customize;}
 static u32 ca_random(u32 n){return CS_NATIVE(0x1d7aa0,u32 (*)(u32))(n);}
+/* one of a category's first n choices that the player has */
+static u32 ca_random_of(u32 category,u32 n){u32 v;do{v=ca_random(n);LOOP_PAD();}while(!shop_open(category,v));return v;}
 /* Keep this tiny resolver at its call sites. Outlining it solely to share with
  * the preview would spend the full-library resident tail needed by MPEG. */
 static __attribute__((always_inline)) inline u32 ca_cover_resolve(u32 v){
@@ -23,8 +25,8 @@ static __attribute__((always_inline)) inline u32 ca_cover_resolve(u32 v){
 }
 /* The PS2 game of an arcade has the game's CUSTOMIZE only, with the arcade's own among the choices: what is played with, RANDOM decided. */
 static void ca_pick(void){
- u32 v=cs_native_asset(2),game=skin.home_game,own=item_won(0)?OWN_TURNTABLES(game):0;ca.pick[0]=v==OWN_TURNTABLE_RANDOM(game)?ca_random(OWN_TURNTABLE+own):v==OWN_TURNTABLE&&!own?0:v;
- v=cs_native_asset(3);own=item_won(1)?OWN_EXPLOSIONS(game):0;ca.pick[1]=v==OWN_EXPLOSION_RANDOM(game)?ca_random(OWN_EXPLOSION+own):v==OWN_EXPLOSION&&!own?0:v;
+ u32 v=cs_native_asset(2),game=skin.home_game,own=item_won(0)?OWN_TURNTABLES(game):0;ca.pick[0]=v==OWN_TURNTABLE_RANDOM(game)?ca_random_of(2,OWN_TURNTABLE+own):v==OWN_TURNTABLE&&!own?0:v;
+ v=cs_native_asset(3);own=item_won(1)?OWN_EXPLOSIONS(game):0;ca.pick[1]=v==OWN_EXPLOSION_RANDOM(game)?ca_random_of(3,OWN_EXPLOSION+own):v==OWN_EXPLOSION&&!own?0:v;
  v=cs_native_asset(1);
  if(v==OWN_COVER_RANDOM(game))do{v=ca_random(OWN_COVER_RANDOM(game));if(v==2||v==10||v==15)v=0;LOOP_PAD();}while(!cover_won(v));
  if(!cover_won(v))v=0;
@@ -40,7 +42,8 @@ static s32 ca_own_cover(u32 v){
 /* S-RANDOM's burst for one hit, where the arcade's own is loaded (its last): it is one of ten then. ca.native = the lanes, a bit each,
  * whose burst is the game's. */
 static s32 ca_burst(u32 side,u32 lane){
- u32 v=ca_random(OWN_EXPLOSION+item_won(1));
+ u32 v,last=OWN_EXPLOSIONS(skin.home_game)-1;
+ do{v=ca_random(OWN_EXPLOSION+item_won(1));LOOP_PAD();}while(!shop_open(3,v<OWN_EXPLOSION?v:v+last));
  ca.native[side]=(ca.native[side]&~(1u<<lane))|(v<OWN_EXPLOSION)<<lane;
  return v<OWN_EXPLOSION?v:0;
 }

@@ -112,9 +112,7 @@ def offered(native, arts, titles=None, offer=None):
     S += map(N.Sprite, [*burst_icons, *(sirius.disc_icon(native, d[0].image.convert('RGBA')) for d in turning), *covers, *(sirius.cover_icon(native, c) for c in covers),
                         *(sirius.framed_view(f) for f in frames), *(frame_icon(native, sky, f) for f in frames), *offer.names(native, arts, titles)])
     A += [*bursts, *(sirius.turning(N, M.still, d) for d in turning)]
-    for n in NAMES:
-        S[n].image = offer.plate(native)
-    for n, image in offer.narrators(native, titles).items():
+    for n, image in {**offer.narrators(native, titles), **{n: offer.plate(native) for n in NAMES}}.items():        # made first: they take letters from each other's plates
         S[n].image = image
 
 

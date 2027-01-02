@@ -36,7 +36,7 @@ class Choices(unittest.TestCase):
         native = SimpleNamespace(image=lambda n: Image.new('RGBA', (140, 14), (n - 600, 0, 0, 255)), sprites={n: SimpleNamespace(size=(140, 14)) for n in range(600, 630)})
         self.assertEqual([C.word(native, 'NOTES', small).size[0] for small in (False, True)], [70, 9 + 9 + 8 + 8 + 9 + 4])
         self.assertEqual(C.word(native, 'FULL COMBO', False).size[0], 9 * 14 + 6)
-        self.assertEqual(C.word(native, 'QPRO SHOP', False).size[0], 8 * 14 + 6)
+        self.assertEqual(C.word(native, 'DELLAR SHOP', False).size[0], 10 * 14 + 6)
         self.assertEqual(C.word(native, 'FULL COMBO 10', True).size[0], 100)            # the next label begins after 102
 
     def test_digits_are_strokes_of_the_small_letters(self):

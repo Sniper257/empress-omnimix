@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lincle_qpro as Q  # noqa: E402
 import lincle_qpro_own as W  # noqa: E402
 import lincle_qpro_screen as S  # noqa: E402
+import lincle_shop as G  # noqa: E402
 from builder_text import TEXT  # noqa: E402
 import native_anim as N  # noqa: E402
 from fast_lzss import lzss  # noqa: E402
@@ -63,15 +64,33 @@ class LincleQpro(unittest.TestCase):
             if treasure != 'RANK':
                 self.assertTrue(does.endswith(' X %g' % (tenths[int(level)] / 10)))
         # the sprites after the parts, in qpro_screen.c's order
-        names = dict(QPRO_PLACES=223, SHOP_KINDS=6, QPRO_STARS=3, TREASURES=3, SHOP_TREASURES=11)
+        names = dict(QPRO_PLACES=223, SHOP_KINDS=14, QPRO_STARS=3, TREASURES=3, SHOP_TREASURES=11, NARRATOR_SONGS=2, BOSSES=9)
         at = 0
         for item in re.search(r'enum \{ (QS_KIND.*?) \}', screen, re.S).group(1).split(','):
             name, _, value = item.strip().partition(' = ')
             names[name] = at = eval(value, {}, names) if value else at + 1
-        words = [*S.WORDS, *S.ICONS, 'slot', 'chosen']
-        for name, word in ('QS_DIGIT', '0'), ('QS_GOAL', 'GOAL'), ('QS_MISSING', 'MISSING'), ('QS_LEVEL', 'FIRST BUY LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'):
+        words = [*S.WORDS, *S.ICONS, *S.ICONS, 'slot', 'chosen', 'IN USE', *S.OR, *range(9), *range(9), 'left', 'right', '-1', 'goods']
+        for name, word in ('QS_DIGIT', '0'), ('QS_GOAL', 'GOAL'), ('QS_MISSING', 'MISSING'), ('QS_LEVEL', 'FIRST BUY LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'), ('QS_USED', 'IN USE'), ('QS_OR_COMBO', S.OR[1]), ('QS_LEFT', 'left'), ('QS_LESS', '-1'), ('QS_GOODS', 'goods'):
             self.assertEqual(words[names[name] - names['QS_KIND']], word)
-        self.assertEqual(len(words), names['QS_CHOSEN'] - names['QS_KIND'] + 1)
+        self.assertEqual(len(words), names['QS_GOODS'] - names['QS_KIND'] + 1)
+
+    def test_the_large_pictures_are_the_shops(self):
+        header, screen, art = ((OFFDISC / name).read_text(encoding='utf-8') for name in ('songdb.h', 'qpro_screen.c', 'custom_art.h'))
+        self.assertEqual(G.VIEW, tuple(map(int, re.search(r'QS_VIEW_BYTES \(1024 \+ (\d+) \* (\d+)\)', screen).groups())))
+        offer = G.lincle_customize.OFFER
+        # frames, covers, turntables, explosions, music, voices, notes, FULL COMBOs: as many as shop.c has
+        counts = len(offer.frames) + 1, 36 + len(offer.covers) - len(G.IN_PLACE), 9 + len(offer.turntables), 9 + len(offer.explosions), 1 + offer.musics, 3, G.note_choices.KINDS, len(G.note_choices.COMBOS)
+        self.assertEqual(sum(counts), int(re.search(r'SHOP_PLACES (\d+)', header).group(1)))
+        self.assertEqual(G.IN_PLACE, tuple(map(int, re.search(r'COVERS_IN_PLACE \{([^}]*)\}', art).group(1).split(','))))
+        self.assertEqual(len(G.view(Image.new('RGBA', (54, 33), (1, 2, 3, 255)))), 1024 + G.VIEW[0] * G.VIEW[1])
+
+    def test_a_treasure_without_its_mark(self):
+        ring = Image.new('RGBA', (20, 24))
+        ring.paste((9, 8, 7, 255), (12, 1, 14, 8))
+        ring.paste((0, 255, 255, 255), S.MARK)
+        self.assertEqual([S.unmarked(ring, False).getpixel((x, 4)) for x in (5, 6, 7, 1)], [(0, 0, 0, 0), (9, 8, 7, 255), (9, 8, 7, 255), (0, 0, 0, 0)])
+        chain = S.unmarked(ring, True)
+        self.assertEqual(chain.getpixel((2, 2))[3], 0)
 
     def test_pictures_lie_beside_each_other(self):
         for size, pictures in Q.SHEETS.values():

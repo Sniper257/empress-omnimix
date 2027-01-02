@@ -3,7 +3,7 @@
  * containers with the pictures are there. Every kind of notes is in the containers of the notes; a FULL COMBO is another file for
  * each of the two. Below them in LINCLE PS2 is a row that is no choice: OK on it opens qpro_screen.c. Included by songdb.c. */
 enum { CH_NOTES, CH_COMBO, CH_ROWS, CH_QPRO = CH_ROWS };
-enum { CH_FIRST = 6, CH_SCREEN = 453 << 16, CH_RANDOM_ICON = 0x264fa0 + 36 * 4, CH_RANDOM_NAME = CH_SCREEN | 622 };
+enum { CH_FIRST = 6, CH_SCREEN = 453 << 16, CH_LOCKED = CH_SCREEN | 111, CH_RANDOM_ICON = 0x264fa0 + 36 * 4, CH_RANDOM_NAME = CH_SCREEN | 622 };
 enum { CH_ICON, CH_NEW, CH_NEW_PLATE, CH_NAME };        /* the parts of a row (0x15af20) */
 static const u8 ch_count[CH_ROWS + 1] = { NOTE_KINDS, LINCLE_COMBOS + 1, 1 };   /* then RANDOM; one icon for the Qpro */
 #define ch_state(scene) (*(s32 **)((scene) + 0xd4))     /* 0: 1 the categories, 2 one's choices; 12: the category; 13 and on: what is chosen in each; 30: the cursor */
@@ -17,7 +17,7 @@ static u32 ch_there(void)
 static u32 ch_kept(u32 row)
 {
     u32 n = ev_kept[6] >> (21 + 4 * row) & 15;
-    return n <= ch_count[row] ? n : 0;
+    return n <= ch_count[row] && shop_open(CH_FIRST + row, n) ? n : 0;
 }
 
 static u32 ch_note(u32 wide, u32 kind, u32 i)
@@ -33,8 +33,8 @@ static void ch_put(void)
     static u32 file[2][2];
     if (!ch_there()) return;
     u32 notes = ch_kept(CH_NOTES), combo = ch_kept(CH_COMBO), w, i;
-    if (notes == ch_count[CH_NOTES]) notes = ca_random(notes);
-    if (combo == ch_count[CH_COMBO]) combo = ca_random(combo);
+    if (notes == ch_count[CH_NOTES]) notes = ca_random_of(CH_FIRST + CH_NOTES, notes);
+    if (combo == ch_count[CH_COMBO]) combo = ca_random_of(CH_FIRST + CH_COMBO, combo);
     for (w = 0; w < 2; w++) {
         u32 *entry = skin_word(SKIN_ENTRIES + skin_note_cont[w] * 16) + 1, hand[4];
         for (i = 0; i < 4; i++) { hand[i] = ch_note(w, notes, i); LOOP_PAD(); }
@@ -57,6 +57,7 @@ static u32 ch_picture(s32 category, u32 n)
 s32 ch_icon(u8 *scene, s32 category, s32 n)
 {
     if (category < CH_FIRST) return ((s32 (*)(u8 *, s32, s32))0x15baa0)(scene, category, n);
+    if (!shop_open(category, n)) return CH_LOCKED;
     return n < ch_count[category - CH_FIRST] ? (s32)ch_picture(category, n) : *(s32 *)CH_RANDOM_ICON;
 }
 

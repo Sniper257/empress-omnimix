@@ -403,6 +403,9 @@ for va,target,sym in ((0x18bd88,0x1923a0,'sort_rows_hook'),(0x191f7c,0x1923a0,'s
     assert va not in HOOKS
     HOOKS[va]=(JAL(target),'jal',sym)
 assert 0x155c6c not in HOOKS
+for va,sym in (0x1d84d0,'shop_random_hook'),(0x1d8688,'shop_random_hook'),(0x1d8440,'shop_random_hook'),(0x1d8734,'shop_random_hook'),(0x1d84e8,'shop_random_again_hook'),(0x1d86a0,'shop_random_again_hook'):     # shop.c
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(0x1d7aa0),'jal',sym)
 HOOKS[0x155c6c]=(JAL(0x136190),'jal','mode_load_hook')                                      # mode_name.c
 for va,orig,kind,sym in ((0x1cbd50,JAL(0x1d8600),'jal','options_keep_hook'),(0x22d010,JAL(0x1d8600),'jal','options_keep_hook'),(0x1a31e0,JAL(0x1686f0),'jal','options_keep_all_hook'),
                          (0x1cbd20,0x0805cac0,'j','options_back_hook'),(0x22cfe0,0x0805cac0,'j','options_back_hook'),(0x1a3190,JAL(0x172b00),'jal','options_back_hook')):       # options_kept.c

@@ -24,19 +24,19 @@ FILE = 'notes%02d'
 WIDTHS = {109: (17, 13, 30, 30), 146: (26, 22, 49, 49)}
 OWN = 606, 610, 601                                     # the game's own in 109
 COMBOS, COMBO_CLIP = tuple('fcombo%02d' % n for n in range(10)), '1p_fullcombo'
-COMBO_FRAMES = {2: 45, 8: 40, 9: 50}                    # the one that shows best which it is, FRAME for the others
+COMBO_FRAMES = {2: 45, 8: 40, 9: 65}                    # the one that shows best which it is, FRAME for the others
 COMBO_FRAME, COMBO_BOX = 25, (25, 195, 169, 275)        # and the part of the screen
 QPRO_BOX = 1, 12, 95, 63                                # the part of a figure's box
 ICON_ROWS = ((0, 1), 5), ((2,), 15)                     # of a kind's pictures, and how far down in the icon
 GAP = 3
 # Letters of CUSTOMIZE's own words: (sprite, first column, last), the lit words and the small ones; None = a space
 LARGE, SMALL = (6, 0), (2, 1)                           # a space, and what is between two letters
-LETTERS = {'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
+LETTERS = {'A': ((612, 14, 28), None), 'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
            'S': ((614, 70, 84), (619, 50, 59)), 'F': ((615, 0, 14), (623, 0, 8)), 'U': ((613, 14, 28), (620, 9, 17)), 'L': ((612, 0, 14), (619, 30, 39)),
            'C': ((612, 62, 76), (618, 41, 49)), 'M': ((615, 42, 56), (623, 29, 39)), 'B': ((613, 90, 104), (620, 56, 64)),
            'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88))}
 TAIL = (7, 7, 9, 9), (10, 9, 12, 12)                    # what makes a large O a Q, white
-CROSSED = (612, 14, 28), 4                              # a large A, whose rows from here on make a U an H
+JOINED = {'H': ('U', 'A', (0, 4, 14, 28)), 'D': ('O', 'B', (0, 0, 3, 28))}        # large letters that none of the words has: one with a part of another
 STROKE = 619, 60, 62                                    # an I in the small letters, which have no digits: a digit has its strokes, height and colours
 DIGIT, TURNS = 6, 3                                     # columns; rows from a digit's bar to the next
 BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'AFGCD', '6': 'AFGECD', '7': 'ABC', '8': 'ABCDEFG', '9': 'ABCDFG'}        # as a clock's: from the top round to the left, G in the middle
@@ -81,19 +81,19 @@ def word(native, text, small):
     space, between = SMALL if small else LARGE
     cut = lambda n, left, right: native.image(n).convert('RGBA').crop((left, 0, right, native.sprites[n].size[1]))
     return joined([None if c == ' ' else digit(cut(*STROKE), c) if c in BARS else tailed(cut(*LETTERS['O'][small])) if c == 'Q' else
-                   crossed(cut(*LETTERS['U'][0]), cut(*CROSSED[0])) if c == 'H' else cut(*LETTERS[c][small])
+                   patched(*(cut(*LETTERS[k][0]) for k in JOINED[c][:2]), JOINED[c][2]) if c in JOINED else cut(*LETTERS[c][small])
                    for c in text], between, space)
+
+
+def patched(letter, other, box):
+    letter.paste(other.crop(box), box)
+    return letter
 
 
 def tailed(letter):
     from PIL import ImageDraw
     for box in TAIL:
         ImageDraw.Draw(letter).rectangle(box, (255, 255, 255, 255))
-    return letter
-
-
-def crossed(letter, legs):
-    letter.paste(legs.crop((0, CROSSED[1], *legs.size)), (0, CROSSED[1]))
     return letter
 
 
@@ -141,10 +141,14 @@ def note_icon(native, notes):
     return out
 
 
-def combo_icon(native, arts, kind):
+def combo_picture(arts, kind, box):
     from bemani.format.afp.types import Color
     frames = arts(COMBOS[kind]).file.r.render_path(COMBO_CLIP, background_color=Color(0., 0., 0., 1.), only_frames=[COMBO_FRAMES.get(kind, COMBO_FRAME)])
-    return sirius_customize.framed(native, sirius_customize.EXPLOSION_ICON, next(iter(frames)).convert('RGB').crop(COMBO_BOX))
+    return next(iter(frames)).convert('RGB').crop(box)
+
+
+def combo_icon(native, arts, kind):
+    return sirius_customize.framed(native, sirius_customize.EXPLOSION_ICON, combo_picture(arts, kind, COMBO_BOX))
 
 
 def qpro_icon(native, arts):
@@ -155,18 +159,24 @@ def qpro_icon(native, arts):
     return sirius_customize.framed(native, sirius_customize.EXPLOSION_ICON, Image.alpha_composite(Image.new('RGBA', figure.size, (0, 0, 0, 255)), figure).crop(QPRO_BOX))
 
 
+def icons(native, arts, combos=True, own=None):
+    """Of the kinds of notes, and of Lincle's FULL COMBOs; own: the pictures of the first kind, where they are not the arcade's."""
+    kinds = [own or [arts(FILE % 0).image(name) for name in PICTURES]] + [[arts(FILE % k).image(name) for name in PICTURES] for k in range(1, KINDS)]
+    return [note_icon(native, notes) for notes in kinds], [combo_icon(native, arts, k) for k in range(len(COMBOS) if combos else 0)]
+
+
 def screen(natives, arts, combos):
     """CUSTOMIZE: for each category its icons, its name, the same small with each icon's number, two sentences; then for its animations the
     two again. The Qpro, one icon, is no choice."""
     native = natives[SCREEN]
     own = [natives[PLAY[0]].image(n).convert('RGBA') for n in OWN]
-    kinds = [own] + [[arts(FILE % k).image(name) for name in PICTURES] for k in range(1, KINDS)]
-    categories = [('NOTES', NOTE, [note_icon(native, notes) for notes in kinds])]
+    notes, full = icons(native, arts, combos, own)
+    categories = [('NOTES', NOTE, notes)]
     if combos:
-        categories.append(('FULL COMBO', COMBO, [combo_icon(native, arts, k) for k in range(len(COMBOS))]))
-        categories.append(('QPRO SHOP', QPRO, [qpro_icon(native, arts)]))
-    for name, about, icons in categories:
-        native.sprites += [N.Sprite(image) for image in (*icons, word(native, name, False), *(word(native, '%s %d' % (name, n + 1), True) for n in range(len(icons)) if len(icons) > 1))]
+        categories.append(('FULL COMBO', COMBO, full))
+        categories.append(('DELLAR SHOP', QPRO, [qpro_icon(native, arts)]))
+    for name, about, shown in categories:
+        native.sprites += [N.Sprite(image) for image in (*shown, word(native, name, False), *(word(native, '%s %d' % (name, n + 1), True) for n in range(len(shown)) if len(shown) > 1))]
         for what in CHANGE, CHOOSE:
             help_text(native, sentence(natives, (*about, what)))
 

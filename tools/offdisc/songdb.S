@@ -2079,6 +2079,8 @@ full_combo_hook:
         ASSET_HOOK qpro_class_hook, qpro_class
         ASSET_HOOK qpro_customize_hook, qpro_customize
         ASSET_HOOK qpro_screen_hook, qpro_screen
+        ASSET_HOOK shop_random_hook, shop_random
+        ASSET_HOOK shop_random_again_hook, shop_random_again
         ASSET_HOOK dellar_stage_load_hook, dellar_stage_load
         ASSET_HOOK dellar_total_load_hook, dellar_total_load
         ASSET_HOOK dellar_frame_hook, dellar_frame

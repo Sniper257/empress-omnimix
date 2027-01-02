@@ -114,6 +114,8 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 static struct {u32 home_game;} skin={1};
 static struct {const struct custom_art_pack *custom_bomb[2];u8 native[2];} ca;
 static u32 next,asked,own=1;static s32 item_won(s32 explosion){return explosion&&own;}static u32 ca_random(u32 n){asked=n;return next;}
+#define LOOP_PAD()
+static s32 shut=-1;static s32 shop_open(s32 category,s32 n){assert(category==3);if(n!=shut)return 1;next=7;return 0;}
 %s
 int main(void){
  static struct custom_art_pack pack;ca.custom_bomb[0]=ca.custom_bomb[1]=&pack;
@@ -121,6 +123,7 @@ int main(void){
  for(next=0;next<9;next++)assert(ca_burst(1,7)==(s32)next&&asked==10&&!ca_custom_burst(1,7)&&ca_custom_burst(1,6)&&ca_custom_burst(0,7));
  next=9;assert(ca_burst(1,7)==0&&ca_custom_burst(1,7)==&pack);
  own=0;next=8;assert(ca_burst(1,7)==8&&asked==9);                                     /* not won yet */
+ own=1;skin.home_game=GAME_LINCLE;next=9;assert(ca_burst(1,7)==0);next=9;shut=11;assert(ca_burst(1,7)==7);next=3;shut=3;assert(ca_burst(1,7)==7);       /* Lincle's own is the eleventh; what was not bought does not come */
  return 0;
 }
 """ % code

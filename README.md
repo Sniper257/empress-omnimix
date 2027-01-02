@@ -198,9 +198,11 @@ titles from Lincle's.
   cleared ones lead one place on. Songs that are not installed have others as hard in their place.
 - **LINCLE KINGDOM:** a STANDARD game for one player begins on the kingdom's map. Cleared songs beat its enemies and bring experience, and three
   songs and the EXTRA STAGE that have something in common bring a piece of a boss. Beaten bosses can be played in every folder.
-- **QPRO SHOP:** a row of CUSTOMIZE to dress your figure and to spend the DELLAR that every cleared song brings. Parts cost what they did on the
+- **DELLAR SHOP:** a row of CUSTOMIZE to dress your figure and to spend the DELLAR that every cleared song brings. Parts cost what they did on the
   arcade's web site; some ask for a song or a boss first, and STEP UP's are only won there. Under ITEMS are the kingdom's necklace (more DELLAR),
-  ring (more experience) and amulet (bosses ask for a lower DJ LEVEL), each level after the one before it. Two parts are left out on purpose and their places are empty. **Your own Qpro pictures** under **More files** takes pictures of yours for
+  ring (more experience) and amulet (bosses ask for a lower DJ LEVEL), each level after the one before it. What else
+  CUSTOMIZE offers is for sale there too, from lane covers to voices: until it is bought, CUSTOMIZE has a question mark in its place. Two frames and
+  two voices can also be won. What you had chosen before there was a shop stays yours. Two parts are left out on purpose and their places are empty. **Your own Qpro pictures** under **More files** takes pictures of yours for
   them; **Templates and preview** writes the sheets to draw on. A folder with a PNG
   for each piece (`july-body/qp_arm_l.png`) does as well.
 - **Unlocks:** 22 songs are won by playing: nine from the bosses, ten from the kingdom's levels, two in the extra stages, one by an outfit. Two of the

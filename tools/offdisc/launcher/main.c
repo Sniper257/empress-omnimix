@@ -3321,13 +3321,15 @@ static int qpro_files(void)
         if (!at) return -1;
         q->file[i][0] = at - DATA1_LBA; q->file[i][1] = sec;
     }
-    for (int i = 0; i < 2; i++) {
-        snprintf(path, sizeof path, "%s", look_file(i ? "qproscreen.if" : "dellar.if", 0));
+    for (int i = 0; i < 3; i++) {
+        static const char *const names[] = { "dellar.if", "qproscreen.if", "shop.if" };
+        snprintf(path, sizeof path, "%s", look_file(names[i], 0));
         if (fsize(path) <= 0) continue;
-        u32 at = vfile(path, &sec, &size, "qpro"), *file = i ? q->screen : q->dellar;
+        u32 at = vfile(path, &sec, &size, "qpro"), *file = i == 2 ? q->shop : i ? q->screen : q->dellar;
         if (!at) return -1;
         file[0] = at - DATA1_LBA; file[1] = sec;
     }
+    if (!q->shop[1]) q->screen[1] = 0;
     q->song = event_key_of(QPRO_SONG);
     for (int i = 0; i < QPRO_STARS; i++) q->star[i] = event_key_of(qpro_stars[i]);
     snprintf(path, sizeof path, "%s", look_file("qpro.bin", 0));
@@ -3336,6 +3338,8 @@ static int qpro_files(void)
     read = fread(q->there, 1, sizeof q->there, f);
     fclose(f);
     if (read != sizeof q->there || !(q->parts = vfile(path, &sec, &size, "qpro"))) return -1;
+    snprintf(path, sizeof path, "%s", look_file("shop.bin", 0));
+    if (q->shop[1] && fsize(path) > 0 && !(q->views = vfile(path, &sec, &size, "qpro"))) return -1;
     sdb->event->qpro = q;
     return 0;
 }

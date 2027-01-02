@@ -46,7 +46,7 @@ int main(void)
     with = qpro_with(own, 2);
     assert(with[0] == 303 && with[2] == QPRO_CONTAINER && with[3] == -1 && table[1] == 7 && table[2] == 8);
     memset(qpro.there, 0xff, sizeof qpro.there);
-    assert(qpro_place(QPRO_BODY, 51) == QPRO_PLACES - 1 && sizeof(struct qpro_kept) == 42);
+    assert(qpro_place(QPRO_BODY, 51) == QPRO_PLACES - 1 && sizeof(struct qpro_kept) == 56 && sizeof(struct qpro_kept) <= COURSE_CELLS(6) * COURSE_CELL && __builtin_offsetof(struct qpro_kept, goods) == 2 * COURSE_CELL);       /* what older saves have stays where it was */
     for (i = 0; i < 5; i++) qp_kept->wears[0][i] = part[i];
     assert(qpro_wears(0, QPRO_BODY) == 4);
     assert(qpro_win(QPRO_HAIR, 3) && !qpro_win(QPRO_HAIR, 3) && QPRO_BIT(qp_kept->won, 36 + 3));

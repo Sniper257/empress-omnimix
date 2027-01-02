@@ -253,7 +253,7 @@ typedef struct {
 #define COURSE_EXPERT (10 * 5)
 #define COURSE_MADE (6 * 5)              /* .. then the player's own */
 #define COURSE_CELL 21                  /* bytes of an object in a record of the profile (save_runtime.c) */
-#define COURSE_CELLS(kind) ((kind) == 6 ? 2u : (kind) == 5 ? 10u : (kind) == 4 ? 15u : (kind) == 3 ? 7u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2, 4 to 6: struct event's; 3: struct made_course */
+#define COURSE_CELLS(kind) ((kind) == 6 ? 3u : (kind) == 5 ? 10u : (kind) == 4 ? 15u : (kind) == 3 ? 7u : (kind) == 2 ? 2u : (kind) ? 1012u : 224u)     /* 2, 4 to 6: struct event's; 3: struct made_course */
 #define COURSE_KINDS 7
 #define COURSE_BYTES(kind) (4 + COURSE_CELLS(kind) * COURSE_CELL)
 #define COURSE_GRADE 0x1254             /* CLASS MODE's: the highest rank for SP, DP (u8), in the game's a field of the player's */
@@ -339,9 +339,10 @@ struct kingdom {                        /* kingdom.c: LINCLE KINGDOM of Lincle's
 #define QPRO_PLACES 223
 #define QPRO_FIGURES 2
 #define QPRO_STARS 3
-struct qpro_kept { u8 won[(QPRO_PLACES + 7) / 8], wears[QPRO_FIGURES][QPRO_KINDS], song, shop, unused[2]; };     /* a bit a place; the players' parts; the song of an outfit is open; shop_opens was here */
+#define SHOP_PLACES 109                 /* of CUSTOMIZE's choices that Lincle's shop has, with the first ones that are free */
+struct qpro_kept { u8 won[(QPRO_PLACES + 7) / 8], wears[QPRO_FIGURES][QPRO_KINDS], song, shop, unused[2], goods[(SHOP_PLACES + 7) / 8]; };     /* a bit a place; the players' parts; the song of an outfit is open; shop_opens was here; what was bought for CUSTOMIZE */
 struct qpro {                           /* qpro.c: the players' figures in Lincle's PS2 game */
-    u32 parts, file[QPRO_FIGURES][2], dellar[2], screen[2];        /* the sector of the file with all parts; the empty sheets of one and of two figures; DELLAR's digits; qpro_screen.c's */
+    u32 parts, file[QPRO_FIGURES][2], dellar[2], screen[2], shop[2], views;        /* the sector of the file with all parts; the empty sheets of one and of two figures; DELLAR's digits; qpro_screen.c's; the digits and a large picture's sheet; the sector of these pictures, 0 = CUSTOMIZE's choices are not for sale */
     u16 song, star[QPRO_STARS];         /* that an outfit opens; that the shop asks for: SONG_KEY + slot, NOSLOT = not installed */
     u8 there[(QPRO_PLACES + 7) / 8];    /* the parts that have pictures */
     u8 state[COURSE_BYTES(6)] __attribute__((aligned(4)));      /* kept in the profile like a course's results */

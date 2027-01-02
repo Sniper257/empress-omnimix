@@ -5,6 +5,7 @@ are narrowed after they are turned and so are slanted, which the game's own draw
 
   qpro.bin                      what is there (a bit a place, in the order of KINDS), then from FIRST on every place's sheet
   dellar.if                     DELLAR's digits and word, from the kingdom's map (offdisc/dellar.c)
+  shop.if, shop.bin             the same with an empty sheet, and the large pictures for it (lincle_shop.py)
   qproscreen.if                 the screen where a player dresses (lincle_qpro_screen.py)
   qpro1.if, qpro2.if            the empty sheets of one and of two figures with their sprites, and the table of corners
 """
@@ -146,19 +147,21 @@ def plus(digit):
     return image
 
 
-def purse(pictures):
-    """The container of dellar.c: ten digits, the word, a plus sign."""
+def purse(pictures, sheet=()):
+    """The container of dellar.c: ten digits, the word, a plus sign; sheet: the size of an empty one behind them, a sprite as well."""
     digits = [pictures['cd_num%d' % n].convert('RGBA') for n in range(10)]
     images = [*digits, pictures['w_deraa'].convert('RGBA'), plus(digits[0])]
     w, h, places = N.packed(tuple(image.size for image in images))
-    return numbered([(w, h)], [(*at, *image.size) for at, image in zip(places, images)], [N.sheet((w, h), places, images)])
+    return numbered([(w, h), *sheet], [*((*at, *image.size) for at, image in zip(places, images)), *((0, 1024, *size) for size in sheet)],
+                    [N.sheet((w, h), places, images), *(bytes(1024 + a * b) for a, b in sheet)])
 
 
-def made(read, mould, arts, own=lambda kind, name: None, at=lambda name: None):
-    """{file: bytes}. mould, arts: as lincle_qpro_screen.made. read: a file of the arcade's data/graphic by its name; own: the player's pictures for a part that is not there."""
+def made(read, mould, play, arts, own=lambda kind, name: None, at=lambda name: None):
+    """{file: bytes}. mould, play, arts: as lincle_shop.made. read: a file of the arcade's data/graphic by its name; own: the player's pictures for a part that is not there."""
     from concurrent.futures import ThreadPoolExecutor
 
     import lincle_qpro_screen
+    import lincle_shop
     from older_frames import Txp2
     motion = corners(Txp2(read('qp_main')))
     places = [(kind, name) for kind in KINDS for name in PARTS[kind]]
@@ -170,8 +173,10 @@ def made(read, mould, arts, own=lambda kind, name: None, at=lambda name: None):
     with ThreadPoolExecutor(2) as pool:
         parts = list(pool.map(part, places))
     sheets = [p and p[0] for p in parts]
+    icons, views = lincle_shop.made(mould, play, arts)
+    digits = Txp2(read('boss_phase1')).r.textures
     bits = sum(1 << n for n, s in enumerate(sheets) if s).to_bytes(FIRST, 'little')
     return {'qpro.bin': bits + b''.join(s or bytes(BYTES[kind]) for s, (kind, _) in zip(sheets, places)),
-            lincle_qpro_screen.FILE: lincle_qpro_screen.made(mould, arts, [p and p[1] for p in parts]),
-            'dellar.if': purse(Txp2(read('boss_phase1')).r.textures),
+            lincle_qpro_screen.FILE: lincle_qpro_screen.made(mould, arts, [p and p[1] for p in parts], icons),
+            'dellar.if': purse(digits), 'shop.if': purse(digits, (lincle_shop.VIEW,)), 'shop.bin': views,
             **{'qpro%d.if' % n: container(n, motion) for n in range(1, FIGURES + 1)}}

@@ -59,7 +59,7 @@ class Home(H.Home):
         front, name = [], title and Sprite(self.titles.written(*title))
         if title:
             front.append(M.still(name, *TITLE_AT, H.TITLE_FROM, LONG, M.NORMAL, H.fade(H.TITLE_FROM)))
-        frame = R.endless(self.art, FRAME, FRAME_FROM, begin=H.BEGIN, without=(*TITLED, *OTHERS, *(() if hints else INFORMATION)))
+        frame = R.endless(self.art, FRAME, FRAME_FROM, begin=H.BEGIN, without=(*TITLED, *OTHERS, *(() if hints else INFORMATION), *without))
         if info:
             front.append(M.still(Sprite(H.bar((H.INFO[2] - H.INFO[0], H.INFO[3] - H.INFO[1]))), *H.INFO[:2], 6, LONG, M.NORMAL, H.fade(6)))
         if window:

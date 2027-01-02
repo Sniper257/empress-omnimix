@@ -44,6 +44,8 @@ static u8 auto_flags;
 static s32 dj_points[2],dj_class[2];
 #define item_points(side) dj_points[side]
 #define item_class(side) dj_class[side]
+static s32 prize_open(s32 i);
+static s32 shop_open(s32 category,s32 n){return skin.home_game!=GAME_LINCLE||category||n<1||n>3||prize_open(NARRATOR_SONGS+n-1);}      /* test_qpro_screen.c has the shop */
 #include "event.c"
 static u32 cs_native_asset(u32 category){assert(!category);return chosen;}
 static u32 ca_random(u32 n){assert(n==OWN_FRAME_RANDOM(skin.home_game));return rolled;}

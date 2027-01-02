@@ -13,11 +13,16 @@ BUTTONS = 170, 169                                      # CUSTOMIZE's circle and
 MONTHS = 'JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER'.split()        # STEP UP's rows of prizes
 SONGS = 'SNAKE STICK', 'SA.YO.NA.RA. SUPER STAR', 'TRUST -MATERIAL VER-'           # that the shop asks for (shop.c)
 DOES = (*(what + ' X ' + times for what in ('KINGDOM DELLAR', 'KINGDOM EXPERIENCE') for times in ('1.1', '1.5', '3')),       # a treasure's levels (kingdom.c)
-        'BOSSES 1-4 DJ LEVEL -1', 'BOSSES 1-4 ANY DJ LEVEL', 'BOSSES 5-8 DJ LEVEL -1', 'BOSSES 5-8 DJ LEVEL -2 & 9 -1', 'BOSSES 5-9 ANY DJ LEVEL')
-WORDS = ('HEAD', 'HAIR', 'FACE', 'HAND', 'BODY', 'ITEMS', *'0123456789', 'STEP UP', *MONTHS, 'GOAL', 'KINGDOM BOSS', 'PRICE', 'YOURS', 'WORN', 'PLAYER', 'NEW SONG', 'MISSING',
-         'PRESS OK TO BUY', 'FIRST BEAT KINGDOM BOSS', *('FIRST PLAY ' + song for song in SONGS), 'FIRST BUY LEVEL', 'NECKLACE', 'RING', 'AMULET', *DOES)
+        'DJ LEVEL -1', 'ANY DJ LEVEL', 'DJ LEVEL -1', 'DJ LEVEL -2', 'ANY DJ LEVEL')        # an amulet's with the crests of the bosses it is for
+GOODS = 'FRAME', 'LANE COVER', 'TURNTABLE', 'EXPLOSION', 'MUSIC', 'VOICE', 'NOTES', 'FULL COMBO'          # CUSTOMIZE's categories in its order
+OR = 'OR BEAT', 'OR FULL COMBO DRIVE ME CRAZY', 'OR FULL COMBO SA.YO.NA.RA.'       # how a frame and a voice are won, too (prizes.c)
+WORDS = ('HEAD', 'HAIR', 'FACE', 'HAND', 'BODY', 'ITEMS', *GOODS, *'0123456789', 'STEP UP', *MONTHS, 'GOAL', 'BEAT', 'PRICE', 'YOURS', 'WORN', 'PLAYER', 'NEW SONG', 'MISSING',
+         'PRESS OK TO BUY', 'FIRST BEAT', *('FIRST PLAY ' + song for song in SONGS), 'FIRST BUY LEVEL', 'NECKLACE', 'RING', 'AMULET', *DOES)
 ICONS = [name + '%02d' % level for name, levels in (('i_nec', 3), ('i_ring', 3), ('i_trz', 5)) for level in range(1, levels + 1)]
 CELL, EDGE = (66, 58), 2
+SUBTITLE, ARROW = 'waku_top_kazari02', 'yaji_yellow2'     # the small mark of the line under the arcade's title, which is not here; of its class select's hints
+MARK = 1, 1, 8, 8                                       # the E of what one wears, in the pictures of the treasures
+CHAIN = (7, 4), (6, 5), (5, 5), (4, 6), (4, 7)            # the part of the necklace's chain behind it
 SLOT, CHOSEN = ((10, 30, 38, 200), (70, 120, 130, 255)), ((40, 80, 90, 220), (255, 170, 80, 255))      # a place in the list: its ground, its edge
 
 
@@ -28,6 +33,17 @@ def small(pictures, kind, frame):
     image = drawn(pictures, frame, 3.)
     image = image.crop(image.getbbox() or (0, 0, 1, 1))
     return ImageOps.pad(image, SMALL, Image.Resampling.LANCZOS, (0, 0, 0, 0)) if image.width > 1 else Image.new('RGBA', SMALL)
+
+
+def unmarked(image, chain):
+    """A treasure without its E. The ring and the amulet are the same on both sides; the chain goes on as it does beside it."""
+    image = image.copy()
+    for y in range(MARK[1], MARK[3]):
+        for x in range(MARK[0], MARK[2]):
+            image.putpixel((x, y), (0, 0, 0, 0) if chain else image.getpixel((image.width - 1 - x, y)))
+    for n, at in enumerate(CHAIN if chain else ()):
+        image.putpixel(at, image.getpixel((8, 3) if n < 2 else (3, 8)))
+    return image
 
 
 def icon(image):
@@ -57,22 +73,31 @@ def spaced(letters, words):
     return out
 
 
-def made(mould, arts, parts):
-    """mould: CUSTOMIZE's container, of EMPRESS; arts: lincle_screens.Arts; parts: `small` of each place, None = there is none."""
-    from PIL import Image
+def made(mould, arts, parts, goods=()):
+    """mould: CUSTOMIZE's container, of EMPRESS; arts: lincle_screens.Arts; parts: `small` of each place, None = there is none; goods: small
+    pictures of CUSTOMIZE's choices (lincle_shop.py)."""
+    from PIL import Image, ImageOps
     import native_anim as N
+    from lincle_kingdom import BOSSES
     from lincle_screens import CourseLetters
     home = arts.home()
     native = N.Native(mould)
     pill = home.pill(native, *BUTTONS)
-    ground = home.ground(('QPRO', 'SHOP'), RIGHT, hints=False, info=False)
+    ground = home.ground(('DELLAR', 'SHOP'), RIGHT, hints=False, info=False, without=(SUBTITLE,))
     ground.insert(0, M.still(Sprite(home.window(LEFT)), *LEFT[:2], 6, LONG, M.NORMAL, ((6, 100 << 8), (18, 100))))
     letters = CourseLetters(arts('expert'))
     nothing = Image.new('RGBA', (2, 2))
     native.sprites = [Sprite(image or nothing, alone='parts %d' % (n // 20)) for n, image in enumerate(parts)]
     native.sprites += [Sprite(spaced(letters, word), alone='words') for word in WORDS]
-    treasures = arts('boss_phase1')
-    native.sprites += [Sprite(icon(treasures.image(name)), alone='words') for name in ICONS]
+    treasures = [arts('boss_phase1').image(name).convert('RGBA') for name in ICONS]
+    native.sprites += [Sprite(icon(image), alone='words') for image in (*(unmarked(t, name.startswith('i_nec')) for t, name in zip(treasures, ICONS)), *treasures)]
     native.sprites += [Sprite(slot(*colours), alone='words') for colours in (SLOT, CHOSEN)]
+    native.sprites += [Sprite(spaced(letters, word), alone='words') for word in ('IN USE', *OR)]
+    bosses, arrow = arts('boss_select'), arts('dan_select').image(ARROW).convert('RGBA')
+    crests = [bosses.image('c_%s_mini_n' % name).convert('RGBA') for name in BOSSES]
+    native.sprites += [Sprite(image, alone='words') for image in (*(bosses.image('n_%s_n' % name if name != BOSSES[-1] else 'n_' + name) for name in BOSSES),
+                                                                 *(crest.resize([v // 2 for v in crest.size], Image.LANCZOS) for crest in crests), ImageOps.mirror(arrow), arrow,
+                                                                 spaced(letters, '-1'))]
+    native.sprites += [Sprite(image, alone='goods %d' % (n // 40)) for n, image in enumerate(goods)]
     native.animations = [Animation([pill, *ground], LONG)]
     return native.packed()

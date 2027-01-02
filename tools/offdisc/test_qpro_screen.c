@@ -20,7 +20,7 @@ static u8 room[1 << 15];
 #define malloc_(n) room
 #define free_(p) ((void)(p))
 static u32 pools_stale;
-enum { DELLAR_CONTAINER = 21, PARTY_LEFT = 1, PARTY_RIGHT = 2, PARTY_OK = 4, PARTY_BACK = 8, PARTY_SKIP = 16, BOSSES = 9, BOSS_FIRST = 3, DELLAR_WORD = 10 };
+enum { DELLAR_CONTAINER = 21, PARTY_LEFT = 1, PARTY_RIGHT = 2, PARTY_OK = 4, PARTY_BACK = 8, PARTY_SKIP = 16, BOSSES = 9, BOSS_FIRST = 3, BOSS_SECOND = 7, DELLAR_WORD = 10, DELLAR_PLUS };
 enum { TREASURE_DERA, TREASURE_EXPERIENCE, TREASURE_RANK, TREASURES };
 struct kept { u32 experience, dera, pieces[9], feathers, beaten; u16 jewels; u8 combo, treasure[TREASURES]; };
 #define kd_kept ((struct kept *)(sdb.event->kingdom->state + 4))
@@ -28,6 +28,16 @@ struct kept { u32 experience, dera, pieces[9], feathers, beaten; u16 jewels; u8 
 #define dellar_purse (kd_kept->dera)
 #define kingdom_beaten(boss) ((kd_kept->beaten >> (boss) & (1u | 1u << BOSSES | 1u << 2 * BOSSES)) != 0)
 static u32 played;
+#define SHOP_TEST
+#include "custom_art.h"
+static struct { u32 home_game; } skin = { GAME_LINCLE };
+static s32 choices[8] = { 5, 51, 13, 14, 7, 4, 13, 11 }, chosen[8], prizes[5] = { 1, 1, 1, 1, 0 }, rolls;
+#define shop_choices(category) choices[category]
+#define cs_native_asset(category) ((u32)chosen[category])
+#define ch_kept(row) ((u32)chosen[CH_FIRST + (row)])
+#define prize(i) prizes[i]
+#define prize_open(i) (prizes[i] != 1)
+static u32 ca_random(u32 n) { return rolls++ % n; }
 #define song_played(k) (played >> (k) & 1)
 static s32 all, heard, saved, ended, pressed, effect, drawn, words[400];
 #define event_all() all
@@ -61,8 +71,8 @@ static const short popup_screen[4] = { 0, 0, 640, 480 };
 #define dellar_number(...) 0
 static s32 dellar_digits(u32 v) { s32 n = 1; while (v > 9) { v /= 10; n++; } return n; }
 #define QPRO_TEST
-static u32 entries[2][0x8a]; static unsigned long long list[1 << 14], *packet = list;
-#define QPRO_LOADED 2
+static u32 entries[3][0x8a]; static unsigned long long list[1 << 14], *packet = list;
+#define QPRO_LOADED 3
 #define qpro_entry(n) entries[n]
 #define qpro_packet packet
 #define QPRO_3D 27
@@ -117,12 +127,33 @@ int main(void)
     /* the song of the outfit */
     assert(qpro_locked(5) && !qpro_locked(4));
     { u8 *w = qp_kept->wears[1]; w[0] = 1; w[1] = 8; w[2] = 4; w[3] = 13; w[4] = 2; assert(!qpro_outfit(1)); w[4] = 3; assert(qpro_outfit(1) && !qpro_locked(5) && pools_stale && !qpro_outfit(1)); memset(w, 0, 5); }
+    /* CUSTOMIZE's choices: nothing is locked until an old save's own are put down */
+    { u32 i; s32 c, n, whole = 0;
+        for (c = 0; c < SHOP_CATEGORIES; c++) { whole += shop_goods[c]; for (n = 1; n < shop_goods[c]; n++) assert(shop_price(SHOP_GOODS + c, n) >= 2000); }
+        assert(whole == SHOP_PLACES);
+        assert(shop_price(SHOP_GOODS + GOODS_FRAME, 1) == 333333 && shop_price(SHOP_GOODS + GOODS_FRAME, 2) == 666666 && shop_price(SHOP_GOODS + GOODS_COVER, 41) == 2000 && shop_price(SHOP_GOODS + GOODS_COVER, 42) == 10000);
+        assert(shop_price(SHOP_GOODS + GOODS_DISC, 4) == 4000 && shop_price(SHOP_GOODS + GOODS_BURST, 11) == 16000 && shop_price(SHOP_GOODS + GOODS_NOTES, 2) == 200000 && shop_price(SHOP_GOODS + GOODS_COMBO, 9) == 300000);
+        assert(!shop_sells(GOODS_COVER) && shop_open(GOODS_COVER, 5) && !shop_open(GOODS_FRAME, 1) && shop_open(GOODS_FRAME, 3));       /* without the pictures: as before there was a shop */
+        qpro.views = 1; qp_kept->shop = 0; assert(shop_sells(GOODS_COVER) && shop_open(GOODS_COVER, 5) && shop_open(GOODS_VOICE, 1));
+        for (c = 0; c < SHOP_CATEGORIES; c++) chosen[c] = 1;
+        chosen[GOODS_MUSIC] = 6; chosen[GOODS_COMBO] = 0; chosen[GOODS_BURST] = 13;
+        shop_opens();
+        for (c = 0; c < SHOP_CATEGORIES; c++) for (n = 0; n < choices[c]; n++) assert(shop_open(c, n) == (!n || n >= shop_goods[c] || (n == 1 && c != GOODS_MUSIC && c != GOODS_COMBO && c != GOODS_BURST)));       /* RANDOM is always there */
+        all = 1; assert(shop_open(GOODS_COVER, 9)); all = 0;
+        assert(!shop_open(GOODS_VOICE, 2)); prizes[1] = 2; assert(shop_open(GOODS_VOICE, 2)); prizes[1] = 1;       /* won */
+        choices[GOODS_COVER] = 38; assert(shop_open(GOODS_COVER, 9) && !shop_count(SHOP_GOODS + GOODS_COVER)); choices[GOODS_COVER] = 51;
+        /* RANDOM's music and voice */
+        for (i = 0; i < 20; i++) assert(!shop_random(6) && shop_random(3) < 2);
+        shop_put(GOODS_MUSIC, 3); { u32 last = 9, v; for (i = 0; i < 20; i++) { v = shop_random(6); assert((v == 0 || v == 3) && v != last); last = v; } }
+        assert(!shop_random_again(10)); skin.home_game = GAME_SIRIUS; assert(shop_open(GOODS_COVER, 9)); rolls = 4; assert(shop_random(7) == 4 && shop_random_again(10) == 5); skin.home_game = GAME_LINCLE;
+        memset(qp_kept->goods, 0, sizeof qp_kept->goods); }
     /* through the screen */
-    entries[0][0] = entries[1][0] = (u32)heap; entries[0][0x84] = QPRO_CONTAINER; entries[1][0x84] = QPRO_SCREEN; entries[0][0x85] = entries[1][0x85] = entries[0][0x86] = (u32)heap;
+    memset(heap, 1, 32768);
+    entries[0][0] = entries[1][0] = (u32)heap; entries[0][0x84] = QPRO_CONTAINER; entries[1][0x84] = QPRO_SCREEN; entries[2][0] = entries[2][0x85] = (u32)heap; entries[2][0x84] = DELLAR_CONTAINER; entries[2][10] = (u32)heap + 131072; entries[0][0x85] = entries[1][0x85] = entries[0][0x86] = (u32)heap;
     for (kind = 0; kind < QPRO_KINDS; kind++) entries[0][6 + 4 * kind] = (u32)heap + 32768;
     entries[0][1] = 5;
     static u32 methods[SCENE_METHODS];
-    *(u32 *)scene = (u32)methods; I32(scene + 0x2c) = 3; wheel[0] = 2; wheel[12] = 7; wheel[13] = 4; wheel[20] = 9;
+    *(u32 *)scene = (u32)methods; I32(scene + 0x2c) = 3; wheel[0] = 2; wheel[12] = 7; qpro.shop[1] = 1; wheel[13] = 4; wheel[20] = 9;
     qpro_customize(scene, 0, 0); assert(!qs.on); wheel[12] = 8; qpro_customize(scene, 0, 0); assert(qs.on && *(u32 *)scene != (u32)methods && qs.count == 36 && !qs.at);
     frames(24, 0); assert(qs.on == 2 && drawn);
     frames(1, PARTY_RIGHT); assert(qs.kind == QPRO_HAIR && qs.count == 51 && heard == 0x10009);
@@ -137,10 +168,15 @@ int main(void)
     frames(1, PARTY_LEFT); frames(1, PARTY_OK); assert(qp_kept->wears[0][QPRO_HEAD] == 13);
     frames(1, PARTY_SKIP); assert(qs.player == 1 && !qs.at); frames(8, 0); assert(!qs.shown[QPRO_HEAD]);
     /* the kingdom's things beside them: the figure stays as it is */
-    frames(1, PARTY_BACK); frames(1, PARTY_LEFT); assert(qs.kind == SHOP_ITEMS && qs.count == SHOP_TREASURES); frames(1, PARTY_OK);
+    frames(1, PARTY_BACK); while (qs.kind != SHOP_ITEMS) frames(1, PARTY_RIGHT); assert(qs.kind == SHOP_ITEMS && qs.count == SHOP_TREASURES); frames(1, PARTY_OK);
     dellar_purse = 10000; frames(2, PARTY_OK); frames(1, PARTY_OK); frames(4, 0);
     assert(!dellar_purse && kd_kept->treasure[TREASURE_DERA] == 1 && saved == 3 && !memcmp(qp_kept->wears[1], "\0\0\0\0", 5) && !qs.shown[QPRO_HEAD]);
     frames(1, PARTY_RIGHT); assert(qs.at == 1); frames(2, PARTY_OK); assert(!qs.buys && kd_kept->treasure[TREASURE_DERA] == 1);
+    /* a turntable, which is in use once it is bought */
+    frames(1, PARTY_BACK); while (qs.kind != SHOP_GOODS + GOODS_DISC) frames(1, PARTY_RIGHT); frames(1, PARTY_OK); assert(qs.count == 12 && !qs.at);
+    dellar_purse = 5000; frames(4, 0); for (part = 0; part < 4; part++) frames(1, PARTY_RIGHT); frames(3, 0); assert(qs.shown[QPRO_KINDS] == 4 + 50 + 4);
+    frames(1, PARTY_OK); frames(1, PARTY_OK); assert(dellar_purse == 1000 && wheel[13 + GOODS_DISC] == 4 && shop_open(GOODS_DISC, 4) && !shop_open(GOODS_DISC, 5));
+    frames(1, PARTY_LEFT); frames(2, PARTY_OK); assert(dellar_purse == 1000 && wheel[13 + GOODS_DISC] == 4);
     frames(1, PARTY_BACK); assert(!qs.inside && !ended); frames(4, PARTY_BACK); frames(3, 0); assert(ended && !qs.on && *(u32 *)scene == (u32)methods && !I32(scene + 0x2c) && wheel[12] == 8 && wheel[13] == 4 && wheel[20] == 9);
     event.choice_text = 131; I32(scene + 0x2c) = 1; qpro_customize(scene, 0, 0); assert(helped == (CH_SCREEN | 135) && !qs.on);
     puts("ok");

@@ -365,6 +365,7 @@ def home_files(source, originals, megamix, progress, page, own):
     import lincle_qpro_own
     import lincle_screens
     import lincle_select
+    import lincle_shop
     import lincle_sounds
     import lincle_stepup
     import resort_home
@@ -392,7 +393,7 @@ def home_files(source, originals, megamix, progress, page, own):
         progress(lincle_qpro_own.said(*found))
     parts = (("the save file's icon and the START page", title), ("the arcade's sounds", sounds), ('STEP UP', lambda: lincle_stepup.made(originals[lincle_stepup.MOULD], arts, at)),
              ('LINCLE KINGDOM', lambda: lincle_kingdom.made(originals[lincle_stepup.MOULD], arts, program.read_bytes() if program.is_file() else b'', data, at)),
-             ('the Qpros', lambda: lincle_qpro.made(arts.read, originals[453], arts, pictures, at)))
+             ('the Qpros', lambda: lincle_qpro.made(arts.read, originals[453], originals[lincle_shop.PLAY], arts, pictures, at)))
     for what, make in parts:
         try:
             out.update(make())
@@ -418,12 +419,13 @@ def build(folder, megamix, progress=print, home=False, disc=None, own=None):
     if home:
         import lincle_qpro_own
         import lincle_screens
+        import lincle_shop
         import lincle_stepup
         import resort_gallery
         import resort_messages
         files += [p for p in sorted(source.glob('*.bin')) if p not in files and not p.name.startswith('i_')]
         scripts += (*sorted(HERE.glob('lincle_*.py')), *sorted(HERE.glob('resort_*.py')), *sorted(HERE.glob('sirius_*.py')))
-        numbers = (*lincle_screens.builders(), MODE_RINGS, lincle_stepup.MOULD, resort_gallery.CONTAINER, resort_gallery.MOULD, resort_messages.MESSAGES, *resort_messages.WINDOWS, sirius_warning.CONTAINER)
+        numbers = (*lincle_screens.builders(), MODE_RINGS, lincle_shop.PLAY, lincle_stepup.MOULD, resort_gallery.CONTAINER, resort_gallery.MOULD, resort_messages.MESSAGES, *resort_messages.WINDOWS, sirius_warning.CONTAINER)
         more = b'home' + (page.tobytes() if page else b'') + b''.join(str(p.relative_to(own)).encode() + p.read_bytes() for p in (lincle_qpro_own.sources(Path(own)) if own else ()))
     M.converted('lincle', megamix, OUT, files, scripts, {C.CONTAINER: lambda: rings(home)}, make, progress, numbers, more)
     return True
