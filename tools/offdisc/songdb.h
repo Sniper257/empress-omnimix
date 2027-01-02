@@ -105,6 +105,7 @@ typedef struct {
     u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
+    u32 accurate;                      /* +160 ACCURACY MODE (ACCURATE_WITHOUT) is on: accurate() */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
@@ -179,6 +180,9 @@ static inline void skin_judge_sprites(skin_t *s, u32 k)
 #define RM_ASSIST 32u
 #define RM_DJLEVEL 64u
 #define RM_TINT 128u
+/* ACCURACY MODE: SIRIUS PS2 without what its arcade does not have. These sections of ReMOD are not applied, so that RM_ACTIVE
+ * is 0 for them; what is ours asks accurate(). What was chosen stays stored. */
+#define ACCURATE_WITHOUT (RM_DETAIL | RM_RRAN | RM_EXHARD | RM_ASSIST)
 #define RM_EXH_FOLDER 58   /* ReMOD's EX-HARD CLEAR folder: its 59 is MEGAMIX's CUSTOM; 58 is the game's last unused id */
 
 typedef struct {
