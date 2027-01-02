@@ -2075,6 +2075,7 @@ full_combo_hook:
         j 0x130b30
         move $7,$2
         ASSET_HOOK event_message_hook, event_message
+        ASSET_HOOK event_back_hook, event_back
         ASSET_HOOK event_screen_hook, event_screen
         ASSET_HOOK event_select_hook, event_select
         ASSET_HOOK qpro_class_hook, qpro_class

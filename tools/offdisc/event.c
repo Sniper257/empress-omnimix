@@ -556,6 +556,8 @@ s32 event_gate(u8 *shown, u8 *scene)
 /* 0x189d5c, from the gate's 50th frame on: for EMPRESS PLACE, which begins with clearing them again, the screen and its depth are not
  * cleared between frames any more. Not before PARALLEL ROTATION: PLAY would show nothing behind its layer 27 over the old depth. */
 void event_screen(s32 kept) { if (!rotation_on()) ((void (*)(s32))0x1365c0)(kept); }
+/* 0x18c7f4, 0x18c804, among the songs of a folder: whether BACK closes it. The arcade's event has only songs. */
+s32 event_back(void) { return event_inside ? 0 : ((s32 (*)(void))(I32(MS_STATE + 0x38) == 1 ? 0x1300d0 : 0x130450))(); }
 /* what NOTE INFORMATION says of one: a REMIX, two of the home versions', the secret one; and whether it has charge notes */
 static s32 event_note(s32 k, s32 line)
 {
@@ -601,7 +603,8 @@ static void event_step(u8 *scene)
 {
     extern void event_open(u8 *);       /* songdb.S */
     if (!event_inside || !MS_STATE) return;
-    I32(I32(0x2ad32c) + 0xdf8) = 640 + 370;                     /* the list's frame is beside the screen, as its rows are (row_x) */
+    I32(I32(0x2ad32c) + 0xdf8) = 640 + 370;                     /* the lists' frames are beside the screen, as their rows are (row_x) */
+    I32(I32(0x2ad330) + 0x74) = 640;
     if (I32(scene + 0x6b8) > 1) I32(scene + 0x6b8) = I32((u32)I32(0x2ad330) + 0x5c) = 1;
     if (I32(MS_STATE + 0x3c) == 1) event_open(scene);           /* among the folders */
 }

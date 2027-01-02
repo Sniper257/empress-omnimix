@@ -16,6 +16,8 @@ static const void *qpro_beside(const void *list) { return list; }
 void rotation_go(u32 n) { way = n; }
 static s32 answered(u8 *shown) { (void)shown; return answer; }
 static void keep(s32 on) { kept = on; }
+static s32 back_standard(void) { return 1; }
+static s32 back(void) { return 2; }
 static void load(u8 *s, const void *list, s32 option) { (void)s; (void)list; (void)option; loads++; }
 static void wheel_to(u8 *w, s32 to, s32 turned) { assert(w == wheel && to > 0 && to < I32(scene + 0xd8)); rows[turned > 0]++; }
 static void bar(s32 to, s32 of) { assert(to < of); }
@@ -62,7 +64,7 @@ static void through(void)
 int rotation(void)
 {
     s32 open, row, i;
-    stand_in(0x130ec0, answered); stand_in(0x1365c0, keep); stand_in(0x155b80, load); stand_in(0x1dee50, wheel_to); stand_in(0x194970, bar);
+    stand_in(0x130ec0, answered); stand_in(0x1365c0, keep); stand_in(0x155b80, load); stand_in(0x1300d0, back_standard); stand_in(0x130450, back); stand_in(0x1dee50, wheel_to); stand_in(0x194970, bar);
     assert(mmap((void *)0x25d000, 0x1000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == (void *)0x25d000);
     assert(mmap((void *)0x23c000, 0x1000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == (void *)0x23c000);
     sdb.event = &event; skin.home_game = GAME_SIRIUS; event.rotation = 1; event.folder = EV_GOLD; EV_STAGE = 3; standard = 1;
@@ -71,9 +73,11 @@ int rotation(void)
         through(); begin(open, row);
         if (!open) { update(0); assert(!opened); I32(MS_STATE + 0x3c) = 1; }     /* it opens by itself */
         way = 0; update(0); update(0);
+        assert(I32(wheel + 0xdf8) >= 640 && I32(folders + 0x74) >= 640);       /* no list is seen, nor its frame */
         assert(opened == !open && way == 1 + with_secret && I32(MS_STATE + 8) == (row ? row : 1));
         if (open) { I32(MS_STATE + 0x624) = 5; I32(MS_STATE + 0x3c) = 3; update(0); }
         assert(I32(MS_STATE + 0x624) == -2 && I32(scene + 0x6b8) == 1);         /* the song's title and NOTE INFORMATION come now */
+        for (i = 0; i < 3; i++) { I32(MS_STATE + 0x38) = i; assert(!event_back()); }       /* and stays open */
         I32(MS_STATE + 0x624) = 5; update(0); assert(I32(MS_STATE + 0x624) == 5);        /* once */
         while (I32(MS_STATE + 8) != 1) turned(-1);
         if (!with_secret) {
@@ -85,6 +89,7 @@ int rotation(void)
         }
     }
     event.folder = EV_OPENING; event_select(scene, 0, 0); assert(!event_inside);                /* not where there is no such folder */
+    for (i = 0; i < 3; i++) { I32(MS_STATE + 0x38) = i; assert(event_back() == (i == 1 ? 1 : 2)); }
     event.rotation = 0; answer = 60; assert(event_gate(0, scene) == 60);                        /* EMPRESS PLACE as it was */
     event_screen(1); assert(kept); event_screen(0); assert(!kept);
     return 0;
