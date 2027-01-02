@@ -344,9 +344,7 @@ HOOKS[0x2059d0]=(0x00041080,'j','lift_hidden_hook')
 HOOKS[0x2059d4]=(0x00441821,None,None)
 #1FF2E8 positions the red fake-key flashes below the judge line. Keep native.
 # It is not a main explosion/spark producer and must NOT follow LIFT.
-HOOKS[0x1fc464]=(JAL(0x1e1730),'jal','fhs_gn_text_hook')
 HOOKS[0x1fc08c]=(JAL(0x12fdd0),'jal','hid_cover_draw')
-HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
 HOOKS[0x1ffca8]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
@@ -695,7 +693,7 @@ def main():
     exe=reference
     word=reference.word
     lines = ['base %x' % RES_LO, 'conf %x' % syms['vd'], 'sdb %x' % syms['sdb'], 'skin %x' % syms['skin'],
-             'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_cover %x' % syms['lift_cover'], 'home_words %x' % syms['home_words'], 'option_lit %x' % syms['option_lit_panel'], 'option_box %x' % syms['option_box'], 'exhard_cell %x' % syms['exhard_cell_hook'],
+             'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_words %x' % syms['lift_words'], 'option_lit %x' % syms['option_lit_panel'], 'option_box %x' % syms['option_box'], 'exhard_cell %x' % syms['exhard_cell_hook'],
              'choices ' + ' '.join('%x' % syms['ch_' + n] for n in ('icon', 'row', 'label_hook', 'view', 'open', 'close', 'choose', 'rows')), 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
              'identity %x' % syms['chart_identity_layout'],
              'save 1 %x %x' % (syms['save_policy'],syms['save_diag']),

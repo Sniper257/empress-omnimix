@@ -72,7 +72,7 @@ class LauncherC(unittest.TestCase):
         """build_inner is skipped with a prepared cache; what it reads of the runtime's addresses is gone then."""
         text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'launcher' / 'main.c').read_text(encoding='utf-8')
         body = lambda name: text[text.index('static int %s(' % name):].split('\n}\n')[0]
-        for name in ('remod_fs_at', 'remod_gsm_at', 'lift_cover_at', 'home_words_at', 'option_lit_at', 'option_box_at'):
+        for name in ('remod_fs_at', 'remod_gsm_at', 'lift_words_at', 'option_lit_at', 'option_box_at'):
             self.assertRegex(body('shared_settings_bind'), name + ' ?=')
             self.assertNotRegex(body('build_inner'), name + ' ?=')
 

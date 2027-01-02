@@ -6,13 +6,11 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #define LOOP_PAD()
 #include "looks.h"
 #define ARCADE_WINDOW look_any()
-#define RM_LIFT 2u
 #define RM_RRAN 8u
 #define RM_EXHARD 16u
 #define RM_ASSIST 32u
-static u32 remod,home;
+static u32 remod;
 #define RM_ACTIVE(bit) ((remod&(bit))!=0)
-#define LIFT_THERE (home || RM_ACTIVE(RM_LIFT))
 #define I32(p) (*(s32 *)(p))
 static struct {u32 menu_look;} skin={GAME_SIRIUS};
 static u8 windows[0x600];
@@ -73,7 +71,7 @@ static void test_lift(void)
     static const short wide[3]={220,108,83};
     s32 i,kind;
     for(i=0;i<9;i++)assert(lift_step(next[i][0],next[i][1])==next[i][2]);
-    remod=0;assert(!ok_there(OK_RANGE,6)&&!ok_there(OK_RANGE,7));home=1;assert(ok_there(OK_RANGE,6)&&ok_there(OK_RANGE,7));home=0;
+    assert(ok_there(OK_RANGE,6)&&ok_there(OK_RANGE,7));
     lift_art=0;assert(!lift_cell());lift_art=111;assert(lift_cell()==OK_LIFT&&OK_LIFT==0x1290000u+208);
     for(kind=0;kind<3;kind++){
         for(i=0;i<7;i++)training[kind][i]=100*kind+i;

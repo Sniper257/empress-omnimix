@@ -13,8 +13,6 @@ PCSX2를 사용한다면 가상 메모리 카드 파일을 백업하세요.
 ## 알려진 버그와 제한 사항
 
 - 메모리 부족으로 일부 곡이 로딩 중 멈출 수 있습니다.
-- Floating Hi-Speed와 LIFT를 함께 쓰면 문제가 생길 수 있습니다.
-  녹숫(GN) 조절이 잘 안 되면 Lock Cover를 꺼 주세요.
 - LIFT는 레인 커버와 같은 이미지를 사용합니다.
 - ELF가 MEGAMIX 폴더 밖에 있으면 런처 설정이 제대로 저장되지 않을 수 있습니다.
 - 모드 선택에는 BEGINNER, FREE, TRAINING, STATISTICS(MUSIC RECORDS 포함), OPTIONS,
@@ -339,9 +337,6 @@ R-RANDOM과 Trainer는 7키 플레이용입니다.
 
 - Gauge Auto Shift: 하드 게이지가 소진돼도 더 쉬운 게이지로 계속 플레이할 수 있습니다.
   RESULT에서 SELECT를 누르면 표시할 게이지 결과를 전환합니다.
-- Floating Hi-Speed: FHS를 켭니다. Lock cover / START reset은 별도로 설정할 수 있습니다.
-  조작법은 '플레이'를 참고하세요.
-- LIFT: 아래쪽 커버와 판정선 올리기를 켭니다.
 - FAST/SLOW: OFF, TYPE A / B / C. 빠르게/늦게 친 것을 표시합니다.
 - F/S counters: 판정 카운터 옆에 FAST/SLOW 수를 표시합니다.
 - BPM change notice: OFF, TYPE A / B / C / D.
@@ -394,21 +389,23 @@ CMD:에는 적용 중인 배치 옵션 또는 Trainer 배치가 나옵니다.
 
 ## Floating Hi-Speed (FHS)
 
-Player options에서 FHS를 켠 뒤 START를 누른 채 SELECT를 짧게 눌렀다 놓으면
+START를 누른 채 SELECT를 짧게 눌렀다 놓으면
 일반 하이스피드와 플로팅 하이스피드를 전환합니다.
 
-Lock cover / START reset이 켜져 있으면 READY가 나올 때 커버 위치가 고정됩니다.
-플레이 중 START를 빠르게 두 번 누르면 SUDDEN+를 켜고 끄는 대신,
-현재 BPM에서 목표 녹숫에 맞게 배속을 다시 맞춥니다.
-READY 전에는 기존 커버 조작을 그대로 사용할 수 있습니다.
+커버를 움직이면 녹숫(GN)을 유지한 채 배속이 바뀌고, 배속 건반으로는 0.25씩 바뀝니다.
+BPM이 바뀌면 커버를 움직이거나 START를 빠르게 두 번 눌러 배속을 다시 맞추세요.
+BPM이 변하는 곡에서는 최고 BPM과 최저 BPM에서의 녹숫이 둘째 줄에 나옵니다.
+
+ReMOD의 표시 영역 고정을 켜면 READY부터 커버가 움직이지 않습니다.
 START + SELECT를 길게 눌러 종료하는 조작도 그대로 됩니다.
 
 ## LIFT
 
+HIDDEN+와 SUDDEN+를 고르는 곳에서 LIFT 또는 LIFT & SUD+를 고릅니다.
 START를 누른 채 턴테이블을 돌려 커버를 조절합니다.
 SUDDEN+가 보이면 SUDDEN+를 조절합니다. START를 빠르게 두 번 눌러 SUDDEN+를 끄고,
 LIFT를 조절한 뒤 다시 두 번 눌러 SUDDEN+를 켜세요.
-FHS 커버 고정을 사용한다면 둘 다 READY 전에 맞추세요.
+보이는 레인의 길이는 그대로입니다.
 
 ## 재시도와 RANDOM 배치 유지
 

@@ -13,8 +13,6 @@ Known bugs/limitations
 ----------------------
 
 - Some songs may freeze during loading due to memory limits.
-- Floating Hi-Speed and LIFT can misbehave together. Keep Lock Cover disabled
-  if you have trouble adjusting your GN.
 - LIFT shares its graphic with the lane cover.
 - Launcher settings may not persist correctly when the ELF is outside the
   MEGAMIX folder.
@@ -335,9 +333,6 @@ Player options
 
 - Gauge Auto Shift: keeps you playing on an easier gauge if HARD runs out.
   Press SELECT on RESULT to switch the displayed gauge result.
-- Floating Hi-Speed: enables FHS, with a separate Lock cover / START reset
-  option. Controls are listed under Play.
-- LIFT: enables the lower cover and raised hit position.
 - FAST/SLOW: OFF or TYPE A / B / C, shown when you hit early or late.
 - F/S counters: show or hide the FAST/SLOW counts beside the judge counters.
 - BPM change notice: OFF or TYPE A / B / C / D.
@@ -394,21 +389,22 @@ Play
 Floating Hi-Speed (FHS)
 -----------------------
 
-Enable FHS in Player options, then hold START and briefly press and release
-SELECT to switch between regular and floating hi-speed.
+Hold START and briefly press and release SELECT to switch between regular and
+floating hi-speed. A cover then changes the speed and keeps the green number
+(GN); a hi-speed key changes the speed by 0.25. When the tempo changes, turn the
+cover or double-tap START to fit the speed again. In songs whose tempo changes,
+a second row shows the GN at the highest and at the lowest tempo.
 
-With Lock cover / START reset on, the cover locks when READY begins.
-Double-tapping START during play resets the GN to your target at the current
-BPM, instead of toggling SUDDEN+. Before READY, the native cover controls apply.
+ReMOD's display area lock keeps the covers still from READY on.
 The normal START + SELECT hold-to-exit still works.
 
 LIFT
 ----
 
-Hold START and turn the turntable to adjust the cover. With SUDDEN+ visible,
-you adjust SUDDEN+. Double-tap START to hide it, adjust LIFT, then double-tap
-again to bring SUDDEN+ back. With the FHS cover lock enabled, set both before
-READY.
+Choose LIFT, or LIFT & SUD+, where HIDDEN+ and SUDDEN+ are chosen. Hold START
+and turn the turntable to adjust the cover. With SUDDEN+ visible, you adjust
+SUDDEN+. Double-tap START to hide it, adjust LIFT, then double-tap again to
+bring SUDDEN+ back: the open part of the lane stays as long as it was.
 
 Retry and RANDOM retention
 --------------------------

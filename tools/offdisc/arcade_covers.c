@@ -1,15 +1,16 @@
-/* The covers of the PS2 games: SUDDEN+, HIDDEN+ and LIFT by the arcades' own rule, one for the three (SIRIUS 0x41e370 a song's start,
+/* The covers: SUDDEN+, HIDDEN+ and LIFT by the arcades' own rule, in the PS2 games each its own arcade's (SIRIUS 0x41e370 a song's start,
  * 0x41e480 START twice, 0x41e560 START with the turntable, 0x420610 the numbers; Resort Anthem 0x100590b0 to 0x10059990; Lincle
  * 0x1005a680 to 0x1005b0b0, 0x1002f7d0). The game's and ReMOD's own movers are left out and get the result to draw. Heights are in
  * lines of the lane, the arcades' number less one. ACCURACY MODE keeps all its own apart; SUD+ and HID+ have a height for each song there, as
  * EMPRESS's own have. Without it there is floating hi-speed besides, by the rule of a later arcade (LDJ 2026081900: 0x18090a1e0 START twice,
- * 0x18090bc70 START with the turntable, 0x18090b8f0 the switch, 0x180906ea0 the keys, 0x1808294d0 speed, 0x180829020 green number). */
+ * 0x18090bc70 START with the turntable, 0x18090b8f0 the switch, 0x180906ea0 the keys, 0x1808294d0 speed, 0x180829020 green number). That
+ * one is OMNIMIX's for the covers too: its lane has 723 lines, SUD+ and HID+ at least 30, LIFT at most 600. */
 enum {AC_SUD=1,AC_HID=2,AC_LIFT=4};
 #define AC_FULL 320
 #define AC_FIRST 40                     /* of a cover in a song without one of its own, and of LIFT after a song without it; Lincle keeps LIFT's */
-#define AC_LEAST 16                     /* of SUD+ and HID+ */
+#define AC_LEAST (skin.home_game?16:13) /* of SUD+ and HID+ */
 #define AC_PAIR 160                     /* most of each, SUD+ and HID+ together */
-#define AC_LIFT_MOST 304
+#define AC_LIFT_MOST (skin.home_game?304:265)
 #define AC_TWICE 15                     /* frames from START to START */
 #define AC_SHADE 15                     /* START darkens the lanes by two a frame. Until they are light again a turn counts with START let go too */
 #ifndef ARCADE_COVERS_TEST
@@ -53,7 +54,7 @@ static u32 ac_page_lift(u32 s){u8 *page=ac_page(s);u32 height=page[-3];page[-3]=
 #define AC_KEEPS() (skin.home_game==GAME_LINCLE)                                     /* LIFT's height */
 #define AC_TIME 30000u                                                               /* EMPRESS's first for TYPE B, green number 300 */
 static struct {u32 time[2],first[2],floats[2],tap[2],up[2],select[2],lock[2],info[2];s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2],shade[2],turned[2];u32 speed[2][2],type[2],fit;u8 out[2],start[2],song[8];} ac;
-static u32 ac_on(void){return skin.home_game&&fhs.live&&fhs.mask;}
+static u32 ac_on(void){return fhs.live&&fhs.mask;}
 static u32 ac_owner(u32 s){return fs_dp()&&fh_links(1)?0:s;}                         /* EMPRESS's LINK: one cover for both halves of DOUBLE */
 static u32 ac_kinds(u32 s){return (AC_FORM_SUD(s)==2?AC_SUD:0u)|(AC_FORM_HID(s)==2?AC_HID:AC_FORM_HID(s)==3?AC_LIFT:0u);}
 static s32 ac_between(s32 v,s32 least,s32 most){return v<least?least:v>most?most:v;}
@@ -69,9 +70,11 @@ static s32 ac_lines(u32 s,u32 kinds)
 static u32 ac_floats(u32 s){return s<2&&ac_on()&&ac.floats[ac_owner(s)];}
 static u32 ac_units(u32 s){return ac_floats(s)?fhs.units[s]:fh_step(s);}
 /* Hi-speed (400000 is 1.00), the time that a note is seen in 1/1000 frames and the lines that it passes meanwhile: with two of them the third, rounded up */
-static u32 ac_third(u32 s,s32 lines,u32 other){u32 bpm=fh_bpm_for(s);unsigned long long by=fh_mul(bpm*301,other);return bpm>100000||lines<=0||!by?0:fh_div(fh_mul((u32)lines<<16,100000000u)+by-1,by);}
+static u32 ac_third_at(u32 bpm,s32 lines,u32 other){unsigned long long by=fh_mul(bpm*301,other);return bpm>100000||lines<=0||!by?0:fh_div(fh_mul((u32)lines<<16,100000000u)+by-1,by);}
+static u32 ac_third(u32 s,s32 lines,u32 other){return ac_third_at(fh_bpm_for(s),lines,other);}
 /* rounded up as the arcades do; a floating speed is the nearest that the lanes have, and shows the number that it is for */
-static u32 ac_green(u32 s,s32 lines){u32 time=ac_third(s,lines,ac_units(s));return (time+(ac_floats(s)?50:99))/100;}
+static u32 ac_green_at(u32 s,s32 lines,u32 bpm){u32 time=(ac_third_at(bpm,lines,ac_units(s))+(ac_floats(s)?50:99))/100;return time>9999?9999:time;}
+static u32 ac_green(u32 s,s32 lines){return ac_green_at(s,lines,fh_bpm_for(s));}
 /* EMPRESS's two kinds of SUD+, switched on its buttons (fhs_ab_set_call): TYPE A has its height, TYPE B goes with the hi-speed so that the
  * green number stays. It is kept as the time that the notes are seen, in 1/1000 frames. */
 static u32 ac_type_b(u32 s){s=ac_owner(s);return !ac_floats(s)&&(accurate()?menu_control.options.ac_follow[s]==1:AC_GAME_TYPE(s)!=0);}
@@ -164,7 +167,7 @@ static void ac_start(void)
   u32 o=ac_owner(s),kinds=ac_kinds(s);
   if(s==o){
    ac.sud[o]=ac.hid[o]=ac_height(o,kinds);
-   if(!accurate()&&kinds&AC_LIFT&&!*ac_lift_kept(o)){u32 h=AC_PAGE_LIFT(o);fh_store(ac_lift_kept(o),h>0&&h<=AC_LIFT_MOST?h:AC_FIRST);}
+   if(kinds&AC_LIFT&&*ac_lift_kept(o)>AC_FULL){u32 h=AC_PAGE_LIFT(o);fh_store(ac_lift_kept(o),h>0&&h<=AC_LIFT_MOST?h:AC_FIRST);}
    ac.lift[o]=kinds&AC_LIFT||AC_KEEPS()||!accurate()?(s32)*ac_lift_kept(o):AC_FIRST;
    ac.out[o]=1;ac.twice[o]=ac.seen[o]=ac.shade[o]=ac.turned[o]=0;
    ac.floats[o]=!accurate()&&!fh_fixed()&&!fh_regul(o)&&AC_PAGE(o)&4;ac.lock[o]=!accurate()&&AC_PAGE(o)&16;ac.info[o]=accurate()?0:AC_PAGE(o)>>5&3;
@@ -181,7 +184,7 @@ static u32 ac_twice(u32 o,u32 kinds)
  if((kinds&(AC_SUD|AC_LIFT))==(AC_SUD|AC_LIFT)){
   if(ac.out[o]){
    /* with no line between them before, the others leave SUD+ where it was */
-   if(AC_SIRIUS()||ac.seen[o]<AC_FULL)ac.sud[o]=ac.seen[o]>=ac.lift[o]?ac.seen[o]-ac.lift[o]:-1;
+   if(AC_SIRIUS()||ac.seen[o]<AC_FULL)ac.sud[o]=ac.seen[o]>=ac.lift[o]?ac.seen[o]-ac.lift[o]:skin.home_game?-1:ac.sud[o];
    ac_keep(o,kinds);
   }
   else ac.seen[o]=ac.sud[o]+ac.lift[o];
@@ -267,21 +270,34 @@ static u32 ac_plate(s32 y,s32 blend,const short *clip,s32 layer)
  return 1;
 }
 #define AC_TYPED(s) (!((u32 (*)(u32))0x205b60)(s))                                    /* REGUL SPEED has no TYPE A and B */
+/* OMNIMIX, as the later arcade: in a song whose tempo varies also the green numbers at its highest and its lowest. Whether, and those two */
+static u32 ac_tempos(s32 *bpm)
+{
+ const short *of=(const short *)(rec_of(0,af_song())+0x42);u32 high=of[1]>of[0];
+ bpm[0]=of[high];bpm[1]=of[!high];
+ return !skin.home_game&&bpm[1]>0&&bpm[0]!=bpm[1];
+}
+#define AC_RANGE 14                     /* rows from a number to those two, away from the notes, where the cover has room for them */
+#define AC_DIGIT 10                     /* from digit to digit */
 /* while START is held, at every cover that is out, in EMPRESS's own digits and places */
 static void ac_numbers(const u8 *held)
 {
  u32 hud=fs_word(0x2ad5e8),layout=hud?fs_word(hud):6;if(layout>5)return;
+ s32 bpm[2];u32 varies=ac_tempos(bpm);
  for(u32 s=0;s<2;s++){LOOP_PAD();
   if(!(fh_active_mask()&(1u<<s)))continue;
   u32 o=ac_owner(s),kinds=ac_kinds(s),info=ac.info[o],out=(ac.out[o]?kinds:kinds&AC_LIFT)&(held[s]||info==1?7u:info==2?AC_SUD:info==3?AC_HID|AC_LIFT:0u),narrow=*(u8 *)(unsigned long)(hud+5)!=0;
-  s32 lane=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),x=lane+(narrow?62:107),green=(s32)ac_green(s,ac_lines(s,ac.out[o]?kinds:kinds&AC_LIFT));
+  s32 lane=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),x=lane+(narrow?62:107),lines=ac_lines(s,ac.out[o]?kinds:kinds&AC_LIFT);
   s32 height[3]={ac.sud[o],ac.hid[o],ac.lift[o]},row[3]={ac.sud[o]-7,328-ac.hid[o],328-ac.lift[o]};
   if(out&AC_SUD&&AC_TYPED(s)&&(ac_floats(s)||!(kinds&AC_HID)))HID_NUMBER(ac_floats(s)?"F":ac_type_b(s)?"B":"A",0,lane+(narrow?17:27),row[0]);
   for(u32 k=0;k<3;k++){LOOP_PAD();
    if(!(out&(1u<<k)))continue;
    char text[12];unsigned n=0;s32 white=height[k]*1000/AC_FULL;
    mm_number(text,11,&n,white>999?999:white);HID_NUMBER(text,0,x,row[k]);
-   n=0;mm_number(text,11,&n,green>9999?9999:green);HID_NUMBER(text,2,x+40,row[k]);
+   n=0;mm_number(text,11,&n,ac_green(s,lines));HID_NUMBER(text,2,x+40,row[k]);
+   if(!varies||lines<=0||height[k]<2*AC_RANGE)continue;
+   n=0;mm_number(text,11,&n,ac_green_at(s,lines,(u32)bpm[0]));mm_append(text,11,&n,"-",1);mm_number(text,11,&n,ac_green_at(s,lines,(u32)bpm[1]));
+   {s32 last=lane+(narrow?142:231)-(s32)n*AC_DIGIT;HID_NUMBER(text,2,x<last?x:last,row[k]+(k?AC_RANGE:-AC_RANGE));}
   }
  }
 }

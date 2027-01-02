@@ -13,14 +13,14 @@
 #define MM_TIMING_UNSET 51
 #define MM_NATIVE_UNSET 32u
 #define MM_VARIANT_UNSET 8u
-#define MM_KEY_COUNT 59u
+#define MM_KEY_COUNT 43u
 #define MM_LANE_UNSET 9u
 #define MM_LANE_PATTERN_DEFAULT (42u<<13)
-#define MM_FHS_COVER_UNSET 321u
-#define MM_FHS_VISIBLE_UNSET 2u
 #define MM_ARCADE_COVER 40u             /* arcade_covers.c AC_FIRST */
-#define MM_OPTIONS_INITIALIZER {1,1,{0,0},1,MM_TIMING_UNSET,MM_NATIVE_UNSET,{MM_VARIANT_UNSET,MM_VARIANT_UNSET},{0,0},{321,321,321,321},{2,2,2,2},{0,0,0,0},{9,9},{344064,344064,344064,344064},2,2,51,{0,0},{1,1},{0,0},{0,0},{321,321,321,321},{321,321,321,321},{40,40},{0,0},{0,0},{0,0},0,{0,0}}
-struct mm_options {unsigned version,gas,type[2],counters;int timing;unsigned nativecmd,variant[2],fhs[2],cover[4],visible[4],gn[4],lane[2],lanep[4],gas2,counters2;int timing2;unsigned bpm_notice[2],quick_retry[2],lift[2],lift_height[2],lift_span[4],hid_height[4],ac_lift[2],ac_time[2],ac_follow[2],ac_forms[2],ac_mode,speed[2];};
+/* All are words, in the order of mm_keys */
+struct mm_options {unsigned version,gas,type[2],counters;int timing;unsigned nativecmd,variant[2],cover[4],lane[2],lanep[4],gas2,counters2;int timing2;unsigned bpm_notice[2],quick_retry[2],lift_height[2],hid_height[4],ac_lift[2],ac_time[2],ac_follow[2],ac_forms[2],ac_mode,speed[2];};
+typedef char mm_all_keys[sizeof(struct mm_options)==4*MM_KEY_COUNT?1:-1];
+#define MM_OPTIONS_INITIALIZER {1,1,{0,0},1,MM_TIMING_UNSET,MM_NATIVE_UNSET,{MM_VARIANT_UNSET,MM_VARIANT_UNSET},{321,321,321,321},{9,9},{344064,344064,344064,344064},2,2,51,{0,0},{1,1},{321,321},{321,321,321,321},{40,40},{0,0},{0,0},{0,0},0,{0,0}}
 struct mm_control {unsigned schema;struct mm_options options;char path[80];};
 struct mm_cfg_io {void *ctx;int (*read)(void *,const char *,void *,unsigned);int (*write)(void *,const char *,const void *,unsigned);};
 static unsigned mm_length(const char *s){unsigned n=0;while(s[n]){MM_PAD();n++;}return n;}
@@ -29,51 +29,32 @@ static int mm_equal(const void *a,const void *b,unsigned n){const unsigned char 
 static unsigned mm_crc(const void *p,unsigned n){const unsigned char *b=p;unsigned c=~0u;for(unsigned i=0;i<n;i++){c^=b[i];for(unsigned k=0;k<8;k++){MM_PAD();c=(c>>1)^((0u-(c&1))&0xedb88320u);}}return ~c;}
 static unsigned mm_get(const void *p){const unsigned char *b=p;return b[0]|(unsigned)b[1]<<8|(unsigned)b[2]<<16|(unsigned)b[3]<<24;}
 static void mm_put(void *p,unsigned v){unsigned char *b=p;for(unsigned i=0;i<4;i++){MM_PAD();b[i]=(unsigned char)(v>>(i*8));}}
-static void mm_defaults(struct mm_options *p){p->version=1;p->gas=p->counters=1;p->type[0]=p->type[1]=0;p->timing=p->timing2=MM_TIMING_UNSET;p->gas2=p->counters2=2;p->bpm_notice[0]=p->bpm_notice[1]=0;p->quick_retry[0]=p->quick_retry[1]=1;p->nativecmd=MM_NATIVE_UNSET;p->variant[0]=p->variant[1]=MM_VARIANT_UNSET;p->fhs[0]=p->fhs[1]=0;p->lane[0]=p->lane[1]=MM_LANE_UNSET;p->ac_lift[0]=p->ac_lift[1]=MM_ARCADE_COVER;p->ac_time[0]=p->ac_time[1]=p->ac_follow[0]=p->ac_follow[1]=p->ac_forms[0]=p->ac_forms[1]=p->ac_mode=p->speed[0]=p->speed[1]=0;p->lift[0]=p->lift[1]=p->lift_height[0]=p->lift_height[1]=0;for(unsigned i=0;i<4;i++){MM_PAD();p->cover[i]=MM_FHS_COVER_UNSET;p->visible[i]=MM_FHS_VISIBLE_UNSET;p->gn[i]=0;p->lanep[i]=MM_LANE_PATTERN_DEFAULT;p->lift_span[i]=p->hid_height[i]=321;}}
+/* Keys of a kind in their order: how many, from, to, as they are at first, and whether that is not written */
+static const struct {unsigned char keys,silent;int least,most,first;} mm_kinds[]={{1,0,1,1,1},{1,0,0,1,1},{2,0,0,3,0},{1,0,0,1,1},{1,1,-50,50,MM_TIMING_UNSET},{1,1,0,31,MM_NATIVE_UNSET},{2,1,0,7,MM_VARIANT_UNSET},{4,1,0,320,321},
+ {2,1,0,8,MM_LANE_UNSET},{4,0,0,0xfffff,MM_LANE_PATTERN_DEFAULT},{2,1,0,1,2},{1,1,-50,50,MM_TIMING_UNSET},{2,0,0,4,0},{2,0,0,1,1},{2,1,0,304,321},{4,1,0,320,321},{2,1,0,304,MM_ARCADE_COVER},{2,1,0,999999,0},{2,1,0,1,0},{2,1,0,65535,0},{1,1,0,1,0},{2,1,0,1000,0}};
+static unsigned mm_kind(unsigned k){unsigned i=0;while(k>=mm_kinds[i].keys){MM_PAD();k-=mm_kinds[i++].keys;}return i;}
+static void mm_defaults(struct mm_options *p){for(unsigned k=0;k<MM_KEY_COUNT;k++){MM_PAD();((int *)p)[k]=mm_kinds[mm_kind(k)].first;}}
+/* What a song leaves of the covers and the floating hi-speed */
+static void mm_covers(struct mm_options *to,const struct mm_options *from){mm_copy(to->cover,from->cover,sizeof to->cover);mm_copy(to->lift_height,from->lift_height,sizeof *to-__builtin_offsetof(struct mm_options,lift_height));}
 static int mm_key(const char *line,unsigned n,const char *key){unsigned k=mm_length(key);return n>=k && mm_equal(line,key,k) && (n==k || line[k]==' ' || line[k]=='\t' || line[k]=='\r');}
 static int mm_integer(const char *s,unsigned n,unsigned skip,int *v){unsigned i=skip,minus=0,digits=0;int value=0;while(i<n && (s[i]==' '||s[i]=='\t')){MM_PAD();i++;}if(i<n && s[i]=='-'){minus=1;i++;}for(;i<n && s[i]>='0'&&s[i]<='9';i++){MM_PAD();if(value>100000)return -1;value=value*10+s[i]-'0';digits++;}while(i<n && (s[i]==' '||s[i]=='\t'||s[i]=='\r')){MM_PAD();i++;}if(!digits || i!=n)return -1;*v=minus?-value:value;return 0;}
-static const char *const mm_keys[]={"settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","hidh1","hidh2","hidh3","hidh4","aclift1","aclift2","actime1","actime2","acfollow1","acfollow2","acforms1","acforms2","acmode","fhspeed1","fhspeed2"};
+static const char *const mm_keys[]={"settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhsc1","fhsc2","fhsc3","fhsc4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","liftat1","liftat2","hidh1","hidh2","hidh3","hidh4","aclift1","aclift2","actime1","actime2","acfollow1","acfollow2","acforms1","acforms2","acmode","fhspeed1","fhspeed2"};
 static unsigned mm_lane_pattern_valid(unsigned v){unsigned mask=v>>13,n=0;if((v&8191)>5039 || mask>127)return 0;for(unsigned i=0;i<7;i++){MM_PAD();n+=(mask>>i)&1;}return n==3;}
 static int mm_parse(struct mm_options *p,const char *text,unsigned n){
  unsigned seen[(MM_KEY_COUNT+31)/32]={0};for(unsigned at=0;at<n;){unsigned end=at;while(end<n && text[end]!='\n'){MM_PAD();end++;}unsigned len=end-at;
   for(unsigned k=0;k<MM_KEY_COUNT;k++){MM_PAD();if(mm_key(text+at,len,mm_keys[k])){int v;if((seen[k>>5]&(1u<<(k&31))) || mm_integer(text+at,len,mm_length(mm_keys[k]),&v))return -1;seen[k>>5]|=1u<<(k&31);
-   if(k==0){if(v!=1)return -1;p->version=1;}else if(k==1 || k==4){if(v<0||v>1)return -1;if(k==1)p->gas=v;else p->counters=v;}
-   else if(k==2 || k==3){if(v<0||v>3)return -1;p->type[k-2]=v;}
-   else if(k==5){if(v< -50 || v>50)return -1;p->timing=v;}
-   else if(k==6){if(v<0||v>=32||(v&3)==3||((v>>3)&3)==3)return -1;p->nativecmd=v;}
-   else if(k<9){if(v<0||v>7)return -1;p->variant[k-7]=v;}
-   else if(k<11){if(v<0||v>7)return -1;p->fhs[k-9]=v;}
-   else if(k<15){if(v<0||v>320)return -1;p->cover[k-11]=v;}
-   else if(k<19){if(v<0||v>1)return -1;p->visible[k-15]=v;}
-   else if(k<23){if(v<0||v>9999)return -1;p->gn[k-19]=v;}
-   else if(k<25){if(v<0||v>=9)return -1;p->lane[k-23]=v;}
-   else if(k<29){if(v<0||!mm_lane_pattern_valid(v))return -1;p->lanep[k-25]=v;}
-   else if(k==29||k==30){if(v<0||v>1)return -1;if(k==29)p->gas2=v;else p->counters2=v;}
-   else if(k==31){if(v< -50||v>50)return -1;p->timing2=v;}
-   else if(k<34){if(v<0||v>4)return -1;p->bpm_notice[k-32]=v;}
-   else if(k<36){if(v<0||v>1)return -1;p->quick_retry[k-34]=v;}
-   else if(k<38){if(v<0||v>1)return -1;p->lift[k-36]=v;}
-   else if(k<40){if(v<0||v>304)return -1;p->lift_height[k-38]=v;}
-   else if(k<44){if(v<0||v>320)return -1;p->lift_span[k-40]=v;}
-   else if(k<48){if(v<0||v>320)return -1;p->hid_height[k-44]=v;}
-   else if(k<50){if(v<0||v>304)return -1;p->ac_lift[k-48]=v;}
-   else if(k<52){if(v<0||v>999999)return -1;p->ac_time[k-50]=v;}
-   else if(k<54){if(v<0||v>1)return -1;p->ac_follow[k-52]=v;}
-   else if(k<56){if(v<0||v>65535)return -1;p->ac_forms[k-54]=v;}
-   else if(k<57){if(v<0||v>1)return -1;p->ac_mode=v;}
-   else {if(v<0||v>1000)return -1;p->speed[k-57]=v;}
+   unsigned kind=mm_kind(k);int first=mm_kinds[kind].first;
+   if(v<mm_kinds[kind].least||v>mm_kinds[kind].most||(first==(int)MM_NATIVE_UNSET&&((v&3)==3||((v>>3)&3)==3))||(first==(int)MM_LANE_PATTERN_DEFAULT&&!mm_lane_pattern_valid(v)))return -1;
+   ((int *)p)[k]=v;
   }}at=end+(end<n);
  }return 0;
 }
 static int mm_append(char *out,unsigned cap,unsigned *used,const char *s,unsigned n){if(n>cap-*used)return -1;mm_copy(out+*used,s,n);*used+=n;out[*used]=0;return 0;}
 static int mm_number(char *out,unsigned cap,unsigned *used,int v){char b[12],r[12];unsigned n=0,k=0;if(v<0){b[n++]='-';v=-v;}do{MM_PAD();r[k++]=(char)('0'+v%10);v/=10;}while(v);while(k){MM_PAD();b[n++]=r[--k];}return mm_append(out,cap,used,b,n);}
 static int mm_emit(const struct mm_options *p,char *out,unsigned cap){
- unsigned n=0;int v[MM_KEY_COUNT];v[0]=1;v[1]=p->gas;v[2]=p->type[0];v[3]=p->type[1];v[4]=p->counters;v[5]=p->timing;v[6]=p->nativecmd;v[7]=p->variant[0];v[8]=p->variant[1];v[9]=p->fhs[0];v[10]=p->fhs[1];
- for(unsigned i=0;i<4;i++){MM_PAD();v[11+i]=p->cover[i];v[15+i]=p->visible[i];v[19+i]=p->gn[i];v[25+i]=p->lanep[i];}
- v[23]=p->lane[0];v[24]=p->lane[1];v[29]=p->gas2;v[30]=p->counters2;v[31]=p->timing2;v[32]=p->bpm_notice[0];v[33]=p->bpm_notice[1];v[34]=p->quick_retry[0];v[35]=p->quick_retry[1];for(unsigned i=0;i<2;i++){MM_PAD();v[36+i]=p->lift[i];v[38+i]=p->lift_height[i];}for(unsigned i=0;i<4;i++){MM_PAD();v[40+i]=p->lift_span[i];v[44+i]=p->hid_height[i];}
- for(unsigned i=0;i<2;i++){MM_PAD();v[48+i]=p->ac_lift[i];v[50+i]=p->ac_time[i];v[52+i]=p->ac_follow[i];v[54+i]=p->ac_forms[i];}v[56]=p->ac_mode;v[57]=p->speed[0];v[58]=p->speed[1];
- for(unsigned i=0;i<MM_KEY_COUNT;i++){MM_PAD();
-  if((i>=50&&!v[i])||(i>=48&&i<50&&v[i]==(int)MM_ARCADE_COVER)||(i>=44&&i<48&&p->hid_height[i-44]==321)||(i>=40&&i<44&&p->lift_span[i-40]==321)||(i==29&&p->gas2==2)||(i==30&&p->counters2==2)||(i==31&&p->timing2==MM_TIMING_UNSET)||(i>=23 && i<25 && p->lane[i-23]==MM_LANE_UNSET)||(i==5 && p->timing==MM_TIMING_UNSET)||(i==6 && p->nativecmd==MM_NATIVE_UNSET)||(i>=7 && i<9 && p->variant[i-7]==MM_VARIANT_UNSET)||(i>=11 && i<15 && p->cover[i-11]==MM_FHS_COVER_UNSET)||(i>=15 && i<19 && p->visible[i-15]==MM_FHS_VISIBLE_UNSET))continue;
+ unsigned n=0;const int *v=(const int *)p;
+ for(unsigned i=0;i<MM_KEY_COUNT;i++){MM_PAD();unsigned kind=mm_kind(i);
+  if(mm_kinds[kind].silent&&v[i]==mm_kinds[kind].first)continue;
   if(mm_append(out,cap,&n,mm_keys[i],mm_length(mm_keys[i])) || mm_append(out,cap,&n," ",1) || mm_number(out,cap,&n,v[i]) || mm_append(out,cap,&n,"\n",1))return -1;
  }return (int)n;
 }

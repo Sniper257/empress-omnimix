@@ -15,8 +15,6 @@ MEGAMIXを使う前に、元のセーブを必ずバックアップしてくだ�
 ## 既知の不具合・制限
 
 - メモリ不足により、一部の曲でロード中にフリーズすることがあります。
-- Floating Hi-SpeedとLIFTの併用には不具合があります。
-  緑数字（GN）の調整がうまくいかない場合はLock CoverをOFFにしてください。
 - LIFTの画像はレーンカバーと共通です。
 - ELFをMEGAMIXフォルダの外に置くと、ランチャーの設定が正しく保存されない
   場合があります。
@@ -352,9 +350,6 @@ R-RANDOMとTrainerは7鍵プレイ用です。
 
 - Gauge Auto Shift：HARDゲージが尽きても、より易しいゲージでプレイを続けられます。
   RESULTでSELECTを押すと、表示するゲージの結果を切り替えられます。
-- Floating Hi-Speed：FHSを有効にします。Lock cover / START resetは別途設定できます。
-  操作は「プレイ」を参照してください。
-- LIFT：下側のカバーと判定ラインの引き上げを有効にします。
 - FAST/SLOW：OFF、TYPE A / B / C。早押し・遅押しを表示します。
 - F/S counters：判定カウンターの横にFAST/SLOWの数を表示します。
 - BPM change notice：OFF、TYPE A / B / C / D。
@@ -406,20 +401,23 @@ SELECTで保存せずに終了します。対戦時はP1とP2の値が並びま�
 
 ## Floating Hi-Speed（FHS）
 
-Player optionsでFHSを有効にした後、STARTを押しながらSELECTを短く押して離すと、
+STARTを押しながらSELECTを短く押して離すと、
 通常ハイスピードとフローティングハイスピードを切り替えられます。
 
-Lock cover / START resetがONの場合、READYが出るとカバー位置が固定されます。
-プレイ中のSTART 2連打はSUDDEN+の切り替えではなく、現在のBPMで目標の緑数字に
-合わせ直す操作になります。READY前は従来どおりカバーを操作できます。
+カバーを動かすと緑数字（GN）を保ったまま速度が変わり、ハイスピードの鍵盤では0.25ずつ変わります。
+BPMが変わったときは、カバーを動かすかSTARTを2連打すると合わせ直されます。
+BPMが変化する曲では、最高と最低のBPMでの緑数字が2行目に表示されます。
+
+ReMODの表示領域ロックをONにすると、READY以降はカバーが動きません。
 START + SELECTの長押しによる終了も、そのまま使えます。
 
 ## LIFT
 
+HIDDEN+やSUDDEN+を選ぶところでLIFTまたはLIFT & SUD+を選びます。
 STARTを押しながらターンテーブルを回すとカバーを調整できます。
 SUDDEN+が表示されている間はSUDDEN+を調整します。STARTを2連打してSUDDEN+を消し、
 LIFTを調整してから、もう一度2連打でSUDDEN+を戻してください。
-FHSのカバーロックを使う場合は、両方ともREADY前に調整してください。
+見えているレーンの長さは変わりません。
 
 ## リトライとRANDOM配置の維持
 

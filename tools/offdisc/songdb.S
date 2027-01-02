@@ -583,7 +583,7 @@ option_names_hook:
         j 0x20ab0c
         addiu $16, $sp, 0x150
 
-        # LIFT among the choices of the PS2 games (option_keys.c, lift_step to training_cover)
+        # LIFT among the choices (option_keys.c, lift_step to training_cover)
         .globl lift_key_hook
 lift_key_hook:                          # $2 and $18 SUDDEN, $19 HIDDEN, $17 whether a cover is chosen
         move $18, $2
@@ -3025,8 +3025,6 @@ fhs_ab_set_body:
         GSM_BODY fhs_hud4_body, 0x27bdff10, 0xffbf00b0, 0x201028
         ASSET_HOOK fhs_hud5_hook, fhs_hud5_call
         GSM_BODY fhs_hud5_body, 0x27bdff10, 0xffbf00b0, 0x201568
-        FS_COUNTS fhs_gn_text_hook, fhs_gn_text, $zero
-        FS_COUNTS fhs_label_text_hook, fhs_label_text, $zero
 
         ASSET_HOOK fhs_bar_index_hook, fhs_bar_index
 
@@ -3199,12 +3197,12 @@ exhard_cell_hook:
 1:      j 0x12fd20
         nop
 
-# The game's words that the launcher changes for a PS2 game alone (main.c, home_words): where, what is there, where it jumps to, 1 more
+# The game's words that the launcher changes where LIFT's choice is ours (main.c, lift_words): where, what is there, where it jumps to, 1 more
 # for a call; 0 nothing
-        .section .rodata.home_words,"a",@progbits
+        .section .rodata.lift_words,"a",@progbits
         .balign 4
-        .globl home_words
-home_words:
+        .globl lift_words
+lift_words:
         .word 0x20cdf0, 0x0040902d, lift_key_hook + 1
         .word 0x209d78, 0x24080002, lift_cell_hook
         .word 0x209d7c, 0x1448ff3a, 0

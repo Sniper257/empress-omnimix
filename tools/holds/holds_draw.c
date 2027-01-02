@@ -65,7 +65,7 @@ extern void test_effect(hu32 anim, hu32 tick, hu32 lane);
 #ifdef PLAY_LIFT
 extern hu32 lift_y[2];
 /* MEGAMIX's LIFT is 0 while ReMOD's is applied */
-#define HD_LIFT(side) ((hs32)lift_y[(side) & 1u] + remod_lift((side) & 1u))
+#define HD_LIFT(side) ((hs32)lift_y[(side) & 1u])
 #else
 #define HD_LIFT(side) 0
 #endif

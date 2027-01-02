@@ -47,7 +47,6 @@ _Static_assert(OFF(rec_version) == OFF(sort_rank) + 4, "records-off-block fields
 const u32 chart_identity_layout[] = {OFF(identity_version),OFF(identity_count),OFF(chart_index),OFF(chart_ids),sizeof(sdb_t)};
 skin_t skin = { 0x808080, 100, 100, { 0xffff, 0xffff }, 0, 0 };
 #define RM_ACTIVE(bit) ((skin.remod & (bit)) != 0)   /* ReMOD section applied: its MEGAMIX equivalent is off */
-#define LIFT_THERE (skin.home_game || RM_ACTIVE(RM_LIFT))    /* to choose in START's windows */
 #define accurate() (skin.accurate != 0)              /* ACCURACY MODE */
 #define gone(what) ((skin.accurate & (what)) != 0)   /* .. and whether it takes away AC_* */
 _Static_assert(__builtin_offsetof(skin_t, note_zoom) == 4 && __builtin_offsetof(skin_t, note_zoom_skin) == 8 &&
@@ -875,7 +874,7 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
 
 #ifndef HOST_TEST
 #ifdef PLAY_LIFT
-static u32 lift_pixels(u32);static void lift_sync(void),lift_prepare(void),lift_way_update(u32),toggle_before(void),toggle_after(void),lift_draw(void),fh_keep(void);
+static u32 lift_pixels(u32);static void lift_sync(void),lift_prepare(void),lift_way_update(void),lift_draw(void);
 static u32 lift_route_mask;
 #endif
 #include "customize_render.c"
@@ -1382,12 +1381,8 @@ s32 variant_song(void)
 }
 
 #ifndef HOST_TEST
-/* pixels ReMOD's own LIFT has a side's judge line up: the bottom of the game's note clip (0x25f2b0) is 0x141 less it.
- * It moves the judgement text as that is drawn, so the height the game keeps for it does not have it. */
-static s32 remod_lift(u32 side){return RM_ACTIVE(RM_LIFT)&&!skin.home_game?0x141-*(const volatile short *)(unsigned long)(0x25f2b6u+side*8u):0;}
 #include "gauge_shift.c"
 static void bn_reset(void),bn_start(void),bn_draw(void);
-static u32 fh_wait_field(void);
 #ifdef HOLDS
 #include "../holds/holds.c"
 #include "../holds/holds_empress.c"

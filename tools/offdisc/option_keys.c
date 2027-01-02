@@ -75,7 +75,7 @@ static s32 ok_there(s32 group,s32 row)
 {
     if (group==OK_STYLE)return row==1 || row==5?RM_ACTIVE(RM_RRAN):row==2 || row==6?OK_WINDOWS[0xb]:1;
     if (group==OK_GAUGE)return row==0?RM_ACTIVE(RM_ASSIST):row==3?RM_ACTIVE(RM_EXHARD):1;
-    if (group==OK_RANGE)return row>=6?LIFT_THERE:row>=3?OK_WINDOWS[7]:1;
+    if (group==OK_RANGE)return row>=3 && row<6?OK_WINDOWS[7]:1;
     return 1;
 }
 
@@ -217,7 +217,7 @@ static void ok_cells(s32 layer)
         }
     }
 }
-/* LIFT and LIFT & SUD+ in the PS2 games come after HIDDEN+ and SUDDEN+ together: on the key, in the console's own window, where the choices
+/* LIFT and LIFT & SUD+ come after HIDDEN+ and SUDDEN+ together: on the key, in the console's own window, where the choices
  * are shown once a song is chosen, and in TRAINING (songdb.S, home_words). hidden and sudden: 1 the option, 2 with plus, 3 LIFT.
  * What is next, sudden in the upper half, 0 no cover; -1 = the game's own order */
 s32 lift_step(u32 hidden,u32 sudden)

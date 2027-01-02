@@ -64,7 +64,7 @@ static struct mm_control *remod_ctl;                    /* runtime MOD MENU sett
 /* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
  * shift flag words, lift_cover, option_lit_panel, option_box, exhard_cell_hook */
 static u32 choice_calls[8];                         /* custom_choices.c: icon, row, label, view, open, close, choose, rows */
-static u32 remod_fs_at, remod_gsm_at, lift_cover_at, home_words_at, option_lit_at, option_box_at, exhard_cell_at;
+static u32 remod_fs_at, remod_gsm_at, lift_words_at, option_lit_at, option_box_at, exhard_cell_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
 #define RES_HI 0x994700u                          /* 1,856 KB (docs/omnimix-capacity.md) */
@@ -1145,8 +1145,7 @@ static int shared_settings_bind(void)
         if(!strncmp(l,"customize ",10)){unsigned abi;char tail;if(cs_seen++||sscanf(l+10,"%u %x %u %c",&abi,&cs_at,&cs_bytes,&tail)!=3||abi!=CS_VERSION){free(meta);return -1;}}
         if(!strncmp(l,"gsm ",4))gas=strtoul(l+4,0,16);
         if(!strncmp(l,"fast_slow ",10))fs=strtoul(l+10,0,16);
-        if(!strncmp(l,"lift_cover ",11))lift_cover_at=strtoul(l+11,0,16);
-        if(!strncmp(l,"home_words ",11))home_words_at=strtoul(l+11,0,16);
+        if(!strncmp(l,"lift_words ",11))lift_words_at=strtoul(l+11,0,16);
         if(!strncmp(l,"option_box ",11))option_box_at=strtoul(l+11,0,16);
         if(!strncmp(l,"exhard_cell ",12))exhard_cell_at=strtoul(l+12,0,16);
         if(!strncmp(l,"option_lit ",11))option_lit_at=strtoul(l+11,0,16);
@@ -1722,6 +1721,8 @@ static void skin_scalars_apply(skin_t *skin)
     skin->beam_dy = 256 * (10 - beam_len) / 10;    /* beams grow from their top: keep the end on the judge line */
 }
 
+#define SPEED_ORANGE 0xffa800u                          /* of EMPRESS's hi-speed display */
+
 static int skin_apply(u32 skin_at)
 {
     int errs = 0;
@@ -1729,6 +1730,7 @@ static int skin_apply(u32 skin_at)
     skin = (skin_t *)skin_at;
     skin_scalars_apply(skin);
     skin->frame_pack = 0;                         /* enabled only after the selected pack loads successfully */
+    skin->speed_colour = SPEED_ORANGE;
     skin->remod = 0;                              /* remod_apply sets it just before the game starts */
 
     logf_("skin: lane brightness %d.%d, keybeam length %d.%d, notes %s height %d.%d\n", lane_b / 10, lane_b % 10,
@@ -1898,7 +1900,6 @@ static int note_skin_build(void)
 #define RM_HI 0x100000u
 #define RM_TINT_VAR 0xff000u
 #define RM_TIMING_PANEL 0x17eb18u                       /* the result screen: jal 0x1d95b0, its TIMING STATUS */
-#define RM_LIFT_COVER 0xfa8e8u                         /* ReMOD v0.5.3: jal 0x12fdd0 */
 /* it keeps its options in four bytes of the player's of which the game clears one in a new save: sb -> sw */
 #define RM_NEW_SAVE 0x1d8258u
 #define RM_HARD_CELL 0x1fd9bcu                          /* a cell of a hard gauge */
@@ -1938,13 +1939,16 @@ static void rm_sort(rm_word *w, int n)               /* shell sort by address */
 }
 /* DETAIL OPTION's finer steps of the note timing: the game's check of a save and its page. In ACCURACY MODE too, as the save has them */
 static int rm_timing_step(u32 at) { return at == 0x16a8cc || at == 0x16a8d8 || (at >= 0x1bf208 && at < 0x1bf490) || (at >= 0x26a168 && at < 0x26a178); }
-/* ReMOD's LIFT and floating hi-speed: our own in the PS2 games (arcade_covers.c, lift.c, home_words; how the speed is shown, fh_hud). Their
- * choices on the page of detail options are ReMOD's */
+/* LIFT's choice in the windows is ours with the pictures that the Builder makes for the arcades' looks; in EMPRESS's own it is ReMOD's */
+static int lift_choice(void) { return home || look_any(); }
+/* ReMOD's LIFT and floating hi-speed: our own (arcade_covers.c, lift.c, lift_words; how the speed is shown, fh_hud). The choices on the page
+ * of detail options are ReMOD's */
 static int rm_covers_play(u32 sec, u32 at)
 {
     static const u32 detail[] = { 0x1e5aa4, 0x1e5aa8, 0x1e5bb0, 0x1e60c0, 0x1e6c48, 0x1f0770, 0x1f3d70, 0x1f3d74, 0x1f3d78, 0x1f3df0, 0x1f3df4, 0x1f3df8,
                                   0x1f3dfc, 0x1f3e20, 0x1f4598, 0x1f45a0, 0x1f45f4, 0x1f4ca8, 0x1f5940, 0x1f5c18, 0x1f6114, 0x1f6350, 0x1fc21c, 0x1fc4dc, 0x204fcc };
-    if (sec == RM_LIFT || (sec == RM_DETAIL && (at == 0x1ffaf0 || (at >= 0x200174 && at <= 0x2018b4)))) return 1;
+    if (sec == RM_LIFT) return lift_choice() || (at >= 0x1e7000 && at < 0x200000) || at == 0x20362c;
+    if (sec == RM_DETAIL && (at == 0x1ffaf0 || (at >= 0x200174 && at <= 0x2018b4))) return 1;
     for (u32 i = 0; sec == RM_DETAIL && i < sizeof detail / sizeof *detail; i++) if (at == detail[i]) return 1;
     return 0;
 }
@@ -2034,13 +2038,6 @@ static void remod_yellow(void)
 static const char *frame_letters(void);
 static int play_letters(void);
 
-/* ReMOD's floating hi-speed in the colour of the arcade's own, SIRIUS's black: its digits have a colour of their own in this palette */
-static void remod_speed(void)
-{
-    u32 *colour = W(0xefc00);
-    for (int i = 0; i < 256; i++) if ((colour[i] & 0xffffff) == 0x00a8ff) colour[i] = (colour[i] & 0xff000000u) | (play_letters() == GAME_RESORT ? 0xfeff00u : 0);
-}
-
 /* ReMOD's gauge on the stage result where it crosses its border, 80 or 60 %: as RESULT_GRAPHS, the green first and the red over it */
 static void remod_border(void)
 {
@@ -2069,13 +2066,13 @@ static void accurate_apply(void)
     if (e->accurate[1][1]) memcpy(e->party.result, e->accurate[1], sizeof e->accurate[1]);
 }
 
-/* The words of the game that only a PS2 game has changed (songdb.S) */
-static int home_words(void)
+/* The words of the game for LIFT's choice where it is ours (songdb.S) */
+static int lift_words(void)
 {
-    const u32 *w = (const u32 *)home_words_at;
-    if (!home || !w) return 0;
+    const u32 *w = (const u32 *)lift_words_at;
+    if (!w || (!lift_choice() && skin && skin->remod & RM_LIFT)) return 0;
     for (; *w; w += 3) if (*W(w[0]) != w[1]) { logf_("LIFT: %x has %08x; not changed\n", w[0], *W(w[0])); return 1; }
-    for (w = (const u32 *)home_words_at; *w; w += 3) *W(w[0]) = w[2] ? rm_make(w[2] & 1 ? 0x0c000000u : 0x08000000u, w[2] & ~1u) : 0;
+    for (w = (const u32 *)lift_words_at; *w; w += 3) *W(w[0]) = w[2] ? rm_make(w[2] & 1 ? 0x0c000000u : 0x08000000u, w[2] & ~1u) : 0;
     return 0;
 }
 
@@ -2103,7 +2100,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at)) && !(home && rm_covers_play(sec, at))) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
+            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at)) && !rm_covers_play(sec, at)) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
@@ -2205,12 +2202,9 @@ static int remod_apply(void)
             flags |= RM_TINT;
         } else logf_("ReMOD: sprite tint not shared (MEGAMIX lane tint and ReMOD colours may not mix)\n");
     }
-    /* its draw of the lane cover under the lifted line goes through ours, which can leave it black */
-    if ((flags & RM_LIFT) && lift_cover_at && *W(RM_LIFT_COVER) == 0x0c04bf74) *W(RM_LIFT_COVER) = rm_make(0x0c000000u, lift_cover_at);
     if ((flags & RM_EXHARD) && look_is(GAME_LINCLE) && exhard_cell_at && *W(RM_HARD_CELL) >> 26 == 3) *W(RM_HARD_CELL) = rm_make(0x0c000000u, exhard_cell_at);     /* its own picture */
     if (*W(RM_NEW_SAVE) == 0xa0600034) *W(RM_NEW_SAVE) = 0xac600034;
     if (look_any()) remod_yellow();
-    if (frame_letters()) remod_speed();
     if (look_later()) remod_border();
     if (skin) { skin->remod = RM_ON | flags; skin->accurate = home && accurate ? home->accurate : 0; }
     if (home && accurate) accurate_apply();
@@ -2226,11 +2220,9 @@ static int remod_apply(void)
         o->timing = o->timing2 = MM_TIMING_UNSET;
         o->nativecmd = MM_NATIVE_UNSET;
         o->variant[0] = o->variant[1] = MM_VARIANT_UNSET;
-        o->fhs[0] = o->fhs[1] = 0;
         o->lane[0] = o->lane[1] = MM_LANE_UNSET;
         o->bpm_notice[0] = o->bpm_notice[1] = 0;
         o->quick_retry[0] = o->quick_retry[1] = 0;
-        o->lift[0] = o->lift[1] = 0;
     }
     logf_("ReMOD: %d words; %d MEGAMIX sites chained, %d kept MEGAMIX's; sections %x\n", n, chained, kept, flags);
     return 0;
@@ -2340,7 +2332,6 @@ static const char *frame_path(int pack, const char *file, int black)
 #define PLAY_CONT 183
 #define PLAY_NO_EFFECT 129
 #define PLAY_EFFECTS 0x281b70u                         /* the handles by effect, none first */
-#define SPEED_ORANGE 0xffa800u
 #define SPEED_TEAL 0x00fffeu                           /* resort_play.py */
 static const char *frame_letters(void)
 {
@@ -2403,7 +2394,6 @@ static int frame_build(void)
     /* these have EFFECTOR OFF in the picture: the game's words for an effect go over it solid, not at 60 to 100 % */
     if (frame_pack > FRAME_ARCADE && *W(0x1fd5fc) == 0x2463003c) *W(0x1fd5fc) = 0x24030064;
     skin->frame_pack = frame_pack;
-    skin->speed_colour = SPEED_ORANGE;
     if (frame_letters()) {
         errs = apply_word(0x1fd588, 0x5200003d, 0, "frame") | apply_word(PLAY_EFFECTS, 0xffffffff, PLAY_CONT << 16 | PLAY_NO_EFFECT, "frame");
         skin->speed_colour = play_letters() >= GAME_RESORT ? SPEED_TEAL : 0;
@@ -5739,7 +5729,7 @@ int main(int argc,char **argv)
     log_start();
     i = build(&entry);
     if (!i && remod_present() && remod_apply()) i = 1;          /* the error screen offers START = boot anyway */
-    if (!i && home_words()) i = 1;
+    if (!i && lift_words()) i = 1;
     if (!i && megamix_remod[0]) {
         logf_("mods/%s is ReMOD for the original MEGAMIX and is not loaded.\n", megamix_remod);
         if (!remod_present()) { logf_("For OMNIMIX, put %s in MEGAMIX/remod (see the README).\n", remod_file + 6); i = 1; }

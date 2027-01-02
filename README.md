@@ -283,7 +283,7 @@ There's no setting to turn on. When the patch is there, the launcher does three 
 - shows a **Gauge auto shift** option on its main menu
 - hides MEGAMIX's own versions of the features that ReMOD replaces
 
-In play, SELECT switches between FLOATING and CLASSIC hi-speed (ReMOD's own toggle).
+In play, hold START and tap SELECT to switch floating hi-speed on and off.
 
 To stop using ReMOD, delete the `remod` folder.
 

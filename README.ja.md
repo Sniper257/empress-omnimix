@@ -217,7 +217,7 @@ RetroGamerMatsu による [ReMOD](https://github.com/RetroGamerMatsu/PS2_IIDX_Re
 - メインメニューに **Gauge auto shift** オプションを表示する
 - ReMOD が置き換える機能について、MEGAMIX 独自の同等機能を非表示にする
 
-プレー中は SELECT でフローティングハイスピードとクラシックハイスピードを切り替えられます(ReMOD 自身の機能)。
+プレー中は START を押しながら SELECT を短く押すと、フローティングハイスピードの ON / OFF を切り替えられます。
 
 ReMOD を使うのをやめるには、`remod` フォルダーを削除してください。
 

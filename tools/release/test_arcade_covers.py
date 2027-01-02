@@ -249,6 +249,25 @@ class ArcadeCovers(unittest.TestCase):
             self.turn(400)
             self.assertEqual(self.ours.see()[2:], least)
 
+    def test_omnimix_has_the_later_arcades_limits(self):
+        self.c.mode(0)
+        for kinds, most, least in ((SUD, (320,), (13,)), (HID, (13,), (320,)), (SUD | HID, (160, 160), (13, 13)), (LIFT, (0,), (265,)), (SUD | LIFT, (280, 40), (13, 40))):
+            for lines, heights in (-400, most), (400, least):
+                self.c.parse(b'settings 1\n')
+                self.start(0, kinds)
+                self.turn(lines)
+                self.assertEqual(self.ours.see()[2:], heights)
+        self.c.mode(1)
+
+    def test_lift_turned_down_to_nothing_stays_there(self):
+        self.c.mode(0)
+        self.c.parse(b'settings 1\n')
+        for turn, height in (0, 40), (-400, 0), (0, 0), (25, 25):
+            self.start(LINCLE, LIFT)
+            self.turn(turn)
+            self.assertEqual(self.ours.see()[2:], (height,))
+        self.c.mode(1)
+
     def test_start_twice_within_the_arcades_time(self):
         for game, first in (SIRIUS, 3), (RESORT, 2), (LINCLE, 2):
             works = []
@@ -442,7 +461,7 @@ class ArcadeCovers(unittest.TestCase):
         return dict((k, int(v)) for k, v in (l.split() for l in text.value.decode().splitlines())).get(name.replace('_', '') + '1', 0)
 
     def test_what_is_kept_is_apart_from_normal_mode(self):
-        before = 'settings 1\nfhsc1 123\nfhsv1 1\nlifth1 77\nliftspan1 99\nhidh1 55\n'
+        before = 'settings 1\nfhsc1 123\nliftat1 77\nhidh1 55\n'
         self.assertEqual(self.c.parse(before.encode()), 0)
         for kinds in (SUD, SUD | HID, LIFT | SUD, LIFT, 0):
             self.start(LINCLE, kinds)

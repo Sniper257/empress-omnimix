@@ -17,7 +17,7 @@ int holds_on_judgement(unsigned code,unsigned id,int delta,int hit); /* holds_em
 #ifndef FAST_SLOW_TEST
 #include "menu_settings.h"
 extern struct mm_control menu_control;
-#define fs_judge_y(h,s) (cs_judge_y(h,s)-remod_lift(s))
+#define fs_judge_y(h,s) cs_judge_y(h,s)
 #define fs_judge_set(h,s) cs_judge_y(h,s)            /* for what ReMOD lifts itself */
 #define fs_player_counters(s) mm_counters(&menu_control.options,fs_dp()?0:(s))
 #define fs_word(a) (*(volatile u32 *)(unsigned long)(a))
@@ -318,13 +318,9 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
 }
 unsigned long long fs_play(FS_ARGS)
 {
-#ifndef FAST_SLOW_TEST
-    if(fh_wait_field())return 0;
-#endif
     unsigned long long r=fs_play_body(FS_PASS);
 #ifndef FAST_SLOW_TEST
     bn_draw();
-    fh_keep();
 #ifdef PLAY_LIFT
     lift_draw();
 #endif

@@ -13,7 +13,7 @@ int main(void)
 {
     cfg_load();
     assert(!save_config_error);
-    for (unsigned k = 0; k < 4; k++) shared_options.hid_height[k] = shared_options.lift_span[k] = 10 + k;
+    for (unsigned k = 0; k < 4; k++) shared_options.hid_height[k] = 10 + k;
     for (int turn = 0; turn < 3; turn++) assert(!cfg_save());
     char *text = cfg_read_text();
     assert(text);

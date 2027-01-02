@@ -245,7 +245,7 @@ ReMOD의 EMPRESS용 PCSX2 패치를 직접 적용하므로, 실제 PS2에서도 
 - 메인 메뉴에 **Gauge auto shift** 옵션 표시
 - ReMOD가 대체하는 기능에 대해 MEGAMIX 자체 기능 숨기기
 
-플레이 중에는 SELECT로 플로팅 하이스피드와 클래식 하이스피드를 전환할 수 있습니다(ReMOD 자체 기능).
+플레이 중 START를 누른 채 SELECT를 짧게 누르면 플로팅 하이스피드를 켜고 끌 수 있습니다.
 
 ReMOD 사용을 그만두려면 `remod` 폴더를 삭제하세요.
 
