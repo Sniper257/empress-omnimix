@@ -693,22 +693,24 @@ static void mode_panels(const u8 *scene)
 /* Lincle's six ovals (its mode_in, panel_change and list clips): the chosen one is another one, they go on by one only past the ends. */
 #define OVALS 6
 #define OVAL_COME 64                    /* the screen's frame from which they come, one after the other */
-#define OVAL_CHOOSE 96                  /* .. from which one is chosen */
+#define OVAL_CHOOSE 124                 /* .. from which the light comes round the chosen one */
 #define OVAL_SIGNS 80
 #define OVAL_SLIDE 10
 #define OVAL_DECIDED (OVAL_NAMES+2*MODE_NAMED+2)       /* the light, then both shapes: so many frames */
 #define OVAL_FRAMES 50
+#define OVAL_NAME 40                    /* frames until a chosen one's name comes, which the dark one has made room for */
+#define OVAL_STANDS 54                  /* .. until all of it stands */
 #define OVAL_FADE 60                    /* .. and in so many the screen goes to black (0x10047352) */
 #ifndef mode_black
 #define mode_black(level) ((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,level,100,0,0)
 #endif
 static s32 between(s32 tick,s32 from,s32 to) {return tick<=from?0:tick>=to?100:100*(tick-from)/(to-from);}
-static void oval_draw(u32 animation,s32 x,s32 y,s32 own) {mode_draw(animation,0,1,x-160,y-90,100,100,own,PANEL_LAYER);}        /* its middle; they stand at 160, 90 */
+static void oval_draw(u32 animation,s32 t,s32 x,s32 y,s32 own) {mode_draw(animation,t,1,x-160,y-90,100,100,own,PANEL_LAYER);}        /* its middle; they stand at 160, 90 */
 static void mode_ovals(const u8 *scene)
 {
-    static s32 was,first,left,tick,gone,decided,fade;                                                    /* left: how far they still have to go on; gone: the place of the one before */
+    static s32 was,first,left,tick,gone,decided,fade;            /* left: how far they still have to go on; gone: the place of the one before, -2 = the screen came with this one */
     u8 *state=*(u8 *const *)(unsigned long)(scene+0x2d4);
-    s32 frame=I32(scene+0x38),mode,rows,at,k;
+    s32 frame=I32(scene+0x38),mode,rows,at,part,k;
     mode=mode_chosen(state);rows=MODE_ROWS;
     decided=I32(state)&4?decided+(decided<OVAL_FRAMES-1):0;
     fade=decided?fade+(fade<OVAL_FADE):0;
@@ -718,9 +720,9 @@ static void mode_ovals(const u8 *scene)
     if (k>0 && !decided)mode_draw(OVAL_NAMES+2*MODE_NAMED+1,0,1,0,0,100,100,k<100?k:100,PANEL_LAYER);
     if (frame<=OVAL_COME) {
         if (frame<=1 || (mode-first+rows)%rows>=OVALS)first=mode<OVALS?0:mode-OVALS+1;
-        was=mode;gone=-1;left=0;
+        was=mode;gone=-2;left=0;
     }
-    if (frame<=OVAL_CHOOSE)tick=-1;
+    if (frame<=OVAL_CHOOSE && gone==-2)tick=-1;
     else tick++;
     if (was!=mode) {
         gone=(was-first+rows)%rows;was=mode;tick=0;
@@ -731,34 +733,31 @@ static void mode_ovals(const u8 *scene)
         }
     }
     if (left)left+=left>0?-100/OVAL_SLIDE:100/OVAL_SLIDE;
-    for (k=-1;k<=OVALS;k++) {
-        s32 row=(first+k+rows)%rows,shape=OVAL_SHAPES+(row%OVALS>=OVALS/2),x=100*k+left,own=100,come=frame-OVAL_COME-6*k,lit,name;
+    for (part=0;part<3;part++) for (k=-1;k<=OVALS;k++) {                                          /* the arcade's layers 0x39 to 0x3b: the names, the light, the ovals */
+        s32 row=(first+k+rows)%rows,shape=OVAL_SHAPES+(row%OVALS>=OVALS/2),x=100*k+left,own=100,come=frame-OVAL_COME-6*k,name,t;
         LOOP_PAD();
         if (k<0 || k==OVALS)own=k<0?left:-left;                                              /* the one that leaves goes out */
         else if (k==0 && left<0)own=100+left;
         else if (k==OVALS-1 && left>0)own=100-left;
         if (own<=0 || come<=0)continue;
         if (come<10) {own=own*come/10;x+=10-come;}
-        at=row==mode && tick>=0;
-        name=OVAL_NAMES+row_mode(row);
-        if (at) {
-            if (decided)mode_draw(OVAL_DECIDED,decided,0,8+x,113,100,100,own,PANEL_LAYER);
-            else mode_draw(OVAL_RING,tick,1,8+x,113,100,100,own,PANEL_LAYER);
-            lit=decided?100:between(tick,39,45);
-            if (lit)oval_draw(name,58+x,216,own*lit/100);
-            lit=decided?0:100-between(tick,6,20);
+        at=row==mode;
+        t=decided || gone==-2 || tick>OVAL_STANDS?OVAL_STANDS:tick;                                               /* chosen when the screen came: as it stands */
+        if (part==0) {
+            name=OVAL_NAMES+row_mode(row);
+            if (!at)oval_draw(name+MODE_NAMED,0,58+x,216,gone==-2?own*between(frame,OVAL_COME+26,OVAL_COME+36)/100:own);
+            else if (t>=OVAL_NAME)oval_draw(name,t-OVAL_NAME,58+x,216,own);
+            else if (t<OVAL_NAME/2)oval_draw(name+MODE_NAMED,t,58+x,216,own);
+        } else if (part==1) {
+            if (at && decided)mode_draw(OVAL_DECIDED,decided,0,8+x,113,100,100,own,PANEL_LAYER);
+            else if (at && tick>=0)mode_draw(OVAL_RING,tick,1,8+x,113,100,100,own,PANEL_LAYER);
+            else if (k==gone && tick<35)mode_draw(OVAL_RING+1,tick,0,8+x,113,100,100,own,PANEL_LAYER);
         } else {
-            lit=k==gone?between(tick,6,20):between(frame,OVAL_COME+26,OVAL_COME+36);
-            if (k==gone && tick<35)mode_draw(OVAL_RING+1,tick,0,8+x,113,100,100,own,PANEL_LAYER);
+            if (at && decided)mode_draw(OVAL_DECIDED+1+shape-OVAL_SHAPES,decided,0,31+x,140,100,100,own,PANEL_LAYER);
+            else if (at && t<27)oval_draw(shape+(t/3%2?6:4),0,70+x,192,own);
+            else if (at && t>35)oval_draw(shape+2,0,70+x,192,own*between(t,35,50)/100);
+            oval_draw(shape,0,70+x,192,own);
         }
-        if (lit)oval_draw(name+MODE_NAMED,58+x,216,own*lit/100);
-        if (at) {
-            lit=between(tick,35,50);
-            if (decided)mode_draw(OVAL_DECIDED+1+shape-OVAL_SHAPES,decided,0,31+x,140,100,100,own,PANEL_LAYER);
-            else if (tick<27)oval_draw(shape+(tick/3%2?6:4),70+x,192,own);
-            else if (lit)oval_draw(shape+2,70+x,192,own*lit/100);
-        }
-        oval_draw(shape,70+x,192,own);
     }
 }
 void mode_wheel(const u8 *scene)

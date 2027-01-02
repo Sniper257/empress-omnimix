@@ -3,8 +3,8 @@
  * on that row when this is over. What there is, its prices and what has to be done before: shop.c. Included by songdb.c. */
 #define QPRO_SCREEN 20                  /* the container, the third of EMPRESS's announcements (release/lincle_qpro_screen.py) */
 #define QPRO_CELLS 20                   /* of a page: five in a row */
-enum { QS_KIND = QPRO_PLACES, QS_DIGIT = QS_KIND + SHOP_KINDS, QS_STEPUP = QS_DIGIT + 10, QS_MONTH, QS_GOAL = QS_MONTH + 12, QS_BOSS, QS_PRICE, QS_YOURS, QS_WORN, QS_PLAYER, QS_SONG,
-       QS_MISSING, QS_BUYS, QS_BEAT, QS_PLAY, QS_LEVEL = QS_PLAY + QPRO_STARS, QS_TREASURE, QS_DOES = QS_TREASURE + TREASURES, QS_ICON = QS_DOES + SHOP_TREASURES, QS_SLOT = QS_ICON + 2 * SHOP_TREASURES, QS_CHOSEN, QS_USED, QS_OR_BEAT, QS_OR_COMBO, QS_NAME = QS_OR_COMBO + NARRATOR_SONGS,
+enum { QS_KIND = QPRO_PLACES, QS_DIGIT = QS_KIND + SHOP_KINDS, QS_MONTH = QS_DIGIT + 10, QS_PRICE = QS_MONTH + 13, QS_YOURS, QS_WORN, QS_PLAYER, QS_SONG,
+       QS_MISSING, QS_BUYS, QS_BEAT, QS_PLAY, QS_LEVEL = QS_PLAY + QPRO_STARS, QS_TREASURE, QS_DOES = QS_TREASURE + TREASURES, QS_ICON = QS_DOES + SHOP_TREASURES, QS_SLOT = QS_ICON + 2 * SHOP_TREASURES, QS_CHOSEN, QS_OR_BEAT, QS_OR_COMBO, QS_NAME = QS_OR_COMBO + NARRATOR_SONGS,
        QS_CREST = QS_NAME + BOSSES, QS_LEFT = QS_CREST + BOSSES, QS_RIGHT, QS_LESS, QS_GOODS };      /* the treasures, then the same with the E of those in use; the bosses' names and crests; small pictures of CUSTOMIZE's choices */
 #define QPRO_DARK 0x801c1814u           /* something has to be done for it first */
 #define QPRO_FOR_SALE 0x80505050u
@@ -165,9 +165,9 @@ static void qs_tell(s32 blink)
         if (shop_treasures[part].treasure == TREASURE_RANK) qs_crests(shop_treasures[part].level, NAME);
     } else qs_number(qs.at + 1, 560, PRICE, 60);
     if (qs.news) qs_word(QS_SONG, 240, LACKS, blink);
-    if (shop_has(qs.kind, part)) { qs_word(part == qs_worn() ? qs.kind < SHOP_ITEMS ? QS_WORN : QS_USED : QS_YOURS, 240, PRICE, 100); return; }
-    if (lacks == LACKS_STEPUP) { qs_word(QS_STEPUP, 240, PRICE, 100); qs_word(QS_MONTH + of, 240 + qs_wide(QS_STEPUP) + 12, PRICE, 100); return; }
-    if (lacks == LACKS_BOSS) { qs_boss(QS_BOSS, of, PRICE, 100); return; }
+    if (shop_has(qs.kind, part)) { qs_word(part == qs_worn() ? QS_WORN : QS_YOURS, 240, PRICE, 100); return; }
+    if (lacks == LACKS_STEPUP) { qs_word(QS_MONTH + of, 240, PRICE, 100); return; }
+    if (lacks == LACKS_BOSS) { qs_boss(QS_BEAT, of, PRICE, 100); return; }
     if (qs.kind >= SHOP_GOODS && (won = shop_prize(qs.kind - SHOP_GOODS, part)) >= 0 && prize(won) == 1) {
         if (won < NARRATOR_SONGS) qs_word(QS_OR_COMBO + won, 240, OR, 60);
         else qs_boss(QS_OR_BEAT, won == NARRATOR_SONGS ? BOSS_FIRST : BOSS_SECOND, OR, 60);
@@ -176,7 +176,8 @@ static void qs_tell(s32 blink)
     if (lacks == LACKS_NOTHING) { if (qs.buys) qs_word(QS_BUYS, 240, LACKS, blink); }
     else if (lacks == LACKS_SONG) qs_word(QS_PLAY + of, 240, LACKS, 100);
     else if (lacks == LACKS_KNIGHT) qs_boss(QS_BEAT, of, LACKS, 100);
-    else qs_line(lacks == LACKS_LEVEL ? QS_LEVEL : QS_MISSING, of, LACKS, 100);
+    else if (lacks == LACKS_LEVEL) qs_line(QS_LEVEL, of, LACKS, 100);
+    else qs_word(QS_MISSING, 240, LACKS, 100);
 }
 /* the row of kinds: as many as there is room for, the chosen one and the next among them; arrows where there are more */
 static s32 qs_room(s32 from, s32 to)

@@ -20,6 +20,8 @@ import lincle_qpro_screen as S  # noqa: E402
 import lincle_shop as G  # noqa: E402
 from builder_text import TEXT  # noqa: E402
 import native_anim as N  # noqa: E402
+import resort_timing  # noqa: E402
+import sirius_timing  # noqa: E402
 from fast_lzss import lzss  # noqa: E402
 
 OFFDISC = Path(__file__).resolve().parents[1] / 'offdisc'
@@ -44,6 +46,11 @@ class LincleQpro(unittest.TestCase):
                 subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / (name + '.c'), '-o', exe], check=True)
                 subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
 
+    def test_the_runtime_knows_the_plates_of_fast_and_slow_by_their_size(self):
+        text = (OFFDISC / 'stage_result.c').read_text(encoding='utf-8')
+        wide = [int(n) for n in re.search(r'wide = look_is\(GAME_SIRIUS\) \? (\d+) : (\d+)', text).groups()]
+        self.assertEqual(wide, [sirius_timing.WIDTH, resort_timing.WIDTH])
+
     def test_both_sides_have_the_same_numbers(self):
         self.assertEqual(numbers('qpro_count[QPRO_KINDS]'), [len(Q.PARTS[k]) for k in Q.KINDS])
         self.assertEqual(numbers('qpro_bytes[QPRO_KINDS]'), [Q.BYTES[k] for k in Q.KINDS])
@@ -62,15 +69,15 @@ class LincleQpro(unittest.TestCase):
             self.assertEqual(int(icon[-2:]), int(level))
             self.assertTrue(icon.startswith({'DERA': 'i_nec', 'EXPERIENCE': 'i_ring', 'RANK': 'i_trz'}[treasure]))
             if treasure != 'RANK':
-                self.assertTrue(does.endswith(' X %g' % (tenths[int(level)] / 10)))
+                self.assertTrue(does.endswith(' X%g' % (tenths[int(level)] / 10)))
         # the sprites after the parts, in qpro_screen.c's order
         names = dict(QPRO_PLACES=223, SHOP_KINDS=14, QPRO_STARS=3, TREASURES=3, SHOP_TREASURES=11, NARRATOR_SONGS=2, BOSSES=9)
         at = 0
         for item in re.search(r'enum \{ (QS_KIND.*?) \}', screen, re.S).group(1).split(','):
             name, _, value = item.strip().partition(' = ')
             names[name] = at = eval(value, {}, names) if value else at + 1
-        words = [*S.WORDS, *S.ICONS, *S.ICONS, 'slot', 'chosen', 'IN USE', *S.OR, *range(9), *range(9), 'left', 'right', '-1', 'goods']
-        for name, word in ('QS_DIGIT', '0'), ('QS_GOAL', 'GOAL'), ('QS_MISSING', 'MISSING'), ('QS_LEVEL', 'FIRST BUY LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'), ('QS_USED', 'IN USE'), ('QS_OR_COMBO', S.OR[1]), ('QS_LEFT', 'left'), ('QS_LESS', '-1'), ('QS_GOODS', 'goods'):
+        words = [*S.WORDS, *S.ICONS, *S.ICONS, 'slot', 'chosen', *S.OR, *range(9), *range(9), 'left', 'right', '-1', 'goods']
+        for name, word in ('QS_DIGIT', '0'), ('QS_MONTH', 'STEP UP - JANUARY'), ('QS_PRICE', 'PRICE'), ('QS_WORN', 'EQUIPPED'), ('QS_MISSING', 'NOT ENOUGH DELLAR'), ('QS_BUYS', 'BUY THIS ITEM?'), ('QS_BEAT', 'DEFEAT'), ('QS_LEVEL', 'REQUIRES LEVEL'), ('QS_TREASURE', 'NECKLACE'), ('QS_ICON', 'i_nec01'), ('QS_CHOSEN', 'chosen'), ('QS_OR_COMBO', S.OR[1]), ('QS_LEFT', 'left'), ('QS_LESS', '-1'), ('QS_GOODS', 'goods'):
             self.assertEqual(words[names[name] - names['QS_KIND']], word)
         self.assertEqual(len(words), names['QS_GOODS'] - names['QS_KIND'] + 1)
 

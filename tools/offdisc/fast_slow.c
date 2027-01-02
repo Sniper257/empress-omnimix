@@ -395,16 +395,20 @@ unsigned long long fs_counts_battle(FS_ARGS,unsigned long long ninth,unsigned lo
  * resort_timing.py), as those beside them. ReMOD's counts with its DETAIL OPTION, whose own panel the launcher leaves out: a pair
  * per side, both of them the player's in DP */
 #define FS_DIGITS (2u<<16|117)
+static s32 plate_rows(u32 side,u32 slow);                   /* stage_result.c: an event's picture has words there */
+/* the upper plate's first line; the lower one's is 23 further down */
+static s32 plate_y(u32 side){return look_is(GAME_SIRIUS)?321:look_is(GAME_LINCLE) || !side?298:344;}
 static void fs_result_plates(u32 side)
 {
     const u32 *remod=(const u32 *)0xf9710;
-    const struct {short x[2],y[2],step,zoom;} at=look_is(GAME_SIRIUS)?(typeof(at)){{296,376},{324,324},17,100}:(typeof(at)){{279,384},{302,look_is(GAME_LINCLE)?302:348},11,65};
+    const struct {short x[2],down,step,zoom;} at=look_is(GAME_SIRIUS)?(typeof(at)){{296,376},3,17,100}:(typeof(at)){{279,384},4,11,65};
     if(gone(AC_COUNTS))return;                              /* the plates are not there either */
     for(u32 k=0;k<2;k++){
         u32 v=RM_ACTIVE(RM_DETAIL)?fs_dp()?remod[k]+remod[2+k]:remod[side*2+k]:fs_side[side].fast*!k+fs_side[side].slow*k,lit=1;
+        s32 y=plate_y(side)+at.down+((s32)k+plate_rows(side,k))*23;
         if(v>9999)v=9999;
         for(u32 j=0;j<4;j++){                               /* from the last digit; what is before the number stays dark */
-            fs_native_glyph(FS_DIGITS+v%10,at.x[side]-(s32)j*at.step,at.y[side]+(s32)k*23,at.zoom,at.zoom,0,0,lit?100:30,lit?0:70,2,0,18);
+            fs_native_glyph(FS_DIGITS+v%10,at.x[side]-(s32)j*at.step,y,at.zoom,at.zoom,0,0,lit?100:30,lit?0:70,2,0,18);
             v/=10;lit=v!=0;LOOP_PAD();
         }
     }
