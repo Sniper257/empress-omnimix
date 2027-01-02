@@ -39,7 +39,9 @@ static u32 container[4];static s32 put;
 #define PARTY_STAGES 3
 #define SKIN_ENTRIES 0
 #define skin_word(a) container
-#define play_kind() 5
+static s32 kind_now=5;
+static struct{u32 home_game;}skin;
+#define play_kind() kind_now
 static u8 flow_extra=1;
 #define number_put(n,v,x,y) ((void)(n),(void)(x),(void)(y),put=(v))
 static s32 party_chart(s32 k){return k==1000+3-SONG_KEY?1:-1;}
@@ -91,7 +93,7 @@ static void kingdom(void)
 }
 int main(void)
 {
-    static u32 game[FLOW_SCENES*3+1];const u32 *scenes;s32 i;struct party *p=&event.party;static u8 diffs[3]={3,0,1};
+    static u32 game[FLOW_SCENES*3+1];const u32 *scenes;s32 i,k;struct party *p=&event.party;static u8 diffs[3]={3,0,1};
     assert(mmap((void *)0x25d000,0x1000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0)==(void *)0x25d000);
     DIFFICULTY_ROW[0]=3;for(i=1;i<5;i++)DIFFICULTY_ROW[i]=6;
     /* the game's scenes and ours */
@@ -100,6 +102,8 @@ int main(void)
     /* STANDARD itself stays as it is */
     sdb.event=&event;mode_party=0;assert(party_flow_begin(flow,0)&&!party_on()&&mode<0&&party_flow_first()==FLOW_LIST&&party_kind()==1);
     I32(flow+FLOW_PHASE)=2;assert(after(5)==5&&after(0)==0&&party_sign()==5);party_total(0,9,0,0);assert(put==9);
+    /* the big sign: not on the ONE MORE EXTRA STAGE of a PS2 game */
+    for(i=0;i<3;i++)for(k=0;k<6;k++){skin.home_game=i;EV_STAGE=k;kind_now=1;assert(stage_sign()==(i&&k==4?8:1));kind_now=5;assert(stage_sign()==5);}skin.home_game=0;
     /* left between two songs it shows the total of what was played, before the first it just ends */
     I32(flow+FLOW_SCENE)=FLOW_LIST;EV_STAGE=0;assert(after(FLOW_LEAVE)==FLOW_LEAVE&&!EV_STAGE);
     EV_STAGE=2;assert(after(FLOW_LEAVE)==FLOW_TOTAL&&EV_STAGE==1&&!flow_extra);
