@@ -217,7 +217,7 @@ static __attribute__((noinline)) void menu_close(u32 save)
     menu.active=2;menu.release=1;menu.edit=0;menu.held=0;
 }
 /* Rows of features ReMOD replaces are left out while it is applied (DETAIL OPTION: FAST/SLOW, its counters and
- * floating hi-speed; LIFT). Row numbers stay; drawing and stepping skip them. */
+ * floating hi-speed; LIFT), and in ACCURACY MODE what neither EMPRESS nor the arcade has. Row numbers stay; drawing and stepping skip them. */
 static u32 menu_hidden(u32 page,u32 row){
  if(page!=MENU_PLAYER)return 0;
  return row==5?RM_ACTIVE(RM_LIFT):row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);

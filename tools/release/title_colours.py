@@ -522,6 +522,16 @@ def original(root, name=CONTAINER):
     return None
 
 
+def keep_originals(root, read):
+    """The containers whose original this installation lost, from the disc: read(name) gives its bytes, or None."""
+    for name in (CONTAINER, LARGE):
+        data = original(root, name) is None and read(name)
+        if data:
+            kept = Path(root) / KEPT / name
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            write(kept, data)
+
+
 def fingerprint(root):
     """Every song folder's files (name, size, time) and the files colouring reads: unchanged means nothing to do.
     The folder listings carry the sizes and times, so no file is opened."""
@@ -778,10 +788,11 @@ def recolour(root, progress=print, batch=64):
         if jobs:
             for name, before, after in jobs:
                 record[name] = [before, sha(after)]
-                if name != CONTAINER:
+                now = (root / name).read_bytes()
+                if name != CONTAINER and sha(now) == before:       # a container that had other colours already has its original there
                     kept = root / KEPT / name
                     kept.parent.mkdir(parents=True, exist_ok=True)
-                    write(kept, (root / name).read_bytes())
+                    write(kept, now)
             save_record(root, record)
             for name, _, after in jobs:
                 write(root / name, after)

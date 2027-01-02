@@ -119,7 +119,8 @@ py -m pip install -r requirements-arcade.txt
   ランチャーなしですぐゲームが始まります。ReMOD、SIRIUS のフレーム、従来の LIFT が入っています。読み込み中に START を押し続けると、解像度
   (480i、480p、448 ラインの 480p) を選び、USB コントローラーを設定し (最初は PS2 のコントローラーで)、ACCURACY MODE を入れられます。すべてメモリーカードに残ります。PCSX2 と、コピーディスクを起動できる PS2
   (FreeDVDBoot、MechaPwn、modchip) で遊べます。お持ちのゲームのデータが入っているので、配布しないでください。
-- **ACCURACY MODE:** 同じ START の画面のフォルダーで、入れている間はランプが点きます。プレーオプションがそのアーケードにあるものだけになります。
+- **ACCURACY MODE:** 同じ START の画面のフォルダーで、入れている間はランプが点きます。その作品の PS2 版が出ていたらこうなっていた、という形になります。
+  HAZARD など EMPRESS にあるものとそのアーケードで加わったものだけが残り、
   フローティングハイスピード、R-RANDOM、EX-HARD、ASSIST EASY、ReMOD のオプション画面、レーンの明るさ、ビームの長さ、ノーツの種類、リザルトの FAST / SLOW
   はなくなり、EX-HARD クリアは HARD CLEAR と表示されます。選んでいたものは普通の隣のもの (EX-HARD は HARD、R-RANDOM は RANDOM) として働き、切ると元に戻ります。
   新しい HARD CLEAR で EX-HARD CLEAR が消えることはありません。RESORT ANTHEM CS と LINCLE CS にもあり、それぞれのアーケードに合わせます。LINCLE では EX-HARD とノーツの種類が残ります。

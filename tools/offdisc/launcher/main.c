@@ -2045,7 +2045,7 @@ static void remod_border(void)
 }
 
 static int customize_rows(int less);
-/* ACCURACY MODE, beside the sections of ReMOD that are not there then: what the arcade does not have goes from the game's memory */
+/* ACCURACY MODE, beside the sections of ReMOD that are not there then: what neither EMPRESS nor the arcade has goes from the game's memory */
 static void accurate_apply(void)
 {
     struct event *e = sdb->event;
@@ -2983,7 +2983,7 @@ static int badges_build(void)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     for (u32 i = 0; look_is(GAME_RESORT) && i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
-    if (part_ps2(305)) errs += records_window();
+    if (part_ps2(305) || !(home || OMNIMIX_RIVAL)) errs += records_window();
     if (look_any()) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");         /* a new save's option window: the arcade's, not the list */
     const u32 (*card)[3] = look_later() ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; look_any() && i < (look_later() ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)
@@ -4897,7 +4897,7 @@ static void draw_main(int cur)
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
            cur==EVENT_ROW?(event_open?"The home version and event songs without winning them":"Win the home version and event songs by playing"):
-           cur==ACCURACY_ROW?(accurate?"Only the play options that the arcade has":"The arcade's play options and the added ones"):
+           cur==ACCURACY_ROW?(accurate?"The play options of EMPRESS and of the arcade":"Those of EMPRESS and the arcade, and the added ones"):
            "START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }

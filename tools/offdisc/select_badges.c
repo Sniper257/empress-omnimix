@@ -10,6 +10,7 @@ extern void select_draw_body(u8 *);                                             
 #define REMOD_BOX ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const short *,s32))0xe19e8)
 #define SCORE_LAMP ((void (*)(u8 *,s32,s32,s32))0x21c710)
 #define score_lamp_of ((s32 (*)(s32))0x19ce90)
+#define score_exhard_of(save) (((const u8 *)(unsigned long)(u32)(save))[0x1b]>>7)            /* ReMOD's mark */
 #define LAMP_SPRITES ((const u32 *)0x25f900)
 #define sprite_size ((void (*)(u32,short *))0x12fe80)                                        /* .., width, height */
 /* the title table's address, in the code that reads it (0x190ca4 lui, 0x190ca8 addiu: the launcher moves it) */
@@ -23,7 +24,7 @@ static u32 folder_title(s32 id)
 #define select_dp() (((s32 (*)(s32))0x1da1c0)(select_style()))
 #define select_start(part,clip,flag) ((void (*)(u8 *,u32,u32))0x130d30)(part,clip,flag)
 #define FOLDER_KIND ((const u32 *)0x25d7e0)
-#define folder_kind(id) (((s32 (*)(s32,s32))0x1d8e80)(((s32 (*)(void))0x168600)(),(id)>=FOLD0?1:(id)))  /* ours: versions, as EMPRESS */
+#define folder_kind(id) (((s32 (*)(s32,s32))0x1d8e80)(((s32 (*)(void))0x168600)(),(id)>=FOLD0?1:(id)==RM_EXH_FOLDER?32:(id)))  /* ours: versions, as EMPRESS; ReMOD's: as HARD CLEAR */
 #define STAGE_SPRITES ((const s32 *)0x25db10)
 #define chosen_difficulty() (((s32 (*)(s32))0x1d85a0)(((s32 (*)(void))0x168600)()))        /* N H A B X */
 #define score_shown(song,mode,d) remod_score(song,mode,d)
@@ -354,6 +355,20 @@ static s32 text_step(s32 song)
     }
     return most<TEXT_STEP?most:TEXT_STEP;
 }
+/* EX-HARD CLEAR's: HARD CLEAR's title with the badge before it, and without the pieces of EMPRESS's titles that ReMOD puts there */
+static void exhard_title(u32 sprite,u8 *params)
+{
+    u8 copy[64];
+    s32 wide=I32(params+0x18),zoom=wide?I32(params+0x10)*TITLE_WIDTH/(wide+EX_WIDTH):I32(params+0x10);
+    I32(params+0x10)=zoom;
+    if (!wide)I32(params+8)+=(EX_WIDTH-EX_OVERLAP)*zoom/100;                                 /* it stands by its left end */
+    memcpy_(copy,params,sizeof copy);
+    I32(copy+8)-=(wide-EX_OVERLAP)*zoom/100;I32(copy+0x18)=EX_WIDTH;
+    I32(MS_STATE+0x30)=32;
+    BADGE_DRAW(sprite,2,params);
+    I32(MS_STATE+0x30)=RM_EXH_FOLDER;
+    BADGE_DRAW(sdb.badge[4],2,copy);
+}
 static s32 resort_text(u8 *params,s32 kind)
 {
     static const signed char beat[6]={-1,2,1,2,2,0};
@@ -373,6 +388,7 @@ static s32 resort_text(u8 *params,s32 kind)
     I32(params+0x18)=I32(params+0x38)=0;
     if (look_is(GAME_LINCLE)) {short size[4];sprite_size(sprite,size);I32(params+0x18)=size[2];}
     else if (kind>1)I32(params+8)-=text_step(song);
+    if (kind==1 && id==RM_EXH_FOLDER && sdb.badge[4]) {exhard_title(sprite,params);return 1;}
     BADGE_DRAW(sprite,2,params);
     return 1;
 }
@@ -436,6 +452,7 @@ static void look_panel(const u8 *params)
 #define LAMP_WIDTH 87
 #define PERFECT 7
 #define PERFECT_SPRITE 0xa6
+#define EX_BEFORE 26                    /* ReMOD writes EX- 30 px before HARD CLEAR, where the arcades' window has no room */
 void score_lamp(u8 *record,s32 x,s32 y,s32 opacity)
 {
     if (skin.menu_look && I32(record)<RANDOM_ROW) {
@@ -443,6 +460,7 @@ void score_lamp(u8 *record,s32 x,s32 y,s32 opacity)
         s32 lamp=score_lamp_of(I32(record+12));
         sprite_size(lamp==PERFECT?PERFECT_SPRITE:LAMP_SPRITES[lamp],size);
         x+=size[2]-LAMP_WIDTH;
+        if (lamp==5 && RM_ACTIVE(RM_EXHARD) && score_exhard_of(I32(record+12)))x+=EX_BEFORE;
     }
     SCORE_LAMP(record,x,y,opacity);
 }

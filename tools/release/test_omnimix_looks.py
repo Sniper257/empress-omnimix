@@ -36,7 +36,7 @@ class OmnimixLooks(unittest.TestCase):
                 self.assertIsNot(omnimix[183], ps2[183])
 
     def test_a_colour_with_a_meaning_is_empress_s_in_every_look(self):
-        """Difficulties, clear lamps, judgements, DJ LEVELs, dans, warnings: in every container that is recoloured."""
+        """Difficulties, clear lamps, judgements, DJ LEVELs, dans: in every container that is recoloured."""
         means = [(136, 4, 4), (88, 0, 0), (23, 0, 0), (255, 126, 126), (252, 140, 140), (255, 80, 0), (121, 34, 33), (255, 176, 119), (255, 60, 110), (142, 18, 91),
                  (91, 18, 142), (150, 95, 30), (156, 152, 38), (43, 146, 75), (54, 190, 196), (18, 93, 144)]
         letter = [(255, 212, 241), (200, 90, 140)]          # a pale letter and a rose, which take the look's colour
