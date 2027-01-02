@@ -31,12 +31,16 @@ ICON_ROWS = ((0, 1), 5), ((2,), 15)                     # of a kind's pictures, 
 GAP = 3
 # Letters of CUSTOMIZE's own words: (sprite, first column, last), the lit words and the small ones; None = a space
 LARGE, SMALL = (6, 0), (2, 1)                           # a space, and what is between two letters
-LETTERS = {'A': ((612, 14, 28), None), 'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
+LETTERS = {'A': ((612, 14, 28), (618, 9, 18)), 'N': ((614, 102, 116), (619, 73, 82)), 'O': ((614, 56, 70), (619, 40, 49)), 'T': ((613, 0, 14), (620, 0, 8)), 'E': ((614, 0, 14), (619, 0, 8)),
            'S': ((614, 70, 84), (619, 50, 59)), 'F': ((615, 0, 14), (623, 0, 8)), 'U': ((613, 14, 28), (620, 9, 17)), 'L': ((612, 0, 14), (619, 30, 39)),
            'C': ((612, 62, 76), (618, 41, 49)), 'M': ((615, 42, 56), (623, 29, 39)), 'B': ((613, 90, 104), (620, 56, 64)),
-           'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88))}
+           'P': ((614, 28, 42), (619, 20, 28)), 'R': ((612, 118, 132), (618, 79, 88)), 'G': ((610, 56, 70), None), 'D': (None, (622, 30, 39)),
+           'V': ((612, 90, 104), (618, 60, 69)), 'X': ((614, 14, 28), (619, 9, 19)), 'Y': ((610, 98, 112), None)}
 TAIL = (7, 7, 9, 9), (10, 9, 12, 12)                    # what makes a large O a Q, white
-JOINED = {'H': ('U', 'A', (0, 4, 14, 28)), 'D': ('O', 'B', (0, 0, 3, 28))}        # large letters that none of the words has: one with a part of another
+JOINED = {'H': ('U', 'A', (0, 4, 14, 28)), 'D': ('O', 'B', (0, 0, 3, 28)), 'K': ('X', 'L', (0, 0, 5, 14))}      # large letters that none of the words has: one with a part of another,
+JOINED_SMALL = {'H': ('U', 'A', (0, 3, 8, 8)), 'G': ('C', 'O', (6, 4, 9, 8)), 'K': ('X', 'L', (0, 0, 3, 6))}    # and small ones, from their first row on
+SMALL_Y = 'FGBCD'                                       # bars of a small Y, as the game's own in CATEGORY, which the looks have drawn anew
+TURNED = {'J': 'L'}                                     # one seen in a mirror
 STROKE = 619, 60, 62                                    # an I in the small letters, which have no digits: a digit has its strokes, height and colours
 DIGIT, TURNS = 6, 3                                     # columns; rows from a digit's bar to the next
 BARS = {'0': 'ABCDEF', '1': '', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC', '5': 'AFGCD', '6': 'AFGECD', '7': 'ABC', '8': 'ABCDEFG', '9': 'ABCDFG'}        # as a clock's: from the top round to the left, G in the middle
@@ -80,9 +84,27 @@ def joined(pieces, between, space=0):
 def word(native, text, small):
     space, between = SMALL if small else LARGE
     cut = lambda n, left, right: native.image(n).convert('RGBA').crop((left, 0, right, native.sprites[n].size[1]))
-    return joined([None if c == ' ' else digit(cut(*STROKE), c) if c in BARS else tailed(cut(*LETTERS['O'][small])) if c == 'Q' else
-                   patched(*(cut(*LETTERS[k][0]) for k in JOINED[c][:2]), JOINED[c][2]) if c in JOINED else cut(*LETTERS[c][small])
-                   for c in text], between, space)
+    lent = JOINED_SMALL if small else JOINED
+
+    def letter(c):
+        if c in BARS:
+            return digit(cut(*STROKE), BARS[c])
+        if c == 'Y' and small:
+            return digit(cut(*STROKE), SMALL_Y)
+        if c == 'Q':
+            return tailed(cut(*LETTERS['O'][small]))
+        if c in TURNED:
+            from PIL import ImageOps
+            return ImageOps.mirror(letter(TURNED[c]))
+        if c not in lent:
+            return cut(*LETTERS[c][small])
+        one, other = (cut(*LETTERS[k][small]) for k in lent[c][:2])
+        top = one.getbbox()[1] if small else 0
+        left, first, right, last = lent[c][2]
+        if right > one.width:
+            one = one.crop((0, 0, right, one.height))
+        return patched(one, other, (left, first + top, right, last + top))
+    return joined([None if c == ' ' else letter(c) for c in text], between, space)
 
 
 def patched(letter, other, box):
@@ -97,21 +119,21 @@ def tailed(letter):
     return letter
 
 
-def digit(stroke, n):
+def digit(stroke, bars):
     """One in the manner of the small letters: two pixels thick, its outer corners cut."""
     from PIL import Image
-    if not BARS[n]:
+    if not bars:
         return stroke
     wide, top, low = stroke.width, *stroke.getbbox()[1::2]
     out, right, middle = Image.new('RGBA', (DIGIT, stroke.height)), DIGIT - stroke.width, top + TURNS
     for bar, y in ('A', top), ('G', middle), ('D', low - wide):
-        if bar in BARS[n]:
+        if bar in bars:
             out.paste(stroke.crop((0, y, 1, y + wide)).resize((DIGIT, wide)), (0, y))
     for bar, x, y, end in ('F', 0, top, middle + wide), ('E', 0, middle, low), ('B', right, top, middle + wide), ('C', right, middle, low):
-        if bar in BARS[n]:
+        if bar in bars:
             out.paste(stroke.crop((0, y, wide, end)), (x, y))
-    for bars, at in ('AF', (0, top)), ('AB', (DIGIT - 1, top)), ('ED', (0, low - 1)), ('CD', (DIGIT - 1, low - 1)):
-        if set(bars) <= set(BARS[n]):
+    for corner, at in ('AF', (0, top)), ('AB', (DIGIT - 1, top)), ('ED', (0, low - 1)), ('CD', (DIGIT - 1, low - 1)):
+        if set(corner) <= set(bars):
             out.putpixel(at, (0, 0, 0, 0))
     return out
 

@@ -79,6 +79,8 @@ typedef struct {                       /* per music-select context */
     u8 own[NVF];                       /* bit d = the folder has charts of difficulty d itself */
 } pool_t;
 
+enum { RANDOM_NOTES = 1, RANDOM_JUDGE = 2, RANDOM_BEAM = 4 };
+#define RANDOM_BEAMS 100u              /* launcher.cfg's `beampack` */
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
 enum { GAME_SIRIUS = 1, GAME_RESORT, GAME_LINCLE };   /* launcher/home.h HOMES */
 typedef struct {
@@ -105,6 +107,7 @@ typedef struct {
     u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
+    u32 random;                        /* +160 OMNIMIX: another one for each song, RANDOM_* (launcher.cfg: `*` for the name, RANDOM_BEAMS for the number) */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

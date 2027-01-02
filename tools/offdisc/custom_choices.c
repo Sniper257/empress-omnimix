@@ -8,6 +8,10 @@ enum { CH_ICON, CH_NEW, CH_NEW_PLATE, CH_NAME };        /* the parts of a row (0
 static const u8 ch_count[CH_ROWS + 1] = { NOTE_KINDS, LINCLE_COMBOS + 1, 1 };   /* then RANDOM; one icon for the Qpro */
 #define ch_state(scene) (*(s32 **)((scene) + 0xd4))     /* 0: 1 the categories, 2 one's choices; 12: the category; 13 and on: what is chosen in each; 30: the cursor */
 
+/* choice_list.c: OMNIMIX's */
+static void cl_begin(u8 *scene), cl_end(u8 *scene), cl_view(void), cl_load(void);
+static s32 cl_icon(s32 row, s32 n), cl_row(s32 row, s32 part), cl_label(s32 row, s32 n), cl_cell(s32 cell), cl_cover(void);
+
 static u32 ch_there(void)
 {
     return skin.home_game && sdb.event && sdb.event->note_first[0];
@@ -56,6 +60,7 @@ static u32 ch_picture(s32 category, u32 n)
 /* 0x15baa0: the icon of a choice */
 s32 ch_icon(u8 *scene, s32 category, s32 n)
 {
+    if (!skin.home_game) return cl_icon(category, n);
     if (category < CH_FIRST) return ((s32 (*)(u8 *, s32, s32))0x15baa0)(scene, category, n);
     if (!shop_open(category, n)) return CH_LOCKED;
     return n < ch_count[category - CH_FIRST] ? (s32)ch_picture(category, n) : *(s32 *)CH_RANDOM_ICON;
@@ -65,6 +70,7 @@ s32 ch_icon(u8 *scene, s32 category, s32 n)
 s32 ch_row(u8 *scene, s32 category, s32 part, u8 *place)
 {
     const s32 *state = ch_state(scene);
+    if (!skin.home_game && (category >= CH_FIRST - 1 || part == CH_ICON)) return cl_row(category, part);
     if (category < CH_FIRST) return ((s32 (*)(u8 *, s32, s32, u8 *))0x15af20)(scene, category, part, place);
     if (part == CH_ICON) return ch_icon(scene, category, state[0] == 2 && state[12] == category ? state[30] : state[13 + category]);
     return part == CH_NAME ? (s32)ch_picture(category, ch_count[category - CH_FIRST]) : -1;
@@ -74,13 +80,23 @@ s32 ch_row(u8 *scene, s32 category, s32 part, u8 *place)
 s32 ch_label(u8 *scene, s32 n)
 {
     s32 category = ch_state(scene)[12];
+    if (!skin.home_game) return cl_label(category, n);
     if (category < CH_FIRST) return -1;
     return n < ch_count[category - CH_FIRST] ? (s32)ch_picture(category, ch_count[category - CH_FIRST] + 1u + n) : CH_RANDOM_NAME;
 }
 
+/* 0x15b490: the choice in a place of the list, whose callbacks are for two pages of twenty; from choice 40 on it is the third page */
+s32 ch_cell(u8 *scene, s32 cell)
+{
+    if (!skin.home_game) return ch_state(scene)[12] == 4 ? cell : cl_cell(cell);
+    return cell >= 20 && ch_state(scene)[30] >= 40 ? cell + 20 : cell;
+}
+s32 ch_cover(u8 *scene) { (void)scene; return cl_cover(); }
+
 /* the screen opens (0x15d8c4) and closes (0x15d820) */
 void ch_open(u8 *scene, u32 table, u32 count)
 {
+    if (!skin.home_game) { ((void (*)(u8 *, u32, u32))0x155b80)(scene, table, count); cl_begin(scene); return; }
     for (u32 row = 0; row < CH_ROWS; row++) { ch_state(scene)[13 + CH_FIRST + row] = ch_kept(row); LOOP_PAD(); }
     ((void (*)(u8 *, u32, u32))0x155b80)(scene, table, count);
 }
@@ -88,6 +104,7 @@ void ch_open(u8 *scene, u32 table, u32 count)
 void ch_close(u8 *scene)
 {
     const s32 *chosen = ch_state(scene) + 13 + CH_FIRST;
+    if (!skin.home_game) { cl_end(scene); ((void (*)(u8 *))0x155b40)(scene); return; }
     u32 kept = (ev_kept[6] & 0x1fffff) | chosen[CH_NOTES] << 21 | chosen[CH_COMBO] << 25;
     if (kept != ev_kept[6]) {
         ev_kept[6] = kept;
@@ -105,7 +122,9 @@ void ch_view(u8 *scene)
     static u32 tick;
     const s32 *state = ch_state(scene);
     u32 kind = state[0] == 2 && state[12] == CH_FIRST ? state[30] : state[13 + CH_FIRST];
+    if (!skin.home_game) cl_view();
     ((void (*)(u8 *))0x15bbc0)(scene);
+    if (!skin.home_game) return;
     if (kind == ch_count[CH_NOTES]) kind = 0;
     tick = (tick + 1) % (HIGH / SPEED);
     for (u32 i = 0; i < 8; i++) {

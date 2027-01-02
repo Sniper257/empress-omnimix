@@ -273,6 +273,7 @@ void qpro_screen(u8 *scene)
 void qpro_customize(u8 *scene, u32 a, u32 b)
 {
     const s32 *state = ch_state(scene);
+    if (!skin.home_game) { cl_load(); qpro_customize_frame(scene, a, b); return; }
     if (I32(scene + 0x2c) == 1 && state[12] == CH_FIRST + CH_QPRO) qpro_customize_helps(state[3], CH_SCREEN | (sdb.event->choice_text + 2 * CH_QPRO));
     if (I32(scene + 0x2c) == 3 && state[0] == 2 && state[12] == CH_FIRST + CH_QPRO) {
         qs.table = *(u32 *)scene;

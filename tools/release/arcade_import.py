@@ -204,9 +204,9 @@ def every_skin(contents, older, megamix, picture=None, sprites=None, disc=None):
     note_skins.main([str(megamix / 'skins' / 'notes'), str(contents)])
     print('== judgement skins')
     judge_skins.main([str(megamix / 'skins' / 'judge'), str(contents)])
-    for name, part in ('note explosions', explosion_packs), ('lane covers', lane_covers), ('lane beams', lane_beams):
+    for name, part, more in ('note explosions', explosion_packs, {}), ('lane covers', lane_covers, {'older': older}), ('lane beams', lane_beams, {}):
         print('== ' + name)
-        part.build(contents, megamix)
+        part.build(contents, megamix, **more)
     for folder in older:
         print('== play frames')
         older_frames.build(folder, megamix)

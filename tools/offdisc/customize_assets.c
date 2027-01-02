@@ -1,6 +1,6 @@
 /* Native artwork only. Ordinary PLAY resolves choices during construction;
  * the preview may explicitly change resident effect families without I/O. */
-static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2],*custom_turn;u32 pick[3];u8 native[2];} ca;
+static struct {s32 turn[2],bomb[2];u32 cover[2],filter,custom_cover;const struct custom_art_pack *custom_bomb[2],*custom_turn;u32 pick[3];s32 roll[2];u32 cover_pack;u8 native[2];} ca;
 u32 ca_particle_scale=100;
 /* the chosen lane beams for beam_hook (songdb.S): {animation, width %} of turntable, white key, blue key; 0 = the game's */
 u32 beam_art[3][2];
@@ -22,6 +22,14 @@ static __attribute__((always_inline)) inline u32 ca_cover_resolve(u32 v){
  if(v!=36)return v;
  for(u32 retry=0;retry<11;retry++){u32 r=ca_random(36);if(r!=2&&r!=10&&r!=15)return r;LOOP_PAD();}
  return 0;
+}
+/* OMNIMIX: RANDOM is one of all the explosions, and of all the lane covers */
+static void ca_roll(void){
+ const struct custom_art_catalog *c=skin.custom_art;u32 own=c&&c->version==CUSTOM_ART_VERSION,bursts=own?c->count[1]:0,covers=own?c->count[2]:0,cover=ca_prefs()->art[0][2];
+ for(u32 s=0;s<2;s++){LOOP_PAD();s32 v=ca_prefs()->art[s][1];if(v<0)v=cs_native_asset(3);ca.roll[s]=-1;if(v==9){u32 r=ca_random(9+bursts);ca.roll[s]=r<9?(s32)r:(s32)(CUSTOM_BOMB_BASE+c->packs[c->count[0]+r-9].id);}}
+ if((s32)cover<0)cover=cs_native_asset(1);
+ ca.cover_pack=0;
+ if(!skin.cover_pack&&cover==COVER_RANDOM){u32 r=ca_random(COVER_RANDOM+covers);if(r>=COVER_RANDOM)ca.cover_pack=c->packs[c->count[0]+bursts+r-COVER_RANDOM].id;}
 }
 /* The PS2 game of an arcade has the game's CUSTOMIZE only, with the arcade's own among the choices: what is played with, RANDOM decided. */
 static void ca_pick(void){
@@ -56,11 +64,57 @@ static s32 ca_choice(u32 owner,u32 kind){
   if(kind)return ca_own_cover(v)<0?(s32)v:0;
   return v>=OWN_TURNTABLE?-1:(s32)v;
  }
- return ca_prefs()->art[owner][kind];
+ return kind==1&&ca.roll[owner]>=0?ca.roll[owner]:ca_prefs()->art[owner][kind];
+}
+/* Lane cover choices, one for both players: the game's 0-35, RANDOM, then the launcher's covers */
+#define PC_RANDOM COVER_RANDOM
+static const struct custom_art_pack *pc_pack(u32 v){
+ const struct custom_art_catalog *c=skin.custom_art;
+ return v>PC_RANDOM&&c&&c->version==CUSTOM_ART_VERSION&&v-PC_RANDOM-1<c->count[2]?c->packs+c->count[0]+c->count[1]+v-PC_RANDOM-1:0;
+}
+static u32 pc_count(void){const struct custom_art_catalog *c=skin.custom_art;return PC_RANDOM+1+(c&&c->version==CUSTOM_ART_VERSION?c->count[2]:0);}
+
+/* Lane beam choices, one for both players: 0 EMPRESS's own, then the launcher's */
+static u32 pb_count(void){const struct custom_art_catalog *c=skin.custom_art;return 1+(c&&c->version==CUSTOM_ART_VERSION?c->count[LANE_BEAM_KIND]:0);}
+static const struct custom_art_pack *pb_pack(u32 v){
+ const struct custom_art_catalog *c=skin.custom_art;if(!v||v>=pb_count())return 0;
+ for(u32 k=0;k<LANE_BEAM_KIND;k++){LOOP_PAD();v+=c->count[k];}return c->packs+v-1;
+}
+
+/* What is one for both players, as CUSTOMIZE and CUSTOMIZE PLAY SCENE number it: of notes, judgements and keybeams the last is RANDOM */
+struct pv_skins {s32 cover,note,judge,beam;};
+static void skins_now(struct pv_skins *k,const struct cs_preferences *p){
+ k->note=!skin.set?0:skin.random&RANDOM_NOTES?skin.set->notes:skin.set->note;k->judge=!skin.set?0:skin.random&RANDOM_JUDGE?skin.set->judges:skin.set->judge;
+ k->cover=p->art[0][2]>=0?p->art[0][2]:cs_native_asset(1);
+ for(u32 i=PC_RANDOM+1;skin.cover_pack&&i<pc_count();i++){LOOP_PAD();if(pc_pack(i)->id==skin.cover_pack){k->cover=i;break;}}
+ k->beam=0;for(u32 i=1;skin.beam_pack&&i<pb_count();i++){LOOP_PAD();if(pb_pack(i)->id==skin.beam_pack){k->beam=i;break;}}
+ if(skin.random&RANDOM_BEAM)k->beam=pb_count();
+}
+static void skins_use(const struct pv_skins *k){
+ struct skin_set *t=skin.set;skin.random=0;
+ if(t){
+  u32 note=k->note<(s32)t->notes?k->note:0,judge=k->judge<(s32)t->judges?k->judge:0;
+  skin.random|=(k->note==(s32)t->notes?RANDOM_NOTES:0)|(k->judge==(s32)t->judges?RANDOM_JUDGE:0);
+  skin_note_files(t,note);skin_note_sprites(&skin,note);skin_judge_file(t,judge);skin_judge_sprites(&skin,judge);
+ }
+ const struct custom_art_pack *wide=pc_pack(k->cover),*narrow=wide?cs_pack(3,wide->id):0;
+ skin.cover_pack=narrow?wide->id:0;skin.cover_fid[0]=narrow?narrow->fid:0;skin.cover_fid[1]=narrow?wide->fid:0;
+ const struct custom_art_pack *beam=pb_pack(k->beam);skin.beam_pack=beam?beam->id:0;skin.beam_fid=beam?beam->fid:0;
+ if(k->beam==(s32)pb_count())skin.random|=RANDOM_BEAM;
+ cs_apply();
+}
+/* before a play scene asks for its containers: what RANDOM is for this song; an owner's explosion and the cover are ca_prepare's */
+static void skins_roll(void){
+ struct skin_set *t=skin.set;u32 k;
+ if(skin.home_game||!skin.random)return;
+ if(t&&skin.random&RANDOM_NOTES){do{k=ca_random(t->notes);LOOP_PAD();}while(!skin_note_ready(t,k));skin_note_files(t,k);skin_note_sprites(&skin,k);}
+ if(t&&skin.random&RANDOM_JUDGE){do{k=ca_random(t->judges);LOOP_PAD();}while(!skin_judge_ready(t,k));skin_judge_file(t,k);skin_judge_sprites(&skin,k);}
+ if(skin.random&RANDOM_BEAM){const struct custom_art_pack *p=pb_pack(ca_random(pb_count()));skin.beam_fid=p?p->fid:0;}
+ cs_apply();
 }
 static void ca_frame(u8 *play){const struct cs_preferences *p=ca_prefs();if(skin.home_game)play[9]=play[4]=0;else if(p->frame>=0){u32 v=p->frame;if(v==7){v=ca_random(7);if(v==6)v=0;}play[9]=v;play[4]=v==6;}}
 static void ca_prepare(u8 *play){
- u32 dp=cs_dp();ca.filter=2;if(skin.home_game)ca_pick();
+ u32 dp=cs_dp();ca.filter=2;if(skin.home_game)ca_pick();else ca_roll();
  for(u32 side=0;side<2;side++){LOOP_PAD();if(dp&&side){ca.turn[1]=ca.turn[0];ca.bomb[1]=ca.bomb[0];ca.cover[1]=ca.cover[0];continue;}u32 owner=dp?0:side;
   s32 t=ca_choice(owner,0),b=ca_choice(owner,1),c=ca_choice(owner,2);
   ca.turn[side]=t==9?(s32)ca_random(9):t;ca.bomb[side]=b==9?(s32)ca_random(9):b;
@@ -92,6 +146,7 @@ static void ca_custom_load(u8 *hud){
  u32 style=cs_style(),dp=cs_dp(),game=skin.home_game;s32 own=game?ca_own_cover(ca.pick[2]):-1;
  /* The launcher's Lane cover: one container of this lane width, drawn for both sides in place of the native one. */
  u32 cover=skin.cover_fid[hud[5]?0:1];
+ if(!game&&ca.cover_pack){const struct custom_art_pack *p=cs_pack(hud[5]?3:2,ca.cover_pack);if(p)cover=p->fid;}
  const struct custom_art_pack *added=own>=0?cs_pack(hud[5]?3:2,OWN_COVER_ID(game)+own):0;if(added)cover=added->fid;
  ca.custom_turn=game&&ca.pick[0]>=OWN_TURNTABLE?cs_pack(TURNTABLE_KIND,OWN_ART_ID(game)+ca.pick[0]-OWN_TURNTABLE):0;
  if(ca.custom_turn&&!ca_custom_queue(ca.custom_turn->fid))ca.custom_turn=0;

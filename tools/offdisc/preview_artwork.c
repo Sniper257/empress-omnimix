@@ -24,13 +24,6 @@ static s32 *pa_choice(u32 job){
  return job==PA_COVER?&pv->skins.cover:job==PA_FRAME?&pv->cs_draft.frame:job==PA_NOTES?&pv->skins.note:job==PA_JUDGE?&pv->skins.judge:job==PA_BEAM?&pv->skins.beam:&pv->cs_draft.art[job-PA_BOMB][1];
 }
 
-/* Lane cover choices, one for both players: the game's 0-35, RANDOM, then the launcher's covers */
-#define PC_RANDOM 36u
-static const struct custom_art_pack *pc_pack(u32 v){
- const struct custom_art_catalog *c=skin.custom_art;
- return v>PC_RANDOM&&c&&c->version==CUSTOM_ART_VERSION&&v-PC_RANDOM-1<c->count[2]?c->packs+c->count[0]+c->count[1]+v-PC_RANDOM-1:0;
-}
-static u32 pc_count(void){const struct custom_art_catalog *c=skin.custom_art;return PC_RANDOM+1+(c&&c->version==CUSTOM_ART_VERSION?c->count[2]:0);}
 static u32 pc_container(u32 v){
  if(v<PC_RANDOM)return *(u32 *)(unsigned long)(0x281e00+v*8+pa_width()*4);
  const struct custom_art_pack *p=pc_pack(v);if(p&&!pa_width())p=cs_pack(3,p->id);return p?p->fid:0;
@@ -39,13 +32,6 @@ static u32 pc_shown(u32 id){return ca.custom_cover?id==ca.custom_cover:id==ca_co
 static void pc_show(u32 v){
  u8 *hud=pa_hud();ca.custom_cover=v>PC_RANDOM?pc_container(v):0;if(v>PC_RANDOM)return;
  ca.cover[0]=ca.cover[1]=hud[12]=v;hud[13]=v==10||v==12;*(u32 *)(hud+0x228)=pc_container(v)<<16;
-}
-
-/* Lane beam choices, one for both players: 0 EMPRESS's own, then the launcher's */
-static u32 pb_count(void){const struct custom_art_catalog *c=skin.custom_art;return 1+(c&&c->version==CUSTOM_ART_VERSION?c->count[LANE_BEAM_KIND]:0);}
-static const struct custom_art_pack *pb_pack(u32 v){
- const struct custom_art_catalog *c=skin.custom_art;if(!v||v>=pb_count())return 0;
- for(u32 k=0;k<LANE_BEAM_KIND;k++){LOOP_PAD();v+=c->count[k];}return c->packs+v-1;
 }
 
 static u32 pn_hand(u32 i){return skin.set->n[pv->art.want[PA_NOTES]].hand[pa_width()][i]&0xffff;}
@@ -171,6 +157,8 @@ static void pv_art_change(u32 job){
  if(a->attached!=1){pa_failed(job);return;}
  a->serial[job]++;a->error=0;a->delay[job]=8;
  if(job==PA_COVER)v=ca_cover_resolve(v);
+ if((job==PA_NOTES&&v==skin.set->notes)||(job==PA_JUDGE&&v==skin.set->judges))do{v=ca_random(job==PA_NOTES?skin.set->notes:skin.set->judges);LOOP_PAD();}while(!(job==PA_NOTES?skin_note_ready(skin.set,v):skin_judge_ready(skin.set,v)));
+ if(job==PA_BEAM&&v==pb_count())v=ca_random(v);
  if(job==PA_FRAME){
   if(v==7){v=ca_random(7);if(v==6)v=0;}
   if(pa_hud()[9]==6||v==6||arcade_frame_on||FRAME_FITS(skin.frame_pack,*(s32 *)pa_hud())){pv->reload=1;return;}

@@ -881,7 +881,7 @@ static void cs_apply(void){}
  * The imported base frame uses its own intro, so bypass native frame themes
  * for this layout only. This changes the play object, never the saved choice. */
 #ifndef HOST_TEST
-static void ch_put(void);
+static void ch_put(void), skins_roll(void);
 static void arcade_frame_select(u8 *play);
 static s32 arcade_hud(const s32 *node), party_frame_put(u8 *play);
 static void tempo_range(const s32 *node);
@@ -891,6 +891,7 @@ void frame_select(u8 *play)
 {
     cs_apply();
 #ifndef HOST_TEST
+    skins_roll();
     ch_put();
     auto_begin();
     party_frame_put(0);
@@ -1400,6 +1401,7 @@ static u32 fh_wait_field(void);
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"
+#include "choice_list.c"
 #include "qpro.c"
 #include "dellar.c"
 #include "shop.c"

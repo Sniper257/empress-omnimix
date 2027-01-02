@@ -672,6 +672,7 @@ static s32 event_frame_of(void)
 s32 customize_open(u8 *state, s32 kind, s32 n)
 {
     if (skin.home_game >= GAME_RESORT && kind == 4 && n >= (s32)OWN_MUSICS(skin.home_game) + 2) return 0;       /* the arrow below the music is there for more */
+    if (!skin.home_game) return 1;
     if (skin.home_game == GAME_LINCLE) return shop_open(kind, n);
     if (skin.home_game == GAME_RESORT) return !kind ? frame_won(n) : kind != 5 || narrator_won(n);
     if (skin.home_game && sdb.event) return !kind ? frame_won(n) : kind == 1 ? cover_won(n) : kind == 2 ? n != OWN_TURNTABLE || item_won(0) : kind == 3 ? n != OWN_EXPLOSION || item_won(1) : kind != 4 || music_won(n);
@@ -683,6 +684,7 @@ s32 customize_open(u8 *state, s32 kind, s32 n)
 #define customize_mark(state, kind, n) ((state)[0x2a + (kind) * 0x4d + (n)])
 s32 customize_new(u8 *state, s32 kind, s32 n)
 {
+    if (!skin.home_game) return 0;                      /* OMNIMIX has everything from the start, and more than the game has room to remember */
     if (skin.home_game >= GAME_RESORT || (skin.home_game && sdb.event && !(kind == 2 && n == OWN_TURNTABLE) && !(kind == 3 && n == OWN_EXPLOSION))) return 0;
     ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
     return customize_mark(state, kind, n);
@@ -692,8 +694,8 @@ s32 customize_any_new(u8 *state)
 {
     static const u8 own[2] = { OWN_TURNTABLE, OWN_EXPLOSION };
     s32 i, new = 0;
-    if (skin.home_game >= GAME_RESORT) return 0;
-    if (!skin.home_game || !sdb.event) return ((s32 (*)(u8 *))0x1968d0)(state);
+    if (!skin.home_game || skin.home_game >= GAME_RESORT) return 0;
+    if (!sdb.event) return ((s32 (*)(u8 *))0x1968d0)(state);
     if (!event_all() && (ev_plays & ITEMS_TOLD) != ITEMS_TOLD) ((void (*)(u8 *))0x1e1a60)(item_player);        /* counts the DJ POINT anew */
     for (i = 0; i < 2; i++) {
         if (!event_all() && !(ev_plays & ITEM_TOLD(i)) && item_won(i)) { ev_plays |= ITEM_TOLD(i); customize_mark(state, 2 + i, own[i]) = 1; }

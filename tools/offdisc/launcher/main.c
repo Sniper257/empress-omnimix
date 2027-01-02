@@ -62,7 +62,7 @@ static struct mm_options shared_options=MM_OPTIONS_INITIALIZER;
 static struct mm_control *remod_ctl;                    /* runtime MOD MENU settings (its menu does not open with ReMOD) */
 /* for remod_apply at every boot, with a prepared cache too (shared_settings_bind): the runtime's FAST/SLOW and gauge auto
  * shift flag words, lift_cover, option_lit_panel, option_box, exhard_cell_hook */
-static u32 choice_calls[6];                         /* custom_choices.c: icon, row, label, view, open, close */
+static u32 choice_calls[8];                         /* custom_choices.c: icon, row, label, view, open, close, choose, rows */
 static u32 remod_fs_at, remod_gsm_at, lift_cover_at, option_lit_at, option_box_at, exhard_cell_at;
 #include "load_profile_launcher.h"
 #define RES_LO 0x7c4700u
@@ -2478,6 +2478,15 @@ static u32 d1_add(const char *path, const char *who)
 /* Offline compiler validates PNGs and emits bounded native frame banks. The
  * launcher registers extents, not textures: unselected packs consume no PLAY
  * heap and the game never decodes PNGs or reads images on a hit. */
+static u32 custom_art_fid(u32 kind, u32 id)
+{
+    const struct custom_art_catalog *c = skin->custom_art;
+    u32 at = 0;
+    if (!c) return 0;
+    for (u32 k = 0; k < kind; k++) at += c->count[k];
+    for (u32 i = 0; i < c->count[kind]; i++) if (c->packs[at + i].id == id) return c->packs[at + i].fid;
+    return 0;
+}
 static int custom_art_build(void)
 {
     char *b=slurp("custom/catalog.txt",0),*p=b,*l;unsigned n=0,count[CUSTOM_ART_KINDS]={0},first=0;
@@ -3105,31 +3114,39 @@ static int home_lists(void)
     return errs ? -1 : 0;
 }
 
-/* NOTES, and in Lincle FULL COMBO, as categories of CUSTOMIZE after its six (note_choices.py, custom_choices.c): their rows in its wheel,
- * how many choices they have, their help, and the runtime where the game knows no more than six */
-static int home_choices(void)
+/* The rows of CUSTOMIZE beside the game's six (custom_choices.c): NOTES, in Lincle FULL COMBO and its shop (note_choices.py); in OMNIMIX, which has
+ * no narrators to choose and so five of them, NOTES, JUDGEMENT and KEYBEAMS (choice_art.py, choice_list.c). Their places in its wheel, how many
+ * choices they have, their help, and the runtime where the game knows no more than six. */
+static int customize_rows(void)
 {
-    enum { ICON, ROW, LABEL, VIEW, OPEN, CLOSE };
+    enum { ICON, ROW, LABEL, VIEW, OPEN, CLOSE, CHOOSE, ROWS };
     static const struct { u32 at, native; u8 to; } call[] = {
         { 0x15afa0, 0x15baa0, ICON }, { 0x15b1ac, 0x15baa0, ICON }, { 0x15b4d0, 0x15baa0, ICON }, { 0x15b504, 0x15baa0, ICON },
         { 0x15b860, 0x15af20, ROW }, { 0x15b898, 0x15af20, ROW }, { 0x15b8d0, 0x15af20, ROW }, { 0x15b908, 0x15af20, ROW }, { 0x15b940, 0x15af20, ROW },
         { 0x15b978, 0x15af20, ROW }, { 0x15c008, 0x15bbc0, VIEW }, { 0x15ceac, 0x15bbc0, VIEW }, { 0x15d5b8, 0x15bbc0, VIEW },
-        { 0x15d8c4, 0x155b80, OPEN }, { 0x15d820, 0x155b40, CLOSE } };
+        { 0x15d8c4, 0x155b80, OPEN }, { 0x15d820, 0x155b40, CLOSE }, { 0x15d5a8, 0x15bff0, CHOOSE }, { 0x15d598, 0x15cea0, ROWS } };
     static const u32 help[][2] = { { 0x15c81c, 0x51d0 }, { 0x15cadc, 0x51d0 }, { 0x15d09c, 0x51d0 }, { 0x15d348, 0x51d4 } };       /* where their table is read */
-    enum { CATEGORIES = 6, SEEN = 6, WHEEL = 0x15b83c, WHEEL_STEP = 0x38, HELP = 0x2651d0, COUNTS = 0x268bb0 };
+    enum { CATEGORIES = 6, SEEN = 6, WHEEL = 0x15b83c, WHEEL_STEP = 0x38, HELP = 0x2651d0, COUNTS = 0x268bb0, OMNIMIX_ROWS = 3 };
     const int combos = home_game == GAME_LINCLE && sdb->event && sdb->event->combo[0][0][1];
-    const u32 last = CATEGORIES + combos + (combos && sdb->event->qpro && sdb->event->qpro->screen[1]);       /* the Qpro's row has no count */
+    const u32 own = home ? CATEGORIES : CATEGORIES - 1,
+              last = home ? CATEGORIES + combos + (combos && sdb->event->qpro && sdb->event->qpro->screen[1]) : own + OMNIMIX_ROWS - 1;       /* the Qpro's row has no count */
     const u32 word[][3] = {
-        { COUNTS + 4 * CATEGORIES, 0, NOTE_KINDS + 1 }, { COUNTS + 4 * CATEGORIES + 4, 0, combos ? LINCLE_COMBOS + 2 : 0 },
         { 0x15d01c, 0x24020005, 0x24020000 | last }, { 0x15d058, 0x28410005, 0x28410000 | last },                       /* up from the first, down to the last */
-        { 0x15b5b0, 0x100000f4, rm_make(0x08000000u, choice_calls[LABEL]) },
         { 0x15d384, 0xac65004c, 0 }, { 0x15d734, 0x8c42004c, 0x00001021 } };         /* which ones were opened, for NEW: the chosen of the seventh and eighth are there */
-    u32 *text;
+    const u32 home_word[][3] = {
+        { COUNTS + 4 * CATEGORIES, 0, NOTE_KINDS + 1 }, { COUNTS + 4 * CATEGORIES + 4, 0, combos ? LINCLE_COMBOS + 2 : 0 },
+        { 0x15b5b0, 0x100000f4, rm_make(0x08000000u, choice_calls[LABEL]) } };
+    const u32 omnimix_word[][3] = {
+        { 0x15b564, 0x8e6200d4, rm_make(0x08000000u, choice_calls[LABEL]) }, { 0x15b568, 0x0c0659b8, 0 },               /* all labels are choice_list.c's */
+        { 0x15d71c, 0x2a210006, 0x2a210000 } };                                                                        /* and it keeps what was chosen */
+    u32 *text, art;
     int errs = 0;
-    if (!home || !choices_at[0] || !sdb->event) return 0;
-    if (!choice_calls[CLOSE] || !(text = tab_alloc(2 * (last + 1) * 4))) return -1;
-    sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2]; sdb->event->choice_text = choices_at[3];
-    for (u32 i = 0; i < 2 * (last + 1); i++) text[i] = i < 2 * CATEGORIES ? *W(HELP + 4 * i) : HANDLE(choices_at[3] + i - 2 * CATEGORIES);
+    if (home ? !choices_at[0] || !sdb->event : !(art = custom_art_fid(CHOICE_PAGE_KIND, CHOICE_LOOKS + menu_look))) return 0;
+    if (!choice_calls[ROWS] || !(text = tab_alloc(2 * (last + 1) * 4))) return -1;
+    if (home) {
+        sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2]; sdb->event->choice_text = choices_at[3];
+    }
+    for (u32 i = 0; i < 2 * (last + 1); i++) text[i] = i < 2 * own ? *W(HELP + 4 * i) : home ? HANDLE(choices_at[3] + i - 2 * own) : art << 16 | (i - 2 * own);
     for (u32 i = 0; i < sizeof help / sizeof *help; i++)
         errs += apply_word(help[i][0], 0x3c020026, 0x3c020000 | ((u32)text + (help[i][1] & 4) + 0x8000) >> 16, "choices") +
                 apply_word(help[i][0] + 4, 0x24420000 | help[i][1], 0x24420000 | (((u32)text + (help[i][1] & 4)) & 0xffff), "choices");
@@ -3139,6 +3156,8 @@ static int home_choices(void)
     for (u32 i = 0; i < sizeof call / sizeof *call; i++)
         errs += apply_word(call[i].at, rm_make(0x0c000000u, call[i].native), rm_make(0x0c000000u, choice_calls[call[i].to]), "choices");
     for (u32 i = 0; i < sizeof word / sizeof *word; i++) errs += apply_word(word[i][0], word[i][1], word[i][2], "choices");
+    for (u32 i = 0; home && i < sizeof home_word / sizeof *home_word; i++) errs += apply_word(home_word[i][0], home_word[i][1], home_word[i][2], "choices");
+    for (u32 i = 0; !home && i < sizeof omnimix_word / sizeof *omnimix_word; i++) errs += apply_word(omnimix_word[i][0], omnimix_word[i][1], omnimix_word[i][2], "choices");
     return errs ? -1 : 0;
 }
 
@@ -4022,7 +4041,7 @@ static int build_inner(u32 *entry)
             u32 va = strtoul(l + 2, &q, 16), o = strtoul(q, &q, 16), n = strtoul(q, &q, 16);
             if (l[0] == 'J') n = 0x0c000000 | ((n >> 2) & 0x3ffffff);
             if (apply_word(va, o, n, "runtime")) errs++;
-        } else if (!strncmp(l, "choices ", 8)) {        /* home_choices has them at once: shared_settings_bind comes after the build */
+        } else if (!strncmp(l, "choices ", 8)) {        /* customize_rows has them at once: shared_settings_bind comes after the build */
             for (i = 0, q = l + 8; i < (int)(sizeof choice_calls / sizeof *choice_calls); i++) choice_calls[i] = strtoul(q, &q, 16);
         } else if (l[0] == 'S') {
             u32 lui = strtoul(l + 2, &q, 16), addiu = strtoul(q, &q, 16), a;
@@ -4168,7 +4187,7 @@ static int build_inner(u32 *entry)
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
     music_there();
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || (home && customize_rows()) || popup_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {
@@ -4204,6 +4223,7 @@ static int build_inner(u32 *entry)
         spec[0]=2;free(movie);
     }
     if(custom_art_build())return -1;
+    if(!home&&customize_rows())errs++;
     /* added files and data1 containers into the block */
     if (!(sdb->fid_tab = tab_alloc(n_fid * 12 + 4))) { logf_("block full (%d files)\n", n_fid); return -1; }
     memcpy(sdb->fid_tab, fids, n_fid * 12);

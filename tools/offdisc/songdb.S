@@ -382,20 +382,30 @@ select_draw_hook:
         j 0x190868
         addiu $sp, $sp, -0x40
 
-        # CUSTOMIZE's lane covers, 0x15b490: what stands in a place ($16) of the list's second page (callbacks 232 to 311); from
-        # choice 40 on it is the third page, as the game has two
-        .globl cover_page_hook
-cover_page_hook:
-        addiu $1, $4, -232
-        sltiu $1, $1, 80
-        beq $1, $zero, 1f
-        lw $1, 0xd4($19)
-        lw $1, 0x78($1)
-        slti $1, $1, 40
+        # CUSTOMIZE, 0x15b490: what the callback $4 of the scene $19 shows; $16 is the place in the list for 152 to 311 (ch_cell, custom_choices.c),
+        # 30 is the lane cover at the side, which in OMNIMIX may be an imported one (ch_cover)
+        .globl list_cell_hook
+list_cell_hook:
+        addiu $1, $4, -152
+        sltiu $1, $1, 160
+        bne $1, $zero, 2f
+        li $1, 30
+        bne $4, $1, 1f
+        lui $1, %hi(skin + 148)
+        lw $1, %lo(skin + 148)($1)
         bne $1, $zero, 1f
         nop
-        addiu $16, $16, 20
-1:      j 0x15b498
+        jal ch_cover
+        move $4, $19
+        j 0x15b984
+        move $17, $2
+2:      move $4, $19
+        jal ch_cell
+        move $5, $16
+        move $16, $2
+        lw $4, 0($18)
+1:      sll $2, $4, 2
+        j 0x15b498
         lui $3, 0x26
 
         # The variable sprites after a song was chosen (0x190180).
