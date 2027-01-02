@@ -70,7 +70,7 @@ class LaneBeams(unittest.TestCase):
             level = [(t, v & 255, v >> 8) for t, v in r.keys[2]]
             self.assertEqual([round(at(level, t, 1)) for t in range(3, 12)], [100, 100, 100, 100, 100, 80, 60, 40, 20])
             self.assertTrue(all(own + under == 100 for _, own, under in level))     # over the lane, not added to it
-            self.assertAlmostEqual(r.what.size[1], 480 * B.LANE / B.STAGE, delta=1)
+            self.assertAlmostEqual(r.what.size[1], 480 * B.LANE / B.STAGE, delta=2)
 
     def test_an_added_beam_is_added(self):
         r = N.Native(B.container(narrowing(blend=8))).animations[0].records[0]

@@ -39,7 +39,7 @@ PARTS = (('turn', 48, 25), ('white', 26, 14), ('black', 22, 11))
 JUDGE = 256                     # the judge line's y in the animation
 STAGE, LANE = 725, 321          # the arcade's lane height and EMPRESS's for it
 CLOSE = 0                       # A.lines: keys on every frame's own values, rounded
-LIT = 12                        # a pixel's light that counts as part of a picture
+LIT, GLOW = 3, 12               # a pixel's light that counts as part of a picture; of lightning's many, where less would take a fifth more memory
 DARK = 64                       # from this opacity on a picture's black counts too
 EDGE = 1                        # a clear pixel round an arcade picture, which its lane has on either side too
 TALLEST = 304                   # no beam is higher in EMPRESS's lane
@@ -115,6 +115,36 @@ def runs(frames):
     return out
 
 
+RASTER = (0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5)
+
+
+def spread(images):
+    """Images in the 256 colours of one sheet, the shades between two of them as a raster of both: in bands they would show."""
+    import numpy as np
+    from PIL import Image
+    pixels = np.concatenate([np.asarray(i).reshape(-1, 4) for i in images])
+    turn = np.concatenate([np.tile(RASTER, (i.height // 4 + 1, i.width // 4 + 1))[:i.height, :i.width].reshape(-1) for i in images])
+    colours = N.quantized(pixels)[0]
+    seen = lambda c: np.concatenate([c[:, :3] * (c[:, 3:] / 255), c[:, 3:]], axis=1).astype(np.float32)      # as they look on black
+    wanted, there, out = seen(pixels.astype(np.float32)), seen(colours.astype(np.float32)), np.zeros(len(pixels), int)
+    for at in range(0, len(pixels), 4096):
+        v, rows = wanted[at:at + 4096], np.arange(len(wanted[at:at + 4096]))
+        far = ((v[:, None] - there) ** 2).sum(2)
+        first = far.argmin(1)
+        far[rows, first] = np.inf
+        second = far.argmin(1)
+        step = there[second] - there[first]
+        share = ((v - there[first]) * step).sum(1) / np.maximum((step ** 2).sum(1), 1e-6)      # how far it lies towards the second
+        out[at:at + 4096] = np.where(share > (turn[at:at + 4096] + .5) / 16, second, first)
+    out[pixels[:, 3] == 0] = 0
+    done, at = colours[out], 0
+    made = []
+    for i in images:
+        made.append(Image.fromarray(done[at:at + i.width * i.height].reshape(i.height, i.width, 4)))
+        at += i.width * i.height
+    return made
+
+
 class Kept:
     """A beam's pictures at the largest size they have from a held key on (the one or two frames before pass too fast to see it), and
     after `laid` where they are on the sheet."""
@@ -138,7 +168,7 @@ class Kept:
         size = self.images[name].size
         x0, y0, x1, y1 = (min(max(0, v), size[k % 2]) for k, v in enumerate(box))
         pixels = np.asarray(self.images[name].crop((x0, y0, x1, y1))).astype(int)
-        seen = (pixels[:, :, :3].max(2, initial=0) * pixels[:, :, 3] > 255 * LIT) | (pixels[:, :, 3] > DARK)
+        seen = (pixels[:, :, :3].max(2, initial=0) * pixels[:, :, 3] > 255 * (GLOW if len(self.images) > len(PARTS) else LIT)) | (pixels[:, :, 3] > DARK)
         rows, columns = seen.nonzero()
         if not len(rows):
             return None
@@ -150,7 +180,7 @@ class Kept:
     def laid(self):
         """A container with what is used of each picture, once."""
         native = N.Native()
-        native.sprites = [N.Sprite(self.images[name].crop(box)) for name, box in self.used.items()]
+        native.sprites = [N.Sprite(image) for image in spread([self.images[name].crop(box) for name, box in self.used.items()])]
         native = N.Native(native.packed(high=N.SHEET[1]))
         self.at = {name: (s.sheet, s.at[0] - box[0], s.at[1] - box[1]) for (name, box), s in zip(self.used.items(), native.sprites)}
         native.sprites = []
