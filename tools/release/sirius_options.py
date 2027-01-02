@@ -146,6 +146,12 @@ def pictures(arcade, there={}):
     return rows + glows + names + [yellow(double(arcade), small)] + [lists[name].crop((0, 0, lists[name].width, HEAD)) for name, _ in GROUPS] + sides
 
 
+def hard():
+    """HARD among pictures(): in its list, yellow, and the small name."""
+    row = [name for _, options in GROUPS for name, *_ in options].index('HARD')
+    return ROWS + row, 2 * ROWS + row
+
+
 def cut(cell, start, end):
     """A letter or a word of a cell, how much of each point is one."""
     import numpy as np

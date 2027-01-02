@@ -32,7 +32,10 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
 #define OK_LIFT (OK_CELLS+7)
-#define OK_BUTTONS (OK_LIFT+1)          /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
+#define OK_RED (OK_LIFT+1)              /* HAZARD's light in ACCURACY MODE: in the console's own window, in the list, its small name (sirius_screens.py) */
+#define OK_BUTTONS (OK_RED+3)           /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
+#define OK_HAZARD (0x1290000u+39)       /* its light of HAZARD */
+#define OK_HARD 2                       /* HARD's row in its list */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_FRAME 287                    /* a window's width */
@@ -70,6 +73,23 @@ static s32 ok_chosen(s32 *o,s32 p,s32 group)
     return a>0 && a<=10?a-1:-1;
 }
 
+/* HAZARD is a HARD whose light is red in EMPRESS; in ACCURACY MODE here too */
+static s32 ok_red(void)
+{
+    short size[4];
+    if (!ARCADE_WINDOW || !accurate())return 0;
+    sprite_size(OK_RED,size);
+    return size[2]==106 && size[3]==20;                                                     /* not made before it */
+}
+/* 0x2099d0: what lights HARD's cell in the console's own window while it is HAZARD */
+u32 option_hazard(void) { return ok_red()?OK_RED:OK_HAZARD; }
+/* what player p has chosen, lit: its small name or its row in a list */
+static u32 ok_lit(s32 p,s32 group,s32 row,s32 small)
+{
+    if (group==OK_GAUGE && row==OK_HARD && ok_hard(ok_block(),p)==2 && ok_red())return OK_RED+1+small;
+    return (small?OK_NAME:OK_YELLOW)+OK_FIRST[group]+row;
+}
+
 /* whether the game has a row now: those of ReMOD's sections with them, what is still locked not */
 static s32 ok_there(s32 group,s32 row)
 {
@@ -90,12 +110,12 @@ static void ok_open(s32 window,s32 group)
 
 static void ok_draw(u32 sprite,s32 x,s32 y,s32 opacity,s32 layer) { BADGE_DRAW_AT(sprite,x,y,100,100,0,0,opacity,0,2,0,layer); }
 
-static void ok_draw_rows(s32 group,s32 chosen,s32 also,s32 x,s32 y,s32 opacity,s32 layer)
+static void ok_draw_rows(s32 p,s32 group,s32 chosen,s32 also,s32 x,s32 y,s32 opacity,s32 layer)
 {
     for (s32 row=0;row<OK_FIRST[group+1]-OK_FIRST[group];row++) {
         LOOP_PAD();
         if (!ok_there(group,row) && row!=chosen && row!=also)continue;
-        if (row==chosen)ok_draw(OK_YELLOW+OK_FIRST[group]+row,x,y+OK_LIGHT,opacity,layer-1);
+        if (row==chosen)ok_draw(ok_lit(p,group,row,0),x,y+OK_LIGHT,opacity,layer-1);
         ok_draw(OK_ROW+OK_FIRST[group]+row,x,y,opacity,layer);
         y+=OK_PITCH;
     }
@@ -279,7 +299,7 @@ s32 option_keys(s32 window,s32 left,s32 layer)
     for (i=0;i<OK_GROUPS;i++) {
         s32 row=ok_chosen(o,p,i),name=ok_shared && i==OK_STYLE?right:row;
         LOOP_PAD();
-        if (name>=0)ok_draw(OK_NAME+OK_FIRST[i]+name,left+at[i][0],at[i][1],100,layer-3);
+        if (name>=0)ok_draw(ok_lit(p,i,name,1),left+at[i][0],at[i][1],100,layer-3);
         if (ok_list[window].seen && ok_list[window].row[i]!=row && i!=OK_FLIPS)ok_open(window,i);
         ok_list[window].row[i]=row;
     }
@@ -293,10 +313,10 @@ s32 option_keys(s32 window,s32 left,s32 layer)
         layer-=7;
         if (ok_shared && group==OK_STYLE) {
             x=left-87;
-            ok_draw_rows(group,right,row,x+OK_WIDTH,y+OK_HEADING,opacity,layer);
+            ok_draw_rows(1,group,right,row,x+OK_WIDTH,y+OK_HEADING,opacity,layer);
         } else right=-1;
         ok_draw(ok_shared && group==OK_STYLE?OK_SIDES+1:OK_HEAD+group,x,y,opacity,layer);
-        ok_draw_rows(group,row,right,x,y+OK_HEADING,opacity,layer);
+        ok_draw_rows(p,group,row,right,x,y+OK_HEADING,opacity,layer);
     }
     return 1;
 }

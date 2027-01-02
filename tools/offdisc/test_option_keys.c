@@ -9,7 +9,8 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;
 #define RM_RRAN 8u
 #define RM_EXHARD 16u
 #define RM_ASSIST 32u
-static u32 remod;
+static u32 remod,exact;
+#define accurate() exact
 #define RM_ACTIVE(bit) ((remod&(bit))!=0)
 #define I32(p) (*(s32 *)(p))
 static struct {u32 menu_look;} skin={GAME_SIRIUS};
@@ -36,7 +37,11 @@ static void class_native(void){for(s32 i=0;i<28;i++)if(i%14!=0&&i%14!=3&&i%14!=4
 static short lift_art;                  /* whether the Builder made LIFT's pictures */
 static u32 training[3][8];
 #define OK_TRAINING (&training[0][0])
-static void sprite_size(u32 sprite,short *size){if(sprite>>16==0x126||sprite==0x1290000u+208){size[2]=lift_art;size[3]=26;return;}size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
+static s32 red_art=1;
+static void sprite_size(u32 sprite,short *size){
+    if(sprite>>16==0x126||sprite==0x1290000u+208){size[2]=lift_art;size[3]=26;return;}
+    if(sprite==0x1290000u+209){size[2]=red_art?106:46;size[3]=red_art?20:52;return;}
+    size[2]=sprite==0x1290000u+78+3*38+1+6?111:sprite==0x1290000u+78+3*38+1+8?221:101;size[3]=24;}
 static s32 windows_seen[3];
 static void windows_native(s32 layer){windows_seen[0]=I32(windows+0x50);windows_seen[1]=I32(windows+0x54);windows_seen[2]=layer;
     if(cells){option_cell(0,0x1290000u+27,206,176,0,0,0);option_cell(0,0x1290000u+24,206,263,0,0,0);}}
@@ -130,6 +135,23 @@ static void test_cells(void){
  keys[0]=1;n=0;cells=0;option_windows(10);assert(!n);
  memset(block,0,sizeof block);memset(windows,0,sizeof windows);
 }
+/* HAZARD's light is red in ACCURACY MODE alone, in both windows, and no other option's is */
+static void test_hazard(void){
+ s32 i,k,p;
+ memset(block,0,sizeof block);memset(windows,0,sizeof windows);memset(ok_list,0,sizeof ok_list);
+ I32(windows+0x54)=1;I32(windows+0x3c)=4;I32(windows+0x24)=OK_X;mode=easy=0;skin.menu_look=1;
+ for(k=0;k<8;k++){                      /* bits: ACCURACY MODE, HAZARD, its art */
+  u32 red=0,yellow=0,want=k==7;
+  exact=k&1;red_art=k>>2;hard=0;option_keys(1,177,10);
+  hard=k&2?2:1;n=0;option_keys(1,177,10);
+  for(i=0;i<n;i++){red+=drawn[i].sprite==OK_RED+1||drawn[i].sprite==OK_RED+2;yellow+=drawn[i].sprite==OK_NAME+9||drawn[i].sprite==OK_YELLOW+9;}
+  assert(red==(want?2u:0u)&&yellow==(want?0u:2u));
+  assert(option_hazard()==((k&5)==5?OK_RED:0x1290027u));
+ }
+ for(p=0;p<OK_GROUPS;p++)for(i=0;i<OK_FIRST[p+1]-OK_FIRST[p];i++)if(p!=OK_GAUGE||i!=OK_HARD)assert(ok_lit(0,p,i,1)==OK_NAME+OK_FIRST[p]+i);
+ skin.menu_look=0;assert(option_hazard()==0x1290027u);
+ skin.menu_look=1;exact=0;hard=0;
+}
 int main(void)
 {
     static const hold_def holds[3]={{20,40,3,0,0},{50,60,15,1,0},{60,70,15,1,0}};
@@ -190,5 +212,5 @@ int main(void)
         shown[0]=1;shown[1]=2;keys[1]=0;option_windows(10);assert(!ok_shared&&windows_seen[0]==1);         /* a side with the list */
         keys[1]=1;mode=4;option_windows(10);assert(!ok_shared);
     }
-    test_cells();test_lift();test_places();test_frames();puts("option keys: ok");return 0;
+    test_hazard();test_cells();test_lift();test_places();test_frames();puts("option keys: ok");return 0;
 }
