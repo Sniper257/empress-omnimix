@@ -5,6 +5,10 @@
 #ifndef RM_ACTIVE
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
+#ifndef accurate
+#define accurate() 0                    /* nor the PS2 game of an arcade */
+#define gone(what) 0
+#endif
 #define FS_ARGS unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,unsigned long long e,unsigned long long f,unsigned long long g,unsigned long long h
 #ifdef HOLDS
 int holds_on_judgement(unsigned code,unsigned id,int delta,int hit); /* holds_empress.c: 1 = drop it */
@@ -283,7 +287,9 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
 #if !defined(FAST_SLOW_TEST) || defined(FS_GHOST_DRIVER_TEST)
     if(fs_ghost_side<2&&side!=fs_ghost_side)return 0;
 #endif
-    if(hud&&mode&&side<2){
+    /* ACCURACY MODE: EMPRESS's own places, which are the three arcades' (Lincle's 10111850) */
+    if(hud&&mode>1&&side<2&&accurate())d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-235);
+    else if(hud&&mode&&side<2){
         if(mode>1){s32 fx,fy;fs_word_position(hud,(u32)side,mode-1,&fx,&fy);d=(unsigned long long)(s32)(fy+27);}
         else d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-*(short *)(unsigned long)(hud+0x10c));
         if(mode>1){
@@ -396,7 +402,8 @@ unsigned long long fs_counts_battle(FS_ARGS,unsigned long long ninth,unsigned lo
 static void fs_result_plates(u32 side)
 {
     const u32 *remod=(const u32 *)0xf9710;
-    const struct {short x[2],y[2],step,zoom;} at=skin.menu_look==LOOK_SIRIUS?(typeof(at)){{296,376},{324,324},17,100}:(typeof(at)){{279,384},{302,skin.home_game==GAME_LINCLE?302:348},11,65};
+    const struct {short x[2],y[2],step,zoom;} at=look_is(GAME_SIRIUS)?(typeof(at)){{296,376},{324,324},17,100}:(typeof(at)){{279,384},{302,look_is(GAME_LINCLE)?302:348},11,65};
+    if(gone(AC_COUNTS))return;                              /* the plates are not there either */
     for(u32 k=0;k<2;k++){
         u32 v=RM_ACTIVE(RM_DETAIL)?fs_dp()?remod[k]+remod[2+k]:remod[side*2+k]:fs_side[side].fast*!k+fs_side[side].slow*k,lit=1;
         if(v>9999)v=9999;
@@ -415,8 +422,8 @@ unsigned long long fs_result(FS_ARGS)
      * Keep the counters behind the native dimmer/continue panel (states2..5).
      * Suppress only the leaving-result fade/black states6/7 (the later arcades' is laid over it, result_leave.c) and scene exit. */
     u32 result=fs_word(0x2ad310),side=(u32)b;
-    if(!a || side>1 || !result || fs_word((u32)a+0x2c)!=3 || (fs_word(result+0x13c4)>5 && skin.home_game<GAME_RESORT) || (s32)fs_word(result+0x88+side*4)<=0)return r;
-    if(skin.menu_look==LOOK_SIRIUS || skin.home_game>=GAME_RESORT){fs_result_plates(side);new_record_frame((u8 *)(u32)a,side,(s32)fs_word(result+0x88+side*4),(s32 *)(result+0x13c4));return r;}
+    if(!a || side>1 || !result || fs_word((u32)a+0x2c)!=3 || (fs_word(result+0x13c4)>5 && !look_later()) || (s32)fs_word(result+0x88+side*4)<=0)return r;
+    if(look_any()){fs_result_plates(side);new_record_frame((u8 *)(u32)a,side,(s32)fs_word(result+0x88+side*4),(s32 *)(result+0x13c4));return r;}
     if(!fast_slow_enabled || !fs_counters_enabled || !fs_counts_on(side) || !fs_result_font_ready())return r;
     fs_counter(side,106+(s32)side*360,443,70,0);
     return r;

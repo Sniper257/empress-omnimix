@@ -332,6 +332,14 @@ def test_old_groups(tmp_path):
     assert not B.old_groups(c)
 
 
+def test_a_song_without_one_of_its_title_pictures_is_made_again(tmp_path):
+    for name in ('wheel', 'genre', 'artist'):
+        (tmp_path / (name + '.spr')).write_bytes(b'x')
+    assert B.untitled(tmp_path)
+    (tmp_path / 'title.spr').write_bytes(b'x')
+    assert not B.untitled(tmp_path)
+
+
 def test_legendaria_missing(tmp_path):
     import json
     import arcade_batch as B

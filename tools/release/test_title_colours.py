@@ -126,6 +126,32 @@ class TitleColours(unittest.TestCase):
         x0, y0, sw, sh = c.rects[0]
         return {pal[raw[1024 + offset(x0 + x, y0 + y, w)]][:3] for y in range(sh) for x in range(sw)}
 
+    def test_new_colours_never_replace_a_containers_original(self):
+        """The large titles' container was given new colours over the old ones, and the coloured one was kept as its original."""
+        large, palettes = 'a/21/41', []
+        (self.root / 'a/21').mkdir()
+        (self.root / large).write_bytes(self.original)
+
+        class Large:
+            stops, sprite = {}, None
+
+            def __init__(self, data, colours):
+                self.data = data[:-1] + bytes([data[-1] ^ len(palettes) + 1])
+                palettes.append(self.data)
+        with mock.patch.multiple(C, LARGE_SHA=sha(self.original), LARGE_BYTES=len(self.original), BLUE_WHEEL=0, BLUE_LARGE=0, Large=Large, blue=lambda root: True):
+            for colour in ('#102030', '#405060'):
+                (self.root / '.megamix').mkdir(exist_ok=True)
+                with mock.patch.object(C, 'DRAWN', colour):
+                    C.load(self.root)
+                    with mock.patch.object(C, 'restore', lambda *a: 0):
+                        C.recolour(self.root, progress=lambda *a: None)
+                self.assertEqual((self.root / large).read_bytes(), palettes[-1])
+                self.assertEqual(C.original(self.root, large), self.original)
+            (self.root / C.KEPT / large).write_bytes(palettes[0])                # as the earlier build left it
+            self.assertIsNone(C.original(self.root, large))
+            C.keep_originals(self.root, lambda name: self.original)
+            self.assertEqual(C.original(self.root, large), self.original)
+
     def test_empress_songs_filed_under_a_style_take_its_gradient_in_the_container(self):
         C.recolour(self.root, progress=lambda *a: None)                    # coloured before this was known
         plain = self.sprite_colours()

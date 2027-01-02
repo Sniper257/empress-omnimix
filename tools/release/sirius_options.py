@@ -203,18 +203,6 @@ def cells(native):
     return [line] + [cell(sides, 0 * word, width, framed=False) for sides, word, width in made] + [cell(*one, images[GLOW], False) for one in made]
 
 
-LANE = 216, 'OBJ_TURN', 'OBJ_SIRO', 'OBJ_AO', 'BAR_TURN', 'BAR_SIRO', 'BAR_AO'     # so many of the last rows of HOW TO PLAY's little play frame are shown
-
-
-def lane(howto):
-    """For the settings menu (mod_menu.c): the lower part of HOW TO PLAY's play frame for either player, its red line, notes and beams."""
-    from PIL import ImageOps
-    rows, *names = LANE
-    frame = howto.image('FLAME')
-    frame = frame.crop((0, frame.height - rows, *frame.size))
-    return [frame, ImageOps.mirror(frame), howto.image('RED_LINE'), *(howto.image(name) for name in names)]
-
-
 BUTTON = 46, 30                                         # the size of the pictures of buttons(), but for the first and the last
 CROSS, CIRCLE, UP, DOWN = 274, 275, 150, 140            # EMPRESS's OPTIONS, container 193
 SMALL_START, LETTER = ((327, 0), (327, 10), (324, 0), (324, 10), (327, 10)), 10      # S, T of STEREO, A, R of ARCADE there; from letter to letter

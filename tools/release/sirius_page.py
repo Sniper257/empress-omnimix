@@ -12,13 +12,14 @@ import text_native as T
 import text_raster as R
 
 FILE = 'skins/menus/%s/page.bin'
-FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'START GAME'
+FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'ACCURACY MODE', 'START GAME'
+ACCURACY = [('NO ADDED OPTIONS', FOLDERS[2], state) for state in ('OFF', 'ON')]     # its card, as a song's: what it does, whether it is on
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
 VALUES = ('480i', ('CLASSIC VIDEO OUTPUT', '480i', 'INTERLACED')), ('480p', ('COMPONENT OUTPUT FULL IMAGE', '480p', 'PROGRESSIVE SCAN')), \
     ('480p (448 lines)', ('COMPONENT OUTPUT CLASSIC IMAGE', '480p', 'PROGRESSIVE SCAN'))
-PARTS = 'top', 'resolution', 'usb', 'start', 'row', 'chosen', 'clear', 'full1', 'full2', 'full3', 'up', 'under', 'line', 'mark', 'logo'          # disc_game.h PG_TOP ..
+PARTS = 'top', 'resolution', 'usb', 'accuracy', 'start', 'row', 'chosen', 'clear', 'full1', 'full2', 'full3', 'up', 'under', 'line', 'mark', 'logo'          # disc_game.h PG_TOP ..
 LAMPS = ('BLUE',), ('BLUE', 'GREEN'), ('GREEN', 'ORANGE'), ('RED', 'BLUE')         # a cleared NORMAL's; a FULL COMBO's, two at a time as the game adds them
-PLATES = 'SO_CLEAR', 'SO_B_DIFFICULTY'                  # of the first FOLDERS: the arcade's folders of cleared songs and of the difficulties
+PLATES = 'SO_CLEAR', 'SO_B_DIFFICULTY', 'SO_B_DJLEVEL'  # of the first FOLDERS: the arcade's folders of cleared songs, of the difficulties and of the DJ LEVELs
 BOSS = 'SO_BOSS2', 12, 281                              # of START GAME: PARALLEL ROTATION's, its left end, a column without a letter
 FOLDER_EMPTY, FOLDER_CAP = 250, 14                      # a column of them without a letter; their left end
 CELL, EMPTY = 14, 100                                   # of a song's row: its left end, a column beyond the place for its level
@@ -29,7 +30,7 @@ LOGO_SEEN, LOGO = (60, 0, 390, 215), (212, 138)          # the launcher's, as wi
 CARD_AT = 0, 24, 74                                     # the genre's, the title's and the artist's place in it
 
 
-PICTURES = len(PARTS) + 2 * len(FOLDERS) + 2 * len(VALUES)
+PICTURES = len(PARTS) + 2 * len(FOLDERS) + 1 + 2 * len(VALUES)
 
 
 def current(page):
@@ -78,20 +79,23 @@ def coloured(sprite, container):
 
 
 def words(atlas, megamix):
-    """The folders' names, small and large, then of each value the name on the wheel and its card."""
+    """The folders' names, small and large, ACCURACY MODE's card for its large one and when it is on, then of each value the name on the wheel and its card."""
     from PIL import Image
     folders, containers = arcade_style.base_containers(megamix), X.base_containers(megamix)
     label, caption = folders[arcade_style.LABEL_BYTES], folders[arcade_style.CAPTION_BYTES]
     of = lambda made, container: coloured(arcade_style.sprite(*made), container)
     song = lambda name, text: coloured(X.sprite(atlas, name, text, containers), T.Container(containers[X.SPRITES[name][0]]))
-    out = [of(FT.label(label, name), label) for name in FOLDERS] + [of(FT.caption(caption, name), caption) for name in FOLDERS]
-    for name, card in VALUES:
+
+    def card(texts):
         picture = Image.new('RGBA', (CARD[0] + 16, CARD[1]))
-        for part, text, y in zip(('genre', 'title', 'artist'), card, CARD_AT):
+        for part, text, y in zip(('genre', 'title', 'artist'), texts, CARD_AT):
             line = song(part, text)
             picture.alpha_composite(line, (CARD[0] - line.getbbox()[2], y))
-        out += [song('wheel', name), picture.crop((0, 0, *CARD))]
-    return out
+        return picture.crop((0, 0, *CARD))
+    off, on = map(card, ACCURACY)
+    out = [of(FT.label(label, name), label) for name in FOLDERS]
+    out += [off if name == FOLDERS[2] else of(FT.caption(caption, name), caption) for name in FOLDERS] + [on]
+    return out + [picture for name, texts in VALUES for picture in (song('wheel', name), card(texts))]
 
 
 def parts(select, boss, title):
@@ -118,7 +122,7 @@ def packed(pictures):
 def write(contents, pictures, look, megamix, work, progress):
     """contents: the arcade whose fonts the words are drawn with; pictures: gives PARTS."""
     import arcade_font
-    said = [*FOLDERS, *(t for name, card in VALUES for t in (name, *card))]
+    said = [*FOLDERS, *(t for card in ACCURACY for t in card), *(t for name, card in VALUES for t in (name, *card))]
     atlas = R.Atlas(Path(arcade_font.atlas(contents, X.ATLAS, Path(work) / 'fonts' / 'page', said) or X.ATLAS).read_bytes())
     out = Path(megamix) / (FILE % look)
     out.parent.mkdir(parents=True, exist_ok=True)

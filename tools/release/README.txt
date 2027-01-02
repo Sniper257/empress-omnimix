@@ -18,8 +18,10 @@ Known bugs/limitations
 - LIFT shares its graphic with the lane cover.
 - Launcher settings may not persist correctly when the ELF is outside the
   MEGAMIX folder.
-- STATISTICS and RIVAL menus are probably broken, as no changes were made to them
-- Global unlock supplied by MEGAMIX doesn't apply to GALLERY
+- Mode select has BEGINNER, FREE, TRAINING, STATISTICS (with MUSIC RECORDS), OPTIONS,
+  CUSTOMIZE and SAVE & LOAD. STANDARD, EXPERT, CLASS, TUTORIAL, GALLERY, RIVAL and
+  EMPRESS PLACE are left out. Results in your save from those modes stay there.
+  SIRIUS PS2, Resort Anthem PS2 and Lincle PS2 have their own modes.
 
 Reporting bugs
 --------------
@@ -241,12 +243,17 @@ The main menu contains:
   31 kHz-capable display and component cables, or an RGB connection that
   supports Sync-on-Green.
 - Songs: enable or disable installed song folders.
-- Skin settings: initial lane brightness, keybeam length, note artwork,
-  note height and frame pack.
+- Skin settings: lane brightness, note height, frame pack, music and menus.
+  Lane cover, explosion, notes, judgement, keybeams and their length are in
+  the game's CUSTOMIZE.
 - Autosave: keep the native save-on-exit behavior, or save after returning
   to song select. AUTOSAVE must still be enabled in the game.
 - Autoboot: start the game straight away without this menu. Hold START
   (on any controller) while "Autoboot enabled" shows to get the menu back.
+- Accuracy mode (SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): the play
+  options that its own PS2 version would have had: EMPRESS's and those that
+  the arcade brought, without the added ones. What you had chosen is back when it is off,
+  and no EX-HARD clear is lost.
 - Bind USB controller: assign and configure a USB controller for either player.
 - Change game file location: select another installation, then restart
   the launcher.
@@ -282,6 +289,9 @@ In-game
 
 The main flow is the same as EMPRESS. Most additions are in FREE mode.
 Songs and native CUSTOMIZE items are unlocked from the start.
+OPTIONS -> EXTRA SETTINGS -> LANE BRIGHT makes the lanes darker or brighter, from -10 to
++10 with a preview. 0 is the game's own brightness. It counts for both players, from the
+next song on, and is the launcher's initial lane brightness.
 
 MOD MENU
 --------
@@ -365,8 +375,8 @@ Customize play scene
 --------------------
 
 Changes the look of the play screen while a demo plays, so you see every
-change as you make it. These are the launcher's Skin settings under the same
-names: what you save here shows in the launcher, and the other way round.
+change as you make it. What you save here shows in the game's CUSTOMIZE, and
+the other way round.
 
 - Skin: lane brightness, keybeam length, notes, note height, judgement,
   explosion and lane cover. The lane cover drops into view on its row.

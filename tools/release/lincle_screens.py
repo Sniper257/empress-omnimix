@@ -259,9 +259,9 @@ def title(native, arts):
         a.records, a.length = [lincle_select.black(0, LEAVES), *(r.moved(0, 0, end=min(r.end, LEAVES + 1)) for r in a.records if r.start <= LEAVES)], LEAVES
 
 
-def result(native, arts):
+def result(native, arts, plates=partial(resort_timing.plates, where=resort_timing.LINCLE)):
     """CLEAR, FAILED and FULL COMBO go as the count ends (1005ff3f)."""
-    R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=partial(resort_timing.plates, where=resort_timing.LINCLE))
+    R.result(native, arts, halved=RESULT_HALVED, clips=RESULTS, plates=plates)
     for a in (native.animations[n] for n in WORDS):
         a.records, a.length = [r.moved(0, 0, end=min(r.end, COUNTED + 1)) for r in a.records if r.start <= COUNTED], COUNTED
     R.record_lines(native, arts('result', RESULT_HALVED), [*R.RECORD_LINES, 'ec_exhcle'])
@@ -272,16 +272,18 @@ BUILD = {3: title, 459: mode, 297: partial(R.options, there=OPTIONS, howto='tuto
          **{n: R.whole(name) for n, name in WHOLE.items()}, **lincle_play.BUILD, **lincle_select.BUILD, **lincle_courses.BUILD, **lincle_credits.BUILD}
 
 
-def builders():
-    """{container: what changes it}"""
+def builders(home=True):
+    """{container: what changes it}; home: of the PS2 game, else of OMNIMIX"""
     import lincle_home
-    return {**lincle_home.BUILD, **BUILD}
+    made = {**lincle_home.BUILD, **BUILD}
+    return made if home else R.in_omnimix(made, lincle_select, lincle_play)
 
 
-def more(originals, arts, page):
+def more(originals, arts, page, home=True):
     import lincle_gallery
     import lincle_play
     import resort_messages
     import resort_names
-    return ('gallery', lambda: lincle_gallery.made(originals, arts)), ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'})), \
-        ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))), ('other song selects', lambda: lincle_select.others(originals[303], arts))
+    shared = ('messages', lambda: resort_messages.made(originals, arts, page)), ('names', lambda: resort_names.made(arts, originals, {'lincle': '19th'}))
+    return shared if not home else (*shared, ('results of ACCURACY MODE', lambda: R.accurate_result(originals, arts, result)), ('gallery', lambda: lincle_gallery.made(originals, arts)), ('FULL COMBOs', lambda: dict(lincle_play.combos(originals, arts))),
+                                    ('other song selects', lambda: lincle_select.others(originals[303], arts)))

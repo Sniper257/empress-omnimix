@@ -16,7 +16,7 @@
 #define ok_sound(id) (((void (*)(u32))0x140260)(id))
 #define ok_windows_native(layer) (((void (*)(s32))0x2091d0)(layer))
 #define ok_black(opacity,layer) (((void (*)(s32,s32,s32,s32,s32,s32,s32,s32))0x12fec0)(0,0,640,480,opacity,100,0,layer))
-#define OK_SHADED (skin.home_game>=GAME_RESORT)
+#define OK_SHADED look_later()
 #define ok_packets (*(u32 *volatile *)0x2ad040)         /* the game's drawing list goes on here */
 #define ok_graphs (*(const u8 *)0x7a9f31)               /* the choice of a score graph is there, at the foot */
 #endif
@@ -31,8 +31,7 @@ static const u8 OK_FIRST[OK_GROUPS+1]={0,7,11,18,20,28,38};                     
 #define OK_HEAD (OK_DOUBLES+1)
 #define OK_SIDES (OK_HEAD+OK_GROUPS)    /* DOUBLE: its STYLE-L and STYLE-R among the keys, then the headings of their list */
 #define OK_CELLS (OK_SIDES+2)           /* the console's own window: sirius_options.py cells() */
-#define OK_LANE (OK_CELLS+7)            /* the settings menu's lane: sirius_options.py lane() */
-#define OK_BUTTONS (OK_LANE+9)          /* and its buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
+#define OK_BUTTONS (OK_CELLS+7)         /* the settings menu's buttons(): move, select, back of a pad, then of a beatmania controller; START of a pad and of that (disc_boot.c) */
 #define OK_SCR (0x1290000u+24)          /* its own cell of A-SCR */
 #define OK_X 292                        /* where a window stands (WINDOW_X in songdb.S) */
 #define OK_FRAME 287                    /* a window's width */
@@ -116,10 +115,10 @@ static void ok_shade(s32 layer)
     if (most)ok_black(50*most/OK_SLIDE,layer);
 }
 
-/* How far the windows stand from EMPRESS's places, 177 and with two players 0 and 353, 90 down, by game: one window, the left and the
+/* How far the windows stand from EMPRESS's places, 177 and with two players 0 and 353, 90 down, by look: one window, the left and the
  * right of two. Resort Anthem's arcade: 174, 17 and 337, 84 down (1007ba50); Lincle's too (10025a80, 1006f470). */
 static const signed char ok_places[][3][2]={{{0,0}},{{0,0}},{{-3,-6},{17,-6},{-16,-6}},{{-3,-6},{17,-6},{-16,-6}}};
-#define OK_PLACE (ok_places[skin.home_game])
+#define OK_PLACE (ok_places[LOOK_NOW])
 #define OK_NEXT 0x2000                  /* the game's packets: this over the number of quads, where the next one is; registers of the GS, each with its number */
 #define OK_REGISTERS 14
 #define OK_VERTEX 5
@@ -195,8 +194,7 @@ void option_cell(void *node,u32 sprite,s32 x,s32 y,s32 wide,s32 high,s32 turn)
     }
     ok_cell_native(node,sprite,x,y,wide,high,turn);
 }
-static s32 ok_lane_art(void) { short size[4];sprite_size(OK_LANE,size);return size[2]==166; }
-static s32 ok_button_art(void) { short size[4];sprite_size(OK_BUTTONS,size);return size[3]>46; }
+static s32 ok_button_art(void) { short size[4];sprite_size(OK_BUTTONS,size);return size[3]>46 && size[3]<216; }
 static s32 ok_cell_art(void) { short size[4];sprite_size(OK_CELLS,size);return size[2]==221; }
 static void ok_cells(s32 layer)
 {

@@ -36,30 +36,45 @@ static long cache_size(const char *p){char b[600];struct stat st;const char *q=m
 #include "launcher/main.c"
 #undef fopen
 /* What an ISO is made of (release/disc_image.py): the game's memory as it is when the launcher starts it, and what the
- * disc's own page can still change in it: words of the game's own part, as ReMOD's (below RM_HI) is put in place last. */
-static int image_value(FILE *f,const char *key,const char *label,const u32 *was,const char *mod){
+ * disc's own page can still change in it: words, and where an address is odd, how many words from there on are 0. */
+static u32 image_words=(RES_HI-RM_LO)/4;
+static u32 *image_copy(void){u32 *to=malloc(image_words*4);if(to)memcpy(to,(void *)RM_LO,image_words*4);return to;}
+static void image_back(const u32 *from){memcpy((void *)RM_LO,from,image_words*4);}
+static void image_option(FILE *f,const char *key,const char *label){fprintf(f,"option %s %s\n",key,label);}
+/* a value, which the memory has been brought to */
+static void image_value(FILE *f,const char *key,const char *label,const u32 *was){
+ const u32 *now=(u32 *)W(RM_LO);
  fprintf(f,"value %s %s\n",key,label);
- if(mod&&load_mod(mod))return -1;
- for(u32 at=RM_HI;at<RES_HI;at+=4)if(*W(at)!=was[(at-RM_LO)/4])fprintf(f,"word %x %x\n",at,*W(at));
- memcpy((void *)RM_LO,was,RES_HI-RM_LO);return 0;
+ for(u32 i=0,n;i<image_words;i+=n){
+  for(n=0;i+n<image_words&&now[i+n]!=was[i+n]&&!now[i+n];n++);
+  if(n>1){fprintf(f,"word %x %x\n",(RM_LO+4*i)|1,n);continue;}
+  n=1;if(now[i]!=was[i])fprintf(f,"word %x %x\n",RM_LO+4*i,now[i]);
+ }
+}
+static int image_mode(FILE *f,const char *key,const char *label,const u32 *was,const char *mod){
+ int bad=mod&&load_mod(mod);
+ image_value(f,key,label,was);image_back(was);return bad;
 }
 static int image_write(u32 entry){
- u32 bytes=RES_HI-RM_LO,*was,vd_at=RES_LO;FILE *f;int bad;
- if(!home_game||!sdb->event){fputs("The settings are not SIRIUS PS2's\n",stderr);return -1;}
- if(video){fputs("The image's own resolution must be 480i\n",stderr);return -1;}
+ u32 *before,*was,vd_at=RES_LO;FILE *f;int bad;
+ if(!home_game||!sdb->event){fputs("The settings are not a PS2 game's\n",stderr);return -1;}
+ if(video||accurate){fputs("The image's own resolution must be 480i, its ACCURACY MODE off\n",stderr);return -1;}
  if(!remod_present()){fputs("ReMOD is missing: remod/ has no patch file\n",stderr);return -1;}
- if(remod_apply())return -1;
+ if(!(before=image_copy())||remod_apply())return -1;
  if(skin->remod&RM_DJLEVEL){fputs("ReMOD's rank plates are in the image\n",stderr);return -1;}
  while(*W(vd_at)!=0x4b534456u&&vd_at<RES_HI)vd_at+=4;
- if(!(was=malloc(bytes)))return -1;
- memcpy(was,(void *)RM_LO,bytes);
+ if(!(was=image_copy()))return -1;
  if(!(f=fopen("/output/image.bin","wb")))return -1;
- bad=fwrite(was,1,bytes,f)!=bytes;bad|=fclose(f)!=0;
+ bad=fwrite(was,4,image_words,f)!=image_words;bad|=fclose(f)!=0;
  if(bad||!(f=fopen("/output/image.txt","w")))return -1;
- fprintf(f,"image 1 %x %x\nentry %x\nvdisc %x\nspare %x %x %x\nremod %u\n",RM_LO,bytes,entry,vd_at,(u32)(asset_mem+10),asset_mem[10],asset_mem[11],skin->remod);
- fprintf(f,"option resolution Resolution\n");
- bad=image_value(f,"480i","480i",was,0)|image_value(f,"480p480","480p",was,VIDEO_DIR[2])|image_value(f,"480p","480p (448 lines)",was,VIDEO_DIR[1]);
- free(was);
+ fprintf(f,"image 1 %x %x\nentry %x\nvdisc %x\nspare %x %x %x\nremod %u\n",RM_LO,image_words*4,entry,vd_at,(u32)(asset_mem+10),asset_mem[10],asset_mem[11],skin->remod);
+ image_option(f,"resolution","Resolution");
+ bad=image_mode(f,"480i","480i",was,0)|image_mode(f,"480p480","480p",was,VIDEO_DIR[2])|image_mode(f,"480p","480p (448 lines)",was,VIDEO_DIR[1]);
+ image_option(f,"accuracy","Accuracy mode");
+ image_mode(f,"off","OFF",was,0);
+ image_back(before);accurate=1;bad|=remod_apply();accurate=0;
+ image_mode(f,"on","ON",was,0);
+ free(before);free(was);
  return fclose(f)||bad?-1:0;
 }
 int main(int argc,char **argv){

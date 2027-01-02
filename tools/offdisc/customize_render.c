@@ -4,6 +4,9 @@
 #ifndef CS_NATIVE
 #define CS_NATIVE(at,type) ((type)(at))
 #endif
+#ifndef gone
+#define gone(what) 0                    /* host tests: no ACCURACY MODE */
+#endif
 struct cs_preferences customize=CS_INITIALIZER;
 static struct cs_preferences *cs_live;
 static u32 cs_initialized;
@@ -23,15 +26,22 @@ static void cs_kept(void){
  u32 v=sdb.event&&vd_on_disc()?*CS_KEPT:0;if(!(v>>20&1))return;
  for(u32 i=0;i<4;i++){LOOP_PAD();s32 n=v>>(15-i*5)&31,k=i&1;if(n==31)n=-1;if(i>1&&n<0||n>=cs_low[k]&&n<=cs_high[k])customize.value[i>>1][k]=n;}
 }
+/* An owner's keybeams: 0 normal, 1 short, 2 very short. launcher.cfg keeps tenths, as it did when any length could be set: the nearest of the three */
+static const u8 cs_beam_percents[3]={100,80,33},cs_beam_tenths[3]={10,8,3};
+static u32 cs_beam_nearest(s32 tenths){return tenths>=9?0:tenths>=6?1:2;}
+static u32 cs_beam_length(u32 owner){if(gone(AC_LANE))return 0;const struct cs_preferences *p=cs_live?cs_live:&customize;s32 v=p->value[owner][1];return cs_beam_nearest(v<0?p->value[0][1]:v);}
+static u32 cs_beam_percent(u32 length){return cs_beam_percents[length];}
+static void cs_beam_choose(u32 owner,u32 length){customize.value[owner][1]=cs_beam_tenths[length];}
 static void cs_apply(void){
  cs_kept();
  const struct cs_preferences *p=cs_live?cs_live:&customize;u32 dp=cs_dp(),rows=skin.note_rows?skin.note_rows:6;
  for(u32 s=0;s<2;s++){LOOP_PAD();u32 owner=dp?0:s;
-  int lane=p->value[owner][0],beam=p->value[owner][1],note=p->value[owner][2],judge=p->value[owner][3];
-  if(lane<0)lane=p->value[0][0];if(beam<0)beam=p->value[0][1];if(note<0)note=p->value[0][2];if(judge<0)judge=cs_native_judge();
+  int lane=p->value[0][0],beam=p->value[owner][1],note=p->value[owner][2],judge=p->value[owner][3];
+  if(beam<0)beam=p->value[0][1];if(note<0)note=p->value[0][2];if(judge<0)judge=cs_native_judge();
+  if(gone(AC_LANE))lane=beam=10;
   u32 v=lane*128/10;if(v>255)v=255;
   skin.field[s].tint=v*0x10101;skin.field[s].zoom=note*10;skin.field[s].zoom_skin=note*60/rows;
-  skin.field[s].beam_dy=256*(10-beam)/10;skin.field[s].beam_zoom=beam*10;skin.field[s].judge=judge;
+  beam=cs_beam_percents[cs_beam_nearest(beam)];skin.field[s].beam_dy=256*(100-beam)/100;skin.field[s].beam_zoom=beam;skin.field[s].judge=judge;
   skin.field[s].bomb_scale=p->bomb_size[owner];
  }cs_initialized=1;
 }

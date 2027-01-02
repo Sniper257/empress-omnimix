@@ -127,6 +127,12 @@ class Voices(unittest.TestCase):
             loud = x[np.abs(x) > np.abs(x).max() / 10]
             self.assertAlmostEqual(20 * np.log10(np.sqrt((loud ** 2).mean())), V.TARGET_DB, delta=1.5)
 
+    def test_the_three_banks_end_below_the_stream(self):
+        import select_music
+        self.assertLess(V.SYSTEM_BANK + select_music.LARGEST_BANK + V.SELECT_ROOM, 0x4a9000)
+        largest = 4886656 - 1994736 - 279744                # Lincle's first narrator as 5cae4c9 made it: 128 bytes too many, the title crashed
+        self.assertLess(V.SELECT_ROOM, largest)
+
     def test_room_keeps_added_voices_first(self):
         old = V.SELECT_ROOM
         try:

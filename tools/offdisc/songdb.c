@@ -47,6 +47,8 @@ _Static_assert(OFF(rec_version) == OFF(sort_rank) + 4, "records-off-block fields
 const u32 chart_identity_layout[] = {OFF(identity_version),OFF(identity_count),OFF(chart_index),OFF(chart_ids),sizeof(sdb_t)};
 skin_t skin = { 0x808080, 100, 100, { 0xffff, 0xffff }, 0, 0 };
 #define RM_ACTIVE(bit) ((skin.remod & (bit)) != 0)   /* ReMOD section applied: its MEGAMIX equivalent is off */
+#define accurate() (skin.accurate != 0)              /* ACCURACY MODE */
+#define gone(what) ((skin.accurate & (what)) != 0)   /* .. and whether it takes away AC_* */
 _Static_assert(__builtin_offsetof(skin_t, note_zoom) == 4 && __builtin_offsetof(skin_t, note_zoom_skin) == 8 &&
                __builtin_offsetof(skin_t, skin_first) == 12 && __builtin_offsetof(skin_t, beam_dy) == 16,
                "songdb.S note_hook / beam_hook offsets");
@@ -75,7 +77,8 @@ u32 cur_tint = 0x808080;               /* vertex colour the game's sprite packet
 #define song_ctx() (*(u8 **)0x7945d4)                           /* FUN_00168660 */
 #define g_stats ((void (*)(u8 *, s32, s32, s32 *, s32 *, s32 *))0x210d80)
 #define save_rec(s, m, d) (((u8 *(*)(u8 *, s32, s32, s32))0x19bca0)(*(u8 **)0x7945d8, s, m, d))  /* FUN_0019bca0 */
-#define rival_idx() ((*(u8 **)0x7945e0)[4])                       /* FUN_00178380(FUN_00168630()) */
+s32 rival_target(const u8 *targets);                                /* rivals.c, for FUN_00178380 */
+#define rival_idx() rival_target(*(u8 **)0x7945e0)               /* .. (FUN_00168630()) */
 #define spr_set ((void (*)(u32 *, u32, s32))0x130d30)              /* sprite object: set animation */
 #define LBL_BPM ((u32 *)0x2accd8)                                  /* gp-0x7f18 / -0x7f10 / -0x7f08 per colour: */
 #define LBL_RANGE ((u32 *)0x2acce0)                                /* "BPM", "BPM" with a range, "MUSIC NUMBER" */
@@ -761,6 +764,8 @@ s32 training_black(s32 id, s32 dp, s32 diff)
     return chart_open(id, dp, diff) && !(diff == 4 && key >= SONG_KEY && black_locked(key - SONG_KEY, dp));
 }
 #include "select_badges.c"
+#include "stats_rows.c"
+#include "rivals.c"
 #include "option_keys.c"
 #include "courses.c"
 #include "title_demo.c"
@@ -881,7 +886,7 @@ static void cs_apply(void){}
  * The imported base frame uses its own intro, so bypass native frame themes
  * for this layout only. This changes the play object, never the saved choice. */
 #ifndef HOST_TEST
-static void ch_put(void);
+static void ch_put(void), skins_roll(void);
 static void arcade_frame_select(u8 *play);
 static s32 arcade_hud(const s32 *node), party_frame_put(u8 *play);
 static void tempo_range(const s32 *node);
@@ -891,6 +896,7 @@ void frame_select(u8 *play)
 {
     cs_apply();
 #ifndef HOST_TEST
+    skins_roll();
     ch_put();
     auto_begin();
     party_frame_put(0);
@@ -1397,9 +1403,12 @@ static u32 fh_wait_field(void);
 #ifdef PLAY_LIFT
 #include "lift.c"
 #include "hidden.c"
+#include "arcade_covers.c"
 #endif
 static void qr_select_clear(void);
 #include "mod_menu.c"
+#include "lane_option.c"
+#include "choice_list.c"
 #include "qpro.c"
 #include "dellar.c"
 #include "shop.c"

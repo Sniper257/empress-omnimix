@@ -17,8 +17,10 @@ PCSX2를 사용한다면 가상 메모리 카드 파일을 백업하세요.
   녹숫(GN) 조절이 잘 안 되면 Lock Cover를 꺼 주세요.
 - LIFT는 레인 커버와 같은 이미지를 사용합니다.
 - ELF가 MEGAMIX 폴더 밖에 있으면 런처 설정이 제대로 저장되지 않을 수 있습니다.
-- STATISTICS와 RIVAL 메뉴는 수정하지 않아 정상적으로 동작하지 않을 가능성이 있습니다.
-- MEGAMIX의 전체 해금은 GALLERY에는 적용되지 않습니다.
+- 모드 선택에는 BEGINNER, FREE, TRAINING, STATISTICS(MUSIC RECORDS 포함), OPTIONS,
+  CUSTOMIZE, SAVE & LOAD가 있습니다. STANDARD, EXPERT, CLASS, TUTORIAL, GALLERY, RIVAL,
+  EMPRESS PLACE는 없습니다. 이 모드들의 기록은 세이브에 그대로 남습니다.
+  SIRIUS PS2, Resort Anthem PS2, Lincle PS2의 모드는 각각 따로 있습니다.
 
 ## 버그 제보
 
@@ -250,7 +252,7 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   런처도 선택한 모드를 사용합니다. CRT에서 480p를 쓰려면 수평 주파수 31 kHz를 지원하는
   디스플레이와 컴포넌트 케이블, 또는 Sync-on-Green을 지원하는 RGB 연결이 필요합니다.
 - Songs: 설치된 곡 폴더를 켜거나 끕니다.
-- Skin settings: 레인 밝기, 키 빔 길이, 노트 이미지, 노트 높이, 프레임 팩의 초기 설정과 메뉴 디자인
+- Skin settings: 레인 밝기, 노트 높이, 프레임 팩, 음악과 메뉴 디자인(레인 커버, 폭발, 노트, 판정, 키 빔과 그 길이는 게임 내 CUSTOMIZE에 있습니다)
   (Builder에 SIRIUS, Resort Anthem, Lincle 폴더를 지정했다면 선택 가능. SIRIUS는 타이틀부터 결과까지
   모든 화면과 효과음, 메뉴 음악이 바뀝니다. SIRIUS PS2는 PS2판 SIRIUS처럼 아케이드의 난이도 표시를 쓰고
   LEGGENDARIA와 ReMOD 랭크 표시가 없으며, 타이틀 데모와 단위인정, EXPERT도 SIRIUS 것이 됩니다(클리어 기록은
@@ -263,6 +265,9 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   표시되는 동안 START(어느 컨트롤러든)를 누르고 있으면 메뉴가 나옵니다.
 - Folders show: 모든 곡(선택한 난이도가 없는 곡은 최근 아케이드처럼 바로 아래
   난이도를 표시) 또는 EMPRESS처럼 선택한 난이도가 있는 곡만 표시합니다.
+- Accuracy mode(SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): 그 작품의
+  PS2판에 있었을 플레이 옵션(EMPRESS의 것과 아케이드에서 더해진 것)만 남습니다. 끄면 골라 둔 것이 돌아오고 EX-HARD 클리어 기록도
+  지워지지 않습니다.
 - Bind USB controller: 각 플레이어의 USB 컨트롤러를 지정하고 설정합니다.
 - Change game file location: 다른 설치 위치를 선택합니다. 변경 후 런처를 다시 실행하세요.
 
@@ -292,6 +297,9 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
 
 기본 흐름은 EMPRESS와 같습니다. 추가 기능은 대부분 FREE 모드에 있습니다.
 곡과 기존 CUSTOMIZE 아이템은 처음부터 해금되어 있습니다.
+OPTIONS → EXTRA SETTINGS → LANE BRIGHT에서 레인 밝기를 -10~+10으로 바꿀 수 있습니다.
+미리보기로 확인하며 고릅니다. 0은 게임 원래의 밝기입니다. 두 플레이어 공통이며 다음 곡부터
+적용됩니다. 런처의 레인 밝기와 같은 설정입니다.
 
 ## MOD MENU
 
@@ -367,7 +375,7 @@ CMD:에는 적용 중인 배치 옵션 또는 Trainer 배치가 나옵니다.
 ## Customize play scene (플레이 화면 커스터마이즈)
 
 데모를 재생하면서 플레이 화면의 모습을 바꿉니다. 변경 내용은 바로 보입니다.
-런처의 Skin settings와 이름도 설정도 같습니다. 여기서 저장하면 런처에도
+여기서 저장하면 게임 내 CUSTOMIZE에도
 반영되고, 반대도 마찬가지입니다.
 
 - Skin: 레인 밝기, 키 빔 길이, 노트, 노트 높이, 판정 문자, 폭발, 레인 커버.

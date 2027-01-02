@@ -18,7 +18,7 @@ static struct {s32 left,remod[2];} lift_way;
 static s32 lift_shown(s32 n){return n-n*lift_way.left*lift_way.left/(LIFT_RISE*LIFT_RISE);}
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=(u32)lift_shown((s32)lift_pixels(s));}}
 void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
-static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(RM_ACTIVE(RM_LIFT))toggle_forget();}
+static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(RM_ACTIVE(RM_LIFT)&&!accurate())toggle_forget();}
 /* around a frame's cover update, in which ReMOD reads and moves its own */
 static void lift_way_update(u32 after)
 {
@@ -64,9 +64,11 @@ static void toggle_after(void)
 extern unsigned long long lift_hidden_body(FS_ARGS);
 static u32 hid_masked;                  /* hidden.c: players whose HID+ the game must not see now */
 unsigned long long lift_hidden_call(FS_ARGS){return lift_on((u32)a)||((u32)a<2&&hid_masked&(1u<<(u32)a))?0:lift_hidden_body(FS_PASS);}
+static u32 ac_plate(s32 y,s32 blend,const short *clip,s32 layer);
 /* ReMOD's draw of the lane cover under its lifted line, from the launcher's remod_apply: cut to the clip */
 s32 lift_cover(u32 sprite,s32 x,s32 y,s32 zoom_x,s32 zoom_y,s32 px,s32 py,s32 seen,s32 under,s32 blend,const short *clip,s32 layer)
 {
+ if(ac_plate(y,blend,clip,layer))return 0;
  if(!skin.lift_classic)return fs_native_glyph(sprite,x,y,zoom_x,zoom_y,px,py,seen,under,blend,clip,layer);
  fh_native_rect(clip,0,100,layer);return 0;
 }

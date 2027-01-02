@@ -3,6 +3,10 @@
 #ifndef RM_ACTIVE
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
+#ifndef accurate
+#define accurate() 0
+#define gone(what) 0
+#endif
 #include "menu_settings.h"
 struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,{0}};
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
@@ -28,7 +32,7 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #endif
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
-enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
+enum {LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
 #define MENU_HOME (skin.home_game?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
@@ -49,8 +53,8 @@ static void menu_apply(void)
     fs_counters_enabled=mm_any_counters(&menu_control.options);
 }
 /* ReMOD's DETAIL OPTION turns the game's own offset off (0x1e7c3c) and applies the same byte itself, one for both
- * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. */
-#define MENU_TIMING_REMOD RM_ACTIVE(RM_DETAIL)
+ * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. The page for it stays so in ACCURACY MODE (launcher/main.c). */
+#define MENU_TIMING_REMOD (RM_ACTIVE(RM_DETAIL)||accurate())
 static s32 menu_timing_clamp(s32 v){s32 most=MENU_TIMING_REMOD?100:50;return v>most?most:v<-most?-most:v;}
 static s32 menu_timing(const struct mm_options *p,u32 side){return mm_timing(p,MENU_TIMING_REMOD?0:side);}
 static void menu_timing_text(char *line,s32 v){
@@ -70,10 +74,11 @@ static void menu_seed(void)
 }
 /* Only retail1e7720's offset lookup is replaced. Native clocks, +10 bias,
  * 0.1 conversion, windows and F/S signed hit deltas stay native. */
+static s32 note_timing(s32 v){return accurate()?v/2:v;}        /* in the game's steps */
 unsigned long long player_note_timing(FS_ARGS){
- u32 node=(u32)b,side;if(!menu.seeded||node<0x100000||node>0x2000000-32)return (unsigned long long)(s32)(signed char)menu_get_timing((u8 *)(unsigned long)a);
- side=*(u8 *)(unsigned long)(node+10);if(side>1)return (unsigned long long)(s32)(signed char)menu_get_timing((u8 *)(unsigned long)a);
- return (unsigned long long)(long long)mm_timing(&menu_control.options,fs_dp()?0:side);
+ u32 node=(u32)b,side;if(!menu.seeded||node<0x100000||node>0x2000000-32)return (unsigned long long)note_timing((signed char)menu_get_timing((u8 *)(unsigned long)a));
+ side=*(u8 *)(unsigned long)(node+10);if(side>1)return (unsigned long long)note_timing((signed char)menu_get_timing((u8 *)(unsigned long)a));
+ return (unsigned long long)(long long)note_timing(mm_timing(&menu_control.options,fs_dp()?0:side));
 }
 static void menu_sync_timing(void){
  if(menu.active)return;u8 *system=menu_system();if(!system)return;s32 v=(signed char)menu_get_timing(system);
@@ -131,10 +136,11 @@ static int menu_skin_line(char *out,unsigned cap,unsigned *n,u32 key,const char 
 }
 static int menu_skin_emit(char *out,unsigned cap){
  unsigned n=0;const struct skin_set *t=skin.set;int bomb=menu_customize.art[0][1],bad=0;
- if(t&&t->note)bad|=menu_skin_line(out,cap,&n,0,t->n[t->note].dir,0);
- if(t&&t->judge)bad|=menu_skin_line(out,cap,&n,1,t->j[t->judge].dir,0);
+ const char *note=skin.random&RANDOM_NOTES?"*":t&&t->note?t->n[t->note].dir:0,*judge=skin.random&RANDOM_JUDGE?"*":t&&t->judge?t->j[t->judge].dir:0;
+ if(note)bad|=menu_skin_line(out,cap,&n,0,note,0);
+ if(judge)bad|=menu_skin_line(out,cap,&n,1,judge,0);
  if(skin.cover_pack)bad|=menu_skin_line(out,cap,&n,2,0,skin.cover_pack);
- if(skin.beam_pack)bad|=menu_skin_line(out,cap,&n,4,0,skin.beam_pack);
+ u32 beam=skin.random&RANDOM_BEAM?RANDOM_BEAMS:skin.beam_pack;if(beam)bad|=menu_skin_line(out,cap,&n,4,0,beam);
  if(bomb>(int)CUSTOM_BOMB_BASE&&bomb==menu_customize.art[1][1])bad|=menu_skin_line(out,cap,&n,3,0,bomb-CUSTOM_BOMB_BASE);
  return bad?-1:(int)n;
 }
@@ -211,7 +217,7 @@ static __attribute__((noinline)) void menu_close(u32 save)
     menu.active=2;menu.release=1;menu.edit=0;menu.held=0;
 }
 /* Rows of features ReMOD replaces are left out while it is applied (DETAIL OPTION: FAST/SLOW, its counters and
- * floating hi-speed; LIFT). Row numbers stay; drawing and stepping skip them. */
+ * floating hi-speed; LIFT), and in ACCURACY MODE what neither EMPRESS nor the arcade has. Row numbers stay; drawing and stepping skip them. */
 static u32 menu_hidden(u32 page,u32 row){
  if(page!=MENU_PLAYER)return 0;
  return row==5?RM_ACTIVE(RM_LIFT):row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);
@@ -227,10 +233,7 @@ static u32 menu_pattern_profile(void){return lq_profile(menu.owner,menu.field);}
 static void menu_pattern_open(void){u32 m=menu.draft.lane[menu.owner];if(m!=LQ_EXACT&&m!=LQ_COLOUR)return;lq_pattern_get(menu.draft.lanep[menu_pattern_profile()],m==LQ_COLOUR,menu.seq);menu.page=MENU_PATTERN;menu.row=0;menu.error=0;}
 static void menu_change(int delta){
  menu.error=0;
- if(menu.page==MENU_LOOKS){
-  if(menu.row<LOOKS_USB){s32 *v=&menu_customize.value[menu.owner][menu.row];*v+=delta;if(*v<cs_low[menu.row])*v=cs_low[menu.row];if(*v>cs_high[menu.row])*v=cs_high[menu.row];}
-  return;
- }
+ if(menu.page==MENU_LOOKS)return;
  if(menu.page==MENU_FHS){u32 *flags=&menu.draft.fhs[menu.owner];if(menu.row==0)*flags^=FH_MASTER;else if(menu.row==1&&(*flags&FH_MASTER))*flags^=FH_LOCK;return;}
  if(menu.page==MENU_PATTERN){if(menu.row<7){u32 n=menu.draft.lane[menu.owner]==LQ_COLOUR?2:7;menu.seq[menu.row]=(menu.seq[menu.row]+n+(delta<0?-1:1))%n;}return;}
  if(menu.page==MENU_LANE){
@@ -318,6 +321,7 @@ static u32 menu_update(u8 *scene)
     menu_seed();menu_sync_timing();if(!menu.seeded || menu_control.schema!=1)return 0;
     /* Seed optional native preferences only at the first real FREE select.
      * Later leaving-mode clears and original command shortcuts stay native. */
+    ac_forms();
     if(!menu.native_seeded && nm_available()){
         lq_restore(&menu_control.options);nm_restore_preferences(&menu_control.options);menu.native_seeded=1;
     }
@@ -359,7 +363,7 @@ static u32 menu_update(u8 *scene)
             if(press&MENU_RIGHT)menu_change(1);
             if(press&MENU_OK){
                 if(menu.page==MENU_PATTERN)menu_pattern_accept();
-                else if(menu.page==MENU_LOOKS){if(menu.row<LOOKS_USB)menu.edit=1;else if(menu.row==LOOKS_USB)lb_open(menu.owner);else menu_close(1);}
+                else if(menu.page==MENU_LOOKS){if(menu.row==LOOKS_USB)lb_open(menu.owner);else menu_close(1);}
                 else if(menu.page){
                  if(menu.row+1==menu_rows())menu_back();
                  else if(menu.page==MENU_PLAYER&&menu.row==3){menu.page=MENU_FHS;menu.row=0;}
@@ -451,10 +455,7 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  const char *types[4]={"TYPE A","TYPE B","TYPE C","OFF"};const char *bpmtypes[5]={"OFF","TYPE A","TYPE B","TYPE C","TYPE D"};
  u32 pink=0,pattern=0;
 
-        if(menu.page==MENU_LOOKS){
-         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
-         else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":"SAVE AND EXIT","");
-        }
+        if(menu.page==MENU_LOOKS)menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":"SAVE AND EXIT","");
         else if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_GAME){if(i==0){menu_line(line,"REGUL SPEED: ",menu.native.regul?"ON":"OFF");pink=1;}else if(i==1){const char *v[3]={"OFF","HYPER","ANOTHER"};menu_line(line,"GAMBOL TIMING: ",v[menu.native.gambol]);}else if(i==2)menu_line(line,"HAZARD: ",menu.native.hard[s]==2?"ON":menu.native.hard[s]==1?"OFF":"SELECT HARD FIRST");else if(i==3)menu_line(line,"QUICK RETRY: ",menu.draft.quick_retry[s]?"ON":"OFF");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_PLAYER){if(i==0)menu_line(line,"GAUGE AUTO SHIFT: ",mm_gas(&menu.draft,s)?"ON":"OFF");else if(i==5)menu_line(line,"LIFT: ",menu.draft.lift[s]?"ON":"OFF");else if(i==1)menu_line(line,"FAST/SLOW: ",types[menu.draft.type[s]]);else if(i==2)menu_line(line,"F/S COUNTERS: ",mm_counters(&menu.draft,s)?"ON":"OFF");else if(i==4)menu_line(line,"BPM CHANGE NOTICE: ",bpmtypes[menu.draft.bpm_notice[s]]);else menu_line(line,i==3?"FLOATING HI-SPEED  >":"BACK","");}
@@ -473,7 +474,7 @@ static void menu_center(const char *text,u32 colour,s32 x,s32 y,s32 width){
 }
 static u32 menu_paired(u32 row){
  if(fs_dp()||nm_style()<4)return 0;
- return menu.page==MENU_LOOKS?row<LOOKS_USB:menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
+ return menu.page==MENU_ROOT?row==2:menu.page==MENU_PLAYER?(row<=2||row==4||row==5):menu.page==MENU_FHS?row<2:menu.page==MENU_GAME?(row==2||row==3):menu.page==MENU_LANE?row<3:0;
 }
 /* the window's colours, and its text: purple and pink, or black, white and yellow with an arcade's menus */
 enum {MENU_EDGE,MENU_LINE,MENU_RULE,MENU_BAND,MENU_EDIT,MENU_PANEL,MENU_FRAME};
@@ -484,34 +485,6 @@ static __attribute__((noinline)) u32 menu_ink(u32 part)
 }
 #define MENU_HEADING (skin.menu_look?0:3)
 static u32 menu_accent(void){return skin.menu_look?5:3;}
-/* The lane as brightness and beam length leave it, on the little play frame of the arcade's HOW TO PLAY: notes come down as
- * a staircase and each lights its beam. In front of the shade that darkens song select. */
-static __attribute__((noinline)) void menu_lane_preview(void)
-{
- enum {X=382,Y=129,W=166,H=216,LANE=144,LINE=159,SIDE=20,STEP=12,CYCLE=96,OPENS=6,LIT=20,NATIVE_LANE=321};
- static const u8 middle[8]={15,39,55,71,87,103,119,135},half[3]={15,8,6},ground[3]={0x18,0x14,0x0c};
- static u32 tick;
- const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;
- s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];
- const short clip[4]={left,Y,LANE,LINE},back[4]={X,Y,W,H};
- if(!ok_lane_art())return;
- if(v<0)v=p->value[0][LOOKS_LANE];
- if(n<0)n=p->value[0][LOOKS_BEAM];
- BADGE_DRAW_AT(OK_LANE+2,left,Y+LINE-2,100,100,0,0,100,0,2,0,2);
- for(u32 i=0;i<8;i++){LOOP_PAD();
-  u32 kind=!i?0:i&1?1:2,age=(now+CYCLE-i*STEP)%CYCLE,shade=ground[kind]*v/10;
-  s32 x=left+(owner?LANE-middle[i]:middle[i]),y=Y+LINE-(s32)((CYCLE-age)%CYCLE*LINE/CYCLE);
-  short lane[4]={x-half[kind],Y,2*half[kind]+(kind!=0),LINE};
-  BADGE_DRAW_AT(OK_LANE+3+kind,x,y,100,100,half[kind],3,100,0,2,clip,2);
-  if(age<LIT){
-   u32 wide=age<OPENS?(age+1)*100/OPENS:(LIT-age)*100/(LIT-OPENS);
-   BADGE_DRAW_AT(OK_LANE+6+kind,x,Y+LINE,wide,n*10*LINE/NATIVE_LANE,half[kind],256,wide,100,2,clip,2);
-  }
-  menu_native_rect(lane,shade*0x10101,100,3);
- }
- BADGE_DRAW_AT(OK_LANE+owner,X,Y,100,100,0,0,100,100,2,0,2);
- menu_native_rect(back,0,100,3);
-}
 /* What the buttons do, with the pictures of those of the controller in use; from: 1 = nothing to move to */
 static __attribute__((noinline)) void menu_looks_buttons(u32 from)
 {
@@ -552,14 +525,13 @@ static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
  if(menu.active!=1||menu.scene!=scene||!menu_eligible(scene)||!fs_font_ready())return;
- if(menu.page==MENU_LOOKS)menu_lane_preview();
  if(menu.page==MENU_BIND){lb_draw();menu_shade();return;}
  const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER","","SETTINGS"};
  u32 looks=menu.page==MENU_LOOKS,top=looks?67:64;       /* in the middle of the screen */
  const char *who=0;
  if(!fs_dp()&&nm_style()>=4){fs_text("P1",4,190,top+35,100);fs_text("P2",1,430,top+35,100);menu_center("2 PLAYER",0,240,top+35,160);}
  else who=fs_dp()?"DOUBLE PLAY":menu.owner?"PLAYER 2":"PLAYER 1";
- s32 wide=looks?268:460;
+ s32 wide=460;
  u32 first=menu.row/6*6,last=first+6;if(last>menu_rows())last=menu_rows();
  for(u32 i=first,k=0;i<last;i++){LOOP_PAD();if(menu_hidden(menu.page,i))continue;char line[80],label[80];u32 pink,pattern;menu_row_text(i,menu.owner,line,&pink,&pattern);
   s32 y=top+64+(s32)(k++)*39;u32 hover=i==menu.row,paired=menu_paired(i);char *value=0;

@@ -26,12 +26,12 @@ OMNIMIX は、アーケード版 IIDX の楽曲を実機の PS2 で遊べるよ�
 - BEGINNER 譜面と LEGGENDARIA 譜面(LEGGENDARIA は BLACK ANOTHER として遊べます)
 - 曲名・アーティスト名・ジャンル名の画像
 - 選曲ホイールの曲名を、その曲が収録されたスタイルの色で表示（PS2版・アーケード版の全スタイル。EMPRESSの曲は元の色のまま）。ビルダーの「曲名の色...」でオフにしたり、色を付けるスタイルとその色を選べます
-- アーケードのレーンカバー（SUDDEN+ / LIFT）：ランチャーのスキン設定の「Lane cover」で選択
+- アーケードのレーンカバー（SUDDEN+ / LIFT）：ゲーム内 CUSTOMIZE の「LANE COVER」で選択
 - 背景ムービー(アーケードでムービーの上に重ねて描かれるアニメーションレイヤーも含む)
-- アーケードのノーツスキンと判定スキン(MEGAMIX のスキン設定で選べます)
+- アーケードのノーツスキンと判定スキン(CUSTOMIZE の「NOTES」と「JUDGEMENT」で選べます)
 - ロングノーツ: 押している間、判定ラインでアーケードの光がループし (CN / BSS 用と HCN / HBSS 用)、その判定が点滅し続けます
-- アーケードの爆発エフェクト(アーケードの名前で。EMPRESS にもあるものには (AC) が付きます): ランチャーの Skin settings の
-  **Explosion** で選ぶと、"in-game setting" に戻すまで両プレイヤーのゲーム内の設定より優先されます
+- アーケードの爆発エフェクト(アーケードの名前で。EMPRESS にもあるものには (AC) が付きます): CUSTOMIZE の
+  **EXPLOSION** で選べます（CUSTOMIZE PLAY SCENE ではプレイヤーごと）
 - アーケードのフォルダーボイス: どのスタイルのフォルダーも、開くと名前を読み上げます。ランチャーの **Folder voices** 設定で、
   すべてのフォルダー(スタイル・レベル・アルファベット・DJ レベル・クリアランプなど)をアーケードの 2 人のナレーター
   (ARCADE 1 / ARCADE 2)のどちらかにもできます。
@@ -117,8 +117,13 @@ py -m pip install -r requirements-arcade.txt
   `iroha_` か `lilina_` に `kihon`、`kitanaimono`、`sekimen`、`sugasuga1`、`sugasuga2`、`utagai`、`uwa`、`nannya` (彩葉)、`nani` (リリナ) を付けた名前にします。
 - **ISO:** ディスク 1 枚分の ISO (実在しない番号 SLPM-57317) を作り、
   ランチャーなしですぐゲームが始まります。ReMOD、SIRIUS のフレーム、従来の LIFT が入っています。読み込み中に START を押し続けると、解像度
-  (480i、480p、480 ラインの 480p) と解禁曲の開放を選び、USB コントローラーを設定できます (最初は PS2 のコントローラーで)。すべてメモリーカードに残ります。PCSX2 と、コピーディスクを起動できる PS2
+  (480i、480p、448 ラインの 480p) を選び、USB コントローラーを設定し (最初は PS2 のコントローラーで)、ACCURACY MODE を入れられます。すべてメモリーカードに残ります。PCSX2 と、コピーディスクを起動できる PS2
   (FreeDVDBoot、MechaPwn、modchip) で遊べます。お持ちのゲームのデータが入っているので、配布しないでください。
+- **ACCURACY MODE:** 同じ START の画面のフォルダーで、入れている間はランプが点きます。その作品の PS2 版が出ていたらこうなっていた、という形になります。
+  HAZARD など EMPRESS にあるものとそのアーケードで加わったものだけが残り、
+  フローティングハイスピード、R-RANDOM、EX-HARD、ASSIST EASY、ReMOD のオプション画面、レーンの明るさ、ビームの長さ、ノーツの種類、リザルトの FAST / SLOW
+  はなくなり、EX-HARD クリアは HARD CLEAR と表示されます。選んでいたものは普通の隣のもの (EX-HARD は HARD、R-RANDOM は RANDOM) として働き、切ると元に戻ります。
+  新しい HARD CLEAR で EX-HARD CLEAR が消えることはありません。RESORT ANTHEM CS と LINCLE CS にもあり、それぞれのアーケードに合わせます。LINCLE では EX-HARD とノーツの種類が残ります。
 
 ### RESORT ANTHEM CS
 

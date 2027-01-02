@@ -29,7 +29,7 @@ static u32 ex_score_hud(u32 side,const s32 *node){
  if(!cs_ex_score())return 0;
  if(!(CS_NATIVE(0x202eb0,u32 (*)(void))()&(1u<<side)))return 1;
  u32 counter=fs_word(0x2ad5e8)+0x254;
- s32 step=skin.home_game>=GAME_RESORT?14:15; /* from digit to digit: launcher/main.c, LATER_ARCADES */
+ s32 step=skin.letters>=GAME_RESORT?14:15; /* from digit to digit: launcher/main.c, LATER_DIGITS */
  CS_NATIVE(0x210ad0,void (*)(u32,u32,u32,s32,s32,u32))(counter,4,step,node[8],node[15],0x281b10);
  fs_word(counter+0x3c)=0x3e99999a; /* 0.3, a float argument there: how bright its leading zeros are */
  CS_NATIVE(0x210c10,void (*)(u32,u32,s32,s32))(counter,CS_EX_SCORE(side),node[2]+(side?0:2*step),node[3]);

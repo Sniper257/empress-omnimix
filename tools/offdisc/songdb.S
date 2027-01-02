@@ -243,19 +243,35 @@ sv_dummy:                               # saves + ((id & 0xff) - FIRST)*0x230 + 
         jr $ra
         addu $v0, $v0, $v1
 
+        # An added file's entry, {offset, size}: r = fid*12 to its address; *0x15555556 makes eight of each twelve (mod 2^32)
+        .macro FILE_ENTRY r, t
+        addiu \r, \r, -TAB_END
+        lui \t, 0x1555
+        ori \t, \t, 0x5556
+        multu \r, \t
+        SDB \t
+        lw \t, O_FIDS(\t)
+        mflo \r
+        addu \r, \r, \t
+        .endm
+        .macro SECTORS r                # bytes to sectors
+        addiu \r, \r, 2047
+        srl \r, \r, 11
+        .endm
+
         # FUN_0014ced0 at 0x14cf18: a1 = fid*12, a2 = DAT base LBA, v1 = slot record
         .globl st_hook
 st_hook:
-        lui $a0, 0x24
-        addiu $a0, $a0, -0x3d10
         sltiu $t0, $a1, TAB_END
         bne $t0, $zero, 1f
-        addu $a0, $a0, $a1
-        SDB $a0
-        lw $a0, O_FIDS($a0)
-        addiu $a0, $a0, -TAB_END
-        addu $a0, $a0, $a1
-1:      lw $a0, 0($a0)
+        nop
+        FILE_ENTRY $a1, $t0
+        b 2f
+        nop
+1:      lui $a0, 0x24
+        addiu $a0, $a0, -0x3d10
+        addu $a1, $a1, $a0
+2:      lw $a0, 0($a1)
         addu $a0, $a2, $a0
         jr $ra
         sw $a0, 0xc($v1)
@@ -263,22 +279,25 @@ st_hook:
         # FUN_0014d0c0 at 0x14d15c: a2 = fid*12, v1 = queue entry + 0xc; out a3 off, a1 sectors, a0 size
         .globl ld_hook
 ld_hook:
-        lui $a0, 0x24
-        addiu $a0, $a0, -0x3d10
         sltiu $t1, $a2, TAB_END
         bne $t1, $zero, 1f
-        addu $a1, $a0, $a2
-        SDB $a1
-        lw $a1, O_FIDS($a1)
-        addiu $a1, $a1, -TAB_END
-        addu $a1, $a1, $a2
-1:      lw $a3, 0($a1)
-        lw $a0, 8($a1)
-        lw $a2, 0x10($v1)
+        nop
+        FILE_ENTRY $a2, $t1
+        lw $a0, 4($a2)
+        move $a1, $a0
+        SECTORS $a1
+        b 2f
+        nop
+1:      lui $a0, 0x24
+        addiu $a0, $a0, -0x3d10
+        addu $a2, $a2, $a0
+        lw $a1, 4($a2)
+        lw $a0, 8($a2)
+2:      lw $a3, 0($a2)
         j 0x14d190
-        lw $a1, 4($a1)
+        lw $a2, 0x10($v1)
 
-        # FUN_00132050 at 0x132080 (replaces lw v0,0(v0)): v1 = fid*12, v0 = &table[fid].sectors
+        # FUN_00132050 at 0x132080 (replaces lw v0,0(v0)): a0 = fid, v1 = fid*12, v0 = &table[fid].sectors
         .globl mv_hook
 mv_hook:
         sltiu $at, $v1, TAB_END
@@ -286,8 +305,12 @@ mv_hook:
         nop
         SDB $v0
         lw $v0, O_FIDS($v0)
-        addiu $v0, $v0, 4 - TAB_END
-        addu $v0, $v0, $v1
+        sll $at, $a0, 3
+        addu $v0, $v0, $at
+        lw $v0, 4-FID0*8($v0)
+        SECTORS $v0
+        jr $ra
+        nop
 1:      jr $ra
         lw $v0, 0($v0)
 
@@ -382,20 +405,30 @@ select_draw_hook:
         j 0x190868
         addiu $sp, $sp, -0x40
 
-        # CUSTOMIZE's lane covers, 0x15b490: what stands in a place ($16) of the list's second page (callbacks 232 to 311); from
-        # choice 40 on it is the third page, as the game has two
-        .globl cover_page_hook
-cover_page_hook:
-        addiu $1, $4, -232
-        sltiu $1, $1, 80
-        beq $1, $zero, 1f
-        lw $1, 0xd4($19)
-        lw $1, 0x78($1)
-        slti $1, $1, 40
+        # CUSTOMIZE, 0x15b490: what the callback $4 of the scene $19 shows; $16 is the place in the list for 152 to 311 (ch_cell, custom_choices.c),
+        # 30 is the lane cover at the side, which in OMNIMIX may be an imported one (ch_cover)
+        .globl list_cell_hook
+list_cell_hook:
+        addiu $1, $4, -152
+        sltiu $1, $1, 160
+        bne $1, $zero, 2f
+        li $1, 30
+        bne $4, $1, 1f
+        lui $1, %hi(skin + 148)
+        lw $1, %lo(skin + 148)($1)
         bne $1, $zero, 1f
         nop
-        addiu $16, $16, 20
-1:      j 0x15b498
+        jal ch_cover
+        move $4, $19
+        j 0x15b984
+        move $17, $2
+2:      move $4, $19
+        jal ch_cell
+        move $5, $16
+        move $16, $2
+        lw $4, 0($18)
+1:      sll $2, $4, 2
+        j 0x15b498
         lui $3, 0x26
 
         # The variable sprites after a song was chosen (0x190180).
@@ -421,8 +454,6 @@ club_hook:
         nop
         beq $2, $zero, 1f
         nop
-        jal look_under
-        nop
         RESTORE
         jr $ra
         nop
@@ -430,19 +461,16 @@ club_hook:
         j club_body
         nop
 
-        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): with SIRIUS its globe, in an arcade's PS2 game its own or none.
+        # The 3D behind mode select (0x14b0d0) and the records (0x14b540): in an arcade's look its own or none.
         .macro SIRIUS_3D name, body, resume, instead:vararg
         GSM_BODY \body, 0x27bdffd0, 0xffbf0020, \resume
         .globl \name
 \name:
-        lui $2, %hi(skin+148)           # home_game
-        lw $3, %lo(skin+148)($2)
-        bnez $3, 1f
+        lui $2, %hi(skin+140)           # menu_look
         lw $2, %lo(skin+140)($2)
-        li $3, 1
-        bne $2, $3, \body
+        beqz $2, \body
         nop
-1:      \instead
+        \instead
         nop
         .endm
         SIRIUS_3D globe_hook, globe_body, 0x14b0d8, j globe_draw
@@ -596,6 +624,17 @@ free_load_hook:
         .endm
         FRAME_HOOK free_frame_hook, free_background
         FRAME_HOOK mode_frame_hook, mode_wheel          # 0x15abbc
+
+        # Where mode select asks which mode is chosen (row % 13): at the sum, with the division in the delay slot, whose remainder is
+        # the mode's number instead (select_badges.c)
+        .globl mode_hook
+mode_hook:
+        mfhi $at
+        lui $at, %hi(mode_now)
+        lw $at, %lo(mode_now)($at)
+        nop
+        jr $ra
+        mthi $at
 
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
         # its opacity on the stack, the second only an opacity, in t2.
@@ -1230,8 +1269,17 @@ judge_pos_hook:
         # keybeam draws in FUN_001fe040 (`jal FUN_0012fae0` at 0x1fe284 keys / 0x1fe3ec turntable; a3 = y): the
         # beam anims grow from their top (y 0x41), so a shorter keybeam (zoomY < 100) is moved down by
         # skin.beam_dy = 256 * (1 - length) to keep its end on the judge line
+        # The arcade's beams (beam_art, customize_assets.c; release/lane_beams.py) have their own length, and a held key
+        # shows the third tick after its press, where EMPRESS holds the second: $19 = its counter's place, $23 = the
+        # held keys, $20 = where this key's bit is. What nobody holds, auto play and the turntable, runs through.
         .globl beam_hook
 beam_hook:
+        li $2,4
+        bne $5,$2,3f
+        move $15,$0
+        lw $15,0($20)
+        and $15,$15,$23
+3:
         andi $14,$21,1                 # key 0-6: white, blue, white ..
         addiu $14,$14,1
         b 1f
@@ -1239,17 +1287,29 @@ beam_hook:
         .globl beam_scratch_hook
 beam_scratch_hook:
         move $14,$0
+        move $15,$0
         sll $12,$18,5                  # native scratch loop field
 1:
-        sll $14,$14,3
+        sll $14,$14,4
+        srl $1,$12,1
+        addu $14,$14,$1
+        addu $14,$14,$12               # 48 for a field, 16 for a kind of lane
         lui $1,%hi(beam_art)
         addiu $1,$1,%lo(beam_art)
-        addu $1,$1,$14
-        lw $13,0($1)
+        addu $14,$14,$1
+        lui $1,%hi(skin + 24 + 12)
+        addiu $1,$1,%lo(skin + 24 + 12)
+        addu $24,$1,$12                # EMPRESS's: y shift and zoomY of the field
+        lw $13,0($14)
         beqz $13,2f
         nop
-        move $4,$13                    # the chosen beams' animation and width
-        lw $8,4($1)
+        move $4,$13
+        lw $8,4($14)
+        addiu $24,$14,8
+        beqz $15,2f
+        nop
+        li $5,5
+        sw $5,0x110($19)
 2:
 #ifdef PLAY_LIFT
         srl $13,$12,3
@@ -1259,11 +1319,8 @@ beam_scratch_hook:
         lw $13,0($1)
         subu $7,$7,$13
 #endif
-        lui $1,%hi(skin + 24)
-        addiu $1,$1,%lo(skin + 24)
-        addu $1,$1,$12
-        lw $12,12($1)
-        lw $9,16($1)                   # independently selected zoomY
+        lw $12,0($24)
+        lw $9,4($24)                   # independently selected zoomY
         j 0x12fae0
         addu $7,$7,$12
 
@@ -1777,8 +1834,8 @@ class_ground_hook:
         # of the screen, then 8 % a frame; a key shows them whole (10043204)
         .globl class_counts_hook
 class_counts_hook:
-        lui $3, %hi(skin+148)           # home_game
-        lw $3, %lo(skin+148)($3)
+        lui $3, %hi(skin+140)           # menu_look
+        lw $3, %lo(skin+140)($3)
         slti $3, $3, 2                  # GAME_RESORT
         bnez $3, 1f
         lw $18, 0xc($2)
@@ -1894,6 +1951,14 @@ stats_count_hook:
         ASSET_HOOK sort_chosen_hook, sort_chosen
         ASSET_HOOK options_keep_hook, options_keep
         ASSET_HOOK options_keep_all_hook, options_keep_all
+        .globl options_block_hook       # 0x198b84, the end of 0x198b30
+options_block_hook:
+        SAVE
+        jal options_block
+        move $4, $2
+        RESTORE
+        jr $31
+        nop
         ASSET_HOOK mode_load_hook, mode_load
         ASSET_HOOK options_back_hook, options_back
         ASSET_HOOK gallery_new_hook, gallery_new
@@ -2802,6 +2867,8 @@ ca_turn_hook:
         GSM_BODY fhs_commit_body, 0x27bdffb0, 0x27828978, 0x1f06f8
         ASSET_HOOK fhs_speed_hook, fhs_speed_call
         GSM_BODY fhs_speed_body, 0x27bdfe40, 0x3c020026, 0x1f4238
+        ASSET_HOOK covers_end_hook, covers_end_call
+        GSM_BODY covers_end_body, 0x27bdffb0, 0xffbf0040, 0x1f3938
         ASSET_HOOK fhs_cover_hook, fhs_cover_call
         GSM_BODY fhs_cover_body, 0x27bdff50, 0x24030010, 0x1f3cc8
         ASSET_HOOK fhs_index_hook, fhs_index_call

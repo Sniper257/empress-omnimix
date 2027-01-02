@@ -123,6 +123,7 @@ class LauncherOptions(unittest.TestCase):
 
     def test_lane_brightness_and_beam_length(self):
         o = dict(builder.read_options(self.CFG + 'lanebright 15\nbeamlen 0\n'))
+        self.assertEqual([builder.tenths_text('lanebright', n) for n in (0, 10, 16)] + [builder.tenths_text('noteh', 15)], ['-10', '0', '+6', '1.5'])
         self.assertEqual((o['lanebright'], o['beamlen']), (15, 1))                   # kept in the launcher's range
         out = builder.apply_options(self.CFG + 'lanebright 3\n', dict(o, lanebright=12))
         self.assertIn('\nlanebright 12\n', out)

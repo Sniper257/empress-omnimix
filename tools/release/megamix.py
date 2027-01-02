@@ -817,6 +817,10 @@ def update(iso, root, bundle, progress=print):
         stage=path_in(root,'.megamix/update-stage')
         stage.mkdir(parents=True,exist_ok=True)
         with iso.open('rb') as src:
+            def original(name):
+                row,size=recipe['files'].get(name),manifest['files'].get(name,{}).get('bytes')
+                return row and Extent(src,row['offset'],size,iso.stat().st_size).read(size)
+            title_colours.keep_originals(root,original)
             for name in sorted(changed):
                 row=steps[name]
                 if row['op']=='launcher':

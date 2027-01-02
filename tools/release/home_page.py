@@ -13,7 +13,7 @@ END, ASIDE = 50, 4                                       # the ends of the gauge
 
 
 class Look(NamedTuple):
-    folders: tuple                                      # of RESOLUTION, USB CONTROLLERS, START GAME: the bar's name, a column without a letter
+    folders: tuple                                      # of RESOLUTION, USB CONTROLLERS, ACCURACY MODE, START GAME: the bar's name, a column without a letter
     cell: tuple                                         # of a song's row: its left end, a column beyond the place for its level
     clip: tuple                                         # of the screens' frame, a frame of it, what of it stands there
     head: int                                           # its rows
@@ -96,7 +96,7 @@ def parts(arts, look):
 def looks():
     import lincle_home as L
     resort = 'mode_in', H.R.FRAME_FROM + 1, (*H.BESIDE, *H.ASTERISKS, 'wave_bottom', 'bubble1', 'bubble2', 'information')
-    folders = ('so_clear', 150), ('so_b_difficulty', 150), ('so_bemani', 150)
+    folders = ('so_clear', 150), ('so_b_difficulty', 150), ('so_b_djlevel', 150), ('so_bemani', 150)
     return {'lincle': Look(folders, (10, 150), (L.FRAME, L.FRAME_FROM + 1, (*L.TITLED, *L.OTHERS, *L.INFORMATION, *L.MOVING)), HEAD, L.TITLE_AT, lincle_gauge, 'logo'),
             'resort_anthem': Look(folders, (10, 150), resort, 46, H.TITLE_AT, resort_gauge, 'rogo')}
 

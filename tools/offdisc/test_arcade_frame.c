@@ -9,8 +9,8 @@ typedef unsigned char u8;typedef unsigned short u16;typedef unsigned u32;typedef
 #define LOOP_PAD() ((void)0)
 #define I32(p) (*(s32 *)(p))
 #define AF_TEST
-enum {GAME_LINCLE=3,EVENT_FRAMES=6,EVENT_FRAME_PACK=99};
-static struct {u32 frame_pack,frame_file[2][2],home_game;} skin={3,{{11,12},{21,22}},0};
+enum {GAME_LINCLE=3,LINCLE_FRAME_PACK=15,EVENT_FRAMES=6,EVENT_FRAME_PACK=99};
+static struct {u32 frame_pack,frame_file[2][2],letters;} skin={3,{{11,12},{21,22}},0};
 static struct event {u32 frame[EVENT_FRAMES][1][2];} event={{{{31,1}},{{32,1}},{{33,1}}}};
 static struct {struct event *event;} sdb={&event};
 #define E8_DRAW(s,x,y,zx,zy,a,b,seen,c,d,e,l) printf("T %d %d %d %d %d%s\n",(s)&0xffff,x,y,seen,l,(c)==100?" 100":"")
@@ -57,7 +57,7 @@ int main(int n,char **v)
     if(v[1][0]=='T'){
         s32 frame=v[2][0]-'0';
         node[2]=296;node[3]=453;node[8]=100;node[15]=28;
-        skin.home_game=GAME_LINCLE;skin.frame_pack=frame?EVENT_FRAME_PACK:9;
+        skin.letters=GAME_LINCLE;skin.frame_pack=frame?EVENT_FRAME_PACK:LINCLE_FRAME_PACK;
         if(frame)slots[0][1]=30+(u32)frame;
         ((short *)(rec+0x42))[0]=(short)atoi(v[3]);((short *)(rec+0x42))[1]=(short)atoi(v[4]);
         tempo_range(node);

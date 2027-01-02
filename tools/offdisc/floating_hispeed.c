@@ -35,7 +35,7 @@ extern unsigned long long fhs_chart_body(FS_ARGS),fhs_prime_body(FS_ARGS);
 #define FH_FLOAT 2u
 #define FH_LOCK 4u
 #ifdef PLAY_LIFT
-#define fh_lift(s) (menu_control.options.lift[fs_dp()?0:(s)]!=0)
+#define fh_lift(s) (!accurate()&&menu_control.options.lift[fs_dp()?0:(s)]!=0)
 #else
 #define fh_lift(s) 0u
 #endif
@@ -63,7 +63,7 @@ static u32 fh_fixed_test;
 #define fh_fixed() (*(u32 *)0x2ad624)     /* BEGINNER: the game sets the hi-speed by the song's BPM (0x203320) */
 #define RM_FLOATING ((u32 *)0xf7f00)     /* ReMOD's floating hi-speed per side, set just before (0xf453c) */
 #endif
-static u32 fh_enabled(u32 side){return side<2 && !RM_ACTIVE(RM_DETAIL) && fhs.live && (fhs.mask&(1u<<side)) && (menu_control.options.fhs[fh_owner(side)]&FH_MASTER);}
+static u32 fh_enabled(u32 side){return side<2 && !accurate() && !RM_ACTIVE(RM_DETAIL) && fhs.live && (fhs.mask&(1u<<side)) && (menu_control.options.fhs[fh_owner(side)]&FH_MASTER);}
 static u32 fh_floating(u32 side){return fh_enabled(side) && !fh_fixed() && (menu_control.options.fhs[fh_owner(side)]&FH_FLOAT);}
 static void fh_store(u32 *p,u32 v){if(*p!=v){*p=v;fhs.dirty=1;}}
 static u32 fh_step(u32 side){u32 n=fhs_index_body(side,0,0,0,0,0,0,0);static const u32 values[11]={400000,600000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000};return values[n<=10?n:0];}
@@ -79,6 +79,7 @@ static u32 fh_opening_bpm(void){
 }
 static u32 fh_bpm_for(u32 side){return fh_regul(side)?150:fhs.start_bpm&&fs_phase()<5?fhs.start_bpm:fh_bpm();}
 static u32 hid_pair(u32 side),hid_height(u32 side);
+static u32 ac_on(void);static void ac_forms(void),ac_start(void),ac_update(void);
 static void hid_cover(void),hid_restore(void),covers_line(u32),covers_end(void);static s32 covers_begin(void);
 static u32 fh_distance(u32 side){u32 cover=FH_VISIBLE(side)?(u32)FH_COVER(side):0;if(cover>320)cover=320;if(hid_pair(side))cover+=hid_height(side);else if(FH_VISIBLE(side)&&fh_hidden(side))cover=320-cover;if(cover>=320)return 0;u32 wn=fh_div(fh_mul(cover,1000),320);
 #ifdef PLAY_LIFT
@@ -175,6 +176,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
  fhs.scope=fhs.paired=0;fhs.phase=0;fhs.start_bpm=0;fhs.need_start=1;fhs.loading_wait=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
  unsigned long long r=fhs_restore_body(FS_PASS);
+ if(ac_on()){ac_start();return r;}
  hid_restore();
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s)&&!(RM_ACTIVE(RM_DETAIL)&&(fhs.mask&(1u<<s))))continue;u32 p=fh_profile(s);
   if(fh_enabled(s)&&menu_control.options.cover[p]>320)fh_store(&menu_control.options.cover[p],FH_COVER(s));
@@ -187,7 +189,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
 }
 static void fh_start_chart(void)
 {
- if(!fhs.need_start || (!fh_enabled(0)&&!fh_enabled(1)))return;
+ if(!fhs.need_start || (!fh_enabled(0)&&!fh_enabled(1)&&!ac_on()))return;
  fhs.start_bpm=fh_opening_bpm();fhs.need_start=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s))continue;u32 p=fh_profile(s);
   u32 bpm=fh_regul(s)?150:fhs.start_bpm?fhs.start_bpm:fh_bpm();
@@ -214,13 +216,15 @@ unsigned long long fhs_commit_call(FS_ARGS){
 #ifdef PLAY_LIFT
 if(a<2&&(lift_route_mask&(1u<<(u32)a)))return 0;
 #endif
+if(ac_on())return 0;
 if(!fh_enabled((u32)a)){u32 masked=hid_masked;hid_masked=0;unsigned long long r=fhs_commit_body(FS_PASS);hid_masked=masked;return r;}fh_capture((u32)a);return 0;}
-unsigned long long fhs_ab_call(FS_ARGS){return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
-unsigned long long fhs_ab_set_call(FS_ARGS){return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
+unsigned long long fhs_ab_call(FS_ARGS){return accurate()||fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
+unsigned long long fhs_ab_set_call(FS_ARGS){return accurate()||fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
 unsigned long long fhs_index_call(FS_ARGS){return fhs.scope && fh_floating((u32)a)?5:fhs_index_body(FS_PASS);}
 unsigned long long fhs_index_set_call(FS_ARGS)
 {
- u32 s=(u32)a;if(!fhs.scope||!fh_floating(s))return fhs_index_set_body(FS_PASS);
+ u32 s=(u32)a;if(ac_on()&&fhs.dp&&fhs.scope)fhs_index_set_body(1-s,b,c,d,e,f,g,h);
+ if(!fhs.scope||!fh_floating(s))return fhs_index_set_body(FS_PASS);
  if(fhs.paired==s+1 && fhs.paired_value==(u32)b){fhs.paired=0;return 0;}
  s32 delta=(s32)b-5;if(delta){fhs.adjusted[s]=1;if(fhs.dp&&fh_links(0))fhs.adjusted[1-s]=1;}s32 units=(s32)fhs.units[s]+delta*200000;fh_speed(s,units<200000?200000:(u32)units);
  if(fhs.dp&&fh_links(0)){fhs.paired=2-s;fhs.paired_value=(u32)b;}return 0;
@@ -234,6 +238,7 @@ unsigned long long fhs_speed_call(FS_ARGS)
 }
 unsigned long long fhs_cover_call(FS_ARGS)
 {
+ if(ac_on()){lift_way_update(0);ac_update();lift_way_update(1);return 0;}
  u8 hold[2]={FH_HOLD(0),FH_HOLD(1)};u32 lock[2]={0,0},changed[2]={0,0};short before[2];u8 visible[2];
 #ifdef PLAY_LIFT
  lift_way_update(0);toggle_before();

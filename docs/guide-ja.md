@@ -20,8 +20,10 @@ MEGAMIXを使う前に、元のセーブを必ずバックアップしてくだ�
 - LIFTの画像はレーンカバーと共通です。
 - ELFをMEGAMIXフォルダの外に置くと、ランチャーの設定が正しく保存されない
   場合があります。
-- STATISTICSとRIVALは手を入れていないため、正常に動かない可能性があります。
-- MEGAMIXの全解禁はGALLERYには適用されません。
+- モード選択にあるのはBEGINNER、FREE、TRAINING、STATISTICS（MUSIC RECORDSを含む）、
+  OPTIONS、CUSTOMIZE、SAVE & LOADです。STANDARD、EXPERT、CLASS、TUTORIAL、GALLERY、
+  RIVAL、EMPRESS PLACEはありません。これらのモードの記録はセーブに残ります。
+  SIRIUS PS2、Resort Anthem PS2、Lincle PS2のモードはそれぞれ独自のものです。
 
 ## 不具合の報告
 
@@ -257,8 +259,7 @@ PS2接続のコントローラーと設定済みのUSBコントローラーは�
   水平同期31 kHz対応のディスプレイとコンポーネントケーブル、
   またはSync-on-Greenに対応したRGB接続が必要です。
 - Songs：インストール済みの曲フォルダを有効・無効にします。
-- Skin settings：レーンの明るさ、キービームの長さ、ノーツ画像、
-  ノーツの高さ、フレームパックの初期設定と、メニューのデザイン
+- Skin settings：レーンの明るさ、ノーツの高さ、フレームパック、音楽、メニュー。レーンカバー、爆発、ノーツ、判定、キービームとその長さはゲーム内の CUSTOMIZE にあります。と、メニューのデザイン
   （BuilderにSIRIUS、Resort Anthem、Lincleのフォルダーを指定した場合に選べます。SIRIUSはタイトルから
   リザルトまでの全画面と効果音・メニューBGMが変わります。SIRIUS PS2はPS2版SIRIUS風で、ACと同じ難易度表示になり、
   LEGGENDARIAとReMODのランク表示がなくなり、タイトルのデモと段位認定・EXPERTもSIRIUSのものになります（クリア記録は
@@ -272,6 +273,10 @@ PS2接続のコントローラーと設定済みのUSBコントローラーは�
   メニューが出ます。
 - Folders show：全曲（選択中の難易度がない曲は、近年のアーケード版と同じく
   一つ下の難易度を表示）、またはEMPRESSと同じく選択中の難易度がある曲のみ。
+- Accuracy mode（SIRIUS PS2、RESORT ANTHEM PS2、LINCLE PS2）：
+  その作品の PS2 版にあったはずのプレーオプション（EMPRESS のものと
+  アーケードで加わったもの）だけになります。切ると選んでいたものが
+  戻り、EX-HARD クリアの記録も消えません。
 - Bind USB controller：各プレイヤーのUSBコントローラーを割り当て・設定します。
 - Change game file location：別のインストール先を選びます。
   変更後はランチャーを再起動してください。
@@ -304,6 +309,9 @@ located in: ...」と表示します（複数あれば選べます）。アー�
 
 基本的な流れはEMPRESSと同じです。追加機能の多くはFREEモード向けです。
 曲と従来のCUSTOMIZEアイテムは最初から解禁されています。
+OPTIONS → EXTRA SETTINGS → LANE BRIGHTで、レーンの明るさを-10～+10の範囲で変更できます。
+画面で確認しながら選べます。0はゲーム本来の明るさです。両プレイヤー共通で、次の曲から
+反映されます。ランチャーのレーンの明るさと同じ設定です。
 
 ## MOD MENU
 
@@ -380,8 +388,7 @@ USBを割り当て済みのプレイヤー向けです。
 ## Customize play scene（プレイ画面のカスタマイズ）
 
 デモを流しながらプレイ画面の見た目を変更します。変更はその場で反映されます。
-ランチャーのSkin settingsと同じ項目名・同じ設定で、ここで保存した内容は
-ランチャーにも反映され、その逆も同様です。
+ここで保存した内容はゲーム内の CUSTOMIZE にも反映され、その逆も同様です。
 
 - Skin：レーンの明るさ、キービームの長さ、ノーツ、ノーツの高さ、判定文字、
   ボム、レーンカバー。レーンカバーは項目を選ぶと画面に下りてきます。

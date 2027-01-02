@@ -43,7 +43,7 @@ class Choices(unittest.TestCase):
         from PIL import Image
         stroke = Image.new('RGBA', (2, 10))
         stroke.paste((128, 128, 128, 255), (0, 2, 2, 10))       # Resort Anthem's stand lower
-        shown = {n: C.digit(stroke, n).getchannel('A').point(lambda v: v // 255).tobytes() for n in C.BARS}
+        shown = {n: C.digit(stroke, C.BARS[n]).getchannel('A').point(lambda v: v // 255).tobytes() for n in C.BARS}
         self.assertEqual(len(set(shown.values())), 10)
         self.assertEqual(len(shown['1']), 20)
         rows = [shown['4'][6 * y:6 * y + 6] for y in range(10)]

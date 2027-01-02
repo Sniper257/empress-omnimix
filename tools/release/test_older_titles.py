@@ -1,8 +1,11 @@
 import struct
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
+import home_games
 import older_titles as O
 
 
@@ -119,6 +122,15 @@ class Files(unittest.TestCase):
                 file.write_bytes(b'TXP2')
                 self.assertEqual(O.titles([Path(d) / 'ra', Path(d) / 'lincle']), (file, last))
             self.assertIsNone(O.folder([Path(d) / 'lincle']))
+
+    def test_whose_large_titles_are_the_arcades_as_they_are(self):
+        root = Path('/r')
+        songs = {root / 'songs' / 'x' / str(n): n for n in (5001, 17003, 18004, 19001)}
+        of = {f: ({kind: {f.name: f.name} for kind in ('title', 'wheel')}, {}, {}, f.name) for f in songs}
+        with mock.patch('title_colours.uncoloured', lambda *_: b'grey'):
+            took = {home and home.key: sorted(songs[f] for f in O.as_they_are(home, root, of, songs, {})[1]) for home in (None, *home_games.HOMES)}
+            self.assertEqual(O.as_they_are(None, root, of, songs, {})[0], {})            # the wheel keeps its colours by style
+        self.assertEqual(took, {None: [5001, 18004, 19001], 'sirius': [18004, 19001], 'resort_anthem': [5001, 17003, 18004, 19001], 'lincle': [5001, 17003, 18004, 19001]})
 
     def test_unchanged_songs_are_left_alone(self):
         import tempfile

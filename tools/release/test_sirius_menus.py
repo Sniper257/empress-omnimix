@@ -202,6 +202,7 @@ class SiriusMenus(unittest.TestCase):
             self.assertIn('"skins/menus/%s/' + file + '"', launcher)
         self.assertIn('"skins/menus/%%s/%s"' % (M.PS2 % 303), launcher)
         self.assertEqual(M.PS2, '%dps2.if')
+        self.assertIn('{ "%s", "%s" }' % (M.ACCURATE_RESULT, M.ACCURATE_PARTY), launcher)
         self.assertIn('"skins/menus/%s/303%s%d.if"', launcher)
         self.assertIn('#define EVENT_BAR %d ' % M.EVENT_BAR, launcher)
         self.assertIn('#define EVENT_FRAMES %d ' % (len(M.EVENT_VERSIONS) + 1), (TOOLS / 'offdisc' / 'songdb.h').read_text())
@@ -209,11 +210,12 @@ class SiriusMenus(unittest.TestCase):
         files = re.search(r'LOOK_FILES\[\] = \{(.+?)/\*', launcher)[1].strip(' ,').replace('JINGLE_FILE', '2').replace('MUSIC_FILE', '44')
         self.assertEqual({int(n) for n in files.split(',')}, set(M.sounds.FILES))
         build = [launcher.index(step) for step in ('if (catalog_finish())', '\n    menu_parts();', 'if (course_build()', '\n    catalog_free();',
-                                                    'if (sound_files())', 'if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks())')]
+                                                    'if (sound_files())', 'if (home_lists() || badges_build() || accurate_files() || gallery_places() || event_sounds() || party_files() || modes_build() || rivals_build() || kingdom_files() || qpro_files() || (home && customize_rows(0)) || popup_files() || save_icon() || films() || title_marks())')]
         self.assertEqual(build, sorted(build), 'the list of what the look has is read before its sounds and art, and the courses find their songs in the catalog')
         self.assertIn('#define FREE_MODEL %d\n' % M.sirius_club.CONTAINER, c)
         S = M.screens
-        self.assertEqual([number(n) for n in ('MODES', 'MODE_PARTY_TEXT', 'MODE_BAND', 'MODE_BOXES', 'MODE_NAMES')], [len(S.MODES), S.MODE_SPRITES, S.MODE_ANIMATIONS, S.MODE_ANIMATIONS + 1, S.MODE_ANIMATIONS + 4])
+        modes = re.search(r'enum \{ (MODE_STANDARD.*?), MODES,', (TOOLS / 'offdisc' / 'songdb.h').read_text(encoding='utf-8'), re.S)[1].split(',')
+        self.assertEqual([len(modes), *(number(n) for n in ('MODE_PARTY_TEXT', 'MODE_BAND', 'MODE_BOXES', 'MODE_NAMES'))], [len(S.MODES), S.MODE_SPRITES, S.MODE_ANIMATIONS, S.MODE_ANIMATIONS + 1, S.MODE_ANIMATIONS + 4])
         self.assertEqual((sorted(S.WHEEL[:-1]), S.WHEEL[-1]), (sorted(S.MODES), 'PARTY'))
         self.assertEqual([S.SIZES[n][1] // 2 for n in S.SIZES], [int(n) for n in re.search(r'half\[3\]=\{([\d,]+)', c)[1].split(',')])
 
@@ -283,15 +285,6 @@ class SiriusScreens(unittest.TestCase):
         M.screens.without_rose(native, M.blue)
         self.assertEqual((sprites[0].image.getpixel((9, 9)), sprites[1].image), ((90, 0, 0, 255), None))
         self.assertGreater(native.palettes[0](np.asarray(rose)[0])[0, 2], 100)
-
-    def test_the_settings_lane_has_what_the_game_draws_it_with(self):
-        import sirius_options
-        sizes = {'FLAME': (166, 378), 'RED_LINE': (144, 4)}
-        made = sirius_options.lane(mock.Mock(image=lambda name: Image.new('RGBA', sizes.get(name, (17, 6)))))
-        self.assertEqual((len(made), made[0].size, made[1].size), (9, (166, 216), (166, 216)))
-        keys, menu = ((Path(M.__file__).parent.parent / 'offdisc' / n).read_text() for n in ('option_keys.c', 'mod_menu.c'))
-        self.assertIn('OK_LANE (OK_CELLS+7)', keys)
-        self.assertTrue(re.search(r'W=166,H=216', menu))
 
     def test_the_progress_bars_light_loses_its_dots(self):
         import sirius_play

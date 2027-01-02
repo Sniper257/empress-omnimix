@@ -1,5 +1,7 @@
 """EMPRESS's song select and the screen after the choice as the Lincle arcade's, by resort_select.py: the wheel's bars (container 0), the
 screen (303), what the game puts into both (302). The runtime draws the difficulty panel (offdisc/select_badges.c, lincle_panel)."""
+from functools import partial
+
 import resort_screens as R
 import resort_select as W
 import sirius_menus as M
@@ -25,9 +27,10 @@ QPRO = 94                                               # the player's figure
 ROAD, STEPUP_FILE = 95, '303party0.if'                  # STEP UP's road behind it all
 # the texts: right ends, tops, where they come from, when they come, in how many frames
 TEXTS = (293, 140, -10, 0, 21), (293, 159, -10, 5, 16), (293, 202, -10, 10, 11)
-DIGITS_FROM, BPM_PITCH, LOW, HIGH, NUMBER = 21, 14, (156, 222), (214, 222), (224, 212)
+DIGITS_FROM, LOW, HIGH, NUMBER = 21, (156, 222), (214, 222), (224, 212)
 AFTER = (152, 186, 65, 15), (189, 214, 65, 10), (231, 267, 65, 5)
 FADE = 30
+RIBBONS_COME, LEVELS = (16, 30), 60                  # OMNIMIX's panel opens; the pictures of levels among panel_pictures
 NAMES = 'normal', 'hyper', 'another'
 PLAYERS = 'd_player01', 'd_player02'                    # its program asks for decide_player02, which its file has not: one who plays alone there reads 01
 CARD_BAR = 2, 57
@@ -37,8 +40,8 @@ def marker(arts):
     return M.centred(arts('common').image('_lane_light'), MARKER)
 
 
-def wheel(native, arts):
-    W.wheel(native, arts, marker)
+def wheel(native, arts, four=False):
+    W.wheel(native, arts, marker, four)
     native.sprites[W.EX_HARD].image = arts('mlist').image('so_exhclear')
     native.sprites[ARROW].image = arts('common').image('_lane_yaji')
 
@@ -100,13 +103,13 @@ def texts(native, art):
         r = M.still(number, x, y, start=t, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((t, 100 << 8), (t + frames, 100)))
         r.keys[0] = [(t, x + dx, y, 0), (t + frames, x, y, 0)]
         return r
-    digits = lambda first, at, pitch: [M.still(M.LOOK_OWN + first + k, at[0] + pitch * k, at[1], start=DIGITS_FROM, end=61, kind=CALLBACK) for k in range(3)]
+    digits = lambda first, at, pitch: [M.still(M.LOOK_OWN + first + k, at[0] + pitch * k, at[1], start=DIGITS_FROM, end=61, kind=CALLBACK, blend=M.NORMAL, alpha=((DIGITS_FROM, 100),)) for k in range(3)]
     shown = lambda n, records: R.shown(A[n], R.Animation(length=60), records)
     word, dash = (R.named(art, art.animation('bpm'), (name,)) for name in ('bpm', 'bpm_kara'))
     for r in (*word, *dash):
         r.end = 61
-    shown(W.BPM, [*digits(2, HIGH, BPM_PITCH), *word])
-    shown(W.BPMS, [*digits(2, LOW, BPM_PITCH), *digits(5, HIGH, BPM_PITCH), *dash, *word])
+    shown(W.BPM, [*digits(2, HIGH, W.BPM_PITCH), *word])
+    shown(W.BPMS, [*digits(2, LOW, W.BPM_PITCH), *digits(5, HIGH, W.BPM_PITCH), *dash, *word])
     shown(W.NUMBER, digits(26, NUMBER, W.PITCH))
     folder = art.animation('category_change')
     for n, name in enumerate(('ss_playdata', 'ss_lv_aaa')):
@@ -129,8 +132,10 @@ def panel_pictures(art):
             *(kanji(art, n) for n in KANJI), art.image('list_cn'), *(art.image('n_' + n) for n in NAMES), *(art.image('su_' + n) for n in ('failed', 'clear'))]
 
 
-def screen(native, arts, kind=''):
-    """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'stepup' in STEP UP, whose road comes with its frame."""
+def screen(native, arts, kind='', four=False):
+    """Container 303; kind: 'ex' on the EXTRA STAGE that the event gives, 'stepup' in STEP UP, whose road comes with its frame; four: OMNIMIX's,
+    with four difficulties."""
+    import lincle_menus as look
     from lincle_screens import pill
     A, S = native.animations, native.sprites
     if len(S) != M.FIRST_NEW:
@@ -148,15 +153,18 @@ def screen(native, arts, kind=''):
         into_black(a)
     players = [Sprite(art.image(n), alone='after the choice') for n in PLAYERS]
     art = arts('mlist')
-    ribbons = R.endless(art, 'diff_base', 120)
-    begins = M.still(PANEL, 0, 0, 0, R.S.LONG, kind=CALLBACK)
-    begins.keys[0] = [(0, PANEL_BEGINS, 0, 0), (1, 0, 0, 0)]
+    if four:
+        begins, chooses = (W.four_bar(art, look.panel_at, names, RIBBONS_COME[0], zoom=((RIBBONS_COME[0], 100, 0), (RIBBONS_COME[1], 100, 100))) for names in (look.BEGINS, W.FOUR))
+    else:
+        drawn = M.still(PANEL, 0, 0, 0, R.S.LONG, kind=CALLBACK)
+        drawn.keys[0] = [(0, PANEL_BEGINS, 0, 0), (1, 0, 0, 0)]
+        begins = chooses = [drawn, *R.endless(art, 'diff_base', 120).records]
     for n in W.MAINS:
         rows = [r for r in A[n].records if r.kind == CALLBACK and r.what in W.WHEEL]
         for r in rows:
             r.end = R.S.LONG
         R.shown(A[n], frame, [M.still(QPRO, 0, 0, 0, R.S.LONG, kind=CALLBACK), M.still(track, *TRACK, TRACK_FROM, R.S.LONG)])
-        A[n].records += [*rows, *([begins, *ribbons.records] if n in (6, 14, 15) else []), *ground]
+        A[n].records += [*rows, *((begins if n == W.BEGINNER else chooses) if n in (6, 14, 15) else []), *ground]
     texts(native, art)
     for n in W.HINTS:
         A[n].records, A[n].length = [], 60
@@ -167,7 +175,11 @@ def screen(native, arts, kind=''):
     for r in A[-1].records:
         r.what.alone = R.STAYS
     W.titled(native, art, '19th')
-    S += map(Sprite, panel_pictures(art))
+    pictures = panel_pictures(art)
+    S += map(Sprite, [*map(look.small, pictures[:LEVELS]), *W.unseen(pictures[LEVELS:])] if four else pictures)
+    if four:
+        W.four_lit(native, look, art)
+        S[M.DECIDE].image = look.decide(art)
     W.together(native, S[M.FIRST_NEW:], 'panel')
     S += players
     W.together(native, [S[n] for n in (W.GROUND, *W.WINDOW, *range(W.NUMBER_DIGITS, W.NUMBER_DIGITS + 10), *M.BUTTON_SPRITES)], R.STAYS)
@@ -175,8 +187,13 @@ def screen(native, arts, kind=''):
     W.orange(native)
 
 
-def shown_in_both(native, arts):
-    W.shown_in_both(native, arts, (), CARD_BAR)
+def shown_in_both(native, arts, four=None):
+    W.shown_in_both(native, arts, (), CARD_BAR, four)
+
+
+def in_omnimix(native, arts):
+    import lincle_menus
+    shown_in_both(native, arts, lincle_menus)
 
 
 def others(original, arts):
@@ -191,3 +208,4 @@ def others(original, arts):
 
 
 BUILD = {0: wheel, 303: screen, 302: shown_in_both}
+OMNIMIX = {0: partial(wheel, four=True), 303: partial(screen, four=True), 302: in_omnimix}

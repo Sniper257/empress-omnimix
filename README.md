@@ -36,16 +36,15 @@ You also need your own original EMPRESS disc and your own arcade data. Neither i
 - Song wheel titles coloured by the style each song comes from, for every PS2 and arcade style (EMPRESS's own
   titles keep their colours). Turn it off, or pick which styles are coloured and
   in what colour under **Title colours...** in the Builder
-- Arcade lane covers for SUDDEN+ / LIFT: pick one under **Lane cover** in the launcher's Skin settings
-- Arcade lane beams: pick a set under **Keybeams** in the launcher's Skin settings or in CUSTOMIZE PLAY SCENE. **Keybeam
-  length** works with them too
+- Arcade lane covers for SUDDEN+ / LIFT: pick one under **LANE COVER** in the game's CUSTOMIZE
+- Arcade lane beams: pick a set and its length (very short, short, normal) under **KEYBEAMS** in CUSTOMIZE, or in
+  CUSTOMIZE PLAY SCENE
 - Background movies, including the animated layers that the arcade draws over them
-- Arcade note skins and judgement skins, which you can pick in MEGAMIX's skin options
+- Arcade note skins and judgement skins, which you can pick under **NOTES** and **JUDGEMENT** in CUSTOMIZE
 - Held notes: the arcade's looping light at the judge line (one look for charge notes and scratches, another for hell
   charge notes), and its judgement flashes for as long as the note is held
 - Arcade note explosions under their arcade names (the ones EMPRESS also has are marked (AC)): pick one under
-  **Explosion** in the launcher's Skin settings, which overrides the in-game choice for both players until set back to
-  "in-game setting"
+  **EXPLOSION** in CUSTOMIZE, or for each player in CUSTOMIZE PLAY SCENE
 - Arcade folder voices: every style folder says its name when you open it. The launcher's **Folder voices**
   setting can also switch every folder (styles, levels, alphabet, DJ levels, clear lamps...) to either of the
   arcade's two narrators: ARCADE 1 or ARCADE 2.
@@ -158,9 +157,14 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   expression: `iroha_` or `lilina_` and `kihon`, `kitanaimono`, `sekimen`, `sugasuga1`, `sugasuga2`, `utagai`, `uwa`, `nannya` (Iroha) or `nani` (Lilina).
 - **The ISO:** one disc image, SLPM-57317 (a number no real game has), that
   starts straight in the game: no launcher, ReMOD in it, SIRIUS's frame and the classic LIFT. Hold START while it loads to choose the
-  resolution (480i, 480p, 480p with the game's own 448 lines) and to set up USB
-  controllers (with a PS2 pad the first time); the memory card keeps it all. It plays in
+  resolution (480i, 480p, 480p with the game's own 448 lines), to set up USB
+  controllers (with a PS2 pad the first time) and to turn ACCURACY MODE on; the memory card keeps it all. It plays in
   PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
+- **ACCURACY MODE:** a folder on that START page; its light is on while the mode is. The game is then what its own PS2 version
+  would have been: all that EMPRESS has, HAZARD too, with what its arcade brought, and nothing that came later or that we added: no floating hi-speed, R-RANDOM, EX-HARD, ASSIST EASY, ReMOD option page, lane brightness, beam length or kinds of notes, and no FAST
+  and SLOW on the results. EX-HARD clears show as HARD CLEAR. What you had chosen acts as its plain neighbour (EX-HARD as HARD, R-RANDOM as
+  RANDOM) and is back when the mode is off, and a new HARD CLEAR never takes an EX-HARD CLEAR away. RESORT ANTHEM CS and LINCLE CS have it
+  too, each by its own arcade: LINCLE keeps EX-HARD and its kinds of notes.
 
 ### RESORT ANTHEM CS
 

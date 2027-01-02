@@ -83,7 +83,7 @@ static int title_marks(void)
     struct mark marks[3];
     u32 n[3], count = 0, all = 0, *p;
     sdb->title_marks = 0;
-    if (look_whole() && mark_text(BUILD_FILE, build)) marks[count++] = (struct mark){ build, 27, 18, 10, 1, 10, 0x80ffffff };
+    if (look_any() && mark_text(BUILD_FILE, build)) marks[count++] = (struct mark){ build, 27, 18, 10, 1, 10, 0x80ffffff };
     if (mark_text(BETA_FILE, name + 11)) {
         const char *line[2] = { "THIS IS BETA SOFTWARE, DO NOT DISTRIBUTE", name[11] ? name : "" };
         for (int i = 0; i < 2; i++) marks[count++] = (struct mark){ line[i], 320 - (int)strlen(line[i]) * 6, 424 + i * 18, 12, 2, 8, 0x801010ff };

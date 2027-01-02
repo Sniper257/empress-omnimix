@@ -5,9 +5,9 @@ typedef unsigned u32;typedef int s32;typedef unsigned char u8;typedef unsigned s
 #define LOOP_PAD()
 #define I32(p) (*(s32 *)(p))
 #define RECORD_TEST
-enum {GAME_RESORT=2,GAME_LINCLE};
 enum {EV_JUDGED=7,EV_FAILED=22};
-static struct {u32 home_game;} skin={GAME_RESORT};
+#include "looks.h"
+static struct {u32 menu_look;} skin={GAME_RESORT};
 static s32 results[2][32],options[2][14],mode,level,combo,hard,easy,legacy_used,key,sounds,letters,drawn[64],n;
 #define ev_result(side) results[side]
 #define ev_options(side) options[side]
@@ -49,8 +49,8 @@ int main(void)
     mode=1;record(1000,4,2,20);frames(0,200);assert(!sounds);frames(1,200);assert(sounds==1);                 /* 2P alone */
     mode=4;record(1000,4,2,20);frames(0,200);frames(1,200);assert(sounds==2);mode=0;
     hard=3;record(1100,5,1,7);frames(0,200);assert(!sounds);                                                   /* Resort Anthem knows no EX-HARD */
-    skin.home_game=GAME_LINCLE;record(1100,5,1,7);frames(0,200);assert(sounds==1&&drawn[0]==RECORD_ARROW&&drawn[1]==5&&drawn[2]==RECORD_EXHARD);
+    skin.menu_look=GAME_LINCLE;record(1100,5,1,7);frames(0,200);assert(sounds==1&&drawn[0]==RECORD_ARROW&&drawn[1]==5&&drawn[2]==RECORD_EXHARD);
     new_record.before[27]=0x80;new_record.tick[0]=new_record.shown[0]=sounds=0;frames(0,200);assert(!sounds);hard=0;
-    skin.home_game=1;record(1000,4,2,20);frames(0,200);assert(!sounds&&leaving);
+    skin.menu_look=1;record(1000,4,2,20);frames(0,200);assert(!sounds&&leaving);
     return 0;
 }

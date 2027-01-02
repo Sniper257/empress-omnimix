@@ -28,7 +28,7 @@ static struct pv_state {
  __typeof__(fs_side) counts;struct mm_options options;
  u32 stopping,style,reload;
  struct cs_preferences cs_draft;struct mm_options display_draft;
- struct pv_skins {s32 cover,note,judge,beam;} skins,skins_was; /* choices of the launcher's Lane cover, Notes, Judgement, Lane beams */
+ struct pv_skins skins,skins_was; /* choices of the launcher's Lane cover, Notes, Judgement, Lane beams */
  u32 edit_mask,row,nav_held[2],nav_repeat[2],accept,hide;      /* hide: rows with nothing to choose */
  struct {u32 on,option[2];short cover[2];u8 visible[2];} peek; /* the lane cover brought into view on its row */
  struct pv_art_state art;

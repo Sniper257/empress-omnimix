@@ -86,6 +86,7 @@ def signs(number, native, arts, kind=0):
 
 
 BUILD = {sirius_play.CONTAINER: lambda native, arts: lettering(native, arts(R.FILE), False), **{n: lambda native, arts, n=n: signs(n, native, arts) for n in R.NOTES}}
+OMNIMIX = {sirius_play.CONTAINER: R.on_empress(BUILD[sirius_play.CONTAINER])}
 
 
 def combos(originals, arts):

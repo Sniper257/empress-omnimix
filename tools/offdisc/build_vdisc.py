@@ -83,6 +83,7 @@ NOP = 0
 J = lambda t: 2 << 26 | t >> 2
 JAL = lambda t: 3 << 26 | t >> 2
 # song database hooks (songdb.S): va -> (orig word, kind, symbol) with kind 'j' / 'jal' / None (= NOP)
+MODE_SIGNS = range(0x1581dc, 0x158300, 24)                   # mode select's foot, a sign for each of the game's modes
 HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0x202678, 0x2029ec)}, 0x17e73c: (JAL(0x210c10), 'jal', 'party_total_hook'), 0x151954: (JAL(0x14f2e0), 'jal', 'party_scenes_hook'), 0x1a1b40: (0x0807d610, 'j', 'party_kind_hook'), 0x1a1b44: (0x24040001, None, None),
          0x1fa5ac: (JAL(0x16a470), 'jal', 'party_lane_hook'), 0x1f9f78: (JAL(0x131cd0), 'jal', 'party_movie_hook'), 0x173320: (0x03e00008, 'j', 'party_first_hook'), 0x173324: (0x24020013, None, None), 0x173340: (0x0805ca60, 'j', 'party_next_hook'),
          0x173370: (0x27bdffd0, 'j', 'party_begin_flow_hook'), 0x173374: (0xffbf0020, None, None),
@@ -109,7 +110,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          **{va: (JAL(0x1df230), 'jal', 'folder_opening_hook') for va in (0x21a7c4, 0x21ac64)},
          **{va: (JAL(0x1e0050), 'jal', 'folder_lamp_hook') for va in (0x21b038, 0x21b4f0, 0x21b57c, 0x21b650, 0x21b6dc, 0x21b8ac)},
          **{va: (JAL(0x1df550), 'jal', 'folder_lamp_opening_hook') for va in (0x21a78c, 0x21ac24)},
-         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x2093a0: (0x8c630020, 'jal', 'option_window_hook'), 0x20a0b8: (0x8c420020, 'jal', 'option_keys_hook'), 0x20a60c: (JAL(0x1d9730), 'jal', 'option_names_hook'), **{va: (JAL(0x2091d0), 'jal', 'option_windows') for va in (0x16e344, 0x171188, 0x189e80, 0x221250)}, 0x208064: (JAL(0x20ca80), 'jal', 'assist_key'), 0x20cd04: (JAL(0x140260), 'jal', 'assist_sound'), 0x20b278: (JAL(0x207010), 'jal', 'class_options'), 0x13cdf0: (JAL(0x13cb50), 'jal', 'legacy_chart_hook'), 0x174ce4: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x1797dc: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x179614: (JAL(0x178c10), 'jal', 'legacy_lamp_hook'), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x15abbc: (JAL(0x1559e0), 'jal', 'mode_frame_hook'), 0x15b490: (0x3c030026, 'j', 'cover_page_hook'), 0x196a90: (0x27bdffc0, 'j', 'customize_open_hook'), 0x196a94: (0xffbf0030, None, None), 0x196a40: (0x27bdffc0, 'j', 'customize_new_hook'), 0x196a44: (0xffbf0030, None, None), 0x15ae08: (JAL(0x1968d0), 'jal', 'customize_any_new_hook'), **{va: (JAL(0x196cb0), 'jal', 'customize_chosen_hook') for va in (0x15d88c, 0x1d849c, 0x1d8660)}, 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x15f254: (JAL(0x1686e0), 'jal', 'class_ranking'), **{va: (JAL(0x130d30), 'jal', 'decide_clip') for va in (0x18c5e0, 0x1952b4)}, 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b1cc: (JAL(0x21c710), 'jal', 'score_lamp_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
+         0x14abe0: (0x27bdffd0, 'j', 'club_hook'), 0x14abe4: (0xffbf0020, None, None), 0x14b0d0: (0x27bdffd0, 'j', 'globe_hook'), 0x14b0d4: (0xffbf0020, None, None), 0x14b540: (0x27bdffd0, 'j', 'rings_hook'), 0x14b544: (0xffbf0020, None, None), **{va: (JAL(0x131270), 'jal', 'option_lit_hook') for va in (0x209a3c, 0x20a75c)}, 0x2093a0: (0x8c630020, 'jal', 'option_window_hook'), 0x20a0b8: (0x8c420020, 'jal', 'option_keys_hook'), 0x20a60c: (JAL(0x1d9730), 'jal', 'option_names_hook'), **{va: (JAL(0x2091d0), 'jal', 'option_windows') for va in (0x16e344, 0x171188, 0x189e80, 0x221250)}, 0x208064: (JAL(0x20ca80), 'jal', 'assist_key'), 0x20cd04: (JAL(0x140260), 'jal', 'assist_sound'), 0x20b278: (JAL(0x207010), 'jal', 'class_options'), 0x13cdf0: (JAL(0x13cb50), 'jal', 'legacy_chart_hook'), 0x174ce4: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x1797dc: (JAL(0x175f30), 'jal', 'legacy_record_hook'), 0x179614: (JAL(0x178c10), 'jal', 'legacy_lamp_hook'), 0x16c924: (JAL(0x155c40), 'jal', 'free_load_hook'), 0x16c6fc: (JAL(0x1559e0), 'jal', 'free_frame_hook'), 0x15abbc: (JAL(0x1559e0), 'jal', 'mode_frame_hook'), **{va: (0x00831821, 'jal', 'mode_hook') for va in (0x15a6b0, 0x15a724, 0x15a964, 0x15aaf4, 0x15ab4c, 0x15ab84)}, 0x158ed8: (0x00a42021, 'jal', 'mode_hook'), 0x159cc8: (0x00621021, 'jal', 'mode_hook'), 0x15ae64: (JAL(0x1958d0), 'jal', 'mode_start'), **{va: (JAL(0x158d60), 'jal', 'mode_sign') for va in MODE_SIGNS}, **{va: (JAL(0x12fdd0), 'jal', 'stats_place') for va in (0x1312c4, 0x210804)}, 0x178380: (0x03e00008, 'j', 'rival_target'), 0x178384: (0x80820004, None, None), 0x1675c8: (JAL(0x1310f0), 'jal', 'records_choice'), 0x1c8ed8: (JAL(0x1cbbd0), 'jal', 'options_reset'), 0x1ca96c: (JAL(0x1c4390), 'jal', 'extra_settings'), 0x1c9ea8: (JAL(0x1c4d70), 'jal', 'extra_row'), 0x1ca748: (JAL(0x12f9b0), 'jal', 'extra_sheet'), 0x1be4b8: (JAL(0x12fdd0), 'jal', 'extra_help'), 0x15b490: (0x3c030026, 'j', 'list_cell_hook'), 0x196a90: (0x27bdffc0, 'j', 'customize_open_hook'), 0x196a94: (0xffbf0030, None, None), 0x196a40: (0x27bdffc0, 'j', 'customize_new_hook'), 0x196a44: (0xffbf0030, None, None), 0x15ae08: (JAL(0x1968d0), 'jal', 'customize_any_new_hook'), **{va: (JAL(0x196cb0), 'jal', 'customize_chosen_hook') for va in (0x15d88c, 0x1d849c, 0x1d8660)}, 0x1de550: (0x27bdff60, 'j', 'row_bar_hook'), 0x1de554: (0x24020032, None, None), 0x194824: (JAL(0x12fdd0), 'jal', 'scroll_marker_hook'), 0x15f254: (JAL(0x1686e0), 'jal', 'class_ranking'), **{va: (JAL(0x130d30), 'jal', 'decide_clip') for va in (0x18c5e0, 0x1952b4)}, 0x190180: (0x27bdff80, 'j', 'decide_draw_hook'), 0x190184: (0xffbf0060, None, None), 0x190860: (0x27bdffc0, 'j', 'select_draw_hook'), 0x22b1cc: (JAL(0x21c710), 'jal', 'score_lamp_hook'), 0x1dcd10: (0x27bdfee0, 'j', 'row_a_hook'),
          0x1dd2d0: (0x27bdff30, 'j', 'row_b_hook'),
          0x14c304: (JAL(0x14b840), 'jal', 'draw_buffer_hook'), 0x14c2c0: (JAL(0x14b7e0), 'jal', 'draw_buffer_close_hook'),
          0x1360ec: (JAL(0x13a4c0), 'jal', 'model_alloc_hook'),
@@ -180,6 +181,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          # every sprite draw (FUN_00135540: addiu sp,-0x20 ; sd ra,0(sp)): lane brightness for the skins' lane sprites
          0x135540: (0x27bdffe0, 'j', 'tint_hook'), 0x135544: (0xffbf0000, None, None),
          # keybeam draws: y shift for the keybeam length (zoomY itself = launcher words at 0x1fe26c / 0x1fe3d4)
+         0x15bc08: (JAL(0x130a70), 'jal', 'ch_list'),
          0x1fe284: (JAL(0x12fae0), 'jal', 'beam_hook'), 0x1fe3ec: (JAL(0x12fae0), 'jal', 'beam_scratch_hook'),
          0x1fa880: (JAL(0x1fa3e0), 'jal', 'frame_setup_hook'),
          0x22c83c: (JAL(0x22c9a0), 'jal', 'arcade_layers_hook'),
@@ -306,6 +308,7 @@ for va,w0,w1,sym in (
     (0x1f06f0,0x27bdffb0,0x27828978,'fhs_commit_hook'),
     (0x1f4230,0x27bdfe40,0x3c020026,'fhs_speed_hook'),
     (0x1f3cc0,0x27bdff50,0x24030010,'fhs_cover_hook'),
+    (0x1f3930,0x27bdffb0,0xffbf0040,'covers_end_hook'),
     (0x2058b0,0x00041080,0x00441821,'fhs_index_hook'),
     (0x2058e0,0x00041880,0x00643021,'fhs_index_set_hook'),
     (0x19b0d0,0x2ca10008,0x1020000d,'fhs_ab_hook'),
@@ -341,6 +344,7 @@ HOOKS[0x2059d4]=(0x00441821,None,None)
 #1FF2E8 positions the red fake-key flashes below the judge line. Keep native.
 # It is not a main explosion/spark producer and must NOT follow LIFT.
 HOOKS[0x1fc464]=(JAL(0x1e1730),'jal','fhs_gn_text_hook')
+HOOKS[0x1fc08c]=(JAL(0x12fdd0),'jal','hid_cover_draw')
 HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
@@ -408,7 +412,8 @@ for va,sym in (0x1d84d0,'shop_random_hook'),(0x1d8688,'shop_random_hook'),(0x1d8
     HOOKS[va]=(JAL(0x1d7aa0),'jal',sym)
 HOOKS[0x155c6c]=(JAL(0x136190),'jal','mode_load_hook')                                      # mode_name.c
 for va,orig,kind,sym in ((0x1cbd50,JAL(0x1d8600),'jal','options_keep_hook'),(0x22d010,JAL(0x1d8600),'jal','options_keep_hook'),(0x1a31e0,JAL(0x1686f0),'jal','options_keep_all_hook'),
-                         (0x1cbd20,0x0805cac0,'j','options_back_hook'),(0x22cfe0,0x0805cac0,'j','options_back_hook'),(0x1a3190,JAL(0x172b00),'jal','options_back_hook')):       # options_kept.c
+                         (0x1cbd20,0x0805cac0,'j','options_back_hook'),(0x22cfe0,0x0805cac0,'j','options_back_hook'),(0x1a3190,JAL(0x172b00),'jal','options_back_hook'),
+                         (0x198b84,0x03e00008,'j','options_block_hook')):       # options_kept.c
     assert va not in HOOKS
     HOOKS[va]=(orig,kind,sym)
 # gallery.c
@@ -442,6 +447,7 @@ for va,w,kind,sym in ((0x172c54,JAL(0x173520),'jal','event_stage_hook'),(0x18408
 DATA = {0x25f050 + 59 * 4: (0, 0x1c),
         **{at: (0x24050001, 0x00402821) for at in (0x17325c, 0x173270, 0x1732d0, 0x1732e8)},      # back after ONE MORE: the one that was kept
         0x18d188: (0x1060ffe0, 0x1000ffe0),             # STANDARD can be left before its last stage too (party_flow.c)
+        0x1c4594: (0x28420005, 0x28420006), 0x1c4aa8: (0x24030004, 0x24030005), 0x269dc4: (0, 7), 0x269de4: (0, 0xc1006a),      # OPTIONS, EXTRA SETTINGS: a sixth row (lane_option.c), its help line's number, what it opens with
         0x1679bc: (0x24050004, 0x24050005),             # RECORDS' list is no longer the kind of the course editor's (songdb.c KIND_RECORDS)
         # Keysound bank / stream groups (FUN_001e4050 / FUN_001e3f30): Leggendaria (difficulty 4, the default case)
         # from the record's 0x100 / 0x104 instead of H's 0xe8 / 0xec, BEGINNER (3) from NORMAL's 0xf8 / 0xfc instead
@@ -453,12 +459,6 @@ DATA = {0x25f050 + 59 * 4: (0, 0x1c),
         # test behind song unlocked FUN_001e3920, chart unlocked FUN_001e3b90 and the ANOTHER/BLACK lock layer;
         # -> return 1. Nothing is written to the save.
         0x19cdd0: (0x90840003, 0x03e00008), 0x19cdd4: (0x24030001, 0x24020001),
-        # CUSTOMIZE owns a separate six-category block. FUN_00196a90 checks
-        # category/item bounds, then reads the owned byte. Return owned after
-        # that validation for every native item, including completion bonuses.
-        # Keep its prologue/epilogue, selections, grant and NEW-flag paths intact;
-        # do not manufacture unlock writes or alter either profile on the card.
-        0x196ad4: (0x90420004, 0x24020001),
         # folder menu: room for 88 folders. Scene object (FUN_00153fe0) 0x7cc -> 0x830 bytes, the folder lamp bytes
         # (obj+0x6e8, 44) move to obj+0x7cc, so the folder id list obj+0x6bc can use 0x6bc..0x713 (see LAMP_SITES)
         0x153fe4: (0x240407cc, 0x24040830),
@@ -528,10 +528,11 @@ def main():
     out = args.outdir
     os.makedirs(out, exist_ok=True)
     o, elf, lds, binp = (os.path.join(out, n) for n in ('vdisc.o', 'vdisc.elf', 'vdisc.ld', 'vdisc.bin'))
-    open(lds, 'w').write('PROVIDE(memcpy = 0x12ad48);\nPHDRS { resident PT_LOAD FLAGS(7); binding PT_LOAD FLAGS(7); preview PT_LOAD FLAGS(7); }\nSECTIONS {\n  . = 0x%x;\n  .blob : { *(.text*) __text_end = .; *(.rodata*) *(.data*) '
+    open(lds, 'w').write('PROVIDE(memcpy = 0x12ad48);\nPHDRS { resident PT_LOAD FLAGS(7); binding PT_LOAD FLAGS(7); preview PT_LOAD FLAGS(7); choices PT_LOAD FLAGS(7); }\nSECTIONS {\n  . = 0x%x;\n  .blob : { *(.text*) __text_end = .; *(.rodata*) *(.data*) '
                          '*(.got*) *(.sdata*) *(.sbss*) *(.bss*) *(COMMON) __blob_end = .; } :resident\n'
                          ' .ui_bind spr_buf : AT(LOADADDR(.blob)+SIZEOF(.blob)) { *(.ui_bind.text*) __ui_bind_text_end = .; *(.ui_bind.rodata*) *(.ui_bind.data*) *(.ui_bind.bss*) } :binding\n'
                          ' .ui_preview spr_buf : AT(LOADADDR(.ui_bind)+SIZEOF(.ui_bind)) { *(.ui_preview.text*) __ui_preview_text_end = .; *(.ui_preview.rodata*) *(.ui_preview.data*) *(.ui_preview.bss*) } :preview\n'
+                         ' .ui_choices spr_buf : AT(LOADADDR(.ui_preview)+SIZEOF(.ui_preview)) { *(.ui_choices.text*) __ui_choices_text_end = .; *(.ui_choices.rodata*) *(.ui_choices.data*) *(.ui_choices.bss*) } :choices\n'
                          ' /DISCARD/ : { *(.MIPS.*) *(.reginfo) *(.pdr) '
                          '*(.comment) *(.note*) *(.gnu*) }\n}\n' % RES_LO)
     o2, o3 = os.path.join(out, 'songdb.o'), os.path.join(out, 'songdb_s.o')
@@ -618,7 +619,7 @@ def main():
     probe_id=None
     if os.environ.get('INPUT_LOG')=='1':
         h=hashlib.sha256()
-        for name in ('vdisc.c','songdb.c','songdb.S','roulette.c','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','club.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
+        for name in ('vdisc.c','songdb.c','songdb.S','roulette.c','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','choice_list.c','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','song_preview.c','wheel_cache.h','asset_memory.c','draw_buffer.c','eighth_hud.c','eighth_hud_assets.h','arcade_frame.c','club.c','input_probe.c','input_probe.h','return_trace.c','io_probe.c','io_probe.h','build_vdisc.py'):
             h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         h.update(('FILE_IO_LOG='+os.environ.get('FILE_IO_LOG','0')+' USB_BENCH='+os.environ.get('USB_BENCH','0')+' MMCE_BENCH='+os.environ.get('MMCE_BENCH','0')+' PORTABLE_LAUNCHER='+os.environ.get('PORTABLE_LAUNCHER','0')).encode())
         if holds:
@@ -675,7 +676,7 @@ def main():
     if play_preview:
         import zlib
         raw=bytearray(open(binp,'rb').read())
-        for index,kind in enumerate(('bind','preview')):
+        for index,kind in enumerate(('bind','preview','choices')):
             if kind=='bind' and not usb_hid:continue
             module=os.path.join(out,kind+'-ui.bin')
             run(['llvm-objcopy','-O','binary','-j','.ui_'+kind,elf,module])
@@ -694,7 +695,7 @@ def main():
     word=reference.word
     lines = ['base %x' % RES_LO, 'conf %x' % syms['vd'], 'sdb %x' % syms['sdb'], 'skin %x' % syms['skin'],
              'settings 1 %x %d' % (syms['menu_control'],sizes['menu_control']), 'customize 7 %x %d' % (syms['customize'],sizes['customize']), 'gsm %x' % syms['gauge_shift_enabled'], 'fast_slow %x' % syms['fast_slow_enabled'], 'lift_cover %x' % syms['lift_cover'], 'option_lit %x' % syms['option_lit_panel'], 'option_box %x' % syms['option_box'], 'exhard_cell %x' % syms['exhard_cell_hook'],
-             'choices ' + ' '.join('%x' % syms['ch_' + n] for n in ('icon', 'row', 'label_hook', 'view', 'open', 'close')), 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
+             'choices ' + ' '.join('%x' % syms['ch_' + n] for n in ('icon', 'row', 'label_hook', 'view', 'open', 'close', 'choose', 'rows')), 'audio_dispatch 1', 'catalog 4', 'alphabet 1', 'coalesce 1', 'listing_family 1', 'asset_stream 3', 'asset_workspace 1', 'asset_memory %x' % syms['asset_memory'],
              'identity %x' % syms['chart_identity_layout'],
              'save 1 %x %x' % (syms['save_policy'],syms['save_diag']),
              'profile 2 %x' % syms['save_profile_config'],

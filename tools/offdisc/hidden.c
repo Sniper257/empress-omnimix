@@ -13,22 +13,30 @@
 static struct {u32 pair;s32 count[2];short cover[2];u8 visible[2],hold[2];} hid;
 static u32 hid_pair(u32 s){return s<2&&!lift_on(s)&&(fh_active_mask()&(1u<<s))&&HID_SUDDEN(s)&&lift_hidden_body(s,0,0,0,0,0,0,0);}
 static u32 *hid_slot(u32 s){return &menu_control.options.hid_height[fh_profile(fs_dp()&&fh_links(1)?0:s)];}
+static s32 ac_hidden(u32);static void ac_numbers(const u8 *);
 static u32 hid_height(u32 s){
+ if(ac_on())return (u32)ac_hidden(s);
  u32 h=*hid_slot(s);if(h>320){s32 cover=FH_COVER(s);h=cover<0?0:cover>HID_FIRST?HID_FIRST:(u32)cover;}
  return h>HID_MOST?HID_MOST:h;
 }
 static void hid_mask(void){hid_masked=0;for(u32 s=0;s<2;s++){LOOP_PAD();if(hid_pair(s))hid.pair|=1u<<s;else hid.pair&=~(1u<<s);}hid_masked=hid.pair;}
+/* The passes that draw SUD+ and the lifted line: the game sees SUD+ alone, and in ACCURACY MODE prints no number of its own */
+static void hid_alone(void){hid_mask();if(ac_on())for(u32 s=0;s<2;s++){LOOP_PAD();hid.hold[s]=FH_HOLD(s);FH_HOLD(s)=0;}}
+static void hid_unmask(void){hid_masked=0;if(ac_on())for(u32 s=0;s<2;s++){LOOP_PAD();FH_HOLD(s)=hid.hold[s];}}
 /* The first song with the pair: both start at the height the game saved for it. */
 static void hid_restore(void){for(u32 s=0;s<2;s++){LOOP_PAD();hid.count[s]=0;if(hid_pair(s)&&*hid_slot(s)>320)fh_store(hid_slot(s),hid_height(s));}}
-/* The game's own pace: one line each ten counts, faster after 24. */
-static void hid_move(u32 s){
- s32 turn=HID_TURN(s),count=turn>0?hid.count[s]:-hid.count[s],next;
- if(!turn){hid.count[s]=0;return;}
+/* The game's own pace: one line each ten counts, faster after 24. The line that is due, or 0. */
+static s32 cover_pace(u32 s,s32 turn,s32 *held){
+ s32 count=turn>0?*held:-*held,next;
+ if(!turn)return *held=0;
  if(count<0)count=0;
  next=count;if(HID_DIGITAL(s)&&next<10)next+=10;
  next+=next<24?1:10;if(next>30000)next=30000;
- hid.count[s]=turn>0?next:-next;
- if(next/10<=count/10&&next<30000)return;
+ *held=turn>0?next:-next;
+ return next/10<=count/10&&next<30000?0:turn;
+}
+static void hid_move(u32 s){
+ s32 turn=cover_pace(s,HID_TURN(s),&hid.count[s]);if(!turn)return;
  s32 h=(s32)hid_height(s)+turn,most=HID_ROOM-FH_COVER(s);if(most>HID_MOST)most=HID_MOST;
  if(h<0||(turn>0&&h>most))return;
  fh_store(hid_slot(s),(u32)h);
@@ -96,20 +104,21 @@ static void hid_draw_begin(void){
  hid_mask();hid_masked=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();
   hid.cover[s]=FH_COVER(s);hid.visible[s]=FH_VISIBLE(s);hid.hold[s]=FH_HOLD(s);
-  if(RM_ACTIVE(RM_LIFT))FH_HOLD(s)=0;
+  if(RM_ACTIVE(RM_LIFT)||ac_on())FH_HOLD(s)=0;
   if(!(hid.pair&(1u<<s)))continue;
-  u32 h=hid_height(s);FH_COVER(s)=(short)h;FH_VISIBLE(s)=h!=0;FH_HOLD(s)=0;
+  u32 h=hid_height(s);FH_COVER(s)=(short)h;FH_VISIBLE(s)=h!=0&&(!ac_on()||hid.visible[s]);FH_HOLD(s)=0;
  }
 }
 #define HID_NUMBER(text,colour,x,y) fs_native_small_text((u32)(unsigned long)(text),colour,x,y,100,0,0,0,11)    /* as the game's on its covers */
 static void hid_draw_end(void){
  u32 hud=fs_word(0x2ad5e8),layout=hud?fs_word(hud):6,wide=hud?*(u8 *)(unsigned long)(hud+5):0;
  for(u32 s=0;s<2;s++){LOOP_PAD();
-  FH_COVER(s)=hid.cover[s];FH_VISIBLE(s)=hid.visible[s];FH_HOLD(s)=hid.hold[s];
+  FH_COVER(s)=hid.cover[s];FH_VISIBLE(s)=hid.visible[s];FH_HOLD(s)=hid.hold[s];if(ac_on())continue;
   u32 h=hid.pair&(1u<<s)?hid_height(s):0;if(!h||layout>5||!(hid.hold[s]||HID_ALWAYS(s)))continue;
   s32 x=*(short *)(unsigned long)(0x2815a0+layout*4+s*2)+(wide?62:107),y=(RM_ACTIVE(RM_LIFT)?332:328)-(s32)h;char text[12];unsigned n=0;
   mm_number(text,11,&n,(int)(h*1000/320));HID_NUMBER(text,0,x,y);
   n=0;mm_number(text,11,&n,(int)(HID_REMOD_GREEN()?((u32 (*)(u32))0xf7800)(s):fh_green(s,fh_bpm_for(s),fh_floating(s)?fhs.units[s]:fh_step(s))));
   HID_NUMBER(text,2,x+40,y);
  }
+ if(ac_on())ac_numbers(hid.hold);
 }
