@@ -443,12 +443,38 @@ def without_rivals(native):
     native.animations[RECORDS_WINDOW].records = [r.moved(-CHOICE // 2, 0) if r in choices else r for r in window]
 
 
+def hers(native, number):
+    """A sprite in EMPRESS's own colours."""
+    changed, native.palettes = native.palettes, {}
+    try:
+        return native.image(number).convert('RGBA')
+    finally:
+        native.palettes = changed
+
+
+def her_reds(native, numbers, recoloured):
+    """Where a colour says something, full reds and purples stay EMPRESS's; the letters beside them are recoloured with the screen."""
+    import numpy as np
+    from PIL import Image
+    for n in numbers:
+        out, own = (np.array(image.convert('RGBA')) for image in (recoloured(n), hers(native, n)))
+        hue, strength, _ = np.moveaxis(np.asarray(Image.fromarray(own).convert('RGB').convert('HSV')).astype(int), -1, 0)
+        back = (strength > REDS[2]) & ((hue >= REDS[0]) | (hue <= REDS[1]))
+        out[back] = own[back]
+        native.sprites[n].image = Image.fromarray(out)
+
+
 def statistics(native, parts, tools):
     from PIL import Image
     name = native.image(FREE_STATS).convert('RGBA')
     bright = name.convert('L')
     most = max(1, bright.getextrema()[1])
     native.sprites[FREE_STATS].image = Image.merge('RGBA', [bright.point(lambda v: min(255, v * 235 // most))] * 3 + [name.getchannel('A')])
+
+
+def statistics_reds(native, parts, tools):
+    from sirius_screens import rosy
+    her_reds(native, STATISTICS_REDS, lambda n: tools.bluer(native.image(n), lambda colours: rosy(tools.blue(colours))))
 
 
 def setup(native, parts, tools):
@@ -492,5 +518,10 @@ def free_window(native, art, tools):
                      for r in a.records]
 
 
+REDS = 188, 6, 150                                       # from purple to red, of 256 hues; and how strong
+# the judgements' boxes and the DJ LEVELs', in the colours of their ring and bars; ANOTHER in the lines below; its tabs that are shut and their cross
+STATISTICS_REDS = 11, 309, 268, 271, 282, 285, 330, 332, 336
+
+
 CHANGES = {193: (options,), 453: (customize,), 294: (training,), 296: (framed(19, front=True),), RECORDS: (records, labels(RECORDS_WORDS, {22: (112, -3), 23: (83, -2)}), framed(40, front=True), beside_help),
-           306: (statistics, labels(STATISTICS_WORDS, {0: (147, -15), 1: (147, -15), 2: (172, -17), 3: (172, -17)}), framed(8, 25)), 309: (setup,)}
+           306: (statistics, statistics_reds, labels(STATISTICS_WORDS, {0: (147, -15), 1: (147, -15), 2: (172, -17), 3: (172, -17)}), framed(8, 25)), 309: (setup,)}

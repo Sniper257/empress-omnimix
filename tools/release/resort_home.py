@@ -11,6 +11,7 @@ import sirius_menus as M
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
 from resort_screens import sliced
+from sirius_home import hers
 from sirius_screens import LONG, trimmed
 
 SOFT = 'lens_flare', 'white_ring', 'mode_decide_bg', 'wave_bottom'      # as in mode select, whose file this is
@@ -494,15 +495,6 @@ def own_colours(colours, hue=R.ORANGE):
     return out
 
 
-def hers(native, number):
-    """A sprite in EMPRESS's own colours."""
-    changed, native.palettes = native.palettes, {}
-    try:
-        return native.image(number).convert('RGBA')
-    finally:
-        native.palettes = changed
-
-
 def kept_hers(native, *numbers):
     """Sprites that stay as EMPRESS has them."""
     for n in numbers:
@@ -737,6 +729,7 @@ def statistics(native, arts):
     names.records = [r.moved(*STATISTICS_BY) if r.kind == CALLBACK else r for r in names.records]
     blank(native, *STATISTICS_GONE)
     kept_hers(native, *STATISTICS_RING)
+    sirius_home.her_reds(native, sirius_home.STATISTICS_REDS, native.image)
     sirius_home.statistics(native, None, M)
     return finished(native, before)
 
