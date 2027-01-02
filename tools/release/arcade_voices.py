@@ -4,8 +4,8 @@
   py arcade_voices.py CONTENTS MEGAMIX [--older ARCADE]
 
 EMPRESS says a folder's name when it opens: folder voice n plays sound n of the music-select bank, which the game
-builds from three files at boot (SLPM_552.21 file table 0x23c2f0: files 1 and 3, then the voice bank of the
-navigator picked in CUSTOMIZE: file 39..42). The voice bank's slot k is sound 15 + k; the folder table 0x25d590
+builds from three files at boot (SLPM_552.21 file table 0x23c2f0: file 2, the pick of CUSTOMIZE's select music, file 3
+to 37, then the voice bank of the navigator chosen there: file 39..42). The voice bank's slot k is sound 15 + k; the folder table 0x25d590
 gives each of the game's folders its sound. The whole bank must end below the preview stream the select screen
 loads at +0x4a9000 of the sound work area (0x13a630; the game stops otherwise), and its slots must be contiguous
 (0x13eb50 counts them up to the first empty one: a bank with fewer slots than the others repeats its last).
@@ -44,14 +44,16 @@ sys.path.insert(0, str(HERE))
 import arcade_data as A  # noqa: E402
 import folder_presentation as F  # noqa: E402
 import keysound_bank as K  # noqa: E402
+import select_music  # noqa: E402
 import spu_adpcm as S  # noqa: E402
 from title_colours import plain  # noqa: E402
 
 TABLE_VA, LBA_BASE = 0x23c2f0, 0x1c7b1        # file table, and the sector its first 0x38 files count from
 FOLDER_VOICES_VA = 0x25d590
 BANK_IDS = (39, 40, 41, 42)
-FIRST_SOUND = 15                               # sounds 1..15 come from files 1 and 3
-SELECT_ROOM = 0x4a9000 - 0x21b0e0 - 0x10000    # the voice bank's share of the work area, less a 64 KB margin
+FIRST_SOUND = 15                               # sounds 1..15 come from the first two files
+SYSTEM_BANK = 1994736                          # the first file; ours are never larger than EMPRESS's
+SELECT_ROOM = 0x4a9000 - SYSTEM_BANK - select_music.LARGEST_BANK - 0x4000      # the voice bank's share of the work area, less a 16 KB margin
 RATES = (32000, 24000, 22050, 20000)
 TARGET_DB = 75.2                               # RMS (dB re 1) of EMPRESS's own voices, over their voiced part
 QUIET = 64
