@@ -492,10 +492,9 @@ static __attribute__((noinline)) void menu_lane_preview(void)
  static const u8 middle[8]={15,39,55,71,87,103,119,135},half[3]={15,8,6},ground[3]={0x18,0x14,0x0c};
  static u32 tick;
  const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;
- s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[owner][0],n=p->value[owner][LOOKS_VALUE];
+ s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[0][0],n=p->value[owner][LOOKS_VALUE];
  const short clip[4]={left,Y,LANE,LINE},back[4]={X,Y,W,H};
  if(!ok_lane_art())return;
- if(v<0)v=p->value[0][0];
  if(n<0)n=p->value[0][LOOKS_VALUE];
  BADGE_DRAW_AT(OK_LANE+2,left,Y+LINE-2,100,100,0,0,100,0,2,0,2);
  for(u32 i=0;i<8;i++){LOOP_PAD();

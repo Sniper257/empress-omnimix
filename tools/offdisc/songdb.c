@@ -761,6 +761,7 @@ s32 training_black(s32 id, s32 dp, s32 diff)
     return chart_open(id, dp, diff) && !(diff == 4 && key >= SONG_KEY && black_locked(key - SONG_KEY, dp));
 }
 #include "select_badges.c"
+#include "stats_rows.c"
 #include "option_keys.c"
 #include "courses.c"
 #include "title_demo.c"

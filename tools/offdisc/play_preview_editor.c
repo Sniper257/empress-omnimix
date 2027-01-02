@@ -97,7 +97,7 @@ static s32 pv_step(s32 v,u32 n,s32 delta){return (s32)(((u32)v+n*8+delta)%n);}
 static void pv_editor_change(u32 side,s32 delta){
  struct cs_preferences *d=&pv->cs_draft;struct mm_options *o=&pv->display_draft;s32 one=delta<0?-1:1,*v;int k=pr_value_row(pv->row);
  if(PR_BIT(pv->row)&PR_ART&&pv->art.attached!=1)return;
- if(k>=0){v=&d->value[side][k];*v+=one;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];cs_apply();}
+ if(k>=0){v=&d->value[k?side:0][k];*v+=one;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];cs_apply();}
  else switch(pv->row){
  case PR_NOTES:case PR_JUDGE:
   v=pv->row==PR_NOTES?&pv->skins.note:&pv->skins.judge;
@@ -158,7 +158,7 @@ static void pv_text(char *text,unsigned *n,const char *v){mm_append(text,39,n,v,
 static void pv_editor_value(char *text,u32 row,u32 side){
  static const char *const kinds[]={"A","B","C","D"};
  const struct cs_preferences *d=&pv->cs_draft;unsigned n=0;text[0]=0;int k=pr_value_row(row);
- if(k>=0){u32 v=d->value[side][k];
+ if(k>=0){u32 v=d->value[k?side:0][k];
   if(k==3){if(v)mm_number(text,39,&n,v);else pv_text(text,&n,"OFF");}
   else{mm_number(text,39,&n,v/10);pv_text(text,&n,".");mm_number(text,39,&n,v%10);}
   return;

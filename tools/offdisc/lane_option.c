@@ -167,7 +167,7 @@ static void lane_keep(void)
     menu_seed();
     menu.draft=menu_control.options;
     menu_customize=customize;
-    menu_customize.value[0][0]=menu_customize.value[1][0]=lane_chosen;
+    menu_customize.value[0][0]=lane_chosen;
     if (menu_save())return;
     customize=menu_customize;
     cs_apply();
