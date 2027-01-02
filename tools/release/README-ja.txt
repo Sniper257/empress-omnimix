@@ -20,8 +20,10 @@ MEGAMIXを使う前に、元のセーブを必ずバックアップしてくだ�
 - LIFTの画像はレーンカバーと共通です。
 - ELFをMEGAMIXフォルダの外に置くと、ランチャーの設定が正しく保存されない
   場合があります。
-- STATISTICSとRIVALは手を入れていないため、正常に動かない可能性があります。
-- MEGAMIXの全解禁はGALLERYには適用されません。
+- モード選択にあるのはBEGINNER、FREE、TRAINING、STATISTICS（MUSIC RECORDSを含む）、
+  OPTIONS、CUSTOMIZE、SAVE & LOADです。STANDARD、EXPERT、CLASS、TUTORIAL、GALLERY、
+  RIVAL、EMPRESS PLACEはありません。これらのモードの記録はセーブに残ります。
+  SIRIUS PS2、Resort Anthem PS2、Lincle PS2のモードはそれぞれ独自のものです。
 
 不具合の報告
 ------------
@@ -282,6 +284,9 @@ USBコントローラー
 
 基本的な流れはEMPRESSと同じです。追加機能の多くはFREEモード向けです。
 曲と従来のCUSTOMIZEアイテムは最初から解禁されています。
+OPTIONS → EXTRA SETTINGS → LANE BRIGHTで、レーンの明るさを-10～+10の範囲で変更できます。
+画面で確認しながら選べます。0はゲーム本来の明るさです。両プレイヤー共通で、次の曲から
+反映されます。ランチャーのレーンの明るさと同じ設定です。
 
 MOD MENU
 --------

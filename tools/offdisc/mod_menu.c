@@ -28,7 +28,8 @@ extern s32 vd_config_load(const char *,char *,u8 *),vd_config_commit(const char 
 #endif
 /* MENU_LOOKS: all there is in SIRIUS as a PS2 game */
 enum {MENU_ROOT,MENU_GAME,MENU_FHS,MENU_PLAYER,MENU_LANE,MENU_PATTERN,MENU_BIND,MENU_LOOKS};
-enum {LOOKS_LANE,LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
+enum {LOOKS_BEAM,LOOKS_USB,LOOKS_SAVE,LOOKS_ROWS};
+#define LOOKS_VALUE 1                   /* the first row's place in struct cs_preferences; lane brightness, before it, is in OPTIONS (lane_option.c) */
 #define MENU_HOME (skin.home_game?MENU_LOOKS:MENU_ROOT)
 static struct {u32 active,owner,row,page,release,armed,repeat,held,edit,seeded,native_seeded,dirty,skins,fhs_attempt,field,capture,cap_count,cap_keys,timing_dirty;u8 seq[7];u8 *scene;struct mm_options draft;struct nm_state native;s32 error;u32 nav_seen[2],hot_held;} menu;
 #include "lane_options.c"
@@ -228,7 +229,7 @@ static void menu_pattern_open(void){u32 m=menu.draft.lane[menu.owner];if(m!=LQ_E
 static void menu_change(int delta){
  menu.error=0;
  if(menu.page==MENU_LOOKS){
-  if(menu.row<LOOKS_USB){s32 *v=&menu_customize.value[menu.owner][menu.row];*v+=delta;if(*v<cs_low[menu.row])*v=cs_low[menu.row];if(*v>cs_high[menu.row])*v=cs_high[menu.row];}
+  if(menu.row<LOOKS_USB){u32 k=LOOKS_VALUE+menu.row;s32 *v=&menu_customize.value[menu.owner][k];*v+=delta;if(*v<cs_low[k])*v=cs_low[k];if(*v>cs_high[k])*v=cs_high[k];}
   return;
  }
  if(menu.page==MENU_FHS){u32 *flags=&menu.draft.fhs[menu.owner];if(menu.row==0)*flags^=FH_MASTER;else if(menu.row==1&&(*flags&FH_MASTER))*flags^=FH_LOCK;return;}
@@ -451,7 +452,7 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  u32 pink=0,pattern=0;
 
         if(menu.page==MENU_LOOKS){
-         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,i?"BEAM LENGTH: ":"LANE BRIGHTNESS: ",value);}
+         if(i<LOOKS_USB){unsigned n=0,v=menu_customize.value[s][LOOKS_VALUE+i];char value[12];mm_number(value,11,&n,v/10);mm_append(value,11,&n,".",1);mm_number(value,11,&n,v%10);menu_line(line,"BEAM LENGTH: ",value);}
          else menu_line(line,i==LOOKS_USB?"USB CONTROLLER  >":"SAVE AND EXIT","");
         }
         else if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
@@ -491,11 +492,10 @@ static __attribute__((noinline)) void menu_lane_preview(void)
  static const u8 middle[8]={15,39,55,71,87,103,119,135},half[3]={15,8,6},ground[3]={0x18,0x14,0x0c};
  static u32 tick;
  const struct cs_preferences *p=&menu_customize;u32 owner=fs_dp()?0:menu.owner,now=tick++%CYCLE;
- s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[owner][LOOKS_LANE],n=p->value[owner][LOOKS_BEAM];
+ s32 left=X+(owner?W-SIDE-LANE:SIDE),v=p->value[0][0],n=p->value[owner][LOOKS_VALUE];
  const short clip[4]={left,Y,LANE,LINE},back[4]={X,Y,W,H};
  if(!ok_lane_art())return;
- if(v<0)v=p->value[0][LOOKS_LANE];
- if(n<0)n=p->value[0][LOOKS_BEAM];
+ if(n<0)n=p->value[0][LOOKS_VALUE];
  BADGE_DRAW_AT(OK_LANE+2,left,Y+LINE-2,100,100,0,0,100,0,2,0,2);
  for(u32 i=0;i<8;i++){LOOP_PAD();
   u32 kind=!i?0:i&1?1:2,age=(now+CYCLE-i*STEP)%CYCLE,shade=ground[kind]*v/10;

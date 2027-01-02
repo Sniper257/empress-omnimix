@@ -53,7 +53,7 @@ def write(runtime, output, builder, input_hash, level_changes, *, bundled_custom
             group = 'skin'
         elif va in (0x1001d0, 0x152dc4, 0x2360f4):
             group = 'memory'
-        elif va in (0x19cdd0, 0x19cdd4, 0x196ad4):
+        elif va in (0x19cdd0, 0x19cdd4):
             group = 'unlock'
         elif p[0] == 'P':
             group = 'diagnostics'

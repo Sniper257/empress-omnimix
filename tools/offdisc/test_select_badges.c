@@ -20,14 +20,16 @@ static s32 story;
 static s32 behind;void stepup_behind(s32 layer){behind=layer;}static s32 figure;void dellar_begin(void){}void qpro_select(s32 layer){figure=layer;}
 static s32 mark,row_chart;s32 stepup_mark(s32 song,s32 d){(void)song;(void)d;return mark;}s32 party_row_chart(void){return row_chart;}
 s32 story_counts(s32 at){return story?(s32[]){3,12,14,20}[at]:-1;}
-static u32 mode_game[8]={0,0,1,3,4,5,6,7},mode_flow[1]={0x33};
-#define MODE_GAME mode_game
+static u32 mode_game[13][8],mode_flow[1]={0x33};
+#define MODE_GAME(row) mode_game[row]
 #define MODE_FLOW mode_flow
 static u8 state[0x700],*MS_STATE=state;
 static const u8 MIXED_DIFFS[4]={0,1,2,4};
 static s32 club_layer_shown=-1;
 u32 club_shown(s32 layer){club_layer_shown=layer;return 1;}
-static struct {u32 menu_look,home_game;} skin;
+enum { MODE_STANDARD, MODE_EXPERT, MODE_CLASS, MODE_BEGINNER, MODE_TUTORIAL, MODE_FREE, MODE_TRAINING, MODE_GALLERY, MODE_STATISTICS, MODE_OPTIONS,
+       MODE_CUSTOMIZE, MODE_RIVAL, MODE_SAVE, MODES, MODE_PARTY = MODES };
+static struct {u32 menu_look,home_game;u8 modes[16];} skin;
 enum {GAME_SIRIUS=1,GAME_RESORT,GAME_LINCLE};
 static const u8 *SELECT_WHEEL;
 static s32 song_catalog_row(s32 id){return id==-9||id==9?1:-1;}
@@ -73,12 +75,14 @@ static s32 named,name_x[2];
 #define name_draw(node) (name_x[named++&1]=I32((node)+8))
 static void ANIMATION_DRAW(u32 c,u32 a,u32 t,u32 f,const s32 *p){(void)t;under+=c==303&&a==36&&f==1&&p[13]==26;if(c==459)mode_drawn[mode_draws++&255]=a;}
 #undef GEM_LEVELS
+static s32 signs,sign_x;
+#define mode_sign_draw(scene,row,params) (signs++,sign_x=I32((params)+8))
 #include "select_badges.c"
 #define row_x(wheel,x,y) row_put(x,y,I32((wheel)+0x620),100)
 static u8 params[64];
 static s32 draw(s32 type,s32 x){memset(params,0,64);I32(params)=type;I32(params+8)=x;I32(params+12)=284;I32(params+0x18)=36;I32(params+0x38)=1;n=0;select_draw(params);assert(!I32(params+0x38)==(I32(params+8)!=x));return I32(params+8);}
 int main(void){
- static u8 wheel[0x700];
+ static u8 wheel[0xe10];
  u32 notes[2]={0,1u|3u<<4|2u<<18};                                      /* SP N CN, SP A MSS, DP X HCN */
  sdb.chart_notes=notes;sdb.badge[1]=101;sdb.badge[2]=102;sdb.badge[3]=103;
  I32(state+0x28)=-9;
@@ -116,26 +120,22 @@ int main(void){
  skin.home_game=GAME_LINCLE;skin.menu_look=3;assert(row_x(wheel,370,217)==371&&row_at.y==215&&row_x(wheel,380,217+28)==376&&row_at.y==249&&row_x(wheel,380,217-7*28)==376&&row_at.level==33);
  {s32 at=select_row(wheel,3,0,380,245,100,100);assert(n==1&&drawn[0].sprite==LOOK_CN&&drawn[0].x==at-28&&drawn[0].y==254);n=0;}
  skin.home_game=0;skin.menu_look=2;
- /* mode select's wheel: the game's modes, SIRIUS PS2's without RIVAL, both ways round, wherever the game has its list */
- for (s32 ps2=0;ps2<2;ps2++) for (s32 way=1;way<=12;way+=11) for (s32 at=0;at<6;at++) {
-  u8 modes[0x30]={0};s32 was,seen=0,rows=ps2?12:13;skin.home_game=ps2;I32(modes+0x24)=13-at;I32(modes+0x28)=at;was=mode_chosen(modes,0);assert(!was&&rows==MODE_ROWS);
-  for (s32 i=0;i<rows;i++) {
-   s32 row,mode;I32(modes+0x24)=(I32(modes+0x24)+way)%MODES;row=mode_chosen(modes,was);mode=(I32(modes+0x24)+at)%MODES;
-   assert(row==(was+(way==1?1:rows-1))%rows&&row_mode(row)==mode&&I32(modes+0x24)<MODES);was=row;seen|=1<<mode;
+ /* mode select's list: the modes the launcher gives a game (launcher/modes.h), both ways round; a mode that is gone: FREE */
+ {static const u16 has[3]={0x1768,0x17ff,0x17ff};
+ sdb.event=&event;
+ for (s32 game=0;game<3;game++) {
+  s32 n=0,party=game==2;skin.home_game=game;event.party.file[0][1]=party;memset(skin.modes,0,sizeof skin.modes);
+  for (s32 m=0;m<MODES;m++) {if(has[game]>>m&1)skin.modes[n++]=m;if(m==MODE_BEGINNER&&party)skin.modes[n++]=MODE_PARTY;}
+  skin.modes[15]=n;assert(n==(game?13-!party:7)&&MODE_ROWS==n);
+  for (s32 at=0;at<6;at++) for (s32 base=0;base<n;base++) {
+   u8 modes[0x30]={0};s32 row;I32(modes+0x24)=base;I32(modes+0x28)=at;row=mode_chosen(modes);
+   assert(row==(base+at)%n&&mode_row(row_mode(row))==row&&mode_party==(row_mode(row)==MODE_PARTY)&&(s32)mode_now==(mode_party?MODE_BEGINNER:row_mode(row)));
+   if (party)assert(mode_flow[0]==(mode_party?0x2du:0x33u)&&MODE_GAME(4)[7]==0x1cb00f1u&&MODE_GAME(4)[2]==(459u<<16|MODE_PARTY_NAME));
   }
-  assert(!was&&seen==(0x1fff&~(ps2?1<<MODE_RIVAL:0)));
- }
- /* .. and with PARTY MODE after BEGINNER, which is a mode of ours in the game's BEGINNER */
- sdb.event=&event;event.party.file[0][1]=1;
- for (s32 way=1;way<=12;way+=11) for (s32 at=0;at<6;at++) {
-  u8 modes[0x30]={0};s32 was=0;I32(modes+0x24)=13-at;I32(modes+0x28)=at;assert(MODE_ROWS==13);
-  for (s32 i=0;i<26;i++) {
-   s32 row;I32(modes+0x24)=(I32(modes+0x24)+way)%MODES;row=mode_chosen(modes,was);mode_words();
-   assert(row==(was+(way==1?1:12))%13&&mode_party==(row==4)&&row_mode(row)==(row==4?MODE_PARTY:(I32(modes+0x24)+at)%MODES)&&mode_row(row_mode(row))==row);
-   assert(mode_flow[0]==(row==4?0x2du:0x33u)&&mode_game[7]==(row==4?0x1cb00f1u:7u)&&mode_game[2]==(row==4?(459u<<16|MODE_PARTY_NAME):1u));was=row;
-  }
-  assert(!was);
- }
+  for (s32 m=0;m<7;m++) {u8 save[8]={0};save[4]=m;mode_party=0;assert(row_mode(mode_start(save))==(has[game]>>m&1?m:MODE_FREE));}
+  if (party) {u8 save[8]={0};save[4]=MODE_BEGINNER;mode_party=1;assert(mode_start(save)==4);mode_party=0;}
+  {u8 sign[64]={0};I32(sign+8)=100;signs=0;for(s32 k=0;k<MODES;k++)mode_sign(0,k,sign);assert(signs==n&&sign_x==100+(13-n)*45/2&&I32(sign+8)==100);}
+ }}
  in_party=1;event.party.fans[0]=0;event.party.fans[1]=1200;memset(params,0,64);n=0;look_fans(params);assert(!n);I32(params+0x14)=100;look_fans(params);
  assert(n==13&&drawn[5].sprite==LOOK_FANS&&drawn[5].x==344-6*17&&drawn[5].y==281&&drawn[9].sprite==LOOK_FANS+1&&drawn[9].x==344-4*17&&drawn[9].y==333);n=0;
  story=1;look_fans(params);assert(n==7&&drawn[0].sprite==LOOK_FANS+3&&drawn[0].x==283&&drawn[0].y==261&&drawn[1].sprite==LOOK_FANS+2&&drawn[2].sprite==LOOK_FANS+1&&drawn[2].x==309&&drawn[5].sprite==LOOK_FANS&&drawn[5].y==283);story=0;n=0;in_party=0;

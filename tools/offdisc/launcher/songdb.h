@@ -81,6 +81,10 @@ typedef struct {                       /* per music-select context */
 
 /* skin settings (launcher Skin settings menu); the launcher finds this through vdisc.txt "skin <addr>" */
 enum { GAME_SIRIUS = 1, GAME_RESORT, GAME_LINCLE };   /* launcher/home.h HOMES */
+#define OMNIMIX_RIVAL 0                 /* 1: OMNIMIX has RIVAL and all that shows one again (launcher/modes.h, launcher/rivals.h, rivals.c) */
+/* mode select's, in EMPRESS's order; PARTY MODE or STEP UP is a PS2 game's own: to the game BEGINNER with other words and another flow */
+enum { MODE_STANDARD, MODE_EXPERT, MODE_CLASS, MODE_BEGINNER, MODE_TUTORIAL, MODE_FREE, MODE_TRAINING, MODE_GALLERY, MODE_STATISTICS, MODE_OPTIONS,
+       MODE_CUSTOMIZE, MODE_RIVAL, MODE_SAVE, MODES, MODE_PARTY = MODES };
 typedef struct {
     u32 lane_tint;                     /* lane sprites' vertex colour 0x00BBGGRR, 0x80 = 1.0 (draw_hook, songdb.S) */
     u32 note_zoom;                     /* +4  note zoomY % for the game's own note sprites (note_hook) */
@@ -105,6 +109,8 @@ typedef struct {
     u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
+    u8 modes[16];                      /* +160 mode select's rows, MODE_*; the last byte: how many (launcher/modes.h) */
+    u32 rivals;                        /* +176 0: nothing of them is there (launcher/rivals.h) */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY

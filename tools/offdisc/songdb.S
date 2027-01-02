@@ -597,6 +597,17 @@ free_load_hook:
         FRAME_HOOK free_frame_hook, free_background
         FRAME_HOOK mode_frame_hook, mode_wheel          # 0x15abbc
 
+        # Where mode select asks which mode is chosen (row % 13): at the sum, with the division in the delay slot, whose remainder is
+        # the mode's number instead (select_badges.c)
+        .globl mode_hook
+mode_hook:
+        mfhi $at
+        lui $at, %hi(mode_now)
+        lw $at, %lo(mode_now)($at)
+        nop
+        jr $ra
+        mthi $at
+
         # The song wheel's two row routines (wheel, row, difficulty, ?, x, y, ...): the first has its scale in t2 and t3 and
         # its opacity on the stack, the second only an opacity, in t2.
         .macro ROW_AT y, level

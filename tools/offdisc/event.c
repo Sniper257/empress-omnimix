@@ -675,8 +675,7 @@ s32 customize_open(u8 *state, s32 kind, s32 n)
     if (skin.home_game == GAME_LINCLE) return shop_open(kind, n);
     if (skin.home_game == GAME_RESORT) return !kind ? frame_won(n) : kind != 5 || narrator_won(n);
     if (skin.home_game && sdb.event) return !kind ? frame_won(n) : kind == 1 ? cover_won(n) : kind == 2 ? n != OWN_TURNTABLE || item_won(0) : kind == 3 ? n != OWN_EXPLOSION || item_won(1) : kind != 4 || music_won(n);
-    ((void (*)(u8 *, s32, s32))0x196560)(state, kind, n);
-    return state[4 + kind * 0x4d + n];
+    return 1;                                                   /* OMNIMIX: all from the start */
 }
 /* The game says NEW of CUSTOMIZE on the menu, of the row and of the choice until that was seen: here only of SIRIUS's turntable
  * and explosion, as the others have pop-ups, and of nothing in the other arcades' games. 0x196a40: whether a choice is new */

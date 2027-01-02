@@ -18,7 +18,8 @@ _Static_assert(sizeof(unsigned)==4 && sizeof(int)==4 && sizeof(struct cs_prefere
 static int cs_get(const struct cs_preferences *p,unsigned k){return *(const int *)((const char *)p+4+k*4);}
 static void cs_put(struct cs_preferences *p,unsigned k,int v){*(int *)((char *)p+4+k*4)=v;}
 static void cs_defaults(struct cs_preferences *p){p->version=CS_VERSION;for(unsigned k=0;k<CS_KEYS;k++){MM_PAD();cs_put(p,k,k<3?10:k==21?0:k>=19?100:-1);}}
-static void cs_players(struct cs_preferences *p){for(unsigned k=0;k<3;k++){MM_PAD();if(p->value[1][k]<0)p->value[1][k]=p->value[0][k];}}
+/* Lane brightness is one for both players: value[1][0] stays unset, so lanebright2 of older versions leaves the file */
+static void cs_players(struct cs_preferences *p){p->value[1][0]=-1;for(unsigned k=1;k<3;k++){MM_PAD();if(p->value[1][k]<0)p->value[1][k]=p->value[0][k];}}
 static int cs_parse(struct cs_preferences *p,const char *text,unsigned n){unsigned seen=0;
  for(unsigned at=0;at<n;){unsigned end=at;while(end<n&&text[end]!='\n'){MM_PAD();end++;}
   for(unsigned k=0;k<CS_KEYS;k++){MM_PAD();if(mm_key(text+at,end-at,cs_keys[k])){int v;unsigned f=k&3;if((seen&(1u<<k))||mm_integer(text+at,end-at,mm_length(cs_keys[k]),&v)||v<(k<8?cs_low[f]:k==19||k==20?70:0)||v>(k<8?cs_high[f]:k<10?3:k==10?7:k<17?cs_art_high[(k-11)%3]:k<19||k==21?1:130)|| ((k==19||k==20)&&v%10))return -1;seen|=1u<<k;cs_put(p,k,v);}}
