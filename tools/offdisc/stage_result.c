@@ -39,14 +39,26 @@ static s32 result_combo(void)
     s32 style = qpro_style();
     return style < 4 ? event_combo(ev_result(style == 1)) : event_combo(ev_result(0)) || event_combo(ev_result(1));
 }
-/* 0x183a44: which picture stands behind a result, -1 none. That of the stage which reached the ONE MORE EXTRA STAGE has the arcade's own, in
- * the place of the gallery's first container: BEHIND and the five after it come in with the animations that fade in (sirius_screens.py, RESULT) */
+/* The result of a stage that reached one more has the arcade's own picture behind it: the EXTRA STAGE's for the ONE MORE EXTRA STAGE, the
+ * third one's for the first event or for LINCLE KINGDOM's bosses (SIRIUS 0x45ec51, Resort Anthem 0x1005ac87, Lincle 0x1005ca90). For
+ * PARALLEL ROTATION's folder the arcade has none. */
+enum { BEHIND_MORE, BEHIND_MORE_OTHER, BEHIND_EXTRA, BEHIND_BOSSES };       /* of event.behind */
+static s32 behind_which(void)
+{
+    s32 next = sdb.event->next;
+    if (!ev_standard() || party_on()) return -1;
+    if (EV_STAGE == 3 && EV_KIND == 10) return next < 0 || next == EV_PREVIEW ? -1 : next == EV_BONUS ? BEHIND_MORE : BEHIND_MORE_OTHER;
+    if (EV_STAGE != 2 || !EV_KIND) return -1;
+    return sdb.event->folder == EV_OPENING ? BEHIND_EXTRA : kingdom_bosses() ? BEHIND_BOSSES : -1;
+}
+/* 0x183a44: which picture stands behind a result, -1 none. Ours takes the place of the gallery's first container: BEHIND and the
+ * five after it come in with the animations that fade in (sirius_screens.py, RESULT) */
 #define BEHIND 0x1a
 s32 result_picture(u8 *scene)
 {
     static u32 own[2];
-    s32 n = result_native(scene), more = rotation_on() && ev_standard() && !party_on() && EV_STAGE == 3 && EV_KIND == 10, next = more ? sdb.event->next : -1;
-    const u32 *file = next < 0 || next == EV_PREVIEW ? 0 : sdb.event->behind[next != EV_BONUS];
+    s32 n = result_native(scene), which = rotation_on() ? behind_which() : -1;
+    const u32 *file = which < 0 ? 0 : sdb.event->behind[which];
     u32 *shown = BEHIND_TABLE + BEHIND * 2, *entry = skin_word(SKIN_ENTRIES + GALLERY_FIRST * 16);
     if (!own[1]) { own[0] = shown[0]; own[1] = shown[1]; }
     shown[0] = own[0]; shown[1] = own[1];

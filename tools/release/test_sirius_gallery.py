@@ -50,18 +50,21 @@ class Pictures(unittest.TestCase):
         self.assertEqual((int(first[1]), G.MORE), (G.LAST, define('GALLERY_PLACES') - define('GALLERY_OWN')))
         self.assertEqual(G.OWN, 7)                      # place 48, as the Builder says
 
-    def test_lincles_pictures_for_one_more_are_those_the_launcher_takes(self):
+    def test_the_later_arcades_pictures_for_a_stage_more_are_those_the_launcher_takes(self):
         import lincle_gallery
         launcher = (OFFDISC / 'launcher' / 'main.c').read_text(encoding='utf-8')
-        places = [int(n) for n in re.search(r'lincle\[2\] = \{ (\d+), (\d+) \}', launcher).groups()]
+        places = [int(n) for n in re.search(r'lincle\[BEHIND_FILES\] = \{ ([\d, ]+) \}', launcher)[1].split(',')]
         first = (OFFDISC / 'gallery.c').read_text(encoding='utf-8')
         self.assertIn('LINCLE_TITLE = 6, LINCLE_RINGS, LINCLE_BOSS, LINCLE_GUARDIAN, LINCLE_SHADE, LINCLE_DIAVOLO', first)
-        self.assertEqual([lincle_gallery.SECRETS[n - 2][0] for n in places], ['result_boss_onemore_basic', 'result_boss_onemore'])
+        self.assertEqual([lincle_gallery.SECRETS[n - 2][0] for n in places], ['result_boss_onemore_basic', 'result_boss_onemore', 'result_boss_extra', 'result_boss'])
+        songs = re.search(r'event_songs\[\]\[EVENT_SONGS\] = \{.+?\},\s*\{(.+?)\}', (OFFDISC / 'launcher' / 'courses.h').read_text(encoding='utf-8'), re.S)[1].split(',')
+        resort = [int(n) for n in re.search(r'resort\[BEHIND_FILES\] = \{ ([\d, ]+) \}', launcher)[1].split(',')]
+        self.assertEqual([int(songs[n]) for n in resort if n], [18032, 18051])
 
-    def test_what_stands_behind_the_result_that_reached_one_more(self):
+    def test_what_stands_behind_a_result_that_reached_a_stage_more(self):
         import sirius_screens
         self.assertEqual(sirius_screens.RESULT[17:20], ['RESULT_EXPERTBG', 'RESULT_EXPERTBG_1P', 'RESULT_EXPERTBG_2P'])      # 0x25c8fc, for 0x1a to 0x1f
-        self.assertEqual([name for _, name in G.sirius_pictures.BEHIND], ['ONEMORE', 'ONEMORE2'])
+        self.assertEqual([name for _, name in G.sirius_pictures.BEHIND], ['ONEMORE', 'ONEMORE2', 'EXTRA'])
         self.assertLessEqual({folder for folder, _ in G.sirius_pictures.BEHIND}, {*G.sirius_pictures.FOLDERS})
         self.assertIn('look_file("%s", i)' % G.sirius_pictures.BEHIND_FILE, (OFFDISC / 'launcher' / 'main.c').read_text(encoding='utf-8'))
 
