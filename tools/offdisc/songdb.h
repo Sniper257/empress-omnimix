@@ -180,7 +180,7 @@ static inline void skin_judge_sprites(skin_t *s, u32 k)
 #define RM_ASSIST 32u
 #define RM_DJLEVEL 64u
 #define RM_TINT 128u
-/* ACCURACY MODE: a PS2 game with what its arcade has and no more. skin.accurate has what goes (launcher/home.h): sections of ReMOD,
+/* ACCURACY MODE: the PS2 version that the arcade never had: EMPRESS CS with what that arcade brought, and no more. skin.accurate has what goes (launcher/home.h): sections of ReMOD,
  * which are not applied then, so that RM_ACTIVE is 0 for them, and things of ours, for which the runtime asks gone(). */
 #define AC_REMOD (RM_DETAIL | RM_RRAN | RM_EXHARD | RM_ASSIST)
 #define AC_NOTES 256u       /* CUSTOMIZE's row of notes */

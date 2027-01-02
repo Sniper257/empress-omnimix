@@ -249,7 +249,8 @@ PS2接続のコントローラーと設定済みのUSBコントローラーは�
   と表示されている間に START（どのコントローラーでも可）を押し続けると
   メニューが出ます。
 - Accuracy mode（SIRIUS PS2、RESORT ANTHEM PS2、LINCLE PS2）：
-  そのアーケードにあるプレーオプションだけになります。切ると選んでいたものが
+  その作品の PS2 版にあったはずのプレーオプション（EMPRESS のものと
+  アーケードで加わったもの）だけになります。切ると選んでいたものが
   戻り、EX-HARD クリアの記録も消えません。
 - Bind USB controller：各プレイヤーのUSBコントローラーを割り当て・設定します。
 - Change game file location：別のインストール先を選びます。

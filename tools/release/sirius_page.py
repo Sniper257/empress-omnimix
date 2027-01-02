@@ -13,7 +13,7 @@ import text_raster as R
 
 FILE = 'skins/menus/%s/page.bin'
 FOLDERS = 'RESOLUTION', 'USB CONTROLLERS', 'ACCURACY MODE', 'START GAME'
-ACCURACY = [('ARCADE OPTIONS ONLY', FOLDERS[2], state) for state in ('OFF', 'ON')]     # its card, as a song's: what it does, whether it is on
+ACCURACY = [('NO ADDED OPTIONS', FOLDERS[2], state) for state in ('OFF', 'ON')]     # its card, as a song's: what it does, whether it is on
 # as cache_builder.c lists them: on the wheel; the title card's genre, title and artist
 VALUES = ('480i', ('CLASSIC VIDEO OUTPUT', '480i', 'INTERLACED')), ('480p', ('COMPONENT OUTPUT FULL IMAGE', '480p', 'PROGRESSIVE SCAN')), \
     ('480p (448 lines)', ('COMPONENT OUTPUT CLASSIC IMAGE', '480p', 'PROGRESSIVE SCAN'))

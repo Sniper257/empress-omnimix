@@ -11,10 +11,10 @@ NOWHERE = {'RM_DETAIL', 'RM_RRAN', 'RM_ASSIST', 'AC_LANE', 'AC_COUNTS'}
 class AccuracyMode(unittest.TestCase):
     def test_each_game_goes_without_what_its_arcade_has_not(self):
         home = read('launcher', 'home.h')
-        both = set(re.search(r'#define NO_ARCADE_HAS \((.+)\)', home)[1].split(' | '))
-        rows = [set(r.split(' | ')) for r in re.findall(r'(?m), (NO_ARCADE_HAS[^}]*) \},$', home)]
+        both = set(re.search(r'#define NEVER_THERE \((.+)\)', home)[1].split(' | '))
+        rows = [set(r.split(' | ')) for r in re.findall(r'(?m), (NEVER_THERE[^}]*) \},$', home)]
         self.assertEqual(both, NOWHERE)
-        self.assertEqual([r - {'NO_ARCADE_HAS'} for r in rows], [{'RM_EXHARD', 'AC_NOTES'}, {'RM_EXHARD', 'AC_NOTES'}, set()])      # Lincle's arcade has both
+        self.assertEqual([r - {'NEVER_THERE'} for r in rows], [{'RM_EXHARD', 'AC_NOTES'}, {'RM_EXHARD', 'AC_NOTES'}, set()])      # Lincle's arcade has both
 
     def test_its_bits_are_no_others(self):
         header = read('songdb.h')
