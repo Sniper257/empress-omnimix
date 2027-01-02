@@ -19,7 +19,8 @@ import os
 import struct
 from pathlib import Path
 
-from home_games import RESORT, SIRIUS, home_of, older
+import arcade_titles
+from home_games import HOMES, RESORT, SIRIUS, home_of, older
 
 CONTAINER = 'a/40/29'
 CONTAINER_BYTES = 139264
@@ -257,7 +258,7 @@ def redraw(px, w, h, clear, palette, stops, near, even=False):
     peak = lit[len(lit) * 9 // 10] if lit else 255
     count = [sum(lum[y * w + x] > peak * (.4 if even else .6) for x in range(w)) for y in range(h)]
     rows = [y for y in range(h) if count[y] > (max(count) * LINE if even and y > h // 2 else 0)] or [0]
-    cache, out, whole = {}, bytearray(), peak
+    cache, out, whole = {}, [], peak
     for y in range(h):
         if even:
             peak = max(lum[y * w:(y + 1) * w])
@@ -274,7 +275,7 @@ def redraw(px, w, h, clear, palette, stops, near, even=False):
                 t = min(lum[y * w + x] / peak, 1)
                 cache[y, i] = near([v * t for v in grad])
             out.append(clear if i == clear else cache[y, i])
-    return bytes(out)
+    return out
 
 
 def pixels_at(container, number):
@@ -363,7 +364,7 @@ class Large:
             raise ValueError('Not a large title')
         pixels = data[12:].translate(self.table)
         if style in self.stops:
-            pixels = redraw(pixels, w, h, clear, self.palette, self.stops[style], self.near[style], even=True)
+            pixels = bytes(redraw(pixels, w, h, clear, self.palette, self.stops[style], self.near[style], even=True))
         elif pixels == data[12:]:
             raise ValueError('Nothing to change')
         return data[:12] + pixels
@@ -484,12 +485,12 @@ class Plan:
     def paint(self, px, w, h, clear, style):
         """Pixels of the original palette in style's gradient (or only remapped, for a style without one)."""
         if style in self.blue:
-            return redraw(px, w, h, clear, self.old, self.blue[style], lambda c: self.near(c, self.native), even=True)
+            return bytes(redraw(px, w, h, clear, self.old, self.blue[style], lambda c: self.near(c, self.native), even=True))
         entries = self.style.get(style)
         if entries is None:
             return bytes(self.lut[i] for i in px)
         rows = self.rows.get(style)
-        return redraw(px, w, h, clear, self.old, rows or shades(self.colours[style], self.n)[:2], lambda c: self.near(c, entries + [self.black]), even=bool(rows))
+        return bytes(redraw(px, w, h, clear, self.old, rows or shades(self.colours[style], self.n)[:2], lambda c: self.near(c, entries + [self.black]), even=bool(rows)))
 
 
 _record = {}
@@ -536,7 +537,7 @@ def fingerprint(root):
                 if e.is_file():
                     st = e.stat()
                     h.update(b'%s/%s/%s %d %d\n' % (style.encode(), song.encode(), e.name.encode(), st.st_size, st.st_mtime_ns))
-    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED, OFF, OTHER_SONGS):
+    for name in (CONTAINER, EXE, RECORD, CHOSEN, APPLIED, OFF, OTHER_SONGS, arcade_titles.FOLDER + '/' + arcade_titles.ID, arcade_titles.WHEEL):
         try:
             st = (Path(root) / name).stat()
             h.update(b'%s %d %d\n' % (name.encode(), st.st_size, st.st_mtime_ns))
@@ -668,6 +669,7 @@ def looked(root):
 
 def all_grey(root, progress=print):
     """No colours: MEGAMIX's grey titles again, and EMPRESS's own pink and cyan ones grey like them."""
+    (root / arcade_titles.WHEEL).unlink(missing_ok=True)
     load(root)
     data, now = original(root), (root / CONTAINER).read_bytes() if (root / CONTAINER).is_file() else b''
     pair = _record.get(CONTAINER)
@@ -703,7 +705,10 @@ def recolour(root, progress=print, batch=64):
         chosen.update({k: TEAL[0] for _, k in PREVIEW.values() if chosen.get(k) == COLOURS[k]})
     own, others = resort(root) if RESORT.style in chosen else {}, read_others(root)
     chosen.update({k: colour for k, (colour, *_) in own.items()})
-    wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, DRAWN))
+    made = arcade_titles.Made(root)
+    if set(read_chosen(root)) | grey & {h.style for h in HOMES}:       # colours of the player's own
+        made.id = ''
+    wanted = dict({k: '#%06x' % v for k, v in chosen.items()}, **dict.fromkeys(blues, DRAWN), **{arcade_titles.FOLDER: made.id} if made.id else {})
     try:
         applied = json.loads((root / APPLIED).read_text(encoding='utf-8'))
     except (OSError, ValueError):
@@ -738,7 +743,13 @@ def recolour(root, progress=print, batch=64):
     if sha(coloured) != now:
         jobs.append((CONTAINER, CONTAINER_SHA, coloured))
     dressed = lambda name, style: next((k for k in own if k == '%s %s' % (style, others.get('/'.join(name.split('/')[1:3])))), style)
-    sprites = [(name, dressed(name, style), plan.sprite) for name, style in wheel_sprites(root)]
+    wheels = wheel_sprites(root)
+    palette = made.wheel([name for name, _ in wheels])
+    if palette:
+        write(root / arcade_titles.WHEEL, palette)
+    else:
+        (root / arcade_titles.WHEEL).unlink(missing_ok=True)
+    sprites = [(name, dressed(name, style), plan.sprite) for name, style in wheels]
     if large:
         if large.data != original(root, LARGE):         # the palette with the other colours: before the titles that use it
             now = sha((root / LARGE).read_bytes()) if (root / LARGE).is_file() else None
@@ -748,6 +759,8 @@ def recolour(root, progress=print, batch=64):
             elif now != sha(large.data):
                 jobs.append((LARGE, LARGE_SHA, large.data))
         sprites += [(name, dressed(name, style), large.sprite) for name, style in wheel_sprites(root, LARGE_LINE) if style in large.stops or large.data != original(root, LARGE)]
+    else:
+        sprites += [(name, style, None) for name, style in wheel_sprites(root, LARGE_LINE) if made.file(name)]
     done = 0
     for at in range(0, len(sprites) or 1, batch):
         for name, style, draw in sprites[at:at + batch]:
@@ -758,7 +771,8 @@ def recolour(root, progress=print, batch=64):
             digest = sha(before)
             if record.get(name, [None, None])[1] != digest:
                 try:
-                    jobs.append((name, digest, draw(before, style)))
+                    arcades = made.file(name) if palette or draw != plan.sprite else None
+                    jobs.append((name, digest, arcades or draw(before, style)))
                 except ValueError:
                     pass
         if jobs:

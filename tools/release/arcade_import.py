@@ -117,7 +117,7 @@ def need_packages(*modules):
                  '  py -m pip install -r requirements-arcade.txt' % ', '.join(missing))
 
 
-def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None):
+def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None, later=None):
     """What every installation needs of the skins: its songs' titles (but for those just made; those of the Resort Anthem
     and Lincle arcades where their data is given), the styles' logos and the charge notes."""
     lists = music_lists(contents)
@@ -130,7 +130,7 @@ def titles_and_holds(contents, megamix, work, made, older=(), infinitas=None):
         import older_titles
         found = older_titles.titles(older)
         if found:
-            older_titles.apply(found, megamix, work, songs)
+            older_titles.apply(found, megamix, work, songs, older_titles.titles([later]) if later else None)
     import arcade_batch
     import style_logos
     print('== the styles\' logos')
@@ -294,7 +294,7 @@ def main(argv=None):
 
     home, older = home_games.home_of(megamix), [a.resort] * bool(a.resort) + a.older
     if not a.skip_skins or home and not a.only:
-        titles_and_holds(contents, megamix, work, made, older, a.infinitas_logo)
+        titles_and_holds(contents, megamix, work, made, older, a.infinitas_logo, a.notes)
         if home is home_games.RESORT:
             resort_look(contents, older, megamix, work, a.disc)
         elif home is home_games.LINCLE:

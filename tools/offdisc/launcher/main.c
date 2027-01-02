@@ -2507,7 +2507,9 @@ static int custom_art_build(void)
 /* title sprites (wheel, big title, genre, artist containers 0x12a..): .spr files back to back in cache/sprites.bin,
  * offsets per song slot in sdb->spr_off; the runtime loads them into SPR_ROWS-row slots (songdb.c spr_get) */
 #define SPR_CONT 0x12a
-static const int SPR_ROWS[NSPR] = { 24, 48, 16, 24 }, SPR_N[NSPR] = { SPR_SLOTS, 6, 6, 6 };
+static const int SPR_ROWS[NSPR] = { 24, 48, 16, 24 }, SPR_N[NSPR] = { SPR_SLOTS, 1, 6, 6 };
+#define SPR_OWN 1                       /* large titles: one slot, whose sheet has the palette of the title that is in it (songdb.c spr_ensure) */
+#define WHEEL_PALETTE "songs/wheel.pal" /* of all wheel titles, where they are an arcade's own (release/older_titles.py) */
 static FILE *bank;
 static u32 bank_pos;
 #include "wheel_bank.h"
@@ -2519,7 +2521,7 @@ static int spr_bank_add(int c, int k, const char *path)
     u8 *b = (u8 *)slurp(path, &len);
     if (!b || len < 12 || memcmp(b, "SPR1", 4)) { logf_("bad sprite %s\n", path); free(b); return -1; }
     { int w=b[4]|b[5]<<8,h=b[6]|b[7]<<8;
-      if(w>SPR_W || h>48 || len!=12+w*h) {
+      if(w>SPR_W || h>48 || len!=12+w*h+(b[11]?0x400:0) || (b[11] && c!=SPR_OWN)) {
         logf_("invalid sprite dimensions/length: %s\n",path);free(b);return -1;
       }
     }
@@ -2542,7 +2544,7 @@ static int spr_containers(void)
     for (c = 0; c < NSPR; c++) {
         u32 *ent = (u32 *)(DATA1_TAB + (SPR_CONT + c) * 16), lba = DATA1_LBA + ent[1], sec, size, at, first;
         const ext_t *e;
-        u8 *data, *out;
+        u8 *data, *out, *pal = 0;
         int len, outlen;
         char err[96], rel[64], path[200];
         if (!spr_seen[c] && !c) continue;
@@ -2551,9 +2553,10 @@ static int spr_containers(void)
         if (!(data = (u8 *)slurp((char *)(RES_LO + e->path) + strlen(DEV), &len))) {
             logf_("container #%d: cannot read\n", SPR_CONT + c); errs++; continue;
         }
-        out = cont_strips(data, len, SPR_CONT + c, spr_sheet[c], spr_clear[c], SPR_W, SPR_ROWS[c], SPR_N[c],
+        if (!c && fsize(WHEEL_PALETTE) == 0x400) pal = (u8 *)slurp(WHEEL_PALETTE, &outlen);
+        out = cont_strips(data, len, SPR_CONT + c, spr_sheet[c], pal, spr_clear[c], SPR_W, SPR_ROWS[c], SPR_N[c],
                           sdb->n_new+(c!=0), &first, &outlen, err, sizeof err);
-        free(data);
+        free(data); free(pal);
         if (!out) { logf_("container #%d: %s\n", SPR_CONT + c, err); errs++; continue; }
         snprintf(path, sizeof path, "d%04d", SPR_CONT + c);
         if (cache_publish(rel, sizeof rel, path, out, outlen, 0)) { free(out); errs++; continue; }

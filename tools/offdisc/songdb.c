@@ -1010,7 +1010,7 @@ static const u8 *spr_source(s32 c,s32 k,u32 rows)
             if(spr_u32(p)!=0x31525053u)break;
             w=spr_u16(p+4);h=spr_u16(p+6);
             if(!w || !h || w>SPR_W || h>48)break;
-            if(h>rows)h=rows;need=12+w*h;
+            need=12+w*(h>rows && !p[11]?rows:h)+(p[11]?0x400:0);
             if(need<=spr_read_bytes-(off-spr_read_off))return p;
             start=off;
         }
@@ -1109,7 +1109,7 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     spr_cache_t *sc = &sdb.spr[c];
     u8 *rects = (u8 *)(long)*(u32 *)(e + 0x214), *rect = SONG_RECT(sc, rects, k), *strip, *desc, *px;
     u32 i, j, w, h, sw, y0, n;
-    const u8 *source=spr_buf;
+    const u8 *source=spr_buf, *palette;
     int retained=c==0 && result_title_has(sdb.spr_lba,sdb.spr_off[k*NSPR+c]);
     for (j = 0; j < sc->n; j++) {
         if (sc->key[j] == k) break;
@@ -1163,11 +1163,13 @@ static void spr_ensure(s32 c, u8 *e, s32 k)
     if(spr_u32(source)!=0x31525053u)goto bad_sprite;
     w = spr_u16(source+4); h = spr_u16(source+6);
     if (!w || !h || w>sw || h>48) goto bad_sprite;
+    palette = source[11] ? source + 12 + w * h : (const u8 *)(long)*(u32 *)(e + 0x18 + spr_u16(source + 8) * 0x10);
     if(h>sc->rows)h=sc->rows;
     n = w * h;
     if (n > sizeof spr_buf - 12) goto bad_sprite;
     if(retained){if(12+n>result_title.bytes)goto bad_sprite;}
     sheet_put(px, sw, y0 & 1023, sc->rows, source + 12, w, h, source[10]);
+    if (c == 1) memcpy_((u8 *)(long)*(u32 *)(desc + 8), palette, 0x400);     /* a large title has its sheet to itself */
     *(u16 *)rect = 0; *(u16 *)(rect + 2) = y0; *(u16 *)(rect + 4) = w; *(u16 *)(rect + 6) = h;
     for (i = 0; i < (u32)N_TEX; i++) {                 /* re-upload the sheet */
         if (*(u32 *)(TEXCACHE + i * 0x18 + 4) == (u32)(long)px) *(unsigned long long *)(TEXCACHE + i * 0x18 + 0x10) = 0;

@@ -29,10 +29,10 @@ u8 *cont_replace(const u8 *data, int len, int idx, spr_t *s, int n, void (*edit)
  * memory in the game. A sheet's closest colours are merged where its palette has no room for theirs */
 u8 *cont_paint(const u8 *data, int len, const spr_t *s, int n, int *outlen, char *err, int errlen);
 /* the container with n blank sprite slots added: full-width strips of `strip` rows (multiple of 8) on new sheets of
- * width W (multiple of 128), palette of `sheet`, filled with index `clear`, followed by `songs` empty (0x0) sprites,
- * one per song (the runtime points them at a strip); *first = the first slot's sprite index (songs from first + n) */
-u8 *cont_strips(const u8 *data, int len, int idx, int sheet, int clear, int W, int strip, int n, int songs,
-                u32 *first, int *outlen, char *err, int errlen);
+ * width W (multiple of 128), palette `pal` or else that of `sheet`, filled with index `clear`, followed by `songs`
+ * empty (0x0) sprites, one per song (the runtime points them at a strip); *first = the first slot's sprite index (songs from first + n) */
+u8 *cont_strips(const u8 *data, int len, int idx, int sheet, const u8 *pal, int clear, int W, int strip, int n,
+                int songs, u32 *first, int *outlen, char *err, int errlen);
 /* one sprite as RGBA (PS2 alpha 0..0x80), malloc'd, w x h; 0 on failure */
 u32 *cont_sprite_rgba(const u8 *data, int len, int sprite, int *w, int *h);
 /* the container's metadata chunk, decompressed (malloc'd, *mlen bytes); 0 on failure */
