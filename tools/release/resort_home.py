@@ -503,6 +503,12 @@ def hers(native, number):
         native.palettes = changed
 
 
+def kept_hers(native, *numbers):
+    """Sprites that stay as EMPRESS has them."""
+    for n in numbers:
+        native.sprites[n].image = hers(native, n)
+
+
 def begun(native, arts):
     """What EMPRESS shows, her colours changed."""
     recoloured(native, arts.colours)
@@ -701,6 +707,7 @@ PAGE_WINDOW = -40, 50, 680, 470
 STATISTICS_BACK, STATISTICS_NOTE = 0, (13, 432, 626, 462)
 STATISTICS_GONE = (*range(264, 267), *range(310, 314), *range(340, 345), 370, 371)
 STATISTICS_NAMES, STATISTICS_BY = 8, (66, -15)          # the animation with the name of what is counted, beside a wider title now
+STATISTICS_RING = 5, 6, 263                             # the judgements' ring, its shade and its button in greys: some of them are as dark blue as her edges (own_colours)
 DATA = (48, 46, 52), (24, 22, 28)                       # the colours of its windows, above and below
 RECORDS_BACK, RECORDS_TOP, RECORDS_GONE = 0, 22, (15, 26, 67, 68, 95, 96, 127, 128)
 RECORDS_HINTS, RECORDS_LINES, RECORDS_DOWN = 38, (88, 89, 141), 4
@@ -729,6 +736,7 @@ def statistics(native, arts):
     names = native.animations[STATISTICS_NAMES]
     names.records = [r.moved(*STATISTICS_BY) if r.kind == CALLBACK else r for r in names.records]
     blank(native, *STATISTICS_GONE)
+    kept_hers(native, *STATISTICS_RING)
     sirius_home.statistics(native, None, M)
     return finished(native, before)
 
