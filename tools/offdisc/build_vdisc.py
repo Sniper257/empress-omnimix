@@ -191,6 +191,7 @@ HOOKS = {**{va: (JAL(0x1f5830), 'jal', 'party_sign_hook') for va in (0x2025ec, 0
          0x200240: (0x27bdff70, 'j', 'eighth_callback_hook'), 0x200244: (0xffbf0060, None, None),
          0x135210: (0x27bdffc0, 'j', 'eighth_anim_hook'), 0x135214: (0x3c030035, None, None),
          0x1ff298: (JAL(0x12fae0), 'jal', 'eighth_bomb_hook'),
+         0x1fb404: (JAL(0x131390), 'jal', 'judge_line_hook'), 0x1fb554: (JAL(0x131390), 'jal', 'judge_line_hook'),
          0x1ff50c: (JAL(0x20fb50), 'jal', 'ca_particle_hook'),
          0x1fafe0: (JAL(0x1ff7d0), 'jal', 'eighth_progress_hook'),
          0x1faff0: (JAL(0x1fb650), 'jal', 'eighth_turntable_hook'), 0x1fb87c: (JAL(0x131390), 'jal', 'older_disc_hook'),

@@ -97,11 +97,12 @@ static void ac_show(u32 s,u32 kinds)
  FH_COVER(s)=(short)(kinds&AC_SUD?ac.sud[o]:kinds&AC_HID?AC_FULL-ac.hid[o]:AC_FIRST);
  FH_VISIBLE(s)=ac.out[o]&&kinds&(AC_SUD|AC_HID);
  fh_byte(0x2ad568+s)=0;
- if(RM_ACTIVE(RM_LIFT))LIFT_REMOD(s)=kinds&AC_LIFT?ac.lift[o]:0;
  if(s!=o)return;
  if(kinds&AC_LIFT||!AC_KEEPS())fh_store(&menu_control.options.ac_lift[o],kinds&AC_LIFT?(u32)ac.lift[o]:AC_FIRST);
 }
 static s32 ac_hidden(u32 s){return ac.hid[ac_owner(s)];}
+static u32 ac_lifted(u32 s){return fh_active_mask()&(1u<<s)&&ac_kinds(s)&AC_LIFT;}
+static s32 ac_lift_height(u32 s){return ac.lift[ac_owner(s)];}
 static void ac_start(void)
 {
  ac_song_key(ac.song);

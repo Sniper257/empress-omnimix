@@ -6,8 +6,10 @@
 #endif
 u32 lift_y[2];
 static u32 lift_route_mask;
-static u32 lift_on(u32 side){return side<2&&!RM_ACTIVE(RM_LIFT)&&fs_word(0x2ad5e8)&&(fh_active_mask()&(1u<<side))&&menu_control.options.lift[fs_dp()?0:side];}
-static u32 lift_pixels(u32 side){if(!lift_on(side))return 0;u32 n=menu_control.options.lift_height[fs_dp()?0:side];return n>265?265:n;}
+static u32 ac_on(void),ac_lifted(u32);static s32 ac_lift_height(u32);
+#define LIFT_BY_REMOD() (RM_ACTIVE(RM_LIFT)&&!ac_on())
+static u32 lift_on(u32 side){if(ac_on())return side<2&&ac_lifted(side);return side<2&&!RM_ACTIVE(RM_LIFT)&&fs_word(0x2ad5e8)&&(fh_active_mask()&(1u<<side))&&menu_control.options.lift[fs_dp()?0:side];}
+static u32 lift_pixels(u32 side){if(!lift_on(side))return 0;if(ac_on())return (u32)ac_lift_height(side);u32 n=menu_control.options.lift_height[fs_dp()?0:side];return n>265?265:n;}
 #define LIFT_SPAN_NONE 321
 /* A new song: SUD+ that was put away comes back at its own height, as the lines noted then were those of another LIFT */
 static void toggle_forget(void){for(u32 i=0;i<4;i++){LOOP_PAD();fh_store(&menu_control.options.lift_span[i],LIFT_SPAN_NONE);}}
@@ -18,15 +20,15 @@ static struct {s32 left,remod[2];} lift_way;
 static s32 lift_shown(s32 n){return n-n*lift_way.left*lift_way.left/(LIFT_RISE*LIFT_RISE);}
 static void lift_sync(void){for(u32 s=0;s<2;s++){LOOP_PAD();lift_y[s]=(u32)lift_shown((s32)lift_pixels(s));}}
 void full_combo_lift(u8 *shown,u32 side){*(short *)(shown+0xa)=(short)-((s32)lift_pixels(side)+remod_lift(side));}
-static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(RM_ACTIVE(RM_LIFT)&&!accurate())toggle_forget();}
+static void lift_prepare(void){lift_route_mask=0;lift_way.left=0;lift_sync();if(LIFT_BY_REMOD())toggle_forget();}
 /* around a frame's cover update, in which ReMOD reads and moves its own */
 static void lift_way_update(u32 after)
 {
  u32 s,rises=lift_way.left>0;
  if(!after){
-  if(rises&&RM_ACTIVE(RM_LIFT))for(s=0;s<2;s++){LOOP_PAD();LIFT_REMOD(s)=lift_way.remod[s];}
-  if(fs_phase()<3){lift_way.left=LIFT_RISE;if(!rises&&RM_ACTIVE(RM_LIFT))for(s=0;s<2;s++){LOOP_PAD();lift_way.remod[s]=LIFT_REMOD(s);}}else if(rises)lift_way.left--;
- }else if(rises&&RM_ACTIVE(RM_LIFT))for(s=0;s<2;s++){LOOP_PAD();lift_way.remod[s]=LIFT_REMOD(s);LIFT_REMOD(s)=lift_shown(lift_way.remod[s]);}
+  if(rises&&LIFT_BY_REMOD())for(s=0;s<2;s++){LOOP_PAD();LIFT_REMOD(s)=lift_way.remod[s];}
+  if(fs_phase()<3){lift_way.left=LIFT_RISE;if(!rises&&LIFT_BY_REMOD())for(s=0;s<2;s++){LOOP_PAD();lift_way.remod[s]=LIFT_REMOD(s);}}else if(rises)lift_way.left--;
+ }else if(rises&&LIFT_BY_REMOD())for(s=0;s<2;s++){LOOP_PAD();lift_way.remod[s]=LIFT_REMOD(s);LIFT_REMOD(s)=lift_shown(lift_way.remod[s]);}
 }
 /* SUD+ put away and back (START twice) as the arcade does it, for ReMOD's LIFT and floating hi-speed (MEGAMIX's own: fhs_cover_call).
  * Away: with LIFT the lines seen between the two covers are noted, and the hi-speed is fitted to the song's speed of this moment as if
@@ -82,6 +84,7 @@ static void lift_draw(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!lift_on(s))continue;u32 dy=lift_y[s],id=ca_cover_id((u8 *)(unsigned long)hud,s);
   s32 x=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),line=321-(s32)dy;
   short clip[4]={(short)x,(short)line,(short)width,(short)dy};
+  if(dy&&ac_on()){if(!ac_plate(line,0,clip,12)&&(skin.lift_classic||lift_cover_ready(id)))lift_cover(id<<16,x,line,100,100,0,0,100,0,0,clip,12);continue;}
   if(dy&&(skin.lift_classic||lift_cover_ready(id))){
    /* Reuse this player's already resident SUD texture. Match native
     * asymmetric-cover orientation; keep clipping in physical lane space.
@@ -93,7 +96,7 @@ static void lift_draw(void){
    /*137EC0 accepts RRGGBB, then packs GS low-byte red.*/
    fh_native_rect(red,0xc02020,100,15);
   }
-  if(!FH_HOLD(s))continue;
+  if(!FH_HOLD(s)||ac_on())continue;
   char text[12];unsigned n=0;u32 wn=dy*1000/320;
   mm_number(text,11,&n,wn);fs_text(text,0,x+width/2-43,line+7,100);
   n=0;u32 units=fh_floating(s)?fhs.units[s]:fh_step(s),gn=fh_green(s,fh_bpm_for(s),units);

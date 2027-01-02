@@ -1077,6 +1077,21 @@ eighth_callback_hook:
 
         # The hit timer still runs in EMPRESS; only its requested art/time
         # changes to the original CS8 blue burst (native indices advance2/tick).
+        # The judgement line (0x1fb404, 0x1fb554: `jal 0x131390`, $6 its y, $21 the side; layout 3 is 2P's alone) on LIFT's height
+        .globl judge_line_hook
+judge_line_hook:
+        lw $7,-0x7608($28)
+        lw $7,0($7)
+        xori $7,$7,3
+        sltiu $7,$7,1
+        or $7,$7,$21
+        sll $7,$7,2
+        lui $1,%hi(lift_y)
+        addu $1,$1,$7
+        lw $7,%lo(lift_y)($1)
+        j 0x131390
+        subu $6,$6,$7
+
         .globl eighth_bomb_hook
 eighth_bomb_hook:
         EIGHTH_CHECK 1f

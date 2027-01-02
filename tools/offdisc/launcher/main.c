@@ -1937,6 +1937,8 @@ static void rm_sort(rm_word *w, int n)               /* shell sort by address */
 }
 /* DETAIL OPTION's finer steps of the note timing: the game's check of a save and its page. In ACCURACY MODE too, as the save has them */
 static int rm_timing_step(u32 at) { return at == 0x16a8cc || at == 0x16a8d8 || (at >= 0x1bf208 && at < 0x1bf490) || (at >= 0x26a168 && at < 0x26a178); }
+/* What LIFT does in a song: our own in ACCURACY MODE (arcade_covers.c, lift.c). Its choice in the windows is ReMOD's */
+static int rm_lift_play(u32 at) { return (at >= 0x1e7000 && at < 0x200000) || at == 0x20362c; }
 /* ReMOD's jump to `a` or `b` nearest after `from` (1 KB on), else just before it (256 bytes back: shared tails) */
 static int rm_to(u32 at, u32 a, u32 b) { u32 w = *W(at); return rm_jump(w) && (rm_target(w) == a || (b && rm_target(w) == b)); }
 static u32 rm_chain(u32 from, u32 a, u32 b)
@@ -2082,7 +2084,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at))) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
+            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at)) && !(sec == RM_LIFT && home && accurate && rm_lift_play(at))) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }

@@ -177,7 +177,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
  fhs.scope=fhs.paired=0;fhs.phase=0;fhs.start_bpm=0;fhs.need_start=1;fhs.loading_wait=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
  unsigned long long r=fhs_restore_body(FS_PASS);
- if(ac_on()){ac_start();return r;}
+ if(ac_on()){ac_start();lift_sync();return r;}
  hid_restore();
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!fh_enabled(s)&&!(RM_ACTIVE(RM_DETAIL)&&(fhs.mask&(1u<<s))))continue;u32 p=fh_profile(s);
   if(fh_enabled(s)&&menu_control.options.cover[p]>320)fh_store(&menu_control.options.cover[p],FH_COVER(s));
@@ -239,7 +239,7 @@ unsigned long long fhs_speed_call(FS_ARGS)
 }
 unsigned long long fhs_cover_call(FS_ARGS)
 {
- if(ac_on()){lift_way_update(0);ac_update();lift_way_update(1);return 0;}
+ if(ac_on()){lift_way_update(0);ac_update();lift_sync();return 0;}
  u8 hold[2]={FH_HOLD(0),FH_HOLD(1)};u32 lock[2]={0,0},changed[2]={0,0};short before[2];u8 visible[2];
 #ifdef PLAY_LIFT
  lift_way_update(0);toggle_before();
