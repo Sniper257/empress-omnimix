@@ -466,11 +466,12 @@ def free(native, arcades, tools):
 RECOLOURED = 195, 198, 310, 312, 438, 447, 450
 
 
-def recoloured(data, tools, pictures=()):
-    colours = lambda c: rosy(tools.blue(c))
+def recoloured(number, originals, tools, pictures=()):
+    data, colours = originals[number], lambda c: rosy(tools.blue(c))
     try:
         native = tools.N.Native(data)
-        reds = {n: image for n, s in enumerate(native.sprites) for image in [red(native.image(s), tools.blue)] if image}
+        meant = sirius_home.MEANT.get(number, ())
+        reds = {n: image for n, s in enumerate(native.sprites) for image in [native.image(s) if n in meant else red(native.image(s), tools.blue)] if image}
     except ValueError:                                  # 198 expects a sheet that it does not hold
         reds = {}
     pictures = {**reds, **dict(pictures)}
@@ -648,7 +649,7 @@ def made(originals, arcades, tools, progress, at=lambda name: None):
             out[number] = container.packed()
         except tools.FAILURES as e:
             progress('sirius menus: %s only recoloured (%s)' % (change.__name__.replace('_', ' '), str(e) or type(e).__name__))
-            out[number] = recoloured(originals[number], tools)
+            out[number] = recoloured(number, originals, tools)
     said = set()
     for number, data in rest.made(originals, arcades, tools, begin).items():
         if isinstance(data, Exception):
@@ -657,14 +658,14 @@ def made(originals, arcades, tools, progress, at=lambda name: None):
             said.add(id(data))
             if number == rest.sirius_customize.SCREEN:
                 continue
-            data = recoloured(originals[number], tools)
+            data = recoloured(number, originals, tools)
         out[number] = data
     page = lambda: rest.blueprint((640, 480), rest.Parts(arcades, tools), .7)
     stars = lambda size: arcades('title').image('BG_STAR').crop((0, 0, *size))
     for number in RECOLOURED:
         begin(number)
         try:
-            out[number] = recoloured(originals[number], tools, sirius_traces.painted(number, page, stars))
+            out[number] = recoloured(number, originals, tools, sirius_traces.painted(number, page, stars))
         except tools.FAILURES:
-            out[number] = recoloured(originals[number], tools)
+            out[number] = recoloured(number, originals, tools)
     return out

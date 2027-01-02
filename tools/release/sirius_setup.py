@@ -8,8 +8,6 @@ import older_frames
 FOLDER, FRAME = 'name', 'gmframe0'
 BACKDROPS = 0, 1
 PANEL, HEART = 10, (270, 303, 288, 322)                 # EMPRESS's sign in a corner of the panels
-NOTES = 11, 27                                          # orange boxes with a warning
-NOTE = 0, 132, 210
 HINT = {220: 'TURN_DE'}
 WIDE, STANDARD = 19, 20                                 # the previews of the two ways to play
 FLIGHT, SIGNS = 37, (0, *range(82, 88))                 # into the game; EMPRESS's butterfly and turning letters in it
@@ -46,15 +44,6 @@ def previews(parts):
     return out
 
 
-def note(colours):
-    """The orange of a warning as the arcade's blue."""
-    out = colours.copy()
-    r, g, b = colours[:, :3].astype(int).T
-    lit = (r > g + 60) & (g >= b)
-    out[lit, :3] = [[c * v // 255 for c in NOTE] for v in r[lit]]
-    return out
-
-
 def changed(native, parts, tools):
     from PIL import Image
     S, arcade = native.sprites, parts[FOLDER]
@@ -66,8 +55,6 @@ def changed(native, parts, tools):
     left, top, right, bottom = HEART
     panel = S[PANEL].image = native.image(PANEL)
     panel.paste(panel.crop((left - 1, top, left, bottom)).resize((right - left, bottom - top)), (left, top))
-    for n in NOTES:
-        S[n].image = tools.bluer(native.image(n), note)
     for n, name in HINT.items():
         S[n].image = arcade.image(name)
     A = native.animations

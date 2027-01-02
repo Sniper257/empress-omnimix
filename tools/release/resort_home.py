@@ -11,7 +11,7 @@ import sirius_menus as M
 import sirius_traces
 from native_anim import ANIMATION, CALLBACK, SPRITE, Sprite
 from resort_screens import sliced
-from sirius_home import hers
+from sirius_home import hers, kept_hers
 from sirius_screens import LONG, trimmed
 
 SOFT = 'lens_flare', 'white_ring', 'mode_decide_bg', 'wave_bottom'      # as in mode select, whose file this is
@@ -493,12 +493,6 @@ def own_colours(colours, hue=R.ORANGE):
         elif PALE[0] <= h * 360 <= PALE[1] and s < PALE[2] or NAVY[0] <= h * 360 <= NAVY[1] and v <= NAVY[2]:
             out[i, :3] = max(r, g, b) if v > NAVY[2] else max(r, g, b) // 3
     return out
-
-
-def kept_hers(native, *numbers):
-    """Sprites that stay as EMPRESS has them."""
-    for n in numbers:
-        native.sprites[n].image = hers(native, n)
 
 
 def begun(native, arts):
