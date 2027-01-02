@@ -3292,6 +3292,7 @@ static int party_files(void)
 }
 
 #include "modes.h"
+#include "rivals.h"
 /* LINCLE KINGDOM's screens and fights (lincle_kingdom.py, runtime: kingdom_screens.c, kingdom_play.c): all of them or none */
 static int kingdom_files(void)
 {
@@ -3818,7 +3819,7 @@ static int folders(void)
     for (i = 0; home && i < (u32)n_styles; i++)
         if (!strcmp(styles[i].dir, home->style) && styles[i].fold != NOFOLD && sdb->fold_n[styles[i].fold]) skin->home_folder = FOLD0 + styles[i].fold;
     for (i = 3; i < 0x2c; i++) {
-        if (!home || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
+        if ((!home && OMNIMIX_RIVAL) || i < 0x27 || i > 0x29) seq[n++] = i;      /* those three set a score against a rival's */
         if (i == NO_CLEAR_FOLDER && failed) seq[n++] = FAILED_FOLDER;
     }
     if (failed) {
@@ -4169,7 +4170,7 @@ static int build_inner(u32 *entry)
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
     music_there();
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || modes_build() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
+    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || modes_build() || rivals_build() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {

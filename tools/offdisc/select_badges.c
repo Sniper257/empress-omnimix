@@ -36,6 +36,24 @@ static s32 remod_score(s32 song,s32 mode,s32 d)     /* ReMOD's DJ LEVEL VIEW has
     return save && ((s32 (*)(s32))0x19d090)(save)<8;
 }
 #endif
+/* The records of an animation in a container that is loaded, 36 bytes each until a kind 0xffff: kind, what, blend, .., first and last frame, ..,
+ * at +20 where its places are: frame, x, y, .. until a frame -1. Records can share these, so that they are moved in two passes: PLACE_SEEN more, then
+ * that less and the way */
+#define PLACE_SEEN 1000
+#ifndef CONTAINERS_LOADED
+#define CONTAINERS_LOADED (*(u32 *)0x2ad030)
+#define CONTAINER_AT(i) (u8 *)(unsigned long)(0x34aa80+(i)*0x228)
+#endif
+u8 *container_clip(u32 container,u32 clip)
+{
+    u32 i;
+    for (i=0;i<CONTAINERS_LOADED && i<32;i++) {
+        u8 *entry=CONTAINER_AT(i),*base=*(u8 **)entry;
+        if (*(u32 *)(entry+0x210)==container)return ((u8 **)(base+I32(base+12)))[clip];
+        LOOP_PAD();
+    }
+    return 0;
+}
 /* an animation of a container at a frame of it; mode_draw: of mode select's */
 #define mode_draw(...) animation_draw(MODE_CONTAINER,__VA_ARGS__)
 static void animation_draw(u32 container,u32 animation,s32 tick,u32 over,s32 x,s32 y,s32 zoom,s32 tall,s32 own,s32 layer)

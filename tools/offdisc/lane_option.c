@@ -14,8 +14,6 @@ enum {EXTRA_LIST=1,EXTRA_OPENS,EXTRA_OPEN,EXTRA_CLOSES};
 #define LANE_ROW 5
 #define OPT_NESTED 2                    /* a record's kind: an animation */
 #ifndef LANE_OPTION_TEST
-#define CONTAINERS_LOADED (*(u32 *)0x2ad030)
-#define CONTAINER_AT(i) (0x34aa80+(i)*0x228)
 #define extra_page ((s32 (*)(u8 *))0x1c4390)
 #define extra_part ((void (*)(u8 *))0x1c4d70)
 #define options_default ((void (*)(void))0x1cbbd0)
@@ -75,21 +73,18 @@ static void opt_params(u8 *params,s32 own,s32 layer)
 #define ROW_NOW 44
 #define ROW_TOP 121
 #define ROW_LAST 336                    /* the last one's words: they say that the container has just been loaded */
-#define ROW_SEEN 1000                   /* animations can share a list of places: each once */
 static void rows_closer(void)
 {
     static const u8 lists[3]={0x68,0x69,0x6a};
-    u8 *base=0,*at;
     u32 i,pass,fresh=0;
-    for (i=0;i<CONTAINERS_LOADED && i<32;i++) {if (*(u32 *)(CONTAINER_AT(i)+0x210)==OPT_ART)base=*(u8 **)CONTAINER_AT(i);LOOP_PAD();}
-    if (!base)return;
-    for (pass=0;pass<3 && (!pass || fresh);pass++) for (i=0;i<3;i++) for (at=((u8 **)(base+I32(base+12)))[lists[i]];*(u16 *)at!=0xffff;at+=36) {
+    u8 *at;
+    for (pass=0;pass<3 && (!pass || fresh);pass++) for (i=0;i<3;i++) for (at=container_clip(OPT_ART,lists[i]);at && *(u16 *)at!=0xffff;at+=36) {
         short *key=*(short **)(at+20);
         LOOP_PAD();
         if (*(u16 *)at==OPT_NESTED || !key)continue;
         if (!pass)fresh|=key[2]==ROW_LAST;
-        else if (pass==1 ? key[2]>=ROW_TOP+ROW_WAS && key[2]<ROW_TOP+5*ROW_WAS : key[2]>=ROW_SEEN)
-            for (;key[0]!=-1;key+=4) {key[2]+=pass==1?ROW_SEEN:-ROW_SEEN-(key[2]-ROW_SEEN-ROW_TOP)/ROW_WAS*(ROW_WAS-ROW_NOW);LOOP_PAD();}
+        else if (pass==1 ? key[2]>=ROW_TOP+ROW_WAS && key[2]<ROW_TOP+5*ROW_WAS : key[2]>=PLACE_SEEN)
+            for (;key[0]!=-1;key+=4) {key[2]+=pass==1?PLACE_SEEN:-PLACE_SEEN-(key[2]-PLACE_SEEN-ROW_TOP)/ROW_WAS*(ROW_WAS-ROW_NOW);LOOP_PAD();}
     }
 }
 /* 0x1c9ea8, where the page's animations ask what stands in a place: the last row's value (0x42) and light (0x41) bring the sixth row */

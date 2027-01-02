@@ -75,7 +75,8 @@ u32 cur_tint = 0x808080;               /* vertex colour the game's sprite packet
 #define song_ctx() (*(u8 **)0x7945d4)                           /* FUN_00168660 */
 #define g_stats ((void (*)(u8 *, s32, s32, s32 *, s32 *, s32 *))0x210d80)
 #define save_rec(s, m, d) (((u8 *(*)(u8 *, s32, s32, s32))0x19bca0)(*(u8 **)0x7945d8, s, m, d))  /* FUN_0019bca0 */
-#define rival_idx() ((*(u8 **)0x7945e0)[4])                       /* FUN_00178380(FUN_00168630()) */
+s32 rival_target(const u8 *targets);                                /* rivals.c, for FUN_00178380 */
+#define rival_idx() rival_target(*(u8 **)0x7945e0)               /* .. (FUN_00168630()) */
 #define spr_set ((void (*)(u32 *, u32, s32))0x130d30)              /* sprite object: set animation */
 #define LBL_BPM ((u32 *)0x2accd8)                                  /* gp-0x7f18 / -0x7f10 / -0x7f08 per colour: */
 #define LBL_RANGE ((u32 *)0x2acce0)                                /* "BPM", "BPM" with a range, "MUSIC NUMBER" */
@@ -762,6 +763,7 @@ s32 training_black(s32 id, s32 dp, s32 diff)
 }
 #include "select_badges.c"
 #include "stats_rows.c"
+#include "rivals.c"
 #include "option_keys.c"
 #include "courses.c"
 #include "title_demo.c"
