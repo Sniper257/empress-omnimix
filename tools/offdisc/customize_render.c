@@ -4,6 +4,9 @@
 #ifndef CS_NATIVE
 #define CS_NATIVE(at,type) ((type)(at))
 #endif
+#ifndef gone
+#define gone(what) 0                    /* host tests: no ACCURACY MODE */
+#endif
 struct cs_preferences customize=CS_INITIALIZER;
 static struct cs_preferences *cs_live;
 static u32 cs_initialized;
@@ -29,6 +32,7 @@ static void cs_apply(void){
  for(u32 s=0;s<2;s++){LOOP_PAD();u32 owner=dp?0:s;
   int lane=p->value[owner][0],beam=p->value[owner][1],note=p->value[owner][2],judge=p->value[owner][3];
   if(lane<0)lane=p->value[0][0];if(beam<0)beam=p->value[0][1];if(note<0)note=p->value[0][2];if(judge<0)judge=cs_native_judge();
+  if(gone(AC_LANE))lane=beam=10;
   u32 v=lane*128/10;if(v>255)v=255;
   skin.field[s].tint=v*0x10101;skin.field[s].zoom=note*10;skin.field[s].zoom_skin=note*60/rows;
   skin.field[s].beam_dy=256*(10-beam)/10;skin.field[s].beam_zoom=beam*10;skin.field[s].judge=judge;

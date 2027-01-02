@@ -41,7 +41,7 @@ DISC_WORDS = 40                                         # vdisc.c vd.disc, .disc
 LAYER_WORD = DISC_WORDS + 12
 ROOM = 32                                               # sectors at a time for what is not read whole
 SPARE_LEFT = 256 * 1024                                 # of the texture reserve, that has to be left
-MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 8, 4, 4, 4, 3 + 8     # launcher/disc_game.h
+MAGIC, VERSION, PARTS, OPTIONS, VALUES, PICTURES = 0x44373153, 9, 4, 4, 4, 3 + 8     # launcher/disc_game.h
 TITLE, TITLE_BREAK = ('２ＤＸ%s　Ｓｙｓｔｅｍ', 'Ｃｏｎｆｉｇｕｒａｔｉｏｎ'), 13     # its two lines on the memory card's screen; disc_game.h DG_TITLE_BREAK
 ART = 'skins/menus/%s/launcher.bin'                     # sirius_launcher.py
 ART_SKY = 4 + 4 * sirius_launcher.LOGO[0] * sirius_launcher.LOGO[1]      # where its sky is, which the page has too
@@ -145,8 +145,8 @@ def read_image(folder):
     memory = bytearray((folder / 'image.bin').read_bytes())
     if version != '1' or len(memory) != int(size, 16):
         raise Problem('Unknown game image')
-    first, end = 0x100000, int(start, 16) + len(memory)         # what is below is put in place last, over any change
-    if any(not first <= at < end or at & 3 for o in options for v in o[2] for at, _ in v[2]):
+    first, end = int(start, 16), int(start, 16) + len(memory)
+    if any(not first <= at < end or at & 2 for o in options for v in o[2] for at, _ in v[2]):       # odd: so many words from there on are 0
         raise Problem('Unknown option in the game image')
     return Image(memory, int(start, 16), int(facts['entry'][0], 16), int(facts['vdisc'][0], 16), tuple(int(v, 16) for v in facts['spare']), options)
 

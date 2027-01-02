@@ -263,6 +263,9 @@ PS2 컨트롤러와 설정된 USB 컨트롤러 모두 런처 조작에 사용할
   표시되는 동안 START(어느 컨트롤러든)를 누르고 있으면 메뉴가 나옵니다.
 - Folders show: 모든 곡(선택한 난이도가 없는 곡은 최근 아케이드처럼 바로 아래
   난이도를 표시) 또는 EMPRESS처럼 선택한 난이도가 있는 곡만 표시합니다.
+- Accuracy mode(SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): 그 아케이드에 있는
+  플레이 옵션만 남습니다. 끄면 골라 둔 것이 돌아오고 EX-HARD 클리어 기록도
+  지워지지 않습니다.
 - Bind USB controller: 각 플레이어의 USB 컨트롤러를 지정하고 설정합니다.
 - Change game file location: 다른 설치 위치를 선택합니다. 변경 후 런처를 다시 실행하세요.
 

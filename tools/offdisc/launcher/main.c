@@ -186,6 +186,7 @@ static const char *look_file(const char *name, int n)
 }
 /* the arcade's courses, credits and gallery: in SIRIUS's look also without being its PS2 game */
 static int look_whole(void) { return home || menu_look == MENU_SIRIUS; }
+static int accurate;                          /* launcher.cfg `accuracy 1`: ACCURACY MODE of a PS2 game */
 static int lift_classic;                      /* under a lifted judge line: 0 the lane cover, 1 black */
 static const char *FRAME_DIR[] = { 0, "djt_p1wide", "eighth_p1wide", "sparkle_shower", "sirius", "sirius_black", "iidx_red",
                                    "happy_sky", "distorted", "gold", "dj_troopers", "resort_anthem", "resort_anthem_red",
@@ -1211,6 +1212,7 @@ static void cfg_load(void)
             if (!strncmp(l, "frame ", 6) && !strcmp(l + 6, FRAME_DIR[i]) && (frame_available & (1 << i))) frame_pack = i;
         for (i = 1; i < MENU_COUNT; i++) if (!strncmp(l, "menus ", 6) && !strcmp(l + 6, menu_config(i)) && (menu_looks >> i & 1)) menu_choice = i;
         if (!strcmp(l, "liftclassic 1")) lift_classic = 1;
+        if (!strcmp(l, "accuracy 1")) accurate = 1;
         for (i = 0; i < n_nskins; i++) if (!strncmp(l, "noteskin ", 9) && !strcmp(l + 9, nskins[i].dir)) note_skin = i + 1;
         for (i = 0; i < n_jskins; i++) if (!strncmp(l, "judgeskin ", 10) && !strcmp(l + 10, jskins[i].dir)) judge_skin = i + 1;
         for (i = 0; i < n_mods; i++) if (!strncmp(l, "mod ", 4) && !strcmp(l + 4, mods[i].dir)) mods[i].on = 1;
@@ -1264,17 +1266,18 @@ static int cfg_save(void)
     if(frame_pack)EMIT("frame %s\n",FRAME_DIR[frame_pack]);
     if(menu_choice)EMIT("menus %s\n",menu_config(menu_choice));
     if(lift_classic)EMIT("liftclassic 1\n");
+    if(accurate)EMIT("accuracy 1\n");
     for(int i=0;i<n_mods;i++)if(mods[i].on)EMIT("mod %s\n",mods[i].dir);
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[28+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
+        const char *owned[29+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","autoboot","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","judgeskin","frame","profileslot","profiledir","profilegameid","profileprompt","remodgas"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=16,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
 #endif
         owned[keys++]="allsongs";owned[keys++]="foldervoice";owned[keys++]="selectmusic";owned[keys++]="bombpack";owned[keys++]="coverpack";owned[keys++]="beampack";owned[keys++]="customnotes1";owned[keys++]="customnotes2";
-        owned[keys++]="menus";owned[keys++]="liftclassic";owned[keys++]="eventsongs";
+        owned[keys++]="menus";owned[keys++]="liftclassic";owned[keys++]="eventsongs";owned[keys++]="accuracy";
         for(unsigned k=0;k<MM_KEY_COUNT;k++)owned[keys++]=mm_keys[k];
         for(unsigned k=0;k<CS_KEYS;k++)owned[keys++]=cs_keys[k];
         for(int i=0;i<n_mods;i++){snprintf(dynamic[d],80,"mod %s",mods[i].dir);owned[keys++]=dynamic[d++];}
@@ -1914,6 +1917,8 @@ static void rm_sort(rm_word *w, int n)               /* shell sort by address */
     for (gap = n / 2; gap > 0; gap /= 2)
         for (i = gap; i < n; i++) { rm_word t = w[i]; for (j = i; j >= gap && w[j - gap].at > t.at; j -= gap) w[j] = w[j - gap]; w[j] = t; }
 }
+/* DETAIL OPTION's finer steps of the note timing: the game's check of a save and its page. In ACCURACY MODE too, as the save has them */
+static int rm_timing_step(u32 at) { return at == 0x16a8cc || at == 0x16a8d8 || (at >= 0x1bf208 && at < 0x1bf490) || (at >= 0x26a168 && at < 0x26a178); }
 /* ReMOD's jump to `a` or `b` nearest after `from` (1 KB on), else just before it (256 bytes back: shared tails) */
 static int rm_to(u32 at, u32 a, u32 b) { u32 w = *W(at); return rm_jump(w) && (rm_target(w) == a || (b && rm_target(w) == b)); }
 static u32 rm_chain(u32 from, u32 a, u32 b)
@@ -2020,10 +2025,24 @@ static void remod_border(void)
     for (u32 i = 0; i < n; i++) *W(word[i][0]) = word[i][2];
 }
 
+static int home_choices(int undo);
+/* ACCURACY MODE, beside the sections of ReMOD that are not there then: what the arcade does not have goes from the game's memory */
+static void accurate_apply(void)
+{
+    struct event *e = sdb->event;
+    u32 *result = (u32 *)(DATA1_TAB + 2 * 16);
+    *W(0x19d22c) = 0x24020001;                          /* a record with R-RANDOM: RANDOM, where the game has nothing for it */
+    if (!e) return;
+    if (home->accurate & AC_NOTES && e->note_first[0]) home_choices(1);
+    if (e->accurate[0][1]) memcpy(result + 1, e->accurate[0], sizeof e->accurate[0]);
+    if (e->accurate[1][1]) memcpy(e->party.result, e->accurate[1], sizeof e->accurate[1]);
+}
+
 static int remod_apply(void)
 {
     int len = 0, n = 0, no = 0, cap, i, conflicts = 0, chained = 0, kept = 0, nl = 0;
     u32 flags = 0, sec = 0;
+    const u32 without = (home ? RM_DJLEVEL : 0) | (home && accurate ? home->accurate : 0);      /* home: its rank badges stand where that has the arcade's panel */
     char *text = slurp(remod_file, &len);
     rm_word *pw, *ow;
     rm_link links[64];
@@ -2043,7 +2062,7 @@ static int remod_apply(void)
             }
         } else if (!strncmp(q, "patch=1,EE,", 11) && n < cap + 1) {
             const char *r = q + 11; u32 at = rm_hex(&r);
-            if (!strncmp(r, ",word,", 6) && !(home && sec == RM_DJLEVEL))      /* its rank badges stand where that has the arcade's panel */ { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec; }
+            if (!strncmp(r, ",word,", 6) && (!(sec & without) || rm_timing_step(at))) { r += 6; pw[n].at = at; pw[n].val = rm_hex(&r); pw[n].sec = sec; n++; flags |= sec & ~without; }
         } else if (!strncmp(q, "//orig=", 7) && no < 2048) {
             const char *r = q + 7; u32 at = rm_hex(&r);
             if (*r == ',') { r++; ow[no].at = at; ow[no].val = rm_hex(&r); no++; }
@@ -2151,14 +2170,16 @@ static int remod_apply(void)
     if (menu_look == MENU_SIRIUS || home_game >= GAME_RESORT) remod_yellow();
     if (frame_letters()) remod_speed();
     if (home_game >= GAME_RESORT) remod_border();
-    if (skin) skin->remod = RM_ON | flags;
+    if (skin) { skin->remod = RM_ON | flags; skin->accurate = home && accurate ? home->accurate : 0; }
+    if (home && accurate) accurate_apply();
     /* MEGAMIX's play options all off: with ReMOD the MOD MENU does not open on music select, so nothing could
      * turn them off there. The settings file keeps them (the runtime does not save while ReMOD is on). */
     if (remod_fs_at) *W(remod_fs_at) = 0;
-    if (remod_gsm_at) *W(remod_gsm_at) = (u32)remod_gas;          /* the launcher's switch: ReMOD-aware (gauge_shift.c) */
+    const u32 gas = remod_gas && !(home && accurate);
+    if (remod_gsm_at) *W(remod_gsm_at) = gas;          /* the launcher's switch: ReMOD-aware (gauge_shift.c) */
     if (remod_ctl) {
         struct mm_options *o = &remod_ctl->options;
-        o->gas = o->gas2 = (unsigned)remod_gas;
+        o->gas = o->gas2 = gas;
         o->counters = o->counters2 = 0;
         o->timing = o->timing2 = MM_TIMING_UNSET;
         o->nativecmd = MM_NATIVE_UNSET;
@@ -3008,6 +3029,19 @@ static int badges_build(void)
     return errs ? -1 : 0;
 }
 
+/* the results as the arcade has them (sirius_menus.py ACCURATE_RESULT), which ACCURACY MODE puts in place of the others */
+static int accurate_files(void)
+{
+    static const char *const name[] = { "2accurate.if", "2partyaccurate.if" };
+    u32 at, sec, size;
+    for (int i = 0; home && sdb->event && i < 2; i++) {
+        if (fsize(look_file(name[i], 0)) <= 0) continue;
+        if (!(at = vfile(look_file(name[i], 0), &sec, &size, "menus"))) return -1;
+        sdb->event->accurate[i][0] = at - DATA1_LBA; sdb->event->accurate[i][1] = sec;
+    }
+    return 0;
+}
+
 /* CATEGORY VOICE has the game's own narrators and RANDOM, for EMPRESS's four navigators and it: how many, their names (the plates of
  * the navigators) and that what is heard of a chosen one ends with them. One alone has nothing beside it. */
 static int narrator_rows(void)
@@ -3106,8 +3140,8 @@ static int home_lists(void)
 }
 
 /* NOTES, and in Lincle FULL COMBO, as categories of CUSTOMIZE after its six (note_choices.py, custom_choices.c): their rows in its wheel,
- * how many choices they have, their help, and the runtime where the game knows no more than six */
-static int home_choices(void)
+ * how many choices they have, their help, and the runtime where the game knows no more than six. undo: the row is not there (ACCURACY MODE) */
+static int home_choices(int undo)
 {
     enum { ICON, ROW, LABEL, VIEW, OPEN, CLOSE };
     static const struct { u32 at, native; u8 to; } call[] = {
@@ -3126,6 +3160,12 @@ static int home_choices(void)
         { 0x15d384, 0xac65004c, 0 }, { 0x15d734, 0x8c42004c, 0x00001021 } };         /* which ones were opened, for NEW: the chosen of the seventh and eighth are there */
     u32 *text;
     int errs = 0;
+    if (undo) {                                     /* but for the help, whose first six are the game's */
+        for (u32 i = 0; i < SEEN; i++) { *W(WHEEL + i * WHEEL_STEP) = 0x24020000 | CATEGORIES; *W(WHEEL + i * WHEEL_STEP + 16) = 0x24630000 | (CATEGORIES + i); }
+        for (u32 i = 0; i < sizeof call / sizeof *call; i++) *W(call[i].at) = rm_make(0x0c000000u, call[i].native);
+        for (u32 i = 0; i < sizeof word / sizeof *word; i++) *W(word[i][0]) = word[i][1];
+        return 0;
+    }
     if (!home || !choices_at[0] || !sdb->event) return 0;
     if (!choice_calls[CLOSE] || !(text = tab_alloc(2 * (last + 1) * 4))) return -1;
     sdb->event->note_first[0] = choices_at[0]; sdb->event->note_first[1] = choices_at[1]; sdb->event->choice_art = choices_at[2]; sdb->event->choice_text = choices_at[3];
@@ -4168,7 +4208,7 @@ static int build_inner(u32 *entry)
     if (read_start_bpms()) errs++;
     if (read_charge_notes()) errs++;
     music_there();
-    if (home_lists() || badges_build() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices() || popup_files() || save_icon() || films() || title_marks()) errs++;
+    if (home_lists() || badges_build() || accurate_files() || gallery_places() || event_sounds() || party_files() || kingdom_files() || qpro_files() || home_choices(0) || popup_files() || save_icon() || films() || title_marks()) errs++;
     if (folders()) { logf_("folders: build failed\n"); errs++; }
     if (n_sq && build_containers()) { logf_("containers: build failed\n"); errs++; }
     if (bank_pos) {
@@ -4691,14 +4731,15 @@ static int vis_style[MAXSTYLE], n_vis;
 #define ALL_SONGS_ROW 5
 #define REMOD_GAS_ROW 6         /* only with the ReMOD pnach present: its MOD MENU replacement for gauge auto shift */
 #define VOICE_ROW 7             /* only with arcade folder voices imported */
-#define USB_ROW 9
-#define EVENT_ROW 8             /* only for SIRIUS as a PS2 game */
+#define ACCURACY_ROW 9          /* the same */
+#define USB_ROW 10
+#define EVENT_ROW 8             /* only for a PS2 game */
 #ifdef USB_HID
-#define MAIN_BASE_ROWS 10
+#define MAIN_BASE_ROWS 11
 #else
-#define MAIN_BASE_ROWS 9
+#define MAIN_BASE_ROWS 10
 #endif
-static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && (!voices_present || voice_fixed())) || (r == EVENT_ROW && !home); }
+static int row_hidden(int r) { return (r == REMOD_GAS_ROW && !remod_present()) || (r == VOICE_ROW && (!voices_present || voice_fixed())) || ((r == EVENT_ROW || r == ACCURACY_ROW) && !home); }
 #ifdef PORTABLE_LAUNCHER
 #define MAIN_ROWS (MAIN_BASE_ROWS+1)
 #define DL_LOCATION_ROW MAIN_BASE_ROWS
@@ -4756,6 +4797,8 @@ static void draw_main(int cur)
     if(home){
         snprintf(b,sizeof b,"Unlockable songs: < %s >",event_open?"all open":"to be won");
         row(y,cur==EVENT_ROW,b,C_TEXT); y+=step;
+        snprintf(b,sizeof b,"Accuracy mode: < %s >",accurate?"ON":"OFF");
+        row(y,cur==ACCURACY_ROW,b,C_TEXT); y+=step;
     }
 #ifdef USB_HID
     row(y,cur==USB_ROW,"Bind USB controller  >",C_TEXT);y+=step;
@@ -4777,6 +4820,7 @@ static void draw_main(int cur)
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
            cur==EVENT_ROW?(event_open?"The home version and event songs without winning them":"Win the home version and event songs by playing"):
+           cur==ACCURACY_ROW?(accurate?"Only the play options that the arcade has":"The arcade's play options and the added ones"):
            "START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }
@@ -5526,6 +5570,7 @@ int main(int argc,char **argv)
             if(cur==ALL_SONGS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))all_songs^=1;
             if(cur==REMOD_GAS_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))remod_gas^=1;
             if(cur==EVENT_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))event_open^=1;
+            if(cur==ACCURACY_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS)))accurate^=1;
             if(cur==VOICE_ROW && (nb & (PAD_LEFT | PAD_RIGHT | PAD_CROSS))){
                 int d=(nb & PAD_LEFT)?VOICE_SETS-1:1;
                 folder_voice=voice_set();

@@ -64,9 +64,10 @@ static u32 sound_files[64][3],heard;static s32 quiet,hushed;
 #define party_end(s,to) ((void)(s),ended=(to))
 #define party_run(s,a,b) ((void)(s),(void)(a),(void)(b))
 #define party_sound(id) (sounds++,last_sound=(id))
-static u32 last_sound,bank,streamed;static s32 silent,held;static const u16 *words;
+static u32 last_sound,bank,streamed,story_narrator=40,story_bank_there,bank_loading,narrator_loaded;static s32 silent,held;static const u16 *words;
 #define story_callback(c,f,a) ((void)0)
-#define story_bank(file,v) (bank=sound_files[file][0])
+#define story_bank_busy() bank_loading
+#define story_bank_load() (assert(!story_bank_there&&!bank_loading),story_bank_there=1,bank=sound_files[2][0],narrator_loaded=story_narrator)
 #define story_stream(file) (streamed=sound_files[file][0])
 #define story_silence() (silent++)
 #define story_random(n) 0
@@ -132,7 +133,8 @@ static void story_screens(void)
     frames(2);assert(last_sound==0x20003&&drew(0,0)>=0&&drew(4,0)>=0&&drew(7,1)>=0&&drew(8,1)<0&&drew(5,0)<0);frames(1);assert(drew(8,1)>=0);
     pressing=PARTY_OK;frames(1);pressing=0;assert(!story.step&&drew(8,1)>=0&&drew(5,0)>=0);frames(1);assert(story.step==1&&streamed==402&&drew(0,0)<0);
     frames(30+TALE_WAITS);assert(story.step==1&&!going);frames(2);assert(story.step==2);frames(1);assert(going);
-    I32(scene.game+0x2c)=5;ended=-1;frames(1);assert(!ended&&!bank);
+    assert(narrator_loaded==3);bank_loading=1;I32(scene.game+0x2c)=5;ended=-1;frames(1);assert(!ended&&bank&&!story_bank_there);
+    bank_loading=0;story_bank_step();assert(!bank&&narrator_loaded==40&&story_narrator==40);
     open_(PARTY_BEFORE);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100u+1+STORY_PUZZLES+7);frames(2);press(PARTY_SKIP);assert(going);
     /* the puzzle: what the songs brought, one after another, and kept */
     p->event=STORY_STAGES;open_(PARTY_RESULT);assert(skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==100u+1+3&&bank==300);i=story.left;assert(i==25*(2+3+3+4+5+7)/43);
@@ -160,7 +162,8 @@ static void step_up(void)
     press(PARTY_LEFT);press(PARTY_OK);assert(way.phase==PHASE_DECIDED);frames(ROAD_FIRST);assert(way.phase==PHASE_FIRST&&last_sound==ROAD_ARRIVES);
     fill(WAY_PLACE);assert(drew(ROAD_PLACE+1,1)>=0);fill(WAY_PLACE_WAS);assert(drew(ROAD_PLACE,1)>=0);
     through(200);assert(going&&p->event==3*STEPUP_MONTHS&&stepup.place==1&&!stepup_place()&&drew(ROAD_GROUND,0)>=0);frames(1);assert(p->event==36&&way.phase==PHASE_GONE);
-    I32(scene.game+0x2c)=5;ended=-1;frames(1);assert(!ended&&!bank);
+    assert(narrator_loaded==3);bank_loading=1;I32(scene.game+0x2c)=5;ended=-1;frames(1);assert(!ended&&bank&&!story_bank_there);
+    bank_loading=0;story_bank_step();assert(!bank&&narrator_loaded==40&&story_narrator==40);
     /* song select has it behind it, at the place, with the level's passes */
     story_put(STEPUP_COUNT+9,3,2);longer=stepup_with_road(list);assert(longer[0]==303&&longer[1]==302&&longer[2]==PARTY_CONTAINER&&longer[3]==-1&&skin_word(SKIN_ENTRIES+GALLERY_FIRST*16)[1]==102);
     n=0;stepup_behind(20);assert(n&&drawn_of==303);for(i=0;i<(s32)n;i++)assert(drawn[i].layer==20);assert(drawn[n-1].what==ROAD_GROUND&&drawn[0].what==ROAD_NAMES);

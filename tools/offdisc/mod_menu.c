@@ -3,6 +3,10 @@
 #ifndef RM_ACTIVE
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
+#ifndef accurate
+#define accurate() 0
+#define gone(what) 0
+#endif
 #include "menu_settings.h"
 struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,{0}};
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
@@ -49,8 +53,8 @@ static void menu_apply(void)
     fs_counters_enabled=mm_any_counters(&menu_control.options);
 }
 /* ReMOD's DETAIL OPTION turns the game's own offset off (0x1e7c3c) and applies the same byte itself, one for both
- * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. */
-#define MENU_TIMING_REMOD RM_ACTIVE(RM_DETAIL)
+ * players: 1/20 a step up to 5.00, where the game's is 1/10 up to 5.0. The page for it stays so in ACCURACY MODE (launcher/main.c). */
+#define MENU_TIMING_REMOD (RM_ACTIVE(RM_DETAIL)||accurate())
 static s32 menu_timing_clamp(s32 v){s32 most=MENU_TIMING_REMOD?100:50;return v>most?most:v<-most?-most:v;}
 static s32 menu_timing(const struct mm_options *p,u32 side){return mm_timing(p,MENU_TIMING_REMOD?0:side);}
 static void menu_timing_text(char *line,s32 v){
@@ -70,10 +74,11 @@ static void menu_seed(void)
 }
 /* Only retail1e7720's offset lookup is replaced. Native clocks, +10 bias,
  * 0.1 conversion, windows and F/S signed hit deltas stay native. */
+static s32 note_timing(s32 v){return accurate()?v/2:v;}        /* in the game's steps */
 unsigned long long player_note_timing(FS_ARGS){
- u32 node=(u32)b,side;if(!menu.seeded||node<0x100000||node>0x2000000-32)return (unsigned long long)(s32)(signed char)menu_get_timing((u8 *)(unsigned long)a);
- side=*(u8 *)(unsigned long)(node+10);if(side>1)return (unsigned long long)(s32)(signed char)menu_get_timing((u8 *)(unsigned long)a);
- return (unsigned long long)(long long)mm_timing(&menu_control.options,fs_dp()?0:side);
+ u32 node=(u32)b,side;if(!menu.seeded||node<0x100000||node>0x2000000-32)return (unsigned long long)note_timing((signed char)menu_get_timing((u8 *)(unsigned long)a));
+ side=*(u8 *)(unsigned long)(node+10);if(side>1)return (unsigned long long)note_timing((signed char)menu_get_timing((u8 *)(unsigned long)a));
+ return (unsigned long long)(long long)note_timing(mm_timing(&menu_control.options,fs_dp()?0:side));
 }
 static void menu_sync_timing(void){
  if(menu.active)return;u8 *system=menu_system();if(!system)return;s32 v=(signed char)menu_get_timing(system);
@@ -211,8 +216,9 @@ static __attribute__((noinline)) void menu_close(u32 save)
     menu.active=2;menu.release=1;menu.edit=0;menu.held=0;
 }
 /* Rows of features ReMOD replaces are left out while it is applied (DETAIL OPTION: FAST/SLOW, its counters and
- * floating hi-speed; LIFT). Row numbers stay; drawing and stepping skip them. */
+ * floating hi-speed; LIFT), and in ACCURACY MODE what the arcade does not have. Row numbers stay; drawing and stepping skip them. */
 static u32 menu_hidden(u32 page,u32 row){
+ if(page==MENU_LOOKS)return row<LOOKS_USB&&gone(AC_LANE);
  if(page!=MENU_PLAYER)return 0;
  return row==5?RM_ACTIVE(RM_LIFT):row>=1&&row<=3&&RM_ACTIVE(RM_DETAIL);
 }
@@ -391,7 +397,7 @@ static u32 menu_update(u8 *scene)
     if(fs_dp()){if((menu_scheme(0)==3?(menu_raw(0)&0xc0)==0xc0:(logical[0]&5)==5) && (menu_scheme(1)==3?(menu_raw(1)&0xc0)==0xc0:(logical[1]&5)==5))side=0;}
     else for(u32 s=0;s<2;s++)if(menu_scheme(s)==3?(menu_raw(s)&0xe0)==0xe0:(logical[s]&21)==21){side=s;break;}
     if(side>1)return 0;
-    menu.owner=side;menu.row=0;menu.page=MENU_HOME;menu.active=1;menu.release=1;menu.armed=0;menu.error=0;menu.edit=0;menu.held=0;menu.field=menu.capture=0;
+    menu.owner=side;menu.row=menu_hidden(MENU_HOME,0)?LOOKS_USB:0;menu.page=MENU_HOME;menu.active=1;menu.release=1;menu.armed=0;menu.error=0;menu.edit=0;menu.held=0;menu.field=menu.capture=0;
     menu.nav_seen[0]=menu.nav_seen[1]=0;menu.scene=scene;menu.draft=menu_control.options;
 #if !defined(MOD_MENU_TEST) || defined(CUSTOMIZE_MENU_TEST)
     cs_kept();menu_customize=customize;
@@ -552,7 +558,7 @@ static void menu_draw(u8 *scene)
 {
  if(I32(scene+0x2c)!=3){menu.active=menu.armed=0;return;}
  if(menu.active!=1||menu.scene!=scene||!menu_eligible(scene)||!fs_font_ready())return;
- if(menu.page==MENU_LOOKS)menu_lane_preview();
+ if(menu.page==MENU_LOOKS&&!menu_hidden(menu.page,0))menu_lane_preview();
  if(menu.page==MENU_BIND){lb_draw();menu_shade();return;}
  const char *titles[]={"MOD MENU","GAME OPTIONS","FLOATING HI-SPEED","PLAYER OPTIONS","LANE OPTIONS","RANDOM TRAINER","","SETTINGS"};
  u32 looks=menu.page==MENU_LOOKS,top=looks?67:64;       /* in the middle of the screen */

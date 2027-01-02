@@ -105,7 +105,7 @@ typedef struct {
     u32 home_game;                     /* +148 GAME_*: the arcade of menu_look as a PS2 game, with its difficulties, event and customize screen */
     u32 speed_colour;                  /* +152 of the floating hi-speed on an older arcade's frame */
     u32 home_folder;                   /* +156 folder a new game's song select opens (SIRIUS PS2: SIRIUS's), 0 = the closed folders */
-    u32 accurate;                      /* +160 ACCURACY MODE (ACCURATE_WITHOUT) is on: accurate() */
+    u32 accurate;                      /* +160 ACCURACY MODE: what it takes away, AC_*; 0 = off */
 } skin_t;
 
 /* The Notes and Judgement choices, prepared by the launcher and switched by it (every boot) and by CUSTOMIZE PLAY
@@ -180,9 +180,12 @@ static inline void skin_judge_sprites(skin_t *s, u32 k)
 #define RM_ASSIST 32u
 #define RM_DJLEVEL 64u
 #define RM_TINT 128u
-/* ACCURACY MODE: SIRIUS PS2 without what its arcade does not have. These sections of ReMOD are not applied, so that RM_ACTIVE
- * is 0 for them; what is ours asks accurate(). What was chosen stays stored. */
-#define ACCURATE_WITHOUT (RM_DETAIL | RM_RRAN | RM_EXHARD | RM_ASSIST)
+/* ACCURACY MODE: a PS2 game with what its arcade has and no more. skin.accurate has what goes (launcher/home.h): sections of ReMOD,
+ * which are not applied then, so that RM_ACTIVE is 0 for them, and things of ours, for which the runtime asks gone(). */
+#define AC_REMOD (RM_DETAIL | RM_RRAN | RM_EXHARD | RM_ASSIST)
+#define AC_NOTES 256u       /* CUSTOMIZE's row of notes */
+#define AC_LANE 512u        /* lane brightness and beam length */
+#define AC_COUNTS 1024u     /* FAST and SLOW on the result */
 #define RM_EXH_FOLDER 58   /* ReMOD's EX-HARD CLEAR folder: its 59 is MEGAMIX's CUSTOM; 58 is the game's last unused id */
 
 typedef struct {
@@ -382,6 +385,7 @@ struct event {
     struct kingdom *kingdom;            /* 0 = none */
     struct qpro *qpro;                  /* the same */
     u16 narrator[NARRATOR_SONGS];
+    u32 accurate[2][2];                 /* container 2, the result, and party.result without FAST and SLOW, for ACCURACY MODE; 0 = not there */
 };
 
 #define rotation_on() (sdb.event && sdb.event->rotation)

@@ -5,6 +5,10 @@
 #ifndef RM_ACTIVE
 #define RM_ACTIVE(bit) 0                /* host tests: no ReMOD */
 #endif
+#ifndef accurate
+#define accurate() 0                    /* nor the PS2 game of an arcade */
+#define gone(what) 0
+#endif
 #define FS_ARGS unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,unsigned long long e,unsigned long long f,unsigned long long g,unsigned long long h
 #ifdef HOLDS
 int holds_on_judgement(unsigned code,unsigned id,int delta,int hit); /* holds_empress.c: 1 = drop it */
@@ -283,7 +287,9 @@ unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long 
 #if !defined(FAST_SLOW_TEST) || defined(FS_GHOST_DRIVER_TEST)
     if(fs_ghost_side<2&&side!=fs_ghost_side)return 0;
 #endif
-    if(hud&&mode&&side<2){
+    /* ACCURACY MODE: EMPRESS's own places, which are the three arcades' (Lincle's 10111850) */
+    if(hud&&mode>1&&side<2&&accurate())d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-235);
+    else if(hud&&mode&&side<2){
         if(mode>1){s32 fx,fy;fs_word_position(hud,(u32)side,mode-1,&fx,&fy);d=(unsigned long long)(s32)(fy+27);}
         else d=(unsigned long long)((s32)d+fs_judge_set(hud,(u32)side)-*(short *)(unsigned long)(hud+0x10c));
         if(mode>1){
@@ -397,6 +403,7 @@ static void fs_result_plates(u32 side)
 {
     const u32 *remod=(const u32 *)0xf9710;
     const struct {short x[2],y[2],step,zoom;} at=skin.menu_look==LOOK_SIRIUS?(typeof(at)){{296,376},{324,324},17,100}:(typeof(at)){{279,384},{302,skin.home_game==GAME_LINCLE?302:348},11,65};
+    if(gone(AC_COUNTS))return;                              /* the plates are not there either */
     for(u32 k=0;k<2;k++){
         u32 v=RM_ACTIVE(RM_DETAIL)?fs_dp()?remod[k]+remod[2+k]:remod[side*2+k]:fs_side[side].fast*!k+fs_side[side].slow*k,lit=1;
         if(v>9999)v=9999;

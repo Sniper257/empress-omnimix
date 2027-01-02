@@ -255,14 +255,34 @@ b+h->pads.at*2048+h->pad[DG_PADS+DG_BUTTONS-1].at,h->usb.config,h->usb.frames,h-
             said = subprocess.run([self.root / 'read'], stdin=f, capture_output=True, text=True, check=True).stdout
         self.assertEqual(said, '1 1 100008 2 1 d0000 100000 resolution 480p 2 100ac0 8 1 icon 3 2 five 7..  800000 800100 2 12f7bc %x 4096 PAG1 1 %d' % (VDISC + D.LAYER_WORD, page_font.letter('A')[1]))
 
-    def test_an_option_never_changes_what_is_put_in_place_last(self):
+    def test_an_option_changes_the_image_and_nothing_beside_it(self):
         (self.root / 'image.bin').write_bytes(bytes(0x40000))
         lines = 'image 1 d0000 40000\nentry 100008\nvdisc 100100\nspare 1 2 3\nremod 1\noption r Resolution\nvalue p 480p\nword %x 1\n'
         (self.root / 'image.txt').write_text(lines % 0x100000)
         self.assertEqual(D.read_image(self.root).options, [('r', 'Resolution', [('p', '480p', [(0x100000, 1)])])])
-        for at in (0xffffc, 0x110000):
+        for at in (0xcfffc, 0x110000, 0x100002):
             (self.root / 'image.txt').write_text(lines % at)
             self.assertRaises(D.Problem, D.read_image, self.root)
+
+    def test_what_a_value_changes_gets_to_its_place(self):
+        boot = (OFFDISC / 'launcher' / 'disc_boot.c').read_text(encoding='utf-8')
+        function = boot[boot.index('static void changed('):]
+        (self.root / 'changed.c').write_text('''#include <string.h>
+#include <assert.h>
+typedef unsigned u32; typedef unsigned char u8;
+static struct { u32 parts; struct { u32 to; struct { u32 at, bytes; } file; } part[2]; } head = { 2, { { 0xd0000, { 0, 64 } }, { 0xe0000, { 0, 64 } } } };
+''' + function[:function.index('\n}\n') + 3] + '''int main(void)
+{
+    static u32 low[16], high[16];
+    void *part[2] = { low, high };
+    const u32 word[] = { 0xd0000, 7, 0xe003c, 8 }, clear[] = { 0xe0005, 3 };
+    for (int i = 0; i < 16; i++) high[i] = 9;
+    changed(part, word); changed(part, word + 2); changed(part, clear);
+    assert(low[0] == 7 && !low[1] && high[15] == 8 && high[0] == 9 && !high[1] && !high[3] && high[4] == 9);
+    return 0;
+}''')
+        subprocess.run(['gcc', '-w', self.root / 'changed.c', '-o', self.root / 'changed'], check=True)
+        subprocess.run([self.root / 'changed'], check=True)
 
     def test_the_number_is_the_same_everywhere(self):
         homes = D.home_games.HOMES

@@ -1,5 +1,5 @@
 /* SLPM_573.17, the first program of an ISO made by release/disc_image.py: puts the finished game in memory and starts it, showing nothing.
- * With START held while it loads, on a USB controller too once one is set up, a page for what cannot be changed in the game (its resolution, USB controllers) comes
+ * With START held while it loads, on a USB controller too once one is set up, a page for what cannot be changed in the game (its resolution, USB controllers, ACCURACY MODE) comes
  * first, always in 480i; the choice is kept on the memory card. What the page's options say and do is in
  * GAME.BIN. With a USB controller set up, the console's drivers for it are started here, and the game leaves them be. */
 #include <tamtypes.h>
@@ -387,9 +387,9 @@ static void labels(int y)
 }
 
 /* The page as the arcade's song select: a wheel with a folder for each thing there is to do. RESOLUTION opens, and its values are songs:
- * the chosen one shows its title card, the one that is set has the light of a cleared NORMAL. */
-enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
-#define OPTION 0                                        /* the resolution's, of the disc's options */
+ * the chosen one shows its title card, the one that is set has the light of a cleared NORMAL. ACCURACY MODE goes on and off. */
+enum { RESOLUTION, USB_CONTROLLERS, ACCURACY_MODE, START_GAME };
+enum { OPTION_RESOLUTION, OPTION_ACCURACY };            /* of the disc's options, as cache_builder.c lists them */
 #define PITCH 28                                        /* from row to row */
 #define WHEEL_X 380                                     /* the chosen row is WHEEL_OUT further left */
 #define WHEEL_OUT 10
@@ -404,7 +404,7 @@ enum { RESOLUTION, USB_CONTROLLERS, START_GAME };
 static struct { int at, open, opened, turn, frame, usb; } wheel;        /* the chosen row; whether RESOLUTION is open, how far; what is left of a turn, in pixels; whether the USB controllers are there */
 #define USB_LOOK 16                                     /* frames from one look at them to the next */
 
-static int wheel_values(void) { return wheel.open || wheel.opened ? (int)head.option[OPTION].values : 0; }
+static int wheel_values(void) { return wheel.open || wheel.opened ? (int)head.option[OPTION_RESOLUTION].values : 0; }
 static int wheel_rows(void) { return DG_FOLDERS + wheel_values(); }
 /* a row's folder; or its value, and -1 */
 static int wheel_folder(int row, int *value)
@@ -424,18 +424,19 @@ static void art_at(int which, int x, int y, int h)
 static int art_h(int which) { return wheel_art[which].Height; }
 
 /* A folder's lamp: USB CONTROLLERS has a cleared NORMAL's while all that are set up are there, else a failed one's, which the game shows
- * every other frame; START GAME a FULL COMBO's */
-static int folder_lamp(int folder)
+ * every other frame; ACCURACY MODE the same one while it is on; START GAME a FULL COMBO's */
+static int folder_lamp(int folder, const u32 *set)
 {
+    if (folder == ACCURACY_MODE) return set[OPTION_ACCURACY] ? PG_CLEAR : 0;
     if (folder == START_GAME) return PG_FULL1 + wheel.frame / 2 % 3;
     return folder == USB_CONTROLLERS && usb_set() && (wheel.usb || wheel.frame & 1) ? PG_CLEAR : 0;
 }
 static int wheel_tall(int row) { int value; return wheel_folder(row, &value) < 0 ? PITCH * wheel.opened / OPENING : PITCH; }
-static void wheel_row(int row, int y, int set)
+static void wheel_row(int row, int y, const u32 *set)
 {
     int value, folder = wheel_folder(row, &value), tall = wheel_tall(row);
     int far = y > WHEEL_Y ? y - WHEEL_Y : WHEEL_Y - y, x = WHEEL_X - (far < PITCH ? WHEEL_OUT * (PITCH - far) / PITCH : 0);
-    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? folder_lamp(folder) : value == set ? PG_CLEAR : 0;
+    int name = folder < 0 ? PG_VALUE + 2 * value : PG_NAME + folder, lamp = folder >= 0 ? folder_lamp(folder, set) : value == (int)set[OPTION_RESOLUTION] ? PG_CLEAR : 0;
     if (!tall) return;
     art_at(folder < 0 ? PG_ROW : PG_RESOLUTION + folder, x, y, tall);
     if (tall < PITCH) return;
@@ -443,7 +444,7 @@ static void wheel_row(int row, int y, int set)
     if (lamp) art_at(lamp, x - 4, y - 4, art_h(lamp));
 }
 
-static void wheel_draw(int set)
+static void wheel_draw(const u32 *set)
 {
     int rows = wheel_rows(), value, folder = wheel_folder(wheel.at, &value), y = WHEEL_Y + wheel.turn, large;
     for (int k = 0; k < wheel.at; k++) y -= wheel_tall(k);
@@ -453,7 +454,7 @@ static void wheel_draw(int set)
     art_at(PG_UP, GAUGE_X - 9, GAUGE_TOP, art_h(PG_UP));
     art_at(PG_UNDER, GAUGE_X - 9, GAUGE_END - art_h(PG_UNDER), art_h(PG_UNDER));
     art_at(PG_MARK, GAUGE_X - 8, GAUGE_TOP + 86 + (GAUGE_END - GAUGE_TOP - 172 - art_h(PG_MARK)) * wheel.at / (rows - 1), art_h(PG_MARK));
-    large = folder < 0 ? PG_VALUE + 2 * value + 1 : PG_LARGE + folder;
+    large = folder < 0 ? PG_VALUE + 2 * value + 1 : folder == ACCURACY_MODE && set[OPTION_ACCURACY] ? PG_ON : PG_LARGE + folder;
     art_at(large, CARD_RIGHT - (int)wheel_art[large].Width, ROW_MIDDLE - art_h(large) / 2, art_h(large));
 }
 static void wheel_step(void)
@@ -464,7 +465,7 @@ static void wheel_step(void)
     if (wheel.turn) wheel.turn -= wheel.turn > 0 ? (wheel.turn + 3) / 4 : (wheel.turn - 3) / 4;
 }
 
-static void page_draw(int set, const char *note)
+static void page_draw(const u32 *set, const char *note)
 {
     frame_begin();
     art_at(PG_LOGO, CARD_RIGHT - (int)wheel_art[PG_LOGO].Width, LOGO_Y, art_h(PG_LOGO));
@@ -523,7 +524,8 @@ static void usb_page(void)
 
 static void page(u32 *value)
 {
-    u32 old = ~0u, *set = value + OPTION, was = *set;
+    u32 old = ~0u, was[DG_OPTIONS];
+    memcpy(was, value, sizeof was);
     page_open();
     for (;;) {
         u32 press = pressed(navigation(1), &old);
@@ -532,23 +534,33 @@ static void page(u32 *value)
         else if (press & PAD_DOWN && wheel.at < rows - 1) { wheel.at++; wheel.turn = PITCH; }
         if (press & PAD_START) break;
         if (press & NAV_BACK) {                         /* out of RESOLUTION, then of the page */
-            if (folder >= 0) { *set = was; break; }
+            if (folder >= 0) { memcpy(value, was, sizeof was); break; }
             wheel.at = RESOLUTION; wheel.open = 0;
         }
         if (press & PAD_CROSS) {
             if (folder == START_GAME) break;
             if (folder == RESOLUTION) wheel.open = !wheel.open;
             else if (folder == USB_CONTROLLERS) { usb_page(); old = ~0u; }
-            else *set = chosen;
+            else if (folder == ACCURACY_MODE) value[OPTION_ACCURACY] ^= 1;
+            else value[OPTION_RESOLUTION] = chosen;
         }
         wheel_step();
-        page_draw(*set, "");
+        page_draw(value, "");
     }
-    if (*set != was) {
-        page_draw(*set, "Saving. Do not remove the memory card");
-        if (settings_write(value)) for (int i = 0; i < 180; i++) page_draw(*set, "Not saved: no memory card with room. Used this time only");
+    if (memcmp(value, was, sizeof was)) {
+        page_draw(value, "Saving. Do not remove the memory card");
+        if (settings_write(value)) for (int i = 0; i < 180; i++) page_draw(value, "Not saved: no memory card with room. Used this time only");
     }
     for (int i = 0; i < 2; i++) { gsKit_clear(gs, RGBA(0, 0, 0, 0x80)); gsKit_queue_exec(gs); gsKit_sync_flip(gs); }
+}
+
+/* What the chosen values change in the game: in its memory, or in a part that is not there yet */
+static void changed(void *const *part, const u32 *word)
+{
+    u32 at = word[0] & ~1u, *to = (u32 *)at;
+    for (u32 i = 0; i < head.parts; i++) if (part[i] && at - head.part[i].to < head.part[i].file.bytes) to = (u32 *)((u8 *)part[i] + (at - head.part[i].to));
+    if (word[0] & 1) memset(to, 0, word[1] * 4);
+    else *to = word[1];
 }
 
 /* The console's drivers as the game would start them (IOPRP310, then the USB ones), and the game told that they are there.
@@ -599,7 +611,7 @@ int main(void)
     if (start_held) page(value);
     for (u32 i = 0; words && i < head.options; i++) {
         const struct dg_value *v = head.option[i].value + value[i];
-        for (u32 k = 0; k < v->n_words; k++) *(u32 *)words[(v->words + k) * 2] = words[(v->words + k) * 2 + 1];
+        for (u32 k = 0; k < v->n_words; k++) changed(part, words + (v->words + k) * 2);
     }
     for (int port = 0; port < 2; port++) padPortClose(port, 0);
     padEnd();
