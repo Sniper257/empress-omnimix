@@ -54,10 +54,10 @@ static void through(void)
 {
     event_inside = 0; I32(scene + 0x2c) = 3;
     event_select(scene, 0, 0); assert(event_asks == 0x2a && !event_inside);
-    for (answer = 0; answer < GATE_FRAMES; answer++) { assert(!event_gate(0, scene) && !event_inside); if (answer == 50) keep(1); }
+    for (answer = 0; answer < GATE_FRAMES; answer++) { assert(!event_gate(0, scene) && !event_inside); if (answer >= 50) event_screen(1); }
     assert(!event_gate(0, scene) && event_inside && I32(scene + 0x90) == FLOW_LIST && I32(scene + 0x2c) == 5 && I32(scene + 0x30) == 5);
     loads = 0; event_select(scene, 0, 0);
-    assert(loads == 1 && !kept && event_inside && event_asks == ~0u);           /* cleared again before anything else is shown */
+    assert(loads == 1 && !kept && event_inside && event_asks == ~0u);           /* the screen is cleared all the time */
 }
 int rotation(void)
 {
@@ -86,6 +86,7 @@ int rotation(void)
     }
     event.folder = EV_OPENING; event_select(scene, 0, 0); assert(!event_inside);                /* not where there is no such folder */
     event.rotation = 0; answer = 60; assert(event_gate(0, scene) == 60);                        /* EMPRESS PLACE as it was */
+    event_screen(1); assert(kept); event_screen(0); assert(!kept);
     return 0;
 }
 int main(void) { rules(); return rotation(); }

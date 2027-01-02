@@ -33,6 +33,7 @@ class Event(unittest.TestCase):
         words = json.loads(read('reference-words.json'))['words']
         self.assertEqual(words['172c54'], '%08x' % (3 << 26 | 0x173520 >> 2))
         self.assertEqual(words['184080'], '%08x' % (3 << 26 | 0x1745f0 >> 2))
+        self.assertEqual(words['189d5c'], '%08x' % (3 << 26 | 0x1365c0 >> 2))
         self.assertEqual((words['173248'], words['17324c']), ('24030061', '1000fee8'))
 
     def test_its_songs_are_in_the_song_lists(self):

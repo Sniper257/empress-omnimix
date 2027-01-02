@@ -507,9 +507,6 @@ static void event_scene(s32 inside)
     entry[1] = file[0]; entry[2] = file[1];
 }
 
-/* Whether the screen and its depth are not cleared between frames. Song select stops that as it leaves for EMPRESS PLACE, which
- * clears them again; PLAY shows nothing behind its layer 27 over an old depth. */
-#define screen_kept(kept) ((void (*)(s32))0x1365c0)(kept)
 /* 0x18b400, song select asks for its containers: the arcade's screens, music and sounds for the EXTRA STAGE */
 static const void *stepup_with_road(const void *list);   /* stepup_screens.c */
 static const void *qpro_beside(const void *list);        /* qpro_scenes.c */
@@ -521,7 +518,6 @@ void event_select(u8 *scene, const void *list, s32 option)
     u32 *entry = skin_word(SKIN_ENTRIES + 303 * 16);
     s32 f = event_on() ? e->folder : -1;
     if (!party_on()) options_away(0, 0);
-    screen_kept(0);
     home_check();
     list = qpro_beside(stepup_with_road(list));
     if (!own[1]) { own[0] = entry[1]; own[1] = entry[2]; }
@@ -557,6 +553,9 @@ s32 event_gate(u8 *shown, u8 *scene)
     }
     return 0;
 }
+/* 0x189d5c, from the gate's 50th frame on: for EMPRESS PLACE, which begins with clearing them again, the screen and its depth are not
+ * cleared between frames any more. Not before PARALLEL ROTATION: PLAY would show nothing behind its layer 27 over the old depth. */
+void event_screen(s32 kept) { if (!rotation_on()) ((void (*)(s32))0x1365c0)(kept); }
 /* what NOTE INFORMATION says of one: a REMIX, two of the home versions', the secret one; and whether it has charge notes */
 static s32 event_note(s32 k, s32 line)
 {
