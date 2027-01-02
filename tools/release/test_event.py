@@ -17,6 +17,12 @@ class Event(unittest.TestCase):
             subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-I', OFFDISC, OFFDISC / 'test_event.c', '-o', exe], check=True)
             subprocess.run([exe], check=True)
 
+    def test_parallel_rotation_s_gate_and_list(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / 'rotation'
+            subprocess.run(['gcc', '-m32', '-std=gnu11', '-w', '-fno-pie', '-no-pie', '-I', OFFDISC, OFFDISC / 'test_rotation.c', '-o', exe], check=True)
+            subprocess.run([exe], check=True)
+
     def test_the_players_own_courses(self):
         with tempfile.TemporaryDirectory() as t:
             exe = Path(t) / 'courses'
@@ -27,6 +33,8 @@ class Event(unittest.TestCase):
         words = json.loads(read('reference-words.json'))['words']
         self.assertEqual(words['172c54'], '%08x' % (3 << 26 | 0x173520 >> 2))
         self.assertEqual(words['184080'], '%08x' % (3 << 26 | 0x1745f0 >> 2))
+        self.assertEqual(words['189d5c'], '%08x' % (3 << 26 | 0x1365c0 >> 2))
+        self.assertEqual((words['18c7f4'], words['18c804']), ('0c04c034', '0c04c114'))
         self.assertEqual((words['173248'], words['17324c']), ('24030061', '1000fee8'))
 
     def test_its_songs_are_in_the_song_lists(self):

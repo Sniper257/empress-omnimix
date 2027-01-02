@@ -248,17 +248,17 @@ def packed(bank, table, samples, most, filled=False):
     return out
 
 
-def with_sounds(bank, sounds, room=None, most=None):
+def with_sounds(bank, sounds, room=None, most=None, once=()):
     """A bank of EMPRESS's with other sounds, {its slot: .sd9}: each as loud as EMPRESS's own, with as many channels, in
     the room its own takes (the bank stays no bigger, so the game's memory holds it as before): at 32 kHz, 24 kHz when that
     is too long, cut with a short fade past what 24 kHz holds. One that repeats is whole, at 32 kHz, whatever its own takes.
-    room, most: the bytes that a sound and the bank may take instead."""
+    room, most: the bytes that a sound and the bank may take instead; once: slots that play once where EMPRESS's own repeats."""
     import keysound_bank as K
     parsed = K.read(bank)
     samples, table = list(parsed['samples']), bytearray(bank[:K.TABLE])
     for slot, sd9 in sounds.items():
         row = parsed['slots'][slot]
-        sample, ms = fitted(parsed['samples'][row['sample']], sd9, room)
+        sample, ms = fitted(parsed['samples'][row['sample']], sd9, room, slot in once)
         at = row['sample']
         if sum(r['sample'] == at for r in parsed['slots'].values()) > 1:
             samples.append(sample)
@@ -307,8 +307,8 @@ def once(bank, pairs):
     return packed(bank, table, [samples[k] for k in kept], len(bank))
 
 
-def fitted(own, sd9, room=None):
-    """(the .sd9 as a bank's sample in the place of its `own`, its milliseconds)."""
+def fitted(own, sd9, room=None, once=False):
+    """(the .sd9 as a bank's sample in the place of its `own`, its milliseconds: 0 for one that repeats, as `own` does unless `once`)."""
     import numpy as np
     import keysound_bank as K
     room = room or own['bytes']
@@ -317,7 +317,7 @@ def fitted(own, sd9, room=None):
     rate, pcm = A.pcm(data[data.find(b'RIFF'):])
     pcm = (pcm[[0, -1]] if own['channels'] == 2 else pcm.mean(0, keepdims=True)).astype(np.float64)
     pcm *= math.sqrt(float((native ** 2).mean())) / (math.sqrt(float((pcm ** 2).mean())) or 1.0)
-    if own['frames'][0][-15] == S.FLAG_REPEAT | S.FLAG_END:
+    if own['frames'][0][-15] == S.FLAG_REPEAT | S.FLAG_END and not once:
         frames = [K.looped_frames(K.soft_limit(c).round().clip(-32768, 32767)) for c in around(pcm, rate, 32000)]
         return {'bytes': len(frames[0]), 'channels': len(frames), 'rate_code': K.RATE_CODES[32000], 'frames': frames}, 0
     for to in (32000, 24000):
