@@ -477,6 +477,7 @@ def song_select(native, arcade, ps2=False, party=False):
     arcade.sprites['DE_BG'].alone = True                    # soft colours over the whole screen
     halved(arcade, 'DE_BG', 'DE_BG_2', 'IN_FRAME_GRADATION', *('3D_BIG_MARK%02d' % n for n in range(30)))
     A, S = native.animations, native.sprites
+    screens.sirius_home.meant(native, 303)
     for name in () if ps2 else ('IN_FRAME_04', 'IN_FRAME_05'):
         shorten(arcade.sprites[name], arcade.sprites[name].image.width - LINE)
     if len(S) != FIRST_NEW:

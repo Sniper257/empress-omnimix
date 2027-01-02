@@ -7,6 +7,7 @@ from functools import cached_property
 import afp_native
 import native_anim as N
 import resort_timing
+import sirius_home
 import sirius_menus as M
 import sirius_pictures
 import sirius_screens as S
@@ -847,6 +848,7 @@ def made(originals, arts, progress, page=None, label='resort anthem', builders=b
         try:
             native = N.Native(originals[number])
             native.own = lambda n: N.Native(originals[n])
+            sirius_home.meant(native, number)
             how = change(native, arts) or {}            # what it may return: for native_anim.sheets_for
             lighter(native)
             out['%d.if' % number if number == SELECT and not home else M.PS2 % number] = native.packed(**how)

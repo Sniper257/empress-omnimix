@@ -592,6 +592,7 @@ def made(originals, arcades, tools, begin=lambda number: None):
                 continue
             native = tools.N.Native(originals[n])
             before = native.used()
+            sirius_home.meant(native, n)
             if n in MENUS:
                 menu(native, parts, tools, MENUS[n])
             for a in BACKS.get(n, ()):

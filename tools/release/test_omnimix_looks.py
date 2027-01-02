@@ -6,11 +6,15 @@ from pathlib import Path
 from unittest import mock
 
 try:
+    import numpy as np
+    from PIL import Image
+
     import explosion_packs as X
     import lincle_screens
     import lincle_select
     import resort_screens as R
     import resort_select
+    import sirius_home as home
     import sirius_items
     import sirius_menus as M
 except ImportError:
@@ -30,6 +34,50 @@ class OmnimixLooks(unittest.TestCase):
                 self.assertFalse(R.ONLY_PS2 & set(omnimix))
                 self.assertEqual({n for n in omnimix if omnimix[n] is select.OMNIMIX.get(n)}, {0, 302, 303})
                 self.assertIsNot(omnimix[183], ps2[183])
+
+    def test_a_colour_with_a_meaning_is_empress_s_in_every_look(self):
+        """Difficulties, clear lamps, judgements, DJ LEVELs, dans, warnings: in every container that is recoloured."""
+        means = [(136, 4, 4), (88, 0, 0), (23, 0, 0), (255, 126, 126), (252, 140, 140), (255, 80, 0), (121, 34, 33), (255, 176, 119), (255, 60, 110), (142, 18, 91),
+                 (91, 18, 142), (150, 95, 30), (156, 152, 38), (43, 146, 75), (54, 190, 196), (18, 93, 144)]
+        letter = [(255, 212, 241), (200, 90, 140)]          # a pale letter and a rose, which take the look's colour
+        strip = Image.new('RGBA', (len(means + letter), 4))
+        for x, colour in enumerate(means + letter):
+            strip.paste((*colour, 255), (x, 0, x + 1, 4))
+        seen = lambda image: np.asarray(image.convert('RGBA'))[0, :, :3].tolist()
+        own, count = seen(strip), 1 + max(n for group in home.MEANT.values() for n in group)
+        def native():
+            made = mock.Mock(palettes={}, sprites=[mock.Mock(image=None) for _ in range(count)])
+            made.image = lambda n: made.sprites[n].image or M.bluer(strip, made.palettes.get(0, lambda colours: colours))
+            return made
+        looks = {'sirius': lambda c: M.screens.rosy(M.blue(c)), 'resort_anthem': R.Arts.colours, 'lincle': lincle_screens.Arts.colours}
+        for look, colours in looks.items():
+            for number, group in home.MEANT.items():
+                with self.subTest(look, container=number):
+                    a = native()
+                    home.meant(a, number)
+                    a.palettes[0] = colours
+                    other = next(n for n in range(count) if n not in group)
+                    self.assertEqual([seen(a.image(n)) for n in group], [own] * len(group))
+                    self.assertNotEqual(seen(a.image(other)), own)
+            a = native()                                    # boxes beside letters
+            a.palettes[0] = colours
+            home.her_reds(a, (0,), a.image)
+            self.assertEqual(seen(a.image(0))[:3] + seen(a.image(0))[6:7] + seen(a.image(0))[9:11], own[:3] + own[6:7] + own[9:11])
+            self.assertEqual(seen(a.image(0))[-2], seen(M.bluer(strip, colours))[-2])
+
+    def test_every_way_to_a_screen_keeps_them(self):
+        red = Image.new('RGBA', (20, 20), (120, 4, 4, 255))
+        data = X.container([[(X.trimmed([np.asarray(red.convert('RGB'))], (10, 10)), (10, 10), 1)]])
+        first = lambda container: M.N.Native(container).image(0).getpixel((9, 9))[:3]
+        sirius = lambda: M.screens.recoloured(305, {305: data}, M)
+        def later(native, arts):
+            native.palettes[0] = lambda colours: 255 - colours // 2
+        others = lambda: R.made({305: data}, mock.MagicMock(), print, builders=lambda home: {305: later}, more=lambda *a: ())[M.PS2 % 305]
+        for way in sirius, others:
+            with mock.patch.dict(home.MEANT, {305: ()}):
+                self.assertNotEqual(first(way()), (120, 4, 4))
+            with mock.patch.dict(home.MEANT, {305: (0,)}):
+                self.assertEqual(first(way()), (120, 4, 4))
 
     def test_the_select_is_the_looks_and_never_offers_the_ps2_game(self):
         with mock.patch.object(R.N, 'Native'), mock.patch.object(R, 'lighter'):
