@@ -426,6 +426,8 @@ struct event {
 
 const u8 *chart_identity(int song, int dp, int diff);
 const u8 *chart_identity_row(int row, int dp, int diff);
+u32 song_height(const u8 *song, u32 n);                         /* save_compact.c: a cover's height in this song, 0 = none kept */
+void song_height_keep(const u8 *song, u32 n, u32 height);
 int ids_available(void);
 void ids_acquire(void);
 void ids_release(void);

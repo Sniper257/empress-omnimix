@@ -1,10 +1,11 @@
 /* The covers of ACCURACY MODE: SUDDEN+, HIDDEN+ and LIFT by the arcades' own rule, one for the three (SIRIUS 0x41e370 a song's start,
  * 0x41e480 START twice, 0x41e560 START with the turntable, 0x420610 the numbers; Resort Anthem 0x100590b0 to 0x10059990; Lincle
  * 0x1005a680 to 0x1005b0b0, 0x1002f7d0). The game's and ReMOD's own movers are left out and get the result to draw. Heights are in
- * lines of the lane, the arcades' number less one. All that is kept is apart from normal mode's. */
+ * lines of the lane, the arcades' number less one. All that is kept is apart from normal mode's. SUD+ and HID+ have a height for each
+ * song, as EMPRESS's own have. */
 enum {AC_SUD=1,AC_HID=2,AC_LIFT=4};
 #define AC_FULL 320
-#define AC_FIRST 40                     /* of a cover that the last song was played without; Lincle keeps LIFT's */
+#define AC_FIRST 40                     /* of a cover in a song without one of its own, and of LIFT after a song without it; Lincle keeps LIFT's */
 #define AC_LEAST 16                     /* of SUD+ and HID+ */
 #define AC_PAIR 160                     /* most of each, SUD+ and HID+ together */
 #define AC_LIFT_MOST 304
@@ -21,13 +22,20 @@ static void ac_choose(u32 s)
  ((void (*)(u32,u32,u32))0x1d8170)(((u32 (*)(u32,u32))0x198b30)(save,style),s,2);
  ((void (*)(u32,u32))0x2059a0)(s,2);
 }
+/* A song is known by its first chart (chart_identity_row) */
+static void ac_song_key(u8 *key)
+{
+ s32 row=song_catalog_row(SONG_OVERRIDE>=0?SONG_OVERRIDE:song_now());const u8 *id=0;
+ for(s32 k=0;k<10&&!id&&row>=0;k++){LOOP_PAD();id=chart_identity_row(row,k/5,k%5);}
+ for(u32 i=0;i<8;i++){LOOP_PAD();key[i]=id?id[i]:0;}
+}
 #endif
 #define AC_SIRIUS() (skin.home_game==GAME_SIRIUS)
-#define AC_KEEPS() (skin.home_game==GAME_LINCLE)                                     /* SUD+ that follows the hi-speed, LIFT's height */
-/* bpm, tempo: the song's first, and whether it has changed */
-static struct {s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2],shade[2],turned[2];u32 speed[2],tap[2],bpm,tempo,fit;u8 out[2],start[2],select[2];} ac;
+#define AC_KEEPS() (skin.home_game==GAME_LINCLE)                                     /* LIFT's height */
+#define AC_TIME 30000u                                                               /* EMPRESS's first for TYPE B, green number 300 */
+static struct {s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2],shade[2],turned[2];u32 speed[2][2],type[2],fit;u8 out[2],start[2],song[8];} ac;
 static u32 ac_on(void){return accurate()&&fhs.live&&fhs.mask;}
-static u32 ac_owner(u32 s){return fs_dp()?0:s;}                                      /* DOUBLE has one cover for both halves */
+static u32 ac_owner(u32 s){return fs_dp()&&fh_links(1)?0:s;}                         /* EMPRESS's LINK: one cover for both halves of DOUBLE */
 static u32 ac_kinds(u32 s){return (AC_FORM_SUD(s)==2?AC_SUD:0u)|(AC_FORM_HID(s)==2?AC_HID:AC_FORM_HID(s)==3?AC_LIFT:0u);}
 static s32 ac_between(s32 v,s32 least,s32 most){return v<least?least:v>most?most:v;}
 /* of the lane, with all covers that are out or with LIFT alone */
@@ -43,18 +51,37 @@ static s32 ac_lines(u32 s,u32 kinds)
 #define AC_SCALE 65536000u
 static u32 ac_pace(u32 s){u32 bpm=fh_bpm_for(s);return bpm>100000?0:bpm*301*(fh_step(s)/100000);}
 static u32 ac_green(u32 s,s32 lines){u32 pace=ac_pace(s);return pace?((u32)lines*(AC_SCALE/100)+pace-1)/pace:0;}
-/* Lincle: the time that the notes are seen, in 1/1000 frames, and SUD+ for it */
+/* EMPRESS's two kinds of SUD+, switched on its buttons (fhs_ab_set_call): TYPE A has its height, TYPE B goes with the hi-speed so that the
+ * green number stays. It is kept as the time that the notes are seen, in 1/1000 frames. */
+static u32 ac_type_b(u32 s){return menu_control.options.ac_follow[ac_owner(s)]==1;}
+static void ac_set_type(u32 s,u32 b){fh_store(&menu_control.options.ac_follow[ac_owner(s)],b!=0);}
 static void ac_keep(u32 o,u32 kinds)
 {
- if(!AC_KEEPS())return;
+ if(!ac_type_b(o)||!(kinds&AC_SUD)||!ac.out[o])return;
  u32 pace=ac_pace(o),time=pace?fh_div(fh_mul((u32)ac_lines(o,kinds),AC_SCALE)+pace-1,pace):0;
  if(time)fh_store(&menu_control.options.ac_time[o],time>999999?999999:time);
 }
 static void ac_follow(u32 o,u32 kinds)
 {
- if(menu_control.options.ac_follow[o]!=1||(kinds&(AC_SUD|AC_HID))!=AC_SUD||!menu_control.options.ac_time[o])return;
- s32 lines=ac_lines(o,kinds&AC_LIFT)-1-(s32)fh_div(fh_mul(menu_control.options.ac_time[o],ac_pace(o)),AC_SCALE);
+ if((kinds&(AC_SUD|AC_HID))!=AC_SUD||fh_fixed())return;
+ u32 time=menu_control.options.ac_time[o];
+ s32 lines=ac_lines(o,kinds&AC_LIFT)-1-(s32)fh_div(fh_mul(time?time:AC_TIME,ac_pace(o)),AC_SCALE);
  ac.sud[o]=lines<AC_LEAST?AC_LEAST:lines;
+}
+/* The song's heights: one player's, each of two, each half of DOUBLE; for SUD+, HID+ and the two together */
+static const u8 *ac_song(void){for(u32 i=0;i<8;i++){LOOP_PAD();if(ac.song[i])return ac.song;}return 0;}
+static u32 ac_slot(u32 o,u32 kinds){return (fs_dp()?3+o:fh_active_mask()==3?1+o:0)*3+((kinds&(AC_SUD|AC_HID))==(AC_SUD|AC_HID)?2:kinds&AC_HID?1:0);}
+static s32 ac_height(u32 o,u32 kinds){u32 h=song_height(ac_song(),ac_slot(o,kinds));return h<AC_LEAST||h>AC_FULL?AC_FIRST:(s32)h;}
+static void ac_height_keep(u32 o,u32 kinds)
+{
+ s32 h=kinds&AC_SUD?ac.sud[o]:ac.hid[o];
+ if(kinds&(AC_SUD|AC_HID)&&h!=ac_height(o,kinds))song_height_keep(ac_song(),ac_slot(o,kinds),(u32)h);
+}
+static void ac_song_end(void)
+{
+ for(u32 o=0;o<2;o++){LOOP_PAD();
+  if(fh_active_mask()&(1u<<o)&&ac_owner(o)==o&&(ac_kinds(o)&(AC_SUD|AC_HID))&&((ac_kinds(o)&AC_HID)||!ac_type_b(o)))ac_height_keep(o,ac_kinds(o));
+ }
 }
 static void ac_limits(u32 o,u32 kinds)
 {
@@ -72,25 +99,23 @@ static void ac_show(u32 s,u32 kinds)
  fh_byte(0x2ad568+s)=0;
  if(RM_ACTIVE(RM_LIFT))LIFT_REMOD(s)=kinds&AC_LIFT?ac.lift[o]:0;
  if(s!=o)return;
- fh_store(&menu_control.options.ac_cover[o],kinds&AC_SUD?(u32)ac.sud[o]:AC_FIRST);
  if(kinds&AC_LIFT||!AC_KEEPS())fh_store(&menu_control.options.ac_lift[o],kinds&AC_LIFT?(u32)ac.lift[o]:AC_FIRST);
 }
 static s32 ac_hidden(u32 s){return ac.hid[ac_owner(s)];}
 static void ac_start(void)
 {
+ ac_song_key(ac.song);
  for(u32 s=0;s<2;s++){LOOP_PAD();if(!(fh_active_mask()&(1u<<s)))continue;
   u32 o=ac_owner(s),kinds=ac_kinds(s);
   if(s==o){
-   ac.sud[o]=kinds&AC_SUD?(s32)menu_control.options.ac_cover[o]:AC_FIRST;
+   ac.sud[o]=ac.hid[o]=ac_height(o,kinds);
    ac.lift[o]=kinds&AC_LIFT||AC_KEEPS()?(s32)menu_control.options.ac_lift[o]:AC_FIRST;
-   if(!(kinds&AC_HID)||!ac.hid[o])ac.hid[o]=AC_FIRST;
-   if((kinds&(AC_SUD|AC_HID))==(AC_SUD|AC_HID)){if(AC_SIRIUS()&&ac.sud[o]>ac.hid[o])ac.sud[o]=ac.hid[o];ac.hid[o]=ac.sud[o];}
-   ac.out[o]=1;ac.twice[o]=ac.seen[o]=ac.shade[o]=ac.turned[o]=0;ac.speed[o]=fh_step(o);
+   ac.out[o]=1;ac.twice[o]=ac.seen[o]=ac.shade[o]=ac.turned[o]=0;ac.type[o]=ac_type_b(o);
   }
-  ac.pace[s]=0;ac.tap[s]=0;ac.start[s]=ac.select[s]=1;
+  ac.pace[s]=0;ac.start[s]=1;ac.speed[o][s]=fh_step(s);
   ac_limits(o,kinds);ac_show(s,kinds);
  }
- ac.bpm=ac.tempo=0;ac.fit=1;
+ ac.fit=1;
 }
 static u32 ac_twice(u32 o,u32 kinds)
 {
@@ -119,11 +144,10 @@ static s32 ac_turn(u32 s)
 static void ac_update(void)
 {
  if(fs_phase()>=6)return;
- u32 mask=fh_active_mask(),dp=fs_dp();
- if(fs_phase()>=5){if(!ac.bpm)ac.bpm=(u32)fh_bpm();ac.tempo|=ac.bpm!=(u32)fh_bpm();}
- for(u32 o=0;o<(dp?1u:2u);o++){LOOP_PAD();if(!(mask&(1u<<o)))continue;
-  u32 kinds=ac_kinds(o),start=fh_start(o),select=fh_select(o),held=FH_HOLD(o);s32 turn=ac_turn(o);
-  if(dp){start|=fh_start(1);select|=fh_select(1);held|=FH_HOLD(1);turn+=ac_turn(1);}
+ u32 mask=fh_active_mask(),pair=fs_dp()&&fh_links(1);
+ for(u32 o=0;o<(pair?1u:2u);o++){LOOP_PAD();if(!(mask&(1u<<o)))continue;
+  u32 kinds=ac_kinds(o),start=fh_start(o),held=FH_HOLD(o);s32 turn=ac_turn(o);
+  if(pair){start|=fh_start(1);held|=FH_HOLD(1);turn+=ac_turn(1);}
   if(start&&!ac.start[o]){
    if(ac.twice[o]&&!(AC_SIRIUS()&&ac.twice[o]>AC_TWICE-3)){ac.twice[o]=0;kinds=ac_twice(o,kinds);}
    else ac.twice[o]+=AC_TWICE;
@@ -139,67 +163,53 @@ static void ac_update(void)
    ac_limits(o,kinds);
    if(kinds)ac_keep(o,kinds);
   }
-  if(AC_KEEPS()){
-   u32 speed=fh_step(o),whole=kinds&AC_SUD&&ac.out[o]&&!(kinds&AC_HID)&&!ac.tempo;
-   if(select&&!ac.select[o]&&start&&whole&&!QUIT_AT_ONCE)ac.tap[o]=1;
-   else if(ac.tap[o]&&(!start||!whole||ac.tap[o]>FH_TAP_FRAMES))ac.tap[o]=0;
-   else if(ac.tap[o]&&select)ac.tap[o]++;
-   else if(ac.tap[o]){ac.tap[o]=0;fh_store(&menu_control.options.ac_follow[o],menu_control.options.ac_follow[o]!=1);ac_keep(o,kinds);}
-   if(((ac.fit&&!fhs.need_start)||speed!=ac.speed[o])&&!ac.tempo)ac_follow(o,kinds);
-   ac.speed[o]=speed;
-  }
+  u32 type=ac_type_b(o),fit=type!=ac.type[o]||(ac.fit&&!fhs.need_start);
+  if(type!=ac.type[o]&&(kinds&(AC_SUD|AC_HID))==AC_SUD){if(type)ac_height_keep(o,kinds);else ac.sud[o]=ac_height(o,kinds);}
+  ac.type[o]=type;
+  for(u32 s=o;s<(pair?2u:o+1);s++){LOOP_PAD();u32 speed=fh_step(s);fit|=speed!=ac.speed[o][s];ac.speed[o][s]=speed;}
+  if(fit&&type)ac_follow(o,kinds);
   ac_limits(o,kinds);
-  ac.start[o]=start!=0;ac.select[o]=select!=0;
-  for(u32 s=o;s<(dp?2u:o+1);s++){LOOP_PAD();FH_PULSE(s)=0;ac_show(s,ac_kinds(s));}
+  ac.start[o]=start!=0;
+  for(u32 s=o;s<(pair?2u:o+1);s++){LOOP_PAD();FH_PULSE(s)=0;ac_show(s,ac_kinds(s));}
  }
  if(!fhs.need_start)ac.fit=0;
 }
 #ifndef ARCADE_COVERS_TEST
-/* The arcade's own pictures in the notes' container, where the Builder found them (sirius_play.py PLATE, DIGITS): one half of the plate
- * under LIFT in six parts, the ten white digits and the ten green ones */
-static u32 ac_picture(u32 n,s32 w,s32 h)
+/* The plate under LIFT, the arcade's own in the notes' container, where the Builder found it (sirius_play.py, PLATE): one half in six parts */
+static u32 ac_picture(u32 n)
 {
- static const u16 pictures[2][8]={{27,34,35,37,78,113,144,145},{26,33,34,36,77,112,143,144}};
+ static const u8 pictures[2][6]={{27,34,35,37,78,113},{26,33,34,36,77,112}};
  u32 narrow=*(u8 *)(unsigned long)(fs_word(0x2ad5e8)+5)!=0,id=(narrow?109u:146u)<<16|pictures[narrow][n];short size[4];
  ((void (*)(u32,short *))0x12fe80)(id,size);
- return size[2]==w&&size[3]==h?id:0;
+ return size[2]==72&&size[3]==51?id:0;
 }
 static u32 ac_plate(s32 y,s32 blend,const short *clip,s32 layer)
 {
  u32 parts[6];s32 width=clip[2],zoom=(width*100+143)/144;
  if(!accurate())return 0;
- for(u32 k=0;k<6;k++){LOOP_PAD();if(!(parts[k]=ac_picture(k,72,51)))return 0;}
+ for(u32 k=0;k<6;k++){LOOP_PAD();if(!(parts[k]=ac_picture(k)))return 0;}
  for(s32 k=0;k<12;k++){LOOP_PAD();s32 right=k&1;
   fs_native_glyph(parts[k>>1],clip[0]+right*width,y+(k>>1)*51,right?-zoom:zoom,100,0,0,100,0,blend,clip,layer);
  }
  return 1;
 }
-#define AC_LAYER 11
-static void ac_digits(u32 v,u32 green,s32 x,s32 y)
-{
- u32 strip=ac_picture(6+green,60,8),places=v<1000?3:4;
- for(u32 k=places;k--;v/=10){LOOP_PAD();
-  short clip[4]={(short)(x+(s32)k*5),(short)y,6,8};
-  if(strip)fs_native_glyph(strip,clip[0]-(s32)(v%10)*6,y,100,100,0,0,100,0,0,clip,AC_LAYER);
-  else {char digit[2]={(char)('0'+v%10),0};HID_NUMBER(digit,green*2,x-2+(s32)green*15+(s32)k*10,y+2);}
- }
-}
-static void ac_row(u32 s,s32 height,s32 lines,s32 x,s32 y)
-{
- u32 white=(u32)height*1000/AC_FULL;
- ac_digits(white>999?999:white,0,x,y);ac_digits(ac_green(s,lines),1,x+25,y);
-}
-/* while START is held, at every cover that is out */
+#define AC_TYPED(s) (!((u32 (*)(u32))0x205b60)(s))                                    /* REGUL SPEED has no TYPE A and B */
+/* while START is held, at every cover that is out, in EMPRESS's own digits and places */
 static void ac_numbers(const u8 *held)
 {
  u32 hud=fs_word(0x2ad5e8),layout=hud?fs_word(hud):6;if(layout>5)return;
  for(u32 s=0;s<2;s++){LOOP_PAD();
   if(!held[s]||!(fh_active_mask()&(1u<<s)))continue;
-  u32 o=ac_owner(s),kinds=ac_kinds(s),out=ac.out[o]?kinds:kinds&AC_LIFT;
-  s32 x=*(short *)(unsigned long)(0x2815a0+layout*4+s*2)+(*(u8 *)(unsigned long)(hud+5)?64:109),lines=ac_lines(s,out);
-  if(out&AC_SUD)ac_row(s,ac.sud[o],lines,x,ac.sud[o]-9);
-  if(out&AC_HID)ac_row(s,ac.hid[o],lines,x,323-ac.hid[o]);
-  if(out&AC_LIFT)ac_row(s,ac.lift[o],lines,x,323-ac.lift[o]);
+  u32 o=ac_owner(s),kinds=ac_kinds(s),out=ac.out[o]?kinds:kinds&AC_LIFT,narrow=*(u8 *)(unsigned long)(hud+5)!=0;
+  s32 lane=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),x=lane+(narrow?62:107),green=(s32)ac_green(s,ac_lines(s,out));
+  s32 height[3]={ac.sud[o],ac.hid[o],ac.lift[o]},row[3]={ac.sud[o]-7,328-ac.hid[o],328-ac.lift[o]};
+  if(out&AC_SUD&&!(kinds&AC_HID)&&AC_TYPED(s))HID_NUMBER(ac_type_b(s)?"B":"A",0,lane+(narrow?17:27),row[0]);
+  for(u32 k=0;k<3;k++){LOOP_PAD();
+   if(!(out&(1u<<k)))continue;
+   char text[12];unsigned n=0;s32 white=height[k]*1000/AC_FULL;
+   mm_number(text,11,&n,white>999?999:white);HID_NUMBER(text,0,x,row[k]);
+   n=0;mm_number(text,11,&n,green>9999?9999:green);HID_NUMBER(text,2,x+40,row[k]);
+  }
  }
 }
 /* HIDDEN+'s picture: the arcades turn five of their covers upside down there, 0, 16, 21, 22 and 23 (SIRIUS 0x4fb39c, lane%03d in the
@@ -230,4 +240,4 @@ static void ac_forms(void)
  fh_store(&kept->ac_mode,accurate());
 }
 extern unsigned long long covers_end_body(FS_ARGS);
-unsigned long long covers_end_call(FS_ARGS){return ac_on()?0:covers_end_body(FS_PASS);}
+unsigned long long covers_end_call(FS_ARGS){if(!ac_on())return covers_end_body(FS_PASS);ac_song_end();return 0;}

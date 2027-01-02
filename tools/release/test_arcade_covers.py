@@ -17,8 +17,8 @@ enum {GAME_SIRIUS=1,GAME_RESORT,GAME_LINCLE};
 static struct {u32 home_game;} skin;
 static struct mm_control menu_control={1,MM_OPTIONS_INITIALIZER,""};
 static struct {u32 live,mask,start_bpm,need_start;} fhs={1,1,150,0};
-u32 form_sud[2],form_hid[2],start_[2],select_[2],hold[2],double_,players=1,stage=5,tempo_=150,steps[2]={800000,800000},fixed,quit,saved[1+8*14],normal;
-int turned[2]; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
+u32 form_sud[2],form_hid[2],start_[2],hold[2],double_,players=1,stage=5,tempo_=150,steps[2]={800000,800000},fixed,saved[1+8*14],normal,song_=1;
+int turned[2]; u32 links=3; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
 #define AC_FORM_SUD(s) form_sud[s]
 #define AC_FORM_HID(s) form_hid[s]
 #define AC_SAVE() (saved+1)
@@ -31,7 +31,7 @@ int turned[2]; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
 #define fh_bpm_for(s) tempo_
 #define fh_step(s) steps[s]
 #define fh_start(s) start_[s]
-#define fh_select(s) select_[s]
+#define fh_links(bit) (links>>(bit)&1u)
 #define fh_byte(a) own[(a)&1]
 #define fh_store(p,v) (*(p)=(v))
 #define fh_mul(a,b) ((unsigned long long)(a)*(b))
@@ -40,8 +40,6 @@ int turned[2]; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
 #define FH_VISIBLE(s) shown[s]
 #define FH_HOLD(s) hold[s]
 #define FH_PULSE(s) pulse[s]
-#define FH_TAP_FRAMES 12
-#define QUIT_AT_ONCE quit
 #define LIFT_REMOD(s) remod[s]
 #define RM_ACTIVE(bit) 1
 #define HID_TURN(s) 0
@@ -51,10 +49,18 @@ int turned[2]; s32 remod[2]; short cover[2]; u8 shown[2],own[2],pulse[2];
 unsigned long long covers_end_body(int a){return a;}
 #define HID_NUMBER(text,colour,x,y) ((void)(text))
 #define fs_word(a) ((a)*0u)
+static u32 kept_[256][15];
+static void ac_song_key(u8 *key){memset(key,0,8);key[0]=(u8)song_;}
+static u32 song_height(const u8 *song,u32 n){return song?kept_[*song][n]:0;}
+static void song_height_keep(const u8 *song,u32 n,u32 h){if(song)kept_[*song][n]=h;}
 '''
 DRIVE = r'''
 void begin(u32 game,u32 sud,u32 hid){skin.home_game=game;form_sud[0]=form_sud[1]=sud;form_hid[0]=form_hid[1]=hid;ac_start();}
 void frame(void){ac_update();}
+void end(void){ac_song_end();}
+void type(u32 s,u32 b){ac_set_type(s,b);}
+u32 is_b(u32 s){return ac_type_b(s);}
+u32 *heights(void){return kept_[song_];}
 s32 height(u32 kind){return kind==1?ac.sud[0]:kind==2?ac.hid[0]:ac.lift[0];}
 u32 out(void){return ac.out[0];}
 u32 green(u32 all){u32 k=ac_kinds(0);return ac_green(0,ac_lines(0,all?k:k&AC_LIFT));}
@@ -80,7 +86,8 @@ class Ours:
         var[:] = [v & 0xffffffff for v in values]
 
     def begin(self, game, kinds):
-        for name in ('start_', 'select_', 'hold'):
+        self.c.end()
+        for name in ('start_', 'hold'):
             self.set(name, 0, 0)
         self.c.begin(game, 2 if kinds & SUD else 0, 2 if kinds & HID else 3 if kinds & LIFT else 0)
 
@@ -99,17 +106,17 @@ class Ours:
 
 
 class Arcade:
-    """SIRIUS 0x41e370, 0x41e480 and 0x41e560 in the arcade's own numbers, which are one more than ours"""
+    """SIRIUS 0x41e370, 0x41e480 and 0x41e560 in the arcade's own numbers, which are one more than ours; SUD+ and HID+ begin at the
+    song's own heights, as EMPRESS's do"""
     def __init__(self):
-        self.kept = {SUD: 0, HID: 0, LIFT: 0}
+        self.kept, self.song, self.kinds = {SUD: 0, HID: 0, LIFT: 0}, {}, 0
 
     def begin(self, game, kinds):
+        self.song[self.kinds & (SUD | HID)] = self.kept[HID if self.kinds & (SUD | HID) == HID else SUD]
         self.game, self.kinds, self.state, self.since, self.held, self.shade, self.turned = game, kinds, 1, 0, True, 0, 0      # START may be held from before
-        for kind in self.kept:
-            if not kinds & kind and not (kind == LIFT and game == LINCLE) or not self.kept[kind]:
-                self.kept[kind] = 41
-        if kinds & SUD and kinds & HID:
-            self.kept[SUD] = self.kept[HID] = min(self.kept[SUD], self.kept[HID] if game == SIRIUS else 161, 161)
+        self.kept[SUD] = self.kept[HID] = self.song.get(kinds & (SUD | HID) or SUD, 41)
+        if not self.kept[LIFT] or not kinds & LIFT and game != LINCLE:
+            self.kept[LIFT] = 41
 
     def frame(self, start, turn):
         v = self.kept
@@ -196,6 +203,7 @@ class ArcadeCovers(unittest.TestCase):
     def test_the_arcades_rule(self):
         for seed in range(60):
             arcade, ours = Arcade(), Ours(self.c)
+            ours.set('song_', 30 + seed)
             arcade.begin(SIRIUS, 0), ours.begin(SIRIUS, 0)
             self.assertIsNone(play(seed, arcade, ours))
 
@@ -236,20 +244,27 @@ class ArcadeCovers(unittest.TestCase):
         self.start(SIRIUS, SUD)
         self.assertEqual(self.ours.see(), (SUD, 1, 100))
 
-    def test_double_play_has_one_cover(self):
+    def both_turned(self):
         self.ours.set('double_', 1)
         self.start(SIRIUS, SUD)
         for side in (0, 1):
-            self.ours.set('hold', *(int(s == 1 - side) for s in (0, 1)))
+            self.ours.set('hold', 1, 1)                     # EMPRESS: either START holds both
             self.ours.set('start_', *(int(s == 1 - side) for s in (0, 1)))
             self.ours.set('turned', 0, 0)
             self.c.frame()
-            self.ours.set('turned', *(-10 * int(s == side) for s in (0, 1)))
+            self.ours.set('turned', *(-10 * (1 + side) * int(s == side) for s in (0, 1)))
             self.c.frame()
-            self.ours.set('start_', 0, 0), self.ours.set('hold', 0, 0)
+            self.ours.set('start_', 0, 0), self.ours.set('hold', 0, 0), self.ours.set('turned', 0, 0)
             for _ in range(20):
                 self.c.frame()
-        self.assertEqual(list((ctypes.c_short * 2).in_dll(self.c, 'cover')), [60, 60])
+        return list((ctypes.c_short * 2).in_dll(self.c, 'cover'))
+
+    def test_double_play_follows_link(self):
+        self.assertEqual(self.both_turned(), [70, 70])
+        self.ours.set('links', 1)
+        self.start(SIRIUS, 0)
+        self.ours.set('song_', 2)
+        self.assertEqual(self.both_turned(), [50, 60])
 
     def test_green_number(self):
         self.start(SIRIUS, SUD)
@@ -257,36 +272,70 @@ class ArcadeCovers(unittest.TestCase):
         lines_a_frame = 150 * 301 * 2 * 4 / 65536
         self.assertEqual(self.ours.green(), -(-10 * 220 // lines_a_frame))
 
-    def test_hi_speed_moves_sudden_plus_in_lincle_alone(self):
-        for game in (SIRIUS, RESORT, LINCLE):
-            self.ours.set('steps', 800000, 800000), self.ours.set('tempo_', 150)
-            self.start(SIRIUS, 0)
+    def test_type_b_keeps_the_green_number(self):
+        for n, game in enumerate((SIRIUS, RESORT, LINCLE)):
+            self.ours.set('steps', 800000, 800000), self.ours.set('tempo_', 150), self.ours.set('song_', 10 + n)
+            self.c.type(0, 0)
             self.start(game, SUD)
             self.turn(-60)
-            green = self.ours.green()
-            self.press_select()
             self.ours.set('steps', 900000, 900000)
-            self.ours.frame(1, 0)
-            if game != LINCLE:
-                self.assertEqual(self.ours.see()[2], 100)
-                continue
-            self.assertEqual(self.ours.see()[2], 320 - 220 * 9 // 8)
-            self.assertAlmostEqual(self.ours.green(), green, delta=5)
-            self.ours.set('tempo_', 200)
-            self.ours.frame(1, 0)
+            self.ours.frame(0, 0)
+            self.assertEqual(self.ours.see()[2], 100)       # TYPE A stays
+            self.c.type(0, 1)
+            self.ours.frame(0, 0)
+            self.turn(self.ours.see()[2] - 100)
+            self.assertEqual(self.ours.see()[2], 100)
+            green = self.ours.green()
             self.ours.set('steps', 800000, 800000)
-            self.ours.frame(1, 0)
-            self.assertEqual(self.ours.see()[2], 320 - 220 * 9 // 8)
-            self.ours.frame(0, 0), self.press_select()
-            self.assertEqual(self.kept('ac_follow'), 1)
+            self.ours.frame(0, 0)
+            self.assertEqual(self.ours.see()[2], 125)
+            self.assertAlmostEqual(self.ours.green(), green, delta=5)
+            self.ours.set('tempo_', 200)                    # goes on after a change of tempo, at the next hi-speed
+            self.ours.frame(0, 0)
+            self.assertEqual(self.ours.see()[2], 125)
+            self.ours.set('steps', 600000, 600000)
+            self.ours.frame(0, 0)
+            self.assertAlmostEqual(self.ours.green(), green, delta=5)
+            self.ours.set('steps', 800000, 800000), self.ours.set('tempo_', 150), self.ours.set('song_', 20 + n)
+            self.start(game, SUD)                           # another song, the same green number
+            self.assertEqual(self.ours.see()[2], 125)
+            self.c.type(0, 0)
+            self.ours.frame(0, 0)
+            self.assertEqual(self.ours.see()[2], 40)        # A has the song's own height
+            self.ours.set('song_', 10 + n)
+            self.start(game, SUD)
+            self.assertEqual(self.ours.see()[2], 100)
+            self.assertEqual(self.kept('ac_follow'), 0)
 
-    def press_select(self):
-        self.ours.frame(1, 0)
-        self.ours.set('select_', 1)
-        self.ours.frame(1, 0)
-        self.ours.set('select_', 0)
-        self.ours.frame(1, 0)
+    def test_type_b_with_lift(self):
+        self.c.type(0, 1)
+        self.start(SIRIUS, SUD | LIFT)
+        self.turn(-20)
+        sud, lift = self.ours.see()[2:]
+        green = self.ours.green()
+        self.ours.set('steps', 1600000, 1600000)
         self.ours.frame(0, 0)
+        self.assertEqual(self.ours.see()[3], lift)
+        self.ours.set('steps', 800000, 800000)
+        self.ours.frame(0, 0)
+        self.assertAlmostEqual(self.ours.see()[2], sud, delta=1)
+        self.assertAlmostEqual(self.ours.green(), green, delta=5)
+
+    def test_each_song_has_its_heights(self):
+        for song, turn in ((1, -30), (2, -70)):
+            self.ours.set('song_', song)
+            self.start(SIRIUS, SUD), self.turn(turn)
+            self.start(SIRIUS, HID), self.turn(-turn)
+            self.start(SIRIUS, SUD | HID), self.turn(turn // 2)
+        for song, turn in ((1, 30), (2, 70), (3, 0)):
+            self.ours.set('song_', song)
+            for kinds, heights in ((SUD, (40 + turn,)), (HID, (40 + turn,)), (SUD | HID, (40 + turn // 2,) * 2)):
+                self.start(SIRIUS, kinds)
+                self.assertEqual(self.ours.see()[2:], heights)
+        self.ours.set('players', 3)                         # two players, and DOUBLE, have their own
+        self.ours.set('song_', 1)
+        self.start(SIRIUS, SUD)
+        self.assertEqual(self.ours.see()[2], 40)
 
     def kept(self, name):
         text = ctypes.create_string_buffer(4096)
@@ -321,6 +370,51 @@ class ArcadeCovers(unittest.TestCase):
         self.assertEqual(list(save), was)
         self.c.forms(1)
         self.assertEqual((save[1 + 3], save[1 + 4]), (3, 2))
+
+
+SAVE = r'''
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include "profile_format.h"
+typedef uint32_t u32; typedef int32_t s32; typedef uint8_t u8;
+#define LOOP_PAD()
+#define PC_OPAQUE_BUDGET (512u*1024u)
+#define malloc_ malloc
+#define free_ free
+#define ps_copy memcpy
+typedef struct pc_domain {struct pc_domain *next;mp_section section;u8 *data;} pc_domain;
+static pc_domain *pc_domains;
+static void pc_zero(void *p,u32 n){memset(p,0,n);}
+%s
+%s
+u32 rows(void){pc_domain *d=*pc_link(MP_SONGS);return d?(u32)d->section.count:0;}
+u32 bytes(void){pc_domain *d=*pc_link(MP_SONGS);return d?(u32)d->section.bytes:0;}
+u32 sorted(void){pc_domain *d=*pc_link(MP_SONGS);for(u32 i=1;i<d->section.count;i++)if(memcmp(d->data+(i-1)*26,d->data+i*26,8)>=0)return 0;return 1;}
+'''
+
+
+class SongHeights(unittest.TestCase):
+    def test_the_save_keeps_them(self):
+        source = (OFFDISC / 'save_compact.c').read_text()
+        cut = lambda a, b: source[source.index(a):source.index(b)]
+        text = SAVE % (cut('/* Where an optional section', 'static u8 *personal_find('), source[source.index("/* The heights of ACCURACY MODE's covers"):])
+        with tempfile.TemporaryDirectory() as path:
+            path = pathlib.Path(path)
+            (path / 's.c').write_text(text)
+            subprocess.run(['gcc', '-shared', '-fPIC', '-O1', '-Werror', '-I', str(OFFDISC), '-o', str(path / 's.so'), str(path / 's.c')], check=True)
+            c = ctypes.CDLL(str(path / 's.so'))
+        random_, kept = random.Random(5), {}
+        songs = [bytes(random_.randrange(256) for _ in range(8)) for _ in range(300)]
+        for _ in range(6000):
+            song, n, height = random_.choice(songs), random_.randrange(15), random_.randint(16, 320)
+            c.song_height_keep(song, n, height)
+            kept[song, n] = height
+        for song in songs:
+            for n in range(15):
+                self.assertEqual(c.song_height(song, n), kept.get((song, n), 0))
+        self.assertEqual((c.song_height(bytes(8), 0), c.song_height(None, 0), c.song_height(songs[0], 15)), (0, 0, 0))
+        self.assertEqual((c.rows(), c.bytes(), c.sorted()), (len({s for s, _ in kept}), 26 * len({s for s, _ in kept}), 1))
 
 
 if __name__ == '__main__':

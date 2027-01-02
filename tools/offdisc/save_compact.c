@@ -308,15 +308,40 @@ static u32 personal_score(s32 song,u32 dp,u32 diff)
 {
     return cp_read32(save_of(song,dp?2:0,diff)+8)&0x3fff;
 }
-static pc_domain **personal_link(void)
+/* Where an optional section of this type is, or belongs */
+static pc_domain **pc_link(u32 type)
 {
     pc_domain **link=&pc_domains;
-    while(*link && (*link)->section.type<MP_GRAPHS){link=&(*link)->next;LOOP_PAD();}
+    while(*link && (*link)->section.type<type){link=&(*link)->next;LOOP_PAD();}
     return link;
+}
+/* A new row at its place among the sorted ones; 0 without room */
+static u8 *pc_insert(u32 type,u32 version,u32 stride,u32 at)
+{
+    pc_domain **link=pc_link(type),*d=*link;u8 *data;u32 count=0,used=87,fresh=!d || d->section.type!=type;
+    for(pc_domain *o=pc_domains;o;o=o->next){
+        used+=o->section.type==MP_METADATA?(u32)o->section.bytes-7:(u32)o->section.bytes+sizeof(pc_domain);LOOP_PAD();
+    }
+    if(!fresh){
+        if(d->section.version!=version || d->section.stride!=stride)return 0;
+        count=(u32)d->section.count;
+    }
+    if(at>count || used>PC_OPAQUE_BUDGET-stride-(fresh?sizeof(pc_domain):0))return 0;
+    data=malloc_((count+1)*stride);if(!data)return 0;
+    if(fresh){
+        d=malloc_(sizeof *d);if(!d){free_(data);return 0;}
+        pc_zero(d,sizeof *d);d->section.type=type;d->section.version=version;d->section.stride=stride;
+        d->next=*link;*link=d;
+    }
+    if(at)ps_copy(data,d->data,at*stride);
+    if(at<count)ps_copy(data+(at+1)*stride,d->data+at*stride,(count-at)*stride);
+    if(d->data)free_(d->data);
+    d->data=data;d->section.bytes=(count+1)*stride;d->section.count=count+1;
+    return data+at*stride;
 }
 static u8 *personal_find(const u8 *id,u32 dp,u32 *at)
 {
-    pc_domain *d=*personal_link();u32 lo=0,hi;
+    pc_domain *d=*pc_link(MP_GRAPHS);u32 lo=0,hi;
     *at=0;
     if(!d || !pc_graph_section(&d->section))return 0;
     hi=(u32)d->section.count;
@@ -357,33 +382,13 @@ s32 personal_read(void *owner,s32 song,u32 dp,u32 diff,u16 *curve,u16 *total)
 void personal_write(void *owner,s32 song,u32 dp,u32 diff,const u8 *steps,u32 total)
 {
     const u8 *id=personal_identity(song,dp,diff);
-    pc_domain **link,*d;u8 *r,*data;u32 at,count,used=87,fresh=0;
+    u8 *r;u32 at;
     if(!steps || !owner || !id || pc_graph_sum(steps,0)!=total || total<personal_score(song,dp,diff))return;
-    if((r=personal_find(id,dp,&at))){if(total<personal_stored(r))return;goto store;}
-    link=personal_link();d=*link;
-    for(pc_domain *o=pc_domains;o;o=o->next){
-        used+=o->section.type==MP_METADATA?(u32)o->section.bytes-7:(u32)o->section.bytes+sizeof(pc_domain);LOOP_PAD();
+    if((r=personal_find(id,dp,&at))){if(total<personal_stored(r))return;}
+    else {
+        r=pc_insert(MP_GRAPHS,MP_GRAPH_VERSION,MP_GRAPH_STRIDE,at);if(!r)return;
+        ps_copy(r,id,16);r[17]=0;r[16]=(u8)dp;
     }
-    if(d && d->section.type==MP_GRAPHS){
-        if(!pc_graph_section(&d->section) || used>PC_OPAQUE_BUDGET-MP_GRAPH_STRIDE)return;
-        count=(u32)d->section.count;
-    }else {
-        if(used>PC_OPAQUE_BUDGET-MP_GRAPH_STRIDE-sizeof(pc_domain))return;
-        d=0;fresh=1;count=0;
-    }
-    data=malloc_((count+1)*MP_GRAPH_STRIDE);if(!data)return;
-    if(fresh){
-        d=malloc_(sizeof *d);if(!d){free_(data);return;}
-        pc_zero(d,sizeof *d);d->section.type=MP_GRAPHS;d->section.version=MP_GRAPH_VERSION;d->section.stride=MP_GRAPH_STRIDE;
-        d->next=*link;*link=d;
-    }
-    if(at)ps_copy(data,d->data,at*MP_GRAPH_STRIDE);
-    if(at<count)ps_copy(data+(at+1)*MP_GRAPH_STRIDE,d->data+at*MP_GRAPH_STRIDE,(count-at)*MP_GRAPH_STRIDE);
-    if(d->data)free_(d->data);
-    d->data=data;d->section.bytes=(count+1)*MP_GRAPH_STRIDE;d->section.count=count+1;
-    r=data+at*MP_GRAPH_STRIDE;
-    ps_copy(r,id,16);r[17]=0;r[16]=(u8)dp;
-store:
     r[18]=(u8)total;r[19]=(u8)(total>>8);ps_copy(r+20,steps,60);
 }
 /* Original177970: forget one chart's graph. */
@@ -391,8 +396,40 @@ void personal_reset(void *owner,s32 song,u32 dp,u32 diff)
 {
     const u8 *id=personal_identity(song,dp,diff);pc_domain *d;u32 at,count,move;u8 *r;
     if(!owner || !id || !personal_find(id,dp,&at))return;
-    d=*personal_link();count=(u32)d->section.count-1;
+    d=*pc_link(MP_GRAPHS);count=(u32)d->section.count-1;
     move=count-at>count?0:count-at;
     for(r=d->data+at*MP_GRAPH_STRIDE;move;move--,r+=MP_GRAPH_STRIDE){ps_copy(r,r+MP_GRAPH_STRIDE,MP_GRAPH_STRIDE);LOOP_PAD();}
     d->section.count=count;d->section.bytes=count*MP_GRAPH_STRIDE;
+}
+/* The heights of ACCURACY MODE's covers, a row a song (arcade_covers.c). A height is 9 bits: the low eight, then the ninth ones. */
+static u8 *heights_find(const u8 *song,u32 *at)
+{
+    pc_domain *d=*pc_link(MP_SONGS);u32 lo=0,hi;
+    *at=0;
+    if(!d || d->section.type!=MP_SONGS || d->section.version!=MP_HEIGHT_VERSION || d->section.stride!=MP_HEIGHT_STRIDE)return 0;
+    hi=(u32)d->section.count;
+    while(lo<hi){
+        u32 mid=(lo+hi)>>1,i=0;const u8 *r=d->data+mid*MP_HEIGHT_STRIDE;
+        while(i<MP_HEIGHT_KEY && r[i]==song[i]){i++;LOOP_PAD();}
+        if(i==MP_HEIGHT_KEY){*at=mid;return d->data+mid*MP_HEIGHT_STRIDE;}
+        if(r[i]<song[i])lo=mid+1;else hi=mid;
+        LOOP_PAD();
+    }
+    *at=lo;return 0;
+}
+u32 song_height(const u8 *song,u32 n)
+{
+    u32 at;const u8 *r=song && n<MP_HEIGHTS?heights_find(song,&at):0;
+    return r?r[MP_HEIGHT_KEY+n]|(r[MP_HEIGHT_KEY+MP_HEIGHTS+n/8]>>n%8&1u)<<8:0;
+}
+void song_height_keep(const u8 *song,u32 n,u32 height)
+{
+    u32 at;u8 *r;
+    if(!song || n>=MP_HEIGHTS || song_height(song,n)==height)return;
+    if(!(r=heights_find(song,&at))){
+        r=pc_insert(MP_SONGS,MP_HEIGHT_VERSION,MP_HEIGHT_STRIDE,at);if(!r)return;
+        pc_zero(r,MP_HEIGHT_STRIDE);ps_copy(r,song,MP_HEIGHT_KEY);
+    }
+    r[MP_HEIGHT_KEY+n]=(u8)height;
+    r+=MP_HEIGHT_KEY+MP_HEIGHTS+n/8;*r=(u8)((*r&~(1u<<n%8))|(height>>8&1u)<<n%8);
 }

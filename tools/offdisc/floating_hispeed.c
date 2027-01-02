@@ -80,6 +80,7 @@ static u32 fh_opening_bpm(void){
 static u32 fh_bpm_for(u32 side){return fh_regul(side)?150:fhs.start_bpm&&fs_phase()<5?fhs.start_bpm:fh_bpm();}
 static u32 hid_pair(u32 side),hid_height(u32 side);
 static u32 ac_on(void);static void ac_forms(void),ac_start(void),ac_update(void);
+static u32 ac_type_b(u32);static void ac_set_type(u32,u32);
 static void hid_cover(void),hid_restore(void),covers_line(u32),covers_end(void);static s32 covers_begin(void);
 static u32 fh_distance(u32 side){u32 cover=FH_VISIBLE(side)?(u32)FH_COVER(side):0;if(cover>320)cover=320;if(hid_pair(side))cover+=hid_height(side);else if(FH_VISIBLE(side)&&fh_hidden(side))cover=320-cover;if(cover>=320)return 0;u32 wn=fh_div(fh_mul(cover,1000),320);
 #ifdef PLAY_LIFT
@@ -218,12 +219,12 @@ if(a<2&&(lift_route_mask&(1u<<(u32)a)))return 0;
 #endif
 if(ac_on())return 0;
 if(!fh_enabled((u32)a)){u32 masked=hid_masked;hid_masked=0;unsigned long long r=fhs_commit_body(FS_PASS);hid_masked=masked;return r;}fh_capture((u32)a);return 0;}
-unsigned long long fhs_ab_call(FS_ARGS){return accurate()||fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
-unsigned long long fhs_ab_set_call(FS_ARGS){return accurate()||fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
+unsigned long long fhs_ab_call(FS_ARGS){if(ac_on())return ac_type_b((u32)c);return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_body(FS_PASS);}
+unsigned long long fhs_ab_set_call(FS_ARGS){if(ac_on()){ac_set_type((u32)c,(u32)d);return 0;}return fh_enabled((u32)c)||fh_lift((u32)c)?0:fhs_ab_set_body(FS_PASS);}
 unsigned long long fhs_index_call(FS_ARGS){return fhs.scope && fh_floating((u32)a)?5:fhs_index_body(FS_PASS);}
 unsigned long long fhs_index_set_call(FS_ARGS)
 {
- u32 s=(u32)a;if(ac_on()&&fhs.dp&&fhs.scope)fhs_index_set_body(1-s,b,c,d,e,f,g,h);
+ u32 s=(u32)a;
  if(!fhs.scope||!fh_floating(s))return fhs_index_set_body(FS_PASS);
  if(fhs.paired==s+1 && fhs.paired_value==(u32)b){fhs.paired=0;return 0;}
  s32 delta=(s32)b-5;if(delta){fhs.adjusted[s]=1;if(fhs.dp&&fh_links(0))fhs.adjusted[1-s]=1;}s32 units=(s32)fhs.units[s]+delta*200000;fh_speed(s,units<200000?200000:(u32)units);
@@ -234,7 +235,7 @@ unsigned long long fhs_speed_call(FS_ARGS)
  for(u32 s=0;s<2;s++){LOOP_PAD();if(fh_enabled(s)&&fhs.initvis[s]){u32 p=fh_profile(s);if(menu_control.options.visible[p]<=1)FH_VISIBLE(s)=menu_control.options.visible[p];fhs.initvis[s]=0;fh_capture(s);}}
  fh_gestures();short before[2]={FH_COVER(0),FH_COVER(1)};fhs.scope=1;fhs.paired=0;
  unsigned long long r=fhs_speed_body(FS_PASS);fhs.scope=fhs.paired=0;
- for(u32 s=0;s<2;s++){LOOP_PAD();if(fh_enabled(s))FH_COVER(s)=before[s];}return r;
+ for(u32 s=0;s<2;s++){LOOP_PAD();if(fh_enabled(s)||ac_on())FH_COVER(s)=before[s];}return r;
 }
 unsigned long long fhs_cover_call(FS_ARGS)
 {

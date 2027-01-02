@@ -21,6 +21,12 @@ enum {MP_METADATA=1,MP_CHARTS=2,MP_SONGS=3,MP_GRAPHS=4,MP_COURSES=5,
  * sixty per-segment score increments; sorted by identity then dp. */
 #define MP_GRAPH_VERSION 0x3147424du
 #define MP_GRAPH_STRIDE 80u
+/* Cover heights of a song: the first bytes of its first chart's identity; one
+ * player, each of two, each half of DOUBLE, and for each SUD+, HID+, both. */
+#define MP_HEIGHT_VERSION 0x3148424du
+#define MP_HEIGHT_KEY 8u
+#define MP_HEIGHTS 15u
+#define MP_HEIGHT_STRIDE 26u
 typedef struct {
     mp_u32 type,version,flags,stride;
     mp_u64 count,bytes,offset,stored;

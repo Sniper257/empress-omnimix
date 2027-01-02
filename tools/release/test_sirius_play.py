@@ -83,13 +83,11 @@ class FullCombo(unittest.TestCase):
             self.assertEqual([native.sprites.index(r.what) for r in native.animations[0].records], shown[:-1])
             self.assertTrue(all(native.sprites[n].image.size == (8, 8) for n in P.SPLASH[number]))
 
-    def test_the_plate_and_digits_go_into_free_room(self):
+    def test_the_plate_goes_into_free_room(self):
         plate = Image.new('RGBA', P.PLATE_SIZE)
         plate.putdata([(y // 4, y // 4, y // 4, 255) for y in range(321) for _ in range(144)])
-        digit = Image.new('RGBA', P.DIGIT, (255, 255, 255, 255))
-        picture = lambda name: plate if name == 'LIFT' else digit
         for number in P.PLATE:
-            wanted = P.PLATE[number] + P.DIGITS[number]
+            wanted = P.PLATE[number]
             native = N.Native.__new__(N.Native)
             art = Image.effect_noise((200, 300), 90).convert('RGBA')
             native.sprites = [N.Sprite(Image.new('RGBA', (1, 1))) for _ in range(max(wanted) + 1)] + [N.Sprite(art)]
@@ -97,13 +95,12 @@ class FullCombo(unittest.TestCase):
             size = [(512, 512)]
             with mock.patch.object(N, 'sheets_for', lambda new, **_: [(size[0], [(k % 250, 400 + 2 * (k // 250)) for k in range(len(new) - 1)] + [(0, 0)], new)]):
                 plain = native.packed()
-                P.covered(number, native, picture, 'LIFT', ('W%d', 'G%d'))
+                P.covered(number, native, plate)
                 made = native.packed()
             before, after = N.Native(plain), N.Native(made)
             self.assertEqual(before.file.sizes, after.file.sizes)
-            self.assertEqual([after.sprites[n].size for n in wanted], [P.PLATE_PART] * 6 + [(60, 8)] * 2)
+            self.assertEqual([after.sprites[n].size for n in wanted], [P.PLATE_PART] * 6)
             self.assertLessEqual(abs(after.image(P.PLATE[number][3]).getpixel((40, 20))[0] - (3 * 51 + 20) // 4), 4)
-            self.assertEqual(after.image(P.DIGITS[number][0]).getpixel((3, 3)), (255, 255, 255, 255))
             old, new = before.image(len(before.sprites) - 1), after.image(len(after.sprites) - 1)
             self.assertLess(sum(abs(a - b) for a, b in zip(old.convert('L').tobytes(), new.convert('L').tobytes())) / (200 * 300), 3)
 
@@ -113,7 +110,7 @@ class FullCombo(unittest.TestCase):
 
     def test_the_game_knows_the_numbers(self):
         text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'arcade_covers.c').read_text(encoding='utf-8')
-        self.assertIn('{{%s},{%s}}' % tuple(','.join(map(str, P.PLATE[n] + P.DIGITS[n])) for n in (146, 109)), text)
+        self.assertIn('{{%s},{%s}}' % tuple(','.join(map(str, P.PLATE[n])) for n in (146, 109)), text)
 
 
 if __name__ == '__main__':
