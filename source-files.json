@@ -1527,7 +1527,7 @@
   "tools/offdisc/launcher/load_profile_launcher.h": "7c41228572dc423226dab06567ed317689e459e4af54313d5bfc15eadd8a6245",
   "tools/offdisc/launcher/loader_usb.h": "9e06543af75ade7638dfa7738af6237a9e05c8a1d54dc0f904519b881ee7d832",
   "tools/offdisc/launcher/logos.h": "8ae8ff5542677ccbd561b3f4cde51645f2e294a5f21ec51bede372cf421a710b",
-  "tools/offdisc/launcher/main.c": "8b2c68368e2784d94dddfc970edaa7bf2013d51cf9672b7f8ab06723cf4b3511",
+  "tools/offdisc/launcher/main.c": "57253a8212152494ad8528c56b594eb81901044e1dd919f75861fabdf0e1b223",
   "tools/offdisc/launcher/menu_settings.h": "90df8213a116a19dd02002c8daabb3be3eed132f0f80198e030eedf3c83736c3",
   "tools/offdisc/launcher/mmce_boot.c": "3b59e35ff6c3ca508ae124df48a24c9446aefd3d3180e73cfcb80daf431b1b59",
   "tools/offdisc/launcher/mmce_boot.h": "dd071d49af2ac4c9427c74c140acd313f7b15766438d136448374a79449c077a",

@@ -2922,6 +2922,9 @@ static const u32 RESORT_SCREENS[][3] = {
     { 0x21adf0, 0x2406001c, 0x24060111 }, { 0x21adf8, 0x2404001e, 0x240400f0 }, { 0x21ae10, 0x2406ffe4, 0x2406feef }, { 0x21ae14, 0x2404ffe2, 0x2404ff10 },
     { 0x21a268, 0x28630008, 0x28630001 }, { 0x21a294, 0x28630009, 0x28630001 },
     { 0x157e5c, 0x28a1000a, 0x28a10000 },                                           /* MODE SELECT: the new mode's name comes at once (10046684), not the old one's for 10 frames */
+    /* CLASS SELECT: the way in goes on into the name and the light as they stand (1003f145, 1003fad7); they came a second time. The name's clock = the screen's */
+    { 0x16e4d4, 0x14200053, 0x8e830398 }, { 0x16e4d8, 0x00000000, 0x38210001 }, { 0x16e4dc, 0x8e820398, 0x8c6400e4 }, { 0x16e4e0, 0x24030001, 0xac610000 },
+    { 0x16e4e8, 0xac430000, 0xac82000c },
     { 0x15e6c4, 0x2405003c, 0x2405004b },                                           /* the class's result goes round from frame 75 on, not 60 */
     { 0x282a84, 0x3631, 0x3831 }, { 0x2acd64, 0x3631, 0x3831 },                     /* the DJ NAME without one entered: IIDX18 */
     { 0x1b19ac, 0x284105dd, 0x28410ac3 },                                           /* the title: as long as its music, 46.98 s with the way out */
