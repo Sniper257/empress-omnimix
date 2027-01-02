@@ -546,7 +546,6 @@ MEANT = {29: (36,),                                     # the PERFECT GREAT that
          303: (228,),                                   # a FULL COMBO's F
          305: (100, 115, 138, 139, 140, 146),           # 10th and 9th dan (the arcades' are as red), D, E, F, FULL COMBO
          306: (330, 332, 336, 347, 363, 417),           # the cross and ANOTHER of shut tabs, the two dans, PERFECT GREAT
-         309: (11, 27),                                 # the warnings about the controllers
          312: (48,),                                    # the light on a window
          453: (125,),                                   # .. and on the list
          454: (193, 270, 285, 421, 422, 450)}           # ANOTHER, the two dans, what is compared with a rival while it is off
