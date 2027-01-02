@@ -274,8 +274,9 @@ The main menu contains:
 - Folders show: every song (a song without the selected difficulty shows its
   next lower chart, as in newer arcade versions), or only songs with the
   selected difficulty, as in EMPRESS.
-- Accuracy mode (SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): only the play
-  options that the arcade has. What you had chosen is back when it is off,
+- Accuracy mode (SIRIUS PS2, RESORT ANTHEM PS2, LINCLE PS2): the play
+  options that its own PS2 version would have had: EMPRESS's and those that
+  the arcade brought, without the added ones. What you had chosen is back when it is off,
   and no EX-HARD clear is lost.
 - Bind USB controller: assign and configure a USB controller for either player.
 - Change game file location: select another installation, then restart

@@ -2045,7 +2045,7 @@ static void remod_border(void)
 }
 
 static int customize_rows(int less);
-/* ACCURACY MODE, beside the sections of ReMOD that are not there then: what the arcade does not have goes from the game's memory */
+/* ACCURACY MODE, beside the sections of ReMOD that are not there then: what neither EMPRESS nor the arcade has goes from the game's memory */
 static void accurate_apply(void)
 {
     struct event *e = sdb->event;
@@ -4896,7 +4896,7 @@ static void draw_main(int cur)
            cur==REMOD_GAS_ROW?"EX-HARD > HARD > GROOVE > EASY > A-EASY (FREE)":
            cur==VOICE_ROW?(voice_set()?"The arcade narrator for every folder it names":"EMPRESS's own, arcade for newer styles"):
            cur==EVENT_ROW?(event_open?"The home version and event songs without winning them":"Win the home version and event songs by playing"):
-           cur==ACCURACY_ROW?(accurate?"Only the play options that the arcade has":"The arcade's play options and the added ones"):
+           cur==ACCURACY_ROW?(accurate?"The play options of EMPRESS and of the arcade":"Those of EMPRESS and the arcade, and the added ones"):
            "START  build and play",C_DIM);
 #ifdef PORTABLE_LAUNCHER
     }

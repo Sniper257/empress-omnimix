@@ -14,16 +14,16 @@ static struct { u32 home_game, remod; } skin = { 1, 0 };
 static void accuracy(void)
 {
     static u32 o[28];
-    u8 *second = (u8 *)(o + 14) + KEPT_BITS;
+    u8 *second = (u8 *)(o + 14) + KEPT_REMOD, *ours = (u8 *)(o + 14) + KEPT_OURS;
     const u32 all = RM_RRAN | RM_EXHARD | RM_ASSIST;
-    o[14 + KEPT_RANDOM] = 5; o[14 + KEPT_HARD] = 1; *second = 2;                /* R-RANDOM, EX-HARD as ReMOD has it */
-    skin.remod = all; options_block(o); assert(o[14 + KEPT_RANDOM] == 5 && *second == 2);
-    skin.remod = 0; assert(options_block(o) == o && o[14 + KEPT_RANDOM] == 1 && o[14 + KEPT_HARD] == 1 && *second == 6);
-    skin.remod = all; options_block(o); assert(o[14 + KEPT_RANDOM] == 5 && *second == 2);      /* and back */
-    skin.remod = 0; options_block(o); o[14 + KEPT_RANDOM] = 3; o[14 + KEPT_HARD] = 0; options_block(o); assert(!*second);      /* others were chosen */
+    o[14 + KEPT_RANDOM] = 5; o[14 + KEPT_HARD] = 1; *second = 0xfe;             /* R-RANDOM, EX-HARD as ReMOD has it, and all that its page sets */
+    skin.remod = all; options_block(o); assert(o[14 + KEPT_RANDOM] == 5 && *second == 0xfe);
+    skin.remod = 0; assert(options_block(o) == o && o[14 + KEPT_RANDOM] == 1 && o[14 + KEPT_HARD] == 1 && *second == 0xfe && *ours == 1);
+    skin.remod = all; options_block(o); assert(o[14 + KEPT_RANDOM] == 5 && *second == 0xfe && !*ours);      /* and back */
+    skin.remod = 0; options_block(o); o[14 + KEPT_RANDOM] = 3; o[14 + KEPT_HARD] = 0; options_block(o); assert(*second == 0xfc && !*ours);      /* others were chosen */
     o[14 + KEPT_RANDOM] = 1; skin.remod = all; options_block(o); assert(o[14 + KEPT_RANDOM] == 1);
     o[KEPT_EASY] = 2; o[KEPT_HARD] = 3; skin.remod = RM_EXHARD; options_block(o);               /* LINCLE PS2 keeps EX-HARD */
-    assert(o[KEPT_EASY] == 1 && o[KEPT_HARD] == 3 && ((u8 *)o)[KEPT_BITS] == 1);
+    assert(o[KEPT_EASY] == 1 && o[KEPT_HARD] == 3 && ((u8 *)o)[KEPT_REMOD] == 1);
     skin.home_game = 0; o[KEPT_RANDOM] = 5; skin.remod = 0; options_block(o); assert(o[KEPT_RANDOM] == 5);
 }
 int main(void)

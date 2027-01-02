@@ -160,8 +160,8 @@ your arcade `contents` folder, the SIRIUS arcade's folder and ReMOD's zip, and p
   resolution (480i, 480p, 480p with the game's own 448 lines), to set up USB
   controllers (with a PS2 pad the first time) and to turn ACCURACY MODE on; the memory card keeps it all. It plays in
   PCSX2, and on a PS2 that can start copied discs (FreeDVDBoot, MechaPwn, a modchip). It holds your own games' data: keep it to yourself.
-- **ACCURACY MODE:** a folder on that START page; its light is on while the mode is. The game then has the play options of its arcade and no
-  more: no floating hi-speed, R-RANDOM, EX-HARD, ASSIST EASY, ReMOD option page, lane brightness, beam length or kinds of notes, and no FAST
+- **ACCURACY MODE:** a folder on that START page; its light is on while the mode is. The game is then what its own PS2 version
+  would have been: all that EMPRESS has, HAZARD too, with what its arcade brought, and nothing that came later or that we added: no floating hi-speed, R-RANDOM, EX-HARD, ASSIST EASY, ReMOD option page, lane brightness, beam length or kinds of notes, and no FAST
   and SLOW on the results. EX-HARD clears show as HARD CLEAR. What you had chosen acts as its plain neighbour (EX-HARD as HARD, R-RANDOM as
   RANDOM) and is back when the mode is off, and a new HARD CLEAR never takes an EX-HARD CLEAR away. RESORT ANTHEM CS and LINCLE CS have it
   too, each by its own arcade: LINCLE keeps EX-HARD and its kinds of notes.
