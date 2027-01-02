@@ -22,6 +22,7 @@ SHAPE = 192, 20                                         # a title's likeness is 
 SAME, SAME_LINE = .8, .7                                # as alike as this needs no name
 PASSES = (.65, .2, .05), (.55, .2, .15)                 # likeness and half the names' together, likeness alone, and more than the next picture's by
 LONG = 8                                                # letters of a name that is enough by itself
+NAMED, CLEARLY = .7, .05                                # how like a name has to be, and by how much more than any other
 CARD = 298, 349
 AT_ONCE = 8                                             # songs: most of the time goes by waiting for the disk
 DONE = '.megamix/older-titles.txt'                      # inputs() of the last time
@@ -100,6 +101,40 @@ def called(name, title):
     return max(SequenceMatcher(None, a, b, False).ratio(), .95 * (len(a) >= 4 and b.startswith(a)), .95 * (len(parts) > 1 and set(parts) <= set(whole)))
 
 
+def sounded(name):
+    return words(name).replace('c', 'k')
+
+
+def shortened(name, title):
+    """Whether a picture's name is the beginnings of a title's words, one after the other from its first: lowill, iwto80."""
+    parts = [sounded(w) for w in re.findall(r'[a-z]+|[0-9]+', title.lower().replace("'", ''))]
+    ends = {0}                                              # how much of the name the words so far can give
+    for i, part in enumerate(parts):
+        ends = {e + n for e in ends for n in range(i == 0, len(part) + 1) if name.startswith(part[:n], e)}
+    return len(name) in ends
+
+
+def likely(name, title):
+    """called() for pictures that are left over, by sound: also a short form, and a name that says more than the title."""
+    a, b = sounded(name), sounded(title)
+    if min(len(a), len(b)) < 4:
+        return a == b != '' or .9 * (len(a) == 3 and a == ''.join(sounded(w)[:1] for w in title.split()))
+    if a == b:
+        return 1
+    return max(SequenceMatcher(None, a, b, False).ratio(), .9 * (b.startswith(a) or a.startswith(b) or shortened(a, title)))
+
+
+def by_name(songs, others, free):
+    """{song: picture's name} where each is clearly the other's best. songs {song: title}; others: the titles that may be the pictures' too."""
+    out = {}
+    for song, title in songs.items():
+        ranked = sorted(((likely(name, title), name) for name in free), reverse=True)[:2] + [(0, '')]
+        good, name = ranked[0]
+        if good >= NAMED and good - max(ranked[1][0], max((likely(name, t) for t in others if t != title), default=0)) >= CLEARLY:
+            out[song] = name
+    return out
+
+
 def matched(shapes, titles, found, listed=()):
     """{song: picture's name}: shapes {song: shape}, titles {song: its name in Latin letters}, found {name: shape}; listed: the names of all the
     arcade's songs. A picture under the very name of one song is that song's, installed or not. Then the sure ones; of the pictures that
@@ -120,7 +155,9 @@ def matched(shapes, titles, found, listed=()):
         name = left.pop(words(titles[song]), None) if song not in out else None
         if name:                                            # drawn otherwise, but under the very title
             out[song] = name
-    return out
+    free = [n for n, s in found.items() if s and n not in taken and n not in out.values()]
+    done = {titles[song] for song in out} | {t for t in listed if words(t) in map(words, named)}
+    return out | by_name({s: titles[s] for s in shapes if s not in out}, set(listed) - done, free) if listed else out
 
 
 def best(own, title, found, least, alike, apart):

@@ -47,6 +47,18 @@ class Matching(unittest.TestCase):
         self.assertGreater(O.called('voltag', 'Voltage (feat.Hidemaru)'), .9)
         self.assertEqual(O.called('mei', ''), 0)
 
+    def test_what_is_left_is_known_by_its_name(self):
+        """Resort Anthem's own KAGENUI and ten of older arcades were drawn: a subtitle in small letters is not like ours."""
+        other, left = O.shape(bars(1, 1, 1, 1, 30, 1, 1)), O.shape(bars(5, 5, 20))
+        titles = {1: 'KAGENUI', 2: 'LOVE WILL ...', 3: "I Was The One (80's EUROBEAT STYLE)", 4: 'RISLIM -Remix-', 5: 'CURU CURU LOVE', 6: 'LOVE AGAIN TONIGHT'}
+        names = ['kagenui_ver_benibotan', 'lowill', 'iwto80', 'rismix', 'kurukuru', 'lat']
+        found = dict.fromkeys(names + ['rislim', 'love_shine'], left)
+        self.assertEqual(O.matched(dict.fromkeys(titles, other), titles, found, ['RISLIM', 'LOVE SHINE', *titles.values()]), dict(zip(titles, names)))
+
+    def test_a_name_that_two_songs_could_have_is_nobodys(self):
+        other, left = O.shape(bars(1, 1, 1, 1, 30, 1, 1)), O.shape(bars(5, 5, 20))
+        self.assertEqual(O.matched({1: other}, {1: 'spiral galaxy'}, {'spiral_galaxy_led': left, 'smile': left}, ['spiral galaxy', 'spiral galaxy -L.E.D. STYLE-']), {})
+
     def test_genres_and_artists_are_many_songs(self):
         own = O.shape(bars(3, 9, 3, 12, 4))
         self.assertEqual(O.same(own, self.found), 'elisha')
