@@ -311,6 +311,7 @@ struct courses {
 #define GALLERY_PLACES 50               /* of SIRIUS PS2's gallery (gallery.c) */
 #define GALLERY_OWN 40                  /* of EMPRESS's */
 #define GALLERY_FILES 18                /* its pictures that no result has; */
+#define BEHIND_FILES 4                  /* the arcades' pictures behind a result that reached a stage more */
 #define LINCLE_FILES 44                 /* Lincle's */
 #define GALLERY_FIRST 0xe7              /* containers: of EMPRESS's first picture; of results' three characters, SP ranks and DP dans */
 #define GALLERY_CHARACTERS 4
@@ -398,7 +399,7 @@ struct event {
     struct kingdom *kingdom;            /* 0 = none */
     struct qpro *qpro;                  /* the same */
     u16 narrator[NARRATOR_SONGS];
-    u32 behind[2][2];                   /* behind the EXTRA STAGE's result when one more was reached (stage_result.c): the first event's, the other event's; 0 = not there */
+    u32 behind[BEHIND_FILES][2];        /* behind the result that reached a stage more (stage_result.c, BEHIND_*); 0 = not there */
     u32 accurate[2][2];                 /* container 2, the result, and party.result without FAST and SLOW, for ACCURACY MODE; 0 = not there */
 };
 

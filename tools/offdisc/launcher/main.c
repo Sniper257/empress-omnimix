@@ -3485,17 +3485,19 @@ static int popup_files(void)
     return 0;
 }
 
-/* The arcade's pictures behind the result that reached the ONE MORE EXTRA STAGE. Resort Anthem's is the song's pop-up, Lincle's are in its gallery */
+/* The arcade's pictures behind the result that reached a stage more (stage_result.c, BEHIND_*). Resort Anthem's are its songs' pop-ups, Lincle's are in its gallery */
 static int behind_files(void)
 {
-    static const u8 lincle[2] = { 5, 3 };               /* DIAVOLO, the guardian (lincle_gallery.py SECRETS) */
+    static const u8 resort[BEHIND_FILES] = { 22, 0, 21 };         /* of event_songs: 18032, 18051 */
+    static const u8 lincle[BEHIND_FILES] = { 5, 3, 4, 2 };        /* DIAVOLO, the guardian, SHADE, a boss (lincle_gallery.py SECRETS) */
     struct event *e = sdb->event;
     char path[48];
     u32 sec, size, at;
     if (!home || !e) return 0;
-    if (home_game == GAME_RESORT) memcpy(e->behind[0], e->popup[HOME_SONGS + 22], sizeof e->behind[0]);       /* event_songs' 18032 */
-    for (int i = 0; home_game == GAME_LINCLE && i < 2; i++) memcpy(e->behind[i], e->gallery[lincle[i]], sizeof e->behind[i]);
-    for (int i = 0; home_game == GAME_SIRIUS && i < 2; i++) {
+    for (int i = 0; i < BEHIND_FILES; i++) {
+        if (home_game == GAME_LINCLE) memcpy(e->behind[i], e->gallery[lincle[i]], sizeof e->behind[i]);
+        if (home_game == GAME_RESORT && resort[i]) memcpy(e->behind[i], e->popup[HOME_SONGS + resort[i]], sizeof e->behind[i]);
+        if (home_game != GAME_SIRIUS) continue;
         snprintf(path, sizeof path, "%s", look_file("behind%d.if", i));
         if (fsize(path) <= 0) continue;
         if (!(at = vfile(path, &sec, &size, "result"))) return -1;

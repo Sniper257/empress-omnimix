@@ -24,10 +24,11 @@ static void result_count(u8 *scene, s32 player) { s32 by = STEP(player) < LEFT(p
 #define rotation_on() (skin.home_game != 0)
 #define ev_standard() standard
 #define party_on() party
-enum { EV_LAST = 20, EV_BONUS = 22, EV_PREVIEW };
+enum { EV_RED, EV_OPENING = 5, EV_MORE, EV_LAST = 20, EV_BONUS = 22, EV_PREVIEW };
+#define kingdom_bosses() bosses
 static sdb_t sdb;
 static struct event event;
-static s32 standard = 1, party, EV_STAGE, EV_KIND, native = 5;
+static s32 standard = 1, party, EV_STAGE, EV_KIND, bosses, native = 5;
 static u32 table[40][2], entries[GALLERY_FIRST + 1][4];
 #define BEHIND_TABLE table[0]
 #undef SKIN_ENTRIES
@@ -45,7 +46,7 @@ static void behind(void)
     table[BEHIND][0] = 15; table[BEHIND][1] = 15 << 16;
     for (game = 0; game < 2; game++) for (stage = 0; stage < 5; stage++) for (kind = 0; kind < 11; kind += 5) {
         s32 ours = game && stage == 3 && kind == 10;
-        skin.home_game = game; EV_STAGE = stage; EV_KIND = kind; event.next = EV_BONUS;
+        skin.home_game = game; EV_STAGE = stage; EV_KIND = kind; event.next = EV_BONUS; event.folder = ours ? EV_MORE : -1;
         assert(result_picture(0) == (ours ? BEHIND : 5) && table[BEHIND][0] == (ours ? GALLERY_FIRST : 15) && table[BEHIND][1] == table[BEHIND][0] << 16);
     }
     EV_STAGE = 3; EV_KIND = 10;
@@ -56,6 +57,14 @@ static void behind(void)
     event.next = EV_LAST; assert(result_picture(0) == 5 && table[BEHIND][0] == 15);         /* its picture is not there */
     event.behind[1][1] = 20; assert(result_picture(0) == BEHIND && entry[1] == 200 && entry[2] == 20);
     event.next = -1; native = -1; assert(result_picture(0) == -1 && table[BEHIND][0] == 15);
+    /* the third stage: the first event was reached, or the bosses; not for a style's folder, an ordinary EXTRA STAGE or none */
+    event.behind[2][0] = 300; event.behind[2][1] = 30; event.behind[3][0] = 400; event.behind[3][1] = 40;
+    EV_STAGE = 2; EV_KIND = 1; event.next = EV_BONUS; event.folder = EV_OPENING; assert(result_picture(0) == BEHIND && entry[1] == 300);
+    EV_KIND = 0; assert(result_picture(0) == -1);
+    EV_KIND = 3; event.folder = EV_RED; assert(result_picture(0) == -1);
+    EV_KIND = 1; event.folder = -1; assert(result_picture(0) == -1);
+    bosses = 1; assert(result_picture(0) == BEHIND && entry[1] == 400);
+    EV_STAGE = 3; EV_KIND = 0; assert(result_picture(0) == -1 && table[BEHIND][0] == 15); bosses = 0;
 }
 
 int main(void)
