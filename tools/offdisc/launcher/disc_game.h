@@ -2,7 +2,7 @@
 #ifndef DISC_GAME_H
 #define DISC_GAME_H
 #define DG_MAGIC 0x44373153u            /* "S17D" */
-#define DG_VERSION 8u
+#define DG_VERSION 9u
 #define DG_PARTS 4
 #define DG_OPTIONS 4
 #define DG_VALUES 4
@@ -18,12 +18,12 @@
 #define DG_FONT_AT 1024
 struct dg_font { int height; short glyph[95][5]; };                         /* x, y, width, where it starts, how far the next one is */
 #define DG_PAGE_MAGIC 0x31474150u       /* "PAG1", sirius_page.py: */
-#define DG_FOLDERS 3                    /* RESOLUTION, USB CONTROLLERS, START GAME */
-enum { PG_TOP, PG_RESOLUTION, PG_USB, PG_START, PG_ROW, PG_CHOSEN, PG_CLEAR, PG_FULL1, PG_FULL2, PG_FULL3, PG_UP, PG_UNDER, PG_LINE, PG_MARK, PG_LOGO, PG_NAME, PG_LARGE = PG_NAME + DG_FOLDERS, PG_VALUE = PG_LARGE + DG_FOLDERS };     /* a value has its name on the wheel, then its card */
+#define DG_FOLDERS 4                    /* RESOLUTION, USB CONTROLLERS, ACCURACY MODE, START GAME */
+enum { PG_TOP, PG_RESOLUTION, PG_USB, PG_ACCURACY, PG_START, PG_ROW, PG_CHOSEN, PG_CLEAR, PG_FULL1, PG_FULL2, PG_FULL3, PG_UP, PG_UNDER, PG_LINE, PG_MARK, PG_LOGO, PG_NAME, PG_LARGE = PG_NAME + DG_FOLDERS, PG_ON = PG_LARGE + DG_FOLDERS, PG_VALUE };     /* ACCURACY MODE's card when it is on; a value has its name on the wheel, then its card */
 #define DG_PICTURES (PG_VALUE + 2 * DG_VALUES)
 struct dg_file { unsigned at, bytes; };                                     /* sectors into GAME.BIN */
 struct dg_part { unsigned to; struct dg_file file; };                       /* the game's memory */
-struct dg_value { char key[12], label[20]; unsigned words, n_words; };      /* pairs of address and word */
+struct dg_value { char key[12], label[20]; unsigned words, n_words; };      /* pairs of address and word; the address odd: so many words from there on are 0 */
 struct dg_option { char key[12], label[20]; unsigned values, chosen; struct dg_value value[DG_VALUES]; };
 struct dg_picture { unsigned w, h, at; };                                   /* bytes into its file */
 struct dg_page { unsigned magic, pictures; struct dg_picture picture[DG_PICTURES]; };

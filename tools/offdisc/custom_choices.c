@@ -32,7 +32,7 @@ static void ch_put(void)
 {
     static u32 file[2][2];
     if (!ch_there()) return;
-    u32 notes = ch_kept(CH_NOTES), combo = ch_kept(CH_COMBO), w, i;
+    u32 notes = gone(AC_NOTES) ? 0 : ch_kept(CH_NOTES), combo = ch_kept(CH_COMBO), w, i;
     if (notes == ch_count[CH_NOTES]) notes = ca_random_of(CH_FIRST + CH_NOTES, notes);
     if (combo == ch_count[CH_COMBO]) combo = ca_random_of(CH_FIRST + CH_COMBO, combo);
     for (w = 0; w < 2; w++) {

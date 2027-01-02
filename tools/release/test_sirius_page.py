@@ -43,9 +43,13 @@ class Page(unittest.TestCase):
 
     def test_a_value_has_the_name_of_what_it_sets(self):
         builder = (OFFDISC / 'cache_builder.c').read_text(encoding='utf-8')
-        self.assertEqual([name for _, name in re.findall(r'image_value\(f,"(\w+)","([^"]+)"', builder)], [name for name, _ in P.VALUES])
+        self.assertEqual([name for _, name in re.findall(r'image_mode\(f,"(\w+)","([^"]+)"', builder)], [*(name for name, _ in P.VALUES), *(card[2] for card in P.ACCURACY)])
         self.assertEqual(re.findall(r'"(\w+)","[^"]+",was,VIDEO_DIR\[(\d)\]', builder), [('480p480', '2'), ('480p', '1')])
-        self.assertEqual(builder.count('"option '), 1)
+        self.assertEqual(re.findall(r'image_option\(f,"(\w+)"', builder), ['resolution', 'accuracy'])      # as disc_boot.c counts them
+        boot = (OFFDISC / 'launcher/disc_boot.c').read_text(encoding='utf-8')
+        self.assertIn('enum { OPTION_RESOLUTION, OPTION_ACCURACY };', boot)
+        self.assertIn('enum { RESOLUTION, USB_CONTROLLERS, ACCURACY_MODE, START_GAME };', boot)
+        self.assertEqual(P.ACCURACY[0][1], P.FOLDERS[2])
 
     def test_the_file_is_what_the_program_reads(self):
         data = P.packed([Image.new('RGBA', (3, 2), (1, 2, 3, 255)), Image.new('RGBA', (5, 1))])
@@ -60,7 +64,7 @@ class Page(unittest.TestCase):
         with mock.patch.object(P.arcade_style, 'base_containers', return_value=held[0]), mock.patch.object(P.X, 'base_containers', return_value=held[1]), \
                 mock.patch.object(P, 'coloured', return_value=line), mock.patch.object(P.X, 'sprite'), mock.patch.object(P, 'FT'), \
                 mock.patch.object(P.T, 'Container'), mock.patch.object(P.arcade_style, 'sprite'):
-            self.assertEqual(len(P.words(None, 'megamix')), 2 * len(P.FOLDERS) + 2 * len(P.VALUES))
+            self.assertEqual(len(P.words(None, 'megamix')), 2 * len(P.FOLDERS) + 1 + 2 * len(P.VALUES))
 
     def test_the_letters_are_what_the_program_reads(self):
         data = page_font.packed()

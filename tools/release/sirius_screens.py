@@ -60,8 +60,8 @@ PARTY_RESULT.update({'CLEAR_STAGE_EV': 'CLEAR_STAGE', 'FAILED_STAGE_EV': 'FAILED
 SOFT = 'STAR_LINE_BLUE', 'STAR_LINE_RED', *('DE_S_MARK%02d' % n for n in range(30))
 
 
-def result(native, arcades, tools, party=False):
-    """party: PARTY MODE's, which says EVENT RESULT and has the song's fans for the total score."""
+def result(native, arcades, tools, party=False, counts=True):
+    """party: PARTY MODE's, which says EVENT RESULT and has the song's fans for the total score; counts: with FAST and SLOW, which the arcade has not."""
     arcade = arcades('result')
     if party:
         for theirs, own in PARTY_RESULT.items():
@@ -70,7 +70,8 @@ def result(native, arcades, tools, party=False):
         raise ValueError('unknown container 2')
     tools.halved(arcade, *SOFT)
     before = native.used()
-    sirius_timing.plates(arcade, tools)
+    if counts:
+        sirius_timing.plates(arcade, tools)
     shared(native, arcade)
     for animation, name in zip(native.animations, RESULT):
         if name == '-':
@@ -649,6 +650,12 @@ def made(originals, arcades, tools, progress, at=lambda name: None):
         except tools.FAILURES as e:
             progress('sirius menus: %s only recoloured (%s)' % (change.__name__.replace('_', ' '), str(e) or type(e).__name__))
             out[number] = recoloured(originals[number], tools)
+    try:
+        container = tools.N.Native(originals[2])
+        result(container, arcades, tools, counts=False)
+        out[tools.ACCURATE_RESULT] = container.packed()
+    except tools.FAILURES:
+        pass                                            # said above
     said = set()
     for number, data in rest.made(originals, arcades, tools, begin).items():
         if isinstance(data, Exception):

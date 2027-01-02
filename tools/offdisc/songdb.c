@@ -48,6 +48,7 @@ const u32 chart_identity_layout[] = {OFF(identity_version),OFF(identity_count),O
 skin_t skin = { 0x808080, 100, 100, { 0xffff, 0xffff }, 0, 0 };
 #define RM_ACTIVE(bit) ((skin.remod & (bit)) != 0)   /* ReMOD section applied: its MEGAMIX equivalent is off */
 #define accurate() (skin.accurate != 0)              /* ACCURACY MODE */
+#define gone(what) ((skin.accurate & (what)) != 0)   /* .. and whether it takes away AC_* */
 _Static_assert(__builtin_offsetof(skin_t, note_zoom) == 4 && __builtin_offsetof(skin_t, note_zoom_skin) == 8 &&
                __builtin_offsetof(skin_t, skin_first) == 12 && __builtin_offsetof(skin_t, beam_dy) == 16,
                "songdb.S note_hook / beam_hook offsets");

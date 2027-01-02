@@ -4,7 +4,7 @@
 extern struct mm_control menu_control;
 #ifndef BPM_NOTICE_TEST
 #define bn_chart() ((const u32 *)(unsigned long)fs_word(0x2ad0c4))
-#define bn_timing_a(s) (fast_slow_enabled && fs_type[fs_dp()?0:(s)]==0)
+#define bn_timing_a(s) (fast_slow_enabled && fs_type_of(s)==0)
 #define bn_ghost_a(s) (fs_player_ghost(s)==1)
 #define bn_now() fs_word(0x2ad468) /* native1e5e70 target;2ad470 is target+1 after dispatch */
 #define bn_kind() (((u32 (*)(void))0x1f5830)())
