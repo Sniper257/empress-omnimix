@@ -75,13 +75,33 @@ class FullCombo(unittest.TestCase):
             shown = [*P.SPLASH[number], P.LINE_GLOW[number]]
             native.animations[0].records = [types.SimpleNamespace(what=native.sprites[n]) for n in shown]
             asked = []
-            arcade = types.SimpleNamespace(image=lambda n: asked.append(n) or Image.new('RGBA', (16, 16)), animations={'MISS': N.Animation()})
+            arcade = types.SimpleNamespace(image=lambda n: asked.append(n) or Image.new('RGBA', (16, 16)), animations={'MISS': N.Animation()}, sprites={})
             tools = types.SimpleNamespace(halved=lambda *_: None, centred=lambda image, size: image, screens=types.SimpleNamespace(trimmed=lambda *_: None))
             with mock.patch.object(P, 'sign', lambda _: None), mock.patch.object(P, 'undotted', lambda image: image):
                 P.signs(number, native, arcade, tools)
             self.assertEqual(asked, [*P.SPLASH[number].values()])
             self.assertEqual([native.sprites.index(r.what) for r in native.animations[0].records], shown[:-1])
             self.assertTrue(all(native.sprites[n].image.size == (8, 8) for n in P.SPLASH[number]))
+
+    def test_the_plate_under_lift_in_three_parts(self):
+        for number, parts in P.PLATE.items():
+            native = types.SimpleNamespace(sprites=[N.Sprite(None, 0, (0, 0), (1, 1)) for _ in range(P.NOTES[number][0])])
+            picture = Image.new('RGBA', P.PLATE_SIZE)
+            picture.putdata([(y & 255, x, 0, 255) for y in range(321) for x in range(144)])
+            P.plated(number, native, picture)
+            for n, part in enumerate(parts):
+                image = native.sprites[part].image
+                self.assertEqual((image.size, image.getpixel((71, 0))), (P.PLATE_PART, (107 * n, 71, 0, 255)))
+            high = N.Sprite(Image.new('RGBA', (4, 642)), alone='plate')
+            (size, _, together), = N.sheets_for([native.sprites[part] for part in parts] + [high])
+            self.assertEqual((size, len(together)), (N.sheets_for([high])[0][0], 4))       # no more room than the high glow alone
+            with self.assertRaises(ValueError):
+                P.plated(number, native, Image.new('RGBA', (64, 64)))
+
+    def test_the_game_knows_the_plates_parts(self):
+        text = (Path(__file__).resolve().parents[1] / 'offdisc' / 'lift.c').read_text(encoding='utf-8')
+        self.assertIn('{{%s},{%s}}' % tuple(','.join(map(str, P.PLATE[n])) for n in (146, 109)), text)
+
 
 if __name__ == '__main__':
     unittest.main()

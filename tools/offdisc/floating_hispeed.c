@@ -175,7 +175,6 @@ unsigned long long fhs_restore_call(FS_ARGS)
  fhs.live=1;fhs.dp=fs_dp()!=0;fhs.mask=fh_active_mask()&3;u32 kind=fh_kind();if(kind==5||kind==8)fhs.mask=0;
  fhs.scope=fhs.paired=0;fhs.phase=0;fhs.start_bpm=0;fhs.need_start=1;fhs.loading_wait=0;
  for(u32 s=0;s<2;s++){LOOP_PAD();fhs.previous[s]=fhs.pending[s]=fhs.ready[s]=fhs.adjusted[s]=0;fhs.initvis[s]=1;fhs.units[s]=fh_step(s);}
- ac_forms();
  unsigned long long r=fhs_restore_body(FS_PASS);
  if(ac_on()){ac_start();return r;}
  hid_restore();

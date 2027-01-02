@@ -144,6 +144,8 @@ def signs(number, native, art, combo, word='fullcombo', width=None, last=lambda 
         if id(a) in inside - shown:
             a.records = []
     R.trimmed(native, before)
+    if '_lift' in art.pictures.textures:
+        sirius_play.plated(number, native, art.image('_lift'))
 
 
 class Numbers(NamedTuple):

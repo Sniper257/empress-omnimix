@@ -23,7 +23,8 @@ static void ac_choose(u32 s)
 #endif
 #define AC_SIRIUS() (skin.home_game==GAME_SIRIUS)
 #define AC_KEEPS() (skin.home_game==GAME_LINCLE)                                     /* SUD+ that follows the hi-speed */
-static struct {s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2];u32 speed[2],tap[2],tempo,fit;u8 out[2],held[2],start[2],select[2];} ac;
+/* bpm, tempo: the song's first, and whether it has changed */
+static struct {s32 sud[2],hid[2],lift[2],seen[2],twice[2],pace[2];u32 speed[2],tap[2],bpm,tempo,fit;u8 out[2],held[2],start[2],select[2];} ac;
 static u32 ac_on(void){return accurate()&&fhs.live&&fhs.mask;}
 static u32 ac_owner(u32 s){return fs_dp()?0:s;}                                      /* DOUBLE has one cover for both halves */
 static u32 ac_kinds(u32 s){return (AC_FORM_SUD(s)==2?AC_SUD:0u)|(AC_FORM_HID(s)==2?AC_HID:AC_FORM_HID(s)==3?AC_LIFT:0u);}
@@ -87,7 +88,7 @@ static void ac_start(void)
   ac.pace[s]=0;ac.tap[s]=0;ac.start[s]=ac.select[s]=1;
   ac_limits(o,kinds);ac_show(s,kinds);
  }
- ac.tempo=0;ac.fit=1;
+ ac.bpm=ac.tempo=0;ac.fit=1;
 }
 static u32 ac_twice(u32 o,u32 kinds)
 {
@@ -113,7 +114,7 @@ static void ac_update(void)
 {
  if(fs_phase()>=6)return;
  u32 mask=fh_active_mask(),dp=fs_dp();
- if(fs_phase()>=5&&fh_bpm()!=(s32)fhs.start_bpm)ac.tempo=1;
+ if(fs_phase()>=5){if(!ac.bpm)ac.bpm=(u32)fh_bpm();ac.tempo|=ac.bpm!=(u32)fh_bpm();}
  for(u32 o=0;o<(dp?1u:2u);o++){LOOP_PAD();if(!(mask&(1u<<o)))continue;
   u32 kinds=ac_kinds(o),start=fh_start(o),select=fh_select(o),held=FH_HOLD(o);s32 turn=ac_turn(o);
   if(dp){start|=fh_start(1);select|=fh_select(1);held|=FH_HOLD(1);turn+=ac_turn(1);}
@@ -163,21 +164,21 @@ static void ac_numbers(const u8 *held)
  for(u32 s=0;s<2;s++){LOOP_PAD();
   if(!held[s]||!(fh_active_mask()&(1u<<s)))continue;
   u32 o=ac_owner(s),kinds=ac_kinds(s),out=ac.out[o]?kinds:kinds&AC_LIFT;
-  s32 lane=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),x=lane+(wide?62:107),lines=ac_lines(s,out),foot=RM_ACTIVE(RM_LIFT)?332:328;
+  s32 lane=*(short *)(unsigned long)(0x2815a0+layout*4+s*2),x=lane+(wide?62:107),lines=ac_lines(s,out);
   if(out&AC_SUD){
    ac_row(s,ac.sud[o],lines,x,ac.sud[o]-7);
    if(AC_KEEPS())HID_NUMBER(menu_control.options.ac_follow[o]==1?"B":"A",0,x-(wide?45:80),ac.sud[o]-7);
   }
-  if(out&AC_HID)ac_row(s,ac.hid[o],lines,x,foot-ac.hid[o]);
-  if(out&AC_LIFT)ac_row(s,ac.lift[o],lines,x,foot-ac.lift[o]);
+  if(out&AC_HID)ac_row(s,ac.hid[o],lines,x,328-ac.hid[o]);
+  if(out&AC_LIFT)ac_row(s,ac.lift[o],lines,x,328-ac.lift[o]);
  }
 }
 /* The forms chosen in the two modes are kept apart: the save has those of the mode that is on, the settings the other's (four play
- * styles a player, each SUDDEN's value and HIDDEN's) */
+ * styles a player, each SUDDEN's value and HIDDEN's). They change places in select music, where the settings are written at once. */
 static void ac_forms(void)
 {
  struct mm_options *kept=&menu_control.options;
- if(!skin.home_game||kept->ac_mode==accurate())return;
+ if(!skin.home_game||kept->ac_mode==(unsigned)accurate())return;
  u32 *of=AC_SAVE();
  for(u32 p=0;p<2;p++){LOOP_PAD();
   u32 now=0;

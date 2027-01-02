@@ -87,6 +87,9 @@ NOTES = {109: (617, 122, 23, 145), 146: (618, 123, 20, 148)}
 SPLASH = {109: {3: 'LANE_EF', 5: 'LIGHT_ORANGE', 12: 'FL_LASER', 146: 'FL_LENSF', 616: 'Y_GRA'},
           146: {3: 'LANE_EF', 6: 'LIGHT_ORANGE', 13: 'FL_LASER', 146: 'FL_LENSF', 617: 'Y_GRA'}}
 LINE_GLOW = {109: 95, 146: 96}
+# The plate under a lifted judgement line, for ACCURACY MODE (offdisc/lift.c): its left half, as it is the same mirrored, in three parts
+# from the top, in place of sprites that nothing shows any more
+PLATE, PLATE_SIZE, PLATE_PART = {109: (143, 144, 581), 146: (144, 145, 582)}, (144, 321), (72, 107)
 STAGES = '1ST', '2ND', '3RD', '4TH', 'FINAL', 'EXTRA'
 SOFT = 'BG_MISS_1', 'STAGE_FAILED_BLUE', 'STAGE_FAILED_GLOW_1'
 
@@ -116,6 +119,15 @@ def undotted(image):
     return Image.fromarray(out.round().astype(np.uint8))
 
 
+def plated(number, native, picture):
+    if picture.size != PLATE_SIZE:
+        raise ValueError('the plate under LIFT is %d x %d' % picture.size)
+    w, h = PLATE_PART
+    for n, part in enumerate(PLATE[number]):
+        sprite = native.sprites[part]
+        sprite.image, sprite.sheet, sprite.alone = picture.crop((0, n * h, w, n * h + h)), None, 'plate'        # greys of its own
+
+
 def signs(number, native, arcade, tools):
     """The stage's sign, FULL COMBO, STAGE FAILED and the light in the progress bar."""
     from PIL import Image
@@ -134,6 +146,9 @@ def signs(number, native, arcade, tools):
     animation, own = native.animations[failed], arcade.animations['MISS']
     animation.records, animation.length = own.records, own.length
     tools.screens.trimmed(native, before)
+    if 'LIFT' in arcade.sprites:                        # beside the high glow, whose sheet has that room
+        S[max(SPLASH[number])].alone = 'plate'
+        plated(number, native, arcade.image('LIFT'))
     return native.packed()
 
 

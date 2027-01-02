@@ -447,10 +447,11 @@ def sheets_for(sprites, most=SHEET[0] * SHEET[1], back=1, high=1024):
     """[(size, places, sprites)]: sprites in the order given, each on one of the last `back` sheets if it has room; of the last of its kind
     (`alone`) where some are named. high: with a sheet's height fewer are needed, as a wide one is taken where the smallest is too high."""
     out, named = [], any(isinstance(s.alone, str) for s in sprites)
-    for s in sprites:
+    for s in sorted(sprites, key=lambda s: not s.alone or s.image.height <= SHEET[1]):       # what is higher than a sheet begins its own
         for group in () if s.alone is True else [g for g in out if g[0].alone == s.alone][-back:] if named else [g for g in out[-back:] if not g[0].alone]:
             fits = packed(tuple(q.image.size for q in group + [s]), high)
-            if fits and fits[1] <= SHEET[1] and fits[0] * fits[1] <= most:
+            if fits and (fits[1] <= SHEET[1] and fits[0] * fits[1] <= most or
+                         s.alone and fits[:2] == packed(tuple(q.image.size for q in group), high)[:2]):       # or takes no more room there
                 group.append(s)
                 break
         else:

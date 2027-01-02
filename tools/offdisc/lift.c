@@ -64,9 +64,25 @@ static void toggle_after(void)
 extern unsigned long long lift_hidden_body(FS_ARGS);
 static u32 hid_masked;                  /* hidden.c: players whose HID+ the game must not see now */
 unsigned long long lift_hidden_call(FS_ARGS){return lift_on((u32)a)||((u32)a<2&&hid_masked&(1u<<(u32)a))?0:lift_hidden_body(FS_PASS);}
+/* The arcade's own plate there, in ACCURACY MODE: one half of it in three parts in the notes' container, where the
+ * Builder found it (sirius_play.py PLATE) */
+static u32 lift_plate(s32 y,s32 blend,const short *clip,s32 layer)
+{
+ static const u16 parts[2][3]={{144,145,582},{143,144,581}};
+ u32 narrow=*(u8 *)(unsigned long)(fs_word(0x2ad5e8)+5)!=0;s32 width=narrow?144:233,zoom=narrow?100:162;
+ if(!accurate())return 0;
+ for(s32 k=0;k<6;k++){LOOP_PAD();
+  u32 plate=(narrow?109u:146u)<<16|parts[narrow][k>>1];s32 right=k&1;short size[4];
+  ((void (*)(u32,short *))0x12fe80)(plate,size);
+  if(size[2]!=72||size[3]!=107)return 0;
+  fs_native_glyph(plate,clip[0]+right*width,y+(k>>1)*107,right?-zoom:zoom,100,0,0,100,0,blend,clip,layer);
+ }
+ return 1;
+}
 /* ReMOD's draw of the lane cover under its lifted line, from the launcher's remod_apply: cut to the clip */
 s32 lift_cover(u32 sprite,s32 x,s32 y,s32 zoom_x,s32 zoom_y,s32 px,s32 py,s32 seen,s32 under,s32 blend,const short *clip,s32 layer)
 {
+ if(lift_plate(y,blend,clip,layer))return 0;
  if(!skin.lift_classic)return fs_native_glyph(sprite,x,y,zoom_x,zoom_y,px,py,seen,under,blend,clip,layer);
  fh_native_rect(clip,0,100,layer);return 0;
 }
