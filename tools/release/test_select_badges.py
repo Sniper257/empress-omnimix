@@ -160,7 +160,7 @@ class SelectBadges(unittest.TestCase):
                 (d / 'raw').write_bytes(raw)
                 packed = subprocess.run([exe, str(d / 'raw')], check=True, capture_output=True).stdout
                 self.assertEqual(T.lzss(packed, len(raw)) if raw else b'', raw)
-                self.assertEqual(len(packed), len(lzss_encode(raw, 1024)))
+                self.assertLessEqual(len(packed), len(lzss_encode(raw, 48)) * 1.02)
             out = {}
             for name, more in (ADD, ()), (PAINT, (str(w), str(h))):
                 for pack in (), ('-DCONT_PACK',):

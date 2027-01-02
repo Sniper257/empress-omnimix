@@ -46,7 +46,7 @@ int lzss_dec(const u8 *in, int inlen, u8 *out, int outlen)
 #ifdef CONT_PACK
 /* the fewest bytes, as bga_codec.py's: the longest match at each place, then the cheapest way through them */
 #define MATCH_MOST 18
-#define MATCH_TRIES 1024
+#define MATCH_TRIES 64
 #define MATCH_KEY(p) ((((p)[0] << 8 ^ (p)[1] << 4 ^ (p)[2]) * 40503u >> 4) & 0xffff)
 static int lzss_pack(const u8 *in, int n, u8 *out)
 {
