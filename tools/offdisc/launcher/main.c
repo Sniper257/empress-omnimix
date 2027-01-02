@@ -2982,7 +2982,7 @@ static int badges_build(void)
         errs += apply_word(LINCLE_SCREENS[i][0], LINCLE_SCREENS[i][1], LINCLE_SCREENS[i][2], "menus");
     for (u32 i = 0; look_is(GAME_RESORT) && i < sizeof RESORT_SCREENS / sizeof *RESORT_SCREENS; i++)
         errs += apply_word(RESORT_SCREENS[i][0], RESORT_SCREENS[i][1], RESORT_SCREENS[i][2], "menus");
-    if (part_ps2(305)) errs += records_window();
+    if (part_ps2(305) || !(home || OMNIMIX_RIVAL)) errs += records_window();
     if (look_any()) errs += apply_word(0x16ab6c, 0xae0000a0, 0xae0500a0, "menus");         /* a new save's option window: the arcade's, not the list */
     const u32 (*card)[3] = look_later() ? RESORT_CARD : SCORE_WINDOW;
     for (u32 i = 0; look_any() && i < (look_later() ? sizeof RESORT_CARD : sizeof SCORE_WINDOW) / sizeof *card; i++)

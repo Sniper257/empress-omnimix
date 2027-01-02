@@ -1,6 +1,6 @@
 /* The switch for all that shows a rival (songdb.h OMNIMIX_RIVAL): RIVAL is out of mode select (modes.h), its folders are out of song select
  * (folder_build), and the game finds none, neither on the card nor on the disc, so that no window, graph, list or result has one (rivals.c).
- * The score graph against the own best and the pacemakers stay. */
+ * MUSIC RECORDS is without them too (main.c, records_window). The score graph against the own best and the pacemakers stay. */
 static int rivals_build(void)
 {
     static const u32 none[][3] = {
@@ -9,6 +9,5 @@ static int rivals_build(void)
     int errs = 0;
     skin->rivals = home || OMNIMIX_RIVAL;
     for (u32 i = 0; !skin->rivals && i < sizeof none / sizeof *none; i++) errs += apply_word(none[i][0], none[i][1], none[i][2], "rivals");
-    if (!skin->rivals && !part_ps2(305)) errs += records_window();       /* else badges_build did */
     return errs;
 }
