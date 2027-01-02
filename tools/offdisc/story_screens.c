@@ -35,7 +35,10 @@ enum { PUZZLE_IN, PUZZLE_TURN, PUZZLE_OPEN, PUZZLE_DONE = PUZZLE_OPEN + STORY_PA
 #define STORY_PAGE 0x10016
 #ifndef PARTY_TEST
 #define story_callback ((void (*)(u32, void (*)(void), s32))0x1354a0)
-#define story_bank ((void (*)(u32, u32))0x13e3a0)      /* the file of the second bank, which is loaded when it is another */
+#define story_narrator (*(u32 *)0x2acc24)        /* the third file of the second bank */
+#define story_bank_there (*(u32 *)0x2ad104)     /* 1 = it is in memory */
+#define story_bank_busy() ((u32 (*)(void))0x13f420)()
+#define story_bank_load() ((void (*)(u32, u32))0x13e3a0)(0, 0)          /* does nothing while it is busy */
 #define story_stream ((void (*)(u32))0x13de70)
 #define story_silence() ((void (*)(s32))0x1439a0)(0)
 #define story_random(n) ((s32)ca_random(n))
@@ -56,8 +59,10 @@ static const u16 *container_words(u32 number)
 extern void story_fill_hook(void);
 #define story_words() container_words(PARTY_CONTAINER)
 #endif
-#define STORY_BANK 2                    /* files of the game's table: its own second bank; a dummy that stands for ours */
-#define STORY_BANK_FILE 54
+/* The game's second bank is three of its files behind each other, this one, the select music's and the narrator's, which together
+ * end before the stream at 0x4a9000 */
+#define STORY_BANK 2
+#define STORY_BANK_SMALL 3
 
 static struct {
     s32 phase;
@@ -93,17 +98,28 @@ static void story_music(s32 n)
     story_stream(MENU_FILE);
     story_file(MENU_FILE, was, 0);
 }
-/* before a scene of ours asks for its files, and when it ends (n < 0): its own effects in the second bank */
+/* before a scene of ours asks for its files, and when it ends (n < 0): its own effects in place of the second bank's first file,
+ * and a small one in place of the narrator's, who says nothing there */
+static u32 story_bank_due;
+static void story_bank_step(void)
+{
+    if (!story_bank_due || story_bank_busy()) return;
+    story_bank_due = 0;
+    story_bank_load();
+}
 static void story_effects(s32 n)
 {
-    static u32 own[3];
-    static u8 on;
+    static u32 own[3], narrator;
     const u32 *file = n < 0 ? 0 : sdb.event->party.effects[n];
-    if (on) { story_file(STORY_BANK_FILE, own, 0); story_bank(STORY_BANK, 0); on = 0; }
-    if (!file || !file[1]) return;
-    story_file(STORY_BANK_FILE, file, own);
-    story_bank(STORY_BANK_FILE, 0);
-    on = 1;
+    if (file && !file[1]) file = 0;
+    if (file && !narrator) { narrator = story_narrator; story_file(STORY_BANK, file, own); }
+    else if (narrator) story_file(STORY_BANK, file ? file : own, 0);
+    else return;
+    story_narrator = file ? STORY_BANK_SMALL : narrator;
+    if (!file) narrator = 0;
+    story_bank_there = 0;
+    story_bank_due = 1;
+    story_bank_step();
 }
 
 static struct party_scene *story_scene;
